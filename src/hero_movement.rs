@@ -21,7 +21,7 @@ pub const OVERLOADED: i32 = 5;
 pub type RoomString = [u8; 5];
 
 /// The room numbers in `s`, up to its first NUL.
-fn room_chars(s: &RoomString) -> &[u8] {
+pub(crate) fn room_chars(s: &RoomString) -> &[u8] {
     let end = s.iter().position(|&c| c == 0).unwrap_or(s.len());
     &s[..end]
 }

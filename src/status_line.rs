@@ -229,6 +229,28 @@ pub(crate) fn level_to_rank(xlev: i32) -> usize {
 }
 
 impl Game {
+    /// The title of a player monster of type `species` at `level`.
+    /// C: botl.c:rank_of()
+    pub fn rank_title_of(&self, level: i32, species: i16, female: bool) -> &'static str {
+        let role = crate::tables::ROLES
+            .iter()
+            .find(|r| r.name.male.is_some() && r.species == species)
+            .unwrap_or(&self.role);
+        for i in (0..=level_to_rank(level)).rev() {
+            if female && let Some(f) = role.rank[i].female {
+                return f;
+            }
+            if let Some(m) = role.rank[i].male {
+                return m;
+            }
+        }
+        role.name
+            .female
+            .filter(|_| female)
+            .or(role.name.male)
+            .unwrap_or("Player")
+    }
+
     /// The rank title for experience level `level` of the hero's role.
     /// C: botl.c:rank_of()
     /// C: botl.c:xlev_to_rank()

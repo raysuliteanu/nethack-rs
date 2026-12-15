@@ -906,4 +906,13 @@ pub struct LoopState {
     pub deferred_pre_message: Option<String>,
     /// C: gd.dfr_post_msg
     pub deferred_post_message: Option<String>,
+    /// What the hero has thrown, while it flies.
+    /// C: gt.thrownobj
+    pub thrown_object: Option<crate::game::ObjectId>,
+    /// A thrown weapon that comes back to the hero.
+    /// C: iflags.returning_missile
+    pub returning_missile: Option<crate::game::ObjectId>,
+    /// The monster that is stealing what the hero takes off.
+    /// C: gs.stealmid
+    pub thief_id: u32,
 }

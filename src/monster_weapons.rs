@@ -1,0 +1,663 @@
+//! Which weapons monsters choose, and how they wield them (`weapon.c`).
+//!
+//! C: weapon.c
+
+use crate::game::{Game, MonsterId, ObjectId};
+use crate::monster_movement::{
+    NEED_AXE, NEED_HTH_WEAPON, NEED_PICK_AXE, NEED_PICK_OR_AXE, NEED_RANGED_WEAPON, NEED_WEAPON,
+    NO_WEAPON_WANTED,
+};
+use crate::monster_traits::Creature;
+use crate::object_names::HAND;
+use crate::tables::ids::*;
+use crate::util::distance_squared;
+
+/// What monsters throw or shoot, best first.
+/// C: rwep[]
+const RANGED_WEAPONS: [i16; 24] = [
+    DWARVISH_SPEAR,
+    SILVER_SPEAR,
+    ELVEN_SPEAR,
+    SPEAR,
+    ORCISH_SPEAR,
+    JAVELIN,
+    SHURIKEN,
+    YA,
+    SILVER_ARROW,
+    ELVEN_ARROW,
+    ARROW,
+    ORCISH_ARROW,
+    CROSSBOW_BOLT,
+    SILVER_DAGGER,
+    ELVEN_DAGGER,
+    DAGGER,
+    ORCISH_DAGGER,
+    KNIFE,
+    FLINT,
+    ROCK,
+    LOADSTONE,
+    LUCKSTONE,
+    DART,
+    CREAM_PIE,
+];
+
+/// C: pwep[]
+const POLEARMS: [i16; 13] = [
+    HALBERD,
+    BARDICHE,
+    SPETUM,
+    BILL_GUISARME,
+    VOULGE,
+    RANSEUR,
+    GUISARME,
+    GLAIVE,
+    LUCERN_HAMMER,
+    BEC_DE_CORBIN,
+    FAUCHARD,
+    PARTISAN,
+    LANCE,
+];
+
+/// What monsters wield to fight hand to hand, best first.
+/// C: hwep[]
+const MELEE_WEAPONS: [i16; 45] = [
+    CORPSE, // Cockatrice corpse.
+    TSURUGI,
+    RUNESWORD,
+    DWARVISH_MATTOCK,
+    TWO_HANDED_SWORD,
+    BATTLE_AXE,
+    KATANA,
+    UNICORN_HORN,
+    CRYSKNIFE,
+    TRIDENT,
+    LONG_SWORD,
+    ELVEN_BROADSWORD,
+    BROADSWORD,
+    SCIMITAR,
+    SILVER_SABER,
+    MORNING_STAR,
+    ELVEN_SHORT_SWORD,
+    DWARVISH_SHORT_SWORD,
+    SHORT_SWORD,
+    ORCISH_SHORT_SWORD,
+    SILVER_MACE,
+    MACE,
+    AXE,
+    DWARVISH_SPEAR,
+    SILVER_SPEAR,
+    ELVEN_SPEAR,
+    SPEAR,
+    ORCISH_SPEAR,
+    FLAIL,
+    BULLWHIP,
+    QUARTERSTAFF,
+    JAVELIN,
+    AKLYS,
+    CLUB,
+    PICK_AXE,
+    RUBBER_HOSE,
+    WAR_HAMMER,
+    SILVER_DAGGER,
+    ELVEN_DAGGER,
+    DAGGER,
+    ORCISH_DAGGER,
+    ATHAME,
+    SCALPEL,
+    KNIFE,
+    WORM_TOOTH,
+];
+
+/// A weapon that comes back when thrown.
+/// C: struct throw_and_return_weapon
+#[derive(Clone, Copy, Debug)]
+pub struct ReturningWeapon {
+    /// C: otyp
+    pub kind: i16,
+    /// How far it goes, squared.
+    pub range: i32,
+    pub tethered: bool,
+}
+
+/// C: arwep[]
+const RETURNING_WEAPONS: [ReturningWeapon; 1] = [ReturningWeapon {
+    kind: AKLYS,
+    range: (BOLT_LIM / 2) * (BOLT_LIM / 2),
+    tethered: true,
+}];
+
+/// What a monster shoots or throws with.
+/// C: gp.propellor
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Propellor {
+    /// It needs a launcher that it lacks.
+    Missing,
+    /// C: &hands_obj
+    Hands,
+    Object(ObjectId),
+}
+
+impl Game {
+    /// The returning weapon that `object` is, if it is one.
+    /// C: weapon.c:autoreturn_weapon()
+    pub fn returning_weapon(&self, object: ObjectId) -> Option<ReturningWeapon> {
+        let kind = self.objects.get(object).kind;
+        RETURNING_WEAPONS.into_iter().find(|w| w.kind == kind)
+    }
+
+    /// Whether `object` is welded to the monster that wields it.
+    /// C: wield.c:mwelded()
+    pub fn is_welded_to_monster(&self, object: ObjectId) -> bool {
+        self.objects.get(object).worn_mask & W_WEP != 0 && self.will_weld(object)
+    }
+
+    /// The skill that `object` uses, if it is a weapon or a tool used as one.
+    fn weapon_skill_of(&self, object: ObjectId) -> Option<i8> {
+        let o = self.objects.get(object);
+        matches!(o.class, WEAPON_CLASS | TOOL_CLASS)
+            .then(|| self.object_types.types[o.kind as usize].subtype)
+    }
+
+    /// C macro: obj.h:is_pick()
+    pub fn is_pick(&self, object: ObjectId) -> bool {
+        self.weapon_skill_of(object) == Some(P_PICK_AXE)
+    }
+
+    /// C macro: obj.h:is_axe()
+    pub fn is_axe(&self, object: ObjectId) -> bool {
+        self.weapon_skill_of(object) == Some(P_AXE)
+    }
+
+    /// C macro: obj.h:is_pole()
+    pub fn is_polearm(&self, object: ObjectId) -> bool {
+        match self.weapon_skill_of(object) {
+            Some(P_POLEARMS | P_LANCE) => true,
+            Some(_) => self.objects.get(object).artifact as i16 == ART_SNICKERSNEE,
+            None => false,
+        }
+    }
+
+    /// The first object of type `kind` that monster `monster` can use.
+    /// C: weapon.c:oselect()
+    fn select_monster_object(&mut self, monster: MonsterId, kind: i16) -> Option<ObjectId> {
+        let inventory = self.monsters.get(monster).inventory;
+        for id in self.objects.object_chain(inventory) {
+            let o = self.objects.get(id);
+            if o.kind != kind {
+                continue;
+            }
+            // Never select non-cockatrice corpses or eggs.
+            if matches!(kind, CORPSE | EGG)
+                && (o.corpse_species == i32::from(NON_PM)
+                    || !self.monster_types[o.corpse_species as usize].touch_petrifies())
+            {
+                continue;
+            }
+            if self.can_touch_safely(monster, id) {
+                return Some(id);
+            }
+        }
+        None
+    }
+
+    /// Whether monster `monster` has the hands for weapons of type `kind`
+    /// and does not mind their silver.
+    fn can_handle_weapon_kind(&self, monster: MonsterId, kind: i16, strong: bool) -> bool {
+        let t = &self.object_types.types[kind as usize];
+        (strong || !t.big) && (t.material != SILVER || !self.monster_hates_silver_of(monster))
+    }
+
+    /// C: mondata.c:mon_hates_silver(), for monster `monster`
+    pub fn monster_hates_silver_of(&self, monster: MonsterId) -> bool {
+        self.monsters.get(monster).monster_hates_silver()
+    }
+
+    /// What monster `monster` would throw or shoot, and what with.
+    /// C: weapon.c:select_rwep()
+    pub fn select_ranged_weapon_and_launcher(
+        &mut self,
+        monster: MonsterId,
+    ) -> (Option<ObjectId>, Propellor) {
+        let t = self.monster_type_of(monster);
+        // Cockatrice egg.
+        if let Some(egg) = self.select_monster_object(monster, EGG) {
+            return (Some(egg), Propellor::Hands);
+        }
+        // Pies are the first choice for Kops.
+        if t.symbol == S_KOP
+            && let Some(pie) = self.select_monster_object(monster, CREAM_PIE)
+        {
+            return (Some(pie), Propellor::Hands);
+        }
+        // Boulders for giants.
+        if t.throws_rocks()
+            && let Some(boulder) = self.select_monster_object(monster, BOULDER)
+        {
+            return (Some(boulder), Propellor::Hands);
+        }
+        let m = self.monsters.get(monster).clone();
+        let wielded = m.weapon;
+        let welded = wielded.is_some_and(|w| self.is_welded_to_monster(w));
+        let only_wielded = welded && m.weapon_check == NO_WEAPON_WANTED;
+        let distance = distance_squared(m.x, m.y, m.believed_hero_x, m.believed_hero_y);
+        let in_view = self.vision.could_see(m.x, m.y);
+        let free_hands = m.worn_mask & W_ARMS == 0;
+        // Select polearms first; they do more damage and aren't expendable.
+        // But don't pick one if monster's weapon is welded, because then
+        // we'd never have a chance to throw non-wielding missiles.
+        if distance <= 13 && in_view {
+            if let Some(w) = wielded
+                && self.objects.get(w).artifact as i16 == ART_SNICKERSNEE
+            {
+                return (Some(w), Propellor::Object(w));
+            }
+            for kind in POLEARMS {
+                // Only strong monsters can wield big (esp. long) weapons.
+                // Big weapon is basically the same as bimanual. All monsters
+                // can wield the remaining weapons.
+                if self.can_handle_weapon_kind(monster, kind, t.is_strong() && free_hands)
+                    && let Some(o) = self.select_monster_object(monster, kind)
+                    && (wielded == Some(o) || !only_wielded)
+                {
+                    return (Some(o), Propellor::Object(o));
+                }
+            }
+        }
+        // Next, throw-and-return weapons.
+        for weapon in RETURNING_WEAPONS {
+            if !t.mindless()
+                && !t.is_animal()
+                && !only_wielded
+                && distance <= weapon.range
+                && in_view
+                && self.can_handle_weapon_kind(monster, weapon.kind, free_hands)
+                && let Some(o) = self.select_monster_object(monster, weapon.kind)
+            {
+                return (Some(o), Propellor::Object(o));
+            }
+        }
+        // Use whatever else the monster has.
+        let mut propellor = Propellor::Hands;
+        for kind in RANGED_WEAPONS {
+            // Shooting gems from slings; this goes just before the darts.
+            // (Shooting rocks is already handled via the rwep[] ordering.)
+            if kind == DART
+                && !t.likes_gems()
+                && let Some(sling) = self.monster_carries(monster, SLING)
+            {
+                let gem = self
+                    .objects
+                    .object_chain(m.inventory)
+                    .into_iter()
+                    .find(|&o| {
+                        let o = self.objects.get(o);
+                        o.class == GEM_CLASS && (o.kind != LOADSTONE || !o.cursed)
+                    });
+                if gem.is_some() {
+                    return (gem, Propellor::Object(sling));
+                }
+            }
+            // KMH -- belongs here so daggers (and orcish daggers) work.
+            propellor = Propellor::Hands;
+            let skill = i32::from(self.object_types.types[kind as usize].subtype);
+            if skill < 0 {
+                let launchers: &[i16] = match (-skill) as i8 {
+                    P_BOW => &[YUMI, ELVEN_BOW, BOW, ORCISH_BOW],
+                    P_SLING => &[SLING],
+                    P_CROSSBOW => &[CROSSBOW],
+                    _ => &[],
+                };
+                if !launchers.is_empty() {
+                    propellor = launchers
+                        .iter()
+                        .find_map(|&l| self.select_monster_object(monster, l))
+                        .map_or(Propellor::Missing, Propellor::Object);
+                }
+                if let Some(w) = wielded
+                    && welded
+                    && propellor != Propellor::Object(w)
+                    && m.weapon_check == NO_WEAPON_WANTED
+                {
+                    propellor = Propellor::Missing;
+                }
+            }
+            // Propellor is Hands if no launcher is needed.
+            if propellor == Propellor::Missing {
+                continue;
+            }
+            if kind != LOADSTONE {
+                // Don't throw a cursed weapon-in-hand or an artifact.
+                if let Some(o) = self.select_monster_object(monster, kind)
+                    && self.objects.get(o).artifact == 0
+                    && !(wielded == Some(o) && welded)
+                {
+                    return (Some(o), propellor);
+                }
+            } else if let Some(stone) =
+                self.objects
+                    .object_chain(m.inventory)
+                    .into_iter()
+                    .find(|&o| {
+                        let o = self.objects.get(o);
+                        o.kind == LOADSTONE && !o.cursed
+                    })
+            {
+                return (Some(stone), propellor);
+            }
+        }
+        (None, propellor) // Failure.
+    }
+
+    /// What monster `monster` would throw or shoot.
+    /// C: weapon.c:select_rwep()
+    pub fn select_ranged_weapon(&mut self, monster: MonsterId) -> Option<ObjectId> {
+        self.select_ranged_weapon_and_launcher(monster).0
+    }
+
+    /// Whether monsters throw things like `object`.
+    /// C: weapon.c:monmightthrowwep()
+    pub fn is_thrown_by_monsters(&self, object: ObjectId) -> bool {
+        RANGED_WEAPONS.contains(&self.objects.get(object).kind)
+    }
+
+    /// What monster `monster` would wield to fight hand to hand.
+    /// C: weapon.c:select_hwep()
+    pub fn select_melee_weapon(&mut self, monster: MonsterId) -> Option<ObjectId> {
+        let t = self.monster_type_of(monster);
+        let m = self.monsters.get(monster);
+        let two_hands = t.is_strong() && m.worn_mask & W_ARMS == 0;
+        let gloved = m.worn_mask & W_ARMG != 0;
+        // Prefer artifacts to everything else.
+        for id in self.objects.object_chain(m.inventory) {
+            let o = self.objects.get(id);
+            if o.class == WEAPON_CLASS
+                && o.artifact != 0
+                && self.monster_can_touch_artifact(monster, id)
+                && (two_hands || !self.object_types.types[self.objects.get(id).kind as usize].big)
+            {
+                return Some(id);
+            }
+        }
+        let favourite = if t.is_giant() {
+            Some(CLUB) // Giants just love to use clubs.
+        } else if t.index == i32::from(PM_BALROG) && self.worn.weapon.is_some() {
+            Some(BULLWHIP)
+        } else {
+            None
+        };
+        if let Some(o) = favourite.and_then(|k| self.select_monster_object(monster, k)) {
+            return Some(o);
+        }
+        // Only strong monsters can wield big (esp. long) weapons.
+        for kind in MELEE_WEAPONS {
+            if kind == CORPSE && !gloved && !self.resists_stoning(Creature::Monster(monster)) {
+                continue;
+            }
+            if self.can_handle_weapon_kind(monster, kind, two_hands)
+                && let Some(o) = self.select_monster_object(monster, kind)
+            {
+                return Some(o);
+            }
+        }
+        None
+    }
+
+    /// Monster `monster` may have lost what it wielded, or not be able to
+    /// wield any more. Call after polymorphing (`by_polymorph`) or taking a
+    /// monster's things.
+    /// C: weapon.c:possibly_unwield()
+    pub fn monster_may_unwield(&mut self, monster: MonsterId, by_polymorph: bool) {
+        let m = self.monsters.get(monster);
+        let Some(wielded) = m.weapon else {
+            return;
+        };
+        let (x, y) = (m.x, m.y);
+        if !self.objects.object_chain(m.inventory).contains(&wielded) {
+            // The weapon was stolen or destroyed.
+            let m = self.monsters.get_mut(monster);
+            m.weapon = None;
+            m.weapon_check = NEED_WEAPON;
+            return;
+        }
+        if !self.monster_type_of(monster).has_attack_type(AT_WEAP) {
+            self.set_not_wielded(monster, Some(wielded));
+            self.monsters.get_mut(monster).weapon_check = NO_WEAPON_WANTED;
+            if self.vision.can_see_location(x, y) {
+                let name = self.monster_name_upper(monster);
+                let what = self.distant_name(wielded, Game::full_object_name);
+                self.print_monster_message(Some(monster), &format!("{name} drops {what}."));
+                self.update_location(x, y);
+            }
+            self.extract_object(wielded);
+            // Might be dropping object into water or lava.
+            if !self.floor_effects_with(wielded, x, y, "drop") {
+                if by_polymorph {
+                    self.bypass_object(wielded);
+                }
+                self.place_object(wielded, x, y);
+                self.stack_object(wielded);
+            }
+            return;
+        }
+        // The remaining case where there is a change is where a monster is
+        // polymorphed into a stronger/weaker monster with a different choice
+        // of weapons. This has no parallel for players. It can be handled by
+        // waiting until mon_wield_item is called again.
+        if !(self.is_welded_to_monster(wielded)
+            && self.monsters.get(monster).weapon_check == NO_WEAPON_WANTED)
+        {
+            self.monsters.get_mut(monster).weapon_check = NEED_WEAPON;
+        }
+    }
+
+    /// Monster `monster` wields the weapon it wants; true if it took its turn.
+    /// C: weapon.c:mon_wield_item()
+    pub fn monster_wields_item(&mut self, monster: MonsterId) -> bool {
+        let shield = self.which_armor(monster, W_ARMS).is_some();
+        let check = self.monsters.get(monster).weapon_check;
+        let carried = |g: &Game, kind| g.monster_carries(monster, kind);
+        // This case actually should never happen.
+        let (wanted, exclaim) = match check {
+            NO_WEAPON_WANTED => return false,
+            NEED_HTH_WEAPON => (self.select_melee_weapon(monster), true),
+            NEED_RANGED_WEAPON => {
+                let (_, propellor) = self.select_ranged_weapon_and_launcher(monster);
+                let object = match propellor {
+                    Propellor::Object(o) => Some(o),
+                    _ => None,
+                };
+                (object, true)
+            }
+            NEED_PICK_AXE => {
+                let pick = carried(self, PICK_AXE)
+                    .or_else(|| carried(self, DWARVISH_MATTOCK).filter(|_| !shield));
+                (pick, false)
+            }
+            NEED_AXE => {
+                // Currently, only 2 types of axe.
+                let axe = carried(self, BATTLE_AXE)
+                    .filter(|_| !shield)
+                    .or_else(|| carried(self, AXE));
+                (axe, false)
+            }
+            NEED_PICK_OR_AXE => {
+                // Prefer pick for fewer switches on most levels.
+                let tool = carried(self, DWARVISH_MATTOCK)
+                    .or_else(|| carried(self, BATTLE_AXE))
+                    .filter(|_| !shield)
+                    .or_else(|| carried(self, PICK_AXE))
+                    .or_else(|| carried(self, AXE));
+                (tool, false)
+            }
+            other => {
+                let name = self.monster_name(monster);
+                self.impossible(&format!("weapon_check {other} for {name}?"));
+                return false;
+            }
+        };
+        let Some(object) = wanted else {
+            self.monsters.get_mut(monster).weapon_check = NEED_WEAPON;
+            return false;
+        };
+        let old = self.monsters.get(monster).weapon;
+        if let Some(old) = old {
+            if self.objects.get(old).kind == self.objects.get(object).kind {
+                // Already wielding it.
+                self.monsters.get_mut(monster).weapon_check = NEED_WEAPON;
+                return false;
+            }
+            // Actually, this isn't necessary--as soon as the monster wields
+            // the weapon, the weapon welds itself, so the monster can know
+            // it's cursed and needn't even bother trying.
+            if self.is_welded_to_monster(old) {
+                self.report_welded_weapon(monster, old, object);
+                self.monsters.get_mut(monster).weapon_check = NO_WEAPON_WANTED;
+                return true;
+            }
+        }
+        self.monsters.get_mut(monster).weapon = Some(object); // Wield it.
+        self.set_not_wielded(monster, old);
+        self.monsters.get_mut(monster).weapon_check = NEED_WEAPON;
+        if self.can_see_monster(monster) {
+            let name = self.monster_name_upper(monster);
+            let what = self.full_object_name(object);
+            let mark = if exclaim { '!' } else { '.' };
+            self.print_monster_message(Some(monster), &format!("{name} wields {what}{mark}"));
+            if self.returning_weapon(object).is_some_and(|w| w.tethered) {
+                let name = self.monster_name_upper(monster);
+                let what = self.object_name(object);
+                let what = self.the(&what);
+                self.print_monster_message(
+                    Some(monster),
+                    &format!("{name} secures the tether on {what}."),
+                );
+            }
+            // 3.6.3: mwelded() predicate expects the object to have its W_WEP
+            // bit set in owormmask, but the pline here and for artifact_light
+            // don't want that because they'd have '(weapon in hand/claw)'
+            // appended; so we set it for the mwelded test and then clear it,
+            // until finally setting it for good below.
+            self.objects.get_mut(object).worn_mask |= W_WEP;
+            let newly_welded = self.is_welded_to_monster(object);
+            self.objects.get_mut(object).worn_mask &= !W_WEP;
+            if newly_welded {
+                let hand = self.wielding_hand(monster, object);
+                let what = self.the_object_with_verb(object, Some("weld"));
+                let itself = if self.is_plural(object) {
+                    "themselves"
+                } else {
+                    "itself"
+                };
+                let name = crate::monster_death::possessive(&self.monster_name(monster));
+                self.print_message(&format!("{what} {itself} to {name} {hand}!"));
+                self.objects.get_mut(object).buc_known = true;
+            }
+        }
+        if self.artifact_light(object) && !self.objects.get(object).lit {
+            self.begin_burn(object, false);
+            let m = self.monsters.get(monster);
+            let (x, y) = (m.x, m.y);
+            if self.can_see_monster(monster) {
+                let what = self.the_object_with_verb(object, Some("shine"));
+                let how = self.artifact_light_description(object);
+                let name = crate::monster_death::possessive(&self.monster_name(monster));
+                let hand = self.monster_body_part(monster, HAND);
+                self.print_message(&format!("{what} {how} in {name} {hand}!"));
+            } else if self.vision.can_see_location(x, y) {
+                let place = if self.monster_distance_to_hero(monster) <= 5 * 5 {
+                    "nearby"
+                } else {
+                    "in the distance"
+                };
+                self.print_message(&format!("Light begins shining {place}."));
+            }
+        }
+        self.objects.get_mut(object).worn_mask = W_WEP;
+        true
+    }
+
+    /// How brightly lit artifact `object` shines.
+    /// C: light.c:arti_light_description()
+    /// C: light.c:arti_light_radius()
+    pub fn artifact_light_description(&self, object: ObjectId) -> &'static str {
+        let o = self.objects.get(object);
+        if !o.lit || !self.artifact_light(object) {
+            return "strangely";
+        }
+        let mut radius = if o.blessed {
+            3
+        } else if !o.cursed {
+            2
+        } else {
+            1
+        };
+        if o.kind == GOLD_DRAGON_SCALE_MAIL {
+            radius += 1; // DSM but not scales.
+        }
+        ["strangely", "dimly", "brightly", "brilliantly", "radiantly"][radius]
+    }
+
+    /// The hand or hands that monster `monster` holds `object` in.
+    fn wielding_hand(&self, monster: MonsterId, object: ObjectId) -> String {
+        if self.bimanual(object) {
+            self.monster_body_parts(monster, HAND)
+        } else {
+            self.monster_body_part(monster, HAND).to_owned()
+        }
+    }
+
+    /// Says that monster `monster` cannot wield `wanted`, for `welded` is
+    /// welded to it.
+    /// C: weapon.c:mon_wield_item()
+    fn report_welded_weapon(&mut self, monster: MonsterId, welded: ObjectId, wanted: ObjectId) {
+        if !self.can_see_monster(monster) {
+            return;
+        }
+        let hand = self.wielding_hand(monster, welded);
+        let are = self.object_tense(welded, "are");
+        let his = self.monster_his(monster);
+        let how = format!("{are} welded to {his} {hand}");
+        if self.objects.get(wanted).kind == PICK_AXE {
+            let name = self.monster_name(monster);
+            let whose = crate::monster_death::possessive(&name);
+            let s = if self.objects.get(welded).quantity == 1 {
+                ""
+            } else {
+                "s"
+            };
+            self.print_message(&format!("Since {whose} weapon{s} {how},"));
+            let what = self.object_name(wanted);
+            self.print_message(&format!("{name} cannot wield that {what}."));
+        } else {
+            let name = self.monster_name_upper(monster);
+            let what = self.full_object_name(wanted);
+            self.print_monster_message(Some(monster), &format!("{name} tries to wield {what}."));
+            let what = self.your_object_name_capitalized(welded);
+            self.print_message(&format!("{what} {how}!"));
+        }
+        self.objects.get_mut(welded).buc_known = true;
+    }
+
+    /// Monster `monster` stops wielding whatever it wields.
+    /// C: weapon.c:mwepgone()
+    pub fn monster_stops_wielding(&mut self, monster: MonsterId) {
+        if let Some(weapon) = self.monsters.get(monster).weapon {
+            self.set_not_wielded(monster, Some(weapon));
+            self.monsters.get_mut(monster).weapon_check = NEED_WEAPON;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn weapon_tables_match_c() {
+        assert_eq!(RANGED_WEAPONS[0], DWARVISH_SPEAR);
+        assert_eq!(RANGED_WEAPONS[23], CREAM_PIE);
+        assert_eq!(MELEE_WEAPONS[0], CORPSE);
+        assert_eq!(MELEE_WEAPONS[44], WORM_TOOTH);
+        assert_eq!(RETURNING_WEAPONS[0].range, 16);
+    }
+}

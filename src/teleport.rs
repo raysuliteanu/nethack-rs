@@ -23,6 +23,12 @@ pub fn is_on_map(x: i16, y: i16) -> bool {
     x >= 1 && (x as usize) < COLNO && y >= 0 && (y as usize) < ROWNO
 }
 
+/// C `enum rloc_flags`: what [`Game::relocate_monster_with`] says.
+pub const RLOC_NONE: u32 = 0;
+pub const RLOC_ERR: u32 = 1;
+pub const RLOC_MSG: u32 = 2;
+pub const RLOC_NOMSG: u32 = 4;
+
 impl Game {
     /// Moves the hero to (`nux`, `nuy`), saying so if `teleport`.
     /// Dragging or leaving a ball and chain is Phase 9.2.
@@ -208,7 +214,7 @@ impl Game {
     }
 
     /// C: engrave.c:sengr_at(), strictly.
-    fn engraving_text_at_strict(&self, x: i16, y: i16, s: &str) -> bool {
+    pub(crate) fn engraving_text_at_strict(&self, x: i16, y: i16, s: &str) -> bool {
         self.engraving_at(x, y).is_some_and(|i| {
             let ep = &self.level.engravings[i];
             ep.kind != crate::engrave::HEADSTONE
@@ -220,7 +226,7 @@ impl Game {
     /// Whether monster `monster` is scared away from (`x`, `y`): by a scroll of
     /// scare monster, an altar (vampires) or an engraved Elbereth.
     /// C: monmove.c:onscary()
-    fn on_scary_square(&self, x: i16, y: i16, monster: &Monster) -> bool {
+    pub(crate) fn on_scary_square(&self, x: i16, y: i16, monster: &Monster) -> bool {
         use crate::tables::ids::{PM_ANGEL, PM_MINOTAUR};
         let monster_type = &self.monster_types[monster.species as usize];
         // C: minion.h:is_lminion(), with mon_aligntyp()
@@ -248,9 +254,10 @@ impl Game {
         {
             return false;
         }
-        // Resistant to magical scaring: humans and uniques. (<0,0> is
-        // musical scaring, which goodpos() never asks about.)
-        if monster_type.symbol == S_HUMAN || monster_type.unique_corpse_statue() {
+        // Resistant to magical scaring: humans and uniques; (0, 0) asks about
+        // musical scaring.
+        let by_sound = (x, y) == (0, 0);
+        if !by_sound && (monster_type.symbol == S_HUMAN || monster_type.unique_corpse_statue()) {
             return false;
         }
         // Shopkeepers in their shops, priests in their temples.
@@ -258,6 +265,9 @@ impl Game {
             || (monster.is_priest && self.monster_in_his_temple(monster))
         {
             return false;
+        }
+        if by_sound {
+            return true;
         }
         if self.terrain(x, y) == Terrain::Altar
             && (monster_type.symbol == S_VAMPIRE || monster.is_vampire_shapeshifter())

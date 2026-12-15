@@ -49,7 +49,7 @@ pub struct HeroWorn {
 }
 
 /// C `res_to_mr()` (`prop.h`): a resistance property as a `MR_*` bit.
-fn resistance_to_monster_resistance(r: u8) -> u16 {
+pub(crate) fn resistance_to_monster_resistance(r: u8) -> u16 {
     if (FIRE_RES..=STONE_RES).contains(&r) {
         1 << (r - 1)
     } else {
@@ -159,15 +159,13 @@ impl Game {
     ) {
         use crate::tables::ids::{W_ARM, W_WEP};
         const I_SPECIAL: i64 = 0x2000_0000;
-        const NEED_WEAPON: i16 = 1;
         let o = self.objects.get(object);
         // C reports an object not in a monster's inventory with impossible().
         assert_eq!(o.location, crate::object::OBJ_MINVENT);
         let unwornmask = o.worn_mask;
-        assert!(
-            !(unwornmask & W_ARM != 0 && o.lit && self.artifact_light(object)),
-            "end_burn() is not ported yet"
-        );
+        if unwornmask & W_ARM != 0 && o.lit && self.artifact_light(object) {
+            self.end_burn(object, false);
+        }
         self.extract_object(object);
         self.objects.get_mut(object).worn_mask = 0;
         if unwornmask != 0 {
@@ -180,20 +178,33 @@ impl Game {
             m.worn_mask |= I_SPECIAL;
         }
         self.object_no_longer_held(object);
-        if unwornmask & W_WEP != 0
-            && let Some(mwep) = self.monsters.get(monster).weapon
-        {
-            assert!(
-                !(self.artifact_light(mwep) && self.objects.get(mwep).lit),
-                "end_burn() is not ported yet"
-            );
-            let m = self.monsters.get_mut(monster);
-            if m.weapon == Some(mwep) {
-                m.weapon = None;
-            }
-            self.objects.get_mut(mwep).worn_mask &= !W_WEP;
-            self.monsters.get_mut(monster).weapon_check = NEED_WEAPON;
+        if unwornmask & W_WEP != 0 {
+            self.monster_stops_wielding(monster);
         }
+    }
+
+    /// Monster `monster` stops wielding `object`, if any.
+    /// C: weapon.c:setmnotwielded()
+    pub fn set_not_wielded(&mut self, monster: MonsterId, object: Option<ObjectId>) {
+        let Some(object) = object else {
+            return;
+        };
+        if self.artifact_light(object) && self.objects.get(object).lit {
+            self.end_burn(object, false);
+            if self.can_see_monster(monster) {
+                let what = self.object_name(object);
+                let what = self.the_upper(&what);
+                let name = crate::monster_death::possessive(&self.monster_name(monster));
+                let hand = self.monster_body_part(monster, crate::object_names::HAND);
+                let stops = self.object_tense(object, "stop");
+                self.print_message(&format!("{what} in {name} {hand} {stops} shining."));
+            }
+        }
+        let m = self.monsters.get_mut(monster);
+        if m.weapon == Some(object) {
+            m.weapon = None;
+        }
+        self.objects.get_mut(object).worn_mask &= !crate::tables::ids::W_WEP;
     }
 
     /// Frees everything monster `monster` carries, uncreating its artifacts if
@@ -526,7 +537,7 @@ impl Game {
     }
 
     /// C `ARM_BONUS()`.
-    fn arm_bonus_of(&self, object: ObjectId) -> i32 {
+    pub(crate) fn arm_bonus_of(&self, object: ObjectId) -> i32 {
         let o = self.objects.get(object);
         let a_ac = i32::from(self.object_types.types[o.kind as usize].armor_class());
         a_ac + i32::from(o.special) - i32::from(o.erosion.max(o.corrosion)).min(a_ac)

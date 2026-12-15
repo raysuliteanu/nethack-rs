@@ -1,0 +1,277 @@
+//! Monsters growing up, and dividing in two (`makemon.c`).
+//!
+//! C: makemon.c
+
+use crate::game::{Game, MonsterId};
+use crate::monster::MonsterExtensions;
+use crate::monster_names::species_name;
+use crate::monster_type::little_to_big;
+use crate::object_names::an;
+use crate::tables::ids::*;
+use crate::teleport::is_on_map;
+
+impl Game {
+    /// Monster `monster` gains from killing `victim`, or from a potion or
+    /// wraith corpse without one, and may grow into a bigger form; false if
+    /// it died of it.
+    /// C: makemon.c:grow_up()
+    pub fn grow_up_monster(&mut self, monster: MonsterId, victim: Option<MonsterId>) -> bool {
+        // Monster died after killing enemy but before calling this function;
+        // currently possible if killing a gas spore.
+        if self.monsters.get(monster).is_dead() {
+            return false;
+        }
+        // Note: none of the monsters with special hit point calculations have
+        // both little and big forms (killer bee can't grow into queen bee by
+        // just killing things).
+        let m = self.monsters.get(monster).clone();
+        let old = m.species;
+        let t = self.monster_types[old as usize];
+        let new = if old == PM_KILLER_BEE && victim.is_none() {
+            PM_QUEEN_BEE
+        } else {
+            little_to_big(i32::from(old)) as i16
+        };
+        let new_level = i32::from(self.monster_types[new as usize].level);
+        let (hit_point_threshold, mut level_limit, max_increase, increase);
+        if let Some(victim) = victim {
+            // Killed a monster. The HP threshold is the maximum number of hit
+            // points for the current level; once exceeded, a level will be
+            // gained. Possible bug: if somehow the hit points are already
+            // higher than that, monster will gain a level without any
+            // increase in HP.
+            hit_point_threshold = if m.level == 0 {
+                4
+            } else if t.is_golem() {
+                (m.max_hit_points / 10 + 1) * 10 - 1
+            } else if self.is_home_elemental(&t) {
+                i32::from(m.level) * 8 * 3
+            } else {
+                i32::from(m.level) * 8 // Normal limit.
+            };
+            level_limit = 3 * i32::from(t.level) / 2; // Same as adj_lev().
+            // If they can grow up, be sure the level is high enough for that.
+            if old != new && new_level > level_limit {
+                level_limit = new_level;
+            }
+            // Number of hit points to gain; unlike for the player, we put the
+            // limit at the bottom of the next level rather than the top.
+            let gain = self
+                .rng
+                .roll(i32::from(self.monsters.get(victim).level) + 1);
+            max_increase = if m.max_hit_points + gain > hit_point_threshold + 1 {
+                (hit_point_threshold + 1 - m.max_hit_points).max(0)
+            } else {
+                gain
+            };
+            increase = if max_increase > 1 {
+                self.rng.below(max_increase)
+            } else {
+                0
+            };
+        } else {
+            // A gain level potion or wraith corpse; always go up a level
+            // unless already at maximum (49 is hard upper limit except for
+            // demon lords, who start at 50 and can't go any higher).
+            max_increase = self.rng.roll(8);
+            increase = max_increase;
+            hit_point_threshold = 0; // Smaller than mhpmax.
+            level_limit = 50; // Recalc below.
+        }
+        let m = self.monsters.get_mut(monster);
+        m.max_hit_points += max_increase;
+        m.hit_points += increase;
+        if m.max_hit_points <= hit_point_threshold {
+            return true; // Doesn't gain a level.
+        }
+        if t.is_player_monster() {
+            level_limit = 30; // Same as player.
+        } else if level_limit < 5 {
+            level_limit = 5; // Arbitrary.
+        } else if level_limit > 49 {
+            level_limit = if t.level > 49 { 50 } else { 49 };
+        }
+        m.level += 1;
+        if i32::from(m.level) >= new_level && new != old {
+            let grown = self.monster_types[new as usize];
+            let was_female = self.monsters.get(monster).female;
+            let female = if grown.is_male() {
+                false
+            } else if grown.is_female() {
+                true
+            } else {
+                was_female
+            };
+            if u16::from(self.monster_vitals[new as usize].flags) & G_GENOD != 0 {
+                // Allow G_EXTINCT.
+                if self.can_spot_monster(monster) {
+                    let name = self.monster_name(monster);
+                    let what = an(species_name(&grown, was_female));
+                    let he = self.monster_he(monster);
+                    let dies = if grown.nonliving() { "expires" } else { "dies" };
+                    self.print_message(&format!("As {name} grows up into {what}, {he} {dies}!"));
+                }
+                // Keep it's data consistent with death as the new form.
+                self.monsters
+                    .get_mut(monster)
+                    .set_monster_species(&self.monster_types, new);
+                self.monster_dies(monster);
+                return false;
+            } else if self.can_spot_monster(monster) {
+                // 3.6.1: Temporary (?) hack to fix growing into opposite
+                // gender.
+                let gender = if was_female && !female {
+                    "male "
+                } else if female && !was_female {
+                    "female "
+                } else {
+                    ""
+                };
+                let what = an(&format!("{gender}{}", species_name(&grown, female)));
+                let how = if female != was_female {
+                    "changes into"
+                } else if grown.humanoid() {
+                    "becomes"
+                } else {
+                    "grows up into"
+                };
+                let name = self.monster_name_your_upper(monster);
+                self.print_monster_message(Some(monster), &format!("{name} {how} {what}."));
+            }
+            let m = self.monsters.get_mut(monster);
+            m.set_monster_species(&self.monster_types, new); // Preserve intrinsics.
+            if m.shapeshifter_species == old && grown.is_shapeshifter() {
+                // Vampire growing into vampire lord.
+                m.shapeshifter_species = new;
+            }
+            let (x, y) = (m.x, m.y);
+            self.update_location(x, y); // Color may change.
+            let m = self.monsters.get_mut(monster);
+            level_limit = i32::from(m.level); // Never undo increment.
+            m.female = female; // Gender might be changing.
+        }
+        // Sanity checks.
+        let m = self.monsters.get_mut(monster);
+        if i32::from(m.level) > level_limit {
+            m.level -= 1; // Undo increment.
+            // HP might have been allowed to grow when it shouldn't.
+            if m.max_hit_points == hit_point_threshold + 1 {
+                m.max_hit_points -= 1;
+            }
+        }
+        m.max_hit_points = m.max_hit_points.min(50 * 8); // Absolute limit.
+        m.hit_points = m.hit_points.min(m.max_hit_points);
+        true
+    }
+
+    /// A copy of monster `monster` at (`x`, `y`), or next to it if `x` is 0,
+    /// with half its hit points.
+    /// C: makemon.c:clone_mon()
+    pub fn clone_monster(&mut self, monster: MonsterId, x: i16, y: i16) -> Option<MonsterId> {
+        let original = self.monsters.get(monster).clone();
+        // May be too weak or have been extinguished for population control.
+        if original.hit_points <= 1
+            || u16::from(self.monster_vitals[original.species as usize].flags) & G_EXTINCT != 0
+        {
+            return None;
+        }
+        let (mut x, mut y) = if x == 0 {
+            (original.x, original.y)
+        } else {
+            (x, y)
+        };
+        if !is_on_map(x, y) {
+            self.impossible(&format!(
+                "clone_mon trying to create a monster at <{x},{y}>?"
+            ));
+            return None;
+        }
+        if self.monster_at_position(x, y).is_some() {
+            let spot = self.nearby_position(x, y, original.species)?;
+            (x, y) = (spot.x, spot.y);
+            if self.monster_at_position(x, y).is_some() {
+                return None;
+            }
+        }
+        let mut copy = original.clone(); // Copy condition of old monster.
+        copy.extensions = None;
+        copy.next = self.level.monsters;
+        copy.id = self.next_id();
+        (copy.x, copy.y) = (x, y);
+        copy.undetected = false;
+        copy.trapped = false;
+        copy.cloned = true;
+        copy.inventory = None; // Objects don't clone.
+        copy.leashed = false;
+        copy.hit_points = original.hit_points / 2;
+        self.monsters.get_mut(monster).hit_points -= copy.hit_points;
+        // Since shopkeepers, guards, and priests will only be cloned if
+        // they've been polymorphed away from their original forms, the clone
+        // doesn't have room for the extra information.
+        copy.is_shopkeeper = false;
+        copy.is_guard = false;
+        copy.is_priest = false;
+        copy.track = Default::default();
+        let clone = self.monsters.insert(copy);
+        self.level.monsters = Some(clone);
+        self.place_monster(clone, x, y);
+        let light = self.monster_type_of(clone).emits_light();
+        if light != 0 {
+            self.new_light_source(
+                x,
+                y,
+                light as i16,
+                crate::light::LS_MONSTER,
+                crate::light::LightId::Monster(clone),
+            );
+        }
+        // If the original is named, so is the clone.
+        if let Some(name) = self.monster_given_name(monster).map(str::to_owned) {
+            self.name_monster(clone, &name);
+        } else if original.is_shopkeeper {
+            let name = self.shopkeeper_name(monster);
+            self.name_monster(clone, &name);
+        }
+        // Not all clones caused by player are tame or peaceful.
+        if !self.action_context.monster_moving && original.peaceful {
+            let luck = i32::from(self.hero.luck);
+            let keeps = self.rng.below((2 + luck).max(2)) != 0;
+            let c = self.monsters.get_mut(clone);
+            if original.tameness != 0 {
+                c.tameness = if keeps { original.tameness } else { 0 };
+            } else {
+                c.peaceful = keeps;
+            }
+        }
+        let c = self.monsters.get(clone);
+        let (is_minion, tameness, peaceful) = (c.is_minion, c.tameness, c.peaceful);
+        if is_minion {
+            // If guardian angel could be cloned (maybe after polymorph?),
+            // replicate emin after it's been allocated.
+            let mut minion = original.extensions.as_ref().and_then(|x| x.minion);
+            if let Some(info) = minion.as_mut() {
+                info.renegade = (info.alignment != self.hero.alignment.kind) ^ !peaceful;
+            }
+            self.monsters
+                .get_mut(clone)
+                .extensions
+                .get_or_insert_with(|| Box::new(MonsterExtensions::default()))
+                .minion = minion;
+        } else if tameness != 0 {
+            // `mtame` is how tame it is; the clone needs a pet's extension.
+            self.monsters.get_mut(clone).tameness = 0; // Allow tamedog() to work.
+            if self.tame_monster(clone, None, false) {
+                let pet = original.extensions.as_ref().and_then(|x| x.pet);
+                self.monsters
+                    .get_mut(clone)
+                    .extensions
+                    .as_mut()
+                    .expect("a pet has its extension")
+                    .pet = pet;
+            }
+        }
+        self.set_malign(clone);
+        self.update_location(x, y); // Display the new monster.
+        Some(clone)
+    }
+}

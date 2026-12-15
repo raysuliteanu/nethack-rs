@@ -799,6 +799,12 @@ impl DungeonTopology {
         self.dungeon(level).definition.flags.hellish
     }
 
+    /// Whether `level` is the last of its dungeon.
+    /// C: dungeon.c:Is_botlevel()
+    pub fn is_bottom_level(&self, level: LevelAddress) -> bool {
+        level.level == self.dungeon(level).level_count
+    }
+
     /// C macro: dungeon.h:In_endgame()
     pub fn in_endgame(&self, level: LevelAddress) -> bool {
         self.named_levels

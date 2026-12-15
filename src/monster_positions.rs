@@ -1,0 +1,598 @@
+//! Where a monster can step (`mon.c`'s `mfndpos()`), and what it may do to
+//! get there.
+//!
+//! C: mon.c
+
+use crate::game::{Game, MonsterId, ObjectId};
+use crate::level::{COLNO, Coord, ROWNO, RoomKind, Terrain};
+use crate::monster_traits::Creature;
+use crate::tables::ids::*;
+
+/// What a monster may do to reach a position, and what it would have to do:
+/// bits for [`Game::find_monster_positions`].
+/// C: ALLOW_MDISP
+pub const ALLOW_MDISP: i64 = 0x0000_1000;
+pub const ALLOW_TRAPS: i64 = 0x0002_0000;
+pub const ALLOW_U: i64 = 0x0004_0000;
+pub const ALLOW_M: i64 = 0x0008_0000;
+pub const ALLOW_TM: i64 = 0x0010_0000;
+pub const ALLOW_ALL: i64 = ALLOW_U | ALLOW_M | ALLOW_TM | ALLOW_TRAPS;
+pub const NOTONL: i64 = 0x0020_0000;
+pub const OPENDOOR: i64 = 0x0040_0000;
+pub const UNLOCKDOOR: i64 = 0x0080_0000;
+pub const BUSTDOOR: i64 = 0x0100_0000;
+pub const ALLOW_ROCK: i64 = 0x0200_0000;
+pub const ALLOW_WALL: i64 = 0x0400_0000;
+pub const ALLOW_DIG: i64 = 0x0800_0000;
+pub const ALLOW_BARS: i64 = 0x1000_0000;
+pub const ALLOW_SANCT: i64 = 0x2000_0000;
+pub const ALLOW_SSM: i64 = 0x4000_0000;
+pub const NOGARLIC: i64 = 0x8000_0000;
+
+/// C door states (`D_*`).
+pub const D_NODOOR: u8 = 0x00;
+pub const D_BROKEN: u8 = 0x01;
+pub const D_ISOPEN: u8 = 0x02;
+pub const D_CLOSED: u8 = 0x04;
+pub const D_LOCKED: u8 = 0x08;
+pub const D_TRAPPED: u8 = 0x10;
+
+/// A position a monster can step to, and what that takes (`ALLOW_*`).
+/// C: struct mfndposdata, one entry of `poss` and `info`
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct MonsterPosition {
+    pub x: i16,
+    pub y: i16,
+    pub info: i64,
+}
+
+/// How poison gas affects a creature.
+/// C: M_POISONGAS_BAD
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PoisonGasEffect {
+    Bad,
+    Minor,
+    None,
+}
+
+impl Game {
+    /// Whether the hero's level is one that the Wizard's Tower is on.
+    /// C: dungeon.c:On_W_tower_level()
+    pub fn is_wizards_tower_level(&self) -> bool {
+        ["wizard1", "wizard2", "wizard3"]
+            .iter()
+            .any(|name| self.topology.is_named(self.hero.level, name))
+    }
+
+    /// Whether (`x`, `y`) is inside the Wizard's Tower.
+    /// C: dungeon.c:In_W_tower()
+    pub fn in_wizards_tower(&self, x: i16, y: i16) -> bool {
+        let d = &self.down_destination;
+        self.is_wizards_tower_level()
+            && d.excluded_low_x != 0
+            && (d.excluded_low_x..=d.excluded_high_x).contains(&x)
+            && (d.excluded_low_y..=d.excluded_high_y).contains(&y)
+    }
+
+    /// C `NODIAG()`: a grid bug cannot move diagonally.
+    pub fn cannot_move_diagonally(species: i16) -> bool {
+        species == PM_GRID_BUG
+    }
+
+    /// How poison gas affects creature `creature`.
+    /// C: mon.c:m_poisongas_ok()
+    pub fn poison_gas_effect(&self, creature: Creature) -> PoisonGasEffect {
+        let t = self.creature_type(creature);
+        let vampire = creature
+            .monster()
+            .is_some_and(|m| self.monsters.get(m).is_vampire_shapeshifter());
+        if t.nonliving() || vampire || t.breathless() || t.immune_poison_gas() {
+            return PoisonGasEffect::None;
+        }
+        let (x, y) = self.creature_position(creature);
+        let water_level = self.topology.is_named(self.hero.level, "water");
+        if (t.symbol == S_EEL || water_level) && self.is_pool(x, y) {
+            return PoisonGasEffect::None;
+        }
+        if t.attack_for_damage_type(AT_BREA, AD_DRST).is_some()
+            || t.attack_for_damage_type(AT_BREA, AD_RBRE).is_some()
+        {
+            return PoisonGasEffect::None;
+        }
+        if creature.is_hero()
+            && (self.hero.invulnerable || self.hero_breathless() || self.underwater())
+        {
+            return PoisonGasEffect::None;
+        }
+        let resists = match creature {
+            Creature::Hero => self.has_property(POISON_RES),
+            Creature::Monster(_) => self.resists_poison(creature),
+        };
+        if resists {
+            PoisonGasEffect::Minor
+        } else {
+            PoisonGasEffect::Bad
+        }
+    }
+
+    /// What monster `monster` is able and willing to do to reach a position
+    /// (`ALLOW_*` and the like).
+    /// C: mon.c:mon_allowflags()
+    pub fn monster_allow_flags(&mut self, monster: MonsterId) -> i64 {
+        let m = self.monsters.get(monster).clone();
+        let t = self.monster_types[m.species as usize];
+        let can_open = !(t.has_no_hands() || t.is_very_small());
+        let can_unlock =
+            (can_open && self.monster_has_key(monster, true)) || m.is_wizard || t.is_rider();
+        let rogue_level = self.topology.is_named(self.hero.level, "rogue");
+        let mut can_tunnel = t.tunnels() && !rogue_level;
+        if can_tunnel
+            && t.needs_pick()
+            && (!m.peaceful || self.conflict())
+            && crate::util::distance_squared(m.x, m.y, m.believed_hero_x, m.believed_hero_y) <= 8
+        {
+            // It needs its hands for a weapon.
+            can_tunnel = false;
+        }
+        let mut flags = if m.tameness != 0 {
+            ALLOW_M | ALLOW_TRAPS | ALLOW_SANCT | ALLOW_SSM
+        } else if m.peaceful {
+            ALLOW_SANCT | ALLOW_SSM
+        } else {
+            ALLOW_U
+        };
+        if self.conflict() && !self.resists_conflict(monster) {
+            flags |= ALLOW_U;
+        }
+        if m.is_shopkeeper {
+            flags |= ALLOW_SSM;
+        }
+        if m.is_priest {
+            flags |= ALLOW_SSM | ALLOW_SANCT;
+        }
+        if t.passes_walls() {
+            flags |= ALLOW_ROCK | ALLOW_WALL;
+        }
+        if t.throws_rocks() || self.can_break_boulder(monster) {
+            flags |= ALLOW_ROCK;
+        }
+        if can_tunnel {
+            flags |= ALLOW_DIG;
+        }
+        if t.is_giant() {
+            flags |= BUSTDOOR;
+        }
+        if can_open {
+            flags |= OPENDOOR;
+        }
+        if can_unlock {
+            flags |= UNLOCKDOOR;
+        }
+        let hero_type = self.creature_type(Creature::Hero);
+        if t.passes_bars()
+            && (self.hero.stuck_to != Some(monster)
+                || hero_type.unsolid()
+                || hero_type.is_very_small())
+        {
+            flags |= ALLOW_BARS;
+        }
+        if t.is_minion() || t.is_rider() {
+            flags |= ALLOW_SANCT;
+        }
+        // Unicorns may not be able to avoid this.
+        if t.is_unicorn() && !self.no_teleport_level(monster) {
+            flags |= NOTONL;
+        }
+        if t.is_human() || m.species == PM_MINOTAUR {
+            flags |= ALLOW_SSM;
+        }
+        if (t.is_undead() && t.symbol != S_GHOST) || m.is_vampire_shapeshifter() {
+            flags |= NOGARLIC;
+        }
+        flags
+    }
+
+    /// Whether the gas of a poison cloud shows at (`x`, `y`).
+    fn poison_cloud_at(&self, x: i16, y: i16) -> bool {
+        self.visible_region_at(x, y).is_some_and(|reg| {
+            self.level.regions[reg].glyph == self.map_symbol_glyph(S_poisoncloud)
+        })
+    }
+
+    /// The positions next to monster `monster` that it can move to, given
+    /// what `flags` allow, in C's order (by column, then row).
+    /// C: mon.c:mfndpos()
+    pub fn find_monster_positions(
+        &mut self,
+        monster: MonsterId,
+        flags: i64,
+    ) -> Vec<MonsterPosition> {
+        let mut flags = flags;
+        let m = self.monsters.get(monster).clone();
+        let t = self.monster_types[m.species as usize];
+        let (x, y) = (m.x, m.y);
+        let terrain_here = self.terrain_at(x, y);
+        let flags_here = self.level.cell(Coord { x, y }).map_or(0, |c| c.door_flags);
+        let rogue_level = self.topology.is_named(self.hero.level, "rogue");
+        let no_diagonal = Self::cannot_move_diagonally(m.species);
+        let mut want_pool = t.symbol == S_EEL;
+        let in_air = self.monster_in_air(&m);
+        let water_level = self.topology.is_named(self.hero.level, "water");
+        let pool_ok = (!water_level && in_air) || (t.is_swimmer() && !want_pool);
+        // The floating eye is the only floater that avoids lava.
+        let lava_ok = (in_air || t.likes_lava()) && m.species != PM_FLOATING_EYE;
+        let mut through_door = flags & (ALLOW_WALL | BUSTDOOR) != 0;
+        let gas_ok = self.poison_gas_effect(Creature::Monster(monster)) == PoisonGasEffect::None;
+        let in_gas = self.poison_cloud_at(x, y);
+        let (mut rock_ok, mut tree_ok) = (false, false);
+        if flags & ALLOW_DIG != 0 {
+            let kind = |o: ObjectId| self.objects.get(o).kind;
+            if !t.needs_pick() {
+                (rock_ok, tree_ok) = (true, true);
+            } else if let Some(w) = m
+                .weapon
+                .filter(|&w| self.objects.get(w).cursed && m.weapon_check == 0)
+            {
+                // It cannot change to another tool.
+                rock_ok = matches!(kind(w), PICK_AXE | DWARVISH_MATTOCK);
+                tree_ok = matches!(kind(w), AXE | BATTLE_AXE);
+            } else {
+                let shield = self.which_armor(monster, W_ARMS).is_some();
+                let has = |object_type| self.monster_carries(monster, object_type).is_some();
+                rock_ok = has(PICK_AXE) || (has(DWARVISH_MATTOCK) && !shield);
+                tree_ok = has(AXE) || (has(BATTLE_AXE) && !shield);
+            }
+            if rock_ok || tree_ok {
+                through_door = true;
+            }
+        }
+        let flows_under_doors =
+            (t.amorphous() || self.can_turn_to_fog(monster)) && !self.is_engulfing_hero(monster);
+        let sees_hero = m.can_see && (!self.hero_invisible() || t.perceives());
+        let mut positions = Vec::new();
+        loop {
+            // A eel that finds no water tries again without wanting any.
+            if m.confused {
+                flags |= ALLOW_ALL;
+                flags &= !NOTONL;
+            }
+            if !m.can_see {
+                flags |= ALLOW_SSM;
+            }
+            let max_x = (x + 1).min(COLNO as i16 - 1);
+            let max_y = (y + 1).min(ROWNO as i16 - 1);
+            for nx in (x - 1).max(1)..=max_x {
+                for ny in (y - 1).max(0)..=max_y {
+                    if (nx, ny) == (x, y) {
+                        continue;
+                    }
+                    let terrain = self.terrain_at(nx, ny);
+                    let cell_flags = self
+                        .level
+                        .cell(Coord { x: nx, y: ny })
+                        .map_or(0, |c| c.door_flags);
+                    let can_dig = if terrain == Terrain::Tree {
+                        tree_ok
+                    } else {
+                        rock_ok
+                    };
+                    if terrain.is_obstructed()
+                        && !(flags & ALLOW_WALL != 0 && self.may_pass_wall(nx, ny))
+                        && !(can_dig && self.may_dig(nx, ny))
+                    {
+                        continue;
+                    }
+                    // Intelligent peacefuls avoid digging into shops and
+                    // temples from outside.
+                    if terrain.is_obstructed()
+                        && rock_ok
+                        && !t.mindless()
+                        && (m.peaceful || m.tameness != 0)
+                        && self.in_shop_or_temple(nx, ny)
+                        && !self.in_shop_or_temple(x, y)
+                    {
+                        continue;
+                    }
+                    if terrain == Terrain::Water && !t.is_swimmer() {
+                        continue;
+                    }
+                    if terrain == Terrain::IronBars
+                        && (flags & ALLOW_BARS == 0
+                            || (cell_flags & crate::level::W_NONDIGGABLE != 0
+                                && (t.has_damage_type(AD_RUST) || t.has_damage_type(AD_CORR))))
+                    {
+                        continue;
+                    }
+                    if terrain == Terrain::Door
+                        && !flows_under_doors
+                        && ((cell_flags & D_CLOSED != 0 && flags & OPENDOOR == 0)
+                            || (cell_flags & D_LOCKED != 0 && flags & UNLOCKDOOR == 0))
+                        && !through_door
+                    {
+                        continue;
+                    }
+                    // Avoid poison gas unless already in it.
+                    if !gas_ok && !in_gas && self.poison_cloud_at(nx, ny) {
+                        continue;
+                    }
+                    let diagonal = nx != x && ny != y;
+                    if diagonal
+                        && (no_diagonal
+                            || (terrain_here == Terrain::Door && flags_here & !D_BROKEN != 0)
+                            || (terrain == Terrain::Door && cell_flags & !D_BROKEN != 0)
+                            || ((terrain_here == Terrain::Door || terrain == Terrain::Door)
+                                && rogue_level)
+                            // A long worm cannot squeeze between its own or
+                            // another's segments.
+                            || (self.monster_at_position(x, ny).is_some()
+                                && self.monster_at_position(nx, y).is_some()
+                                && self.worm_crosses(x, y, nx, ny)
+                                && self.monster_at_position(nx, ny).is_none()
+                                && !self.hero_at(nx, ny)))
+                    {
+                        continue;
+                    }
+                    if (!lava_ok || flags & ALLOW_WALL == 0) && terrain == Terrain::LavaWall {
+                        continue;
+                    }
+                    if !((pool_ok || self.is_pool(nx, ny) == want_pool)
+                        && (lava_ok || !self.is_lava(nx, ny)))
+                    {
+                        continue;
+                    }
+                    if let Some(info) = self.position_info(monster, &mut flags, nx, ny, sees_hero) {
+                        positions.push(MonsterPosition { x: nx, y: ny, info });
+                    }
+                }
+            }
+            if positions.is_empty() && want_pool && !self.is_pool(x, y) {
+                want_pool = false;
+                continue;
+            }
+            return positions;
+        }
+    }
+
+    fn in_shop_or_temple(&self, x: i16, y: i16) -> bool {
+        self.first_room_at(x, y, RoomKind::Temple) != 0
+            || self.first_room_at(x, y, RoomKind::Shop) != 0
+    }
+
+    /// What it takes monster `monster` to step to (`nx`, `ny`), whose terrain
+    /// it can enter, or `None` if `flags` do not allow it.
+    /// C: mon.c:mfndpos()
+    fn position_info(
+        &mut self,
+        monster: MonsterId,
+        flags: &mut i64,
+        nx: i16,
+        ny: i16,
+        sees_hero: bool,
+    ) -> Option<i64> {
+        let m = self.monsters.get(monster).clone();
+        let (x, y) = (m.x, m.y);
+        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
+        let objects_here = self.level.objects_at[nx as usize * ROWNO + ny as usize].is_some();
+        let mut info = 0;
+        // A displaced image stands where the monster thinks the hero is.
+        let believed_here = (m.believed_hero_x, m.believed_hero_y) == (nx, ny);
+        let (scary_x, scary_y) = if self.hero_displaced() && sees_hero && believed_here {
+            (hero_x, hero_y)
+        } else {
+            (nx, ny)
+        };
+        if self.is_scary_square(scary_x, scary_y, monster) {
+            if *flags & ALLOW_SSM == 0 {
+                return None;
+            }
+            info |= ALLOW_SSM;
+        }
+        if self.hero_at(nx, ny) || believed_here {
+            if self.hero_at(nx, ny) {
+                // If it's right next to the hero, it has noticed.
+                let m = self.monsters.get_mut(monster);
+                (m.believed_hero_x, m.believed_hero_y) = (hero_x, hero_y);
+            }
+            if *flags & ALLOW_U == 0 {
+                return None;
+            }
+            info |= ALLOW_U;
+        } else {
+            if let Some(other) = self.monster_at_position(nx, ny) {
+                let with_aggression = *flags | self.monster_aggression(monster, other);
+                if with_aggression & ALLOW_M != 0 {
+                    info |= ALLOW_M;
+                    if self.monsters.get(other).tameness != 0 {
+                        if with_aggression & ALLOW_TM == 0 {
+                            return None;
+                        }
+                        info |= ALLOW_TM;
+                    }
+                } else {
+                    *flags &= !ALLOW_MDISP;
+                    let displaces = *flags | self.monster_displacement(monster, other);
+                    if displaces & ALLOW_MDISP == 0 {
+                        return None;
+                    }
+                    info |= ALLOW_MDISP;
+                }
+            }
+            // Note: ALLOW_SANCT only prevents movement, not attack, into a
+            // temple.
+            if self.level.has_temple
+                && self.first_room_at(nx, ny, RoomKind::Temple) != 0
+                && self.first_room_at(x, y, RoomKind::Temple) == 0
+                && self.in_hero_sanctuary(nx, ny)
+            {
+                if *flags & ALLOW_SANCT == 0 {
+                    return None;
+                }
+                info |= ALLOW_SANCT;
+            }
+        }
+        if objects_here && self.object_kind_at(CLOVE_OF_GARLIC, nx, ny) {
+            if *flags & NOGARLIC != 0 {
+                return None;
+            }
+            info |= NOGARLIC;
+        }
+        if objects_here && self.object_kind_at(BOULDER, nx, ny) {
+            if *flags & ALLOW_ROCK == 0 {
+                return None;
+            }
+            info |= ALLOW_ROCK;
+        }
+        let m = self.monsters.get(monster);
+        if sees_hero && crate::util::shares_line(nx, ny, m.believed_hero_x, m.believed_hero_y) {
+            if *flags & NOTONL != 0 {
+                return None;
+            }
+            info |= NOTONL;
+        }
+        // Check for diagonal tight squeeze.
+        if nx != x
+            && ny != y
+            && self.bad_rock(m.species, x, ny)
+            && self.bad_rock(m.species, nx, y)
+            && self.monster_cant_squeeze_through(monster)
+        {
+            return None;
+        }
+        // The monster avoids a particular type of trap if it's familiar
+        // with the trap type; pets get ALLOW_TRAPS and must be careful.
+        if let Some(trap) = self.t_at(Coord { x: nx, y: ny }) {
+            if self.is_fixed_teleport_trap(trap) && self.hero_passed(nx, ny) {
+                info |= ALLOW_TRAPS;
+            } else if !self.trap_is_harmless(monster, trap) {
+                let kind = i32::from(self.level.traps[trap].kind);
+                if *flags & ALLOW_TRAPS == 0 && m.monster_knows_traps(kind) {
+                    return None;
+                }
+                info |= ALLOW_TRAPS;
+            }
+        }
+        Some(info)
+    }
+
+    /// Whether the hero's trail crosses (`x`, `y`).
+    /// C: track.c:hastrack()
+    pub fn hero_passed(&self, x: i16, y: i16) -> bool {
+        self.hero_track[..self.hero_track_count as usize].contains(&Coord { x, y })
+    }
+
+    /// The spot on the hero's trail, newest first, next to (`x`, `y`), unless
+    /// the trail's newest spot near there is (`x`, `y`) itself.
+    /// C: track.c:gettrack()
+    pub fn hero_trail_near(&self, x: i16, y: i16) -> Option<Coord> {
+        use crate::game_loop::UTSZ;
+        let mut index = self.hero_track_index as usize;
+        for _ in 0..self.hero_track_count {
+            index = if index == 0 { UTSZ - 1 } else { index - 1 };
+            let spot = self.hero_track[index];
+            let distance = crate::util::chebyshev_distance(x, y, spot.x, spot.y);
+            if distance <= 1 {
+                return (distance != 0).then_some(spot);
+            }
+        }
+        None
+    }
+
+    /// Whether one of `attacker` and `defender` fights the other on sight:
+    /// zombies and what they can turn into zombies.
+    /// C: mon.c:mm_2way_aggression()
+    fn zombie_aggression(&self, attacker: MonsterId, defender: MonsterId) -> i64 {
+        let (a, d) = (self.monsters.get(attacker), self.monsters.get(defender));
+        // Don't fight across the Wizard's Tower's walls.
+        if self.is_wizards_tower_level() {
+            let hero = self.in_wizards_tower(self.hero.position.x, self.hero.position.y);
+            if self.in_wizards_tower(a.x, a.y) != hero || self.in_wizards_tower(d.x, d.y) != hero {
+                return 0;
+            }
+        }
+        let (at, dt) = (
+            self.monster_type_of(attacker),
+            self.monster_type_of(defender),
+        );
+        if self.makes_zombies(Creature::Monster(attacker))
+            && crate::object_creation::zombie_form(&dt) != i32::from(NON_PM)
+        {
+            // Don't let monsters created with the level fight each other.
+            if a.made_by_level_generation && d.made_by_level_generation {
+                return 0;
+            }
+            if !self.topology.is_named(self.hero.level, "castle")
+                && !at.unique_corpse_statue()
+                && !dt.unique_corpse_statue()
+            {
+                return ALLOW_M | ALLOW_TM;
+            }
+        }
+        0
+    }
+
+    /// `ALLOW_M` and `ALLOW_TM` if monster `attacker` attacks `defender` of
+    /// its own accord.
+    /// C: mon.c:mm_aggression()
+    fn monster_aggression(&self, attacker: MonsterId, defender: MonsterId) -> i64 {
+        let (a, d) = (self.monsters.get(attacker), self.monsters.get(defender));
+        // Don't allow pets to fight each other.
+        if a.tameness != 0 && d.tameness != 0 {
+            return 0;
+        }
+        // Purple worms eat shriekers.
+        if matches!(a.species, PM_PURPLE_WORM | PM_BABY_PURPLE_WORM) && d.species == PM_SHRIEKER {
+            return ALLOW_M | ALLOW_TM;
+        }
+        self.zombie_aggression(attacker, defender) | self.zombie_aggression(defender, attacker)
+    }
+
+    /// `ALLOW_MDISP` if monster `attacker` can push `defender` aside.
+    /// C: mon.c:mm_displacement()
+    fn monster_displacement(&self, attacker: MonsterId, defender: MonsterId) -> i64 {
+        let (a, d) = (self.monsters.get(attacker), self.monsters.get(defender));
+        let (at, dt) = (
+            self.monster_type_of(attacker),
+            self.monster_type_of(defender),
+        );
+        let displaces = at.is_displacer()
+            && (!dt.is_displacer() || a.level > d.level)
+            // No displacing a grid bug diagonally.
+            && !(a.x != d.x && a.y != d.y && Self::cannot_move_diagonally(d.species))
+            // No displacing trapped monsters or multi-location longworms.
+            && !d.trapped
+            && (d.worm_number == 0 || self.count_worm_segments(defender) == 0)
+            // Riders can move anything; others, same size or smaller only.
+            && (at.is_rider() || at.size >= dt.size);
+        if displaces { ALLOW_MDISP } else { 0 }
+    }
+
+    /// Whether monster `monster` is close enough to (`x`, `y`) to attack it.
+    /// C: mon.c:monnear()
+    pub fn is_near_monster(&self, monster: MonsterId, x: i16, y: i16) -> bool {
+        let m = self.monsters.get(monster);
+        let distance = crate::util::distance_squared(m.x, m.y, x, y);
+        if distance == 2 && Self::cannot_move_diagonally(m.species) {
+            return false;
+        }
+        distance < 3
+    }
+
+    /// Whether what creature `creature` kills may rise as a zombie.
+    /// C: mon.c:zombie_maker()
+    pub fn makes_zombies(&self, creature: Creature) -> bool {
+        if creature
+            .monster()
+            .is_some_and(|m| self.monsters.get(m).cancelled)
+        {
+            return false;
+        }
+        let t = self.creature_type(creature);
+        match t.symbol {
+            // Z-class monsters that aren't actually zombies go here.
+            S_ZOMBIE => !matches!(t.species_index_of(), PM_GHOUL | PM_SKELETON),
+            // All liches will create zombies as well.
+            S_LICH => true,
+            _ => false,
+        }
+    }
+}

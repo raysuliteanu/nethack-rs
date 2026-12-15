@@ -1,0 +1,698 @@
+//! Temples and their priests (`priest.c`): what priests are called, how they
+//! keep to their shrine, the sanctuary they give and the wrath of their god.
+//!
+//! C: priest.c
+
+use crate::game::{Game, MonsterId};
+use crate::level::{ROOM_OFFSET, RoomKind, Terrain};
+use crate::monster::MinionInfo;
+use crate::monster_movement::MonsterMove;
+use crate::monster_names::Article;
+use crate::monster_positions::{ALLOW_M, ALLOW_ROCK, NOTONL};
+use crate::object_names::an;
+use crate::tables::ids::*;
+
+/// C `ALGN_SINNED`: an alignment record of "sinned" or worse gets no
+/// sanctuary.
+const ALIGNMENT_SINNED: i32 = -4;
+/// C `ALGN_DEVOUT`.
+const ALIGNMENT_DEVOUT: i32 = 14;
+
+/// What a special monster's move came to.
+/// C: the result of shk_move(), gd_move() and pri_move()
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SpecialMove {
+    /// C -2.
+    Died,
+    /// C -1: it should move as any monster.
+    Ordinary,
+    /// C 0.
+    Stayed,
+    /// C 1.
+    Moved,
+}
+
+impl Game {
+    /// The alignment of `monster`: lawful (1), neutral (0), chaotic (-1) or
+    /// `A_NONE`.
+    /// C: priest.c:mon_aligntyp()
+    pub fn alignment_type_of(&self, monster: &crate::monster::Monster) -> i8 {
+        let extensions = monster.extensions.as_ref();
+        let alignment = if monster.is_priest {
+            extensions
+                .and_then(|x| x.priest.as_ref())
+                .expect("a priest has its extension")
+                .shrine_alignment
+        } else if monster.is_minion {
+            extensions
+                .and_then(|x| x.minion.as_ref())
+                .expect("a minion has its extension")
+                .alignment
+        } else {
+            self.monster_types[monster.species as usize].alignment
+        };
+        if alignment == crate::artifact::A_NONE {
+            alignment
+        } else {
+            alignment.signum()
+        }
+    }
+
+    /// The name of priest or minion `monster`, with `article` and the god it
+    /// serves. Only with `reveal_high_priest` does it give away whom a high
+    /// priest on the Astral Plane serves. C's caller turns hallucination and
+    /// invisibility off in the globals when the name should not show them.
+    /// C: priest.c:priestname()
+    pub fn priest_name(
+        &mut self,
+        monster: MonsterId,
+        article: Article,
+        reveal_high_priest: bool,
+        hallucinating: bool,
+        show_invisible: bool,
+    ) -> String {
+        let m = self.monsters.get(monster);
+        let aligned_priest = m.species == PM_ALIGNED_CLERIC;
+        let high_priest = m.species == PM_HIGH_CLERIC;
+        let (is_priest, is_minion, female) = (m.is_priest, m.is_minion, m.female);
+        let tame = m.tameness != 0;
+        let invisible = m.invisible && show_invisible;
+        let renegade = is_minion
+            && m.extensions
+                .as_ref()
+                .and_then(|x| x.minion.as_ref())
+                .is_some_and(|x| x.renegade);
+        let (mut what, code) = if hallucinating {
+            self.random_monster_name_and_code()
+        } else {
+            (self.monster_species_name(monster).to_owned(), None)
+        };
+        if !is_priest && !is_minion {
+            return what;
+        }
+        if is_priest || aligned_priest || high_priest {
+            what = match (hallucinating, female) {
+                (true, _) => "poohbah",
+                (false, true) => "priestess",
+                (false, false) => "priest",
+            }
+            .to_owned();
+        }
+        let proper = matches!(code, Some(b'-' | b'+' | b'='));
+        let mut name = String::new();
+        if article != Article::None && (!hallucinating || !proper) {
+            let the = matches!(article, Article::The | Article::Your)
+                || (article == Article::A && high_priest);
+            if the {
+                name.push_str("the ");
+            } else if what == "Angel" {
+                name.push_str("an ");
+            } else {
+                name.push_str(an(&what).strip_suffix(what.as_str()).unwrap_or_default());
+            }
+        }
+        if invisible {
+            if name == "a " {
+                name = "an ".to_owned();
+            }
+            name.push_str("invisible ");
+        }
+        if renegade {
+            if name == "an " && !invisible {
+                name = "a ".to_owned();
+            }
+            name.push_str("renegade ");
+        }
+        if is_priest || aligned_priest {
+            if high_priest {
+                name.push_str(if hallucinating { "grand " } else { "high " });
+            }
+        } else if tame && what.eq_ignore_ascii_case("Angel") {
+            name.push_str("guardian ");
+        }
+        name.push_str(&what);
+        // Keep the Astral Plane's high priests' alignments secret from afar.
+        if hallucinating
+            || !high_priest
+            || reveal_high_priest
+            || !self.topology.is_named(self.hero.level, "astral")
+            || self.monster_next_to_hero(monster)
+            || self.program_state.gameover
+        {
+            let alignment = self.monster_alignment_type(monster);
+            name.push_str(" of ");
+            name.push_str(&self.god_name_perhaps_hallucinated(alignment, hallucinating));
+        }
+        name
+    }
+
+    /// Whether priest or minion `monster` serves the hero's alignment.
+    /// C: priest.c:p_coaligned()
+    pub fn is_coaligned(&self, monster: MonsterId) -> bool {
+        self.hero.alignment.kind == self.monster_alignment_type(monster)
+    }
+
+    /// The first room number in `rooms` that is a temple, or 0.
+    /// C: priest.c:temple_occupied()
+    pub fn temple_occupied(&self, rooms: &crate::hero_movement::RoomString) -> u8 {
+        crate::hero_movement::room_chars(rooms)
+            .iter()
+            .copied()
+            .find(|&c| {
+                self.level
+                    .room_by_c_index(usize::from(c - ROOM_OFFSET))
+                    .is_some_and(|r| r.kind == RoomKind::Temple)
+            })
+            .unwrap_or(0)
+    }
+
+    fn priest_info(&self, priest: MonsterId) -> &crate::monster::PriestInfo {
+        self.monsters
+            .get(priest)
+            .extensions
+            .as_ref()
+            .and_then(|x| x.priest.as_ref())
+            .expect("a priest has its extension")
+    }
+
+    /// Whether priest `priest` is in the temple it tends, shrine or not.
+    /// C: priest.c:histemple_at()
+    fn priest_at_temple(&self, priest: MonsterId) -> bool {
+        let m = self.monsters.get(priest);
+        if !m.is_priest {
+            return false;
+        }
+        let info = self.priest_info(priest);
+        let here = self.first_room_at(m.x, m.y, RoomKind::Temple);
+        info.shrine_room as u8 == here && info.shrine_level == self.hero.level
+    }
+
+    /// The first room of `kind` that covers (`x`, `y`), as a C `roomno`, or
+    /// 0: C's `*in_rooms(x, y, kind)`.
+    pub fn first_room_at(&self, x: i16, y: i16, kind: RoomKind) -> u8 {
+        self.level
+            .in_rooms(x, y, Some(kind))
+            .first()
+            .copied()
+            .unwrap_or(0)
+    }
+
+    /// Whether priest `priest`'s altar is still a shrine of its god.
+    /// C: priest.c:has_shrine()
+    pub fn priest_has_shrine(&self, priest: MonsterId) -> bool {
+        const AM_SHRINE: u8 = 0x08;
+        if !self.monsters.get(priest).is_priest {
+            return false;
+        }
+        let info = self.priest_info(priest);
+        let Ok(cell) = self.level.cell(info.shrine_position) else {
+            return false;
+        };
+        cell.terrain == Terrain::Altar
+            && cell.door_flags & AM_SHRINE != 0
+            && info.shrine_alignment == altar_alignment(cell.door_flags & !AM_SHRINE)
+    }
+
+    /// The priest of the temple with room number `room_no`.
+    /// C: priest.c:findpriest()
+    pub fn find_priest(&self, room_no: u8) -> Option<MonsterId> {
+        self.monsters
+            .monster_chain(self.level.monsters)
+            .into_iter()
+            .find(|&id| {
+                let m = self.monsters.get(id);
+                !m.is_dead()
+                    && m.is_priest
+                    && self.priest_info(id).shrine_room as u8 == room_no
+                    && self.priest_at_temple(id)
+            })
+    }
+
+    /// Whether (`x`, `y`) is in a temple whose peaceful priest shelters the
+    /// hero there.
+    /// C: priest.c:in_your_sanctuary()
+    pub fn in_hero_sanctuary(&self, x: i16, y: i16) -> bool {
+        if self.hero.alignment.record <= ALIGNMENT_SINNED {
+            return false;
+        }
+        let room_no = self.temple_occupied(&self.hero.rooms);
+        if room_no == 0 || room_no != self.first_room_at(x, y, RoomKind::Temple) {
+            return false;
+        }
+        self.find_priest(room_no).is_some_and(|priest| {
+            self.priest_has_shrine(priest)
+                && self.is_coaligned(priest)
+                && self.monsters.get(priest).peaceful
+        })
+    }
+
+    /// Whether the hero's sanctuary keeps monster `monster` away.
+    /// C: priest.c:in_your_sanctuary(), given a monster
+    pub fn monster_in_hero_sanctuary(&self, monster: MonsterId) -> bool {
+        let t = self.monster_type_of(monster);
+        if t.is_minion() || t.is_rider() {
+            return false;
+        }
+        let m = self.monsters.get(monster);
+        self.in_hero_sanctuary(m.x, m.y)
+    }
+
+    /// Moves a shopkeeper, guard or priest from (`old_x`, `old_y`) towards
+    /// (`goal_x`, `goal_y`) if `approach`, staying out of the hero's line if
+    /// `avoid`.
+    /// C: priest.c:move_special()
+    #[allow(clippy::too_many_arguments)] // C's own parameters
+    pub fn move_special_monster(
+        &mut self,
+        monster: MonsterId,
+        in_his_shop: bool,
+        approach: bool,
+        hero_on_door: bool,
+        avoid: bool,
+        goal_x: i16,
+        goal_y: i16,
+    ) -> SpecialMove {
+        let m = self.monsters.get(monster);
+        let (old_x, old_y) = (m.x, m.y);
+        let (is_shopkeeper, is_priest) = (m.is_shopkeeper, m.is_priest);
+        let (mut approach, mut avoid) = (approach, avoid);
+        if (old_x, old_y) == (goal_x, goal_y) {
+            return SpecialMove::Stayed;
+        }
+        if m.confused {
+            avoid = false;
+            approach = false;
+        }
+        let flags = self.monster_allow_flags(monster);
+        let positions = self.find_monster_positions(monster, flags);
+        // Can a shopkeeper in the doorway stand anywhere out of line?
+        if is_shopkeeper && avoid && hero_on_door && positions.iter().all(|p| p.info & NOTONL != 0)
+        {
+            avoid = false;
+        }
+        let following = is_shopkeeper && self.shopkeeper_info(monster).following;
+        let distance = |x: i16, y: i16| crate::util::distance_squared(x, y, goal_x, goal_y);
+        let (mut x, mut y, mut info) = (old_x, old_y, 0);
+        loop {
+            let mut choices = 0;
+            for p in &positions {
+                let room = self.terrain_at(p.x, p.y).is_room();
+                if !room && !(is_shopkeeper && (!in_his_shop || following)) {
+                    continue;
+                }
+                if avoid && p.info & NOTONL != 0 && p.info & ALLOW_M == 0 {
+                    continue;
+                }
+                let wander = !approach && {
+                    choices += 1;
+                    self.rng.below(choices) == 0
+                };
+                if wander
+                    || (approach && distance(p.x, p.y) < distance(x, y))
+                    || p.info & ALLOW_M != 0
+                {
+                    (x, y, info) = (p.x, p.y, p.info);
+                }
+            }
+            let hero = self.hero.position;
+            let in_line = crate::util::shares_line(old_x, old_y, hero.x, hero.y);
+            if is_priest && avoid && (x, y) == (old_x, old_y) && in_line {
+                // Might as well move closer, as long as it stays lined up.
+                avoid = false;
+                continue;
+            }
+            break;
+        }
+        if (x, y) == (old_x, old_y) {
+            return SpecialMove::Stayed;
+        }
+        if info & ALLOW_ROCK != 0 {
+            self.monster_breaks_boulder(monster, x, y);
+            return SpecialMove::Moved;
+        } else if info & ALLOW_M != 0 {
+            // C: mtmp is deciding it would like to attack this turn.
+            match self.move_monster_aggressively(monster, x, y) {
+                MonsterMove::Died => return SpecialMove::Died,
+                MonsterMove::Done => return SpecialMove::Moved,
+                _ => {}
+            }
+        }
+        if self.monster_at_position(x, y).is_some() || self.hero_at(x, y) {
+            return SpecialMove::Stayed;
+        }
+        self.take_monster_off_map(old_x, old_y);
+        self.place_monster(monster, x, y);
+        self.update_location(x, y);
+        if is_shopkeeper && !in_his_shop && self.in_his_shop(monster) {
+            self.check_special_room(false);
+        }
+        SpecialMove::Moved
+    }
+
+    /// Moves priest `priest`: around its altar, or at the hero if angry.
+    /// C: priest.c:pri_move()
+    pub fn move_priest(&mut self, priest: MonsterId) -> SpecialMove {
+        if !self.priest_at_temple(priest) {
+            return SpecialMove::Ordinary;
+        }
+        let info = *self.priest_info(priest);
+        let mut avoid = true;
+        let mut goal_x = info.shrine_position.x + self.rng.range(3, -1) as i16;
+        let mut goal_y = info.shrine_position.y + self.rng.range(3, -1) as i16;
+        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
+        if !self.monsters.get(priest).peaceful
+            || (self.conflict() && !self.resists_conflict(priest))
+        {
+            if self.is_near_monster(priest, hero_x, hero_y) {
+                if self.hero_displaced() {
+                    let name = self.monster_name(priest);
+                    self.your(&format!("displaced image doesn't fool {name}!"));
+                }
+                self.monster_attacks_hero(priest);
+                return SpecialMove::Stayed;
+            } else if crate::hero_movement::room_chars(&self.hero.rooms)
+                .contains(&(info.shrine_room as u8))
+            {
+                // Chase the hero around the temple.
+                if self.monsters.get(priest).can_see && self.monster_sees_hero(priest) {
+                    (goal_x, goal_y) = (hero_x, hero_y);
+                }
+                avoid = false;
+            }
+        } else if self.hero_invisible() {
+            avoid = false;
+        }
+        self.move_special_monster(priest, false, true, false, avoid, goal_x, goal_y)
+    }
+
+    /// The hero enters a temple, which its priest, or the lack of one, lets
+    /// the hero feel.
+    /// C: priest.c:intemple()
+    pub fn enter_temple(&mut self, room_no: u8) {
+        if self.temple_occupied(&self.hero.previous_rooms) != 0 {
+            return;
+        }
+        let Some(priest) = self.find_priest(room_no) else {
+            return self.enter_untended_temple();
+        };
+        const ACH_TMPL: i8 = 18;
+        self.record_achievement(ACH_TMPL);
+        let shrined = self.priest_has_shrine(priest);
+        let uz = self.hero.level;
+        let at_sanctum = self.topology.is_named(uz, "sanctum");
+        let sanctum = self.monsters.get(priest).species == PM_HIGH_CLERIC
+            && (at_sanctum || self.topology.in_endgame(uz));
+        let can_speak = !self.monsters.get(priest).is_helpless();
+        if can_speak && !self.deaf() && self.moves >= self.priest_info(priest).intone_time {
+            let was_priest = self.monsters.get(priest).is_priest;
+            // Don't reveal the altar's owner upon entry.
+            if sanctum && !self.hallucination() {
+                self.monsters.get_mut(priest).is_priest = false;
+            }
+            let who = if self.can_see_monster(priest) {
+                self.monster_name_upper(priest)
+            } else {
+                "A nearby voice".to_owned()
+            };
+            self.print_message(&format!("{who} intones:"));
+            self.monsters.get_mut(priest).is_priest = was_priest;
+            let until = self.moves + i64::from(self.rng.dice(10, 500));
+            let info = self.priest_info_mut(priest);
+            info.intone_time = until;
+            // Make sure that the entry message is given too.
+            info.enter_time = 0;
+        }
+        let (mut first, mut second) = (None, None);
+        if sanctum && at_sanctum {
+            if self.monsters.get(priest).peaceful {
+                // The first time inside.
+                first = Some("Infidel, you have entered Moloch's Sanctum!".to_owned());
+                second = Some("Be gone!");
+                self.monsters.get_mut(priest).peaceful = false;
+                self.set_malign(priest);
+            } else {
+                first = Some("You desecrate this place by your presence!".to_owned());
+            }
+        } else if self.moves >= self.priest_info(priest).enter_time {
+            let place = if shrined { "sacred" } else { "desecrated" };
+            first = Some(format!("Pilgrim, you enter a {place} place!"));
+        }
+        if let Some(first) = first.filter(|_| can_speak && !self.deaf()) {
+            self.verbalize(&first);
+            if let Some(second) = second {
+                self.verbalize(second);
+            }
+            let until = self.moves + i64::from(self.rng.dice(10, 100));
+            self.priest_info_mut(priest).enter_time = until;
+        }
+        if !sanctum {
+            let coaligned = self.is_coaligned(priest);
+            let record = self.hero.alignment.record;
+            let hostile = !shrined || !coaligned || record <= ALIGNMENT_SINNED;
+            let message = if hostile {
+                let strange = if !shrined || !coaligned {
+                    ""
+                } else {
+                    " strange"
+                };
+                format!("have a{strange} forbidding feeling...")
+            } else {
+                let an = if record >= ALIGNMENT_DEVOUT {
+                    "a"
+                } else {
+                    "an unusual"
+                };
+                format!("experience {an} sense of peace.")
+            };
+            let info = self.priest_info(priest);
+            let (this_time, other_time) = if hostile {
+                (info.hostile_time, info.peaceful_time)
+            } else {
+                (info.peaceful_time, info.hostile_time)
+            };
+            // Give the message if it has not been given lately, or if the
+            // hero's standing has changed.
+            if self.moves >= this_time || other_time >= this_time {
+                self.you(&message);
+                let this_time = self.moves + i64::from(self.rng.dice(10, 20));
+                // Avoid being tricked by the hero's leaving and returning.
+                let other_time = other_time.min(this_time - 1);
+                let info = self.priest_info_mut(priest);
+                (info.hostile_time, info.peaceful_time) = if hostile {
+                    (this_time, other_time)
+                } else {
+                    (other_time, this_time)
+                };
+            }
+        }
+        // C: mapseen_temple(), for the dungeon overview (Phase 9.4).
+    }
+
+    fn priest_info_mut(&mut self, priest: MonsterId) -> &mut crate::monster::PriestInfo {
+        self.monsters
+            .get_mut(priest)
+            .extensions
+            .as_mut()
+            .and_then(|x| x.priest.as_mut())
+            .expect("a priest has its extension")
+    }
+
+    /// Entering a temple without a priest, where a ghost may appear.
+    /// C: priest.c:intemple()
+    fn enter_untended_temple(&mut self) {
+        match self.rng.below(4) {
+            0 => self.you("have an eerie feeling..."),
+            1 => self.you_feel("like you are being watched."),
+            2 => {
+                const SPINE: usize = 12;
+                let spine = self.body_part(SPINE);
+                self.print_message(&format!("A shiver runs down your {spine}."));
+            }
+            _ => {}
+        }
+        if self.rng.below(5) != 0 {
+            return;
+        }
+        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
+        let Some(ghost) = self.make_monster(Some(PM_GHOST), hero_x, hero_y, MM_NOMSG) else {
+            return;
+        };
+        let born = self.monster_vitals[PM_GHOST as usize].born;
+        if self.can_spot_monster(ghost) {
+            let enormous = if born < 5 { "n enormous" } else { "" };
+            let mark = if born < 10 { '!' } else { '.' };
+            self.print_message(&format!("A{enormous} ghost appears next to you{mark}"));
+        } else {
+            self.you("sense a presence close by!");
+        }
+        self.monsters.get_mut(ghost).peaceful = false;
+        self.set_malign(ghost);
+        if self.flags.verbose {
+            self.you("are frightened to death, and unable to move.");
+        }
+        self.set_multi_turn(-3);
+        self.loop_state.multi_reason = Some("being terrified of a ghost".to_owned());
+        self.loop_state.can_move_message = Some("You regain your composure.".to_owned());
+    }
+
+    /// The god of an attacked priest strikes at the hero with lightning.
+    /// C: priest.c:ghod_hitsu()
+    pub fn god_strikes_for_priest(&mut self, priest: MonsterId) {
+        let room_no = self.temple_occupied(&self.hero.rooms);
+        if room_no == 0 || !self.priest_has_shrine(priest) {
+            return;
+        }
+        let altar = self.priest_info(priest).shrine_position;
+        let (mut x, mut y) = (altar.x, altar.y);
+        let (low_x, high_x, low_y, high_y) = {
+            let room = self
+                .level
+                .room_by_c_index(usize::from(room_no - ROOM_OFFSET))
+                .expect("temple_occupied() found it");
+            (room.low_x, room.high_x, room.low_y, room.high_y)
+        };
+        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
+        if self.hero_at(x, y) || self.line_to(hero_x, hero_y, x, y, 1).is_none() {
+            if self.terrain_at(hero_x, hero_y) == Terrain::Door {
+                if hero_x == low_x - 1 {
+                    (x, y) = (high_x, hero_y);
+                } else if hero_x == high_x + 1 {
+                    (x, y) = (low_x, hero_y);
+                } else if hero_y == low_y - 1 {
+                    (x, y) = (hero_x, high_y);
+                } else if hero_y == high_y + 1 {
+                    (x, y) = (hero_x, low_y);
+                }
+            } else {
+                (x, y) = match self.rng.below(4) {
+                    0 => (hero_x, low_y),
+                    1 => (hero_x, high_y),
+                    2 => (low_x, hero_y),
+                    _ => (high_x, hero_y),
+                };
+            }
+        }
+        // C's second linedup() also runs only if the first failed; a first
+        // success leaves the same line.
+        let Some(line) = self.line_to(hero_x, hero_y, x, y, 1) else {
+            return;
+        };
+        let alignment = altar_alignment(
+            self.level
+                .cell(altar)
+                .expect("the altar is on the map")
+                .door_flags
+                & 0x07,
+        );
+        match self.rng.below(3) {
+            0 => {
+                let god = self.alignment_god_name(alignment);
+                self.print_message(&format!("{god} roars in anger:  \"Thou shalt suffer!\""));
+            }
+            1 => {
+                let god = self.alignment_god_name(alignment);
+                let gods = crate::util::s_suffix(god.as_bytes());
+                let gods = String::from_utf8_lossy(&gods);
+                self.print_message(&format!(
+                    "{gods} voice booms:  \"How darest thou harm my servant!\""
+                ));
+            }
+            _ => {
+                let god = self.alignment_god_name(alignment);
+                self.print_message(&format!("{god} roars:  \"Thou dost profane my shrine!\""));
+            }
+        }
+        // A bolt of lightning cast by unspecified monster.
+        let wand = self.loop_state.current_wand.take();
+        let (dx, dy) = (line.0.signum(), line.1.signum());
+        self.monster_lightning(6, x, y, dx, dy);
+        self.loop_state.current_wand = wand;
+        self.exercise(A_WIS, false);
+    }
+
+    /// The hero has desecrated the altar of the temple the hero is in.
+    /// C: priest.c:angry_priest()
+    pub fn anger_priest(&mut self) {
+        let room_no = self.temple_occupied(&self.hero.rooms);
+        let Some(priest) = self.find_priest(room_no) else {
+            return;
+        };
+        self.wake_up(priest, false);
+        self.make_monster_angry(priest, false);
+        // If the altar is gone or converted, the priest is one no more.
+        let info = *self.priest_info(priest);
+        let still_his = self.level.cell(info.shrine_position).is_ok_and(|cell| {
+            cell.terrain == Terrain::Altar
+                && altar_alignment(cell.door_flags & 0x07) == info.shrine_alignment
+        });
+        if !still_his {
+            let m = self.monsters.get_mut(priest);
+            m.is_priest = false;
+            m.is_minion = true;
+            let id = m.id;
+            let x = m.extensions.as_mut().expect("a priest has extensions");
+            x.priest = None;
+            let minion = x.minion.get_or_insert(MinionInfo {
+                owner_id: id,
+                ..MinionInfo::default()
+            });
+            minion.alignment = info.shrine_alignment;
+            minion.renegade = false;
+        }
+    }
+
+    /// A hostile minion of the hero's own alignment turns on the hero, after
+    /// the hero's alignment changes.
+    /// C: priest.c:reset_hostility()
+    pub fn reset_minion_hostility(&mut self, monster: MonsterId) {
+        let m = self.monsters.get(monster);
+        if !m.is_minion || !matches!(m.species, PM_ALIGNED_CLERIC | PM_ANGEL) {
+            return;
+        }
+        let alignment = m
+            .extensions
+            .as_ref()
+            .and_then(|x| x.minion.as_ref())
+            .expect("a minion has its extension")
+            .alignment;
+        let (x, y) = (m.x, m.y);
+        if alignment != self.hero.alignment.kind {
+            let m = self.monsters.get_mut(monster);
+            m.peaceful = false;
+            m.tameness = 0;
+            self.set_malign(monster);
+        }
+        self.update_location(x, y);
+    }
+}
+
+/// The alignment an altar's mask gives.
+/// C macro: align.h:Amask2align()
+pub fn altar_alignment(mask: u8) -> i8 {
+    match mask & 7 {
+        0 => crate::artifact::A_NONE,
+        4 => 1,
+        mask => mask as i8 - 2,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn altar_masks_give_c_alignments() {
+        assert_eq!(altar_alignment(0), crate::artifact::A_NONE);
+        assert_eq!(altar_alignment(1), -1);
+        assert_eq!(altar_alignment(2), 0);
+        assert_eq!(altar_alignment(4), 1);
+    }
+
+    #[test]
+    fn no_temple_without_rooms() {
+        let game = Game::new(1, 1);
+        let rooms = game.hero.rooms;
+        assert_eq!(game.temple_occupied(&rooms), 0);
+        assert!(!game.in_hero_sanctuary(5, 5));
+    }
+}

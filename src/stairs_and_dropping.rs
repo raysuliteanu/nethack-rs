@@ -1268,6 +1268,13 @@ impl Game {
         if n_dropped != 0 { ECMD_TIME } else { ECMD_OK }
     }
 
+    /// Marks `object` as already dealt with.
+    /// C: worn.c:bypass_obj()
+    pub fn bypass_object(&mut self, object: ObjectId) {
+        self.objects.get_mut(object).bypass = true;
+        self.action_context.bypasses = true;
+    }
+
     /// Marks the objects from `head` as already dealt with, or not.
     /// C: worn.c:bypass_objlist()
     pub fn bypass_object_list(&mut self, head: Option<ObjectId>, on: bool) {

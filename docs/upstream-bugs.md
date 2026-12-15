@@ -485,6 +485,50 @@ fix-up working.
 - **Fix:** `!Glib ^ !xtime`.
 - **Port:** bug-compatible: `Game::make_glib()`.
 
+### UB-028: any gold keeps a monster from flowing under a door
+
+- **Where:** `src/monmove.c`, `stuff_prevents_passage()`.
+- **Bug:** `if (typ == COIN_CLASS && obj->quan > 100L)` compares the
+  object's type (`otyp`) with a class. Type 12 is `GENERIC_COIN`, which no
+  real object has, so the test never succeeds. Gold pieces then fall
+  through to the list of small things, which does not name them, and count
+  as too big.
+- **Reproduction:** a vampire carrying one gold piece next to a closed door.
+- **Symptom:** it cannot turn to fog and pass under the door, although the
+  test was meant to allow up to 100 gold pieces.
+- **Fix:** test `obj->oclass == COIN_CLASS`, and let smaller amounts
+  through.
+- **Port:** bug-compatible: `Game::belongings_prevent_passage()`.
+
+### UB-029: a pyrolisk egg eaten by a monster never explodes
+
+- **Where:** `src/mon.c`, `m_consume_obj()`.
+- **Bug:** `if (otmp->otyp == EGG && corpsenm == PM_PYROLISK)` uses the
+  local `corpsenm`, which is `NON_PM` for anything but a corpse, so the
+  test never succeeds. It also reads `otmp` after `delobj(otmp)`.
+- **Reproduction:** let a pet that eats eggs and likes fire eat a pyrolisk
+  egg.
+- **Symptom:** the egg is eaten without the explosion it gives the hero.
+- **Fix:** save the egg's type and species before `delobj()`.
+- **Port:** bug-compatible: `Game::monster_consumes()`.
+
+### UB-030: a leashed pet is not pulled to the squares beside the hero
+
+- **Where:** `src/dogmove.c`, `dog_move()`, the leash code at its end.
+- **Bug:** when the square beside the hero on the pet's side is not free,
+  the code tries the neighbouring directions with `dirtocoord(&cc, j)`,
+  which sets `cc` to the direction's offset (-1 to 1), and tests it as a
+  position without adding the hero's. The loops
+  `for (j = DIR_LEFT(i); j < DIR_RIGHT(i); j++)` also compare directions
+  after they have wrapped, so for some directions they do nothing.
+- **Reproduction:** leash a pet, leave it behind in a trap or eating, and
+  step away so that the square next to the hero towards it is taken.
+- **Symptom:** the pet stays out of the leash's reach instead of being
+  pulled to another square next to the hero.
+- **Fix:** add `u.ux` and `u.uy` to the offsets, and count the turns from
+  `i` with `DIR_CLAMP()`.
+- **Port:** bug-compatible: `Game::drag_leashed_pet()`.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

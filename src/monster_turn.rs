@@ -1,23 +1,33 @@
-//! The monsters' side of the move loop (`mon.c`): movement allotments and
-//! the monster turn. With no monsters on the level (Phase 7's scenarios),
-//! the monster turn does nothing; `dochug()` and the rest are Phase 8.
+//! The monsters' side of the move loop (`mon.c`): movement allotments, the
+//! monster turn, and what water, lava and time do to monsters.
 //!
 //! C: mon.c
 
 use crate::game::{Game, MonsterId};
 use crate::game_loop::NORMAL_SPEED;
-use crate::teleport::is_on_map;
+use crate::level::{Coord, ROWNO, Terrain};
+use crate::monster::MON_MIGRATING;
+use crate::monster_creation::{
+    APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
+};
+use crate::monster_death::XKILL_NOMSG;
+use crate::monster_traits::Creature;
+use crate::tables::ids::*;
+use crate::teleport::{RLOC_MSG, RLOC_NOMSG, is_on_map};
+use crate::util::distance_squared;
 
 impl Game {
     /// Lets each monster with enough movement act; true if any could.
     /// C: mon.c:movemon()
+    /// C: mon.c:iter_mons_safe()
     pub fn move_monsters(&mut self) -> bool {
         self.loop_state.somebody_can_move = false;
-        // C: iter_mons_safe(movemon_singlemon)
-        assert!(
-            self.level.monsters.is_none(),
-            "monster movement (movemon_singlemon()) is Phase 8"
-        );
+        // A copy of the list: monsters may join or leave it meanwhile.
+        for monster in self.monsters.monster_chain(self.level.monsters) {
+            if self.move_one_monster(monster) {
+                break;
+            }
+        }
         if !self.lights.is_empty() {
             // In case a monster moved with a light source.
             self.vision.full_recalc = true;
@@ -26,9 +36,7 @@ impl Game {
         if self.action_context.bypasses {
             self.clear_bypasses();
         }
-        // C: clear_splitobjs()
-        self.action_context.object_split.parent_id = 0;
-        self.action_context.object_split.child_id = 0;
+        self.clear_split_objects();
         self.free_dead_monsters();
         // A monster may have sent the hero to another level.
         if self.hero.level_change_flags != 0 {
@@ -38,10 +46,455 @@ impl Game {
         self.loop_state.somebody_can_move
     }
 
+    /// Gives monster `monster` its move, if it has enough movement; true to
+    /// stop moving monsters, because the hero is leaving the level.
+    /// C: mon.c:movemon_singlemon()
+    fn move_one_monster(&mut self, monster: MonsterId) -> bool {
+        if self.hero.level_change_flags != 0 {
+            self.loop_state.somebody_can_move = false;
+            return true;
+        }
+        let m = self.monsters.get(monster);
+        // A vault guard that has left the map still extends its corridor.
+        if m.is_guard && m.x == 0 && m.state & MON_MIGRATING == 0 {
+            if self.moves > m.last_move {
+                self.move_guard(monster);
+                self.monsters.get_mut(monster).last_move = self.moves;
+            }
+            return false;
+        }
+        if m.is_dead() || m.is_off_map() {
+            return false;
+        }
+        self.monster_every_turn_effect(Creature::Monster(monster));
+        let m = self.monsters.get_mut(monster);
+        if i32::from(m.movement) < NORMAL_SPEED {
+            return false;
+        }
+        m.movement -= NORMAL_SPEED as i16;
+        if i32::from(m.movement) >= NORMAL_SPEED {
+            self.loop_state.somebody_can_move = true;
+        }
+        if self.vision.full_recalc {
+            self.recalculate_vision(0);
+        }
+        // Reset object bypasses before the monster's action.
+        if self.action_context.bypasses {
+            self.clear_bypasses();
+        }
+        self.clear_split_objects();
+        if self.monster_in_liquid(monster) {
+            return false;
+        }
+        // Put on or take off gear, unless the hero is close.
+        let m = self.monsters.get(monster);
+        if m.worn_mask & I_SPECIAL != 0 {
+            let far = distance_squared(m.x, m.y, m.believed_hero_x, m.believed_hero_y) > 3 * 3;
+            if m.peaceful || m.tameness != 0 || far {
+                let m = self.monsters.get_mut(monster);
+                m.worn_mask &= !I_SPECIAL;
+                let worn_before = m.worn_mask;
+                self.monster_wear(monster, false);
+                let m = self.monsters.get(monster);
+                if m.worn_mask != worn_before || !m.can_move {
+                    return false;
+                }
+            }
+        }
+        let t = self.monster_type_of(monster);
+        if t.is_hider() {
+            if self.hide_again(monster) {
+                return false;
+            }
+            let m = self.monsters.get(monster);
+            if matches!(
+                m.appearance_kind(),
+                APPEARANCE_FURNITURE | APPEARANCE_OBJECT
+            ) || m.undetected
+            {
+                return false;
+            }
+        } else if t.symbol == S_EEL
+            && !self.monsters.get(monster).undetected
+            && (self.monsters.get(monster).fleeing || !self.monster_next_to_hero(monster))
+            && !self.can_see_monster(monster)
+            && self.rng.below(4) == 0
+            && self.hide_under(monster)
+        {
+            return false;
+        }
+        // Conflict makes monsters fight whatever is near.
+        if self.conflict()
+            && !self.monsters.get(monster).is_wizard
+            && self.monster_sees_hero(monster)
+        {
+            let m = self.monsters.get(monster);
+            let (x, y) = (m.x, m.y);
+            if self.vision.can_see_location(x, y)
+                && self.monster_distance_to_hero(monster) <= BOLT_LIM * BOLT_LIM
+                && self.fight_any_monster(monster)
+            {
+                return false;
+            }
+        }
+        self.monster_acts_watched(monster, true);
+        false
+    }
+
     /// Updates each monster's timed troubles for the new turn.
     /// C: mon.c:mcalcdistress()
+    /// C: mon.c:iter_mons()
     pub fn monster_distress(&mut self) {
-        assert!(self.level.monsters.is_none(), "m_calcdistress() is Phase 8");
+        let mut next = self.level.monsters;
+        while let Some(monster) = next {
+            let m = self.monsters.get(monster);
+            next = m.next;
+            if !m.is_dead() && !m.is_off_map() {
+                self.one_monster_distress(monster);
+            }
+        }
+    }
+
+    /// Updates monster `monster`'s timed troubles for the new turn.
+    /// C: mon.c:m_calcdistress()
+    fn one_monster_distress(&mut self, monster: MonsterId) {
+        // Must check non-moving monsters once a turn in case they managed to
+        // end up in water or lava.
+        if self.monster_type_of(monster).speed == 0 {
+            if self.vision.full_recalc {
+                self.recalculate_vision(0);
+            }
+            if self.monster_in_liquid(monster) {
+                return;
+            }
+        }
+        self.regenerate_monster(monster, false);
+        // Possibly polymorph shapechangers and lycanthropes.
+        if self.monsters.get(monster).shapeshifter_species >= LOW_PM {
+            self.maybe_shift_shape(monster);
+        }
+        self.maybe_change_were(monster);
+        // Gradually time out temporary problems.
+        let m = self.monsters.get_mut(monster);
+        if m.blinded_timeout != 0 {
+            m.blinded_timeout -= 1;
+            if m.blinded_timeout == 0 {
+                m.can_see = true;
+            }
+        }
+        if m.frozen_timeout != 0 {
+            m.frozen_timeout -= 1;
+            if m.frozen_timeout == 0 {
+                m.can_move = true;
+            }
+        }
+        if m.flee_timeout != 0 {
+            m.flee_timeout -= 1;
+            if m.flee_timeout == 0 {
+                m.fleeing = false;
+            }
+        }
+    }
+
+    /// Heals monster `monster` as a turn passes, and with `digest_meal` goes
+    /// on with its meal.
+    /// C: monmove.c:mon_regen()
+    pub fn regenerate_monster(&mut self, monster: MonsterId, digest_meal: bool) {
+        if self.moves % 20 == 0 || self.monster_type_of(monster).regenerates() {
+            self.heal_monster(monster, 1, 0);
+        }
+        let m = self.monsters.get_mut(monster);
+        if m.special_attack_timeout != 0 {
+            m.special_attack_timeout -= 1;
+        }
+        if digest_meal && m.eating_timeout != 0 {
+            m.eating_timeout -= 1;
+            if m.eating_timeout <= 0 {
+                self.finish_monster_meal(monster);
+            }
+        }
+    }
+
+    /// What water or lava where monster `monster` is does to it; true if it
+    /// died.
+    /// C: mon.c:minliquid()
+    pub fn monster_in_liquid(&mut self, monster: MonsterId) -> bool {
+        // The hero's pet may drown out of sight.
+        self.instance_flags.sad_feeling =
+            self.monsters.get(monster).tameness != 0 && !self.can_see_monster(monster);
+        let died = self.monster_in_liquid_core(monster);
+        self.instance_flags.sad_feeling = false;
+        died
+    }
+
+    /// C: mon.c:minliquid_core()
+    fn monster_in_liquid_core(&mut self, monster: MonsterId) -> bool {
+        let m = self.monsters.get(monster);
+        let (x, y, species) = (m.x, m.y, m.species);
+        let t = self.monster_type_of(monster);
+        let creature = Creature::Monster(monster);
+        let water_wall = self.is_water_wall(x, y);
+        let water_level = self.topology.is_named(self.hero.level, "water");
+        let aloft = t.is_flyer() || t.is_floater();
+        let in_pool = self.is_pool(x, y) && (!aloft || water_level);
+        let in_lava = self.is_lava(x, y) && !aloft;
+        let in_fountain = self.terrain_at(x, y) == Terrain::Fountain;
+        // A flying hero's steed stays above it.
+        if self.hero.steed == Some(monster) && (self.flying() || self.levitation()) && !water_wall {
+            return false;
+        }
+        // Gremlin multiplying won't go on forever since the hit points keep
+        // going down, and when it gets to 1 hit point the clone fails.
+        if species == PM_GREMLIN && (in_pool || in_fountain) && self.rng.below(3) != 0 {
+            if self.split_monster(creature, None).is_some() {
+                self.dry_up_fountain(x, y, false);
+            }
+            if in_pool {
+                let inventory = self.monsters.get(monster).inventory;
+                self.water_damage_chain(inventory, false);
+            }
+            return false;
+        } else if species == PM_IRON_GOLEM && in_pool && self.rng.below(5) == 0 {
+            let damage = self.rng.dice(2, 6);
+            if self.vision.can_see_location(x, y) {
+                let name = self.monster_name_upper(monster);
+                self.print_monster_message(Some(monster), &format!("{name} rusts."));
+            }
+            let m = self.monsters.get_mut(monster);
+            m.hit_points -= damage;
+            if m.max_hit_points > damage {
+                m.max_hit_points -= damage;
+            }
+            if m.is_dead() {
+                self.monster_dies(monster);
+                if self.monsters.get(monster).is_dead() {
+                    return true;
+                }
+            }
+            let inventory = self.monsters.get(monster).inventory;
+            self.water_damage_chain(inventory, false);
+            return false;
+        }
+
+        if in_lava {
+            // Lava effects much as water effects.
+            if t.is_clinger() || t.likes_lava() {
+                return false;
+            }
+            // Not fair...?  Hero doesn't automatically teleport away from
+            // lava, just from water.
+            if t.can_teleport()
+                && !self.teleport_restricted(monster)
+                && self.relocate_monster_with(monster, RLOC_MSG)
+            {
+                return false;
+            }
+            let seen = self.vision.can_see_location(x, y);
+            if !self.resists_fire(creature) {
+                if seen {
+                    let how = match t.on_fire(&t.attacks[0]) {
+                        "boiling" => "boils away",
+                        "melting" => "melts away",
+                        _ => "burns to a crisp",
+                    };
+                    let name = self.monster_name_upper(monster);
+                    self.print_monster_message(Some(monster), &format!("{name} {how}."));
+                }
+                // Unlike fire -> melt ice -> pool, there's no way for the hero
+                // to create lava beneath a monster, so the !mon_moving case
+                // is not expected to happen.
+                if self.action_context.monster_moving {
+                    self.kill_monster(monster);
+                } else {
+                    self.hero_kills_monster(monster, XKILL_NOMSG);
+                }
+            } else {
+                let m = self.monsters.get_mut(monster);
+                m.hit_points -= 1;
+                if m.is_dead() {
+                    if seen {
+                        let name = self.monster_name_upper(monster);
+                        self.print_monster_message(
+                            Some(monster),
+                            &format!("{name} surrenders to the fire."),
+                        );
+                    }
+                    self.kill_monster(monster);
+                } else if seen {
+                    let name = self.monster_name_upper(monster);
+                    self.print_monster_message(Some(monster), &format!("{name} burns slightly."));
+                }
+            }
+            if self.monsters.get(monster).is_dead() {
+                return true;
+            }
+            // Life-saved, or changed into something that survives.
+            let m = self.monsters.get(monster).clone();
+            if !self.monster_in_air(&m) && !self.monster_type_of(monster).likes_lava() {
+                self.fire_damage_chain(m.inventory, false, false, m.x, m.y);
+                if !self.relocate_monster_with(monster, RLOC_MSG) {
+                    self.deal_with_overcrowding(monster);
+                }
+            }
+            return false;
+        } else if in_pool || water_wall {
+            // Most monsters drown in pools. Flooders, swimmers and clingers
+            // don't; water walls stop clingers too.
+            if !(water_wall || !t.is_clinger()) || t.cant_drown() {
+                return false;
+            }
+            // Like the hero with teleportitis, it teleports away if it can.
+            if t.can_teleport()
+                && !self.teleport_restricted(monster)
+                && self.relocate_monster_with(monster, RLOC_MSG)
+            {
+                return false;
+            }
+            if self.vision.can_see_location(x, y) {
+                if self.action_context.monster_moving {
+                    let name = self.monster_name_upper(monster);
+                    self.print_monster_message(Some(monster), &format!("{name} drowns."));
+                } else {
+                    // The hero used fire to melt ice that the monster was on.
+                    let name = self.monster_name(monster);
+                    self.you(&format!("drown {name}."));
+                }
+            }
+            if self.is_engulfing_hero(monster) {
+                // This can happen after a purple worm plucks the hero off a
+                // flying steed while over water.
+                let name = self.monster_name_upper(monster);
+                let water = self.hallucination_liquid("water");
+                self.print_message(&format!(
+                    "{name} sinks as {water} rushes in and flushes you out."
+                ));
+            }
+            if self.action_context.monster_moving {
+                self.monster_dies(monster);
+            } else {
+                self.hero_kills_monster(monster, XKILL_NOMSG);
+            }
+            if self.monsters.get(monster).is_dead() {
+                return true;
+            }
+            let m = self.monsters.get(monster).clone();
+            if !self.monster_in_air(&m) {
+                self.water_damage_chain(m.inventory, false);
+                if !self.relocate_monster_with(monster, RLOC_NOMSG) {
+                    self.deal_with_overcrowding(monster);
+                }
+            }
+            return false;
+        } else if t.symbol == S_EEL && !water_level && !t.breathless() {
+            // Out of water: eels get sluggish and weak, but as mhp gets lower
+            // the rate of further loss slows down.
+            let hit_points = self.monsters.get(monster).hit_points;
+            if hit_points > 1 && self.rng.below(hit_points) > self.rng.below(8) {
+                self.monsters.get_mut(monster).hit_points -= 1;
+            }
+            self.monster_flees(monster, 2, false, false);
+        }
+        false
+    }
+
+    /// A hiding monster out of the hero's sight may hide again; true if it
+    /// did.
+    /// C: mon.c:restrap()
+    fn hide_again(&mut self, monster: MonsterId) -> bool {
+        let m = self.monsters.get(monster).clone();
+        let t = self.monster_types[m.species as usize];
+        if m.cancelled
+            || m.appearance_kind() != APPEARANCE_NOTHING
+            || self.vision.can_see_location(m.x, m.y)
+            || self.rng.below(3) != 0
+            || self.hero.stuck_to == Some(monster)
+        {
+            return false;
+        }
+        // Can't hide while trapped, except in pits.
+        let held = m.trapped
+            && self
+                .t_at(Coord { x: m.x, y: m.y })
+                .is_some_and(|t| !crate::trap::is_pit(i32::from(self.level.traps[t].kind)));
+        if held
+            || (t.ceiling_hider() && !self.has_ceiling(self.hero.level))
+            || (self.senses_monster(monster) && self.monster_next_to_hero(monster))
+        {
+            return false;
+        }
+        if t.symbol == S_MIMIC {
+            if m.sleeping || m.frozen_timeout != 0 {
+                // The mimic needs to be awake to disguise itself.
+                return false;
+            }
+            self.set_mimic_appearance(monster);
+            true
+        } else if self.terrain_at(m.x, m.y) == Terrain::Room {
+            self.monsters.get_mut(monster).undetected = true;
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Hides newly arrived monster `monster` if it can hide, as if the hero
+    /// could not see it.
+    /// C: mon.c:hide_monst()
+    pub fn hide_monster(&mut self, monster: MonsterId) {
+        let t = self.monster_type_of(monster);
+        let hides_under = t.hides_under() || t.symbol == S_EEL;
+        let m = self.monsters.get(monster);
+        if !(t.is_hider() || hides_under) || m.undetected || m.appearance_kind() != 0 {
+            return;
+        }
+        let (x, y) = (m.x, m.y);
+        let seen = self.vision.vision_array(x, y);
+        self.vision.set_vision_array(x, y, 0);
+        if t.is_hider() {
+            self.hide_again(monster);
+        }
+        // Try again if a mimic missed its 1/3 chance to hide.
+        if t.symbol == S_MIMIC && self.monsters.get(monster).appearance_kind() == 0 {
+            self.hide_again(monster);
+        }
+        self.vision.set_vision_array(x, y, seen);
+        if hides_under {
+            self.hide_under(monster);
+        }
+    }
+
+    /// The monster at (`x`, `y`), or the hero, may have lost its hiding
+    /// place.
+    /// C: mon.c:maybe_unhide_at()
+    pub fn maybe_unhide_at(&mut self, x: i16, y: i16) {
+        let monster = self.monster_at_position(x, y);
+        let (creature, undetected, trapped) = match monster {
+            Some(id) => {
+                let m = self.monsters.get(id);
+                (Creature::Monster(id), m.undetected, m.trapped)
+            }
+            None if self.hero_at(x, y) => (
+                Creature::Hero,
+                self.hero.undetected,
+                self.hero.trap_turns != 0,
+            ),
+            None => return,
+        };
+        if !undetected {
+            return;
+        }
+        let t = self.creature_type(creature);
+        let objects = self.level.objects_at[x as usize * ROWNO + y as usize];
+        let exposed =
+            t.hides_under() && (trapped || objects.is_none_or(|o| !self.can_hide_under_object(o)));
+        if exposed || (t.symbol == S_EEL && !self.is_pool(x, y)) {
+            match monster {
+                Some(id) => {
+                    self.hide_under(id);
+                }
+                None => self.hero_hide_under(),
+            }
+        }
     }
 
     /// Monster `monster`'s movement for a turn: its speed, adjusted for being
@@ -89,11 +542,28 @@ impl Game {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         for x in hero_x - 1..=hero_x + 1 {
             for y in hero_y - 1..=hero_y + 1 {
-                if is_on_map(x, y) {
-                    assert!(
-                        self.monster_at_position(x, y).is_none(),
-                        "see_monster_closeup() is Phase 8"
-                    );
+                if !is_on_map(x, y) {
+                    continue;
+                }
+                let Some(monster) = self.monster_at_position(x, y) else {
+                    continue;
+                };
+                let m = self.monsters.get(monster);
+                let species = if m.appearance_kind() == APPEARANCE_MONSTER {
+                    m.appearance as usize
+                } else {
+                    m.species as usize
+                };
+                if self.monster_vitals[species].seen_up_close {
+                    continue;
+                }
+                let on_head = (x, y) == (m.x, m.y);
+                if self.can_see_monster(monster)
+                    || (self.monsters.get(monster).undetected && self.senses_monster(monster))
+                {
+                    self.projectile_position = Coord { x, y };
+                    self.not_on_head = !on_head;
+                    self.see_monster_close_up(monster, false);
                 }
             }
         }
@@ -108,10 +578,24 @@ impl Game {
                 if !is_on_map(x, y) || self.hero_at(x, y) {
                     continue;
                 }
-                assert!(
-                    self.monster_at_position(x, y).is_none(),
-                    "monster_nearby() with monsters is Phase 8"
+                let Some(monster) = self.monster_at_position(x, y) else {
+                    continue;
+                };
+                let m = self.monsters.get(monster);
+                let disguised = matches!(
+                    m.appearance_kind(),
+                    APPEARANCE_FURNITURE | APPEARANCE_OBJECT
                 );
+                let t = self.monster_type_of(monster);
+                if !disguised
+                    && (self.hallucination() || (!m.peaceful && !t.has_no_attacks()))
+                    && (!t.is_hider() || !m.undetected)
+                    && !m.is_helpless()
+                    && !self.is_scary_square(hero_x, hero_y, monster)
+                    && self.can_spot_monster(monster)
+                {
+                    return true;
+                }
             }
         }
         false
@@ -129,18 +613,46 @@ impl Game {
 
     /// Clears the objects' bypass bits.
     /// C: worn.c:clear_bypasses()
+    /// C: worn.c:clear_bypass()
     pub fn clear_bypasses(&mut self) {
-        let lists = [
+        let mut heads = vec![
             self.level.floor_objects,
             self.inventory,
             self.migrating_objects,
             self.level.buried_objects,
+            self.bill_objects,
         ];
-        for head in lists {
-            self.bypass_object_list(head, false);
+        for id in self.monsters.monster_chain(self.level.monsters) {
+            let m = self.monsters.get(id);
+            if m.is_dead() {
+                continue;
+            }
+            heads.push(m.inventory);
+            // Long worms created by polymorph have their corpse species set
+            // to keep them from being polymorphed again by the same zap.
+            if m.species == PM_LONG_WORM
+                && let Some(x) = self.monsters.get_mut(id).extensions.as_mut()
+            {
+                x.corpse_species = i32::from(NON_PM);
+            }
         }
-        // C then clears monsters' objects (none: Phase 8) and polymorph
-        // control of long worms.
+        for list in [self.migrating_monsters, self.following_pets] {
+            for id in self.monsters.monster_chain(list) {
+                heads.push(self.monsters.get(id).inventory);
+            }
+        }
+        while let Some(head) = heads.pop() {
+            let mut next = head;
+            while let Some(id) = next {
+                let o = self.objects.get_mut(id);
+                o.bypass = false;
+                next = o.next;
+                heads.push(o.contents);
+            }
+        }
+        for attached in [self.worn.ball, self.worn.chain].into_iter().flatten() {
+            self.objects.get_mut(attached).bypass = false;
+        }
         self.action_context.bypasses = false;
     }
 

@@ -695,7 +695,7 @@ impl Game {
 
     /// Whether eating a `species` gives property `prop`, which it can.
     /// C: eat.c:should_givit()
-    fn should_give_intrinsic(&mut self, prop: u8, species: i16) -> bool {
+    pub(crate) fn should_give_intrinsic(&mut self, prop: u8, species: i16) -> bool {
         let chance = match prop {
             POISON_RES => {
                 if (species == PM_KILLER_BEE || species == PM_SCORPION) && self.rng.below(4) == 0 {
@@ -923,7 +923,7 @@ impl Game {
     /// What eating a `species` might give: a property, or strength
     /// (`Some(None)`).
     /// C: eat.c:corpse_intrinsic()
-    fn corpse_intrinsic(&mut self, species: i16) -> Option<Option<u8>> {
+    pub(crate) fn corpse_intrinsic(&mut self, species: i16) -> Option<Option<u8>> {
         let strong = self.monster_types[species as usize].is_giant();
         let mut count = i32::from(strong);
         let mut prop = strong.then_some(None);

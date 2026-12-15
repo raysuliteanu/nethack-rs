@@ -512,7 +512,7 @@ impl Game {
 
     /// Lets `object`, out of an ice box, age again.
     /// C: pickup.c:removed_from_icebox()
-    fn removed_from_icebox(&mut self, object: ObjectId) {
+    pub(crate) fn removed_from_icebox(&mut self, object: ObjectId) {
         let moves = self.moves;
         let o = self.objects.get_mut(object);
         if Self::age_is_relative(o.kind) {

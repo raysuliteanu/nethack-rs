@@ -133,6 +133,46 @@ impl Game {
         }
     }
 
+    /// Lets monster `monster` go from region to region on its way to (`x`,
+    /// `y`); false if a region keeps it from doing so.
+    /// C: region.c:m_in_out_region()
+    /// C: region.c:remove_mon_from_reg()
+    pub fn monster_crosses_regions(
+        &mut self,
+        monster: crate::game::MonsterId,
+        x: i16,
+        y: i16,
+    ) -> bool {
+        let id = self.monsters.get(monster).id;
+        for region in &mut self.level.regions {
+            if region.attached_to_monster == id {
+                continue;
+            }
+            // Only force fields have these callbacks, and nothing makes one.
+            assert!(
+                [
+                    region.can_enter_callback,
+                    region.can_leave_callback,
+                    region.enter_callback,
+                    region.leave_callback,
+                ]
+                .iter()
+                .all(|&c| c == NO_CALLBACK),
+                "regions that react to monsters entering"
+            );
+            let was_inside = region.monsters.iter().position(|&m| m == id);
+            match (was_inside, region.contains(x, y)) {
+                (Some(i), false) => {
+                    // C fills the gap with the last one.
+                    region.monsters.swap_remove(i);
+                }
+                (None, true) => region.monsters.push(id),
+                _ => {}
+            }
+        }
+        true
+    }
+
     /// Adds `region` to the level, with the monsters inside it.
     ///
     /// A visible one blocks sight.

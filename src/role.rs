@@ -63,6 +63,11 @@ pub struct QuestStatus {
     pub leader_id: u32,
     /// C `killed_leader`: the hero killed the quest leader.
     pub killed_leader: bool,
+    /// C: leader_is_dead
+    pub leader_is_dead: bool,
+    /// The quest nemesis is next to the hero, and able to fight.
+    /// C: in_battle
+    pub in_battle: bool,
 }
 
 /// C `IndexOkT()`: `index` names an entry of `table` other than its

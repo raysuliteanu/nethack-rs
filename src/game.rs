@@ -222,6 +222,9 @@ pub struct Hero {
     pub swallowed: bool,
     /// C: u.ustuck
     pub stuck_to: Option<MonsterId>,
+    /// How long until the engulfer lets go, or digests the hero.
+    /// C: u.uswldtim
+    pub swallow_turns: u32,
     /// The monster the hero rides.
     /// C: u.usteed
     pub steed: Option<MonsterId>,
@@ -638,6 +641,8 @@ pub struct Game {
     pub current_room: Option<crate::level::RoomRef>,
     /// C `gz.zombify`: a corpse being made may rise as a zombie.
     pub zombify: bool,
+    /// What dying monsters keep for the length of a call.
+    pub death_state: crate::monster_death::DeathState,
     /// Corpses made now never revive.
     /// C: gm.mkcorpstat_norevive
     pub corpses_never_revive: bool,
@@ -839,6 +844,7 @@ impl Game {
             explore_mode: false,
             current_room: None,
             zombify: false,
+            death_state: Default::default(),
             corpses_never_revive: false,
             lights: Vec::new(),
             lua_object_slots: Vec::new(),

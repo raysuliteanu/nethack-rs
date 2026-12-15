@@ -1,0 +1,2358 @@
+//! How a monster spends its move (`monmove.c`): noticing the hero, fleeing,
+//! choosing where to go, opening doors on the way and picking things up.
+//!
+//! C: monmove.c
+
+use crate::game::{Game, MonsterId, ObjectId};
+use crate::level::{COLNO, Coord, ROWNO, RoomKind, Terrain};
+use crate::monster::MTSZ;
+use crate::monster_creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
+use crate::monster_fight::{ATTACK_AGGRESSOR_DIED, ATTACK_DEFENDER_DIED, ATTACK_HIT};
+use crate::monster_positions::*;
+use crate::monster_traits::Creature;
+use crate::monster_type::NATTK;
+use crate::object_names::{ARM, HEAD, an, make_plural, upstart_string};
+use crate::priest::SpecialMove;
+use crate::tables::ids::*;
+use crate::teleport::{RLOC_MSG, is_on_map};
+use crate::util::{chebyshev_distance, distance_squared, sign_of};
+
+/// C `enum wpn_chk_flags`: what weapon a monster wants
+/// (`Monster::weapon_check`).
+pub const NO_WEAPON_WANTED: i16 = 0;
+pub const NEED_WEAPON: i16 = 1;
+pub const NEED_RANGED_WEAPON: i16 = 2;
+pub const NEED_HTH_WEAPON: i16 = 3;
+pub const NEED_PICK_AXE: i16 = 4;
+pub const NEED_AXE: i16 = 5;
+pub const NEED_PICK_OR_AXE: i16 = 6;
+
+/// C `MON_POLE_DIST`: how far (squared) monsters can use polearms.
+pub const MONSTER_POLE_DISTANCE: i32 = 5;
+
+/// C `D_WARNED`, in a door's looted bits: the watch has warned the hero.
+const DOOR_WARNED: u8 = 16;
+
+/// What a monster's move came to.
+/// C: MMOVE_NOTHING
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MonsterMove {
+    Nothing,
+    Moved,
+    Died,
+    /// It used up all its actions.
+    Done,
+    /// It has nowhere to go.
+    NoMoves,
+}
+
+/// What a monster can do to doors and walls, for [`Game::after_monster_move`].
+#[derive(Clone, Copy, Debug)]
+struct DoorSkills {
+    can_tunnel: bool,
+    can_unlock: bool,
+    can_open: bool,
+}
+
+/// Which way a monster goes: C's `appr`.
+/// C: m_move()'s appr
+const APPROACH_TOWARDS: i32 = 1;
+const APPROACH_ANYWHERE: i32 = 0;
+const APPROACH_AWAY: i32 = -1;
+/// Keep to the range of a weapon that returns when thrown.
+const APPROACH_KEEP_RANGE: i32 = -2;
+
+impl Game {
+    /// A trapped door explodes in monster `monster`'s face; true if it dies.
+    /// C: monmove.c:mb_trapped()
+    pub fn door_explodes_on(&mut self, monster: MonsterId, seen: bool) -> bool {
+        if self.flags.verbose {
+            if seen && !self.unaware() {
+                self.print_monster_message(Some(monster), "KABOOM!!  You see a door explode.");
+            } else if !self.deaf() {
+                let how = if self.monster_distance_to_hero(monster) > 7 * 7 {
+                    "distant"
+                } else {
+                    "nearby"
+                };
+                self.you_hear(&format!("a {how} explosion."));
+            }
+        }
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        self.wake_monsters_near(x, y, 7 * 7);
+        let damage = self.rng.roll(15);
+        let m = self.monsters.get_mut(monster);
+        m.stunned = true;
+        m.hit_points -= damage;
+        if m.is_dead() {
+            self.monster_dies(monster);
+            if self.monsters.get(monster).is_dead() {
+                return true;
+            }
+        }
+        self.monsters
+            .get_mut(monster)
+            .monster_learns_traps(TRAPPED_DOOR);
+        false
+    }
+
+    /// Remembers (`x`, `y`) as where monster `monster` has just been.
+    /// C: monmove.c:mon_track_add()
+    pub fn add_monster_track(&mut self, monster: MonsterId, x: i16, y: i16) {
+        let m = self.monsters.get_mut(monster);
+        m.track.copy_within(..MTSZ - 1, 1);
+        m.track[0] = Coord { x, y };
+    }
+
+    /// C: monmove.c:mon_track_clear()
+    pub fn clear_monster_track(&mut self, monster: MonsterId) {
+        self.monsters.get_mut(monster).track = Default::default();
+    }
+
+    /// Whether monster `monster` carries something that opens locks.
+    /// C: monmove.c:monhaskey()
+    pub fn monster_has_key(&self, monster: MonsterId, for_unlocking: bool) -> bool {
+        (for_unlocking && self.monster_carries(monster, CREDIT_CARD).is_some())
+            || self.monster_carries(monster, SKELETON_KEY).is_some()
+            || self.monster_carries(monster, LOCK_PICK).is_some()
+    }
+
+    /// Monster `monster` yells `shout`, or waves its arms at a deaf hero.
+    /// C: monmove.c:mon_yells()
+    pub fn monster_yells(&mut self, monster: MonsterId, shout: &str) {
+        if self.deaf() {
+            if self.can_spot_monster(monster) {
+                // "waves" rather than "gestures": sounds unfriendly.
+                let no_limbs = self.monster_type_of(monster).has_no_limbs();
+                let name = self.a_monster_name_upper(monster);
+                let verb = if no_limbs { "shakes" } else { "waves" };
+                let his = self.monster_his(monster);
+                let what = if no_limbs {
+                    self.monster_body_part(monster, HEAD).to_owned()
+                } else {
+                    let arm = self.monster_body_part(monster, ARM);
+                    String::from_utf8_lossy(&make_plural(arm.as_bytes())).into_owned()
+                };
+                self.print_monster_message(
+                    Some(monster),
+                    &format!("{name} angrily {verb} {his} {what}!"),
+                );
+            }
+            return;
+        }
+        if self.can_spot_monster(monster) {
+            let name = self.a_monster_name_upper(monster);
+            self.print_monster_message(Some(monster), &format!("{name} yells:"));
+        } else {
+            self.you_hear("someone yell:");
+        }
+        self.verbalize(shout);
+    }
+
+    /// Whether monster `monster` can break a boulder in its way.
+    /// C: monmove.c:m_can_break_boulder()
+    pub fn can_break_boulder(&self, monster: MonsterId) -> bool {
+        let m = self.monsters.get(monster);
+        let t = self.monster_type_of(monster);
+        t.is_rider()
+            || (m.special_attack_timeout == 0
+                && (m.is_shopkeeper || m.is_priest || t.sound == MS_LEADER))
+    }
+
+    /// Monster `monster` breaks the boulder at (`x`, `y`), if it can.
+    /// C: monmove.c:m_break_boulder()
+    pub fn monster_breaks_boulder(&mut self, monster: MonsterId, x: i16, y: i16) {
+        if !self.can_break_boulder(monster) {
+            return;
+        }
+        let Some(boulder) = self.object_kind_id_at(BOULDER, x, y) else {
+            return;
+        };
+        if !self.monster_type_of(monster).is_rider() {
+            if !self.deaf() && self.monster_distance_to_hero(monster) < 4 * 4 {
+                if self.can_spot_monster(monster) {
+                    let m = self.monsters.get(monster);
+                    let (mx, my) = (m.x, m.y);
+                    self.set_message_location(mx, my);
+                }
+                let what = if self.monsters.get(monster).is_priest {
+                    "a prayer"
+                } else {
+                    "an incantation"
+                };
+                let name = self.monster_name_upper(monster);
+                self.print_message(&format!("{name} mutters {what}."));
+            }
+            let delay = self.rng.range(20, 10);
+            self.monsters.get_mut(monster).special_attack_timeout += delay;
+        }
+        if self.vision.can_see_location(x, y) {
+            self.set_message_location(x, y);
+            self.print_message_the("boulder falls apart.");
+        }
+        if self.objects.get(boulder).unpaid {
+            self.bill_dummy_object(boulder);
+        }
+        self.fracture_rock(boulder);
+    }
+
+    /// Whose lock the hero is picking.
+    /// C: lock.c:picking_lock()
+    fn door_being_picked(&self) -> Option<Coord> {
+        None // Picking locks is Phase 9.4; nothing sets the occupation yet.
+    }
+
+    /// Whether the hero is busy digging.
+    /// C: dig.c:is_digging()
+    fn is_digging(&self) -> bool {
+        false // Digging is Phase 9.1; nothing sets the occupation yet.
+    }
+
+    /// Takes the monster at (`x`, `y`) off the map, but not off the level.
+    /// C macro: rm.h:remove_monster()
+    pub fn take_monster_off_map(&mut self, x: i16, y: i16) {
+        self.level.monster_at[x as usize * ROWNO + y as usize] = None;
+    }
+
+    /// Whether monster `monster` carries the Master Key of Thievery in a state
+    /// that disarms traps.
+    /// C: artifact.c:has_magic_key()
+    /// C: artifact.c:is_magic_key()
+    fn monster_has_magic_key(&self, monster: MonsterId) -> bool {
+        let m = self.monsters.get(monster);
+        self.objects.object_chain(m.inventory).into_iter().any(|o| {
+            let o = self.objects.get(o);
+            o.artifact as i16 == ART_MASTER_KEY_OF_THIEVERY
+                && if m.species == PM_ROGUE {
+                    !o.cursed
+                } else {
+                    o.blessed
+                }
+        })
+    }
+
+    /// Notes whether quest nemesis `monster` is fighting the hero.
+    /// C: quest.c:quest_stat_check()
+    fn check_quest_status(&mut self, monster: MonsterId) {
+        if self.monster_type_of(monster).sound == MS_NEMESIS {
+            let hero = self.hero.position;
+            self.quest_status.in_battle = !self.monsters.get(monster).is_helpless()
+                && self.is_near_monster(monster, hero.x, hero.y);
+        }
+    }
+
+    /// A watchman who sees the hero picking a lock or digging objects.
+    /// C: monmove.c:watch_on_duty()
+    fn watchman_on_duty(&mut self, monster: MonsterId) {
+        let m = self.monsters.get(monster);
+        let ahead = Coord {
+            x: self.hero.position.x + self.hero.dx as i16,
+            y: self.hero.position.y + self.hero.dy as i16,
+        };
+        if !(m.peaceful
+            && self.level.in_town(ahead)
+            && m.can_see
+            && self.monster_sees_hero(monster)
+            && self.rng.below(3) == 0)
+        {
+            return;
+        }
+        if let Some(door) = self.door_being_picked()
+            && self.terrain_at(door.x, door.y) == Terrain::Door
+            && self.door_flags_at(door.x, door.y) & D_LOCKED != 0
+        {
+            let m = self.monsters.get(monster);
+            if self.vision.could_see(m.x, m.y) {
+                let cell = self.level.cell_mut(door).expect("a door is on the map");
+                if cell.door_flags & DOOR_WARNED != 0 {
+                    self.monster_yells(monster, "Halt, thief!  You're under arrest!");
+                    let deaf = self.deaf();
+                    self.anger_guards(deaf);
+                } else {
+                    cell.door_flags |= DOOR_WARNED;
+                    self.monster_yells(monster, "Hey, stop picking that lock!");
+                }
+                self.stop_occupation();
+            }
+        } else if self.is_digging() {
+            let at = self.action_context.digging.position;
+            self.watchman_sees_digging(monster, at.x, at.y, false);
+        }
+    }
+
+    /// Gives monster `monster` its move (with `act`), and stops what the hero
+    /// is busy with if a threat comes into view; true if it died.
+    /// C: monmove.c:dochugw()
+    pub fn monster_acts_watched(&mut self, monster: MonsterId, act: bool) -> bool {
+        const NOTICE_LIMIT: i32 = (BOLT_LIM + 1) * (BOLT_LIM + 1);
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        let busy = self.loop_state.occupation.is_some();
+        let already_seen = act && busy && self.can_spot_monster(monster);
+        let died = act && self.monster_acts(monster);
+        // A similar check is in monster_nearby(). Check whether the hero
+        // notices the monster and stops the current activity.
+        if self.loop_state.occupation.is_some() && !died {
+            let m = self.monsters.get(monster);
+            let (nx, ny, can_move, peaceful) = (m.x, m.y, m.can_move, m.peaceful);
+            let threatening = self.hallucination()
+                || (!peaceful && !self.monster_type_of(monster).has_no_attacks());
+            let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
+            if threatening
+                && self.monster_distance_to_hero(monster) <= NOTICE_LIMIT
+                // And the monster was not already in view and close.
+                && (!already_seen
+                    || !self.vision.could_see(x, y)
+                    || self.distance_to_hero(x, y) > NOTICE_LIMIT)
+                && self.can_spot_monster(monster)
+                && self.vision.could_see(nx, ny)
+                && can_move
+                && !self.is_scary_square(hero_x, hero_y, monster)
+            {
+                self.stop_occupation();
+            }
+        }
+        died
+    }
+
+    /// Whether monster `monster` is afraid of (`x`, `y`); (0, 0) asks about
+    /// being scared by sound.
+    /// C: monmove.c:onscary()
+    pub fn is_scary_square(&self, x: i16, y: i16, monster: MonsterId) -> bool {
+        self.on_scary_square(x, y, self.monsters.get(monster))
+    }
+
+    /// Whether noise wakes sleeping monster `monster`.
+    /// C: monmove.c:disturb()
+    fn disturb_monster(&mut self, monster: MonsterId) -> bool {
+        let m = self.monsters.get(monster).clone();
+        let t = self.monster_types[m.species as usize];
+        // Nymphs, jabberwocks and leprechauns sleep soundly.
+        let sound_sleeper =
+            t.symbol == S_NYMPH || m.species == PM_JABBERWOCK || t.symbol == S_LEPRECHAUN;
+        let disguised = matches!(
+            m.appearance_kind(),
+            APPEARANCE_FURNITURE | APPEARANCE_OBJECT
+        );
+        if self.vision.could_see(m.x, m.y)
+            && self.monster_distance_to_hero(monster) <= 100
+            && (!self.stealth() || (m.species == PM_ETTIN && self.rng.below(10) != 0))
+            && (!sound_sleeper || self.rng.below(50) == 0)
+            && (self.aggravates_monsters()
+                || t.symbol == S_DOG
+                || t.symbol == S_HUMAN
+                || (self.rng.below(7) == 0 && !disguised))
+        {
+            self.wake_message(monster, !m.peaceful);
+            self.monsters.get_mut(monster).sleeping = false;
+            return true;
+        }
+        false
+    }
+
+    /// Monster `monster` lets go of the hero.
+    /// C: monmove.c:release_hero()
+    fn release_hero(&mut self, monster: MonsterId) {
+        if self.hero.stuck_to != Some(monster) {
+            return;
+        }
+        if self.hero.swallowed {
+            self.expel_hero(monster, true);
+        } else if !self.creature_type(Creature::Hero).sticks() {
+            self.unstick_monster(monster);
+            self.you("get released!");
+        }
+    }
+
+    /// The first living monster of type `species` on the level.
+    /// C: monmove.c:find_pmmonst()
+    pub fn find_monster_of_species(&self, species: i16) -> Option<MonsterId> {
+        if u16::from(self.monster_vitals[species as usize].flags) & G_GENOD != 0 {
+            return None;
+        }
+        self.monsters
+            .monster_chain(self.level.monsters)
+            .into_iter()
+            .find(|&id| {
+                let m = self.monsters.get(id);
+                !m.is_dead() && m.species == species
+            })
+    }
+
+    /// Killer bee `monster` eats royal jelly `jelly` to become a queen, unless
+    /// there is one: `Some(true)` if that killed it.
+    /// C: monmove.c:bee_eat_jelly()
+    pub fn bee_eats_jelly(&mut self, monster: MonsterId, jelly: ObjectId) -> Option<bool> {
+        if self.find_monster_of_species(PM_QUEEN_BEE).is_some() {
+            return None;
+        }
+        let o = self.objects.get(jelly);
+        let delay = if o.blessed {
+            3
+        } else if !o.cursed {
+            5
+        } else {
+            7
+        };
+        let mut jelly = jelly;
+        if o.quantity > 1 {
+            jelly = self.split_object(jelly, 1);
+        }
+        if self.can_see_monster(monster) {
+            let name = self.monster_name_upper(monster);
+            let what = an(&self.object_name(jelly));
+            self.print_monster_message(Some(monster), &format!("{name} eats {what}."));
+        }
+        self.destroy_object(jelly);
+        let queen_level = self.monster_types[PM_QUEEN_BEE as usize].level;
+        let m = self.monsters.get_mut(monster);
+        if i32::from(m.level) < i32::from(queen_level) - 1 {
+            m.level = (queen_level - 1) as u8;
+        }
+        self.grow_up_monster(monster, None);
+        let m = self.monsters.get_mut(monster);
+        if m.is_dead() {
+            return Some(true);
+        }
+        m.frozen_timeout = delay;
+        m.can_move = false;
+        Some(false)
+    }
+
+    /// Gelatinous cube `monster` digests something organic it carries; false
+    /// if it has nothing to.
+    /// C: monmove.c:gelcube_digests()
+    fn cube_digests(&mut self, monster: MonsterId) -> bool {
+        let m = self.monsters.get(monster);
+        if m.eating_timeout != 0 {
+            return false;
+        }
+        let Some(meal) = self
+            .objects
+            .object_chain(m.inventory)
+            .into_iter()
+            .find(|&o| {
+                self.is_organic(o) && self.objects.get(o).artifact == 0 && !self.is_branch_prize(o)
+            })
+        else {
+            return false;
+        };
+        let eating = self.monsters.get(monster).eating_timeout;
+        let eating = self.eaten_portion(eating, meal);
+        self.monsters.get_mut(monster).eating_timeout = eating;
+        self.extract_from_monster_inventory(monster, meal, true);
+        self.monster_consumes(monster, meal);
+        true
+    }
+
+    /// C macro: monmove.c:flees_light(): gremlins flee the light of Sunsword
+    /// and gold dragon scales.
+    fn flees_light(&self, monster: MonsterId) -> bool {
+        let m = self.monsters.get(monster);
+        let shines = |o: Option<ObjectId>| {
+            o.is_some_and(|o| self.objects.get(o).lit && self.artifact_light(o))
+        };
+        m.species == PM_GREMLIN
+            && (shines(self.worn.weapon) || shines(self.worn.body_armor))
+            // Not applicable if the monster can't see or the hero's out of
+            // its line of sight.
+            && m.can_see
+            && self.vision.could_see(m.x, m.y)
+    }
+
+    /// Monster `monster` starts to flee for `time` turns, or until it is not
+    /// afraid any more for 0. With `first`, a monster already fleeing is left
+    /// alone; with `message`, the hero may see it turn.
+    /// C: monmove.c:monflee()
+    pub fn monster_flees(&mut self, monster: MonsterId, time: i32, first: bool, message: bool) {
+        if self.monsters.get(monster).is_dead() {
+            return;
+        }
+        if self.hero.stuck_to == Some(monster) {
+            // Expel or unstick the hero.
+            self.release_hero(monster);
+        }
+        let fleeing = self.monsters.get(monster).fleeing;
+        if !first || !fleeing {
+            let m = self.monsters.get_mut(monster);
+            if time == 0 {
+                m.flee_timeout = 0;
+            } else if !m.fleeing || m.flee_timeout != 0 {
+                // Don't lose untimed scare.
+                let mut time = time + i32::from(m.flee_timeout);
+                // Ensure the monster flees long enough to visibly stop
+                // fighting.
+                if time == 1 {
+                    time += 1;
+                }
+                m.flee_timeout = time.min(127) as u8;
+            }
+            let m = self.monsters.get(monster);
+            let disguised = matches!(
+                m.appearance_kind(),
+                APPEARANCE_FURNITURE | APPEARANCE_OBJECT
+            );
+            if !fleeing && message && self.can_see_monster(monster) && !disguised {
+                self.flee_message(monster);
+            }
+            let m = self.monsters.get(monster);
+            if m.species == PM_VROCK && m.special_attack_timeout == 0 {
+                let delay = 75 + self.rng.below(25);
+                let m = self.monsters.get_mut(monster);
+                m.special_attack_timeout = delay;
+                let (x, y) = (m.x, m.y);
+                self.create_gas_cloud(x, y, 5, 8);
+            }
+            self.monsters.get_mut(monster).fleeing = true;
+        }
+        // Its track is of where it came from, not where it can flee to.
+        self.clear_monster_track(monster);
+    }
+
+    fn flee_message(&mut self, monster: MonsterId) {
+        // Unfortunately we can't distinguish between temporary sleep and
+        // temporary paralysis, so both conditions receive the same alternate
+        // message.
+        if !self.monsters.get(monster).can_move || self.monster_type_of(monster).speed == 0 {
+            let name = self.monster_name_with_adjective(monster, "immobile");
+            self.print_monster_message(Some(monster), &format!("{name} seems to flinch."));
+        } else if self.flees_light(monster) {
+            if self.unaware() {
+                // Tell the player even if the hero is unconscious.
+                let name = self.monster_name_upper(monster);
+                self.print_monster_message(Some(monster), &format!("{name} is frightened."));
+            } else if self.rng.below(10) != 0 || self.deaf() {
+                // Via flees_light(), the hero is wielding or wearing a light.
+                let source = if let Some(w) = self.worn.weapon.filter(|&w| self.artifact_light(w)) {
+                    self.bare_artifact_name(w)
+                } else if let Some(a) = self.worn.body_armor.filter(|&a| self.artifact_light(a)) {
+                    self.your_object_name(a)
+                } else {
+                    "[its imagination?]".to_owned()
+                };
+                let name = self.monster_name_upper(monster);
+                self.print_monster_message(
+                    Some(monster),
+                    &format!("{name} flees from the painful light of {source}."),
+                );
+            } else {
+                self.verbalize("Bright light!");
+            }
+        } else {
+            let name = self.monster_name_upper(monster);
+            self.print_monster_message(Some(monster), &format!("{name} turns to flee."));
+        }
+    }
+
+    /// Whether the hero seems in range of monster `monster`, next to it, and
+    /// scares it, in which case it flees.
+    /// C: monmove.c:distfleeck()
+    fn check_distance_and_fear(&mut self, monster: MonsterId) -> (bool, bool, bool) {
+        let brave_gremlin = self.rng.below(5) == 0;
+        let m = self.monsters.get(monster);
+        let (bx, by) = (m.believed_hero_x, m.believed_hero_y);
+        let in_range = distance_squared(m.x, m.y, bx, by) <= BOLT_LIM * BOLT_LIM;
+        let nearby = in_range && self.is_near_monster(monster, bx, by);
+        // It may be near where it thinks the hero is, but cannot see the
+        // sanctuary or engraving where the hero really is.
+        let m = self.monsters.get(monster);
+        let unseen =
+            !m.can_see || (self.hero_invisible() && !self.monster_type_of(monster).perceives());
+        let (x, y) = if unseen {
+            (bx, by)
+        } else {
+            (self.hero.position.x, self.hero.position.y)
+        };
+        let saw_scary = self.is_scary_square(x, y, monster);
+        let scared = nearby
+            && (saw_scary
+                || (self.flees_light(monster) && !brave_gremlin)
+                || (!self.monsters.get(monster).peaceful
+                    && self.monster_in_hero_sanctuary(monster)));
+        if scared {
+            let limit = if self.rng.below(7) != 0 { 10 } else { 100 };
+            let time = self.rng.roll(limit);
+            self.monster_flees(monster, time, true, true);
+        }
+        (in_range, nearby, scared)
+    }
+
+    /// Mind flayer `monster` sends out a wave of psychic energy.
+    /// C: monmove.c:mind_blast()
+    fn mind_blast(&mut self, monster: MonsterId) {
+        if self.can_see_monster(monster) {
+            let name = self.monster_name_upper(monster);
+            self.print_monster_message(Some(monster), &format!("{name} concentrates."));
+        }
+        if self.monster_distance_to_hero(monster) > BOLT_LIM * BOLT_LIM {
+            self.you("sense a faint wave of psychic energy.");
+            return;
+        }
+        self.print_message("A wave of psychic energy pours over you!");
+        if self.monsters.get(monster).peaceful
+            && (!self.conflict() || self.resists_conflict(monster))
+        {
+            self.print_message("It feels quite soothing.");
+        } else if !self.hero.invulnerable {
+            let senses = self.senses_monster(monster);
+            let blind_telepathy = self.blind_telepathy();
+            if senses || (blind_telepathy && self.rng.below(2) != 0) || self.rng.below(10) == 0 {
+                // The hero has been mimicking or hiding.
+                if self.hero.undetected {
+                    self.hero.undetected = false;
+                    let (x, y) = (self.hero.position.x, self.hero.position.y);
+                    self.update_location(x, y);
+                }
+                let what = if senses {
+                    "telepathy"
+                } else if blind_telepathy {
+                    "latent telepathy"
+                } else {
+                    "mind"
+                };
+                self.print_message(&format!("It locks on to your {what}!"));
+                let mut damage = self.rng.roll(15);
+                if self.has_property(HALF_SPDAM) {
+                    damage = (damage + 1) / 2;
+                }
+                self.lose_hit_points(damage, "psychic blast");
+            }
+        }
+        let mut next = self.level.monsters;
+        while let Some(other) = next {
+            next = self.monsters.get(other).next;
+            let o = self.monsters.get(other);
+            if o.is_dead() || o.peaceful == self.monsters.get(monster).peaceful {
+                continue;
+            }
+            let t = self.monster_type_of(other);
+            if t.mindless() || other == monster {
+                continue;
+            }
+            let blinded = o.blinded_timeout != 0;
+            if (t.telepathic() && (self.rng.below(2) != 0 || blinded)) || self.rng.below(10) == 0 {
+                // Wake it up first, to bring a hidden monster out of hiding.
+                self.wake_up(other, false);
+                let o = self.monsters.get(other);
+                if self.vision.can_see_location(o.x, o.y) {
+                    let name = self.monster_name(other);
+                    self.print_message(&format!("It locks on to {name}."));
+                }
+                let damage = self.rng.roll(15);
+                let o = self.monsters.get_mut(other);
+                o.hit_points -= damage;
+                if o.is_dead() {
+                    self.monster_killed(other, Some(""), AD_DRIN);
+                }
+            }
+        }
+    }
+
+    /// What creature `creature` does every turn without moving: a fog cloud
+    /// leaves vapor.
+    /// C: monmove.c:m_everyturn_effect()
+    pub fn monster_every_turn_effect(&mut self, creature: Creature) {
+        if self.creature_type(creature).index == i32::from(PM_FOG_CLOUD) {
+            let (x, y) = self.creature_position(creature);
+            if !self.closed_door(x, y) && self.visible_region_at(x, y).is_none() {
+                self.create_gas_cloud(x, y, 1, 0);
+            }
+        }
+    }
+
+    /// What creature `creature` leaves behind when it moves.
+    /// C: monmove.c:m_postmove_effect()
+    pub fn creature_leaves_trail(&mut self, creature: Creature) {
+        let (x, y, cancelled) = match creature {
+            Creature::Hero => (self.hero.previous_x, self.hero.previous_y, false),
+            Creature::Monster(id) => {
+                let m = self.monsters.get(id);
+                (m.x, m.y, m.cancelled)
+            }
+        };
+        // Hezrous create clouds of stench. This does not cost a move.
+        match self.creature_type(creature).species_index_of() {
+            PM_HEZROU => self.create_gas_cloud(x, y, 1, 8),
+            PM_STEAM_VORTEX if !cancelled => self.create_gas_cloud(x, y, 1, 0),
+            _ => {}
+        }
+    }
+
+    /// Gives monster `monster` its move; true if it died.
+    /// C: monmove.c:dochug()
+    /// C: monmove.c:m_arrival()
+    fn monster_acts(&mut self, monster: MonsterId) -> bool {
+        let t = self.monster_type_of(monster);
+        // Pre-movement adjustments.
+        let m = self.monsters.get_mut(monster);
+        m.strategy &= !STRAT_ARRIVE;
+        // Check for waiting for the hero to come into view.
+        if m.strategy & STRAT_WAITFORU != 0 {
+            let hurt = m.hit_points < m.max_hit_points;
+            if self.monster_sees_hero(monster) || hurt {
+                self.monsters.get_mut(monster).strategy &= !STRAT_WAITFORU;
+            }
+        }
+        // Update the quest status flags.
+        self.check_quest_status(monster);
+
+        let m = self.monsters.get(monster);
+        if !m.can_move || m.strategy & STRAT_WAITMASK != 0 {
+            let (x, y) = (m.x, m.y);
+            let talks = m.can_move && m.strategy & STRAT_CLOSE != 0 && !m.sleeping;
+            if self.hallucination() {
+                self.update_location(x, y);
+            }
+            let hero = self.hero.position;
+            if talks && self.is_near_monster(monster, hero.x, hero.y) {
+                // Give the leaders a chance to speak.
+                self.quest_monster_talks(monster);
+            }
+            return false; // Other frozen monsters can't do anything.
+        }
+        // There is a chance we will wake it.
+        if self.monsters.get(monster).sleeping && !self.disturb_monster(monster) {
+            if self.hallucination() {
+                let m = self.monsters.get(monster);
+                let (x, y) = (m.x, m.y);
+                self.update_location(x, y);
+            }
+            return false;
+        }
+        // Not frozen or sleeping: wipe out texts written in the dust.
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        self.wipe_engraving_at(x, y, 1, false);
+        // Confused monsters get unconfused with small probability.
+        if self.monsters.get(monster).confused && self.rng.below(50) == 0 {
+            self.monsters.get_mut(monster).confused = false;
+        }
+        // Stunned monsters get un-stunned with larger probability.
+        if self.monsters.get(monster).stunned && self.rng.below(10) == 0 {
+            self.monsters.get_mut(monster).stunned = false;
+        }
+        // Some monsters teleport.
+        if self.monsters.get(monster).fleeing
+            && self.rng.below(40) == 0
+            && t.can_teleport()
+            && !self.monsters.get(monster).is_wizard
+            && !self.no_teleport_level(monster)
+        {
+            if self.relocate_monster_with(monster, RLOC_MSG) {
+                self.leprechaun_stashes_gold(monster);
+            }
+            return false;
+        }
+        // Shriekers and Medusa have irregular abilities which must be
+        // checked every turn. These abilities do not cost a turn when used.
+        self.monster_responds(monster);
+        if self.monsters.get(monster).is_dead() {
+            return true;
+        }
+        // Fleeing monsters might set their courage.
+        let m = self.monsters.get(monster);
+        if m.fleeing
+            && m.flee_timeout == 0
+            && m.hit_points == m.max_hit_points
+            && self.rng.below(25) == 0
+        {
+            self.monsters.get_mut(monster).fleeing = false;
+        }
+        // Cease conflict-induced swallow or grab if conflict has ended.
+        let m = self.monsters.get(monster);
+        if self.hero.stuck_to == Some(monster) && m.peaceful && !m.confused && !self.conflict() {
+            self.release_hero(monster);
+            return false; // It uses up its turn.
+        }
+        self.set_believed_hero_position(monster);
+        // Must be done after you move and before the monster does. The
+        // set_believed_hero_position() call in move_monster() doesn't suffice
+        // since the variables in_range and nearby all depend on it.
+        if t.is_covetous() {
+            // Monsters that want to acquire things may teleport, so do it
+            // before they move.
+            self.covetous_tactics(monster);
+            if self.monsters.get(monster).is_off_map() {
+                return false;
+            }
+            self.set_believed_hero_position(monster);
+        }
+        // Check distance and scariness of attacks.
+        let (mut in_range, mut nearby, mut scared) = self.check_distance_and_fear(monster);
+
+        if let Some(defense) = self.find_defensive_item(monster, false) {
+            if self.use_defensive_item(monster, defense) {
+                return true;
+            }
+        } else if let Some(item) = self.find_misc_item(monster)
+            && self.use_misc_item(monster, item)
+        {
+            return true;
+        }
+
+        // Demonic blackmail!
+        let m = self.monsters.get(monster);
+        if nearby
+            && t.sound == MS_BRIBE
+            && m.peaceful
+            && m.tameness == 0
+            && !self.hero.swallowed
+            && self.demon_blackmails(monster)
+        {
+            return true;
+        }
+        // The watch will look around and see if you are up to no good.
+        if t.is_watch() {
+            self.watchman_on_duty(monster);
+        } else if t.is_mind_flayer() && self.rng.below(20) == 0 {
+            self.mind_blast(monster);
+            self.set_believed_hero_position(monster);
+            (in_range, nearby, scared) = self.check_distance_and_fear(monster);
+        }
+
+        // If the monster won't attack the hero by itself, and wasn't afraid of
+        // them already, look for other things to do. First, wield a weapon.
+        let m = self.monsters.get(monster).clone();
+        if (!m.peaceful || self.conflict())
+            && in_range
+            && distance_squared(m.x, m.y, m.believed_hero_x, m.believed_hero_y) <= 8
+            && t.has_attack_type(AT_WEAP)
+        {
+            // The scared check is necessary. Otherwise a monster that is one
+            // square near the player but fleeing into a wall would keep
+            // switching between pick-axe and weapon.
+            let holds_pick = m.weapon.is_some_and(|w| self.is_pick(w));
+            if !(scared && holds_pick)
+                && m.weapon_check == NEED_WEAPON
+                && !(m.trapped && !nearby && self.select_ranged_weapon(monster).is_some())
+            {
+                self.monsters.get_mut(monster).weapon_check = NEED_HTH_WEAPON;
+                if self.monster_wields_item(monster) {
+                    return false;
+                }
+            }
+        }
+        // Killer bees eat royal jelly, and gelatinous cubes what they carry.
+        if m.species == PM_KILLER_BEE
+            && let Some(jelly) = self.object_kind_id_at(LUMP_OF_ROYAL_JELLY, m.x, m.y)
+            && let Some(died) = self.bee_eats_jelly(monster, jelly)
+        {
+            return died;
+        }
+        if m.species == PM_GELATINOUS_CUBE && self.cube_digests(monster) {
+            return false;
+        }
+
+        // Now the actual moves.
+        let mut status = MonsterMove::Nothing;
+        let mut panic_attack = false;
+        if self.prefers_to_move(monster, nearby, scared) {
+            // Possibly cast an undirected spell if not attacking you. Note
+            // that most of the time casters will choose a directed spell.
+            let m = self.monsters.get(monster);
+            let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
+            if m.special_attack_timeout == 0 && distance_squared(m.x, m.y, hero_x, hero_y) <= 49 {
+                for attack in &t.attacks[..NATTK] {
+                    if i32::from(attack.kind) == AT_MAGC
+                        && matches!(i32::from(attack.damage_type), AD_SPEL | AD_CLRC)
+                        && self.monster_casts_spell(monster, attack, false, false) & ATTACK_HIT != 0
+                    {
+                        status = MonsterMove::Done; // Bypass the move.
+                        break;
+                    }
+                }
+            }
+            if status == MonsterMove::Nothing {
+                status = self.move_monster(monster, false);
+            }
+            if self.monsters.get(monster).is_off_map() {
+                return true;
+            }
+            if status != MonsterMove::Died {
+                // Recalculate distance and fear.
+                (in_range, nearby, scared) = self.check_distance_and_fear(monster);
+            }
+            match status {
+                MonsterMove::NoMoves | MonsterMove::Nothing | MonsterMove::Done => {
+                    if status == MonsterMove::NoMoves && scared {
+                        // Cornered: attack in panic.
+                        panic_attack = true;
+                    }
+                    // A vault guard may have left the map or died.
+                    let m = self.monsters.get(monster);
+                    if m.is_guard && (m.is_dead() || m.x == 0) {
+                        return true;
+                    }
+                    if self.hallucination() {
+                        let (x, y) = (m.x, m.y);
+                        self.update_location(x, y);
+                    }
+                }
+                MonsterMove::Moved => {
+                    // If confused grabber has wandered off, let go.
+                    if self.hero.stuck_to == Some(monster) && !self.monster_next_to_hero(monster) {
+                        self.unstick_monster(monster);
+                    }
+                    let ceiling = self.has_ceiling(self.hero.level);
+                    if t.grounded(ceiling) {
+                        let m = self.monsters.get(monster);
+                        let (x, y) = (m.x, m.y);
+                        self.disturb_buried_zombies(x, y);
+                    }
+                    // The monster avoided you; it may have frozen instead.
+                    if self.monsters.get(monster).is_helpless() {
+                        return false;
+                    }
+                    // Monsters that can attack from afar go on to.
+                    let ranged = !nearby
+                        && (self.ranged_attack_available(monster)
+                            || t.has_attack_type(AT_WEAP)
+                            || self.find_offensive_item(monster).is_some());
+                    if !ranged {
+                        // An engulfer/grabber checks.
+                        if self.is_engulfing_hero(monster) {
+                            return self.monster_attacks_hero(monster);
+                        }
+                        return false;
+                    }
+                }
+                MonsterMove::Died => return true,
+            }
+        }
+
+        // Now, attack the player if possible: one attack set per monster per
+        // move.
+        if status != MonsterMove::Done
+            && (!self.monsters.get(monster).peaceful
+                || (self.conflict() && !self.resists_conflict(monster)))
+        {
+            let hit_points = if self.hero_polymorphed() {
+                self.hero.polymorph_hit_points
+            } else {
+                self.hero.hit_points
+            };
+            if ((in_range && !scared) || panic_attack)
+                && !t.has_no_attacks()
+                // The hero may have been killed and life-saved, say.
+                && hit_points > 0
+                && self.monster_attacks_hero(monster)
+            {
+                return true; // The monster died (e.g. exploded).
+            }
+            if self.monsters.get(monster).worm_number != 0 && self.worm_segments_attack(monster) {
+                return true; // The worm died.
+            }
+        }
+        // Special speeches for quest monsters.
+        let m = self.monsters.get(monster);
+        if !m.is_helpless() && nearby {
+            self.quest_monster_talks(monster);
+        }
+        // Extra emotional attack for vampires, the Wizard and the like.
+        let m = self.monsters.get(monster);
+        if in_range
+            && self.monster_type_of(monster).sound == MS_CUSS
+            && !m.peaceful
+            && self.vision.could_see(m.x, m.y)
+            && !m.invisible
+            && self.rng.below(5) == 0
+        {
+            self.monster_cusses(monster);
+        }
+        status == MonsterMove::Died
+    }
+
+    /// Whether monster `monster` moves before it thinks of attacking.
+    /// C: monmove.c:dochug()
+    fn prefers_to_move(&mut self, monster: MonsterId, nearby: bool, scared: bool) -> bool {
+        let m = self.monsters.get(monster).clone();
+        let t = self.monster_types[m.species as usize];
+        !nearby
+            || m.fleeing
+            || scared
+            || m.confused
+            || m.stunned
+            || (m.invisible && self.rng.below(3) == 0)
+            || (t.symbol == S_LEPRECHAUN
+                && self.gold_in(self.inventory).is_none()
+                && (self.gold_in(m.inventory).is_some() || self.rng.below(2) != 0))
+            || (t.is_wanderer() && self.rng.below(4) == 0)
+            || (self.conflict() && !m.is_wizard)
+            || (!m.can_see && self.rng.below(4) == 0)
+            || m.peaceful
+    }
+
+    /// Whether demon `monster` blackmails the hero, or a displaced image of
+    /// the hero; true if it died or left.
+    /// C: monmove.c:dochug()
+    fn demon_blackmails(&mut self, monster: MonsterId) -> bool {
+        let m = self.monsters.get(monster);
+        let (bx, by) = (m.believed_hero_x, m.believed_hero_y);
+        if self.hero_at(bx, by) {
+            return self.demon_talks(monster);
+        }
+        let who = if self.vision.can_see_location(bx, by) {
+            self.monster_name_upper(monster)
+        } else {
+            "It".to_owned()
+        };
+        self.print_message(&format!("{who} whispers at thin air."));
+        if self.creature_type(Creature::Hero).is_demon() {
+            // "Good hunting, brother"
+            if !self.teleport_restricted(monster) {
+                self.relocate_monster_with(monster, RLOC_MSG);
+            }
+        } else {
+            let m = self.monsters.get_mut(monster);
+            m.invisible = false;
+            m.permanently_invisible = false;
+            let (x, y) = (m.x, m.y);
+            // Why?  For the same reason in real demon talk.
+            if self.can_see_monster(monster) {
+                self.set_message_location(x, y);
+            }
+            let name = self.a_monster_name_upper(monster);
+            self.print_message(&format!("{name} gets angry!"));
+            self.monsters.get_mut(monster).peaceful = false;
+            self.set_malign(monster);
+            // Since no way is an image going to pay it off.
+        }
+        false
+    }
+
+    /// Whether monster `monster` wants to pick up `object`.
+    /// C: monmove.c:mon_would_take_item()
+    pub fn monster_wants_item(&self, monster: MonsterId, object: ObjectId) -> bool {
+        const PRACTICAL: [i8; 4] = [WEAPON_CLASS, ARMOR_CLASS, GEM_CLASS, FOOD_CLASS];
+        const MAGICAL: [i8; 6] = [
+            AMULET_CLASS,
+            POTION_CLASS,
+            SCROLL_CLASS,
+            WAND_CLASS,
+            RING_CLASS,
+            SPBOOK_CLASS,
+        ];
+        if Some(object) == self.worn.ball || Some(object) == self.worn.chain {
+            return false;
+        }
+        let m = self.monsters.get(monster);
+        let t = &self.monster_types[m.species as usize];
+        let o = self.objects.get(object);
+        let material = self.object_types.types[o.kind as usize].material;
+        let load = self.monster_load(monster) * 100 / self.monster_max_load(monster);
+        // Pets avoid cursed objects, and unicorns take only gems.
+        if (m.tameness != 0 && o.cursed) || (t.is_unicorn() && material != GEMSTONE) {
+            return false;
+        }
+        if !t.mindless() && !t.is_animal() && load < 75 && self.seeks_item(monster, object) {
+            return true;
+        }
+        (t.likes_gold() && o.kind == GOLD_PIECE && load < 95)
+            || (t.likes_gems() && o.class == GEM_CLASS && material != MINERAL && load < 85)
+            || (t.likes_objects() && PRACTICAL.contains(&o.class) && load < 75)
+            || (t.likes_magic() && MAGICAL.contains(&o.class) && load < 85)
+            || (t.throws_rocks() && o.kind == BOULDER && load < 50 && !self.sokoban_rules())
+            // Note: hides corrode, so cubes avoid boulders, iron balls and
+            // what petrifies.
+            || (m.species == PM_GELATINOUS_CUBE
+                && o.class != ROCK_CLASS
+                && o.class != BALL_CLASS
+                && !(o.kind == CORPSE
+                    && self.monster_types[o.corpse_species as usize].touch_petrifies()))
+    }
+
+    /// Whether monster `monster` would eat `object` where it lies.
+    /// C: monmove.c:mon_would_consume_item()
+    fn monster_would_eat_item(&mut self, monster: MonsterId, object: ObjectId) -> bool {
+        let o = self.objects.get(object);
+        if o.kind == CORPSE
+            && !self.monster_types[o.corpse_species as usize].touch_petrifies()
+            && self.monster_type_of(monster).corpse_eater()
+        {
+            return true;
+        }
+        let Some(hungry_time) = self.tame_pet_memory(monster).map(|p| p.hungry_time) else {
+            return false;
+        };
+        let food = self.pet_food_quality(monster, object);
+        food < MANFOOD && (food < ACCFOOD || hungry_time <= self.moves)
+    }
+
+    /// Whether the hero, polymorphed into something sticky, holds monster
+    /// `monster`.
+    /// C: monmove.c:itsstuck()
+    pub fn is_stuck_to_hero(&mut self, monster: MonsterId) -> bool {
+        if self.creature_type(Creature::Hero).sticks()
+            && self.hero.stuck_to == Some(monster)
+            && !self.hero.swallowed
+        {
+            let name = self.monster_name_upper(monster);
+            self.print_monster_message(Some(monster), &format!("{name} cannot escape from you!"));
+            return true;
+        }
+        false
+    }
+
+    /// Whether monster `monster` gets closer to (`goal_x`, `goal_y`) by pushing
+    /// another monster aside than by any other of `positions`.
+    /// C: monmove.c:should_displace()
+    pub fn should_displace(
+        &mut self,
+        monster: MonsterId,
+        positions: &[MonsterPosition],
+        goal_x: i16,
+        goal_y: i16,
+    ) -> bool {
+        let (mut with, mut without): (Option<i32>, Option<i32>) = (None, None);
+        for p in positions {
+            let distance = distance_squared(p.x, p.y, goal_x, goal_y);
+            let shortest = if self.monster_at_position(p.x, p.y).is_some()
+                && p.info & ALLOW_MDISP != 0
+                && p.info & ALLOW_M == 0
+                && !self.is_undesirable_displacement(monster, p.x, p.y)
+            {
+                &mut with
+            } else {
+                &mut without
+            };
+            *shortest = Some(shortest.map_or(distance, |s| s.min(distance)));
+        }
+        match (with, without) {
+            (Some(with), Some(without)) => with < without,
+            (Some(_), None) => true,
+            (None, _) => false,
+        }
+    }
+
+    /// Whether monster `monster` takes the turn to wield a tool to dig into
+    /// (`x`, `y`).
+    /// C: monmove.c:m_digweapon_check()
+    pub fn wields_digging_tool(&mut self, monster: MonsterId, x: i16, y: i16) -> bool {
+        let t = self.monster_type_of(monster);
+        let weapon = self.monsters.get(monster).weapon;
+        let rogue_level = self.topology.is_named(self.hero.level, "rogue");
+        let door = self.closed_door(x, y);
+        if rogue_level
+            || !t.tunnels()
+            || !t.needs_pick()
+            || weapon.is_some_and(|w| self.is_welded_to_monster(w))
+            || !(self.may_dig(x, y) || door)
+        {
+            return false;
+        }
+        let pick = weapon.is_some_and(|w| self.is_pick(w));
+        let axe = weapon.is_some_and(|w| self.is_axe(w));
+        let terrain = self.terrain_at(x, y);
+        let wanted = if door {
+            // C asks for a tool that is both, which none is, so a monster
+            // always looks for one; having the same one already costs nothing.
+            (!pick || !axe).then_some(NEED_PICK_OR_AXE)
+        } else if terrain == Terrain::Tree {
+            (!axe).then_some(NEED_AXE)
+        } else if terrain == Terrain::Stone || terrain.is_wall() {
+            (!pick).then_some(NEED_PICK_AXE)
+        } else {
+            None
+        };
+        if let Some(wanted) = wanted {
+            self.monsters.get_mut(monster).weapon_check = wanted;
+        }
+        self.monsters.get(monster).weapon_check >= NEED_PICK_AXE
+            && self.monster_wields_item(monster)
+    }
+
+    /// Whether leprechaun `monster` has more gold than the hero, and so keeps
+    /// away.
+    /// C: monmove.c:leppie_avoidance()
+    fn leprechaun_avoids_hero(&self, monster: MonsterId) -> bool {
+        let m = self.monsters.get(monster);
+        let amount = |head| {
+            self.gold_in(head)
+                .map_or(0, |g| self.objects.get(g).quantity)
+        };
+        m.species == PM_LEPRECHAUN
+            && self.gold_in(m.inventory).is_some()
+            && amount(m.inventory) > amount(self.inventory)
+    }
+
+    /// Leprechaun `monster`, out of sight, may bury its gold.
+    /// C: monmove.c:leppie_stash()
+    fn leprechaun_stashes_gold(&mut self, monster: MonsterId) {
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        if m.species != PM_LEPRECHAUN
+            || m.is_dead()
+            || self.monster_sees_hero(monster)
+            || self.first_room_at(x, y, RoomKind::Shop) != 0
+            || self.terrain_at(x, y) != Terrain::Room
+            || self.t_at(Coord { x, y }).is_some()
+            || self.rng.below(4) == 0
+        {
+            return;
+        }
+        let Some(gold) = self.gold_in(self.monsters.get(monster).inventory) else {
+            return;
+        };
+        self.monster_drops(monster, gold, false);
+        if let Some(gold) = self.g_at(x, y) {
+            self.bury_an_object(gold);
+        }
+    }
+
+    /// Whether monster `monster` would rather keep its distance from the hero
+    /// to shoot, throw or poke: the new approach, and the range to keep.
+    /// C: monmove.c:m_balks_at_approaching()
+    fn balks_at_approaching(&mut self, approach: i32, monster: MonsterId) -> (i32, i32, i32) {
+        let m = self.monsters.get(monster).clone();
+        let distance = distance_squared(m.x, m.y, m.believed_hero_x, m.believed_hero_y);
+        // Peaceful, far away, or can't see you.
+        if m.peaceful || distance >= 5 * 5 || !self.monster_sees_hero(monster) {
+            return (approach, 0, 0);
+        }
+        // Has ammunition and the right launcher.
+        if self.has_launcher_and_ammunition(monster) {
+            return (APPROACH_AWAY, 0, 0);
+        }
+        if let Some(weapon) = m.weapon {
+            // Is using a polearm and in range.
+            if self.is_polearm(weapon) && distance <= MONSTER_POLE_DISTANCE {
+                return (APPROACH_AWAY, 0, 0);
+            }
+            // Has a throw-and-return weapon.
+            if let Some(returning) = self.returning_weapon(weapon) {
+                return (APPROACH_KEEP_RANGE, 2 * 2, returning.range);
+            }
+        }
+        // Can attack from a distance, and is hurt or ready to.
+        if self.ranged_attack_available(monster)
+            && (m.hit_points < (m.max_hit_points + 1) / 3 || m.special_attack_timeout == 0)
+        {
+            return (APPROACH_AWAY, 0, 0);
+        }
+        (approach, 0, 0)
+    }
+
+    /// C: monmove.c:holds_up_web()
+    fn holds_up_web(&self, x: i16, y: i16) -> bool {
+        if !is_on_map(x, y) {
+            return true;
+        }
+        let terrain = self.terrain_at(x, y);
+        terrain.is_obstructed()
+            || terrain == Terrain::IronBars
+            || (matches!(terrain, Terrain::Stairs | Terrain::Ladder)
+                && self
+                    .stairway_at(x, y)
+                    .is_some_and(|s| self.level.stairs[s].up))
+    }
+
+    /// Whether a spider may spin a web in Sokoban: only in sight of the way
+    /// up.
+    /// C: monmove.c:soko_allow_web()
+    fn sokoban_allows_web(&self, monster: MonsterId) -> bool {
+        if !self.sokoban_rules() {
+            return true;
+        }
+        self.level
+            .stairs
+            .iter()
+            .find(|s| s.up)
+            .is_some_and(|s| self.monster_sees_location(monster, s.position.x, s.position.y))
+    }
+
+    /// Spider `monster` may spin a web where it is, sooner between walls and
+    /// with few webs about.
+    /// C: monmove.c:maybe_spin_web()
+    /// C: monmove.c:count_webbing_walls()
+    /// C: trap.c:count_traps()
+    fn maybe_spin_web(&mut self, monster: MonsterId) {
+        let m = self.monsters.get(monster);
+        let (x, y, species) = (m.x, m.y, m.species);
+        if !self.monster_type_of(monster).webmaker()
+            || m.is_helpless()
+            || m.special_attack_timeout != 0
+            || self.t_at(Coord { x, y }).is_some()
+            || !self.sokoban_allows_web(monster)
+        {
+            return;
+        }
+        let walls = [(x, y - 1), (x + 1, y), (x, y + 1), (x - 1, y)]
+            .into_iter()
+            .filter(|&(x, y)| self.holds_up_web(x, y))
+            .count() as i32;
+        let webs = self
+            .level
+            .traps
+            .iter()
+            .filter(|t| i32::from(t.kind) == WEB)
+            .count() as i32;
+        let base = if species == PM_GIANT_SPIDER { 15 } else { 5 };
+        let odds = base * (walls + 1) - 3 * webs;
+        if self.rng.below(1000) >= odds {
+            return;
+        }
+        let Some(trap) = self.make_trap(Coord { x, y }, WEB) else {
+            return;
+        };
+        let delay = self.rng.dice(4, 4);
+        self.monsters.get_mut(monster).special_attack_timeout = delay;
+        if self.vision.can_see_location(x, y) {
+            let name = if self.can_spot_monster(monster) {
+                self.monster_name_your(monster)
+            } else {
+                "something".to_owned()
+            };
+            let name = upstart_string(name);
+            self.print_monster_message(Some(monster), &format!("{name} spins a web."));
+            self.level.traps[trap].seen = true;
+        }
+        if self.first_room_at(x, y, RoomKind::Shop) != 0 {
+            self.add_damage(x, y, 0);
+        }
+    }
+
+    /// Whether peaceful monster `monster` keeps out of the way of the hero's
+    /// kick.
+    /// C: monmove.c:m_avoid_kicked_loc()
+    pub fn avoids_kicked_location(&self, monster: MonsterId, x: i16, y: i16) -> bool {
+        let m = self.monsters.get(monster);
+        let kicked = self.loop_state.kicked_location;
+        (m.peaceful || m.tameness != 0)
+            && m.can_see
+            && !m.confused
+            && !m.stunned
+            && !self.conflict()
+            && is_on_map(kicked.x, kicked.y)
+            && (x, y) == (kicked.x, kicked.y)
+            && self.distance_to_hero(x, y) <= 2
+    }
+
+    /// Whether peaceful monster `monster` keeps from behind a boulder the hero
+    /// may push in Sokoban.
+    /// C: monmove.c:m_avoid_soko_push_loc()
+    pub fn avoids_sokoban_push(&self, monster: MonsterId, x: i16, y: i16) -> bool {
+        let m = self.monsters.get(monster);
+        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
+        self.sokoban_rules()
+            && (m.peaceful || m.tameness != 0)
+            && !m.confused
+            && !m.stunned
+            && !self.conflict()
+            && self.distance_to_hero(x, y) == 4
+            && self.object_kind_at(
+                BOULDER,
+                x + sign_of(i32::from(hero_x - x)) as i16,
+                y + sign_of(i32::from(hero_y - y)) as i16,
+            )
+    }
+
+    /// Looks near monster `monster` for something to go and pick up or eat,
+    /// changing its goal; true if it is already there.
+    /// C: monmove.c:m_search_items()
+    fn search_for_items(
+        &mut self,
+        monster: MonsterId,
+        goal: &mut Coord,
+        approach: &mut i32,
+    ) -> bool {
+        const SEARCH_RADIUS: i32 = 5;
+        let m = self.monsters.get(monster).clone();
+        let t = self.monster_types[m.species as usize];
+        let (old_x, old_y) = (m.x, m.y);
+        let hero_distance = chebyshev_distance(m.believed_hero_x, m.believed_hero_y, old_x, old_y);
+        let mut radius = SEARCH_RADIUS;
+        // Cut down the search radius if it thinks the hero is close.
+        if hero_distance < SEARCH_RADIUS && !m.peaceful {
+            radius -= 1;
+        }
+        // Guards shouldn't get too distracted.
+        if !m.peaceful && t.is_mercenary() {
+            radius = 1;
+        }
+        let in_shop = self.first_room_at(old_x, old_y, RoomKind::Shop) != 0;
+        if !(in_shop && (self.rng.below(25) != 0 || m.is_shopkeeper)) {
+            let high_x = (COLNO as i32 - 1).min(i32::from(old_x) + radius) as i16;
+            let high_y = (ROWNO as i32 - 1).min(i32::from(old_y) + radius) as i16;
+            let low_x = 1.max(i32::from(old_x) - radius) as i16;
+            let low_y = 0.max(i32::from(old_y) - radius) as i16;
+            for x in low_x..=high_x {
+                for y in low_y..=high_y {
+                    if self.level.objects_at[x as usize * ROWNO + y as usize].is_none()
+                        // Skip anything farther than what it found already.
+                        || radius < chebyshev_distance(old_x, old_y, x, y)
+                        || !self.could_reach_item(monster, x, y)
+                        // Hiders don't go where the hero sees them hide.
+                        || (t.hides_under() && self.vision.can_see_location(x, y))
+                    {
+                        continue;
+                    }
+                    // Don't get stuck circling around an object that's
+                    // underneath an immobile or hidden monster; paralysis
+                    // victims excluded.
+                    if let Some(other) = self.monster_at_position(x, y) {
+                        let o = self.monsters.get(other);
+                        if o.is_helpless()
+                            || o.undetected
+                            || (o.appearance != 0 && !o.is_wizard)
+                            || self.monster_type_of(other).speed == 0
+                        {
+                            continue;
+                        }
+                    }
+                    if self.is_scary_square(x, y, monster) {
+                        continue;
+                    }
+                    if let Some(trap) = self.t_at(Coord { x, y }) {
+                        let kind = i32::from(self.level.traps[trap].kind);
+                        if m.monster_knows_traps(kind) {
+                            if (goal.x, goal.y) == (x, y) {
+                                (goal.x, goal.y) = (m.believed_hero_x, m.believed_hero_y);
+                            }
+                            continue;
+                        }
+                    }
+                    if !self.monster_sees_location(monster, x, y) {
+                        continue;
+                    }
+                    let costly = self.is_costly_spot(x, y);
+                    let here = self.level.objects_at[x as usize * ROWNO + y as usize];
+                    for object in self.objects.next_here_chain(here) {
+                        let o = self.objects.get(object);
+                        // Monsters may pick rocks up, but won't go out of
+                        // their way to grab them.
+                        if o.kind == ROCK
+                            || self.is_branch_prize(object)
+                            || (costly && !o.no_charge)
+                        {
+                            continue;
+                        }
+                        let wanted = (self.monster_wants_item(monster, object)
+                            && self.monster_can_carry(monster, object) > 0)
+                            || self.monster_would_eat_item(monster, object);
+                        if wanted && self.can_touch_safely(monster, object) {
+                            radius = chebyshev_distance(old_x, old_y, x, y);
+                            let o = self.objects.get(object);
+                            *goal = Coord { x: o.x, y: o.y };
+                            if (goal.x, goal.y) == (old_x, old_y) {
+                                return true;
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        if radius < SEARCH_RADIUS && *approach == APPROACH_AWAY {
+            if hero_distance <= 3 {
+                *goal = Coord {
+                    x: m.believed_hero_x,
+                    y: m.believed_hero_y,
+                };
+            } else {
+                *approach = APPROACH_TOWARDS;
+            }
+        }
+        false
+    }
+
+    /// The effects of monster `monster` having moved from (`old_x`, `old_y`)
+    /// (or stayed, as `moved` says): traps, doors, food and things to pick
+    /// up. `seen` says whether it was seen and spotted before.
+    /// C: monmove.c:postmov()
+    fn after_monster_move(
+        &mut self,
+        monster: MonsterId,
+        old_x: i16,
+        old_y: i16,
+        moved: MonsterMove,
+        seen: (bool, bool),
+        skills: DoorSkills,
+    ) -> MonsterMove {
+        let m = self.monsters.get(monster);
+        let mut can_see_it = self.vision.can_see_location(m.x, m.y);
+        // C: notice_mon() is an accessibility option, off in the oracle.
+        if moved == MonsterMove::Moved {
+            let (x, y) = (m.x, m.y);
+            // A vampire in solid form becomes fog to pass under a door.
+            let shifter = m.is_vampire_shapeshifter();
+            if shifter
+                && !self.monster_type_of(monster).amorphous()
+                && self.closed_door(x, y)
+                && self.can_turn_to_fog(monster)
+            {
+                let (was_seen, was_spotted) = seen;
+                let noticed = was_seen || was_spotted;
+                if noticed {
+                    // Put it back to show it changing before it moves.
+                    self.take_monster_off_map(x, y);
+                    self.place_monster(monster, old_x, old_y);
+                    self.update_location(x, y);
+                    self.update_location(old_x, old_y);
+                }
+                self.shift_vampire(monster, PM_FOG_CLOUD, was_seen);
+                if noticed {
+                    self.take_monster_off_map(old_x, old_y);
+                    self.place_monster(monster, x, y);
+                    self.update_location(old_x, old_y);
+                    self.update_location(x, y);
+                }
+            }
+            self.update_location(old_x, old_y);
+            match self.trigger_monster_trap(monster, NO_TRAP_FLAGS) {
+                TrapResult::Killed | TrapResult::Moved => {
+                    let m = self.monsters.get(monster);
+                    if m.x != 0 {
+                        let (x, y) = (m.x, m.y);
+                        self.update_location(x, y);
+                    }
+                    return MonsterMove::Died;
+                }
+                _ if self.monsters.get(monster).is_off_map() => return MonsterMove::Done,
+                _ => {}
+            }
+            // Open a door, or crash through it, if it can.
+            let m = self.monsters.get(monster);
+            let (x, y) = (m.x, m.y);
+            let t = self.monster_type_of(monster);
+            let terrain = self.terrain_at(x, y);
+            if terrain == Terrain::Door && !t.passes_walls() && !skills.can_tunnel {
+                if !self.monster_opens_door(monster, &mut can_see_it, skills) {
+                    return MonsterMove::Died;
+                }
+            } else if terrain == Terrain::IronBars {
+                let diggable = self.door_flags_at(x, y) & crate::level::W_NONDIGGABLE == 0;
+                if diggable
+                    && (t.has_damage_type(AD_RUST)
+                        || t.has_damage_type(AD_CORR)
+                        || t.metallivorous())
+                {
+                    if self.can_see_monster(monster) {
+                        let name = self.monster_name_upper(monster);
+                        self.print_monster_message(
+                            Some(monster),
+                            &format!("{name} eats through the iron bars."),
+                        );
+                    }
+                    self.dissolve_iron_bars(x, y);
+                    return MonsterMove::Done;
+                } else if self.flags.verbose && self.can_see_monster(monster) {
+                    let verb = make_plural(t.locomotion("pass").as_bytes());
+                    let verb = String::from_utf8_lossy(&verb);
+                    let how = if t.passes_walls() {
+                        "through"
+                    } else {
+                        "between"
+                    };
+                    let name = self.monster_name_upper(monster);
+                    self.message_no_repeat(&format!("{name} {verb} {how} the iron bars."));
+                }
+            }
+            // Possibly dig.
+            if skills.can_tunnel && self.may_dig(x, y) && self.monster_digs_tunnel(monster) {
+                return MonsterMove::Died;
+            }
+            // Set also in domove(), hack.c.
+            let m = self.monsters.get(monster);
+            let (x, y) = (m.x, m.y);
+            if self.is_engulfing_hero(monster) && (x, y) != (old_x, old_y) {
+                // If the monster moved, then update the hero's position.
+                self.hero.previous_x = self.hero.position.x;
+                self.hero.previous_y = self.hero.position.y;
+                self.hero_on_new_position(x, y);
+                self.swallowed(false);
+            } else {
+                self.update_location(x, y);
+            }
+        }
+        let mut moved = moved;
+        if matches!(moved, MonsterMove::Moved | MonsterMove::Done) {
+            let m = self.monsters.get(monster);
+            let (x, y) = (m.x, m.y);
+            let t = self.monster_type_of(monster);
+            let objects_here = self.level.objects_at[x as usize * ROWNO + y as usize].is_some();
+            if objects_here && m.can_move {
+                // Maybe a rock mole just ate some metal object, or a
+                // gelatinous cube or ghoul something else.
+                if t.metallivorous() && self.monster_eats_metal(monster) == MonsterMeal::Died {
+                    return MonsterMove::Died;
+                }
+                if t.index == i32::from(PM_GELATINOUS_CUBE)
+                    && self.monster_eats_objects(monster) == MonsterMeal::Died
+                {
+                    return MonsterMove::Died;
+                }
+                if t.corpse_eater() && self.monster_eats_corpse(monster) == MonsterMeal::Died {
+                    return MonsterMove::Died;
+                }
+                if self.monster_picks_up(monster) {
+                    moved = MonsterMove::Done;
+                }
+                // We can't condition this on some object having been eaten
+                // or picked up, since an invisible monster might have
+                // displayed it.
+                let m = self.monsters.get(monster);
+                if m.invisible {
+                    let (x, y, worm) = (m.x, m.y, m.worm_number != 0);
+                    self.update_location(x, y);
+                    if worm {
+                        self.see_worm_segments(monster);
+                    }
+                }
+            }
+            self.maybe_spin_web(monster);
+            if t.hides_under() || t.symbol == S_EEL {
+                // Always set the hiding state if it was hidden, otherwise
+                // usually.
+                let m = self.monsters.get(monster);
+                let (undetected, helpless) = (m.undetected, m.is_helpless());
+                if undetected || (!helpless && self.rng.below(5) != 0) {
+                    self.hide_under(monster);
+                }
+                let m = self.monsters.get(monster);
+                let (x, y) = (m.x, m.y);
+                self.update_location(x, y);
+            }
+            if self.monsters.get(monster).is_shopkeeper {
+                self.after_shopkeeper_move(monster);
+            }
+        }
+        moved
+    }
+
+    /// Monster `monster` goes through the door where it is, opening or
+    /// breaking it; false if a trapped door killed it.
+    /// C: monmove.c:postmov()
+    fn monster_opens_door(
+        &mut self,
+        monster: MonsterId,
+        can_see_it: &mut bool,
+        skills: DoorSkills,
+    ) -> bool {
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        let t = self.monster_type_of(monster);
+        let did_see_it = *can_see_it;
+        let mut trapped = self.door_flags_at(x, y) & D_TRAPPED != 0;
+        // If the monster has the Master Key, disarm a door trap.
+        if trapped && self.monster_has_magic_key(monster) {
+            self.set_door_flags(x, y, |f| f & !D_TRAPPED);
+            trapped = false;
+        }
+        let flags = self.door_flags_at(x, y);
+        let closed = flags & (D_LOCKED | D_CLOSED) != 0;
+        let (new_flags, verbs) = if closed && t.amorphous() {
+            if self.flags.verbose && self.can_see_monster(monster) {
+                let verb = if t.index == i32::from(PM_FOG_CLOUD) || t.symbol == S_LIGHT {
+                    "flows"
+                } else {
+                    "oozes"
+                };
+                let name = self.monster_name_your_upper(monster);
+                self.print_monster_message(
+                    Some(monster),
+                    &format!("{name} {verb} under the door."),
+                );
+            }
+            return true;
+        } else if flags & D_LOCKED != 0 && skills.can_unlock {
+            let new = if trapped { D_NODOOR } else { D_ISOPEN };
+            (new, ("unlocks and opens a door", "unlock and open"))
+        } else if flags == D_CLOSED && skills.can_open {
+            let new = if trapped { D_NODOOR } else { D_ISOPEN };
+            (new, ("opens a door", "open"))
+        } else if closed {
+            // mfndpos guarantees this must be a doorbuster.
+            let new = if trapped || (flags & D_LOCKED != 0 && self.rng.below(2) == 0) {
+                D_NODOOR
+            } else {
+                D_BROKEN
+            };
+            (new, ("smashes down a door", "crash open"))
+        } else {
+            return true;
+        };
+        let smashed = verbs.1 == "crash open";
+        self.set_door_flags(x, y, |_| new_flags);
+        self.update_location(x, y);
+        self.recalculate_block_point(x, y);
+        self.recalculate_vision(0);
+        // Update can_see_it since the door's opening may have changed it.
+        *can_see_it = did_see_it || self.vision.can_see_location(x, y);
+        if trapped {
+            if self.door_explodes_on(monster, *can_see_it) {
+                return false;
+            }
+        } else if self.flags.verbose {
+            if *can_see_it && self.can_spot_monster(monster) {
+                let name = self.monster_name_upper(monster);
+                self.print_monster_message(Some(monster), &format!("{name} {}.", verbs.0));
+            } else if *can_see_it {
+                self.you_see(&format!("a door {}.", verbs.1));
+            } else if !self.deaf() {
+                self.you_hear(&format!("a door {}.", verbs.1));
+            }
+        }
+        // If it's a shop door, schedule repair.
+        if smashed {
+            let m = self.monsters.get(monster);
+            let (x, y) = (m.x, m.y);
+            if self.first_room_at(x, y, RoomKind::Shop) != 0 {
+                self.add_damage(x, y, 0);
+            }
+        }
+        true
+    }
+
+    /// The door flags (or wall information) of (`x`, `y`).
+    pub fn door_flags_at(&self, x: i16, y: i16) -> u8 {
+        self.level.cell(Coord { x, y }).map_or(0, |c| c.door_flags)
+    }
+
+    /// Changes the door flags of (`x`, `y`).
+    pub fn set_door_flags(&mut self, x: i16, y: i16, change: impl FnOnce(u8) -> u8) {
+        let cell = self
+            .level
+            .cell_mut(Coord { x, y })
+            .expect("a door is on the map");
+        cell.door_flags = change(cell.door_flags);
+    }
+
+    /// Moves monster `monster`: towards or away from the hero, to something it
+    /// wants, or at random; with `after`, a pet following the hero does not
+    /// attack.
+    /// C: monmove.c:m_move()
+    pub fn move_monster(&mut self, monster: MonsterId, after: bool) -> MonsterMove {
+        let m = self.monsters.get(monster);
+        let (old_x, old_y) = (m.x, m.y);
+        if m.trapped {
+            match self.trigger_monster_trap(monster, NO_TRAP_FLAGS) {
+                TrapResult::Killed => {
+                    let m = self.monsters.get(monster);
+                    let (x, y) = (m.x, m.y);
+                    self.update_location(x, y);
+                    return MonsterMove::Died;
+                }
+                // Still in the trap, so didn't move.
+                TrapResult::Caught => return MonsterMove::Nothing,
+                _ => {}
+            }
+        }
+        let t = self.monster_type_of(monster);
+        // Not-so-special monster is eating.
+        if self.monsters.get(monster).eating_timeout != 0 {
+            let m = self.monsters.get_mut(monster);
+            m.eating_timeout -= 1;
+            if m.eating_timeout <= 0 {
+                self.finish_monster_meal(monster);
+            }
+            return MonsterMove::Done; // Still eating.
+        }
+        let m = self.monsters.get(monster);
+        let here = self.level.objects_at[m.x as usize * ROWNO + m.y as usize];
+        if t.hides_under()
+            && here.is_some_and(|o| self.can_hide_under_object(o))
+            && self.rng.below(10) != 0
+        {
+            return MonsterMove::Nothing; // Do not leave hiding place.
+        }
+        // Where the monster was seen and spotted before moving.
+        let seen = (
+            self.can_see_monster(monster),
+            self.can_spot_monster(monster),
+        );
+        self.set_believed_hero_position(monster);
+        let m = self.monsters.get(monster).clone();
+        let rogue_level = self.topology.is_named(self.hero.level, "rogue");
+        let mut can_tunnel = !rogue_level && t.tunnels();
+        let can_open = !(t.has_no_hands() || t.is_very_small());
+        let can_unlock =
+            (can_open && self.monster_has_key(monster, true)) || m.is_wizard || t.is_rider();
+        let skills = |can_tunnel| DoorSkills {
+            can_tunnel,
+            can_unlock,
+            can_open,
+        };
+        if m.worm_number == 0
+            && let Some(result) =
+                self.move_special_kinds(monster, after, (old_x, old_y), seen, skills(can_tunnel))
+        {
+            return result;
+        }
+
+        // Not special: if the hero is engulfed, the others wait.
+        let m = self.monsters.get(monster).clone();
+        if self.hero.swallowed && !m.fleeing && self.hero.stuck_to != Some(monster) {
+            return MonsterMove::Moved;
+        }
+        let (old_x, old_y) = (m.x, m.y);
+        let mut goal = Coord {
+            x: m.believed_hero_x,
+            y: m.believed_hero_y,
+        };
+        let mut approach = if m.fleeing {
+            APPROACH_AWAY
+        } else {
+            APPROACH_TOWARDS
+        };
+        let (mut range_min, mut range_max) = (0, 0);
+        if m.confused || self.is_engulfing_hero(monster) {
+            approach = APPROACH_ANYWHERE;
+        } else {
+            let lit = |x: i16, y: i16| self.level.cell(Coord { x, y }).is_ok_and(|c| c.lit);
+            let should_see = self.vision.could_see(old_x, old_y)
+                && (lit(goal.x, goal.y) || !lit(old_x, old_y))
+                && distance_squared(old_x, old_y, goal.x, goal.y) <= 36;
+            if !m.can_see
+                || (should_see
+                    && self.hero_invisible()
+                    && !t.perceives()
+                    && self.rng.below(11) != 0)
+                || self.hero.undetected
+                || (m.peaceful && !m.is_shopkeeper)
+                || ((m.species == PM_STALKER || t.symbol == S_BAT || t.symbol == S_LIGHT)
+                    && self.rng.below(3) == 0)
+            {
+                approach = APPROACH_ANYWHERE;
+            }
+            if approach == APPROACH_TOWARDS && self.leprechaun_avoids_hero(monster) {
+                approach = APPROACH_AWAY;
+            }
+            // Hostiles with ranged weapon or attack try to stay away.
+            (approach, range_min, range_max) = self.balks_at_approaching(approach, monster);
+            if !should_see
+                && self.can_track(&t)
+                && let Some(spot) = self.hero_trail_near(old_x, old_y)
+            {
+                goal = spot;
+            }
+        }
+
+        if (!m.peaceful || self.rng.below(10) == 0) && !rogue_level {
+            let throws = self.creature_type(Creature::Hero).throws_rocks();
+            let reach = if throws {
+                20
+            } else {
+                i32::from(self.condensed_strength()) / 2 + 1
+            };
+            let m = self.monsters.get(monster);
+            let distance = chebyshev_distance(m.x, m.y, m.believed_hero_x, m.believed_hero_y);
+            let in_line = self.monster_lined_up(monster) && distance <= reach;
+            if approach != APPROACH_TOWARDS || !in_line {
+                // Monsters in combat won't pick stuff up, avoiding the
+                // situation where you toss arrows at it and it has nothing
+                // better to do than pick the arrows up.
+                if self.search_for_items(monster, &mut goal, &mut approach) {
+                    return self.after_monster_move(
+                        monster,
+                        old_x,
+                        old_y,
+                        MonsterMove::Done,
+                        seen,
+                        skills(can_tunnel),
+                    );
+                }
+            }
+        }
+
+        // Don't tunnel if hostile and close enough to prefer a weapon.
+        let m = self.monsters.get(monster);
+        if can_tunnel
+            && t.needs_pick()
+            && (!m.peaceful || self.conflict())
+            && distance_squared(m.x, m.y, m.believed_hero_x, m.believed_hero_y) <= 8
+        {
+            can_tunnel = false;
+        }
+
+        let flags = self.monster_allow_flags(monster);
+        let positions = self.find_monster_positions(monster, flags);
+        if positions.is_empty() && !self.monster_type_of(monster).is_unicorn() {
+            if let Some(defense) = self.find_defensive_item(monster, true)
+                && self.use_defensive_item(monster, defense)
+            {
+                return MonsterMove::Done;
+            }
+            return MonsterMove::NoMoves;
+        }
+        let chosen = self.choose_monster_position(
+            monster,
+            &positions,
+            goal,
+            approach,
+            (range_min, range_max),
+        );
+        let Some(chosen) = chosen else {
+            if t.is_unicorn() && self.rng.below(2) != 0 && !self.teleport_restricted(monster) {
+                self.relocate_monster_with(monster, RLOC_MSG);
+                return MonsterMove::Moved;
+            }
+            // For a long worm, shrink its tail if it's stuck.
+            if self.monsters.get(monster).worm_number != 0 {
+                self.worm_cannot_move(monster);
+            }
+            return self.after_monster_move(
+                monster,
+                old_x,
+                old_y,
+                MonsterMove::Nothing,
+                seen,
+                skills(can_tunnel),
+            );
+        };
+        let (mut x, mut y) = (chosen.x, chosen.y);
+        if !self.hero_at(x, y) && self.is_stuck_to_hero(monster) {
+            return MonsterMove::Done;
+        }
+        if self.wields_digging_tool(monster, x, y) {
+            return MonsterMove::Done;
+        }
+        // If ALLOW_U is set, we are assuming that we're moving into a
+        // position where the hero appears to be.
+        if chosen.info & ALLOW_U != 0 {
+            let m = self.monsters.get(monster);
+            (x, y) = (m.believed_hero_x, m.believed_hero_y);
+        }
+        if self.hero_at(x, y) {
+            let m = self.monsters.get_mut(monster);
+            (m.believed_hero_x, m.believed_hero_y) = (x, y);
+            return MonsterMove::Nothing;
+        }
+        // The monster may attack another based on 1 of 3 conditions: it's
+        // confused, it's displacing, or it believes the hero is there.
+        let m = self.monsters.get(monster);
+        if chosen.info & ALLOW_M != 0 || (x, y) == (m.believed_hero_x, m.believed_hero_y) {
+            return self.move_monster_aggressively(monster, x, y);
+        }
+        if chosen.info & ALLOW_MDISP != 0 {
+            let other = self
+                .monster_at_position(x, y)
+                .expect("a monster to displace");
+            let result = self.displace_monster(monster, other, false);
+            return if result & (ATTACK_AGGRESSOR_DIED | ATTACK_DEFENDER_DIED) != 0 {
+                MonsterMove::Died
+            } else if result & ATTACK_HIT != 0 {
+                MonsterMove::Moved
+            } else {
+                MonsterMove::Done
+            };
+        }
+        if !self.monster_crosses_regions(monster, x, y) {
+            return MonsterMove::Done;
+        }
+        if chosen.info & ALLOW_ROCK != 0 && self.can_break_boulder(monster) {
+            self.monster_breaks_boulder(monster, x, y);
+            return MonsterMove::Done;
+        }
+        // The monster's previous location is affected.
+        self.creature_leaves_trail(Creature::Monster(monster));
+        self.take_monster_off_map(old_x, old_y);
+        self.place_monster(monster, x, y);
+        // C: msg_mon_movement() is an accessibility option, off in the
+        // oracle.
+        // Place a segment at the old position.
+        if self.monsters.get(monster).worm_number != 0 {
+            self.worm_moves(monster);
+        }
+        self.maybe_unhide_at(x, y);
+        self.add_monster_track(monster, old_x, old_y);
+        self.after_monster_move(
+            monster,
+            old_x,
+            old_y,
+            MonsterMove::Moved,
+            seen,
+            skills(can_tunnel),
+        )
+    }
+
+    /// Moves monster `monster` if it is a pet, one that wants something, a
+    /// shopkeeper, guard or priest, or a tengu that teleports; `None` if it
+    /// moves as others do.
+    /// C: monmove.c:m_move()
+    fn move_special_kinds(
+        &mut self,
+        monster: MonsterId,
+        after: bool,
+        old: (i16, i16),
+        seen: (bool, bool),
+        skills: DoorSkills,
+    ) -> Option<MonsterMove> {
+        let (old_x, old_y) = old;
+        let m = self.monsters.get(monster).clone();
+        let t = self.monster_types[m.species as usize];
+        // Teleport if that lies in our nature, and not a pet.
+        if m.tameness != 0 {
+            let moved = self.move_pet(monster, after);
+            return Some(self.after_monster_move(monster, old_x, old_y, moved, seen, skills));
+        }
+        // And the acquisitive monsters get special treatment.
+        if t.is_covetous() {
+            let (x, y) = (m.goal.x, m.goal.y);
+            let intruder = if is_on_map(x, y) {
+                self.monster_at_position(x, y)
+            } else {
+                None
+            };
+            // If there's a monster on the object or in possession of it,
+            // attack it.
+            if let Some(intruder) = intruder
+                && intruder != monster
+                && distance_squared(m.x, m.y, x, y) <= 2
+            {
+                let i = self.monsters.get(intruder);
+                let on_head = (i.x, i.y) == (x, y);
+                self.projectile_position = Coord { x, y };
+                self.not_on_head = !on_head;
+                let result = self.monster_attacks_monster(monster, intruder);
+                if result & ATTACK_AGGRESSOR_DIED != 0 {
+                    return Some(MonsterMove::Died);
+                }
+                let moved = MonsterMove::Moved;
+                return Some(self.after_monster_move(monster, old_x, old_y, moved, seen, skills));
+            }
+        }
+        // Shopkeepers, guards and priests.
+        if m.is_shopkeeper || m.is_guard || m.is_priest {
+            let result = if m.is_shopkeeper {
+                self.move_shopkeeper(monster)
+            } else if m.is_guard {
+                self.move_guard(monster)
+            } else {
+                self.move_priest(monster)
+            };
+            let moved = match result {
+                SpecialMove::Died => return Some(MonsterMove::Died),
+                // Shopkeeper or guard left its post: moves normally below.
+                SpecialMove::Ordinary => None,
+                SpecialMove::Stayed => Some(MonsterMove::Nothing),
+                SpecialMove::Moved => Some(MonsterMove::Moved),
+            };
+            if let Some(moved) = moved {
+                return Some(self.after_monster_move(monster, old_x, old_y, moved, seen, skills));
+            }
+        }
+        // C then handles the mail daemon, which needs MAIL (Phase 11.4).
+        // Teleport if that lies in our nature.
+        if m.species == PM_TENGU
+            && self.rng.below(5) == 0
+            && !m.cancelled
+            && !self.teleport_restricted(monster)
+        {
+            if m.hit_points < 7 || m.peaceful || self.rng.below(2) != 0 {
+                self.relocate_monster_with(monster, RLOC_MSG);
+            } else {
+                self.move_monster_next_to_with(monster, RLOC_MSG);
+            }
+            let moved = MonsterMove::Moved;
+            return Some(self.after_monster_move(monster, old_x, old_y, moved, seen, skills));
+        }
+        None
+    }
+
+    /// The one of `positions` that monster `monster` moves to, given its
+    /// `goal` and whether it wants to `approach` it.
+    /// C: monmove.c:m_move()
+    fn choose_monster_position(
+        &mut self,
+        monster: MonsterId,
+        positions: &[MonsterPosition],
+        goal: Coord,
+        approach: i32,
+        preferred_range: (i32, i32),
+    ) -> Option<MonsterPosition> {
+        let mut approach = approach;
+        let m = self.monsters.get(monster).clone();
+        let t = self.monster_types[m.species as usize];
+        let count = positions.len() as i32;
+        let track_count = MTSZ.min(positions.len().saturating_sub(1));
+        let mut choices = 0;
+        let mut nearest = distance_squared(m.x, m.y, goal.x, goal.y);
+        // Allow monsters be shortsighted on some levels for balance.
+        if !m.peaceful
+            && self.level.short_sighted
+            && nearest
+                > if self.vision.could_see(m.x, m.y) {
+                    144
+                } else {
+                    36
+                }
+            && approach == APPROACH_TOWARDS
+        {
+            approach = APPROACH_ANYWHERE;
+        }
+        // On noteleport levels, perhaps we cannot avoid the hero.
+        let avoid = t.is_unicorn()
+            && self.no_teleport_level(monster)
+            && positions.iter().any(|p| p.info & NOTONL == 0);
+        let better_with_displacing = self.should_displace(monster, positions, goal.x, goal.y);
+        let mut chosen: Option<MonsterPosition> = None;
+        'positions: for p in positions {
+            if avoid && p.info & NOTONL != 0 {
+                continue;
+            }
+            if self.avoids_kicked_location(monster, p.x, p.y) {
+                continue;
+            }
+            if self.monster_at_position(p.x, p.y).is_some()
+                && p.info & ALLOW_MDISP != 0
+                && p.info & ALLOW_M == 0
+                && !better_with_displacing
+            {
+                continue;
+            }
+            if approach != APPROACH_ANYWHERE {
+                // Don't go back where it just came from.
+                for (j, spot) in m.track[..track_count].iter().enumerate() {
+                    if (p.x, p.y) == (spot.x, spot.y) && self.rng.below(4 * (count - j as i32)) != 0
+                    {
+                        continue 'positions;
+                    }
+                }
+            }
+            let distance = distance_squared(p.x, p.y, goal.x, goal.y);
+            let nearer = distance < nearest;
+            let wander = approach == APPROACH_ANYWHERE && {
+                choices += 1;
+                self.rng.below(choices) == 0
+            };
+            if (approach == APPROACH_TOWARDS && nearer)
+                || (approach == APPROACH_AWAY && !nearer)
+                || wander
+                || (approach == APPROACH_KEEP_RANGE
+                    && ((distance <= preferred_range.0 && !nearer)
+                        || (distance >= preferred_range.1 && nearer)))
+                || chosen.is_none()
+            {
+                nearest = distance;
+                chosen = Some(*p);
+            }
+        }
+        chosen
+    }
+
+    /// Monster `monster` attacks what it finds at (`x`, `y`), where it thought
+    /// the hero or an enemy was.
+    /// C: monmove.c:m_move_aggress()
+    pub fn move_monster_aggressively(&mut self, monster: MonsterId, x: i16, y: i16) -> MonsterMove {
+        let mut result = 0;
+        let other = self.monster_at_position(x, y);
+        if let Some(other) = other {
+            let o = self.monsters.get(other);
+            let on_head = (x, y) == (o.x, o.y);
+            self.projectile_position = Coord { x, y };
+            self.not_on_head = !on_head;
+            result = self.monster_attacks_monster(monster, other);
+        }
+        if result & ATTACK_AGGRESSOR_DIED != 0 || self.monsters.get(monster).is_dead() {
+            return MonsterMove::Died;
+        }
+        if let Some(other) = other
+            && result & (ATTACK_HIT | ATTACK_DEFENDER_DIED) == ATTACK_HIT
+            && self.rng.below(4) != 0
+        {
+            const NORMAL_SPEED: i16 = crate::game_loop::NORMAL_SPEED as i16;
+            let movement = self.monsters.get(other).movement;
+            if i32::from(movement) > self.rng.below(i32::from(NORMAL_SPEED)) {
+                // The defender strikes back, using up some of its movement.
+                self.monsters.get_mut(other).movement = if movement > NORMAL_SPEED {
+                    movement - NORMAL_SPEED
+                } else {
+                    0
+                };
+                let m = self.monsters.get(monster);
+                self.projectile_position = Coord { x: m.x, y: m.y };
+                self.not_on_head = false;
+                // Return attack.
+                let result = self.monster_attacks_monster(other, monster);
+                if result & ATTACK_DEFENDER_DIED != 0 {
+                    return MonsterMove::Died;
+                }
+            }
+        }
+        MonsterMove::Done
+    }
+
+    /// Iron bars at (`x`, `y`) are eaten away.
+    /// C: monmove.c:dissolve_bars()
+    pub fn dissolve_iron_bars(&mut self, x: i16, y: i16) {
+        let special = self.topology.is_special(self.hero.level).is_some()
+            || !self.level.in_rooms(x, y, None).is_empty();
+        let cell = self
+            .level
+            .cell_mut(Coord { x, y })
+            .expect("iron bars are on the map");
+        cell.terrain = if cell.edge {
+            Terrain::Door
+        } else if special {
+            Terrain::Room
+        } else {
+            Terrain::Corridor
+        };
+        cell.door_flags = 0;
+        self.update_location(x, y);
+        if self.hero_at(x, y) {
+            self.switch_terrain();
+        }
+    }
+
+    /// Whether monster `monster` should not push what is at (`x`, `y`) aside to
+    /// go there.
+    /// C: monmove.c:undesirable_disp()
+    pub fn is_undesirable_displacement(&mut self, monster: MonsterId, x: i16, y: i16) -> bool {
+        let m = self.monsters.get(monster);
+        let is_pet = m.tameness != 0 && !m.is_minion;
+        let (mx, my) = (m.x, m.y);
+        let trap = self.t_at(Coord { x, y }).map(|t| {
+            let t = &self.level.traps[t];
+            (t.seen, i32::from(t.kind))
+        });
+        if is_pet {
+            // Pets avoid a trap if you've seen it usually.
+            if trap.is_some_and(|(seen, _)| seen) && self.rng.below(40) != 0 {
+                return true;
+            }
+            // Pets avoid cursed locations.
+            if self.cursed_object_at(x, y) {
+                return true;
+            }
+        } else if let Some((_, kind)) = trap
+            && self.rng.below(40) != 0
+            && self.monsters.get(monster).monster_knows_traps(kind)
+        {
+            // Monsters avoid a trap if they've seen that type before.
+            return true;
+        }
+        // Oversimplification: creatures that can swim or fly are dealt with
+        // by the caller.
+        !self.accessible(x, y) && !(self.is_pool(x, y) && self.is_pool(mx, my))
+    }
+
+    /// Whether creature `creature` carries something that keeps it from
+    /// flowing under a door.
+    /// C: monmove.c:stuff_prevents_passage()
+    fn belongings_prevent_passage(&self, creature: Creature) -> bool {
+        self.objects
+            .object_chain(self.creature_inventory(creature))
+            .into_iter()
+            .any(|id| {
+                let o = self.objects.get(id);
+                let kind = o.kind;
+                // Upstream bug UB-028 (docs/upstream-bugs.md): bug-compatible
+                // with C, which compares the object's type with a class here,
+                // so any gold is too big.
+                if kind == i16::from(COIN_CLASS) && o.quantity > 100 {
+                    return true;
+                }
+                let subtype = (o.class == ARMOR_CLASS)
+                    .then(|| self.object_types.types[kind as usize].subtype);
+                let small = o.class == GEM_CLASS
+                    || (ARROW..=BOOMERANG).contains(&kind)
+                    || (DAGGER..=CRYSKNIFE).contains(&kind)
+                    || matches!(subtype, Some(ARM_CLOAK | ARM_GLOVES | ARM_SHIRT))
+                    || (kind == CORPSE
+                        && self.monster_types[o.corpse_species as usize].is_very_small())
+                    || matches!(o.class, AMULET_CLASS | RING_CLASS | VENOM_CLASS)
+                    || matches!(
+                        kind,
+                        SLING
+                            | FEDORA
+                            | LEATHER_JACKET
+                            | CREDIT_CARD
+                            | FORTUNE_COOKIE
+                            | CANDY_BAR
+                            | PANCAKE
+                            | LEMBAS_WAFER
+                            | LUMP_OF_ROYAL_JELLY
+                            | SACK
+                            | BAG_OF_HOLDING
+                            | BAG_OF_TRICKS
+                            | TALLOW_CANDLE
+                            | WAX_CANDLE
+                            | OILSKIN_SACK
+                            | LEASH
+                            | STETHOSCOPE
+                            | BLINDFOLD
+                            | TOWEL
+                            | TIN_WHISTLE
+                            | MAGIC_WHISTLE
+                            | MAGIC_MARKER
+                            | TIN_OPENER
+                            | SKELETON_KEY
+                            | LOCK_PICK
+                    );
+                !small || (Game::is_container(kind) && o.contents.is_some())
+            })
+    }
+
+    /// Whether monster `monster` can flow under a door as it is.
+    /// C: monmove.c:can_ooze()
+    pub fn can_ooze(&self, monster: MonsterId) -> bool {
+        self.monster_type_of(monster).amorphous()
+            && !self.belongings_prevent_passage(Creature::Monster(monster))
+    }
+
+    /// Whether monster `monster` is a vampire that can turn to fog to flow
+    /// under a door.
+    /// C: monmove.c:can_fog()
+    pub fn can_turn_to_fog(&self, monster: MonsterId) -> bool {
+        u16::from(self.monster_vitals[PM_FOG_CLOUD as usize].flags) & G_GENOD == 0
+            && self.monsters.get(monster).is_vampire_shapeshifter()
+            && !self.protected_from_shape_changers()
+            && !self.belongings_prevent_passage(Creature::Monster(monster))
+    }
+
+    /// Vampire `monster` takes form `species`, with a message if `message`;
+    /// true if it has that form.
+    /// C: monmove.c:vamp_shift()
+    pub fn shift_vampire(&mut self, monster: MonsterId, species: i16, message: bool) -> bool {
+        let m = self.monsters.get(monster);
+        if m.species == species {
+            return true;
+        }
+        if !m.is_vampire_shapeshifter() {
+            return false;
+        }
+        let changed = self.change_shape(monster, Some(species), message, false);
+        let messages = self.windows.message;
+        self.window.display_window(messages, false);
+        changed
+    }
+}
+
+/// How good food is to a pet, best first.
+/// C: enum dogfood_types
+pub const DOGFOOD: i32 = 0;
+pub const CADAVER: i32 = 1;
+pub const ACCFOOD: i32 = 2;
+pub const MANFOOD: i32 = 3;
+pub const APPORT: i32 = 4;
+pub const POISON: i32 = 5;
+pub const UNDEF: i32 = 6;
+pub const TABU: i32 = 7;
+
+/// What came of a monster's finding something to eat.
+/// C: the result of meatmetal(), meatobj() and meatcorpse()
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MonsterMeal {
+    /// C 0.
+    Nothing,
+    /// C 1.
+    Ate,
+    /// C 2.
+    Died,
+}
+
+/// What a trap did to the monster that set it off.
+/// C: enum trap_result
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TrapResult {
+    Finished,
+    Caught,
+    Killed,
+    /// It is somewhere else now, perhaps on another level.
+    Moved,
+}
+
+/// C `NO_TRAP_FLAGS`.
+pub const NO_TRAP_FLAGS: u32 = 0;

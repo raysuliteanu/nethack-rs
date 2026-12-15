@@ -21,6 +21,7 @@ pub const MON_OFFMAP: i64 = 0x01;
 pub const MON_DETACH: i64 = 0x02;
 pub const MON_MIGRATING: i64 = 0x04;
 pub const MON_LIMBO: i64 = 0x08;
+pub const MON_ENDGAME_FREE: i64 = 0x20;
 
 /// A minion's extension; the original C type is `struct emin`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]

@@ -61,6 +61,29 @@ pub const MKTRAP_MAZEFLAG: u32 = 0x2;
 pub const MKTRAP_NOSPIDERONWEB: u32 = 0x4;
 pub const MKTRAP_NOVICTIM: u32 = 0x8;
 
+/// Whether traps of type `kind` are set off by stepping on them.
+/// C: trap.c:floor_trigger()
+pub fn is_floor_triggered(kind: i32) -> bool {
+    use crate::tables::ids::*;
+    matches!(
+        kind,
+        ARROW_TRAP
+            | DART_TRAP
+            | ROCKTRAP
+            | SQKY_BOARD
+            | BEAR_TRAP
+            | LANDMINE
+            | ROLLING_BOULDER_TRAP
+            | SLP_GAS_TRAP
+            | RUST_TRAP
+            | FIRE_TRAP
+            | PIT
+            | SPIKED_PIT
+            | HOLE
+            | TRAPDOOR
+    )
+}
+
 /// C `is_pit()`.
 /// C `enum utraptypes` (`you.h`): what the hero is stuck in.
 pub const TT_BEARTRAP: u32 = 1;
@@ -87,6 +110,40 @@ impl Game {
             .traps
             .iter()
             .position(|trap| trap.position == position)
+    }
+
+    /// Whether trap `trap` does nothing to monster `monster`.
+    /// C: trap.c:m_harmless_trap()
+    pub fn trap_is_harmless(&self, monster: crate::game::MonsterId, trap: usize) -> bool {
+        use crate::monster_traits::Creature;
+        use crate::tables::ids::*;
+        let creature = Creature::Monster(monster);
+        let t = self.monster_type_of(monster);
+        let kind = i32::from(self.level.traps[trap].kind);
+        if !self.sokoban_rules() && is_floor_triggered(kind) && (t.is_floater() || t.is_flyer()) {
+            return true;
+        }
+        let shapeless = t.amorphous() || t.is_whirly() || t.unsolid();
+        match kind {
+            BEAR_TRAP => t.size <= MZ_SMALL || shapeless,
+            SLP_GAS_TRAP => self.resists_sleep(creature) || self.is_defended(creature, AD_SLEE),
+            RUST_TRAP => t.index != i32::from(PM_IRON_GOLEM),
+            FIRE_TRAP => self.resists_fire(creature) || self.is_defended(creature, AD_FIRE),
+            PIT | SPIKED_PIT | HOLE | TRAPDOOR => t.is_clinger() && !self.sokoban_rules(),
+            WEB => shapeless || t.webmaker(),
+            STATUE_TRAP | MAGIC_TRAP | VIBRATING_SQUARE => true,
+            ANTI_MAGIC => self.resists_magic(creature) || self.is_defended(creature, AD_MAGM),
+            _ => false,
+        }
+    }
+
+    /// C macro: trap.h:fixed_tele_trap()
+    pub fn is_fixed_teleport_trap(&self, trap: usize) -> bool {
+        use crate::tables::ids::TELEP_TRAP;
+        let t = &self.level.traps[trap];
+        i32::from(t.kind) == TELEP_TRAP
+            // C `teledest` shares `launch`.
+            && crate::teleport::is_on_map(t.launch.x, t.launch.y)
     }
 
     /// Makes a trap of type `num` (or a random type for 0) at `tm`, or at a

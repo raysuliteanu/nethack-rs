@@ -83,7 +83,7 @@ impl MonsterType {
     }
 
     /// C `montoostrong()`.
-    fn monster_too_strong(&self, level: i32) -> bool {
+    pub(crate) fn monster_too_strong(&self, level: i32) -> bool {
         i32::from(self.difficulty) > level
     }
 }
@@ -423,6 +423,8 @@ pub const APPEARANCE_NOTHING: u8 = 0;
 pub const APPEARANCE_FURNITURE: u8 = 1;
 /// C: M_AP_OBJECT
 pub const APPEARANCE_OBJECT: u8 = 2;
+/// C: M_AP_MONSTER
+pub const APPEARANCE_MONSTER: u8 = 3;
 /// C `M_SEEN_NOTHING`.
 const M_SEEN_NOTHING: u64 = 0;
 /// C `C(MAXOCLASSES)` pseudo-class entries of `syms[]`: mimic furniture.
@@ -943,7 +945,7 @@ impl Game {
     /// C: teleport.c:noteleport_level()
     /// C: teleport.c:m_blocks_teleporting()
     /// C: mon.c:get_iter_mons()
-    fn no_teleport_level(&self, monster: crate::game::MonsterId) -> bool {
+    pub(crate) fn no_teleport_level(&self, monster: crate::game::MonsterId) -> bool {
         let monster_type = self.monster_type_of(monster);
         // The demon court in Gehennom keeps others from teleporting.
         if self.hero_in_gehennom()
@@ -2324,7 +2326,7 @@ impl Game {
     }
 
     /// C: monmove.c:can_hide_under_obj()
-    fn can_hide_under_object(&self, object: crate::game::ObjectId) -> bool {
+    pub(crate) fn can_hide_under_object(&self, object: crate::game::ObjectId) -> bool {
         let o = self.objects.get(object);
         if o.location != crate::object::OBJ_FLOOR {
             return false;
@@ -2352,7 +2354,7 @@ impl Game {
     }
 
     /// C: dogmove.c:cursed_object_at()
-    fn cursed_object_at(&self, x: i16, y: i16) -> bool {
+    pub(crate) fn cursed_object_at(&self, x: i16, y: i16) -> bool {
         let head = self.level.objects_at[x as usize * crate::level::ROWNO + y as usize];
         self.objects
             .next_here_chain(head)
@@ -2388,8 +2390,7 @@ impl Game {
     /// A random good position on the map for a new monster (of `monster`'s type,
     /// or for anything with `None`).
     ///
-    /// C prefers positions the hero cannot see outside level creation;
-    /// vision is not ported yet, so the hero sees nothing.
+    /// Outside level creation, positions the hero cannot see are preferred.
     /// C: makemon.c:makemon_rnd_goodpos()
     fn random_good_position_for_monster(
         &mut self,
@@ -2402,7 +2403,8 @@ impl Game {
         loop {
             nx = self.rng.range(crate::level::COLNO as i32 - 3, 2) as i16;
             ny = self.rng.below(crate::level::ROWNO as i32) as i16;
-            let good = self.good_position(nx, ny, monster, gpflags);
+            let in_sight = !self.making_level && self.vision.can_see_location(nx, ny);
+            let good = !in_sight && self.good_position(nx, ny, monster, gpflags);
             tryct += 1;
             if good {
                 return Some(crate::level::Coord { x: nx, y: ny });
@@ -2412,7 +2414,11 @@ impl Game {
             }
         }
         let (xofs, yofs) = (i32::from(nx), i32::from(ny));
-        let bl_start = if self.making_level { 1 } else { 0 };
+        let bl_start = if self.making_level || self.blind() {
+            1
+        } else {
+            0
+        };
         for bl in bl_start..2 {
             if bl == 0 {
                 gpflags &= !GP_CHECKSCARY;
@@ -2421,6 +2427,11 @@ impl Game {
                 for dy in 0..crate::level::ROWNO as i32 {
                     let x = ((dx + xofs) % (crate::level::COLNO as i32 - 1)) + 1;
                     let y = ((dy + yofs) % (crate::level::ROWNO as i32 - 1)) + 1;
+                    // C's fallback below starts from the last one tried.
+                    (nx, ny) = (x as i16, y as i16);
+                    if bl == 0 && self.vision.can_see_location(nx, ny) {
+                        continue;
+                    }
                     if self.good_position(x as i16, y as i16, monster, gpflags) {
                         return Some(crate::level::Coord {
                             x: x as i16,
@@ -2862,16 +2873,51 @@ impl Game {
         if !self.making_level {
             let (monster_x, monster_y) = (self.monster(monster).x, self.monster(monster).y);
             self.update_location(monster_x, monster_y);
-            // C then says the monster appears if the hero can see or sense
-            // it, and stops an occupation. A new game makes its pet before
-            // the hero's vision is first computed, so C says nothing then;
-            // in play these need messages.
-            assert!(
-                !self.program_state.in_moveloop,
-                "makemon()'s arrival message is not ported yet"
-            );
+            // A new game makes its pet before the hero's vision is first
+            // computed, so C says nothing then.
+            if mmflags & MM_NOMSG == 0 {
+                self.report_new_monster(monster, mmflags & MM_NOEXCLAM == 0);
+            }
+            // If discernable and a threat, stop fiddling while Rome burns.
+            if self.loop_state.occupation.is_some() {
+                self.monster_acts_watched(monster, false);
+            }
         }
         Some(monster)
+    }
+
+    /// Says that new monster `monster` appears, if the hero can see or sense
+    /// it.
+    /// C: makemon.c:makemon()
+    fn report_new_monster(&mut self, monster: MonsterId, exclaim: bool) {
+        let m = self.monster(monster);
+        let (x, y, appearance) = (m.x, m.y, m.appearance_kind());
+        let seen = self.can_see_monster(monster);
+        let poses_as_monster = appearance == APPEARANCE_MONSTER;
+        let undisguised = appearance == APPEARANCE_NOTHING || poses_as_monster;
+        if !(seen && undisguised) && !self.senses_monster(monster) {
+            // A mimic masquerading as furniture or an object.
+            assert!(
+                !seen,
+                "describing a new mimic (mhidden_description()) is Phase 8.1"
+            );
+            return;
+        }
+        let exclaim = exclaim || poses_as_monster;
+        let what = self.a_monster_name_upper(monster);
+        self.set_message_location(x, y);
+        let suddenly = if exclaim { " suddenly" } else { "" };
+        let verb = crate::object_names::verb_tense(Some(&what), "appear");
+        let hero = self.hero.position;
+        let place = if (x - hero.x).abs() <= 1 && (y - hero.y).abs() <= 1 {
+            " next to you"
+        } else if self.distance_to_hero(x, y) <= BOLT_LIM * BOLT_LIM {
+            " close by"
+        } else {
+            ""
+        };
+        let mark = if exclaim { '!' } else { '.' };
+        self.message_no_repeat(&format!("{what}{suddenly} {verb}{place}{mark}"));
     }
 
     /// Gives new monster `monster` the first migrating object waiting for

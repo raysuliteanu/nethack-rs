@@ -1,0 +1,782 @@
+//! What a particular monster (or the hero, as C's `youmonst`) can do, sense
+//! and resist: the functions of `mondata.c` that look beyond its type, and
+//! the `monst.h` and `vision.h` macros.
+//!
+//! C: mondata.c
+
+use crate::game::{Game, MonsterId, ObjectId};
+use crate::monster::Monster;
+use crate::monster_type::NATTK;
+use crate::tables::MonsterType;
+use crate::tables::ids::*;
+
+/// A participant in a fight or other effect: the hero, for whom C passes
+/// `&youmonst`, or a monster.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Creature {
+    Hero,
+    Monster(MonsterId),
+}
+
+impl Creature {
+    pub fn is_hero(self) -> bool {
+        self == Creature::Hero
+    }
+
+    /// The monster, when it is not the hero.
+    pub fn monster(self) -> Option<MonsterId> {
+        match self {
+            Creature::Hero => None,
+            Creature::Monster(id) => Some(id),
+        }
+    }
+}
+
+/// C `M_AP_TYPMASK`: the part of `appearance_type` that is its kind.
+const APPEARANCE_KIND_MASK: u8 = 0x7;
+
+impl Monster {
+    /// What kind of thing the monster poses as (`APPEARANCE_*`).
+    /// C macro: monst.h:M_AP_TYPE()
+    pub fn appearance_kind(&self) -> u8 {
+        self.appearance_type & APPEARANCE_KIND_MASK
+    }
+
+    /// Asleep or unable to move.
+    /// C macro: monst.h:helpless()
+    pub fn is_helpless(&self) -> bool {
+        self.sleeping || !self.can_move
+    }
+
+    /// Not on the map: dead, or on its way to another level.
+    /// C macro: monst.h:mon_offmap()
+    pub fn is_off_map(&self) -> bool {
+        self.state != crate::monster::MON_FLOOR
+    }
+
+    /// Blind for good.
+    /// C macro: monst.h:mon_perma_blind()
+    pub fn is_permanently_blind(&self) -> bool {
+        !self.can_see && self.blinded_timeout == 0
+    }
+}
+
+impl Game {
+    /// Creature `creature`'s current form.
+    /// C: the `data` of a `struct monst`, `youmonst` included
+    pub fn creature_type(&self, creature: Creature) -> MonsterType {
+        match creature {
+            Creature::Hero => self.monster_types[self.hero.current_species as usize],
+            Creature::Monster(id) => self.monster_type_of(id),
+        }
+    }
+
+    /// Where creature `creature` is.
+    pub fn creature_position(&self, creature: Creature) -> (i16, i16) {
+        match creature {
+            Creature::Hero => (self.hero.position.x, self.hero.position.y),
+            Creature::Monster(id) => {
+                let m = self.monsters.get(id);
+                (m.x, m.y)
+            }
+        }
+    }
+
+    /// The weapon creature `creature` wields.
+    pub fn creature_weapon(&self, creature: Creature) -> Option<ObjectId> {
+        match creature {
+            Creature::Hero => self.worn.weapon,
+            Creature::Monster(id) => self.monsters.get(id).weapon,
+        }
+    }
+
+    /// The first object creature `creature` carries.
+    pub fn creature_inventory(&self, creature: Creature) -> Option<ObjectId> {
+        match creature {
+            Creature::Hero => self.inventory,
+            Creature::Monster(id) => self.monsters.get(id).inventory,
+        }
+    }
+
+    /// What creature `creature` wears in slot `mask` (`W_*`).
+    /// C: worn.c:which_armor(), for the hero too
+    pub fn creature_armor(&self, creature: Creature, mask: i64) -> Option<ObjectId> {
+        match creature {
+            Creature::Monster(id) => self.which_armor(id, mask),
+            Creature::Hero => match mask {
+                W_ARM => self.worn.body_armor,
+                W_ARMC => self.worn.cloak,
+                W_ARMH => self.worn.helmet,
+                W_ARMS => self.worn.shield,
+                W_ARMG => self.worn.gloves,
+                W_ARMF => self.worn.boots,
+                W_ARMU => self.worn.shirt,
+                _ => None,
+            },
+        }
+    }
+
+    /// Whether the hero is inside monster `monster`.
+    /// C macro: monst.h:engulfing_u()
+    pub fn is_engulfing_hero(&self, monster: MonsterId) -> bool {
+        self.hero.swallowed && self.hero.stuck_to == Some(monster)
+    }
+
+    /// Whether monster `monster` is next to the hero.
+    /// C macro: you.h:m_next2u()
+    pub fn monster_next_to_hero(&self, monster: MonsterId) -> bool {
+        self.monster_distance_to_hero(monster) <= 2
+    }
+
+    /// The squared distance from monster `monster` to the hero.
+    /// C macro: hack.h:mdistu()
+    pub fn monster_distance_to_hero(&self, monster: MonsterId) -> i32 {
+        let m = self.monsters.get(monster);
+        self.distance_to_hero(m.x, m.y)
+    }
+
+    /// Whether monster `monster` has a clear line of sight to (`x`, `y`).
+    /// C macro: vision.h:m_cansee()
+    pub fn monster_sees_location(&self, monster: MonsterId, x: i16, y: i16) -> bool {
+        let m = self.monsters.get(monster);
+        self.vision
+            .clear_path(i32::from(m.x), i32::from(m.y), i32::from(x), i32::from(y))
+    }
+
+    /// Whether monster `monster` sees the hero.
+    /// C macro: vision.h:m_canseeu()
+    pub fn monster_sees_hero(&self, monster: MonsterId) -> bool {
+        let m = self.monsters.get(monster);
+        (!self.hero_invisible() || self.monster_types[m.species as usize].perceives())
+            && !self.underwater()
+            && self.vision.could_see(m.x, m.y)
+    }
+
+    /// C `Invis`: the hero is invisible.
+    pub fn hero_invisible(&self) -> bool {
+        self.has_property(INVIS) && self.hero.properties[INVIS].blocked == 0
+    }
+
+    /// C `Displaced`.
+    pub fn hero_displaced(&self) -> bool {
+        self.has_property(DISPLACED)
+    }
+
+    /// C `Conflict`.
+    pub fn conflict(&self) -> bool {
+        self.has_property(CONFLICT)
+    }
+
+    /// C `Aggravate_monster`.
+    pub fn aggravates_monsters(&self) -> bool {
+        self.has_property(AGGRAVATE_MONSTER)
+    }
+
+    /// C `Protection_from_shape_changers`.
+    pub fn protected_from_shape_changers(&self) -> bool {
+        self.has_property(PROT_FROM_SHAPE_CHANGERS)
+    }
+
+    /// C `Sokoban`: the level has Sokoban's rules.
+    pub fn sokoban_rules(&self) -> bool {
+        self.level.sokoban_rules
+    }
+
+    /// The first object of type `object_type` that monster `monster` carries.
+    /// C: mthrowu.c:m_carrying()
+    pub fn monster_carries(&self, monster: MonsterId, object_type: i16) -> Option<ObjectId> {
+        let mut next = self.monsters.get(monster).inventory;
+        while let Some(id) = next {
+            let o = self.objects.get(id);
+            if o.kind == object_type {
+                return Some(id);
+            }
+            next = o.next;
+        }
+        None
+    }
+
+    /// Whether the weapon or dragon scales of creature `creature` protect it
+    /// from damage type `damage_type`.
+    /// C: mondata.c:defended()
+    pub fn is_defended(&self, creature: Creature, damage_type: i32) -> bool {
+        let weapon = self.creature_weapon(creature);
+        if weapon.is_some_and(|w| {
+            self.objects.get(w).artifact != 0 && self.defends(damage_type as u8, w)
+        }) {
+            return true;
+        }
+        // A dragon form has the protection of its scales.
+        let species = self.creature_type(creature).species_index_of();
+        if (PM_GRAY_DRAGON..=PM_YELLOW_DRAGON).contains(&species) {
+            let scales = GRAY_DRAGON_SCALES + (species - PM_GRAY_DRAGON);
+            return self.dragon_armor_defends(damage_type as u8, scales);
+        }
+        self.creature_armor(creature, W_ARM).is_some_and(|armor| {
+            self.dragon_armor_defends(damage_type as u8, self.objects.get(armor).kind)
+        })
+    }
+
+    /// C `Resists_Elem()` for the hero or a monster.
+    /// C: mondata.c:Resists_Elem()
+    pub fn creature_resists_element(&self, creature: Creature, property: u8) -> bool {
+        match creature {
+            Creature::Monster(id) => self.resists_element(id, property),
+            Creature::Hero => {
+                // Artifacts and worn things set the hero's properties too.
+                let damage_type = property + 1;
+                self.has_property(property)
+                    || self.worn.weapon.is_some_and(|w| {
+                        self.objects.get(w).artifact != 0 && self.defends(damage_type, w)
+                    })
+                    || self
+                        .objects
+                        .object_chain(self.inventory)
+                        .into_iter()
+                        .any(|o| {
+                            self.objects.get(o).artifact != 0
+                                && self.defends_when_carried(damage_type, o)
+                        })
+            }
+        }
+    }
+
+    /// C macro: mondata.h:resists_fire()
+    pub fn resists_fire(&self, creature: Creature) -> bool {
+        self.creature_resists_element(creature, FIRE_RES)
+    }
+
+    /// C macro: mondata.h:resists_cold()
+    pub fn resists_cold(&self, creature: Creature) -> bool {
+        self.creature_resists_element(creature, COLD_RES)
+    }
+
+    /// C macro: mondata.h:resists_sleep()
+    pub fn resists_sleep(&self, creature: Creature) -> bool {
+        self.creature_resists_element(creature, SLEEP_RES)
+    }
+
+    /// C macro: mondata.h:resists_disint()
+    pub fn resists_disintegration(&self, creature: Creature) -> bool {
+        self.creature_resists_element(creature, DISINT_RES)
+    }
+
+    /// C macro: mondata.h:resists_elec()
+    pub fn resists_shock(&self, creature: Creature) -> bool {
+        self.creature_resists_element(creature, SHOCK_RES)
+    }
+
+    /// C macro: mondata.h:resists_poison()
+    pub fn resists_poison(&self, creature: Creature) -> bool {
+        self.creature_resists_element(creature, POISON_RES)
+    }
+
+    /// C macro: mondata.h:resists_acid()
+    pub fn resists_acid(&self, creature: Creature) -> bool {
+        self.creature_resists_element(creature, ACID_RES)
+    }
+
+    /// C macro: mondata.h:resists_ston()
+    pub fn resists_stoning(&self, creature: Creature) -> bool {
+        self.creature_resists_element(creature, STONE_RES)
+    }
+
+    /// Whether creature `creature` cannot lose levels to draining.
+    /// C: mondata.c:resists_drli()
+    pub fn resists_level_drain(&self, creature: Creature) -> bool {
+        let monster_type = self.creature_type(creature);
+        monster_type.is_undead()
+            || monster_type.is_demon()
+            || monster_type.is_were()
+            || (creature.is_hero() && self.hero.lycanthropy >= LOW_PM)
+            || monster_type.index == i32::from(PM_DEATH)
+            || creature
+                .monster()
+                .is_some_and(|m| self.monsters.get(m).is_vampire_shapeshifter())
+            || self.is_defended(creature, AD_DRLI)
+    }
+
+    /// Whether creature `creature` resists magic: by its form, its weapon, or
+    /// what it wears or carries.
+    /// C: mondata.c:resists_magm()
+    pub fn resists_magic(&self, creature: Creature) -> bool {
+        let monster_type = self.creature_type(creature);
+        if monster_type.has_damage_type(AD_MAGM)
+            || monster_type.index == i32::from(PM_BABY_GRAY_DRAGON)
+            || monster_type.has_damage_type(AD_RBRE)
+        {
+            return true;
+        }
+        if self
+            .creature_weapon(creature)
+            .is_some_and(|w| self.objects.get(w).artifact != 0 && self.defends(AD_MAGM as u8, w))
+        {
+            return true;
+        }
+        let mut slots = W_ARMOR | W_ACCESSORY;
+        let weapon_counts =
+            !creature.is_hero() || self.worn.weapon.is_some_and(|w| self.is_weapon_or_tool(w));
+        if weapon_counts {
+            slots |= W_WEP;
+        }
+        if creature.is_hero() && self.hero.two_weapon {
+            slots |= W_SWAPWEP;
+        }
+        self.objects
+            .object_chain(self.creature_inventory(creature))
+            .into_iter()
+            .any(|id| {
+                let o = self.objects.get(id);
+                (o.worn_mask & slots != 0
+                    && self.object_types.types[o.kind as usize].property == ANTIMAGIC)
+                    || (o.artifact != 0 && self.defends_when_carried(AD_MAGM as u8, id))
+            })
+    }
+
+    /// Whether light cannot blind creature `creature`, perhaps because it
+    /// cannot see already.
+    /// C: mondata.c:resists_blnd()
+    /// C: mondata.c:resists_blnd_by_arti()
+    pub fn resists_blinding(&self, creature: Creature) -> bool {
+        let monster_type = self.creature_type(creature);
+        let blind_already = match creature {
+            Creature::Hero => self.blind() || self.unaware(),
+            Creature::Monster(id) => {
+                let m = self.monsters.get(id);
+                m.blinded_timeout != 0 || !m.can_see || !monster_type.has_eyes() || m.sleeping
+            }
+        };
+        // Yellow lights and Archons blind others, not themselves.
+        blind_already
+            || monster_type
+                .damage_type_from_attack(AD_BLND, AT_EXPL)
+                .is_some()
+            || monster_type
+                .damage_type_from_attack(AD_BLND, AT_GAZE)
+                .is_some()
+            || self.creature_weapon(creature).is_some_and(|w| {
+                self.objects.get(w).artifact != 0 && self.defends(AD_BLND as u8, w)
+            })
+            || self
+                .objects
+                .object_chain(self.creature_inventory(creature))
+                .into_iter()
+                .any(|o| self.defends_when_carried(AD_BLND as u8, o))
+    }
+
+    /// Whether `attacker` (or nobody in particular) can blind `defender` with
+    /// an attack of type `attack_type`, perhaps with `object`.
+    /// C: mondata.c:can_blnd()
+    pub fn can_blind(
+        &self,
+        attacker: Option<Creature>,
+        defender: Creature,
+        attack_type: i32,
+        object: Option<ObjectId>,
+    ) -> bool {
+        let is_hero = defender.is_hero();
+        if !self.creature_type(defender).has_eyes() {
+            return false;
+        }
+        if defender
+            .monster()
+            .is_some_and(|m| self.monsters.get(m).is_permanently_blind())
+        {
+            return false;
+        }
+        // A raven's eye peck cannot blind another raven.
+        let raven = i32::from(PM_RAVEN);
+        if attacker.is_some_and(|a| self.creature_type(a).index == raven)
+            && self.creature_type(defender).index == raven
+        {
+            return false;
+        }
+        let cancelled = attacker
+            .and_then(Creature::monster)
+            .is_some_and(|m| self.monsters.get(m).cancelled);
+        let hero_engulfed_attack = attacker == Some(Creature::Hero) && self.hero.swallowed;
+        let blindfolded = self.hero_blindfolded();
+        let mut check_visor = false;
+        match attack_type {
+            AT_EXPL | AT_BOOM | AT_GAZE | AT_MAGC | AT_BREA => {
+                // Light-based: resisted by those who cannot see it.
+                return !cancelled && !self.resists_blinding(defender);
+            }
+            AT_WEAP | AT_SPIT | AT_NONE => {
+                match object.map(|o| self.objects.get(o).kind) {
+                    Some(CREAM_PIE) => {
+                        if is_hero && blindfolded {
+                            return false;
+                        }
+                    }
+                    Some(BLINDING_VENOM) => {
+                        // All eyewear protects.
+                        if is_hero && (self.worn.blindfold.is_some() || self.hero.creamed != 0) {
+                            return false;
+                        }
+                        check_visor = true;
+                    }
+                    Some(POT_BLINDNESS) => return true,
+                    _ => return false,
+                }
+                if hero_engulfed_attack {
+                    return false;
+                }
+            }
+            AT_ENGL => {
+                if is_hero && (blindfolded || self.unaware() || self.hero.creamed != 0) {
+                    return false;
+                }
+                if defender
+                    .monster()
+                    .is_some_and(|m| self.monsters.get(m).sleeping)
+                {
+                    return false;
+                }
+            }
+            AT_CLAW => {
+                // A raven's peck, for example.
+                if is_hero && self.worn.blindfold.is_some() {
+                    return false;
+                }
+                if hero_engulfed_attack {
+                    return false;
+                }
+                check_visor = true;
+            }
+            AT_TUCH | AT_STNG if cancelled => {
+                return false;
+            }
+            _ => {}
+        }
+        if check_visor {
+            let visor = self
+                .objects
+                .object_chain(self.creature_inventory(defender))
+                .into_iter()
+                .any(|id| {
+                    let o = self.objects.get(id);
+                    o.worn_mask & W_ARMH != 0
+                        && self.object_types.description(o.kind as usize) == Some("visored helmet")
+                });
+            if visor {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// C `Blindfolded`: the hero wears something that covers the eyes.
+    pub fn hero_blindfolded(&self) -> bool {
+        self.worn
+            .blindfold
+            .is_some_and(|b| self.objects.get(b).kind != LENSES)
+    }
+
+    /// Whether creature `creature` can blow a horn or whistle.
+    /// C: mondata.c:can_blow()
+    pub fn can_blow(&self, creature: Creature) -> bool {
+        let t = self.creature_type(creature);
+        if (t.is_silent() || t.sound == MS_BUZZ)
+            && (t.breathless() || t.is_very_small() || !t.has_head() || t.symbol == S_EEL)
+        {
+            return false;
+        }
+        !(creature.is_hero() && self.has_property(STRANGLED))
+    }
+
+    /// Whether creature `creature` can recite spells and prayers.
+    /// C: mondata.c:can_chant()
+    pub fn can_chant(&self, creature: Creature) -> bool {
+        let t = self.creature_type(creature);
+        !((creature.is_hero() && self.has_property(STRANGLED))
+            || t.is_silent()
+            || !t.has_head()
+            || t.sound == MS_BUZZ
+            || t.sound == MS_BURBLE)
+    }
+
+    /// Whether creature `creature` can be strangled.
+    /// C: mondata.c:can_be_strangled()
+    pub fn can_be_strangled(&self, creature: Creature) -> bool {
+        let t = self.creature_type(creature);
+        if !t.has_head() {
+            return false;
+        }
+        let breathless = match creature {
+            Creature::Hero => self.hero_breathless(),
+            Creature::Monster(id) => {
+                t.breathless()
+                    || self
+                        .which_armor(id, W_AMUL)
+                        .is_some_and(|a| self.objects.get(a).kind == AMULET_OF_MAGICAL_BREATHING)
+            }
+        };
+        !t.mindless() || !breathless
+    }
+
+    /// Whether monsters of type `monster_type` can follow the hero's trail.
+    /// C: mondata.c:can_track()
+    pub fn can_track(&self, monster_type: &MonsterType) -> bool {
+        self.hero_wields_artifact(ART_EXCALIBUR) || monster_type.has_eyes()
+    }
+
+    /// Whether `object` is made to fight with: a weapon or a weapon-tool.
+    pub fn is_weapon_or_tool(&self, object: ObjectId) -> bool {
+        self.objects.get(object).class == WEAPON_CLASS || self.is_weapon_tool(object)
+    }
+
+    /// Whether the hero wields artifact `artifact`.
+    /// C macro: obj.h:u_wield_art()
+    pub fn hero_wields_artifact(&self, artifact: i16) -> bool {
+        self.worn
+            .weapon
+            .is_some_and(|w| i16::from(self.objects.get(w).artifact) == artifact)
+    }
+
+    /// The most damage `attacker` could take back from attacking `defender`.
+    /// C: mondata.c:max_passive_dmg()
+    pub fn max_passive_damage(&self, defender: MonsterId, attacker: MonsterId) -> i32 {
+        let attacker_type = self.monster_type_of(attacker);
+        let defender_type = self.monster_type_of(defender);
+        let attacks = attacker_type
+            .attacks
+            .iter()
+            .filter(|a| {
+                matches!(
+                    i32::from(a.kind),
+                    AT_CLAW
+                        | AT_BITE
+                        | AT_KICK
+                        | AT_BUTT
+                        | AT_TUCH
+                        | AT_STNG
+                        | AT_HUGS
+                        | AT_ENGL
+                        | AT_TENT
+                        | AT_WEAP
+                )
+            })
+            .count() as i32;
+        let me = Creature::Monster(attacker);
+        for a in &defender_type.attacks[..NATTK] {
+            if !matches!(i32::from(a.kind), AT_NONE | AT_BOOM) {
+                continue;
+            }
+            let mut damage = 0;
+            let kind = i32::from(a.damage_type);
+            if (kind == AD_FIRE && attacker_type.completely_burns())
+                || (kind == AD_DCAY && attacker_type.completely_rots())
+                || (kind == AD_RUST && attacker_type.completely_rusts())
+            {
+                damage = self.monsters.get(attacker).hit_points;
+            } else if (kind == AD_ACID && !self.resists_acid(me))
+                || (kind == AD_COLD && !self.resists_cold(me))
+                || (kind == AD_FIRE && !self.resists_fire(me))
+                || (kind == AD_ELEC && !self.resists_shock(me))
+                || kind == AD_PHYS
+            {
+                damage = i32::from(a.dice_count);
+                if damage == 0 {
+                    damage = i32::from(defender_type.level) + 1;
+                }
+                damage *= i32::from(a.dice_sides);
+            }
+            return damage * attacks;
+        }
+        0
+    }
+
+    /// Whether monster `monster`, next to the hero, follows to another level.
+    /// C: mondata.c:levl_follower()
+    pub fn is_level_follower(&self, monster: MonsterId) -> bool {
+        if self.hero.steed == Some(monster) {
+            return true;
+        }
+        let m = self.monsters.get(monster);
+        // The Wizard does not bother to follow once he has the Amulet.
+        if m.is_wizard && self.monster_has_amulet(monster) {
+            return false;
+        }
+        // C macro: mextra.h:is_fshk()
+        let following_shopkeeper = m.is_shopkeeper
+            && m.extensions
+                .as_ref()
+                .and_then(|x| x.shopkeeper.as_ref())
+                .is_some_and(|s| s.following);
+        if m.tameness != 0 || m.is_wizard || following_shopkeeper {
+            return true;
+        }
+        self.monster_types[m.species as usize].flags2 & M2_STALK != 0
+            && (!m.fleeing || self.hero.special_items.amulet)
+    }
+
+    /// Whether monster `monster` carries the Amulet of Yendor.
+    /// C: wizard.c:mon_has_amulet()
+    pub fn monster_has_amulet(&self, monster: MonsterId) -> bool {
+        self.monster_carries(monster, AMULET_OF_YENDOR).is_some()
+    }
+
+    /// Monsters that see the hero learn that the hero resists `resistances`
+    /// (`M_SEEN_*`).
+    /// C: mondata.c:monstseesu()
+    pub fn monsters_notice_resistance(&mut self, resistances: u64) {
+        self.update_seen_resistances(resistances, true);
+    }
+
+    /// Monsters that see the hero learn that the hero does not resist
+    /// `resistances` (`M_SEEN_*`).
+    /// C: mondata.c:monstunseesu()
+    pub fn monsters_forget_resistance(&mut self, resistances: u64) {
+        self.update_seen_resistances(resistances, false);
+    }
+
+    fn update_seen_resistances(&mut self, resistances: u64, resists: bool) {
+        if resistances == M_SEEN_NOTHING || self.hero.swallowed {
+            return;
+        }
+        for id in self.monsters.monster_chain(self.level.monsters) {
+            if !self.monsters.get(id).is_dead() && self.monster_sees_hero(id) {
+                let m = self.monsters.get_mut(id);
+                if resists {
+                    m.seen_resistances |= resistances;
+                } else {
+                    m.seen_resistances &= !resistances;
+                }
+            }
+        }
+    }
+
+    /// Gives monster `monster` the hero's intrinsic resistances.
+    /// C: mondata.c:give_u_to_m_resistances()
+    pub fn give_hero_resistances(&mut self, monster: MonsterId) {
+        for property in FIRE_RES..=STONE_RES {
+            if self.hero.properties[property].intrinsic & INTRINSIC != 0 {
+                self.monsters.get_mut(monster).intrinsics |=
+                    crate::worn::resistance_to_monster_resistance(property);
+            }
+        }
+    }
+
+    /// Whether monster `monster` resists the hero's conflict this time.
+    /// C: mondata.c:resist_conflict()
+    pub fn resists_conflict(&mut self, monster: MonsterId) -> bool {
+        let charisma = i32::from(self.current_attribute(A_CHA));
+        let level = i32::from(self.monsters.get(monster).level);
+        let resist_chance = (charisma - level + self.hero.experience_level).min(19);
+        self.rng.roll(20) > resist_chance
+    }
+
+    /// Monsters that can see trap `trap` learn of its kind.
+    /// C: mondata.c:mons_see_trap()
+    pub fn monsters_see_trap(&mut self, trap: usize) {
+        let (position, kind) = {
+            let t = &self.level.traps[trap];
+            (t.position, i32::from(t.kind))
+        };
+        let lit = self.level.cell(position).expect("a trap is on the map").lit;
+        let max_distance = if lit { 7 * 7 } else { 2 };
+        for id in self.monsters.monster_chain(self.level.monsters) {
+            let m = self.monsters.get(id);
+            let t = &self.monster_types[m.species as usize];
+            if t.is_animal() || t.mindless() || !t.has_eyes() || !m.can_see {
+                continue;
+            }
+            if crate::util::distance_squared(m.x, m.y, position.x, position.y) > max_distance
+                || !self.monster_sees_location(id, position.x, position.y)
+            {
+                continue;
+            }
+            self.monsters.get_mut(id).monster_learns_traps(kind);
+        }
+    }
+
+    /// Whether monster `monster` cannot teleport here, which the hero may see
+    /// fail.
+    /// C: teleport.c:tele_restrict()
+    pub fn teleport_restricted(&mut self, monster: MonsterId) -> bool {
+        if !self.no_teleport_level(monster) {
+            return false;
+        }
+        if self.can_see_monster(monster) {
+            let name = self.monster_name(monster);
+            self.print_message(&format!(
+                "A mysterious force prevents {name} from teleporting!"
+            ));
+        }
+        true
+    }
+
+    /// Whether monster `monster`'s disguise blocks light.
+    /// C macro: monst.h:is_lightblocker_mappear()
+    pub fn appearance_blocks_light(&self, monster: MonsterId) -> bool {
+        use crate::monster_creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
+        let m = self.monsters.get(monster);
+        match m.appearance_kind() {
+            APPEARANCE_OBJECT => m.appearance == BOULDER as u32,
+            APPEARANCE_FURNITURE => {
+                m.appearance == S_hcdoor
+                    || m.appearance == S_vcdoor
+                    || m.appearance < S_ndoor
+                    || m.appearance == S_tree
+            }
+            _ => false,
+        }
+    }
+
+    /// Gains monster `monster` up to `amount` hit points, or raises its
+    /// maximum by `over_maximum` if that is more than it can take. Returns
+    /// the points gained.
+    /// C: mon.c:healmon()
+    pub fn heal_monster(&mut self, monster: MonsterId, amount: i32, over_maximum: i32) -> i32 {
+        let m = self.monsters.get_mut(monster);
+        let old = m.hit_points;
+        if m.hit_points + amount > m.max_hit_points + over_maximum {
+            m.max_hit_points += over_maximum;
+            m.hit_points = m.max_hit_points;
+        } else {
+            m.hit_points += amount;
+            m.max_hit_points = m.max_hit_points.max(m.hit_points);
+        }
+        m.hit_points - old
+    }
+
+    /// Monster `monster`'s armor class, with what it wears.
+    /// C: worn.c:find_mac()
+    pub fn monster_armor_class(&self, monster: MonsterId) -> i32 {
+        self.armor_class_of(self.monsters.get(monster))
+    }
+
+    /// See [`Game::monster_armor_class`]; for a copy of a monster.
+    pub fn armor_class_of(&self, m: &Monster) -> i32 {
+        let mut base = i32::from(self.monster_types[m.species as usize].armor_class);
+        for id in self.objects.object_chain(m.inventory) {
+            let o = self.objects.get(id);
+            if o.worn_mask & m.worn_mask != 0 {
+                // An amulet of guarding has no armor class of its own.
+                base -= if o.kind == AMULET_OF_GUARDING {
+                    2
+                } else {
+                    self.arm_bonus_of(id)
+                };
+            }
+        }
+        base.clamp(-AC_MAX, AC_MAX)
+    }
+
+    /// Makes monster `monster` invisible for good (or, from a cursed potion,
+    /// only until it is not).
+    /// C: worn.c:mon_set_minvis()
+    pub fn make_monster_invisible(&mut self, monster: MonsterId, cursed_potion: bool) {
+        let m = self.monsters.get_mut(monster);
+        m.permanently_invisible = !cursed_potion;
+        if !m.invisibility_blocked {
+            m.invisible = m.permanently_invisible;
+            let (x, y, worm) = (m.x, m.y, m.worm_number != 0);
+            self.update_location(x, y);
+            if worm {
+                self.see_worm_segments(monster);
+            }
+        }
+    }
+}

@@ -463,7 +463,14 @@ impl Game {
         {
             return self.get_artifact(object).defense.damage_type == adtyp;
         }
-        let mut object_type = self.objects.get(object).kind;
+        self.dragon_armor_defends(adtyp, self.objects.get(object).kind)
+    }
+
+    /// Whether dragon armor of type `kind` protects from `damage_type`.
+    /// C: artifact.c:defends()
+    pub(crate) fn dragon_armor_defends(&self, damage_type: u8, kind: i16) -> bool {
+        use crate::tables::ids::*;
+        let mut object_type = kind;
         // C: obj.h:Is_dragon_mail(), Is_dragon_scales()
         let mail = (GRAY_DRAGON_SCALE_MAIL..=YELLOW_DRAGON_SCALE_MAIL).contains(&object_type);
         if !mail && !(GRAY_DRAGON_SCALES..=YELLOW_DRAGON_SCALES).contains(&object_type) {
@@ -473,7 +480,7 @@ impl Game {
         if mail {
             object_type += GRAY_DRAGON_SCALES - GRAY_DRAGON_SCALE_MAIL;
         }
-        match i32::from(adtyp) {
+        match i32::from(damage_type) {
             AD_MAGM => object_type == GRAY_DRAGON_SCALES,
             AD_HALU => object_type == GOLD_DRAGON_SCALES,
             AD_FIRE => object_type == RED_DRAGON_SCALES,
@@ -496,5 +503,65 @@ impl Game {
         artidx > 0
             && artidx < crate::tables::ids::AFTER_LAST_ARTIFACT
             && self.get_artifact(object).carried_defense.damage_type == adtyp
+    }
+
+    /// Whether artifact `artifact` is made to harm monsters like `monster`.
+    /// C: artifact.c:bane_applies()
+    /// C: artifact.c:spec_applies()
+    fn bane_applies_to_monster(
+        &self,
+        artifact: &Artifact,
+        monster: crate::game::MonsterId,
+    ) -> bool {
+        use crate::tables::ids::*;
+        let effects = artifact.special_effects;
+        let t = self.monster_type_of(monster);
+        if effects & SPFX_DMONS != 0 {
+            t.index as u64 == artifact.target
+        } else if effects & SPFX_DCLAS != 0 {
+            t.symbol as u64 == artifact.target
+        } else if effects & SPFX_DFLAG1 != 0 {
+            t.flags1 & artifact.target != 0
+        } else if effects & SPFX_DFLAG2 != 0 {
+            t.flags2 & artifact.target != 0
+        } else if effects & SPFX_DALIGN != 0 {
+            t.alignment == A_NONE || t.alignment.signum() != artifact.alignment
+        } else {
+            false
+        }
+    }
+
+    /// Whether monster `monster` can hold `object`: always, unless it is an
+    /// artifact that rejects the monster.
+    /// C: artifact.c:touch_artifact(), for a monster
+    pub fn monster_can_touch_artifact(
+        &self,
+        monster: crate::game::MonsterId,
+        object: ObjectId,
+    ) -> bool {
+        use crate::tables::ids::{SPFX_INTEL, SPFX_RESTR};
+        let number = self.objects.get(object).artifact as i16;
+        if number <= 0 || number >= crate::tables::ids::AFTER_LAST_ARTIFACT {
+            return true;
+        }
+        let artifact = self.get_artifact(object);
+        // All quest artifacts are self-willed.
+        let self_willed = artifact.special_effects & SPFX_INTEL != 0;
+        let t = self.monster_type_of(monster);
+        // Special monsters trying to take the Amulet, invocation tools or
+        // quest item can touch anything except `spec_applies' artifacts.
+        let (mut bad_class, mut bad_alignment) = (false, false);
+        if !t.is_covetous() && !t.is_player_monster() {
+            bad_class = self_willed
+                && artifact.role != crate::tables::ids::NON_PM
+                && number as usize != ART_EXCALIBUR;
+            bad_alignment = artifact.special_effects & SPFX_RESTR != 0
+                && artifact.alignment != A_NONE
+                && artifact.alignment != self.alignment_type_of(self.monsters.get(monster));
+        }
+        // Weapons which attack specific categories of monsters are bad for
+        // them even if their alignments happen to match.
+        bad_alignment |= self.bane_applies_to_monster(artifact, monster);
+        !(bad_alignment || (bad_class && self_willed))
     }
 }

@@ -3,7 +3,7 @@
 //! spells and objects are Phase 9.4.
 
 use crate::command::{ECMD_OK, ECMD_TIME};
-use crate::game::Game;
+use crate::game::{Game, MonsterId};
 use crate::level::{Coord, Terrain};
 use crate::tables::DEFSYMS;
 use crate::tables::ids::*;
@@ -74,6 +74,18 @@ const HALU_TRAPNAMES: [&str; 62] = [
     "thirst trap",
     "suntrap",
 ];
+
+/// What came of looking for a hidden monster.
+/// C: the result of mfind0()
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum HiddenMonster {
+    /// C -1: it is still unseen, where the hero knew of one.
+    StillUnseen,
+    /// C 0.
+    NotHidden,
+    /// C 1.
+    Found,
+}
 
 impl Game {
     /// C `Luck`: luck with a luckstone's bonus.
@@ -148,10 +160,13 @@ impl Game {
                     // Be careful not to find anything in a secret door or
                     // corridor.
                     let monster = self.monster_at_position(x, y);
-                    assert!(
-                        monster.is_none() || aflag,
-                        "finding a hidden monster (mfind0()) is Phase 8"
-                    );
+                    if let Some(monster) = monster.filter(|_| !aflag) {
+                        match self.find_hidden_monster(monster, false) {
+                            HiddenMonster::StillUnseen => continue,
+                            HiddenMonster::Found => return 1,
+                            HiddenMonster::NotHidden => {}
+                        }
+                    }
                     // Whether an invisible monster has moved; blind,
                     // feel_location() did it.
                     if !aflag && monster.is_none() && !self.blind() {
@@ -174,6 +189,69 @@ impl Game {
             }
         }
         1
+    }
+
+    /// The hero looks for monster `monster`, which may be hidden, because of
+    /// `via_warning` or by searching.
+    /// C: detect.c:mfind0()
+    fn find_hidden_monster(&mut self, monster: MonsterId, via_warning: bool) -> HiddenMonster {
+        if via_warning && self.warning_of(monster) == 0 {
+            return HiddenMonster::StillUnseen;
+        }
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        let found = if m.appearance_kind() != crate::monster_creation::APPEARANCE_NOTHING {
+            self.reveal_mimic(monster);
+            true
+        } else {
+            let mut found = !self.can_spot_monster(monster);
+            let t = self.monster_type_of(monster);
+            if self.monsters.get(monster).undetected
+                && (t.is_hider() || t.hides_under() || t.symbol == S_EEL)
+            {
+                if via_warning && found {
+                    self.set_message_location(x, y);
+                    let how = if self.blind() {
+                        "to check nearby"
+                    } else {
+                        "look close by"
+                    };
+                    self.your(&format!("danger sense causes you to take a second {how}."));
+                    let messages = self.windows.message;
+                    self.window.display_window(messages, false); // Flush messages.
+                }
+                self.monsters.get_mut(monster).undetected = false;
+                found = true;
+            }
+            self.update_location(x, y);
+            found
+        };
+        if !found {
+            return HiddenMonster::NotHidden;
+        }
+        let remembered = self.level.memory[crate::level::cell_index(x, y)].glyph;
+        if !self.can_spot_monster(monster) && crate::display::glyph_is_invisible(remembered) {
+            // Found invisible monster in a square which already has an 'I' in
+            // it. Logically, this should still take time and lead to
+            // feel_unseen_monster. But if we did that, there would be no way
+            // to find hidden doors next to one.
+            return HiddenMonster::StillUnseen;
+        }
+        self.exercise(A_WIS, true);
+        if !self.can_spot_monster(monster) {
+            self.map_invisible(x, y);
+            self.set_message_location(x, y);
+            self.you_feel("an unseen monster!");
+        } else if !self.senses_monster(monster) {
+            self.set_message_location(x, y);
+            let name = if self.monsters.get(monster).tameness != 0 {
+                self.monster_name_your(monster)
+            } else {
+                self.a_monster_name(monster)
+            };
+            self.you(&format!("find {name}."));
+        }
+        HiddenMonster::Found
     }
 
     /// The `s` command.
@@ -206,10 +284,11 @@ impl Game {
                 if !is_on_map(x, y) || self.hero_at(x, y) {
                     continue;
                 }
-                assert!(
-                    self.monster_at_position(x, y).is_none(),
-                    "revealing a warned-of monster (mfind0()) is Phase 8"
-                );
+                if let Some(monster) = self.monster_at_position(x, y)
+                    && self.monsters.get(monster).undetected
+                {
+                    self.find_hidden_monster(monster, true);
+                }
             }
         }
     }

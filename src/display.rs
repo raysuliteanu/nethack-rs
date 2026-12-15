@@ -1396,6 +1396,27 @@ impl Game {
         }
     }
 
+    /// Flashes monster `monster`, sensed but not seen, where it is.
+    /// C: mon.c:flash_mon()
+    pub fn flash_monster(&mut self, monster: MonsterId) {
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        let mut count = if self.vision.could_see(x, y) { 8 } else { 4 };
+        if !self.flags.sparkle {
+            count /= 2;
+        }
+        let saved = self.vision.vision_array(x, y);
+        self.vision.set_vision_array(
+            x,
+            y,
+            saved | crate::vision::IN_SIGHT | crate::vision::COULD_SEE,
+        );
+        let glyph = self.monster_glyph_at(monster, GLYPH_MON_MALE_OFF, GLYPH_MON_FEM_OFF);
+        self.flash_glyph_at(x, y, glyph, count);
+        self.vision.set_vision_array(x, y, saved);
+        self.update_location(x, y);
+    }
+
     /// C `mon_to_glyph()`, `pet_to_glyph()` and
     /// `detected_mon_to_glyph()`: offset `male_off`/`female_off`.
     fn monster_glyph_at(&mut self, monster: MonsterId, male_off: i32, female_off: i32) -> i32 {

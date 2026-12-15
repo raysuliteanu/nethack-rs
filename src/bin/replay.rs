@@ -9,7 +9,9 @@ use nethack_rs::window::{HeadlessWindowPort, WindowEvent};
 /// the window trace (`trace.jsonl`), the RNG trace (`rng.txt`) and the state
 /// lines (`state.jsonl`) in the C shim oracle's formats, for
 /// `just replay-compare`. Like the shim oracle, it ends the process when
-/// the game asks for a key the script does not have.
+/// the game asks for a key the script does not have. If the game panics
+/// (at code not ported yet), it writes the window and RNG traces so far, so
+/// that they can still be compared.
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     const USAGE: &str =
         "usage: replay [--seed N] [--role R] [--race R] [--gender G] [--align A] SCRIPT OUTPUT_DIR";
@@ -24,6 +26,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     port.scripted_prompts = options.prompts;
     let consumed = port.consumed();
     let events = port.event_log();
+    let partial = (events.clone(), output.clone());
     let mut game = options.game();
     game.window = Box::new(port);
     game.rng.start_trace();
@@ -39,11 +42,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             return;
         }
         let result = (|| -> std::io::Result<()> {
-            let mut trace = String::new();
             let log = events.borrow();
-            for (seq, event) in log.iter().enumerate() {
-                writeln!(trace, "{}", shim_event(seq, event)).expect("writing to a String");
-            }
+            let mut trace = window_trace(&log);
             writeln!(trace, "{{\"seq\":{},\"event\":\"script_end\"}}", log.len())
                 .expect("writing to a String");
             std::fs::write(output.join("trace.jsonl"), trace)?;
@@ -63,17 +63,37 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // C: role.c:player_selection(), through the window port; the oracle's
     // options settle every choice.
     game.window.player_selection();
-    // The oracle's fixed seed is C's strong seed: mklev() reseeds from it.
-    game.new_game(
-        std::path::Path::new(nethack_rs::REFERENCE_DAT_DIR),
-        false,
-        Some(options.seed),
-    )?;
-    game.move_loop_preamble(false);
-    // C: allmain.c:moveloop(); the input hook ends the run.
-    loop {
-        game.move_loop_core();
+    let run = std::panic::AssertUnwindSafe(|| -> Result<(), Box<dyn std::error::Error>> {
+        // The oracle's fixed seed is C's strong seed: mklev() reseeds from it.
+        game.new_game(
+            std::path::Path::new(nethack_rs::REFERENCE_DAT_DIR),
+            false,
+            Some(options.seed),
+        )?;
+        game.move_loop_preamble(false);
+        // C: allmain.c:moveloop(); the input hook ends the run.
+        loop {
+            game.move_loop_core();
+        }
+    });
+    match std::panic::catch_unwind(run) {
+        Ok(result) => result,
+        Err(panic) => {
+            let (events, output) = partial;
+            std::fs::write(output.join("trace.jsonl"), window_trace(&events.borrow()))?;
+            std::fs::write(output.join("rng.txt"), game.rng.take_trace_text())?;
+            std::panic::resume_unwind(panic)
+        }
     }
+}
+
+/// The window events in the shim oracle's format, one per line.
+fn window_trace(log: &[WindowEvent]) -> String {
+    let mut trace = String::new();
+    for (seq, event) in log.iter().enumerate() {
+        writeln!(trace, "{}", shim_event(seq, event)).expect("writing to a String");
+    }
+    trace
 }
 
 /// The shim oracle's state line (`dump_state()` in `oracle/shim_oracle.c`)

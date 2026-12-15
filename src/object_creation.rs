@@ -274,7 +274,7 @@ impl Game {
         object_type == BAG_OF_HOLDING || object_type == BAG_OF_TRICKS
     }
 
-    fn material(&self, object: ObjectId) -> u8 {
+    pub(crate) fn material(&self, object: ObjectId) -> u8 {
         self.class_of_type(self.object(object).kind).material
     }
 
@@ -581,7 +581,7 @@ impl Game {
 
     /// Forgets what the hero knows about object `object`'s description.
     /// C: mkobj.c:clear_dknown()
-    fn clear_description_known(&mut self, object: ObjectId) {
+    pub(crate) fn clear_description_known(&mut self, object: ObjectId) {
         let o = self.object(object);
         let object_type = o.kind;
         let mut dknown = !DKNOWNS.contains(&o.class);

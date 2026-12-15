@@ -219,13 +219,22 @@ impl Game {
     /// The name of a monster there is not.
     /// C: do_name.c:bogusmon()
     pub fn bogus_monster_name(&mut self) -> String {
+        self.bogus_monster_name_and_code().0
+    }
+
+    /// The name of a monster there is not, and the code in front of it for
+    /// what kind of name it is, if any.
+    /// C: do_name.c:bogusmon()
+    fn bogus_monster_name_and_code(&mut self) -> (String, Option<u8>) {
         const MD_PAD_BOGONS: usize = 20;
         let name = self.get_rnd_text("bogusmon", MD_PAD_BOGONS, true);
-        // A code for what kind of name it is may come first.
-        let name = name
-            .strip_prefix(['-', '_', '+', '|', '='])
-            .unwrap_or(&name);
-        if name.is_empty() { "bogon" } else { name }.to_owned()
+        if name.is_empty() {
+            return ("bogon".to_owned(), None);
+        }
+        match name.strip_prefix(['-', '_', '+', '|', '=']) {
+            Some(rest) => (rest.to_owned(), Some(name.as_bytes()[0])),
+            None => (name, None),
+        }
     }
 
     /// Remembers that delayed death `prop` would be from `name`.
@@ -319,6 +328,12 @@ impl Game {
     /// A random monster's name, for a hallucinating hero.
     /// C: do_name.c:rndmonnam()
     pub fn random_monster_name(&mut self) -> String {
+        self.random_monster_name_and_code().0
+    }
+
+    /// [`Game::random_monster_name`], with a made-up monster's name code.
+    /// C: do_name.c:rndmonnam()
+    pub fn random_monster_name_and_code(&mut self) -> (String, Option<u8>) {
         const BOGUSMONSIZE: i32 = 100;
         let name = loop {
             let name = self
@@ -334,11 +349,12 @@ impl Game {
             }
         };
         if name >= i32::from(SPECIAL_PM) {
-            return self.bogus_monster_name();
+            return self.bogus_monster_name_and_code();
         }
         let gender = self.rng.below_on_display_rng(2) as usize;
         let names = &self.monster_types[name as usize].names;
-        names[gender].or(names[2]).expect("a name").to_owned()
+        let name = names[gender].or(names[2]).expect("a name");
+        (name.to_owned(), None)
     }
 
     /// C: potion.c:self_invis_message()

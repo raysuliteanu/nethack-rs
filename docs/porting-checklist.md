@@ -149,11 +149,11 @@ the linked phase before starting an item.
 
 ## [Phase 8: Monsters and combat](porting-plan.md#phase-8-monsters-and-combat)
 
-- [ ] 8.1 `mon.c`
-- [ ] 8.2 `monmove.c`
+- [ ] 8.1 `mon.c` (in progress: wxyumsuz)
+- [ ] 8.2 `monmove.c` (in progress: wxyumsuz)
 - [ ] 8.3 Combat: `uhitm.c`, `mhitu.c`, `mhitm.c`, `mthrowu.c`
-- [ ] 8.4 `muse.c`, `mcastu.c`, `steal.c`
-- [ ] 8.5 Pets: `dog.c`, `dogmove.c`
+- [ ] 8.4 `muse.c`, `mcastu.c`, `steal.c` (in progress: wxyumsuz)
+- [ ] 8.5 Pets: `dog.c`, `dogmove.c` (in progress: wxyumsuz)
 - [ ] 8.6 Special monsters: `shk.c`, `priest.c`, `vault.c`, `minion.c`, `wizard.c`, `worm.c`, `were.c`, `mplayer.c`
 - [ ] 8.7 Generation over time
 - [ ] 8.8 Replays that eat monsters: the powers and other effects ported
