@@ -629,10 +629,35 @@ impl Game {
             return;
         }
         let outside = self.hero.properties[FUMBLING].intrinsic & FROMOUTSIDE != 0;
-        assert!(
-            !outside && !self.is_ice(x, y),
-            "slipping on ice is Phase 9.1"
-        );
+        if outside || (self.is_ice(x, y) && self.rng.below(3) == 0) {
+            let verb = if self.rng.below(2) != 0 {
+                "slip"
+            } else {
+                "slide"
+            };
+            // Sometimes slipping due to ice occurs during turn that hero has
+            // just moved off the ice.
+            let on = if self.is_ice(x, y) { "on" } else { "off" };
+            self.you(&format!("{verb} {on} the ice."));
+            let dexterity = i32::from(self.current_attribute(A_DEX));
+            if self.rng.below(10 + dexterity) == 0 {
+                // Maybe slip in a random direction, after the hero has already
+                // changed location.
+                self.confused_direction(true);
+                let (dx, dy) = (self.hero.dx, self.hero.dy);
+                // Only hurtle if the random direction won't move hero back to
+                // same spot where this move started.
+                if (i32::from(x) + dx, i32::from(y) + dy)
+                    != (
+                        i32::from(self.hero.previous_x),
+                        i32::from(self.hero.previous_y),
+                    )
+                {
+                    self.hurtle(dx, dy, 1, false);
+                }
+            }
+            return;
+        }
         match self.rng.below(4) {
             1 => {
                 let what = if hallu {
@@ -846,6 +871,142 @@ impl Game {
         (prop == ACID_RES && pd.acidic()) || (prop == STONE_RES && pd.flesh_petrifies())
     }
 
+    /// Glob `object` shrinks, or is gone; its timer should have gone off on
+    /// turn `expired`.
+    /// C: mkobj.c:shrink_glob()
+    fn shrink_glob(&mut self, object: ObjectId, expired: i64) {
+        use crate::ice::OnIce;
+        use crate::object::{OBJ_CONTAINED, OBJ_FLOOR, OBJ_INVENT};
+        let on_ice = self.object_on_ice(object);
+        let container = self
+            .objects
+            .get(object)
+            .container
+            .filter(|_| self.objects.get(object).location == OBJ_CONTAINED);
+        // If shrinkage occurred while we were on another level, catch up now.
+        if expired < self.moves && on_ice != OnIce::Under {
+            // Number of units of weight to remove.
+            let mut delta = (self.moves - expired + 24) / 25;
+            let left_over = 25 - delta % 25;
+            if on_ice == OnIce::OnTop {
+                delta = (delta + 2) / 3;
+            }
+            if delta >= i64::from(self.objects.get(object).weight) {
+                self.objects.get_mut(object).weight = 0;
+                self.shrunken_glob_gone(object);
+            } else {
+                self.objects.get_mut(object).weight -= delta as u32;
+                if let Some(container) = container {
+                    self.container_weight(container);
+                }
+                self.start_glob_timeout(object, left_over);
+            }
+            return;
+        }
+        // When on ice, only shrink every third try, and not at all when buried
+        // under it or while the hero eats the glob.
+        let eaten = self.eating_now() && self.action_context.meal.piece == Some(object);
+        if eaten || on_ice == OnIce::Under || (on_ice == OnIce::OnTop && self.moves % 3 == 1) {
+            self.start_glob_timeout(object, 0);
+            return;
+        }
+        self.instance_flags.partly_eaten_hack = true;
+        let name = self.your_object_name_capitalized(object);
+        self.instance_flags.partly_eaten_hack = false;
+        let o = self.objects.get(object);
+        let mut shrinks = false;
+        if o.weight > 0 {
+            // Two messages per glob, when going from 20 to 19 and from 10 to 9.
+            let base = self.object_types.types[o.kind as usize].weight;
+            let threshold = base.max(1).div_ceil(2);
+            let o = self.objects.get_mut(object);
+            shrinks = o.weight.is_multiple_of(threshold);
+            o.weight -= 1;
+            // Not all the way to 0, which would change it back to untouched.
+            if o.nutrition_left > 1 {
+                o.nutrition_left -= 1;
+            }
+        }
+        let gone = self.objects.get(object).weight == 0;
+        let location = self.objects.get(object).location;
+        let mut update = false;
+        if location == OBJ_INVENT {
+            if shrinks || gone {
+                let how = if gone {
+                    "dissolves completely"
+                } else {
+                    "shrinks"
+                };
+                self.print_message(&format!("{name} {how}."));
+            }
+            update = true;
+        } else if let Some(container) = container {
+            let mut outer = container;
+            while self.objects.get(outer).location == OBJ_CONTAINED {
+                outer = self.objects.get(outer).container.expect("contained");
+            }
+            let old_weight = self.objects.get(outer).weight;
+            self.container_weight(container);
+            if self.objects.get(outer).location == OBJ_INVENT {
+                let lighter = self.objects.get(outer).weight != old_weight;
+                // For a bag of holding the total weight might not change.
+                if gone || (shrinks && lighter) || self.near_capacity() != self.last_encumbrance {
+                    let name = self.your_object_name_capitalized(outer);
+                    let becomes = if lighter { "becomes" } else { "seems" };
+                    let slightly = if gone { "" } else { " slightly" };
+                    self.print_message(&format!("{name} {becomes}{slightly} lighter."));
+                }
+                update = true;
+            }
+        }
+        if gone {
+            let o = self.objects.get(object);
+            let (x, y) = (o.x, o.y);
+            let seen = location == OBJ_FLOOR && self.vision.can_see_location(x, y);
+            self.shrunken_glob_gone(object);
+            if seen {
+                self.update_location(x, y);
+                let name = match name.strip_prefix("The ") {
+                    Some(rest) if !self.hero_at(x, y) => format!("A {rest}"),
+                    _ => name,
+                };
+                self.print_message(&format!("{name} fades away."));
+            }
+        } else {
+            // Schedule next shrink about 25 turns from now.
+            self.start_glob_timeout(object, 0);
+        }
+        if update {
+            self.update_inventory();
+            self.encumbrance_message();
+        }
+    }
+
+    /// Glob `object` has shrunk to nothing.
+    /// C: mkobj.c:shrinking_glob_gone()
+    fn shrunken_glob_gone(&mut self, object: ObjectId) {
+        use crate::object::{OBJ_FLOOR, OBJ_INVENT, OBJ_MIGRATING};
+        let o = self.objects.get(object);
+        let (location, x, y) = (o.location, o.x, o.y);
+        if location == OBJ_INVENT {
+            if o.worn_mask != 0 {
+                self.remove_worn_item(object);
+                self.stop_occupation();
+            }
+            self.use_up_all(object);
+            return;
+        }
+        if location == OBJ_MIGRATING {
+            // Destination flag overloads the worn mask.
+            self.objects.get_mut(object).worn_mask = 0;
+        }
+        self.extract_object(object);
+        if location == OBJ_FLOOR {
+            self.maybe_unhide_at(x, y);
+        }
+        self.delete_object(object, None);
+    }
+
     /// Runs the timers that are due, earliest first.
     /// C: timeout.c:run_timers()
     pub fn run_timers(&mut self) {
@@ -866,6 +1027,8 @@ impl Game {
                 (REVIVE_MON, TimerArg::Object(o)) => self.corpse_timer_revives(o),
                 (ZOMBIFY_MON, TimerArg::Object(o)) => self.corpse_timer_zombifies(o),
                 (HATCH_EGG, TimerArg::Object(o)) => self.hatch_egg(o, curr.timeout),
+                (SHRINK_GLOB, TimerArg::Object(o)) => self.shrink_glob(o, curr.timeout),
+                (MELT_ICE_AWAY, TimerArg::Location(at)) => self.ice_melts_away(at.x, at.y),
                 (func, _) => panic!("timer function {func} going off is not ported yet"),
             }
         }
@@ -992,9 +1155,10 @@ impl Game {
             return;
         }
         let age = o.age;
+        let (kind, carried) = (o.kind, o.location == crate::object::OBJ_INVENT);
         // The fuel over the highest of `marks` it is above.
         let over = |marks: &[i64]| age - marks.iter().find(|&&m| age > m).copied().unwrap_or(0);
-        let (turns, radius) = match o.kind {
+        let (turns, radius) = match kind {
             MAGIC_LAMP => (None, 3),
             POT_OIL => {
                 let turns = if o.lock_broken {
@@ -1009,9 +1173,13 @@ impl Game {
             CANDELABRUM_OF_INVOCATION | TALLOW_CANDLE | WAX_CANDLE => {
                 (Some(over(&[75, 15])), self.candle_light_range(object))
             }
-            _ => panic!("lit artifacts are Phase 9.3"),
+            _ if self.artifact_light(object) => {
+                // Its radius depends on its being lit.
+                self.objects.get_mut(object).lit = true;
+                (None, self.artifact_light_radius(object))
+            }
+            kind => panic!("begin burn: unexpected {kind}"),
         };
-        let carried = o.location == crate::object::OBJ_INVENT;
         match turns {
             Some(turns) => {
                 let arg = TimerArg::Object(object);

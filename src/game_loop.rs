@@ -950,6 +950,9 @@ pub struct LoopState {
     /// C `eat.c`'s `allow_other_choice` and `potion.c`'s `drink_ok_extra`.
     /// C: getobj_else
     pub allow_other_choice: bool,
+    /// The hero's equipment is being checked (C `retouch_equipment()`'s
+    /// `nesting` static).
+    pub retouching_equipment: bool,
     /// C `maybe_cannibal()`'s `ate_brains` static.
     pub ate_brains: i64,
     /// C `svk.killer.next`: what delayed deaths are from, by property.

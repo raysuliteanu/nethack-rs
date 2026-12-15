@@ -1,0 +1,144 @@
+//! Melting ice, and things on it.
+//!
+//! C: zap.c
+//! C: trap.c
+
+use crate::game::{Game, ObjectId};
+use crate::level::{Coord, Terrain};
+use crate::object::{OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR};
+use crate::tables::ids::{
+    BEAR_TRAP, BEARTRAP, BOULDER, LAND_MINE, LANDMINE, MAGIC_PORTAL, VIBRATING_SQUARE,
+};
+
+/// Where an object is with respect to ice.
+/// C: NOT_ON_ICE, SET_ON_ICE, BURIED_UNDER_ICE
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum OnIce {
+    No,
+    OnTop,
+    Under,
+}
+
+impl Game {
+    /// Whether `object`, or what holds it, is on or under ice.
+    /// C: mkobj.c:item_on_ice()
+    pub fn object_on_ice(&self, object: ObjectId) -> OnIce {
+        let mut outer = object;
+        while self.objects.get(outer).location == OBJ_CONTAINED {
+            outer = self.objects.get(outer).container.expect("contained");
+        }
+        let o = self.objects.get(outer);
+        match o.location {
+            OBJ_FLOOR if self.is_ice(o.x, o.y) => OnIce::OnTop,
+            OBJ_BURIED if self.is_ice(o.x, o.y) => OnIce::Under,
+            _ => OnIce::No,
+        }
+    }
+
+    /// Ice at (`x`, `y`) has had its time.
+    /// C: zap.c:melt_ice_away()
+    pub fn ice_melts_away(&mut self, x: i16, y: i16) {
+        // What happens to a monster there isn't the hero's doing.
+        let monster_moving = std::mem::replace(&mut self.action_context.monster_moving, true);
+        self.melt_ice(x, y, Some("Some ice melts away."));
+        self.action_context.monster_moving = monster_moving;
+    }
+
+    /// The ice at (`x`, `y`) turns to water, which `message` (or a usual one)
+    /// says.
+    /// C: zap.c:melt_ice()
+    pub fn melt_ice(&mut self, x: i16, y: i16, message: Option<&str>) {
+        let at = Coord { x, y };
+        let cell = self.level.cell_mut(at).expect("on the map");
+        assert!(
+            cell.terrain == Terrain::Ice,
+            "ice under a drawbridge is Phase 9.1"
+        );
+        // C: icedpool, ICED_POOL
+        cell.terrain = if cell.door_flags == crate::cave_generation::ICED_POOL {
+            Terrain::Pool
+        } else {
+            Terrain::Moat
+        };
+        cell.door_flags = 0;
+        // No more ice to melt away.
+        self.spot_stop_timers(x, y, crate::timer::MELT_ICE_AWAY);
+        if self.t_at(at).is_some() {
+            self.trap_loses_ice(at);
+        }
+        self.object_ice_effects(x, y, false);
+        self.unearth_objects(x, y);
+        self.update_location(x, y);
+        if self.underwater() {
+            self.recalculate_vision(1);
+        }
+        self.update_location(x, y);
+        if self.vision.can_see_location(x, y) || self.hero_at(x, y) {
+            self.message_no_repeat(message.unwrap_or("The ice crackles and melts."));
+        }
+        if let Some(first) = self.object_kind_id_at(BOULDER, x, y) {
+            if self.vision.can_see_location(x, y) {
+                let name = self.object_name(first);
+                let name = crate::object_names::upstart_string(crate::object_names::an(&name));
+                self.print_message(&format!("{name} settles..."));
+            }
+            let mut next = Some(first);
+            while let Some(boulder) = next {
+                self.extract_object(boulder); // Boulder isn't being pushed.
+                if !self.boulder_hits_pool(boulder, x, y, false) {
+                    self.impossible("melt_ice: no pool?");
+                }
+                // Try again if there's another boulder and pool didn't fill.
+                next = self
+                    .object_kind_id_at(BOULDER, x, y)
+                    .filter(|_| self.is_pool(x, y));
+            }
+            self.update_location(x, y);
+        }
+        if self.hero_at(x, y) {
+            self.spot_effects(true); // Possibly drown, notice objects.
+        } else if self.is_pool(x, y)
+            && let Some(monster) = self.monster_at_position(x, y)
+        {
+            self.monster_in_liquid(monster);
+        }
+    }
+
+    /// The trap at `at` loses the ice that it was on.
+    /// C: trap.c:trap_ice_effects()
+    fn trap_loses_ice(&mut self, at: Coord) {
+        let Some(trap) = self.t_at(at) else { return };
+        if let Some(monster) = self.monster_at_position(at.x, at.y) {
+            self.monsters.get_mut(monster).trapped = false;
+        }
+        match i32::from(self.level.traps[trap].kind) {
+            // It falls into the water.
+            LANDMINE => self.trap_becomes_buried_object(trap, LAND_MINE),
+            BEAR_TRAP => self.trap_becomes_buried_object(trap, BEARTRAP),
+            MAGIC_PORTAL | VIBRATING_SQUARE => {}
+            _ => self.delete_trap(trap),
+        }
+    }
+
+    /// Trap `trap` turns into a buried object of type `kind`.
+    /// C: trap.c:cnv_trap_obj(), burying it
+    fn trap_becomes_buried_object(&mut self, trap: usize, kind: i16) {
+        let Coord { x, y } = self.level.traps[trap].position;
+        let object = self.make_object(kind, true, false);
+        let o = self.objects.get_mut(object);
+        o.quantity = 1;
+        o.trapped = false; // C: opoisoned; only darts may be poisonous.
+        let weight = self.weight(object);
+        self.objects.get_mut(object).weight = weight as u32;
+        self.place_object(object, x, y);
+        self.bury_an_object(object);
+        self.update_location(x, y);
+        if self.hero.trap_turns != 0 && self.hero_at(x, y) {
+            self.free_hero_from_trap(true);
+        }
+        if let Some(monster) = self.monster_at_position(x, y) {
+            self.monsters.get_mut(monster).trapped = false;
+        }
+        self.delete_trap(trap);
+    }
+}

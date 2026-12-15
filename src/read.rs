@@ -1717,10 +1717,6 @@ impl Game {
             }
             return true;
         }
-        assert!(
-            self.objects.get(object).artifact == 0,
-            "enchanting artifacts is Phase 9.3"
-        );
         let blind = self.blind();
         if ((spe > 5 && amount >= 0) || (spe < -5 && amount < 0)) && self.rng.below(3) != 0 {
             let msg = if blind {

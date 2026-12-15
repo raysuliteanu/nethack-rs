@@ -425,6 +425,9 @@ pub const APPEARANCE_FURNITURE: u8 = 1;
 pub const APPEARANCE_OBJECT: u8 = 2;
 /// C: M_AP_MONSTER
 pub const APPEARANCE_MONSTER: u8 = 3;
+/// Added to a kind when the hero has seen the mimicked object up close.
+/// C: M_AP_F_DKNOWN
+pub const APPEARANCE_SEEN_CLOSE: u8 = 8;
 /// C `M_SEEN_NOTHING`.
 const M_SEEN_NOTHING: u64 = 0;
 /// C `C(MAXOCLASSES)` pseudo-class entries of `syms[]`: mimic furniture.
@@ -2377,6 +2380,14 @@ impl Game {
         if o.location != crate::object::OBJ_FLOOR {
             return false;
         }
+        // Can't hide in, on or under traps (except pits) even when there is an
+        // object here.
+        if self
+            .t_at(crate::level::Coord { x: o.x, y: o.y })
+            .is_some_and(|t| !crate::trap::is_pit(i32::from(self.level.traps[t].kind)))
+        {
+            return false;
+        }
         if o.class == COIN_CLASS {
             let mut coinquan = 0;
             let mut cur = Some(object);
@@ -3099,14 +3110,16 @@ impl Game {
     }
 
     /// The hero learns everything about object `object`.
-    ///
-    /// C also discovers an artifact, which does not reach this yet.
     /// C: invent.c:fully_identify_obj()
     pub fn fully_identify_object(&mut self, object: crate::game::ObjectId) {
         let object_type = self.objects.get(object).kind;
         self.make_known(object_type);
         let o = self.objects.get(object);
-        assert!(o.artifact == 0, "discovering artifacts is Phase 9.3");
+        let artifact = i16::from(o.artifact);
+        if artifact != 0 {
+            self.discover_artifact(artifact);
+        }
+        let o = self.objects.get(object);
         let egg =
             (o.kind == EGG && o.corpse_species != i32::from(NON_PM)).then_some(o.corpse_species);
         self.observe_object(object);

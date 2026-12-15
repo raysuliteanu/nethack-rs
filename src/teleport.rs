@@ -635,7 +635,9 @@ impl Game {
         }
         let m = self.monsters.get(monster);
         let (xx, yy) = (m.x, m.y);
-        assert!(xx != 0, "migrating monster arrivals are not ported yet");
+        if xx == 0 {
+            return self.arrival_position_ok(x, y, yy & 1 != 0, yy & 2 != 0);
+        }
         // Keep shopkeepers and temple priests in their rooms.
         let room_no = self.level.cell(Coord { x, y }).expect("goodpos").room_no;
         if m.is_shopkeeper && self.in_his_shop(monster) {
@@ -660,6 +662,36 @@ impl Game {
             }
         }
         self.tele_jump_ok(xx, yy, x, y)
+    }
+
+    /// Whether a monster coming from another level, going `up` or down, may
+    /// arrive at (`x`, `y`); `in_tower` if it was inside the Wizard's Tower.
+    /// C: teleport.c:rloc_pos_ok(), for a migrating monster
+    fn arrival_position_ok(&self, x: i16, y: i16, up: bool, in_tower: bool) -> bool {
+        let within = |low_x, low_y, high_x, high_y| {
+            (low_x..=high_x).contains(&x) && (low_y..=high_y).contains(&y)
+        };
+        let down = &self.down_destination;
+        if down.excluded_low_x != 0 && self.is_wizards_tower_level() {
+            // Inside xor not within.
+            return in_tower
+                == within(
+                    down.excluded_low_x,
+                    down.excluded_low_y,
+                    down.excluded_high_x,
+                    down.excluded_high_y,
+                );
+        }
+        let area = if up { &self.up_destination } else { down };
+        area.low_x == 0
+            || (within(area.low_x, area.low_y, area.high_x, area.high_y)
+                && (area.excluded_low_x == 0
+                    || !within(
+                        area.excluded_low_x,
+                        area.excluded_low_y,
+                        area.excluded_high_x,
+                        area.excluded_high_y,
+                    )))
     }
 
     /// Moves monster `monster` to a random good spot on the level; false if
@@ -783,6 +815,7 @@ impl Game {
         if self.hero.stuck_to == Some(monster) {
             if self.hero.swallowed {
                 self.hero_on_new_position(x, y);
+                self.check_special_room(false);
                 self.redraw_screen();
             } else if !self.monster_next_to_hero(monster) {
                 self.unstick_monster(monster);

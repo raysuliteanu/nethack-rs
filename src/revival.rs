@@ -18,7 +18,7 @@ use crate::teleport::RLOC_NOMSG;
 use crate::timer::{HATCH_EGG, REVIVE_MON, ROT_CORPSE, TIMER_OBJECT, TimerArg};
 
 /// C: PLNMSG_OBJ_GLOWS
-const PLNMSG_OBJ_GLOWS: i32 = 5;
+pub(crate) const PLNMSG_OBJ_GLOWS: i32 = 5;
 
 /// What a corpse of `species` revives as, if not as that: guards, priests and
 /// angels become zombies, and the unique are played by doppelgangers unless

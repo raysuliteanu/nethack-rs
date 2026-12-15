@@ -173,14 +173,33 @@ impl Game {
         }
     }
 
+    /// Cuts pit `trap` off from the pits that it is joined to.
+    /// C: trap.c:clear_conjoined_pits()
+    fn separate_joined_pits(&mut self, trap: usize) {
+        let at = self.level.traps[trap].position;
+        let joined = std::mem::take(&mut self.level.traps[trap].launch_info[0]);
+        for direction in 0..8 {
+            if joined & (1 << direction) == 0 {
+                continue;
+            }
+            let x = at.x + i16::from(crate::command::XDIR[direction]);
+            let y = at.y + i16::from(crate::command::YDIR[direction]);
+            if let Some(other) = self.t_at(Coord { x, y })
+                && is_pit(i32::from(self.level.traps[other].kind))
+            {
+                // C: DIR_180()
+                self.level.traps[other].launch_info[0] &= !(1 << ((direction + 4) % 8));
+            }
+        }
+    }
+
     /// Removes trap `trap` from the level.
     /// C: trap.c:deltrap()
     pub fn delete_trap(&mut self, trap: usize) {
         let kind = i32::from(self.level.traps[trap].kind);
-        assert!(
-            !is_pit(kind),
-            "unjoining adjacent pits (clear_conjoined_pits()) is Phase 9.1"
-        );
+        if is_pit(kind) {
+            self.separate_joined_pits(trap);
+        }
         self.level.traps.remove(trap);
     }
 }

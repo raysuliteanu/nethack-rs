@@ -924,8 +924,8 @@ impl Game {
         result: &mut AttackResult,
     ) {
         let Creature::Monster(d) = defender else {
-            self.report_hit(aggressor, attack);
-            panic!("a monster eating the hero's brain is Phase 8.3");
+            self.attack_eats_hero_brain(aggressor, attack, result);
+            return;
         };
         if self.not_on_head || !self.monster_type_of(d).has_head() {
             if self.fight_state.visible && self.can_spot_monster(d) {
@@ -952,7 +952,174 @@ impl Game {
             }
             return;
         }
-        panic!("a monster eating another's brain (eat_brains()) is Phase 8.3");
+        let saving = |g: &Self| {
+            g.which_armor(d, W_AMUL)
+                .is_some_and(|a| g.objects.get(a).kind == AMULET_OF_LIFE_SAVING)
+        };
+        let had_life_saving = saving(self);
+        result.flags = self.monster_eats_monster_brain(aggressor, d, &mut result.damage);
+        // Skip further AD_DRIN if amulet of life-saving got used up.
+        if had_life_saving && self.which_armor(d, W_AMUL).is_none() {
+            self.fight_state.skip_brain_eating = true;
+        }
+    }
+
+    /// C: uhitm.c:mhitm_ad_drin()
+    fn attack_eats_hero_brain(
+        &mut self,
+        aggressor: MonsterId,
+        attack: &Attack,
+        result: &mut AttackResult,
+    ) {
+        self.report_hit(aggressor, attack);
+        let defends = self
+            .worn
+            .weapon
+            .is_some_and(|w| self.defends(AD_DRIN as u8, w));
+        if defends || !self.creature_type(Creature::Hero).has_head() {
+            self.you("don't seem harmed.");
+            // Attacker should skip remaining AT_TENT+AD_DRIN attacks.
+            self.fight_state.skip_brain_eating = true;
+            return;
+        }
+        if self.hero_slips_free(aggressor, attack) {
+            return;
+        }
+        if let Some(helmet) = self.worn.helmet
+            && self.rng.below(8) != 0
+        {
+            let name = self.armor_simple_name(helmet);
+            self.your(&format!("{name} blocks the attack to your head."));
+            return;
+        }
+        // Negative armor class doesn't reduce this damage.
+        if self.has_property(HALF_PHDAM) {
+            result.damage = (result.damage + 1) / 2;
+        }
+        self.monster_damages_hero(aggressor, result.damage);
+        result.damage = 0; // Don't inflict a second dose.
+        let dunce = self
+            .worn
+            .helmet
+            .is_some_and(|h| self.objects.get(h).kind == DUNCE_CAP);
+        if !dunce {
+            self.monster_eats_hero_brain(aggressor);
+        }
+        // Gives dunce cap message when appropriate.
+        let loss = self.rng.roll(2);
+        self.adjust_attribute(A_INT, -loss, 0);
+        if self.rng.below(5) == 0 {
+            self.lose_spells();
+            self.fight_state.skip_brain_eating = true;
+        }
+        if self.rng.below(5) == 0 {
+            let levels = self.rng.roll(2);
+            self.drain_weapon_skill(levels);
+            self.fight_state.skip_brain_eating = true;
+        }
+    }
+
+    /// Mind flayer `monster` eats the hero's brain.
+    /// C: eat.c:eat_brains()
+    fn monster_eats_hero_brain(&mut self, monster: MonsterId) {
+        self.rng.roll(10); // The extra damage is for monsters.
+        if self.monsters.get(monster).is_dead() {
+            return;
+        }
+        self.your("brain is eaten!");
+        if i32::from(self.hero.attributes.values[A_INT]) <= self.attribute_minimum(A_INT) {
+            assert!(
+                !self.has_property(LIFESAVED),
+                "life saving (savelife()) is Phase 9.3"
+            );
+            self.your("last thought fades away.");
+            self.hero_dies(
+                crate::end_of_game::Death::Died,
+                crate::end_of_game::Killer::By("brainlessness"),
+            );
+        }
+        self.exercise(A_WIS, false);
+        self.brain_feeds_pet(monster);
+    }
+
+    /// Eating a brain feeds a tame `monster`, in case it is a conflicted pet.
+    /// C: eat.c:eat_brains()
+    fn brain_feeds_pet(&mut self, monster: MonsterId) {
+        let m = self.monsters.get(monster);
+        if m.tameness != 0 && !m.is_minion {
+            let turns = i64::from(self.rng.roll(60));
+            if let Some(pet) = self.tame_pet_memory_mut(monster) {
+                pet.hungry_time += turns;
+            }
+            self.monsters.get_mut(monster).confused = false;
+        }
+    }
+
+    /// Mind flayer `aggressor` eats `defender`'s brain, for extra `damage`:
+    /// `ATTACK_*` bits.
+    /// C: eat.c:eat_brains()
+    fn monster_eats_monster_brain(
+        &mut self,
+        aggressor: MonsterId,
+        defender: MonsterId,
+        damage: &mut i32,
+    ) -> i32 {
+        let t = self.monster_type_of(defender);
+        let extra = self.rng.roll(10);
+        // Previous tentacle attack might have triggered fatal passive
+        // counterattack.
+        if self.monsters.get(aggressor).is_dead() {
+            return ATTACK_AGGRESSOR_DIED;
+        }
+        let visible = self.fight_state.visible;
+        if t.noncorporeal() {
+            if visible {
+                let whose = possessive(&self.monster_name_upper(defender));
+                self.print_message(&format!("{whose} brain is unharmed."));
+            }
+            return ATTACK_MISSED;
+        }
+        if visible && self.can_spot_monster(defender) {
+            let whose = possessive(&self.monster_name_upper(defender));
+            self.print_message(&format!("{whose} brain is eaten!"));
+        }
+        if t.flesh_petrifies() {
+            if visible && self.can_see_monster(aggressor) {
+                self.report_monster(aggressor, "turns to stone!");
+            }
+            self.monster_turns_to_stone(aggressor);
+            if !self.monsters.get(aggressor).is_dead() {
+                return ATTACK_MISSED; // Life-saved.
+            }
+            if self.monsters.get(aggressor).tameness != 0 && !visible {
+                self.you("have a sad thought for a moment, then it passes.");
+            }
+            return ATTACK_AGGRESSOR_DIED;
+        }
+        if t.mindless() {
+            if visible && self.can_spot_monster(defender) {
+                self.report_monster(defender, "doesn't notice.");
+            }
+            return ATTACK_MISSED;
+        }
+        *damage += extra;
+        if t.is_rider() {
+            self.monster_dies(aggressor);
+            return if self.monsters.get(aggressor).is_dead() {
+                ATTACK_AGGRESSOR_DIED
+            } else {
+                ATTACK_HIT
+            };
+        }
+        if *damage >= self.monsters.get(defender).hit_points
+            && visible
+            && self.can_spot_monster(defender)
+        {
+            let whose = possessive(&self.monster_name_upper(defender));
+            self.print_message(&format!("{whose} last thought fades away..."));
+        }
+        self.brain_feeds_pet(aggressor);
+        ATTACK_HIT
     }
 
     /// C: uhitm.c:mhitm_ad_stck()

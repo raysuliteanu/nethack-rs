@@ -709,7 +709,7 @@ impl MonsterType {
 
 /// A race's `self_mask`, `love_mask` or `hate_mask` (C `short`, sign-extended
 /// as C converts it to `unsigned long`) as an `mflags2` mask.
-fn race_mask(mask: i16) -> u64 {
+pub(crate) fn race_mask(mask: i16) -> u64 {
     i64::from(mask) as u64
 }
 

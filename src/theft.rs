@@ -626,13 +626,10 @@ impl Game {
     ) {
         if self.objects.get(object).class == ROCK_CLASS
             || self.object_resists(object, 100 - chance, 100 - artifact_chance)
+            || !self.monster_can_touch_artifact(monster, object)
         {
             return;
         }
-        assert!(
-            self.objects.get(object).artifact == 0,
-            "touch_artifact() is Phase 9.3"
-        );
         let quantity = self.objects.get(object).quantity;
         if self.carried(object) {
             if self.objects.get(object).worn_mask != 0 {

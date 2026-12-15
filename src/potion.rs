@@ -621,13 +621,7 @@ impl Game {
         }
         if self.hero.alignment.kind != old {
             self.hero.alignment.record = 0;
-            // C: retouch_equipment(), for artifacts (Phase 9.3).
-            let artifact = self
-                .objects
-                .object_chain(self.inventory)
-                .into_iter()
-                .any(|o| self.objects.get(o).artifact != 0);
-            assert!(!artifact, "retouching artifacts is Phase 9.3");
+            self.retouch_equipment(crate::artifact_powers::DropUntouchable::Nothing);
         }
     }
 

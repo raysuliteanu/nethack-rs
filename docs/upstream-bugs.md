@@ -664,6 +664,20 @@ fix-up working.
 - **Fix:** compute the hero's glyph before changing `gy.youmonst.data`.
 - **Port:** bug-compatible: `Game::query_object_list()`.
 
+### UB-040: entering a throne room or zoo wakes the wrong room's monsters
+
+- **Where:** `src/hack.c`, `check_special_room()`.
+- **Bug:** after the message for a court, swamp, morgue or zoo, monsters in
+  the room are to wake up now and then. The loop compares `roomno`, an index
+  into `svr.rooms[]`, with `levl[x][y].roomno`, which is `ROOMOFFSET` (3)
+  higher.
+- **Reproduction:** enter a zoo that is room 0 without stealth: its monsters
+  stay asleep, while sleeping monsters in corridors get the chance to wake
+  up. Entering room 3 or later wakes monsters of the room three before it.
+- **Symptom:** the inhabitants don't notice the hero's arrival.
+- **Fix:** compare with `roomno + ROOMOFFSET`.
+- **Port:** bug-compatible: `Game::check_special_room()`.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

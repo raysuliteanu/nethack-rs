@@ -12,7 +12,7 @@ const WIDTH: i16 = COLNO as i16 - 2;
 const NO_ROOM: u8 = 0;
 pub(crate) const ROOMOFFSET: usize = 3;
 /// C `ICED_POOL` and `ICED_MOAT`, kept in an ice location's flags.
-const ICED_POOL: u8 = 8;
+pub(crate) const ICED_POOL: u8 = 8;
 const ICED_MOAT: u8 = 16;
 
 /// C `dirs[]`: the eight neighbors.

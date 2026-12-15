@@ -775,8 +775,13 @@ impl Game {
         let text = if target == Some(DigTarget::Statue)
             && let Some(statue) = self.object_kind_id_at(STATUE, x, y)
         {
-            self.break_statue(statue);
-            "The statue shatters.".to_owned()
+            if self.break_statue(statue) {
+                "The statue shatters.".to_owned()
+            } else {
+                // It was a statue trap; break_statue() printed a message and
+                // updated the screen.
+                String::new()
+            }
         } else if target == Some(DigTarget::Boulder)
             && let Some(boulder) = self.object_kind_id_at(BOULDER, x, y)
         {
@@ -839,7 +844,7 @@ impl Game {
             self.unblock_point(x, y); // Vision: can see through.
         }
         self.feel_or_update_location(x, y);
-        if !self.action_context.digging.quiet {
+        if !self.action_context.digging.quiet && !text.is_empty() {
             self.print_message(&text); // After newsym.
         }
         if let Some(damage) = damage {

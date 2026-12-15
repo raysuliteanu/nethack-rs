@@ -103,14 +103,14 @@ impl Game {
             }
             return 1;
         }
-        assert!(
-            !self
-                .worn
-                .weapon
-                .is_some_and(|w| self.objects.get(w).artifact != 0),
-            "an artifact's search bonus (spec_ability()) is Phase 9.3"
-        );
-        let mut fund = 0;
+        // An artifact that helps searching does so by its enchantment.
+        let mut fund = self
+            .worn
+            .weapon
+            .filter(|&w| {
+                self.is_artifact(w) && self.get_artifact(w).special_effects & SPFX_SEARCH != 0
+            })
+            .map_or(0, |w| i32::from(self.objects.get(w).special));
         if self
             .worn
             .blindfold
@@ -178,10 +178,12 @@ impl Game {
                         let luck = self.luck();
                         if self.rng.luck_adjusted(8, luck) == 0 {
                             self.set_multi_turn(0);
-                            assert!(
-                                i32::from(self.level.traps[trap].kind) != STATUE_TRAP,
-                                "activate_statue_trap() is Phase 9.1"
-                            );
+                            if i32::from(self.level.traps[trap].kind) == STATUE_TRAP {
+                                if self.statue_trap_goes_off(trap, at, false).is_some() {
+                                    self.exercise(A_WIS, true);
+                                }
+                                return 1;
+                            }
                             self.find_trap(trap);
                         }
                     }

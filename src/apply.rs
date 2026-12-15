@@ -256,9 +256,10 @@ impl Game {
             Some(Chosen::Object(object)) => object,
             _ => return ECMD_CANCEL,
         };
+        if !self.retouch_object(object, false) {
+            return ECMD_TIME; // Evading your grasp costs a turn; just be grateful.
+        }
         let o = self.objects.get(object);
-        // C: retouch_object()
-        assert!(o.artifact == 0, "touching artifacts is Phase 9.3");
         let object_type = o.kind;
         match o.class {
             WAND_CLASS => return self.do_break_wand(object),
@@ -1058,13 +1059,13 @@ impl Game {
         }
         self.assert_no_monster(x, y);
         if glyph_is_statue(glyph) && self.object_kind_at(STATUE, x, y) {
-            assert!(
-                self.t_at(cc)
-                    .is_none_or(|t| i32::from(self.level.traps[t].kind) != STATUE_TRAP),
-                "activate_statue_trap() is Phase 9.1"
-            );
-            self.print_message("Thump!  Your blow bounces harmlessly off the statue.");
-            self.wake_monsters_near(x, y, 25);
+            let trap = self
+                .t_at(cc)
+                .filter(|&t| i32::from(self.level.traps[t].kind) == STATUE_TRAP);
+            if trap.is_none_or(|t| self.statue_trap_goes_off(t, cc, false).is_none()) {
+                self.print_message("Thump!  Your blow bounces harmlessly off the statue.");
+                self.wake_monsters_near(x, y, 25);
+            }
         } else {
             self.unmap_invisible(x, y);
             let terrain = self.terrain_at(x, y);

@@ -11,7 +11,7 @@ pub const MFAST: u8 = 2;
 
 /// The hero's worn and wielded objects: the C globals `body_armor`, `cloak`,
 /// `helmet`, `shield`, `gloves`, `boots`, `shirt`, `amulet`, `left_ring`, `right_ring`,
-/// `blindfold`, `weapon`, `swap_weapon`, `quiver`, `ball` and `chain`.
+/// `blindfold`, `skin`, `weapon`, `swap_weapon`, `quiver`, `ball` and `chain`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct HeroWorn {
     /// C: uarm
@@ -36,6 +36,9 @@ pub struct HeroWorn {
     pub right_ring: Option<ObjectId>,
     /// C: ublindf
     pub blindfold: Option<ObjectId>,
+    /// Dragon armor that is part of a hero turned dragon.
+    /// C: uskin
+    pub skin: Option<ObjectId>,
     /// C: uwep
     pub weapon: Option<ObjectId>,
     /// C: uswapwep

@@ -425,7 +425,7 @@ impl Game {
 
     /// A hero in the form of a golem is healed by `damage` of `damage_type`.
     /// C: polyself.c:ugolemeffects()
-    fn golem_hero_absorbs(&mut self, damage_type: i32, damage: i32) {
+    pub(crate) fn golem_hero_absorbs(&mut self, damage_type: i32, damage: i32) {
         let healed = match (self.hero.current_species, damage_type) {
             (PM_FLESH_GOLEM, AD_ELEC) => (damage + 5) / 6, // Approx 1 per die.
             (PM_IRON_GOLEM, AD_FIRE) => damage,

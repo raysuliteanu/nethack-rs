@@ -515,10 +515,9 @@ impl Game {
         if is_gold {
             self.objects.get_mut(item).weight = self.weight(item) as u32;
         }
-        assert!(
-            self.objects.get(item).artifact == 0,
-            "touch_artifact() is Phase 9.3"
-        );
+        if self.hero_touches_artifact(item) == crate::artifact::ArtifactTouch::Evaded {
+            return 0;
+        }
         self.fatal_corpse_mistake(item);
         let mut count = self.objects.get(item).quantity;
         let res = self.lift_object(item, Some(cont), &mut count, false);

@@ -589,7 +589,11 @@ impl Game {
                 self.you_cant(&format!("do that with {name}."));
                 return Err(true);
             }
-            self.assert_touchable(tool);
+            if automatic
+                && self.hero_touches_artifact(tool) == crate::artifact::ArtifactTouch::Evaded
+            {
+                return Err(true);
+            }
             let dexterity = i32::from(self.current_attribute(A_DEX));
             let rogue = i32::from(self.role.species == PM_ROGUE);
             let mut chance = match kind {
@@ -676,7 +680,9 @@ impl Game {
         if self.ask_yes_no_quit(&format!("{how} it{with}?")) != b'y' {
             return Err(false);
         }
-        self.assert_touchable(tool);
+        if automatic && self.hero_touches_artifact(tool) == crate::artifact::ArtifactTouch::Evaded {
+            return Err(true);
+        }
         let dexterity = i32::from(self.current_attribute(A_DEX));
         let rogue = i32::from(self.role.species == PM_ROGUE);
         self.loop_state.lock_work.door = Some(at);
@@ -686,14 +692,6 @@ impl Game {
             LOCK_PICK => 3 * dexterity + 30 * rogue,
             _ => 70 + dexterity,
         })
-    }
-
-    /// `object` is no artifact, which might blast the hero.
-    fn assert_touchable(&self, object: ObjectId) {
-        assert!(
-            self.objects.get(object).artifact == 0,
-            "touch_artifact() is Phase 9.3"
-        );
     }
 
     /// No drawbridge is at or next to (`x`, `y`).

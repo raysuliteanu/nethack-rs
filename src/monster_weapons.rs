@@ -578,11 +578,17 @@ impl Game {
 
     /// How brightly lit artifact `object` shines.
     /// C: light.c:arti_light_description()
-    /// C: light.c:arti_light_radius()
     pub fn artifact_light_description(&self, object: ObjectId) -> &'static str {
+        let radius = self.artifact_light_radius(object) as usize;
+        ["strangely", "dimly", "brightly", "brilliantly", "radiantly"][radius]
+    }
+
+    /// How far lit artifact `object` shines.
+    /// C: light.c:arti_light_radius()
+    pub fn artifact_light_radius(&self, object: ObjectId) -> i16 {
         let o = self.objects.get(object);
         if !o.lit || !self.artifact_light(object) {
-            return "strangely";
+            return 0;
         }
         let mut radius = if o.blessed {
             3
@@ -591,10 +597,12 @@ impl Game {
         } else {
             1
         };
-        if o.kind == GOLD_DRAGON_SCALE_MAIL {
+        if self.worn.skin == Some(object) {
+            radius = 1;
+        } else if o.kind == GOLD_DRAGON_SCALE_MAIL {
             radius += 1; // DSM but not scales.
         }
-        ["strangely", "dimly", "brightly", "brilliantly", "radiantly"][radius]
+        radius
     }
 
     /// The hand or hands that monster `monster` holds `object` in.

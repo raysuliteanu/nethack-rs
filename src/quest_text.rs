@@ -228,6 +228,51 @@ impl Game {
         .unwrap_or_default();
         name.strip_prefix('_').unwrap_or(name)
     }
+
+    /// The name of the god of `alignment`, or of any god if `hallucinate`.
+    /// C: pray.c:halu_gname()
+    pub fn god_name_perhaps_hallucinated(&mut self, alignment: i8, hallucinate: bool) -> String {
+        const IMAGINED_GODS: [&str; 14] = [
+            "the Flying Spaghetti Monster",
+            "Eris",
+            "the Martians",
+            "Xom",
+            "AnDoR dRaKoN",
+            "the Central Bank of Yendor",
+            "Tooth Fairy",
+            "Om",
+            "Yawgmoth",
+            "Morgoth",
+            "Cthulhu",
+            "the Ori",
+            "destiny",
+            "your Friend the Computer",
+        ];
+        if !hallucinate {
+            return self.alignment_god_name(alignment).to_owned();
+        }
+        // Priests don't have a pantheon of their own, so keep trying until we
+        // get a role which does have one.
+        let role = loop {
+            let which = crate::role::random_role(&mut self.rng, true) as usize;
+            let role = &crate::tables::ROLES[which];
+            if role.lawful_god.is_some() {
+                break role;
+            }
+        };
+        let god = match self.rng.below_on_display_rng(9) {
+            0 | 1 => role.lawful_god,
+            2 | 3 => role.neutral_god,
+            4 | 5 => role.chaotic_god,
+            6 | 7 => {
+                let count = IMAGINED_GODS.len() as i32;
+                Some(IMAGINED_GODS[self.rng.below_on_display_rng(count) as usize])
+            }
+            _ => Some("Moloch"),
+        }
+        .unwrap_or("your Friend the Computer");
+        god.strip_prefix('_').unwrap_or(god).to_owned()
+    }
 }
 
 /// The name of an alignment.

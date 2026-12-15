@@ -575,7 +575,7 @@ impl Game {
             if self.monster_at_position(fixed.x, fixed.y).is_none()
                 && !self.hero_at(fixed.x, fixed.y)
             {
-                self.relocate_monster_to(monster, fixed.x, fixed.y);
+                self.relocate_monster_to_with(monster, fixed.x, fixed.y, crate::teleport::RLOC_MSG);
             }
         } else {
             self.relocate_monster(monster);

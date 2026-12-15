@@ -157,6 +157,10 @@ impl Game {
                 self.feel_trap(trap);
                 self.portal_moves_hero(trap);
             }
+            STATUE_TRAP => {
+                let at = self.level.traps[trap].position;
+                self.statue_trap_goes_off(trap, at, false);
+            }
             _ => panic!("trap {kind} going off under the hero is Phase 9.1"),
         }
     }

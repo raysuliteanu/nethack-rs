@@ -895,8 +895,10 @@ impl Game {
         if Some(object) == self.worn.chain {
             return 0;
         }
+        if self.hero_touches_artifact(object) == crate::artifact::ArtifactTouch::Evaded {
+            return 0;
+        }
         let o = self.objects.get(object);
-        assert!(o.artifact == 0, "touch_artifact() is Phase 9.3");
         if o.kind == CORPSE {
             let rider = self.monster_types[o.corpse_species as usize].is_rider();
             self.fatal_corpse_mistake(object);

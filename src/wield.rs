@@ -101,11 +101,9 @@ impl Game {
             ));
             return ECMD_FAIL;
         }
-        // C: retouch_object(), arti_speak(), artifact_light()
-        assert!(
-            self.objects.get(wep).artifact == 0,
-            "wielding artifacts is Phase 9.3"
-        );
+        if !self.retouch_object(wep, false) {
+            return ECMD_TIME; // Takes a turn even though it doesn't get wielded.
+        }
         if self.will_weld(wep) {
             let name = self.object_name(wep);
             let the = if !name.starts_with("The ") && self.the_upper(&name).starts_with("The ") {
@@ -153,6 +151,8 @@ impl Game {
                 }
             ));
         }
+        self.artifact_speaks(wep);
+        self.artifact_starts_shining(wep);
         // C then warns of a shop's goods (Phase 8.6), and updates the
         // opt-in "barehanded" condition (11.2).
         ECMD_TIME
@@ -686,7 +686,11 @@ impl Game {
     /// C: wield.c:uswapwepgone()
     /// C: wield.c:uqwepgone()
     pub fn weapon_slot_gone(&mut self, mask: i64) {
-        // C: an artifact stops shining (Phase 9.3).
+        if mask == W_WEP
+            && let Some(weapon) = self.worn.weapon
+        {
+            self.artifact_stops_shining(weapon);
+        }
         self.set_worn(None, mask);
         if mask == W_WEP {
             self.wielding_non_weapon = true;

@@ -84,10 +84,6 @@ impl Game {
         panic!("monster_cusses() is Phase 8.6 (special monsters)");
     }
 
-    pub fn god_name_perhaps_hallucinated(&mut self, alignment: i8, hallucinate: bool) -> String {
-        panic!("god_name_perhaps_hallucinated() is Phase 8.6 (special monsters)");
-    }
-
     pub fn quest_nemesis_dies(&mut self, nemesis: MonsterId, x: i16, y: i16) {
         panic!("quest_nemesis_dies() is Phase 8.6 (special monsters)");
     }

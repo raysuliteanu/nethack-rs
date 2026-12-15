@@ -114,7 +114,7 @@ pub(crate) enum Mishap {
 impl Game {
     /// Whether `object`'s appearance is `description`.
     /// C: o_init.c:objdescr_is()
-    fn looks_like(&self, object: ObjectId, description: &str) -> bool {
+    pub(crate) fn looks_like(&self, object: ObjectId, description: &str) -> bool {
         self.object_types
             .description(self.objects.get(object).kind as usize)
             == Some(description)

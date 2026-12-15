@@ -7,8 +7,9 @@
 
 use crate::command::ECMD_OK;
 use crate::display::NO_GLYPH;
-use crate::game::Game;
+use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{Coord, Terrain};
+use crate::monster_creation::{APPEARANCE_OBJECT, APPEARANCE_SEEN_CLOSE};
 use crate::monster_type::{FEMALE, NEUTRAL};
 use crate::object_names::an;
 use crate::pick_position::{LOOK_ONCE, LOOK_QUICK, LOOK_VERBOSE};
@@ -59,6 +60,24 @@ pub(crate) fn glyph_object(glyph: i32) -> i16 {
     } else {
         STRANGE_OBJECT
     }
+}
+
+/// The monster type whose corpse or statue `glyph` shows.
+/// C: display.h:glyph_to_body_corpsenm()
+/// C: display.h:glyph_to_statue_corpsenm()
+fn glyph_corpse_species(glyph: i32) -> Option<i32> {
+    let n = i32::from(NUMMONS);
+    [
+        GLYPH_BODY_OFF,
+        GLYPH_BODY_PILETOP_OFF,
+        GLYPH_STATUE_MALE_OFF,
+        GLYPH_STATUE_FEM_OFF,
+        GLYPH_STATUE_MALE_PILETOP_OFF,
+        GLYPH_STATUE_FEM_PILETOP_OFF,
+    ]
+    .iter()
+    .find(|&&off| (off..off + n).contains(&glyph))
+    .map(|off| glyph - off)
 }
 
 /// Whether lookat() called the spot plain "ice".
@@ -117,8 +136,10 @@ impl Game {
 
     /// Describes the object the map shows at (`x`, `y`).
     /// C: pager.c:look_at_object()
+    /// The object that `glyph` shows at (`x`, `y`), and whether it was made up
+    /// for the purpose (as there is none, or a mimic) and must be deleted.
     /// C: pager.c:object_from_map()
-    fn look_at_object(&mut self, x: i16, y: i16, glyph: i32) -> String {
+    pub(crate) fn object_from_map(&mut self, x: i16, y: i16, glyph: i32) -> (ObjectId, bool) {
         let glyphotyp = glyph_object(glyph);
         let at = |g: &Self, head: Option<crate::game::ObjectId>| {
             g.objects
@@ -140,12 +161,13 @@ impl Game {
                     ob.x == x && ob.y == y && ob.kind == glyphotyp
                 });
         }
-        assert!(
-            self.monster_at_position(x, y).is_none(),
-            "mimics posing as objects are Phase 8"
-        );
-        let Some(object) = object else {
-            panic!("describing a remembered object that is gone is Phase 9.4");
+        let mimic = self.monster_at_position(x, y).filter(|&m| {
+            let m = self.monsters.get(m);
+            m.appearance_kind() == APPEARANCE_OBJECT && m.appearance == glyphotyp as u32
+        });
+        let (object, fake) = match object.filter(|_| mimic.is_none()) {
+            Some(object) => (object, false),
+            None => (self.make_shown_object(x, y, glyph, mimic), true),
         };
         // An object next to the hero is seen up close.
         if crate::util::distance_squared(x, y, self.hero.position.x, self.hero.position.y) <= 2
@@ -156,6 +178,87 @@ impl Game {
         {
             self.observe_object(object);
         }
+        if let Some(mimic) = mimic
+            && (self.objects.get(object).description_known
+                || self.monsters.get(mimic).appearance_type & APPEARANCE_SEEN_CLOSE != 0)
+        {
+            self.monsters.get_mut(mimic).appearance_type |= APPEARANCE_SEEN_CLOSE;
+            self.observe_object(object);
+        }
+        (object, fake)
+    }
+
+    /// Makes an object like the one that `glyph` shows at (`x`, `y`), where
+    /// there is none, or `mimic`.
+    /// C: pager.c:object_from_map()
+    fn make_shown_object(
+        &mut self,
+        x: i16,
+        y: i16,
+        glyph: i32,
+        mimic: Option<MonsterId>,
+    ) -> ObjectId {
+        use crate::tables::ids::{COIN_CLASS, LEASH, SLIME_MOLD};
+        let kind = glyph_object(glyph);
+        let t = self.object_types.types[kind as usize];
+        let object = if t.name.is_some() {
+            self.make_object(kind, false, false)
+        } else {
+            // The map shows an extra object type (due to hallucination);
+            // pick another item that is a regular one in same object class.
+            self.make_random_object(t.class, false)
+        };
+        // Timers get started even for an uninitialized object.
+        if self.objects.get(object).timer_count != 0 {
+            self.object_stop_timers(object);
+        }
+        let (class, kind) = {
+            let o = self.objects.get(object);
+            (o.class, o.kind)
+        };
+        if class == COIN_CLASS {
+            self.objects.get_mut(object).quantity = 2; // To force pluralization.
+        } else if kind == SLIME_MOLD {
+            self.objects.get_mut(object).special = self.action_context.current_fruit as i8;
+        }
+        let shown = mimic
+            .and_then(|m| self.monsters.get(m).extensions.as_ref())
+            .map(|x| x.corpse_species)
+            .filter(|&s| s != i32::from(crate::tables::ids::NON_PM));
+        if let Some(shown) = shown {
+            // A mimic as a corpse or statue.
+            if kind == SLIME_MOLD {
+                self.objects.get_mut(object).special = shown as i8;
+            } else {
+                self.objects.get_mut(object).corpse_species = shown;
+            }
+        } else if let Some(species) = glyph_corpse_species(glyph)
+            && matches!(kind, CORPSE | STATUE)
+        {
+            self.objects.get_mut(object).corpse_species = species;
+        }
+        let no_charge = kind == STRANGE_OBJECT && self.is_costly_spot(x, y);
+        let o = self.objects.get_mut(object);
+        if kind == LEASH {
+            o.corpse_species = 0; // C: leashmon
+        }
+        // Fields needed for the shop price.
+        o.location = crate::object::OBJ_FLOOR;
+        (o.x, o.y) = (x, y);
+        o.no_charge = no_charge;
+        object
+    }
+
+    /// Deletes an object that `object_from_map()` made up.
+    pub(crate) fn delete_shown_object(&mut self, object: ObjectId) {
+        self.objects.get_mut(object).location = crate::object::OBJ_FREE;
+        self.delete_object(object, None);
+    }
+
+    /// Describes the object that `glyph` shows at (`x`, `y`).
+    /// C: pager.c:look_at_object()
+    fn look_at_object(&mut self, x: i16, y: i16, glyph: i32) -> String {
+        let (object, fake) = self.object_from_map(x, y, glyph);
         let mut buf = if self.objects.get(object).kind != STRANGE_OBJECT {
             let func: fn(&mut Game, crate::game::ObjectId) -> String =
                 if self.objects.get(object).description_known {
@@ -168,7 +271,11 @@ impl Game {
             "strange object".to_owned()
         };
         let terrain = self.level.cell(Coord { x, y }).expect("on the map").terrain;
-        if self.objects.get(object).location == crate::object::OBJ_BURIED {
+        let buried = self.objects.get(object).location == crate::object::OBJ_BURIED;
+        if fake {
+            self.delete_shown_object(object);
+        }
+        if buried {
             buf.push_str(" (buried)");
         } else if terrain == Terrain::Tree {
             panic!("objects in trees are Phase 9.4");

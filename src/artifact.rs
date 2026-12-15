@@ -59,6 +59,17 @@ impl Default for Artifacts {
     }
 }
 
+/// How an object takes the hero's touch.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ArtifactTouch {
+    Accepted,
+    /// It hurts the hero, but can be held.
+    /// C: touch_blasted
+    Blasted,
+    /// The hero can't hold it.
+    Evaded,
+}
+
 impl Game {
     /// Adjusts the artifacts for the hero's role: gift artifacts and the
     /// quest artifact take the hero's alignment, and Excalibur is for
@@ -444,7 +455,7 @@ impl Game {
     }
 
     /// C: artifact.c:get_artifact()
-    fn get_artifact(&self, object: ObjectId) -> &Artifact {
+    pub(crate) fn get_artifact(&self, object: ObjectId) -> &Artifact {
         let artidx = self.objects.get(object).artifact as i16;
         let idx = if artidx > 0 && artidx < crate::tables::ids::AFTER_LAST_ARTIFACT {
             artidx as usize
@@ -527,6 +538,98 @@ impl Game {
             t.flags2 & artifact.target != 0
         } else if effects & SPFX_DALIGN != 0 {
             t.alignment == A_NONE || t.alignment.signum() != artifact.alignment
+        } else {
+            false
+        }
+    }
+
+    /// The hero tries to hold `object`, which may hurt them if it is an
+    /// artifact.
+    /// C: artifact.c:touch_artifact()
+    /// C: artifact.c:bane_applies()
+    /// C: artifact.c:spec_applies()
+    pub fn hero_touches_artifact(&mut self, object: ObjectId) -> ArtifactTouch {
+        use crate::tables::ids::*;
+        let number = self.objects.get(object).artifact as i16;
+        if number <= 0 || number >= AFTER_LAST_ARTIFACT {
+            return ArtifactTouch::Accepted;
+        }
+        let artifact = *self.get_artifact(object);
+        let effects = artifact.special_effects;
+        // All quest artifacts are self-willed.
+        let self_willed = effects & SPFX_INTEL != 0;
+        let bad_class = self_willed
+            && ((artifact.role != NON_PM && artifact.role != self.role.species)
+                || (artifact.race != NON_PM && artifact.race != self.race.species));
+        let alignment = self.hero.alignment;
+        let mut bad_alignment = effects & SPFX_RESTR != 0
+            && artifact.alignment != A_NONE
+            && (artifact.alignment != alignment.kind || alignment.record < 0);
+        // Weapons which attack specific categories of monsters are bad for
+        // them even if their alignments happen to match.
+        bad_alignment |= self.bane_applies_to_hero(&artifact);
+        let mut touch = ArtifactTouch::Accepted;
+        if ((bad_class || bad_alignment) && self_willed)
+            || (bad_alignment && self.rng.below(4) == 0)
+        {
+            let name = self.object_name(object);
+            let name = crate::monster_death::possessive(&self.the(&name));
+            self.you(&format!("are blasted by {name} power!"));
+            touch = ArtifactTouch::Blasted;
+            let dice = if self.has_property(ANTIMAGIC) { 2 } else { 4 };
+            let mut damage = self.rng.dice(dice, if self_willed { 10 } else { 4 });
+            // Add half (maybe quarter) of the usual silver damage bonus.
+            let kind = self.objects.get(object).kind;
+            if self.object_types.types[kind as usize].material == SILVER
+                && self.creature_hates_silver(crate::monster_traits::Creature::Hero)
+            {
+                let extra = self.rng.roll(10);
+                damage += if self.has_property(HALF_PHDAM) {
+                    (extra + 1) / 2
+                } else {
+                    extra
+                };
+            }
+            let cause = format!("touching {}", artifact.name.expect("a real artifact"));
+            // Magic damage, not physical.
+            self.lose_hit_points(damage, crate::end_of_game::Killer::By(&cause));
+            self.exercise(A_WIS, false);
+        }
+        // Can pick it up unless you're totally non-synch'd with the artifact.
+        if bad_class && bad_alignment && self_willed {
+            let line = if self.carried(object) {
+                let what = self.the_object_with_verb(object, Some("are"));
+                format!("{what} beyond your control!")
+            } else {
+                let what = self.the_object_with_verb(object, Some("evade"));
+                format!("{what} your grasp!")
+            };
+            self.print_message(&line);
+            return ArtifactTouch::Evaded;
+        }
+        touch
+    }
+
+    /// Whether artifact `artifact` is made to harm those like the hero.
+    /// C: artifact.c:bane_applies()
+    /// C: artifact.c:spec_applies()
+    pub(crate) fn bane_applies_to_hero(&self, artifact: &Artifact) -> bool {
+        use crate::tables::ids::*;
+        let effects = artifact.special_effects;
+        let t = self.creature_type(crate::monster_traits::Creature::Hero);
+        if effects & SPFX_DMONS != 0 {
+            t.index as u64 == artifact.target
+        } else if effects & SPFX_DCLAS != 0 {
+            t.symbol as u64 == artifact.target
+        } else if effects & SPFX_DFLAG1 != 0 {
+            t.flags1 & artifact.target != 0
+        } else if effects & SPFX_DFLAG2 != 0 {
+            t.flags2 & artifact.target != 0
+                || (!self.hero_polymorphed()
+                    && crate::monster_type::race_mask(self.race.self_mask) & artifact.target != 0)
+                || (artifact.target & M2_WERE != 0 && self.hero.lycanthropy >= LOW_PM)
+        } else if effects & SPFX_DALIGN != 0 {
+            self.hero.alignment.kind != artifact.alignment
         } else {
             false
         }

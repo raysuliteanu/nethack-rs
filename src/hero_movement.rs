@@ -3,7 +3,7 @@
 //!
 //! C: hack.c
 
-use crate::game::Game;
+use crate::game::{Game, MonsterId};
 use crate::game_loop::AfterMove;
 use crate::level::{ROOM_OFFSET, RoomKind, Terrain};
 
@@ -152,15 +152,35 @@ impl Game {
                 RoomKind::Cocknest => self.you("enter a disgusting nest!"),
                 RoomKind::Anthole => self.you("enter an anthole!"),
                 RoomKind::Barracks => {
-                    assert!(self.level.monsters.is_none(), "monstinroom() is Phase 8");
-                    self.you("enter an abandoned barracks.");
+                    use crate::tables::ids::{PM_CAPTAIN, PM_LIEUTENANT, PM_SERGEANT, PM_SOLDIER};
+                    let manned = [PM_SOLDIER, PM_SERGEANT, PM_LIEUTENANT, PM_CAPTAIN]
+                        .iter()
+                        .any(|&s| self.monster_of_type_in_room(s, roomno).is_some());
+                    self.you(if manned {
+                        "enter a military barracks!"
+                    } else {
+                        "enter an abandoned barracks."
+                    });
                 }
-                RoomKind::Delphi => assert!(
-                    self.level.monsters.is_none(),
-                    "the Oracle's welcome is Phase 8"
-                ),
+                RoomKind::Delphi => {
+                    if let Some(oracle) =
+                        self.monster_of_type_in_room(crate::tables::ids::PM_ORACLE, roomno)
+                    {
+                        let name = self.player_name.clone();
+                        let welcome = if self.monsters.get(oracle).peaceful {
+                            let hello = self.hello(None);
+                            format!("{hello}, {name}, welcome to Delphi!")
+                        } else {
+                            format!("You're in Delphi, {name}.")
+                        };
+                        self.verbalize(&welcome);
+                        self.note_room(roomno);
+                    }
+                    self.level.room_by_c_index_mut(roomno).kind = RoomKind::Ordinary;
+                    continue;
+                }
                 RoomKind::Temple => {
-                    self.in_temple();
+                    self.enter_temple(c);
                     self.note_room(roomno);
                     continue;
                 }
@@ -186,44 +206,45 @@ impl Game {
                     _ => {}
                 }
             }
-            assert!(
-                self.level.monsters.is_none(),
-                "waking a special room's monsters is Phase 8"
-            );
+            if matches!(
+                rt,
+                RoomKind::Court | RoomKind::Swamp | RoomKind::Morgue | RoomKind::Zoo
+            ) {
+                for monster in self.monsters.monster_chain(self.level.monsters) {
+                    let m = self.monsters.get(monster);
+                    // UB-040, bug-compatible with C: the map's room numbers
+                    // are ROOM_OFFSET higher, so this wakes the monsters of
+                    // another room (or of none) instead of this one's.
+                    if m.is_dead()
+                        || self
+                            .level
+                            .cell(crate::level::Coord { x: m.x, y: m.y })
+                            .map_or(true, |cell| usize::from(cell.room_no) != roomno)
+                    {
+                        continue;
+                    }
+                    if !self.stealth() && self.rng.below(3) == 0 {
+                        self.wake_message(monster, false);
+                        self.monsters.get_mut(monster).sleeping = false;
+                    }
+                }
+            }
         }
     }
 
-    /// Entering a temple: with no priest, it feels eerie.
-    /// C: priest.c:intemple()
-    fn in_temple(&mut self) {
-        let already = room_chars(&self.hero.previous_rooms).iter().any(|&c| {
-            self.level
-                .room_by_c_index(usize::from(c - ROOM_OFFSET))
-                .is_some_and(|r| r.kind == RoomKind::Temple)
-        });
-        if already {
-            return;
-        }
-        assert!(self.level.monsters.is_none(), "priests are Phase 8.6");
-        match self.rng.below(4) {
-            0 => self.you("have an eerie feeling..."),
-            1 => self.you_feel("like you are being watched."),
-            2 => {
-                assert!(!self.hero_polymorphed(), "body_part() is Phase 9.3");
-                self.print_message("A shiver runs down your spine.");
-            }
-            _ => {}
-        }
-        if self.rng.below(5) == 0 {
-            let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-            let ghost = self.make_monster(
-                Some(crate::tables::ids::PM_GHOST),
-                hero_x,
-                hero_y,
-                crate::tables::ids::MM_NOMSG,
-            );
-            assert!(ghost.is_none(), "a temple's ghost is Phase 8");
-        }
+    /// The monster of type `species` in room `roomno`, if any.
+    /// C: hack.c:monstinroom()
+    fn monster_of_type_in_room(&self, species: i16, roomno: usize) -> Option<MonsterId> {
+        let wanted = roomno as u8 + ROOM_OFFSET;
+        self.monsters
+            .monster_chain(self.level.monsters)
+            .into_iter()
+            .find(|&monster| {
+                let m = self.monsters.get(monster);
+                !m.is_dead()
+                    && m.species == species
+                    && self.level.in_rooms(m.x, m.y, None).contains(&wanted)
+            })
     }
 
     /// Whether room `roomno` has terrain `furniture`.
@@ -1586,10 +1607,30 @@ impl Game {
     fn slippery_ice_fumbling(&mut self) {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let on_ice = !self.levitation() && self.is_ice(hero_x, hero_y);
-        assert!(!on_ice, "slipping on ice is Phase 9.1");
-        let fumbling = &mut self.hero.properties[crate::tables::ids::FUMBLING];
-        if fumbling.intrinsic & crate::tables::ids::FROMOUTSIDE != 0 {
-            fumbling.intrinsic &= !crate::tables::ids::FROMOUTSIDE;
+        use crate::attributes::TIMEOUT;
+        use crate::monster_traits::Creature;
+        use crate::tables::ids::{FROMOUTSIDE, FUMBLING};
+        assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
+        let t = self.creature_type(Creature::Hero);
+        let sure_footed = || {
+            self.worn
+                .boots
+                .is_some_and(|b| self.looks_like(b, "snow boots"))
+                || self.resists_cold(Creature::Hero)
+                || self.flying()
+                || t.is_floater()
+                || t.is_clinger()
+                || t.is_whirly()
+        };
+        if on_ice && !sure_footed() {
+            let cold_resistant = self.has_property(crate::tables::ids::COLD_RES);
+            if self.rng.below(if cold_resistant { 3 } else { 2 }) == 0 {
+                let fumbling = &mut self.hero.properties[FUMBLING].intrinsic;
+                // Slip on next move.
+                *fumbling = ((*fumbling | FROMOUTSIDE) & !TIMEOUT) + 1;
+            }
+        } else {
+            self.hero.properties[FUMBLING].intrinsic &= !FROMOUTSIDE;
         }
     }
 

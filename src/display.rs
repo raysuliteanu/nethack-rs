@@ -241,7 +241,7 @@ pub(crate) fn glyph_is_monster(glyph: i32) -> bool {
 
 /// The monster type that `glyph` shows, if any.
 /// C: display.h:glyph_to_mon()
-fn glyph_species(glyph: i32) -> Option<i16> {
+pub(crate) fn glyph_species(glyph: i32) -> Option<i16> {
     let offset = if (GLYPH_MON_OFF..GLYPH_INVIS_OFF).contains(&glyph) {
         glyph - GLYPH_MON_OFF
     } else if (GLYPH_DETECT_OFF..GLYPH_BODY_OFF).contains(&glyph) {

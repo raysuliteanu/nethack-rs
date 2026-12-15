@@ -724,12 +724,12 @@ impl Game {
         let (object_type, blessed, spe) = (o.kind, o.blessed, i32::from(o.special));
         let mut learn_it = true;
         let mut damage = 0;
-        // C: monstseesu() and monstunseesu() (Phase 8).
         match object_type {
             WAN_STRIKING | SPE_FORCE_BOLT => {
                 if self.has_property(ANTIMAGIC) {
                     self.shield_effect(x, y);
                     self.print_message("Boing!");
+                    self.monsters_notice_resistance(M_SEEN_MAGR);
                 } else {
                     if ordinary {
                         self.you("bash yourself!");
@@ -738,6 +738,7 @@ impl Game {
                         damage = self.rng.dice(1 + spe, 6);
                     }
                     self.exercise(A_STR, false);
+                    self.monsters_forget_resistance(M_SEEN_MAGR);
                 }
             }
             WAN_LIGHTNING => {
@@ -745,10 +746,13 @@ impl Game {
                 if self.has_property(SHOCK_RES) {
                     self.shield_effect(x, y);
                     self.you("zap yourself, but seem unharmed.");
+                    self.monsters_notice_resistance(M_SEEN_ELEC);
+                    self.golem_hero_absorbs(AD_ELEC, orig);
                 } else {
                     self.you("shock yourself!");
                     damage = orig;
                     self.exercise(A_CON, false);
+                    self.monsters_forget_resistance(M_SEEN_ELEC);
                 }
                 self.destroy_items(AD_ELEC, orig);
                 let n = self.rng.roll(100);
@@ -772,9 +776,12 @@ impl Game {
                 if self.has_property(FIRE_RES) {
                     self.shield_effect(x, y);
                     self.you_feel("rather warm.");
+                    self.monsters_notice_resistance(M_SEEN_FIRE);
+                    self.golem_hero_absorbs(AD_FIRE, orig);
                 } else {
                     self.print_message("You've set yourself afire!");
                     damage = orig;
+                    self.monsters_forget_resistance(M_SEEN_FIRE);
                 }
                 self.burn_armor(Creature::Hero);
                 self.destroy_items(AD_FIRE, orig);
@@ -785,9 +792,12 @@ impl Game {
                 if self.has_property(COLD_RES) {
                     self.shield_effect(x, y);
                     self.you_feel("a little chill.");
+                    self.monsters_notice_resistance(M_SEEN_COLD);
+                    self.golem_hero_absorbs(AD_COLD, orig);
                 } else {
                     self.you("imitate a popsicle!");
                     damage = orig;
+                    self.monsters_forget_resistance(M_SEEN_COLD);
                 }
                 self.destroy_items(AD_COLD, orig);
             }
@@ -795,9 +805,11 @@ impl Game {
                 if self.has_property(ANTIMAGIC) {
                     self.shield_effect(x, y);
                     self.print_message_the("missiles bounce!");
+                    self.monsters_notice_resistance(M_SEEN_MAGR);
                 } else {
                     damage = self.rng.dice(4, 6);
                     self.print_message("Idiot!  You've shot yourself!");
+                    self.monsters_forget_resistance(M_SEEN_MAGR);
                 }
             }
             WAN_POLYMORPH | SPE_POLYMORPH => {
@@ -852,12 +864,14 @@ impl Game {
                 if self.has_property(SLEEP_RES) {
                     self.shield_effect(x, y);
                     self.you("don't feel sleepy!");
+                    self.monsters_notice_resistance(M_SEEN_SLEEP);
                 } else {
                     if ordinary {
                         self.print_message_the("sleep ray hits you!");
                     } else {
                         self.you("fall asleep!");
                     }
+                    self.monsters_forget_resistance(M_SEEN_SLEEP);
                     let n = self.rng.roll(50);
                     self.fall_asleep(-n, true);
                 }
@@ -884,7 +898,27 @@ impl Game {
                     || !self.vision.could_see(x, y)
                     || self.distance_to_hero(x, y) >= 16;
             }
-            WAN_DEATH | SPE_FINGER_OF_DEATH => panic!("dying of a death ray is Phase 10.6"),
+            WAN_DEATH | SPE_FINGER_OF_DEATH => {
+                let t = self.creature_type(Creature::Hero);
+                if t.nonliving() || t.is_demon() {
+                    learn_it = false;
+                    self.print_message(if object_type == WAN_DEATH {
+                        "The wand shoots an apparently harmless beam at you."
+                    } else {
+                        "You seem no deader than before."
+                    });
+                } else {
+                    self.urgent_message("You irradiate yourself with pure energy!");
+                    self.urgent_message("You die.");
+                    let them = if self.flags.female { "her" } else { "him" };
+                    self.hero_dies(
+                        crate::end_of_game::Death::Died,
+                        crate::end_of_game::Killer::Plain(&format!(
+                            "shot {them}self with a death ray"
+                        )),
+                    );
+                }
+            }
             WAN_UNDEAD_TURNING | SPE_TURN_UNDEAD => {
                 self.hero_is_unturned();
             }
@@ -1458,11 +1492,15 @@ impl Game {
         }
         let object_type = self.objects.get(wand).kind;
         if matches!(object_type, SPE_FORCE_BOLT | WAN_STRIKING) {
-            assert!(
-                self.t_at(Coord { x, y })
-                    .is_none_or(|t| i32::from(self.level.traps[t].kind) != STATUE_TRAP),
-                "activate_statue_trap() is Phase 9.1"
-            );
+            // Not left to break_statue(), which might change the next object.
+            if let Some(trap) = self.t_at(Coord { x, y })
+                && i32::from(self.level.traps[trap].kind) == STATUE_TRAP
+                && self
+                    .statue_trap_goes_off(trap, Coord { x, y }, true)
+                    .is_some()
+            {
+                self.learn_wand(wand);
+            }
         }
         self.loop_state.polymorph_zapped = None;
         let mut hit = 0;
@@ -1568,8 +1606,9 @@ impl Game {
                     }
                     self.fracture_rock(object);
                 } else if object_type == STATUE {
-                    self.break_statue(object);
-                    if !self.vision.can_see_location(x, y) {
+                    if !self.break_statue(object) {
+                        // It came to life instead.
+                    } else if !self.vision.can_see_location(x, y) {
                         self.you_hear("a crumbling sound.");
                     } else if self.hallucination() {
                         let name = self.random_monster_name();
@@ -1728,16 +1767,20 @@ impl Game {
         }
     }
 
-    /// Statue `object` breaks, spilling what is in it.
+    /// Statue `object` breaks, spilling what is in it, unless it comes to
+    /// life.
     /// C: zap.c:break_statue()
-    pub(crate) fn break_statue(&mut self, object: ObjectId) {
+    pub(crate) fn break_statue(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         let (x, y, spe) = (o.x, o.y, o.special);
-        assert!(
-            self.t_at(Coord { x, y })
-                .is_none_or(|t| i32::from(self.level.traps[t].kind) != STATUE_TRAP),
-            "activate_statue_trap() is Phase 9.1"
-        );
+        if let Some(trap) = self.t_at(Coord { x, y })
+            && i32::from(self.level.traps[trap].kind) == STATUE_TRAP
+            && self
+                .statue_trap_goes_off(trap, Coord { x, y }, true)
+                .is_some()
+        {
+            return false;
+        }
         while let Some(item) = self.objects.get(object).contents {
             self.extract_object(item);
             self.place_object(item, x, y);
@@ -1749,6 +1792,7 @@ impl Game {
         }
         self.objects.get_mut(object).special = 0;
         self.fracture_rock(object);
+        true
     }
 
     /// Drains a point of enchantment or charge from `object`.

@@ -2210,8 +2210,25 @@ impl Game {
         if !self.blind() {
             self.observe_object(object);
         }
+        if self.objects.get(object).artifact != 0 {
+            // In case touching this object turns out to be fatal, it is on
+            // the floor, which may change these.
+            let o = self.objects.get(object);
+            let (kind, proof) = (o.kind, o.erodeproof);
+            let (x, y) = (self.hero.position.x, self.hero.position.y);
+            self.place_object(object, x, y);
+            let touch = self.hero_touches_artifact(object);
+            self.extract_object(object);
+            if touch == crate::artifact::ArtifactTouch::Evaded {
+                self.drop_free(object, false);
+                return Some(object);
+            }
+            if kind == crate::tables::ids::CRYSKNIFE {
+                let o = self.objects.get_mut(object);
+                (o.kind, o.erodeproof) = (kind, proof);
+            }
+        }
         let o = self.objects.get(object);
-        assert!(o.artifact == 0, "touch_artifact() is Phase 9.3");
         let mut object = object;
         let mut drop = false;
         if self.fumbling() {
@@ -2273,18 +2290,23 @@ impl Game {
         use crate::tables::ids::*;
         let o = self.objects.get_mut(object);
         o.previously_picked_up = false;
-        assert!(
-            !matches!(
-                o.kind,
-                AMULET_OF_YENDOR
-                    | CANDELABRUM_OF_INVOCATION
-                    | BELL_OF_OPENING
-                    | SPE_BOOK_OF_THE_DEAD
-            ) && o.artifact == 0,
-            "losing an invocation item or artifact is Phase 9"
-        );
         let (object_type, timed) = (o.kind, o.timer_count);
-        if o.class == COIN_CLASS {
+        let (class, is_artifact) = (o.class, o.artifact != 0);
+        let held = &mut self.hero.special_items;
+        match object_type {
+            AMULET_OF_YENDOR => held.amulet = false,
+            CANDELABRUM_OF_INVOCATION => held.menorah = false,
+            BELL_OF_OPENING => held.bell = false,
+            SPE_BOOK_OF_THE_DEAD => held.book = false,
+            _ if is_artifact => {
+                if self.is_quest_artifact(object) {
+                    self.hero.special_items.quest_artifact = false;
+                }
+                self.set_artifact_powers(object, false, W_ART);
+            }
+            _ => {}
+        }
+        if class == COIN_CLASS {
             self.display_state.update_status = true;
         } else if object_type == LOADSTONE {
             self.curse(object);

@@ -446,14 +446,40 @@ impl Game {
                 "Wait!  That's".to_owned()
             }
         } else if crate::pick_position::glyph_is_object(glyph) {
-            panic!("a mimic that looks like an object (that_is_a_mimic()) is Phase 8.3");
+            let (object, fake) = self.object_from_map(m.x, m.y, glyph);
+            let name = if self.objects.get(object).kind == STRANGE_OBJECT {
+                "strange object".to_owned()
+            } else {
+                self.simple_object_names(object)
+            };
+            let that = if self.is_plural(object) {
+                "Those"
+            } else {
+                "That"
+            };
+            let are = self.object_tense(object, "are");
+            if fake {
+                self.delete_shown_object(object);
+            }
+            format!("{that} {name} {are}")
         } else if crate::display::glyph_is_monster(glyph) {
-            panic!("a disguised monster (that_is_a_mimic()) is Phase 8.3");
+            let species = crate::display::glyph_species(glyph).expect("a monster glyph");
+            let shown = &self.monster_types[species as usize];
+            let name = crate::monster_names::species_name(shown, m.female);
+            format!("Wait!  That {name} is really")
         } else {
             "Wait!  That's".to_owned()
         };
         let what = if m.invisible && !self.has_property(SEE_INVIS) {
             "a monster".to_owned()
+        } else if shape == APPEARANCE_MONSTER {
+            self.monster_name_with(
+                monster,
+                crate::monster_names::Article::A,
+                None,
+                crate::monster_names::EXACT_NAME,
+                true,
+            )
         } else if self.monster_type_of(monster).symbol == S_MIMIC
             && matches!(shape, APPEARANCE_OBJECT | APPEARANCE_FURNITURE)
             && (m.sleeping || m.frozen_timeout != 0)

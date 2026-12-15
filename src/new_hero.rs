@@ -1675,16 +1675,55 @@ impl Game {
         let o = self.objects.get(object);
         if o.class == COIN_CLASS {
             self.display_state.update_status = true;
-        } else if matches!(
-            o.kind,
-            AMULET_OF_YENDOR | CANDELABRUM_OF_INVOCATION | BELL_OF_OPENING | SPE_BOOK_OF_THE_DEAD
-        ) || o.artifact != 0
-        {
-            panic!("carrying invocation items and artifacts is not ported yet");
         }
-        let achieveo = &self.action_context.achievements;
-        if o.id == achieveo.mines_prize_id || o.id == achieveo.sokoban_prize_id {
-            panic!("record_achievement() is not ported yet");
+        const ACH_BELL: i8 = 1;
+        const ACH_CNDL: i8 = 3;
+        const ACH_BOOK: i8 = 4;
+        const ACH_AMUL: i8 = 6;
+        const ACH_MINE_PRIZE: i8 = 10;
+        const ACH_SOKO_PRIZE: i8 = 11;
+        let (id, is_artifact) = (o.id, o.artifact != 0);
+        let held = &mut self.hero.special_items;
+        match o.kind {
+            AMULET_OF_YENDOR => {
+                held.amulet = true;
+                self.record_achievement(ACH_AMUL);
+            }
+            CANDELABRUM_OF_INVOCATION => {
+                held.menorah = true;
+                self.record_achievement(ACH_CNDL);
+            }
+            BELL_OF_OPENING => {
+                held.bell = true;
+                self.record_achievement(ACH_BELL);
+            }
+            SPE_BOOK_OF_THE_DEAD => {
+                held.book = true;
+                self.record_achievement(ACH_BOOK);
+            }
+            _ if is_artifact => {
+                assert!(
+                    !self.is_quest_artifact(object),
+                    "getting the quest artifact (artitouch()) is Phase 9.4"
+                );
+                self.set_artifact_powers(object, true, W_ART);
+            }
+            _ => {}
+        }
+        // "Special achievements".
+        let prizes = &mut self.action_context.achievements;
+        let achievement = if id == prizes.mines_prize_id {
+            prizes.mines_prize_id = 0;
+            Some(ACH_MINE_PRIZE)
+        } else if id == prizes.sokoban_prize_id {
+            prizes.sokoban_prize_id = 0;
+            Some(ACH_SOKO_PRIZE)
+        } else {
+            None
+        };
+        if let Some(achievement) = achievement {
+            self.record_achievement(achievement);
+            self.objects.get_mut(object).no_merge = false;
         }
     }
 
@@ -1948,10 +1987,11 @@ impl Game {
     /// Puts `object` (or nothing) in the hero's equipment slots `mask`.
     /// C: worn.c:setworn()
     pub fn set_worn(&mut self, object: Option<ObjectId>, mask: i64) {
-        assert!(
-            mask & (W_ARM | I_SPECIAL) != (W_ARM | I_SPECIAL),
-            "restoring a hero's skin is not ported yet"
-        );
+        if mask & (W_ARM | I_SPECIAL) == (W_ARM | I_SPECIAL) {
+            // Restoring saved game; no properties are conferred via skin.
+            self.worn.skin = object;
+            return;
+        }
         for wmask in WORN_MASKS {
             if wmask & mask == 0 {
                 continue;
@@ -1967,12 +2007,19 @@ impl Game {
                 if wmask & !(W_SWAPWEP | W_QUIVER) != 0 {
                     let p = self.object_types.types[object_type as usize].property;
                     self.hero.properties[p].extrinsic &= !wmask;
-                    // C: monstunseesu_prop(), for monsters (Phase 8).
+                    // If the hero removed an extrinsic-granting item, nearby
+                    // monsters will notice and attempt attacks of that type
+                    // again.
+                    self.monsters_forget_resistance(crate::monster_type::property_seen_resistance(
+                        p,
+                    ));
                     let p = self.worn_blocks(oobj, mask);
                     if p != 0 {
                         self.hero.properties[p].blocked &= !wmask;
                     }
-                    assert!(oartifact == 0, "set_artifact_intrinsic() is Phase 9.3");
+                    if oartifact != 0 {
+                        self.set_artifact_powers(oobj, false, mask);
+                    }
                 }
                 self.cancel_doff(oobj, wmask);
             }
@@ -1989,10 +2036,9 @@ impl Game {
                             self.hero.properties[p].blocked |= wmask;
                         }
                     }
-                    assert!(
-                        self.objects.get(o).artifact == 0,
-                        "set_artifact_intrinsic() is not ported yet"
-                    );
+                    if self.objects.get(o).artifact != 0 {
+                        self.set_artifact_powers(o, true, mask);
+                    }
                 }
             }
         }
@@ -2032,7 +2078,11 @@ impl Game {
             let (object_type, oartifact) = (ob.kind, ob.artifact);
             let p = self.object_types.types[object_type as usize].property;
             self.hero.properties[p].extrinsic &= !wmask;
-            assert!(oartifact == 0, "set_artifact_intrinsic() is Phase 9.3");
+            // Remove this extrinsic from what monsters have seen.
+            self.monsters_forget_resistance(crate::monster_type::property_seen_resistance(p));
+            if oartifact != 0 {
+                self.set_artifact_powers(o, false, wmask);
+            }
             let p = self.worn_blocks(o, wmask);
             if p != 0 {
                 self.hero.properties[p].blocked &= !wmask;
@@ -2089,7 +2139,7 @@ impl Game {
     }
 
     /// C: worn.c:recalc_telepat_range()
-    fn recalculate_telepathy_range(&mut self) {
+    pub(crate) fn recalculate_telepathy_range(&mut self) {
         let mut nobjs = 0;
         for wmask in WORN_MASKS {
             if let Some(o) = *self.worn_slot(wmask)
@@ -2122,10 +2172,13 @@ impl Game {
         {
             self.display_state.update_status = true;
         }
-        assert!(
-            olduwep.is_none_or(|o| !self.objects.get(o).lit),
-            "unwielding a lit artifact is not ported yet"
-        );
+        // Not said by the caller because it happens whenever Sunsword is
+        // unwielded, from whatever cause.
+        if self.worn.weapon == object
+            && let Some(old) = olduwep
+        {
+            self.artifact_stops_shining(old);
+        }
         self.wielding_non_weapon = match object {
             Some(o) => {
                 let ob = self.objects.get(o);

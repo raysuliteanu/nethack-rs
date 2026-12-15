@@ -608,10 +608,9 @@ impl Game {
         if box_.is_none() && self.burn_floor_objects(hero.x, hero.y, sees, true) && !sees {
             self.you("smell paper burning.");
         }
-        assert!(
-            !self.is_ice(hero.x, hero.y),
-            "fire melting ice (melt_ice()) is Phase 9.1"
-        );
+        if self.is_ice(hero.x, hero.y) {
+            self.melt_ice(hero.x, hero.y, None);
+        }
     }
 
     /// Fire trap `trap` goes off under monster `monster`.
@@ -684,10 +683,9 @@ impl Game {
         {
             self.you("smell smoke.");
         }
-        assert!(
-            !self.is_ice(at.x, at.y),
-            "fire melting ice (melt_ice()) is Phase 9.1"
-        );
+        if self.is_ice(at.x, at.y) {
+            self.melt_ice(at.x, at.y, None);
+        }
         killed |= self.monsters.get(monster).is_dead();
         if sees && let Some(trap) = self.t_at(at) {
             self.see_trap(trap);

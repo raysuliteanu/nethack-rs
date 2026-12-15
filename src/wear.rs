@@ -563,8 +563,12 @@ impl Game {
                 }
             }
             ArmorSlot::Suit => {
+                let shone = self.objects.get(object).lit && self.artifact_light(object);
                 self.set_worn(None, mask);
                 self.action_context.takeoff.cancelled_donning = false;
+                if shone && !self.artifact_light(object) {
+                    self.report_end_of_light(object);
+                }
                 // C: Armor_off() or Armor_gone()
                 let on_purpose =
                     !self.action_context.monster_moving && !self.objects.get(object).in_use;
@@ -596,9 +600,6 @@ impl Game {
             ORANGE_DRAGON_SCALES | ORANGE_DRAGON_SCALE_MAIL => FREE_ACTION,
             YELLOW_DRAGON_SCALES | YELLOW_DRAGON_SCALE_MAIL => STONE_RES,
             WHITE_DRAGON_SCALES | WHITE_DRAGON_SCALE_MAIL => SLOW_DIGESTION,
-            GOLD_DRAGON_SCALES | GOLD_DRAGON_SCALE_MAIL => {
-                panic!("shining dragon armor is Phase 9.3")
-            }
             _ => return,
         };
         if puton {
@@ -1700,11 +1701,9 @@ impl Game {
             self.you_cant("wear that!");
             return ECMD_OK;
         }
-        // C: retouch_object()
-        assert!(
-            self.objects.get(object).artifact == 0,
-            "wearing artifacts is Phase 9.3"
-        );
+        if !self.retouch_object(object, false) {
+            return ECMD_TIME; // Costs a turn even though it didn't get worn.
+        }
         if armor {
             if worn & W_WEAPONS != 0 {
                 self.remove_worn_item(object);

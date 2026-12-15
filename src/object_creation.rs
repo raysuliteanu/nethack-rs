@@ -1312,15 +1312,28 @@ impl Game {
         i32::from(o.blessed) - i32::from(o.cursed)
     }
 
-    /// What follows a change to whether `object` is blessed or cursed. Lit
-    /// artifacts (C `maybe_adjust_light()`) are Phase 9.3.
+    /// How far `object` shines, which depends on its blessing if it is a lit
+    /// artifact.
+    fn light_before_blessing(&self, object: ObjectId) -> i16 {
+        if self.object(object).lit {
+            self.artifact_light_radius(object)
+        } else {
+            0
+        }
+    }
+
+    /// What follows a change to whether `object`, which shone as far as
+    /// `old_light`, is blessed or cursed.
     /// C: mkobj.c:bless()
-    fn blessing_changed(&mut self, object: ObjectId) {
+    fn blessing_changed(&mut self, object: ObjectId, old_light: i16) {
         let o = self.object(object);
         if o.location == OBJ_INVENT && self.confers_luck(object) {
             self.set_luck_bonus();
         } else if o.kind == BAG_OF_HOLDING {
             self.object_mut(object).weight = self.weight(object) as u32;
+        }
+        if self.object(object).lit {
+            self.adjust_artifact_light(object, old_light);
         }
     }
 
@@ -1329,13 +1342,14 @@ impl Game {
         if self.object(object).class == COIN_CLASS {
             return;
         }
+        let old_light = self.light_before_blessing(object);
         let o = self.object_mut(object);
         o.cursed = false;
         o.blessed = true;
         if o.kind == FIGURINE && o.timer_count != 0 {
             self.stop_timer(crate::timer::FIG_TRANSFORM, TimerArg::Object(object));
         }
-        self.blessing_changed(object);
+        self.blessing_changed(object, old_light);
     }
 
     /// C: mkobj.c:curse()
@@ -1343,6 +1357,7 @@ impl Game {
         if self.object(object).class == COIN_CLASS {
             return;
         }
+        let old_light = self.light_before_blessing(object);
         let o = self.object_mut(object);
         let already_cursed = o.cursed;
         o.blessed = false;
@@ -1353,7 +1368,7 @@ impl Game {
         if self.worn.swap_weapon == Some(object) && self.hero.two_weapon {
             self.drop_swap_weapon();
         }
-        self.blessing_changed(object);
+        self.blessing_changed(object, old_light);
         let o = self.object(object);
         if o.kind == FIGURINE
             && o.corpse_species != i32::from(NON_PM)
@@ -1369,14 +1384,16 @@ impl Game {
 
     /// C: mkobj.c:unbless()
     pub fn unbless(&mut self, object: ObjectId) {
+        let old_light = self.light_before_blessing(object);
         self.object_mut(object).blessed = false;
-        self.blessing_changed(object);
+        self.blessing_changed(object, old_light);
     }
 
     /// C: mkobj.c:uncurse()
     pub fn uncurse(&mut self, object: ObjectId) {
+        let old_light = self.light_before_blessing(object);
         self.object_mut(object).cursed = false;
-        self.blessing_changed(object);
+        self.blessing_changed(object, old_light);
         let o = self.object(object);
         if o.kind == FIGURINE && o.timer_count != 0 {
             self.stop_timer(crate::timer::FIG_TRANSFORM, TimerArg::Object(object));
