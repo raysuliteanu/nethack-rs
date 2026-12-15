@@ -36,10 +36,6 @@ impl Game {
         panic!("dry_up_fountain() is Phase 8.1 (mon.c)");
     }
 
-    pub fn revive_corpse(&mut self, corpse: ObjectId) -> bool {
-        panic!("revive_corpse() is Phase 8.1 (mon.c)");
-    }
-
     pub fn fire_damage_chain(
         &mut self,
         head: Option<ObjectId>,

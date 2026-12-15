@@ -150,7 +150,7 @@ impl Game {
                     2
                 } else if k == P_SPEAR || k == P_DAGGER || k == P_KNIFE {
                     4
-                } else if !(P_POLEARMS..=P_LANCE).contains(&k) {
+                } else if !self.is_polearm(object) {
                     5
                 } else {
                     6

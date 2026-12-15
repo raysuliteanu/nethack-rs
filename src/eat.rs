@@ -346,7 +346,7 @@ fn non_rotting_corpse(g: &Game, species: i32) -> bool {
 // Eating. A polymorphed hero's diet is Phase 9.3.
 impl Game {
     /// No meal is under way (C `zero_victual`).
-    fn clear_victual(&mut self) {
+    pub(crate) fn clear_victual(&mut self) {
         let v = &mut self.action_context.meal;
         v.piece = None;
         v.piece_id = 0;
@@ -2278,7 +2278,7 @@ impl Game {
     }
 
     /// The hero is eating (C's `go.occupation == eatfood`).
-    fn eating_now(&self) -> bool {
+    pub(crate) fn eating_now(&self) -> bool {
         self.loop_state
             .occupation
             .as_ref()

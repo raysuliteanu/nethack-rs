@@ -417,7 +417,7 @@ impl Game {
     /// was last on the level.
     /// C: mon.c:restore_cham()
     /// C: mon.c:normal_shape()
-    fn restore_shapeshifter(&mut self, monster: MonsterId) {
+    pub(crate) fn restore_shapeshifter(&mut self, monster: MonsterId) {
         let m = self.monsters.get(monster);
         if !self.protected_from_shape_changers() && !m.cancelled {
             if m.shapeshifter_species == NON_PM {

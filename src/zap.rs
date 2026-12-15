@@ -848,7 +848,7 @@ impl Game {
             WAN_DEATH | SPE_FINGER_OF_DEATH => panic!("dying of a death ray is Phase 10.6"),
             WAN_UNDEAD_TURNING | SPE_TURN_UNDEAD => {
                 // C: unturn_you()
-                self.unturn_dead();
+                self.unturn_dead(None);
                 self.you("shudder in dread.");
             }
             SPE_HEALING | SPE_EXTRA_HEALING => {
@@ -933,22 +933,8 @@ impl Game {
         );
     }
 
-    /// Undead turning acts on what the hero carries: corpses come alive
-    /// (Phase 8), and eggs hatch.
-    /// C: zap.c:unturn_dead()
     /// C: zap.c:revive_egg()
-    fn unturn_dead(&mut self) {
-        for o in self.objects.object_chain(self.inventory) {
-            match self.objects.get(o).kind {
-                EGG => self.revive_egg(o),
-                CORPSE => panic!("reviving corpses is Phase 8"),
-                _ => {}
-            }
-        }
-    }
-
-    /// C: zap.c:revive_egg()
-    fn revive_egg(&mut self, object: ObjectId) {
+    pub(crate) fn revive_egg(&mut self, object: ObjectId) {
         let species = self.objects.get(object).corpse_species;
         if species != i32::from(NON_PM) && !self.dead_species(species, true) {
             self.attach_egg_hatch_timeout(object, 0);
@@ -1583,7 +1569,15 @@ impl Game {
             WAN_MAKE_INVISIBLE => {}
             WAN_UNDEAD_TURNING | SPE_TURN_UNDEAD => match object_type {
                 EGG => self.revive_egg(object),
-                CORPSE => panic!("reviving corpses is Phase 8"),
+                CORPSE => match self.zap_revives_corpse(object) {
+                    None => res = 0, // No monster implies corpse was left intact.
+                    Some(learn) => {
+                        learn_it = learn;
+                        if learn_it {
+                            self.exercise(A_WIS, true);
+                        }
+                    }
+                },
                 _ => {}
             },
             WAN_OPENING | SPE_KNOCK | WAN_LOCKING | SPE_WIZARD_LOCK => {

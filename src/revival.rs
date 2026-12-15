@@ -1,0 +1,980 @@
+//! Corpses that come back to life, and eggs that hatch.
+//!
+//! C: zap.c
+//! C: do.c
+//! C: timeout.c
+//! C: mkobj.c
+//! C: read.c
+
+use crate::game::{Game, MonsterId, ObjectId};
+use crate::level::{Coord, Terrain};
+use crate::monster_names::Article;
+use crate::object::{
+    OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_INVENT, OBJ_MINVENT, ObjectExtensions,
+};
+use crate::object_names::{CXN_NO_PFX, CXN_NORMAL, CXN_PFX_THE, CXN_SINGULAR, an, upstart_string};
+use crate::tables::ids::*;
+use crate::teleport::RLOC_NOMSG;
+use crate::timer::{HATCH_EGG, REVIVE_MON, ROT_CORPSE, TIMER_OBJECT, TimerArg};
+
+/// C: PLNMSG_OBJ_GLOWS
+const PLNMSG_OBJ_GLOWS: i32 = 5;
+
+/// What a corpse of `species` revives as, if not as that: guards, priests and
+/// angels become zombies, and the unique are played by doppelgangers unless
+/// the corpse remembers its monster (`has_traits`).
+/// C: read.c:cant_revive()
+pub fn revives_as_other(
+    types: &[crate::tables::MonsterType],
+    species: i16,
+    revival: bool,
+    has_traits: bool,
+) -> Option<i16> {
+    // Shopkeepers can be revived now.
+    if species == PM_GUARD
+        || (species == PM_SHOPKEEPER && !revival)
+        || species == PM_HIGH_CLERIC
+        || species == PM_ALIGNED_CLERIC
+        || species == PM_ANGEL
+    {
+        Some(PM_HUMAN_ZOMBIE)
+    } else if species == PM_LONG_WORM_TAIL {
+        Some(PM_LONG_WORM)
+    } else if types[species as usize].unique_corpse_statue() && !has_traits {
+        Some(PM_DOPPELGANGER)
+    } else {
+        None
+    }
+}
+
+impl Game {
+    /// The outermost object that holds `object`, and how deep it is nested.
+    /// C: zap.c:get_container_location()
+    fn outermost_container(&self, object: ObjectId) -> (ObjectId, i32) {
+        let (mut outer, mut nesting) = (object, 0);
+        while self.objects.get(outer).location == OBJ_CONTAINED {
+            nesting += 1;
+            outer = self.objects.get(outer).container.expect("contained");
+        }
+        (outer, nesting)
+    }
+
+    /// Whether a zombie buried at (`x`, `y`) can dig itself out.
+    /// C: zap.c:zombie_can_dig()
+    fn zombie_can_dig(&self, x: i16, y: i16) -> bool {
+        if !crate::teleport::is_on_map(x, y) || self.t_at(Coord { x, y }).is_some() {
+            return false;
+        }
+        matches!(
+            self.terrain_at(x, y),
+            Terrain::Room | Terrain::Corridor | Terrain::Grave
+        )
+    }
+
+    /// The hero stops eating `corpse`, which is about to revive.
+    /// C: eat.c:cant_finish_meal()
+    fn interrupt_meal_of(&mut self, corpse: ObjectId) {
+        if !self.eating_now() || self.action_context.meal.piece != Some(corpse) {
+            return;
+        }
+        // Keeps stop_occupation() from using up the corpse.
+        self.clear_victual();
+        let o = self.objects.get_mut(corpse);
+        o.nutrition_left = o.nutrition_left.max(1);
+        self.stop_occupation();
+        self.update_hunger_state(false);
+    }
+
+    /// One level's worth of hit points for monster `monster`.
+    /// C: makemon.c:monhp_per_lvl()
+    fn monster_level_hit_points(&mut self, monster: MonsterId) -> i32 {
+        let t = self.monster_type_of(monster);
+        let hit_points = self.rng.roll(8);
+        if t.is_golem() {
+            // Draining usually won't be applicable for these critters.
+            crate::monster_creation::golem_hit_points(t.index as i16) / i32::from(t.level)
+        } else if t.level > 49 {
+            4 + self.rng.roll(4)
+        } else if t.symbol == S_DRAGON && t.index >= i32::from(PM_GRAY_DRAGON) {
+            4 + self.rng.below(5) // Adult dragons.
+        } else if self.monsters.get(monster).level == 0 {
+            self.rng.roll(4)
+        } else {
+            hit_points
+        }
+    }
+
+    /// Brings back the very monster that `corpse` (or a statue) was, at
+    /// `position`, or near with `near`.
+    /// C: zap.c:montraits()
+    /// C: mkobj.c:get_mtraits()
+    /// C: mon.c:replmon()
+    pub fn revive_remembered_monster(
+        &mut self,
+        corpse: ObjectId,
+        position: Coord,
+        near: bool,
+    ) -> Option<MonsterId> {
+        let extensions = self.objects.get(corpse).extensions.as_ref()?;
+        let mut old = extensions.monster.as_ref()?.as_ref().clone();
+        old.species = old.species_index;
+        let t = self.monster_types[old.species as usize];
+        if old.max_hit_points <= 0 && !t.is_rider() {
+            return None;
+        }
+        assert!(
+            !old.is_shopkeeper,
+            "reviving a shopkeeper (replshk()) is not ported yet"
+        );
+        let flags = NO_MINVENT
+            | MM_NOWAIT
+            | MM_NOCOUNTBIRTH
+            | MM_NOTAIL
+            | MM_NOMSG
+            | if near { MM_ADJACENTOK } else { 0 };
+        let id = self.make_monster(Some(old.species), position.x, position.y, flags)?;
+        // Heal the monster; lower than normal level might come from its being
+        // level drained before finally killed; give a chance to restore some
+        // levels so that trolls and Riders can't be drained to level 0 and
+        // then trivially killed repeatedly.
+        let normal = self.monster_type_of(id).level;
+        if i32::from(self.monsters.get(id).level) < i32::from(normal) {
+            let level = self.rng.roll(i32::from(normal) + 1);
+            if level > i32::from(self.monsters.get(id).level) {
+                while i32::from(self.monsters.get(id).level) < level {
+                    self.monsters.get_mut(id).level += 1;
+                    let more = self.monster_level_hit_points(id);
+                    self.monsters.get_mut(id).max_hit_points += more;
+                }
+                old.level = self.monsters.get(id).level;
+            }
+        }
+        let new = self.monsters.get(id).clone();
+        old.max_hit_points = old.max_hit_points.max(new.max_hit_points);
+        old.hit_points = old.max_hit_points;
+        old.inventory = new.inventory;
+        old.id = new.id;
+        // Might be bringing quest leader back to life.
+        if self.quest_status.leader_is_dead && old.id == self.quest_status.leader_id {
+            self.quest_status.leader_is_dead = false;
+        }
+        (old.x, old.y) = (new.x, new.y);
+        old.believed_hero_x = new.believed_hero_x;
+        old.believed_hero_y = new.believed_hero_y;
+        old.weapon = new.weapon;
+        old.worm_number = new.worm_number;
+        old.worn_mask = new.worn_mask;
+        old.weapon_check = new.weapon_check;
+        old.traps_seen = new.traps_seen;
+        old.fleeing = new.fleeing;
+        old.buried = new.buried;
+        old.undetected = new.undetected;
+        old.flee_timeout = new.flee_timeout;
+        old.last_move = new.last_move;
+        old.appearance_type = new.appearance_type;
+        // Set these ones explicitly.
+        old.revived = true;
+        old.deserves_retaliation = false;
+        old.eating_timeout = 0;
+        old.leashed = false;
+        old.trapped = false;
+        old.sleeping = false;
+        old.frozen_timeout = 0;
+        old.can_move = true;
+        // Most cancelled monsters return to normal, but some need to stay
+        // cancelled.
+        if !t.has_damage_type(AD_SEDU) && !t.has_damage_type(AD_SSEX) {
+            old.cancelled = false;
+        }
+        old.can_see = true; // Set like in makemon.
+        old.blinded_timeout = 0;
+        old.stunned = false;
+        old.confused = false;
+        let (x, y) = (old.x, old.y);
+        self.release_monster(id);
+        old.next = self.level.monsters;
+        *self.monsters.get_mut(id) = old;
+        self.level.monsters = Some(id);
+        self.place_monster(id, x, y);
+        self.update_location(x, y); // Might now be invisible.
+        // In case protection from shape changers is different now than it was
+        // when the traits were stored.
+        self.restore_shapeshifter(id);
+        Some(id)
+    }
+
+    /// Brings `corpse` back to life, if it can be: the monster, with the
+    /// corpse used up. `by_hero` says whether the hero did it.
+    /// C: zap.c:revive()
+    pub fn revive(&mut self, corpse: ObjectId, by_hero: bool) -> Option<MonsterId> {
+        let mut corpse = corpse;
+        let o = self.objects.get(corpse);
+        assert!(o.kind == CORPSE, "attempting to revive a non-corpse");
+        let species = o.corpse_species as i16;
+        let location = o.location;
+        let container = o.container.filter(|_| location == OBJ_CONTAINED);
+        let t = self.monster_types[species as usize];
+        // Treat buried auto-reviver (troll, Rider?) like a zombie so that it
+        // can dig itself out of the ground if it revives.
+        let zombie = t.symbol == S_ZOMBIE || (location == OBJ_BURIED && t.is_reviver());
+        // If this corpse is being eaten, stop doing that.
+        self.interrupt_meal_of(corpse);
+        let mut nesting = 0;
+        let place = if let Some(container) = container {
+            let (outer, depth) = self.outermost_container(container);
+            nesting = depth;
+            match self.objects.get(outer).location {
+                OBJ_INVENT | OBJ_FLOOR | OBJ_MINVENT => self.object_location(outer),
+                _ => None,
+            }
+        } else if location == OBJ_BURIED {
+            let o = self.objects.get(corpse);
+            zombie.then_some((o.x, o.y))
+        } else {
+            self.object_location(corpse)
+        };
+        // Rules for revival from containers: the container cannot be locked,
+        // heavily nested, a statue or (but in very rare cases) a bag of
+        // holding.
+        let (mut x, mut y) = place.filter(|&(x, _)| x != 0)?;
+        let o = self.objects.get_mut(corpse);
+        (o.x, o.y) = (x, y);
+        if let Some(container) = container {
+            let c = self.objects.get(container);
+            let bag = c.kind == BAG_OF_HOLDING;
+            if c.locked || nesting > 2 || c.kind == STATUE || (bag && self.rng.below(40) != 0) {
+                return None;
+            }
+        }
+        // If buried zombie cannot dig itself out, do not revive.
+        if zombie && location == OBJ_BURIED && !self.zombie_can_dig(x, y) {
+            return None;
+        }
+        // Prepare for the monster.
+        if self.monster_at_position(x, y).is_some()
+            && let Some(near) = self.nearby_position(x, y, species)
+        {
+            (x, y) = (near.x, near.y);
+        }
+        let never = self.objects.get(corpse).corrosion != 0; // C: norevive
+        if never
+            || (t.symbol == S_EEL
+                && !(Terrain::Pool..=Terrain::DrawbridgeUp).contains(&self.terrain_at(x, y)))
+        {
+            if self.vision.can_see_location(x, y) {
+                let name = upstart_string(self.corpse_name(corpse, None, CXN_PFX_THE));
+                self.print_message(&format!("{name} twitches feebly."));
+            }
+            return None;
+        }
+        let mut flags = NO_MINVENT | MM_NOWAIT | MM_NOMSG;
+        match self.objects.get(corpse).special & CORPSTAT_GENDER {
+            CORPSTAT_MALE => flags |= MM_MALE,
+            CORPSTAT_FEMALE => flags |= MM_FEMALE,
+            _ => {}
+        }
+        let has_traits = self
+            .objects
+            .get(corpse)
+            .extensions
+            .as_ref()
+            .is_some_and(|e| e.monster.is_some());
+        let monster =
+            if let Some(other) = revives_as_other(&self.monster_types, species, true, has_traits) {
+                // Make a zombie or doppelganger instead.
+                let monster = self.make_monster(Some(other), x, y, flags)?;
+                // Skip ghost handling.
+                self.forget_corpse_identity(corpse);
+                if self.monsters.get(monster).shapeshifter_species == PM_DOPPELGANGER {
+                    self.new_shape(monster, Some(species)); // To match the corpse.
+                } else if self.monster_type_of(monster).symbol == S_ZOMBIE {
+                    let m = self.monsters.get_mut(monster);
+                    m.hit_points = 100;
+                    m.max_hit_points = 100;
+                    self.monster_changes_speed(monster, 2, None, false); // MFAST
+                }
+                monster
+            } else if has_traits {
+                let monster = self.revive_remembered_monster(corpse, Coord { x, y }, false)?;
+                let m = self.monsters.get(monster);
+                if m.tameness != 0 && !m.is_minion {
+                    self.make_pet_wary(monster, true);
+                }
+                monster
+            } else {
+                self.make_monster(Some(species), x, y, flags | MM_NOCOUNTBIRTH)?
+            };
+        // Hiders shouldn't already be re-hidden when they revive.
+        if std::mem::take(&mut self.monsters.get_mut(monster).undetected) {
+            let m = self.monsters.get(monster);
+            let (x, y) = (m.x, m.y);
+            self.update_location(x, y);
+        }
+        if self.monsters.get(monster).appearance_type != 0 {
+            self.reveal_mimic(monster);
+        }
+        let one_of = self.objects.get(corpse).quantity > 1;
+        if one_of {
+            corpse = self.split_object(corpse, 1);
+        }
+        if by_hero {
+            self.report_revival_by_hero(corpse, monster, one_of);
+        }
+        self.reunite_ghost(corpse, monster);
+        // Monster retains its name.
+        let name = self.objects.get(corpse).given_name().map(str::to_owned);
+        if let Some(name) = name
+            && !self.monster_type_of(monster).unique_corpse_statue()
+        {
+            self.name_monster(monster, &name);
+        }
+        // Partially eaten corpse yields wounded monster.
+        if self.objects.get(corpse).nutrition_left != 0 {
+            let left = self.eaten_portion(self.monsters.get(monster).hit_points, corpse);
+            self.monsters.get_mut(monster).hit_points = left;
+        }
+        // Track that this monster was revived at least once.
+        self.monsters.get_mut(monster).revived = true;
+        // Finally, get rid of the corpse--it's gone now.
+        let o = self.objects.get(corpse);
+        let (x, y, carrier) = (o.x, o.y, o.carrier);
+        match o.location {
+            OBJ_INVENT => self.use_up(corpse),
+            OBJ_FLOOR => {
+                // Not destroy_object(), which leaves a Rider's corpse.
+                self.extract_object(corpse);
+                self.maybe_unhide_at(x, y);
+                self.update_location(x, y);
+                self.delete_object(corpse, None);
+            }
+            OBJ_MINVENT => self.monster_uses_up(carrier.expect("carried"), corpse),
+            OBJ_CONTAINED => {
+                self.extract_object(corpse);
+                self.delete_object(corpse, None);
+            }
+            OBJ_BURIED if zombie => {
+                self.extract_object(corpse);
+                self.delete_object(corpse, None);
+            }
+            other => panic!("revive default case {other}"),
+        }
+        Some(monster)
+    }
+
+    /// `corpse` forgets whose it was.
+    /// C: mkobj.c:free_omid()
+    /// C: mkobj.c:free_omonst()
+    fn forget_corpse_identity(&mut self, corpse: ObjectId) {
+        if let Some(ObjectExtensions {
+            monster,
+            monster_id,
+            ..
+        }) = self.objects.get_mut(corpse).extensions.as_deref_mut()
+        {
+            *monster = None;
+            *monster_id = 0;
+        }
+    }
+
+    /// Says that the hero revived `corpse` as `monster`, and a shop may charge
+    /// for it.
+    /// C: zap.c:revive()
+    fn report_revival_by_hero(&mut self, corpse: ObjectId, monster: MonsterId, one_of: bool) {
+        let o = self.objects.get(corpse);
+        let (x, y) = (o.x, o.y);
+        let for_sale = if self.carried(corpse) {
+            o.unpaid
+        } else {
+            !o.no_charge
+        };
+        let shopkeeper = if self.is_costly_spot(x, y) && for_sale {
+            let room = self.shop_room_at(x, y);
+            self.shopkeeper_of(room)
+        } else {
+            None
+        };
+        if self.vision.can_see_location(x, y) {
+            let whose = self.shopkeeper_your(corpse);
+            if one_of {
+                self.objects.get_mut(corpse).quantity += 1; // Force plural.
+            }
+            let name = self.corpse_name(corpse, None, CXN_NO_PFX);
+            if one_of {
+                self.objects.get_mut(corpse).quantity -= 1;
+            }
+            let one = if one_of { "one of " } else { "" };
+            let what = upstart_string(format!("{one}{whose}{name}"));
+            self.print_message(&format!("{what} glows iridescently."));
+            self.instance_flags.last_msg = PLNMSG_OBJ_GLOWS;
+        } else if shopkeeper.is_some() {
+            // Need some prior description of the corpse since stolen_value()
+            // will refer to the object as "it".
+            self.print_message("A corpse is resuscitated.");
+        }
+        // Don't charge for shopkeeper's own corpse if we just revived him.
+        if let Some(shopkeeper) = shopkeeper
+            && shopkeeper != monster
+        {
+            let peaceful = self.monsters.get(shopkeeper).peaceful;
+            self.steal_from_shop(corpse, x, y, peaceful, false);
+        }
+    }
+
+    /// An active ghost returns to the body it had, `corpse`, now `monster`.
+    /// C: zap.c:revive()
+    fn reunite_ghost(&mut self, corpse: ObjectId, monster: MonsterId) {
+        let id = self
+            .objects
+            .get(corpse)
+            .extensions
+            .as_ref()
+            .map_or(0, |e| e.monster_id);
+        if id == 0 {
+            return;
+        }
+        let ghost = self
+            .monsters
+            .monster_chain(self.level.monsters)
+            .into_iter()
+            .find(|&m| !self.monsters.get(m).is_dead() && self.monsters.get(m).id == id)
+            .filter(|&m| self.monsters.get(m).species == PM_GHOST);
+        if let Some(ghost) = ghost {
+            if self.can_see_monster(ghost) {
+                let name = self.monster_name_upper(ghost);
+                self.print_message(&format!("{name} is suddenly drawn into its former body!"));
+            }
+            // Transfer the ghost's inventory along with it.
+            while let Some(object) = self.monsters.get(ghost).inventory {
+                self.extract_object(object);
+                self.add_to_monster_inventory(monster, object);
+            }
+            // Tame the revived monster if its ghost was tame.
+            let tameness = self.monsters.get(ghost).tameness;
+            if tameness != 0
+                && self.monsters.get(monster).tameness == 0
+                && self.tame_monster(monster, None, false)
+            {
+                self.monsters.get_mut(monster).tameness = tameness;
+            }
+            // Was ghost, now alive, it's all very confusing.
+            self.monsters.get_mut(monster).confused = true;
+            self.remove_monster(ghost);
+        }
+        if let Some(e) = self.objects.get_mut(corpse).extensions.as_mut() {
+            e.monster_id = 0;
+        }
+    }
+
+    /// `corpse` comes back to life by itself, if it can: whether it did.
+    /// C: do.c:revive_corpse()
+    pub fn revive_corpse(&mut self, corpse: ObjectId) -> bool {
+        let o = self.objects.get(corpse);
+        let location = o.location;
+        let chewed = o.nutrition_left != 0;
+        let wielded = self.worn.weapon == Some(corpse);
+        let mut carrier = o.carrier.filter(|_| location == OBJ_MINVENT);
+        let t = self.monster_types[o.corpse_species as usize];
+        let zombie = t.symbol == S_ZOMBIE || (location == OBJ_BURIED && t.is_reviver());
+        let container = o.container.filter(|_| location == OBJ_CONTAINED);
+        let adjective = chewed.then_some("bite-covered");
+        let name = self.corpse_name(corpse, adjective, CXN_SINGULAR);
+        let outer = self.outermost_container(corpse).0;
+        let position = match self.objects.get(outer).location {
+            OBJ_BURIED => {
+                let o = self.objects.get(outer);
+                Some((o.x, o.y))
+            }
+            _ => self.object_location(outer),
+        };
+        let container_place = self.objects.get(outer).location;
+        if container.is_some() && container_place == OBJ_MINVENT {
+            carrier = self.objects.get(outer).carrier;
+        }
+        // The corpse is gone if successful.
+        let Some(monster) = self.revive(corpse, false) else {
+            return false;
+        };
+        let m = self.monsters.get(monster);
+        let (x, y, species) = (m.x, m.y, m.species);
+        let sees = |g: &Game, p: Option<(i16, i16)>| {
+            p.is_some_and(|(x, y)| g.vision.can_see_location(x, y))
+        };
+        let carrier_seen = carrier.filter(|&c| self.can_see_monster(c));
+        match location {
+            OBJ_INVENT => {
+                if wielded {
+                    self.print_message_the(&format!("{name} writhes out of your grasp!"));
+                } else {
+                    self.you_feel("squirming in your backpack!");
+                }
+            }
+            OBJ_FLOOR => {
+                let seen = self.can_see_monster(monster);
+                if sees(self, position) || seen {
+                    let effect = match species {
+                        PM_DEATH => " in a whirl of spectral skulls",
+                        PM_PESTILENCE => " in a churning pillar of flies",
+                        PM_FAMINE => " in a ring of withered crops",
+                        _ => "",
+                    };
+                    if seen {
+                        let who = self.revived_monster_name(monster, chewed);
+                        self.print_message(&format!("{who} rises from the dead{effect}!"));
+                    } else {
+                        let the = upstart_string(self.the(&name));
+                        self.print_message(&format!("{the} disappears{effect}!"));
+                    }
+                }
+            }
+            OBJ_MINVENT => {
+                // Probably a nymph's.
+                if self.vision.can_see_location(x, y) {
+                    if let Some(carrier) = carrier_seen {
+                        let who = self.monster_name(carrier);
+                        let how = if self.can_spot_monster(monster) {
+                            "revives"
+                        } else {
+                            "disappears"
+                        };
+                        let what = an(&name);
+                        self.print_message(&format!("Startled, {who} drops {what} as it {how}!"));
+                    } else if self.can_spot_monster(monster) {
+                        let who = self.revived_monster_name(monster, chewed);
+                        self.print_message(&format!("{who} suddenly appears!"));
+                    }
+                }
+            }
+            OBJ_CONTAINED => {
+                let container = container.expect("contained");
+                let who = if self.can_spot_monster(monster) {
+                    self.a_monster_name_upper(monster)
+                } else {
+                    "Something".to_owned()
+                };
+                if carrier_seen.is_some() {
+                    let what = self.your_object_name(container);
+                    self.print_message(&format!("{who} writhes out of {what}!"));
+                } else if container_place == OBJ_INVENT {
+                    let what = an(&self.object_name(container));
+                    let how = self.monster_type_of(monster).locomotion("writhes");
+                    self.print_message(&format!("{who} {how} out of {what} in your pack!"));
+                } else if container_place == OBJ_FLOOR && sees(self, position) {
+                    let what = an(&self.object_name(container));
+                    self.print_message(&format!("{who} escapes from {what}!"));
+                }
+            }
+            OBJ_BURIED if zombie => {
+                self.make_trap(Coord { x, y }, PIT);
+                if self.vision.can_see_location(x, y) {
+                    if let Some(trap) = self.t_at(Coord { x, y }) {
+                        self.level.traps[trap].seen = true;
+                    }
+                    let who = if self.can_spot_monster(monster) {
+                        self.a_monster_name_upper(monster)
+                    } else {
+                        "Something".to_owned()
+                    };
+                    self.print_message(&format!("{who} claws itself out of the ground!"));
+                    self.update_location(x, y);
+                } else if self.distance_to_hero(x, y) < 5 * 5 {
+                    self.you_hear("scratching noises.");
+                }
+                self.fill_pit(x, y);
+            }
+            other => panic!("revive_corpse: lost corpse @ {other}"),
+        }
+        true
+    }
+
+    /// Revived `monster`'s name, bite-covered if its corpse was `chewed`.
+    fn revived_monster_name(&mut self, monster: MonsterId, chewed: bool) -> String {
+        if chewed {
+            self.monster_name_with_adjective(monster, "bite-covered")
+        } else {
+            self.monster_name_upper(monster)
+        }
+    }
+
+    /// The timer of `corpse`, a troll's or a Rider's, goes off.
+    /// C: do.c:revive_mon()
+    pub fn corpse_timer_revives(&mut self, corpse: ObjectId) {
+        let o = self.objects.get(corpse);
+        let t = self.monster_types[o.corpse_species as usize];
+        // Corpse will revive somewhere else if there is a monster in the way;
+        // Riders get a chance to try to bump the obstacle out of their way.
+        if t.is_displacer()
+            && o.location == OBJ_FLOOR
+            && let (x, y) = (o.x, o.y)
+            && let Some(other) = self.monster_at_position(x, y)
+            && self.level.stasis_until < self.moves
+        {
+            let noticed = self.can_see_monster(other); // Before rloc().
+            let name = self.monster_name_upper(other);
+            if self.relocate_monster_with(other, RLOC_NOMSG) {
+                let seen = self.can_see_monster(other);
+                let m = self.monsters.get(other);
+                let distance = (i32::from(m.x - x)).pow(2) + i32::from(m.y - y).pow(2);
+                if noticed && !seen {
+                    self.print_message(&format!("{name} vanishes."));
+                } else if !noticed && seen {
+                    let name = self.monster_name_upper(other);
+                    self.print_message(&format!("{name} appears."));
+                } else if noticed && distance > 2 {
+                    self.print_message(&format!("{name} teleports."));
+                }
+            }
+        }
+        // If we succeed, the corpse is gone.
+        if self.revive_corpse(corpse) {
+            return;
+        }
+        let arg = TimerArg::Object(corpse);
+        let (action, when) = if t.is_rider() && self.rng.below(99) != 0 {
+            // Rider usually tries again.
+            (REVIVE_MON, self.rider_revival_time(corpse, true))
+        } else {
+            // Rot this corpse away.
+            if self.peek_timer(ROT_CORPSE, arg) == 0 {
+                let much = if t.is_rider() { "much " } else { "" };
+                self.you_feel(&format!("{much}less hassled."));
+            }
+            let age = self.moves - self.objects.get(corpse).age;
+            let when = i64::from(self.rng.dice(5, 50)) - age;
+            (ROT_CORPSE, when.max(1))
+        };
+        if self.peek_timer(action, arg) == 0 {
+            self.start_timer(when, TIMER_OBJECT, action, arg);
+        }
+    }
+
+    /// `corpse`'s timer makes it rise as a zombie.
+    /// C: do.c:zombify_mon()
+    pub fn corpse_timer_zombifies(&mut self, corpse: ObjectId) {
+        let species = self.objects.get(corpse).corpse_species as usize;
+        let zombie = crate::object_creation::zombie_form(&self.monster_types[species]);
+        if zombie != i32::from(NON_PM)
+            && u16::from(self.monster_vitals[zombie as usize].flags) & G_GENOD == 0
+        {
+            self.forget_corpse_identity(corpse);
+            self.set_corpse_species(corpse, zombie);
+            self.corpse_timer_revives(corpse);
+        } else {
+            self.rot_corpse(corpse);
+        }
+    }
+
+    /// The noise that hatchling `monster` makes.
+    /// C: sounds.c:cry_sound()
+    fn cry_verb(&self, monster: MonsterId) -> &'static str {
+        let t = self.monster_type_of(monster);
+        match t.sound {
+            MS_HISS => "hiss",
+            MS_ROAR | MS_GROWL => "growl",
+            MS_CHIRP => "chirp",
+            MS_BUZZ => "buzz",
+            MS_SQAWK => "screech",
+            MS_GRUNT => "grunt",
+            MS_MUMBLE => "mumble",
+            _ if t.symbol == S_EEL => "gurgle",
+            _ => "chitter",
+        }
+    }
+
+    /// Egg `egg` hatches, its timer having been set for `timeout`.
+    /// C: timeout.c:hatch_egg()
+    pub fn hatch_egg(&mut self, egg: ObjectId, timeout: i64) {
+        let o = self.objects.get(egg);
+        // Sterilized while waiting.
+        if o.corpse_species == i32::from(NON_PM) {
+            return;
+        }
+        let species = crate::monster_type::big_to_little(o.corpse_species);
+        let (quantity, laid_by_hero) = (o.quantity, o.special != 0);
+        let carried = self.carried(egg);
+        // The identity of one's father is learned, not innate.
+        let yours = laid_by_hero || (!self.flags.female && carried && self.rng.below(2) == 0);
+        let silent = timeout != self.moves; // Hatched while away.
+        let mut hatched = 0;
+        let mut monster = None;
+        let mut sees_spot = false;
+        // Only can hatch when in INVENT, FLOOR, MINVENT.
+        let place = self.object_location(egg);
+        if let Some((x, y)) = place {
+            hatched = self.rng.roll(quantity as i32);
+            sees_spot = self.vision.can_see_location(x, y) && !silent;
+            let unique = self.monster_types[species as usize].generation_flags & G_UNIQ != 0;
+            let gone = |g: &Game, what: u16| {
+                u16::from(g.monster_vitals[species as usize].flags) & what != 0
+            };
+            if !unique && !gone(self, G_GENOD | G_EXTINCT) {
+                let mut left = hatched;
+                while left > 0 {
+                    let made = self.nearby_position(x, y, species as i16).and_then(|c| {
+                        self.make_monster(Some(species as i16), c.x, c.y, NO_MINVENT | MM_NOMSG)
+                    });
+                    let Some(made) = made else { break };
+                    monster = Some(made);
+                    // Tame if your own egg hatches while you're on the same
+                    // dungeon level, or any dragon egg which hatches while
+                    // it's in your inventory.
+                    let dragon = self.monster_type_of(made).symbol == S_DRAGON;
+                    if ((yours && !silent) || (carried && dragon))
+                        && self.tame_monster(made, None, false)
+                        && carried
+                        && !dragon
+                    {
+                        self.monsters.get_mut(made).tameness = 20;
+                    }
+                    if gone(self, G_EXTINCT) {
+                        break; // Just made last one.
+                    }
+                    left -= 1;
+                }
+                hatched -= left;
+                self.objects.get_mut(egg).quantity -= i64::from(hatched);
+            }
+        }
+        let Some(monster) = monster else { return };
+        let (x, y) = place.expect("hatched somewhere");
+        let location = self.objects.get(egg).location;
+        let knows = self.report_hatching(egg, monster, hatched > 1, yours, sees_spot);
+        let mut redraw = location == OBJ_FLOOR && sees_spot;
+        if sees_spot && knows {
+            self.learn_egg_type(species);
+        }
+        if self.objects.get(egg).quantity > 0 {
+            // Still some eggs left; for remainder of stack, add a new, short
+            // hatch timer.
+            let when = i64::from(self.rng.roll(12));
+            self.attach_egg_hatch_timeout(egg, when);
+            self.container_weight(egg);
+        } else if self.carried(egg) {
+            self.use_up(egg);
+        } else {
+            self.extract_object(egg);
+            self.delete_object(egg, None);
+            if let Some(hider) = self.monster_at_position(x, y)
+                && !self.hide_under(hider)
+                && self.vision.can_see_location(x, y)
+            {
+                redraw = true;
+            }
+        }
+        if redraw {
+            self.update_location(x, y);
+        }
+    }
+
+    /// Says that `egg` hatched as `monster`, and siblings: whether the hero
+    /// knows which egg it was.
+    /// C: timeout.c:hatch_egg()
+    fn report_hatching(
+        &mut self,
+        egg: ObjectId,
+        monster: MonsterId,
+        siblings: bool,
+        yours: bool,
+        sees_spot: bool,
+    ) -> bool {
+        let t = self.monster_type_of(monster);
+        let name = if sees_spot {
+            let name = self.monster_exact_name(monster);
+            if siblings {
+                format!("some {}", crate::item_actions::plural(&name))
+            } else {
+                an(&name)
+            }
+        } else {
+            String::new()
+        };
+        let drop = t.locomotion("drop");
+        match self.objects.get(egg).location {
+            OBJ_INVENT => {
+                if sees_spot {
+                    self.you_see(&format!("{name} {drop} out of your pack!"));
+                } else {
+                    self.you_feel(&format!("something {drop} from your pack!"));
+                }
+                if yours {
+                    let whose = if siblings { "Their" } else { "Its" };
+                    let cry = String::from_utf8_lossy(&crate::util::ing_suffix(
+                        self.cry_verb(monster).as_bytes(),
+                    ))
+                    .into_owned();
+                    let seems = if t.is_silent() || self.deaf() {
+                        "seems"
+                    } else {
+                        "sounds"
+                    };
+                    let parent = if self.flags.female { "mommy" } else { "daddy" };
+                    let end = if self.objects.get(egg).special != 0 {
+                        "."
+                    } else {
+                        "?"
+                    };
+                    self.print_message(&format!("{whose} {cry} {seems} like \"{parent}{end}\""));
+                } else if t.symbol == S_DRAGON && !self.deaf() {
+                    self.verbalize("Gleep!"); // Mything eggs :-)
+                }
+                true // Even if you are blind.
+            }
+            OBJ_FLOOR => {
+                if sees_spot {
+                    self.you_see(&format!("{name} hatch."));
+                }
+                sees_spot
+            }
+            OBJ_MINVENT if sees_spot => {
+                // Egg carrying monster might be invisible.
+                let carrier = self.objects.get(egg).carrier.expect("carried");
+                let c = self.monsters.get(carrier);
+                let (cx, cy, worm) = (c.x, c.y, c.worm_number != 0);
+                let m = self.monsters.get(monster);
+                let (x, y) = (m.x, m.y);
+                let mut knows = false;
+                let from = if self.can_see_monster(carrier)
+                    && (!worm || self.vision.can_see_location(cx, cy))
+                {
+                    knows = true;
+                    let who = self.a_monster_name(carrier);
+                    format!("{} pack", crate::monster_death::possessive(&who))
+                } else if self.is_pool(x, y) {
+                    "empty water".to_owned()
+                } else {
+                    "thin air".to_owned()
+                };
+                self.you_see(&format!("{name} {drop} out of {from}!"));
+                knows
+            }
+            _ => false,
+        }
+    }
+
+    /// Undead turning acts on what the hero carries, or monster `monster`:
+    /// corpses come alive, and eggs get ready to hatch. How many revived.
+    /// C: zap.c:unturn_dead()
+    pub fn unturn_dead(&mut self, monster: Option<MonsterId>) -> i32 {
+        let seen = monster.is_none_or(|m| self.can_see_monster(m));
+        let head = match monster {
+            Some(m) => self.monsters.get(m).inventory,
+            None => self.inventory,
+        };
+        let mut revived = 0;
+        for object in self.objects.object_chain(head) {
+            match self.objects.get(object).kind {
+                EGG => {
+                    self.revive_egg(object);
+                    continue;
+                }
+                CORPSE => {}
+                _ => continue,
+            }
+            // Save the name; the object is liable to go away.
+            let (mut owner, mut name) = (String::new(), String::new());
+            if seen {
+                name = self.corpse_name(object, None, CXN_NORMAL);
+                let whose = self.shopkeeper_your(object);
+                owner = if self.objects.get(object).quantity > 1 {
+                    format!("One of {whose}")
+                } else {
+                    upstart_string(whose)
+                };
+            }
+            let o = self.objects.get_mut(object);
+            let species = o.corpse_species as i16;
+            // Norevive applies to revive timer, not to explicit undead turning.
+            let never = std::mem::take(&mut o.corrosion);
+            let by_hero = !self.action_context.monster_moving;
+            let Some(risen) = self.revive(object, by_hero) else {
+                self.objects.get_mut(object).corrosion = u8::from(never != 0);
+                continue;
+            };
+            revived += 1;
+            let t = self.monster_type_of(risen);
+            if self.instance_flags.last_msg == PLNMSG_OBJ_GLOWS {
+                name = "It".to_owned();
+                owner.clear();
+            }
+            if seen {
+                let how = if t.nonliving() {
+                    "reanimates"
+                } else {
+                    "comes alive"
+                };
+                // Might get revived as a zombie rather than corpse's monster.
+                let what = if t.index as i16 == species {
+                    String::new()
+                } else {
+                    format!(" as {}", an(self.monster_species_name(risen)))
+                };
+                self.print_message(&format!("{owner}{name} suddenly {how}{what}!"));
+            } else if self.can_see_monster(risen) {
+                let who = self.a_monster_name_upper(risen);
+                self.print_message(&format!("{who} suddenly appears!"));
+            }
+        }
+        if monster.is_none() && revived != 0 {
+            self.encumbrance_message();
+        }
+        revived
+    }
+
+    /// Undead turning hits `corpse` on the floor: whether that shows what the
+    /// wand is, or `None` if the corpse stays.
+    /// C: zap.c:bhito()
+    pub fn zap_revives_corpse(&mut self, corpse: ObjectId) -> Option<bool> {
+        let o = self.objects.get(corpse);
+        let (x, y) = self.object_location(corpse).unwrap_or((o.x, o.y));
+        let by_hero = !self.action_context.monster_moving;
+        let species = o.corpse_species as i16;
+        let t = self.monster_types[species as usize];
+        let name = self.corpse_name(corpse, None, CXN_SINGULAR);
+        // Explicit revival magic overrides timer-based no-revive.
+        let never = std::mem::take(&mut self.objects.get_mut(corpse).corrosion);
+        let Some(monster) = self.revive(corpse, true) else {
+            self.objects.get_mut(corpse).corrosion = never;
+            return None;
+        };
+        let mut learn = false;
+        if self.vision.can_see_location(x, y) {
+            if self.can_spot_monster(monster) {
+                let who = self.monster_name_without_given(monster, Article::The);
+                self.print_message(&format!("{} is resurrected!", upstart_string(who)));
+                learn = by_hero;
+            } else {
+                let name = if t.type_is_proper_name() {
+                    name
+                } else {
+                    upstart_string(self.the(&name))
+                };
+                self.print_message(&format!("{name} disappears."));
+            }
+        } else {
+            // Couldn't see corpse's location.
+            if self.role.species == PM_HEALER && !self.deaf() && !t.nonliving() {
+                if self.hallucination() {
+                    self.you_hear("a defibrillator.");
+                } else {
+                    let name = if t.type_is_proper_name() {
+                        name
+                    } else {
+                        an(&name)
+                    };
+                    self.you_hear(&format!("{name} reviving."));
+                }
+                learn = by_hero;
+            }
+            if self.can_spot_monster(monster) {
+                let who = self.monster_name_upper(monster);
+                self.print_message(&format!("{who} appears."));
+            }
+        }
+        Some(learn)
+    }
+
+    /// Stops egg `egg` from hatching.
+    /// C: timeout.c:kill_egg()
+    pub fn kill_egg(&mut self, egg: ObjectId) {
+        self.stop_timer(HATCH_EGG, TimerArg::Object(egg));
+    }
+}

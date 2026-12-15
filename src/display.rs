@@ -1778,9 +1778,25 @@ impl Game {
                     }
                 }
                 APPEARANCE_OBJECT => {
-                    panic!(
-                        "a mimic posing as an object (a fake object for map_object()) is not ported yet"
-                    );
+                    // Make a fake object to send to map_object(); it has no
+                    // class, and no object has id 0.
+                    let species = m
+                        .extensions
+                        .as_ref()
+                        .map_or(i32::from(NON_PM), |e| e.corpse_species);
+                    let fake = self.objects.insert(crate::object::Object {
+                        x,
+                        y,
+                        kind: m.appearance as i16,
+                        corpse_species: if species == i32::from(NON_PM) {
+                            i32::from(PM_TENGU)
+                        } else {
+                            species // Might be mimicking a corpse or statue.
+                        },
+                        ..Default::default()
+                    });
+                    self.map_object(fake, !sensed);
+                    self.objects.remove(fake);
                 }
                 APPEARANCE_MONSTER => {
                     let species = self.what_monster(m.appearance as i16);

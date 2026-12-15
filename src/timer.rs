@@ -812,6 +812,9 @@ impl Game {
                 (ROT_CORPSE, TimerArg::Object(o)) => self.rot_corpse(o),
                 (BURN_OBJECT, TimerArg::Object(o)) => self.burn_object(o, curr.timeout),
                 (FIG_TRANSFORM, TimerArg::Object(o)) => self.fig_transform(o),
+                (REVIVE_MON, TimerArg::Object(o)) => self.corpse_timer_revives(o),
+                (ZOMBIFY_MON, TimerArg::Object(o)) => self.corpse_timer_zombifies(o),
+                (HATCH_EGG, TimerArg::Object(o)) => self.hatch_egg(o, curr.timeout),
                 (func, _) => panic!("timer function {func} going off is not ported yet"),
             }
         }
@@ -1047,12 +1050,11 @@ impl Game {
         if self.objects.get(object).location == crate::object::OBJ_INVENT {
             self.use_up_all(object);
         } else {
+            let o = self.objects.get(object);
+            let (x, y) = (o.x, o.y);
             self.extract_object(object);
-            // C: maybe_unhide_at(); no monsters yet.
-            assert!(
-                self.level.monsters.is_none(),
-                "maybe_unhide_at() is Phase 8"
-            );
+            // Clear hero's or a monster's undetected flag if this was hiding it.
+            self.maybe_unhide_at(x, y);
             self.delete_object(object, None);
         }
     }

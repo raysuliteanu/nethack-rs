@@ -441,13 +441,10 @@ impl crate::game::Game {
     }
 
     /// The hero sees object `object` up close.
-    ///
-    /// C skips this while the hero hallucinates; the hero's intrinsics are
-    /// not ported yet.
     /// C: o_init.c:observe_object()
     pub fn observe_object(&mut self, object: crate::game::ObjectId) {
         let object_type = self.objects.get(object).kind;
-        if object_type >= ids::FIRST_OBJECT {
+        if object_type >= ids::FIRST_OBJECT && !self.hallucination() {
             self.objects.get_mut(object).description_known = true;
             self.discover_object(object_type, false, true, false);
         }

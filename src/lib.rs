@@ -82,6 +82,7 @@ pub mod priest;
 pub mod quest_text;
 pub mod read;
 pub mod region;
+pub mod revival;
 pub mod rng;
 pub mod rogue_level;
 pub mod role;
