@@ -2536,10 +2536,6 @@ impl Game {
         let mut allow_minvent = mmflags & NO_MINVENT == 0;
         let countbirth = mmflags & MM_NOCOUNTBIRTH == 0;
         let gpflags = (mmflags & MM_IGNOREWATER) | GP_CHECKSCARY | GP_AVOID_MONPOS;
-        assert!(
-            mmflags & MM_EGD == 0,
-            "the guard extension is not ported yet"
-        );
         if self.instance_flags.debug_mongen
             || (!self.level.random_monster_generation && monster_type.is_none())
         {
@@ -2632,8 +2628,9 @@ impl Game {
         // C calls newepri(), neweshk(), newemin() and newedog() before the
         // monster has its id, so parentmid stays 0: upstream bug UB-009,
         // kept bug-compatible.
-        if mmflags & (MM_EPRI | MM_ESHK | MM_EMIN | MM_EDOG) != 0 {
+        if mmflags & (MM_EGD | MM_EPRI | MM_ESHK | MM_EMIN | MM_EDOG) != 0 {
             monst.extensions = Some(Box::new(crate::monster::MonsterExtensions {
+                guard: (mmflags & MM_EGD != 0).then(crate::vault::GuardInfo::default),
                 priest: (mmflags & MM_EPRI != 0).then(crate::monster::PriestInfo::default),
                 shopkeeper: (mmflags & MM_ESHK != 0).then(crate::monster::ShopkeeperInfo::default),
                 minion: (mmflags & MM_EMIN != 0).then(crate::monster::MinionInfo::default),

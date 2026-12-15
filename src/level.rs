@@ -1822,7 +1822,7 @@ impl Level {
     /// Sets the display mode of the wall at (`x`, `y`): which of its sides
     /// face unfinished rock.
     /// C: display.c:xy_set_wall_state()
-    fn set_wall_state_at(&mut self, x: i16, y: i16) {
+    pub(crate) fn set_wall_state_at(&mut self, x: i16, y: i16) {
         let cell = *self.cell(Coord { x, y }).expect("on the map");
         let wmode = match cell.terrain {
             Terrain::SecretDoor => self.set_wall(x, y, cell.horizontal),

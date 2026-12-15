@@ -153,10 +153,7 @@ impl Game {
             } else {
                 self.use_up_count(object, quantity);
             }
-            assert!(
-                self.hero.vault_turns == 0,
-                "a guard seeing gold eaten (vault_gd_watching()) is Phase 8.6"
-            );
+            self.guard_sees_crime(crate::vault::GoldCrime::Eaten);
             return;
         }
         if self.object_types.types[kind as usize].material == PAPER {

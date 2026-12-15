@@ -66,7 +66,43 @@ impl Game {
             LEVEL_TELEP | MAGIC_PORTAL => {
                 self.level_teleporter_moves_monster(monster, trap, flags & FORCETRAP != 0)
             }
+            POLY_TRAP => {
+                self.polymorph_trap_changes_monster(monster, trap);
+                TrapResult::Finished
+            }
             _ => panic!("trap {kind} going off under a monster is Phase 8.1"),
+        }
+    }
+
+    /// Polymorph trap `trap` goes off under monster `monster`.
+    /// C: trap.c:trapeffect_poly_trap(), for a monster
+    fn polymorph_trap_changes_monster(&mut self, monster: MonsterId, trap: usize) {
+        let in_sight = self.sees_monster_in_trap(monster);
+        let iron_shoes = self
+            .which_armor(monster, W_ARMF)
+            .filter(|&b| self.material(b) == IRON);
+        if let Some(shoes) = iron_shoes {
+            // Remove and readd the shoes to forcibly unwear them.
+            self.extract_from_monster_inventory(monster, shoes, true);
+            assert!(!self.monster_pick_up(monster, shoes), "shoes never merge");
+            let kind = if self.objects.get(shoes).kind == IRON_SHOES {
+                KICKING_BOOTS
+            } else {
+                IRON_SHOES
+            };
+            // Now equip them again.
+            if let Some(shoes) = self.polymorph_object(shoes, kind) {
+                self.monsters.get_mut(monster).worn_mask |= W_ARMF;
+                self.objects.get_mut(shoes).worn_mask = W_ARMF;
+                self.update_monster_extrinsics(monster, shoes, true, true);
+            }
+        } else if self.resists_magic(Creature::Monster(monster)) {
+            self.shield_monster(monster);
+        } else if !self.monster_resists(monster, WAND_CLASS, 0, false) {
+            self.change_shape(monster, None, true, false);
+            if in_sight {
+                self.see_trap(trap);
+            }
         }
     }
 

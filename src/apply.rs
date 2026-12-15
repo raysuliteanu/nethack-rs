@@ -1491,11 +1491,9 @@ impl Game {
                 self.you(&format!("produce a {how} whistling sound."));
             }
             self.wake_nearby_monsters(true);
-            let rooms = self.hero.rooms;
-            assert!(
-                !cursed || self.vault_occupied(&rooms) == 0,
-                "vault guards are Phase 8.6"
-            );
+            if cursed {
+                self.summon_vault_guard();
+            }
         }
     }
 

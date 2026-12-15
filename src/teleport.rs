@@ -36,15 +36,11 @@ impl Game {
     pub fn teleport_hero_to(&mut self, nux: i16, nuy: i16, teleport: bool) {
         assert!(self.worn.ball.is_none(), "the ball and chain are Phase 9.2");
         let rooms = self.hero.rooms;
-        assert!(
-            self.vault_occupied(&rooms) == 0
-                || !self
-                    .monsters
-                    .monster_chain(self.level.monsters)
-                    .into_iter()
-                    .any(|m| self.monsters.get(m).is_guard),
-            "leaving a vault guard (uleftvault()) is Phase 8.6"
-        );
+        let vault_guard = if self.vault_occupied(&rooms) != 0 {
+            self.find_vault_guard()
+        } else {
+            None
+        };
         self.free_hero_from_trap(false);
         let was_swallowed = self.hero.swallowed;
         self.set_hero_stuck_to(None);
@@ -78,6 +74,17 @@ impl Game {
         }
         if self.terrain_at(nux, nuy) != self.terrain_at(x0, y0) {
             self.switch_terrain();
+        }
+        // The guard's alarm should come before a room's entry message.
+        if let Some(guard) = vault_guard
+            && self
+                .level
+                .in_rooms(nux, nuy, Some(crate::level::RoomKind::Vault))
+                .is_empty()
+        {
+            let rooms = std::mem::take(&mut self.hero.rooms);
+            self.hero_left_vault(guard);
+            self.hero.rooms = rooms;
         }
         self.spot_effects(true);
         self.invocation_message();

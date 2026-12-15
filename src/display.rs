@@ -488,18 +488,14 @@ impl Game {
     /// Records the terrain the hero last saw at (`x`, `y`).
     /// C: dungeon.c:update_lastseentyp()
     pub(crate) fn update_last_seen_terrain(&mut self, x: i16, y: i16) {
-        let cell = *self.level.cell(Coord { x, y }).expect("on the map");
-        assert!(
-            cell.terrain != Terrain::DrawbridgeUp,
-            "db_under_typ() is not ported yet"
-        );
-        if let Some(m) = self.monster_at_position(x, y) {
-            assert!(
-                self.monsters.get(m).appearance_type != APPEARANCE_FURNITURE,
-                "cmap_to_type() for mimics is not ported yet"
-            );
+        let mut terrain = self.surface_at(x, y);
+        if let Some(m) = self.monster_at_position(x, y)
+            && self.monsters.get(m).appearance_type == APPEARANCE_FURNITURE
+            && self.can_see_monster(m)
+        {
+            terrain = map_symbol_terrain(self.monsters.get(m).appearance);
         }
-        self.level.memory[crate::level::cell_index(x, y)].last_seen_terrain = cell.terrain;
+        self.level.memory[crate::level::cell_index(x, y)].last_seen_terrain = terrain;
     }
 
     /// The visible gas cloud at (`x`, `y`), if any.

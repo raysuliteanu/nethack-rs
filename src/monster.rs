@@ -195,12 +195,13 @@ pub struct PetMemory {
 }
 
 /// A monster's extensions; the original C type is `struct mextra`. The
-/// guard and bones extensions (`egd`, `ebones`) come with the code that
-/// creates them.
+/// bones extension (`ebones`) comes with the code that creates it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MonsterExtensions {
     /// C: mgivenname
     pub given_name: Option<String>,
+    /// C: egd
+    pub guard: Option<crate::vault::GuardInfo>,
     /// C: emin
     pub minion: Option<MinionInfo>,
     /// C: epri
@@ -219,6 +220,7 @@ impl Default for MonsterExtensions {
     fn default() -> Self {
         Self {
             given_name: None,
+            guard: None,
             minion: None,
             priest: None,
             shopkeeper: None,
@@ -460,10 +462,9 @@ impl crate::game::Game {
     pub fn remove_monster(&mut self, id: crate::game::MonsterId) {
         // Dead now, which skips some inventory bookkeeping.
         self.monsters.get_mut(id).hit_points = 0;
-        assert!(
-            !self.monsters.get(id).is_guard,
-            "dismissing vault guards (grddead()) is not ported yet"
-        );
+        if self.monsters.get(id).is_guard && !self.guard_dies(id) {
+            return;
+        }
         self.monster_drop_special_objects(id);
         self.discard_monster_inventory(id, false);
         let monster = self.monsters.get(id);
@@ -500,6 +501,10 @@ impl crate::game::Game {
         self.unstick_monster(id);
         let index = crate::level::cell_index(x, y);
         let on_map = crate::teleport::is_on_map(x, y) && self.level.monster_at[index] == Some(id);
+        // A vault guard might be at (0, 0).
+        if self.level.monster_at[0] == Some(id) {
+            self.level.monster_at[0] = None;
+        }
         if on_map {
             if self.monsters.get(id).worm_number != 0 {
                 self.remove_worm(id);

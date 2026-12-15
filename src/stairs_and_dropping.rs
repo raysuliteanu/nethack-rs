@@ -600,10 +600,14 @@ impl Game {
         self.flush_screen_postpone();
 
         // Messages after the screen reset.
-        assert!(
-            self.loop_state.deferred_post_message.is_none(),
-            "maybe_lvltport_feedback() is Phase 9.2"
-        );
+        // C: do.c:maybe_lvltport_feedback()
+        if let Some(message) = self
+            .loop_state
+            .deferred_post_message
+            .take_if(|m| m.starts_with("You materialize"))
+        {
+            self.print_message(&message);
+        }
         // C: questpgr.c:deliver_splev_message()
         if let Some(msg) = self.level_message.take() {
             self.deliver_by_message(&msg);
@@ -631,10 +635,25 @@ impl Game {
                 self.record_achievement(ACH_BGRM);
             }
             // The quest leader's call from the quest's entrance level.
-            assert!(
-                self.topology.in_quest(self.hero.previous_level) || !self.at_quest_entrance(),
-                "the quest leader's call is Phase 9.4"
-            );
+            let events = &self.hero.events;
+            if !self.topology.in_quest(self.hero.previous_level)
+                && self.at_quest_entrance()
+                && !(events.quest_completed
+                    || events.quest_expelled
+                    || self.quest_status.leader_is_dead)
+            {
+                let text = if !events.quest_called {
+                    "quest_portal" // Main "leader needs help" message.
+                } else if self.role.species == PM_ROGUE {
+                    "quest_portal_demand"
+                } else {
+                    "quest_portal_again"
+                };
+                self.hero.events.quest_called = true;
+                let data_dir = self.data_dir.clone();
+                self.show_quest_text(&data_dir, text)
+                    .expect("the quest's texts load");
+            }
         }
         self.temperature_change_message(prev_temperature);
         if new {

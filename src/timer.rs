@@ -198,6 +198,20 @@ impl Game {
 }
 
 impl Game {
+    /// How long until level timer `function_index` at (`x`, `y`) goes off; 0
+    /// if there is none.
+    /// C: timeout.c:spot_time_left()
+    /// C: timeout.c:spot_time_expires()
+    pub fn spot_time_left(&self, x: i16, y: i16, function_index: i16) -> i64 {
+        let arg = TimerArg::Location(Coord { x, y });
+        self.timers
+            .iter()
+            .find(|t| {
+                t.kind == TIMER_LEVEL && t.function_index == function_index && t.argument == arg
+            })
+            .map_or(0, |t| t.timeout - self.moves)
+    }
+
     /// Stops every level timer `function_index` at `(x, y)`. MELT_ICE_AWAY, the
     /// only level timer, has no cleanup function.
     /// C: timeout.c:spot_stop_timers()

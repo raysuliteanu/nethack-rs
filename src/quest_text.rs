@@ -95,7 +95,7 @@ impl Game {
 
     /// Expands the `%` escapes of one line of quest text.
     /// C: questpgr.c:convert_line()
-    fn convert_line(&self, in_line: &str) -> String {
+    fn convert_line(&mut self, in_line: &str) -> String {
         let c = in_line.as_bytes();
         let mut out = Vec::new();
         let mut i = 0;
@@ -162,7 +162,7 @@ impl Game {
 
     /// The text escape `%c` stands for.
     /// C: questpgr.c:convert_arg()
-    fn convert_argument(&self, c: u8) -> String {
+    fn convert_argument(&mut self, c: u8) -> String {
         let female = self.flags.female;
         let original = self.hero.base_alignments[1];
         match c {
@@ -186,11 +186,36 @@ impl Game {
             b'x' => if self.blind() { "sense" } else { "see" }.to_owned(),
             b'Z' => self.topology.dungeons[0].definition.name.clone(),
             b'%' => "%".to_owned(),
-            b'l' | b'i' | b'O' | b'o' | b'n' | b'g' | b'H' => {
-                panic!("quest text escape %{} is not ported yet", c as char)
+            b'l' => self.quest_figure_name(self.role.leader_species),
+            b'n' => self.quest_figure_name(self.role.nemesis_species),
+            b'g' => {
+                let guard = &self.monster_types[self.role.guard_species as usize];
+                guard.names[2].unwrap_or_default().to_owned()
+            }
+            b'i' => self.role.intermediate_goal.unwrap_or_default().to_owned(),
+            b'H' => self.role.home_base.unwrap_or_default().to_owned(),
+            b'O' | b'o' => {
+                let name = crate::artifact::artifact_name(
+                    &self.artifacts.list,
+                    i32::from(self.role.quest_artifact),
+                );
+                let name = self.the(name);
+                match name.split_once(" of ") {
+                    Some((short, _)) if c == b'O' => short.to_owned(),
+                    _ => name,
+                }
             }
             _ => String::new(),
         }
+    }
+
+    /// What the quest's texts call its leader or nemesis, a `species`.
+    /// C: questpgr.c:ldrname()
+    /// C: questpgr.c:neminame()
+    fn quest_figure_name(&self, species: i16) -> String {
+        let t = &self.monster_types[species as usize];
+        let article = if t.type_is_proper_name() { "" } else { "the " };
+        format!("{article}{}", t.names[2].unwrap_or_default())
     }
 
     /// The pronoun for the deity (or another quest figure) in its case.

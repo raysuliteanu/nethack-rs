@@ -481,10 +481,7 @@ impl Game {
         }
         // These affect score and/or bones.
         let taken = self.settle_debts_at_death(false, false);
-        assert!(
-            self.hero.vault_turns == 0,
-            "dying before a vault guard (paygd()) is Phase 8.6"
-        );
+        self.pay_vault_guard();
         self.dismiss_foreign_priests();
         let messages = self.windows.message;
         self.window.display_window(messages, false);

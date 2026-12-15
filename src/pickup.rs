@@ -232,27 +232,27 @@ impl Game {
     pub(crate) fn describe_decor(&mut self) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         assert!(
-            !self.flags.mention_decor && !self.is_ice(x, y) && !self.underwater(),
-            "describing ice and water is Phase 9.1"
+            !self.flags.mention_decor,
+            "the mention_decor option is Phase 11.2"
         );
         if self.hero.properties[FUMBLING].intrinsic & crate::attributes::TIMEOUT == 1 {
             // C defers this until the hero trips, for an option that is
             // off.
             return;
         }
-        let terrain = self.terrain_at(x, y);
+        let terrain = self.surface_at(x, y);
         // C's iflags.prev_decor, always stone with the option off.
         if terrain != Terrain::Stone
             && let Some(df) = self
                 .feature_at(x, y)
-                .filter(|d| d != "open door" && d != "doorway")
+                .filter(|d| d != "open door" && d != "doorway" && !self.underwater())
         {
             let df = if df == "pool of water" {
                 self.water_body_name(x, y)
             } else {
                 df
             };
-            let df = if df == "swamp" {
+            let df = if df == "swamp" || terrain == Terrain::Ice {
                 df
             } else {
                 crate::object_names::an(&df)
@@ -307,9 +307,9 @@ impl Game {
         let pit = t.is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].kind)));
         if !self.can_reach_floor(pit) {
             self.describe_decor();
-            assert!(!pit, "teetering at a pit is Phase 9.1");
             if (self.multi_turn != 0 && self.action_context.run_mode == 0)
                 || (autopickup && !self.flags.autopickup)
+                || t.is_some_and(|t| self.hero_teeters_at_pit(t) || self.hero_escaped_shaft(t))
             {
                 self.read_engraving_at(hero_x, hero_y);
             }

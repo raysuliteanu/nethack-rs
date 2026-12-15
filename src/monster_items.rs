@@ -993,11 +993,31 @@ impl Game {
         // given.
         self.instance_flags.last_msg = PLNMSG_NONE;
         self.report_reading(monster, scroll);
-        assert!(
-            !cursed && !self.monsters.get(monster).confused,
-            "a monster's level teleport (random_teleport_level()) is Phase 9.2"
-        );
-        self.monster_teleports(monster, seen, object_seen, Some(SCR_TELEPORTATION));
+        if cursed || self.monsters.get(monster).confused {
+            let here = self.hero.level;
+            let depth = self.random_teleport_level();
+            let stays = if self.monster_has_amulet(monster) || self.topology.in_endgame(here) {
+                Some("seems very disoriented")
+            } else if depth == self.topology.depth(here) {
+                Some("shudders")
+            } else {
+                None
+            };
+            if let Some(what) = stays {
+                if seen {
+                    let name = self.monster_name_upper(monster);
+                    self.print_monster_message(
+                        Some(monster),
+                        &format!("{name} {what} for a moment."),
+                    );
+                }
+            } else {
+                let to = self.topology.get_level(here, depth);
+                self.migrate_to_level(monster, to, MIGR_RANDOM as _);
+            }
+        } else {
+            self.monster_teleports(monster, seen, object_seen, Some(SCR_TELEPORTATION));
+        }
         // M_tele() handles makeknown().
         if self.objects.get(scroll).description_known && self.instance_flags.last_msg != PLNMSG_NONE
         {

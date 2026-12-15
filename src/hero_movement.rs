@@ -33,6 +33,16 @@ fn to_room_string(chars: &[u8]) -> RoomString {
     s
 }
 
+/// What a trap does to a boulder pushed onto it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum BoulderInTrap {
+    Unaffected,
+    /// It has been pushed there, with nothing more to do.
+    Pushed,
+    /// No other boulder moves.
+    Stopped,
+}
+
 impl Game {
     /// Records which rooms and shops the hero is in, has just entered and
     /// has just left; `newlev` clears them for a new level.
@@ -2383,10 +2393,15 @@ impl Game {
                 }
                 // The boulder can move. Rumbling disturbs buried zombies.
                 self.disturb_buried_zombies(sx, sy);
-                if let Some(trap) = ttmp
-                    && let Some(result) = self.boulder_enters_trap(object, trap, (sx, sy))
-                {
-                    return result;
+                if let Some(trap) = ttmp {
+                    match self.boulder_enters_trap(object, trap, (sx, sy), costly) {
+                        BoulderInTrap::Unaffected => {}
+                        BoulderInTrap::Pushed => continue,
+                        BoulderInTrap::Stopped => {
+                            let more = self.object_kind_at(BOULDER, sx, sy);
+                            return if more { -1 } else { 0 };
+                        }
+                    }
                 }
                 if self.boulder_hits_pool(object, rx, ry, true) {
                     continue;
@@ -2450,19 +2465,48 @@ impl Game {
         }
     }
 
-    /// Boulder `boulder`, pushed from `from`, enters trap `trap`. If that
-    /// stops it, whether another boulder is in the hero's way (-1) or not (0).
+    /// Boulder `boulder`, pushed from `from`, enters trap `trap`; `costly` if
+    /// it leaves a shop's floor.
     /// C: hack.c:moverock_core()
+    /// C: hack.c:rock_disappear_msg()
     fn boulder_enters_trap(
         &mut self,
         boulder: crate::game::ObjectId,
         trap: usize,
         from: (i16, i16),
-    ) -> Option<i32> {
+        costly: bool,
+    ) -> BoulderInTrap {
+        use crate::mines_and_boulders::Launch;
         use crate::tables::ids::*;
         let crate::level::Coord { x, y } = self.level.traps[trap].position;
         match i32::from(self.level.traps[trap].kind) {
-            LANDMINE => panic!("a boulder setting off a land mine is Phase 9.1"),
+            LANDMINE => {
+                if self.rng.below(10) == 0 {
+                    return BoulderInTrap::Unaffected;
+                }
+                self.extract_object(boulder);
+                self.place_object(boulder, x, y);
+                self.update_location(from.0, from.1);
+                let bang = if !self.deaf() || !self.blind() {
+                    "KAABLAMM!!"
+                } else {
+                    "Gadzooks"
+                };
+                let what = self.the_object_with_verb(boulder, Some("trigger"));
+                let whose = if self.level.traps[trap].made_by_hero {
+                    "your"
+                } else {
+                    "a"
+                };
+                self.print_message(&format!("{bang}!  {what} {whose} land mine."));
+                self.blow_up_mine(trap);
+                // If the boulder remains, it should fill the pit.
+                let hero = self.hero.position;
+                self.fill_pit(hero.x, hero.y);
+                if self.vision.can_see_location(x, y) {
+                    self.update_location(x, y);
+                }
+            }
             SPIKED_PIT | PIT => {
                 self.extract_object(boulder);
                 // To get the messages right, the pit is seen for now.
@@ -2508,13 +2552,67 @@ impl Game {
                     self.update_location(x, y);
                 }
             }
-            LEVEL_TELEP | TELEP_TRAP | ROLLING_BOULDER_TRAP => {
-                panic!("boulders in teleporters and rolling boulder traps are Phase 9.1")
+            kind @ (LEVEL_TELEP | TELEP_TRAP) => {
+                let here = self.hero.level;
+                let mut depth = None;
+                if kind == LEVEL_TELEP {
+                    // If the trap doesn't work, skip the "disappears" message.
+                    let to = self.random_teleport_level();
+                    if to == self.topology.depth(here) {
+                        self.push_command(from.0, from.1, x, y, boulder, costly);
+                        return BoulderInTrap::Pushed;
+                    }
+                    depth = Some(to);
+                }
+                assert!(self.hero.steed.is_none(), "a steed pushing is Phase 9.2");
+                let what = self.object_name(boulder);
+                let what = self.the(&what);
+                self.you(&format!("push {what} and suddenly it disappears!"));
+                // C `next_boulder`, reset before moving it.
+                self.objects.get_mut(boulder).corpse_species = 0;
+                if let Some(depth) = depth {
+                    if costly {
+                        let peaceful = !self.level.traps[trap].seen;
+                        self.steal_from_shop(boulder, x, y, peaceful, false);
+                    }
+                    self.extract_object(boulder);
+                    self.add_to_migration(boulder);
+                    let to = self.topology.get_level(here, depth);
+                    let o = self.objects.get_mut(boulder);
+                    (o.x, o.y) = (to.dungeon, to.level);
+                    o.worn_mask = i64::from(crate::monster_items::MIGR_RANDOM);
+                } else {
+                    self.relocate_object(boulder);
+                }
+                self.see_trap(trap);
             }
-            _ => return None, // The boulder is not affected by this trap.
+            ROLLING_BOULDER_TRAP => {
+                // The boulder continues until it reaches one of the trap's
+                // launch spots or the edge of the map.
+                let t = &self.level.traps[trap];
+                let first = (t.launch.x, t.launch.y);
+                let info = t.launch_info;
+                let second = (
+                    i16::from_le_bytes([info[0], info[1]]),
+                    i16::from_le_bytes([info[2], info[3]]),
+                );
+                let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
+                let mut to = (x, y);
+                while crate::teleport::is_on_map(to.0 + dx, to.1 + dy) {
+                    to = (to.0 + dx, to.1 + dy);
+                    if to == first || to == second {
+                        break;
+                    }
+                }
+                let what = self.the_object_with_verb(boulder, Some("suddenly roll"));
+                self.print_message(&format!("{what} away from you!"));
+                self.feel_trap(trap);
+                let at = |(x, y)| crate::level::Coord { x, y };
+                self.roll_boulder(at(from), at(to), Launch::Known);
+            }
+            _ => return BoulderInTrap::Unaffected,
         }
-        let more = self.object_kind_at(BOULDER, from.0, from.1);
-        Some(if more { -1 } else { 0 })
+        BoulderInTrap::Stopped
     }
 
     /// Moves the boulder `object` from (`sx`, `sy`) to (`rx`, `ry`).

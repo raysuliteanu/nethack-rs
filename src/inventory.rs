@@ -1417,7 +1417,7 @@ impl Game {
 
     /// The name of the dungeon feature at (`x`, `y`), if any.
     /// C: invent.c:dfeature_at()
-    pub fn feature_at(&self, x: i16, y: i16) -> Option<String> {
+    pub fn feature_at(&mut self, x: i16, y: i16) -> Option<String> {
         const D_NODOOR: u8 = 0;
         const D_ISOPEN: u8 = 2;
         const D_BROKEN: u8 = 1;
@@ -1457,7 +1457,7 @@ impl Game {
         } else if self.is_lava(x, y) {
             cmap = Some(S_lava);
         } else if self.is_ice(x, y) {
-            panic!("describing ice is not ported yet");
+            dfeature = Some(self.ice_description(x, y));
         } else if self.is_pool(x, y) {
             dfeature = Some("pool of water".to_owned());
         } else if ltyp == Terrain::Sink {

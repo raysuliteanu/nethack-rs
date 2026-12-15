@@ -56,14 +56,6 @@ impl Game {
         panic!("monster_lightning() is Phase 8.3 (combat)");
     }
 
-    pub fn move_guard(&mut self, guard: MonsterId) -> crate::priest::SpecialMove {
-        panic!("move_guard() is Phase 8.6 (special monsters)");
-    }
-
-    pub fn guard_dies(&mut self, guard: MonsterId) -> bool {
-        panic!("guard_dies() is Phase 8.6 (special monsters)");
-    }
-
     pub fn demon_talks(&mut self, demon: MonsterId) -> bool {
         panic!("demon_talks() is Phase 8.6 (special monsters)");
     }

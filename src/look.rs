@@ -881,7 +881,19 @@ impl Game {
         {
             return self.water_body_name(x, y);
         }
-        panic!("melting ice (spot_time_left()) is not ported yet");
+        // How soon it melts, if it does.
+        let left = self.spot_time_left(x, y, crate::timer::MELT_ICE_AWAY);
+        let (rating, how) = match left {
+            0 => (0, "solid"),
+            1001.. => (1, "sturdy"),
+            101.. => (2, "steady"),
+            51.. => (3, "unsteady"),
+            15.. => (4, "thin"),
+            _ => (5, "slushy"),
+        };
+        self.instance_flags.ice_rating = rating;
+        let what = self.water_body_name(x, y);
+        format!("{how} {what}")
     }
 
     /// Adds an engraving's text to `buf` when farlook describes the

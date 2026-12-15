@@ -19,7 +19,7 @@ const D_BROKEN: u8 = 1;
 
 /// A boulder that a trap sends rolling, and how the hero takes it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Launch {
+pub(crate) enum Launch {
     /// C: ROLL
     Plain,
     /// The hero knew of the trap.
@@ -175,7 +175,7 @@ impl Game {
 
     /// Land mine `trap` blows up, leaving a pit.
     /// C: trap.c:blow_up_landmine()
-    fn blow_up_mine(&mut self, trap: usize) {
+    pub(crate) fn blow_up_mine(&mut self, trap: usize) {
         let at = self.level.traps[trap].position;
         let Coord { x, y } = at;
         let old = self.terrain_at(x, y);
@@ -271,7 +271,6 @@ impl Game {
     }
 
     /// The boulder of rolling boulder trap `trap` rolls: false if it has none.
-    /// C: trap.c:launch_obj(), of a boulder that rolls
     fn launch_boulder(&mut self, trap: usize, launch: Launch) -> bool {
         let info = self.level.traps[trap].launch_info;
         let first = self.level.traps[trap].launch;
@@ -279,6 +278,13 @@ impl Game {
             x: i16::from_le_bytes([info[0], info[1]]),
             y: i16::from_le_bytes([info[2], info[3]]),
         };
+        self.roll_boulder(first, second, launch)
+    }
+
+    /// A boulder rolls from `first` to `second`, or the other way if it is
+    /// there: false if there is none.
+    /// C: trap.c:launch_obj(), of a boulder that rolls
+    pub(crate) fn roll_boulder(&mut self, first: Coord, second: Coord, launch: Launch) -> bool {
         // Try the other side too.
         let (from, mut to, boulder) =
             if let Some(boulder) = self.object_kind_id_at(BOULDER, first.x, first.y) {

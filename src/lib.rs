@@ -124,6 +124,7 @@ pub mod timer;
 pub mod trap;
 pub mod unported_monsters;
 pub mod util;
+pub mod vault;
 pub mod vision;
 pub mod weapon;
 pub mod wear;

@@ -7,20 +7,6 @@ use crate::object_names::{HAIR, HEAD, NECK, verb_tense};
 use crate::tables::ids::{MS_ANIMAL, PM_ORACLE, S_ANT};
 
 impl Game {
-    /// C: vault.c:vault_occupied()
-    pub fn vault_occupied(&self, rooms: &crate::hero_movement::RoomString) -> u8 {
-        rooms
-            .iter()
-            .take_while(|&&c| c != 0)
-            .copied()
-            .find(|&c| {
-                self.level
-                    .room_by_c_index(usize::from(c - ROOM_OFFSET))
-                    .is_some_and(|room| room.kind == RoomKind::Vault)
-            })
-            .unwrap_or(0)
-    }
-
     /// Whether monster `monster` is in a room of kind `kind`.
     /// C: sounds.c:mon_in_room()
     fn monster_in_room(&self, monster: MonsterId, kind: RoomKind) -> bool {
@@ -277,15 +263,7 @@ impl Game {
                 self.level.has_vault = false;
                 return;
             };
-            // C: vault.c:gd_sound(); no guard exists until Phase 8.6.
-            let urooms = self.hero.rooms;
-            if self.vault_occupied(&urooms) == 0 {
-                // C: findgd()
-                let guards = [self.level.monsters, self.migrating_monsters]
-                    .into_iter()
-                    .flat_map(|head| self.monsters.monster_chain(head))
-                    .any(|m| self.monsters.get(m).is_guard);
-                assert!(!guards, "finding the vault's guard (findgd()) is Phase 8.6");
+            if self.guard_is_heard() {
                 match self.rng.below(2) as usize + hallu {
                     1 => {
                         let room = self
@@ -456,18 +434,5 @@ impl Game {
                 spell.retention -= 1;
             }
         }
-    }
-
-    /// Counts the hero's turns in a vault, and sends a guard after a
-    /// while.
-    /// C: vault.c:invault()
-    pub fn in_vault(&mut self) {
-        let urooms = self.hero.rooms;
-        let vaultroom = self.vault_occupied(&urooms);
-        if vaultroom == 0 {
-            self.hero.vault_turns = 0;
-            return;
-        }
-        panic!("the vault guard (invault()) is Phase 8.6");
     }
 }
