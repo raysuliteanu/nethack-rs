@@ -119,8 +119,6 @@ impl Game {
             let Some(rt) = self.level.room_by_c_index(roomno).map(|room| room.kind) else {
                 continue;
             };
-            // C's room_discovered() is for the overview, which the port
-            // does not keep.
             match rt {
                 RoomKind::Zoo => self.print_message("Welcome to David's treasure zoo!"),
                 RoomKind::Swamp => {
@@ -163,11 +161,18 @@ impl Game {
                 ),
                 RoomKind::Temple => {
                     self.in_temple();
+                    self.note_room(roomno);
+                    continue;
+                }
+                // Shops were announced already.
+                kind if kind >= RoomKind::Shop => {
+                    self.note_room(roomno);
                     continue;
                 }
                 // Vaults stay vaults, and the rest say nothing.
                 _ => continue,
             }
+            self.note_room(roomno);
             // A special room is announced only once.
             self.level.room_by_c_index_mut(roomno).kind = RoomKind::Ordinary;
             if self.search_special(Some(rt)).is_none() {
@@ -1368,7 +1373,9 @@ impl Game {
         use crate::tables::ids::BOULDER;
         const TOO_HEAVY: i32 = 600;
         let (old_x, old_y) = (self.hero.previous_x, self.hero.previous_y);
-        let with_boulder = self.object_kind_at(BOULDER, old_x, old_y);
+        // Upstream bug UB-036 (docs/upstream-bugs.md): bug-compatible with C,
+        // which looks where the hero is going, not where the pet is.
+        let with_boulder = self.object_kind_at(BOULDER, x, y);
         // Seemimic/newsym should be done before moving hero, otherwise the
         // display code will draw the hero here before we possibly cancel the
         // swap below.

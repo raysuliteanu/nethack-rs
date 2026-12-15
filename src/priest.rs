@@ -485,7 +485,7 @@ impl Game {
                 };
             }
         }
-        // C: mapseen_temple(), for the dungeon overview (Phase 9.4).
+        self.note_temple();
     }
 
     fn priest_info_mut(&mut self, priest: MonsterId) -> &mut crate::monster::PriestInfo {

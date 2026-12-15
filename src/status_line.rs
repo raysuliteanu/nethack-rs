@@ -87,6 +87,16 @@ const INITBLSTATS: [(usize, StatusValueKind); MAXBLSTATS] = [
     (BL_TERRAIN, StatusValueKind::Str),
 ];
 
+/// What hunger state `state` is called, padded to the same width.
+pub fn hunger_text(state: u32) -> &'static str {
+    HU_STAT[state as usize]
+}
+
+/// What a load of class `load` is called.
+pub fn encumbrance_text(load: i32) -> &'static str {
+    ENC_STAT[load as usize]
+}
+
 /// C `enc_stat[]` and `hu_stat[]` (`eat.c`).
 const ENC_STAT: [&str; 6] = [
     "",
@@ -436,14 +446,12 @@ impl Game {
         };
         let mut tests = [false; CONDITION_COUNT];
         if self.hero.trap_turns != 0 {
-            const TT_LAVA: u32 = 3;
-            const TT_BURIEDBALL: u32 = 5;
             let enabled = |c: usize| CONDTEST_ENABLED[c];
             if enabled(BL_INLAVA) {
-                tests[BL_INLAVA] = self.hero.trap_type == TT_LAVA;
+                tests[BL_INLAVA] = self.hero.trap_type == crate::trap::TT_LAVA;
             }
             if enabled(BL_TETHERED) {
-                tests[BL_TETHERED] = self.hero.trap_type == TT_BURIEDBALL;
+                tests[BL_TETHERED] = self.hero.trap_type == crate::trap::TT_BURIEDBALL;
             }
             if enabled(BL_TRAPPED) {
                 tests[BL_TRAPPED] = !tests[BL_INLAVA] && !tests[BL_TETHERED];

@@ -2928,11 +2928,32 @@ impl Game {
         if pluralize {
             buf = String::from_utf8_lossy(&make_plural(buf.as_bytes())).into_owned();
         }
-        assert!(
-            !self.program_state.gameover,
-            "the end of game's extra object text is Phase 10.6"
-        );
-        if o.given_name().is_some() && dknown {
+        if self.program_state.gameover && self.objects.get(object).id != 0 {
+            // Disclose without breaking illiterate conduct, but mainly tip off
+            // players who aren't aware that something readable is present.
+            match object_type {
+                T_SHIRT | ALCHEMY_SMOCK => {
+                    let text = if object_type == T_SHIRT {
+                        self.t_shirt_text(object)
+                    } else {
+                        self.apron_text(object)
+                    };
+                    buf.push_str(&format!(" with text \"{text}\""));
+                }
+                CANDY_BAR => {
+                    let label = self.candy_wrapper_text(object);
+                    if !label.is_empty() {
+                        buf.push_str(&format!(" labeled \"{label}\""));
+                    }
+                }
+                HAWAIIAN_SHIRT => {
+                    let motif = an(self.hawaiian_motif(object));
+                    buf.push_str(&format!(" with {motif} motif"));
+                }
+                _ => {}
+            }
+        }
+        if self.objects.get(object).given_name().is_some() && dknown {
             buf.push_str(" named ");
             return self.object_name_with_given_name(object, buf, false);
         }

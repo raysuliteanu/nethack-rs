@@ -51,12 +51,8 @@ impl Game {
         {
             let idx = crate::level::cell_index(x, y);
             let oldglyph = self.level.memory[idx].glyph;
-            // C: dungeon.c:update_mapseen_for(), whose recalc_mapseen()
-            // updates the hero's own spot.
-            if !self.levitation() {
-                let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-                self.update_last_seen_terrain(hero_x, hero_y);
-            }
+            // C: dungeon.c:update_mapseen_for()
+            self.note_level_features();
             let oldlastseentyp = self.level.memory[idx].last_seen_terrain;
             self.update_location(x, y);
             if self.level.memory[idx].glyph != oldglyph

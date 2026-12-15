@@ -1103,43 +1103,76 @@ impl Game {
         }
     }
 
-    /// Lists what container `box_` holds. C also lists several, or
-    /// everything the hero carries at the end of the game (Phase 10.6).
-    /// C: end.c:container_contents()
+    /// Lists what container `box_` holds.
     fn container_contents(&mut self, box_: ObjectId) {
-        if !self.objects.get(box_).contents_known {
-            self.objects.get_mut(box_).contents_known = true;
-            self.update_inventory();
-        }
-        let o = self.objects.get(box_);
-        if o.kind == BAG_OF_TRICKS {
+        if !Self::is_container(self.objects.get(box_).kind) {
             return;
         }
-        let contents = self.objects.object_chain(o.contents);
-        if contents.is_empty() {
+        if !self.show_contents(&[box_], false) && self.objects.get(box_).kind != BAG_OF_TRICKS {
             let name = upstart_string(self.the_simple_object_name(box_));
             self.print_message(&format!("{name} is empty."));
             let win = self.windows.message;
             self.window.display_window(win, false);
-            return;
         }
-        let win = self.window.create_window(WindowKind::Menu);
-        let cat = self.is_schroedingers_box(box_);
-        let name = self.the_object_name(box_);
-        let title = format!("Contents of {name}:");
-        self.window.put_string(win, TextAttribute::NONE, &title);
-        self.window.put_string(win, TextAttribute::NONE, "");
-        if cat {
-            self.window
-                .put_string(win, TextAttribute::NONE, "  Schroedinger's cat!");
-        } else {
-            for object in self.sort_loot_for_menu(&contents, false) {
-                let line = format!("  {}", self.full_object_name_with_price(object));
-                self.window.put_string(win, TextAttribute::NONE, &line);
+    }
+
+    /// Lists what each container in `boxes` holds, and identifies it all and
+    /// goes on with the containers inside if `identified`, as at the end of the
+    /// game: true if there was anything.
+    /// C: end.c:container_contents()
+    pub(crate) fn show_contents(&mut self, boxes: &[ObjectId], identified: bool) -> bool {
+        let mut any = false;
+        for &box_ in boxes {
+            let o = self.objects.get(box_);
+            if !Self::is_container(o.kind) && o.kind != STATUE {
+                continue;
+            }
+            if !o.contents_known || (identified && !o.lock_known) {
+                let o = self.objects.get_mut(box_);
+                o.contents_known = true; // We're looking at the contents now.
+                o.lock_known |= identified;
+                self.update_inventory();
+            }
+            let o = self.objects.get(box_);
+            let contents = self.objects.object_chain(o.contents);
+            if o.kind == BAG_OF_TRICKS || contents.is_empty() {
+                continue;
+            }
+            any = true;
+            let win = self.window.create_window(WindowKind::Menu);
+            let cat = self.is_schroedingers_box(box_);
+            let name = self.the_object_name(box_);
+            let title = format!("Contents of {name}:");
+            self.window.put_string(win, TextAttribute::NONE, &title);
+            self.window.put_string(win, TextAttribute::NONE, "");
+            if cat {
+                self.window
+                    .put_string(win, TextAttribute::NONE, "  Schroedinger's cat!");
+            } else {
+                for object in self.sort_loot_for_menu(&contents, false) {
+                    if identified {
+                        let kind = self.objects.get(object).kind;
+                        self.discover_object(kind, true, true, false);
+                        let tin = kind == TIN;
+                        let known = self.objects.get(object).contents_known;
+                        self.mark_as_identified(object);
+                        if tin {
+                            // C does not count a tin as a container here.
+                            self.objects.get_mut(object).contents_known = known;
+                        }
+                    }
+                    let line = format!("  {}", self.full_object_name_with_price(object));
+                    self.window.put_string(win, TextAttribute::NONE, &line);
+                }
+            }
+            self.window.display_window(win, true);
+            self.window.destroy_window(win);
+            if identified {
+                let inside = self.objects.object_chain(self.objects.get(box_).contents);
+                self.show_contents(&inside, true);
             }
         }
-        self.window.display_window(win, true);
-        self.window.destroy_window(win);
+        any
     }
 
     /// The `#tip` command.

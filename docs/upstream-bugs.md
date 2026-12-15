@@ -605,6 +605,22 @@ fix-up working.
 - **Fix:** pass the type to `monkilled()` without changing `adtyp`.
 - **Port:** bug-compatible: `Game::explode()`.
 
+### UB-036: swapping with a pet checks the wrong square for a boulder
+
+- **Where:** `src/hack.c`, `domove_swap_with_pet()`.
+- **Bug:** `u_with_boulder = (sobj_at(BOULDER, u.ux, u.uy) != 0)` is meant to
+  ask whether the hero shares their square with a boulder that the pet would
+  not fit beside. `domove_core()` has already moved `u.ux` and `u.uy` to the
+  pet's square; the function itself sets them back to `u.ux0` and `u.uy0` two
+  lines later.
+- **Reproduction:** squeeze onto a boulder's square (by having next to nothing
+  in the pack), with a little dog next to the hero, and step onto the dog.
+- **Symptom:** the dog swaps onto the boulder's square. With a boulder at the
+  dog's square and none at the hero's, it "won't fit into the same spot that
+  you're at".
+- **Fix:** use `u.ux0` and `u.uy0`.
+- **Port:** bug-compatible: `Game::swaps_with_pet()`.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

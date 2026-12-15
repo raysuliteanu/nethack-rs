@@ -969,6 +969,11 @@ impl Game {
             "pickup" => self.pickup_command(),
             "drop" => self.drop_command(),
             "pay" => self.pay_command(),
+            "attributes" => self.attributes_command(),
+            "conduct" => self.conduct_command(),
+            "vanquished" => self.vanquished_command(),
+            "genocided" => self.genocided_command(),
+            "overview" => self.overview_command(),
             "droptype" => self.multi_drop_command(),
             name => panic!("the {name} command is not ported yet"),
         }

@@ -1110,9 +1110,6 @@ impl Game {
     }
 
     /// A random miscellaneous item for monster `monster`, or 0.
-    ///
-    /// C checks the hero's `See_invisible`; the hero's intrinsics are not
-    /// ported yet, so the hero cannot see invisible.
     /// C: muse.c:rnd_misc_item()
     pub fn random_misc_item(&mut self, monster: crate::game::MonsterId) -> i16 {
         let monster_type = self.monster_type_of(monster);
@@ -1136,7 +1133,7 @@ impl Game {
         if self.rng.below(40) == 0 && !monster_type.nonliving() && !vampshifter {
             return AMULET_OF_LIFE_SAVING;
         }
-        let see_invisible = false;
+        let see_invisible = self.has_property(SEE_INVIS);
         match self.rng.below(3) {
             0 => {
                 if isgd {
@@ -3077,11 +3074,26 @@ impl Game {
         self.update_monster_extrinsics(monster, saddle, true, false);
     }
 
+    /// The hero knows all about `object` itself.
+    /// C: invent.c:set_cknown_lknown()
+    pub fn mark_as_identified(&mut self, object: crate::game::ObjectId) {
+        let o = self.objects.get_mut(object);
+        o.description_known = true;
+        o.known = true;
+        o.buc_known = true;
+        o.erodeproof_known = true;
+        if (LARGE_BOX..=BAG_OF_TRICKS).contains(&o.kind) || o.kind == STATUE {
+            o.contents_known = true;
+            o.lock_known = true;
+        } else if o.kind == TIN {
+            o.contents_known = true;
+        }
+    }
+
     /// The hero learns everything about object `object`.
     ///
     /// C also discovers an artifact, which does not reach this yet.
     /// C: invent.c:fully_identify_obj()
-    /// C: invent.c:set_cknown_lknown()
     pub fn fully_identify_object(&mut self, object: crate::game::ObjectId) {
         let object_type = self.objects.get(object).kind;
         self.make_known(object_type);
@@ -3090,17 +3102,7 @@ impl Game {
         let egg =
             (o.kind == EGG && o.corpse_species != i32::from(NON_PM)).then_some(o.corpse_species);
         self.observe_object(object);
-        let o = self.objects.get_mut(object);
-        o.known = true;
-        o.buc_known = true;
-        o.erodeproof_known = true;
-        // C set_cknown_lknown().
-        if (LARGE_BOX..=BAG_OF_TRICKS).contains(&o.kind) || o.kind == STATUE {
-            o.contents_known = true;
-            o.lock_known = true;
-        } else if o.kind == TIN {
-            o.contents_known = true;
-        }
+        self.mark_as_identified(object);
         if let Some(species) = egg {
             self.learn_egg_type(species);
         }

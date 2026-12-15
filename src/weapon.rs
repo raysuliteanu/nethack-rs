@@ -56,7 +56,7 @@ impl Game {
     }
 
     /// C: weapon.c:skill_name()
-    fn skill_name(&self, skill: i8) -> &'static str {
+    pub(crate) fn skill_name(&self, skill: i8) -> &'static str {
         // C: martial_bonus()
         if skill == P_BARE_HANDED_COMBAT && matches!(self.role.species, PM_SAMURAI | PM_MONK) {
             "martial arts"
@@ -76,7 +76,7 @@ impl Game {
     }
 
     /// C: weapon.c:skill_level_name()
-    fn skill_level_name(&self, skill: i8) -> &'static str {
+    pub(crate) fn skill_level_name(&self, skill: i8) -> &'static str {
         match self.p_skill(skill) {
             P_UNSKILLED => "Unskilled",
             P_BASIC => "Basic",

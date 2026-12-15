@@ -679,7 +679,7 @@ impl Game {
     }
 
     /// C: invent.c:display_inventory()
-    fn display_inventory(&mut self, lets: &[u8], want_reply: bool) -> u8 {
+    pub(crate) fn display_inventory(&mut self, lets: &[u8], want_reply: bool) -> u8 {
         if let Some(entry) = self.pop_queued_command() {
             // C takes `lets` for class symbols here, but is only called
             // with a queue without them.

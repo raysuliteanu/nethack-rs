@@ -961,6 +961,27 @@ impl Game {
         self.action_context.tin.tin_id = 0;
     }
 
+    /// The hero pays for the tin they opened, if it is a shop's: the one tin.
+    /// C: eat.c:costly_tin()
+    fn pay_for_open_tin(&mut self) -> ObjectId {
+        let mut tin = self.action_context.tin.tin.expect("a tin");
+        let o = self.objects.get(tin);
+        let costly = if self.carried(tin) {
+            o.unpaid
+        } else {
+            self.is_costly_spot(o.x, o.y) && !o.no_charge
+        };
+        if costly {
+            if o.quantity > 1 {
+                tin = self.split_object(tin, 1);
+                self.action_context.tin.tin = Some(tin);
+                self.action_context.tin.tin_id = self.objects.get(tin).id;
+            }
+            self.pay_for_alteration(tin, crate::shop_goods::Alteration::Open);
+        }
+        tin
+    }
+
     /// The hero opens the tin they have been opening, and perhaps eats
     /// what is in it.
     /// C: eat.c:consume_tin()
@@ -993,6 +1014,7 @@ impl Game {
                 if self.flags.verbose {
                     self.you("discard the open tin.");
                 }
+                let tin = self.pay_for_open_tin();
                 self.use_up_tin(tin);
                 return;
             }
@@ -1010,6 +1032,7 @@ impl Game {
                 self.print_message(&format!("This makes you feel like {who}!"));
             }
             self.gain_strength(Some(tin), 0, false);
+            let tin = self.pay_for_open_tin();
             let nut = if blessed {
                 600
             } else if !cursed {
@@ -1034,6 +1057,7 @@ impl Game {
             }
             self.observe_object(tin);
             self.objects.get_mut(tin).known = true;
+            let tin = self.pay_for_open_tin();
             self.use_up_tin(tin);
             return;
         }
@@ -1061,6 +1085,7 @@ impl Game {
                 self.observe_object(tin);
                 self.objects.get_mut(tin).known = true;
             }
+            let tin = self.pay_for_open_tin();
             self.use_up_tin(tin);
             return;
         }
@@ -1070,6 +1095,8 @@ impl Game {
         self.eating_conducts(species);
         self.observe_object(tin);
         self.objects.get_mut(tin).known = true;
+        // Charge for one at pre-eating cost.
+        let tin = self.pay_for_open_tin();
         self.corpse_pre_effects(species);
         if self.action_context.tin.tin.is_some() {
             self.corpse_post_effects(species);

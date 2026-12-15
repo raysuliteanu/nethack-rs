@@ -574,6 +574,10 @@ pub struct Game {
     /// driver uses it to record the state and to end the run when its
     /// script is done (ADR 0011).
     pub input_hook: Option<InputHook>,
+    /// What the hero knows of the levels they have been on, by dungeon and
+    /// level.
+    /// C: svm.mapseenchn
+    pub seen_levels: std::collections::BTreeMap<(i16, i16), crate::dungeon_overview::SeenLevel>,
     /// The hook is being called because the input ended inside a prompt.
     pub prompt_waits: bool,
     /// Called when the game is over, after the last of its output; the driver
@@ -828,6 +832,7 @@ impl Game {
             window: Box::new(crate::window::HeadlessWindowPort::new()),
             windows: GameWindows::default(),
             input_hook: None,
+            seen_levels: Default::default(),
             prompt_waits: false,
             end_hook: None,
             message_state: Default::default(),

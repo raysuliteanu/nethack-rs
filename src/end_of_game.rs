@@ -255,6 +255,12 @@ impl Game {
             !self.can_leave_bones(),
             "leaving bones (savebones()) is Phase 10.5"
         );
+        // C: fixup_death()
+        if how == Death::Starved
+            && self.loop_state.multi_reason.as_deref() == Some("fainted from lack of food")
+        {
+            self.loop_state.multi_reason = Some("fainted".to_owned());
+        }
         // These affect score and/or bones.
         let taken = self.settle_debts_at_death(false, false);
         assert!(
@@ -263,7 +269,18 @@ impl Game {
         );
         let messages = self.windows.message;
         self.window.display_window(messages, false);
-        let stopped = self.disclose_ending(taken);
+        // This is needed for both inventory disclosure and the dump log, so it
+        // is done whether or not the player wants to see.
+        for object in self.objects.object_chain(self.inventory) {
+            let kind = self.objects.get(object).kind;
+            self.discover_object(kind, true, true, false);
+            self.mark_as_identified(object);
+            assert!(
+                !self.is_schroedingers_box(object),
+                "Schroedinger's cat at the end of the game is Phase 10.6"
+            );
+        }
+        let stopped = self.disclose_ending(how, killer, taken);
 
         // Calculate score.
         let deepest = i64::from(self.topology.deepest_level_reached(false));
@@ -389,52 +406,67 @@ impl Game {
     /// What the player wants to see of the game that ended; true if they want
     /// no more output.
     /// C: end.c:disclose()
-    fn disclose_ending(&mut self, taken: bool) -> bool {
-        let ask = |g: &mut Game, query: &str, choices: &str| -> bool {
-            match g.yn_function(query, choices, b'n', true) {
-                b'n' => false,
-                b'q' => true,
-                _ => panic!("\"{query}\" answered yes (disclose()) is Phase 10.6"),
-            }
-        };
-        let query = if taken {
-            "Do you want to see what you had when you died?"
-        } else {
-            "Do you want your possessions identified?"
-        };
-        if self.inventory.is_some() && ask(self, query, "ynq") {
-            return true;
-        }
-        if ask(self, "Do you want to see your attributes?", "ynq") {
-            return true;
-        }
-        // C: insight.c:list_vanquished()
-        let kinds = self.monster_vitals.iter().filter(|v| v.died != 0).count();
-        if kinds != 0 {
-            let choices = if kinds > 1 { "ynaq" } else { "ynq\x1ba" };
-            let query = "Do you want an account of creatures vanquished?";
-            if ask(self, query, choices) {
-                return true;
+    fn disclose_ending(&mut self, how: Death, killer: Killer, taken: bool) -> bool {
+        use crate::enlightenment::LookedAt;
+        let when = LookedAt::Dead;
+        // C: should_query_disclose_option(), with the default options
+        // (others are Phase 11.2).
+        let ask = |g: &mut Game, query: &str| g.yn_function(query, "ynq", b'n', true);
+        if self.inventory.is_some() {
+            let query = if taken {
+                "Do you want to see what you had when you died?"
+            } else {
+                "Do you want your possessions identified?"
+            };
+            match ask(self, query) {
+                b'y' => {
+                    self.display_inventory(&[], true);
+                    let carried = self.objects.object_chain(self.inventory);
+                    self.show_contents(&carried, true);
+                }
+                b'q' => return true,
+                _ => {}
             }
         }
-        // C: insight.c:list_genocided()
-        assert!(
-            !self
-                .monster_vitals
-                .iter()
-                .any(|v| u16::from(v.flags) & (G_GENOD | G_EXTINCT) != 0),
-            "listing genocided species is Phase 10.6"
-        );
+        match ask(self, "Do you want to see your attributes?") {
+            b'y' => self.show_enlightenment(true, when),
+            b'q' => return true,
+            _ => {}
+        }
+        if self.list_vanquished(Some(b'n')) || self.list_wiped_out(b'n', true) {
+            return true;
+        }
         let achieved = self.hero.achievements.iter().any(|&a| a != 0);
         let query = if achieved {
             "Do you want to see your conduct and achievements?"
         } else {
             "Do you want to see your conduct?"
         };
-        if ask(self, query, "ynq") {
-            return true;
+        match ask(self, query) {
+            b'y' => self.show_conduct(when),
+            b'q' => return true,
+            _ => {}
         }
-        ask(self, "Do you want to see the dungeon overview?", "ynq")
+        match ask(self, "Do you want to see the dungeon overview?") {
+            b'y' => {
+                let story = self.helpless_story(killer_story(how, killer));
+                self.show_overview(Some((how, &story)));
+                false
+            }
+            answer => answer == b'q',
+        }
+    }
+
+    /// `story` of the hero's death, and what they could not help doing then.
+    /// C: topten.c:formatkiller()
+    fn helpless_story(&self, story: String) -> String {
+        if self.multi_turn >= 0 {
+            return story;
+        }
+        match &self.loop_state.multi_reason {
+            Some(reason) => format!("{story}, while {reason}"),
+            None => format!("{story}, while helpless"),
+        }
     }
 
     /// Draws the tombstone in window `window`.

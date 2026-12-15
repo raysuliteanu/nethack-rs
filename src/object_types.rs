@@ -393,9 +393,12 @@ impl crate::game::Game {
                     const A_WIS: usize = 2;
                     self.exercise(A_WIS, true);
                 }
-                // C also fixes unpaid gems' prices (gem_learned(), Phase
-                // 8.6).
-                if self.program_state.in_moveloop {
+                // Not for the initial inventory or the final disclosure.
+                if self.program_state.in_moveloop && !self.program_state.gameover {
+                    if self.object_types.types[i].class == ids::GEM_CLASS {
+                        // Could affect price of unpaid gems.
+                        self.reprice_gems(Some(oindx));
+                    }
                     self.update_inventory();
                 }
             }
@@ -427,7 +430,9 @@ impl crate::game::Game {
         }
         assert!(found, "named object not in disco");
         types.discoveries[dindx - 1] = 0;
-        // C: gem_learned(), for unpaid gems (Phase 8.6).
+        if acls == ids::GEM_CLASS {
+            self.reprice_gems(Some(oindx)); // It's actually been unlearned.
+        }
     }
 
     /// C `makeknown()`.

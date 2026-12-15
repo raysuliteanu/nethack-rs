@@ -1132,7 +1132,7 @@ impl Game {
     }
 
     /// C macro: youprop.h:Half_gas_damage()
-    fn wears_wet_towel(&self) -> bool {
+    pub(crate) fn wears_wet_towel(&self) -> bool {
         self.worn.blindfold.is_some_and(|b| {
             let b = self.objects.get(b);
             b.kind == TOWEL && b.special > 0

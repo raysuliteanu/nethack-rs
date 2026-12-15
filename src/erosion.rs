@@ -261,18 +261,25 @@ impl Game {
     }
 
     /// Whether what the hero wears keeps their things from damage of kind
-    /// `dmgtyp` (C `AD_*`) this time.
+    /// `damage_type` (C `AD_*`) this time.
     /// C: zap.c:inventory_resistance_check()
+    pub fn inventory_resistance_check(&mut self, damage_type: i32) -> bool {
+        self.item_protection(damage_type)
+            .is_some_and(|chance| self.rng.below(100) < chance)
+    }
+
+    /// The chance in a hundred that what the hero wears keeps their things
+    /// from damage of kind `damage_type`, if it can.
     /// C: zap.c:u_adtyp_resistance_obj()
     /// C: zap.c:adtyp_to_prop()
-    pub fn inventory_resistance_check(&mut self, dmgtyp: i32) -> bool {
-        let prop = match dmgtyp {
+    pub fn item_protection(&self, damage_type: i32) -> Option<i32> {
+        let prop = match damage_type {
             AD_COLD => COLD_RES,
             AD_FIRE => FIRE_RES,
             AD_ELEC => SHOCK_RES,
             AD_ACID => ACID_RES,
             AD_DISN => DISINT_RES,
-            _ => return false,
+            _ => return None,
         };
         let worn = W_ARMOR | W_ACCESSORY | W_WEP | W_ART;
         let dwarvish_cloak = || {
@@ -280,14 +287,13 @@ impl Game {
                 .cloak
                 .is_some_and(|c| self.objects.get(c).kind == DWARVISH_CLOAK)
         };
-        let prob = if self.hero.properties[prop].extrinsic & worn != 0 {
-            99
-        } else if matches!(dmgtyp, AD_COLD | AD_FIRE) && dwarvish_cloak() {
-            90
+        if self.hero.properties[prop].extrinsic & worn != 0 {
+            Some(99)
+        } else if matches!(damage_type, AD_COLD | AD_FIRE) && dwarvish_cloak() {
+            Some(90)
         } else {
-            return false;
-        };
-        self.rng.below(100) < prob
+            None
+        }
     }
 
     /// `object` gets wet; `force` if luck does not help.

@@ -424,12 +424,7 @@ impl Game {
         self.hero.underwater = false;
         self.hero.undetected = false;
         self.gather_followers();
-        // C: recalc_mapseen(), whose overview the port does not keep,
-        // updates the hero's spot.
-        if !self.levitation() {
-            let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-            self.update_last_seen_terrain(hero_x, hero_y);
-        }
+        self.note_level_features();
         // The hero sees nothing on the level any more.
         self.recalculate_vision(2);
         // Keep the level being left.
@@ -438,7 +433,10 @@ impl Game {
             !(self.topology.is_named(newlevel, "rogue") || self.topology.is_named(uz, "rogue")),
             "the Rogue level's symbols are not ported yet"
         );
-        // C: check_gold_symbol() and recbranch_mapseen() for the overview.
+        // C: check_gold_symbol(). Level teleports don't show the way.
+        if at_stairs || falling || portal {
+            self.note_branch(uz, newlevel);
+        }
         self.hero.previous_level = uz;
         self.hero.level = newlevel;
         self.hero.destination_level = newlevel;
@@ -676,7 +674,7 @@ impl Game {
 
     /// Whether this level has the quest's entrance.
     /// C: dungeon.c:at_dgn_entrance("The Quest")
-    fn at_quest_entrance(&self) -> bool {
+    pub(crate) fn at_quest_entrance(&self) -> bool {
         let quest = self.topology.special_dungeons.quest;
         self.topology
             .connections
