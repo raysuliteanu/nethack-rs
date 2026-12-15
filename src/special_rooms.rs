@@ -895,7 +895,7 @@ impl Game {
 
     /// Whether (`x`, `y`) is in a shop, not on its wall.
     /// C: shk.c:inside_shop()
-    fn inside_shop(&self, x: i16, y: i16) -> bool {
+    pub(crate) fn inside_shop(&self, x: i16, y: i16) -> bool {
         let cell = self.level.cell(Coord { x, y }).expect("on the map");
         cell.room_no >= ROOM_OFFSET
             && !cell.edge
@@ -1169,6 +1169,27 @@ impl Game {
         // The vegetarian stand-in for a corpse type, a lichen.
         (object_type == TIN as usize || object_type == CORPSE as usize)
             && self.monster_types[PM_LICHEN as usize].vegetarian()
+    }
+
+    /// Whether `object` is something a health food store deals in.
+    /// C: shknam.c:veggy_item(), for an actual object
+    pub fn is_vegetarian_goods(&self, object: crate::game::ObjectId) -> bool {
+        let o = self.objects.get(object);
+        if o.class != FOOD_CLASS {
+            return false;
+        }
+        let class = &self.object_types.types[o.kind as usize];
+        let vegetarian = usize::try_from(o.corpse_species)
+            .ok()
+            .and_then(|species| self.monster_types.get(species))
+            .is_some_and(|t| t.vegetarian());
+        match o.kind {
+            _ if class.material == VEGGY => true,
+            EGG => true,
+            TIN if o.corpse_species == i32::from(crate::tables::ids::NON_PM) => o.special == 1,
+            TIN | CORPSE => vegetarian,
+            _ => false,
+        }
     }
 
     /// A random vegetarian food type.

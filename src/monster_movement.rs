@@ -676,7 +676,7 @@ impl Game {
     /// Gives monster `monster` its move; true if it died.
     /// C: monmove.c:dochug()
     /// C: monmove.c:m_arrival()
-    fn monster_acts(&mut self, monster: MonsterId) -> bool {
+    pub(crate) fn monster_acts(&mut self, monster: MonsterId) -> bool {
         let t = self.monster_type_of(monster);
         // Pre-movement adjustments.
         let m = self.monsters.get_mut(monster);

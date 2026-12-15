@@ -7,8 +7,7 @@ use crate::level::Coord;
 use crate::object_names::verb_tense;
 use crate::tables::ids::*;
 
-/// C `EF_*`: how `erode_object()` behaves. C's `EF_PAY` charges for a
-/// shop's goods (Phase 8.6).
+/// C `EF_*`: how `erode_object()` behaves.
 pub const EF_NONE: u32 = 0;
 pub const EF_GREASE: u32 = 0x1;
 pub const EF_DESTROY: u32 = 0x2;

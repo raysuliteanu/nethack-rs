@@ -390,8 +390,9 @@ fix-up working.
   `m_initinv()` (the arch-lich's `mksobj()`), `mkmaze.c`
   `fixup_special()` (Medusa's statues at `somex(croom), somey(croom)`),
   `uhitm.c` `passive()` (how a floating eye looks to a hallucinating hero),
-  `trap.c` `trapeffect_bear_trap()` (its `set_wounded_legs()` call), and, not
-  yet ported, `mkmaze.c` `fumaroles()`.
+  `trap.c` `trapeffect_bear_trap()` (its `set_wounded_legs()` call), `shk.c`
+  `u_entered_shop()`, `cad()` and `dopay()` (a shopkeeper's name and what a
+  deaf or hallucinating hero makes of them), and, not yet ported, `mkmaze.c` `fumaroles()`.
 - **Bug:** C leaves the order in which a call's arguments are evaluated
   unspecified. GCC on x86-64 evaluates these right to left, and the arm64
   compilers (clang on macOS, GCC on Linux) left to right, so the same
@@ -543,6 +544,51 @@ fix-up working.
   nearly always hit heavily armored ones.
 - **Fix:** strike when `find_mac(mon) + tlev + obj->spe > rnd(20)`.
 - **Port:** bug-compatible: `Game::missile_hits_monster()`.
+
+### UB-032: gem prices on a bill stop updating after a missing object
+
+- **Where:** `src/shk.c`, `gem_learned()`.
+- **Bug:** the loop over the bill advances `bp` at its end, but does
+  `continue` when `find_oid(bp->bo_id)` finds no object. The same entry is
+  then looked at again for every entry left. The comment says this should not
+  happen, but `find_oid()` never finds a used up object, which is on the
+  `billobjs` list that only `bp_to_obj()` searches.
+- **Reproduction:** in a shop, use up an unpaid item that stays on the bill,
+  then pick up an unpaid unidentified gem, so that the gem comes later on the
+  bill, and identify it.
+- **Symptom:** the gem keeps the price of an unidentified one.
+- **Fix:** advance `bp` in the loop's header, and look objects up with
+  `bp_to_obj()`.
+- **Port:** bug-compatible: `Game::reprice_gems()`.
+
+### UB-033: any contribution makes up for a whole robbery
+
+- **Where:** `src/shk.c`, `sellobj()`, the block for `eshkp->robbed`.
+- **Bug:** `if ((eshkp->robbed -= offer < 0L)) eshkp->robbed = 0L;` parses as
+  `eshkp->robbed -= (offer < 0L)`. It subtracts 0, and then clears `robbed`
+  because it is not 0. Just above, `offer += cgold` adds the boolean `cgold`
+  (1) and not `gltmp`, the amount of gold in the container.
+- **Reproduction:** rob a shop of much, pacify the shopkeeper in a way that
+  leaves `robbed` set, enter the shop and drop one gold piece.
+- **Symptom:** the shopkeeper thanks the hero, and the robbery is forgotten.
+- **Fix:** `if ((eshkp->robbed -= offer) < 0L)`, and `offer += gltmp`.
+- **Port:** bug-compatible: `Game::sell_object()`.
+
+### UB-034: a price change hangs with two bills on a level
+
+- **Where:** `src/shk.c`, `alter_cost()`.
+- **Bug:** the loop's step is `shkp = next_shkp(shkp, TRUE)`, which returns
+  `shkp` itself again. The other loops over shopkeepers step with
+  `next_shkp(shkp->nmon, TRUE)`.
+- **Reproduction:** on a level with two shops (Minetown), leave one with
+  things on its bill by a way that keeps the bill, take an unpaid object in the
+  other and raise its value, for instance by naming it as an artifact. If the
+  first shopkeeper on the level's list is not the one with the object on the
+  bill, the loop never ends.
+- **Symptom:** the game hangs.
+- **Fix:** step with `next_shkp(shkp->nmon, TRUE)`.
+- **Port:** `Game::alter_price()` goes on to the next shopkeeper. A hang gives
+  no output or RNG calls to match.
 
 ## Reported
 

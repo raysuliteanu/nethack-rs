@@ -783,17 +783,27 @@ impl Game {
         {
             self.report_relocation(monster, (old_x, old_y), appears, reappears);
         }
-        assert!(
-            !(in_shop && !self.in_his_shop(monster)),
-            "make_angry_shk() is not ported yet"
-        );
-        assert!(
-            self.objects
-                .object_chain(self.monsters.get(monster).inventory)
-                .into_iter()
-                .all(|o| !self.objects.get(o).no_charge),
-            "costly_spot() for a monster's goods is not ported yet"
-        );
+        // Shopkeepers will only teleport if you zap them with a wand of
+        // teleportation or if they've been transformed into a jumpy monster.
+        if in_shop && !self.in_his_shop(monster) {
+            self.anger_shopkeeper(monster);
+        }
+        // If a monster carrying shop goods teleports out of the shop, blame it
+        // on the hero.
+        let goods = self.monsters.get(monster).inventory;
+        if let Some(first) = goods
+            && !self.is_costly_spot(x, y)
+        {
+            let shopkeeper = self.owner_of(first, old_x, old_y);
+            let peaceful = shopkeeper.is_none_or(|s| !self.is_angry(s));
+            for object in self.objects.object_chain(goods) {
+                if self.objects.get(object).no_charge {
+                    self.objects.get_mut(object).no_charge = false;
+                } else if shopkeeper.is_some_and(|s| self.bill_index(object, s).is_some()) {
+                    self.steal_from_shop(object, old_x, old_y, peaceful, false);
+                }
+            }
+        }
         // If hero is busy, maybe stop occupation.
         if self.loop_state.occupation.is_some() {
             self.monster_acts_watched(monster, false);

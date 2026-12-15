@@ -290,7 +290,7 @@ impl Game {
         {
             avoid = false;
         }
-        let following = is_shopkeeper && self.shopkeeper_info(monster).following;
+        let following = is_shopkeeper && self.shop_of(monster).following;
         let distance = |x: i16, y: i16| crate::util::distance_squared(x, y, goal_x, goal_y);
         let (mut x, mut y, mut info) = (old_x, old_y, 0);
         loop {

@@ -458,13 +458,11 @@ impl Game {
             }
             return;
         }
-        // C: check_unpaid() and the shopkeeper's charge for candles.
-        assert!(
-            !self.objects.get(object).unpaid,
-            "unpaid objects are Phase 8.6"
-        );
         match lamp {
-            Some(lamp) => self.your(&format!("{lamp} is now on.")),
+            Some(lamp) => {
+                self.charge_for_use(object, false);
+                self.your(&format!("{lamp} is now on."));
+            }
             None => {
                 let name = self.your_object_name_capitalized(object);
                 let whose = String::from_utf8_lossy(&s_suffix(name.as_bytes())).into_owned();
@@ -472,18 +470,23 @@ impl Game {
                 let burn = self.object_tense(object, "burn");
                 let end = if self.blind() { "." } else { " brightly!" };
                 self.print_message(&format!("{whose} flame{flames} {burn}{end}"));
+                let hero = self.hero.position;
+                let o = self.objects.get(object);
+                let new = o.age == 20 * i64::from(self.object_types.types[o.kind as usize].cost);
+                if o.unpaid && self.is_costly_spot(hero.x, hero.y) && new {
+                    let it = if o.quantity > 1 { "them" } else { "it" };
+                    self.verbalize(&format!("You burn {it}, you bought {it}!"));
+                    self.bill_dummy_object(object);
+                }
             }
         }
         self.begin_burn(object, false);
     }
 
-    /// Uses a charge of `object`. C also charges for a shop's (Phase 8.6).
+    /// Uses a charge of `object`, for a fee if it is a shop's.
     /// C: invent.c:consume_obj_charge()
     pub fn consume_object_charge(&mut self, object: ObjectId) {
-        assert!(
-            !self.objects.get(object).unpaid,
-            "unpaid objects are Phase 8.6"
-        );
+        self.charge_for_use(object, false);
         let o = self.objects.get_mut(object);
         o.special -= 1;
         if o.known {
@@ -2023,10 +2026,14 @@ impl Game {
             "  It gives off a dim light."
         };
         self.you(&format!("light {your}potion.{dim}"));
-        assert!(
-            !self.objects.get(object).unpaid,
-            "unpaid objects are Phase 8.6"
-        );
+        let hero = self.hero.position;
+        if self.objects.get(object).unpaid && self.is_costly_spot(hero.x, hero.y) {
+            // Normally, we shouldn't both partially and fully charge for an
+            // item, but (Yendorian Fuel) Taxes are inevitable...
+            self.charge_for_use(object, false);
+            self.verbalize("That's in addition to the cost of the potion, of course.");
+            self.bill_dummy_object(object);
+        }
         self.make_known(POT_OIL);
         self.begin_burn(object, false);
         if split {
@@ -2535,11 +2542,15 @@ impl Game {
             assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
             let name = self.trap_name(ttyp as u8, false);
             self.you(&format!("begin setting {your}{name}."));
-            // C: use_unpaid_trapobj()
-            assert!(
-                !self.objects.get(item).unpaid,
-                "unpaid objects are Phase 8.6"
-            );
+            // C: shk.c:use_unpaid_trapobj()
+            if self.objects.get(item).unpaid {
+                if let Some(shopkeeper) = self.owner_of(item, hero_x, hero_y)
+                    && self.hears_shopkeeper(shopkeeper)
+                {
+                    self.verbalize("You set it, you buy it!");
+                }
+                self.bill_dummy_object(item);
+            }
         }
         self.set_occupation(OccupationAction::SetTrap, "setting the trap", 0);
     }
@@ -2575,12 +2586,9 @@ impl Game {
             trap.seen = true;
             self.map_trap(t, true);
             self.update_location(at.x, at.y);
-            assert!(
-                self.level
-                    .in_rooms(at.x, at.y, Some(crate::level::RoomKind::Shop))
-                    .is_empty(),
-                "traps in shops are Phase 8.6"
-            );
+            if self.shop_room_at(at.x, at.y) != 0 {
+                self.add_damage(at.x, at.y, 0); // Schedule removal.
+            }
             let name = self.trap_name(ttyp as u8, false);
             let name = self.the(&name);
             self.you(&format!("finish arming {name}."));

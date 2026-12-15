@@ -97,22 +97,26 @@ impl Game {
                 || (t.index == i32::from(PM_LONG_WORM)
                     && self.monsters.get(monster).worm_number != 0)
                 || (self.terrain_at(hero.x, hero.y).is_obstructed() && !t.passes_walls());
-            assert!(
-                refuses
-                    || self
-                        .level
-                        .in_rooms(x, y, Some(crate::level::RoomKind::Shop))
-                        .is_empty(),
-                "a pet in the way in a shop (tended_shop()) is Phase 8.6"
-            );
+            // Only check for in-shop if don't already have reason to stop.
+            let refuses = refuses
+                || self
+                    .level
+                    .in_rooms(x, y, Some(crate::level::RoomKind::Shop))
+                    .into_iter()
+                    .any(|room| {
+                        self.shop_resident(room)
+                            .is_some_and(|shopkeeper| self.in_his_shop(shopkeeper))
+                    });
             let m = self.monsters.get(monster);
             if refuses {
-                assert!(
-                    !m.is_shopkeeper
-                        || self.action_context.travel
-                        || self.action_context.run_mode != 0,
-                    "paying a shopkeeper in the way (dopay()) is Phase 8.6"
-                );
+                if m.is_shopkeeper
+                    && !self.action_context.travel
+                    && self.action_context.run_mode == 0
+                    && self.can_spot_monster(monster)
+                {
+                    self.pay_command();
+                    return true;
+                }
                 if m.tameness != 0 {
                     let turns = self.rng.roll(6);
                     self.monster_flees(monster, turns, false, false);

@@ -3449,18 +3449,8 @@ impl Game {
             });
         }
 
-        if self.instance_flags.suppress_price != 0 {
-            // No shop prices.
-        } else {
-            assert!(!o.unpaid, "unpaid objects are Phase 8.6");
-            if with_price {
-                // C: shk.c:get_cost_of_shop_item(), which needs the
-                // shopkeeper; a monster-free shop has none.
-                assert!(
-                    self.hero.shops[0] == 0 || self.level.monsters.is_none(),
-                    "shop prices are Phase 8.6"
-                );
-            }
+        if self.instance_flags.suppress_price == 0 {
+            bp.push_str(&self.price_suffix(object, with_price));
             assert!(
                 !self.instance_flags.price_quotes,
                 "the pricequotes option is not ported yet"
@@ -3934,48 +3924,25 @@ impl Game {
     }
 
     /// "your", "the" (or a shopkeeper's or monster's name) and a space,
-    /// for `object`; nothing for a named unique monster's corpse. Objects in
-    /// shops and in monsters' inventories (which need shop and monster
-    /// names) are Phases 8.6 and 7.3.
+    /// for `object`; nothing for a named unique monster's corpse.
     /// C: shk.c:shk_your()
-    pub fn shopkeeper_your(&self, object: ObjectId) -> String {
-        let o = self.objects.get(object);
+    pub fn shopkeeper_your(&mut self, object: ObjectId) -> String {
+        let o = self.objects.get(object).clone();
         let chk_pm = o.kind == CORPSE && (0..i32::from(NUMMONS)).contains(&o.corpse_species);
         if chk_pm && self.monster_types[o.corpse_species as usize].type_is_proper_name() {
             return String::new();
         }
-        let mut buf = if chk_pm
-            && the_unique_monster(&self.monster_types[o.corpse_species as usize])
-        {
-            "the".to_owned()
-        } else {
-            // C: shk.c:shk_owns() and mon_owns()
-            let in_shop_room = o.location == crate::object::OBJ_FLOOR
-                && self
-                    .level
-                    .cell(crate::level::Coord { x: o.x, y: o.y })
-                    .ok()
-                    .and_then(|c| {
-                        usize::from(c.room_no).checked_sub(usize::from(crate::level::ROOM_OFFSET))
-                    })
-                    .and_then(|r| self.level.rooms.get(r))
-                    .is_some_and(|r| r.kind >= crate::level::RoomKind::Shop);
-            assert!(
-                !o.unpaid && !(in_shop_room && !o.no_charge),
-                "shopkeepers' ownership is Phase 8.6"
-            );
-            assert!(
-                o.location != crate::object::OBJ_MINVENT,
-                "monsters' ownership (mon_nam()) is Phase 8"
-            );
-            // C `the_your[carried(obj)]`
-            if o.location == crate::object::OBJ_INVENT {
-                "your"
+        let mut buf =
+            if chk_pm && the_unique_monster(&self.monster_types[o.corpse_species as usize]) {
+                "the".to_owned()
             } else {
-                "the"
-            }
-            .to_owned()
-        };
+                match self.object_owner_name(object) {
+                    Some(owner) => owner,
+                    // C `the_your[carried(obj)]`
+                    None if o.location == crate::object::OBJ_INVENT => "your".to_owned(),
+                    None => "the".to_owned(),
+                }
+            };
         buf.push(' ');
         buf
     }

@@ -138,8 +138,7 @@ impl Game {
                 self.level.has_shop = false;
                 return;
             }
-            // C: shk.c:tended_shop(); no shopkeeper exists until Phase 8.6.
-            assert!(self.level.monsters.is_none(), "shop sounds are Phase 8.6");
+            self.shop_sounds();
             return;
         }
         let uz = self.hero.level;
@@ -181,6 +180,36 @@ impl Game {
 }
 
 impl Game {
+    /// Noises from a tended shop the hero isn't in.
+    /// C: sounds.c:dosounds()
+    /// C: shk.c:tended_shop()
+    /// C: shk.c:noisy_shop()
+    fn shop_sounds(&mut self) {
+        const NOISES: [&str; 3] = [
+            "someone cursing shoplifters.",
+            "the chime of a cash register.",
+            "Neiman and Marcus arguing!",
+        ];
+        let Some(room) = self.search_special(None) else {
+            return;
+        };
+        let room = room as u8 + crate::level::ROOM_OFFSET;
+        let Some(shopkeeper) = self
+            .shop_resident(room)
+            .filter(|&shopkeeper| self.in_his_shop(shopkeeper))
+        else {
+            return;
+        };
+        if self.hero_shops().contains(&room) {
+            return;
+        }
+        let noise = self.rng.below(2) as usize + usize::from(self.hallucination());
+        self.you_hear(NOISES[noise]);
+        let m = self.monsters.get(shopkeeper);
+        let (x, y) = (m.x, m.y);
+        self.wake_monsters_near(x, y, 11 * 11);
+    }
+
     /// Lightning on a stormy level (the Plane of Air).
     /// C: timeout.c:do_storms()
     pub fn do_storms(&mut self) {

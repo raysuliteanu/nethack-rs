@@ -21,9 +21,9 @@ use crate::tables::ids::*;
 
 /// Which leg is hurt, in the extrinsic bits of `WOUNDED_LEGS`.
 /// C: LEFT_SIDE
-pub const LEFT_SIDE: i64 = 0x1000_0000;
+pub const LEFT_SIDE: i64 = W_RINGL;
 /// C: RIGHT_SIDE
-pub const RIGHT_SIDE: i64 = 0x2000_0000;
+pub const RIGHT_SIDE: i64 = W_RINGR;
 
 /// How a monster stands to the hero while it attacks.
 /// C: mhitu.c:calc_mattacku_vars()

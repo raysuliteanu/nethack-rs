@@ -86,8 +86,20 @@ pub struct BillEntry {
     pub quantity: i64,
 }
 
+/// Whether a shopkeeper keeps a bill for the hero.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum BillState {
+    /// C: a null `bill_p`
+    #[default]
+    None,
+    Active,
+    /// The hero came in while the shopkeeper was away.
+    /// C: a `bill_p` of -1000
+    Away,
+}
+
 /// A shopkeeper's extension; the original C type is `struct eshk`. C's
-/// `bill_p` points at `bill` or is null; `bill_active` says which.
+/// `bill_p` points at `bill` or is one of two marks; `bill_state` says which.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ShopkeeperInfo {
     /// C: parentmid
@@ -115,7 +127,8 @@ pub struct ShopkeeperInfo {
     /// C: billct
     pub bill_count: i32,
     pub bill: Box<[BillEntry; BILLSZ]>,
-    pub bill_active: bool,
+    /// C: bill_p
+    pub bill_state: BillState,
     /// C: break_seq
     pub break_turn: i64,
     /// C: seq_peaceful
@@ -146,7 +159,7 @@ impl Default for ShopkeeperInfo {
             shop_level: crate::dungeon::LevelAddress::default(),
             bill_count: 0,
             bill: Box::new([BillEntry::default(); BILLSZ]),
-            bill_active: false,
+            bill_state: BillState::None,
             break_turn: 0,
             peaceful_at_break: false,
             visit_count: 0,
@@ -519,10 +532,6 @@ impl crate::game::Game {
     /// C: dog.c:mon_leave()
     pub(crate) fn monster_leave(&mut self, id: crate::game::MonsterId) -> u8 {
         let m = self.monsters.get(id);
-        assert!(
-            !m.is_shopkeeper,
-            "migrating shopkeepers (set_residency()) is not ported yet"
-        );
         let (x, y, worm) = (m.x, m.y, m.worm_number != 0);
         for object in self.objects.object_chain(m.inventory) {
             if self.objects.get(object).contents.is_some() {
@@ -583,6 +592,28 @@ impl crate::game::Game {
         tolev: crate::dungeon::LevelAddress,
         xyloc: i16,
     ) {
+        self.migrate_to_place(id, tolev, xyloc, None);
+    }
+
+    /// Sends monster `id` to arrive near `place` on level `tolev`.
+    /// C: dog.c:migrate_to_level(), with `cc`
+    pub(crate) fn migrate_to_level_near(
+        &mut self,
+        id: crate::game::MonsterId,
+        tolev: crate::dungeon::LevelAddress,
+        place: Coord,
+    ) {
+        self.migrate_to_place(id, tolev, crate::monster_items::MIGR_APPROX_XY, Some(place));
+    }
+
+    /// C: dog.c:migrate_to_level()
+    fn migrate_to_place(
+        &mut self,
+        id: crate::game::MonsterId,
+        tolev: crate::dungeon::LevelAddress,
+        xyloc: i16,
+        place: Option<Coord>,
+    ) {
         const MON_MIGRATING: i64 = 0x04;
         let uz = self.hero.level;
         assert!(
@@ -606,8 +637,8 @@ impl crate::game::Game {
             y: uz.level,
         };
         m.track[1] = crate::level::Coord {
-            x: monster_x,
-            y: monster_y,
+            x: place.map_or(monster_x, |p| p.x),
+            y: place.map_or(monster_y, |p| p.y),
         };
         m.track[0] = crate::level::Coord {
             x: xyloc,

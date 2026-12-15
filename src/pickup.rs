@@ -419,9 +419,12 @@ impl Game {
     /// Whether autopickup takes floor object `object`.
     /// C: pickup.c:autopick_testobj()
     fn autopickup_test_object(&self, object: ObjectId) -> bool {
-        // C first leaves a shop's goods, whose shopkeeper is Phase 8.6,
-        // and checks autopickup exceptions, which options set (11.2).
+        // C also checks autopickup exceptions, which options set (11.2).
         let o = self.objects.get(object);
+        // First check: reject if an unpaid item in a shop.
+        if o.location == crate::object::OBJ_FLOOR && !o.no_charge && self.is_costly_spot(o.x, o.y) {
+            return false;
+        }
         if (self.flags.pickup_thrown && o.how_lost == LOST_THROWN)
             || (self.flags.pickup_stolen && o.how_lost == LOST_STOLEN)
         {
@@ -846,8 +849,7 @@ impl Game {
                 };
                 self.print_message_the(&format!("scroll{s} {turn} to dust as you {verb} {it} up."));
                 self.try_call(object);
-                // C: useupf(), all of it; shop goods are Phase 8.6.
-                self.destroy_object(object);
+                self.use_up_count(object, quan);
                 return 1;
             }
         }
@@ -878,8 +880,26 @@ impl Game {
         if fromfloor {
             self.update_location(object_x, object_y);
         }
-        // C then bills the hero for a shop's goods (Phase 8.6).
-        self.add_to_inventory(object)
+        let mut robs_shop = Some(object) != self.worn.ball
+            && !self.hero.swallowed
+            && self.is_costly_spot(object_x, object_y);
+        if robs_shop {
+            // Billing cares about your location rather than the object's;
+            // usually they'll be the same.
+            let room = self.shop_room_at(object_x, object_y);
+            let shops = self.hero.shops;
+            self.hero.shops = Default::default();
+            self.hero.shops[0] = room;
+            self.add_to_bill(object, true, false, false);
+            self.hero.shops = shops;
+            robs_shop = self.objects.get(object).unpaid && !self.hero_shops().contains(&room);
+        }
+        let object = self.add_to_inventory(object);
+        // If you're taking a shop item from outside the shop, make shk notice.
+        if robs_shop {
+            self.remote_burglary(object_x, object_y);
+        }
+        object
     }
 
     /// Says what was just picked up, with any trouble lifting it.
@@ -1190,7 +1210,7 @@ impl Game {
 
     /// The carried stack `object` would merge into.
     /// C: invent.c:merge_choice()
-    fn merge_choice(&self, object: ObjectId) -> Option<ObjectId> {
+    pub(crate) fn merge_choice(&self, object: ObjectId) -> Option<ObjectId> {
         if self.objects.get(object).kind == SCR_SCARE_MONSTER {
             return None;
         }

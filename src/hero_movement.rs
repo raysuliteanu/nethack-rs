@@ -89,11 +89,11 @@ impl Game {
     /// C: hack.c:check_special_room()
     pub fn check_special_room(&mut self, newlev: bool) {
         self.move_update(newlev);
-        // C: shk.c:u_left_shop(), which needs the shopkeeper.
-        assert!(
-            room_chars(&self.hero.previous_shops).is_empty() || self.level.monsters.is_none(),
-            "u_left_shop() is Phase 8.6"
-        );
+        if self.hero.previous_shops[0] != 0 {
+            let left = room_chars(&self.hero.left_shops).to_vec();
+            self.hero_left_shop(&left, newlev);
+        }
+        // The rest only happens on entering; C checks `u.ushops_entered` here.
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         if self.level.has_town
             && !self.action_context.achievements.minetown_reached
@@ -186,31 +186,6 @@ impl Game {
                 "waking a special room's monsters is Phase 8"
             );
         }
-    }
-
-    /// Entering a shop: with no shopkeeper, it says so.
-    /// C: shk.c:u_entered_shop()
-    /// C: shk.c:deserted_shop()
-    fn hero_entered_shop(&mut self) {
-        assert!(self.level.monsters.is_none(), "shopkeepers are Phase 8.6");
-        let enter = self.hero.entered_shops[0];
-        if !room_chars(&self.loop_state.empty_shops).contains(&enter) {
-            // Upstream bug UB-024 (docs/upstream-bugs.md): bug-compatible
-            // with C, which compares the pointers in_rooms() returns into
-            // its static buffer, so only the number of shops counts.
-            let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-            let shops = |x, y| self.level.in_rooms(x, y, Some(RoomKind::Shop)).len();
-            if shops(hero_x, hero_y) != shops(self.hero.previous_x, self.hero.previous_y) {
-                let seems = if self.blind() && !self.blind_telepathy() {
-                    ("seems to be", "untended")
-                } else {
-                    ("is", "deserted")
-                };
-                self.print_message(&format!("This shop {} {}.", seems.0, seems.1));
-            }
-        }
-        self.loop_state.empty_shops = self.hero.shops;
-        self.hero.shops[0] = 0;
     }
 
     /// Entering a temple: with no priest, it feels eerie.
@@ -530,15 +505,7 @@ impl Game {
     /// the shop door at (`x`, `y`).
     /// C: shk.c:block_door()
     fn block_door(&mut self, x: i16, y: i16) -> bool {
-        let rooms = self.level.in_rooms(x, y, Some(RoomKind::Shop));
-        if rooms.is_empty() {
-            return false;
-        }
-        assert!(
-            self.level.monsters.is_none(),
-            "shopkeepers blocking doors are Phase 8.6"
-        );
-        false
+        self.shopkeeper_blocks_door(x, y)
     }
 
     /// Whether a shopkeeper blocks the hero entering diagonally from the
@@ -553,7 +520,7 @@ impl Game {
         if !here.is_ok_and(|c| c.terrain == Terrain::Door && c.door_flags == D_BROKEN) {
             return false;
         }
-        self.block_door(x, y)
+        self.shopkeeper_blocks_entry(x, y)
     }
 
     /// C: hack.c:bad_rock()
@@ -2247,9 +2214,7 @@ impl Game {
             {
                 let ttmp = self.t_at(crate::level::Coord { x: rx, y: ry });
                 let monster = self.monster_at_position(rx, ry);
-                // C: costly_spot() && shop_keeper(); a monster-free shop has
-                // no shopkeeper.
-                let costly = false;
+                let costly = self.is_costly_spot(sx, sy);
                 // Sokoban boulders don't roll diagonally.
                 if self.topology.in_sokoban(self.hero.level) && dx != 0 && dy != 0 {
                     if self.blind() {
@@ -2458,7 +2423,30 @@ impl Game {
         } else {
             self.update_location(sx, sy);
         }
-        assert!(!costly, "shop bills for boulders are Phase 8.6");
+        // Maybe adjust bill if boulder was pushed across shop boundary.
+        let unpaid = self.objects.get(object).unpaid;
+        let now_costly = self.is_costly_spot(rx, ry);
+        if costly && !now_costly {
+            // Pushing from inside shop to its boundary (or free spot).
+            self.add_to_bill(object, false, false, false);
+        } else if !unpaid {
+            // Nobody's business.
+        } else if !costly
+            && now_costly
+            && let Some(shopkeeper) = self.shopkeeper_of(self.shop_room_at(rx, ry))
+            && self.bill_index(object, shopkeeper).is_some()
+        {
+            self.take_off_bill(object, shopkeeper);
+        } else if let Some(shopkeeper) = self.owner_of(object, sx, sy)
+            && !self
+                .level
+                .in_rooms(rx, ry, Some(RoomKind::Shop))
+                .contains(&(self.shop_of(shopkeeper).shop_room as u8))
+        {
+            // Once the boulder is fully out of the shop, switch it to
+            // stolen.
+            self.steal_from_shop(object, sx, sy, true, false);
+        }
     }
 
     /// C: hack.c:cannot_push_msg()

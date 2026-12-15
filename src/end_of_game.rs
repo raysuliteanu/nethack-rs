@@ -58,6 +58,8 @@ pub enum Death {
     Died,
     /// C: POISONING
     Poisoned,
+    /// C: STARVING
+    Starved,
 }
 
 impl Death {
@@ -66,6 +68,7 @@ impl Death {
         match self {
             Death::Died => "killed by ",
             Death::Poisoned => "poisoned by ",
+            Death::Starved => "died of ",
         }
     }
 
@@ -75,6 +78,7 @@ impl Death {
         match self {
             Death::Died => "died",
             Death::Poisoned => "were poisoned",
+            Death::Starved => "starved",
         }
     }
 }
@@ -220,7 +224,10 @@ impl Game {
         self.display_state.redraw_status = true; // Force full status update.
         self.bot();
         self.hero.deaths += 1;
-        self.hero.hit_points = 0;
+        if self.hero.hit_points != 0 {
+            self.hero.hit_points = 0;
+            self.display_state.update_status = true;
+        }
         assert!(
             !self.has_property(LIFESAVED),
             "an amulet of life saving is Phase 10.6"
@@ -244,14 +251,15 @@ impl Game {
             !self.can_leave_bones(),
             "leaving bones (savebones()) is Phase 10.5"
         );
-        // C: paybill() and paygd()
+        // These affect score and/or bones.
+        let taken = self.settle_debts_at_death(false, false);
         assert!(
-            !self.level.has_shop && self.hero.vault_turns == 0,
-            "dying in debt is Phase 8.6"
+            self.hero.vault_turns == 0,
+            "dying before a vault guard (paygd()) is Phase 8.6"
         );
         let messages = self.windows.message;
         self.window.display_window(messages, false);
-        self.disclose_ending();
+        let stopped = self.disclose_ending(taken);
 
         // Calculate score.
         let deepest = i64::from(self.topology.deepest_level_reached(false));
@@ -291,8 +299,10 @@ impl Game {
         self.window.destroy_window(windows.message);
         let end = self.window.create_window(WindowKind::Text);
         self.show_tombstone(end, &killer_story(how, killer), gold, &now);
-        self.show_epitaph(end, how, gold);
-        self.window.display_window(end, true);
+        if !stopped {
+            self.show_epitaph(end, how, gold);
+            self.window.display_window(end, true);
+        }
         self.window.destroy_window(end);
         self.window.exit_windows();
         // C's topten() tells of each score file it cannot open; the port has
@@ -301,6 +311,10 @@ impl Game {
             self.window.raw_print(&format!(
                 "Cannot open file {file}.  Is NetHack installed correctly?"
             ));
+        }
+        if stopped {
+            self.window.raw_print("");
+            self.window.raw_print("");
         }
         // C exits the process; here the driver ends the run (ADR 0011).
         if let Some(hook) = self.end_hook.take() {
@@ -368,9 +382,10 @@ impl Game {
         depth > 0 && self.rng.below(1 + (depth >> 2)) != 0
     }
 
-    /// What the player wants to see of the game that ended.
+    /// What the player wants to see of the game that ended; true if they want
+    /// no more output.
     /// C: end.c:disclose()
-    fn disclose_ending(&mut self) {
+    fn disclose_ending(&mut self, taken: bool) -> bool {
         let ask = |g: &mut Game, query: &str, choices: &str| -> bool {
             match g.yn_function(query, choices, b'n', true) {
                 b'n' => false,
@@ -378,12 +393,16 @@ impl Game {
                 _ => panic!("\"{query}\" answered yes (disclose()) is Phase 10.6"),
             }
         };
-        if self.inventory.is_some() && ask(self, "Do you want your possessions identified?", "ynq")
-        {
-            return;
+        let query = if taken {
+            "Do you want to see what you had when you died?"
+        } else {
+            "Do you want your possessions identified?"
+        };
+        if self.inventory.is_some() && ask(self, query, "ynq") {
+            return true;
         }
         if ask(self, "Do you want to see your attributes?", "ynq") {
-            return;
+            return true;
         }
         // C: insight.c:list_vanquished()
         let kinds = self.monster_vitals.iter().filter(|v| v.died != 0).count();
@@ -391,7 +410,7 @@ impl Game {
             let choices = if kinds > 1 { "ynaq" } else { "ynq\x1ba" };
             let query = "Do you want an account of creatures vanquished?";
             if ask(self, query, choices) {
-                return;
+                return true;
             }
         }
         // C: insight.c:list_genocided()
@@ -409,9 +428,9 @@ impl Game {
             "Do you want to see your conduct?"
         };
         if ask(self, query, "ynq") {
-            return;
+            return true;
         }
-        ask(self, "Do you want to see the dungeon overview?", "ynq");
+        ask(self, "Do you want to see the dungeon overview?", "ynq")
     }
 
     /// Draws the tombstone in window `window`.

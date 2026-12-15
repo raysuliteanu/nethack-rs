@@ -16,6 +16,26 @@ const FULL_MOON: i32 = 4;
 pub const NORMAL_SPEED: i32 = 12;
 
 impl Game {
+    /// How one greets in the hero's role, or is greeted by `monster`.
+    /// C: role.c:Hello()
+    pub fn hello(&self, monster: Option<crate::game::MonsterId>) -> &'static str {
+        match self.role.species {
+            crate::tables::ids::PM_KNIGHT => "Salutations",
+            crate::tables::ids::PM_SAMURAI => {
+                if monster.is_some_and(|m| {
+                    self.monsters.get(m).species == crate::tables::ids::PM_SHOPKEEPER
+                }) {
+                    "Irasshaimase"
+                } else {
+                    "Konnichi wa"
+                }
+            }
+            crate::tables::ids::PM_TOURIST => "Aloha",
+            crate::tables::ids::PM_VALKYRIE => "Velkommen",
+            _ => "Hello",
+        }
+    }
+
     /// Creates the game's windows and shows the empty message and map
     /// windows. C first starts the sound library and maybe a splash
     /// screen, which the oracle has neither of.
@@ -95,7 +115,6 @@ impl Game {
     }
 
     /// Greets the hero, after the core Lua state's `start_new_game` hook.
-    /// C: role.c:Hello()
     /// C: allmain.c:welcome()
     pub fn welcome(&mut self, new_game: bool) {
         assert!(new_game, "restoring a game is Phase 10");
@@ -125,13 +144,7 @@ impl Game {
             self.race.adjective.unwrap_or_default(),
             rolename
         ));
-        let hello = match self.role.species {
-            crate::tables::ids::PM_KNIGHT => "Salutations",
-            crate::tables::ids::PM_SAMURAI => "Konnichi wa",
-            crate::tables::ids::PM_TOURIST => "Aloha",
-            crate::tables::ids::PM_VALKYRIE => "Velkommen",
-            _ => "Hello",
-        };
+        let hello = self.hello(None);
         let msg = format!(
             "{hello} {}, welcome to NetHack!  You are a{buf}.",
             self.player_name
@@ -833,6 +846,20 @@ pub struct LoopState {
     /// searching and waiting were refused next to a monster.
     /// C: already_found_flag
     pub already_found_count: i32,
+    /// When a shopkeeper last asked the hero to pay.
+    /// C: gf.followmsg
+    pub dunning_time: i64,
+    /// When a shopkeeper last saw the hero pick up a digging tool.
+    /// C: shk.c:pick_pick(), `pickmovetime`
+    pub pick_notice_time: i64,
+    /// How the hero answers offers in a shop.
+    pub selling: crate::shop_dealings::Selling,
+    /// Nothing has been put in the container yet.
+    /// C: gs.sellobj_first
+    pub first_sale: bool,
+    /// Who takes the dead hero's things, and where they put them.
+    /// C: gr.repo
+    pub repossessor: Option<(crate::game::MonsterId, crate::level::Coord)>,
     /// The hero has been told that they hit what they dig.
     /// C: gd.did_dig_msg
     pub did_dig_message: bool,

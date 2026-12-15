@@ -1,6 +1,7 @@
 //! Hunger and eating (`eat.c`).
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, ObjectId};
 use crate::game_loop::{AfterMove, OccupationAction};
 use crate::inventory::{Chosen, ObjectSuitability};
@@ -149,13 +150,17 @@ impl Game {
                     self.loop_state.can_move_message = Some("You regain consciousness.".to_owned());
                     self.loop_state.after_move = Some(AfterMove::Unfaint);
                     newhs = FAINTED;
-                    // C: selftouch(), of a wielded cockatrice corpse.
+                    if !self.levitation() {
+                        self.self_touch();
+                    }
                 }
-            } else {
-                assert!(
-                    h >= -(100 + 10 * i32::from(self.current_attribute(A_CON))),
-                    "starving to death is Phase 10.6"
-                );
+            } else if h < -(100 + 10 * i32::from(self.current_attribute(A_CON))) {
+                self.hero.hunger_state = STARVED;
+                self.display_state.update_status = true;
+                self.bot();
+                self.you("die from starvation.");
+                self.hero_dies(Death::Starved, Killer::By("starvation"));
+                return;
             }
         }
         if newhs != self.hero.hunger_state {
@@ -476,14 +481,16 @@ impl Game {
             }
         }
         if self.objects.get(object).nutrition_left == 0 {
-            // C: costly_alteration(), in a shop (Phase 8.6).
+            self.pay_for_alteration(object, crate::shop_goods::Alteration::Bite);
             let nut = self.object_nutrition(object);
             self.objects.get_mut(object).nutrition_left = nut;
         }
         if self.carried(object) {
             if self.inventory_count(false) > 52 {
                 self.remove_from_inventory(object);
+                self.set_sell_mode(crate::shop_dealings::SellMode::DontSell);
                 self.drop_free(object, false);
+                self.set_sell_mode(crate::shop_dealings::SellMode::Normal);
             } else {
                 self.finish_splitting(object);
             }
@@ -674,7 +681,7 @@ impl Game {
 
     /// Whether eating a `species` can give property `prop`.
     /// C: eat.c:intrinsic_possible()
-    fn intrinsic_possible(&self, prop: u8, species: i16) -> bool {
+    pub(crate) fn intrinsic_possible(&self, prop: u8, species: i16) -> bool {
         let pd = &self.monster_types[species as usize];
         let conveys = |mr: u8| pd.conveys & mr != 0;
         match prop {
@@ -1561,6 +1568,23 @@ impl Game {
         self.set_occupation(OccupationAction::Eat, &format!("eating {name}"), 0);
     }
 
+    /// Monsters near the hero that can smell flee from garlic.
+    /// C: eat.c:garlic_breath()
+    fn breathe_garlic(&mut self) {
+        let mut next = self.level.monsters;
+        while let Some(monster) = next {
+            let m = self.monsters.get(monster);
+            next = m.next;
+            if !m.is_dead()
+                && !m.is_off_map()
+                && self.monster_type_of(monster).olfaction()
+                && self.distance_to_hero(m.x, m.y) < 7
+            {
+                self.monster_flees(monster, 0, false, false);
+            }
+        }
+    }
+
     /// What food `object`, not a corpse or a tin, does at the first bite:
     /// false to stop.
     /// C: eat.c:fprefx()
@@ -1618,7 +1642,10 @@ impl Game {
             LEMBAS_WAFER | MEATBALL | MEAT_STICK | ENORMOUS_MEATBALL | MEAT_RING => {
                 self.food_feedback(object);
             }
-            // C: garlic scares monsters near (Phase 8).
+            CLOVE_OF_GARLIC => {
+                self.breathe_garlic();
+                self.food_feedback(object);
+            }
             SLIME_MOLD if !cursed && i32::from(spe) == self.action_context.current_fruit => {
                 let name = self.singular(object, Game::object_name);
                 let how = if hallu { "primo" } else { "yummy" };

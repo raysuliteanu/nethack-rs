@@ -1,0 +1,384 @@
+use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+
+use nethack_rs::game::Game;
+use nethack_rs::level::{COLNO, Coord, ROWNO, Terrain};
+use nethack_rs::startup::StartupOptions;
+use nethack_rs::tables::ids::{COIN_CLASS, FOOD_CLASS};
+use nethack_rs::window::HeadlessWindowPort;
+
+/// Plays the port by itself and writes the keys it used as a script for
+/// `scripts/compare-replay.sh --prompts`, which then gives both engines the
+/// same keys. Unlike blind random keys, it looks at the game: it walks to
+/// shops, things, rooms and stairs, fights what stands next to the hero, eats
+/// when hungry, and now and then does something at random. The same options
+/// always give the same script.
+///
+/// If the port panics at code that is not ported yet, the script ends there,
+/// so that the rest of the game can still be compared.
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    const USAGE: &str = "usage: explore [--seed N] [--role R] [--race R] [--gender G] \
+                         [--align A] COMMANDS SCRIPT";
+    let mut args = std::env::args().skip(1).peekable();
+    let mut options = StartupOptions::from_args(&mut args)?;
+    options.prompts = true;
+    let commands: usize = args.next().ok_or(USAGE)?.parse()?;
+    let script = PathBuf::from(args.next().ok_or(USAGE)?);
+
+    let mut port = HeadlessWindowPort::new();
+    port.scripted_prompts = true;
+    let keys = Rc::new(RefCell::new(Keys {
+        queue: port.input_queue(),
+        used: port.consumed(),
+        given: Vec::new(),
+    }));
+    let mut player = Player::new(options.seed);
+    let mut game = options.game();
+    game.window = Box::new(port);
+
+    let mut left = commands;
+    let (hook_keys, hook_script) = (keys.clone(), script.clone());
+    game.input_hook = Some(Box::new(move |game: &mut Game| {
+        let mut keys = hook_keys.borrow_mut();
+        if game.prompt_waits {
+            keys.give(&player.answer());
+            return;
+        }
+        if !keys.queue.borrow().is_empty() {
+            return; // The last command still has keys to give.
+        }
+        if left == 0 {
+            finish(&keys, &hook_script);
+        }
+        left -= 1;
+        keys.give(&player.command(game));
+    }));
+    let (end_keys, end_script) = (keys.clone(), script.clone());
+    game.end_hook = Some(Box::new(move |_: &mut Game| {
+        finish(&end_keys.borrow(), &end_script);
+    }));
+
+    game.init_windows();
+    game.init_sound_display_windows();
+    game.window.player_selection();
+    let run = std::panic::AssertUnwindSafe(|| -> Result<(), Box<dyn std::error::Error>> {
+        game.new_game(
+            Path::new(nethack_rs::REFERENCE_DAT_DIR),
+            false,
+            Some(options.seed),
+        )?;
+        game.move_loop_preamble(false);
+        loop {
+            game.move_loop_core();
+        }
+    });
+    match std::panic::catch_unwind(run) {
+        Ok(result) => result,
+        Err(panic) => {
+            // The hook may have been using the keys.
+            if let Ok(keys) = keys.try_borrow() {
+                keys.write(&script)?;
+            }
+            std::panic::resume_unwind(panic)
+        }
+    }
+}
+
+/// Writes the script and ends the process.
+fn finish(keys: &Keys, script: &Path) -> ! {
+    if let Err(error) = keys.write(script) {
+        eprintln!("explore: writing the script: {error}");
+        std::process::exit(1);
+    }
+    std::process::exit(0);
+}
+
+/// The keys given to the game.
+struct Keys {
+    queue: Rc<RefCell<VecDeque<u8>>>,
+    used: Rc<Cell<usize>>,
+    given: Vec<u8>,
+}
+
+impl Keys {
+    fn give(&mut self, keys: &[u8]) {
+        self.queue.borrow_mut().extend(keys);
+        self.given.extend(keys);
+    }
+
+    /// Writes the keys that the game used.
+    fn write(&self, script: &Path) -> std::io::Result<()> {
+        std::fs::write(script, &self.given[..self.used.get()])
+    }
+}
+
+/// Keys for the eight directions, in the order of `STEPS`.
+const DIRECTIONS: &[u8; 8] = b"hykulnjb";
+const STEPS: [(i16, i16); 8] = [
+    (-1, 0),
+    (-1, -1),
+    (0, -1),
+    (1, -1),
+    (1, 0),
+    (1, 1),
+    (0, 1),
+    (-1, 1),
+];
+
+/// What the player is walking to.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Goal {
+    Thing,
+    Stairs,
+    Place,
+}
+
+/// Decides what to do next.
+struct Player {
+    random: u64,
+    goal: Option<(Coord, Goal)>,
+    /// How much longer to try for the goal.
+    patience: u32,
+    /// Where things have been looked at already.
+    visited: Vec<(i16, i16, Coord)>,
+}
+
+impl Player {
+    fn new(seed: u64) -> Self {
+        Self {
+            random: seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1,
+            goal: None,
+            patience: 0,
+            visited: Vec::new(),
+        }
+    }
+
+    /// A number below `n`, from a generator of its own (xorshift).
+    fn below(&mut self, n: usize) -> usize {
+        self.random ^= self.random << 13;
+        self.random ^= self.random >> 7;
+        self.random ^= self.random << 17;
+        (self.random >> 33) as usize % n
+    }
+
+    fn pick(&mut self, from: &[u8]) -> u8 {
+        from[self.below(from.len())]
+    }
+
+    /// An answer to some prompt.
+    fn answer(&mut self) -> Vec<u8> {
+        match self.below(8) {
+            0..=2 => vec![b'y'],
+            3 => vec![b'n'],
+            4 => vec![0x1b],
+            5 => vec![b',', b'\n'],
+            _ => vec![self.pick(b"abcdefghijklmnopqrstuvwxyz"), b'\n'],
+        }
+    }
+
+    fn command(&mut self, game: &Game) -> Vec<u8> {
+        let hero = game.hero.position;
+        // Fight what is next to the hero.
+        for (i, (dx, dy)) in STEPS.into_iter().enumerate() {
+            let (x, y) = (hero.x + dx, hero.y + dy);
+            let hostile = game
+                .monster_at_position(x, y)
+                .is_some_and(|m| !game.monsters.get(m).peaceful);
+            if hostile && game.can_spot_monster(game.monster_at_position(x, y).expect("there")) {
+                if self.below(12) != 0 {
+                    return vec![b'F', DIRECTIONS[i]];
+                }
+                break;
+            }
+        }
+        if game.hero.hunger_state as i32 >= 2 && self.below(3) == 0 {
+            let food = game
+                .objects
+                .object_chain(game.inventory)
+                .into_iter()
+                .find(|&o| game.objects.get(o).class == FOOD_CLASS);
+            if let Some(food) = food {
+                return vec![b'e', game.objects.get(food).inventory_letter as u8];
+            }
+        }
+        if self.below(14) == 0 {
+            return self.whim(game);
+        }
+        self.walk(game)
+    }
+
+    /// Something at random.
+    fn whim(&mut self, game: &Game) -> Vec<u8> {
+        let letters: Vec<u8> = game
+            .objects
+            .object_chain(game.inventory)
+            .into_iter()
+            .map(|o| game.objects.get(o).inventory_letter as u8)
+            .filter(u8::is_ascii_alphabetic)
+            .collect();
+        let in_shop = game.hero.shops[0] != 0;
+        match self.below(16) {
+            0 => vec![b's'],
+            1 => b"10s".to_vec(),
+            2 => vec![b'i', 0x1b],
+            3 => vec![b':'],
+            4 | 5 if in_shop => vec![b'p'],
+            6..=8 if !letters.is_empty() => vec![b'd', self.pick(&letters)],
+            9 => vec![b'$'],
+            10 | 11 => vec![b','],
+            12 => vec![b'.'],
+            _ => vec![self.pick(DIRECTIONS)],
+        }
+    }
+
+    /// Whether the hero has been to `at` on this level for things.
+    fn has_visited(&self, game: &Game, at: Coord) -> bool {
+        let level = game.hero.level;
+        self.visited.contains(&(level.dungeon, level.level, at))
+    }
+
+    /// A step towards the goal, or what is to be done there.
+    fn walk(&mut self, game: &Game) -> Vec<u8> {
+        let hero = game.hero.position;
+        if self.patience == 0 {
+            self.goal = None;
+        }
+        self.patience = self.patience.saturating_sub(1);
+        let distances = distances(game);
+        let reachable = |at: Coord| distances[index(at)] != u32::MAX;
+        if self.goal.is_none_or(|(at, _)| !reachable(at)) {
+            self.choose_goal(game, &distances);
+        }
+        let Some((goal, kind)) = self.goal else {
+            return vec![self.pick(DIRECTIONS)];
+        };
+        if goal == hero {
+            self.goal = None;
+            let level = game.hero.level;
+            return match kind {
+                Goal::Stairs => vec![b'>'],
+                Goal::Thing => {
+                    self.visited.push((level.dungeon, level.level, goal));
+                    vec![b',']
+                }
+                Goal::Place => vec![b's'],
+            };
+        }
+        // Back from the goal to the hero.
+        let mut at = goal;
+        loop {
+            let step = STEPS.iter().position(|&(dx, dy)| {
+                let from = Coord {
+                    x: at.x - dx,
+                    y: at.y - dy,
+                };
+                on_map(from)
+                    && distances[index(from)] != u32::MAX
+                    && distances[index(from)] + 1 == distances[index(at)]
+                    && can_step(game, from, at)
+            });
+            let Some(step) = step else {
+                self.goal = None;
+                return vec![self.pick(DIRECTIONS)];
+            };
+            let (dx, dy) = STEPS[step];
+            at = Coord {
+                x: at.x - dx,
+                y: at.y - dy,
+            };
+            if at == hero {
+                return vec![DIRECTIONS[step]];
+            }
+        }
+    }
+
+    fn choose_goal(&mut self, game: &Game, distances: &[u32]) {
+        let near = |cells: Vec<Coord>| {
+            cells
+                .into_iter()
+                .filter(|&c| !matches!(distances[index(c)], 0 | u32::MAX))
+                .min_by_key(|&c| distances[index(c)])
+        };
+        let all: Vec<Coord> = (1..COLNO as i16)
+            .flat_map(|x| (0..ROWNO as i16).map(move |y| Coord { x, y }))
+            .collect();
+        let things = |shop: bool| -> Vec<Coord> {
+            all.iter()
+                .copied()
+                .filter(|&c| !self.has_visited(game, c))
+                .filter(|&c| {
+                    let pile = game.level.objects_at[index(c)];
+                    let in_shop = game.shop_room_at(c.x, c.y) != 0;
+                    shop == in_shop
+                        && pile.is_some_and(|o| {
+                            shop || game.objects.get(o).class != COIN_CLASS || self.goal.is_none()
+                        })
+                })
+                .collect()
+        };
+        let (wares, loot) = (near(things(true)), near(things(false)));
+        let stairs: Vec<Coord> = game
+            .level
+            .stairs
+            .iter()
+            .filter(|s| !s.up)
+            .map(|s| s.position)
+            .collect();
+        let here = stairs.contains(&game.hero.position);
+        let choice = self.below(10);
+        self.goal = match choice {
+            0..=6 if wares.is_some() => wares.map(|c| (c, Goal::Thing)),
+            0 | 1 if loot.is_some() => loot.map(|c| (c, Goal::Thing)),
+            2..=6 if here => Some((game.hero.position, Goal::Stairs)),
+            2..=6 if near(stairs.clone()).is_some() => near(stairs).map(|c| (c, Goal::Stairs)),
+            _ => {
+                let open: Vec<Coord> = all
+                    .iter()
+                    .copied()
+                    .filter(|&c| !matches!(distances[index(c)], 0 | u32::MAX))
+                    .collect();
+                (!open.is_empty()).then(|| (open[self.below(open.len())], Goal::Place))
+            }
+        };
+        self.patience = 80;
+    }
+}
+
+fn on_map(at: Coord) -> bool {
+    (1..COLNO as i16).contains(&at.x) && (0..ROWNO as i16).contains(&at.y)
+}
+
+fn index(at: Coord) -> usize {
+    at.x as usize * ROWNO + at.y as usize
+}
+
+/// Whether the hero can be expected to step from `from` to `to`, next to it.
+fn can_step(game: &Game, from: Coord, to: Coord) -> bool {
+    let terrain = |c: Coord| game.level.cell(c).map_or(Terrain::Stone, |c| c.terrain);
+    let passable = |c: Coord| terrain(c) == Terrain::Door || game.accessible(c.x, c.y);
+    let diagonal = from.x != to.x && from.y != to.y;
+    let door = terrain(from) == Terrain::Door || terrain(to) == Terrain::Door;
+    passable(to) && !(diagonal && door) && !game.is_pool(to.x, to.y) && !game.is_lava(to.x, to.y)
+}
+
+/// How many steps each place is from the hero.
+fn distances(game: &Game) -> Vec<u32> {
+    let mut distances = vec![u32::MAX; COLNO * ROWNO];
+    let mut queue = VecDeque::from([game.hero.position]);
+    distances[index(game.hero.position)] = 0;
+    while let Some(from) = queue.pop_front() {
+        for (dx, dy) in STEPS {
+            let to = Coord {
+                x: from.x + dx,
+                y: from.y + dy,
+            };
+            if on_map(to) && distances[index(to)] == u32::MAX && can_step(game, from, to) {
+                distances[index(to)] = distances[index(from)] + 1;
+                queue.push_back(to);
+            }
+        }
+    }
+    distances
+}

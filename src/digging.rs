@@ -18,6 +18,11 @@ use crate::object_names::{FOOT, an};
 use crate::tables::ids::*;
 use crate::trap::{TT_BURIEDBALL, TT_INFLOOR, TT_PIT, is_hole, is_pit};
 
+/// C: SHOP_PIT_COST
+const SHOP_PIT_COST: i64 = 100;
+/// C: SHOP_DOOR_COST
+const SHOP_DOOR_COST: i64 = 400;
+
 /// What a digging tool can work on.
 /// C: enum dig_type
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -447,22 +452,14 @@ impl Game {
                 dig.level = here;
                 dig.effort = 0;
                 self.you(&format!("start {verbing} downward."));
-                assert!(
-                    !self.hero_is_in_shop(),
-                    "digging in a shop (shopdig()) is Phase 8.6"
-                );
+                if self.hero.shops[0] != 0 {
+                    self.shopkeeper_sees_digging(false);
+                    self.add_damage(hero.x, hero.y, SHOP_PIT_COST);
+                }
             }
             self.loop_state.did_dig_message = false;
             self.set_occupation(OccupationAction::Dig, verbing, 0);
         }
-    }
-
-    fn hero_is_in_shop(&self) -> bool {
-        let hero = self.hero.position;
-        !self
-            .level
-            .in_rooms(hero.x, hero.y, Some(RoomKind::Shop))
-            .is_empty()
     }
 
     /// Whether someone (never a breaking object) may dig down at (`x`, `y`).
@@ -755,10 +752,8 @@ impl Game {
         let at = Coord { x, y };
         let terrain = self.terrain_at(x, y);
         let target = self.dig_target(tool, x, y);
-        assert!(
-            self.level.in_rooms(x, y, Some(RoomKind::Shop)).is_empty(),
-            "damaging a shop is Phase 8.6"
-        );
+        let shop = self.shop_room_at(x, y) != 0;
+        let mut damage = None;
         assert!(
             !self.topology.is_named(self.hero.level, "earth"),
             "digging on the Plane of Earth is Phase 10"
@@ -810,6 +805,12 @@ impl Game {
                 "You succeed in cutting away some rock.".to_owned()
             }
         } else if terrain.is_wall() {
+            if shop {
+                // C: SHOP_WALL_DMG
+                let cost = 10 * i64::from(self.condensed_strength());
+                self.add_damage(x, y, cost);
+                damage = Some("damage");
+            }
             if self.level.is_maze {
                 dug(self, Terrain::Room, 0);
             } else if self.level.is_cavernous && !self.level.in_town(at) {
@@ -824,8 +825,12 @@ impl Game {
             cell.door_flags = broken(cell.door_flags);
             "You break through a secret door!".to_owned()
         } else if self.closed_door(x, y) {
-            dug(self, Terrain::Door, broken(flags));
             let what = self.simple_object_names(tool);
+            if shop {
+                self.add_damage(x, y, SHOP_DOOR_COST);
+                damage = Some("break");
+            }
+            dug(self, Terrain::Door, broken(flags));
             format!("You break through the door with your {what}.")
         } else {
             return; // Statue or boulder got taken.
@@ -836,6 +841,9 @@ impl Game {
         self.feel_or_update_location(x, y);
         if !self.action_context.digging.quiet {
             self.print_message(&text); // After newsym.
+        }
+        if let Some(damage) = damage {
+            self.pay_for_damage(damage, false);
         }
         let cell = self.level.cell_mut(at).expect("on the map");
         if cell.terrain == Terrain::Door && cell.door_flags & D_TRAPPED != 0 {
@@ -990,10 +998,7 @@ impl Game {
         }
         let terrain = self.terrain_at(x, y);
         assert!(!terrain.is_furniture(), "digging up furniture is Phase 9.1");
-        assert!(
-            self.level.in_rooms(x, y, Some(RoomKind::Shop)).is_empty(),
-            "holes in shops are Phase 8.6"
-        );
+        let shop_door = terrain == Terrain::Door && self.shop_room_at(x, y) != 0;
         // Creating the trap might change the terrain, but the messages come
         // after that, so prepare in advance.
         let surface = self.surface(x, y);
@@ -1020,7 +1025,11 @@ impl Game {
         // In case we're digging down while encased in solid rock which is
         // blocking levitation or flight.
         if kind == PIT {
-            self.add_damage(x, y, 100); // C: SHOP_PIT_COST
+            if shop_door {
+                self.pay_for_damage("ruin", false);
+            } else {
+                self.add_damage(x, y, SHOP_PIT_COST);
+            }
             self.wake_nearby_monsters(false);
             self.switch_terrain();
             if at_hero {
@@ -1057,7 +1066,16 @@ impl Game {
                 if old_objects != new_objects {
                     self.pickup(1);
                 }
+                if shop_door {
+                    self.pay_for_damage("ruin", false);
+                }
             } else {
+                if self.hero.shops[0] != 0 {
+                    self.shopkeeper_sees_digging(true); // Might snatch pack.
+                } else {
+                    // Handle any earlier hero-caused damage.
+                    self.pay_for_damage("dig into", true);
+                }
                 self.you("fall through...");
                 let mut below = self.hero.level;
                 below.level += 1;
@@ -1066,6 +1084,9 @@ impl Game {
                 self.spot_effects(false);
             }
         } else {
+            if shop_door {
+                self.pay_for_damage("ruin", false);
+            }
             if new_objects.is_some() {
                 self.impact_drop(None, x, y, None);
             }
@@ -1099,10 +1120,9 @@ impl Game {
             }
             return;
         }
-        assert!(
-            !self.monsters.get(monster).is_shopkeeper,
-            "shopkeepers are Phase 8.6"
-        );
+        if self.monsters.get(monster).is_shopkeeper {
+            self.anger_shopkeeper(monster);
+        }
         let below = self.level_below();
         self.migrate_to_level(monster, below, MIGR_RANDOM);
     }
@@ -1144,22 +1164,39 @@ impl Game {
     /// Buries what lies at (`x`, `y`).
     /// C: dig.c:bury_objs()
     pub fn bury_objects(&mut self, x: i16, y: i16) {
-        assert!(
-            self.level.in_rooms(x, y, Some(RoomKind::Shop)).is_empty(),
-            "burying a shop's goods is Phase 8.6"
-        );
+        let owner = self
+            .shopkeeper_of(self.shop_room_at(x, y))
+            .filter(|_| self.is_costly_spot(x, y));
+        let mut loss = 0;
         let head = self.level.objects_at[cell_index(x, y)];
         for object in self.objects.next_here_chain(head) {
             assert!(
                 self.worn.ball != Some(object) && self.worn.chain != Some(object),
                 "burying the ball and chain is Phase 9.2"
             );
+            if let Some(shopkeeper) = owner
+                && !self.action_context.monster_moving
+            {
+                let peaceful = !self.is_angry(shopkeeper);
+                loss += self.steal_from_shop(object, x, y, peaceful, true);
+                let o = self.objects.get_mut(object);
+                if o.class != COIN_CLASS {
+                    o.no_charge = true;
+                }
+            }
             self.bury_an_object(object);
         }
         // Don't expect any engravings here, but just in case.
         self.delete_engraving_at(x, y);
         self.update_location(x, y);
         self.maybe_unhide_at(x, y);
+        if let Some(shopkeeper) = owner.filter(|_| loss != 0) {
+            let name = self.shopkeeper_name(shopkeeper);
+            let zorkmids = self.currency(loss);
+            self.you(&format!(
+                "owe {name} {loss} {zorkmids} for burying merchandise."
+            ));
+        }
     }
 
     /// Monster `monster` digs through where it is: whether it died.

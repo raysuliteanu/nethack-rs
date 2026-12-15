@@ -117,38 +117,6 @@ impl Game {
         panic!("monster_makes_noise() is Phase 8.5 (pets)");
     }
 
-    pub fn shopkeeper_name(&self, shopkeeper: MonsterId) -> String {
-        panic!("shopkeeper_name() is Phase 8.6 (special monsters)");
-    }
-
-    pub fn shopkeeper_info(&self, shopkeeper: MonsterId) -> crate::monster::ShopkeeperInfo {
-        panic!("shopkeeper_info() is Phase 8.6 (special monsters)");
-    }
-
-    pub fn shopkeeper_gone(&mut self, shopkeeper: MonsterId) {
-        panic!("shopkeeper_gone() is Phase 8.6 (special monsters)");
-    }
-
-    pub fn shopkeeper_pursues(&mut self, shopkeeper: MonsterId) {
-        panic!("shopkeeper_pursues() is Phase 8.6 (special monsters)");
-    }
-
-    pub fn pacify_shopkeeper(&mut self, shopkeeper: MonsterId, silent: bool) {
-        panic!("pacify_shopkeeper() is Phase 8.6 (special monsters)");
-    }
-
-    pub fn move_shopkeeper(&mut self, shopkeeper: MonsterId) -> crate::priest::SpecialMove {
-        panic!("move_shopkeeper() is Phase 8.6 (special monsters)");
-    }
-
-    pub fn after_shopkeeper_move(&mut self, shopkeeper: MonsterId) {
-        panic!("after_shopkeeper_move() is Phase 8.6 (special monsters)");
-    }
-
-    pub fn bill_dummy_object(&mut self, object: ObjectId) {
-        panic!("bill_dummy_object() is Phase 8.6 (special monsters)");
-    }
-
     pub fn move_guard(&mut self, guard: MonsterId) -> crate::priest::SpecialMove {
         panic!("move_guard() is Phase 8.6 (special monsters)");
     }
@@ -252,13 +220,5 @@ impl Game {
 
     pub fn monster_cures_slime(&mut self, monster: MonsterId, by_hero: bool) -> bool {
         panic!("monster_cures_slime() is Phase 8.4 (items, spells and theft)");
-    }
-
-    pub fn is_costly_spot(&self, x: i16, y: i16) -> bool {
-        assert!(
-            !self.level.has_shop,
-            "costly_spot() on a level with a shop is Phase 8.6"
-        );
-        false
     }
 }

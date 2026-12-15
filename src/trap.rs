@@ -869,9 +869,7 @@ impl Game {
 const SHOP_HOLE_COST: i64 = 200;
 
 impl Game {
-    /// Schedules the shopkeeper's repair of (`x`, `y`), at `cost`. C also
-    /// marks a wall the hero sees as seen from everywhere; nothing is
-    /// seen while a level is made.
+    /// Schedules the shopkeeper's repair of (`x`, `y`), at `cost`.
     /// C: shk.c:add_damage()
     pub(crate) fn add_damage(&mut self, x: i16, y: i16, cost: i64) {
         let here = *self.level.cell(Coord { x, y }).expect("on the map");
@@ -881,22 +879,8 @@ impl Game {
                 .level
                 .in_rooms(x, y, Some(crate::level::RoomKind::Shop))
                 .into_iter()
-                .any(|rmno| {
-                    self.monsters
-                        .monster_chain(self.level.monsters)
-                        .into_iter()
-                        .any(|id| {
-                            // C: shk.c:shop_keeper()
-                            let m = self.monsters.get(id);
-                            m.is_shopkeeper
-                                && m.extensions
-                                    .as_ref()
-                                    .and_then(|x| x.shopkeeper.as_ref())
-                                    .is_some_and(|e| {
-                                        e.shop_room as u8 == rmno && e.door == Coord { x, y }
-                                    })
-                        })
-                });
+                .filter_map(|room| self.shop_resident(room))
+                .any(|shopkeeper| self.shop_of(shopkeeper).door == Coord { x, y });
             if !entrance {
                 return;
             }
@@ -922,5 +906,10 @@ impl Game {
                 flags: here.door_flags,
             },
         );
+        // If player saw damage, display as a wall forever.
+        if !self.making_level && self.vision.can_see_location(x, y) {
+            self.level
+                .set_seen_angles(Coord { x, y }, crate::vision::SVALL);
+        }
     }
 }

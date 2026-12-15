@@ -720,24 +720,42 @@ impl Game {
 
     /// Gives free object `object` to monster `monster`; true if it merged into a
     /// stack (and `object` is gone).
-    ///
-    /// C also handles thrown, kicked, unpaid and lit objects, and makes an
-    /// unseen monster's new object unknown; the monsters made so far are
-    /// all unseen (vision is not ported yet) and their objects new.
     /// C: steal.c:mpickobj()
     pub fn monster_pick_up(
         &mut self,
         monster: crate::game::MonsterId,
         object: crate::game::ObjectId,
     ) -> bool {
+        // The throwing code shouldn't continue to track and place it.
+        if self.loop_state.thrown_object == Some(object) {
+            self.loop_state.thrown_object = None;
+        }
+        // An unpaid item can be on the floor; if a monster picks it up, take
+        // it off the shop bill.
         let o = self.objects.get(object);
-        assert!(
-            !o.unpaid && !o.lit,
-            "picking up unpaid or lit objects is not ported yet"
-        );
+        if (o.unpaid || self.count_unpaid(o.contents) != 0)
+            && let Some(shopkeeper) = self.owner_of(object, o.x, o.y)
+        {
+            self.take_off_bill(object, shopkeeper);
+        }
+        // Don't want hidden light source inside the monster.
+        let snuffs =
+            self.objects.get(object).lit && self.monster_type_of(monster).has_attack_type(AT_ENGL);
+        if snuffs && self.is_engulfing_hero(monster) && !self.blind() {
+            let name = self.the_object_with_verb(object, Some("go"));
+            self.print_message(&format!("{name} out."));
+        }
+        // For a hero-owned object on a shop's floor, the monster is taking
+        // possession, and if it's eventually dropped in a shop, the shopkeeper
+        // will claim it.
         self.objects.get_mut(object).no_charge = false;
+        // Some object handling is only done if the monster isn't a pet.
         if self.monster(monster).tameness == 0 {
-            self.unknow_object(object);
+            // If the monster is unseen, some info the hero knows about this
+            // object becomes lost.
+            if !self.can_see_monster(monster) && self.hero.stuck_to != Some(monster) {
+                self.unknow_object(object);
+            }
             let o = self.objects.get_mut(object);
             const LOST_THROWN: u8 = 1;
             const LOST_DROPPED: u8 = 2;
@@ -748,7 +766,15 @@ impl Game {
                 o.how_lost = 0;
             }
         }
-        self.add_to_monster_inventory(monster, object)
+        self.carry_object_effects(object);
+        let merged = self.add_to_monster_inventory(monster, object);
+        // This waits until the object is in the monster's inventory.
+        if snuffs {
+            let m = self.monster(monster);
+            let (x, y) = (m.x, m.y);
+            self.snuff_light_source(x, y);
+        }
+        merged
     }
 
     /// Gives monster `monster` a new object of type `object_type`, suited to it; the

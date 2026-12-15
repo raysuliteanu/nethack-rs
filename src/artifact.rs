@@ -274,7 +274,8 @@ impl Game {
                 Some(object) != self.worn.swap_weapon && Some(object) != self.worn.weapon,
                 "naming a wielded weapon into an artifact is Phase 9.3"
             );
-            // C: alter_cost(), for a shop's goods (Phase 8.6).
+            // If obj is owned by a shop, increase your bill.
+            self.alter_price(object, None);
             if oflgs & ONAME_VIA_NAMING != 0 {
                 self.hero.conduct.literate += 1;
             }

@@ -125,6 +125,11 @@ move-sweep:
     ./scripts/replay-sweep.sh --options pettype:none --no-monsters oracle/scripts/travel-stairs.keys 6 7
     ./scripts/replay-sweep.sh --options pettype:none --no-monsters oracle/scripts/rest.keys 1 2 3
 
+# Let the bot play games of `commands` commands for every role, seeds 1
+# through `count`, and compare them with C (Phase 8's exit).
+play-sweep commands="1500" count="5":
+    ./scripts/play-sweep.sh {{commands}} $(seq 1 {{count}})
+
 # Replay the monster-free scripts that use items (Phases 7.2 to 7.5), on
 # seeds whose map or hero has what they use.
 item-sweep:

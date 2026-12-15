@@ -1505,9 +1505,17 @@ impl Game {
         o.x = x;
         o.y = y;
         o.location = OBJ_FLOOR;
-        assert!(!o.no_charge, "shops are not ported yet");
         o.next = fobj;
         self.level.floor_objects = Some(object);
+        // If placed outside of shop, no_charge is no longer applicable.
+        if self.object(object).no_charge
+            && !self.is_costly_spot(x, y)
+            && !self
+                .owner_of(object, x, y)
+                .is_some_and(|owner| self.is_costly_adjacent(owner, x, y))
+        {
+            self.object_mut(object).no_charge = false;
+        }
         if self.object(object).timer_count != 0 {
             self.object_timer_checks(object, x, y, 0);
         }
@@ -1635,12 +1643,10 @@ impl Game {
         if self.object(object).kind == CRYSKNIFE
             && (!self.object(object).erodeproof || self.rng.below(10) == 0)
         {
-            // C calls costly_alteration(), which does nothing for a free,
-            // unpaid-free object such as a new one.
-            assert!(
-                self.action_context.monster_moving || !self.object(object).unpaid,
-                "costly_alteration() is not ported yet"
-            );
+            // If monsters aren't moving, assume player is responsible.
+            if !self.action_context.monster_moving {
+                self.pay_for_alteration(object, crate::shop_goods::Alteration::Degrade);
+            }
             let o = self.object_mut(object);
             o.kind = WORM_TOOTH;
             o.erodeproof = false;
@@ -1942,7 +1948,9 @@ impl Game {
         if b.kind == POT_OIL && b.lit {
             return false;
         }
-        assert!(!b.unpaid, "same_price() is not ported yet");
+        if b.unpaid && !self.has_same_price(object, item) {
+            return false;
+        }
         fn extra(o: &Object) -> Option<&ObjectExtensions> {
             o.extensions.as_deref()
         }
@@ -2087,15 +2095,17 @@ impl Game {
     /// stack `merge` and its id gives a higher shop price, the stack takes
     /// its id; returns `merge`'s id after that.
     ///
-    /// C also settles a shop bill and frees contents, which creation never
-    /// reaches.
+    /// What the hero still owes for stays on the bill.
     /// C: shk.c:obfree()
     pub fn delete_object(&mut self, object: ObjectId, merge: Option<ObjectId>) -> Option<ObjectId> {
         if self.object(object).contents.is_some() {
             self.delete_contents(object);
         }
+        // Only on a level with a shop can it be on a bill.
+        if self.level.has_shop && self.keep_for_bill(object, merge) {
+            return None;
+        }
         let o = self.free_object(object);
-        assert!(!o.unpaid, "freeing an object on a bill is Phase 8.6");
         let merge = merge?;
         if self.object_id_price_adjustment(&o, o.id)
             > self.object_id_price_adjustment(self.object(merge), self.object(merge).id)
@@ -2275,6 +2285,31 @@ impl Game {
         }
     }
 
+    /// A free copy of `object`, to keep on a bill: without its own monster,
+    /// timers or place, and with an id that gives the same price.
+    /// C: mkobj.c:bill_dummy_object()
+    pub fn copy_object(&mut self, object: ObjectId) -> ObjectId {
+        let mut new = self.object(object).clone();
+        new.extensions = None;
+        new.contents = None;
+        new.id = self.next_object_id(object, &new);
+        new.timer_count = 0;
+        new.lit = false;
+        new.worn_mask = 0;
+        new.lua_reference_count = 0;
+        new.location = OBJ_FREE;
+        new.next = None;
+        new.next_here = None;
+        new.container = None;
+        new.carrier = None;
+        let copy = self.objects.insert(new);
+        self.copy_extensions(copy, object);
+        if let Some(x) = self.object_mut(copy).extensions.as_mut() {
+            x.monster_id = 0;
+        }
+        copy
+    }
+
     /// Splits `num` objects off stack `object` into a new stack right after it
     /// on its list, which is returned.
     /// C: mkobj.c:splitobj()
@@ -2308,7 +2343,9 @@ impl Game {
         if o.location == OBJ_FLOOR {
             self.object_mut(item).next_here = Some(object);
         }
-        assert!(!o.unpaid, "splitbill() is not ported yet");
+        if o.unpaid {
+            self.split_bill(item, object);
+        }
         self.copy_extensions(object, item);
         if let Some(x) = self.object_mut(object).extensions.as_mut() {
             x.monster_id = 0;

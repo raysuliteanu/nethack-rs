@@ -1,0 +1,1786 @@
+//! Shopkeepers: who minds which shop, their names and tempers, how they move,
+//! and how they repair their shops.
+//!
+//! C: shk.c
+//! C: shknam.c
+
+use crate::game::{Game, MonsterId, ObjectId};
+use crate::level::{Coord, Damage, ROOM_OFFSET, RoomKind, Terrain};
+use crate::monster::{BillState, ShopkeeperInfo};
+use crate::monster_death::possessive;
+use crate::monster_positions::{D_BROKEN, D_CLOSED};
+use crate::monster_traits::Creature;
+use crate::object_names::{EYE, HAND};
+use crate::priest::SpecialMove;
+use crate::tables::SHTYPES;
+use crate::tables::ids::*;
+use crate::teleport::{RLOC_MSG, RLOC_NOMSG};
+use crate::trap::TT_PIT;
+
+/// C: angrytexts[]
+const ANGRY_TEXTS: [&str; 3] = ["quite upset", "ticked off", "furious"];
+
+/// How long a shopkeeper waits before repairing damage.
+/// C: REPAIR_DELAY
+const REPAIR_DELAY: i64 = 5;
+
+/// The letters of a C room string.
+fn room_letters(rooms: &[u8]) -> Vec<u8> {
+    rooms.iter().copied().take_while(|&c| c != 0).collect()
+}
+
+impl Game {
+    /// What shopkeeper `shopkeeper` keeps track of.
+    /// C macro: mextra.h:ESHK()
+    pub fn shop_of(&self, shopkeeper: MonsterId) -> &ShopkeeperInfo {
+        self.monsters
+            .get(shopkeeper)
+            .extensions
+            .as_ref()
+            .and_then(|x| x.shopkeeper.as_ref())
+            .expect("a shopkeeper has its extension")
+    }
+
+    /// See [`Game::shop_of`].
+    pub fn shop_of_mut(&mut self, shopkeeper: MonsterId) -> &mut ShopkeeperInfo {
+        self.monsters
+            .get_mut(shopkeeper)
+            .extensions
+            .as_mut()
+            .and_then(|x| x.shopkeeper.as_mut())
+            .expect("a shopkeeper has its extension")
+    }
+
+    /// What kind of shop `shopkeeper` keeps, in words.
+    pub fn shop_kind_name(&self, shopkeeper: MonsterId) -> &'static str {
+        let kind = self.shop_of(shopkeeper).shop_type - RoomKind::Shop as i32;
+        SHTYPES[kind as usize].name
+    }
+
+    /// The room of the first shop at (`x`, `y`), its walls and door included,
+    /// or 0.
+    /// C: *in_rooms(x, y, SHOPBASE)
+    pub fn shop_room_at(&self, x: i16, y: i16) -> u8 {
+        self.level
+            .in_rooms(x, y, Some(RoomKind::Shop))
+            .first()
+            .copied()
+            .unwrap_or(0)
+    }
+
+    /// The room of the shop that (`x`, `y`) is inside of, or 0.
+    /// C: shk.c:inside_shop()
+    pub fn shop_room_inside(&self, x: i16, y: i16) -> u8 {
+        if self.inside_shop(x, y) {
+            self.level.cell(Coord { x, y }).map_or(0, |c| c.room_no)
+        } else {
+            0
+        }
+    }
+
+    /// The rooms of the shops the hero is in.
+    pub fn hero_shops(&self) -> Vec<u8> {
+        room_letters(&self.hero.shops)
+    }
+
+    /// Who keeps the shop in room `room`, wherever they are on the level. C
+    /// keeps a pointer to them in the room.
+    /// C: shk.c:set_residency()
+    pub fn shop_resident(&self, room: u8) -> Option<MonsterId> {
+        if room < ROOM_OFFSET {
+            return None;
+        }
+        self.monsters
+            .monster_chain(self.level.monsters)
+            .into_iter()
+            .find(|&id| {
+                let m = self.monsters.get(id);
+                m.is_shopkeeper && !m.is_dead() && {
+                    let shop = self.shop_of(id);
+                    shop.shop_room as u8 == room && shop.shop_level == self.hero.level
+                }
+            })
+    }
+
+    /// Like [`Game::shop_resident`], for dealing with them: if they are angry,
+    /// prices go up now.
+    /// C: shk.c:shop_keeper()
+    pub fn shopkeeper_of(&mut self, room: u8) -> Option<MonsterId> {
+        let shopkeeper = self.shop_resident(room)?;
+        if self.is_angry(shopkeeper) && !self.shop_of(shopkeeper).surcharge {
+            self.rile_shopkeeper(shopkeeper);
+        }
+        Some(shopkeeper)
+    }
+
+    /// The shopkeeper of the shop the hero is in, if they are in it too.
+    pub fn attending_shopkeeper(&mut self) -> Option<MonsterId> {
+        self.shopkeeper_of(self.hero.shops[0])
+            .filter(|&shopkeeper| self.in_his_shop(shopkeeper))
+    }
+
+    /// The level's shopkeepers, or those with a bill.
+    /// C: shk.c:next_shkp()
+    pub fn shopkeepers(&mut self, with_bill: bool) -> Vec<MonsterId> {
+        let found: Vec<MonsterId> = self
+            .monsters
+            .monster_chain(self.level.monsters)
+            .into_iter()
+            .filter(|&id| {
+                let m = self.monsters.get(id);
+                !m.is_dead() && m.is_shopkeeper && (!with_bill || self.shop_of(id).bill_count != 0)
+            })
+            .collect();
+        for &shopkeeper in &found {
+            if self.is_angry(shopkeeper) && !self.shop_of(shopkeeper).surcharge {
+                self.rile_shopkeeper(shopkeeper);
+            }
+        }
+        found
+    }
+
+    /// C macro: shk.c:ANGRY()
+    pub fn is_angry(&self, shopkeeper: MonsterId) -> bool {
+        !self.monsters.get(shopkeeper).peaceful
+    }
+
+    /// Whether the hero hears `shopkeeper` speak.
+    /// C macro: shk.c:muteshk()
+    pub fn hears_shopkeeper(&self, shopkeeper: MonsterId) -> bool {
+        !self.deaf() && !self.is_mute(shopkeeper)
+    }
+
+    /// C macro: shk.c:muteshk()
+    pub fn is_mute(&self, shopkeeper: MonsterId) -> bool {
+        self.monsters.get(shopkeeper).is_helpless()
+            || self.monster_type_of(shopkeeper).sound <= MS_ANIMAL
+    }
+
+    /// What shopkeeper `shopkeeper` is called.
+    /// C: shknam.c:shkname()
+    pub fn shopkeeper_name(&mut self, shopkeeper: MonsterId) -> String {
+        let mut name = self.shop_of(shopkeeper).name.clone();
+        if self.hallucination() && !self.program_state.gameover {
+            // C first asks for the monster's name, which is random.
+            self.random_monster_name();
+            let kinds = SHTYPES.iter().filter(|s| s.probability != 0).count() as i32;
+            let names = SHTYPES[self.rng.below(kinds) as usize].shopkeeper_names;
+            name = names[self.rng.below(names.len() as i32) as usize].to_owned();
+        }
+        // A first character that is no letter marks their gender and more.
+        if name.starts_with(|c: char| !c.is_ascii_alphabetic() && c != '@') {
+            name.remove(0);
+        }
+        name
+    }
+
+    /// C: shknam.c:Shknam()
+    pub fn shopkeeper_name_upper(&mut self, shopkeeper: MonsterId) -> String {
+        crate::object_names::upstart_string(self.shopkeeper_name(shopkeeper))
+    }
+
+    /// Whether `shopkeeper` is Izchak, of the Minetown lighting store.
+    /// C: shknam.c:is_izchak()
+    pub fn is_izchak(&self, shopkeeper: MonsterId, override_hallucination: bool) -> bool {
+        if self.hallucination() && !override_hallucination {
+            return false;
+        }
+        let m = self.monsters.get(shopkeeper);
+        m.is_shopkeeper
+            && self.level.in_town(Coord { x: m.x, y: m.y })
+            && self
+                .shop_of(shopkeeper)
+                .name
+                .trim_start_matches(|c: char| !c.is_ascii_alphabetic())
+                == "Izchak"
+    }
+
+    /// `monster`'s pronouns ("he", "his", "him"), which hallucination makes up.
+    /// C macro: hack.h:noit_mhe()
+    /// C macro: hack.h:noit_mhis()
+    /// C macro: hack.h:noit_mhim()
+    fn pronouns_of(&mut self, monster: MonsterId) -> [&'static str; 3] {
+        const GENDERS: [[&str; 3]; 4] = [
+            ["he", "his", "him"],
+            ["she", "her", "her"],
+            ["it", "its", "it"],
+            ["they", "their", "them"],
+        ];
+        if self.hallucination() {
+            return GENDERS[self.rng.below(4) as usize];
+        }
+        let t = self.monster_type_of(monster);
+        let gendered = t.humanoid() || t.generation_flags & G_UNIQ != 0 || t.type_is_proper_name();
+        GENDERS[if t.is_neuter() || !gendered {
+            2
+        } else {
+            usize::from(self.monsters.get(monster).female)
+        }]
+    }
+
+    /// C macro: hack.h:noit_mhe()
+    pub fn shopkeeper_he(&mut self, shopkeeper: MonsterId) -> &'static str {
+        self.pronouns_of(shopkeeper)[0]
+    }
+
+    /// C macro: hack.h:noit_mhis()
+    pub fn shopkeeper_his(&mut self, shopkeeper: MonsterId) -> &'static str {
+        self.pronouns_of(shopkeeper)[1]
+    }
+
+    /// C macro: hack.h:noit_mhim()
+    pub fn shopkeeper_him(&mut self, shopkeeper: MonsterId) -> &'static str {
+        self.pronouns_of(shopkeeper)[2]
+    }
+
+    /// Shopkeeper `shopkeeper` leaves this life: their shop closes.
+    /// C: shk.c:shkgone()
+    pub fn shopkeeper_gone(&mut self, shopkeeper: MonsterId) {
+        let shop = self.shop_of(shopkeeper);
+        if shop.shop_level != self.hero.level {
+            return;
+        }
+        let room = shop.shop_room as u8;
+        self.discard_damage_of(room);
+        if self.search_special(None).is_none() {
+            self.level.has_shop = false;
+        }
+        let bounds = *self
+            .level
+            .room_by_c_index(usize::from(room - ROOM_OFFSET))
+            .map(|r| (r.low_x, r.low_y, r.high_x, r.high_y))
+            .as_ref()
+            .expect("a shop has a room");
+        for x in bounds.0..=bounds.2 {
+            for y in bounds.1..=bounds.3 {
+                let pile = self.level.objects_at[crate::level::cell_index(x, y)];
+                for object in self.objects.next_here_chain(pile) {
+                    self.objects.get_mut(object).no_charge = false;
+                }
+            }
+        }
+        let shops = self.hero_shops();
+        if shops.contains(&room) {
+            self.settle_bill(Some(shopkeeper));
+            self.shop_of_mut(shopkeeper).bill_state = BillState::None;
+            let left: Vec<u8> = shops.into_iter().filter(|&c| c != room).collect();
+            self.hero.shops = Default::default();
+            self.hero.shops[..left.len()].copy_from_slice(&left);
+        }
+    }
+
+    /// `shopkeeper` is no longer angry. With `clear_surcharge`, prices go down
+    /// again.
+    /// C: shk.c:pacify_shk()
+    pub fn calm_shopkeeper(&mut self, shopkeeper: MonsterId, clear_surcharge: bool) {
+        self.monsters.get_mut(shopkeeper).peaceful = true;
+        let shop = self.shop_of_mut(shopkeeper);
+        if clear_surcharge && shop.surcharge {
+            shop.surcharge = false;
+            let count = shop.bill_count as usize;
+            for entry in &mut shop.bill[..count] {
+                // Undo a 33% increase.
+                entry.price -= (entry.price + 3) / 4;
+            }
+        }
+    }
+
+    /// `shopkeeper` is angry, and prices go up.
+    /// C: shk.c:rile_shk()
+    pub fn rile_shopkeeper(&mut self, shopkeeper: MonsterId) {
+        self.monsters.get_mut(shopkeeper).peaceful = false;
+        let shop = self.shop_of_mut(shopkeeper);
+        if !shop.surcharge {
+            shop.surcharge = true;
+            let count = shop.bill_count as usize;
+            for entry in &mut shop.bill[..count] {
+                entry.price += (entry.price + 2) / 3;
+            }
+        }
+    }
+
+    /// Wakes `shopkeeper` or lets them move again.
+    /// C: shk.c:rouse_shk()
+    pub fn rouse_shopkeeper(&mut self, shopkeeper: MonsterId, tell: bool) {
+        let m = self.monsters.get(shopkeeper);
+        if !m.is_helpless() {
+            return;
+        }
+        // Greed induced recovery...
+        let how = if m.sleeping {
+            "wakes up"
+        } else {
+            "can move again"
+        };
+        if tell && self.can_spot_monster(shopkeeper) {
+            let name = self.shopkeeper_name_upper(shopkeeper);
+            self.print_message(&format!("{name} {how}."));
+        }
+        let m = self.monsters.get_mut(shopkeeper);
+        m.sleeping = false;
+        m.frozen_timeout = 0;
+        m.can_move = true;
+    }
+
+    /// Takes `shopkeeper` back to their post, with any Kops gone if
+    /// `dismiss_kops`.
+    /// C: shk.c:home_shk()
+    pub fn send_shopkeeper_home(&mut self, shopkeeper: MonsterId, dismiss_kops: bool) {
+        let at = self.shop_of(shopkeeper).usual_position;
+        self.move_monster_near(shopkeeper, at.x, at.y, RLOC_NOMSG);
+        self.level.has_shop = true;
+        if dismiss_kops {
+            self.dismiss_kops(true);
+            self.pacify_guards();
+        }
+        self.after_shopkeeper_move(shopkeeper);
+    }
+
+    /// C: shk.c:angry_shk_exists()
+    fn angry_shopkeeper_exists(&mut self) -> bool {
+        self.shopkeepers(false)
+            .into_iter()
+            .any(|shopkeeper| self.is_angry(shopkeeper))
+    }
+
+    /// `shopkeeper` is satisfied: calm again and back in their shop.
+    /// C: shk.c:make_happy_shk()
+    pub fn pacify_shopkeeper(&mut self, shopkeeper: MonsterId, silent_kops: bool) {
+        let was_mad = self.is_angry(shopkeeper);
+        self.calm_shopkeeper(shopkeeper, false);
+        let shop = self.shop_of_mut(shopkeeper);
+        shop.following = false;
+        shop.robbed = 0;
+        let (home, door) = (shop.shop_level, shop.door);
+        if self.role.species != PM_ROGUE {
+            let kind = i32::from(self.hero.alignment.kind);
+            self.adjust_alignment(kind.signum());
+        }
+        if !self.in_his_shop(shopkeeper) {
+            let mut vanished = self.can_see_monster(shopkeeper);
+            let name = self.shopkeeper_name(shopkeeper);
+            if home == self.hero.level {
+                self.send_shopkeeper_home(shopkeeper, false);
+                // Didn't disappear if shopkeeper can still be seen.
+                if self.can_spot_monster(shopkeeper) {
+                    let who = self.shopkeeper_name_upper(shopkeeper);
+                    let his = self.shopkeeper_his(shopkeeper);
+                    self.print_message(&format!("{who} returns to {his} shop."));
+                    vanished = false;
+                }
+            } else {
+                if self.senses_monster(shopkeeper) {
+                    vanished = true;
+                }
+                // Arrive near shop's door; dismiss kops when that level is
+                // revisited.
+                self.shop_of_mut(shopkeeper).dismiss_kops = true;
+                self.monster_drop_special_objects(shopkeeper);
+                self.migrate_to_level_near(shopkeeper, home, door);
+            }
+            if vanished {
+                self.print_message(&format!("Satisfied, {name} suddenly disappears!"));
+            }
+        } else if was_mad {
+            let who = self.shopkeeper_name_upper(shopkeeper);
+            self.print_message(&format!("{who} calms down."));
+        }
+        // C: shk.c:make_happy_shoppers()
+        if !self.angry_shopkeeper_exists() {
+            self.dismiss_kops(silent_kops);
+            self.pacify_guards();
+        }
+    }
+
+    /// `shopkeeper` comes after the hero.
+    /// C: shk.c:hot_pursuit()
+    pub fn shopkeeper_pursues(&mut self, shopkeeper: MonsterId) {
+        if !self.monsters.get(shopkeeper).is_shopkeeper {
+            return;
+        }
+        self.rile_shopkeeper(shopkeeper);
+        let player = self.player_name.clone();
+        let shop = self.shop_of_mut(shopkeeper);
+        shop.customer = player;
+        shop.following = true;
+        // Shopkeeper networking: what is free stops being so.
+        let floor = self.level.floor_objects;
+        self.clear_no_charge(None, floor);
+        for pet in self.monsters.monster_chain(self.level.monsters) {
+            let m = self.monsters.get(pet);
+            if m.tameness != 0 && m.inventory.is_some() {
+                let head = m.inventory;
+                self.clear_no_charge(Some(shopkeeper), head);
+            }
+        }
+    }
+
+    /// `shopkeeper` is robbed of what the hero owes, and pursues them.
+    /// C: shk.c:make_angry_shk()
+    pub fn anger_shopkeeper(&mut self, shopkeeper: MonsterId) {
+        let shop = self.shop_of(shopkeeper);
+        if shop.bill_count != 0 || shop.debit != 0 || shop.loan != 0 || shop.credit != 0 {
+            let owed = self.bill_total(shopkeeper) + shop.debit + shop.loan - shop.credit;
+            let shop = self.shop_of_mut(shopkeeper);
+            shop.robbed = (shop.robbed + owed).max(0);
+            self.settle_bill(Some(shopkeeper));
+        }
+        let name = self.shopkeeper_name_upper(shopkeeper);
+        let how = if self.is_angry(shopkeeper) {
+            "is furious"
+        } else {
+            "gets angry"
+        };
+        self.print_message(&format!("{name} {how}!"));
+        self.shopkeeper_pursues(shopkeeper);
+    }
+
+    /// The Keystone Kops leave.
+    /// C: shk.c:kops_gone()
+    fn dismiss_kops(&mut self, silent: bool) {
+        let mut seen = 0;
+        for monster in self.monsters.monster_chain(self.level.monsters) {
+            if self.monsters.get(monster).is_dead() || self.monster_type_of(monster).symbol != S_KOP
+            {
+                continue;
+            }
+            if self.can_spot_monster(monster) {
+                seen += 1;
+            }
+            self.remove_monster(monster);
+        }
+        if seen != 0 && !silent {
+            let (s, es) = if seen == 1 { ("", "es") } else { ("s", "") };
+            self.print_message_the(&format!("Kop{s} (disappointed) vanish{es} into thin air."));
+        }
+    }
+
+    /// The Keystone Kops come for the hero, who robbed `shopkeeper`.
+    /// C: shk.c:call_kops()
+    pub fn call_kops(&mut self, shopkeeper: MonsterId, near_shop: bool) {
+        if !self.deaf() {
+            self.print_message("An alarm sounds!");
+        }
+        let no_kops = [
+            PM_KEYSTONE_KOP,
+            PM_KOP_SERGEANT,
+            PM_KOP_LIEUTENANT,
+            PM_KOP_KAPTAIN,
+        ]
+        .iter()
+        .all(|&kop| u16::from(self.monster_vitals[kop as usize].flags) & G_GONE != 0);
+        let deaf = self.deaf();
+        if !self.anger_guards(deaf) && no_kops {
+            if self.flags.verbose && !deaf {
+                self.print_message("But no one seems to respond to it.");
+            }
+            return;
+        }
+        if no_kops {
+            return;
+        }
+        let hero = self.hero.position;
+        if near_shop {
+            // Create swarm around you, if you merely "stepped out".
+            if self.flags.verbose {
+                self.print_message_the("Keystone Kops appear!");
+            }
+            self.make_kops(hero);
+            return;
+        }
+        if self.flags.verbose {
+            self.print_message_the("Keystone Kops are after you!");
+        }
+        // Create swarm near down staircase (hinders return to level).
+        if let Some(stairs) = self.choose_stairs(true) {
+            self.make_kops(stairs);
+        }
+        // Create swarm near shopkeeper (hinders return to shop).
+        let m = self.monsters.get(shopkeeper);
+        self.make_kops(Coord { x: m.x, y: m.y });
+    }
+
+    /// The place of the stairs or ladder forward, or with `!forward` back, or
+    /// else of any way off the level.
+    /// C: wizard.c:choose_stairs()
+    /// C: stairs.c:stairway_find_type_dir()
+    pub fn choose_stairs(&self, forward: bool) -> Option<Coord> {
+        let here = self.hero.level;
+        let up = if self.topology.builds_up(here) {
+            forward
+        } else {
+            !forward
+        };
+        let stairs = &self.level.stairs;
+        let find = |is_ladder: bool, up: bool| {
+            stairs
+                .iter()
+                .find(|s| s.is_ladder == is_ladder && s.up == up)
+        };
+        find(false, up)
+            .or_else(|| find(true, up))
+            // A branch staircase or ladder in any direction.
+            .or_else(|| {
+                stairs
+                    .iter()
+                    .find(|s| s.destination.dungeon != here.dungeon)
+            })
+            .or_else(|| find(false, !up))
+            .or_else(|| find(true, !up))
+            .map(|s| s.position)
+    }
+
+    /// C: shk.c:makekops()
+    fn make_kops(&mut self, near: Coord) {
+        const KOPS: [i16; 4] = [
+            PM_KEYSTONE_KOP,
+            PM_KOP_SERGEANT,
+            PM_KOP_LIEUTENANT,
+            PM_KOP_KAPTAIN,
+        ];
+        let base = self.topology.depth(self.hero.level).abs() + self.rng.roll(5);
+        let counts = [base, base / 3 + 1, base / 6, base / 9];
+        // C moves the place from Kop to Kop.
+        let mut at = near;
+        for (kop, count) in KOPS.into_iter().zip(counts) {
+            if count == 0 {
+                break;
+            }
+            if u16::from(self.monster_vitals[kop as usize].flags) & G_GONE != 0 {
+                continue;
+            }
+            for _ in 0..count {
+                if let Some(place) = self.nearby_position(at.x, at.y, kop) {
+                    at = place;
+                    self.make_monster(Some(kop), at.x, at.y, MM_NOMSG);
+                }
+            }
+        }
+    }
+
+    /// Shopkeeper `shopkeeper` moves.
+    /// C: shk.c:shk_move()
+    pub fn move_shopkeeper(&mut self, shopkeeper: MonsterId) -> SpecialMove {
+        let m = self.monsters.get(shopkeeper);
+        let (x, y) = (m.x, m.y);
+        if self.in_his_shop(shopkeeper) {
+            self.repair_shop(shopkeeper);
+        }
+        let hero = self.hero.position;
+        let hero_distance = self.distance_to_hero(x, y);
+        let in_reach =
+            self.monsters.get(shopkeeper).species != PM_GRID_BUG || x == hero.x || y == hero.y;
+        if hero_distance < 3 && in_reach {
+            if self.is_angry(shopkeeper) || (self.conflict() && !self.resists_conflict(shopkeeper))
+            {
+                if self.hero_displaced() {
+                    let name = self.shopkeeper_name(shopkeeper);
+                    self.your(&format!("displaced image doesn't fool {name}!"));
+                }
+                self.monster_attacks_hero(shopkeeper);
+                return SpecialMove::Stayed;
+            }
+            if self.shop_of(shopkeeper).following
+                && let Some(result) = self.shopkeeper_dunning(shopkeeper, hero_distance)
+            {
+                return result;
+            }
+        }
+        let shop = self.shop_of(shopkeeper);
+        let (following, door, robbed) = (shop.following, shop.door, shop.robbed);
+        let (bill_count, debit) = (shop.bill_count, shop.debit);
+        let mut goal = shop.usual_position;
+        let at_post = goal == Coord { x, y };
+        let mut approach = true;
+        let mut hero_on_door = false;
+        let mut avoid = false;
+        let hole_time = self.time_to_dig_hole();
+        if following || hole_time.is_some_and(|z| z >= 0 && z * z <= hero_distance) {
+            if hero_distance > 4 && following && bill_count == 0 {
+                return SpecialMove::Ordinary; // Leave it to m_move().
+            }
+            goal = hero;
+        } else if self.is_angry(shopkeeper) {
+            // Move towards the hero if they can be seen.
+            if self.monsters.get(shopkeeper).can_see && self.monster_can_see_hero(shopkeeper) {
+                goal = hero;
+            }
+        } else if !self.invisible() && self.hero.steed.is_none() {
+            hero_on_door = hero == door;
+            let bad_goods = hero_on_door && self.brings_digging_tool();
+            if hero_on_door {
+                if at_post && bad_goods {
+                    return SpecialMove::Stayed;
+                }
+                avoid = !bad_goods;
+            } else {
+                avoid = self.hero.shops[0] != 0 && self.distance_to_hero(goal.x, goal.y) > 8;
+            }
+            let near_post = crate::util::distance_squared(x, y, goal.x, goal.y) < 3;
+            if ((robbed == 0 && bill_count == 0 && debit == 0) || avoid) && near_post {
+                if !bad_goods && !crate::util::shares_line(x, y, hero.x, hero.y) {
+                    return SpecialMove::Stayed;
+                }
+                if at_post {
+                    approach = false;
+                    goal = Coord { x: 0, y: 0 };
+                }
+            }
+        }
+        let in_shop = self.in_his_shop(shopkeeper);
+        let result = self.move_special_monster(
+            shopkeeper,
+            in_shop,
+            approach,
+            hero_on_door,
+            avoid,
+            goal.x,
+            goal.y,
+        );
+        if result == SpecialMove::Moved {
+            self.after_shopkeeper_move(shopkeeper);
+        }
+        result
+    }
+
+    /// Whether the hero carries a digging tool, or could grab one fast.
+    /// C: shk.c:shk_move()
+    fn brings_digging_tool(&self) -> bool {
+        let hero = self.hero.position;
+        [PICK_AXE, DWARVISH_MATTOCK].into_iter().any(|tool| {
+            self.carrying(tool).is_some()
+                || (self.fast() && self.object_kind_at(tool, hero.x, hero.y))
+        })
+    }
+
+    /// `shopkeeper`, next to the hero they follow, reminds them to pay.
+    /// C: shk.c:shk_move()
+    fn shopkeeper_dunning(&mut self, shopkeeper: MonsterId, distance: i32) -> Option<SpecialMove> {
+        let player = self.player_name.clone();
+        let customer = self.shop_of(shopkeeper).customer.clone();
+        if customer != player {
+            if self.hears_shopkeeper(shopkeeper) {
+                let hello = self.hello(Some(shopkeeper));
+                self.verbalize(&format!(
+                    "{hello}, {player}!  I was looking for {customer}."
+                ));
+            }
+            self.shop_of_mut(shopkeeper).following = false;
+            return Some(SpecialMove::Stayed);
+        }
+        if self.moves > self.loop_state.dunning_time + 4 {
+            if self.hears_shopkeeper(shopkeeper) {
+                let hello = self.hello(Some(shopkeeper));
+                self.verbalize(&format!("{hello}, {player}!  Didn't you forget to pay?"));
+            } else {
+                let name = self.shopkeeper_name_upper(shopkeeper);
+                let his = self.shopkeeper_his(shopkeeper);
+                let hand = self.monster_body_part(shopkeeper, HAND);
+                self.print_message(&format!("{name} holds out {his} upturned {hand}."));
+            }
+            self.loop_state.dunning_time = self.moves;
+            if self.rng.below(9) == 0 {
+                let name = self.shopkeeper_name_upper(shopkeeper);
+                self.print_message(&format!("{name} doesn't like customers who don't pay."));
+                self.rile_shopkeeper(shopkeeper);
+            }
+        }
+        (distance < 2).then_some(SpecialMove::Stayed)
+    }
+
+    /// For shopkeeper `shopkeeper` who was away as the hero came in: they are
+    /// back now.
+    /// C: shk.c:after_shk_move()
+    pub fn after_shopkeeper_move(&mut self, shopkeeper: MonsterId) {
+        if self.shop_of(shopkeeper).bill_state == BillState::Away && self.in_his_shop(shopkeeper) {
+            // Reset bill_p, need to re-calc player's occupancy too.
+            self.shop_of_mut(shopkeeper).bill_state = BillState::Active;
+            // Only do so if game is still ongoing.
+            if !self.program_state.gameover {
+                self.check_special_room(false);
+            }
+        }
+    }
+
+    /// How long until the hero has dug a hole in a shop's floor, if they are
+    /// doing so.
+    /// C: dig.c:holetime()
+    fn time_to_dig_hole(&self) -> Option<i32> {
+        (self.is_digging() && self.hero.shops[0] != 0)
+            .then(|| (250 - self.action_context.digging.effort) / 20)
+    }
+
+    /// The shopkeeper notices that the hero digs in their floor, or falls
+    /// through it (`falls`).
+    /// C: shk.c:shopdig()
+    pub fn shopkeeper_sees_digging(&mut self, falls: bool) {
+        let Some(shopkeeper) = self.shopkeeper_of(self.hero.shops[0]) else {
+            return;
+        };
+        let like_thief = |g: &mut Game| {
+            if g.role.species == PM_KNIGHT {
+                g.you_feel("like a common thief.");
+                let kind = i32::from(g.hero.alignment.kind);
+                g.adjust_alignment(-kind.signum());
+            }
+        };
+        if !self.in_his_shop(shopkeeper) {
+            like_thief(self);
+            return;
+        }
+        let t = self.monster_type_of(shopkeeper);
+        let helpless = self.monsters.get(shopkeeper).is_helpless();
+        // 0: none, 1: animal, 2: speaks.
+        let language = if helpless || t.is_silent() {
+            0
+        } else if t.sound <= MS_ANIMAL {
+            1
+        } else if t.sound >= MS_HUMANOID {
+            2
+        } else {
+            0
+        };
+        if !falls {
+            if language == 2 && self.hears_shopkeeper(shopkeeper) {
+                let female = self.flags.female;
+                let line = if self.hero.trap_type == TT_PIT {
+                    let sir = if female { "madam" } else { "sir" };
+                    format!("Be careful, {sir}, or you might fall through the floor.")
+                } else {
+                    let sir = if female { "Madam" } else { "Sir" };
+                    format!("{sir}, do not damage the floor here!")
+                };
+                self.verbalize(&line);
+            }
+            like_thief(self);
+            return;
+        }
+        let m = self.monsters.get(shopkeeper);
+        let far = !self.is_within_hero_distance(m.x, m.y, 5);
+        let shop = self.shop_of(shopkeeper);
+        if far || helpless || (shop.bill_count == 0 && shop.debit == 0) {
+            return;
+        }
+        let grabs = if t.has_no_limbs() {
+            "knocks off"
+        } else {
+            "grabs"
+        };
+        if self.monster_distance_to_hero(shopkeeper) > 2 {
+            self.move_monster_next_to_with(shopkeeper, RLOC_MSG);
+            // For some reason the shopkeeper can't come next to you.
+            if self.monster_distance_to_hero(shopkeeper) > 2 {
+                if language == 2 {
+                    let name = self.shopkeeper_name_upper(shopkeeper);
+                    self.print_message(&format!("{name} curses you in anger and frustration!"));
+                } else if language == 1 {
+                    self.monster_growls(shopkeeper);
+                }
+                self.rile_shopkeeper(shopkeeper);
+                return;
+            }
+            let name = self.shopkeeper_name_upper(shopkeeper);
+            let leaps = crate::object_names::make_plural(t.locomotion("leap").as_bytes());
+            let leaps = String::from_utf8_lossy(&leaps).into_owned();
+            self.print_message(&format!("{name} {leaps}, and {grabs} your backpack!"));
+        } else {
+            let name = self.shopkeeper_name_upper(shopkeeper);
+            self.print_message(&format!("{name} {grabs} your backpack!"));
+        }
+        self.shopkeeper_takes_pack(shopkeeper);
+    }
+
+    /// C: shk.c:shopdig()
+    fn shopkeeper_takes_pack(&mut self, shopkeeper: MonsterId) {
+        for object in self.objects.object_chain(self.inventory) {
+            let o = self.objects.get(object);
+            let spare = W_SWAPWEP | W_QUIVER;
+            if o.worn_mask & !spare != 0
+                || (self.worn.swap_weapon == Some(object) && self.hero.two_weapon)
+                || (o.kind == LEASH && o.corpse_species != 0)
+                || self.loop_state.current_wand == Some(object)
+            {
+                continue;
+            }
+            self.set_not_worn(Some(object));
+            self.remove_from_inventory(object);
+            self.take_off_bill(object, shopkeeper);
+            self.add_to_monster_inventory(shopkeeper, object);
+        }
+    }
+
+    /// The hero leaves the shops `left`, or (empty) stands in the doorway.
+    /// C: shk.c:u_left_shop()
+    pub fn hero_left_shop(&mut self, left: &[u8], new_level: bool) {
+        let hero = self.hero.position;
+        let edge = |g: &Game, x: i16, y: i16| g.level.cell(Coord { x, y }).is_ok_and(|c| c.edge);
+        let (old_x, old_y) = (self.hero.previous_x, self.hero.previous_y);
+        let was_on_edge = edge(self, old_x, old_y);
+        if left.is_empty() && (!edge(self, hero.x, hero.y) || was_on_edge) {
+            return;
+        }
+        let room = left.first().copied().unwrap_or(self.hero.previous_shops[0]);
+        let Some(shopkeeper) = self.shopkeeper_of(room) else {
+            return;
+        };
+        if !self.in_his_shop(shopkeeper) {
+            return; // Shopkeeper has moved to another room.
+        }
+        let shop = self.shop_of(shopkeeper);
+        if shop.bill_count == 0 && shop.debit == 0 {
+            return; // The hero has paid.
+        }
+        let not_upset = !shop.surcharge;
+        if left.is_empty() && !self.is_mute(shopkeeper) {
+            // Player just stepped onto shop-boundary (known from above logic).
+            // Try to intimidate them into paying their bill.
+            let player = self.player_name.clone();
+            if self.hears_shopkeeper(shopkeeper) {
+                self.verbalize(&if not_upset {
+                    format!("{player}!  Please pay before leaving.")
+                } else {
+                    format!("{player}!  Don't you leave without paying!")
+                });
+            } else {
+                let name = self.shopkeeper_name_upper(shopkeeper);
+                let (how, end) = if not_upset {
+                    ("points out", ".")
+                } else {
+                    ("makes it clear", "!")
+                };
+                self.print_message(&format!(
+                    "{name} {how} that you need to pay before leaving{end}"
+                ));
+            }
+            return;
+        }
+        if self.rob_shop(shopkeeper) {
+            self.call_kops(shopkeeper, !new_level && was_on_edge);
+        }
+    }
+
+    /// The hero takes things at (`x`, `y`) from afar.
+    /// C: shk.c:remote_burglary()
+    pub fn remote_burglary(&mut self, x: i16, y: i16) {
+        let Some(shopkeeper) = self.shopkeeper_of(self.shop_room_at(x, y)) else {
+            return;
+        };
+        if !self.in_his_shop(shopkeeper) {
+            return;
+        }
+        let shop = self.shop_of(shopkeeper);
+        if shop.bill_count == 0 && shop.debit == 0 {
+            return;
+        }
+        if self.rob_shop(shopkeeper) {
+            self.call_kops(shopkeeper, false);
+        }
+    }
+
+    /// The hero gets away with what they owe `shopkeeper`, unless their credit
+    /// covers it: whether it was theft.
+    /// C: shk.c:rob_shop()
+    fn rob_shop(&mut self, shopkeeper: MonsterId) -> bool {
+        self.rouse_shopkeeper(shopkeeper, true);
+        let mut total = self.bill_total(shopkeeper) + self.shop_of(shopkeeper).debit;
+        let credit = self.shop_of(shopkeeper).credit;
+        if credit >= total {
+            let zorkmids = self.currency(credit);
+            self.your(&format!(
+                "credit of {credit} {zorkmids} is used to cover your shopping bill."
+            ));
+            total = 0;
+        } else {
+            self.you("escaped the shop without paying!");
+            total -= credit;
+        }
+        self.settle_bill(Some(shopkeeper));
+        if total == 0 {
+            return false;
+        }
+        self.shop_of_mut(shopkeeper).robbed += total;
+        let zorkmids = self.currency(total);
+        self.you(&format!("stole {total} {zorkmids} worth of merchandise."));
+        if self.role.species != PM_ROGUE {
+            // Stealing is in character for Rogue.
+            let kind = i32::from(self.hero.alignment.kind);
+            self.adjust_alignment(-kind.signum());
+        }
+        self.shopkeeper_pursues(shopkeeper);
+        true
+    }
+
+    /// Says that shop `room` is empty.
+    /// C: shk.c:deserted_shop()
+    fn report_deserted_shop(&mut self, room: u8) {
+        let bounds = self
+            .level
+            .room_by_c_index(usize::from(room - ROOM_OFFSET))
+            .map(|r| (r.low_x, r.low_y, r.high_x, r.high_y))
+            .expect("a shop has a room");
+        let (mut seen, mut present) = (0, 0);
+        for x in bounds.0..=bounds.2 {
+            for y in bounds.1..=bounds.3 {
+                if self.hero_at(x, y) {
+                    continue;
+                }
+                let Some(monster) = self.monster_at_position(x, y) else {
+                    continue;
+                };
+                present += 1;
+                let kind = self.monsters.get(monster).appearance_kind();
+                let plain = matches!(
+                    kind,
+                    crate::monster_creation::APPEARANCE_NOTHING
+                        | crate::monster_creation::APPEARANCE_MONSTER
+                );
+                if self.senses_monster(monster) || (plain && self.can_see_monster(monster)) {
+                    seen += 1;
+                }
+            }
+        }
+        if self.blind() && !(self.blind_telepathy() || self.has_property(DETECT_MONSTERS)) {
+            present += 1; // Force feedback to be less specific.
+        }
+        let seems = if seen < present { "seems to be" } else { "is" };
+        let how = if present == 0 { "deserted" } else { "untended" };
+        self.print_message(&format!("This shop {seems} {how}."));
+    }
+
+    /// The hero enters a shop.
+    /// C: shk.c:u_entered_shop()
+    pub fn hero_entered_shop(&mut self) {
+        let room = self.hero.entered_shops[0];
+        if room == 0 {
+            return;
+        }
+        let known_empty = room_letters(&self.loop_state.empty_shops).contains(&room);
+        let nobody = |g: &mut Game| {
+            g.loop_state.empty_shops = g.hero.shops;
+            g.hero.shops[0] = 0;
+        };
+        let Some(shopkeeper) = self.shopkeeper_of(room) else {
+            // Upstream bug UB-024 (docs/upstream-bugs.md): bug-compatible
+            // with C, which compares the pointers in_rooms() returns into
+            // its static buffer, so only the number of shops counts.
+            let shops = |g: &Game, x, y| g.level.in_rooms(x, y, Some(RoomKind::Shop)).len();
+            let hero = self.hero.position;
+            if !known_empty
+                && shops(self, hero.x, hero.y)
+                    != shops(self, self.hero.previous_x, self.hero.previous_y)
+            {
+                self.report_deserted_shop(room);
+            }
+            return nobody(self);
+        };
+        if !self.in_his_shop(shopkeeper) {
+            // Dismiss the shopkeeper's bill.
+            self.shop_of_mut(shopkeeper).bill_state = BillState::Away;
+            if !known_empty {
+                self.report_deserted_shop(room);
+            }
+            return nobody(self);
+        }
+        const ACH_SHOP: i8 = 17;
+        self.record_achievement(ACH_SHOP);
+        let player = self.player_name.clone();
+        let shop = self.shop_of_mut(shopkeeper);
+        shop.bill_state = BillState::Active;
+        if (shop.visit_count == 0 || !shop.customer.is_empty())
+            && !shop.customer.eq_ignore_ascii_case(&player)
+        {
+            // You seem to be new here.
+            shop.visit_count = 0;
+            shop.following = false;
+            shop.customer = player;
+            self.calm_shopkeeper(shopkeeper, true);
+        }
+        if self.is_mute(shopkeeper) || self.shop_of(shopkeeper).following {
+            return; // No dialog.
+        }
+        if self.invisible() {
+            let name = self.shopkeeper_name_upper(shopkeeper);
+            self.print_message(&format!("{name} senses your presence."));
+            if self.hears_shopkeeper(shopkeeper) {
+                self.verbalize("Invisible customers are not welcome!");
+            } else {
+                let name = self.shopkeeper_name_upper(shopkeeper);
+                let he = self.shopkeeper_he(shopkeeper);
+                self.print_message(&format!(
+                    "{name} stands firm as if {he} knows you are there."
+                ));
+            }
+            return;
+        }
+        self.shopkeeper_greets(shopkeeper, room);
+        // Can't do anything about blocking if teleported in.
+        let hero = self.hero.position;
+        if self.inside_shop(hero.x, hero.y) {
+            return;
+        }
+        if self.shopkeeper_objects_to_tools(shopkeeper) {
+            self.monster_acts(shopkeeper);
+        }
+    }
+
+    /// C: shk.c:u_entered_shop()
+    fn shopkeeper_greets(&mut self, shopkeeper: MonsterId, room: u8) {
+        let kind = self
+            .level
+            .room_by_c_index(usize::from(room - ROOM_OFFSET))
+            .expect("a shop has a room")
+            .kind;
+        let kind = SHTYPES[kind as usize - RoomKind::Shop as usize].name;
+        let player = self.player_name.clone();
+        let hears = self.hears_shopkeeper(shopkeeper);
+        let shop = self.shop_of(shopkeeper);
+        let (surcharge, robbed) = (shop.surcharge, shop.robbed);
+        if self.is_angry(shopkeeper) {
+            if hears {
+                let whose = possessive(&self.shopkeeper_name(shopkeeper));
+                self.verbalize(&format!(
+                    "So, {player}, you dare return to {whose} {kind}?!"
+                ));
+            } else {
+                // The arguments draw in an order that is the C compiler's
+                // (UB-022): bug-compatible per lane.
+                let (name, mood, his) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+                    let his = self.shopkeeper_his(shopkeeper);
+                    let mood = self.rng.below(3);
+                    (self.shopkeeper_name_upper(shopkeeper), mood, his)
+                } else {
+                    let name = self.shopkeeper_name_upper(shopkeeper);
+                    let mood = self.rng.below(3);
+                    (name, mood, self.shopkeeper_his(shopkeeper))
+                };
+                let mood = ANGRY_TEXTS[mood as usize];
+                self.print_message(&format!(
+                    "{name} seems {mood} over your return to {his} {kind}!"
+                ));
+            }
+        } else if surcharge {
+            if hears {
+                let eye = self.monster_body_part(shopkeeper, EYE);
+                self.verbalize(&format!("Back again, {player}?  I've got my {eye} on you."));
+            } else {
+                let whose = possessive(&self.shopkeeper_name(shopkeeper));
+                self.print_message_the(&format!("atmosphere at {whose} {kind} seems unwelcoming."));
+            }
+        } else if robbed != 0 {
+            let name = self.shopkeeper_name_upper(shopkeeper);
+            if !self.deaf() {
+                self.print_message(&format!("{name} mutters imprecations against shoplifters."));
+            } else {
+                let his = self.shopkeeper_his(shopkeeper);
+                self.print_message(&format!("{name} is combing through {his} inventory list."));
+            }
+        } else {
+            let shop = self.shop_of_mut(shopkeeper);
+            let again = if shop.visit_count != 0 { " again" } else { "" };
+            shop.visit_count += 1;
+            let whose = possessive(&self.shopkeeper_name(shopkeeper));
+            if hears {
+                let hello = self.hello(Some(shopkeeper));
+                self.verbalize(&format!(
+                    "{hello}, {player}!  Welcome{again} to {whose} {kind}!"
+                ));
+            } else {
+                self.you(&format!("enter {whose} {kind}{again}!"));
+            }
+        }
+    }
+
+    /// `shopkeeper` does not want the hero in their shop with a digging tool
+    /// or a steed: whether they should block the way.
+    /// C: shk.c:u_entered_shop()
+    fn shopkeeper_objects_to_tools(&mut self, shopkeeper: MonsterId) -> bool {
+        let count = |g: &Game, kind: i16| {
+            g.objects
+                .object_chain(g.inventory)
+                .into_iter()
+                .filter(|&o| g.objects.get(o).kind == kind)
+                .count()
+        };
+        let (picks, mattocks) = (count(self, PICK_AXE), count(self, DWARVISH_MATTOCK));
+        if picks == 0 && mattocks == 0 {
+            assert!(self.hero.steed.is_none(), "riding into shops is Phase 9.4");
+            let hero = self.hero.position;
+            return self.fast()
+                && (self.object_kind_at(PICK_AXE, hero.x, hero.y)
+                    || self.object_kind_at(DWARVISH_MATTOCK, hero.x, hero.y));
+        }
+        let (tool, count) = if picks != 0 && mattocks != 0 {
+            ("digging tool", 2)
+        } else if picks != 0 {
+            ("pick-axe", picks)
+        } else {
+            // The shopkeeper calls it by its right name.
+            if !self.blind() {
+                self.make_known(DWARVISH_MATTOCK);
+            }
+            ("mattock", mattocks)
+        };
+        let s = if count == 1 { "" } else { "s" };
+        let not_upset = !self.shop_of(shopkeeper).surcharge;
+        if self.hears_shopkeeper(shopkeeper) {
+            self.verbalize(&if not_upset {
+                format!("Will you please leave your {tool}{s} outside?")
+            } else {
+                format!("Leave the {tool}{s} outside.")
+            });
+        } else {
+            let name = self.shopkeeper_name_upper(shopkeeper);
+            let how = if not_upset { "is hesitant" } else { "refuses" };
+            self.print_message(&format!("{name} {how} to let you in with your {tool}{s}."));
+        }
+        true
+    }
+
+    /// The shopkeeper notices that the hero has picked up digging tool
+    /// `object`.
+    /// C: shk.c:pick_pick()
+    pub fn shopkeeper_sees_pick(&mut self, object: ObjectId) {
+        if self.objects.get(object).unpaid || !self.is_pick(object) {
+            return;
+        }
+        let Some(shopkeeper) = self.attending_shopkeeper() else {
+            return;
+        };
+        // If you bring a sack of N picks into a shop to sell, don't repeat
+        // this N times when they're taken out.
+        if self.moves != self.loop_state.pick_notice_time {
+            if self.hears_shopkeeper(shopkeeper) {
+                let cad = self.shopkeeper_insult();
+                self.verbalize(&format!(
+                    "You sneaky {cad}!  Get out of here with that pick!"
+                ));
+            } else {
+                let name = self.shopkeeper_name_upper(shopkeeper);
+                let how = if self.monster_type_of(shopkeeper).has_eyes() {
+                    "glares at"
+                } else {
+                    "is dismayed because of"
+                };
+                self.print_message(&format!("{name} {how} your pick!"));
+            }
+        }
+        self.loop_state.pick_notice_time = self.moves;
+    }
+
+    /// What a shopkeeper calls a misbehaving hero.
+    /// C: shk.c:cad()
+    pub fn shopkeeper_insult(&self) -> &'static str {
+        if self.creature_type(Creature::Hero).is_demon() {
+            return "fiend";
+        }
+        match self.hero_form_gender() {
+            0 => "cad",
+            1 => "minx",
+            _ => "beast",
+        }
+    }
+
+    /// Whether the shopkeeper blocks the way out of the shop through the door
+    /// at (`x`, `y`).
+    /// C: shk.c:block_door()
+    pub fn shopkeeper_blocks_door(&mut self, x: i16, y: i16) -> bool {
+        let room = self.shop_room_at(x, y);
+        if room == 0 || self.terrain_at(x, y) != Terrain::Door || room != self.hero.shops[0] {
+            return false;
+        }
+        let Some(shopkeeper) = self.shopkeeper_of(room) else {
+            return false;
+        };
+        let m = self.monsters.get(shopkeeper);
+        let shop = self.shop_of(shopkeeper);
+        if !self.in_his_shop(shopkeeper)
+            || (Coord { x: m.x, y: m.y }) != shop.usual_position
+            // Actually, the shopkeeper should be made to block _any_ door,
+            // including a door the player digs, if they're within a 'jumping'
+            // distance.
+            || shop.door != (Coord { x, y })
+            || m.is_helpless()
+            || (shop.debit == 0 && shop.bill_count == 0 && shop.robbed == 0)
+        {
+            return false;
+        }
+        self.report_shopkeeper_blocks(shopkeeper);
+        true
+    }
+
+    /// Whether the shopkeeper blocks the way into the shop, to (`x`, `y`), of
+    /// a hero in its broken door.
+    /// C: shk.c:block_entry()
+    pub fn shopkeeper_blocks_entry(&mut self, x: i16, y: i16) -> bool {
+        let hero = self.hero.position;
+        let room = self.shop_room_at(x, y);
+        if room == 0 {
+            return false;
+        }
+        let Some(shopkeeper) = self.shopkeeper_of(room) else {
+            return false;
+        };
+        let shop = self.shop_of(shopkeeper);
+        let post = shop.usual_position;
+        if !self.in_his_shop(shopkeeper) || shop.door != hero {
+            return false;
+        }
+        let m = self.monsters.get(shopkeeper);
+        if (Coord { x: m.x, y: m.y }) != post
+            || m.is_helpless()
+            || !(x == post.x - 1 || x == post.x + 1 || y == post.y - 1 || y == post.y + 1)
+            || !(self.invisible()
+                || self.carrying(PICK_AXE).is_some()
+                || self.carrying(DWARVISH_MATTOCK).is_some()
+                || self.hero.steed.is_some())
+        {
+            return false;
+        }
+        self.report_shopkeeper_blocks(shopkeeper);
+        true
+    }
+
+    fn report_shopkeeper_blocks(&mut self, shopkeeper: MonsterId) {
+        let name = self.shopkeeper_name_upper(shopkeeper);
+        let senses = if self.invisible() {
+            " senses your motion and"
+        } else {
+            ""
+        };
+        self.print_message(&format!("{name}{senses} blocks your way!"));
+    }
+
+    /// Whether `shopkeeper` is in no state to repair their shop.
+    /// C: shk.c:shk_impaired()
+    fn shopkeeper_is_impaired(&self, shopkeeper: MonsterId) -> bool {
+        !self.in_his_shop(shopkeeper)
+            || self.monsters.get(shopkeeper).is_helpless()
+            || self.shop_of(shopkeeper).following
+    }
+
+    /// Whether `shopkeeper` can repair `damage` now.
+    /// C: shk.c:repairable_damage()
+    fn can_repair(&self, damage: &Damage, shopkeeper: MonsterId) -> bool {
+        let Coord { x, y } = damage.place;
+        if self.shopkeeper_is_impaired(shopkeeper) || self.moves - damage.when < REPAIR_DELAY {
+            return false;
+        }
+        let monster = self.monster_at_position(x, y);
+        let here = self.hero_at(x, y);
+        if damage.terrain < Terrain::Room as i8 {
+            // The spot mustn't be occupied.
+            let m = self.monsters.get(shopkeeper);
+            if (here && !self.has_property(PASSES_WALLS))
+                || (m.x, m.y) == (x, y)
+                || monster.is_some_and(|m| !self.monster_type_of(m).passes_walls())
+            {
+                return false;
+            }
+        }
+        if self.t_at(damage.place).is_some()
+            && (here || monster.is_some_and(|m| self.monsters.get(m).trapped))
+        {
+            return false;
+        }
+        let room = self.shop_of(shopkeeper).shop_room as u8;
+        self.level
+            .in_rooms(x, y, Some(RoomKind::Shop))
+            .contains(&room)
+    }
+
+    /// Damage in shop `room` won't be repaired.
+    /// C: shk.c:discard_damage_owned_by()
+    fn discard_damage_of(&mut self, room: u8) {
+        let mut damage = std::mem::take(&mut self.level.damage);
+        damage.retain(|d| {
+            !self
+                .level
+                .in_rooms(d.place.x, d.place.y, Some(RoomKind::Shop))
+                .contains(&room)
+        });
+        self.level.damage = damage;
+    }
+
+    /// Shopkeeper `shopkeeper` repairs some damage to their shop.
+    /// C: shk.c:shk_fixes_damage()
+    /// C: shk.c:find_damage()
+    fn repair_shop(&mut self, shopkeeper: MonsterId) {
+        const BOLT_LIMIT: i32 = 8;
+        let Some(index) = self
+            .level
+            .damage
+            .iter()
+            .position(|d| self.can_repair(d, shopkeeper))
+        else {
+            return;
+        };
+        let near = self.monster_distance_to_hero(shopkeeper) <= (BOLT_LIMIT / 2).pow(2);
+        if self.can_see_monster(shopkeeper) {
+            let name = self.shopkeeper_name_upper(shopkeeper);
+            let what = if near { "an incantation" } else { "something" };
+            self.print_message(&format!("{name} whispers {what}."));
+        } else if !self.deaf() && near {
+            self.you_hear("someone muttering an incantation.");
+        }
+        let damage = self.level.damage[index];
+        self.repair_damage(shopkeeper, &damage, false);
+        self.level.damage.retain(|d| d.place != damage.place);
+    }
+
+    /// What the shops on a level the hero returns to have repaired meanwhile.
+    /// C: shk.c:fix_shop_damage()
+    pub fn catch_up_shop_repairs(&mut self) {
+        if self.level.damage.is_empty() {
+            return;
+        }
+        for shopkeeper in self.shopkeepers(false) {
+            if self.shopkeeper_is_impaired(shopkeeper) {
+                continue;
+            }
+            for damage in self.level.damage.clone() {
+                if self.repair_damage(shopkeeper, &damage, true) {
+                    self.level.damage.retain(|d| d.place != damage.place);
+                }
+            }
+        }
+    }
+
+    /// `shopkeeper` repairs `damage`, while the hero was away if `catch_up`:
+    /// whether they did.
+    /// C: shk.c:repair_damage()
+    fn repair_damage(&mut self, shopkeeper: MonsterId, damage: &Damage, catch_up: bool) -> bool {
+        if !self.can_repair(damage, shopkeeper) {
+            return false;
+        }
+        let Coord { x, y } = damage.place;
+        let sees = self.vision.can_see_location(x, y);
+        if let Some(trap) = self.t_at(damage.place) {
+            self.shopkeeper_removes_trap(shopkeeper, trap, catch_up);
+            if sees {
+                self.update_location(x, y);
+            }
+        }
+        let cell = *self.level.cell(damage.place).expect("on the map");
+        let was_door = damage.terrain == Terrain::Door as i8;
+        let is_wall = (Terrain::Stone as i8 + 1..=Terrain::DrawbridgeWall as i8)
+            .contains(&damage.terrain)
+            && damage.terrain != Terrain::Tree as i8;
+        if damage.terrain >= Terrain::Room as i8
+            || (damage.terrain == cell.terrain as i8 && (!was_door || cell.door_flags > D_BROKEN))
+        {
+            // No terrain fix necessary (trap removal or manually repaired).
+            return true;
+        }
+        // Door or wall repair; trap, if any, is now gone; restore original
+        // terrain type and move any items away.
+        let cell = self.level.cell_mut(damage.place).expect("on the map");
+        cell.terrain = Terrain::from_c(damage.terrain as u8).expect("terrain a shop had");
+        cell.door_flags = if was_door { D_CLOSED } else { damage.flags };
+        let updated = self.clear_litter(shopkeeper, x, y);
+        self.delete_engraving_at(x, y); // In case trap wasn't present.
+        if sees {
+            self.update_location(x, y);
+        }
+        self.block_point(x, y);
+        if catch_up {
+            return true; // Repair occurred while off level so no messages.
+        }
+        if sees {
+            if is_wall {
+                // Player sees actual repair process, so KNOWS it's a wall.
+                self.level
+                    .set_seen_angles(damage.place, crate::vision::SVALL);
+                self.print_message("Suddenly, a section of the wall closes up!");
+            } else if was_door {
+                self.print_message("Suddenly, the shop door reappears!");
+            }
+            self.update_location(x, y);
+        } else if is_wall {
+            let hero = self.hero.position;
+            if self.shop_room_inside(hero.x, hero.y) == self.shop_of(shopkeeper).shop_room as u8 {
+                self.you_feel("more claustrophobic than before.");
+            } else if !self.deaf() && self.rng.below(10) == 0 {
+                self.message_no_repeat("The dungeon acoustics noticeably change.");
+            }
+        }
+        for (x, y) in updated {
+            self.update_location(x, y);
+        }
+        true
+    }
+
+    /// C: shk.c:repair_damage()
+    fn shopkeeper_removes_trap(&mut self, shopkeeper: MonsterId, trap: usize, catch_up: bool) {
+        let t = &self.level.traps[trap];
+        let (kind, at, seen) = (i32::from(t.kind), t.position, t.seen);
+        let sees = !catch_up && seen && self.vision.can_see_location(at.x, at.y);
+        let vanishes = |g: &mut Game, how: &str| {
+            let name = g.trap_name(kind as u8, true);
+            g.print_message(&format!("The {name} {how}."));
+        };
+        match kind {
+            LANDMINE | BEAR_TRAP => {
+                let item = if kind == LANDMINE {
+                    LAND_MINE
+                } else {
+                    BEARTRAP
+                };
+                let item = self.make_object(item, true, false);
+                self.objects.get_mut(item).quantity = 1;
+                let weight = self.weight(item) as u32;
+                self.objects.get_mut(item).weight = weight;
+                if !catch_up {
+                    let m = self.monsters.get(shopkeeper);
+                    let near = crate::util::distance_squared(at.x, at.y, m.x, m.y) <= 2;
+                    if self.can_see_monster(shopkeeper) && near {
+                        let name = self.shopkeeper_name_upper(shopkeeper);
+                        let what = self.a_simple_object_name(item);
+                        self.print_message(&format!("{name} untraps {what}."));
+                    } else if sees {
+                        vanishes(self, "vanishes");
+                    }
+                }
+                self.monster_pick_up(shopkeeper, item);
+            }
+            HOLE | PIT | SPIKED_PIT if sees => vanishes(self, "is filled in"),
+            _ if sees => vanishes(self, "vanishes"),
+            _ => {}
+        }
+        self.delete_trap(trap);
+        self.delete_engraving_at(at.x, at.y);
+    }
+
+    /// Moves what lies at (`x`, `y`), where a wall or door is put back, into
+    /// `shopkeeper`'s shop; the places to redraw.
+    /// C: shk.c:litter_getpos()
+    /// C: shk.c:litter_scatter()
+    /// C: shk.c:litter_newsyms()
+    fn clear_litter(&mut self, shopkeeper: MonsterId, x: i16, y: i16) -> Vec<(i16, i16)> {
+        let room = self.shop_of(shopkeeper).shop_room as u8;
+        let pile = |g: &Game| g.level.objects_at[crate::level::cell_index(x, y)];
+        if pile(self).is_none() || self.terrain_at(x, y).is_room() {
+            return Vec::new();
+        }
+        // Places around, whether they are open, and in the shop.
+        let spots: Vec<(i16, i16, bool, bool)> = (0..9)
+            .map(|i| {
+                let (near_x, near_y) = (x + i % 3 - 1, y + i / 3 - 1);
+                let open = i != 4
+                    && crate::teleport::is_on_map(near_x, near_y)
+                    && self.terrain_at(near_x, near_y) >= Terrain::Pool;
+                let inside = open && self.shop_room_inside(near_x, near_y) == room;
+                (near_x, near_y, open, inside)
+            })
+            .collect();
+        if !spots.iter().any(|s| s.3) {
+            return Vec::new();
+        }
+        assert!(self.worn.ball.is_none(), "the ball and chain are Phase 9.2");
+        let mut updated = Vec::new();
+        while let Some(object) = pile(self) {
+            let kind = self.objects.get(object).kind;
+            if kind == BOULDER || kind == ROCK {
+                self.extract_object(object);
+                self.delete_object(object, None);
+                continue;
+            }
+            let mut tries = 10;
+            let mut i = self.rng.below(9) as usize;
+            loop {
+                i = (i + 1) % 9;
+                tries -= 1;
+                if tries == 0 || spots[i].3 {
+                    break;
+                }
+            }
+            let (to_x, to_y) = if spots[i].2 {
+                (spots[i].0, spots[i].1)
+            } else {
+                // We know shopkeeper's position is accessible.
+                let m = self.monsters.get(shopkeeper);
+                (m.x, m.y)
+            };
+            if self.objects.get(object).unpaid && self.is_costly_spot(to_x, to_y) {
+                let owner = if self.bill_index(object, shopkeeper).is_some() {
+                    Some(shopkeeper)
+                } else {
+                    self.owner_of(object, to_x, to_y)
+                        .filter(|&owner| self.bill_index(object, owner).is_some())
+                };
+                if let Some(owner) = owner {
+                    self.take_off_bill(object, owner);
+                }
+            }
+            if self.objects.get(object).no_charge
+                && !self.is_costly_spot(to_x, to_y)
+                && !self.is_costly_adjacent(shopkeeper, to_x, to_y)
+            {
+                self.objects.get_mut(object).no_charge = false;
+            }
+            self.remove_object(object);
+            self.place_object(object, to_x, to_y);
+            if !updated.contains(&(spots[i].0, spots[i].1)) {
+                updated.push((spots[i].0, spots[i].1));
+            }
+        }
+        updated.sort_by_key(|&(px, py)| (py - y, px - x));
+        updated
+    }
+
+    /// `shopkeeper` is angry about damage ("break", ...) at (`x`, `y`).
+    /// C: shk.c:getcad()
+    fn shopkeeper_scolds(
+        &mut self,
+        shopkeeper: MonsterId,
+        damage: &str,
+        at: Coord,
+        in_shop: bool,
+        pursues: bool,
+    ) {
+        let what = if matches!(damage, "dig into" | "damage") {
+            "shop"
+        } else {
+            "door"
+        };
+        if self.is_mute(shopkeeper) {
+            if self.monster_type_of(shopkeeper).sound <= MS_ANIMAL
+                && !self.monsters.get(shopkeeper).is_helpless()
+            {
+                self.pet_yelps(shopkeeper);
+            }
+        } else {
+            let known = pursues || in_shop || self.is_within_hero_distance(at.x, at.y, 1);
+            if self.deaf() {
+                // See UB-022 for the order of the draws.
+                let (name, mood, his) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+                    let his = self.shopkeeper_his(shopkeeper);
+                    let mood = self.rng.below(3);
+                    (self.shopkeeper_name_upper(shopkeeper), mood, his)
+                } else {
+                    let name = self.shopkeeper_name_upper(shopkeeper);
+                    let mood = self.rng.below(3);
+                    (name, mood, self.shopkeeper_his(shopkeeper))
+                };
+                let mood = ANGRY_TEXTS[mood as usize];
+                let who = if known { "you" } else { "someone" };
+                self.print_message(&format!(
+                    "{name} is {mood} that {who} decided to {damage} {his} {what}!"
+                ));
+            } else if known {
+                self.verbalize(&format!("How dare you {damage} my {what}?"));
+            } else {
+                let name = self.shopkeeper_name_upper(shopkeeper);
+                self.print_message(&format!("{name} shouts:"));
+                self.verbalize(&format!("Who dared {damage} my {what}?"));
+            }
+        }
+        self.shopkeeper_pursues(shopkeeper);
+    }
+
+    /// A shopkeeper wants to be paid for what the hero did to their shop this
+    /// turn, told by `how` ("break", "dig into"...).
+    /// C: shk.c:pay_for_damage()
+    pub fn pay_for_damage(&mut self, how: &str, cannot_mollify: bool) {
+        let in_shop = self.hero.shops[0] != 0;
+        let mut found: Option<(MonsterId, Coord)> = None;
+        let mut cost = 0;
+        let mut nearest_keeper = (crate::level::ROWNO.pow(2) + crate::level::COLNO.pow(2)) as i32;
+        let mut nearest_damage = nearest_keeper;
+        let mut picks = 0;
+        for damage in self.level.damage.clone() {
+            if damage.when != self.moves || damage.cost == 0 {
+                continue;
+            }
+            cost += damage.cost;
+            let Coord { x, y } = damage.place;
+            for room in self.level.in_rooms(x, y, Some(RoomKind::Shop)) {
+                let Some(shopkeeper) = self.shopkeeper_of(room) else {
+                    continue;
+                };
+                if let Some((chosen, place)) = &mut found
+                    && *chosen == shopkeeper
+                {
+                    let distance = self.distance_to_hero(x, y);
+                    if distance < nearest_damage {
+                        nearest_damage = distance;
+                        *place = damage.place;
+                    }
+                    continue;
+                }
+                if !self.in_his_shop(shopkeeper) {
+                    continue;
+                }
+                let distance = self.monster_distance_to_hero(shopkeeper);
+                if distance > nearest_keeper {
+                    continue;
+                }
+                if distance == nearest_keeper && picks != 0 {
+                    picks += 1;
+                    if self.rng.below(picks) != 0 {
+                        continue;
+                    }
+                } else {
+                    picks = 1;
+                }
+                found = Some((shopkeeper, damage.place));
+                nearest_keeper = distance;
+                nearest_damage = self.distance_to_hero(x, y);
+            }
+        }
+        let Some((shopkeeper, at)) = found.filter(|_| cost != 0) else {
+            return;
+        };
+        let animal = self.monster_type_of(shopkeeper).sound <= MS_ANIMAL;
+        self.shop_of_mut(shopkeeper).customer = self.player_name.clone();
+        // If the shopkeeper is already on the war path, be sure it's all out.
+        if self.is_angry(shopkeeper) || self.shop_of(shopkeeper).following {
+            self.shopkeeper_pursues(shopkeeper);
+            return;
+        }
+        let m = self.monsters.get(shopkeeper);
+        let (keeper_x, keeper_y) = (m.x, m.y);
+        if self.shop_room_at(keeper_x, keeper_y) == 0 {
+            // The shopkeeper is not in a shop: they chase if in sight.
+            if self.vision.can_see_location(keeper_x, keeper_y) {
+                self.shopkeeper_scolds(shopkeeper, how, at, in_shop, true);
+            }
+            return;
+        }
+        if in_shop {
+            if !self.is_within_hero_distance(keeper_x, keeper_y, 1)
+                && self.is_within_hero_distance(keeper_x, keeper_y, 3)
+            {
+                let name = self.shopkeeper_name_upper(shopkeeper);
+                self.print_message(&format!("{name} leaps towards you!"));
+                self.move_monster_next_to_with(shopkeeper, RLOC_NOMSG);
+            }
+            let m = self.monsters.get(shopkeeper);
+            if !self.is_within_hero_distance(m.x, m.y, 1) {
+                self.shopkeeper_scolds(shopkeeper, how, at, in_shop, true);
+                return;
+            }
+        } else {
+            // Make shopkeeper show up at the door.
+            if self.monster_at_position(at.x, at.y).is_some() {
+                if animal {
+                    self.monster_growls(shopkeeper);
+                } else {
+                    if self.hears_shopkeeper(shopkeeper) {
+                        self.you_hear("an angry voice:");
+                        self.verbalize("Out of my way, scum!");
+                    }
+                    self.window.wait_synch();
+                    // C also sleeps for a second.
+                }
+            }
+            self.move_monster_near(shopkeeper, at.x, at.y, RLOC_MSG);
+        }
+        let funds = self.money_count() + self.shop_of(shopkeeper).credit;
+        if (!self.is_within_hero_distance(at.x, at.y, 1) && !in_shop)
+            || cannot_mollify
+            || funds < cost
+            || self.rng.below(50) == 0
+        {
+            self.shopkeeper_scolds(shopkeeper, how, at, in_shop, false);
+            return;
+        }
+        self.offer_restitution(shopkeeper, cost, animal);
+    }
+
+    /// C: shk.c:pay_for_damage()
+    fn offer_restitution(&mut self, shopkeeper: MonsterId, cost: i64, animal: bool) {
+        if self.invisible() {
+            let name = self.shopkeeper_name(shopkeeper);
+            self.your(&format!("invisibility does not fool {name}!"));
+        }
+        let (cad, quote) = if animal {
+            (String::new(), "")
+        } else {
+            let cad = crate::object_names::upstart_string(self.shopkeeper_insult().to_owned());
+            (format!("\"{cad}!  "), "\"")
+        };
+        let zorkmids = self.currency(cost);
+        let query = format!("{cad}You did {cost} {zorkmids} worth of damage!{quote}  Pay?");
+        if self.yn_function(&query, "yn", b'n', true) != b'n' {
+            let was_seen = self.can_see_monster(shopkeeper);
+            let was_outside = !self.in_his_shop(shopkeeper);
+            let m = self.monsters.get(shopkeeper);
+            let before = (m.x, m.y);
+            let due = self.use_credit(cost, shopkeeper);
+            if due > 0 {
+                self.pay_monster(shopkeeper, due);
+            }
+            let name = self.shopkeeper_name(shopkeeper);
+            self.print_message(&format!("Mollified, {name} accepts your restitution."));
+            // Move shk back to their home loc.
+            self.send_shopkeeper_home(shopkeeper, false);
+            self.calm_shopkeeper(shopkeeper, false);
+            let m = self.monsters.get(shopkeeper);
+            if (m.x, m.y) != before {
+                if was_outside && self.can_spot_monster(shopkeeper) {
+                    let name = self.shopkeeper_name_upper(shopkeeper);
+                    let his = self.shopkeeper_his(shopkeeper);
+                    self.print_message(&format!("{name} returns to {his} shop."));
+                } else {
+                    let is_seen = self.can_see_monster(shopkeeper);
+                    if is_seen || was_seen {
+                        let name = self.shopkeeper_name_upper(shopkeeper);
+                        let how = match (was_seen, is_seen) {
+                            (false, _) => "appears",
+                            (true, true) => "shifts location",
+                            (true, false) => "disappears",
+                        };
+                        self.print_message(&format!("{name} {how}."));
+                    }
+                }
+            }
+            return;
+        }
+        if animal {
+            self.monster_growls(shopkeeper);
+        } else if self.hears_shopkeeper(shopkeeper) {
+            self.verbalize("Oh, yes!  You'll pay!");
+        } else {
+            let name = self.shopkeeper_name_upper(shopkeeper);
+            let his = self.shopkeeper_his(shopkeeper);
+            let hand = self.monster_body_part(shopkeeper, HAND);
+            let neck = self.body_part(crate::object_names::NECK);
+            self.print_message(&format!("{name} lunges {his} {hand} toward your {neck}!"));
+        }
+        self.shopkeeper_pursues(shopkeeper);
+        let kind = i32::from(self.hero.alignment.kind);
+        self.adjust_alignment(-kind.signum());
+    }
+
+    /// Whether things at (`x`, `y`) belong to a shop whose keeper is in.
+    /// C: shk.c:costly_spot()
+    pub fn is_costly_spot(&self, x: i16, y: i16) -> bool {
+        // C also makes an angry shopkeeper raise prices here; they do that
+        // before any price is asked for anyway.
+        self.level.has_shop
+            && self
+                .shop_resident(self.shop_room_at(x, y))
+                .is_some_and(|shopkeeper| {
+                    self.in_his_shop(shopkeeper)
+                        && self.inside_shop(x, y)
+                        && self.shop_of(shopkeeper).usual_position != Coord { x, y }
+                })
+    }
+
+    /// Whether (`x`, `y`) is a place in `shopkeeper`'s shop where things are
+    /// not for sale: its boundary or the spot where they stand.
+    /// C: shk.c:costly_adjacent()
+    pub fn is_costly_adjacent(&self, shopkeeper: MonsterId, x: i16, y: i16) -> bool {
+        self.in_his_shop(shopkeeper)
+            && crate::teleport::is_on_map(x, y)
+            && (self.level.cell(Coord { x, y }).is_ok_and(|c| c.edge)
+                || self.shop_of(shopkeeper).usual_position == Coord { x, y })
+    }
+
+    /// Whether (`x`, `y`) is at most `n` steps from the hero.
+    /// C: apply.c:um_dist(), negated
+    fn is_within_hero_distance(&self, x: i16, y: i16, n: i16) -> bool {
+        let hero = self.hero.position;
+        (hero.x - x).abs() <= n && (hero.y - y).abs() <= n
+    }
+}

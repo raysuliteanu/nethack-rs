@@ -202,11 +202,27 @@ pub fn key_text(c: u8) -> String {
 }
 
 impl Game {
-    /// The input ended inside a prompt: the driver's hook ends the run
-    /// (ADR 0011).
-    pub(crate) fn input_ended(&mut self) -> ! {
-        if let Some(mut hook) = self.input_hook.take() {
-            hook(self);
+    /// Asks the window port with `ask` until it has an answer. When its input
+    /// ends inside the prompt, the driver's hook ends the run (ADR 0011) or
+    /// gives more input.
+    pub(crate) fn ask_window<T>(
+        &mut self,
+        mut ask: impl FnMut(&mut dyn crate::window::WindowPort) -> Result<T, crate::window::InputEnded>,
+    ) -> T {
+        // A driver that gives no input must not hang the game.
+        const TRIES: usize = 10_000;
+        for _ in 0..TRIES {
+            if let Ok(answer) = ask(&mut *self.window) {
+                return answer;
+            }
+            if let Some(mut hook) = self.input_hook.take() {
+                self.prompt_waits = true;
+                hook(self);
+                self.prompt_waits = false;
+                self.input_hook = Some(hook);
+            } else {
+                break;
+            }
         }
         panic!("the input ended inside a prompt");
     }
@@ -219,10 +235,7 @@ impl Game {
         self.program_state.in_getlin = true;
         let old = self.status_lines.disabled;
         self.status_lines.disabled = true;
-        let s = self
-            .window
-            .get_line(query)
-            .unwrap_or_else(|_| self.input_ended());
+        let s = self.ask_window(|window| window.get_line(query));
         self.status_lines.disabled = old;
         self.program_state.in_getlin = false;
         s
@@ -239,10 +252,7 @@ impl Game {
     ) -> Option<Vec<crate::window::MenuPick>> {
         let old = self.status_lines.disabled;
         self.status_lines.disabled = true;
-        let n = self
-            .window
-            .select_menu(window, how)
-            .unwrap_or_else(|_| self.input_ended());
+        let n = self.ask_window(|port| port.select_menu(window, how));
         self.status_lines.disabled = old;
         n
     }
@@ -273,10 +283,7 @@ impl Game {
         let mut res = match queued {
             Some(crate::command::QueuedCommand::Key(key)) => key,
             None | Some(crate::command::QueuedCommand::UserInput) => {
-                let res = self
-                    .window
-                    .yn_function(&query, resp, def)
-                    .unwrap_or_else(|_| self.input_ended());
+                let res = self.ask_window(|window| window.yn_function(&query, resp, def));
                 if addcmdq {
                     self.loop_state
                         .repeat_queue

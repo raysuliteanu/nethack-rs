@@ -348,22 +348,24 @@ impl Game {
 
     /// Loses some of what cursed magic bag `container` holds.
     /// C: pickup.c:boh_loss()
-    fn bag_of_holding_loss(&mut self, container: ObjectId) {
+    fn bag_of_holding_loss(&mut self, container: ObjectId, held: bool) -> i64 {
+        let mut loss = 0;
         for object in self
             .objects
             .object_chain(self.objects.get(container).contents)
         {
             if self.is_bag_of_holding_item_gone() {
                 self.extract_object(object);
-                self.magic_bag_item_gone(object);
+                loss += self.magic_bag_item_gone(held, object);
             }
         }
+        loss
     }
 
-    /// Destroys `item`, from inside a cursed magic bag. C then charges
-    /// for a shop's goods (Phase 8.6).
+    /// Destroys `item`, from inside a cursed magic bag `held` by the hero; what
+    /// they owe a shop for it.
     /// C: pickup.c:mbag_item_gone()
-    fn magic_bag_item_gone(&mut self, item: ObjectId) {
+    fn magic_bag_item_gone(&mut self, held: bool, item: ObjectId) -> i64 {
         if self.objects.get(item).description_known {
             let name = self.full_object_name_capitalized(item);
             let have = self.object_tense(item, "have");
@@ -373,7 +375,29 @@ impl Game {
             let see = if self.blind() { "notice" } else { "see" };
             self.you(&format!("{see} {name} disappear!"));
         }
+        let hero = self.hero.position;
+        let mut loss = 0;
+        if let Some(shopkeeper) = self.shopkeeper_of(self.hero.shops[0])
+            && if held {
+                self.objects.get(item).unpaid
+            } else {
+                self.is_costly_spot(hero.x, hero.y)
+            }
+        {
+            let peaceful = !self.is_angry(shopkeeper);
+            loss = self.steal_from_shop(item, hero.x, hero.y, peaceful, true);
+        }
         self.delete_object(item, None);
+        loss
+    }
+
+    /// Tells what the hero owes for `loss` of a shop's goods that vanished.
+    /// C: pickup.c:use_container()
+    fn report_lost_goods(&mut self, loss: i64) {
+        if loss != 0 {
+            let zorkmids = self.currency(loss);
+            self.you(&format!("owe {loss} {zorkmids} for lost merchandise."));
+        }
     }
 
     /// Puts carried `object` into the current container: 1 if it went in, 0
@@ -441,8 +465,23 @@ impl Game {
         if o.lit && o.kind != MAGIC_LAMP {
             self.snuff_lit(object);
         }
-        // C then offers a floor container's shopkeeper the thing.
-        assert!(self.hero.shops[0] == 0, "containers in shops are Phase 8.6");
+        let hero = self.hero.position;
+        let on_floor = !self.carried(cont);
+        let is_gold = self.objects.get(object).class == COIN_CLASS;
+        if on_floor && !is_gold && self.is_costly_spot(hero.x, hero.y) {
+            // Defer gold until after put-in message.
+            if self.loop_state.first_sale {
+                // Don't sell when putting the item into your own container,
+                // but handle billing correctly.
+                self.set_sell_mode(if self.objects.get(cont).no_charge {
+                    crate::shop_dealings::SellMode::DontSell
+                } else {
+                    crate::shop_dealings::SellMode::Deliberate
+                });
+                self.loop_state.first_sale = false;
+            }
+            self.sell_object(object, hero.x, hero.y);
+        }
         if icebox && !Self::age_is_relative(object_type) {
             let moves = self.moves;
             let o = self.objects.get_mut(object);
@@ -501,6 +540,19 @@ impl Game {
         self.objects.get_mut(cont).weight = self.weight(cont) as u32;
         if self.objects.get(cont).kind == ICE_BOX {
             self.removed_from_icebox(item);
+        }
+        let c = self.objects.get(cont);
+        let (cont_x, cont_y) = (c.x, c.y);
+        if !self.objects.get(item).unpaid
+            && !self.carried(cont)
+            && self.is_costly_spot(cont_x, cont_y)
+        {
+            let o = self.objects.get_mut(item);
+            (o.x, o.y) = (cont_x, cont_y);
+            self.add_to_bill(item, false, false, false);
+        }
+        if self.is_pick(item) {
+            self.shopkeeper_sees_pick(item);
         }
         let object = self.add_to_inventory(item);
         self.pickup_print_inventory(object, count, "removing");
@@ -597,6 +649,7 @@ impl Game {
     pub fn use_container(&mut self, item: ObjectId, held: bool, more_containers: bool) -> i32 {
         let mut used = ECMD_OK;
         self.loop_state.abort_looting = false;
+        self.loop_state.first_sale = true;
         if !self.hero_has_hands() {
             return ECMD_OK;
         }
@@ -626,7 +679,12 @@ impl Game {
         let cursed_mbag = Self::is_magic_bag(o.kind) && o.cursed && o.contents.is_some();
         if cursed_mbag {
             // C works out the weight again only if it lost shop goods.
-            self.bag_of_holding_loss(item);
+            let loss = self.bag_of_holding_loss(item, held);
+            if loss != 0 {
+                used = ECMD_TIME;
+                self.report_lost_goods(loss);
+                self.objects.get_mut(item).weight = self.weight(item) as u32;
+            }
         }
         let mut inokay = self.carries_besides(item);
         let outokay = self.objects.get(item).contents.is_some();
@@ -727,6 +785,8 @@ impl Game {
             self.objects.get_mut(item).contents_known = true;
             self.update_inventory();
         }
+        // In case in_container() set it.
+        self.set_sell_mode(crate::shop_dealings::SellMode::Normal);
         self.loop_state.current_container = None;
         used
     }
@@ -1163,9 +1223,7 @@ impl Game {
             let floor = self.surface(x, y);
             self.print_message(&format!("Some {spillage} {spill} onto the {floor}{more}."));
             if object_type == CAN_OF_GREASE {
-                // C: consume_obj_charge(); shops' fees are Phase 8.6.
-                self.objects.get_mut(cobj).special -= 1;
-                self.update_inventory();
+                self.consume_object_charge(cobj);
             }
             return ECMD_TIME;
         }
@@ -1233,7 +1291,10 @@ impl Game {
         let Some(target) = self.tip_container_target(box_) else {
             return;
         };
-        assert!(self.hero.shops[0] == 0, "containers in shops are Phase 8.6");
+        let b = self.objects.get(box_);
+        let (box_x, box_y) = (b.x, b.y);
+        let in_shop = self.is_costly_spot(box_x, box_y);
+        let maybe_shop_goods = !self.carried(box_) && in_shop;
         if self.tip_container_checks(box_, target, false) != TipCheck::Ok {
             return;
         }
@@ -1257,7 +1318,8 @@ impl Game {
             .expect("on the map")
             .terrain
             == Terrain::Altar;
-        let mut terse = !(highdrop || altarizing);
+        let mut terse = !(highdrop || altarizing || in_shop);
+        let mut loss = 0;
         self.objects.get_mut(box_).contents_known = true;
         let many = contents.len() > 1;
         if let Some(t) = target {
@@ -1285,10 +1347,16 @@ impl Game {
             if icebox {
                 self.removed_from_icebox(object);
             } else if cursed_mbag && self.is_bag_of_holding_item_gone() {
-                self.magic_bag_item_gone(object);
+                loss += self.magic_bag_item_gone(srcheld, object);
                 terse = false;
                 continue;
             }
+            if maybe_shop_goods {
+                self.add_to_bill(object, false, false, true);
+            }
+            // Prices are left out of what follows.
+            let unpriced = i32::from(maybe_shop_goods);
+            self.instance_flags.suppress_price += unpriced;
             if let Some(t) = target {
                 if Self::is_magic_bag(self.objects.get(t).kind)
                     && self.magic_bag_explodes(object, 0)
@@ -1296,11 +1364,13 @@ impl Game {
                     panic!("a bag of holding exploding is Phase 8.3");
                 }
                 self.add_to_container(t, object);
+                self.instance_flags.suppress_price -= unpriced;
                 continue;
             }
             if highdrop {
                 self.objects.get_mut(object).how_lost = LOST_DROPPED;
                 self.hit_floor(object, true);
+                self.instance_flags.suppress_price -= unpriced;
                 continue;
             }
             if altarizing {
@@ -1320,7 +1390,9 @@ impl Game {
             if self.instance_flags.last_msg != PLNMSG_OBJNAM_ONLY {
                 terse = false;
             }
+            self.instance_flags.suppress_price -= unpriced;
         }
+        self.report_lost_goods(loss);
         self.objects.get_mut(box_).weight = self.weight(box_) as u32;
         if let Some(t) = target {
             self.objects.get_mut(t).weight = self.weight(t) as u32;

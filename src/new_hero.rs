@@ -1747,7 +1747,7 @@ impl Game {
     }
 
     /// C: invent.c:carry_obj_effects()
-    fn carry_object_effects(&mut self, object: ObjectId) {
+    pub(crate) fn carry_object_effects(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
         if o.kind == FIGURINE
             && o.cursed
@@ -1857,7 +1857,7 @@ impl Game {
 
     /// The gold in container `object` and the containers inside it.
     /// C: shk.c:contained_gold()
-    fn contained_gold(&self, item: ObjectId, even_if_unknown: bool) -> i64 {
+    pub(crate) fn contained_gold(&self, item: ObjectId, even_if_unknown: bool) -> i64 {
         let mut value = 0;
         let mut object = self.objects.get(item).contents;
         while let Some(o) = object {

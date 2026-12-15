@@ -293,7 +293,7 @@ impl Game {
         }
         assert!(
             !self.objects.get(object).unpaid,
-            "a pet eating a shop's goods is Phase 8.6"
+            "a pet eating what the hero owes for is Phase 8.5"
         );
         if !(self.is_pool(mx, my) && !self.underwater()) {
             let sees_object = self.vision.can_see_location(mx, my);

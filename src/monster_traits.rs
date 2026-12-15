@@ -62,6 +62,15 @@ impl Monster {
 }
 
 impl Game {
+    /// Whether `monster` could see the hero from where it is.
+    /// C macro: vision.h:m_canseeu()
+    pub fn monster_can_see_hero(&self, monster: MonsterId) -> bool {
+        let m = self.monsters.get(monster);
+        (!self.invisible() || self.monster_type_of(monster).perceives())
+            && !self.underwater()
+            && self.vision.could_see(m.x, m.y)
+    }
+
     /// Creature `creature`'s current form.
     /// C: the `data` of a `struct monst`, `youmonst` included
     pub fn creature_type(&self, creature: Creature) -> MonsterType {

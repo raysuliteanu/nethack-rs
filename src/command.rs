@@ -721,10 +721,7 @@ impl Game {
     /// The `#` command: runs a command by name.
     /// C: cmd.c:doextcmd()
     fn extended_command(&mut self) -> i32 {
-        let name = self
-            .window
-            .get_extended_command()
-            .unwrap_or_else(|_| self.input_ended());
+        let name = self.ask_window(|window| window.get_extended_command());
         let Some(idx) = name.and_then(|n| EXTCMDLIST.iter().position(|e| e.name == n)) else {
             return ECMD_OK;
         };
@@ -971,6 +968,7 @@ impl Game {
             "altdip" => self.dip_into(),
             "pickup" => self.pickup_command(),
             "drop" => self.drop_command(),
+            "pay" => self.pay_command(),
             "droptype" => self.multi_drop_command(),
             name => panic!("the {name} command is not ported yet"),
         }

@@ -326,7 +326,8 @@ pub trait WindowPort {
 #[derive(Debug, Default)]
 pub struct HeadlessWindowPort {
     events: Rc<RefCell<Vec<WindowEvent>>>,
-    input: VecDeque<u8>,
+    /// Shared, so that a driver can add keys while the game owns the port.
+    input: Rc<RefCell<VecDeque<u8>>>,
     next_id: i32,
     /// Prompts and menus take their answers from the input, as the shim
     /// oracle does with `NETHACK_ORACLE_PROMPTS`, rather than defaults.
@@ -336,6 +337,9 @@ pub struct HeadlessWindowPort {
     consumed: Rc<Cell<usize>>,
     /// The lines of the menu being built.
     menu: Vec<MenuLine>,
+    /// Keys a prompt took before the input ended. If the driver adds more and
+    /// the prompt is asked again, it starts over with them.
+    unanswered: Vec<u8>,
 }
 
 /// A line of the menu being built.
@@ -356,7 +360,12 @@ impl HeadlessWindowPort {
 
     /// Queues bytes that subsequent [`WindowPort::read_char`] calls return.
     pub fn push_input(&mut self, input: &[u8]) {
-        self.input.extend(input);
+        self.input.borrow_mut().extend(input);
+    }
+
+    /// The keys still to be used; a driver can add to them.
+    pub fn input_queue(&self) -> Rc<RefCell<VecDeque<u8>>> {
+        self.input.clone()
     }
 
     /// Returns a copy of all captured events.
@@ -382,11 +391,32 @@ impl HeadlessWindowPort {
 
     /// The next key of input, if any.
     fn next_key(&mut self) -> Option<u8> {
-        let key = self.input.pop_front();
+        let key = self.input.borrow_mut().pop_front();
         if key.is_some() {
             self.consumed.set(self.consumed.get() + 1);
         }
         key
+    }
+
+    /// Asks a prompt with `ask`, which can be asked again if the input ends.
+    fn prompt<T>(
+        &mut self,
+        ask: impl FnOnce(&mut Self) -> Result<T, InputEnded>,
+    ) -> Result<T, InputEnded> {
+        let keys = std::mem::take(&mut self.unanswered);
+        let start = self.consumed.get() - keys.len();
+        self.consumed.set(start);
+        for &key in keys.iter().rev() {
+            self.input.borrow_mut().push_front(key);
+        }
+        let queued: Vec<u8> = self.input.borrow().iter().copied().collect();
+        let menu = self.menu.clone();
+        let answer = ask(self);
+        if answer.is_err() {
+            self.unanswered = queued;
+            self.menu = menu;
+        }
+        answer
     }
 
     /// A line of input up to a newline, or ESC alone.
@@ -571,7 +601,7 @@ impl WindowPort for HeadlessWindowPort {
     /// unless prompts are scripted.
     fn select_menu(&mut self, id: WindowId, how: i32) -> Result<Option<Vec<MenuPick>>, InputEnded> {
         let picks = if self.scripted_prompts {
-            self.prompt_menu(how)?
+            self.prompt(|port| port.prompt_menu(how))?
         } else {
             None
         };
@@ -686,15 +716,17 @@ impl WindowPort for HeadlessWindowPort {
             self.next_key().ok_or(InputEnded)?
         } else {
             let allowed = choices.as_bytes();
-            loop {
-                match self.next_key().ok_or(InputEnded)? {
-                    0x1b if allowed.contains(&b'q') => break b'q',
-                    0x1b if allowed.contains(&b'n') => break b'n',
-                    0x1b | b' ' | b'\r' | b'\n' => break def,
-                    c if allowed.contains(&c) => break c,
-                    _ => {}
+            self.prompt(|port| {
+                loop {
+                    match port.next_key().ok_or(InputEnded)? {
+                        0x1b if allowed.contains(&b'q') => break Ok(b'q'),
+                        0x1b if allowed.contains(&b'n') => break Ok(b'n'),
+                        0x1b | b' ' | b'\r' | b'\n' => break Ok(def),
+                        c if allowed.contains(&c) => break Ok(c),
+                        _ => {}
+                    }
                 }
-            }
+            })?
         };
         self.record(WindowEvent::YnFunction {
             query: query.to_owned(),
@@ -711,7 +743,7 @@ impl WindowPort for HeadlessWindowPort {
             self.record(WindowEvent::Getlin { prompt: None });
             return Ok(String::new());
         }
-        let line = self.prompt_line()?;
+        let line = self.prompt(Self::prompt_line)?;
         self.record(WindowEvent::Getlin {
             prompt: Some((query.to_owned(), line.clone())),
         });
@@ -722,7 +754,7 @@ impl WindowPort for HeadlessWindowPort {
     /// scripted.
     fn get_extended_command(&mut self) -> Result<Option<String>, InputEnded> {
         let name = if self.scripted_prompts {
-            Some(self.prompt_line()?)
+            Some(self.prompt(Self::prompt_line)?)
         } else {
             None
         };
@@ -734,6 +766,18 @@ impl WindowPort for HeadlessWindowPort {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_prompt_asked_again_keeps_the_keys_it_took() {
+        let mut port = HeadlessWindowPort::new();
+        port.scripted_prompts = true;
+        port.push_input(b"ab");
+        assert!(port.get_line("Name?").is_err());
+        assert_eq!(port.consumed().get(), 2);
+        port.push_input(b"c\n");
+        assert_eq!(port.get_line("Name?").ok().as_deref(), Some("abc"));
+        assert_eq!(port.consumed().get(), 4);
+    }
 
     #[test]
     fn headless_port_captures_lifecycle_and_replays_input() {

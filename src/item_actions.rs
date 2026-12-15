@@ -381,7 +381,18 @@ impl Game {
                 add(self, &["offer"], &[il], b'O', &text);
             }
         }
-        assert!(!o.unpaid, "unpaid objects are Phase 8.6");
+        if o.unpaid {
+            let hero = self.hero.position;
+            let room = self.shop_room_at(hero.x, hero.y);
+            if self
+                .shopkeeper_of(room)
+                .is_some_and(|shopkeeper| self.in_his_shop(shopkeeper))
+            {
+                let what = if o.quantity > 1 { "stack" } else { "item" };
+                let text = format!("Buy this unpaid {what}");
+                add(self, &["pay"], &[il], b'p', &text);
+            }
+        }
         if !already_worn {
             let text = if class == AMULET_CLASS {
                 Some(if self.worn.amulet.is_none() {

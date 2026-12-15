@@ -574,6 +574,8 @@ pub struct Game {
     /// driver uses it to record the state and to end the run when its
     /// script is done (ADR 0011).
     pub input_hook: Option<InputHook>,
+    /// The hook is being called because the input ended inside a prompt.
+    pub prompt_waits: bool,
     /// Called when the game is over, after the last of its output; the driver
     /// ends the run there, as C exits the process (ADR 0011).
     pub end_hook: Option<EndHook>,
@@ -826,6 +828,7 @@ impl Game {
             window: Box::new(crate::window::HeadlessWindowPort::new()),
             windows: GameWindows::default(),
             input_hook: None,
+            prompt_waits: false,
             end_hook: None,
             message_state: Default::default(),
             status_lines: Box::default(),

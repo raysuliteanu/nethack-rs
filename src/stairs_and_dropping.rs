@@ -10,6 +10,7 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::level::{Coord, Terrain};
 use crate::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
+use crate::shop_dealings::SellMode;
 use crate::tables::ids::*;
 use crate::timer::{TIMER_OBJECT, TimerArg, ZOMBIFY_MON};
 use crate::window_helpers::PICK_ANY;
@@ -633,8 +634,7 @@ impl Game {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         self.in_out_region(hero_x, hero_y);
         if !new {
-            // C: shk.c:fix_shop_damage(); repairs need a shopkeeper.
-            assert!(self.level.damage.is_empty(), "shop repairs are Phase 8.6");
+            self.catch_up_shop_repairs();
         }
         if falls {
             let levels = self.topology.depth(newlevel) - self.topology.depth(uz);
@@ -747,15 +747,21 @@ pub(crate) fn any_object_ok(_: &Game, object: Option<ObjectId>) -> ObjectSuitabi
     }
 }
 
-// Dropping things. Shops (`sellobj()`) are Phase 8.6.
+// Dropping things.
 impl Game {
     /// The `d` command.
     /// C: do.c:dodrop()
     pub fn drop_command(&mut self) -> i32 {
+        if self.hero.shops[0] != 0 {
+            self.set_sell_mode(SellMode::Deliberate);
+        }
         let result = match self.get_object("drop", any_object_ok, true, true) {
             Some(Chosen::Object(object)) => self.drop_object(object),
             _ => ECMD_FAIL,
         };
+        if self.hero.shops[0] != 0 {
+            self.set_sell_mode(SellMode::Normal);
+        }
         if result != 0 {
             self.reset_occupations();
         }
@@ -919,11 +925,9 @@ impl Game {
             Some(object) != self.worn.ball,
             "a ball and chain is Phase 9.1"
         );
-        // C: sellobj(), which does nothing outside a shop.
-        assert!(
-            !self.level.has_shop || self.hero.shops[0] == 0,
-            "dropping things in shops is Phase 8.6"
-        );
+        if self.level.has_shop {
+            self.sell_object(object, x, y);
+        }
         self.stack_object(object);
         if self.blind() && self.levitation() {
             self.map_object(object, false);
@@ -1012,8 +1016,7 @@ impl Game {
         }
     }
 
-    /// `object` breaks at (`x`, `y`): false if it does not after all. Shops
-    /// are Phase 8.6.
+    /// `object` breaks at (`x`, `y`): false if it does not after all.
     /// C: dothrow.c:breakobj()
     pub fn break_object(&mut self, object: ObjectId, x: i16, y: i16, hero_caused: bool) -> bool {
         use crate::erosion::{EF_DESTROY, EF_VERBOSE, ErosionOutcome, ErosionType};
@@ -1058,10 +1061,9 @@ impl Game {
             }
             _ => {}
         }
-        assert!(
-            self.hero.shops[0] == 0 && !self.objects.get(object).unpaid,
-            "breaking a shop's goods is Phase 8.6"
-        );
+        if hero_caused {
+            self.pay_for_breakage(object, x, y);
+        }
         self.destroy_object(object);
         true
     }
@@ -1653,7 +1655,13 @@ impl Game {
             return ECMD_OK;
         }
         self.loop_state.menu_classes.add(0);
+        if self.hero.shops[0] != 0 {
+            self.set_sell_mode(SellMode::Deliberate);
+        }
         let result = self.menu_drop();
+        if self.hero.shops[0] != 0 {
+            self.set_sell_mode(SellMode::Normal);
+        }
         if result != 0 {
             self.reset_occupations();
         }
@@ -1882,9 +1890,18 @@ impl Game {
             }
             return false;
         }
-        // C then charges for a shop's goods (Phase 8.6).
+        if self.is_unpaid(object) {
+            let hero = self.hero.position;
+            self.steal_from_shop(object, hero.x, hero.y, true, false);
+            if self.objects.get(object).contents.is_some() {
+                self.picked_container(object);
+            }
+            let o = self.objects.get_mut(object);
+            if o.class != COIN_CLASS {
+                o.no_charge = false;
+            }
+        }
         let o = self.objects.get(object);
-        assert!(!o.unpaid, "unpaid objects are Phase 8.6");
         let (object_type, class, worn) = (o.kind, o.class, o.worn_mask);
         assert!(worn == 0, "things are taken off before they fall");
         if self.break_test(object) {
@@ -2129,5 +2146,49 @@ impl Game {
             self.update_location(x, y);
         }
         self.delete_object(object, None);
+    }
+
+    /// The hero broke `object` at (`x`, `y`), perhaps a shop's.
+    /// C: dothrow.c:breakobj()
+    /// C: dothrow.c:check_shop_obj(), for something broken
+    fn pay_for_breakage(&mut self, object: ObjectId, x: i16, y: i16) {
+        let o = self.objects.get(object);
+        if o.unpaid || (self.hero.shops[0] != 0 && !self.is_costly_spot(o.x, o.y)) {
+            let Some(shopkeeper) = self.shopkeeper_of(self.hero.shops[0]) else {
+                return;
+            };
+            if self.is_unpaid(object) {
+                let hero = self.hero.position;
+                let peaceful = !self.is_angry(shopkeeper);
+                self.steal_from_shop(object, hero.x, hero.y, peaceful, false);
+            }
+            self.objects.get_mut(object).no_charge = true;
+            return;
+        }
+        if o.no_charge || !self.is_costly_spot(x, y) {
+            return;
+        }
+        // It is assumed that the obj is a floor-object.
+        let room = self.shop_room_at(x, y);
+        let Some(shopkeeper) = self.shopkeeper_of(room) else {
+            return;
+        };
+        // Base shk actions on her peacefulness at start of this turn, so that
+        // "simultaneous" multiple breakage isn't drastically worse than single
+        // breakage.
+        let now = self.loop_state.hero_sequence;
+        let peaceful = !self.is_angry(shopkeeper);
+        let shop = self.shop_of_mut(shopkeeper);
+        let first = shop.break_turn != now;
+        if first {
+            shop.peaceful_at_break = peaceful;
+        }
+        let peaceful = shop.peaceful_at_break;
+        let loss = self.steal_from_shop(object, x, y, peaceful, false);
+        let hero = self.hero.position;
+        if loss > 0 && first && (room != self.hero.shops[0] || !self.inside_shop(hero.x, hero.y)) {
+            self.anger_shopkeeper(shopkeeper);
+        }
+        self.shop_of_mut(shopkeeper).break_turn = now;
     }
 }

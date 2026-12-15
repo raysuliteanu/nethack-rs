@@ -141,10 +141,6 @@ impl Game {
             {
                 continue;
             }
-            assert!(
-                !m.is_shopkeeper,
-                "a shopkeeper returning (set_residency()) is Phase 8.6"
-            );
             let next = m.next;
             if self.migrating_monsters == Some(monster) {
                 self.migrating_monsters = next;
@@ -469,10 +465,6 @@ impl Game {
         self.level.monster_at.iter_mut().for_each(|m| *m = None);
         for monster in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(monster);
-            assert!(
-                !m.is_shopkeeper,
-                "returning to a shop (set_residency()) is Phase 8.6"
-            );
             let (x, y, undetected) = (m.x, m.y, m.undetected);
             self.place_monster(monster, x, y);
             if self.monsters.get(monster).worm_number != 0 {

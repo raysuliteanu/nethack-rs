@@ -464,7 +464,7 @@ impl Game {
 
     /// How many objects (stacks, or with `quantity` items) container
     /// `container` holds: all of them with `everything`, else the unpaid
-    /// ones (shops are Phase 8.6); with `nested`, inside its containers
+    /// ones, or with `newdrop` the shop's; with `nested`, inside its containers
     /// too.
     /// C: invent.c:count_contents()
     pub fn count_contents(
@@ -475,10 +475,15 @@ impl Game {
         everything: bool,
         newdrop: bool,
     ) -> i64 {
-        assert!(
-            everything || newdrop,
-            "counting unpaid contents in shops is Phase 8.6"
-        );
+        let mut top = container;
+        while self.objects.get(top).location == crate::object::OBJ_CONTAINED {
+            top = self.objects.get(top).container.expect("contained");
+        }
+        let t = self.objects.get(top);
+        let for_sale = !everything
+            && !newdrop
+            && t.location == crate::object::OBJ_FLOOR
+            && self.is_costly_spot(t.x, t.y);
         let mut count = 0;
         let mut o = self.objects.get(container).contents;
         while let Some(object) = o {
@@ -486,7 +491,7 @@ impl Game {
             if nested && ob.contents.is_some() {
                 count += self.count_contents(object, nested, quantity, everything, newdrop);
             }
-            if everything || ob.unpaid {
+            if everything || ob.unpaid || (for_sale && !ob.no_charge) {
                 count += if quantity { ob.quantity } else { 1 };
             }
             o = ob.next;
@@ -842,7 +847,7 @@ impl Game {
         } else {
             self.you("have no money.");
         }
-        // C: shopper_financial_report(), in a shop (Phase 8.6).
+        self.report_shop_finances();
         if umoney != 0 && self.instance_flags.menu_requested {
             self.display_inventory_with_action(b"$", false, None);
         }
@@ -2119,8 +2124,7 @@ impl Game {
         }
     }
 
-    /// Uses up `numused` of floor object `object`. C charges for a shop's
-    /// goods (Phase 8.6).
+    /// Uses up `numused` of floor object `object`; a shop's is to be paid for.
     /// C: invent.c:useupf()
     pub fn use_up_count(&mut self, object: ObjectId, numused: i64) {
         let object = if self.objects.get(object).quantity > numused {
@@ -2128,6 +2132,16 @@ impl Game {
         } else {
             object
         };
+        let o = self.objects.get(object);
+        let (x, y) = (o.x, o.y);
+        if !self.action_context.monster_moving && self.is_costly_spot(x, y) {
+            let room = self.level.in_rooms(x, y, None).first().copied();
+            if room.is_some_and(|room| self.hero.rooms.contains(&room)) {
+                self.add_to_bill(object, false, false, false);
+            } else {
+                self.steal_from_shop(object, x, y, false, false);
+            }
+        }
         self.destroy_object(object);
     }
 

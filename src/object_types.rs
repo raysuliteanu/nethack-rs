@@ -72,6 +72,17 @@ pub struct ObjectTypes {
     /// C `oc_uname` of each entry: what the player calls it.
     /// C: uname
     pub called_names: Vec<Option<String>>,
+    /// The prices shopkeepers have quoted for each entry.
+    pub quoted_prices: Vec<QuotedPrices>,
+}
+
+/// The lowest and highest prices the hero was quoted for a kind of object.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct QuotedPrices {
+    /// C: oc_buy_minseen, oc_buy_maxseen
+    pub to_buy: Option<(i64, i64)>,
+    /// C: oc_sell_minseen, oc_sell_maxseen
+    pub to_sell: Option<(i64, i64)>,
 }
 
 impl Default for ObjectTypes {
@@ -85,6 +96,7 @@ impl Default for ObjectTypes {
             encountered: vec![false; OBJECTS.len()],
             discoveries: vec![0; NUM_OBJECTS],
             called_names: vec![None; OBJECTS.len()],
+            quoted_prices: vec![QuotedPrices::default(); OBJECTS.len()],
         }
     }
 }
