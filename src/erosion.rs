@@ -438,7 +438,7 @@ impl Game {
 
     /// Water splashes `object`: whether it was lit and went out.
     /// C: apply.c:splash_lit()
-    fn splash_lit(&mut self, object: ObjectId) -> bool {
+    pub(crate) fn splash_lit(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         if o.lit && o.kind == BRASS_LANTERN && self.carried(object) {
             assert!(

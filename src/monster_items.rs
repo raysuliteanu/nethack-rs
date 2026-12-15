@@ -17,6 +17,8 @@ use crate::worn::MFAST;
 /// How a migrating monster arrives.
 /// C: MIGR_RANDOM
 pub const MIGR_RANDOM: i16 = 0;
+/// C: MIGR_PORTAL
+pub const MIGR_PORTAL: i16 = 8;
 pub const MIGR_APPROX_XY: i16 = 1;
 pub const MIGR_EXACT_XY: i16 = 2;
 pub const MIGR_STAIRS_UP: i16 = 3;

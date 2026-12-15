@@ -17,6 +17,8 @@ pub const FORCEBUNGLE: u32 = 0x04;
 pub const TOOKPLUNGE: u32 = 0x10;
 /// C: VIASITTING
 pub const VIASITTING: u32 = 0x20;
+/// C: FAILEDUNTRAP
+pub const FAILEDUNTRAP: u32 = 0x40;
 /// C: HURTLING
 pub const HURTLING: u32 = 0x80;
 
@@ -167,14 +169,6 @@ impl Game {
         } else {
             TrapResult::Finished
         }
-    }
-
-    /// Trap `trap` goes off under monster `monster`.
-    /// C: trap.c:trapeffect_selector()
-    fn trap_affects_monster(&mut self, monster: MonsterId, trap: usize, flags: u32) -> TrapResult {
-        let _ = (monster, flags);
-        let kind = self.level.traps[trap].kind;
-        panic!("trap {kind} going off under a monster is Phase 8.1");
     }
 
     /// Removes trap `trap` from the level.

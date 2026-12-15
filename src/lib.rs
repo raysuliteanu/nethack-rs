@@ -50,6 +50,7 @@ pub mod monster_positions;
 pub mod monster_sounds;
 pub mod monster_traits;
 pub mod monster_trap;
+pub mod monster_trap_effects;
 pub mod monster_turn;
 pub mod monster_type;
 pub mod monster_weapons;

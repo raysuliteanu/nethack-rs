@@ -529,6 +529,20 @@ fix-up working.
   `i` with `DIR_CLAMP()`.
 - **Port:** bug-compatible: `Game::drag_leashed_pet()`.
 
+### UB-031: trap missiles hit well-armored monsters more often
+
+- **Where:** `src/trap.c`, `thitm()`.
+- **Bug:** `strike = (find_mac(mon) + tlev + obj->spe <= rnd(20))` is the
+  test for a miss. `thitu()` in `src/mthrowu.c` uses the same comparison
+  for the hero and treats it as a miss. A lower armor class, a lower trap
+  level or a worse missile therefore all make a hit more likely.
+- **Reproduction:** lead monsters of armor class 10 and -5 over arrow
+  traps (level 8). C hits the first on 3 rolls of 20 and the second on 18.
+- **Symptom:** arrow and dart traps rarely hit unarmored monsters and
+  nearly always hit heavily armored ones.
+- **Fix:** strike when `find_mac(mon) + tlev + obj->spe > rnd(20)`.
+- **Port:** bug-compatible: `Game::missile_hits_monster()`.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

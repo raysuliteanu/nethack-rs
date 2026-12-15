@@ -1,0 +1,911 @@
+//! What each kind of trap does to a monster (the monsters' half of `trap.c`'s
+//! `trapeffect_*()`).
+//!
+//! C: trap.c
+
+use crate::game::{Game, MonsterId, ObjectId};
+use crate::monster_death::possessive;
+use crate::monster_movement::TrapResult;
+use crate::monster_traits::Creature;
+use crate::monster_trap::{FAILEDUNTRAP, FORCETRAP};
+use crate::object_names::{ARM, FOOT, HEAD, an};
+use crate::tables::ids::*;
+
+/// The notes of squeaky boards.
+/// C: trap.c:trapnote()
+const NOTES: [&str; 12] = [
+    "C note", "D flat", "D note", "E flat", "E note", "F note", "F sharp", "G note", "G sharp",
+    "A note", "B flat", "B note",
+];
+
+impl Game {
+    /// Trap `trap` goes off under monster `monster`.
+    /// C: trap.c:trapeffect_selector()
+    pub(crate) fn trap_affects_monster(
+        &mut self,
+        monster: MonsterId,
+        trap: usize,
+        flags: u32,
+    ) -> TrapResult {
+        let kind = i32::from(self.level.traps[trap].kind);
+        match kind {
+            ARROW_TRAP => self.missile_trap_hits_monster(monster, trap, ARROW, 8),
+            DART_TRAP => self.missile_trap_hits_monster(monster, trap, DART, 7),
+            ROCKTRAP => self.missile_trap_hits_monster(monster, trap, ROCK, 0),
+            SQKY_BOARD => self.board_squeaks_under_monster(monster, trap),
+            BEAR_TRAP => self.bear_trap_catches_monster(monster, trap, flags),
+            SLP_GAS_TRAP => self.gas_trap_affects_monster(monster, trap),
+            RUST_TRAP => self.rust_trap_hits_monster(monster, trap),
+            PIT | SPIKED_PIT => self.monster_falls_into_pit(monster, trap, flags),
+            WEB => self.web_catches_monster(monster, trap, flags),
+            STATUE_TRAP => TrapResult::Finished,
+            MAGIC_TRAP => {
+                if self.rng.below(21) == 0 {
+                    panic!("a magic trap's fire (trapeffect_fire_trap()) is Phase 8.1");
+                }
+                TrapResult::Finished
+            }
+            ANTI_MAGIC => self.anti_magic_field_affects_monster(monster, trap),
+            VIBRATING_SQUARE => {
+                self.square_vibrates_under_monster(monster, trap);
+                TrapResult::Finished
+            }
+            TELEP_TRAP => {
+                self.teleport_trap_moves_monster(monster, trap);
+                TrapResult::Moved
+            }
+            HOLE | TRAPDOOR => self.monster_falls_down_hole(monster, trap, flags),
+            LEVEL_TELEP | MAGIC_PORTAL => {
+                self.level_teleporter_moves_monster(monster, trap, flags & FORCETRAP != 0)
+            }
+            _ => panic!("trap {kind} going off under a monster is Phase 8.1"),
+        }
+    }
+
+    /// Whether the hero sees monster `monster` set a trap off.
+    fn sees_monster_in_trap(&self, monster: MonsterId) -> bool {
+        self.can_see_monster(monster) || self.hero.steed == Some(monster)
+    }
+
+    /// Whether trap `trap` is the hero's: "your" or "a".
+    /// C: a_your[]
+    fn whose_trap(&self, trap: usize) -> &'static str {
+        if self.level.traps[trap].made_by_hero {
+            "your"
+        } else {
+            "a"
+        }
+    }
+
+    fn trap_result(&self, monster: MonsterId, killed: bool) -> TrapResult {
+        if killed {
+            TrapResult::Killed
+        } else if self.monsters.get(monster).trapped {
+            TrapResult::Caught
+        } else {
+            TrapResult::Finished
+        }
+    }
+
+    /// Whether `monster` wears iron shoes.
+    /// C: trap.c:wearing_iron_shoes()
+    fn wears_iron_shoes(&self, monster: MonsterId) -> bool {
+        self.which_armor(monster, W_ARMF)
+            .is_some_and(|boots| self.material(boots) == IRON)
+    }
+
+    /// An arrow, dart or rock trap, whose missile `kind` hits as if from level
+    /// `level`.
+    /// C: trap.c:trapeffect_arrow_trap()
+    /// C: trap.c:trapeffect_dart_trap()
+    /// C: trap.c:trapeffect_rocktrap()
+    fn missile_trap_hits_monster(
+        &mut self,
+        monster: MonsterId,
+        trap: usize,
+        kind: i16,
+        level: i32,
+    ) -> TrapResult {
+        let in_sight = self.sees_monster_in_trap(monster);
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        let t = &self.level.traps[trap];
+        if t.once && t.seen && self.rng.below(15) == 0 {
+            if in_sight && self.vision.can_see_location(x, y) {
+                let line = if kind == ROCK {
+                    let name = self.monster_name(monster);
+                    format!("A trap door above {name} opens, but nothing falls out!")
+                } else {
+                    let name = self.monster_name_upper(monster);
+                    format!("{name} triggers a trap but nothing happens.")
+                };
+                self.print_monster_message(Some(monster), &line);
+            }
+            self.delete_trap(trap);
+            self.update_location(x, y);
+            return TrapResult::Finished;
+        }
+        self.level.traps[trap].once = true;
+        let missile = self.trap_missile(kind, trap);
+        if kind == DART && self.rng.below(6) == 0 {
+            self.objects.get_mut(missile).set_poisoned(true);
+        }
+        if in_sight {
+            self.see_trap(trap);
+        }
+        let damage = if kind == ROCK { self.rng.dice(2, 6) } else { 0 };
+        let killed = self.missile_hits_monster(level, monster, Some(missile), damage, false);
+        self.trap_result(monster, killed)
+    }
+
+    /// One missile of `kind` from trap `trap`.
+    /// C: trap.c:t_missile()
+    fn trap_missile(&mut self, kind: i16, trap: usize) -> ObjectId {
+        let missile = self.make_object(kind, true, false);
+        let (x, y) = (
+            self.level.traps[trap].position.x,
+            self.level.traps[trap].position.y,
+        );
+        self.objects.get_mut(missile).quantity = 1;
+        let weight = self.weight(missile) as u32;
+        let o = self.objects.get_mut(missile);
+        o.weight = weight;
+        o.set_poisoned(false);
+        (o.x, o.y) = (x, y);
+        missile
+    }
+
+    /// `missile`, if any, comes at monster `monster`, or it takes `damage`
+    /// for certain; true if it dies. `burnt_up` leaves no corpse.
+    /// C: trap.c:thitm()
+    pub fn missile_hits_monster(
+        &mut self,
+        level: i32,
+        monster: MonsterId,
+        missile: Option<ObjectId>,
+        damage: i32,
+        burnt_up: bool,
+    ) -> bool {
+        let mut strike = damage != 0 || {
+            let enchantment =
+                missile.map_or(0, |missile| i32::from(self.objects.get(missile).special));
+            // Upstream bug UB-031 (docs/upstream-bugs.md): bug-compatible with C,
+            // whose test is the one for a miss.
+            self.monster_armor_class(monster) + level + enchantment <= self.rng.roll(20)
+        };
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        let seen = self.vision.can_see_location(x, y);
+        let mut killed = false;
+        if !strike {
+            if let Some(missile) = missile.filter(|_| seen) {
+                let name = self.monster_name_upper(monster);
+                let what = self.full_object_name(missile);
+                self.print_monster_message(
+                    Some(monster),
+                    &format!("{name} is almost hit by {what}!"),
+                );
+            }
+        } else {
+            let harmless = missile.is_some_and(|missile| {
+                matches!(self.material(missile), GEMSTONE | MINERAL)
+                    && self.objects.get(missile).class != RING_CLASS
+            }) && self.monster_type_of(monster).passes_rocks();
+            if let Some(missile) = missile.filter(|_| seen) {
+                let name = self.monster_name_upper(monster);
+                let what = self.full_object_name(missile);
+                let end = if harmless { " but is not harmed." } else { "!" };
+                self.print_monster_message(Some(monster), &format!("{name} is hit by {what}{end}"));
+            }
+            let loss = match missile {
+                _ if damage != 0 => damage,
+                Some(missile) => self
+                    .weapon_damage(missile, Creature::Monster(monster))
+                    .max(1),
+                None => 1,
+            };
+            if harmless {
+                strike = false; // Don't use up the missile.
+            } else {
+                let m = self.monsters.get_mut(monster);
+                m.hit_points -= loss;
+                if m.hit_points <= 0 {
+                    let how = if burnt_up { -AD_RBRE } else { AD_PHYS };
+                    self.monster_killed(monster, Some(""), how);
+                    if self.monsters.get(monster).is_dead() {
+                        self.update_location(x, y);
+                        killed = true;
+                    }
+                }
+            }
+        }
+        if let Some(missile) = missile {
+            if !strike || damage != 0 {
+                self.place_object(missile, x, y);
+                self.stack_object(missile);
+            } else {
+                self.free_object(missile);
+            }
+        }
+        killed
+    }
+
+    /// C: trap.c:trapeffect_sqky_board()
+    fn board_squeaks_under_monster(&mut self, monster: MonsterId, trap: usize) -> TrapResult {
+        if self.monster_in_air(self.monsters.get(monster)) {
+            return TrapResult::Finished;
+        }
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        let note = an(NOTES[self.level.traps[trap].launch_info[0] as usize]);
+        if self.sees_monster_in_trap(monster) {
+            if !self.deaf() {
+                let name = self.monster_name(monster);
+                self.print_monster_message(
+                    Some(monster),
+                    &format!("A board beneath {name} squeaks {note} loudly."),
+                );
+                self.see_trap(trap);
+            } else if !self.monster_type_of(monster).mindless() {
+                let name = self.monster_name_upper(monster);
+                self.print_monster_message(
+                    Some(monster),
+                    &format!("{name} stops momentarily and appears to cringe."),
+                );
+            }
+        } else {
+            // Same near/far threshold as mzapmsg().
+            const BOLT_RANGE: i32 = 8; // C: BOLT_LIM
+            let range = if self.vision.could_see(x, y) {
+                BOLT_RANGE + 1
+            } else {
+                BOLT_RANGE - 3
+            };
+            let place = if self.monster_distance_to_hero(monster) <= range * range {
+                "nearby"
+            } else {
+                "in the distance"
+            };
+            self.you_hear(&format!("{note} squeak {place}."));
+        }
+        // Wake up nearby monsters.
+        self.wake_monsters_near(x, y, 40);
+        TrapResult::Finished
+    }
+
+    /// C: trap.c:trapeffect_bear_trap()
+    fn bear_trap_catches_monster(
+        &mut self,
+        monster: MonsterId,
+        trap: usize,
+        flags: u32,
+    ) -> TrapResult {
+        let t = self.monster_type_of(monster);
+        let in_sight = self.sees_monster_in_trap(monster);
+        let forced = flags & (FORCETRAP | FAILEDUNTRAP) != 0;
+        if t.size > MZ_SMALL
+            && !t.amorphous()
+            && !self.monster_in_air(self.monsters.get(monster))
+            && !t.is_whirly()
+            && !t.unsolid()
+        {
+            self.monsters.get_mut(monster).trapped = true;
+            if in_sight {
+                let name = self.monster_name_upper(monster);
+                let whose = self.whose_trap(trap);
+                self.print_monster_message(
+                    Some(monster),
+                    &format!("{name} is caught in {whose} bear trap!"),
+                );
+                self.see_trap(trap);
+            } else if matches!(t.index as i16, PM_OWLBEAR | PM_BUGBEAR) {
+                self.you_hear("the roaring of an angry bear!");
+            }
+        } else if forced && in_sight {
+            let name = self.monster_name_upper(monster);
+            let whose = self.whose_trap(trap);
+            self.print_monster_message(Some(monster), &format!("{name} evades {whose} bear trap!"));
+            self.see_trap(trap);
+        }
+        let killed = self.monsters.get(monster).trapped && !self.wears_iron_shoes(monster) && {
+            let damage = self.rng.dice(2, 4);
+            self.missile_hits_monster(0, monster, None, damage, false)
+        };
+        self.trap_result(monster, killed)
+    }
+
+    /// C: trap.c:trapeffect_slp_gas_trap()
+    fn gas_trap_affects_monster(&mut self, monster: MonsterId, trap: usize) -> TrapResult {
+        let in_sight = self.sees_monster_in_trap(monster);
+        if !self.resists_sleep(Creature::Monster(monster))
+            && !self.monster_type_of(monster).breathless()
+            && !self.monsters.get(monster).is_helpless()
+        {
+            let turns = self.rng.roll(25);
+            if self.put_monster_to_sleep(monster, turns, None) && in_sight {
+                let name = self.monster_name_upper(monster);
+                self.print_monster_message(
+                    Some(monster),
+                    &format!("{name} suddenly falls asleep!"),
+                );
+                self.see_trap(trap);
+            }
+        }
+        TrapResult::Finished
+    }
+
+    /// C: trap.c:trapeffect_rust_trap()
+    fn rust_trap_hits_monster(&mut self, monster: MonsterId, trap: usize) -> TrapResult {
+        const GUSH: &str = "A gush of water hits"; // C: A_gush_of_water_hits
+        let in_sight = self.sees_monster_in_trap(monster);
+        let t = self.monster_type_of(monster);
+        if in_sight {
+            self.see_trap(trap);
+        }
+        let place = self.rng.below(5);
+        if in_sight {
+            let name = self.monster_name(monster);
+            let line = match place {
+                0 => {
+                    let head = self.monster_body_part(monster, HEAD);
+                    format!("{GUSH} {name} on the {head}!")
+                }
+                1 | 2 => {
+                    let side = if place == 1 { "left" } else { "right" };
+                    let arm = self.monster_body_part(monster, ARM);
+                    format!("{GUSH} {name}'s {side} {arm}!")
+                }
+                _ => format!("{GUSH} {name}!"),
+            };
+            // C gives the last of them without the monster's place.
+            if place <= 2 {
+                self.print_monster_message(Some(monster), &line);
+            } else {
+                self.print_message(&line);
+            }
+        }
+        match place {
+            0 => {
+                self.water_damages_armor(monster, W_ARMH);
+            }
+            1 => {
+                if !self.water_damages_armor(monster, W_ARMS) {
+                    let weapon = self.monsters.get(monster).weapon;
+                    if let Some(weapon) = weapon.filter(|&w| self.bimanual(w)) {
+                        self.water_damage(weapon, true);
+                    }
+                    self.water_damages_armor(monster, W_ARMG);
+                }
+            }
+            2 => {
+                if let Some(weapon) = self.monsters.get(monster).weapon {
+                    self.water_damage(weapon, true);
+                }
+                self.water_damages_armor(monster, W_ARMG);
+            }
+            _ => {
+                let inventory = self.monsters.get(monster).inventory;
+                for object in self.objects.object_chain(inventory) {
+                    let o = self.objects.get(object);
+                    if o.lit && o.worn_mask & (W_WEP | W_SWAPWEP) == 0 {
+                        self.splash_lit(object);
+                    }
+                }
+                if let Some(slot) = [W_ARMC, W_ARM, W_ARMU]
+                    .into_iter()
+                    .find(|&slot| self.which_armor(monster, slot).is_some())
+                {
+                    self.water_damages_armor(monster, slot);
+                }
+            }
+        }
+        let mut killed = false;
+        if t.completely_rusts() {
+            if in_sight {
+                let name = self.monster_name_upper(monster);
+                let how = if self.monster_life_saver(monster).is_none() {
+                    "falls"
+                } else {
+                    "starts to fall"
+                };
+                self.print_monster_message(Some(monster), &format!("{name} {how} to pieces!"));
+            }
+            self.monster_killed(monster, None, AD_RUST);
+            killed = self.monsters.get(monster).is_dead();
+        } else if t.index == i32::from(PM_GREMLIN) && self.rng.below(3) != 0 {
+            self.split_monster(Creature::Monster(monster), None);
+        }
+        self.trap_result(monster, killed)
+    }
+
+    /// Water hits what monster `monster` wears in `slot`; true if that had an
+    /// effect.
+    fn water_damages_armor(&mut self, monster: MonsterId, slot: i64) -> bool {
+        self.which_armor(monster, slot).is_some_and(|armor| {
+            self.water_damage(armor, true) != crate::erosion::ErosionOutcome::Nothing
+        })
+    }
+
+    /// C: trap.c:trapeffect_pit()
+    fn monster_falls_into_pit(
+        &mut self,
+        monster: MonsterId,
+        trap: usize,
+        flags: u32,
+    ) -> TrapResult {
+        let in_sight = self.sees_monster_in_trap(monster);
+        let t = self.monster_type_of(monster);
+        let forced = flags & FORCETRAP != 0;
+        let sokoban = self.sokoban_rules();
+        let inescapable = forced || (sokoban && !self.level.traps[trap].made_by_hero);
+        let mut how = "falls";
+        if self.is_not_grounded(monster) {
+            if forced && !sokoban {
+                // Openings from deliberately triggering a trap, or Sokoban.
+                if in_sight {
+                    self.see_trap(trap);
+                    let name = self.monster_name_upper(monster);
+                    self.print_monster_message(
+                        Some(monster),
+                        &format!("{name} doesn't fall into the pit."),
+                    );
+                }
+                return TrapResult::Finished;
+            }
+            if !inescapable {
+                return TrapResult::Finished; // Avoids trap.
+            }
+            how = "is dragged"; // Sokoban pit.
+        }
+        if !t.passes_walls() {
+            self.monsters.get_mut(monster).trapped = true;
+        }
+        if in_sight {
+            let name = self.monster_name_upper(monster);
+            let whose = self.whose_trap(trap);
+            self.print_monster_message(Some(monster), &format!("{name} {how} into {whose} pit!"));
+            if matches!(t.index as i16, PM_PIT_VIPER | PM_PIT_FIEND) {
+                self.print_message("How pitiful.  Isn't that the pits?");
+            }
+            self.see_trap(trap);
+        }
+        self.monster_self_touch(monster, Some("Falling, "), false);
+        let spikes =
+            i32::from(self.level.traps[trap].kind) == SPIKED_PIT && !self.wears_iron_shoes(monster);
+        let killed = self.monsters.get(monster).is_dead() || {
+            let damage = self.rng.roll(if spikes { 10 } else { 6 });
+            self.missile_hits_monster(0, monster, None, damage, false)
+        };
+        self.trap_result(monster, killed)
+    }
+
+    /// Whether monster `monster` doesn't fall: it flies, floats, clings to the
+    /// ceiling or is too long a worm.
+    fn is_not_grounded(&self, monster: MonsterId) -> bool {
+        !self
+            .monster_type_of(monster)
+            .grounded(self.has_ceiling(self.hero.level))
+            || (self.monsters.get(monster).worm_number != 0
+                && self.count_worm_segments(monster) > 5)
+    }
+
+    /// C: trap.c:trapeffect_hole()
+    fn monster_falls_down_hole(
+        &mut self,
+        monster: MonsterId,
+        trap: usize,
+        flags: u32,
+    ) -> TrapResult {
+        let hole = i32::from(self.level.traps[trap].kind) == HOLE;
+        if !self.can_fall_through(self.hero.level) {
+            let what = self.trap_name(self.level.traps[trap].kind, true);
+            self.impossible(&format!("mintrap: {what}s cannot exist on this level."));
+            return TrapResult::Finished;
+        }
+        let in_sight = self.sees_monster_in_trap(monster);
+        let forced = flags & FORCETRAP != 0;
+        let sokoban = self.sokoban_rules();
+        if self.is_not_grounded(monster) || self.monster_type_of(monster).size >= MZ_HUGE {
+            if forced && !sokoban {
+                if in_sight {
+                    self.see_trap(trap);
+                    let line = if hole {
+                        let name = self.monster_name_upper(monster);
+                        format!("{name} doesn't fall through the hole.")
+                    } else {
+                        let name = self.monster_name(monster);
+                        format!("A trap door opens, but {name} doesn't fall through.")
+                    };
+                    self.print_monster_message(Some(monster), &line);
+                }
+                return TrapResult::Finished;
+            }
+            if !(forced || (sokoban && !self.level.traps[trap].made_by_hero)) {
+                return TrapResult::Finished;
+            }
+            if in_sight {
+                let name = self.monster_name_upper(monster);
+                self.print_monster_message(
+                    Some(monster),
+                    &format!("{name} seems to be yanked down!"),
+                );
+                self.see_trap(trap);
+            }
+        }
+        self.level_teleporter_moves_monster(monster, trap, forced)
+    }
+
+    /// Whether a trap can teleport monster `monster`, which comes off its
+    /// leash.
+    /// C: teleport.c:teleport_pet()
+    fn teleport_frees_pet(&mut self, monster: MonsterId) -> bool {
+        if self.hero.steed == Some(monster) {
+            return false;
+        }
+        assert!(
+            !self.monsters.get(monster).leashed,
+            "a trap teleporting a leashed pet is Phase 8.5"
+        );
+        true
+    }
+
+    /// C: teleport.c:mtele_trap()
+    fn teleport_trap_moves_monster(&mut self, monster: MonsterId, trap: usize) {
+        let in_sight = self.sees_monster_in_trap(monster);
+        if self.no_teleport_level(monster) || !self.teleport_frees_pet(monster) {
+            return;
+        }
+        // Save the name with pre-movement visibility.
+        let name = self.monster_name_upper(monster);
+        let t = &self.level.traps[trap];
+        let (once, fixed) = (t.once, t.launch); // C: teledest
+        if once {
+            panic!("a vault's teleport trap under a monster (mvault_tele()) is Phase 8.6");
+        } else if crate::teleport::is_on_map(fixed.x, fixed.y) {
+            // It just doesn't work onto the hero's or another monster's spot.
+            if self.monster_at_position(fixed.x, fixed.y).is_none()
+                && !self.hero_at(fixed.x, fixed.y)
+            {
+                self.relocate_monster_to(monster, fixed.x, fixed.y);
+            }
+        } else {
+            self.relocate_monster(monster);
+        }
+        if in_sight {
+            let how = if self.can_see_monster(monster) {
+                "seems disoriented."
+            } else {
+                "suddenly disappears!"
+            };
+            self.print_message(&format!("{name} {how}"));
+            self.see_trap(trap);
+        }
+    }
+
+    /// A hole, portal or level teleporter takes monster `monster` elsewhere.
+    /// C: teleport.c:mlevel_tele_trap()
+    fn level_teleporter_moves_monster(
+        &mut self,
+        monster: MonsterId,
+        trap: usize,
+        _forced: bool,
+    ) -> TrapResult {
+        if self.hero.stuck_to == Some(monster) || !self.teleport_frees_pet(monster) {
+            return TrapResult::Finished;
+        }
+        let in_sight = self.sees_monster_in_trap(monster);
+        let here = self.hero.level;
+        let kind = i32::from(self.level.traps[trap].kind);
+        let mut arrival = crate::monster_items::MIGR_RANDOM;
+        let destination = match kind {
+            HOLE | TRAPDOOR => {
+                assert!(
+                    !self.topology.is_named(here, "castle"),
+                    "falling into the Valley is Phase 8.1"
+                );
+                if self.topology.is_bottom_level(here) {
+                    if in_sight && self.level.traps[trap].seen {
+                        let name = self.monster_name_upper(monster);
+                        let what = if kind == HOLE { "hole" } else { "trap" };
+                        self.print_monster_message(
+                            Some(monster),
+                            &format!("{name} avoids the {what}."),
+                        );
+                    }
+                    return TrapResult::Finished;
+                }
+                self.level.traps[trap].destination
+            }
+            MAGIC_PORTAL => {
+                assert!(
+                    !self.topology.in_endgame(here),
+                    "portals in the endgame are Phase 9.4"
+                );
+                arrival = crate::monster_items::MIGR_PORTAL;
+                self.level.traps[trap].destination
+            }
+            _ => {
+                if self.monster_has_amulet(monster) || self.topology.in_endgame(here) {
+                    if in_sight {
+                        let name = self.monster_name_upper(monster);
+                        self.print_monster_message(
+                            Some(monster),
+                            &format!("{name} seems very disoriented for a moment."),
+                        );
+                    }
+                    return TrapResult::Finished;
+                }
+                let depth = self.random_teleport_level();
+                if depth == self.topology.depth(here) {
+                    if in_sight {
+                        let name = self.monster_name_upper(monster);
+                        self.print_monster_message(
+                            Some(monster),
+                            &format!("{name} shudders for a moment."),
+                        );
+                    }
+                    return TrapResult::Finished;
+                }
+                self.topology.get_level(here, depth)
+            }
+        };
+        if in_sight {
+            let name = self.monster_name(monster);
+            let how = match kind {
+                HOLE => "falls into a hole",
+                TRAPDOOR => "falls through a trap door",
+                _ => "disappears out of sight",
+            };
+            self.print_monster_message(Some(monster), &format!("Suddenly, {name} {how}."));
+            self.see_trap(trap);
+        }
+        if matches!(kind, MAGIC_PORTAL | LEVEL_TELEP)
+            && !self.monster_type_of(monster).control_teleport()
+        {
+            self.monsters.get_mut(monster).confused = true;
+        }
+        self.migrate_to_level(monster, destination, arrival as _);
+        TrapResult::Moved // No longer on this level.
+    }
+
+    /// The depth that a level teleporter leads to.
+    /// C: teleport.c:random_teleport_level()
+    pub fn random_teleport_level(&mut self) -> i32 {
+        let here = self.hero.level;
+        let current = self.topology.depth(here);
+        if self.rng.below(5) == 0
+            || self.topology.is_named(here, "knox")
+            || self.topology.in_endgame(here)
+        {
+            return current;
+        }
+        assert!(
+            !self.topology.in_quest(here) && !self.topology.in_hell(here),
+            "random level teleports in the quest and Gehennom are Phase 9.2"
+        );
+        let dungeon = self.topology.dungeon(here);
+        let minimum = 1;
+        let maximum = i32::from(dungeon.level_count)
+            + (dungeon.depth_start.expect("the hero's dungeon has a depth") - 1);
+        // Range is 1 to current+3, current not counting.
+        let mut depth = self.rng.below(current + 3 - minimum) + minimum;
+        if depth >= current {
+            depth += 1;
+        }
+        if depth > maximum {
+            depth = maximum;
+            // Teleport up if already on bottom.
+            if self.topology.is_bottom_level(here) {
+                depth -= self.rng.roll(3);
+            }
+        }
+        if depth < minimum {
+            depth = minimum;
+            if depth == current {
+                depth = (depth + self.rng.roll(3)).min(maximum);
+            }
+        }
+        depth
+    }
+
+    /// C: trap.c:trapeffect_web()
+    fn web_catches_monster(&mut self, monster: MonsterId, trap: usize, flags: u32) -> TrapResult {
+        let in_sight = self.sees_monster_in_trap(monster);
+        let t = self.monster_type_of(monster);
+        if t.webmaker() || self.web_destroyed_by_monster(monster, trap, in_sight) {
+            return TrapResult::Finished;
+        }
+        let whose = self.whose_trap(trap);
+        let species = t.index as i16;
+        let mut tears = matches!(
+            species,
+            PM_TITANOTHERE
+                | PM_BALUCHITHERIUM
+                | PM_PURPLE_WORM
+                | PM_JABBERWOCK
+                | PM_IRON_GOLEM
+                | PM_BALROG
+                | PM_KRAKEN
+                | PM_MASTODON
+                | PM_ORION
+                | PM_NORN
+                | PM_CYCLOPS
+                | PM_LORD_SURTUR
+        );
+        if tears {
+            // Not caught.
+        } else if matches!(species, PM_OWLBEAR | PM_BUGBEAR) && !in_sight {
+            self.you_hear("the roaring of a confused bear!");
+            self.monsters.get_mut(monster).trapped = true;
+        } else {
+            tears = t.symbol == S_GIANT
+                || (t.symbol == S_DRAGON && t.extra_nasty())
+                || (self.monsters.get(monster).worm_number != 0
+                    && self.count_worm_segments(monster) > 5);
+            if !tears && in_sight {
+                let name = self.monster_name_upper(monster);
+                self.print_monster_message(
+                    Some(monster),
+                    &format!("{name} is caught in {whose} spider web."),
+                );
+                self.see_trap(trap);
+            }
+            self.monsters.get_mut(monster).trapped = !tears;
+        }
+        if tears {
+            if in_sight {
+                let name = self.monster_name_upper(monster);
+                self.print_monster_message(
+                    Some(monster),
+                    &format!("{name} tears through {whose} spider web!"),
+                );
+            }
+            self.delete_trap(trap);
+            let m = self.monsters.get(monster);
+            let (x, y) = (m.x, m.y);
+            self.update_location(x, y);
+        } else if flags & FORCETRAP != 0 && !self.monsters.get(monster).trapped && in_sight {
+            let name = self.monster_name_upper(monster);
+            self.print_monster_message(
+                Some(monster),
+                &format!("{name} avoids {whose} spider web!"),
+            );
+            self.see_trap(trap);
+        }
+        self.trap_result(monster, false)
+    }
+
+    /// Whether monster `monster` goes through web `trap`, which it may burn or
+    /// dissolve.
+    /// C: trap.c:mu_maybe_destroy_web()
+    fn web_destroyed_by_monster(&mut self, monster: MonsterId, trap: usize, message: bool) -> bool {
+        let t = self.monster_type_of(monster);
+        if !(t.amorphous()
+            || t.is_whirly()
+            || t.flaming()
+            || t.unsolid()
+            || t.index == i32::from(PM_GELATINOUS_CUBE))
+        {
+            return false;
+        }
+        let whose = self.whose_trap(trap);
+        let name = self.monster_name_upper(monster);
+        if t.flaming() || t.acidic() {
+            let (x, y) = (
+                self.level.traps[trap].position.x,
+                self.level.traps[trap].position.y,
+            );
+            if message {
+                let how = if t.flaming() { "burns" } else { "dissolves" };
+                self.print_monster_message(
+                    Some(monster),
+                    &format!("{name} {how} {whose} spider web!"),
+                );
+            }
+            self.delete_trap(trap);
+            self.update_location(x, y);
+        } else if message {
+            self.print_monster_message(
+                Some(monster),
+                &format!("{name} flows through {whose} spider web."),
+            );
+            self.see_trap(trap);
+        }
+        true
+    }
+
+    /// C: trap.c:trapeffect_anti_magic()
+    fn anti_magic_field_affects_monster(&mut self, monster: MonsterId, trap: usize) -> TrapResult {
+        if self.wears_iron_shoes(monster)
+            && let Some(shoes) = self.which_armor(monster, W_ARMF)
+            && self.objects.get(shoes).special > 0
+        {
+            // The trap drains the enchantment rather than the wearer. No
+            // message: it isn't visible enough.
+            self.objects.get_mut(shoes).special -= 1;
+            self.update_inventory();
+            return TrapResult::Finished;
+        }
+        let in_sight = self.sees_monster_in_trap(monster);
+        let m = self.monsters.get(monster);
+        let (x, y, weapon, inventory) = (m.x, m.y, m.weapon, m.inventory);
+        let see_it = self.vision.can_see_location(x, y);
+        let t = self.monster_type_of(monster);
+        if !self.resists_magic(Creature::Monster(monster)) {
+            // Lose spell energy.
+            if !self.monsters.get(monster).cancelled
+                && (t.has_attack_type(AT_MAGC) || t.has_attack_type(AT_BREA))
+            {
+                let turns = self.rng.dice(2, 6);
+                self.monsters.get_mut(monster).special_attack_timeout += turns;
+                if in_sight {
+                    self.see_trap(trap);
+                    let name = self.monster_name_upper(monster);
+                    self.print_monster_message(Some(monster), &format!("{name} seems lethargic."));
+                }
+            }
+            return self.trap_result(monster, false);
+        }
+        // Take some damage.
+        let mut damage = self.rng.roll(4);
+        if weapon.is_some_and(|w| self.objects.get(w).artifact as i16 == ART_MAGICBANE) {
+            damage += self.rng.roll(4);
+        }
+        let carries_resistance = self.objects.object_chain(inventory).into_iter().any(|o| {
+            self.objects.get(o).artifact != 0 && self.defends_when_carried(AD_MAGM as u8, o)
+        });
+        if carries_resistance {
+            damage += self.rng.roll(4);
+        }
+        if t.passes_walls() {
+            damage = (damage + 3) / 4;
+        }
+        if in_sight {
+            self.see_trap(trap);
+        }
+        let m = self.monsters.get_mut(monster);
+        m.hit_points -= damage;
+        if m.is_dead() {
+            let how = in_sight.then_some("compression from an anti-magic field");
+            self.monster_killed(monster, how, -AD_MAGM);
+        }
+        let killed = self.monsters.get(monster).is_dead();
+        if see_it {
+            self.update_location(x, y);
+        }
+        self.trap_result(monster, killed)
+    }
+
+    /// C: trap.c:trapeffect_vibrating_square()
+    fn square_vibrates_under_monster(&mut self, monster: MonsterId, trap: usize) {
+        let in_sight = self.sees_monster_in_trap(monster);
+        let m = self.monsters.get(monster);
+        if !self.vision.can_see_location(m.x, m.y) || self.blind() {
+            return;
+        }
+        self.see_trap(trap); // Before messages.
+        if in_sight {
+            let name = self.monster_name(monster);
+            let what = if self.monster_type_of(monster).has_no_limbs()
+                || self.monster_in_air(self.monsters.get(monster))
+            {
+                name // Just "beneath <mon>".
+            } else {
+                // Avoid "beneath 'rear paws'" or 'rear hooves'.
+                let foot = self.monster_body_part(monster, FOOT);
+                let feet = crate::object_names::make_plural(foot.as_bytes());
+                let feet = String::from_utf8_lossy(&feet).replacen("rear ", "", 1);
+                format!("{} {feet}", possessive(&name))
+            };
+            self.you_see(&format!("a strange vibration beneath {what}."));
+        } else {
+            // Notice something (hearing uses a larger threshold for 'nearby').
+            let place = if self.monster_distance_to_hero(monster) <= 2 * 2 {
+                "nearby"
+            } else {
+                "in the distance"
+            };
+            self.you_see(&format!("the ground vibrate {place}."));
+        }
+    }
+}
