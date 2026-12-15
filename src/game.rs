@@ -205,6 +205,9 @@ pub struct Hero {
     /// Movement points left this turn.
     /// C: u.umovement
     pub movement: i16,
+    /// The speed of the form the hero last took.
+    /// C: gy.youmonst.data
+    pub form_speed: i32,
     /// C `u.ux0`, `u.uy0`: the hero's previous position.
     /// C: u.ux0
     pub previous_x: i16,

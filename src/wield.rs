@@ -153,8 +153,16 @@ impl Game {
         }
         self.artifact_speaks(wep);
         self.artifact_starts_shining(wep);
-        // C then warns of a shop's goods (Phase 8.6), and updates the
-        // opt-in "barehanded" condition (11.2).
+        if self.objects.get(wep).unpaid {
+            let hero = self.hero.position;
+            let room = self.shop_room_at(hero.x, hero.y);
+            if let Some(shopkeeper) = self.shopkeeper_of(room) {
+                let name = self.shopkeeper_name(shopkeeper);
+                let what = self.object_name(wep);
+                self.print_message(&format!("{name} says \"You be careful with my {what}!\""));
+            }
+        }
+        // C then updates the opt-in "barehanded" condition (11.2).
         ECMD_TIME
     }
 

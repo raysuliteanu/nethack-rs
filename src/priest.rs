@@ -887,6 +887,27 @@ pub fn altar_alignment(mask: u8) -> i8 {
     }
 }
 
+impl Game {
+    /// The mask of the altar at (`x`, `y`), which a mimic may be posing as.
+    /// C: pray.c:altarmask_at()
+    pub(crate) fn altar_mask_at(&self, x: i16, y: i16) -> u8 {
+        use crate::monster_creation::APPEARANCE_FURNITURE;
+        if let Some(monster) = self.monster_at_position(x, y) {
+            let m = self.monsters.get(monster);
+            if m.appearance_kind() == APPEARANCE_FURNITURE && m.appearance == S_altar {
+                return m
+                    .extensions
+                    .as_ref()
+                    .map_or(0, |e| e.corpse_species.max(0) as u8);
+            }
+        }
+        match self.level.cell(crate::level::Coord { x, y }) {
+            Ok(cell) if cell.terrain == Terrain::Altar => cell.door_flags,
+            _ => 0,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

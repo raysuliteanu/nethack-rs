@@ -456,8 +456,6 @@ impl MonsterStore {
 impl crate::game::Game {
     /// Removes a monster from the active level and frees it, with its
     /// inventory (but not the special objects that must stay in the game).
-    /// C also releases a monster stuck to the hero, which cannot happen
-    /// while a level is made.
     /// C: mon.c:mongone()
     pub fn remove_monster(&mut self, id: crate::game::MonsterId) {
         // Dead now, which skips some inventory bookkeeping.
@@ -465,28 +463,19 @@ impl crate::game::Game {
         if self.monsters.get(id).is_guard && !self.guard_dies(id) {
             return;
         }
+        self.unstick_monster(id);
         self.monster_drop_special_objects(id);
         self.discard_monster_inventory(id, false);
         let monster = self.monsters.get(id);
-        let (next, x) = (monster.next, monster.x);
-        // C: mon.c:m_detach()
-        if x > 0 && self.monster_types[monster.species as usize].emits_light() != 0 {
-            self.del_light_source(crate::light::LS_MONSTER, crate::light::LightId::Monster(id));
-        }
-        self.monster_leaving_level(id);
+        let (next, species) = (monster.next, monster.species);
         if self.migrating_monsters == Some(id) {
             self.migrating_monsters = next;
         }
         if self.following_pets == Some(id) {
             self.following_pets = next;
         }
-        // C: mon.c:m_detach()
-        if self.monsters.get(id).worm_number != 0 {
-            self.worm_gone(id);
-        }
-        let monster = self.monsters.get_mut(id);
-        monster.hit_points = 0;
-        monster.state = 2; // MSTATE_DEAD; dmonsfree() unlinks it later.
+        let kind = self.monster_types[species as usize];
+        self.detach_monster(id, &kind, false);
     }
 
     /// Takes monster `id` off the map, which C does for every monster

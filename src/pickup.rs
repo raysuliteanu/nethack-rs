@@ -657,10 +657,10 @@ impl Game {
         if list.is_empty() {
             return Vec::new();
         }
-        assert!(
-            !list.iter().any(|&o| self.objects.get(o).unpaid),
-            "unpaid objects are Phase 8.6"
-        );
+        // All callers ask for these (C's UNPAID_TYPES).
+        let unpaid = list
+            .iter()
+            .any(|&o| self.objects.get(o).unpaid || self.count_unpaid_in(o) != 0);
         // Blessed, cursed, uncursed and unknown, by letter.
         let mut bucx = Vec::new();
         if flags.buc_types {
@@ -694,7 +694,7 @@ impl Game {
             .flatten()
             .filter(|&c| list.iter().any(|&o| self.objects.get(o).class == c))
             .count();
-        if ccount == 1 && bucx.len() <= 1 {
+        if ccount == 1 && !unpaid && bucx.len() <= 1 {
             return vec![(i32::from(self.objects.get(list[0]).class), 0)];
         }
         let win = self.window.create_window(WindowKind::Menu);
@@ -778,9 +778,20 @@ impl Game {
                 invlet += 1;
             }
         }
-        if !bucx.is_empty() || !just.is_empty() {
+        if unpaid || !bucx.is_empty() || !just.is_empty() {
             self.add_menu_text(win, "");
             lines.push(None);
+        }
+        if unpaid {
+            item(
+                self,
+                &mut lines,
+                i32::from(b'u'),
+                b'u',
+                0,
+                "Unpaid items",
+                MENU_ITEMFLAGS_SKIPINVERT,
+            );
         }
         for c in bucx {
             let text = match c {
@@ -833,6 +844,11 @@ impl Game {
         picks
     }
 
+    /// How many unpaid things container `object` holds.
+    fn count_unpaid_in(&self, object: ObjectId) -> i32 {
+        self.count_unpaid(self.objects.get(object).contents) as i32
+    }
+
     /// What the hero knows of `object`'s curse state, as a menu letter.
     pub(crate) fn curse_status_of(&self, object: ObjectId) -> u8 {
         let o = self.objects.get(object);
@@ -856,9 +872,10 @@ impl Game {
         let classes = self.loop_state.menu_classes.clone();
         let bucx = b"BUCX".iter().any(|&c| classes.has(c));
         let picked = classes.has(b'P');
+        let unpaid = classes.has(b'u');
         // Class numbers are below any letter.
         let class = classes.0.iter().any(|&c| c < i32::from(b' '));
-        if !class && !bucx && !picked {
+        if !class && !bucx && !picked && !unpaid {
             return false;
         }
         let object_class = self.objects.get(object).class;
@@ -869,6 +886,7 @@ impl Game {
             self.set_buc_known(object, true);
         }
         !(class && !classes.0.contains(&i32::from(object_class))
+            || unpaid && !self.objects.get(object).unpaid && self.count_unpaid_in(object) == 0
             || bucx && !classes.has(self.curse_status_of(object))
             || picked && !self.objects.get(object).previously_picked_up)
     }
@@ -948,8 +966,9 @@ impl Game {
             object = self.split_object(object, count);
         }
         let object = self.pick_object(object);
-        // C's mrg_to_wielded only shortens the "welded" note in names.
+        self.loop_state.merging_into_wielded = self.worn.weapon == Some(object);
         self.pickup_print_inventory(object, count, "lifting");
+        self.loop_state.merging_into_wielded = false;
         1
     }
 

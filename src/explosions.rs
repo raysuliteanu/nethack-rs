@@ -530,7 +530,7 @@ impl Game {
         if self.is_engulfing_hero(monster) {
             self.report_explosion_inside(monster, damage_type, source);
         } else if seen {
-            if self.monsters.get(monster).appearance_type != APPEARANCE_NOTHING {
+            if self.monsters.get(monster).appearance_kind() != APPEARANCE_NOTHING {
                 self.reveal_mimic(monster);
             }
             let who = self.monster_name_upper(monster);
@@ -688,7 +688,8 @@ impl Game {
         // This might end up killing you, too; you never know...
         let m = self.monsters.get(monster);
         let (x, y) = (m.x, m.y);
-        let name = possessive(species_name(&t, m.female));
+        // Death gives a shapechanger back its own shape.
+        let name = possessive(species_name(&self.monster_type_of(monster), m.female));
         let name = format!("{name} explosion");
         self.explode(
             x,

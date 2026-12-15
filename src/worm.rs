@@ -65,13 +65,19 @@ impl Game {
     /// C: worm.c:remove_worm()
     pub fn remove_worm(&mut self, worm: MonsterId) {
         let wnum = self.monsters.get(worm).worm_number as usize;
-        let Some(segs) = self.level.worms.segments[wnum].as_mut() else {
-            return;
-        };
-        for seg in segs.iter_mut() {
-            if seg.x != 0 {
-                self.level.monster_at[seg.x as usize * ROWNO + seg.y as usize] = None;
-                seg.x = 0;
+        let count = self.level.worms.segments[wnum].as_ref().map_or(0, Vec::len);
+        for i in 0..count {
+            let segment = |g: &mut Self| {
+                g.level.worms.segments[wnum]
+                    .as_mut()
+                    .map_or(Coord::default(), |s| s[i])
+            };
+            let Coord { x, y } = segment(self);
+            if x != 0 {
+                self.clear_worm_segment(x, y);
+                if let Some(segments) = self.level.worms.segments[wnum].as_mut() {
+                    segments[i].x = 0;
+                }
             }
         }
     }
@@ -209,7 +215,7 @@ impl Game {
         if let Some(segs) = self.level.worms.segments[wnum].take() {
             for seg in segs {
                 if seg.x != 0 {
-                    self.level.monster_at[seg.x as usize * ROWNO + seg.y as usize] = None;
+                    self.clear_worm_segment(seg.x, seg.y);
                 }
             }
         }
@@ -472,6 +478,7 @@ impl Game {
                     ox = pos.x;
                     oy = pos.y;
                     placed.push(pos);
+                    self.update_location(pos.x, pos.y);
                 }
                 None => {
                     tossed.extend_from_slice(&rest[i..]);

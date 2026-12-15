@@ -392,7 +392,7 @@ fix-up working.
   `uhitm.c` `passive()` (how a floating eye looks to a hallucinating hero),
   `trap.c` `trapeffect_bear_trap()` (its `set_wounded_legs()` call),
   `uhitm.c` `mhitm_knockback()` (how hard the blow is said to be), `shk.c`
-  `u_entered_shop()`, `cad()` and `dopay()` (a shopkeeper's name and what a
+  `rob_shop()` (its live log), `u_entered_shop()`, `cad()` and `dopay()` (a shopkeeper's name and what a
   deaf or hallucinating hero makes of them), `eat.c` `doeat_nonfood()` (its
   `poison_strdmg()` call), `wizard.c` `cuss()`, `vault.c`
   `invault()` (a deaf, hallucinating hero's message), and, not yet ported, `mkmaze.c` `fumaroles()`.
@@ -715,6 +715,18 @@ fix-up working.
 - **Symptom:** "The nymph quaffs a burning potion of oil" ends abruptly.
 - **Fix:** add the period.
 - **Port:** bug-compatible: `Game::monster_drinks_burning_oil()`.
+
+### UB-044: a blessed potion of polymorph draws its time limit twice
+
+- **Where:** `src/potion.c`, `peffect_polymorph()`.
+- **Bug:** `u.mtimedone = min(u.mtimedone, rn2(15) + 10)` passes a random draw
+  to the `min()` macro, which evaluates it once to compare and again for the
+  result.
+- **Reproduction:** drink a blessed potion of polymorph in your own form.
+- **Symptom:** two draws in the RNG trace; the new time can be longer than the
+  one that was compared, and even longer than the old time.
+- **Fix:** draw into a variable first.
+- **Port:** bug-compatible: `Game::potion_effects()`.
 
 ## Reported
 

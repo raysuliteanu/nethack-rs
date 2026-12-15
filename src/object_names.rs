@@ -811,6 +811,8 @@ pub enum Wish {
     Nothing,
     /// "nothing", "nil" or "none" (C `no_wish`).
     NoWish,
+    /// An artifact that the hero does not get after all.
+    Denied,
 }
 
 /// How a parse step continues (C's `goto` targets).
@@ -895,6 +897,8 @@ struct ObjectNameParse {
     glob_size: i32,
     /// C: ftype
     fruit_id: i32,
+    /// The full name of an artifact, which C also keeps in `name`.
+    artifact_name: Option<&'static str>,
 }
 
 impl ObjectNameParse {
@@ -1019,9 +1023,6 @@ impl Game {
 
     /// The object a player names, as when wishing; `None` text makes a
     /// random object. Errors name C paths that are not ported yet.
-    ///
-    /// C reads the hero's luck (`Luck`), which the port does not keep yet:
-    /// it is 0 until play changes it.
     /// C: objnam.c:readobjnam()
     /// C: objnam.c:readobjnam_init()
     pub fn read_object_name(&mut self, text: Option<&[u8]>) -> Result<Wish, &'static str> {
@@ -1067,6 +1068,7 @@ impl Game {
             wetness: 0,
             glob_size: 0,
             fruit_id: self.action_context.current_fruit,
+            artifact_name: None,
         };
         let mut next = match text {
             None => Next::Any,
@@ -1109,10 +1111,17 @@ impl Game {
                     }
                     if d.class == 0 && d.kind == 0 {
                         let bp = d.s(d.cursor);
-                        if starts_with_ignore_case(bp, b"polearm")
-                            || starts_with_ignore_case(bp, b"hammer")
-                        {
-                            return Err("rnd_otyp_by_wpnskill() is not ported yet");
+                        let skill = if starts_with_ignore_case(bp, b"polearm") {
+                            Some(P_POLEARMS)
+                        } else if starts_with_ignore_case(bp, b"hammer") {
+                            Some(P_HAMMER)
+                        } else {
+                            None
+                        };
+                        if let Some(skill) = skill {
+                            d.kind = self.random_weapon_of_skill(skill);
+                            next = Next::Typfnd;
+                            continue;
                         }
                     }
                     if d.class == 0 {
@@ -1445,7 +1454,12 @@ impl Game {
                     d.contents = TIN_SPINACH;
                     d.species = NON_PM;
                 } else {
-                    return Err("tins of a monster (tin_variety_txt()) are not ported yet");
+                    let text = d.s(p + 7).to_vec();
+                    let (variety, length) = crate::eat::tin_variety_named(&text);
+                    d.tin_variety = variety;
+                    let name = String::from_utf8_lossy(&text[length..]).into_owned();
+                    d.species =
+                        crate::monster_type::name_to_monster(&name, Some(&mut d.monster_gender));
                 }
                 d.kind = TIN;
                 return Ok(Next::Typfnd);
@@ -1881,8 +1895,15 @@ impl Game {
             d.fruit_id = fruit.id;
             return Ok(Next::Typfnd);
         }
-        if d.class == 0 && d.actual_name.is_some() {
-            return Err("artifact names (artifact_name()) are not ported yet");
+        if d.class == 0
+            && let Some(actual) = d.actual_name
+            && let Some((name, kind)) =
+                crate::artifact::find_artifact_by_name(&self.artifacts.list, d.s(actual), true)
+        {
+            // It's an artifact specified by name, not type.
+            d.artifact_name = Some(name);
+            d.kind = kind;
+            return Ok(Next::Typfnd);
         }
         // A class but no type: alternate spellings in that class.
         if d.class != 0 && d.kind == 0 {
@@ -1896,6 +1917,87 @@ impl Game {
             }
         }
         Ok(Next::Fallthrough)
+    }
+
+    /// A random type of weapon that `skill` applies to.
+    /// C: objnam.c:rnd_otyp_by_wpnskill()
+    fn random_weapon_of_skill(&mut self, skill: i8) -> i16 {
+        let kinds: Vec<i16> = (self.object_types.bases[WEAPON_CLASS as usize] as i16..NUM_OBJECTS)
+            .take_while(|&k| self.object_types.types[k as usize].class == WEAPON_CLASS)
+            .filter(|&k| self.object_types.types[k as usize].subtype == skill)
+            .collect();
+        if kinds.is_empty() {
+            return STRANGE_OBJECT;
+        }
+        kinds[self.rng.below(kinds.len() as i32) as usize]
+    }
+
+    /// Makes `object`, of type `kind`, one of `species` as far as a wish can.
+    /// C: objnam.c:readobjnam()
+    fn set_wished_species(&mut self, object: ObjectId, kind: i16, species: i16) {
+        let mut species = if species == PM_LONG_WORM_TAIL {
+            PM_LONG_WORM
+        } else {
+            species
+        };
+        let no_corpse = |g: &Self, species: i16| {
+            u16::from(g.monster_vitals[species as usize].flags) & G_NOCORPSE != 0
+        };
+        // Werecreatures in beast form are all flagged no-corpse so for corpses
+        // and tins, switch to their corresponding human form.
+        if kind != FIGURINE
+            && self.monster_types[species as usize].is_were()
+            && no_corpse(self, species)
+        {
+            let human = crate::lycanthropy::other_were_form(species);
+            if human != NON_PM {
+                species = human;
+            }
+        }
+        let t = self.monster_types[species as usize];
+        let common = t.generation_flags & G_UNIQ == 0 || self.wizard_mode;
+        match kind {
+            TIN => {
+                if self.dead_species(i32::from(species), false) {
+                    self.objects.get_mut(object).corpse_species = i32::from(NON_PM); // Empty.
+                } else if common && !no_corpse(self, species) && t.corpse_nutrition != 0 {
+                    self.objects.get_mut(object).corpse_species = i32::from(species);
+                }
+            }
+            CORPSE => {
+                if common && !no_corpse(self, species) {
+                    if t.sound == MS_GUARDIAN {
+                        species = crate::monster_type::genus(species, true);
+                    }
+                    self.set_corpse_species(object, i32::from(species));
+                }
+            }
+            EGG => {
+                // This also sets hatch timer if appropriate.
+                let species = self.can_be_hatched(i32::from(species));
+                self.set_corpse_species(object, species);
+            }
+            FIGURINE => {
+                if t.generation_flags & G_UNIQ == 0
+                    && (!t.is_human() || t.is_were())
+                    && species != PM_MAIL_DAEMON
+                {
+                    self.objects.get_mut(object).corpse_species = i32::from(species);
+                }
+            }
+            STATUE => {
+                self.objects.get_mut(object).corpse_species = i32::from(species);
+                if self.objects.get(object).contents.is_some() && t.is_very_small() {
+                    self.delete_contents(object); // No spellbook.
+                }
+            }
+            SCALE_MAIL if (PM_GRAY_DRAGON..=PM_YELLOW_DRAGON).contains(&species) => {
+                // Dragon mail: depends on the order of objects & dragons.
+                self.objects.get_mut(object).kind =
+                    GRAY_DRAGON_SCALE_MAIL + species - PM_GRAY_DRAGON;
+            }
+            _ => {}
+        }
     }
 
     /// Makes and adjusts the object `d` names (C's `any` and `typfnd`).
@@ -1937,7 +2039,20 @@ impl Game {
         (d.kind, d.class) = (o.kind, o.class);
         let class = &self.object_types.types[d.kind as usize];
         if o.globby {
-            return Err("wishing for globs is not ported yet");
+            // Asking for two globs or for two small globs produces one small
+            // glob weighing 40 instead of normal 20.
+            self.objects.get_mut(object).quantity = 1;
+            let mut weight = self.weight(object) as u32;
+            if d.glob_size > 1 {
+                weight += (5 + (d.glob_size as u32 - 2) * 10) * weight;
+            }
+            // Limit overall weight which limits shrink-away time.
+            if d.count > 1 {
+                let most = self.rng.range(5, 2).min(6 - d.glob_size);
+                d.count = d.count.min(most);
+                weight *= d.count as u32;
+            }
+            self.objects.get_mut(object).weight = weight;
         } else if d.count > 0 {
             // C's is_missile() and is_ammo(), by oc_skill.
             let skill = class.subtype;
@@ -1962,12 +2077,15 @@ impl Game {
             && (matches!(d.kind, OIL_LAMP | MAGIC_LAMP | BRASS_LANTERN | POT_OIL)
                 || matches!(d.kind, TALLOW_CANDLE | WAX_CANDLE))
         {
-            return Err("wishing for lit light sources is not ported yet");
+            // Make it viable light source.
+            let hero = self.hero.position;
+            self.place_object(object, hero.x, hero.y);
+            self.begin_burn(object, false);
+            self.extract_object(object);
         }
         let o = self.objects.get(object);
         let class = &self.object_types.types[d.kind as usize];
-        // C Luck; see above.
-        let luck = 0;
+        let luck = self.luck();
         if d.enchantment_sign == 0 {
             d.enchantment = i32::from(o.special);
         } else if self.wizard_mode {
@@ -2019,10 +2137,21 @@ impl Game {
             }
             SKELETON_KEY | CHEST | LARGE_BOX | HEAVY_IRON_BALL | IRON_CHAIN => {}
             STATUE | FIGURINE | CORPSE => {
+                let mut gender = CORPSTAT_RANDOM;
                 if d.species >= LOW_PM {
-                    return Err("wishing for a monster type is not ported yet");
+                    let t = self.monster_types[d.species as usize];
+                    gender = if t.is_neuter() {
+                        CORPSTAT_NEUTER
+                    } else if t.is_male() || (d.monster_gender == 0 && !t.is_female()) {
+                        CORPSTAT_MALE
+                    } else if t.is_female() || d.monster_gender == 1 || self.rng.below(2) == 0 {
+                        // Honor wish unless it conflicts.
+                        CORPSTAT_FEMALE
+                    } else {
+                        CORPSTAT_MALE
+                    };
                 }
-                self.objects.get_mut(object).special = CORPSTAT_RANDOM;
+                self.objects.get_mut(object).special = gender;
                 if d.historic && d.kind == STATUE {
                     self.objects.get_mut(object).special |= CORPSTAT_HISTORIC;
                 }
@@ -2034,7 +2163,7 @@ impl Game {
             _ => self.objects.get_mut(object).special = d.enchantment as i8,
         }
         if d.species >= LOW_PM {
-            return Err("wishing for a monster type is not ported yet");
+            self.set_wished_species(object, d.kind, d.species);
         }
         if d.cursed {
             self.curse(object);
@@ -2127,19 +2256,64 @@ impl Game {
             && d.tin_variety >= 0
             && (self.rng.below(4) != 0 || self.wizard_mode)
         {
-            return Err("wishing for a tin variety is not ported yet");
+            self.set_tin_variety(object, d.tin_variety);
         }
-        if d.name.is_some() {
-            return Err("naming wished-for objects (artifact_name()) is not ported yet");
+        let mut object = object;
+        let given = d
+            .name
+            .map(|name| String::from_utf8_lossy(d.s(name)).into_owned())
+            .or(d.artifact_name.map(str::to_owned));
+        if let Some(mut name) = given {
+            if self.objects.get(object).kind == SPE_NOVEL {
+                return Err("wishing for a novel by name is not ported yet");
+            }
+            // An artifact name might need capitalization fixing.
+            let real =
+                crate::artifact::find_artifact_by_name(&self.artifacts.list, name.as_bytes(), true)
+                    .filter(|&(_, kind)| kind == self.objects.get(object).kind);
+            if let Some((real, _)) = real {
+                name = real.to_owned();
+            }
+            object = self.name_object(object, &name, ONAME_WISH);
+            if self.objects.get(object).artifact != 0 || real.is_some() {
+                self.objects.get_mut(object).quantity = 1;
+                self.hero.conduct.artifact_wishes += 1;
+            }
         }
         if self.permanently_poisoned(object) {
             self.objects.get_mut(object).trapped = true;
         }
-        // mksobj() without artif never makes an artifact, and only a name
-        // above could: C's quest artifact check has nothing to do.
-        assert_eq!(self.objects.get(object).artifact, 0);
+        // More wishing abuse: don't allow wishing for certain artifacts and
+        // make them pay; charge them for the wish anyway!
+        let denied = self.is_quest_artifact(object)
+            || (self.objects.get(object).artifact != 0 && {
+                let count = self.artifact_count();
+                self.rng.below(count) > 1
+            });
+        if denied && !self.wizard_mode {
+            let name = self
+                .objects
+                .get(object)
+                .given_name()
+                .unwrap_or_default()
+                .to_owned();
+            self.artifact_exists(object, &name, false, 0);
+            self.free_object_tree(object);
+            let hands =
+                String::from_utf8_lossy(&make_plural(self.body_part(HAND).as_bytes())).into_owned();
+            self.print_message(&format!(
+                "For a moment, you feel something in your {hands}, but it disappears!"
+            ));
+            return Ok(Wish::Denied);
+        }
         if d.half_eaten && self.objects.get(object).class == FOOD_CLASS {
-            return Err("partly eaten wishes (consume_oeaten()) are not ported yet");
+            // Skip "partly eaten" for food that couldn't take more than one
+            // bite.
+            let nutrition = self.object_nutrition(object);
+            if nutrition > 1 {
+                self.objects.get_mut(object).nutrition_left = nutrition;
+                self.consume_eaten_nutrition(object, 1);
+            }
         }
         let owt = self.weight(object) as u32;
         let o = self.objects.get_mut(object);
@@ -3278,7 +3452,22 @@ impl Game {
                 if o.worn_mask & (W_TOOL | W_SADDLE) != 0 {
                     bp.push_str(" (being worn)");
                 } else if o.kind == LEASH && o.corpse_species != 0 {
-                    panic!("leashes in names are not ported yet");
+                    let pet = o.corpse_species as u32;
+                    let pets = self.monsters.monster_chain(self.level.monsters);
+                    let pet_found = pets.into_iter().find(|&m| {
+                        let m = self.monsters.get(m);
+                        m.id == pet && !m.is_dead()
+                    });
+                    match pet_found {
+                        Some(pet) => {
+                            let name = self.monster_name_never_it(pet);
+                            bp.push_str(&format!(" (attached to {name})"));
+                        }
+                        None => {
+                            self.impossible(&format!("leashed monster #{pet} not found"));
+                            self.objects.get_mut(object).corpse_species = 0;
+                        }
+                    }
                 } else if o.kind == CANDELABRUM_OF_INVOCATION {
                     bp.push_str(&format!(
                         " ({} of 7 candle{}{})",
@@ -3387,9 +3576,7 @@ impl Game {
             "the wizmgender option is not ported yet"
         );
 
-        // C `gm.mrg_to_wielded` is set only while merging into the
-        // wielded stack (Phase 9.2).
-        if o.worn_mask & W_WEP != 0 {
+        if o.worn_mask & W_WEP != 0 && !self.loop_state.merging_into_wielded {
             let twoweap_primary = Some(object) == self.worn.weapon && self.hero.two_weapon;
             let tethered = o.kind == AKLYS;
             if (o.quantity != 1
@@ -4203,7 +4390,7 @@ impl Game {
     /// C: objnam.c:mimic_obj_name()
     pub fn mimic_object_name(&self, monster: crate::game::MonsterId) -> String {
         let m = self.monsters.get(monster);
-        self.posing_object_name(m.appearance_type, m.appearance)
+        self.posing_object_name(m.appearance_kind(), m.appearance)
     }
 
     /// What someone posing as object type `appearance` is called.

@@ -47,10 +47,11 @@ pub struct FightState {
     /// When the hero last heard a fight.
     /// C: gn.noisetime
     pub noise_time: i64,
-    /// The last blow at the hero that was told of: the monster's id, and
-    /// which of its attacks if it was an unmodified one, with its type.
+    /// The last blow at the hero that was told of: the monster's id and
+    /// species, and which of its attacks if it was an unmodified one, with its
+    /// type.
     /// C: gh.hitmsg_mid, gh.hitmsg_prev
-    pub last_hit: Option<(u32, Option<usize>, u8)>,
+    pub last_hit: Option<(u32, i16, Option<usize>, u8)>,
     /// The die roll of a weapon attack on the hero.
     /// The next swing of Cleaver goes clockwise.
     /// C: uhitm.c:hitum_cleave(), clockwise
@@ -1672,7 +1673,7 @@ impl Game {
             && let Some(w) = weapon
         {
             // No message.
-            self.drain_item(w);
+            self.drain_item(w, false);
         }
         if died != 0 || self.monsters.get(defender).cancelled {
             return result;

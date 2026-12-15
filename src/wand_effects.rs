@@ -578,7 +578,6 @@ impl Game {
 
     /// Shows the hero what `monster` is like and carries.
     /// C: zap.c:probe_monster()
-    /// C: zap.c:probe_objchain()
     pub fn probe_monster(&mut self, monster: MonsterId) {
         self.report_monster_status(monster);
         if self.not_on_head {
@@ -596,7 +595,14 @@ impl Game {
             self.print_message(&format!("{name} is not carrying anything{besides}."));
             return;
         }
-        for &object in &objects {
+        self.probe_objects(&objects);
+        self.show_monster_inventory(monster);
+    }
+
+    /// Probing shows what `objects` are, and that what holds things is known.
+    /// C: zap.c:probe_objchain()
+    pub fn probe_objects(&mut self, objects: &[ObjectId]) {
+        for &object in objects {
             self.observe_object(object); // Treat as "seen".
             let kind = self.objects.get(object).kind;
             let quantum = self.is_schroedingers_box(object);
@@ -610,7 +616,6 @@ impl Game {
                 o.known = true;
             }
         }
-        self.show_monster_inventory(monster);
     }
 
     /// The line about `monster` that a stethoscope and probing show.
@@ -649,7 +654,7 @@ impl Game {
         // Pets eating mimic corpses mimic while eating, so this comes first.
         add(m.eating_timeout != 0, "eating");
         if m.undetected
-            || m.appearance_type != APPEARANCE_NOTHING
+            || m.appearance_kind() != APPEARANCE_NOTHING
             || self.visible_region_at(at.x, at.y).is_some()
         {
             let how = HiddenDescription {
@@ -1013,7 +1018,7 @@ impl Game {
         let seen = self.can_see_monster(monster);
         let mut noticed = false;
         let mut told = false;
-        if m.appearance_type != APPEARANCE_NOTHING {
+        if m.appearance_kind() != APPEARANCE_NOTHING {
             let glyph = self.glyph_at(x, y);
             let how = HiddenDescription {
                 other_monsters: true,

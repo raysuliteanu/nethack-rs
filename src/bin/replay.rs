@@ -15,8 +15,8 @@ use nethack_rs::window::{HeadlessWindowPort, WindowEvent};
 /// (at code not ported yet), it writes the window and RNG traces so far, so
 /// that they can still be compared.
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    const USAGE: &str =
-        "usage: replay [--seed N] [--role R] [--race R] [--gender G] [--align A] SCRIPT OUTPUT_DIR";
+    const USAGE: &str = "usage: replay [--seed N] [--role R] [--race R] [--gender G] [--align A] \
+         [--supplies S] SCRIPT OUTPUT_DIR";
     let mut args = std::env::args().skip(1).peekable();
     // The same seed and role options as the C oracle's.
     let options = StartupOptions::from_args(&mut args)?;
@@ -44,11 +44,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let trace = window_trace(&events.borrow());
         finish(game, &output, &trace, &states.borrow());
     }));
+    let mut supplies = Some(options.supplies.clone());
     game.input_hook = Some(Box::new(move |game: &mut Game| {
         // The key asked for is the next one not yet used.
         states
             .borrow_mut()
             .push_str(&state_line(game, consumed.get()));
+        if game.program_state.in_moveloop
+            && !game.prompt_waits
+            && let Some(supplies) = supplies.take()
+        {
+            StartupOptions::supply(&supplies, game);
+        }
         if consumed.get() < script.len() {
             return;
         }

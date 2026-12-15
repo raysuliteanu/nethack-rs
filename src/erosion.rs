@@ -50,7 +50,11 @@ impl Game {
         kind: ErosionType,
         flags: u32,
     ) -> ErosionOutcome {
-        let spot = self.loop_state.erode_spot;
+        let at = self.projectile_position;
+        let spot = self
+            .loop_state
+            .erode_spot
+            .unwrap_or(Coord { x: at.x, y: at.y });
         let o = self.objects.get(object);
         let carrier = o
             .carrier
@@ -59,8 +63,9 @@ impl Game {
         let vismon = carrier.is_some_and(|m| self.can_see_monster(m));
         let visobj = !uvictim
             && carrier.is_none()
-            && spot
-                .is_some_and(|c| self.vision.can_see_location(c.x, c.y) && !self.is_pool(c.x, c.y));
+            && self.vision.can_see_location(spot.x, spot.y)
+            && (!self.is_pool(spot.x, spot.y)
+                || (self.underwater() && self.distance_to_hero(spot.x, spot.y) <= 2));
         let print = flags & EF_VERBOSE != 0;
         let (action, msg, bythe) = match kind {
             ErosionType::Burn => ("smoulder", "burnt", "heat"),

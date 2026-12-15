@@ -947,6 +947,9 @@ pub struct LoopState {
     pub boulder_push_time: i64,
     /// C `gp.pickup_encumbrance`: the load when pickup last told of it.
     pub pickup_encumbrance: i32,
+    /// What is told of was just added to the wielded stack.
+    /// C: gm.mrg_to_wielded
+    pub merging_into_wielded: bool,
     /// C `gv.valid_menu_classes` and its filters.
     pub menu_classes: crate::pickup::MenuClasses,
     /// C `gc.current_container`: the container being used.

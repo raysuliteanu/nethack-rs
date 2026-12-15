@@ -371,7 +371,7 @@ impl Game {
         let titl = if polymorphed {
             // Capitalize the monster's name.
             let mut start = true;
-            crate::monster_names::species_name(&form, self.flags.female)
+            crate::monster_names::species_name(&form, self.hero_own_form_is_female())
                 .chars()
                 .map(|c| {
                     let first = std::mem::replace(&mut start, c == ' ');

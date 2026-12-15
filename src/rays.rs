@@ -1311,7 +1311,7 @@ impl Game {
             && kind != WAN_UNDEAD_TURNING
         {
             self.monsters.get_mut(target).sleeping = false;
-            if self.monsters.get(target).appearance_type != 0 {
+            if self.monsters.get(target).appearance_kind() != 0 {
                 self.reveal_mimic(target);
             }
         }

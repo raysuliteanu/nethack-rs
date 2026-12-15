@@ -245,12 +245,53 @@ build_all_levels(void)
     exit(EXIT_SUCCESS);
 }
 
+/* With NETHACK_ORACLE_SUPPLIES set, gives the hero what it lists, separated
+   by semicolons, before the first command: things by the names that wishes
+   use, and with a leading '@' monsters next to the hero.
+   Keep in sync with nethack_rs::startup::StartupOptions::supply(). */
+static void
+give_supplies(void)
+{
+    static boolean given = FALSE;
+    const char *list = getenv("NETHACK_ORACLE_SUPPLIES");
+
+    if (given || !list)
+        return;
+    given = TRUE;
+    while (*list) {
+        char name[BUFSZ];
+        size_t len = strcspn(list, ";");
+
+        if (len >= sizeof name) {
+            fprintf(stderr, "a supply's name is too long\n");
+            exit(EXIT_FAILURE);
+        }
+        (void) memcpy(name, list, len);
+        name[len] = '\0';
+        list += len + (list[len] != '\0');
+        if (*name == '@') {
+            int mndx = name_to_mon(name + 1, (int *) 0);
+
+            if (mndx != NON_PM)
+                (void) makemon(&mons[mndx], u.ux, u.uy, NO_MM_FLAGS);
+        } else {
+            struct obj *otmp = readobjnam(name, (struct obj *) 0);
+
+            if (otmp && otmp != &hands_obj)
+                (void) hold_another_object(otmp, "You drop %s.",
+                                           doname(otmp), (const char *) 0);
+        }
+    }
+}
+
 static int
 next_input(const char *event_name)
 {
     int value;
 
     dump_state();
+    if (program_state.in_moveloop)
+        give_supplies();
     if (program_state.in_moveloop && getenv("NETHACK_ORACLE_ALL_LEVELS"))
         build_all_levels();
     if (input_offset >= scripted_input_len) {

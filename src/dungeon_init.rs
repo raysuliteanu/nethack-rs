@@ -886,6 +886,15 @@ impl crate::game::Game {
             }
             res
         };
+        // Ring of aggravate monster.
+        let aggravates = crate::tables::ids::AGGRAVATE_MONSTER;
+        let res = if self.hero.properties[aggravates].extrinsic == 0 {
+            res
+        } else if res > 25 {
+            50
+        } else {
+            res * 2
+        };
         // C keeps it in an xint16.
         i32::from(res as i16)
     }

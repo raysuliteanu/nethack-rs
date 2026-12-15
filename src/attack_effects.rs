@@ -1461,7 +1461,7 @@ impl Game {
             },
         };
         if let Some(object) = target
-            && self.drain_item(object)
+            && self.drain_item(object, true)
         {
             let what = self.your_object_with_verb_capitalized(object, Some("seem"));
             self.print_message(&format!("{what} less effective."));

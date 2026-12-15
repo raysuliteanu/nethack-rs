@@ -101,9 +101,16 @@ impl Game {
         self.vision.full_recalc = true;
         self.recalculate_vision(0);
         self.flush_screen(false);
+        // The flash lights just the one spot.
+        for monster in self.monsters.monster_chain(self.level.monsters) {
+            let m = self.monsters.get(monster);
+            if !m.is_dead() && (m.x, m.y) == (x, y) && self.can_see_monster(monster) {
+                self.monsters.get_mut(monster).temporarily_lit = true;
+            }
+        }
     }
 
-    /// The flashes go out.
+    /// The flashes go out; what they showed is remembered as unseen.
     /// C: light.c:transient_light_cleanup()
     /// C: light.c:discard_flashes()
     pub fn transient_light_cleanup(&mut self) {
@@ -114,6 +121,22 @@ impl Game {
         }
         if self.vision.full_recalc {
             self.recalculate_vision(0);
+        }
+        let mut any = false;
+        for monster in self.monsters.monster_chain(self.level.monsters) {
+            let m = self.monsters.get(monster);
+            if m.is_dead() || !m.temporarily_lit {
+                continue;
+            }
+            let (x, y) = (m.x, m.y);
+            self.monsters.get_mut(monster).temporarily_lit = false;
+            any = true;
+            if !self.can_spot_monster(monster) {
+                self.map_invisible(x, y);
+            }
+        }
+        if any {
+            self.flush_screen(false);
         }
     }
 

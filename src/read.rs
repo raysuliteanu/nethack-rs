@@ -9,6 +9,7 @@ use crate::item_actions::plural;
 use crate::level::{Coord, Terrain};
 use crate::object_names::{HAND, HEAD, an, verb_tense};
 use crate::pickup::ObjectListFlags;
+use crate::shop_goods::Alteration;
 use crate::tables::ids::*;
 use crate::window_helpers::PICK_ANY;
 
@@ -573,6 +574,7 @@ impl Game {
         }
         let name = self.your_object_with_verb_capitalized(object, Some("vibrate"));
         self.print_message(&format!("{name} briefly."));
+        self.pay_for_alteration(object, Alteration::Uncharge);
         let o = self.objects.get_mut(object);
         o.special = 0;
         if o.kind == OIL_LAMP || o.kind == BRASS_LANTERN {
@@ -685,6 +687,9 @@ impl Game {
             let name = self.your_object_name_capitalized(object);
             let counter = if s < 0 { "counter" } else { "" };
             self.print_message(&format!("{name} spins {counter}clockwise for a moment."));
+            if s < 0 {
+                self.pay_for_alteration(object, Alteration::Disenchant);
+            }
             if is_on {
                 self.ring_off(object, false);
             }
@@ -692,6 +697,9 @@ impl Game {
             if is_on {
                 self.set_worn(Some(object), mask);
                 self.ring_on(object);
+            }
+            if s > 0 {
+                self.bill_higher_price(object);
             }
         } else if class == TOOL_CLASS {
             let rechrg = self.objects.get(object).recharge_count;
@@ -803,6 +811,9 @@ impl Game {
                     } else {
                         self.glow_color_message(object, "", "black");
                         self.curse(object);
+                    }
+                    if spe > 0 {
+                        self.pay_for_alteration(object, Alteration::Uncharge);
                     }
                     set(self, 0);
                 } else if is_blessed {
@@ -1259,6 +1270,7 @@ impl Game {
         bad: &'static str,
         layer: &str,
     ) {
+        let was_proof = self.objects.get(object).erodeproof;
         self.objects.get_mut(object).erodeproof = false;
         if self.blind() {
             self.objects.get_mut(object).erodeproof_known = false;
@@ -1288,6 +1300,11 @@ impl Game {
             let verb = if self.blind() { "feel" } else { "look" };
             let name = self.your_object_with_verb_capitalized(object, Some(verb));
             self.print_message(&format!("{name} as good as new!"));
+        }
+        if was_proof && !proof {
+            // Restore it before shop charges.
+            self.objects.get_mut(object).erodeproof = true;
+            self.pay_for_alteration(object, Alteration::Degrade);
         }
         self.objects.get_mut(object).erodeproof = proof;
     }
@@ -1387,6 +1404,7 @@ impl Game {
             }
             self.objects.get_mut(object).known = true;
             self.set_worn(Some(object), W_ARM);
+            self.bill_higher_price(object);
             return false;
         }
         let color = color(self);
@@ -1395,6 +1413,9 @@ impl Game {
         let glow = self.object_tense(object, glow);
         let time = if s * s > 1 { "while" } else { "moment" };
         self.print_message(&format!("{name} {violently}{glow}{color} for a {time}."));
+        if s < 0 {
+            self.pay_for_alteration(object, Alteration::Disenchant);
+        }
         let o = self.objects.get(object);
         let (ocursed, oblessed) = (o.cursed, o.blessed);
         if scursed && !ocursed {
@@ -1414,6 +1435,9 @@ impl Game {
                 self.adjust_attribute_bonus(object, delta);
             }
             self.loop_state.effect_known = known;
+            if delta > 0 {
+                self.bill_higher_price(object);
+            }
         }
         if i32::from(self.objects.get(object).special) > limit
             && (special_armor || self.rng.below(7) == 0)
@@ -1440,8 +1464,13 @@ impl Game {
                 self.exercise(A_CON, false);
                 return true;
             };
-            self.objects.get_mut(object).erodeproof = false;
+            let was_proof = std::mem::replace(&mut self.objects.get_mut(object).erodeproof, false);
             self.glow_color_message(object, "", "purple");
+            if was_proof && !scursed {
+                // Restore it before shop charges.
+                self.objects.get_mut(object).erodeproof = true;
+                self.pay_for_alteration(object, Alteration::Degrade);
+            }
             self.objects.get_mut(object).erodeproof = scursed;
             return false;
         }
@@ -1622,10 +1651,19 @@ impl Game {
                 if !(sblessed || worn || uotyp == LOADSTONE || leash) {
                     continue;
                 }
+                // Water's price varies by curse/bless status.
+                let water = uotyp == POT_WATER;
                 if confused {
                     self.bless_or_curse(object, 2);
-                    self.objects.get_mut(object).buc_known = false;
+                    let o = self.objects.get_mut(object);
+                    o.buc_known = false;
+                    if water && (o.cursed || o.blessed) {
+                        self.bill_higher_price(object);
+                    }
                 } else if self.objects.get(object).cursed {
+                    if water {
+                        self.pay_for_alteration(object, Alteration::Uncurse);
+                    }
                     self.uncurse(object);
                     if self.objects.get(object).buc_known && object_type == SCR_REMOVE_CURSE {
                         self.learn_scroll_type(SCR_REMOVE_CURSE);
@@ -1720,6 +1758,9 @@ impl Game {
             let is = if multiple { "fuse, and become" } else { "is" };
             let how = if sharpens { "sharper" } else { "duller" };
             self.your(&format!("{name} {is} much {how} now."));
+            if !sharpens {
+                self.pay_for_alteration(object, Alteration::Degrade);
+            }
             let o = self.objects.get_mut(object);
             o.kind = if sharpens { CRYSKNIFE } else { WORM_TOOTH };
             o.erodeproof = false;
@@ -1728,8 +1769,11 @@ impl Game {
                 let wt = self.weight(object) as u32;
                 self.objects.get_mut(object).weight = wt;
             }
-            if sharpens && self.objects.get(object).cursed {
-                self.uncurse(object);
+            if sharpens {
+                if self.objects.get(object).cursed {
+                    self.uncurse(object);
+                }
+                self.bill_higher_price(object);
             }
             if let Some((sotyp, bknown)) = scroll
                 && (sharpens || bknown)
@@ -1742,6 +1786,15 @@ impl Game {
             return true;
         }
         let blind = self.blind();
+        let o = self.objects.get(object);
+        let given = o.given_name().unwrap_or_default().to_owned();
+        if amount < 0 && o.artifact != 0 && self.restrict_name(object, given.as_bytes()) {
+            if !blind {
+                let name = self.your_object_with_verb_capitalized(object, Some("faintly glow"));
+                self.print_message(&format!("{name} {color}."));
+            }
+            return true;
+        }
         if ((spe > 5 && amount >= 0) || (spe < -5 && amount < 0)) && self.rng.below(3) != 0 {
             let msg = if blind {
                 format!(
@@ -1777,10 +1830,24 @@ impl Game {
                 self.make_known(sotyp);
             }
         }
+        if amount < 0 {
+            self.pay_for_alteration(object, Alteration::Disenchant);
+        }
         let o = self.objects.get_mut(object);
         o.special = (spe + amount) as i8;
-        if amount > 0 && o.cursed {
-            self.uncurse(object);
+        if amount > 0 {
+            if o.cursed {
+                self.uncurse(object);
+            }
+            self.bill_higher_price(object);
+        }
+        // Enchantment has an additional adverse reaction on Magicbane whose
+        // effects depend on its enchantment. Give an obscure clue here.
+        let now = self.objects.get(object).special;
+        if self.wields_artifact(ART_MAGICBANE) && now >= 0 {
+            let hand = self.body_part(HAND);
+            let how = if amount > 1 && now > 1 { "flin" } else { "it" };
+            self.your(&format!("right {hand} {how}ches!"));
         }
         let elven = matches!(
             object_type,
@@ -1791,7 +1858,9 @@ impl Game {
                 | ELVEN_BROADSWORD
                 | ELVEN_BOW
         );
-        if self.objects.get(object).special > 5 && (elven || self.rng.below(7) == 0) {
+        if self.objects.get(object).special > 5
+            && (elven || self.objects.get(object).artifact != 0 || self.rng.below(7) == 0)
+        {
             let name = self.your_object_with_verb_capitalized(object, Some("suddenly vibrate"));
             self.print_message(&format!("{name} unexpectedly."));
         }

@@ -1078,6 +1078,13 @@ impl Game {
     /// C: polyself.c:set_uasmon()
     pub fn set_hero_as_monster(&mut self) {
         let mdat = self.monster_types[self.hero.current_species as usize];
+        // Prorate unused movement if the new form is slower.
+        // C: mondata.c:set_mon_data()
+        let old_speed = std::mem::replace(&mut self.hero.form_speed, i32::from(mdat.speed));
+        if self.hero.form_speed < old_speed {
+            self.hero.movement =
+                (i32::from(self.hero.movement) * self.hero.form_speed / old_speed) as i16;
+        }
         let cham = self.hero.shapeshifter_species;
         let was_vampshifter = cham >= LOW_PM
             && self.monster_types[cham as usize].is_vampire()

@@ -613,8 +613,9 @@ impl Game {
             self.your(&format!("mind oscillates {how}."));
             let n = self.rng.below(2) + 3;
             self.make_confused(i64::from(n), false);
-            if (self.rng.below(50) as u32) < self.hero.alignment.abuse {
-                self.summon_furies(0);
+            let astral = self.topology.is_named(self.hero.level, "astral");
+            if astral || (self.rng.below(50) as u32) < self.hero.alignment.abuse {
+                self.summon_furies(if astral { 0 } else { 1 });
             }
         } else {
             let how = if hallu {
@@ -1311,9 +1312,12 @@ impl Game {
                             ..options
                         });
                         if self.hero.polymorph_turns_left != 0 && changed(self) {
+                            // C's min() macro draws again for its result
+                            // (UB-044, bug-compatible with C).
                             let limit = self.rng.below(15) + 10;
-                            let left = &mut self.hero.polymorph_turns_left;
-                            *left = (*left).min(limit);
+                            if self.hero.polymorph_turns_left >= limit {
+                                self.hero.polymorph_turns_left = self.rng.below(15) + 10;
+                            }
                         }
                     }
                 }
@@ -1990,6 +1994,26 @@ impl Game {
         self.use_up(object);
     }
 
+    /// Whether the hero's form does not breathe.
+    pub(crate) fn hero_form_breathless(&self) -> bool {
+        self.creature_type(crate::monster_traits::Creature::Hero)
+            .breathless()
+    }
+
+    /// The hero's eye or eyes, and `verb` to go with them.
+    pub(crate) fn eyes_that(&mut self, verb: &str) -> (String, String) {
+        let one = self
+            .creature_type(crate::monster_traits::Creature::Hero)
+            .eye_count()
+            == 1;
+        let eye = self.body_part(crate::object_names::EYE);
+        if one {
+            (eye.to_owned(), format!("{verb}s"))
+        } else {
+            (crate::item_actions::plural(eye), verb.to_owned())
+        }
+    }
+
     /// The hero breathes the vapors of potion `object`.
     /// C: potion.c:potionbreathe()
     pub fn potion_vapors(&mut self, object: ObjectId) {
@@ -2008,7 +2032,15 @@ impl Game {
             _ if towel => self.print_message("Some vapor passes harmlessly around you."),
             POT_RESTORE_ABILITY | POT_GAIN_ABILITY => {
                 if cursed {
-                    self.print_message("Ulch!  That potion smells terrible!");
+                    if !self.hero_form_breathless() {
+                        self.print_message("Ulch!  That potion smells terrible!");
+                    } else if self
+                        .creature_type(crate::monster_traits::Creature::Hero)
+                        .has_eyes()
+                    {
+                        let (eyes, sting) = self.eyes_that("sting");
+                        self.your(&format!("{eyes} {sting}!"));
+                    }
                 } else {
                     let mut i = self.rng.below(A_MAX as i32) as usize;
                     for _ in 0..A_MAX {
@@ -2612,6 +2644,7 @@ impl Game {
         } else {
             let name = self.your_object_name(object);
             self.you(&format!("fill {name} with oil."));
+            self.charge_for_use(potion, false); // Yendorian Fuel Tax.
             let o = self.objects.get_mut(object);
             o.age = (o.age + if pdiluted { 3 } else { 4 } * page / 2).min(1500);
             self.use_up(potion);
@@ -2640,6 +2673,7 @@ impl Game {
         } else {
             potion
         };
+        self.pay_for_alteration(single, crate::shop_goods::Alteration::Neutralize);
         let cursed = self.objects.get(object).cursed;
         let s = self.objects.get_mut(single);
         s.kind = mixture;
@@ -2835,26 +2869,33 @@ impl Game {
             || (self.worn.blindfold == Some(object)
                 && blindf.extrinsic != 0
                 && (blindf.intrinsic == 0 || blindf.blocked != 0));
-        let (func, color, aura): (fn(&mut Game, ObjectId), &'static str, bool) =
-            match (blessed, cursed) {
-                (true, _) if o.cursed => (Game::uncurse, "amber", false),
-                (true, _) if !o.blessed => (Game::bless, "light blue", true),
-                (_, true) if o.blessed => (Game::unbless, "brown", false),
-                (_, true) if !o.cursed => (Game::curse, "black", true),
-                (false, false) => {
-                    self.loop_state.mentioned_water = false;
-                    let damaged = self.carried(object)
-                        && self.water_damage(object, true) != ErosionOutcome::Nothing;
-                    if self.loop_state.mentioned_water {
-                        self.make_known(POT_WATER);
-                    }
-                    return damaged;
+        // What to do, how it looks, and what a shop charges for it: adding a
+        // blessing or a curse only raises the price.
+        type Change = (
+            fn(&mut Game, ObjectId),
+            &'static str,
+            Option<crate::shop_goods::Alteration>,
+        );
+        use crate::shop_goods::Alteration;
+        let (func, color, cost): Change = match (blessed, cursed) {
+            (true, _) if o.cursed => (Game::uncurse, "amber", Some(Alteration::Uncurse)),
+            (true, _) if !o.blessed => (Game::bless, "light blue", None),
+            (_, true) if o.blessed => (Game::unbless, "brown", Some(Alteration::Unbless)),
+            (_, true) if !o.cursed => (Game::curse, "black", None),
+            (false, false) => {
+                self.loop_state.mentioned_water = false;
+                let damaged = self.carried(object)
+                    && self.water_damage(object, true) != ErosionOutcome::Nothing;
+                if self.loop_state.mentioned_water {
+                    self.make_known(POT_WATER);
                 }
-                _ => return false,
-            };
+                return damaged;
+            }
+            _ => return false,
+        };
         if useeit {
             let color = self.hallucination_color(Some(color));
-            self.print_message(&if aura {
+            self.print_message(&if cost.is_none() {
                 format!("{objphrase} with {} aura.", an(color))
             } else {
                 format!("{objphrase} {color}.")
@@ -2862,6 +2903,15 @@ impl Game {
             self.objects.get_mut(object).buc_known = !self.hallucination();
         } else if !known {
             self.objects.get_mut(object).buc_known = false;
+        }
+        // Potions of water are the only shop goods whose price depends on
+        // their curse/bless state.
+        let o = self.objects.get(object);
+        if o.unpaid && o.kind == POT_WATER {
+            match cost {
+                Some(cost) => self.pay_for_alteration(object, cost),
+                None => self.bill_higher_price(object),
+            }
         }
         func(self, object);
         true

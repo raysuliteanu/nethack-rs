@@ -901,6 +901,15 @@ impl Game {
         self.shop_of_mut(shopkeeper).robbed += total;
         let zorkmids = self.currency(total);
         self.you(&format!("stole {total} {zorkmids} worth of merchandise."));
+        // C's live log names the money and the shopkeeper again, which draws
+        // for a hallucinating hero.
+        if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+            self.shopkeeper_name(shopkeeper);
+            self.currency(total);
+        } else {
+            self.currency(total);
+            self.shopkeeper_name(shopkeeper);
+        }
         if self.role.species != PM_ROGUE {
             // Stealing is in character for Rogue.
             let kind = i32::from(self.hero.alignment.kind);

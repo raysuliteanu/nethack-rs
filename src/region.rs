@@ -4,6 +4,9 @@ use crate::game::Game;
 use crate::room_generation::Rect;
 use crate::tables::ids::{POISON_RES, TOWEL};
 
+/// C: PLNMSG_ENVELOPED_IN_GAS
+pub(crate) const PLNMSG_ENVELOPED_IN_GAS: i32 = 4;
+
 /// C `NO_CALLBACK`: a region without that callback.
 pub const NO_CALLBACK: i16 = -1;
 /// C `INSIDE_GAS_CLOUD`: the gas cloud's every-turn callback.
@@ -281,6 +284,7 @@ impl Game {
         if !self.making_level && !inside_cloud && self.is_hero_inside_gas_cloud() {
             let what = if damage != 0 { "noxious gas" } else { "steam" };
             self.you(&format!("are enveloped in a cloud of {what}!"));
+            self.instance_flags.last_msg = PLNMSG_ENVELOPED_IN_GAS;
         }
     }
 
@@ -546,8 +550,10 @@ impl Game {
             region.time_to_live += 5;
         }
         let dam = region.argument;
-        // C: m_poisongas_ok()
-        if dam < 1 || self.hero.invulnerable || self.hero_breathless() || self.underwater() {
+        let creature = crate::monster_traits::Creature::Hero;
+        if dam < 1
+            || self.poison_gas_effect(creature) == crate::monster_positions::PoisonGasEffect::None
+        {
             return;
         }
         if !self.blind() {
@@ -559,6 +565,7 @@ impl Game {
             self.you("cough!");
             let hero = self.hero.position;
             self.wake_monsters_near(hero.x, hero.y, 2);
+            self.monsters_notice_resistance(crate::tables::ids::M_SEEN_POISON);
             return;
         }
         let lungs = crate::item_actions::plural(self.body_part(crate::object_names::LUNG));
@@ -576,6 +583,7 @@ impl Game {
             dam = (dam + 1) / 2;
         }
         self.lose_hit_points(dam, "gas cloud");
+        self.monsters_forget_resistance(crate::tables::ids::M_SEEN_POISON);
     }
 
     /// The damage region `reg` does each turn.

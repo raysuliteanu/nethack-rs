@@ -1335,6 +1335,14 @@ impl Game {
         shop.credit = 0;
     }
 
+    /// `object` is now worth more: if the hero has yet to pay for it, the
+    /// bill goes up.
+    pub fn bill_higher_price(&mut self, object: ObjectId) {
+        if self.objects.get(object).unpaid {
+            self.alter_price(object, None);
+        }
+    }
+
     /// The hero spoils `object` in way `how`: if it is a shop's, they buy it.
     /// C: mkobj.c:costly_alteration()
     pub fn pay_for_alteration(&mut self, object: ObjectId, how: Alteration) {
@@ -1436,8 +1444,8 @@ impl Game {
         if fee == 0 {
             return;
         }
-        let zorkmids;
-        let line = if class == SPBOOK_CLASS {
+        // What is said before and after the price, whose units come later.
+        let (before, after) = if class == SPBOOK_CLASS {
             let cad = self.shopkeeper_insult();
             let start = if self.rng.below(2) != 0 {
                 format!("This is no free library, {cad}!  ")
@@ -1449,11 +1457,9 @@ impl Game {
             } else {
                 ""
             };
-            zorkmids = self.currency(fee);
-            format!("{start}You owe{more} {fee} {zorkmids}.")
+            (format!("{start}You owe{more}"), "")
         } else if kind == POT_OIL {
-            zorkmids = self.currency(fee);
-            format!("That will cost you {fee} {zorkmids} (Yendorian Fuel Tax).")
+            ("That will cost you".to_owned(), " (Yendorian Fuel Tax)")
         } else if unusual && matches!(kind, BAG_OF_TRICKS | HORN_OF_PLENTY) {
             let mut start = "";
             if self.rng.below(3) == 0 {
@@ -1462,8 +1468,7 @@ impl Game {
             if self.rng.below(3) == 0 {
                 start = "Watch it!  ";
             }
-            zorkmids = self.currency(fee);
-            format!("{start}Emptying that will cost you {fee} {zorkmids}.")
+            (format!("{start}Emptying that will cost you"), "")
         } else {
             let hey = if self.rng.below(3) == 0 { "Hey!  " } else { "" };
             let ahem = if self.rng.below(3) == 0 {
@@ -1471,11 +1476,11 @@ impl Game {
             } else {
                 ""
             };
-            zorkmids = self.currency(fee);
-            format!("{hey}{ahem}Usage fee, {fee} {zorkmids}.")
+            (format!("{hey}{ahem}Usage fee,"), "")
         };
         if self.hears_shopkeeper(shopkeeper) {
-            self.verbalize(&line);
+            let zorkmids = self.currency(fee);
+            self.verbalize(&format!("{before} {fee} {zorkmids}{after}."));
             self.exercise(A_WIS, true); // You just got info.
         }
         self.shop_of_mut(shopkeeper).debit += fee;

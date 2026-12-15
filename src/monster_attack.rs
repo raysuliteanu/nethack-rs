@@ -47,7 +47,7 @@ impl Game {
         // "engagingly" for nymph, normal msg for others.
         let seduction = self.could_seduce(Creature::Monster(monster), Creature::Hero, Some(attack));
         let m = self.monsters.get(monster);
-        let id = m.id;
+        let (id, species) = (m.id, m.species);
         let name = self.monster_name_upper(monster);
         let m = self.monsters.get(monster);
         if seduction != 0 && !m.cancelled && m.special_attack_timeout == 0 {
@@ -89,8 +89,11 @@ impl Game {
             // If hit by same monster with consecutive attacks of the same
             // kind, "again".
             let again = match (self.fight_state.last_hit, index) {
-                (Some((last_id, Some(last), last_kind)), Some(index))
-                    if last_id == id && index == last + 1 && last_kind == attack.kind =>
+                (Some((last_id, last_species, Some(last), last_kind)), Some(index))
+                    if last_id == id
+                        && last_species == species
+                        && index == last + 1
+                        && last_kind == attack.kind =>
                 {
                     " again"
                 }
@@ -98,7 +101,7 @@ impl Game {
             };
             self.print_monster_message(Some(monster), &format!("{name} {verb}{again}{mark}"));
         }
-        self.fight_state.last_hit = Some((id, index, attack.kind));
+        self.fight_state.last_hit = Some((id, species, index, attack.kind));
     }
 
     /// Monster `monster` misses the hero.

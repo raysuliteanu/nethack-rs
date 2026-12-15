@@ -950,9 +950,9 @@ impl Game {
             let m = self.monsters.get(monster);
             const APPEARANCE_FURNITURE: u8 = 1;
             const APPEARANCE_OBJECT: u8 = 2;
-            let blocker = (m.appearance_type == APPEARANCE_OBJECT
+            let blocker = (m.appearance_kind() == APPEARANCE_OBJECT
                 && m.appearance == BOULDER as u32)
-                || (m.appearance_type == APPEARANCE_FURNITURE
+                || (m.appearance_kind() == APPEARANCE_FURNITURE
                     && (m.appearance == S_hcdoor
                         || m.appearance == S_vcdoor
                         || m.appearance < S_ndoor

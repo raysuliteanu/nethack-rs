@@ -316,7 +316,7 @@ impl Game {
             let (x, y) = (m.x, m.y);
             self.update_location(x, y);
         }
-        if self.monsters.get(monster).appearance_type != 0 {
+        if self.monsters.get(monster).appearance_kind() != 0 {
             self.reveal_mimic(monster);
         }
         let one_of = self.objects.get(corpse).quantity > 1;

@@ -290,7 +290,7 @@ impl Game {
                 self.erode_object(object, None, ErosionType::Corrode, EF_GREASE);
             }
             AD_ENCH if !cancelled => {
-                let drained = self.drain_item(object);
+                let drained = self.drain_item(object, false);
                 let o = self.objects.get(object);
                 if drained && self.carried(object) && (o.known || o.class == ARMOR_CLASS) {
                     let what = self.your_object_with_verb_capitalized(object, Some("seem"));
@@ -519,7 +519,7 @@ impl Game {
             return false;
         }
         if class == POTION_CLASS {
-            if self.monsters.get(monster).appearance_type != 0 {
+            if self.monsters.get(monster).appearance_kind() != 0 {
                 self.reveal_mimic(monster);
             }
             self.monsters.get_mut(monster).sleeping = false;

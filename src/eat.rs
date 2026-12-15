@@ -273,6 +273,19 @@ impl Game {
     }
 }
 
+/// The variety of tin that `text` starts with, or -1, and how long that is.
+/// C: eat.c:tin_variety_txt()
+pub(crate) fn tin_variety_named(text: &[u8]) -> (i32, usize) {
+    TINTXTS[..TINTXTS.len() - 1]
+        .iter()
+        .position(|(name, _, _)| {
+            text.len() > name.len()
+                && text[name.len()] == b' '
+                && text[..name.len()].eq_ignore_ascii_case(name.as_bytes())
+        })
+        .map_or((-1, 0), |k| (k as i32, TINTXTS[k].0.len() + 1))
+}
+
 /// C `tintxts[]`: how a tin was prepared, its nutrition, and whether it
 /// is greasy.
 const TINTXTS: [(&str, i32, bool); 15] = [
@@ -2190,7 +2203,11 @@ impl Game {
     /// The hero loses `num` strength to `killer`, and hit points if there
     /// is not that much to lose.
     /// C: attrib.c:losestr()
-    pub fn lose_strength(&mut self, num: i32, killer: &str) {
+    pub fn lose_strength<'a>(
+        &mut self,
+        num: i32,
+        killer: impl Into<crate::end_of_game::Killer<'a>>,
+    ) {
         let mut num = num;
         let min = self.attribute_minimum(A_STR);
         let uhpmin = self.least_max_hit_points(1);

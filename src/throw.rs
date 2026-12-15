@@ -263,7 +263,7 @@ impl Game {
             self.monsters.get_mut(monster).undetected = false;
             self.update_location(m.x, m.y);
         }
-        if self.monsters.get(monster).appearance_type != 0 {
+        if self.monsters.get(monster).appearance_kind() != 0 {
             self.reveal_mimic(monster);
         }
         // Send the monster along the path.

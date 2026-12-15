@@ -7,6 +7,10 @@ set -euo pipefail
 # Unlike the other sweeps it plays on after a difference, and ends with a
 # count of why games failed. A game that stops at code that is not ported yet
 # fails, even if everything before it matches. Failed games keep their keys.
+#
+# With --supplies FILE, each game starts with the things and monsters of one
+# line of FILE (see compare-replay.sh), chosen by the seed, and the bot uses
+# them.
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly root
 readonly games="$root/reference/oracle/play"
@@ -14,17 +18,22 @@ readonly games="$root/reference/oracle/play"
 # One game: prints "ok", or why it failed.
 if [[ ${1:-} == --one ]]; then
     commands="$2" role="$3" seed="$4"
+    supplies=()
+    if [[ -n ${PLAY_SUPPLIES:-} ]]; then
+        count="$(grep -c . "$PLAY_SUPPLIES")"
+        supplies=(--supplies "$(sed -n "$((seed % count + 1))p" "$PLAY_SUPPLIES")")
+    fi
     keys="$games/$role-$seed.keys"
     log="$games/$role-$seed.log"
     # A game that hangs must not hold up the rest; macOS has no timeout(1).
     limit=(perl -e 'alarm shift; exec @ARGV or die' 300)
     if ! "${limit[@]}" "$root/target/debug/explore" --seed "$seed" --role "$role" \
-        --race "" --gender "" --align "" "$commands" "$keys" >"$log" 2>&1; then
+        --race "" --gender "" --align "" "${supplies[@]}" "$commands" "$keys" >"$log" 2>&1; then
         why="$(grep -A1 'panicked at' "$log" | tr '\n' ' ' || true)"
         why="${why:-no panic: it ran out of time}"
         printf 'stopped %s %s: %s\n' "$role" "$seed" "${why#*panicked at }"
     elif ! "${limit[@]}" "$root/scripts/compare-replay.sh" --role "$role" --prompts \
-        "$keys" "$seed" </dev/null >"$log" 2>&1; then
+        "${supplies[@]}" "$keys" "$seed" </dev/null >"$log" 2>&1; then
         printf 'differs %s %s: %s\n' "$role" "$seed" "$log"
     else
         playground="$(sed -n 's/^Identical replay: //p' "$log")"
@@ -35,8 +44,13 @@ if [[ ${1:-} == --one ]]; then
     exit 0
 fi
 
+if [[ ${1:-} == --supplies ]]; then
+    PLAY_SUPPLIES="$(realpath "${2:?--supplies needs a file}")"
+    export PLAY_SUPPLIES
+    shift 2
+fi
 if [[ $# -lt 2 ]]; then
-    printf 'usage: %s COMMANDS SEED...\n' "$0" >&2
+    printf 'usage: %s [--supplies FILE] COMMANDS SEED...\n' "$0" >&2
     exit 2
 fi
 commands="$1"

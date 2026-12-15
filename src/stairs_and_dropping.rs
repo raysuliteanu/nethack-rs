@@ -1153,13 +1153,23 @@ impl Game {
                     (x - self.hero.position.x).abs() <= 1 && (y - self.hero.position.y).abs() <= 1;
                 if object_type == POT_OIL && self.objects.get(object).lit {
                     self.explode_oil(object, x, y);
-                } else if near {
+                } else if near
+                    && (!self.hero_form_breathless()
+                        || self
+                            .creature_type(crate::monster_traits::Creature::Hero)
+                            .has_eyes())
+                {
                     let towel = self.worn.blindfold.is_some_and(|b| {
                         let b = self.objects.get(b);
                         b.kind == TOWEL && b.special > 0
                     });
                     if object_type != POT_WATER && !towel {
-                        self.you("smell a peculiar odor...");
+                        if self.hero_form_breathless() {
+                            let (eyes, water) = self.eyes_that("water");
+                            self.your(&format!("{eyes} {water}."));
+                        } else {
+                            self.you("smell a peculiar odor...");
+                        }
                     }
                     self.potion_vapors(object);
                 }

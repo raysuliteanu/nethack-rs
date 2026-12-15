@@ -415,12 +415,12 @@ impl Game {
             }
             let hidden = monster.filter(|&m| {
                 let it = g.monsters.get(m);
-                !g.can_spot_monster(m) || it.undetected || it.appearance_type != 0
+                !g.can_spot_monster(m) || it.undetected || it.appearance_kind() != 0
             });
             if let Some(monster) = hidden {
                 let t = g.monster_type_of(monster);
                 let m = g.monsters.get(monster);
-                let (mimics, undetected) = (m.appearance_type != 0, m.undetected);
+                let (mimics, undetected) = (m.appearance_kind() != 0, m.undetected);
                 let hides = t.is_hider() || t.hides_under() || t.symbol == S_EEL;
                 if mimics || (undetected && hides) {
                     let glyph = g.true_monster_glyph(monster);
@@ -586,6 +586,7 @@ impl Game {
         let Some(Chosen::Object(object)) = self.get_object("zap", zap_ok, false, false) else {
             return ECMD_CANCEL;
         };
+        self.charge_for_use(object, false);
         let o = self.objects.get(object);
         let (object_type, cursed) = (o.kind, o.cursed);
         let need_dir = self.object_types.types[object_type as usize].direction != NODIR;
@@ -923,8 +924,9 @@ impl Game {
             WAN_POLYMORPH | SPE_POLYMORPH => {
                 if !self.unchanging() {
                     self.polymorph_hero(crate::polymorph::PolymorphOptions::default());
+                } else {
+                    learn_it = false;
                 }
-                learn_it = false;
             }
             WAN_CANCELLATION | SPE_CANCELLATION => {
                 // C: cancel_monst()
@@ -1071,7 +1073,12 @@ impl Game {
                 self.box_lock_inventory(object);
             }
             WAN_DIGGING | SPE_DIG | SPE_DETECT_UNSEEN | WAN_NOTHING => learn_it = false,
-            WAN_PROBING => panic!("probing oneself (ustatusline()) is Phase 9.4"),
+            WAN_PROBING => {
+                let things = self.objects.object_chain(self.inventory);
+                self.probe_objects(&things);
+                self.update_inventory();
+                self.report_hero_status();
+            }
             SPE_STONE_TO_FLESH => {
                 learn_it = false;
                 if self.hero.properties[STONED].intrinsic != 0 {
@@ -1180,13 +1187,33 @@ impl Game {
             } else {
                 0
             };
-            let o = self.objects.get_mut(object);
-            if !matches!(
-                object_type,
-                WAN_CANCELLATION | MAGIC_LAMP | CANDELABRUM_OF_INVOCATION
-            ) {
-                o.special = cancelled;
+            use crate::shop_goods::Alteration;
+            if spe != cancelled
+                && !matches!(
+                    object_type,
+                    WAN_CANCELLATION | MAGIC_LAMP | CANDELABRUM_OF_INVOCATION
+                )
+            {
+                self.pay_for_alteration(object, Alteration::Cancel);
+                self.objects.get_mut(object).special = cancelled;
             }
+            let o = self.objects.get(object);
+            let cost = match class {
+                SCROLL_CLASS => Some(Alteration::Cancel),
+                SPBOOK_CLASS
+                    if object_type != SPE_CANCELLATION && object_type != SPE_BOOK_OF_THE_DEAD =>
+                {
+                    Some(Alteration::Cancel)
+                }
+                POTION_CLASS if object_type != POT_WATER => Some(Alteration::Cancel),
+                POTION_CLASS if o.cursed => Some(Alteration::Uncurse),
+                POTION_CLASS => Some(Alteration::Unbless),
+                _ => None,
+            };
+            if let Some(cost) = cost {
+                self.pay_for_alteration(object, cost);
+            }
+            let o = self.objects.get_mut(object);
             match class {
                 SCROLL_CLASS => {
                     o.kind = SCR_BLANK_PAPER;
@@ -1771,7 +1798,7 @@ impl Game {
                 self.update_location(x, y);
             }
             SPE_DRAIN_LIFE => {
-                self.drain_item(object);
+                self.drain_item(object, true);
             }
             WAN_TELEPORTATION | SPE_TELEPORT_AWAY => {
                 self.relocate_object(object);
@@ -1930,7 +1957,7 @@ impl Game {
 
     /// Drains a point of enchantment or charge from `object`.
     /// C: zap.c:drain_item()
-    pub fn drain_item(&mut self, object: ObjectId) -> bool {
+    pub fn drain_item(&mut self, object: ObjectId, by_hero: bool) -> bool {
         let o = self.objects.get(object);
         let ocl = self.object_types.types[o.kind as usize];
         let weapon = matches!(o.class, WEAPON_CLASS | ARMOR_CLASS) || self.is_weapon_tool(object);
@@ -1942,6 +1969,9 @@ impl Game {
             || self.object_resists(object, 10, 90)
         {
             return false;
+        }
+        if by_hero {
+            self.pay_for_alteration(object, crate::shop_goods::Alteration::Drain);
         }
         // Drain the object and any implied effects.
         self.objects.get_mut(object).special -= 1;
@@ -2017,6 +2047,9 @@ impl Game {
         };
         let gone = self.floor_effects(object, x, y);
         if (object_x, object_y) != (0, 0) {
+            if !gone {
+                self.shop_goods_teleport(object, (object_x, object_y), (x, y));
+            }
             self.update_location(object_x, object_y);
         }
         if !gone {
@@ -2024,6 +2057,44 @@ impl Game {
             self.update_location(x, y);
         }
         !gone
+    }
+
+    /// Settles with the shopkeeper when `object` teleports from `from` to
+    /// `to`: theft, or a change to the bill.
+    /// C: teleport.c:rloco()
+    fn shop_goods_teleport(&mut self, object: ObjectId, from: (i16, i16), to: (i16, i16)) {
+        let Some(shopkeeper) = self.owner_of(object, from.0, from.1) else {
+            return;
+        };
+        let unpaid = self.objects.get(object).unpaid;
+        if !self.is_costly_spot(from.0, from.1)
+            && !(unpaid && self.is_costly_adjacent(shopkeeper, from.0, from.1))
+        {
+            return;
+        }
+        let hero = self.hero.position;
+        let hero_shop = self.shop_room_at(hero.x, hero.y);
+        let m = self.monsters.get(shopkeeper);
+        let (keeper_x, keeper_y) = (m.x, m.y);
+        let hero_in_shop = hero_shop != 0
+            && self
+                .level
+                .in_rooms(keeper_x, keeper_y, None)
+                .contains(&hero_shop);
+        let old_room = self.level.in_rooms(from.0, from.1, None).first().copied();
+        let same_shop = hero_in_shop
+            && old_room.is_some_and(|room| self.level.in_rooms(to.0, to.1, None).contains(&room));
+        if same_shop && self.is_costly_spot(to.0, to.1) {
+            if unpaid {
+                self.take_off_bill(object, shopkeeper);
+            }
+        } else if same_shop && self.is_costly_adjacent(shopkeeper, to.0, to.1) {
+            if !unpaid {
+                self.add_to_bill(object, false, false, false);
+            }
+        } else {
+            self.steal_from_shop(object, from.0, from.1, false, false);
+        }
     }
 
     /// `object` cannot be polymorphed.
@@ -2082,7 +2153,24 @@ impl Game {
         } else {
             object
         };
+        self.charge_for_zapped_goods(object);
         self.destroy_object(object);
+    }
+
+    /// Zapping destroys `object`: if it was a shop's, the hero owes for it.
+    /// C: zap.c:do_osshock()
+    /// C: zap.c:polyuse()
+    fn charge_for_zapped_goods(&mut self, object: ObjectId) {
+        let o = self.objects.get(object);
+        let (x, y) = (o.x, o.y);
+        if !self.is_costly_spot(x, y) {
+            return;
+        }
+        if self.hero.shops[0] != 0 {
+            self.add_to_bill(object, false, false, false);
+        } else {
+            self.steal_from_shop(object, x, y, false, false);
+        }
     }
 
     /// Polymorphed things of `material` at cell `index` meld into a
@@ -2140,6 +2228,7 @@ impl Game {
             }
             let same = self.object_types.types[object_type as usize].material == material;
             if same == (self.rng.below(minwt + 1) != 0) {
+                self.charge_for_zapped_goods(object);
                 minwt -= quan as i32;
                 self.destroy_object(object);
             }
@@ -2935,15 +3024,33 @@ impl Game {
                         self.update_location(x, y);
                     }
                 }
-                assert!(
-                    !self.is_ice(x, y) && !self.is_pool(x, y) && terrain != Terrain::Fountain,
-                    "fire on ice and water is Phase 9.1"
-                );
+                if self.is_ice(x, y) {
+                    self.melt_ice(x, y, None);
+                } else if self.is_pool(x, y) {
+                    rangemod -= self.fire_boils_water(at, hero_s);
+                } else if terrain == Terrain::Fountain {
+                    let size = self.rng.roll(3);
+                    self.create_gas_cloud(x, y, size, 0); // No damage.
+                    if see_it {
+                        self.print_message("Steam billows from the fountain.");
+                    }
+                    rangemod -= 1;
+                    self.dry_up_fountain(x, y, kind > 0);
+                }
             }
-            ZT_COLD => assert!(
-                !self.is_pool(x, y) && !self.is_lava(x, y) && !self.is_ice(x, y),
-                "freezing water and lava is Phase 9.1"
-            ),
+            ZT_COLD => {
+                if self.is_pool(x, y) || self.is_lava(x, y) || terrain == Terrain::LavaWall {
+                    rangemod -= self.cold_freezes_liquid(at);
+                } else if self.is_ice(x, y) {
+                    // Already ice here, so just firm it up; only ice that is
+                    // already timed is affected.
+                    let left = self.spot_time_left(x, y, crate::timer::MELT_ICE_AWAY);
+                    if left != 0 {
+                        self.spot_stop_timers(x, y, crate::timer::MELT_ICE_AWAY);
+                        self.start_melting_ice(x, y, left);
+                    }
+                }
+            }
             ZT_POISON_GAS => {
                 // Poison gas breath leaves a series of 1x1 clouds along its
                 // path; wall locations might be included.
@@ -2951,10 +3058,34 @@ impl Game {
                     self.create_gas_cloud(x, y, 1, 8);
                 }
             }
-            ZT_LIGHTNING | ZT_ACID => assert!(
-                terrain != Terrain::IronBars,
-                "melting iron bars is Phase 9.1"
-            ),
+            ZT_LIGHTNING | ZT_ACID
+                if terrain == Terrain::IronBars
+                    && (damgtype == ZT_ACID || self.rng.below(10) == 0) =>
+            {
+                const W_NONDIGGABLE: u8 = 8;
+                const SHOP_BARS_COST: i64 = 300;
+                let acid = damgtype == ZT_ACID;
+                let cell = self.level.cell(at).expect("on the map");
+                if cell.door_flags & W_NONDIGGABLE != 0 {
+                    if see_it {
+                        let how = if acid { "corrode" } else { "melt" };
+                        self.message_no_repeat(&format!(
+                            "The iron bars {how} somewhat but remain intact."
+                        ));
+                    }
+                } else {
+                    rangemod -= 3;
+                    if see_it {
+                        let how = if acid { "corrode away" } else { "melt" };
+                        self.message_no_repeat(&format!("The iron bars {how}."));
+                    }
+                    self.dissolve_bars(x, y);
+                    if self.shop_room_at(x, y) != 0 {
+                        self.add_damage(x, y, if hero_s { SHOP_BARS_COST } else { 0 });
+                        *shop_damage |= hero_s;
+                    }
+                }
+            }
             _ => {}
         }
         // For exploding wand, "the blast" rather than "your blast" even if
@@ -3065,6 +3196,196 @@ impl Game {
             self.wake_up(monster, hero_s);
         }
         rangemod
+    }
+
+    /// Fire at `at` boils the water there: how much that takes off a ray's
+    /// range.
+    /// C: zap.c:zap_over_floor()
+    fn fire_boils_water(&mut self, at: Coord, by_hero: bool) -> i32 {
+        let Coord { x, y } = at;
+        let see_it = self.vision.can_see_location(x, y);
+        let water_level = self.topology.is_named(self.hero.level, "water");
+        let mut message = if !self.deaf() {
+            Some("You hear hissing gas.")
+        } else if by_hero {
+            Some("That seemed remarkably uneventful.")
+        } else {
+            None
+        };
+        let mut enveloped = false;
+        // Don't create steam clouds on Plane of Water; air bubble movement and
+        // gas regions don't understand each other.
+        if !water_level {
+            let size = self.rng.roll(5);
+            self.create_gas_cloud(x, y, size, 0); // No damage.
+            enveloped = self.instance_flags.last_msg == crate::region::PLNMSG_ENVELOPED_IN_GAS;
+        }
+        let pool = self.terrain_at(x, y) == Terrain::Pool;
+        let mut trap = None;
+        if pool {
+            let cell = self.level.cell_mut(at).expect("on the map");
+            cell.terrain = Terrain::Room;
+            cell.door_flags = 0;
+            trap = self.make_trap(at, PIT);
+            if see_it {
+                message = Some("The water evaporates.");
+            }
+        } else if water_level {
+            message = (see_it || !self.deaf()).then_some("Some water boils.");
+        } else if see_it {
+            message = Some("Some water evaporates.");
+        }
+        if let Some(message) = message.filter(|_| !enveloped) {
+            self.message_no_repeat(message);
+        }
+        if !pool {
+            return 0;
+        }
+        let monster = self.monster_at_position(x, y);
+        // Eels are forced out of hiding.
+        if let Some(monster) = monster
+            && self.monster_type_of(monster).is_swimmer()
+        {
+            self.monsters.get_mut(monster).undetected = false;
+        }
+        self.update_location(x, y);
+        if let Some(trap) = trap {
+            // If water walking/swimming/magical breathing, maybe fall into the
+            // new pit; if flying or levitating, nothing will happen.
+            if self.hero_at(x, y) {
+                self.trigger_trap(trap, crate::monster_movement::NO_TRAP_FLAGS);
+            } else if let Some(monster) = monster {
+                self.trigger_monster_trap(monster, crate::monster_movement::NO_TRAP_FLAGS);
+            }
+        }
+        3
+    }
+
+    /// Cold at `at` freezes the water or lava there: how much that takes off a
+    /// ray's range.
+    /// C: zap.c:zap_over_floor()
+    fn cold_freezes_liquid(&mut self, at: Coord) -> i32 {
+        use crate::cave_generation::{ICED_MOAT, ICED_POOL};
+        const DB_UNDER: u8 = 28;
+        const DB_ICE: u8 = 8;
+        const DB_FLOOR: u8 = 16;
+        let Coord { x, y } = at;
+        let see_it = self.vision.can_see_location(x, y);
+        let terrain = self.terrain_at(x, y);
+        let lava_wall = terrain == Terrain::LavaWall;
+        let lava = self.is_lava(x, y) || lava_wall;
+        let moat = self.is_moat(x, y);
+        let chance = (5 + i32::from(self.level.temperature) * 10).max(2);
+        if terrain == Terrain::Water || (lava_wall && self.rng.below(chance) != 0) {
+            // Don't let water walls freeze.
+            if see_it {
+                let what = self.hallucination_liquid(if lava_wall { "lava" } else { "water" });
+                self.print_message_the(&format!("{what} freezes for a moment."));
+            } else {
+                self.you_hear("a soft crackling.");
+            }
+            return 1000; // Stop.
+        }
+        let body = self.water_body_name(x, y);
+        let wall =
+            |g: &Self, y: i16| crate::teleport::is_on_map(x, y) && g.terrain_at(x, y).is_wall();
+        let vertical = wall(self, y - 1) || wall(self, y + 1);
+        let cell = self.level.cell_mut(at).expect("on the map");
+        if terrain == Terrain::DrawbridgeUp {
+            cell.door_flags &= !DB_UNDER;
+            cell.door_flags |= if lava { DB_FLOOR } else { DB_ICE };
+        } else {
+            cell.door_flags = if lava {
+                0
+            } else if terrain == Terrain::Pool {
+                ICED_POOL
+            } else {
+                ICED_MOAT
+            };
+            cell.terrain = match (lava_wall, vertical, lava) {
+                (true, true, _) => Terrain::VerticalWall,
+                (true, false, _) => Terrain::HorizontalWall,
+                (false, _, true) => Terrain::Room,
+                _ => Terrain::Ice,
+            };
+            if lava_wall {
+                self.level.fix_wall_spines(
+                    (x - 1).max(0),
+                    (y - 1).max(0),
+                    (x + 1).min(crate::level::COLNO as i16 - 1),
+                    (y + 1).min(crate::level::ROWNO as i16 - 1),
+                );
+            }
+        }
+        self.bury_objects(x, y);
+        if see_it {
+            if lava {
+                let lava = self.hallucination_liquid("lava");
+                self.message_no_repeat(&format!("The {lava} cools and solidifies."));
+            } else if moat {
+                self.message_no_repeat(&format!("The {body} is bridged with ice!"));
+            } else {
+                let water = self.hallucination_liquid("water");
+                self.message_no_repeat(&format!("The {water} freezes."));
+            }
+            self.update_location(x, y);
+        } else if !lava {
+            self.you_hear("a crackling sound.");
+        }
+        if self.hero_at(x, y) {
+            if self.hero.underwater {
+                // Leave the no longer existent water.
+                self.hero.underwater = false;
+                self.hero.undetected = false;
+                self.redraw_screen();
+                self.vision.full_recalc = true;
+            } else if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_LAVA {
+                if self.has_property(PASSES_WALLS) {
+                    self.you("pass through the now-solid rock.");
+                    self.free_hero_from_trap(true);
+                } else {
+                    let turns = self.rng.range(50, 20);
+                    self.set_hero_trapped(turns as u32, crate::trap::TT_INFLOOR);
+                    self.you("are firmly stuck in the cooling rock.");
+                }
+            }
+        } else if let Some(monster) = self.monster_at_position(x, y)
+            && self.monster_type_of(monster).is_swimmer()
+            && self.monsters.get(monster).undetected
+        {
+            // Eels are forced out of hiding.
+            self.monsters.get_mut(monster).undetected = false;
+            self.update_location(x, y);
+        }
+        if !lava {
+            self.start_melting_ice(x, y, 0);
+            self.object_ice_effects(x, y, true);
+        }
+        3
+    }
+
+    /// New ice at (`x`, `y`) will melt, in `least` turns or later, or is there
+    /// to stay.
+    /// C: zap.c:start_melt_ice_timeout()
+    fn start_melting_ice(&mut self, x: i16, y: i16, least: i64) {
+        const LEAST: i32 = 50;
+        const MOST: i32 = 2000;
+        let mut when = (least as i32).max(LEAST - 1);
+        loop {
+            when += 1;
+            if when > MOST {
+                return; // It is permanent.
+            }
+            if self.rng.below(MOST - when + LEAST) == 0 {
+                break;
+            }
+        }
+        self.start_timer(
+            i64::from(when),
+            crate::timer::TIMER_LEVEL,
+            crate::timer::MELT_ICE_AWAY,
+            crate::timer::TimerArg::Location(Coord { x, y }),
+        );
     }
 
     /// Fire burns paper on the floor at (`x`, `y`), which the hero is told
@@ -3197,6 +3518,21 @@ impl Game {
         }
         if object_type == POT_OIL {
             self.make_known(POT_OIL);
+        }
+        let hero = self.hero.position;
+        if carried && self.objects.get(object).unpaid && self.is_costly_spot(hero.x, hero.y) {
+            // If it catches while you have it, then it's your tough luck.
+            self.charge_for_use(object, false);
+            let name = self.your_object_name(object);
+            let itself = if self.objects.get(object).quantity == 1 {
+                "itself"
+            } else {
+                "themselves"
+            };
+            self.verbalize(&format!(
+                "That's in addition to the cost of {name} {itself}, of course."
+            ));
+            self.bill_dummy_object(object);
         }
         self.begin_burn(object, false);
         true
@@ -3463,7 +3799,8 @@ impl Game {
     ) -> i32 {
         let o = self.objects.get(object);
         let (class, worn) = (o.class, o.worn_mask);
-        if class == POTION_CLASS && dmgtyp != AD_COLD {
+        let t = self.creature_type(crate::monster_traits::Creature::Hero);
+        if class == POTION_CLASS && dmgtyp != AD_COLD && (!t.breathless() || t.has_eyes()) {
             self.potion_vapors(object);
         }
         if worn != 0 {

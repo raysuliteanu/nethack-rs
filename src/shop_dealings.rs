@@ -30,7 +30,7 @@ pub enum SellMode {
 }
 
 /// The standing answers to a shopkeeper's offers.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Selling {
     /// C: gs.sell_how
     pub mode: SellMode,
@@ -39,6 +39,17 @@ pub struct Selling {
     pub response: u8,
     /// C: ga.auto_credit
     pub takes_credit: bool,
+}
+
+impl Default for Selling {
+    /// What the hero drops without meaning to is sold without asking.
+    fn default() -> Self {
+        Self {
+            mode: SellMode::default(),
+            response: b'a',
+            takes_credit: false,
+        }
+    }
 }
 
 /// What became of an entry of a shop's bill.

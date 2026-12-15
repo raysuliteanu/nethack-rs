@@ -6,7 +6,10 @@ use std::rc::Rc;
 use nethack_rs::game::Game;
 use nethack_rs::level::{COLNO, Coord, ROWNO, Terrain};
 use nethack_rs::startup::StartupOptions;
-use nethack_rs::tables::ids::{COIN_CLASS, FOOD_CLASS};
+use nethack_rs::tables::ids::{
+    AMULET_CLASS, ARMOR_CLASS, COIN_CLASS, FOOD_CLASS, POTION_CLASS, RING_CLASS, SCROLL_CLASS,
+    SPBOOK_CLASS, TOOL_CLASS, WAND_CLASS, WEAPON_CLASS,
+};
 use nethack_rs::window::HeadlessWindowPort;
 
 /// Plays the port by itself and writes the keys it used as a script for
@@ -16,11 +19,13 @@ use nethack_rs::window::HeadlessWindowPort;
 /// when hungry, and now and then does something at random. The same options
 /// always give the same script.
 ///
+/// With `--supplies`, it also uses the things it has, as often as it walks.
+///
 /// If the port panics at code that is not ported yet, the script ends there,
 /// so that the rest of the game can still be compared.
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     const USAGE: &str = "usage: explore [--seed N] [--role R] [--race R] [--gender G] \
-                         [--align A] COMMANDS SCRIPT";
+                         [--align A] [--supplies S] COMMANDS SCRIPT";
     let mut args = std::env::args().skip(1).peekable();
     let mut options = StartupOptions::from_args(&mut args)?;
     options.prompts = true;
@@ -34,7 +39,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         used: port.consumed(),
         given: Vec::new(),
     }));
-    let mut player = Player::new(options.seed);
+    let mut player = Player::new(options.seed, !options.supplies.is_empty());
+    let mut supplies = Some(options.supplies.clone());
     let mut game = options.game();
     game.window = Box::new(port);
 
@@ -53,6 +59,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             finish(&keys, &hook_script);
         }
         left -= 1;
+        if game.program_state.in_moveloop
+            && let Some(supplies) = supplies.take()
+        {
+            StartupOptions::supply(&supplies, game);
+        }
         keys.give(&player.command(game));
     }));
     let (end_keys, end_script) = (keys.clone(), script.clone());
@@ -143,15 +154,18 @@ struct Player {
     patience: u32,
     /// Where things have been looked at already.
     visited: Vec<(i16, i16, Coord)>,
+    /// Whether to use the things in the inventory.
+    uses_things: bool,
 }
 
 impl Player {
-    fn new(seed: u64) -> Self {
+    fn new(seed: u64, uses_things: bool) -> Self {
         Self {
             random: seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1,
             goal: None,
             patience: 0,
             visited: Vec::new(),
+            uses_things,
         }
     }
 
@@ -178,8 +192,45 @@ impl Player {
         }
     }
 
+    /// The command that uses one of the things in the inventory, and a
+    /// direction for it, towards a monster if there is one.
+    fn use_thing(&mut self, game: &Game) -> Vec<u8> {
+        let things = game.objects.object_chain(game.inventory);
+        if things.is_empty() {
+            return vec![b's'];
+        }
+        let object = game.objects.get(things[self.below(things.len())]);
+        let letter = object.inventory_letter as u8;
+        let command = match object.class {
+            WAND_CLASS => b"zzzzzE"[self.below(6)],
+            SCROLL_CLASS | SPBOOK_CLASS => b'r',
+            POTION_CLASS => b"qqqa"[self.below(4)],
+            TOOL_CLASS => b"aaaw"[self.below(4)],
+            WEAPON_CLASS => b"wwaQ"[self.below(4)],
+            ARMOR_CLASS => b"WT"[self.below(2)],
+            RING_CLASS | AMULET_CLASS => b"PR"[self.below(2)],
+            FOOD_CLASS => b"eea"[self.below(3)],
+            _ => b'd',
+        };
+        let hero = game.hero.position;
+        let target = STEPS.iter().position(|&(dx, dy)| {
+            (1..8).any(|far| {
+                game.monster_at_position(hero.x + far * dx, hero.y + far * dy)
+                    .is_some()
+            })
+        });
+        let direction = match target {
+            Some(i) if self.below(8) != 0 => DIRECTIONS[i],
+            _ => b"hykulnjb<>."[self.below(11)],
+        };
+        vec![command, letter, direction]
+    }
+
     fn command(&mut self, game: &Game) -> Vec<u8> {
         let hero = game.hero.position;
+        if self.uses_things && self.below(4) == 0 {
+            return self.use_thing(game);
+        }
         // Fight what is next to the hero.
         for (i, (dx, dy)) in STEPS.into_iter().enumerate() {
             let (x, y) = (hero.x + dx, hero.y + dy);

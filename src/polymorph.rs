@@ -984,9 +984,12 @@ impl Game {
             let species = self.hero.current_species;
             self.learn_egg_type(i32::from(species));
             // Make queen bees recognize killer bee eggs.
-            if species == PM_QUEEN_BEE {
-                self.learn_egg_type(i32::from(PM_KILLER_BEE));
-            }
+            // C: mon.c:egg_type_from_parent()
+            self.learn_egg_type(i32::from(match species {
+                PM_QUEEN_BEE => PM_KILLER_BEE,
+                PM_WINGED_GARGOYLE => PM_GARGOYLE,
+                _ => species,
+            }));
         }
         let expelled = self.new_form_and_holder(sticking, &mut holder_name);
         assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
@@ -1606,7 +1609,7 @@ impl Game {
             AD_STON => return self.cockatrice_hero_responds(monster, attack),
             AD_ENCH => {
                 if let Some(weapon) = self.fight_state.weapon {
-                    self.drain_item(weapon);
+                    self.drain_item(weapon, true);
                 }
                 return ATTACK_HIT;
             }
@@ -1766,7 +1769,7 @@ impl Game {
 
     /// What the hero's form is called.
     pub(crate) fn hero_form_name(&self) -> &'static str {
-        species_name(&self.hero_type(), self.flags.female)
+        species_name(&self.hero_type(), self.hero_own_form_is_female())
     }
 
     /// Cancelling the hero ends their form, unless it is unchanging. A clay

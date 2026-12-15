@@ -333,7 +333,7 @@ impl Game {
             };
             // A mimic must be revealed before we know whether it actually
             // moves because line-of-sight may change.
-            if self.monsters.get(monster).appearance_type != APPEARANCE_NOTHING {
+            if self.monsters.get(monster).appearance_kind() != APPEARANCE_NOTHING {
                 self.reveal_mimic(monster);
             }
             let flags = if discovered { RLOC_NONE } else { RLOC_MSG };

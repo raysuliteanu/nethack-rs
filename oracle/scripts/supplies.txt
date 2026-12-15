@@ -1,0 +1,30 @@
+wand of sleep;wand of striking;wand of slow monster;@jackal;@gnome lord
+wand of polymorph;wand of teleportation;wand of make invisible;@newt;@hill orc;@giant rat
+wand of cancellation;wand of probing;wand of undead turning;@human zombie;@kobold mummy
+wand of opening;wand of locking;wand of nothing;wand of secret door detection;@giant mimic;@lurker above
+wand of cold;wand of fire;wand of lightning;@giant ant;@floating eye
+wand of digging;wand of magic missile;wand of death;@dwarf;@gelatinous cube;@long worm
+scroll of taming;cursed scroll of taming;scroll of scare monster;cursed scroll of scare monster;@wolf;@hill giant;@watchman
+scroll of genocide;blessed scroll of genocide;cursed scroll of genocide;@chameleon;@werewolf;egg
+scroll of create monster;cursed scroll of create monster;scroll of light;cursed scroll of light;@gremlin
+scroll of fire;scroll of earth;scroll of confuse monster;potion of confusion;@owlbear;@quasit
+leash;magic whistle;tin whistle;expensive camera;mirror;@kitten;@nymph;@vampire
+bag of tricks;stethoscope;bugle;tooled horn;@soldier;@sergeant;@leprechaun
+frost horn;fire horn;drum of earthquake;leather drum;@green slime;@centipede
+figurine of a dog;cursed figurine of a kobold;blessed figurine of a cockatrice;lizard corpse;@cockatrice
+halberd;grappling hook;bullwhip;@gnome with a wand of sleep;@dwarf lord;@homunculus
+smoky potion;milky potion;potion of polymorph;potion of acid;@acid blob;@gray ooze
+cursed bell;skeleton key;bag of holding;bag of holding;wand of cancellation;@wood nymph;@monkey
+spellbook of sleep;spellbook of force bolt;spellbook of magic missile;spellbook of charm monster;spellbook of create familiar;@jackalwere
+spellbook of chain lightning;spellbook of turn undead;spellbook of cause fear;spellbook of cancellation;@ghoul;@wraith
+cockatrice corpse;pair of leather gloves;cream pie;3 eggs;@human;@rock piercer
+cursed ring of polymorph;ring of conflict;ring of protection from shape changers;ring of aggravate monster;@doppelganger;@small mimic
+amulet of strangulation;amulet of change;amulet of unchanging;@amorous demon;@nurse
+helm of opposite alignment;gauntlets of fumbling;levitation boots;@rust monster;@disenchanter
+silver saber;crysknife;Magicbane;@orc shaman;@kobold shaman;@gnomish wizard
+cursed scroll of teleportation;ring of teleportation;ring of teleport control;@displacer beast;@tengu;@quantum mechanic
+@piercer;@trapper;@purple worm;@ochre jelly;@fog cloud;@vampire bat
+@energy vortex;@steam vortex;@black pudding;@brown mold;@yellow light;@black light
+@couatl;@Angel;@ki-rin;@Archon;@incubus
+@mind flayer;@master mind flayer;@lich;@orange dragon;@winged gargoyle
+@Elvenking;@Kop Kaptain;@Oracle;@aligned cleric;@shopkeeper;@guard

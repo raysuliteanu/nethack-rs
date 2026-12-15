@@ -344,6 +344,8 @@ impl Game {
         }
         if self.objects.get(book).cursed && self.cursed_book(book) {
             self.use_up(book);
+        } else {
+            self.charge_for_use(book, false);
         }
         self.forget_book();
         0

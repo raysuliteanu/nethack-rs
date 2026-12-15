@@ -116,7 +116,11 @@ impl Game {
         let senseself = self.has_property(TELEPAT) || self.has_property(DETECT_MONSTERS);
         let invis = self.has_property(INVIS) && p.blocked == 0 && (senseself || !self.blind());
         let invis = if invis { "invisible " } else { "" };
-        let ugender = if self.flags.female { FEMALE } else { 0 };
+        let ugender = if self.hero_own_form_is_female() {
+            FEMALE
+        } else {
+            0
+        };
         let monster_type = self.monster_types[self.hero.current_species as usize];
         let name = monster_type.names[ugender as usize]
             .or(monster_type.names[NEUTRAL as usize])
@@ -197,7 +201,7 @@ impl Game {
         };
         let one = self.objects.get(object).quantity == 1;
         if fake {
-            self.delete_object(object, None);
+            self.delete_shown_object(object);
         }
         if one && article { an(&name) } else { name }
     }

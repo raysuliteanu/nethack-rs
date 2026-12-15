@@ -445,14 +445,14 @@ impl Game {
         } else {
             self.race.species
         };
-        monster_glyph(species, self.flags.female)
+        monster_glyph(species, self.hero_own_form_is_female())
     }
 
     /// The glyph of the hero's form; something random while hallucinating.
     /// C: display.h:mon_to_glyph(), for the hero
     pub(crate) fn hero_as_monster_glyph(&mut self) -> i32 {
         let species = self.what_monster(self.hero.current_species);
-        monster_glyph(species, self.flags.female)
+        monster_glyph(species, false) // C does not keep gy.youmonst.female.
     }
 
     /// Whether floor object `object` is on top of a pile (C
@@ -490,7 +490,7 @@ impl Game {
     pub(crate) fn update_last_seen_terrain(&mut self, x: i16, y: i16) {
         let mut terrain = self.surface_at(x, y);
         if let Some(m) = self.monster_at_position(x, y)
-            && self.monsters.get(m).appearance_type == APPEARANCE_FURNITURE
+            && self.monsters.get(m).appearance_kind() == APPEARANCE_FURNITURE
             && self.can_see_monster(m)
         {
             terrain = map_symbol_terrain(self.monsters.get(m).appearance);
@@ -784,7 +784,7 @@ impl Game {
             APPEARANCE_NOTHING => self.hero_glyph(),
             APPEARANCE_FURNITURE => self.map_symbol_glyph(appearance),
             APPEARANCE_OBJECT => appearance as i32 + GLYPH_OBJ_OFF,
-            _ => monster_glyph(appearance as i16, self.flags.female),
+            _ => monster_glyph(appearance as i16, self.hero_own_form_is_female()),
         };
         self.show_glyph(x, y, glyph);
     }
@@ -1808,12 +1808,12 @@ impl Game {
         worm_tail: bool,
     ) {
         let m = self.monsters.get(monster).clone();
-        let mon_mimic = m.appearance_type != APPEARANCE_NOTHING;
+        let mon_mimic = m.appearance_kind() != APPEARANCE_NOTHING;
         let p = self.hero.properties[PROT_FROM_SHAPE_CHANGERS];
         let sensed =
             mon_mimic && (p.intrinsic != 0 || p.extrinsic != 0 || self.senses_monster(monster));
         if mon_mimic && sightflags == PHYSICALLY_SEEN {
-            match m.appearance_type {
+            match m.appearance_kind() {
                 APPEARANCE_FURNITURE => {
                     let symbol = m.appearance;
                     let glyph = self.map_symbol_glyph(symbol);
@@ -1940,8 +1940,8 @@ impl Game {
             let r = self.hero.xray_range.max(1);
             if !self.blind()
                 && self.monster_visible(m)
-                && mm.appearance_type != APPEARANCE_FURNITURE
-                && mm.appearance_type != APPEARANCE_OBJECT
+                && mm.appearance_kind() != APPEARANCE_FURNITURE
+                && mm.appearance_kind() != APPEARANCE_OBJECT
                 && self.distance_to_hero(monster_x, monster_y) <= r * (r + 1)
             {
                 return true;
@@ -2632,8 +2632,8 @@ impl Game {
     fn mimic_light_blocking(&mut self, monster: MonsterId) {
         let m = self.monsters.get(monster);
         // C: monst.h:is_lightblocker_mappear()
-        let blocker = (m.appearance_type == APPEARANCE_OBJECT && m.appearance == BOULDER as u32)
-            || (m.appearance_type == APPEARANCE_FURNITURE
+        let blocker = (m.appearance_kind() == APPEARANCE_OBJECT && m.appearance == BOULDER as u32)
+            || (m.appearance_kind() == APPEARANCE_FURNITURE
                 && (m.appearance == S_hcdoor
                     || m.appearance == S_vcdoor
                     || m.appearance < S_ndoor

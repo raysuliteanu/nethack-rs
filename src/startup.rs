@@ -4,8 +4,10 @@
 //! `NETHACKOPTIONS`. Option parsing proper is ported in Phase 11.
 
 use crate::game::Game;
+use crate::object_names::Wish;
 use crate::rng::RngStream;
 use crate::role::{alignment_from_name, gender_from_name, race_from_name, role_from_name};
+use crate::tables::ids::{NO_MM_FLAGS, NON_PM};
 
 /// The C oracle's game options. An empty role, race, gender or alignment
 /// leaves that choice to `role_init()`.
@@ -31,6 +33,10 @@ pub struct StartupOptions {
     /// The oracle's `NETHACK_ORACLE_NO_MONSTERS`: `debug_mongen` from
     /// before `new_game()`, so that no monster is made.
     pub no_monsters: bool,
+    /// The oracle's `NETHACK_ORACLE_SUPPLIES`: what the hero gets before the
+    /// first command, separated by semicolons: things by the names that wishes
+    /// use, and with a leading `@` monsters next to the hero.
+    pub supplies: String,
     /// The oracle's `NETHACK_ORACLE_PROMPTS`: the script answers prompts
     /// and menus.
     pub prompts: bool,
@@ -53,6 +59,7 @@ impl Default for StartupOptions {
             birthday: DEFAULT_BIRTHDAY,
             options: String::new(),
             no_monsters: false,
+            supplies: String::new(),
             prompts: false,
         }
     }
@@ -60,8 +67,9 @@ impl Default for StartupOptions {
 
 impl StartupOptions {
     /// Takes `--seed N`, `--role R`, `--race R`, `--gender G`,
-    /// `--align A`, `--options O`, `--no-monsters` and `--prompts` from the front of
-    /// `args`, in any order; the rest are left for the caller.
+    /// `--align A`, `--options O`, `--supplies S`, `--no-monsters` and
+    /// `--prompts` from the front of `args`, in any order; the rest are left
+    /// for the caller.
     pub fn from_args(
         args: &mut std::iter::Peekable<impl Iterator<Item = String>>,
     ) -> Result<Self, String> {
@@ -86,6 +94,7 @@ impl StartupOptions {
                 "--race" => options.race = value,
                 "--gender" => options.gender = value,
                 "--align" => options.alignment = value,
+                "--supplies" => options.supplies = value,
                 "--options" => {
                     options.check_options(&value)?;
                     options.options = value;
@@ -94,6 +103,26 @@ impl StartupOptions {
             }
         }
         Ok(options)
+    }
+
+    /// Gives the hero of `game` what `supplies` lists; the drivers call this
+    /// when the first command is asked for.
+    pub fn supply(supplies: &str, game: &mut Game) {
+        for name in supplies.split(';').filter(|name| !name.is_empty()) {
+            if let Some(monster) = name.strip_prefix('@') {
+                let species = crate::monster_type::name_to_monster(monster, None);
+                if species != NON_PM {
+                    let at = game.hero.position;
+                    game.make_monster(Some(species), at.x, at.y, NO_MM_FLAGS);
+                }
+            } else if let Wish::Object(object) = game
+                .read_object_name(Some(name.as_bytes()))
+                .expect("a supply's name is one the port can read")
+            {
+                let what = game.full_object_name(object);
+                game.hold_another_object(object, Some(&format!("You drop {what}.")), None);
+            }
+        }
     }
 
     /// Checks that every option in `options` is one `game()` applies.

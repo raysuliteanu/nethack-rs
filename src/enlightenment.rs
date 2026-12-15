@@ -297,13 +297,144 @@ impl Game {
         " none".to_owned()
     }
 
-    /// Whether the hero is female when in their own form.
-    fn hero_own_form_is_female(&self) -> bool {
+    /// Whether the hero is female when in their own form, which is what names
+    /// and pictures their other forms go by.
+    /// C macro: you.h:Ugender
+    pub(crate) fn hero_own_form_is_female(&self) -> bool {
         if self.hero_polymorphed() {
             self.hero.own_female
         } else {
             self.flags.female
         }
+    }
+
+    /// The line about the hero that a stethoscope and probing show.
+    /// C: insight.c:ustatusline()
+    pub fn report_hero_status(&mut self) {
+        use crate::eat::{SICK_NONVOMITABLE, SICK_VOMITABLE};
+        let mut info = String::new();
+        if self.has_property(SICK) {
+            info.push_str(", dying from");
+            let kind = self.hero.sickness_type;
+            if kind & SICK_VOMITABLE != 0 {
+                info.push_str(" food poisoning");
+            }
+            if kind & SICK_NONVOMITABLE != 0 {
+                if kind & SICK_VOMITABLE != 0 {
+                    info.push_str(" and");
+                }
+                info.push_str(" illness");
+            }
+        }
+        for (property, text) in [
+            (STONED, ", solidifying"),
+            (SLIMED, ", becoming slimy"),
+            (STRANGLED, ", being strangled"),
+            (VOMITING, ", nauseated"),
+            (CONFUSION, ", confused"),
+        ] {
+            if self.hero.properties[property].intrinsic != 0 {
+                info.push_str(text);
+            }
+        }
+        if self.blind() {
+            info.push_str(", blind");
+            let creamed = i64::from(self.hero.creamed);
+            if creamed != 0 {
+                let has_eyes = self.creature_type(Creature::Hero).has_eyes();
+                let left = self.hero.properties[BLINDED].intrinsic & crate::attributes::TIMEOUT;
+                if creamed < left || self.hero_blindfolded() || !has_eyes {
+                    info.push_str(", cover");
+                }
+                info.push_str("ed by sticky goop");
+            }
+        }
+        if self.hero.properties[STUNNED].intrinsic != 0 {
+            info.push_str(", stunned");
+        }
+        let legs = self.hero.properties[WOUNDED_LEGS];
+        if legs.intrinsic != 0 || legs.extrinsic != 0 {
+            const BOTH_SIDES: i64 = W_RINGL | W_RINGR;
+            let leg = self.body_part(crate::object_names::LEG);
+            info.push_str(", injured ");
+            if legs.extrinsic & BOTH_SIDES == BOTH_SIDES {
+                info.push_str(&crate::item_actions::plural(leg));
+            } else {
+                info.push_str(leg);
+            }
+        }
+        if self.glib() {
+            let fingers = self.fingers_or_gloves(true);
+            info.push_str(&format!(", slippery {fingers}"));
+        }
+        if self.hero.trap_turns != 0 {
+            info.push_str(", trapped");
+        }
+        if self.very_fast() {
+            info.push_str(", very fast");
+        } else if self.fast() {
+            info.push_str(", fast");
+        }
+        if self.hero.undetected {
+            info.push_str(", concealed");
+        } else if self.hero.appearance_type != crate::monster_creation::APPEARANCE_NOTHING {
+            info.push_str(", disguised");
+        }
+        if self.invisible() {
+            info.push_str(", invisible");
+        }
+        if let Some(holder) = self.hero.stuck_to {
+            info.push_str(if self.hero.swallowed {
+                if self.monster_type_of(holder).digests() {
+                    ", being digested by "
+                } else {
+                    ", engulfed by "
+                }
+            } else if !self.creature_type(Creature::Hero).sticks() {
+                ", held by "
+            } else {
+                ", holding "
+            });
+            info.push_str(&self.a_monster_name(holder));
+        }
+        let hero = self.hero.position;
+        if !self.hero.swallowed
+            && let Some(region) = self.visible_region_at(hero.x, hero.y)
+        {
+            let what = if self.region_damage(region) != 0 {
+                "poison gas"
+            } else {
+                "vapor"
+            };
+            info.push_str(&format!(", in a cloud of {what}"));
+        }
+        // C: piousness()
+        let pious = match self.hero.alignment.record {
+            20.. => "piously ",
+            14.. => "devoutly ",
+            9.. => "fervently ",
+            4.. => "stridently ",
+            3 => "",
+            1.. => "haltingly ",
+            0 => "nominally ",
+            _ => "insufficiently ",
+        };
+        let alignment = crate::quest_text::alignment_text(self.hero.alignment.kind);
+        let h = &self.hero;
+        let (level, now, most) = if self.hero_polymorphed() {
+            (
+                i32::from(self.monster_types[h.current_species as usize].level),
+                h.polymorph_hit_points,
+                h.polymorph_max_hit_points,
+            )
+        } else {
+            (h.experience_level, h.hit_points, h.max_hit_points)
+        };
+        let text = format!(
+            "Status of {} ({pious}{alignment}):  Level {level}  HP {now}({most})  AC {}{info}.",
+            self.player_name, self.hero.armor_class
+        );
+        self.print_message(&text);
     }
 
     /// The hero's current shape, which the player wants to know before the

@@ -893,6 +893,7 @@ impl Game {
             self.see_trap(trap);
             let what = self.your_object_name(boots);
             self.print_message(&format!("A lethargic aura surrounds {what}."));
+            self.pay_for_alteration(boots, crate::shop_goods::Alteration::Disenchant);
             self.objects.get_mut(boots).special -= 1;
             self.update_inventory();
             return;
@@ -1124,6 +1125,39 @@ impl Game {
         true
     }
 
+    /// Hidden piercer `monster` drops on the hero at `at`.
+    /// C: hack.c:spoteffects()
+    fn piercer_drops_on_hero(&mut self, monster: crate::game::MonsterId, at: Coord) {
+        let tame = self.monsters.get(monster).tameness != 0;
+        let name = self.a_monster_name_upper(monster);
+        let ceiling = self.ceiling(at.x, at.y);
+        self.print_message(&format!("{name} suddenly drops from the {ceiling}!"));
+        if tame {
+            return; // Jumps to greet you, not attack.
+        }
+        if let Some(helmet) = self.worn.helmet.filter(|&h| self.hard_helmet(Some(h))) {
+            let what = self.armor_simple_name(helmet);
+            self.print_message(&format!("Its blow glances off your {what}."));
+            return;
+        }
+        let misses = i32::from(self.hero.armor_class) + 3 <= self.rng.roll(20);
+        let name = self.monster_name_with(
+            monster,
+            crate::monster_names::Article::A,
+            Some("falling"),
+            0,
+            true,
+        );
+        if misses {
+            self.you(&format!("are almost hit by {name}!"));
+        } else {
+            self.you(&format!("are hit by {name}!"));
+            let damage = self.rng.dice(4, 6);
+            let damage = self.maybe_half_physical_damage(damage);
+            self.monster_damages_hero(monster, damage);
+        }
+    }
+
     /// A hidden monster is where the hero has moved to.
     /// C: hack.c:spoteffects()
     pub fn monster_surprises_hero(&mut self, at: Coord) {
@@ -1138,36 +1172,8 @@ impl Game {
         m.sleeping = false;
         let (tame, peaceful) = (m.tameness != 0, m.peaceful);
         if self.monster_type_of(monster).symbol == S_PIERCER {
-            let name = self.a_monster_name_upper(monster);
-            let ceiling = self.ceiling(at.x, at.y);
-            self.print_message(&format!("{name} suddenly drops from the {ceiling}!"));
-            if tame {
-                return; // Jumps to greet you, not attack.
-            }
-            if let Some(helmet) = self.worn.helmet.filter(|&h| self.hard_helmet(Some(h))) {
-                let what = self.armor_simple_name(helmet);
-                self.print_message(&format!("Its blow glances off your {what}."));
-                return;
-            }
-            let misses = i32::from(self.hero.armor_class) + 3 <= self.rng.roll(20);
-            let name = self.monster_name_with(
-                monster,
-                crate::monster_names::Article::A,
-                Some("falling"),
-                0,
-                true,
-            );
-            if misses {
-                self.you(&format!("are almost hit by {name}!"));
-            } else {
-                self.you(&format!("are hit by {name}!"));
-                let damage = self.rng.dice(4, 6);
-                let damage = self.maybe_half_physical_damage(damage);
-                self.monster_damages_hero(monster, damage);
-            }
-            return;
-        }
-        if tame {
+            self.piercer_drops_on_hero(monster, at);
+        } else if tame {
             let name = self.a_monster_name_upper(monster);
             let ceiling = self.ceiling(at.x, at.y);
             self.print_message(&format!("{name} jumps near you from the {ceiling}."));

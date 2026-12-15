@@ -168,7 +168,11 @@ impl Game {
     /// ported yet, so the list is empty, as for C without a record file.
     /// C: topten.c:tt_doppel()
     fn doppelganger_topten_form(&mut self) -> i16 {
-        let _ = self.rng.below(13);
+        if self.rng.below(13) != 0 {
+            // C: topten.c:get_rnd_toptenentry(); the port has no score files
+            // yet (Phase 10.6), like a playground without them.
+            self.impossible("Cannot open record file!");
+        }
         self.rng.range(
             i32::from(PM_WIZARD - PM_ARCHEOLOGIST) + 1,
             i32::from(PM_ARCHEOLOGIST),
@@ -442,7 +446,7 @@ impl Game {
             self.place_monster(monster, x, y);
         }
         let new = self.monster_types[new_species as usize];
-        if self.monsters.get(monster).appearance_type != 0 && new.symbol != S_MIMIC {
+        if self.monsters.get(monster).appearance_kind() != 0 && new.symbol != S_MIMIC {
             self.reveal_mimic(monster); // Revert to normal monster.
         }
         // Same fraction of maximum hit points as before.

@@ -205,6 +205,9 @@ impl Game {
         let new_obj = self.make_object(object_type, false, false);
         let bknown = self.objects.get(paper).buc_known && self.objects.get(pen).buc_known;
         self.objects.get_mut(new_obj).buc_known = bknown;
+        // The shopkeeper imposes a flat rate per use, not based on actual
+        // charges used.
+        self.charge_for_use(pen, false);
         let basecost = self.writing_cost(object_type);
         let ink = i32::from(self.objects.get(pen).special);
         if ink < basecost / 2 {

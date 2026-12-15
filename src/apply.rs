@@ -421,7 +421,9 @@ impl Game {
         };
         if o.lit {
             if let Some(lamp) = lamp {
-                self.your(&format!("{lamp} is now off."));
+                let whose = self.shopkeeper_your(object);
+                let whose = crate::object_names::upstart_string(whose);
+                self.print_message(&format!("{whose}{lamp} is now off."));
             } else {
                 let name = self.your_object_name(object);
                 self.you(&format!("snuff out {name}."));
@@ -468,7 +470,9 @@ impl Game {
         match lamp {
             Some(lamp) => {
                 self.charge_for_use(object, false);
-                self.your(&format!("{lamp} is now on."));
+                let whose = self.shopkeeper_your(object);
+                let whose = crate::object_names::upstart_string(whose);
+                self.print_message(&format!("{whose}{lamp} is now on."));
             }
             None => {
                 let name = self.your_object_name_capitalized(object);
@@ -538,6 +542,10 @@ impl Game {
         self.print_message(&format!(
             "Raising {name} high above your {head}, you {how} it in two!"
         ));
+        if self.objects.get(object).unpaid {
+            self.charge_for_use(object, false); // Extra charge for use.
+            self.pay_for_alteration(object, crate::shop_goods::Alteration::Destroy);
+        }
         self.remove_from_inventory(object);
         self.set_not_worn(Some(object));
         if self.zappable(object) {
@@ -700,6 +708,7 @@ impl Game {
             }
         }
         self.set_not_worn(Some(object));
+        self.pay_for_alteration(object, crate::shop_goods::Alteration::Splatter);
         self.extract_object(object);
         self.destroy_object(object);
         ECMD_OK
@@ -968,7 +977,7 @@ impl Game {
         } else {
             // It isn't wielding a weapon; attack it.
             let mut snaps = true;
-            if self.monsters.get(monster).appearance_type != 0
+            if self.monsters.get(monster).appearance_kind() != 0
                 && !self.has_property(PROT_FROM_SHAPE_CHANGERS)
                 && !self.senses_monster(monster)
             {
@@ -1843,6 +1852,21 @@ impl Game {
 
     /// C: apply.c:use_stethoscope()
     fn use_stethoscope(&mut self, object: ObjectId) -> i32 {
+        let engulfer = self.hero.stuck_to.filter(|_| self.hero.swallowed);
+        let interferes = engulfer.filter(|&m| self.monster_type_of(m).is_whirly());
+        let odds = if self.role.species == PM_HEALER {
+            10
+        } else {
+            3
+        };
+        let interferes = interferes.filter(|_| self.rng.below(odds) == 0);
+        if self
+            .creature_type(crate::monster_traits::Creature::Hero)
+            .has_no_hands()
+        {
+            self.you("have no hands!");
+            return ECMD_OK;
+        }
         if self.deaf() {
             self.you_cant("hear anything!");
             return ECMD_OK;
@@ -1864,6 +1888,21 @@ impl Game {
         assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let dz = self.hero.dz;
+        // Tentative, reset below.
+        self.projectile_position = self.hero.position;
+        self.not_on_head = engulfer.is_some();
+        if let Some(engulfer) = engulfer
+            && (self.hero.dx, self.hero.dy, dz) != (0, 0, 0)
+        {
+            self.report_monster_status(engulfer);
+            return res;
+        }
+        if let Some(engulfer) = interferes {
+            let name = self.monster_name_upper(engulfer);
+            self.print_message(&format!("{name} interferes."));
+            self.report_monster_status(engulfer);
+            return res;
+        }
         if dz != 0 {
             if self.underwater() {
                 self.you_hear("faint splashing.");
@@ -1888,7 +1927,8 @@ impl Game {
         }
         self.confused_direction(false);
         if (self.hero.dx, self.hero.dy) == (0, 0) {
-            panic!("ustatusline() is Phase 9.4");
+            self.report_hero_status();
+            return res;
         }
         let (rx, ry) = (hero_x + self.hero.dx as i16, hero_y + self.hero.dy as i16);
         if !crate::teleport::is_on_map(rx, ry) {
@@ -2411,6 +2451,7 @@ impl Game {
         }
         if object_type == MAGIC_LAMP {
             if spe > 0 && self.rng.below(3) == 0 {
+                self.charge_for_use(object, true);
                 let age = self.rng.range(500, 1000);
                 let o = self.objects.get_mut(object);
                 o.kind = OIL_LAMP;

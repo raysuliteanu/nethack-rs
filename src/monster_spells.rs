@@ -661,7 +661,7 @@ impl Game {
         // first draws from the RNG.
         let loss = self.rng.roll(most);
         let story = self.death_by_monster("strength loss", "inflicted", monster);
-        self.lose_strength(loss, &story);
+        self.lose_strength(loss, crate::end_of_game::Killer::By(&story));
         self.monsters_forget_resistance(M_SEEN_MAGR);
     }
 

@@ -282,7 +282,7 @@ impl Game {
         }
         let m = self.monsters.get(monster);
         let mut species = self.monster_type_of(monster).species_index_of();
-        if m.appearance_type == APPEARANCE_MONSTER && !self.senses_monster(monster) {
+        if m.appearance_kind() == APPEARANCE_MONSTER && !self.senses_monster(monster) {
             species = m.appearance as i16;
         }
         if species == PM_LONG_WORM && self.not_on_head {
@@ -294,13 +294,14 @@ impl Game {
             self.action_context.lifelist.total_seen_upclose += 1;
         }
         let m = self.monsters.get(monster);
-        if m.appearance_type == APPEARANCE_MONSTER && photo {
+        if m.appearance_kind() == APPEARANCE_MONSTER && photo {
             species = m.appearance as i16; // Cloned Wizard of Yendor.
         }
         if photo
             && !m.invisible
             && !m.undetected
-            && (m.appearance_type == APPEARANCE_NOTHING || m.appearance_type == APPEARANCE_MONSTER)
+            && (m.appearance_kind() == APPEARANCE_NOTHING
+                || m.appearance_kind() == APPEARANCE_MONSTER)
             && !self.monster_vitals[species as usize].photographed
         {
             self.monster_vitals[species as usize].photographed = true;

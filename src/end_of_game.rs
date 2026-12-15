@@ -446,6 +446,7 @@ impl Game {
     /// C: end.c:really_done()
     fn end_game(&mut self, how: Death, killer: Killer) -> ! {
         self.program_state.gameover = true;
+        self.vision.initialized = false; // Render it inoperative.
         self.place_objects_in_limbo();
         let now = LocalTime::from_epoch(self.now);
         // Sometimes you die on the first move. Life's not fair.
@@ -525,8 +526,13 @@ impl Game {
         if (LOW_PM..NUMMONS).contains(&rises_as) && !stopped {
             // Give this feedback even if bones aren't going to be created.
             let t = self.monster_types[rises_as as usize];
-            let what = an(species_name(&t, self.flags.female));
-            self.your(&format!("body rises from the dead as {what}..."));
+            let what = an(species_name(&t, self.hero_own_form_is_female()));
+            let how = if rises_as == PM_GREEN_SLIME {
+                "revenant persists"
+            } else {
+                "body rises from the dead"
+            };
+            self.your(&format!("{how} as {what}..."));
             self.window.display_window(messages, false);
         }
 

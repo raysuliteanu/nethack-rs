@@ -105,12 +105,13 @@ impl Game {
         }
     }
 
-    /// "fingers", or with `check_gloves` what gloves the hero wears.
+    /// The fingers of the hero's form, or with `check_gloves` what gloves they
+    /// wear.
     /// C: do_wear.c:fingers_or_gloves()
     pub fn fingers_or_gloves(&mut self, check_gloves: bool) -> String {
         match self.worn.gloves {
             Some(gloves) if check_gloves => self.armor_simple_name(gloves),
-            _ => "fingers".to_owned(),
+            _ => crate::item_actions::plural(self.body_part(FINGER)),
         }
     }
 

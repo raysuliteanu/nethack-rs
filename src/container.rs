@@ -1053,17 +1053,22 @@ impl Game {
                     self.unsplit_object(object);
                 }
             }
-            if loot_out && c == b'r' {
+            // Putting something in might have triggered magic bag explosion.
+            if loot_out && c == b'r' && self.loop_state.current_container.is_some() {
                 used |= self.loot_out(item, &emptymsg);
             }
         }
         if used != ECMD_OK {
-            self.objects.get_mut(item).contents_known = true;
+            if let Some(container) = self.loop_state.current_container {
+                self.objects.get_mut(container).contents_known = true;
+            }
             self.update_inventory();
         }
         // In case in_container() set it.
         self.set_sell_mode(crate::shop_dealings::SellMode::Normal);
-        self.loop_state.current_container = None;
+        if self.loop_state.current_container.take().is_none() {
+            self.loop_state.abort_looting = true;
+        }
         used
     }
 
@@ -1834,6 +1839,9 @@ impl Game {
                 if bag {
                     self.print_message("Nothing seems to happen.");
                 }
+                // The fee wants to see a non-zero charge count.
+                self.objects.get_mut(box_).special = old_spe;
+                self.charge_for_use(box_, true);
                 let o = self.objects.get_mut(box_);
                 o.special = 0;
                 o.contents_known = true;
