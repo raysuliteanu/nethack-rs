@@ -41,3 +41,6 @@ potion of oil;2 potions of oil;3 tallow candles;figurine of a dog;beartrap;unico
 2 land mines;cursed unicorn horn;magic marker;sack;bullwhip;wax candle;magic lamp;@trapper;@ochre jelly;@fog cloud
 blessed scroll of genocide;wand of polymorph;potion of polymorph;tinning kit;can of grease;wand of striking;wand of cold;magic lamp;@fog cloud
 ring of polymorph;ring of polymorph control;touchstone;can of grease;wand of sleep;potion of blindness;3 potions of water;boulder;@lurker above
+5 potions of hallucination;violet fungus corpse;violet fungus corpse;@dwarf;@hill orc;@jackal;@acid blob
+5 potions of hallucination;violet fungus corpse;potion of acid;@ochre jelly;@hill orc;@giant beetle;@kitten
+5 potions of hallucination;violet fungus corpse;ring of conflict;ring of conflict;@owlbear;@floating eye;@jackal;@bugbear

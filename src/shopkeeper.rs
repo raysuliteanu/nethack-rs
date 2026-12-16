@@ -364,8 +364,10 @@ impl Game {
                 self.send_shopkeeper_home(shopkeeper, false);
                 // Didn't disappear if shopkeeper can still be seen.
                 if self.can_spot_monster(shopkeeper) {
-                    let who = self.shopkeeper_name_upper(shopkeeper);
-                    let his = self.shopkeeper_his(shopkeeper);
+                    let (who, his) = self.in_call_order(
+                        |g| g.shopkeeper_name_upper(shopkeeper),
+                        |g| g.shopkeeper_his(shopkeeper),
+                    );
                     self.print_message(&format!("{who} returns to {his} shop."));
                     vanished = false;
                 }
@@ -676,8 +678,10 @@ impl Game {
                 let hello = self.hello(Some(shopkeeper));
                 self.verbalize(&format!("{hello}, {player}!  Didn't you forget to pay?"));
             } else {
-                let name = self.shopkeeper_name_upper(shopkeeper);
-                let his = self.shopkeeper_his(shopkeeper);
+                let (name, his) = self.in_call_order(
+                    |g| g.shopkeeper_name_upper(shopkeeper),
+                    |g| g.shopkeeper_his(shopkeeper),
+                );
                 let hand = self.monster_body_part(shopkeeper, HAND);
                 self.print_message(&format!("{name} holds out {his} upturned {hand}."));
             }
@@ -1010,8 +1014,10 @@ impl Game {
             if self.hears_shopkeeper(shopkeeper) {
                 self.verbalize("Invisible customers are not welcome!");
             } else {
-                let name = self.shopkeeper_name_upper(shopkeeper);
-                let he = self.shopkeeper_he(shopkeeper);
+                let (name, he) = self.in_call_order(
+                    |g| g.shopkeeper_name_upper(shopkeeper),
+                    |g| g.shopkeeper_he(shopkeeper),
+                );
                 self.print_message(&format!(
                     "{name} stands firm as if {he} knows you are there."
                 ));
@@ -1073,11 +1079,14 @@ impl Game {
                 self.print_message_the(&format!("atmosphere at {whose} {kind} seems unwelcoming."));
             }
         } else if robbed != 0 {
-            let name = self.shopkeeper_name_upper(shopkeeper);
             if !self.deaf() {
+                let name = self.shopkeeper_name_upper(shopkeeper);
                 self.print_message(&format!("{name} mutters imprecations against shoplifters."));
             } else {
-                let his = self.shopkeeper_his(shopkeeper);
+                let (name, his) = self.in_call_order(
+                    |g| g.shopkeeper_name_upper(shopkeeper),
+                    |g| g.shopkeeper_his(shopkeeper),
+                );
                 self.print_message(&format!("{name} is combing through {his} inventory list."));
             }
         } else {
@@ -1728,8 +1737,10 @@ impl Game {
             let m = self.monsters.get(shopkeeper);
             if (m.x, m.y) != before {
                 if was_outside && self.can_spot_monster(shopkeeper) {
-                    let name = self.shopkeeper_name_upper(shopkeeper);
-                    let his = self.shopkeeper_his(shopkeeper);
+                    let (name, his) = self.in_call_order(
+                        |g| g.shopkeeper_name_upper(shopkeeper),
+                        |g| g.shopkeeper_his(shopkeeper),
+                    );
                     self.print_message(&format!("{name} returns to {his} shop."));
                 } else {
                     let is_seen = self.can_see_monster(shopkeeper);
@@ -1751,8 +1762,10 @@ impl Game {
         } else if self.hears_shopkeeper(shopkeeper) {
             self.verbalize("Oh, yes!  You'll pay!");
         } else {
-            let name = self.shopkeeper_name_upper(shopkeeper);
-            let his = self.shopkeeper_his(shopkeeper);
+            let (name, his) = self.in_call_order(
+                |g| g.shopkeeper_name_upper(shopkeeper),
+                |g| g.shopkeeper_his(shopkeeper),
+            );
             let hand = self.monster_body_part(shopkeeper, HAND);
             let neck = self.body_part(crate::object_names::NECK);
             self.print_message(&format!("{name} lunges {his} {hand} toward your {neck}!"));

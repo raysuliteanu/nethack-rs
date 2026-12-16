@@ -328,8 +328,10 @@ impl Game {
         let by_hero = !self.action_context.monster_moving;
         if let Some(other) = self.monster_at_position(x, y).filter(|&m| m != monster) {
             if self.can_see_monster(monster) || self.can_see_monster(other) {
-                let name = self.monster_name_upper(monster);
-                let whom = self.a_monster_name(other);
+                let (name, whom) = self.in_call_order(
+                    |g| g.monster_name_upper(monster),
+                    |g| g.a_monster_name(other),
+                );
                 self.print_message(&format!("{name} bumps into {whom}."));
             }
             self.wake_up(other, by_hero);

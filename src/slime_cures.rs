@@ -109,17 +109,21 @@ impl Game {
         let mut damage = 0;
         let mut kind = STRANGE_OBJECT;
         if seen {
-            let name = self.monster_name_upper(monster);
             let green = !self.hallucination()
                 && matches!(
                     self.monster_type_of(monster).color,
                     CLR_GREEN | CLR_BRIGHT_GREEN
                 );
-            let what = if green {
-                "into ooze"
-            } else {
-                self.hallucination_color(Some("green"))
-            };
+            let (name, what) = self.in_call_order(
+                |g| g.monster_name_upper(monster),
+                |g| {
+                    if green {
+                        "into ooze"
+                    } else {
+                        g.hallucination_color(Some("green"))
+                    }
+                },
+            );
             self.print_monster_message(Some(monster), &format!("{name} starts turning {what}."));
         }
         // Sliming causes quiet loss of enhanced speed.

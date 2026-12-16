@@ -178,8 +178,10 @@ impl Game {
         } else {
             "misses"
         };
-        let name = self.monster_name_upper(aggressor);
-        let other = self.monster_name_or_itself(defender, aggressor);
+        let (name, other) = self.in_call_order(
+            |g| g.monster_name_upper(aggressor),
+            |g| g.monster_name_or_itself(defender, aggressor),
+        );
         self.print_message(&format!("{name} {how} {other}."));
     }
 
@@ -313,9 +315,11 @@ impl Game {
                 return ATTACK_HIT; // No damage during the polymorph.
             }
             if !quietly && self.can_spot_monster(aggressor) {
-                let name = self.monster_name_upper(aggressor);
                 if visible {
-                    let other = self.monster_name(defender);
+                    let (name, other) = self.in_call_order(
+                        |g| g.monster_name_upper(aggressor),
+                        |g| g.monster_name(defender),
+                    );
                     let the = way(self);
                     self.print_message(&format!("{name} tries to move {other} out of {the} way."));
                 }
@@ -338,8 +342,10 @@ impl Game {
         self.update_monster_regions(aggressor);
         self.update_monster_regions(defender);
         if visible && !quietly {
-            let name = self.monster_name_upper(aggressor);
-            let other = self.monster_name(defender);
+            let (name, other) = self.in_call_order(
+                |g| g.monster_name_upper(aggressor),
+                |g| g.monster_name(defender),
+            );
             let the = way(self);
             self.print_message(&format!("{name} moves {other} out of {the} way!"));
         }
@@ -783,8 +789,11 @@ impl Game {
                 if self.monster_type_of(defender).index == i32::from(PM_SHADE) {
                     // No silver teeth...
                     if self.fight_state.visible {
-                        let name = possessive(&self.monster_name_upper(aggressor));
-                        let other = self.monster_name(defender);
+                        let (name, other) = self.in_call_order(
+                            |g| g.monster_name_upper(aggressor),
+                            |g| g.monster_name(defender),
+                        );
+                        let name = possessive(&name);
                         self.print_message(&format!("{name} attempt to engulf {other} is futile."));
                     }
                     return made(ATTACK_MISSED, false, true, None);
@@ -1184,7 +1193,6 @@ impl Game {
         let a_type = self.monster_type_of(aggressor);
         let visible = self.fight_state.visible;
         if visible {
-            let name = self.monster_name_upper(aggressor);
             let verb = if a_type.digests() {
                 "swallows"
             } else if a_type.enfolds() {
@@ -1192,7 +1200,10 @@ impl Game {
             } else {
                 "engulfs"
             };
-            let other = self.monster_name(defender);
+            let (name, other) = self.in_call_order(
+                |g| g.monster_name_upper(aggressor),
+                |g| g.monster_name(defender),
+            );
             self.print_message(&format!("{name} {verb} {other}."));
         }
         if !a_type.flaming() {
@@ -1575,17 +1586,21 @@ impl Game {
         let bash = self.is_polearm(weapon)
             && self.objects.get(weapon).artifact as i16 != ART_SNICKERSNEE
             && crate::util::distance_squared(a.x, a.y, d.x, d.y) <= 2;
-        // Only the verb draws, so C's order for these arguments is no matter.
-        let name = self.monster_name_upper(aggressor);
-        let verb = self.swing_verb(weapon, bash);
+        let ((name, verb), (his, other)) = self.in_call_order(
+            |g| {
+                g.in_call_order(
+                    |g| g.monster_name_upper(aggressor),
+                    |g| g.swing_verb(weapon, bash),
+                )
+            },
+            |g| g.in_call_order(|g| g.monster_his(aggressor), |g| g.monster_name(defender)),
+        );
         let one_of = if self.objects.get(weapon).quantity > 1 {
             "one of "
         } else {
             ""
         };
-        let his = self.monster_his(aggressor);
         let what = self.object_name(weapon);
-        let other = self.monster_name(defender);
         self.print_message(&format!("{name} {verb} {one_of}{his} {what} at {other}."));
     }
 
@@ -1646,8 +1661,11 @@ impl Game {
             if hit && self.rng.below(2) == 0 {
                 let name = self.monster_name_upper(aggressor);
                 if self.can_see_monster(aggressor) {
-                    let other = possessive(&self.monster_name(defender));
-                    let acid = self.hallucination_liquid("acid");
+                    let (other, acid) = self.in_call_order(
+                        |g| g.monster_name(defender),
+                        |g| g.hallucination_liquid("acid"),
+                    );
+                    let other = possessive(&other);
                     self.print_message(&format!("{name} is splashed by {other} {acid}!"));
                 }
                 if self.resists_acid(creature) {

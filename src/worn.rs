@@ -708,10 +708,13 @@ impl Game {
             &format!("{name}{removes} puts on {new_name}."),
         );
         if always_cursed {
-            let whose = crate::monster_death::possessive(&self.monster_name_upper(monster));
+            let (name, black) = self.in_call_order(
+                |g| g.monster_name_upper(monster),
+                |g| g.hallucination_color(Some("black")),
+            );
+            let whose = crate::monster_death::possessive(&name);
             let what = self.simple_object_names(new);
             let glow = self.object_tense(new, "glow");
-            let black = self.hallucination_color(Some("black"));
             self.print_message(&format!("{whose} {what} {glow} {black} for a moment."));
         }
     }

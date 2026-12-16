@@ -3193,7 +3193,10 @@ impl Game {
         let egg =
             (o.kind == EGG && o.corpse_species != i32::from(NON_PM)).then_some(o.corpse_species);
         self.observe_object(object);
+        // A hallucinating hero doesn't see what it looks like.
+        let seen = self.objects.get(object).description_known;
         self.mark_as_identified(object);
+        self.objects.get_mut(object).description_known = seen;
         if let Some(species) = egg {
             self.learn_egg_type(species);
         }

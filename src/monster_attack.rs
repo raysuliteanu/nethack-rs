@@ -138,13 +138,13 @@ impl Game {
     fn report_swing_at_hero(&mut self, monster: MonsterId, weapon: ObjectId, bash: bool) {
         if self.flags.verbose && !self.blind() && self.monster_visible(monster) {
             let name = self.monster_name_upper(monster);
-            let verb = self.swing_verb(weapon, bash);
+            let (verb, his) =
+                self.in_call_order(|g| g.swing_verb(weapon, bash), |g| g.monster_his(monster));
             let one_of = if self.objects.get(weapon).quantity > 1 {
                 "one of "
             } else {
                 ""
             };
-            let his = self.monster_his(monster);
             let what = self.object_name(weapon);
             self.print_monster_message(
                 Some(monster),

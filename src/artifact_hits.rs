@@ -369,8 +369,10 @@ impl Game {
         if hit.visible {
             let name = self.distant_name(hit.artifact, Game::object_name);
             if stormbringer {
-                let black = self.hallucination_color(Some("black"));
-                let whom = self.monster_name(m);
+                let (black, whom) = self.in_call_order(
+                    |g| g.hallucination_color(Some("black")),
+                    |g| g.monster_name(m),
+                );
                 self.print_message_the(&format!("{black} blade draws the {life} from {whom}!"));
             } else {
                 let name = self.the_upper(&name);

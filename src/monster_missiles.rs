@@ -602,8 +602,10 @@ impl Game {
                     self.print_message(&format!("{name} is unaffected."));
                 }
             } else if visible {
-                let acid = self.hallucination_liquid("acid");
-                let name = self.monster_name(monster);
+                let (acid, name) = self.in_call_order(
+                    |g| g.hallucination_liquid("acid"),
+                    |g| g.monster_name(monster),
+                );
                 self.print_message_the(&format!("{acid} burns {name}!"));
             } else if heard {
                 self.print_message("It is burned!");
@@ -1264,6 +1266,8 @@ impl Game {
                 self.monsters.get_mut(monster).weapon = Some(missile);
                 self.objects.get_mut(missile).worn_mask |= W_WEP;
                 if self.vision.can_see_location(x, y) {
+                    // C does so again as it returns.
+                    self.update_location(x, y);
                     self.update_location(x, y);
                 }
                 return;

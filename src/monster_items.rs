@@ -213,12 +213,16 @@ impl Game {
         };
         if species == PM_GHOST {
             if seen {
-                let name = self.monster_name(monster);
-                let what = if self.hallucination() {
-                    self.random_monster_name()
-                } else {
-                    "ghost".to_owned()
-                };
+                let (name, what) = self.in_call_order(
+                    |g| g.monster_name(monster),
+                    |g| {
+                        if g.hallucination() {
+                            g.random_monster_name()
+                        } else {
+                            "ghost".to_owned()
+                        }
+                    },
+                );
                 self.print_message(&format!(
                     "As {name} opens the bottle, an enormous {what} emerges!"
                 ));
@@ -1096,9 +1100,12 @@ impl Game {
         let trap = self.trap_at(spot).expect("the trap it found");
         let t = self.monster_type_of(monster);
         if seen_place {
-            let name = self.monster_name_upper(monster);
             let verb = crate::object_names::verb_tense(None, t.locomotion("jump"));
-            let what = self.trap_name(self.level.traps[trap].kind, false);
+            let kind = self.level.traps[trap].kind;
+            let (name, what) = self.in_call_order(
+                |g| g.monster_name_upper(monster),
+                |g| g.trap_name(kind, false),
+            );
             let into = if hole { "into" } else { "onto" };
             self.print_monster_message(Some(monster), &format!("{name} {verb} {into} a {what}!"));
         }
@@ -1259,7 +1266,6 @@ impl Game {
             return;
         }
         let floor = self.surface(x, y);
-        let name = self.monster_name_upper(monster);
         let can_dig = self.level.cell(Coord { x, y }).is_ok_and(|c| c.can_dig);
         if !self.can_dig_down(self.hero.level) && !can_dig {
             // Can't dig further if there's already a pit (or other trap)
@@ -1277,6 +1283,7 @@ impl Game {
             };
             if seen_place {
                 self.see_trap(pit);
+                let name = self.monster_name_upper(monster);
                 self.print_monster_message(
                     Some(monster),
                     &format!("{name} has made a pit in the {floor}."),
@@ -1293,6 +1300,7 @@ impl Game {
         self.recalculate_block_point(x, y);
         self.see_trap(hole);
         if seen_place {
+            let name = self.monster_name_upper(monster);
             self.print_monster_message(
                 Some(monster),
                 &format!("{name} has made a hole in the {floor}."),
@@ -1927,15 +1935,19 @@ impl Game {
             self.see_trap(trap);
         }
         if seen || trap_visible {
-            let name = self.monster_name_or_someone_upper(monster);
             let jumps = self.monster_type_of(monster).locomotion("jump");
             let jumps = crate::object_names::verb_tense(None, jumps);
-            let what = if self.level.traps[trap].seen {
-                let kind = self.level.traps[trap].kind;
-                self.trap_name(kind, false)
-            } else {
-                "hidden trap".to_owned()
-            };
+            let (kind, trap_seen) = (self.level.traps[trap].kind, self.level.traps[trap].seen);
+            let (name, what) = self.in_call_order(
+                |g| g.monster_name_or_someone_upper(monster),
+                |g| {
+                    if trap_seen {
+                        g.trap_name(kind, false)
+                    } else {
+                        "hidden trap".to_owned()
+                    }
+                },
+            );
             self.print_monster_message(
                 Some(monster),
                 &format!("{name} deliberately {jumps} onto a {what}!"),
@@ -2328,7 +2340,8 @@ impl Game {
         };
         let distance = self.monster_distance_to_hero(monster);
         let nearby = distance <= 7 * 7;
-        let pronoun = self.monster_he(monster).to_owned();
+        // Chosen once, so that it stays the same for each item.
+        let pronoun = if seen { self.monster_he(monster) } else { "" };
         let mut container_name = None;
         let mut took = false;
         for index in 0..count {
@@ -2375,7 +2388,7 @@ impl Game {
                     } else {
                         // Adjacent, additional items.
                         let what = self.full_object_name(object);
-                        let who = crate::object_names::capitalized(pronoun.clone());
+                        let who = crate::object_names::capitalized(pronoun.to_owned());
                         self.print_message(&format!("{who} removes {what}."));
                     }
                 }

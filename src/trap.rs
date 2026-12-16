@@ -508,6 +508,7 @@ impl Game {
             }
         }
         self.delete_engraving_at(x, y);
+        self.update_location(x, y);
     }
 
     /// A random trap type for the level, or `NO_TRAP` for one it may not

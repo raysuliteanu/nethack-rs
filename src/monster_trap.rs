@@ -132,12 +132,15 @@ impl Game {
             } else {
                 if self.can_see_monster(monster) {
                     self.set_message_location(x, y);
-                    let name = self.monster_name_upper(monster);
                     if is_pit(kind) {
+                        let name = self.monster_name_upper(monster);
                         let how = if easily { "easily " } else { "" };
                         self.print_message(&format!("{name} climbs {how}out of the pit."));
                     } else if matches!(kind, BEAR_TRAP | WEB) {
-                        let what = self.trap_name(kind as u8, false);
+                        let (name, what) = self.in_call_order(
+                            |g| g.monster_name_upper(monster),
+                            |g| g.trap_name(kind as u8, false),
+                        );
                         self.print_message(&format!("{name} pulls free of the {what}."));
                     }
                 }

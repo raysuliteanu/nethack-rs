@@ -2188,8 +2188,11 @@ impl Game {
                     if self.blind() || !self.flags.verbose {
                         self.you("are splashed!");
                     } else {
-                        let whose = possessive(&self.monster_name(monster));
-                        let acid = self.hallucination_liquid("acid");
+                        let (name, acid) = self.in_call_order(
+                            |g| g.monster_name(monster),
+                            |g| g.hallucination_liquid("acid"),
+                        );
+                        let whose = possessive(&name);
                         self.you(&format!("are splashed by {whose} {acid}!"));
                     }
                     if self.resists_acid(Creature::Hero) {

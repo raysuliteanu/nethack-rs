@@ -557,9 +557,11 @@ impl Game {
                 let whose = possessive(&self.shopkeeper_name(shopkeeper));
                 self.verbalize(&format!("Thank you for shopping in {whose} {kind}{end}"));
             } else {
-                let name = self.shopkeeper_name_upper(shopkeeper);
                 let how = if surcharge { "" } else { " appreciatively" };
-                let his = self.shopkeeper_his(shopkeeper);
+                let (name, his) = self.in_call_order(
+                    |g| g.shopkeeper_name_upper(shopkeeper),
+                    |g| g.shopkeeper_his(shopkeeper),
+                );
                 self.print_message(&format!(
                     "{name} nods{how} at you for shopping in {his} {kind}{end}"
                 ));
@@ -589,9 +591,11 @@ impl Game {
             return;
         }
         if money > robbed {
-            let name = self.shopkeeper_name(shopkeeper);
             let s = plural_s(robbed);
-            let he = self.shopkeeper_he(shopkeeper);
+            let (name, he) = self.in_call_order(
+                |g| g.shopkeeper_name(shopkeeper),
+                |g| g.shopkeeper_he(shopkeeper),
+            );
             self.you(&format!(
                 "give {name} the {robbed} gold piece{s} {he} asked for."
             ));
@@ -646,8 +650,10 @@ impl Game {
             let his = self.shopkeeper_his(shopkeeper);
             self.print_message(&format!("But since {his} shop has been robbed recently,"));
             let partially = if money < robbed { "partially " } else { "" };
-            let name = self.shopkeeper_name(shopkeeper);
-            let his = self.shopkeeper_his(shopkeeper);
+            let (name, his) = self.in_call_order(
+                |g| g.shopkeeper_name(shopkeeper),
+                |g| g.shopkeeper_his(shopkeeper),
+            );
             self.print_message(&format!(
                 "you {partially}compensate {name} for {his} losses."
             ));
@@ -662,12 +668,16 @@ impl Game {
                 self.report_too_little_gold(shopkeeper, money, stashed_gold);
                 return;
             }
-            let name = if self.can_spot_monster(shopkeeper) {
-                self.monster_name_with(shopkeeper, Article::The, Some("angry"), 0, false)
-            } else {
-                self.shopkeeper_name(shopkeeper)
-            };
-            let him = self.shopkeeper_him(shopkeeper);
+            let (name, him) = self.in_call_order(
+                |g| {
+                    if g.can_spot_monster(shopkeeper) {
+                        g.monster_name_with(shopkeeper, Article::The, Some("angry"), 0, false)
+                    } else {
+                        g.shopkeeper_name(shopkeeper)
+                    }
+                },
+                |g| g.shopkeeper_him(shopkeeper),
+            );
             self.you(&format!(
                 "try to appease {name} by giving {him} 1000 gold pieces."
             ));
@@ -1413,8 +1423,10 @@ impl Game {
         } else if self.hears_shopkeeper(shopkeeper) {
             self.verbalize("I won't stock that.  Take it out of here!");
         } else {
-            let name = self.shopkeeper_name_upper(shopkeeper);
-            let his = self.shopkeeper_his(shopkeeper);
+            let (name, his) = self.in_call_order(
+                |g| g.shopkeeper_name_upper(shopkeeper),
+                |g| g.shopkeeper_his(shopkeeper),
+            );
             let head = self.monster_body_part(shopkeeper, HEAD);
             self.print_message(&format!("{name} shakes {his} {head} in refusal."));
         }
@@ -2126,8 +2138,10 @@ impl Game {
         let customer = shop.customer.clone();
         let says = |heard: &'static str, seen: &'static str| if hears { heard } else { seen };
         if self.is_angry(shopkeeper) {
-            let name = self.shopkeeper_name_upper(shopkeeper);
-            let he = self.shopkeeper_he(shopkeeper);
+            let (name, he) = self.in_call_order(
+                |g| g.shopkeeper_name_upper(shopkeeper),
+                |g| g.shopkeeper_he(shopkeeper),
+            );
             let how = says("mentions", "indicates");
             let whom = if robbed != 0 { "non-paying" } else { "rude" };
             self.print_message(&format!(
@@ -2180,9 +2194,11 @@ impl Game {
             let how = says("complains", "indicates concern");
             self.print_message(&format!("{name} {how} about a recent robbery."));
         } else if surcharge {
-            let name = self.shopkeeper_name_upper(shopkeeper);
             let how = says("warns you", "indicates");
-            let he = self.shopkeeper_he(shopkeeper);
+            let (name, he) = self.in_call_order(
+                |g| g.shopkeeper_name_upper(shopkeeper),
+                |g| g.shopkeeper_he(shopkeeper),
+            );
             self.print_message(&format!(
                 "{name} {how} that {he} is watching you carefully."
             ));
@@ -2201,8 +2217,10 @@ impl Game {
                 self.print_message(&format!("{name} {how} that business is good."));
             } else if self.is_izchak(shopkeeper, false) {
                 if hears {
-                    let line = IZCHAK_SPEAKS[self.rng.below(IZCHAK_SPEAKS.len() as i32) as usize];
-                    let name = self.shopkeeper_name(shopkeeper);
+                    let (line, name) = self.in_call_order(
+                        |g| IZCHAK_SPEAKS[g.rng.below(IZCHAK_SPEAKS.len() as i32) as usize],
+                        |g| g.shopkeeper_name(shopkeeper),
+                    );
                     self.print_message(&format!("{name} {line}"));
                 }
             } else if hears {

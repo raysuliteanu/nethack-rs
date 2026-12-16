@@ -1587,8 +1587,14 @@ impl Game {
                     // "Your acid" looks strange coming immediately after the
                     // player has been told that the hero changed back.
                     let your = if self.hero_polymorphed() { "your " } else { "" };
-                    let acid = self.hallucination_liquid("acid");
-                    self.report_form(monster, &format!("is splashed by {your}{acid}!"));
+                    let (name, acid) = self.in_call_order(
+                        |g| g.monster_name_upper(monster),
+                        |g| g.hallucination_liquid("acid"),
+                    );
+                    self.print_monster_message(
+                        Some(monster),
+                        &format!("{name} is splashed by {your}{acid}!"),
+                    );
                     if self.resists_acid(creature) {
                         self.report_form(monster, "is not affected.");
                         damage = 0;

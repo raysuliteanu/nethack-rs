@@ -604,16 +604,21 @@ impl Game {
         let seen = self.sees_fighter(d);
         if self.resists_acid(defender) || self.is_defended(defender, AD_ACID) {
             if seen {
-                let name = self.monster_name_upper(d);
-                let acid = self.hallucination_liquid("acid");
+                let (name, acid) = self.in_call_order(
+                    |g| g.monster_name_upper(d),
+                    |g| g.hallucination_liquid("acid"),
+                );
                 self.print_message(&format!(
                     "{name} is covered in {acid}, but it seems harmless."
                 ));
             }
             result.damage = 0;
         } else if seen {
-            let acid = self.hallucination_liquid("acid");
-            self.report_monster(d, &format!("is covered in {acid}!"));
+            let (name, acid) = self.in_call_order(
+                |g| g.monster_name_upper(d),
+                |g| g.hallucination_liquid("acid"),
+            );
+            self.print_monster_message(Some(d), &format!("{name} is covered in {acid}!"));
             let name = self.monster_name(d);
             self.print_message(&format!("It burns {name}!"));
         }
@@ -1205,8 +1210,10 @@ impl Game {
                 result.damage = 0;
             }
             if result.damage == 0 && (self.can_see_monster(aggressor) || self.can_see_monster(d)) {
-                let name = self.monster_name_or_someone_upper(aggressor);
-                let other = self.monster_name_or_someone(d);
+                let (name, other) = self.in_call_order(
+                    |g| g.monster_name_or_someone_upper(aggressor),
+                    |g| g.monster_name_or_someone(d),
+                );
                 self.print_message(&format!("{name} brushes against {other}."));
             }
             return;
@@ -1929,8 +1936,10 @@ impl Game {
             let roll = result.die_roll;
             if !self.artifact_hits(Some(a), d, weapon, &mut result.damage, roll) {
                 if self.fight_state.visible {
-                    let name = self.monster_name_upper(aggressor);
-                    let whom = self.monster_name_or_itself(defender, aggressor);
+                    let (name, whom) = self.in_call_order(
+                        |g| g.monster_name_upper(aggressor),
+                        |g| g.monster_name_or_itself(defender, aggressor),
+                    );
                     self.print_monster_message(Some(aggressor), &format!("{name} hits {whom}."));
                 }
                 result.flags |= ATTACK_HIT;

@@ -401,6 +401,16 @@ fix-up working.
   currency, to a hallucinating hero), `uhitm.c` `steal_it()` (two pronouns), `eat.c` `doeat_nonfood()` (its
   `poison_strdmg()` call), `wizard.c` `cuss()`, `vault.c`
   `invault()` (a deaf, hallucinating hero's message), and, not yet ported, `mkmaze.c` `fumaroles()`.
+  To a hallucinating hero, also every message that names two monsters, or a
+  monster and a trap, color or liquid, or that has two of a shopkeeper's
+  name, a pronoun and a random verb in it: `mhitm.c` `missmm()`,
+  `mdisplacem()`, `mattackm()`, `gulpmm()`, `mswingsm()` and `passivemm()`,
+  `mhitu.c` `mswings()` and `passiveum()`, `uhitm.c` `mhitm_ad_acid()`,
+  `mhitm_ad_wrap()`, `mhitm_ad_phys()` and `passive()`, `muse.c`
+  `precheck()`, `use_defensive()`, `use_misc()` and `muse_unslime()`,
+  `artifact.c` `artifact_hit()`, `dothrow.c` `mhurtle_step()`, `mon.c`
+  `minliquid_core()`, `mthrowu.c` `ohitmon()`, `trap.c` `mintrap()`,
+  `worn.c` `m_dowear_type()`, and the rest of `shk.c`.
 - **Bug:** C leaves the order in which a call's arguments are evaluated
   unspecified. GCC on x86-64 evaluates these right to left, and the arm64
   compilers (clang on macOS, GCC on Linux) left to right, so the same
@@ -414,7 +424,10 @@ fix-up working.
 - **Port:** bug-compatible per lane (ADR 0005):
   `rng::C_ARGS_RIGHT_TO_LEFT` is true on x86-64, and each site draws in
   that order. The sites were found by scanning C's level-creation and
-  object and monster code for calls with more than one drawing argument.
+  object and monster code for calls with more than one drawing argument. Names,
+  colors and liquids draw from the display stream, and pronouns,
+  currencies and shopkeepers' names from the core stream, so only two of
+  the same stream matter.
 
 ### UB-023: a checkpoint brings back an engraving's worn-off start
 
