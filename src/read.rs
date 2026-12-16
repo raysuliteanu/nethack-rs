@@ -948,10 +948,10 @@ impl Game {
         self.drain_weapon_skill(n);
         // Forget having seen monsters (affects recognizing unseen ones by
         // sound).
-        let stuck = self.hero.stuck_to;
+        let close = [self.hero.stuck_to, self.hero.steed];
         let local = self.monsters.monster_chain(self.level.monsters);
         let migrating = self.monsters.monster_chain(self.migrating_monsters);
-        for monster in local.into_iter().filter(|&m| Some(m) != stuck) {
+        for monster in local.into_iter().filter(|&m| !close.contains(&Some(m))) {
             self.monsters.get_mut(monster).ever_seen = false;
         }
         for monster in migrating {
@@ -1145,6 +1145,8 @@ impl Game {
     /// C: read.c:seffect_amnesia()
     /// C: read.c:seffect_punishment()
     /// C: read.c:seffect_stinking_cloud()
+    /// C: read.c:seffect_food_detection()
+    /// C: read.c:seffect_gold_detection()
     pub fn scroll_effects(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         let (object_type, cursed, blessed) = (o.kind, o.cursed, o.blessed);
@@ -1515,6 +1517,7 @@ impl Game {
 
     /// C: read.c:seffect_destroy_armor()
     /// C: read.c:disintegrate_cursed_armor()
+    /// C: do_wear.c:count_worn_armor()
     fn scroll_effect_destroy_armor(&mut self, source_scroll: ObjectId) -> bool {
         let (scroll_blessed, scroll_cursed, scroll_type) = {
             let s = self.objects.get(source_scroll);
@@ -1735,6 +1738,23 @@ impl Game {
                     if self.objects.get(object).buc_known && object_type == SCR_REMOVE_CURSE {
                         self.learn_scroll_type(SCR_REMOVE_CURSE);
                     }
+                }
+            }
+            // If riding, treat the steed's saddle as if it were the hero's.
+            if let Some(saddle) = self.hero.steed.and_then(|s| self.which_armor(s, W_SADDLE)) {
+                if confused {
+                    self.bless_or_curse(saddle, 2);
+                    self.objects.get_mut(saddle).buc_known = false;
+                } else if self.objects.get(saddle).cursed {
+                    self.uncurse(saddle);
+                    let blind = self.blind();
+                    if !blind {
+                        let glows = self.your_object_with_verb_capitalized(saddle, Some("glow"));
+                        let color = self.hallucination_color(Some("amber"));
+                        self.print_message(&format!("{glows} {color}."));
+                    }
+                    let known = !blind && !self.hallucination();
+                    self.objects.get_mut(saddle).buc_known = known;
                 }
             }
         }
@@ -2265,6 +2285,7 @@ impl Game {
 
     /// C: read.c:seffect_earth()
     /// C: trap.c:sokoban_guilt()
+    /// C: dungeon.c:avoid_ceiling()
     fn scroll_effect_earth(&mut self, source_scroll: ObjectId) {
         let o = self.objects.get(source_scroll);
         let (scroll_blessed, scroll_cursed) = (o.blessed, o.cursed);

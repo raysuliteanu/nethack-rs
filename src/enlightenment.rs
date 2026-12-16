@@ -252,6 +252,7 @@ impl Game {
     /// Shows what the hero is like: what they know anyway (`basic`), and with
     /// `magic` also their powers.
     /// C: insight.c:enlightenment()
+    /// C: insight.c:characteristics_enlightenment()
     pub fn show_enlightenment(&mut self, basic: bool, magic: bool, when: LookedAt) {
         let window = self.window.create_window(WindowKind::Menu);
         let report = Report {
@@ -393,7 +394,7 @@ impl Game {
             info.push_str(", stunned");
         }
         let legs = self.hero.properties[WOUNDED_LEGS];
-        if legs.intrinsic != 0 || legs.extrinsic != 0 {
+        if (legs.intrinsic != 0 || legs.extrinsic != 0) && self.hero.steed.is_none() {
             const BOTH_SIDES: i64 = W_RINGL | W_RINGR;
             let leg = self.body_part(crate::object_names::LEG);
             info.push_str(", injured ");
@@ -2170,6 +2171,7 @@ impl Game {
 
     /// Shows the challenges that the hero has kept to, and achievements.
     /// C: insight.c:show_conduct()
+    /// C: insight.c:sokoban_in_play()
     pub fn show_conduct(&mut self, when: LookedAt) {
         let window = self.window.create_window(WindowKind::Menu);
         let report = &Report {

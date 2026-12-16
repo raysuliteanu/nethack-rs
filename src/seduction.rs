@@ -364,6 +364,7 @@ impl Game {
 
     /// `monster` regrets that the hero stays dressed, and leaves.
     /// C: mhitu.c:doseduce()
+    /// C: invent.c:u_carried_gloves()
     fn seducer_gives_up(&mut self, monster: MonsterId, seen: bool) {
         if !self.deaf() {
             let today =

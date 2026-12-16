@@ -2021,7 +2021,17 @@ impl Game {
         o.weight = weight;
         o.known = true;
         self.set_tin_variety(can, HOMEMADE_TIN);
-        if self.carried(corpse) {
+        let carried = self.carried(corpse);
+        let o = self.objects.get(corpse);
+        let (unpaid, free, x, y) = (o.unpaid, o.no_charge, o.x, o.y);
+        if if carried {
+            unpaid
+        } else {
+            !free && self.is_costly_spot(x, y)
+        } {
+            self.verbalize("You tin it, you bought it!");
+        }
+        if carried {
             self.use_up(corpse);
         } else {
             self.use_up_count(corpse, 1);
@@ -2128,6 +2138,10 @@ impl Game {
         // Tentative, reset below.
         self.projectile_position = self.hero.position;
         self.not_on_head = engulfer.is_some();
+        if let Some(steed) = self.hero.steed.filter(|_| dz > 0) {
+            self.report_monster_status(steed);
+            return result;
+        }
         if let Some(engulfer) = engulfer
             && (self.hero.dx, self.hero.dy, dz) != (0, 0, 0)
         {

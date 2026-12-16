@@ -1176,6 +1176,7 @@ impl Game {
     /// The `I` command: the inventory of one kind.
     /// C: invent.c:dotypeinv()
     /// C: invent.c:this_type_only()
+    /// C: invent.c:tally_BUCX()
     pub fn type_inventory_command(&mut self) -> i32 {
         let billed = self.hero.shops[0] != 0 && self.owes_for_used_up();
         if self.inventory.is_none() && !billed {
@@ -1977,6 +1978,7 @@ impl Game {
     /// `GETOBJ_ALLOWCNT` and `GETOBJ_PROMPT` are `allow_count` and `prompt`.
     /// C: invent.c:getobj()
     /// C: invent.c:silly_thing()
+    /// C: cmd.c:cmdq_add_int()
     pub fn get_object(
         &mut self,
         word: &str,
@@ -2234,6 +2236,14 @@ impl Game {
             }
         };
         if object_ok(self, Some(chosen)) == ObjectSuitability::Exclude {
+            // Known fakes are silly things, too.
+            let o = self.objects.get(chosen);
+            if word == "call"
+                && (o.kind == AMULET_OF_YENDOR || (o.kind == FAKE_AMULET_OF_YENDOR && !o.known))
+            {
+                self.print_message_the("Amulet doesn't like being called names.");
+                return None;
+            }
             self.print_message(&format!("That is a silly thing to {word}."));
             return None;
         }

@@ -39,6 +39,7 @@ pub struct LightSource {
 impl Game {
     /// Removes the light source of type `kind` for `id`.
     /// C: light.c:del_light_source()
+    /// C: light.c:delete_ls()
     pub fn delete_light_source(&mut self, type_: i16, id: LightId) {
         if let Some(index) = self
             .lights

@@ -217,6 +217,7 @@ impl Game {
 
     /// The terrain, or what is under a raised drawbridge.
     /// C macro: rm.h:SURFACE_AT()
+    /// C: dbridge.c:db_under_typ()
     pub(crate) fn surface_at(&self, x: i16, y: i16) -> Terrain {
         let terrain = self.terrain(x, y);
         if terrain != Terrain::DrawbridgeUp {
@@ -408,7 +409,8 @@ impl Game {
         // What engulfs the hero is where they are.
         let engulfer = self.hero.stuck_to.filter(|_| self.hero.swallowed);
         let is_engulfer = monster.is_some_and(|m| engulfer == Some(m.id()));
-        if !allow_u && self.hero_at(x, y) && !is_engulfer {
+        let is_steed = monster.is_some_and(|m| self.hero.steed == Some(m.id()));
+        if !allow_u && self.hero_at(x, y) && !is_engulfer && !is_steed {
             return false;
         }
         if self.monster_at_position(x, y).is_some() && avoid_monsters {

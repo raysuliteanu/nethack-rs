@@ -1172,6 +1172,7 @@ impl Game {
     /// The hero gains a level; `increase` if by experience.
     /// C: exper.c:pluslvl()
     /// C: insight.c:achieve_rank()
+    /// C: insight.c:count_achievements()
     pub fn gain_experience_level(&mut self, increase: bool) {
         if !increase {
             self.you_feel("more experienced.");

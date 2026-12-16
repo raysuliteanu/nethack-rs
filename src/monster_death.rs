@@ -818,6 +818,7 @@ impl Game {
     /// Takes dead or removed monster `monster`, of type `old_type` until just
     /// now, off the level; it stays in the monster list until the turn ends.
     /// C: mon.c:m_detach()
+    /// C: quest.c:leaddead()
     pub fn detach_monster(
         &mut self,
         monster: MonsterId,

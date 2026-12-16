@@ -1003,6 +1003,10 @@ impl Game {
             self.live_log(LOG_CONDUCT, &text);
         }
         self.you_cant(&format!("resist the temptation to mimic {shape}."));
+        // A pile of gold can't ride.
+        if self.hero.steed.is_some() {
+            self.dismount(crate::monster_death::DismountReason::Fell);
+        }
         self.set_multi_turn(-turns);
         self.loop_state.multi_reason = Some("pretending to be a pile of gold".to_owned());
         let own = crate::object_names::an(if self.hero_polymorphed() {
@@ -1564,8 +1568,13 @@ impl Game {
             let (x, y) = (self.hero.position.x, self.hero.position.y);
             let how = if !self.blind() {
                 "goes dark".to_owned()
-            } else if self.levitation() {
+            } else if self.levitation()
+                || self.topology.is_named(self.hero.level, "air")
+                || self.topology.is_named(self.hero.level, "water")
+            {
                 "you lose control of yourself".to_owned()
+            } else if self.hero.steed.is_some() {
+                "you slap against the saddle".to_owned()
             } else {
                 format!("you slap against the {}", self.surface(x, y))
             };

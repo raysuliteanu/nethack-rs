@@ -270,6 +270,7 @@ impl Game {
     /// enough from the up stairs and the map's edges for the invocation
     /// area.
     /// C: mkmaze.c:pick_vibrasquare_location()
+    /// C: stairs.c:stairway_find_dir()
     pub(crate) fn pick_vibrating_square_location(&mut self) -> Coord {
         const X_MAZE_MIN: i32 = 2;
         const Y_MAZE_MIN: i32 = 2;

@@ -1024,7 +1024,7 @@ impl Game {
         if !soft(self) {
             // The place where the throw started, not where it ended.
             let hero = self.hero.position;
-            self.container_impact_damage(object, hero.x, hero.y);
+            self.container_impact_damage(object, hero.x, hero.y, false);
             self.impact_disturbs_zombies(object, true);
         }
         // Charge for items thrown out of shop; shk takes possession of items

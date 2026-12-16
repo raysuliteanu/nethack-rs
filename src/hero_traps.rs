@@ -122,6 +122,9 @@ impl Game {
     }
 
     /// C: trap.c:trapeffect_selector()
+    /// C: trap.c:trapeffect_level_telep()
+    /// C: trap.c:trapeffect_magic_portal()
+    /// C: trap.c:trapeffect_telep_trap()
     fn trap_affects_hero(&mut self, trap: usize, flags: u32) {
         let kind = i32::from(self.level.traps[trap].kind);
         match kind {
@@ -1321,6 +1324,11 @@ impl Game {
             let easily = t.size >= MZ_HUGE || self.hero.current_species == PM_PIT_FIEND;
             if self.hero.trap_turns != 0 && !easily {
                 if self.hero.dz != 0 || self.flags.verbose {
+                    if let Some(steed) = self.hero.steed {
+                        let name = self.monster_name_your_upper(steed);
+                        self.message_no_repeat(&format!("{name} is still in a pit."));
+                        return;
+                    }
                     let line = if self.hallucination() && self.rng.below(5) == 0 {
                         "You've fallen, and you can't get up."
                     } else {
@@ -1333,6 +1341,8 @@ impl Game {
             self.free_hero_from_trap(false);
             let how = if sokoban && self.levitation() {
                 "struggle against the air currents and float"
+            } else if self.hero.steed.is_some() {
+                "ride"
             } else {
                 "crawl"
             };

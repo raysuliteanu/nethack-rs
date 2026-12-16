@@ -570,6 +570,7 @@ impl Game {
     /// C: dungeon.c:print_mapseen()
     /// C: dungeon.c:shop_string()
     /// C: dungeon.c:tunesuffix()
+    /// C: dungeon.c:br_string2()
     fn show_seen_level(
         &mut self,
         window: WindowId,

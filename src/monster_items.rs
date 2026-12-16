@@ -2511,6 +2511,7 @@ impl Game {
 
     /// Whether monster `monster` reflects rays, and by what.
     /// C: muse.c:mon_reflects()
+    /// C: artifact.c:arti_reflects()
     pub fn monster_reflection(&self, monster: MonsterId) -> Option<(&'static str, Option<i16>)> {
         let worn_kind = |mask| {
             self.which_armor(monster, mask)

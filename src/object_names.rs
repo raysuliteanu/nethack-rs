@@ -4298,6 +4298,7 @@ impl Game {
 
     /// [`Game::your_object_name`] capitalized.
     /// C: objnam.c:Yname2()
+    /// C: shk.c:Shk_Your()
     pub fn your_object_name_capitalized(&mut self, object: ObjectId) -> String {
         capitalized(self.your_object_name(object))
     }

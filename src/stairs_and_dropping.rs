@@ -49,6 +49,8 @@ const ACH_BGRM: i8 = 22;
 impl Game {
     /// The stairway at (`x`, `y`), by index in `level.stairs`.
     /// C: stairs.c:stairway_at()
+    /// C: stairs.c:On_stairs()
+    /// C: stairs.c:On_ladder()
     pub fn stairway_at(&self, x: i16, y: i16) -> Option<usize> {
         self.level
             .stairs
@@ -963,6 +965,7 @@ impl Game {
 
     /// Whether this level has the quest's entrance.
     /// C: dungeon.c:at_dgn_entrance("The Quest")
+    /// C: dungeon.c:at_dgn_entrance()
     pub(crate) fn at_quest_entrance(&self) -> bool {
         let quest = self.topology.special_dungeons.quest;
         self.topology
@@ -1273,7 +1276,7 @@ impl Game {
         }
         self.place_object(object, x, y);
         if with_impact {
-            self.container_impact_damage(object, x, y);
+            self.container_impact_damage(object, x, y, false);
         }
         self.impact_disturbs_zombies(object, with_impact);
         if Some(object) == self.worn.ball {
@@ -1391,6 +1394,27 @@ impl Game {
         self.set_malign(demon);
     }
 
+    /// The hero pays for `object`, broken at (`x`, `y`), if it was their fault.
+    /// C: dothrow.c:breakobj()
+    pub(crate) fn charge_for_broken_object(
+        &mut self,
+        object: ObjectId,
+        x: i16,
+        y: i16,
+        breaker: Breaker,
+    ) {
+        let unpaid = self.objects.get(object).unpaid;
+        match breaker {
+            Breaker::Other => {}
+            Breaker::Hero if !unpaid => self.pay_for_breakage(object, x, y),
+            _ => {
+                if self.hero.shops[0] != 0 || unpaid {
+                    self.check_shop_object(object, x, y, true);
+                }
+            }
+        }
+    }
+
     /// `object` breaks at (`x`, `y`): false if it does not after all.
     /// C: dothrow.c:breakobj()
     pub(crate) fn break_object(
@@ -1455,14 +1479,7 @@ impl Game {
             }
             _ => {}
         }
-        let shopping = self.hero.shops[0] != 0;
-        if breaker == Breaker::HeroHolding || (hero_caused && self.objects.get(object).unpaid) {
-            if shopping || self.objects.get(object).unpaid {
-                self.check_shop_object(object, x, y, true);
-            }
-        } else if hero_caused {
-            self.pay_for_breakage(object, x, y);
-        }
+        self.charge_for_broken_object(object, x, y, breaker);
         self.destroy_object(object);
         if explodes {
             let damage = self.rng.dice(3, 6);
@@ -1480,9 +1497,10 @@ impl Game {
     }
 
     /// Breaks what is fragile in container `object`, which was at (`x`, `y`)
-    /// before it landed hard.
+    /// before it landed hard. If it was dropped or thrown rather than `kicked`,
+    /// what is not unpaid is the hero's.
     /// C: dokick.c:container_impact_dmg()
-    pub fn container_impact_damage(&mut self, object: ObjectId, x: i16, y: i16) {
+    pub fn container_impact_damage(&mut self, object: ObjectId, x: i16, y: i16, kicked: bool) {
         let o = self.objects.get(object);
         if !Self::is_container(o.kind) || Self::is_magic_bag(o.kind) {
             return;
@@ -1496,7 +1514,6 @@ impl Game {
         let insider = self.hero.shops[0] != 0
             && self.shop_room_inside(hero.x, hero.y) != 0
             && room == self.hero.shops[0];
-        // C lets a container that was kicked keep its ownership (Phase 9.2).
         let mut loss = 0;
         let mut changed = false;
         for content in contents {
@@ -1520,7 +1537,7 @@ impl Game {
             self.you_hear(&format!("a muffled {result}."));
             if let Some(shopkeeper) = shopkeeper {
                 let c = self.objects.get_mut(content);
-                if !c.unpaid {
+                if !kicked && !c.unpaid {
                     c.no_charge = true;
                 }
                 let peaceful = self.monsters.get(shopkeeper).peaceful;
@@ -2161,6 +2178,8 @@ impl Game {
 
     /// Drops things chosen with menus.
     /// C: do.c:menu_drop()
+    /// C: pickup.c:count_justpicked()
+    /// C: pickup.c:find_justpicked()
     fn menu_drop(&mut self) -> i32 {
         const MENU_FULL: i8 = 2;
         assert!(

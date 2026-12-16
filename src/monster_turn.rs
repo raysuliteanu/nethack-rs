@@ -20,6 +20,7 @@ impl Game {
     /// Lets each monster with enough movement act; true if any could.
     /// C: mon.c:movemon()
     /// C: mon.c:iter_mons_safe()
+    /// C: light.c:any_light_source()
     pub fn move_monsters(&mut self) -> bool {
         self.loop_state.somebody_can_move = false;
         // A copy of the list: monsters may join or leave it meanwhile.

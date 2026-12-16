@@ -375,7 +375,7 @@ impl Game {
         let mut kept_unseen = 0;
         let mut cleared = 0;
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        self.do_clear_area(hero_x, hero_y, BOLT_LIM, false, |g, x, y| {
+        self.do_clear_area(hero_x, hero_y, BOLT_LIM, true, |g, x, y| {
             let at = Coord { x, y };
             let cell = *g.level.cell(at).expect("on the map");
             if cell.terrain == Terrain::SecretDoor {
@@ -2072,7 +2072,7 @@ impl Game {
                 .fit_name(
                     object,
                     "Contents of :".len(),
-                    Game::full_object_name,
+                    Game::probed_container_name,
                     Game::a_simple_object_name,
                 )
                 .unwrap_or_else(|| "that".to_owned());
@@ -2084,6 +2084,26 @@ impl Game {
             self.query_object_list(&prompt, &contents, flags, crate::window_helpers::PICK_NONE);
             self.objects.get_mut(object).contents_known = true;
         }
+    }
+
+    /// The name of `container` while its contents are shown, which says that it
+    /// is trapped.
+    /// C: invent.c:cinv_doname()
+    /// C: invent.c:cinv_ansimpleoname()
+    fn probed_container_name(&mut self, container: ObjectId) -> String {
+        let name = self.full_object_name(container);
+        if !self.objects.get(container).trapped {
+            return name;
+        }
+        // Upstream bug UB-072 (docs/upstream-bugs.md): bug-compatible with C,
+        // which says "trapped" again if the full name says it already, and
+        // never adds it to the short name, used if this one is too long.
+        let name = if name.contains(" locked ") {
+            name.replacen(" locked ", " trapped locked ", 1)
+        } else {
+            name.replacen(" unlocked ", " trapped unlocked ", 1)
+        };
+        name.replacen("an trapped ", "a trapped ", 1)
     }
 
     /// An egg that the hero laid turns into `new`, which becomes another.
@@ -2116,6 +2136,18 @@ impl Game {
     /// C: zap.c:fracture_rock()
     /// C: trap.c:sokoban_guilt()
     pub fn fracture_rock(&mut self, object: ObjectId) {
+        if !self.action_context.monster_moving
+            && let Some((x, y)) = self.object_location(object)
+            && self.is_costly_spot(x, y)
+            && let room = self.shop_room_at(x, y)
+            && let (true, Some(shopkeeper)) = self.can_bill(None, object, room, false)
+        {
+            let whose = self.shopkeeper_name(shopkeeper);
+            let whose = crate::monster_death::possessive(&whose);
+            let name = self.object_name(object);
+            self.you(&format!("fracture {whose} {name}."));
+            self.charge_for_broken_object(object, x, y, crate::stairs_and_dropping::Breaker::Hero);
+        }
         if self.objects.get(object).kind == BOULDER
             && !self.action_context.monster_moving
             && self.topology.in_sokoban(self.hero.level)
@@ -2170,7 +2202,10 @@ impl Game {
             self.place_object(item, x, y);
         }
         const CORPSTAT_HISTORIC: i8 = 0x04;
-        if self.role.species == PM_ARCHEOLOGIST && special & CORPSTAT_HISTORIC != 0 {
+        if !self.action_context.monster_moving
+            && self.role.species == PM_ARCHEOLOGIST
+            && special & CORPSTAT_HISTORIC != 0
+        {
             self.you_feel("guilty about damaging such a historic statue.");
             self.adjust_alignment(-1);
         }
@@ -4102,7 +4137,11 @@ impl Game {
             if extra_resistance {
                 self.you("aren't hurt!");
             } else {
-                let what = DESTROY_STRINGS[description_index][2];
+                let what = if damage_type == AD_FIRE && class == FOOD_CLASS {
+                    "exploding glob of slime"
+                } else {
+                    DESTROY_STRINGS[description_index][2]
+                };
                 if count == 1 {
                     self.lose_hit_points(damage, what);
                 } else {

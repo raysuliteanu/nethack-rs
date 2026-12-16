@@ -149,6 +149,13 @@ impl Game {
         }
     }
 
+    /// The monster at `at`, or the hero's steed if the hero is there. It can be
+    /// both the hero and a monster if the hero is swallowed or riding.
+    fn monster_in_blast(&self, at: Coord) -> Option<MonsterId> {
+        self.monster_at_position(at.x, at.y)
+            .or(self.hero.steed.filter(|_| self.hero_at(at.x, at.y)))
+    }
+
     /// An explosion at (`x`, `y`), of `damage`. `kind` is C's beam type:
     /// negative if not the hero's doing, or [`FORCE_BLAST`]. Whoever is at
     /// the middle dies by the hero's hand if `hero_aimed`.
@@ -251,7 +258,7 @@ impl Game {
                 let here = self.hero_at(at.x, at.y);
                 let hero_immune = here && self.immune_to_blast(Creature::Hero, damage_type, source);
                 let monster = self
-                    .monster_at_position(at.x, at.y)
+                    .monster_in_blast(at)
                     .filter(|&m| !self.monsters.get(m).is_dead());
                 let monster_immune = monster.is_some_and(|m| {
                     self.immune_to_blast(Creature::Monster(m), damage_type, source)
@@ -316,7 +323,7 @@ impl Game {
                 if !self.hero.swallowed || self.action_context.monster_moving {
                     self.zap_over_floor(at.x, at.y, kind, &mut shop_damage, false, exploding);
                 }
-                let Some(monster) = self.monster_at_position(at.x, at.y) else {
+                let Some(monster) = self.monster_in_blast(at) else {
                     continue;
                 };
                 if hallucinated {

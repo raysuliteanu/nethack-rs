@@ -618,6 +618,7 @@ impl Game {
 
     /// The timer of `corpse`, a troll's or a Rider's, goes off.
     /// C: do.c:revive_mon()
+    /// C: timeout.c:obj_has_timer()
     pub fn corpse_timer_revives(&mut self, corpse: ObjectId) {
         let o = self.objects.get(corpse);
         let t = self.monster_types[o.corpse_species as usize];
@@ -943,11 +944,14 @@ impl Game {
     /// Undead turning hits `corpse` on the floor: whether that shows what the
     /// wand is, or `None` if the corpse stays.
     /// C: zap.c:bhito()
+    /// C: mkobj.c:corpse_revive_type()
     pub fn zap_revives_corpse(&mut self, corpse: ObjectId) -> Option<bool> {
         let o = self.objects.get(corpse);
         let (x, y) = self.object_location(corpse).unwrap_or((o.x, o.y));
         let by_hero = !self.action_context.monster_moving;
-        let species = o.corpse_species as i16;
+        // The monster that it will be, if the corpse has its traits.
+        let traits = o.extensions.as_ref().and_then(|x| x.monster.as_ref());
+        let species = traits.map_or(o.corpse_species as i16, |m| m.species);
         let t = self.monster_types[species as usize];
         let name = self.corpse_name(corpse, None, CXN_SINGULAR);
         // Explicit revival magic overrides timer-based no-revive.

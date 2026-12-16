@@ -133,6 +133,7 @@ impl Game {
     /// C: cmd.c:there_cmd_menu()
     /// C: cmd.c:there_cmd_menu_common()
     /// C: cmd.c:mcmd_addmenu()
+    /// C: cmd.c:there_cmd_menu_far()
     fn spot_menu(&mut self, x: i16, y: i16, click: i32) {
         let hero = self.hero.position;
         let (dx, dy) = (x - hero.x, y - hero.y);

@@ -187,6 +187,7 @@ impl Game {
 
     /// Says what the hero owes shopkeepers, or they owe the hero.
     /// C: shk.c:shopper_financial_report()
+    /// C: shk.c:shop_debt()
     pub fn report_shop_finances(&mut self) {
         let hero = self.hero.position;
         let room = self.shop_room_inside(hero.x, hero.y);

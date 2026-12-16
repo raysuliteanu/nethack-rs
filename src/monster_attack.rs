@@ -941,7 +941,15 @@ impl Game {
             result.damage = (result.damage - self.rng.roll(-armor_class)).max(1);
         }
         if result.damage > 0 {
-            result.damage = self.maybe_half_physical_damage(result.damage);
+            // The Mitre of Holiness protects, even if not currently blessed.
+            let mitre = self.role.species == crate::tables::ids::PM_CLERIC
+                && self.worn.helmet.is_some_and(|h| self.is_quest_artifact(h))
+                && self.hates_blessings(Creature::Monster(monster));
+            result.damage = if mitre {
+                (result.damage + 1) / 2
+            } else {
+                self.maybe_half_physical_damage(result.damage)
+            };
             if result.permanent {
                 // Death's life force drain.
                 self.drain_life_force(result.damage);

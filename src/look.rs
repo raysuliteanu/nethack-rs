@@ -140,7 +140,7 @@ impl Game {
             format!("{} ", self.race.adjective.expect("a race adjective"))
         };
         let p = self.hero.properties[INVIS];
-        let sense_self = self.has_property(TELEPAT) || self.has_property(DETECT_MONSTERS);
+        let sense_self = self.senses_self();
         let invisible = self.has_property(INVIS) && p.blocked == 0 && (sense_self || !self.blind());
         let invisible = if invisible { "invisible " } else { "" };
         let hero_gender = if self.hero_own_form_is_female() {

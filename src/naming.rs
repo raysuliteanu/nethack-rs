@@ -101,7 +101,12 @@ impl Game {
         {
             return;
         }
-        if self.hero_at(spot.x, spot.y) {
+        let here = self.hero_at(spot.x, spot.y);
+        let steed = self
+            .hero
+            .steed
+            .filter(|&m| here && self.can_spot_monster(m));
+        if here && steed.is_none() {
             let line = format!(
                 "This {} creature is called {} and cannot be renamed.",
                 self.beautiful(),
@@ -110,7 +115,7 @@ impl Game {
             self.print_message(&line);
             return;
         }
-        let Some(monster) = self.nameable_monster_at(spot.x, spot.y) else {
+        let Some(monster) = steed.or_else(|| self.nameable_monster_at(spot.x, spot.y)) else {
             self.print_message("I see no monster there.");
             return;
         };

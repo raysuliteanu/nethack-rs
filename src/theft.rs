@@ -724,7 +724,8 @@ impl Game {
         chance: i32,
         artifact_chance: i32,
     ) {
-        if self.objects.get(object).class == ROCK_CLASS
+        if [self.worn.ball, self.worn.chain].contains(&Some(object))
+            || self.objects.get(object).class == ROCK_CLASS
             || self.object_resists(object, 100 - chance, 100 - artifact_chance)
             || !self.monster_can_touch_artifact(monster, object)
         {

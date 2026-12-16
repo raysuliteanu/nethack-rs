@@ -820,6 +820,7 @@ impl Game {
     /// Asks for a direction, as `prompt` says: false if there is none.
     /// Sets the hero's `dx`, `dy` and `dz`.
     /// C: cmd.c:getdir()
+    /// C: cmd.c:redraw_cmd()
     pub fn get_direction(&mut self, prompt: Option<&str>) -> bool {
         let mut queued = match self.pop_queued_command() {
             Some(QueuedCommand::Dir(dx, dy, dz)) => Some(if dz != 0 {
@@ -1004,6 +1005,30 @@ impl Game {
 
     /// Runs command `command`'s function.
     /// C: ef_funct
+    /// C: cmd.c:do_move_east()
+    /// C: cmd.c:do_move_north()
+    /// C: cmd.c:do_move_northeast()
+    /// C: cmd.c:do_move_northwest()
+    /// C: cmd.c:do_move_south()
+    /// C: cmd.c:do_move_southeast()
+    /// C: cmd.c:do_move_southwest()
+    /// C: cmd.c:do_move_west()
+    /// C: cmd.c:do_run_east()
+    /// C: cmd.c:do_run_north()
+    /// C: cmd.c:do_run_northeast()
+    /// C: cmd.c:do_run_northwest()
+    /// C: cmd.c:do_run_south()
+    /// C: cmd.c:do_run_southeast()
+    /// C: cmd.c:do_run_southwest()
+    /// C: cmd.c:do_run_west()
+    /// C: cmd.c:do_rush_east()
+    /// C: cmd.c:do_rush_north()
+    /// C: cmd.c:do_rush_northeast()
+    /// C: cmd.c:do_rush_northwest()
+    /// C: cmd.c:do_rush_south()
+    /// C: cmd.c:do_rush_southeast()
+    /// C: cmd.c:do_rush_southwest()
+    /// C: cmd.c:do_rush_west()
     fn run_extended_command(&mut self, command: usize) -> i32 {
         let name = EXTCMDLIST[command].name;
         // The movement commands: C do_move_west() and the rest.

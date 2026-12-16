@@ -230,6 +230,7 @@ impl Game {
     }
 
     /// C macro: obj.h:u_wield_art()
+    /// C: artifact.c:is_art()
     pub(crate) fn wields_artifact(&self, artifact: i16) -> bool {
         self.worn
             .weapon

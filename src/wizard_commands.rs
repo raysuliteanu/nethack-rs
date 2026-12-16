@@ -1129,6 +1129,7 @@ impl Game {
     /// The hero's level is about to be replaced; only pets next to the hero
     /// are kept.
     /// C: cmd.c:makemap_prepost()
+    /// C: dungeon.c:rm_mapseen()
     fn discard_level(&mut self) {
         const ACH_MINE_PRIZE: i8 = 10;
         const ACH_SOKO_PRIZE: i8 = 11;

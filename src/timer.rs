@@ -1157,6 +1157,7 @@ impl Game {
     /// Glob `object` shrinks, or is gone; its timer should have gone off on
     /// turn `expired`.
     /// C: mkobj.c:shrink_glob()
+    /// C: eat.c:eating_glob()
     fn shrink_glob(&mut self, object: ObjectId, expired: i64) {
         use crate::ice::OnIce;
         use crate::object::{OBJ_CONTAINED, OBJ_FLOOR, OBJ_INVENT};

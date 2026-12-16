@@ -818,7 +818,7 @@ impl Game {
             self.you_feel("the amulet draining your energy away.");
             let drained = self.rng.roll(2 * energy);
             self.hero.energy = (self.hero.energy - drained).max(0);
-            self.display_state.redraw_status = true;
+            self.display_state.update_status = true;
             result = ECMD_TIME;
         }
         if energy > self.hero.energy {

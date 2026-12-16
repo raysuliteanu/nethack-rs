@@ -1446,6 +1446,7 @@ impl Game {
     /// polymorphed.
     /// C: polyself.c:rehumanize()
     pub fn return_to_own_form(&mut self) {
+        let was_flying = self.flying();
         // You can't revert back while unchanging.
         if self.unchanging() {
             if self.hero.polymorph_hit_points < 1 {
@@ -1484,6 +1485,12 @@ impl Game {
         self.vision.full_recalc = true;
         self.encumbrance_message();
         self.update_inventory();
+        if let Some(steed) = self.hero.steed.filter(|_| was_flying && !self.flying()) {
+            let name = self.monster_name(steed);
+            let hero = self.hero.position;
+            let surface = self.surface(hero.x, hero.y);
+            self.you(&format!("and {name} return gently to the {surface}."));
+        }
         self.retouch_equipment(DropUntouchable::Weapons);
         if self.worn.gloves.is_none() {
             self.self_touch_as(NO_LONGER_RESISTANT);

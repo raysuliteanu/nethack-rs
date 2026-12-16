@@ -69,6 +69,7 @@ pub struct SpecialDungeons {
 impl DungeonTopology {
     /// C: dungeon.c:add_branch()
     /// C: dungeon.c:init_dungeon_set_depth()
+    /// C: dungeon.c:correct_branch_type()
     pub(crate) fn resolve_current_branch(&mut self, rng: &mut GameRng) -> Result<(), DungeonError> {
         let index = self.dungeons.len() - 1;
         if index == 0 || self.dungeons[index].definition.flags.unconnected {

@@ -2203,6 +2203,7 @@ impl Game {
     ///
     /// C stages the memory on a deletion list, which has no visible effect.
     /// C: mkobj.c:dealloc_obj()
+    /// C: light.c:obj_sheds_light()
     pub fn free_object(&mut self, object: ObjectId) -> Object {
         let o = self.object(object);
         assert!(

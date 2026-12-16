@@ -2464,6 +2464,7 @@ impl Game {
 
     /// Names monster `monster` `name` (cut to `PL_PSIZ - 1` bytes).
     /// C: do_name.c:christen_monst()
+    /// C: do_name.c:new_mgivenname()
     pub fn name_monster(&mut self, monster: MonsterId, name: &str) {
         let name = if name.len() + 1 > crate::artifact::PL_PSIZ {
             &name[..crate::artifact::PL_PSIZ - 1]

@@ -239,9 +239,28 @@ impl Game {
         self.schedule_level_change(destination, how, None, None);
     }
 
-    /// The leader gets quest artifact `object`, or sees the hero's Amulet.
+    /// The leader gets quest artifact `object` or another special thing that the
+    /// hero threw, or sees the hero's Amulet.
     /// C: quest.c:finish_quest()
     pub(crate) fn finish_quest(&mut self, object: Option<ObjectId>) {
+        if let Some(object) = object.filter(|&o| !self.is_quest_artifact(o)) {
+            if self.deaf() {
+                return; // Optional, unlike quest completion.
+            }
+            // Identify it first so that the message refers to it by name.
+            self.fully_identify_object(object);
+            match self.objects.get(object).kind {
+                AMULET_OF_YENDOR => self.show_role_text("hasamulet"),
+                FAKE_AMULET_OF_YENDOR => self.verbalize(
+                    "Sorry to say, this is a mere imitation of the true Amulet of Yendor.",
+                ),
+                _ => {
+                    let name = self.the_object_name(object);
+                    self.verbalize(&format!("Ah, I see you've found {name}."));
+                }
+            }
+            return;
+        }
         if self.hero.special_items.amulet {
             // Most likely the player has already completed the quest and
             // stopped in on the way back up.
@@ -386,6 +405,7 @@ impl Game {
 
     /// Whether the quest artifact is on this level, but not with the hero.
     /// C: questpgr.c:find_quest_artifact()
+    /// C: questpgr.c:find_qarti()
     fn quest_artifact_is_here(&self) -> bool {
         fn among(g: &Game, first: Option<ObjectId>) -> bool {
             g.objects

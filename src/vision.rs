@@ -1388,6 +1388,7 @@ impl Game {
     /// see. `detecting` says `function` is a detection function, which on the
     /// Planes of Water and Air reaches past what blocks vision.
     /// C: vision.c:do_clear_area()
+    /// C: detect.c:detecting()
     pub fn do_clear_area(
         &mut self,
         start_column: i16,
@@ -1489,6 +1490,7 @@ impl Game {
 
     /// Lights the positions each light source reaches, in table `table`.
     /// C: light.c:do_light_sources()
+    /// C: zap.c:get_mon_location()
     fn do_light_sources(&mut self, table: usize) {
         const LSF_SHOW: i16 = 0x1;
         let mut at_hero_range = 0;

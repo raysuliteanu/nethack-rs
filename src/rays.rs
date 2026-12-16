@@ -376,11 +376,12 @@ impl Game {
             self.zap_hit(armor_class, spell)
         };
         if !hits {
-            let disguised = matches!(
-                self.monsters.get(monster).appearance_kind(),
-                crate::monster_creation::APPEARANCE_FURNITURE
-                    | crate::monster_creation::APPEARANCE_OBJECT
-            );
+            let disguised = !self.senses_monster(monster)
+                && matches!(
+                    self.monsters.get(monster).appearance_kind(),
+                    crate::monster_creation::APPEARANCE_FURNITURE
+                        | crate::monster_creation::APPEARANCE_OBJECT
+                );
             if ray.report_misses || (self.can_see_monster(monster) && !disguised) {
                 let what = self.flash_text(flash);
                 self.report_missile(&what, monster, "miss", ".");
@@ -1297,12 +1298,13 @@ impl Game {
             }
             let mut hit = 0;
             let index = crate::level::cell_index(x, y);
-            for object in self.objects.next_here_chain(self.level.objects_at[index]) {
-                if self.objects.contains(object) {
-                    let o = self.objects.get(object);
-                    if o.location == crate::object::OBJ_FLOOR && (o.x, o.y) == (x, y) {
-                        hit += self.beam_hit_object(object, wand);
-                    }
+            // Hitting an object can move it down the pile, to be hit again.
+            let mut next = self.level.objects_at[index];
+            while let Some(object) = next {
+                let o = self.objects.get(object);
+                next = o.next_here;
+                if o.location == crate::object::OBJ_FLOOR && (o.x, o.y) == (x, y) {
+                    hit += self.beam_hit_object(object, wand);
                 }
             }
             if hit != 0 {

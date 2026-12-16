@@ -104,6 +104,7 @@ impl Game {
     /// C: dbridge.c:set_entity()
     /// C: dbridge.c:u_to_e()
     /// C: dbridge.c:m_to_e()
+    /// C: dbridge.c:e_at()
     fn occupant_at(&self, at: Coord) -> Option<Occupant> {
         if self.hero_at(at.x, at.y) {
             return Some(Occupant {
@@ -571,6 +572,7 @@ impl Game {
 
     /// The drawbridge with span (`x`, `y`) is raised.
     /// C: dbridge.c:close_drawbridge()
+    /// C: dbridge.c:nokiller()
     pub fn close_drawbridge(&mut self, x: i16, y: i16) {
         if self.terrain_at(x, y) != Terrain::DrawbridgeDown {
             return;
@@ -598,8 +600,8 @@ impl Game {
         if self.level.objects_at[cell_index(x, y)].is_some() && !self.deaf() {
             self.you_hear("smashing and crushing.");
         }
-        self.revive_nasty(x, y);
-        self.revive_nasty(x2, y2);
+        self.revive_nasty(x, y, None);
+        self.revive_nasty(x2, y2, None);
         self.destroy_objects_at(x, y);
         self.destroy_objects_at(x2, y2);
         self.clear_bridge(span, portcullis);
@@ -629,7 +631,7 @@ impl Game {
         cell.terrain = Terrain::Door;
         cell.door_flags = D_NODOOR;
         self.bridge_affects_occupants(span, portcullis);
-        self.revive_nasty(x, y);
+        self.revive_nasty(x, y, None);
         self.destroy_objects_at(x, y);
         self.clear_bridge(span, portcullis);
         self.update_location(x, y);

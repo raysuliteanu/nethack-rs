@@ -2354,6 +2354,15 @@ impl Game {
         self.hero.gifts += 1;
         self.hero.prayer_timeout = self.random_around(300 + 50 * count);
         self.exercise(A_WIS, true);
+        let artifact = usize::from(self.objects.get(gift).artifact as u8);
+        let name = crate::tables::ARTIFACTS[artifact]
+            .name
+            .expect("a real artifact");
+        let god = self.alignment_god_name(self.hero.alignment.kind);
+        self.live_log(
+            crate::chronicle::LOG_DIVINE_GIFT | crate::chronicle::LOG_ARTIFACT,
+            &format!("was bestowed with {name} by {god}"),
+        );
         // Make sure we can use this weapon.
         let skill = self.weapon_type(Some(gift));
         self.unrestrict_weapon_skill(skill);

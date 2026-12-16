@@ -837,8 +837,12 @@ impl Game {
         let invisible = is_invisible && !self.see_invisible();
         let can_see_self =
             self.blind() || self.hero.swallowed || (!invisible && !self.hero.undetected);
-        let sense_self = p[TELEPAT].extrinsic != 0 || self.detect_monsters();
-        can_see_self || sense_self
+        can_see_self || self.senses_self()
+    }
+
+    /// C macro: display.h:senseself()
+    pub(crate) fn senses_self(&self) -> bool {
+        self.hero.properties[TELEPAT].extrinsic != 0 || self.detect_monsters()
     }
 
     /// C macro: youprop.h:Detect_monsters

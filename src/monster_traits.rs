@@ -613,6 +613,7 @@ impl Game {
 
     /// Whether monster `monster`, next to the hero, follows to another level.
     /// C: mondata.c:levl_follower()
+    /// C: shk.c:is_fshk()
     pub fn is_level_follower(&self, monster: MonsterId) -> bool {
         if self.hero.steed == Some(monster) {
             return true;

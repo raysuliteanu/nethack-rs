@@ -53,8 +53,13 @@ impl Game {
             self.you_feel(&format!("{how} now."));
         }
         if turns != 0 && old == 0 && talk {
-            let verb = self.monster_types[self.hero.current_species as usize].stagger("stagger");
-            self.you(&format!("{verb}..."));
+            if self.hero.steed.is_some() {
+                self.you("wobble in the saddle.");
+            } else {
+                let form = &self.monster_types[self.hero.current_species as usize];
+                let verb = form.stagger("stagger");
+                self.you(&format!("{verb}..."));
+            }
         }
         if (turns != 0) != (old != 0) {
             self.display_state.update_status = true;

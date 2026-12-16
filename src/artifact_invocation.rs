@@ -75,6 +75,7 @@ impl Game {
 
     /// Uses the power of `object`, if it has one.
     /// C: artifact.c:arti_invoke()
+    /// C: artifact.c:invoke_untrap()
     pub(crate) fn invoke_artifact(&mut self, object: ObjectId) -> i32 {
         let power = if self.is_artifact(object) {
             self.get_artifact(object).invoke_property

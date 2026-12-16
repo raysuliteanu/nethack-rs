@@ -2,6 +2,9 @@
 # Reports how many C engine functions have a Rust counterpart, from the
 # `/// C: file.c:function()` markers on ported functions. A marker means a
 # counterpart exists, not that it covers every path of the C function.
+# scripts/port-coverage-exceptions.txt lists the functions that need none, or
+# that a later phase ports; the count of those still missing leaves them out.
+# With --missing, lists the missing functions of the files that have begun.
 set -euo pipefail
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -30,14 +33,42 @@ if [[ -n "$unknown" ]]; then
     exit 1
 fi
 
+# The exceptions, as "file.c:function", in the order of the file.
+sed -e 's/#.*//' "$root/scripts/port-coverage-exceptions.txt" \
+    | awk '{ for (i = 2; i <= NF; i++) print $1 $i }' | sort >"$tmp/excepted"
+wrong="$(uniq -d "$tmp/excepted"
+    sort -u "$tmp/excepted" | comm -13 "$tmp/c" -
+    sort -u "$tmp/excepted" | comm -12 "$tmp/rust" -)"
+if [[ -n "$wrong" ]]; then
+    printf 'error: port-coverage-exceptions.txt has functions twice, not in the C source, or ported:\n%s\n' \
+        "$wrong" >&2
+    exit 1
+fi
+
+if [[ ${1:-} == --missing ]]; then
+    comm -23 "$tmp/c" <(sort -u "$tmp/rust" "$tmp/excepted") \
+        | grep -F -f <(cut -d: -f1 "$tmp/rust" | sort -u | sed 's/$/:/') || true
+    exit 0
+fi
+
 awk -F: '
-    NR == FNR { ported[$0] = 1; next }
-    { total[$1]++; all++; if ($0 in ported) { done[$1]++; done_all++ } }
-    END {
-        for (file in done)
-            printf "%-14s %4d of %4d\n", file, done[file], total[file] | "sort"
-        close("sort")
-        printf "%-14s %4d of %4d C functions (%.1f%%)\n", "total", done_all, all,
-            100 * done_all / all
+    FILENAME == ARGV[1] { ported[$0] = 1; next }
+    FILENAME == ARGV[2] { excepted[$0] = 1; next }
+    {
+        total[$1]++; all++
+        if ($0 in ported) { done[$1]++; done_all++ }
+        else if ($0 in excepted) { except[$1]++; except_all++ }
     }
-' "$tmp/rust" "$tmp/c"
+    END {
+        for (file in done) {
+            missing = total[file] - done[file] - except[file]
+            printf "%-14s %4d of %4d", file, done[file], total[file] | "sort"
+            if (except[file]) printf ", %3d excepted", except[file] | "sort"
+            if (missing) printf ", %3d missing", missing | "sort"
+            printf "\n" | "sort"
+        }
+        close("sort")
+        printf "%-14s %4d of %4d C functions (%.1f%%), %d excepted\n", "total", done_all, all,
+            100 * done_all / all, except_all
+    }
+' "$tmp/rust" "$tmp/excepted" "$tmp/c"

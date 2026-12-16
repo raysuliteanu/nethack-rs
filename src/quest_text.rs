@@ -212,6 +212,9 @@ impl Game {
 
     /// The text escape `%c` stands for.
     /// C: questpgr.c:convert_arg()
+    /// C: questpgr.c:guardname()
+    /// C: questpgr.c:homebase()
+    /// C: questpgr.c:intermed()
     fn convert_argument(&mut self, c: u8) -> String {
         let female = self.flags.female;
         let original = self.hero.base_alignments[1];

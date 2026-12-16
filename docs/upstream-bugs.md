@@ -1071,6 +1071,19 @@ fix-up working.
 - **Fix:** use the spot that was attacked.
 - **Port:** bug-compatible: `Game::hero_attacks()`.
 
+### UB-072: probing a trapped box calls it "trapped trapped"
+
+- **Where:** `src/invent.c`, `cinv_doname()`, `cinv_ansimpleoname()`.
+- **Bug:** `cinv_doname()` adds "trapped" to the name of a trapped box, though
+  `doname()` does so since `tknown` exists, and probing sets that first.
+  `cinv_ansimpleoname()` tests `strncmp()` the wrong way round, so it never adds
+  the word.
+- **Reproduction:** zap a wand of probing down at a trapped box with something
+  in it.
+- **Symptom:** "Contents of a trapped trapped locked chest:".
+- **Fix:** use `doname()` and `ansimpleoname()`.
+- **Port:** bug-compatible: `Game::probed_container_name()`.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

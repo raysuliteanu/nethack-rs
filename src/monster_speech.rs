@@ -102,9 +102,17 @@ impl Game {
         self.you(&format!("briefly doff your {name}."));
         let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
         if dx == 0 && dy == 0 {
-            match self.hero.dz {
-                0 => self.print_message_the("lout here doesn't acknowledge you..."),
-                dz => {
+            match (self.hero.dz, self.hero.steed) {
+                (1.., Some(steed)) => {
+                    if self.monsters.get(steed).is_helpless() {
+                        let name = self.monster_name_upper(steed);
+                        self.print_message(&format!("{name} doesn't notice."));
+                    } else {
+                        self.monster_makes_noise(steed);
+                    }
+                }
+                (0, _) => self.print_message_the("lout here doesn't acknowledge you..."),
+                (dz, _) => {
                     let place = if dz < 0 { "up" } else { "down" };
                     self.print_message(&format!("There's no one {place} there."));
                 }

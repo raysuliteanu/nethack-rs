@@ -403,6 +403,7 @@ impl Game {
     /// 1 if monster `monster`'s race may wear `object` against the usual rules
     /// (hobbits in elven armor), else 0.
     /// C: worn.c:racial_exception()
+    /// C: mondata.c:raceptr()
     pub fn racial_exception(
         &self,
         creature: crate::monster_traits::Creature,

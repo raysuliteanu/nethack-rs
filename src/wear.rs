@@ -1506,6 +1506,10 @@ impl Game {
         }
         let w = self.worn;
         let is = |slot: Option<ObjectId>| slot == Some(object);
+        if is(w.skin) {
+            self.you_cant("take that off; it's embedded.");
+            return ECMD_OK;
+        }
         if (is(w.body_armor) && w.cloak.is_some())
             || (is(w.shirt) && (w.cloak.is_some() || w.body_armor.is_some()))
         {
@@ -1550,6 +1554,15 @@ impl Game {
     pub fn take_off_command(&mut self) -> i32 {
         let (armor, accessories, only) = self.count_worn_stuff(false);
         if armor == 0 && accessories == 0 {
+            if let Some(skin) = self.worn.skin {
+                let merged = if self.objects.get(skin).kind >= GRAY_DRAGON_SCALES {
+                    "scales are"
+                } else {
+                    "scale mail is"
+                };
+                self.print_message_the(&format!("dragon {merged} merged with your skin!"));
+                return ECMD_OK;
+            }
             self.print_message("Not wearing any armor or accessories.");
             return ECMD_OK;
         }
@@ -2086,6 +2099,7 @@ impl Game {
     /// Marks worn `object` to be taken off, or says why it can't be.
     /// C: do_wear.c:select_off()
     /// C: do_wear.c:better_not_take_that_off()
+    /// C: invent.c:carrying_stoning_corpse()
     fn select_off(&mut self, object: ObjectId) {
         let w = self.worn;
         let is = |slot: Option<ObjectId>| slot == Some(object);
@@ -2368,6 +2382,7 @@ impl Game {
 
     /// The `A` command: takes off several things.
     /// C: do_wear.c:doddoremarm()
+    /// C: invent.c:wearing_armor()
     pub fn multi_take_off_command(&mut self) -> i32 {
         if self.action_context.takeoff.what != 0 || self.action_context.takeoff.mask != 0 {
             let disrobing = self.loop_state.disrobing;

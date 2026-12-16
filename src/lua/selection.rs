@@ -365,6 +365,7 @@ impl Selection {
     /// Adds the area around (`x`, `y`) that `check` accepts, flooding in
     /// the cardinal directions and, with `diagonals`, the diagonal ones.
     /// C: selvar.c:selection_floodfill()
+    /// C: selvar.c:sel_flood_havepoint()
     pub(crate) fn flood_fill(
         &mut self,
         game: &Game,
@@ -575,6 +576,7 @@ unsafe extern "C" fn selection_new(state: *mut ffi::lua_State) -> c_int {
 }
 
 /// C: nhlsel.c:l_selection_clone()
+/// C: selvar.c:selection_clone()
 unsafe extern "C" fn selection_clone(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
         unsafe {
@@ -1298,6 +1300,7 @@ unsafe extern "C" fn selection_iterate(state: *mut ffi::lua_State) -> c_int {
     })
 }
 
+/// C: nhlsel.c:l_selection_gc()
 unsafe extern "C" fn selection_gc(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
         unsafe {

@@ -139,7 +139,7 @@ impl Game {
         let levitating = (level.intrinsic != 0 || level.extrinsic != 0) && level.blocked == 0;
         let flying = (flying_property.intrinsic != 0 || flying_property.extrinsic != 0)
             && flying_property.blocked == 0;
-        if levitating || flying {
+        if levitating || flying || self.hero.steed.is_some() {
             return;
         }
         let position = self.hero.position;

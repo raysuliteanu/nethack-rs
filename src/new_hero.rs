@@ -1104,6 +1104,7 @@ impl Game {
     /// Sets the hero's form-given properties from `u.umonnum`.
     /// C: polyself.c:set_uasmon()
     /// C: mondata.c:set_mon_data()
+    /// C: mon.c:valid_vampshiftform()
     pub fn set_hero_as_monster(&mut self) {
         let monster_type = self.monster_types[self.hero.current_species as usize];
         // Prorate unused movement if the new form is slower.

@@ -1002,7 +1002,7 @@ impl Game {
         if range < 2 {
             self.print_message("THUD!");
         }
-        self.container_impact_damage(object, x, y);
+        self.container_impact_damage(object, x, y, true);
         if self.objects.get(object).locked {
             if self.rng.below(5) == 0 || (martial && self.rng.below(2) == 0) {
                 self.you("break open the lock!");

@@ -232,6 +232,7 @@ impl Game {
 
     /// The hero applies pick or axe `tool`.
     /// C: dig.c:use_pick_axe()
+    /// C: cmd.c:cmd_from_dir()
     pub fn apply_digging_tool(&mut self, tool: ObjectId) -> i32 {
         if self.worn.weapon != Some(tool) {
             return self.wield_to_apply(tool, "swing");

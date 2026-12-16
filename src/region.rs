@@ -120,6 +120,7 @@ impl Region {
     }
 
     /// C: region.c:inside_region()
+    /// C: region.c:inside_rect()
     pub fn contains(&self, x: i16, y: i16) -> bool {
         let inside = |r: &Rect| x >= r.low_x && x <= r.high_x && y >= r.low_y && y <= r.high_y;
         inside(&self.bounding_box) && self.rects.iter().any(inside)

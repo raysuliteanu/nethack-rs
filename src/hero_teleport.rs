@@ -432,6 +432,8 @@ impl Game {
     /// The depth of the level that the player calls `name`, or 0 if the hero
     /// cannot go there.
     /// C: dungeon.c:lev_by_name()
+    /// C: dungeon.c:find_mapseen_by_str()
+    /// C: dungeon.c:find_level()
     fn level_by_name(&self, name: &str) -> i32 {
         let here = self.hero.level;
         let named = |name: &str| self.topology.named_levels.get(name).copied();

@@ -2808,7 +2808,10 @@ impl Game {
                     self.print_message(&format!("{what} won't roll diagonally on this {floor}."));
                     return self.cannot_push(object, boulder_x, boulder_y);
                 }
-                self.revive_nasty(beyond_x, beyond_y);
+                let message = "You sense movement on the other side.";
+                if self.revive_nasty(beyond_x, beyond_y, Some(message)) {
+                    return -1;
+                }
                 if let Some(monster) = monster
                     && self.monster_blocks_boulder(monster, beyond_trap)
                 {
@@ -3175,6 +3178,23 @@ impl Game {
                 && self.flags.autopickup
                 && !self.action_context.no_pickup
                 && self.autopickup_test_object(object);
+            if let Some(steed) = self.hero.steed
+                && self.hero.weapon_skills[crate::tables::ids::P_RIDING as usize].skill
+                    < crate::tables::ids::P_BASIC.into()
+            {
+                let verb = if will_pick_up {
+                    "pick up"
+                } else {
+                    "push aside"
+                };
+                let boulder = self.object_name(object);
+                let boulder = self.the(&boulder);
+                let steed = self.monster_name_your(steed);
+                self.you(&format!(
+                    "aren't skilled enough to {verb} {boulder} from {steed}."
+                ));
+                return 0;
+            }
             let how = if will_pick_up {
                 "easily pick it up"
             } else {
@@ -3207,10 +3227,10 @@ impl Game {
         }
     }
 
-    /// Revives Riders' corpses at (`x`, `y`) when a boulder would land on them:
-    /// whether any were.
+    /// Revives Riders' corpses at (`x`, `y`) when a boulder would land on them,
+    /// with `message`: whether any were.
     /// C: hack.c:revive_nasty()
-    pub(crate) fn revive_nasty(&mut self, x: i16, y: i16) -> bool {
+    pub(crate) fn revive_nasty(&mut self, x: i16, y: i16, message: Option<&str>) -> bool {
         use crate::tables::ids::{CORPSE, PM_WIZARD_OF_YENDOR};
         let mut revived = false;
         let head = self.level.objects_at[x as usize * crate::level::ROWNO + y as usize];
@@ -3226,6 +3246,9 @@ impl Game {
             // Move any living monster already at that location.
             if let Some(monster) = self.monster_at_position(x, y) {
                 self.move_monster_aside(monster, x, y);
+            }
+            if let Some(message) = message {
+                self.message_no_repeat(message);
             }
             revived = self.revive_corpse(corpse);
         }

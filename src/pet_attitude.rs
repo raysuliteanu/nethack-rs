@@ -209,6 +209,7 @@ impl Game {
     /// `message`. True if it was tamed, or caught the food.
     /// C: dog.c:tamedog()
     /// C: dog.c:newedog()
+    /// C: worm.c:redraw_worm()
     pub fn tame_monster(
         &mut self,
         monster: MonsterId,

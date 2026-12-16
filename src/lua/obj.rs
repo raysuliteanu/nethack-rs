@@ -72,6 +72,7 @@ fn lua_object(game: &Game, low: &LuaObject) -> Option<ObjectId> {
 
 /// Pushes a new reference to `object` (possibly none).
 /// C: nhlobj.c:l_obj_push()
+/// C: nhlobj.c:nhl_push_obj()
 pub(super) unsafe fn push_obj(
     state: *mut ffi::lua_State,
     game: &mut Game,
