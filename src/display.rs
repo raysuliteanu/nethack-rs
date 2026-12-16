@@ -454,7 +454,7 @@ impl Game {
     }
 
     /// C macro: display.h:hero_glyph
-    fn hero_glyph(&self) -> i32 {
+    pub(crate) fn hero_glyph(&self) -> i32 {
         let species = if self.hero_polymorphed() || !self.flags.showrace {
             self.hero.current_species
         } else {
@@ -1386,7 +1386,7 @@ pub fn glyph_map_symbol(glyph: i32) -> u32 {
 }
 
 /// C macro: display.h:objnum_to_glyph()
-fn object_glyph(object_type: i16) -> i32 {
+pub(crate) fn object_glyph(object_type: i16) -> i32 {
     i32::from(object_type) + GLYPH_OBJ_OFF
 }
 

@@ -208,15 +208,23 @@ impl Game {
         // See comment in attack_checks(). We only need to check for this if we
         // did an attack_checks() and it returned 0 (it's okay to attack), and
         // the monster didn't evade.
+        // Upstream bug UB-071 (docs/upstream-bugs.md): bug-compatible with C,
+        // which marks the spot next to where the hero is now, even if the
+        // attack teleported the hero.
+        let (x, y) = (
+            self.hero.position.x + self.hero.dx as i16,
+            self.hero.position.y + self.hero.dy as i16,
+        );
         if self.action_context.force_fight
             && !self.monsters.get(monster).is_dead()
             && !self.can_spot_monster(monster)
+            && crate::teleport::is_on_map(x, y)
             && !crate::display::glyph_is_invisible(
-                self.level.memory[crate::level::cell_index(target_x, target_y)].glyph,
+                self.level.memory[crate::level::cell_index(x, y)].glyph,
             )
             && !self.is_engulfing_hero(monster)
         {
-            self.map_invisible(target_x, target_y);
+            self.map_invisible(x, y);
         }
         true
     }

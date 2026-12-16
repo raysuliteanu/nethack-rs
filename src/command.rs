@@ -8,7 +8,7 @@ use crate::tables::{Command, EXTCMDLIST};
 
 /// A command no key may be bound to.
 /// C: INTERNALCMD
-const INTERNALCMD: u32 = 0x0040;
+pub(crate) const INTERNALCMD: u32 = 0x0040;
 
 /// The control key for `c`.
 /// C macro: global.h:C()
@@ -56,7 +56,7 @@ pub struct KeyBindings {
 /// The commands for moving in each direction, by walking, running and
 /// rushing; up and down have only one.
 /// C: move_funcs[][]
-const MOVE_CMDS: [[&str; 3]; 10] = [
+pub(crate) const MOVE_CMDS: [[&str; 3]; 10] = [
     ["movewest", "runwest", "rushwest"],
     ["movenorthwest", "runnorthwest", "rushnorthwest"],
     ["movenorth", "runnorth", "rushnorth"],
@@ -236,7 +236,7 @@ impl Game {
         // C `sdir`: without number_pad or swap_yz.
         command.direction_keys = b"hykulnjb><";
         // Movement keys replace whatever the defaults bound them to.
-        for direction in 0..MOVE_CMDS.len() {
+        for direction in 0..N_DIRS {
             for mode in 0..3 {
                 let mut door_index = command.direction_keys[direction];
                 if mode == 1 {
@@ -247,7 +247,7 @@ impl Game {
                 command.remove(door_index);
             }
         }
-        for (i, funcs) in MOVE_CMDS.iter().enumerate() {
+        for (i, funcs) in MOVE_CMDS.iter().enumerate().take(N_DIRS) {
             let d = command.direction_keys[i];
             command.bind_key_fn(d, command_function(funcs[0]));
             command.bind_key_fn(crate::util::upper_char(d), command_function(funcs[1]));
@@ -313,10 +313,13 @@ pub const ECMD_FAIL: i32 = 0x04;
 /// Command flags.
 /// C: WIZMODECMD, GENERALCMD and the other flags of `func_tab.h`
 const IFBURIED: u32 = 0x0001;
-const WIZMODECMD: u32 = 0x0004;
-const CMD_M_PREFIX: u32 = 0x0080;
+pub(crate) const AUTOCOMPLETE: u32 = 0x0002;
+pub(crate) const WIZMODECMD: u32 = 0x0004;
+pub(crate) const GENERALCMD: u32 = 0x0008;
+pub(crate) const CMD_NOT_AVAILABLE: u32 = 0x0010;
+pub(crate) const CMD_M_PREFIX: u32 = 0x0080;
 const PREFIXCMD: u32 = 0x0200;
-const MOVEMENTCMD: u32 = 0x0400;
+pub(crate) const MOVEMENTCMD: u32 = 0x0400;
 const CMD_GGF_PREFIX: u32 = 0x0100;
 const CMD_INSANE: u32 = 0x1000;
 
@@ -351,7 +354,7 @@ pub(crate) const GC_ECHOFIRST: u32 = 0x04;
 
 /// The default escape key.
 /// C: NHKF_ESC
-const ESC: u8 = 0x1b;
+pub(crate) const ESC: u8 = 0x1b;
 
 impl Game {
     /// Clears the state of the command being run.
@@ -418,8 +421,11 @@ impl Game {
             }
             // Nothing to do but reset.
             if queued_command.is_none() && (key == 0 || key == 0xff || key == ESC) {
-                assert!(key == ESC, "nhbell() is not ported yet");
-                self.instance_flags.sanity_no_check = self.instance_flags.sanity_check;
+                if key == ESC {
+                    self.instance_flags.sanity_no_check = self.instance_flags.sanity_check;
+                } else {
+                    self.window.ring_bell();
+                }
                 self.reset_command_state(true);
                 return;
             }
@@ -660,7 +666,7 @@ impl Game {
 
     /// Travels to `iflags.travelcc`.
     /// C: cmd.c:dotravel_target()
-    fn travel_target(&mut self) -> i32 {
+    pub(crate) fn travel_target(&mut self) -> i32 {
         let destination = self.instance_flags.travel_destination;
         if !crate::teleport::is_on_map(destination.x, destination.y) {
             // <0,0>, set when travel reaches its destination.
@@ -740,28 +746,33 @@ impl Game {
     /// The `#` command: runs a command by name.
     /// C: cmd.c:doextcmd()
     fn extended_command(&mut self) -> i32 {
-        let name = self.ask_window(|window| window.get_extended_command());
-        let Some(index) = name.and_then(|n| EXTCMDLIST.iter().position(|e| e.name == n)) else {
-            return ECMD_OK;
-        };
-        if !self.can_do_extended_command(index) {
-            return ECMD_OK;
+        // Keep asking after the list of commands (#?).
+        loop {
+            let name = self.ask_window(|window| window.get_extended_command());
+            let Some(index) = name.and_then(|n| EXTCMDLIST.iter().position(|e| e.name == n)) else {
+                return ECMD_OK;
+            };
+            if !self.can_do_extended_command(index) {
+                return ECMD_OK;
+            }
+            let flags = EXTCMDLIST[index].flags;
+            if self.instance_flags.menu_requested && flags & CMD_M_PREFIX == 0 {
+                let key = visible_control(
+                    self.key_bindings
+                        .command_by_function(command_function("reqmenu")),
+                );
+                self.print_message(&format!(
+                    "'{key}' prefix has no effect for the {} command.",
+                    EXTCMDLIST[index].name
+                ));
+                self.instance_flags.menu_requested = false;
+            }
+            self.loop_state.extended_command = Some(index);
+            let result = self.run_extended_command(index);
+            if EXTCMDLIST[index].name != "?" {
+                return result;
+            }
         }
-        let flags = EXTCMDLIST[index].flags;
-        if self.instance_flags.menu_requested && flags & CMD_M_PREFIX == 0 {
-            let key = visible_control(
-                self.key_bindings
-                    .command_by_function(command_function("reqmenu")),
-            );
-            self.print_message(&format!(
-                "'{key}' prefix has no effect for the {} command.",
-                EXTCMDLIST[index].name
-            ));
-            self.instance_flags.menu_requested = false;
-        }
-        self.loop_state.extended_command = Some(index);
-        // C asks again after the help (#?), which is Phase 9.4.
-        self.run_extended_command(index)
     }
 
     /// The rush prefix.
@@ -814,9 +825,11 @@ impl Game {
             Some(QueuedCommand::Dir(dx, dy, dz)) => Some(if dz != 0 {
                 self.key_bindings.direction_keys[if dz > 0 { DIR_DOWN } else { DIR_UP }]
             } else {
-                let direction =
-                    direction_from_delta(i32::from(dx), i32::from(dy)).expect("a direction");
-                self.key_bindings.direction_keys[direction]
+                // Upstream bug UB-067 (docs/upstream-bugs.md): a spot further
+                // away is no direction, and C reads before the start of the
+                // direction keys; not reproduced, since it is undefined.
+                direction_from_delta(i32::from(dx), i32::from(dy))
+                    .map_or(0, |direction| self.key_bindings.direction_keys[direction])
             }),
             Some(QueuedCommand::Key(key)) => Some(key),
             Some(_) => {
@@ -863,12 +876,14 @@ impl Game {
                         return false;
                     }
                     if !moves && self.hero.dz == 0 {
-                        if matches!(symbol, b' ' | b'\r' | b'\n' | 0x1b) {
+                        if matches!(symbol, 0 | b' ' | b'\r' | b'\n' | 0x1b) {
                             return false;
                         }
                         let help = symbol == b'?';
                         if help || self.instance_flags.cmdassist {
-                            self.direction_help((!help).then_some("Invalid direction key!"));
+                            let typed = prompt.filter(|p| p.starts_with('^')).map(|_| symbol);
+                            let error = (!help).then_some("Invalid direction key!");
+                            self.direction_help(typed, error);
                             if help {
                                 continue;
                             }
@@ -918,10 +933,11 @@ impl Game {
         true
     }
 
-    /// Shows the direction keys, with `msg` if the player did not ask.
+    /// Shows the direction keys, with `msg` if the player did not ask. If
+    /// `symbol` is a letter, the player may have meant the control key.
     /// C: cmd.c:help_dir()
-    /// C: cmd.c:show_direction_keys()
-    fn direction_help(&mut self, msg: Option<&str>) {
+    fn direction_help(&mut self, symbol: Option<u8>, msg: Option<&str>) {
+        const WIZARD_ONLY: &[u8] = b"EFGIVW";
         let win = self.window.create_window(crate::window::WindowKind::Text);
         let put = |g: &mut Game, text: &str| {
             g.window
@@ -931,6 +947,30 @@ impl Game {
             put(self, &format!("cmdassist: {msg}"));
             put(self, "");
         }
+        if let Some(symbol) = symbol.map(|s| s.to_ascii_uppercase())
+            && (b'@'..=b'[').contains(&symbol)
+            && let Some(explanation) = self.key_help(symbol - b'@')
+        {
+            let for_wizards = WIZARD_ONLY.contains(&symbol);
+            if !for_wizards || self.wizard_mode {
+                let symbol = char::from(symbol);
+                let source = if for_wizards {
+                    ""
+                } else {
+                    " as specified in the Guidebook"
+                };
+                put(self, &format!("Are you trying to use ^{symbol}{source}?"));
+                put(self, "");
+                put(self, &explanation);
+                put(self, "");
+                put(
+                    self,
+                    "To use that command, hold down the <Ctrl> key as a shift",
+                );
+                put(self, &format!("and press the <{symbol}> key."));
+                put(self, "");
+            }
+        }
         // A grid bug can't go diagonally.
         let straight = self.hero.current_species == crate::tables::ids::PM_GRID_BUG;
         let form = if straight {
@@ -939,28 +979,7 @@ impl Game {
             ""
         };
         put(self, &format!("Valid direction keys{form} are:"));
-        let key = |g: &Game, name: &str| {
-            visible_control(g.key_bindings.command_by_function(command_function(name)))
-        };
-        let [h, y, k, u, l, n, j, b] = MOVE_CMDS[..N_DIRS]
-            .iter()
-            .map(|funcs| key(self, funcs[0]))
-            .collect::<Vec<_>>()
-            .try_into()
-            .expect("eight directions");
-        if straight {
-            put(self, &format!("             {k}   "));
-            put(self, "             |   ");
-            put(self, &format!("          {h}- . -{l}"));
-            put(self, "             |   ");
-            put(self, &format!("             {j}   "));
-        } else {
-            put(self, &format!("          {y}  {k}  {u}"));
-            put(self, "           \\ | / ");
-            put(self, &format!("          {h}- . -{l}"));
-            put(self, "           / | \\ ");
-            put(self, &format!("          {b}  {j}  {n}"));
-        }
+        self.put_direction_keys(win, '.', straight);
         put(self, "");
         put(self, "          <  up");
         put(self, "          >  down");
@@ -974,6 +993,13 @@ impl Game {
         }
         self.window.display_window(win, false);
         self.window.destroy_window(win);
+    }
+
+    /// The `^P` command: shows an earlier message again.
+    /// C: cmd.c:doprev_message()
+    fn previous_message_command(&mut self) -> i32 {
+        self.window.show_previous_message();
+        ECMD_OK
     }
 
     /// Runs command `command`'s function.
@@ -1108,6 +1134,18 @@ impl Game {
             "wizwhere" => self.show_dungeon_command(),
             "wizwish" => self.wish_command(),
             "wmode" => self.show_wall_modes_command(),
+            "?" => self.extended_command_list(),
+            "help" => self.help_command(),
+            "history" => self.history_command(),
+            "whatdoes" => self.what_does_command(),
+            "herecmdmenu" => self.here_menu_command(),
+            "therecmdmenu" => self.there_menu_command(),
+            "lookaround" => self.look_around_command(),
+            "clicklook" => self.look_at_click_command(),
+            "retravel" => self.travel_target(),
+            "exploremode" => self.explore_mode_command(),
+            "redraw" => self.redraw_command(),
+            "prevmsg" => self.previous_message_command(),
             name => panic!("the {name} command is not ported yet"),
         }
     }

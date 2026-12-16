@@ -696,7 +696,9 @@ impl Game {
                                 Game::a_simple_object_name,
                             )
                             .unwrap_or_else(|| "a box".to_owned());
-                        format!("Disarm this {name}?")
+                        // Upstream bug UB-070 (docs/upstream-bugs.md):
+                        // bug-compatible with C, which leaves out the "?".
+                        format!("Disarm this {name}")
                     } else {
                         self.query_about(
                             object,

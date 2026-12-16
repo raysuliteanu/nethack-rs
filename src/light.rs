@@ -38,8 +38,6 @@ pub struct LightSource {
 
 impl Game {
     /// Removes the light source of type `kind` for `id`.
-    ///
-    /// C reports a missing light with impossible().
     /// C: light.c:del_light_source()
     pub fn delete_light_source(&mut self, type_: i16, id: LightId) {
         if let Some(index) = self
@@ -49,6 +47,11 @@ impl Game {
         {
             self.lights.remove(index);
             self.vision.full_recalc = true;
+        } else {
+            // Upstream bug UB-069 (docs/upstream-bugs.md): a hero who turns
+            // into something bright and back at once never had a light.
+            // Bug-compatible with C, but for the address C prints.
+            self.impossible(&format!("del_light_source: not found type={type_}, id=0x0"));
         }
     }
 

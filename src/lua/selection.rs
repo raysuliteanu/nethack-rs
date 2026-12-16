@@ -401,6 +401,25 @@ impl Selection {
         }
     }
 
+    /// The selection's shape and size, in words.
+    /// C: selvar.c:selection_size_description()
+    /// C: selvar.c:selection_is_irregular()
+    pub(crate) fn size_description(&mut self) -> String {
+        let rect = self.bounds_of();
+        let irregular = (rect.low_x..=rect.high_x).any(|x| {
+            (rect.low_y..=rect.high_y).any(|y| crate::teleport::is_on_map(x, y) && !self.get(x, y))
+        });
+        let (dx, dy) = (rect.high_x - rect.low_x + 1, rect.high_y - rect.low_y + 1);
+        let shape = if irregular {
+            "irregularly shaped"
+        } else if dx == dy {
+            "square"
+        } else {
+            "rectangular"
+        };
+        format!("{shape} {dx} by {dy}")
+    }
+
     /// A random point of the selection, removed with `remove`.
     /// C: selvar.c:selection_rndcoord()
     pub(crate) fn random_coord(
@@ -1005,8 +1024,6 @@ unsafe extern "C" fn selection_bounds(state: *mut ffi::lua_State) -> c_int {
 }
 
 /// C: nhlsel.c:l_selection_size_description()
-/// C: selvar.c:selection_size_description()
-/// C: selvar.c:selection_is_irregular()
 unsafe extern "C" fn selection_size_description(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
         unsafe {
@@ -1014,20 +1031,8 @@ unsafe extern "C" fn selection_size_description(state: *mut ffi::lua_State) -> c
                 return raise_error(state, "wrong parameters");
             }
             let slot = check(state, 1);
-            let s = selection_at(game(state), slot);
-            let rect = s.bounds_of();
-            let irregular = (rect.low_x..=rect.high_x).any(|x| {
-                (rect.low_y..=rect.high_y).any(|y| crate::teleport::is_on_map(x, y) && !s.get(x, y))
-            });
-            let (dx, dy) = (rect.high_x - rect.low_x + 1, rect.high_y - rect.low_y + 1);
-            let shape = if irregular {
-                "irregularly shaped"
-            } else if dx == dy {
-                "square"
-            } else {
-                "rectangular"
-            };
-            let text = std::ffi::CString::new(format!("{shape} {dx} by {dy}")).expect("no NUL");
+            let text = selection_at(game(state), slot).size_description();
+            let text = std::ffi::CString::new(text).expect("no NUL");
             ffi::lua_pushstring(state, text.as_ptr());
         }
         1

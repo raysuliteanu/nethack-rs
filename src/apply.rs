@@ -1996,7 +1996,14 @@ impl Game {
             self.petrify_hero(&format!("trying to tin {name} without gloves"));
         }
         let monster_type = &self.monster_types[corpse_species as usize];
-        assert!(!monster_type.is_rider(), "the Riders are Phase 10.5");
+        if monster_type.is_rider() {
+            if self.revive_corpse(corpse) {
+                self.verbalize("Yes...  But War does not preserve its enemies...");
+            } else {
+                self.print_message_the("corpse evades your grasp.");
+            }
+            return;
+        }
         if monster_type.corpse_nutrition == 0 {
             self.print_message("That's too insubstantial to tin.");
             return;
@@ -2554,14 +2561,27 @@ impl Game {
             let end = if blind { "." } else { " brightly!" };
             self.print_message(&format!("{name}'s {s} burn{end}"));
         }
-        assert!(
-            self.level.invocation_position != Some(self.hero.position),
-            "the invocation is Phase 10.5"
-        );
-        let are = verb_tense(Some(s), "are");
-        self.print_message_the(&format!("{s} {are} being rapidly consumed!"));
-        let o = self.objects.get_mut(object);
-        o.age = (o.age + 1) / 2;
+        let here = self.hero.position;
+        if self.level.invocation_position != Some(here)
+            || self.stairway_at(here.x, here.y).is_some()
+        {
+            let are = verb_tense(Some(s), "are");
+            self.print_message_the(&format!("{s} {are} being rapidly consumed!"));
+            // An age of 0 would make the candelabrum impossible to refill.
+            let o = self.objects.get_mut(object);
+            o.age = (o.age + 1) / 2;
+        } else {
+            if special == 7 {
+                let radiates =
+                    self.the_object_with_verb(object, Some(if blind { "radiate" } else { "glow" }));
+                self.print_message(&if blind {
+                    format!("{radiates} a strange warmth!")
+                } else {
+                    format!("{radiates} with a strange light!")
+                });
+            }
+            self.objects.get_mut(object).known = true;
+        }
         self.begin_burn(object, false);
     }
 

@@ -150,13 +150,13 @@ impl Game {
         self.invocation_message();
     }
 
-    fn terrain(&self, x: i16, y: i16) -> Terrain {
+    pub(crate) fn terrain(&self, x: i16, y: i16) -> Terrain {
         self.level
             .cell(Coord { x, y })
             .map_or(Terrain::Stone, |c| c.terrain)
     }
 
-    fn cell_flags(&self, x: i16, y: i16) -> u8 {
+    pub(crate) fn cell_flags(&self, x: i16, y: i16) -> u8 {
         self.level.cell(Coord { x, y }).map_or(0, |c| c.door_flags)
     }
 

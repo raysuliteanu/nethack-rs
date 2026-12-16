@@ -831,6 +831,11 @@ window_callback(const char *name, void *ret_ptr, const char *fmt, ...)
     } else if (!strcmp(name, "shim_doprev_message")) {
         *((int *) ret_ptr) = 0;
         event_simple(name);
+    } else if (!strcmp(name, "shim_display_file")) {
+        event_start(name);
+        fputs(",\"file\":", trace_file);
+        json_string(va_arg(args, const char *));
+        event_end();
     } else if (!strcmp(name, "shim_getmsghistory")) {
         *((char **) ret_ptr) = (char *) 0;
         event_simple(name);

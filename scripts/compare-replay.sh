@@ -159,6 +159,8 @@ for seed in "${seeds[@]}"; do
         NETHACK_ORACLE_RNG_TRACE="$playground/c-rng.txt" \
         "$build_dir/oracle/shim-oracle" "$playground" "$script" \
         >"$playground/stdout.log"
+    # del_light_source() prints an address, which differs each time (UB-069).
+    perl -pi -e 's/id=0x[0-9a-f]+/id=0x0/g' "$playground/startup.jsonl"
     "$root/target/debug/replay" --seed "$seed" "${role_options[@]}" "${game_options[@]}" \
         "$script" "$playground/rust"
 

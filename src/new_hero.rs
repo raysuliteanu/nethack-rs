@@ -1568,7 +1568,7 @@ impl Game {
         self.hero.starting_gold = 0;
         self.hero_init_role();
         self.hero_init_race();
-        if self.explore_mode {
+        if self.flags.explore {
             self.initial_inventory(&INI_WISHING);
         }
         if self.hero.starting_gold != 0 {

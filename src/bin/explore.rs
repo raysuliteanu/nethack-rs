@@ -384,6 +384,39 @@ impl Player {
         format!("#{name}\n").into_bytes()
     }
 
+    /// Asks for help, or for what can be done here or nearby.
+    fn ask_for_help(&mut self, game: &Game) -> Vec<u8> {
+        let letter = self.pick(b"aabbcdefghijkl");
+        match self.below(16) {
+            // Not the version (a) nor the options (g).
+            0 | 1 => vec![b'?', self.pick(b"bcdefhijklmnop"), letter],
+            2 => vec![meta(b'?'), b'a', b'z', 0x1b],
+            3 => b"#?\n:*ill\nza\x1bsearch\n".to_vec(),
+            4 => {
+                let key = self.below(256) as u8;
+                vec![b'&', key]
+            }
+            5 => vec![b'^', self.pick(b"qwertyaeg[@")],
+            6 => vec![0x10, 0x12],
+            7 | 8 => b"#lookaround\n".to_vec(),
+            9 | 10 => [&b"#herecmdmenu\n"[..], &[letter, b'y']].concat(),
+            11 => b"#retravel\n".to_vec(),
+            12 if self.below(8) == 0 => [&b"#exploremode\n"[..], b"y"].concat(),
+            12 | 13 => {
+                // Point at a spot nearby.
+                let mut keys = b"#therecmdmenu\n_".to_vec();
+                let direction = self.pick(DIRECTIONS);
+                keys.extend(std::iter::repeat_n(direction, 1 + self.below(4)));
+                keys.extend([self.pick(b",."), letter]);
+                keys
+            }
+            _ => {
+                let direction = self.pick_target(game);
+                [&b"#therecmdmenu\n"[..], &[direction, letter]].concat()
+            }
+        }
+    }
+
     /// A command of wizard mode.
     fn use_wizardry(&mut self, game: &Game) -> Vec<u8> {
         const WISHES: [&str; 39] = [
@@ -618,7 +651,10 @@ impl Player {
             return self.use_power(game);
         }
         if self.uses_things && self.below(40) == 0 {
-            return self.read_report();
+            return match self.below(3) {
+                0 => self.read_report(),
+                _ => self.ask_for_help(game),
+            };
         }
         if self.uses_things && self.below(16) == 0 {
             return self.disarm(game);

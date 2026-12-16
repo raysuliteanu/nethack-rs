@@ -607,6 +607,7 @@ pub fn c_extcmdlist() -> Vec<Command> {
             out.push(Command {
                 key: x.key,
                 name: c_string(x.ef_txt).expect("not null"),
+                description: c_string(x.ef_desc),
                 function: funcs.iter().position(|&g| g == f).expect("just pushed") as u16,
                 flags: x.flags,
             });

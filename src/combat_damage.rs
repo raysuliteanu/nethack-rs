@@ -483,14 +483,13 @@ impl Game {
             // Intrinsic Protection is weaker (play balance; obtaining
             // divine/spell protection is too easy); it confers minimum mc 1
             // instead of 0.
-            let blessed = if hero {
-                (protection.intrinsic != 0 && self.hero.divine_protection > 0)
-                    || self.hero.spell_protection != 0
-            } else {
-                // Aligned priests and angels have innate intrinsic Protection.
-                species == PM_ALIGNED_CLERIC || self.creature_type(creature).is_minion()
-            };
-            negation = i32::from(blessed);
+            let blessed = hero
+                && ((protection.intrinsic != 0 && self.hero.divine_protection > 0)
+                    || self.hero.spell_protection != 0);
+            // Aligned priests and angels have innate intrinsic Protection,
+            // and so does a hero in such a form.
+            let innate = species == PM_ALIGNED_CLERIC || self.creature_type(creature).is_minion();
+            negation = i32::from(blessed || innate);
         }
         negation
     }

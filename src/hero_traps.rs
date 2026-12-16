@@ -174,7 +174,7 @@ impl Game {
                 self.statue_trap_goes_off(trap, at, false);
             }
             POLY_TRAP => self.polymorph_trap_affects_hero(trap, flags),
-            _ => panic!("trap {kind} going off under the hero is Phase 9.1"),
+            _ => self.impossible(&format!("You encountered a strange trap of type {kind}.")),
         }
     }
 
@@ -989,7 +989,7 @@ impl Game {
                 self.objects.remove(book);
             }
             10 => {} // Sometimes nothing happens.
-            _ => panic!("magic trap effect {fate} is Phase 9.1"),
+            _ => unreachable!("a roll of 20"),
         }
     }
 

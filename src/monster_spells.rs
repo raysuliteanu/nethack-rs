@@ -801,7 +801,7 @@ impl Game {
         self.monster_spell_hits_spot(AD_ELEC);
         // Blind hero; no effect if already blind.
         let turns = self.rng.roll(100);
-        self.flash_burn(i64::from(turns));
+        self.flash_burn(i64::from(turns), true);
         damage
     }
 

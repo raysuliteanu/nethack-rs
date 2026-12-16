@@ -445,14 +445,17 @@ pub struct ShopItemProb {
 }
 
 /// A command, with its default key; an entry of C `extcmdlist[]`, whose
-/// original C type is `struct ext_func_tab`. The descriptions are left
-/// out until the help commands need them.
+/// original C type is `struct ext_func_tab`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Command {
     /// C `key`: the key bound to it by default, or 0.
     pub key: u8,
     /// C `ef_txt`: the command's name.
     pub name: &'static str,
+    /// What the command does, for the help commands; internal commands have
+    /// none.
+    /// C: ef_desc
+    pub description: Option<&'static str>,
     /// C `ef_funct`, as the index of the first command with the same
     /// function: commands that share a function share this.
     /// C: func

@@ -534,7 +534,7 @@ impl Game {
                 self.light_hurts_gremlin_hero(true, 2 * damage);
             }
             let duration = damage + self.rng.roll(damage);
-            if !self.flash_burn(duration.into()) && !vulnerable {
+            if !self.flash_burn(duration.into(), false) && !vulnerable {
                 self.print_message(NOTHING_SEEMS_TO_HAPPEN);
             }
         }

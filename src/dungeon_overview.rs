@@ -146,7 +146,10 @@ pub(crate) fn endgame_level_name(depth: i32) -> String {
 }
 
 impl Game {
-    fn seen_level(&mut self, level: LevelAddress) -> &mut SeenLevel {
+    /// What the hero knows of `level`.
+    /// C: dungeon.c:init_mapseen()
+    /// C: dungeon.c:find_mapseen()
+    pub(crate) fn seen_level(&mut self, level: LevelAddress) -> &mut SeenLevel {
         self.seen_levels
             .entry((level.dungeon, level.level))
             .or_default()
@@ -154,6 +157,7 @@ impl Game {
 
     /// Notes what the hero now knows of the level they are on.
     /// C: dungeon.c:recalc_mapseen()
+    /// C: dungeon.c:update_mapseen_for()
     /// C: dungeon.c:count_feat_lastseentyp()
     pub fn note_level_features(&mut self) {
         let here = self.hero.level;

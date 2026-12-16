@@ -62,6 +62,9 @@ pub struct MessageState {
     /// `accessiblemsg` option (off by default, so only kept).
     /// C: a11y.msg_loc
     pub message_location: crate::level::Coord,
+    /// Messages start with where they happen (the `accessiblemsg` option).
+    /// C: a11y.accessiblemsg
+    pub tells_locations: bool,
     /// C `program_state.in_impossible`.
     pub in_impossible: bool,
     /// C `ge.early_raw_messages`: messages shown before the game began.
@@ -138,10 +141,18 @@ impl Game {
     /// C: pline.c:pline()
     /// C: pline.c:vpline()
     pub fn print_message(&mut self, line: &str) {
-        // C puts a11y.msg_loc's location in front for the `accessiblemsg`
-        // option, which is off by default, and always resets it.
-        self.message_state.message_location = crate::level::Coord { x: 0, y: 0 };
-        if !line.is_empty() {
+        let at = std::mem::take(&mut self.message_state.message_location);
+        if self.message_state.tells_locations
+            && !line.is_empty()
+            && crate::teleport::is_on_map(at.x, at.y)
+        {
+            let mode = match self.instance_flags.position_coordinates as u8 {
+                crate::pick_position::GPCOORDS_NONE => crate::pick_position::GPCOORDS_COMFULL,
+                mode => mode,
+            };
+            let at = self.coordinate_description(at.x, at.y, mode);
+            self.print_message_even_if_blank(&format!("{at}: {line}"));
+        } else if !line.is_empty() {
             self.print_message_even_if_blank(line);
         }
     }

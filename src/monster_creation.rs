@@ -2947,10 +2947,7 @@ impl Game {
                 self.put_saddle_on_monster(None, monster);
             }
         } else {
-            assert!(
-                self.monster(monster).inventory.is_none(),
-                "discard_minvent() is not ported yet"
-            );
+            self.discard_monster_inventory(monster, true);
             allow_inventory = false;
         }
         if chosen_species.flags3 != 0 && creation_flags & MM_NOWAIT == 0 {

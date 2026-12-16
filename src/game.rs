@@ -689,9 +689,6 @@ pub struct Game {
     /// Wizard mode.
     /// C: wizard
     pub wizard_mode: bool,
-    /// Explore mode.
-    /// C: discover
-    pub explore_mode: bool,
     /// The room whose contents callback is running.
     /// C: gc.coder->croom
     pub current_room: Option<crate::level::RoomRef>,
@@ -927,7 +924,6 @@ impl Game {
             making_themed_rooms: false,
             themed_room_failed: false,
             wizard_mode: false,
-            explore_mode: false,
             current_room: None,
             zombify: false,
             death_state: Default::default(),
@@ -1087,7 +1083,7 @@ impl Game {
     /// file belongs to Phase 10.
     /// C: bones.c:getbones()
     pub fn no_bones_in_empty_playground(&mut self) -> bool {
-        if !self.flags.bones {
+        if self.flags.explore || !self.flags.bones {
             return false;
         }
         if self.rng.below(3) != 0 && !self.wizard_mode {

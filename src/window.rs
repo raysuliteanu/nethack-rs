@@ -137,6 +137,14 @@ pub enum WindowEvent {
     /// `delay_output()` and `update_inventory()`, recorded by name only.
     DelayOutput,
     UpdateInventory,
+    /// `ring_bell()`, recorded by name only.
+    Bell,
+    /// `show_previous_message()`, recorded by name only.
+    PreviousMessage,
+    /// `show_file()`: the name of the file.
+    ShowFile {
+        name: String,
+    },
     /// A key read by `poll_key()`.
     NhPoskey {
         value: u8,
@@ -324,6 +332,17 @@ pub trait WindowPort {
     /// Refreshes a permanent inventory window.
     /// C: win_update_inventory
     fn update_inventory(&mut self);
+
+    /// C: win_nhbell
+    fn ring_bell(&mut self);
+
+    /// Shows an earlier message again.
+    /// C: win_doprev_message
+    fn show_previous_message(&mut self);
+
+    /// Shows the text file `name`.
+    /// C: win_display_file
+    fn show_file(&mut self, name: &str);
 
     /// Asks `query`, allowing the answers in `choices`, with default `default_answer`.
     /// C: win_yn_function
@@ -727,6 +746,20 @@ impl WindowPort for HeadlessWindowPort {
 
     fn update_inventory(&mut self) {
         self.record(WindowEvent::UpdateInventory);
+    }
+
+    fn ring_bell(&mut self) {
+        self.record(WindowEvent::Bell);
+    }
+
+    fn show_previous_message(&mut self) {
+        self.record(WindowEvent::PreviousMessage);
+    }
+
+    fn show_file(&mut self, name: &str) {
+        self.record(WindowEvent::ShowFile {
+            name: name.to_owned(),
+        });
     }
 
     /// Like the shim oracle's, answers with the default unless prompts are

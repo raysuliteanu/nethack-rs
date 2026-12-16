@@ -621,7 +621,7 @@ impl Game {
     /// The hero dies in lava, and gets out of it if their life is saved.
     /// C: trap.c:lava_effects()
     fn hero_burns_up(&mut self, damage: i32, protected: u32, burnt: i32, told: i32) -> bool {
-        let survives = self.has_property(LIFESAVED) || self.explore_mode || self.wizard_mode;
+        let survives = self.has_property(LIFESAVED) || self.flags.explore || self.wizard_mode;
         let (mut burnt, mut told) = (burnt, told);
         self.instance_flags.in_lava_effects += 1; // (See above.)
         for object in self.objects.object_chain(self.inventory) {

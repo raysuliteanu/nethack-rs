@@ -685,10 +685,9 @@ impl Game {
                 }
             }
             AMULET_OF_UNCHANGING => {
-                assert!(
-                    self.hero.properties[SLIMED].intrinsic == 0,
-                    "turning to slime is Phase 10.6"
-                );
+                if self.hero.properties[SLIMED].intrinsic != 0 {
+                    self.make_slimed(0, None);
+                }
             }
             AMULET_OF_CHANGE => {
                 let sex = self.hero_form_gender();

@@ -438,10 +438,19 @@ impl Game {
             return false; // Still the same monster.
         }
         self.gender_from_species(monster, new_species);
-        assert!(
-            !(self.topology.in_endgame(self.hero.level) && old.is_player_monster()),
-            "changing the shape of an endgame player monster is Phase 10.5"
-        );
+        // An adventurer in the endgame, named "Foo the Bar", loses the title.
+        if self.topology.in_endgame(self.hero.level)
+            && old.is_player_monster()
+            && let Some(name) = self
+                .monsters
+                .get_mut(monster)
+                .extensions
+                .as_mut()
+                .and_then(|x| x.given_name.as_mut())
+            && let Some(title) = name.find(" the ")
+        {
+            name.truncate(title);
+        }
         if self.monsters.get(monster).worm_number != 0 {
             // Throw tail away.
             let m = self.monsters.get(monster);

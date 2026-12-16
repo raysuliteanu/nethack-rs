@@ -39,12 +39,12 @@ const GLOC_MONS: usize = 0;
 const GLOC_OBJS: usize = 1;
 const GLOC_DOOR: usize = 2;
 const GLOC_EXPLORE: usize = 3;
-const GLOC_INTERESTING: usize = 4;
+pub(crate) const GLOC_INTERESTING: usize = 4;
 const GLOC_VALID: usize = 5;
 const NUM_GLOCS: usize = 6;
 
 /// C: enum getloc_filters
-const GFILTER_VIEW: i32 = 1;
+pub(crate) const GFILTER_VIEW: i32 = 1;
 const GFILTER_AREA: i32 = 2;
 const NUM_GFILTER: i32 = 3;
 
@@ -54,7 +54,7 @@ const NUM_GFILTER: i32 = 3;
 pub(crate) const GPCOORDS_NONE: u8 = b'n';
 pub(crate) const GPCOORDS_MAP: u8 = b'm';
 pub(crate) const GPCOORDS_COMPASS: u8 = b'c';
-const GPCOORDS_COMFULL: u8 = b'f';
+pub(crate) const GPCOORDS_COMFULL: u8 = b'f';
 pub(crate) const GPCOORDS_SCREEN: u8 = b's';
 
 /// The default keys of C's getpos `NHKF_*` special keys; the options that
@@ -686,7 +686,7 @@ impl Game {
     /// Whether (`x`, `y`) is a spot of kind `location_kind` for the jump keys,
     /// within the filter in effect (`area` for the area filter).
     /// C: getpos.c:gather_locs_interesting()
-    fn location_is_interesting(
+    pub(crate) fn location_is_interesting(
         &self,
         x: i16,
         y: i16,
@@ -818,7 +818,7 @@ impl Game {
 
     /// Describes the spot under the cursor as it moves.
     /// C: getpos.c:auto_describe()
-    fn auto_describe(&mut self, cursor_x: i16, cursor_y: i16) {
+    pub(crate) fn auto_describe(&mut self, cursor_x: i16, cursor_y: i16) {
         let at = Coord {
             x: cursor_x,
             y: cursor_y,

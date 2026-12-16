@@ -2125,18 +2125,22 @@ impl Game {
         feedback.unidentified += 1;
         let hero_level = self.hero.level;
         let on_level_1 = self.topology.ledger_no(hero_level) == 1;
-        assert!(
-            !(on_level_1 && self.hero.special_items.amulet),
-            "rising to the endgame is Phase 10.5"
-        );
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        if on_level_1 || !self.can_rise_up(x, y) {
+        let rises = if on_level_1 {
+            self.hero.special_items.amulet
+        } else {
+            self.can_rise_up(x, y)
+        };
+        if !rises {
             self.you("have an uneasy feeling.");
             return;
         }
-        let new_level = self
-            .topology
-            .get_level(hero_level, self.topology.depth(hero_level) - 1);
+        let new_level = if on_level_1 {
+            self.topology.named_levels["earth"]
+        } else {
+            let depth = self.topology.depth(hero_level);
+            self.topology.get_level(hero_level, depth - 1)
+        };
         if new_level == hero_level {
             self.print_message("It tasted bad.");
             return;

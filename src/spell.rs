@@ -812,7 +812,15 @@ impl Game {
         )) {
             return Err(ECMD_TIME);
         }
-        assert!(!self.hero.special_items.amulet, "the Amulet is Phase 10.5");
+        // With the Amulet, time is used even if the spell isn't cast.
+        let mut result = ECMD_OK;
+        if self.hero.special_items.amulet && self.hero.energy >= energy {
+            self.you_feel("the amulet draining your energy away.");
+            let drained = self.rng.roll(2 * energy);
+            self.hero.energy = (self.hero.energy - drained).max(0);
+            self.display_state.redraw_status = true;
+            result = ECMD_TIME;
+        }
         if energy > self.hero.energy {
             let when = if self.hero.energy < self.hero.max_energy {
                 ""
@@ -824,7 +832,7 @@ impl Game {
             self.you(&format!(
                 "don't have enough energy to cast that spell{when}."
             ));
-            return Err(ECMD_OK);
+            return Err(result);
         }
         if sp_id != SPE_DETECT_FOOD {
             let intelligence = if self.role.species == PM_WIZARD {

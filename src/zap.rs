@@ -703,6 +703,34 @@ impl Game {
         true
     }
 
+    /// Locking hides the doorway at (`x`, `y`) of the Rogue level, which can't
+    /// have real locks, unless something is in it; says what that is unless
+    /// `quietly`.
+    /// C: lock.c:doorlock()
+    fn rogue_doorway_vanishes(&mut self, x: i16, y: i16, quietly: bool) -> bool {
+        let visible = self.vision.can_see_location(x, y);
+        if visible {
+            self.print_message("A cloud of dust springs up in the older, more primitive doorway.");
+        } else {
+            self.you_hear("a swoosh.");
+        }
+        if self.doorway_is_obstructed(x, y, quietly) {
+            if visible {
+                self.print_message_the("cloud quickly dissipates.");
+            }
+            return false;
+        }
+        self.block_point(x, y);
+        let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
+        cell.terrain = Terrain::SecretDoor;
+        cell.door_flags = D_NODOOR;
+        if visible {
+            self.print_message_the("doorway vanishes!");
+        }
+        self.update_location(x, y);
+        true
+    }
+
     /// Wand or spell `object` acts on the door at (`x`, `y`): whether that
     /// did anything.
     /// C: lock.c:doorlock()
@@ -734,10 +762,9 @@ impl Game {
         let mut result = true;
         let mut loudness = 0;
         if locking {
-            assert!(
-                !self.topology.is_named(self.hero.level, "rogue"),
-                "locking the Rogue level's doorways is Phase 10.5"
-            );
+            if self.topology.is_named(self.hero.level, "rogue") {
+                return self.rogue_doorway_vanishes(x, y, quietly);
+            }
             if self.doorway_is_obstructed(x, y, quietly) {
                 return false;
             }
@@ -880,7 +907,7 @@ impl Game {
                 }
                 self.destroy_items(AD_ELEC, original);
                 let n = self.rng.roll(100);
-                self.flash_burn(i64::from(n));
+                self.flash_burn(i64::from(n), true);
             }
             SPE_FIREBALL => {
                 self.you("explode a fireball on top of yourself!");
@@ -1067,7 +1094,7 @@ impl Game {
                 }
                 n = self.light_hurts_gremlin_hero(true, n);
                 n += self.rng.roll(25);
-                learn_it = self.flash_burn(i64::from(n));
+                learn_it = self.flash_burn(i64::from(n), false);
             }
             WAN_OPENING | SPE_KNOCK => {
                 learn_it = false;
@@ -1186,12 +1213,17 @@ impl Game {
         }
     }
 
-    /// A flash blinds the hero for `duration` turns: whether it did.
+    /// A flash, from `lightning` or not, blinds the hero for `duration`
+    /// turns: whether the player notices.
     /// C: zap.c:flashburn()
-    /// C: mondata.c:resists_blnd()
-    pub fn flash_burn(&mut self, duration: i64) -> bool {
-        if self.blind() || self.unaware() {
-            return false;
+    pub fn flash_burn(&mut self, duration: i64, lightning: bool) -> bool {
+        if self.resists_blinding(Creature::Hero) {
+            let shielded = !lightning && self.resists_blinding_by_artifact(Creature::Hero);
+            if shielded {
+                let hero = self.hero.position;
+                self.shield_effect(hero.x, hero.y);
+            }
+            return shielded;
         }
         self.you("are blinded by the flash!");
         self.make_blinded(duration, false);
@@ -1329,7 +1361,7 @@ impl Game {
                     self.you(&format!("probe towards the {ceiling}."));
                 } else {
                     let index = crate::level::cell_index(x, y);
-                    // C's update_mapseen_for() only adds to the overview.
+                    self.note_level_features();
                     let remembered = self.level.memory[index].last_seen_terrain;
                     found = self.beam_hit_pile(object, x, y, dz) != 0;
                     let surface = self.surface_at(x, y);
@@ -3944,7 +3976,19 @@ impl Game {
                     && self.resists_fire(carrier);
                 match class {
                     _ if object_type == SPE_BOOK_OF_THE_DEAD => {
-                        panic!("the Book of the Dead is Phase 10.5")
+                        if if is_hero { !self.blind() } else { seen } {
+                            let name = if is_hero {
+                                self.object_name(object)
+                            } else {
+                                self.distant_name(object, Game::object_name)
+                            };
+                            let name = self.the_upper(&name);
+                            let color = self.hallucination_color(Some("dark red"));
+                            self.print_message(&format!(
+                                "{name} glows a strange {color}, but remains intact."
+                            ));
+                        }
+                        return 0;
                     }
                     POTION_CLASS => (if object_type == POT_OIL { 2 } else { 1 }, self.rng.roll(6)),
                     SCROLL_CLASS => (3, 1),

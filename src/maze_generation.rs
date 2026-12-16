@@ -474,7 +474,6 @@ impl Game {
     /// Sends orc `monster` deeper into this dungeon: its leader to the
     /// bottom, to collect what is left of the loot.
     /// C: mkmaze.c:migrate_orc()
-    /// C: dungeon.c:get_level()
     fn migrate_orc(&mut self, monster: MonsterId, leader_flags: u64) {
         const MIGR_LEFTOVERS: i64 = 8192;
         const MIGR_RANDOM: i16 = 0;
@@ -499,15 +498,7 @@ impl Game {
             self.monsters.get_mut(monster).migration_flags &= !MIGR_LEFTOVERS;
             new_level.min(max_depth)
         };
-        // Always within this dungeon here.
-        assert!(
-            new_level >= depth_start,
-            "get_level() into a parent dungeon is not ported yet"
-        );
-        let destination = crate::dungeon::LevelAddress {
-            dungeon: here.dungeon,
-            level: (new_level - depth_start + 1) as i16,
-        };
+        let destination = self.topology.get_level(here, new_level);
         self.migrate_to_level(monster, destination, MIGR_RANDOM);
     }
 

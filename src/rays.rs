@@ -264,7 +264,7 @@ impl Game {
                     }
                     if damage_type == ZT_LIGHTNING {
                         let turns = self.rng.dice(ray.dice, 50);
-                        self.flash_burn(i64::from(turns));
+                        self.flash_burn(i64::from(turns), true);
                     }
                     self.stop_occupation();
                     self.set_multi_turn(0);

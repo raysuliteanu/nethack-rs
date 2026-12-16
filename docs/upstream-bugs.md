@@ -1014,6 +1014,63 @@ fix-up working.
 - **Fix:** do nothing if the destination's dungeon is -1.
 - **Port:** not reproduced, since it is undefined: nobody is moved.
 
+### UB-067: throwing at a distant spot from the `#therecmdmenu` menu reads before the direction keys
+
+- **Where:** `src/cmd.c`, `act_on_act()`, `getdir()`.
+- **Bug:** `MCMD_THROW_OBJ` queues the whole distance to the spot, not its
+  signs. `getdir()` looks it up with `xytodir()`, which answers `DIR_ERR` (-1)
+  for anything but a single step, and reads `gc.Cmd.dirchars[-1]`.
+- **Reproduction:** `#therecmdmenu`, answer the direction with `_`, pick a spot
+  in line with you two or more squares away with `,` and choose "Throw
+  something".
+- **Symptom:** undefined; usually the byte is 0 and nothing is thrown.
+- **Fix:** use the signs of `dx` and `dy` for throwing.
+- **Port:** not reproduced, since it is undefined: `Game::get_direction()` gives
+  no direction.
+
+### UB-068: the help on menu keys says "Exter a target string"
+
+- **Where:** `src/options.c`, `show_menu_controls()`.
+- **Bug:** "Exter" should be "Enter".
+- **Reproduction:** `?`, then "List menu control keys."
+- **Port:** bug-compatible: `Game::put_menu_controls()`.
+
+### UB-069: turning into something bright and back at once reports a missing light
+
+- **Where:** `src/polyself.c`, `polyself()`, `rehumanize()`.
+- **Bug:** `polyself()` adds the light of the new form after `polymon()`
+  returns. If `polymon()` already ends the new form, as when an artifact's
+  blast kills it, `rehumanize()` removes a light that was never added.
+- **Reproduction:** in wizard mode, carry an artifact that blasts the hero's
+  new form, such as the Orb of Detection, and `#polyself` into a yellow light.
+- **Symptom:** "del_light_source: not found type=2, id=0x..." and "Program in
+  disorder!".
+- **Fix:** add the light in `polymon()`.
+- **Port:** bug-compatible: `Game::delete_light_source()`. It prints the address
+  as 0, and `scripts/compare-replay.sh` does the same to C's.
+
+### UB-070: "Disarm this chest" has no question mark
+
+- **Where:** `src/trap.c`, `untrap()`.
+- **Bug:** `safe_qbuf()` gets a null suffix where the other question has
+  " here.  Check it for traps?".
+- **Reproduction:** `#untrap` a box whose trap is known, with nothing to
+  force.
+- **Symptom:** "Disarm this chest [ynq] (q)".
+- **Fix:** pass "?" as the suffix.
+- **Port:** bug-compatible: `Game::untrap()`.
+
+### UB-071: force-fighting marks the wrong spot after the hero is teleported
+
+- **Where:** `src/uhitm.c`, `do_attack()`, at `atk_done`.
+- **Bug:** the marker of an unseen monster goes at `u.ux + u.dx`,
+  `u.uy + u.dy`, though the attack may have moved the hero.
+- **Reproduction:** `F` against a monster whose reaction, or a trap, teleports
+  the hero out of its sight.
+- **Symptom:** an `I` appears next to the hero, where nothing is.
+- **Fix:** use the spot that was attacked.
+- **Port:** bug-compatible: `Game::hero_attacks()`.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

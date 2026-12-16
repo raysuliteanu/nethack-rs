@@ -202,7 +202,9 @@ impl Game {
         self.init_hero_track();
         self.display_state.redraw_status = true;
         self.encumbrance_message();
-        assert!(!self.defer_see_monsters, "see_monsters() is not ported yet");
+        if std::mem::take(&mut self.defer_see_monsters) {
+            self.see_monsters();
+        }
         self.hero.previous_level.level = self.hero.level.level;
         self.action_context.hero_moved = false;
         self.program_state.in_move_loop = true;
@@ -870,6 +872,13 @@ pub enum AfterMove {
 /// `struct you` and the context.
 #[derive(Clone, Debug, Default)]
 pub struct LoopState {
+    /// Where the player clicked, or looked through a menu; not on the map if
+    /// nowhere.
+    /// C: gc.clicklook_cc
+    pub click_position: crate::level::Coord,
+    /// `#whatdoes` has said how to get more help.
+    /// C: once, a static of dowhatdoes()
+    pub explained_key_help: bool,
     /// The hero died falling off their steed.
     /// C: svk.killer.name
     pub riding_accident: bool,
