@@ -339,14 +339,15 @@ impl Game {
             let i = self.rng.below_on_display_rng(total as i32 + 1) as usize;
             if i == total {
                 // Like "tourist trap".
+                let female = self.hero_own_form_is_female();
                 let role = if self.rng.below(3) != 0 {
                     let name = &self.role.name;
                     name.female
-                        .filter(|_| self.flags.female)
+                        .filter(|_| female)
                         .or(name.male)
                         .expect("a role name")
                 } else {
-                    self.rank_of(self.hero.experience_level, self.flags.female)
+                    self.rank_of(self.hero.experience_level, female)
                 };
                 return format!("{role} trap").to_lowercase();
             }

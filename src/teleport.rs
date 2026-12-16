@@ -351,7 +351,10 @@ impl Game {
         if !is_on_map(x, y) {
             return false;
         }
-        if !allow_u && self.hero_at(x, y) {
+        // What engulfs the hero is where they are.
+        let engulfer = self.hero.stuck_to.filter(|_| self.hero.swallowed);
+        let is_engulfer = monster.is_some_and(|m| engulfer == Some(m.id()));
+        if !allow_u && self.hero_at(x, y) && !is_engulfer {
             return false;
         }
         if self.monster_at_position(x, y).is_some() && avoid_monsters {

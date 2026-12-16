@@ -1663,13 +1663,18 @@ impl Game {
     /// it affected.
     /// C: zap.c:bhitpile()
     /// C: mkobj.c:recreate_pile_at()
-    fn beam_hit_pile(&mut self, wand: ObjectId, x: i16, y: i16, _dz: i32) -> i32 {
+    fn beam_hit_pile(&mut self, wand: ObjectId, x: i16, y: i16, dz: i32) -> i32 {
         let index = crate::level::cell_index(x, y);
         if self.level.objects_at[index].is_none() {
             return 0;
         }
+        // Under the top item, zapping up hits only that, and down skips it.
+        let hides =
+            dz != 0 && self.hero.undetected && self.creature_type(Creature::Hero).hides_under();
+        let mut first = true;
         let object_type = self.objects.get(wand).kind;
         if matches!(object_type, SPE_FORCE_BOLT | WAN_STRIKING) {
+            let top = self.level.objects_at[index];
             // Not left to break_statue(), which might change the next object.
             if let Some(trap) = self.trap_at(Coord { x, y })
                 && i32::from(self.level.traps[trap].kind) == STATUE_TRAP
@@ -1679,6 +1684,9 @@ impl Game {
             {
                 self.learn_wand(wand);
             }
+            if self.level.objects_at[index] != top {
+                first = false; // The top item was the statue.
+            }
         }
         self.loop_state.polymorph_zapped = None;
         let mut hit = 0;
@@ -1686,6 +1694,12 @@ impl Game {
         while let Some(object) = next {
             let o = self.objects.get(object);
             next = o.next_here;
+            if hides {
+                let is_first = std::mem::take(&mut first);
+                if is_first == (dz > 0) {
+                    continue;
+                }
+            }
             if o.location == OBJ_FLOOR && (o.x, o.y) == (x, y) {
                 hit += self.beam_hit_object(object, wand);
             }
@@ -2749,7 +2763,9 @@ impl Game {
             _ => return 0,
         };
         self.polymorph_object(object, id);
-        let herbivore = self.role.species == PM_MONK || self.hero.conduct.unvegetarian == 0;
+        let herbivore = self.role.species == PM_MONK
+            || self.hero.conduct.unvegetarian == 0
+            || !self.creature_type(Creature::Hero).carnivorous();
         self.message_no_repeat(if herbivore {
             "You smell the odor of meat."
         } else {
@@ -3711,11 +3727,19 @@ impl Game {
                 doomed.push(object);
             }
         }
-        // What keeps the hero up goes last.
+        // What keeps the hero up or changes their form goes last.
         let deferred = |g: &Game, object: ObjectId| {
             let o = g.objects.get(object);
             let prop = g.object_types.types[o.kind as usize].property;
-            is_hero && o.worn_mask != 0 && (prop == LEVITATION || prop == FLYING)
+            let turns_lycanthrope = o.kind == POT_WATER
+                && g.hero.lycanthropy >= LOW_PM
+                && if g.hero_polymorphed() {
+                    o.blessed
+                } else {
+                    o.cursed
+                };
+            let keeps_up = o.worn_mask != 0 && (prop == LEVITATION || prop == FLYING);
+            is_hero && (keeps_up || turns_lycanthrope)
         };
         let (last, first): (Vec<_>, Vec<_>) = doomed.into_iter().partition(|&o| deferred(self, o));
         let mut hurt = 0;

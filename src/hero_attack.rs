@@ -1021,6 +1021,7 @@ impl Game {
     }
 
     /// C: uhitm.c:hmon_hitmon()
+    /// C: uhitm.c:hmon_hitmon_pet()
     fn resolve_blow(
         &mut self,
         monster: MonsterId,

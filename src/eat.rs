@@ -1996,6 +1996,7 @@ impl Game {
                     self.hero_turns_back(true);
                 }
             }
+            CARROT if self.engulfer_can_blind_hero() => {}
             CARROT => {
                 let n = i64::from(self.hero.creamed);
                 self.make_blinded(n, true);
@@ -2735,6 +2736,7 @@ impl Game {
     /// The hero vomits.
     /// C: eat.c:vomit()
     pub fn vomit(&mut self) {
+        let mut vomited = false;
         if self.monster_types[self.hero.current_species as usize].cant_vomit() {
             self.your("jaw gapes convulsively.");
         } else {
@@ -2744,19 +2746,37 @@ impl Game {
                 self.make_sick(0, None, true, SICK_VOMITABLE);
             }
             if self.hero.hunger_state >= FAINTING {
-                self.your("stomach heaves convulsively!");
+                let stomach = self.body_part(crate::object_names::STOMACH);
+                self.your(&format!("{stomach} heaves convulsively!"));
             } else {
                 let altar = self
                     .level
                     .cell(self.hero.position)
                     .is_ok_and(|c| c.terrain == crate::level::Terrain::Altar);
                 assert!(!altar, "altar_wrath() is Phase 9.4");
+                vomited = true;
             }
         }
         if self.multi_turn >= -2 {
             self.set_multi_turn(-2);
             self.loop_state.multi_reason = Some("vomiting".to_owned());
             self.loop_state.can_move_message = Some("You can move again.".to_owned());
+        }
+        if !vomited {
+            return;
+        }
+        let you = self.monster_types[self.hero.current_species as usize];
+        let acid_breath =
+            you.attack_for_damage_type(crate::tables::ids::AT_BREA, crate::tables::ids::AD_ACID);
+        if let Some(breath) = acid_breath {
+            self.you("breathe acid on yourself...");
+            self.hero_breathes_on_self(breath);
+        }
+        let hero = self.hero.position;
+        // Stomach acid is stronger than normal.
+        if you.acidic() && self.is_ice(hero.x, hero.y) {
+            let melts = "Your stomach acid melts straight through the ice!";
+            self.melt_ice(hero.x, hero.y, Some(melts));
         }
     }
 

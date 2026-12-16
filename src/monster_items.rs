@@ -1733,6 +1733,7 @@ impl Game {
     /// been seen to resist.
     /// C: mhitu.c:ranged_attk_available()
     /// C: mondata.c:get_atkdam_type()
+    /// C: mhitu.c:mon_avoiding_this_attack()
     pub fn ranged_attack_available(&mut self, monster: MonsterId) -> bool {
         const RANDOM_BREATHS: [i32; 8] = [
             AD_MAGM, AD_FIRE, AD_COLD, AD_SLEE, AD_DISN, AD_ELEC, AD_DRST, AD_ACID,

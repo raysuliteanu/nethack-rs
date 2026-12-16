@@ -700,6 +700,24 @@ impl Game {
         story
     }
 
+    /// The hero's breath `attack` hits the hero.
+    /// C: zap.c:ubreatheu()
+    pub(crate) fn hero_breathes_on_self(&mut self, attack: &crate::tables::Attack) {
+        let flash = 20 + i32::from(attack.damage_type) - 1;
+        let ray = Ray {
+            kind: flash,
+            dice: i32::from(attack.dice_count),
+            from: self.hero.position,
+            direction: (0, 0),
+            report_hits: true,
+            report_misses: true,
+            misses: false,
+            shooter: None,
+            from_horn: false,
+        };
+        self.ray_hits_hero(&ray, flash);
+    }
+
     /// `ray` hits the hero, who does not reflect it.
     /// C: zap.c:zhitu()
     fn ray_hits_hero(&mut self, ray: &Ray, flash: i32) {
@@ -1124,6 +1142,7 @@ impl Game {
     /// Monster `monster` attacks the hero with an item: 0 if it can go on, 1
     /// if it died, 2 if that was its move.
     /// C: muse.c:use_offensive()
+    /// C: muse.c:buzz_force_miss()
     pub fn use_offensive_item(&mut self, monster: MonsterId, item: (Offense, ObjectId)) -> i32 {
         let (offense, object) = item;
         // Offensive potions are not drunk, they're thrown.

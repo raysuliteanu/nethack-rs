@@ -370,6 +370,7 @@ impl Game {
     /// What it takes monster `monster` to step to (`next_x`, `next_y`), whose terrain
     /// it can enter, or `None` if `flags` do not allow it.
     /// C: mon.c:mfndpos()
+    /// C: mon.c:monlineu()
     fn position_info(
         &mut self,
         monster: MonsterId,

@@ -500,7 +500,7 @@ impl Game {
                 }
                 // Cancelling resorts to random.
                 if answer.starts_with('\x1b') || answer == "*" || answer == "random" {
-                    tries = 0;
+                    tries = -1; // Without the message.
                     break;
                 }
                 match self.named_form(&answer, &mut tries, draconian, is_were) {

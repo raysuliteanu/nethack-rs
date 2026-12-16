@@ -1229,6 +1229,7 @@ impl Game {
         if kind == EGG
             && self.hero.properties[STONED].intrinsic == 0
             && !self.resists_stoning(Creature::Hero)
+            && !self.stone_makes_golem()
         {
             // C names no killer.
             self.make_stoned(5, None, Some(crate::end_of_game::Killer::By("")));

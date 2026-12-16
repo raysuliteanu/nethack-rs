@@ -1057,7 +1057,8 @@ impl Game {
             "Sokoban is Phase 9"
         );
         let room = self.inventory_count(false) < INVLET_BASIC;
-        if object_type == LOADSTONE {
+        let giant = self.monster_types[self.hero.current_species as usize].throws_rocks();
+        if object_type == LOADSTONE || (object_type == BOULDER && giant) {
             if room || self.carrying(object_type).is_none() || self.merge_choice(object).is_some() {
                 // Lifted regardless.
                 return 1;

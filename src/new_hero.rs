@@ -1640,7 +1640,7 @@ impl Game {
 
     /// [`Game::add_to_inventory`] without showing the inventory, as C's
     /// `update_perm_invent` asks. C can also put `object` back before
-    /// another object, for a thrown weapon that returns (Phase 8).
+    /// another object, for a thrown weapon that returns (Phase 9.2).
     /// C: invent.c:addinv_core0()
     pub(crate) fn add_to_inventory_core0(&mut self, item: ObjectId) -> ObjectId {
         let o = self.objects.get_mut(item);

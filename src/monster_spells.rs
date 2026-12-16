@@ -469,6 +469,7 @@ impl Game {
     /// C: mcastu.c:mcast_destroy_armor()
     /// C: mcastu.c:mcast_geyser()
     /// C: mcastu.c:mcast_blind_you()
+    /// C: mcastu.c:mcast_clone_wiz()
     fn monster_spell_works(&mut self, monster: MonsterId, damage: i32, spell: Spell) {
         if damage == 0 && !spell.is_undirected() {
             self.impossible("cast directed spell with dmg=0?");
@@ -500,11 +501,12 @@ impl Game {
                     self.print_message("Lucky for you, it didn't work!");
                 }
             }
-            // C reports an attempt to clone him twice.
             Spell::CloneWizard => {
                 if self.monsters.get(monster).is_wizard && self.action_context.wizard_count == 1 {
                     self.print_message("Double Trouble...");
                     self.clone_wizard();
+                } else {
+                    self.impossible("bad wizard cloning?");
                 }
             }
             Spell::SummonMonsters => self.monster_summons_nasties(monster),

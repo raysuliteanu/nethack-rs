@@ -209,6 +209,14 @@ impl Game {
             self.remove_worn_item(statue);
         }
         self.destroy_object(statue);
+        // Avoid hiding under nothing.
+        if self.hero_at(x, y)
+            && self.hero_polymorphed()
+            && self.monster_types[self.hero.current_species as usize].hides_under()
+            && self.level.objects_at[crate::level::cell_index(x, y)].is_none()
+        {
+            self.hero.undetected = false;
+        }
         Ok(monster)
     }
 

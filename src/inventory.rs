@@ -448,7 +448,7 @@ impl Game {
 
     /// An inventory line for `object`, with a full stop if `dot`; `quantity`, if
     /// not 0, is how many of the stack to name. C's other text, letters
-    /// and costs are for shop bills (Phase 8.6).
+    /// and costs are for shop bills, which make their own lines.
     /// C: invent.c:xprname()
     /// C: invent.c:obj_to_let()
     pub fn inventory_line(&mut self, object: ObjectId, dot: bool, quantity: i64) -> String {
@@ -2277,10 +2277,19 @@ impl Game {
             let o = self.objects.get(object);
             let (kind, proof) = (o.kind, o.erosion_proof);
             let (x, y) = (self.hero.position.x, self.hero.position.y);
+            let was_polymorphed = self.hero_polymorphed();
             self.place_object(object, x, y);
             let touch = self.hero_touches_artifact(object);
             self.extract_object(object);
             if touch == crate::artifact::ArtifactTouch::Evaded {
+                self.drop_free(object, false);
+                return Some(object);
+            }
+            if was_polymorphed && !self.hero_polymorphed() {
+                // The hero loses their grip in changing back.
+                if let Some(msg) = drop_msg {
+                    self.print_message(msg);
+                }
                 self.drop_free(object, false);
                 return Some(object);
             }
@@ -2326,7 +2335,7 @@ impl Game {
             self.print_message(msg);
         }
         self.objects.get_mut(object).no_merge = false;
-        if self.can_reach_floor(true) {
+        if self.can_reach_floor(true) || self.hero.swallowed {
             self.drop_carried(object);
         } else {
             self.remove_from_inventory(object);

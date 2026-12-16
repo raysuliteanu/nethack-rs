@@ -13,6 +13,7 @@ use crate::inventory::{Chosen, ObjectSuitability};
 use crate::item_actions::plural;
 use crate::level::{Coord, Terrain};
 use crate::look::{glyph_is_statue, glyph_object};
+use crate::monster_traits::Creature;
 use crate::object_names::{FACE, FOOT, HAND, HEAD, LEG, NOSE, an, plural_suffix, verb_tense};
 use crate::tables::ids::*;
 use crate::throw::walk_path;
@@ -520,6 +521,11 @@ impl Game {
             self.object_types.description(object_type as usize),
             Some("balsa" | "glass")
         );
+        if self.creature_type(Creature::Hero).has_no_hands() {
+            let name = self.your_object_name(object);
+            self.you_cant(&format!("break {name} without hands!"));
+            return ECMD_OK;
+        }
         if !self.freehand() {
             let hands = plural(self.body_part(HAND));
             self.your(&format!("{hands} are occupied!"));
@@ -1087,7 +1093,7 @@ impl Game {
                 self.you(&format!("snatch {whose}!"));
                 if self.is_petrifying_corpse(weapon)
                     && self.worn.gloves.is_none()
-                    && !self.resists_stoning(crate::monster_traits::Creature::Hero)
+                    && !self.resists_stoning(Creature::Hero)
                     && !self.stone_makes_golem()
                 {
                     let what = if self.objects.get(weapon).quantity == 1 {
@@ -1639,7 +1645,7 @@ impl Game {
                     let name = self.your_object_name(o);
                     self.you(&format!("cover {name} with a thick layer of grease."));
                     self.objects.get_mut(o).greased = true;
-                    if cursed {
+                    if cursed && !self.creature_type(Creature::Hero).has_no_hands() {
                         let n = self.rng.range(6, 10);
                         self.make_glib(old_slippery + i64::from(n));
                         let what = self.fingers_or_gloves(true);
@@ -1799,9 +1805,13 @@ impl Game {
         }
         if self.hand_is_petrified_by(corpse) {
             let name = an(&self.object_name_with_corpse(corpse));
-            self.print_message(&format!(
-                "Tinning {name} without wearing gloves is a fatal mistake..."
-            ));
+            if self.becomes_golem_when_stoned(Creature::Hero) {
+                self.you(&format!("tin {name} without wearing gloves."));
+            } else {
+                self.print_message(&format!(
+                    "Tinning {name} without wearing gloves is a fatal mistake..."
+                ));
+            }
             self.petrify_hero(&format!("trying to tin {name} without gloves"));
         }
         let monster_type = &self.monster_types[corpse_species as usize];
@@ -1902,10 +1912,7 @@ impl Game {
             3
         };
         let interferes = interferes.filter(|_| self.rng.below(odds) == 0);
-        if self
-            .creature_type(crate::monster_traits::Creature::Hero)
-            .has_no_hands()
-        {
+        if self.creature_type(Creature::Hero).has_no_hands() {
             self.you("have no hands!");
             return ECMD_OK;
         }
@@ -2329,7 +2336,7 @@ impl Game {
             self.you("cannot make fire under water.");
             return;
         }
-        if cursed {
+        if self.hero.swallowed || cursed {
             if !blind {
                 let flicker = verb_tense(Some(s), "flicker");
                 let die = verb_tense(Some(s), "die");
@@ -2366,6 +2373,10 @@ impl Game {
     /// Lights candles `object`, or attaches them to a candelabrum.
     /// C: apply.c:use_candle()
     fn use_candle(&mut self, object: ObjectId) {
+        if self.hero.swallowed {
+            self.you("don't have enough elbow-room to maneuver.");
+            return;
+        }
         let holder = self
             .carrying(CANDELABRUM_OF_INVOCATION)
             .filter(|&c| self.objects.get(c).special != 7);
@@ -2428,6 +2439,10 @@ impl Game {
     /// Lights potion of oil `object`, or puts it out.
     /// C: apply.c:light_cocktail()
     fn light_cocktail(&mut self, object: ObjectId) {
+        if self.hero.swallowed {
+            self.you("don't have enough elbow-room to maneuver.");
+            return;
+        }
         if self.objects.get(object).lit {
             self.you("snuff the lit potion.");
             self.end_burn(object, true);
@@ -2479,6 +2494,10 @@ impl Game {
     /// The `#rub` command.
     /// C: apply.c:dorub()
     pub fn rub_command(&mut self) -> i32 {
+        if self.creature_type(Creature::Hero).has_no_hands() {
+            self.you("aren't able to rub anything without hands.");
+            return ECMD_OK;
+        }
         let Some(Chosen::Object(object)) = self.get_object("rub", rub_ok, false, false) else {
             return ECMD_CANCEL;
         };
@@ -2552,7 +2571,7 @@ impl Game {
         }
         assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
         let hero_level = self.hero.level;
-        let t = self.creature_type(crate::monster_traits::Creature::Hero);
+        let t = self.creature_type(Creature::Hero);
         if physical && (t.has_no_limbs() || t.slithy()) {
             self.you_cant("jump; you have no legs!");
             return ECMD_OK;
@@ -2873,7 +2892,10 @@ impl Game {
         for prop in [SICK, BLINDED, HALLUC, VOMITING, CONFUSION, STUNNED, DEAF] {
             let p = self.hero.properties[prop].intrinsic;
             let least = if prop == BLINDED { creamed } else { 0 };
-            if p & !TIMEOUT == 0 && p > least {
+            if p & !TIMEOUT == 0
+                && p > least
+                && !(prop == BLINDED && self.engulfer_can_blind_hero())
+            {
                 troubles.push(prop.into());
             }
         }
@@ -2909,6 +2931,13 @@ impl Game {
 
     /// C: apply.c:use_figurine()
     fn use_figurine(&mut self, object: ObjectId) -> i32 {
+        if self.hero.swallowed {
+            let hero = self.hero.position;
+            if let Some(msg) = self.figurine_obstacle(object, hero.x, hero.y) {
+                self.you(msg);
+                return ECMD_OK;
+            }
+        }
         if !self.get_direction(None) {
             self.action_context.hero_moved = false;
             self.multi_turn = 0;
@@ -2948,6 +2977,9 @@ impl Game {
     /// Why figurine `object` cannot go at (`x`, `y`).
     /// C: apply.c:figurine_location_checks()
     pub fn figurine_obstacle(&self, object: ObjectId, x: i16, y: i16) -> Option<&'static str> {
+        if self.hero.swallowed && self.carried(object) {
+            return Some("don't have enough room in here.");
+        }
         let monster_type = &self.monster_types[self.objects.get(object).corpse_species as usize];
         if !crate::teleport::is_on_map(x, y) {
             return Some("cannot put the figurine there.");
@@ -2978,8 +3010,18 @@ impl Game {
         let hero_level = self.hero.level;
         let planes = self.topology.is_named(hero_level, "air")
             || self.topology.is_named(hero_level, "water");
-        let what = if self.stunned() {
+        let engulfer = self.hero.stuck_to.filter(|_| self.hero.swallowed);
+        let you = self.creature_type(Creature::Hero);
+        let what = if you.has_no_hands() {
+            Some("without hands")
+        } else if self.stunned() {
             Some("while stunned")
+        } else if let Some(engulfer) = engulfer {
+            Some(if self.monster_type_of(engulfer).digests() {
+                "while swallowed"
+            } else {
+                "while engulfed"
+            })
         } else if self.underwater() {
             Some("underwater")
         } else if self.levitation() {

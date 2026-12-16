@@ -373,6 +373,17 @@ impl Game {
         true
     }
 
+    /// Whether what engulfs the hero, if anything, can blind them.
+    pub(crate) fn engulfer_can_blind_hero(&self) -> bool {
+        self.hero
+            .stuck_to
+            .filter(|_| self.hero.swallowed)
+            .is_some_and(|m| {
+                let t = self.monster_type_of(m);
+                t.attack_for_damage_type(AT_ENGL, AD_BLND).is_some()
+            })
+    }
+
     /// A hero who could see again is blinded by what engulfs them; true if so.
     /// C: mhitu.c:gulp_blnd_check()
     pub(crate) fn engulfer_blinds_hero_again(&mut self) -> bool {

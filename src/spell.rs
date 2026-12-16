@@ -854,8 +854,7 @@ impl Game {
         ECMD_TIME
     }
 
-    /// Chain lightning spreads from the hero. What it does to monsters,
-    /// and where that takes it, is Phase 8.
+    /// Chain lightning spreads from the hero.
     /// C: spell.c:cast_chain_lightning()
     /// C: spell.c:propagate_chain_lightning()
     fn cast_chain_lightning(&mut self) {

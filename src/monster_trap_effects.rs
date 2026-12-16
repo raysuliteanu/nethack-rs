@@ -71,7 +71,7 @@ impl Game {
                 self.polymorph_trap_changes_monster(monster, trap);
                 TrapResult::Finished
             }
-            _ => panic!("trap {kind} going off under a monster is Phase 8.1"),
+            _ => panic!("trap {kind} going off under a monster cannot happen"),
         }
     }
 

@@ -37,3 +37,7 @@ little dog corpse;kitten corpse;pony corpse;cockatrice corpse;lizard corpse;gree
 red dragon corpse;white dragon corpse;blue dragon corpse;black dragon corpse;green dragon corpse;gray dragon corpse
 tin of wraith meat;tin of floating eye meat;tin of spinach;tin of giant bat meat;tin opener;cursed tin of newt meat
 storm giant corpse;fire giant corpse;frost giant corpse;guardian naga corpse;gelatinous cube corpse;purple worm corpse
+potion of oil;2 potions of oil;3 tallow candles;figurine of a dog;beartrap;unicorn horn;carrot;@fog cloud;@lurker above
+2 land mines;cursed unicorn horn;magic marker;sack;bullwhip;wax candle;magic lamp;@trapper;@ochre jelly;@fog cloud
+blessed scroll of genocide;wand of polymorph;potion of polymorph;tinning kit;can of grease;wand of striking;wand of cold;magic lamp;@fog cloud
+ring of polymorph;ring of polymorph control;touchstone;can of grease;wand of sleep;potion of blindness;3 potions of water;boulder;@lurker above

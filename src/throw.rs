@@ -348,6 +348,16 @@ impl Game {
             self.print_message(&format!("{name} bumps into you."));
             self.stop_occupation();
             let w = self.worn;
+            // The monster may turn to stone by touching the hero's form.
+            if self.hero_polymorphed()
+                && self.creature_type(Creature::Hero).touch_petrifies()
+                && bare(self, monster)
+            {
+                self.petrify_monster(monster, true);
+                let m = self.monsters.get(monster);
+                let (x, y) = (m.x, m.y);
+                self.update_location(x, y);
+            }
             if self.monster_type_of(monster).touch_petrifies()
                 && w.shirt.is_none()
                 && w.body_armor.is_none()

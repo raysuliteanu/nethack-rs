@@ -291,10 +291,25 @@ impl Game {
                 };
             }
         }
+        // Those that have expired are gone, without what they do at the end.
+        for region in (0..self.level.regions.len()).rev() {
+            if self.level.regions[region].time_to_live == 0 {
+                self.remove_region(region);
+            }
+        }
         self.hero_track_count = saved.hero_track_count;
         self.hero_track_index = saved.hero_track_index;
         for (i, c) in saved.hero_track.into_iter().enumerate() {
             self.hero_track[i] = c;
+        }
+    }
+
+    /// The monsters of the level are becoming inactive.
+    /// C: dog.c:update_mlstmv()
+    /// C: dog.c:set_mon_lastmove()
+    pub(crate) fn note_last_moves(&mut self) {
+        for monster in self.monsters.monster_chain(self.level.monsters) {
+            self.monsters.get_mut(monster).last_move = self.moves;
         }
     }
 

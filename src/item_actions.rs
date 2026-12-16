@@ -396,7 +396,7 @@ impl Game {
             .level
             .cell(self.hero.position)
             .is_ok_and(|c| c.terrain == Terrain::Altar);
-        if altar {
+        if altar && !self.hero.swallowed {
             let what = match object_type {
                 CORPSE => Some("corpse"),
                 AMULET_OF_YENDOR | FAKE_AMULET_OF_YENDOR => Some("amulet"),

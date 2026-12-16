@@ -394,6 +394,7 @@ impl Game {
 
     /// `shopkeeper` comes after the hero.
     /// C: shk.c:hot_pursuit()
+    /// C: shk.c:clear_no_charge_pets()
     pub fn shopkeeper_pursues(&mut self, shopkeeper: MonsterId) {
         if !self.monsters.get(shopkeeper).is_shopkeeper {
             return;

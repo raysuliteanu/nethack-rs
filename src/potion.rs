@@ -10,6 +10,7 @@ use crate::erosion::{EF_GREASE, ErosionOutcome, ErosionType};
 use crate::game::{Game, ObjectId};
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::level::{RoomKind, Terrain};
+use crate::monster_traits::Creature;
 use crate::object_names::an;
 use crate::tables::ids::*;
 
@@ -76,10 +77,11 @@ impl Game {
         let itch = |g: &mut Game, eyes: &str, vision: (&str, &str)| {
             let permanent =
                 g.hero.properties[BLINDED].intrinsic & FROMOUTSIDE != 0 || g.hero.roleplay.blind;
-            if permanent {
+            if permanent || !g.creature_type(Creature::Hero).has_eyes() {
                 g.strange_feeling(None, None);
             } else if g.worn.blindfold.is_some() {
-                g.your(&format!("eyes momentarily {eyes}."));
+                let (eyes, verb) = g.eyes_that(eyes);
+                g.your(&format!("{eyes} momentarily {verb}."));
             } else {
                 let (verb, odd) = vision;
                 let now = if hallucinating { odd } else { "normal" };
@@ -164,11 +166,14 @@ impl Game {
             }
             self.set_intrinsic_timeout(HALLUC, turns);
             if !changed && self.hero.properties[HALLUC].intrinsic == 0 && old != 0 && talk {
-                self.your(if self.blind() {
-                    "eyes momentarily itch."
+                if !self.creature_type(Creature::Hero).has_eyes() {
+                    self.strange_feeling(None, None);
+                } else if self.blind() {
+                    let (eyes, itch) = self.eyes_that("itch");
+                    self.your(&format!("{eyes} momentarily {itch}."));
                 } else {
-                    "vision seems to flatten for a moment but is normal now."
-                });
+                    self.your("vision seems to flatten for a moment but is normal now.");
+                }
             }
         }
         if changed {
@@ -821,10 +826,7 @@ impl Game {
             }
             if !self.flying() {
                 let name = self.monster_name(holder);
-                if self
-                    .creature_type(crate::monster_traits::Creature::Hero)
-                    .sticks()
-                {
+                if self.creature_type(Creature::Hero).sticks() {
                     self.you(&format!("aren't able to maintain your hold on {name}."));
                 } else {
                     self.print_message(&format!("Startled, {name} can no longer hold you!"));
@@ -856,7 +858,13 @@ impl Game {
             trap.is_none_or(|t| i32::from(self.level.traps[t].kind) == STATUE_TRAP),
             "floating down into a trap is Phase 9.1"
         );
-        self.pickup(1);
+        let level = self.hero.level;
+        if !self.hero.swallowed
+            && !self.topology.is_named(level, "air")
+            && !self.topology.is_named(level, "water")
+        {
+            self.pickup(1);
+        }
         true
     }
 
@@ -1044,7 +1052,10 @@ impl Game {
                 }
                 self.loop_state.allow_other_choice = true;
             }
-            assert!(!self.underwater(), "drinking underwater is Phase 9.1");
+            assert!(
+                !self.underwater() || self.hero.swallowed,
+                "drinking underwater is Phase 9.1"
+            );
         }
         let chosen = self.get_object("drink", drink_ok, false, false);
         self.loop_state.allow_other_choice = false;
@@ -2025,22 +2036,20 @@ impl Game {
 
     /// Whether the hero's form does not breathe.
     pub(crate) fn hero_form_breathless(&self) -> bool {
-        self.creature_type(crate::monster_traits::Creature::Hero)
-            .breathless()
+        self.creature_type(Creature::Hero).breathless()
     }
 
     /// The hero's eye or eyes, and `verb` to go with them.
     pub(crate) fn eyes_that(&mut self, verb: &str) -> (String, String) {
-        let one = self
-            .creature_type(crate::monster_traits::Creature::Hero)
-            .eye_count()
-            == 1;
+        let one = self.creature_type(Creature::Hero).eye_count() == 1;
         let eye = self.body_part(crate::object_names::EYE);
-        if one {
-            (eye.to_owned(), format!("{verb}s"))
+        let eyes = if one {
+            eye.to_owned()
         } else {
-            (crate::item_actions::plural(eye), verb.to_owned())
-        }
+            crate::item_actions::plural(eye)
+        };
+        let verb = crate::object_names::verb_tense(Some(&eyes), verb);
+        (eyes, verb)
     }
 
     /// The hero breathes the vapors of potion `object`.
@@ -2063,10 +2072,7 @@ impl Game {
                 if cursed {
                     if !self.hero_form_breathless() {
                         self.print_message("Ulch!  That potion smells terrible!");
-                    } else if self
-                        .creature_type(crate::monster_traits::Creature::Hero)
-                        .has_eyes()
-                    {
+                    } else if self.creature_type(Creature::Hero).has_eyes() {
                         let (eyes, sting) = self.eyes_that("sting");
                         self.your(&format!("{eyes} {sting}!"));
                     }
@@ -2201,7 +2207,7 @@ impl Game {
             POT_WATER => {
                 let lycanthropy = self.hero.lycanthropy;
                 if self.hero.current_species == PM_GREMLIN {
-                    self.split_monster(crate::monster_traits::Creature::Hero, None);
+                    self.split_monster(Creature::Hero, None);
                 } else if lycanthropy >= LOW_PM {
                     // Vapor from [un]holy water will trigger transformation but
                     // won't cure lycanthropy.
@@ -2868,7 +2874,10 @@ impl Game {
         let hero = self.hero.position;
         self.wake_monsters_near(hero.x, hero.y, (BOLT_LIM + 1) * (BOLT_LIM + 1));
         self.exercise(A_STR, false);
-        self.potion_vapors(object);
+        let you = self.creature_type(Creature::Hero);
+        if !you.breathless() || you.has_eyes() {
+            self.potion_vapors(object);
+        }
         self.use_up_all(object);
         self.lose_hit_points(damage, "alchemic blast");
         true

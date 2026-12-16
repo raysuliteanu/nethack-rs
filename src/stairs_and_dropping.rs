@@ -470,6 +470,7 @@ impl Game {
         // The hero sees nothing on the level any more.
         self.recalculate_vision(2);
         // Keep the level being left.
+        self.note_last_moves();
         self.save_level_and_keep();
         assert!(
             !(self.topology.is_named(new_level, "rogue")
@@ -1031,6 +1032,7 @@ impl Game {
         if matches!(terrain, Terrain::Air | Terrain::Cloud)
             || self.is_pool(x, y)
             || self.hero.underwater
+            || self.hero.swallowed
         {
             self.drop_free(object, false);
             return;

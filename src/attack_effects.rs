@@ -104,6 +104,8 @@ impl Game {
     /// The attack `attack` of monster `aggressor` that hit `defender` has its
     /// effect.
     /// C: uhitm.c:mhitm_adtyping()
+    /// C: uhitm.c:mhitm_ad_samu()
+    /// C: uhitm.c:mhitm_ad_pest()
     pub fn attack_has_effect(
         &mut self,
         aggressor: MonsterId,

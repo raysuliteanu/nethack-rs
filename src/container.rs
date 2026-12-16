@@ -1632,13 +1632,15 @@ impl Game {
         let contents = self.objects.object_chain(o.contents);
         // Only a carried container can be the target.
         let destination_held = target.is_some();
-        let high_drop = !self.can_reach_floor(true);
-        let altarizing = self
-            .level
-            .cell(self.hero.position)
-            .expect("on the map")
-            .terrain
-            == Terrain::Altar;
+        let swallowed = self.hero.swallowed;
+        let high_drop = !swallowed && !self.can_reach_floor(true);
+        let altarizing = !swallowed
+            && self
+                .level
+                .cell(self.hero.position)
+                .expect("on the map")
+                .terrain
+                == Terrain::Altar;
         let mut terse = !(high_drop || altarizing || in_shop);
         let mut loss = 0;
         self.objects.get_mut(box_).contents_known = true;

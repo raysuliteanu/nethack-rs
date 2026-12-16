@@ -503,6 +503,11 @@ impl Game {
             && !self.flying()
             && (self.is_pool(hero_x, hero_y) || self.is_lava(hero_x, hero_y))
         {
+            // A hider on the ceiling doesn't enter the pool by itself.
+            let you = self.monster_types[self.hero.current_species as usize];
+            if self.hero_polymorphed() && you.ceiling_hider() && self.hero.undetected {
+                return false;
+            }
             panic!("entering water or lava is Phase 9.1");
         }
         false
@@ -1954,26 +1959,27 @@ impl Game {
     /// Whether to stop before known water or lava at (`x`, `y`).
     /// C: hack.c:avoid_moving_on_liquid()
     fn avoid_moving_on_liquid(&mut self, x: i16, y: i16, msg: bool) -> bool {
-        let at = crate::level::Coord { x, y };
         let in_air = self.levitation() || self.flying();
-        if self.level.seen_angles_at(at) == 0 || !(self.is_pool(x, y) || self.is_lava(x, y)) {
-            return false;
-        }
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        if self.is_pool(hero_x, hero_y) || self.is_lava(hero_x, hero_y) {
-            // Already in it.
-            return false;
-        }
-        if (in_air
-            || self.known_lava_walking()
-            || (self.is_pool(x, y) && self.known_water_walking()))
-            && !self.is_water_wall(x, y)
-            && self.terrain_at(x, y) != Terrain::LavaWall
+        let terrain = self.terrain_at(x, y);
+        let (pool, lava) = (self.is_pool(x, y), self.is_lava(x, y));
+        // Not between kinds of terrain, or not dangerous enough to stop for.
+        if (terrain == self.terrain_at(hero_x, hero_y)
+            || (self.action_context.run_mode < 2 && (!lava || in_air))
+            || self.action_context.travel)
+            && (in_air || self.known_lava_walking() || (pool && self.known_water_walking()))
+            && !matches!(terrain, Terrain::Water | Terrain::LavaWall)
         {
             return false;
         }
+        let at = crate::level::Coord { x, y };
+        if !(pool || lava) || self.level.seen_angles_at(at) == 0 {
+            return false;
+        }
         if msg && self.flags.mention_walls {
-            panic!("the stop-before-water message is not ported yet");
+            self.set_message_location(x, y);
+            let liquid = self.hallucination_liquid(if pool { "water" } else { "lava" });
+            self.you(&format!("stop at the edge of the {liquid}."));
         }
         true
     }
@@ -2015,29 +2021,24 @@ impl Game {
         false
     }
 
-    /// The terrain the hero would call (`x`, `y`): water, lava, air, or
-    /// floor.
+    /// The terrain (`x`, `y`) is to the hero: water, lava, a wall of either,
+    /// or floor, which is also what liquid is to a hero in the air.
     /// C: hack.c:u_simple_floortyp()
     fn hero_simple_floor_type(&self, x: i16, y: i16) -> Terrain {
-        let u_in_air = self.levitation() || self.flying() || !self.grounded_hero();
         if self.is_water_wall(x, y) {
             return Terrain::Water;
         }
-        if self.is_pool(x, y) {
-            return if u_in_air {
-                Terrain::Air
-            } else {
-                Terrain::Pool
-            };
+        if self.terrain_at(x, y) == Terrain::LavaWall {
+            return Terrain::LavaWall;
         }
-        if self.is_lava(x, y) {
-            return if u_in_air {
-                Terrain::Air
-            } else {
-                Terrain::LavaPool
-            };
+        let in_air = self.levitation() || self.flying() || !self.grounded_hero();
+        if !in_air && self.is_pool(x, y) {
+            Terrain::Pool
+        } else if !in_air && self.is_lava(x, y) {
+            Terrain::LavaPool
+        } else {
+            Terrain::Room
         }
-        Terrain::Room
     }
 
     /// C macro: mondata.h:grounded()
@@ -2307,6 +2308,10 @@ impl Game {
                 if !crate::teleport::is_on_map(x, y) || self.hero_at(x, y) {
                     continue;
                 }
+                // Grid bugs ignore diagonals.
+                if self.hero_moves_like_grid_bug() && x != hero_x && y != hero_y {
+                    continue;
+                }
                 let monster = self.monster_at_position(x, y);
                 // Can we see a monster there?
                 if let Some(monster) = monster
@@ -2350,7 +2355,7 @@ impl Game {
                 if !at_boulder_corridor {
                     if terrain.is_obstructed()
                         || terrain == Terrain::Room
-                        || terrain == Terrain::Air
+                        || matches!(terrain, Terrain::Air | Terrain::Cloud)
                         || terrain == Terrain::Ice
                     {
                         continue;

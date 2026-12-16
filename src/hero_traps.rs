@@ -777,7 +777,10 @@ impl Game {
                     "your distant homeland"
                 };
                 if self.topology.is_named(self.hero.level, "x-strt") {
-                    let oddly = if self.flags.female { "oddly " } else { "" };
+                    let odd = self.flags.female
+                        || self.hero_polymorphed()
+                            && self.creature_type(Creature::Hero).is_neuter();
+                    let oddly = if odd { "oddly " } else { "" };
                     self.you_feel(&format!("{oddly}like the prodigal son."));
                 } else {
                     self.you(&format!("suddenly yearn for {home}."));
