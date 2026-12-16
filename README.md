@@ -24,8 +24,7 @@ engine; see [docs/adr/0001-porting-strategy.md](docs/adr/0001-porting-strategy.m
 
 ## Porting status
 
-The port is not yet playable. Phases 0 through 8 of 12 are complete
-(Phase 8 awaits its final test on Linux x86-64):
+The port is not yet playable. Phases 0 through 8 of 12 are complete:
 
 - verification infrastructure: an in-process C oracle, level and replay
   comparison, and `just verify` in CI
@@ -55,7 +54,7 @@ The port is not yet playable. Phases 0 through 8 of 12 are complete
   items and change shape; the hero fights, changes form and dies; shops,
   priests, the vault guard and the quest's figures deal with the hero. Whole
   games that a bot plays, of up to 5,000 commands, match C for every role on
-  200 seeds
+  200 seeds, on macOS arm64, Linux arm64 and Linux x86-64
 
 Next is Phase 9, everything else in the game. As of December 2026, 3,313 of the
 5,177 C functions are ported; run `just port-coverage` for the current count.

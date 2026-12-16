@@ -158,7 +158,7 @@ the linked phase before starting an item.
 - [x] 8.7 Generation over time
 - [x] 8.8 Replays that eat monsters: the powers and other effects ported
   in 7.4.2 that no monster-free replay reaches
-- [ ] 8.exit Long replays match for 200 seeds × every role (awaiting x86-64 CI)
+- [x] 8.exit Long replays match for 200 seeds × every role
 
 ## [Phase 9: Everything else in the game](porting-plan.md#phase-9-everything-else-in-the-game)
 
