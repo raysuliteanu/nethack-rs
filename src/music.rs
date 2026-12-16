@@ -40,7 +40,7 @@ impl Game {
         self.monsters.monster_chain(self.level.monsters)
     }
 
-    fn is_alive(&self, monster: MonsterId) -> bool {
+    pub(crate) fn is_alive(&self, monster: MonsterId) -> bool {
         self.monsters.contains(monster) && !self.monsters.get(monster).is_dead()
     }
 

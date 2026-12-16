@@ -1264,6 +1264,8 @@ impl Game {
                     crate::end_of_game::Death::Poisoned
                 };
                 self.hero_dies(death, killer);
+                self.encumbrance_message();
+                return;
             }
             // Survived, but with severe reaction.
             let before = self.hero.hit_points;

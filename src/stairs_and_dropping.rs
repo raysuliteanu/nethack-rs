@@ -412,6 +412,20 @@ impl Game {
         // C's livelog entry is not kept by the oracle build.
     }
 
+    /// Takes achievement `achievement` back, if the hero has it.
+    /// C: insight.c:remove_achievement()
+    pub(crate) fn remove_achievement(&mut self, achievement: i8) -> bool {
+        let achievements = &mut self.hero.achievements;
+        let Some(at) = achievements
+            .iter()
+            .position(|a| a.abs() == achievement.abs())
+        else {
+            return false;
+        };
+        achievements.copy_within(at + 1.., at);
+        true
+    }
+
     /// Takes the hero to level `new_level`: leaves and keeps the current
     /// level, makes or reloads the new one, and places the hero there, by
     /// the stairs (`at_stairs`), falling, or through a portal.
@@ -521,11 +535,10 @@ impl Game {
         self.free_hero_from_trap(false);
         let hero = self.hero.position;
         self.fill_pit(hero.x, hero.y);
-        self.hero.stuck_to = None;
-        self.hero.swallowed = false;
+        self.set_hero_stuck_to(None);
         self.hero.underwater = false;
         self.hero.undetected = false;
-        self.gather_followers();
+        self.gather_followers(false);
         self.note_level_features();
         // The hero sees nothing on the level any more.
         self.recalculate_vision(2);
@@ -2582,7 +2595,7 @@ impl Game {
     /// those that fell with the hero.
     /// C: dokick.c:obj_delivery()
     /// C: dothrow.c:breaks()
-    fn deliver_objects(&mut self, near_hero: bool) {
+    pub(crate) fn deliver_objects(&mut self, near_hero: bool) {
         let hero_level = self.hero.level;
         for object in self.objects.object_chain(self.migrating_objects) {
             let o = self.objects.get(object);

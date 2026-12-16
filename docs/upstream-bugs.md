@@ -980,6 +980,40 @@ fix-up working.
 - **Fix:** add 1.
 - **Port:** bug-compatible: `Game::invoke_banishment()`.
 
+### UB-064: wizard mode's spell list mixes up the turns of sorted spells
+
+- **Where:** `src/spell.c`, `dospellmenu()`.
+- **Bug:** every column is of spell `splnum`, its place in the sorted order, but
+  the last one, `turns`, is `spellknow(i)`, of the `i`th spell learned.
+- **Reproduction:** in wizard mode with two or more spells, sort them (`+`,
+  then `+`) and list them again.
+- **Symptom:** "turns" is that of another spell and contradicts "Retention".
+- **Fix:** `spellknow(splnum)`.
+- **Port:** bug-compatible: `Game::spell_menu()`.
+
+### UB-065: `#wizborn` leaves out the totals
+
+- **Where:** `src/insight.c`, `doborn()`.
+- **Bug:** the line with the totals is formatted into `buf` but never put into
+  the window.
+- **Reproduction:** `#wizborn` in wizard mode.
+- **Symptom:** the list ends with an empty line.
+- **Fix:** `putstr(datawin, 0, buf)` before showing the window.
+- **Port:** bug-compatible: `Game::show_births_command()`.
+
+### UB-066: a magic portal that a wizard wished for reads outside `dungeons[]`
+
+- **Where:** `src/objnam.c`, `wizterrainwish()`; `src/dungeon.c`,
+  `ledger_no()`.
+- **Bug:** `maketrap()` leaves the destination at dungeon -1, level -1, and the
+  wish says "to nowhere", but `domagicportal()` and `mlevel_tele_trap()` go
+  there anyway: `ledger_no()` reads `svd.dungeons[-1]`.
+- **Reproduction:** in wizard mode, wish for a "magic portal" and step off it
+  and on again, or wait for a monster to enter it.
+- **Symptom:** undefined; what is in memory before `dungeons[]` decides.
+- **Fix:** do nothing if the destination's dungeon is -1.
+- **Port:** not reproduced, since it is undefined: nobody is moved.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

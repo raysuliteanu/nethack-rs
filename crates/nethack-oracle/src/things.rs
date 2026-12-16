@@ -437,6 +437,7 @@ pub fn c_regions() -> Vec<nethack_rs::region::Region> {
                     monsters: (0..r.n_monst as usize)
                         .map(|j| *r.monsters.add(j))
                         .collect(),
+                    monster_room: r.max_monst as usize,
                     visible: r.visible != 0,
                     glyph: r.glyph,
                     argument: r.arg.a_int,

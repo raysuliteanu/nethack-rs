@@ -41,7 +41,7 @@ const APPEARANCE_MONSTER: u8 = 3;
 
 /// The wall modes.
 /// C: WM_MASK
-const WM_MASK: u8 = 0x07;
+pub(crate) const WM_MASK: u8 = 0x07;
 const WM_C_OUTER: u8 = 1;
 const WM_C_INNER: u8 = 2;
 const WM_T_LONG: u8 = 1;

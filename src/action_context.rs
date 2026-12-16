@@ -70,7 +70,7 @@ pub struct ActionContext {
 }
 
 /// The original C type is `dig_info`.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct DigInfo {
     pub effort: i32,
     pub level: LevelAddress,

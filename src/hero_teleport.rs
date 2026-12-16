@@ -6,6 +6,7 @@ use crate::dungeon::LevelAddress;
 use crate::game::{Game, ObjectId};
 use crate::level::{COLNO, Coord, ROWNO, RoomKind};
 use crate::monster_trap::{FORCETRAP, VIASITTING};
+use crate::new_hero::{KEEN, NO_SPELL};
 use crate::stairs_and_dropping::{UTOTYPE_NONE, UTOTYPE_PORTAL};
 use crate::tables::ids::*;
 use crate::teleport::is_on_map;
@@ -23,6 +24,15 @@ pub const MOVE_ALLOW_DRAG: u32 = 1;
 /// The hero teleports, and is told so.
 /// C: TELEDS_TELEPORT
 pub const MOVE_TELEPORT: u32 = 2;
+
+/// Where a level teleport is to take the hero.
+enum LevelChoice {
+    Random,
+    /// The level at this depth, 0 for nowhere.
+    Depth(i32),
+    /// Just this level, which wizard mode's menu offers.
+    Picked(LevelAddress),
+}
 
 impl Game {
     /// The hero goes to a random pet of theirs, if any.
@@ -124,7 +134,7 @@ impl Game {
     /// C: teleport.c:tele()
     /// C: teleport.c:scrolltele()
     pub fn teleport_hero(&mut self, scroll: Option<ObjectId>) {
-        if self.no_teleport_level_for_hero() {
+        if self.no_teleport_level_for_hero() && !self.wizard_mode {
             self.print_message("A mysterious force prevents you from teleporting!");
             if let Some(scroll) = scroll {
                 self.learn_scroll(scroll); // This is obviously a teleport scroll.
@@ -139,10 +149,14 @@ impl Game {
             && self.rng.below(3) == 0
         {
             self.you_feel("disoriented for a moment.");
-            return;
+            // This doesn't reveal that the scroll is one of teleportation.
+            if !self.wizard_mode || self.y_n("Override?") != b'y' {
+                return;
+            }
         }
         let blessed = scroll.is_some_and(|s| self.objects.get(s).blessed);
-        if (self.has_property(TELEPORT_CONTROL) || blessed) && !self.stunned() {
+        let controls = (self.has_property(TELEPORT_CONTROL) || blessed) && !self.stunned();
+        if controls || self.wizard_mode {
             if self.unconscious() {
                 self.print_message("Being unconscious, you cannot control your teleport.");
             } else {
@@ -183,7 +197,104 @@ impl Game {
     /// The ^T command: teleports at will.
     /// C: teleport.c:dotelecmd()
     pub fn teleport_command(&mut self) -> i32 {
-        self.teleport_at_will(false)
+        use crate::command::ECMD_OK;
+        if !self.wizard_mode {
+            return self.teleport_at_will(false); // Ignore the `m` prefix.
+        }
+        if !self.instance_flags.menu_requested {
+            return self.teleport_at_will(true);
+        }
+        let Some(way) = self.ask_how_to_teleport() else {
+            return ECMD_OK;
+        };
+        if way == b'w' {
+            return self.teleport_at_will(true);
+        }
+        let old_property = self.hero.properties[TELEPORT];
+        let old_spells = self.spellbook.clone();
+        let property = &mut self.hero.properties[TELEPORT];
+        if way == b'n' {
+            property.intrinsic |= I_SPECIAL; // Confer intrinsic teleportation.
+        } else {
+            (property.intrinsic, property.extrinsic) = (0, 0);
+        }
+        self.pretend_teleport_spell(way == b's');
+        let result = self.teleport_at_will(false);
+        let property = &mut self.hero.properties[TELEPORT];
+        property.intrinsic = old_property.intrinsic;
+        property.extrinsic = old_property.extrinsic;
+        self.forget_teleport_pretence(&old_spells);
+        result
+    }
+
+    /// Asks a wizard-mode player how to teleport: by the rules with the power
+    /// ('n'), the spell ('s') or neither ('t'), or against them ('w').
+    /// C: teleport.c:dotelecmd()
+    fn ask_how_to_teleport(&mut self) -> Option<u8> {
+        use crate::window::WindowKind;
+        use crate::window_helpers::{
+            MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, PICK_ONE,
+        };
+        const WAYS: [(u8, &str); 4] = [
+            (b'n', "normal ^T on demand; no spell, obey restrictions"),
+            (b's', "via spellcast; no intrinsic teleport"),
+            (b't', "try ^T without having it; no spell"),
+            (b'w', "debug mode; ignore restrictions"),
+        ];
+        let win = self.window.create_window(WindowKind::Menu);
+        self.window.start_menu(win, MENU_BEHAVE_STANDARD);
+        for (letter, what) in WAYS {
+            let flags = if letter == b'w' {
+                MENU_ITEMFLAGS_SELECTED
+            } else {
+                MENU_ITEMFLAGS_NONE
+            };
+            self.add_choice(win, letter, what, flags);
+        }
+        self.window
+            .end_menu(win, Some("Which way do you want to teleport?"));
+        let picks = self.select_menu(win, PICK_ONE);
+        self.window.destroy_window(win);
+        let picks = picks?;
+        // If there are two, take the one which wasn't preselected; if none, the
+        // preselected one was chosen and so toggled off.
+        let ways = picks.iter().map(|p| WAYS[p.line].0);
+        Some(ways.clone().find(|&w| w != b'w').unwrap_or(b'w'))
+    }
+
+    /// Makes the hero know (`know`) or not know the spell of teleporting, for
+    /// now.
+    /// C: spell.c:tport_spell()
+    fn pretend_teleport_spell(&mut self, know: bool) {
+        let at = self
+            .spellbook
+            .iter()
+            .position(|s| s.id == SPE_TELEPORT_AWAY || s.id == NO_SPELL);
+        let Some(at) = at else {
+            // The player's menu choice can't be honored.
+            self.impossible("tport_spell: spellbook full");
+            return;
+        };
+        let known = self.spellbook[at].id == SPE_TELEPORT_AWAY;
+        if known && !know {
+            self.spellbook[at].id = NO_SPELL;
+        } else if !known && know {
+            let level = self.object_types.types[SPE_TELEPORT_AWAY as usize].spell_level();
+            let spell = &mut self.spellbook[at];
+            spell.id = SPE_TELEPORT_AWAY;
+            spell.level = level as _;
+            spell.retention = KEEN;
+        }
+    }
+
+    /// Undoes `pretend_teleport_spell()`, given the spells before it.
+    /// C: spell.c:tport_spell()
+    fn forget_teleport_pretence(&mut self, old_spells: &[crate::new_hero::Spell]) {
+        for (spell, old) in self.spellbook.iter_mut().zip(old_spells) {
+            if spell.id != old.id {
+                *spell = *old;
+            }
+        }
     }
 
     /// The hero teleports at will, whether or not they can if
@@ -258,7 +369,6 @@ impl Game {
     /// C: teleport.c:dotele()
     fn prepare_teleport_at_will(&mut self) -> Option<i32> {
         use crate::command::{ECMD_OK, ECMD_TIME};
-        const KEEN: i32 = 20000;
         let mut casts = false;
         let able = self.teleportation();
         let wizard = self.role.species == PM_WIZARD;
@@ -331,7 +441,9 @@ impl Game {
             let (from, to) = (Some(here.dungeon), Some(to.dungeon));
             from == to || (from == valley && to == medusa) || (from == medusa && to == valley)
         };
-        let visited = |l: LevelAddress| self.seen_levels.contains_key(&(l.dungeon, l.level));
+        let visited = |l: LevelAddress| {
+            self.wizard_mode || self.seen_levels.contains_key(&(l.dungeon, l.level))
+        };
         // Look at the player's custom level annotations first.
         let annotated = self.seen_levels.iter().find(|(_, seen)| {
             seen.annotation
@@ -408,30 +520,41 @@ impl Game {
         }
     }
 
-    /// Asks the player for a level: its depth, 0 for nowhere, or `None` for a
-    /// random one. `Err` if they think better of it.
+    /// Asks the player for a level. `None` if they think better of it.
     /// C: teleport.c:level_tele()
-    fn ask_for_level(&mut self) -> Result<Option<i32>, ()> {
+    fn ask_for_level(&mut self) -> Option<LevelChoice> {
         let mut query = "To what level do you want to teleport?".to_owned();
         let mut tries = 0;
         let depth = loop {
+            // With the `m` prefix, the menu comes first.
+            let menu_first = std::mem::take(&mut self.instance_flags.menu_requested);
+            if menu_first && self.wizard_mode {
+                return self.pick_level_to_go_to().map(LevelChoice::Picked);
+            }
             tries += 1;
             if tries == 2 {
-                query.push_str(" [type a number or name]");
+                query.push_str(if self.wizard_mode {
+                    " [type a number, name, or ? for a menu]"
+                } else {
+                    " [type a number or name]"
+                });
             }
             let answer = self.ask_line(&query);
             if answer == "*" {
-                return Ok(None);
+                return Some(LevelChoice::Random);
             }
             if self.confusion() {
                 let luck = self.luck();
                 if self.rng.luck_adjusted(5, luck) != 0 {
                     self.print_message("Oops...");
-                    return Ok(None);
+                    return Some(LevelChoice::Random);
                 }
             }
             if answer == "\x1b" {
-                return Err(()); // Cancelled.
+                return None; // Cancelled.
+            }
+            if self.wizard_mode && answer == "?" {
+                return self.pick_level_to_go_to().map(LevelChoice::Picked);
             }
             let mut depth = self.level_by_name(&answer);
             if depth == 0 {
@@ -442,29 +565,52 @@ impl Game {
                 break depth;
             }
         };
-        if depth == 0 && tries >= 10 {
-            return Ok(None); // No dungeon escape via this route.
+        Some(if depth == 0 && tries >= 10 {
+            LevelChoice::Random // No dungeon escape via this route.
+        } else {
+            LevelChoice::Depth(depth)
+        })
+    }
+
+    /// A wizard-mode player picks a level from a menu. Whoever goes to the
+    /// endgame without the Amulet gets one.
+    /// C: teleport.c:level_tele()
+    fn pick_level_to_go_to(&mut self) -> Option<LevelAddress> {
+        let to = self.pick_level_from_menu()?;
+        if self.topology.in_endgame(to)
+            && !self.topology.in_endgame(self.hero.level)
+            && !self.hero.special_items.amulet
+        {
+            let amulet = self.make_object(AMULET_OF_YENDOR, true, false);
+            let amulet = self.add_to_inventory(amulet);
+            self.print_inventory_item("Endgame prerequisite:", amulet, 0);
         }
-        Ok(Some(depth))
+        Some(to)
     }
 
     /// The hero teleports to another level, which they choose if they can.
     /// C: teleport.c:level_tele()
     pub fn level_teleport_hero(&mut self) {
         let here = self.hero.level;
-        if self.hero.special_items.amulet
-            || self.topology.in_endgame(here)
-            || self.topology.in_sokoban(here)
+        if !self.wizard_mode
+            && (self.hero.special_items.amulet
+                || self.topology.in_endgame(here)
+                || self.topology.in_sokoban(here))
         {
             self.you_feel("very disoriented for a moment.");
             return;
         }
         let mut depth = None;
-        if self.has_property(TELEPORT_CONTROL) && !self.stunned() {
+        let mut picked = None;
+        if (self.has_property(TELEPORT_CONTROL) && !self.stunned()) || self.wizard_mode {
             match self.ask_for_level() {
-                Err(()) => return,
-                Ok(Some(0)) => return self.hero_goes_nowhere(),
-                Ok(Some(chosen)) => {
+                None => return,
+                Some(LevelChoice::Depth(0)) => return self.hero_goes_nowhere(),
+                Some(LevelChoice::Picked(to)) => {
+                    picked = Some(to);
+                    depth = Some(self.topology.depth(to));
+                }
+                Some(LevelChoice::Depth(chosen)) => {
                     if self.topology.is_named(here, "knox") && chosen > 0 {
                         self.you(SHUDDER);
                         return;
@@ -477,7 +623,7 @@ impl Game {
                         chosen
                     });
                 }
-                Ok(None) => {}
+                Some(LevelChoice::Random) => {}
             }
         }
         let mut depth = match depth {
@@ -495,16 +641,35 @@ impl Game {
         if self.hero.trap_turns != 0 && self.hero.trap_type == TT_BURIEDBALL {
             self.buried_ball_to_punishment();
         }
-        if self.leashed_pet_is_away() {
+        if self.leashed_pet_is_away() && picked.is_none() {
             self.you(SHUDDER);
             return;
         }
-        assert!(depth >= 0, "teleporting out of the dungeon is Phase 10.6");
+        if self.topology.in_endgame(here) {
+            // The hero must already be in wizard mode.
+            let levels = i32::from(self.topology.dungeon(here).level_count);
+            if depth >= 0 || depth <= -levels {
+                self.you_cant("get there from here.");
+                return;
+            }
+            let to = LevelAddress {
+                dungeon: here.dungeon,
+                level: (levels + depth) as i16,
+            };
+            self.schedule_level_change(to, UTOTYPE_NONE, None, None);
+            return;
+        }
+        if depth < 0 && picked.is_none() {
+            self.hero_rises_above_the_clouds(depth);
+            return;
+        }
         let start = self.topology.dungeon(here).depth_start.unwrap_or(0);
         let count = i32::from(self.topology.dungeon(here).level_count);
         let named = |g: &Self, name: &str| g.topology.named_levels.get(name).copied();
         let medusa = named(self, "medusa").map(|l| l.dungeon);
-        let to = if Some(here.dungeon) == medusa && depth >= start + count {
+        let to = if let Some(to) = picked {
+            to // No further validation needed.
+        } else if Some(here.dungeon) == medusa && depth >= start + count {
             // Go straight to the Valley.
             LevelAddress {
                 dungeon: named(self, "valley").expect("the Valley exists").dungeon,
@@ -522,7 +687,11 @@ impl Game {
             let dungeon = self.topology.dungeon(branch);
             let deepest = dungeon.depth_start.unwrap_or(0) + i32::from(dungeon.level_count) - 1;
             // The way to the sanctum opens with the invocation.
-            if self.topology.in_hell(here) && !self.hero.events.invoked && depth >= deepest {
+            if !self.wizard_mode
+                && self.topology.in_hell(here)
+                && !self.hero.events.invoked
+                && depth >= deepest
+            {
                 depth = deepest - 1;
                 self.print_message("Sorry...");
             }
@@ -544,6 +713,76 @@ impl Game {
             .verbose
             .then_some("You materialize on a different level!");
         self.schedule_level_change(to, UTOTYPE_NONE, None, arrival);
+    }
+
+    /// The hero chose a level above the dungeon, and leaves it unless they die.
+    /// C: teleport.c:level_tele()
+    fn hero_rises_above_the_clouds(&mut self, depth: i32) {
+        if self.hero.previous_shops[0] != 0 {
+            // Take unpaid inventory items off of shop bills.
+            self.making_level = true; // Suppress map update.
+            let shops = self.hero.previous_shops;
+            self.hero_left_shop(&shops, true);
+            // You're now effectively out of the shop.
+            self.hero.previous_shops[0] = 0;
+            self.hero.shops[0] = 0;
+            self.making_level = false;
+        }
+        let mut killer = None;
+        if depth <= -10 {
+            self.you("arrive in heaven.");
+            self.verbalize("Thou art early, but we'll admit thee.");
+            killer = Some("went to heaven prematurely".to_owned());
+        } else if depth == -9 {
+            self.you_feel("deliriously happy.");
+            self.print_message("(In fact, you're on Cloud 9!)");
+            let messages = self.windows.message;
+            self.window.display_window(messages, false);
+        } else {
+            self.you("are now high above the clouds...");
+        }
+        let how = if killer.is_some() {
+            "" // Arrival in heaven is pending.
+        } else if self.levitation() {
+            "float gently down to earth"
+        } else if self.flying() {
+            "fly down to the ground"
+        } else {
+            self.print_message("Unfortunately, you don't know how to fly.");
+            self.you("plummet a few thousand feet to your death.");
+            let his = if self.flags.female { "her" } else { "his" };
+            killer = Some(format!(
+                "teleported out of the dungeon and fell to {his} death"
+            ));
+            ""
+        };
+        let how = if let Some(killer) = killer {
+            // Set specific death location; this also suppresses bones.
+            let here = self.hero.level;
+            self.hero.level = LevelAddress {
+                dungeon: 0,
+                level: if depth <= -10 { -10 } else { 0 },
+            };
+            self.hero_dies(
+                crate::end_of_game::Death::Died,
+                crate::end_of_game::Killer::Plain(&killer),
+            );
+            // The hero has been life-saved, but now has left the dungeon...
+            self.hero.level = here; // So escape code works.
+            "find yourself back on the surface"
+        } else {
+            how
+        };
+        self.you(&format!("{how}."));
+        let surface = LevelAddress {
+            dungeon: 0,
+            level: 0, // Escape the dungeon.
+        };
+        let arrival = self
+            .flags
+            .verbose
+            .then_some("You materialize on a different level!");
+        self.schedule_level_change(surface, UTOTYPE_NONE, None, arrival);
     }
 
     /// The hero chose level 0.
@@ -606,6 +845,9 @@ impl Game {
         };
         let already = self.hero.properties[STUNNED].intrinsic & TIMEOUT;
         self.make_stunned(already + 3, false);
+        if to.dungeon < 0 {
+            return; // UB-066: a portal that a wizard wished for leads nowhere.
+        }
         self.schedule_level_change(to, UTOTYPE_PORTAL, Some(dizzy), None);
     }
 

@@ -816,11 +816,9 @@ impl Game {
                 }
             }
             WEAPON_CLASS => {
-                assert!(
-                    self.objects.get(object).artifact == 0,
-                    "engraving with an artifact is Phase 9.3"
-                );
-                if self.is_blade(object) {
+                if i16::from(self.objects.get(object).artifact) == ART_FIRE_BRAND {
+                    attempt.kind = BURN; // Doesn't dull the weapon.
+                } else if self.is_blade(object) {
                     if self.welded(object) {
                         let name = self.your_object_name_capitalized(object);
                         let what = self.surface(x, y);
@@ -1020,6 +1018,7 @@ impl Game {
                 self.you(&format!("make a motion towards the altar with {writer}."));
             }
             self.altar_wrath(x, y);
+            return;
         }
         let grave = terrain == Terrain::Grave;
         if grave {
@@ -1040,6 +1039,17 @@ impl Game {
             && !self.engrave_special_effects_item(attempt, o)
         {
             return;
+        }
+        if grave {
+            if attempt.kind == ENGRAVE {
+                attempt.kind = HEADSTONE;
+            } else {
+                // Ensures the "cannot wipe out" case.
+                attempt.kind = DUST;
+                attempt.destroying = false;
+                attempt.teleporting = false;
+                attempt.wand_text.clear();
+            }
         }
         if attempt.identifies_stylus
             && let Some(o) = object
@@ -1084,10 +1094,12 @@ impl Game {
                 "glows violently, then "
             };
             self.print_message(&format!("{name} {glows}turns to dust."));
-            let dust = if attempt.frosted { "frost" } else { "dust" };
-            self.you(&format!(
-                "are not going to get anywhere trying to write in the {dust} with your dust."
-            ));
+            if !grave {
+                let dust = if attempt.frosted { "frost" } else { "dust" };
+                self.you(&format!(
+                    "are not going to get anywhere trying to write in the {dust} with your dust."
+                ));
+            }
             self.use_up(o);
             object = None;
             attempt.can_write = false;
@@ -1108,7 +1120,9 @@ impl Game {
         });
         if let Some((kind, len)) = old {
             let mut c = b'n';
-            if attempt.kind == kind && (!self.blind() || kind == BURN || kind == ENGRAVE) {
+            if attempt.kind == HEADSTONE {
+                c = b'y'; // No choice, only append.
+            } else if attempt.kind == kind && (!self.blind() || kind == BURN || kind == ENGRAVE) {
                 let query = "Do you want to add to the current engraving?";
                 c = self.ask_yes_no(query, "ynq", b'y', true);
                 if c == b'q' {

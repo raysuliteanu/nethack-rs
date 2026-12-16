@@ -321,5 +321,106 @@ impl Game {
         m.max_hit_points = self.hero.max_hit_points;
         m.female = self.flags.female;
         m.sleeping = true;
+        for monster in self.monsters.monster_chain(self.level.monsters) {
+            let carried = self.monsters.get(monster).inventory;
+            self.forget_objects(carried);
+        }
+        self.forget_objects(self.level.floor_objects);
+        self.forget_objects(self.level.buried_objects);
+    }
+
+    /// Makes the things of the chain from `head` new to the next hero, and
+    /// those that must be unique ordinary.
+    /// C: bones.c:resetobjs(), as when saving
+    fn forget_objects(&mut self, head: Option<ObjectId>) {
+        for object in self.objects.object_chain(head) {
+            self.forget_objects(self.objects.get(object).contents);
+            if self.objects.get(object).in_use {
+                self.extract_object(object);
+                self.objects.remove(object);
+                continue;
+            }
+            let uses_known = {
+                let kind = self.objects.get(object).kind as usize;
+                self.object_types.types[kind].uses_known
+            };
+            let o = self.objects.get_mut(object);
+            if uses_known {
+                o.known = false;
+            }
+            (o.description_known, o.buc_known) = (false, false);
+            (o.erosion_proof_known, o.lock_known) = (false, false);
+            (o.contents_known, o.trap_known) = (false, false);
+            (o.inventory_letter, o.no_charge) = (0, false);
+            // Strip names that the hero gave.
+            let keeps_name = o.artifact != 0
+                || matches!(o.kind, STATUE | SPE_NOVEL)
+                || (o.kind == CORPSE && o.corpse_species >= i32::from(SPECIAL_PM));
+            if !keeps_name && let Some(x) = o.extensions.as_mut() {
+                x.name = None;
+            }
+            self.make_ordinary(object);
+        }
+    }
+
+    /// C: bones.c:resetobjs(), as when saving
+    fn make_ordinary(&mut self, object: ObjectId) {
+        let o = self.objects.get_mut(object);
+        match o.kind {
+            EGG => o.special = 0, // Not "laid by you" in next game.
+            TIN => {
+                // Make tins of unique monster's meat be empty.
+                let species = o.corpse_species;
+                if usize::try_from(species)
+                    .is_ok_and(|s| self.monster_types[s].unique_corpse_statue())
+                {
+                    self.objects.get_mut(object).corpse_species = i32::from(NON_PM);
+                }
+            }
+            CORPSE | STATUE => {
+                let species = o.corpse_species as i16;
+                let remembers = o.extensions.as_ref().is_some_and(|x| x.monster.is_some());
+                let other =
+                    crate::revival::revives_as_other(&self.monster_types, species, false, false);
+                if let Some(other) = other.filter(|_| remembers) {
+                    let o = self.objects.get_mut(object);
+                    let corpse = o.kind == CORPSE;
+                    if let Some(x) = o.extensions.as_mut() {
+                        x.monster = None;
+                    }
+                    if corpse && other == PM_DOPPELGANGER {
+                        self.set_corpse_species(object, i32::from(other));
+                    }
+                }
+            }
+            AMULET_OF_YENDOR => {
+                o.kind = FAKE_AMULET_OF_YENDOR;
+                self.curse(object);
+            }
+            CANDELABRUM_OF_INVOCATION => {
+                if o.lit {
+                    self.end_burn(object, true);
+                }
+                let o = self.objects.get_mut(object);
+                o.kind = WAX_CANDLE;
+                o.age = 50; // Assume used.
+                if o.special > 0 {
+                    o.quantity = i64::from(o.special);
+                }
+                o.special = 0;
+                let weight = self.weight(object);
+                self.objects.get_mut(object).weight = weight as _;
+                self.curse(object);
+            }
+            BELL_OF_OPENING => {
+                o.kind = BELL;
+                self.curse(object);
+            }
+            SPE_BOOK_OF_THE_DEAD => {
+                o.kind = SPE_BLANK_PAPER;
+                self.curse(object);
+            }
+            _ => {}
+        }
     }
 }

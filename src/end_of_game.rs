@@ -72,6 +72,10 @@ impl<'a> From<&'a String> for Killer<'a> {
     }
 }
 
+/// The player declined to die in explore or wizard mode.
+/// C: PLNMSG_OK_DONT_DIE
+pub(crate) const PLNMSG_OK_DONT_DIE: i32 = 7;
+
 /// How the hero died; C has more ways (`enum game_end_types`), which come with
 /// the code that causes them.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -393,6 +397,14 @@ impl Game {
             }
             self.print_message("Unfortunately you are still genocided...");
         }
+        // Explore and wizard modes offer the player to keep playing.
+        if (self.wizard_mode || self.flags.explore) && !self.paranoid_query("Die?") {
+            let how_not = if how == Death::Choked { "choke" } else { "die" };
+            self.print_message(&format!("OK, so you don't {how_not}."));
+            self.instance_flags.last_msg = PLNMSG_OK_DONT_DIE;
+            self.save_life(how);
+            return;
+        }
         self.end_game(how, killer);
     }
 
@@ -552,7 +564,7 @@ impl Game {
             self.window.display_window(messages, false);
         }
 
-        if leaves_bones {
+        if leaves_bones && (!self.wizard_mode || self.paranoid_query("Save bones?")) {
             self.leave_bones(corpse);
         }
         // Clean up unneeded windows.
@@ -581,9 +593,25 @@ impl Game {
         self.window.exit_windows();
         // C's topten() tells of each score file it cannot open; the port has
         // none yet (Phase 10.6), like a playground without them.
-        for file in ["logfile", "xlogfile", "record"] {
+        let mode = if self.wizard_mode {
+            Some("wizard")
+        } else {
+            self.flags.explore.then_some("discover")
+        };
+        let files = if mode.is_some() {
+            &["logfile", "xlogfile"][..]
+        } else {
+            &["logfile", "xlogfile", "record"]
+        };
+        for file in files {
             self.window.raw_print(&format!(
                 "Cannot open file {file}.  Is NetHack installed correctly?"
+            ));
+        }
+        if let Some(mode) = mode {
+            self.window.raw_print("");
+            self.window.raw_print(&format!(
+                "Since you were in {mode} mode, the score list will not be checked."
             ));
         }
         if stopped {
@@ -638,7 +666,8 @@ impl Game {
     /// C: bones.c:can_make_bones()
     fn can_leave_bones(&mut self) -> bool {
         let here = self.hero.level;
-        if !self.flags.bones || self.no_bones_on_level(here) || self.hero.swallowed {
+        let outside = here.dungeon == 0 && here.level <= 0;
+        if !self.flags.bones || outside || self.no_bones_on_level(here) || self.hero.swallowed {
             return false;
         }
         // No bones on non-branches with portals.
@@ -653,7 +682,9 @@ impl Game {
         }
         // Fewer ghosts on low levels.
         let depth = self.topology.depth(here);
-        depth > 0 && self.rng.below(1 + (depth >> 2)) != 0
+        depth > 0
+            && (self.rng.below(1 + (depth >> 2)) != 0 || self.wizard_mode)
+            && !self.flags.explore
     }
 
     /// What the player wants to see of the game that ended; true if they want
@@ -778,21 +809,25 @@ impl Game {
         } else {
             format!(" on dungeon level {}", self.topology.depth(here))
         };
+        let verb = how.verb();
+        let end = if here.dungeon == 0 && here.level <= 0 {
+            // Level teleported out of the dungeon.
+            let what = if here.level < 0 { "passed away" } else { verb };
+            format!("You {what} beyond the confines of the dungeon")
+        } else {
+            format!("You {verb} in {place}{depth}")
+        };
         let score = self.hero.score_experience;
         let (moves, level, most) = (
             self.moves,
             self.hero.experience_level,
             self.hero.max_hit_points,
         );
-        let verb = how.verb();
         let player = &self.player_name;
         let lines = [
             format!("{goodbye} {player} the {role}..."),
             String::new(),
-            format!(
-                "You {verb} in {place}{depth} with {score} point{},",
-                plural_ending(score)
-            ),
+            format!("{end} with {score} point{},", plural_ending(score)),
             format!(
                 "and {gold} piece{} of gold, after {moves} move{}.",
                 plural_ending(gold),

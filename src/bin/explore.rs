@@ -19,13 +19,14 @@ use nethack_rs::window::HeadlessWindowPort;
 /// when hungry, and now and then does something at random. The same options
 /// always give the same script.
 ///
+/// With `--wizard`, it also uses the commands of wizard mode.
 /// With `--supplies`, it also uses the things it has, as often as it walks.
 ///
 /// If the port panics at code that is not ported yet, the script ends there,
 /// so that the rest of the game can still be compared.
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     const USAGE: &str = "usage: explore [--seed N] [--role R] [--race R] [--gender G] \
-                         [--align A] [--supplies S] COMMANDS SCRIPT";
+                         [--align A] [--supplies S] [--wizard] COMMANDS SCRIPT";
     let mut args = std::env::args().skip(1).peekable();
     let mut options = StartupOptions::from_args(&mut args)?;
     options.prompts = true;
@@ -71,7 +72,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let run = std::panic::AssertUnwindSafe(|| -> Result<(), Box<dyn std::error::Error>> {
         game.new_game(
             Path::new(nethack_rs::REFERENCE_DAT_DIR),
-            false,
+            options.wizard,
             Some(options.seed),
         )?;
         game.move_loop_preamble(false);
@@ -368,8 +369,230 @@ impl Player {
         }
     }
 
+    /// A command of wizard mode.
+    fn use_wizardry(&mut self, game: &Game) -> Vec<u8> {
+        const WISHES: [&str; 39] = [
+            "blessed greased +3 gray dragon scale mail",
+            "2 cursed scrolls of genocide",
+            "3 scrolls of teleportation",
+            "7 wands of wishing",
+            "trapped chest",
+            "wand of create monster",
+            "Excalibur",
+            "The Orb of Detection",
+            "uncursed figurine of an Archon",
+            "statue of Medusa",
+            "paperback called sourcery",
+            "novel named Thud",
+            "saddle",
+            "spellbook of finger of death",
+            "magic lamp",
+            "bear trap",
+            "bear trap trap",
+            "land mine object",
+            "trapped land mine",
+            "hole",
+            "teleportation trap",
+            "polymorph trap",
+            "rolling boulder trap",
+            "magic fountain",
+            "looted throne",
+            "sink",
+            "pool",
+            "moat",
+            "wall of water",
+            "lava",
+            "melting ice",
+            "chaotic altar",
+            "altar",
+            "disturbed grave",
+            "tree",
+            "bars",
+            "cloud",
+            "floor",
+            "trapped locked door",
+        ];
+        const MONSTERS: [&str; 20] = [
+            "*",
+            "3 hostile soldier ants",
+            "tame saddled pony",
+            "peaceful dwarf lord",
+            "sleeping invisible stalker",
+            "hidden piercer",
+            "D",
+            "female gnome king",
+            "male nurse",
+            "chameleon",
+            "shopkeeper",
+            "Archon",
+            "long worm",
+            "~",
+            "Medusa",
+            "minotaur",
+            "vampire leader",
+            "watchman",
+            "quantum mechanic",
+            "nonsense",
+        ];
+        const FORMS: [&str; 10] = [
+            "vampire",
+            "*",
+            "xorn",
+            "gelatinous cube",
+            "red dragon",
+            "wererat",
+            "nymph",
+            "mind flayer",
+            "gremlin",
+            "human",
+        ];
+        const LEVELS: [&str; 16] = [
+            "2",
+            "5",
+            "12",
+            "20",
+            "28",
+            "35",
+            "45",
+            "-3",
+            "oracle",
+            "castle",
+            "medusa",
+            "valley",
+            "The Quest",
+            "?a",
+            "?f",
+            "?p",
+        ];
+        let pick = |player: &mut Self, from: &[&str]| {
+            let choice = from[player.below(from.len())];
+            choice.as_bytes().to_vec()
+        };
+        let command = |name: &str, keys: Vec<u8>| {
+            let mut all = vec![b'#'];
+            all.extend(name.bytes());
+            all.push(b'\n');
+            all.extend(keys);
+            all
+        };
+        let line = |mut text: Vec<u8>| {
+            text.push(b'\n');
+            text
+        };
+        let nearest = |player: &mut Self| {
+            let hero = game.hero.position;
+            let monsters = game.monsters.monster_chain(game.level.monsters);
+            let near = monsters
+                .into_iter()
+                .map(|m| game.monsters.get(m))
+                .filter(|m| m.x != 0 && !m.is_dead())
+                .min_by_key(|m| (m.x - hero.x).abs().max((m.y - hero.y).abs()));
+            let mut keys = Vec::new();
+            if let Some(m) = near
+                && player.below(6) != 0
+            {
+                let (dx, dy) = (m.x - hero.x, m.y - hero.y);
+                let mut step = |count: i16, less: u8, more: u8| {
+                    let key = if count < 0 { less } else { more };
+                    let far = usize::from(count.unsigned_abs());
+                    keys.extend(std::iter::repeat_n(key.to_ascii_uppercase(), far / 8));
+                    keys.extend(std::iter::repeat_n(key, far % 8));
+                };
+                step(dx, b'h', b'l');
+                step(dy, b'k', b'j');
+            }
+            keys.push(b'.');
+            keys
+        };
+        match self.below(34) {
+            0..=5 => command("wizwish", line(pick(self, &WISHES))),
+            6..=8 => command("wizgenesis", line(pick(self, &MONSTERS))),
+            9 | 10 => command("wizmap", Vec::new()),
+            11 => command("wizidentify", vec![0x1b]),
+            12..=14 => {
+                let letters = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+                let mut keys = vec![self.pick(letters), self.pick(letters)];
+                keys.push(b'\n');
+                command("wizintrinsic", keys)
+            }
+            15 => {
+                let mut keys = nearest(self);
+                keys.push(0x1b);
+                let mut all = command("wizkill", keys);
+                if self.below(3) == 0 {
+                    all.insert(0, b'm');
+                }
+                all
+            }
+            16 => {
+                let mut keys = nearest(self);
+                keys.extend([self.pick(DIRECTIONS), 0x1b]);
+                command("wiztelekinesis", keys)
+            }
+            17 => {
+                let mut keys = nearest(self);
+                keys.push(0x1b);
+                command("wizsmell", keys)
+            }
+            18 | 19 => {
+                let level = pick(self, &LEVELS);
+                match level.strip_prefix(b"?") {
+                    Some(letter) => command("wizlevelport", [b"?\n", letter, b"\n"].concat()),
+                    None => command("wizlevelport", line(level)),
+                }
+            }
+            20 => {
+                let levels = ["1", "3", "8", "14", "30", "40", "-2", "x"];
+                command("levelchange", line(pick(self, &levels)))
+            }
+            21 => command("wizfliplevel", vec![self.pick(b"0123")]),
+            22 if self.below(3) == 0 => command("wizmakemap", Vec::new()),
+            23 => command("polyself", line(pick(self, &FORMS))),
+            24 => {
+                let letter = self.pick(b"abcdefghijklmnopqrstuvwxyz");
+                let mut keys = vec![letter, b'\n'];
+                keys.push(self.pick_target(game));
+                command("wizcast", keys)
+            }
+            25 => {
+                let reports = [
+                    "stats",
+                    "vision",
+                    "wizborn",
+                    "wizcustom",
+                    "wizdispmacros",
+                    "wizmondiff",
+                    "wizobjprobs",
+                    "wizrumorcheck",
+                    "wizseenv",
+                    "wizwhere",
+                    "wmode",
+                    "migratemons",
+                ];
+                let name = reports[self.below(reports.len())];
+                command(name, Vec::new())
+            }
+            // C prints addresses with these.
+            26 if game.timers.is_empty() => command("timeout", Vec::new()),
+            26 if game.lights.is_empty() => command("lightsources", Vec::new()),
+            27 => command("wizbury", Vec::new()),
+            28 => command("wizdetect", Vec::new()),
+            29 => vec![0x14, b'.'],
+            30 => vec![b'm', 0x14, self.pick(b"nstw"), b'\n', b'.'],
+            31 => {
+                let skills = b"abcdefgh";
+                vec![meta(b'e'), b'y', self.pick(skills), b'\n', 0x1b]
+            }
+            32 => vec![0x0f, 0x1b],
+            _ => vec![b'+', 0x1b],
+        }
+    }
+
     fn command(&mut self, game: &Game) -> Vec<u8> {
         let hero = game.hero.position;
+        if game.wizard_mode && self.below(8) == 0 {
+            return self.use_wizardry(game);
+        }
         if self.uses_things && self.below(24) == 0 {
             return self.use_body();
         }

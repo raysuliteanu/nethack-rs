@@ -19,7 +19,7 @@ if [[ ${#seeds[@]} -eq 0 ]]; then
 fi
 
 mkdir -p "$root/reference/oracle"
-printf '# Empty oracle system configuration\n' >"$root/reference/oracle/sysconf"
+printf '# Oracle system configuration\nWIZARDS=*\n' >"$root/reference/oracle/sysconf"
 cargo build --quiet --release --bin dump_levels
 readonly dump_levels="$root/target/release/dump_levels"
 

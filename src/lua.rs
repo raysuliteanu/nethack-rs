@@ -950,6 +950,14 @@ pub struct LuaEngine<'g> {
 }
 
 impl<'g> LuaEngine<'g> {
+    /// Runs the script `name` by itself.
+    /// C: nhlua.c:load_lua()
+    pub(crate) fn run_script(game: &mut Game, data_dir: &Path, name: &str) -> Result<(), LuaError> {
+        let mut engine = LuaEngine::new(game)?;
+        engine.load_nethack_library(data_dir)?;
+        engine.load_file(&data_dir.join(name))
+    }
+
     /// C: nhlua.c:nhl_init()
     pub fn new(game: &'g mut Game) -> Result<Self, LuaError> {
         let game = NonNull::from(game);

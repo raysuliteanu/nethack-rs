@@ -646,8 +646,13 @@ impl Game {
             suggested * count * 2
         );
         let name = self.monster_name_upper(priest);
+        let base = if self.wizard_mode {
+            format!(" (base {suggested})")
+        } else {
+            String::new()
+        };
         self.print_message(&format!(
-            "{name} asks you for a contribution for the temple."
+            "{name} asks you for a contribution for the temple{base}."
         ));
         let offer = self.bribe_monster(priest, &question);
         if offer == 0 {
@@ -813,7 +818,7 @@ impl Game {
             from: crate::level::Coord { x, y },
             direction: (dx.into(), dy.into()),
             report_hits: true,
-            report_misses: true,
+            report_misses: false,
             misses: false,
             shooter: None,
             from_horn: false,

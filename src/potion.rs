@@ -349,7 +349,13 @@ impl Game {
         if self.hero.properties[SICK].intrinsic != 0 {
             self.exercise(A_CON, false);
             if turns != 0 || old == 0 || !known {
-                self.delayed_killer(SICK, Killer::An(cause.unwrap_or_default()));
+                let cause = cause.unwrap_or_default();
+                let killer = if cause == crate::wizard_commands::INTRINSIC_COMMAND {
+                    Killer::By(cause)
+                } else {
+                    Killer::An(cause)
+                };
+                self.delayed_killer(SICK, killer);
             }
         } else {
             self.free_killer(SICK);

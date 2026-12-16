@@ -911,7 +911,7 @@ main(int argc, char **argv)
     char playground[4096];
     char trace_path[4096];
     char state_path[4096];
-    char *nhargv[5];
+    char *nhargv[6];
     int nhargc = 0;
     char role_arg[64], race_arg[64], options[512];
     const char *role = option_env("NETHACK_ORACLE_ROLE", "Arc");
@@ -981,6 +981,9 @@ main(int argc, char **argv)
 
     nhargv[nhargc++] = (char *) "nethack-shim-oracle";
     nhargv[nhargc++] = (char *) "-uOracle";
+    /* Wizard mode; reference/oracle/sysconf must let anyone into it. */
+    if (getenv("NETHACK_ORACLE_WIZARD"))
+        nhargv[nhargc++] = (char *) "-D";
     if (*role) {
         snprintf(role_arg, sizeof role_arg, "-p%s", role);
         nhargv[nhargc++] = role_arg;

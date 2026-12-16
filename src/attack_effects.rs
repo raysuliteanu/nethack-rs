@@ -327,7 +327,7 @@ impl Game {
         let Creature::Monster(d) = defender else {
             self.report_hit(aggressor, attack);
             if self.rng.below(3) == 0
-                && !self.resists_level_drain(defender)
+                && !self.has_property(DRAIN_RES)
                 && !self.magic_attack_negated(aggressor, defender, true)
             {
                 self.lose_experience_level(Some("life drainage"));
@@ -1044,7 +1044,12 @@ impl Game {
             .helmet
             .is_some_and(|h| self.objects.get(h).kind == DUNCE_CAP);
         if !dunce {
+            let deaths = self.hero.deaths;
             self.monster_eats_hero_brain(aggressor);
+            // Skip further brain eating if the hero just died and came back.
+            if self.hero.deaths > deaths {
+                self.fight_state.skip_brain_eating = true;
+            }
         }
         // Gives dunce cap message when appropriate.
         let loss = self.rng.roll(2);
@@ -1085,6 +1090,10 @@ impl Game {
                 crate::end_of_game::Death::Died,
                 crate::end_of_game::Killer::By("brainlessness"),
             );
+            // Can only get here when opting to survive dying in wizard mode.
+            let least = self.attribute_minimum(A_INT) as i8;
+            self.hero.attributes.values[A_INT] = least + 2;
+            self.you_feel("like a scarecrow.");
         }
         self.exercise(A_WIS, false);
         self.brain_feeds_pet(monster);

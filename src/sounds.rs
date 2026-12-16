@@ -432,7 +432,7 @@ impl Game {
                         from,
                         direction: (dx, dy),
                         report_hits: true,
-                        report_misses: true,
+                        report_misses: false,
                         misses: false,
                         shooter: None, // Unspecified attacker.
                         from_horn: false,

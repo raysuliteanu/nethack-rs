@@ -3329,7 +3329,7 @@ impl Game {
     /// Whether the hero may step diagonally (or straight) to (`x`, `y`)
     /// next to it, for travel.
     /// C: hack.c:crawl_destination()
-    fn crawl_destination(&mut self, x: i16, y: i16) -> bool {
+    pub(crate) fn crawl_destination(&mut self, x: i16, y: i16) -> bool {
         if !self.hero_good_position(x, y, false) {
             return false;
         }

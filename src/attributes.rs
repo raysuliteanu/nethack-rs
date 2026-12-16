@@ -195,6 +195,9 @@ enum InnateSource {
     Form,
 }
 
+/// What drains the hero's levels when the player asks for it.
+pub(crate) const LEVEL_CHANGE: &str = "#levelchange";
+
 impl Game {
     /// The innate ability for property `p` that the hero has from their role
     /// (its level).
@@ -1226,9 +1229,14 @@ impl Game {
     /// just no experience.
     /// C: exper.c:losexp()
     pub fn lose_experience_level(&mut self, drainer: Option<&str>) {
-        if self.resists_level_drain(crate::monster_traits::Creature::Hero) {
+        // An explicit wizard mode request overrides resistance, and never kills.
+        let drainer = if drainer == Some(LEVEL_CHANGE) {
+            None
+        } else if self.resists_level_drain(crate::monster_traits::Creature::Hero) {
             return;
-        }
+        } else {
+            drainer
+        };
         if self.hero.experience_level > 1 || drainer.is_some() {
             let farewell = match self.role.species {
                 PM_KNIGHT => "Fare thee well",
@@ -1361,12 +1369,20 @@ impl Game {
     /// Whether the hero can advance skill `skill` now.
     /// C: weapon.c:can_advance()
     pub fn can_advance(&self, skill: i8) -> bool {
+        self.can_advance_skill(skill, false)
+    }
+
+    /// Whether the hero can advance skill `skill` now, which takes practice
+    /// and slots unless `without_practice` in wizard mode.
+    /// C: weapon.c:can_advance()
+    pub(crate) fn can_advance_skill(&self, skill: i8, without_practice: bool) -> bool {
         let s = &self.hero.weapon_skills[skill as usize];
         s.skill != i16::from(P_ISRESTRICTED)
             && s.skill < s.max_skill
             && (self.hero.skills_advanced as usize) < self.hero.skill_record.0.len()
-            && i32::from(s.advance) >= 20 * i32::from(s.skill) * i32::from(s.skill)
-            && self.hero.skill_slots >= self.slots_required(skill)
+            && ((self.wizard_mode && without_practice)
+                || (i32::from(s.advance) >= 20 * i32::from(s.skill) * i32::from(s.skill)
+                    && self.hero.skill_slots >= self.slots_required(skill)))
     }
 
     /// The slots advancing skill `skill` takes.

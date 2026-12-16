@@ -8,6 +8,7 @@ set -euo pipefail
 # count of why games failed. A game that stops at code that is not ported yet
 # fails, even if everything before it matches. Failed games keep their keys.
 #
+# With --wizard, the games are in wizard mode, whose commands the bot uses.
 # With --supplies FILE, each game starts with the things and monsters of one
 # line of FILE (see compare-replay.sh), chosen by the seed, and the bot uses
 # them. Such games reach code of later phases soon, so there one that stops is
@@ -23,6 +24,9 @@ if [[ ${1:-} == --one ]]; then
     if [[ -n ${PLAY_SUPPLIES:-} ]]; then
         count="$(grep -c . "$PLAY_SUPPLIES")"
         supplies=(--supplies "$(sed -n "$((seed % count + 1))p" "$PLAY_SUPPLIES")")
+    fi
+    if [[ -n ${PLAY_WIZARD:-} ]]; then
+        supplies+=(--wizard)
     fi
     keys="$games/$role-$seed.keys"
     log="$games/$role-$seed.log"
@@ -45,13 +49,17 @@ if [[ ${1:-} == --one ]]; then
     exit 0
 fi
 
+if [[ ${1:-} == --wizard ]]; then
+    export PLAY_WIZARD=1
+    shift
+fi
 if [[ ${1:-} == --supplies ]]; then
     PLAY_SUPPLIES="$(realpath "${2:?--supplies needs a file}")"
     export PLAY_SUPPLIES
     shift 2
 fi
 if [[ $# -lt 2 ]]; then
-    printf 'usage: %s [--supplies FILE] COMMANDS SEED...\n' "$0" >&2
+    printf 'usage: %s [--wizard] [--supplies FILE] COMMANDS SEED...\n' "$0" >&2
     exit 2
 fi
 commands="$1"
@@ -76,7 +84,7 @@ grep -v '^ok$' <<<"$results" | sort || true
 printf -- '--- games stopped at unported code, by place\n'
 sed -n 's/^stopped [^:]*: //p' <<<"$results" | sort | uniq -c | sort -rn
 printf 'Identical replays for %d of %d games\n' "$identical" "$total"
-if [[ -n ${PLAY_SUPPLIES:-} ]]; then
+if [[ -n ${PLAY_SUPPLIES:-}${PLAY_WIZARD:-} ]]; then
     failed="$(grep -c '^differs' <<<"$results" || true)"
 else
     failed=$((total - identical))

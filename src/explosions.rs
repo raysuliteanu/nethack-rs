@@ -352,7 +352,7 @@ impl Game {
             if damage_type == AD_FIRE {
                 self.burn_away_slime();
             }
-            if self.hero.invulnerable {
+            if self.hero.properties[INVULNERABLE].intrinsic != 0 {
                 hero_damage = 0;
                 self.you("are unharmed!");
             } else if matches!(damage_type, AD_PHYS | AD_ACID) {

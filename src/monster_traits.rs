@@ -349,7 +349,7 @@ impl Game {
     /// Whether light cannot blind creature `creature`, perhaps because it
     /// cannot see already.
     /// C: mondata.c:resists_blnd()
-    pub fn resists_blinding(&self, creature: Creature) -> bool {
+    pub fn resists_blinding(&mut self, creature: Creature) -> bool {
         let monster_type = self.creature_type(creature);
         let blind_already = match creature {
             Creature::Hero => self.blind() || self.unaware(),
@@ -359,14 +359,20 @@ impl Game {
             }
         };
         // Yellow lights and Archons blind others, not themselves.
-        blind_already
+        let resists = blind_already
             || monster_type
                 .damage_type_from_attack(AD_BLND, AT_EXPL)
                 .is_some()
             || monster_type
                 .damage_type_from_attack(AD_BLND, AT_GAZE)
                 .is_some()
-            || self.resists_blinding_by_artifact(creature)
+            || self.resists_blinding_by_artifact(creature);
+        // Only the player can give it to a hero without such a reason.
+        if !resists && creature.is_hero() && self.has_property(BLND_RES) {
+            self.impossible("'Blnd_resist' but not resists_blnd()?");
+            return true;
+        }
+        resists
     }
 
     /// Whether an artifact keeps light from blinding creature `creature`.
@@ -385,7 +391,7 @@ impl Game {
     /// an attack of type `attack_type`, perhaps with `object`.
     /// C: mondata.c:can_blnd()
     pub fn can_blind(
-        &self,
+        &mut self,
         attacker: Option<Creature>,
         defender: Creature,
         attack_type: i32,

@@ -584,6 +584,9 @@ pub struct Level {
     /// Gas clouds and other areas with effects.
     /// C: gr.regions
     pub regions: Vec<crate::region::Region>,
+    /// How many regions C has room for in its list, which only `#stats` tells.
+    /// C: gm.max_regions
+    pub region_room: usize,
     /// The level is outdoors, among trees.
     /// C: svl.level.flags.arboreal
     pub arboreal: bool,
@@ -675,6 +678,7 @@ impl Default for Level {
             invocation_position: None,
             exclusion_zones: Vec::new(),
             regions: Vec::new(),
+            region_room: 0,
             arboreal: false,
             hard_floor: false,
             fountain_count: 0,

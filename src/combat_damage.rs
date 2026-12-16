@@ -98,6 +98,7 @@ impl Game {
                 AD_MAGM | AD_STUN if hero => !self.has_property(ANTIMAGIC),
                 AD_MAGM | AD_STUN => self.rng.below(100) >= i32::from(t.magic_resistance),
                 AD_DRST => !self.resists_poison(creature),
+                AD_DRLI if hero => !self.has_property(DRAIN_RES),
                 AD_DRLI => !self.resists_level_drain(creature),
                 AD_STON => !self.resists_stoning(creature),
                 _ => {

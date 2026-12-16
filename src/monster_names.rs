@@ -333,6 +333,27 @@ impl Game {
         capitalized(self.monster_name_with(monster, Article::The, Some(adjective), suppress, false))
     }
 
+    /// What to call `monster` whatever the hero knows, with where it is if it
+    /// is anywhere, and what it really is.
+    /// C: do_name.c:minimal_monnam()
+    pub(crate) fn minimal_monster_name(&self, monster: MonsterId) -> String {
+        let m = self.monsters.get(monster);
+        let name = |species: i16| species_name(&self.monster_types[species as usize], m.female);
+        let manner = match (m.tameness != 0, m.peaceful) {
+            (true, _) => "tame ",
+            (false, true) => "peaceful ",
+            (false, false) => "",
+        };
+        let mut text = format!("{manner}{}", name(m.species));
+        if (m.x, m.y) != (0, 0) {
+            text.push_str(&format!(" <{},{}>", m.x, m.y));
+        }
+        if m.shapeshifter_species != NON_PM {
+            text.push_str(&format!("{{{}}}", name(m.shapeshifter_species)));
+        }
+        text
+    }
+
     /// "a <monster>".
     /// C: do_name.c:a_monnam()
     pub fn a_monster_name(&mut self, monster: MonsterId) -> String {

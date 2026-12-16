@@ -60,6 +60,9 @@ impl Game {
             }
             return;
         }
+        if by_hero && self.wizard_mode && self.y_n("Dry up fountain?") == b'n' {
+            return;
+        }
         if self.vision.can_see_location(x, y) {
             let glyph = self.glyph_at(x, y);
             let cloud = crate::display::glyph_is_map_symbol(glyph)
@@ -349,7 +352,8 @@ impl Game {
                 } else {
                     let (loss, damage) =
                         self.in_call_order(|g| g.rng.range(4, 3), |g| g.rng.roll(10));
-                    self.poison_strength_damage(loss, damage, "contaminated water");
+                    let killer = crate::end_of_game::Killer::By("contaminated water");
+                    self.poison_strength_damage(loss, damage, killer);
                     self.exercise(A_CON, false);
                 }
             }

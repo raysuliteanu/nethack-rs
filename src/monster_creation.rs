@@ -2748,11 +2748,7 @@ impl Game {
         };
         self.monster_mut(monster).peaceful = peaceful;
         if creation_flags & MM_MINVIS != 0 {
-            let m = self.monster_mut(monster);
-            m.permanently_invisible = true;
-            if !m.invisibility_blocked {
-                m.invisible = true;
-            }
+            self.make_monster_invisible(monster, false);
         }
 
         match chosen_species.symbol {

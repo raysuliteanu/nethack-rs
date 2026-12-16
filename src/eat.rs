@@ -2279,7 +2279,13 @@ impl Game {
     }
 
     /// C: attrib.c:poison_strdmg()
-    pub fn poison_strength_damage(&mut self, strength_loss: i32, damage: i32, killer: &str) {
+    pub fn poison_strength_damage<'a>(
+        &mut self,
+        strength_loss: i32,
+        damage: i32,
+        killer: impl Into<crate::end_of_game::Killer<'a>>,
+    ) {
+        let killer = killer.into();
         self.lose_strength(strength_loss, killer);
         self.lose_hit_points(damage, killer);
     }

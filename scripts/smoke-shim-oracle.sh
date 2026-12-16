@@ -12,7 +12,7 @@ readonly build_dir="$root/reference/build/${lane}-libnh-5.0.0"
 run_once() {
     local playground
     playground="$(mktemp -d "$root/reference/oracle/startup.XXXXXX")"
-    printf '# Empty oracle system configuration\n' >"$root/reference/oracle/sysconf"
+    printf '# Oracle system configuration\nWIZARDS=*\n' >"$root/reference/oracle/sysconf"
     cp "$build_dir/dat/nhdat" "$build_dir/dat/license" "$build_dir/dat/symbols" \
         "$root/reference/oracle/sysconf" "$playground/"
     cp "$build_dir/dat/nhdat" "$build_dir/dat/license" "$build_dir/dat/symbols" \

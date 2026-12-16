@@ -753,6 +753,7 @@ impl Game {
         } else {
             launch = position;
         }
+        self.update_location(launch.x, launch.y);
         let launch2 = Coord {
             x: 2 * position.x - launch.x,
             y: 2 * position.y - launch.y,

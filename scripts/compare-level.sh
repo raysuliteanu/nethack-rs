@@ -19,7 +19,7 @@ if [[ ${#seeds[@]} -eq 0 ]]; then
 fi
 
 mkdir -p "$root/reference/oracle"
-printf '# Empty oracle system configuration\n' >"$root/reference/oracle/sysconf"
+printf '# Oracle system configuration\nWIZARDS=*\n' >"$root/reference/oracle/sysconf"
 cp "$build_dir/dat/nhdat" "$build_dir/dat/license" "$build_dir/dat/symbols" \
     "$root/reference/oracle/"
 : >"$root/reference/oracle/perm"

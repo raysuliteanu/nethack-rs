@@ -1304,6 +1304,35 @@ impl Game {
         }
     }
 
+    /// The index and title of the novel called `name`, perhaps with another
+    /// spelling; else of novel `index`, if that is one.
+    /// C: do_name.c:lookup_novel()
+    pub(crate) fn find_novel(&mut self, name: &str, index: i32) -> Option<(i32, &'static str)> {
+        const SPELLINGS: [(&str, usize); 5] = [
+            ("The Color of Magic", 0),
+            ("Sorcery", 4),
+            ("Masquerade", 17),
+            ("The Amazing Maurice", 27),
+            ("Thud", 33),
+        ];
+        let the_name = self.the_upper(name);
+        let spelled = SPELLINGS.iter().find(|(other, _)| {
+            let name = if other.starts_with("The ") {
+                &the_name
+            } else {
+                name
+            };
+            name.eq_ignore_ascii_case(other)
+        });
+        let found = spelled.map(|&(_, i)| i).or_else(|| {
+            NOVELS.iter().position(|title| {
+                name.eq_ignore_ascii_case(title) || the_name.eq_ignore_ascii_case(title)
+            })
+        });
+        let index = found.or_else(|| usize::try_from(index).ok())?;
+        Some((index as i32, NOVELS.get(index)?))
+    }
+
     /// A random novel's title; `novel_index` -1 receives the choice, and a
     /// valid index chooses the title instead.
     /// C: do_name.c:noveltitle()

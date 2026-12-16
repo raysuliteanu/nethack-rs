@@ -248,7 +248,7 @@ impl Game {
                 y: hero.y + i16::from(YDIR[d]),
             })
             .into_iter()
-            .find(|at| self.hero_good_position(at.x, at.y, false))
+            .find(|at| self.crawl_destination(at.x, at.y))
     }
 
     /// The hero falls into water or goes on being in it, which may drown

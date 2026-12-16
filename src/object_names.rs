@@ -883,6 +883,14 @@ struct ObjectNameParse {
     locked: bool,
     unlocked: bool,
     broken: bool,
+    /// An open door, in wizard mode.
+    /// C: open
+    open: bool,
+    /// C: doorless
+    doorless: bool,
+    /// Looted furniture or a disturbed grave, in wizard mode.
+    /// C: looted
+    looted: bool,
     real: bool,
     fake: bool,
     /// C: halfeaten
@@ -965,7 +973,7 @@ impl ObjectNameParse {
 /// Whether `s` starts with `word`, whatever its case: C's `!strncmpi(s,
 /// word, strlen(word))`.
 /// C: hacklib.c:strncmpi()
-fn starts_with_ignore_case(s: &[u8], word: &[u8]) -> bool {
+pub(crate) fn starts_with_ignore_case(s: &[u8], word: &[u8]) -> bool {
     compare_ignore_case_n(s, word, word.len() as i32) == 0
 }
 
@@ -1068,6 +1076,9 @@ impl Game {
             locked: false,
             unlocked: false,
             broken: false,
+            open: false,
+            doorless: false,
+            looted: false,
             real: false,
             fake: false,
             half_eaten: false,
@@ -1122,7 +1133,19 @@ impl Game {
                 },
                 Next::Wiztrap => {
                     if self.wizard_mode && d.class == 0 {
-                        return Err("wizard-mode terrain wishes are not ported yet");
+                        let wish = crate::terrain_wishes::TerrainWish {
+                            blessed: d.blessed,
+                            looted: d.looted,
+                            locked: d.locked,
+                            open: d.open,
+                            broken: d.broken,
+                            doorless: d.doorless,
+                            trapped: d.trapped,
+                        };
+                        let text = d.s(d.cursor).to_vec();
+                        if self.wish_for_terrain(&text, wish) {
+                            return Ok(Wish::Denied); // C has no object either.
+                        }
                     }
                     if d.class == 0 && d.kind == 0 {
                         let base = d.s(d.cursor);
@@ -1239,17 +1262,22 @@ impl Game {
                 d.trapped = 2;
             } else if pick(&[b"locked "]) {
                 (d.locked, d.unlocked, d.broken) = (true, false, false);
+                (d.open, d.doorless) = (false, false);
             } else if pick(&[b"unlocked "]) {
                 (d.unlocked, d.locked, d.broken) = (true, false, false);
+                (d.open, d.doorless) = (false, false);
             } else if pick(&[b"broken "]) {
                 (d.broken, d.locked, d.unlocked) = (true, false, false);
+                (d.open, d.doorless) = (false, false);
             } else if pick(&[b"open ", b"closed "]) {
                 // Wizard-mode door states; both clear the lock states.
-                (d.locked, d.broken) = (false, false);
+                (d.locked, d.broken, d.doorless) = (false, false, false);
+                d.open = is(b"open ");
             } else if pick(&[b"doorless "]) {
                 (d.locked, d.unlocked, d.broken) = (false, false, false);
+                (d.open, d.doorless) = (false, true);
             } else if pick(&[b"looted ", b"disturbed "]) {
-                // Wizard-mode furniture only.
+                d.looted = true; // Wizard-mode furniture only.
             } else if pick(&[b"greased "]) {
                 d.greased = true;
             } else if pick(&[b"zombifying "]) {
@@ -1710,7 +1738,29 @@ impl Game {
             && (starts_with_ignore_case(d.s(d.cursor), b"bear")
                 || starts_with_ignore_case(d.s(d.cursor), b"land"))
         {
-            return Err("wizard-mode trap wishes are not ported yet");
+            // Distinguish between trap and object for the two types of traps
+            // which have corresponding objects.
+            let text = d.s(d.cursor).to_vec();
+            let bear = text[0].eq_ignore_ascii_case(&b'b');
+            let rest = &text[4..];
+            let rest = rest.strip_prefix(b" ").unwrap_or(rest); // Optional.
+            let (second, kind, trap) = if bear {
+                (b"trap", BEARTRAP, BEAR_TRAP)
+            } else {
+                (b"mine", LAND_MINE, LANDMINE)
+            };
+            if starts_with_ignore_case(rest, second) {
+                let rest = &rest[4..];
+                if d.trapped == 2 || compare_ignore_case(rest, b" object") == 0 {
+                    d.kind = kind;
+                    return Ok(Next::Typfnd);
+                } else if d.trapped == 1 || !rest.is_empty() {
+                    let name = self.trap_name(trap as u8, true);
+                    d.write_string_at(d.cursor, name.as_bytes());
+                    return Ok(Next::Wiztrap);
+                }
+                // We're going to end up matching the object name.
+            }
         }
         Ok(Next::Fallthrough)
     }
@@ -2281,7 +2331,11 @@ impl Game {
             .or(d.artifact_name.map(str::to_owned));
         if let Some(mut name) = given {
             if self.objects.get(object).kind == SPE_NOVEL {
-                return Err("wishing for a novel by name is not ported yet");
+                let index = self.objects.get(object).corpse_species;
+                if let Some((index, title)) = self.find_novel(&name, index) {
+                    self.objects.get_mut(object).corpse_species = index;
+                    name = title.to_owned();
+                }
             }
             // An artifact name might need capitalization fixing.
             let real =

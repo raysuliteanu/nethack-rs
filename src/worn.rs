@@ -289,7 +289,13 @@ impl Game {
                 a != 0 && i16::from(a) == self.role.quest_artifact
             };
             if self.object_resists(object, 0, 0) || quest_artifact {
-                panic!("dropping a monster's special objects (mdrop_obj()) is not ported yet");
+                if self.monsters.get(monster).x != 0 {
+                    self.monster_drops(monster, object, false);
+                } else {
+                    // A migrating monster is not on the map.
+                    self.extract_from_monster_inventory(monster, object, true);
+                    self.relocate_object(object);
+                }
             }
         }
     }

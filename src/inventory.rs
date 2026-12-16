@@ -12,7 +12,8 @@ use crate::tables::DEFSYMS;
 use crate::tables::ids::*;
 use crate::window::{TextAttribute, WindowId};
 use crate::window_helpers::{
-    MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_NONE, PICK_ONE,
+    MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SKIPINVERT, NO_COLOR, PICK_ANY,
+    PICK_NONE, PICK_ONE,
 };
 
 /// The inventory headings for each object class.
@@ -532,8 +533,9 @@ impl Game {
     /// Shows the inventory, or only `lets` of it (and `extra_choice`, for
     /// bare hands, if `allow_extra`), as a menu to pick from. Returns the
     /// letter picked, 0 for none or ESC when dismissed, and the count
-    /// typed or -1. Wizard mode identification, the in-use inventory and
-    /// the permanent inventory window are Phase 11.2.
+    /// typed or -1. With wizard mode's `override_id`, what the player picks is
+    /// identified instead. The in-use inventory and the permanent inventory
+    /// window are Phase 11.2.
     /// C: invent.c:display_pickinv()
     fn display_pick_inventory(
         &mut self,
@@ -544,12 +546,9 @@ impl Game {
         want_reply: bool,
     ) -> (u8, i64) {
         let extra_choice = extra_choice.filter(|_| allow_extra);
+        let identifies = self.wizard_mode && self.instance_flags.override_id != 0;
         assert!(
-            !(self.wizard_mode && self.instance_flags.override_id != 0),
-            "wizard mode identification is not ported yet"
-        );
-        assert!(
-            want_reply || !lets.is_empty(),
+            want_reply || identifies || !lets.is_empty(),
             "the permanent inventory window is not ported yet"
         );
         if self.cached_pick_inventory_window == WindowId::ERROR {
@@ -564,7 +563,7 @@ impl Game {
         } else {
             lets.len()
         };
-        if extra_choice.is_some() || (n == 1 && lets.is_empty()) {
+        if extra_choice.is_some() || (n == 1 && (lets.is_empty() || identifies)) {
             n += 1;
         }
         if n == 0 {
@@ -618,7 +617,13 @@ impl Game {
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         // The letter each menu line picks.
         let mut lines: Vec<u8> = Vec::new();
-        if let Some(extra) = extra_choice {
+        // The thing on each line, for identifying.
+        let mut things: Vec<Option<ObjectId>> = Vec::new();
+        if identifies {
+            self.add_identify_choice(win);
+            things.extend([None, None]);
+            lines.extend([0, 0]);
+        } else if let Some(extra) = extra_choice {
             if self.flags.sortpack {
                 self.add_menu_heading(win, "Miscellaneous");
                 lines.push(0);
@@ -655,6 +660,7 @@ impl Game {
                 };
                 if class.is_some_and(|c| object_class != c)
                     || (!lets.is_empty() && !lets.contains(&letter))
+                    || (identifies && !self.not_fully_identified(object))
                 {
                     continue;
                 }
@@ -662,15 +668,21 @@ impl Game {
                     let header = self.class_heading_text(class.expect("sortpack"), false, false);
                     self.add_menu_heading(win, &header);
                     lines.push(0);
+                    things.push(None);
                     class_count += 1;
                 }
                 let object_glyph = self.object_to_glyph(object);
                 let object_text = self.full_object_name(object);
+                let group = if identifies {
+                    crate::tables::DEF_OC_SYMS[object_class as usize].symbol as u8
+                } else {
+                    0
+                };
                 self.add_menu(
                     win,
                     object_glyph,
                     letter,
-                    0,
+                    group,
                     TextAttribute::NONE.0,
                     NO_COLOR,
                     &object_text,
@@ -678,6 +690,7 @@ impl Game {
                     true,
                 );
                 lines.push(letter);
+                things.push(Some(object));
             }
         }
         assert!(
@@ -685,11 +698,82 @@ impl Game {
             "the force_invmenu choices are not ported yet"
         );
         self.window.end_menu(win, query);
+        if identifies {
+            return (self.identify_choices(win, &things), -1);
+        }
         let n = self.select_menu(win, if want_reply { PICK_ONE } else { PICK_NONE });
         match n {
             None => (0x1b, -1),
             Some(picks) => picks.first().map_or((0, -1), |p| (lines[p.line], p.count)),
         }
+    }
+
+    /// Starts wizard mode's identifying menu, with a line for everything.
+    /// C: invent.c:display_pickinv()
+    fn add_identify_choice(&mut self, win: WindowId) {
+        let unknown = self
+            .objects
+            .object_chain(self.inventory)
+            .into_iter()
+            .filter(|&o| self.not_fully_identified(o))
+            .count();
+        if unknown == 0 {
+            self.add_menu_text(win, "Debug Identify");
+            self.add_menu_text(win, "(all items are permanently identified already)");
+            return;
+        }
+        let s = if unknown == 1 { "" } else { "s" };
+        self.add_menu_text(
+            win,
+            &format!("Debug Identify -- unidentified or partially identified item{s}"),
+        );
+        let key = self.instance_flags.override_id as u8;
+        let text = if unknown == 1 {
+            "select it to permanently identify".to_owned()
+        } else {
+            format!(
+                "select any or all of them to permanently identify ({} for all)",
+                crate::command::visible_control(key)
+            )
+        };
+        self.add_menu(
+            win,
+            crate::display::NO_GLYPH,
+            b'_',
+            key,
+            TextAttribute::NONE.0,
+            NO_COLOR,
+            &text,
+            MENU_ITEMFLAGS_SKIPINVERT,
+            true,
+        );
+    }
+
+    /// Identifies what the player picks from menu `win`, with `things` on its
+    /// lines and everything on the second.
+    /// C: invent.c:display_pickinv()
+    fn identify_choices(&mut self, win: WindowId, things: &[Option<ObjectId>]) -> u8 {
+        let picks = self.select_menu(win, PICK_ANY);
+        let Some(picks) = picks else {
+            return 0x1b;
+        };
+        if !picks.is_empty() {
+            self.instance_flags.override_id = 0;
+        }
+        for pick in picks {
+            match things[pick.line] {
+                None => {
+                    self.identify_pack(0, false);
+                    break;
+                }
+                Some(object) => {
+                    if self.not_fully_identified(object) {
+                        self.identify(object);
+                    }
+                }
+            }
+        }
+        0
     }
 
     /// C: invent.c:display_inventory()
@@ -1675,7 +1759,10 @@ impl Game {
             );
         }
 
-        if object.is_none() || self.is_lava(hero_x, hero_y) || self.is_pool(hero_x, hero_y) {
+        if object.is_none()
+            || self.is_lava(hero_x, hero_y)
+            || (self.is_pool(hero_x, hero_y) && !self.underwater())
+        {
             if dungeon_feature.is_some() && !skip_feature {
                 self.print_message(&feature_message);
             }
@@ -2319,8 +2406,8 @@ impl Game {
             let was_polymorphed = self.hero_polymorphed();
             self.place_object(object, x, y);
             let touch = self.hero_touches_artifact(object);
-            self.extract_object(object);
             if touch == crate::artifact::ArtifactTouch::Evaded {
+                self.extract_object(object);
                 self.drop_free(object, false);
                 return Some(object);
             }
@@ -2329,9 +2416,11 @@ impl Game {
                 if let Some(msg) = drop_msg {
                     self.print_message(msg);
                 }
+                self.extract_object(object);
                 self.drop_free(object, false);
                 return Some(object);
             }
+            self.extract_object(object);
             if kind == crate::tables::ids::CRYSKNIFE {
                 let o = self.objects.get_mut(object);
                 (o.kind, o.erosion_proof) = (kind, proof);
@@ -2342,6 +2431,11 @@ impl Game {
         let mut drop = false;
         if self.fumbling() {
             self.objects.get_mut(object).no_merge = true;
+            object = self.add_to_inventory_core0(object);
+            drop = true;
+        } else if o.kind == CORPSE && o.use_count != 0 && self.hand_is_petrified_by(object) {
+            // Just wished for; C calls the count `wishedfor`.
+            self.objects.get_mut(object).use_count = 0;
             object = self.add_to_inventory_core0(object);
             drop = true;
         } else {

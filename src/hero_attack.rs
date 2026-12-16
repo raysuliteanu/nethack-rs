@@ -2343,6 +2343,7 @@ impl Game {
                     && !self.stone_makes_golem()
                 {
                     self.hero_killed_by_monster(monster, crate::end_of_game::Death::Petrified);
+                    return;
                 }
             }
             AD_MAGM => {

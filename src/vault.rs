@@ -75,6 +75,21 @@ pub struct GuardInfo {
     pub witness: Option<GoldCrime>,
 }
 
+impl crate::monster::Monster {
+    /// Where a guard remembers things to be changes as `flip` does.
+    /// C: sp_lev.c:flip_vault_guard()
+    pub(crate) fn flip_guard_memory(&mut self, flip: &dyn Fn(&mut Coord)) {
+        let Some(guard) = self.extensions.as_mut().and_then(|x| x.guard.as_mut()) else {
+            return;
+        };
+        flip(&mut guard.goal);
+        flip(&mut guard.last_position);
+        for spot in &mut guard.corridor[guard.corridor_start..] {
+            flip(&mut spot.position);
+        }
+    }
+}
+
 impl Default for GuardInfo {
     fn default() -> Self {
         let nowhere = Coord { x: 0, y: 0 };

@@ -621,7 +621,6 @@ impl Game {
     /// The line about `monster` that a stethoscope and probing show.
     /// C: insight.c:mstatusline()
     pub fn report_monster_status(&mut self, monster: MonsterId) {
-        assert!(!self.wizard_mode, "wizard mode's status is Phase 9.5");
         let at = self.projectile_position;
         let m = self.monsters.get(monster).clone();
         let t = self.monster_type_of(monster);
@@ -633,6 +632,19 @@ impl Game {
             }
         };
         add(m.tameness != 0, "tame");
+        if m.tameness != 0 && self.wizard_mode {
+            let pet = m.extensions.as_ref().and_then(|x| x.pet.as_ref());
+            let wants = pet
+                .filter(|_| !m.is_minion)
+                .map(|pet| format!("; hungry {}; apport {}", pet.hungry_time, pet.training));
+            info.push_str(&format!(" ({}{})", m.tameness, wants.unwrap_or_default()));
+        }
+        let mut add = |yes: bool, what: &str| {
+            if yes {
+                info.push_str(", ");
+                info.push_str(what);
+            }
+        };
         add(m.tameness == 0 && m.peaceful, "peaceful");
         if m.species == PM_LONG_WORM {
             // The head counts as a segment for the player.

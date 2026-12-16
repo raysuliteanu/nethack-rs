@@ -807,8 +807,7 @@ impl Game {
     }
 
     /// Asks for a direction, as `prompt` says: false if there is none.
-    /// Sets the hero's `dx`, `dy` and `dz`. C's `_`, for a click, is
-    /// Phase 11.
+    /// Sets the hero's `dx`, `dy` and `dz`.
     /// C: cmd.c:getdir()
     pub fn get_direction(&mut self, prompt: Option<&str>) -> bool {
         let mut queued = match self.pop_queued_command() {
@@ -856,9 +855,14 @@ impl Game {
                     self.hero.dy = 0;
                     self.hero.dz = 0;
                 }
-                b'_' => panic!("choosing a direction by clicking is Phase 11"),
+                b'_' => return self.direction_by_position(),
                 _ => {
-                    if !self.movement_command(symbol, MV_ANY) && self.hero.dz == 0 {
+                    let moves = self.movement_command(symbol, MV_ANY);
+                    if moves && !self.direction_allows_move() {
+                        self.you_cant("orient yourself that direction.");
+                        return false;
+                    }
+                    if !moves && self.hero.dz == 0 {
                         if matches!(symbol, b' ' | b'\r' | b'\n' | 0x1b) {
                             return false;
                         }
@@ -882,6 +886,38 @@ impl Game {
         }
     }
 
+    /// The player points at a place instead of giving a direction, as if
+    /// clicking there.
+    /// C: cmd.c:getdir()
+    fn direction_by_position(&mut self) -> bool {
+        const CLICK_1: i32 = 1;
+        const CLICK_2: i32 = 2;
+        let hero = self.hero.position;
+        let mut at = hero;
+        let goal = "desired location, then type ',' for left click, '.' for right";
+        let way = self.get_position(&mut at, true, Some(goal));
+        (self.hero.dx, self.hero.dy, self.hero.dz) = (0, 0, 0);
+        let clicks = &mut self.instance_flags.get_direction_click;
+        if way < 0 {
+            *clicks = 0;
+            return false;
+        }
+        // The caller expects a click to be relative to the hero's spot, and
+        // next to it unless it said otherwise.
+        let (mut dx, mut dy) = (i32::from(at.x - hero.x), i32::from(at.y - hero.y));
+        if *clicks == 0 {
+            (dx, dy) = (dx.signum(), dy.signum());
+        } else {
+            *clicks = if matches!(way, 1 | 2) {
+                CLICK_1
+            } else {
+                CLICK_2
+            };
+        }
+        (self.hero.dx, self.hero.dy) = (dx, dy);
+        true
+    }
+
     /// Shows the direction keys, with `msg` if the player did not ask.
     /// C: cmd.c:help_dir()
     /// C: cmd.c:show_direction_keys()
@@ -895,7 +931,14 @@ impl Game {
             put(self, &format!("cmdassist: {msg}"));
             put(self, "");
         }
-        put(self, "Valid direction keys are:");
+        // A grid bug can't go diagonally.
+        let straight = self.hero.current_species == crate::tables::ids::PM_GRID_BUG;
+        let form = if straight {
+            " in your current form"
+        } else {
+            ""
+        };
+        put(self, &format!("Valid direction keys{form} are:"));
         let key = |g: &Game, name: &str| {
             visible_control(g.key_bindings.command_by_function(command_function(name)))
         };
@@ -905,11 +948,19 @@ impl Game {
             .collect::<Vec<_>>()
             .try_into()
             .expect("eight directions");
-        put(self, &format!("          {y}  {k}  {u}"));
-        put(self, "           \\ | / ");
-        put(self, &format!("          {h}- . -{l}"));
-        put(self, "           / | \\ ");
-        put(self, &format!("          {b}  {j}  {n}"));
+        if straight {
+            put(self, &format!("             {k}   "));
+            put(self, "             |   ");
+            put(self, &format!("          {h}- . -{l}"));
+            put(self, "             |   ");
+            put(self, &format!("             {j}   "));
+        } else {
+            put(self, &format!("          {y}  {k}  {u}"));
+            put(self, "           \\ | / ");
+            put(self, &format!("          {h}- . -{l}"));
+            put(self, "           / | \\ ");
+            put(self, &format!("          {b}  {j}  {n}"));
+        }
         put(self, "");
         put(self, "          <  up");
         put(self, "          >  down");
@@ -1022,6 +1073,40 @@ impl Game {
             "invoke" => self.invoke_command(),
             "known" => self.discoveries_command(),
             "knownclass" => self.class_discoveries_command(),
+            "debugfuzzer" => self.fuzzer_command(),
+            "levelchange" => self.change_experience_level_command(),
+            "lightsources" => self.show_lights_command(),
+            "migratemons" => self.list_migrating_command(),
+            "panic" => self.panic_command(),
+            "polyself" => self.polymorph_command(),
+            "stats" => self.show_memory_command(),
+            "timeout" => self.show_timers_command(),
+            "vision" => self.show_vision_command(),
+            "wizborn" => self.show_births_command(),
+            "wizbury" => self.bury_command(),
+            "wizcast" => self.cast_any_command(),
+            "wizcustom" => self.show_custom_glyphs_command(),
+            "wizdetect" => self.detect_hidden_command(),
+            "wizdispmacros" => self.check_glyphs_command(),
+            "wizfliplevel" => self.flip_level_command(),
+            "wizgenesis" => self.genesis_command(),
+            "wizidentify" => self.identify_command(),
+            "wizintrinsic" => self.intrinsic_command(),
+            "wizkill" => self.kill_command(),
+            "wizlevelport" => self.level_teleport_command(),
+            "wizloaddes" => self.load_level_script_command(),
+            "wizloadlua" => self.load_script_command(),
+            "wizobjprobs" => self.show_object_odds_command(),
+            "wizmakemap" => self.remake_level_command(),
+            "wizmap" => self.map_command(),
+            "wizmondiff" => self.show_monster_difficulties_command(),
+            "wizrumorcheck" => self.check_rumors_command(),
+            "wizseenv" => self.show_seen_angles_command(),
+            "wizsmell" => self.smell_command(),
+            "wiztelekinesis" => self.telekinesis_command(),
+            "wizwhere" => self.show_dungeon_command(),
+            "wizwish" => self.wish_command(),
+            "wmode" => self.show_wall_modes_command(),
             name => panic!("the {name} command is not ported yet"),
         }
     }

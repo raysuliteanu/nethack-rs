@@ -58,6 +58,9 @@ pub struct Region {
     /// The ids of the monsters inside.
     /// C: monsters
     pub monsters: Vec<u32>,
+    /// How many C has room for in its list, which only `#stats` tells.
+    /// C: max_monst
+    pub monster_room: usize,
     pub visible: bool,
     pub glyph: i32,
     /// For a gas cloud, its damage.
@@ -89,10 +92,21 @@ impl Region {
             // C clear_hero_inside() and clear_heros_fault()
             player_flags: REG_NOT_HEROS,
             monsters: Vec::new(),
+            monster_room: 0,
             visible: false,
             glyph: 0,
             argument: 0,
         }
+    }
+
+    /// Adds monster `id` to those inside.
+    /// C: region.c:add_mon_to_reg()
+    fn list_monster(&mut self, id: u32) {
+        const MORE_ROOM: usize = 5;
+        if self.monsters.len() >= self.monster_room {
+            self.monster_room += MORE_ROOM;
+        }
+        self.monsters.push(id);
     }
 
     /// C: region.c:add_rect_to_reg()
@@ -177,7 +191,7 @@ impl Game {
                     // C fills the gap with the last one.
                     region.monsters.swap_remove(i);
                 }
-                (None, true) => region.monsters.push(id),
+                (None, true) => region.list_monster(id),
                 _ => {}
             }
         }
@@ -193,7 +207,7 @@ impl Game {
         for region in &mut self.level.regions {
             if region.contains(x, y) {
                 if !region.monsters.contains(&id) {
-                    region.monsters.push(id);
+                    region.list_monster(id);
                 }
             } else if let Some(i) = region.monsters.iter().position(|&m| m == id) {
                 region.monsters.swap_remove(i);
@@ -211,6 +225,9 @@ impl Game {
         let b = region.bounding_box;
         let visible = region.visible;
         // The region is on the level before it is drawn.
+        if self.level.regions.len() >= self.level.region_room {
+            self.level.region_room += 10;
+        }
         self.level.regions.push(region.clone());
         for x in b.low_x..=b.high_x {
             for y in b.low_y..=b.high_y {
@@ -236,7 +253,7 @@ impl Game {
                     // A long worm is listed once, however many segments
                     // are inside.
                     if !region.monsters.contains(&id) {
-                        region.monsters.push(id);
+                        region.list_monster(id);
                     }
                 }
             }

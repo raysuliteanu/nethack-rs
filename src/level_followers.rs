@@ -20,15 +20,28 @@ const MON_STILL_ARRIVING: i64 = 0x100;
 
 impl Game {
     /// Monsters next to the hero, who is leaving the level, come along if they
-    /// follow; those with ties elsewhere stay within reach.
+    /// follow; those with ties elsewhere stay within reach. With `pets_only`,
+    /// for a final escape, only pets come, whatever kept them.
     /// C: dog.c:keepdogs()
-    pub fn gather_followers(&mut self) {
+    pub fn gather_followers(&mut self, pets_only: bool) {
         let hero = self.hero.position;
         for monster in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(monster);
             if m.is_dead() {
                 continue;
             }
+            if pets_only {
+                if m.tameness == 0 {
+                    continue;
+                }
+                self.monsters.get_mut(monster).trapped = false;
+                self.finish_monster_meal(monster);
+                let m = self.monsters.get_mut(monster);
+                m.sleeping = false;
+                m.frozen_timeout = 0;
+                m.can_move = true;
+            }
+            let m = self.monsters.get(monster);
             let steed = self.hero.steed == Some(monster);
             let (leashed, waiting) = (m.leashed, m.strategy & STRAT_WAITFORU != 0);
             let able = !m.is_helpless();
@@ -597,6 +610,9 @@ impl Game {
             self.move_monster_next_to_with(monster, RLOC_NOMSG);
         }
         let at = self.hero.position;
+        if self.wizard_mode && self.monster_at_position(at.x, at.y).is_some() {
+            self.print_message("(monster in hero's way)");
+        }
         if let Some(monster) = self.monster_at_position(at.x, at.y)
             && (!self.relocate_monster_with(monster, RLOC_NOMSG)
                 || self.monster_at_position(at.x, at.y).is_some())

@@ -1258,7 +1258,15 @@ impl Game {
     /// C: makemon.c:create_critters()
     pub fn create_critters(&mut self, count: i32, monster_type: Option<i16>) -> bool {
         let mut any_seen = false;
+        let mut asks = self.wizard_mode; // The player chooses.
         for _ in 0..count {
+            if asks {
+                if self.create_chosen_monster() {
+                    any_seen = true;
+                    continue;
+                }
+                asks = false; // ESC will shut off prompting.
+            }
             let mut at = self.hero.position;
             // If in water, try to encourage an aquatic monster by finding and
             // then specifying another wet location.
@@ -2510,7 +2518,7 @@ impl Game {
     }
 
     /// C: invent.c:identify()
-    fn identify(&mut self, object: ObjectId) {
+    pub(crate) fn identify(&mut self, object: ObjectId) {
         self.fully_identify_object(object);
         self.print_inventory_item("", object, 0);
     }
@@ -2532,6 +2540,7 @@ impl Game {
             let flags = ObjectListFlags {
                 use_inventory_letters: true,
                 in_inventory_order: true,
+                unidentified_only: true,
                 ..ObjectListFlags::default()
             };
             let Some(picks) = self.query_object_list(&prompt, &objects, flags, PICK_ANY) else {

@@ -707,7 +707,12 @@ impl Game {
                     return TrapResult::Finished;
                 }
                 arrival = crate::monster_items::MIGR_PORTAL;
-                self.level.traps[trap].destination
+                let destination = self.level.traps[trap].destination;
+                if destination.dungeon < 0 {
+                    // UB-066: a portal that a wizard wished for leads nowhere.
+                    return TrapResult::Finished;
+                }
+                destination
             }
             _ => {
                 if self.monster_has_amulet(monster) || self.topology.in_endgame(here) {

@@ -34,7 +34,7 @@ pub fn run_startup_to_option_defaults() {
     if !sysconf.exists() {
         std::fs::create_dir_all(sysconf.parent().expect("has a parent"))
             .expect("create the oracle directory");
-        std::fs::write(&sysconf, "# Empty oracle system configuration\n")
+        std::fs::write(&sysconf, "# Oracle system configuration\nWIZARDS=*\n")
             .expect("write the oracle sysconf");
     }
     // SAFETY: the caller owns the engine and runs no other threads yet, so

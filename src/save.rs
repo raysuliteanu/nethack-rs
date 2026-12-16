@@ -281,6 +281,11 @@ impl Game {
         self.restore_level_monsters(elapsed);
         self.level.stasis_until += self.moves;
         self.level.damage.reverse();
+        // C makes just enough room for the regions and their monsters.
+        self.level.region_room = self.level.regions.len();
+        for region in &mut self.level.regions {
+            region.monster_room = region.monsters.len();
+        }
         // The regions age by the time away.
         for region in &mut self.level.regions {
             if region.time_to_live >= 0 {

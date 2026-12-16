@@ -3,11 +3,54 @@
 //!
 //! C: wizcmds.c
 
-use crate::game::Game;
+use crate::attributes::TIMEOUT;
+use crate::command::{ECMD_CANCEL, ECMD_OK};
+use crate::end_of_game::{Death, Killer};
+use crate::game::{Game, MonsterId};
 use crate::level::{COLNO, Coord, ROWNO, Terrain};
+use crate::monster_items::{MIGR_EXACT_XY, MIGR_RANDOM};
+use crate::monster_names::{Article, SUPPRESS_HALLUCINATION, SUPPRESS_IT, SUPPRESS_SADDLE};
+use crate::object_names::{ARM, capitalized, plural_suffix};
 use crate::tables::DEFSYMS;
-use crate::tables::ids::{S_fountain, S_sink};
+use crate::tables::ids::*;
 use crate::window::{TextAttribute, WindowKind};
+use crate::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_ANY, PICK_ONE};
+use crate::wizard_reports::TIMED_PROPERTIES;
+
+/// What kills a hero whom the player makes ill.
+pub(crate) const INTRINSIC_COMMAND: &str = "#wizintrinsic";
+
+/// How long `#wizintrinsic` gives a property for, unless told otherwise.
+/// C: DEFAULT_TIMEOUT_INCR
+const DEFAULT_TIMEOUT_INCREASE: i64 = 30;
+
+/// What the player wants to create.
+/// C: struct _create_particular_data
+#[derive(Clone, Debug, Default)]
+struct MonsterRequest {
+    /// C: quan
+    count: i32,
+    /// What was asked for, or the hero's species if any will do.
+    /// C: which
+    species: i16,
+    /// C: monclass
+    class: Option<i8>,
+    /// C: fem
+    female: Option<bool>,
+    /// The species goes by another gender than the one asked for.
+    /// C: genderconf
+    gender_conflict: bool,
+    /// C: randmonst
+    random: bool,
+    tame: bool,
+    /// Peaceful or hostile, if the player said so.
+    /// C: makepeaceful, makehostile
+    peaceful: Option<bool>,
+    sleeping: bool,
+    saddled: bool,
+    invisible: bool,
+    hidden: bool,
+}
 
 /// What the kinds of terrain are called, by number.
 /// C: levltyp[]
@@ -198,5 +241,1083 @@ impl Game {
         let mut lines = vec!["#terrain encodings:".to_owned(), String::new()];
         lines.extend((0..half).map(|i| entry(i) + &entry(i + half)));
         self.show_text(&lines, true);
+    }
+}
+
+impl Game {
+    /// The `#wizwish` command.
+    /// C: wizcmds.c:wiz_wish()
+    pub(crate) fn wish_command(&mut self) -> i32 {
+        let verbose = std::mem::replace(&mut self.flags.verbose, false);
+        self.make_wish();
+        self.flags.verbose = verbose;
+        self.encumbrance_message();
+        ECMD_OK
+    }
+
+    /// The `#wizidentify` command: an inventory in which everything is known.
+    /// C: wizcmds.c:wiz_identify()
+    pub(crate) fn identify_command(&mut self) -> i32 {
+        const CONTROL_I: i32 = 0x09;
+        let key = self
+            .key_bindings
+            .command_by_function(crate::command::command_function("wizidentify"));
+        self.instance_flags.override_id = if key != 0 { i32::from(key) } else { CONTROL_I };
+        self.display_inventory(b"", false);
+        self.instance_flags.override_id = 0;
+        ECMD_OK
+    }
+
+    /// The `#wizmap` command: the hero knows the level, with its traps.
+    /// C: wizcmds.c:wiz_map()
+    pub(crate) fn map_command(&mut self) -> i32 {
+        let confusion = std::mem::take(&mut self.hero.properties[CONFUSION].intrinsic);
+        let hallucination = std::mem::take(&mut self.hero.properties[HALLUC].intrinsic);
+        for trap in 0..self.level.traps.len() {
+            self.level.traps[trap].seen = true;
+            self.map_trap(trap, true);
+        }
+        for engraving in 0..self.level.engravings.len() {
+            self.map_engraving(engraving, true);
+        }
+        self.map_level();
+        self.hero.properties[CONFUSION].intrinsic = confusion;
+        self.hero.properties[HALLUC].intrinsic = hallucination;
+        ECMD_OK
+    }
+
+    /// The `#wizgenesis` command.
+    /// C: wizcmds.c:wiz_genesis()
+    pub(crate) fn genesis_command(&mut self) -> i32 {
+        let off = std::mem::replace(&mut self.instance_flags.debug_mongen, false);
+        self.create_chosen_monster();
+        self.instance_flags.debug_mongen = off;
+        ECMD_OK
+    }
+
+    /// The `#wizdetect` command.
+    /// C: wizcmds.c:wiz_detect()
+    pub(crate) fn detect_hidden_command(&mut self) -> i32 {
+        self.find_hidden();
+        ECMD_OK
+    }
+
+    /// The `#wizlevelport` command.
+    /// C: wizcmds.c:wiz_level_tele()
+    pub(crate) fn level_teleport_command(&mut self) -> i32 {
+        self.level_teleport_hero();
+        ECMD_OK
+    }
+
+    /// The `#polyself` command.
+    /// C: wizcmds.c:wiz_polyself()
+    pub(crate) fn polymorph_command(&mut self) -> i32 {
+        self.polymorph_hero(crate::polymorph::PolymorphOptions {
+            controlled: true,
+            ..Default::default()
+        });
+        ECMD_OK
+    }
+
+    /// The `#panic` command.
+    /// C: wizcmds.c:wiz_panic()
+    pub(crate) fn panic_command(&mut self) -> i32 {
+        if self.ask_for_yes("Do you want to call panic() and end your game?") {
+            panic!("Crash test (#panic).");
+        }
+        ECMD_OK
+    }
+
+    /// The `#debugfuzzer` command.
+    /// C: wizcmds.c:wiz_fuzzer()
+    pub(crate) fn fuzzer_command(&mut self) -> i32 {
+        self.print_message("The fuzz tester will make NetHack execute random keypresses.");
+        self.there("is no conventional way out of this mode.");
+        if self.ask_for_yes("Do you want to start fuzz testing?") {
+            panic!("fuzz testing is Phase 12.1");
+        }
+        ECMD_OK
+    }
+
+    /// The `#levelchange` command: the hero's experience level.
+    /// C: wizcmds.c:wiz_level_change()
+    pub(crate) fn change_experience_level_command(&mut self) -> i32 {
+        let answer = self.ask_line("To what experience level do you want to be set?");
+        let Ok(level) = answer.trim().parse::<i32>() else {
+            self.print_message("Never mind.");
+            return ECMD_OK;
+        };
+        let old = self.hero.experience_level;
+        let most = MAXULEV as i32;
+        if level == old {
+            self.you("are already that experienced.");
+        } else if level < old {
+            if old == 1 {
+                self.you("are already as inexperienced as you can get.");
+                return ECMD_OK;
+            }
+            while self.hero.experience_level > level.max(1) {
+                self.lose_experience_level(Some(crate::attributes::LEVEL_CHANGE));
+            }
+        } else {
+            if old >= most {
+                self.you("are already as experienced as you can get.");
+                return ECMD_OK;
+            }
+            while self.hero.experience_level < level.min(most) {
+                self.gain_experience_level(false);
+            }
+        }
+        // Blessed full healing or restore ability won't fix any lost levels.
+        self.hero.max_experience_level = self.hero.experience_level;
+        ECMD_OK
+    }
+
+    /// The `#wizfliplevel` command.
+    /// C: wizcmds.c:wiz_flip_level()
+    pub(crate) fn flip_level_command(&mut self) -> i32 {
+        const PROMPT: &str = "Flip 0=randomly, 1=vertically, 2=horizontally, 3=both:";
+        match self.ask_yes_no(PROMPT, "0123", 0, true) {
+            b'0' => self.flip_level_randomly(3, true),
+            way @ b'1'..=b'3' => self.flip_level(i32::from(way - b'0'), true),
+            _ => {
+                self.print_message("Never mind.");
+                return ECMD_OK;
+            }
+        }
+        self.redraw_screen();
+        ECMD_OK
+    }
+
+    /// The `#wizbury` command: buries what lies around the hero.
+    /// C: dig.c:wiz_debug_cmd_bury()
+    pub(crate) fn bury_command(&mut self) -> i32 {
+        let hero = self.hero.position;
+        let pile = |g: &Self, x, y| {
+            let top = g.level.objects_at[crate::level::cell_index(x, y)];
+            std::iter::successors(top, |&o| g.objects.get(o).next_here).count()
+        };
+        let (mut before, mut after) = (0, 0);
+        for x in hero.x - 1..=hero.x + 1 {
+            for y in hero.y - 1..=hero.y + 1 {
+                if crate::teleport::is_on_map(x, y) {
+                    before += pile(self, x, y);
+                    self.bury_objects(x, y);
+                    after += pile(self, x, y);
+                }
+            }
+        }
+        let buried = before - after;
+        if before == 0 {
+            self.print_message("No objects here or adjacent to bury.");
+        } else if buried == 0 {
+            self.print_message("No objects buried.");
+        } else {
+            let s = plural_suffix(buried as i64);
+            self.print_message(&format!("{buried} object{s} buried."));
+        }
+        ECMD_OK
+    }
+
+    /// The `#wizcast` command: casts any spell.
+    /// C: spell.c:dowizcast()
+    pub(crate) fn cast_any_command(&mut self) -> i32 {
+        let win = self.window.create_window(WindowKind::Menu);
+        self.window.start_menu(win, MENU_BEHAVE_STANDARD);
+        for kind in SPE_DIG..SPE_BLANK_PAPER {
+            let name = self.object_types.types[kind as usize]
+                .name
+                .unwrap_or_default();
+            self.add_choice(win, 0, name, MENU_ITEMFLAGS_NONE);
+        }
+        self.window.end_menu(win, Some("Cast which spell?"));
+        let picks = self.select_menu(win, PICK_ONE);
+        self.window.destroy_window(win);
+        let Some(pick) = picks.as_ref().and_then(|p| p.first()) else {
+            return ECMD_OK;
+        };
+        let spell = SPE_DIG + pick.line as i16;
+        self.perform_spell(spell, false, 0)
+    }
+
+    /// The `#wiztelekinesis` command: hurls monsters, or the hero.
+    /// C: wizcmds.c:wiz_telekinesis()
+    pub(crate) fn telekinesis_command(&mut self) -> i32 {
+        let mut at = self.hero.position;
+        self.print_message("Pick a monster to hurtle.");
+        loop {
+            if self.get_position(&mut at, true, Some("a monster")) < 0 || at.x < 1 {
+                return ECMD_CANCEL;
+            }
+            let monster = self.monster_at_position(at.x, at.y);
+            let seen = monster.is_some_and(|m| self.can_spot_monster(m));
+            if seen || self.hero_at(at.x, at.y) {
+                if !self.get_direction(Some("which direction?")) {
+                    return ECMD_CANCEL;
+                }
+                let (dx, dy) = (self.hero.dx, self.hero.dy);
+                if let Some(monster) = monster {
+                    self.monster_hurtles(monster, dx, dy, 6);
+                    if self.is_alive(monster) && self.can_spot_monster(monster) {
+                        let m = self.monsters.get(monster);
+                        at = Coord { x: m.x, y: m.y };
+                    }
+                } else {
+                    self.hurtle(dx, dy, 6, false);
+                    at = self.hero.position;
+                }
+            }
+            if self.hero.level_change_flags != crate::stairs_and_dropping::UTOTYPE_NONE {
+                return ECMD_OK;
+            }
+        }
+    }
+
+    /// The `#wizsmell` command.
+    /// C: wizcmds.c:wiz_smell()
+    pub(crate) fn smell_command(&mut self) -> i32 {
+        let mut at = self.hero.position;
+        if !self
+            .creature_type(crate::monster_traits::Creature::Hero)
+            .olfaction()
+        {
+            self.you("are incapable of detecting odors in your present form.");
+            return ECMD_OK;
+        }
+        self.you("can move the cursor to a monster that you want to smell.");
+        loop {
+            self.print_message("Pick a monster to smell.");
+            if self.get_position(&mut at, true, Some("a monster")) < 0 || at.x < 0 {
+                return ECMD_CANCEL;
+            }
+            let here = self.hero_at(at.x, at.y);
+            let monster = if here {
+                self.hero.steed
+            } else {
+                self.monster_at_position(at.x, at.y)
+            };
+            let is_hero = here && monster.is_none();
+            let species = if is_hero {
+                Some(self.hero.current_species)
+            } else {
+                monster.map(|m| self.monsters.get(m).species)
+            };
+            let glyph = self.glyph_at(at.x, at.y);
+            if let Some(species) = species {
+                if is_hero {
+                    let arm = self.body_part(ARM);
+                    self.you(&format!("surreptitiously sniff under your {arm}."));
+                }
+                if !self.hero_smells_species(species) {
+                    let who = if is_hero {
+                        "You seem"
+                    } else {
+                        "That monster seems"
+                    };
+                    self.print_message(&format!("{who} to not give off any smell."));
+                }
+                if !crate::display::glyph_is_monster(glyph) {
+                    self.map_invisible(at.x, at.y);
+                }
+            } else {
+                self.you("don't smell any monster there.");
+                if crate::display::glyph_is_invisible(glyph) {
+                    self.unmap_invisible(at.x, at.y);
+                }
+            }
+        }
+    }
+
+    /// The `#wizkill` command: slays monsters, as the hero's deed unless with
+    /// the `m` prefix.
+    /// C: wizcmds.c:wiz_kill()
+    pub(crate) fn kill_command(&mut self) -> i32 {
+        let here = self.hero.level;
+        let mut at = self.hero.position;
+        let mut prompt = "Pick first monster to slay:";
+        loop {
+            self.print_message(prompt);
+            prompt = "Next monster:";
+            let verbose = std::mem::replace(&mut self.flags.verbose, false);
+            let describe = std::mem::replace(&mut self.instance_flags.autodescribe, true);
+            let answer = self.get_position(&mut at, true, Some("a monster"));
+            self.flags.verbose = verbose;
+            self.instance_flags.autodescribe = describe;
+            if answer < 0 || at.x < 1 {
+                break;
+            }
+            let monster = if self.hero_at(at.x, at.y) {
+                match self.pick_steed_or_suicide() {
+                    Some(steed) => Some(steed),
+                    None => break,
+                }
+            } else if self.hero.swallowed {
+                let hero = self.hero.position;
+                self.hero
+                    .stuck_to
+                    .filter(|_| (at.x - hero.x).abs() <= 1 && (at.y - hero.y).abs() <= 1)
+            } else {
+                self.monster_at_position(at.x, at.y)
+            };
+            self.unmap_invisible(at.x, at.y);
+            let Some(monster) = monster else {
+                self.there("is no monster there.");
+                break;
+            };
+            self.slay_chosen_monster(monster);
+            if self.hero.level_change_flags != crate::stairs_and_dropping::UTOTYPE_NONE
+                || self.hero.level != here
+            {
+                break;
+            }
+        }
+        self.free_dead_monsters();
+        ECMD_OK
+    }
+
+    /// The player chose the hero's own place for `#wizkill`: the steed, if it
+    /// is to die, or the hero.
+    /// C: wizcmds.c:wiz_kill()
+    fn pick_steed_or_suicide(&mut self) -> Option<MonsterId> {
+        if let Some(steed) = self.hero.steed {
+            let name = self.monster_name(steed);
+            match self.ask_yes_no(&format!("Kill {name}?"), "ynq", b'q', true) {
+                b'y' => return Some(steed),
+                b'q' => return None,
+                _ => {}
+            }
+        }
+        let question = if self.role.species == PM_SAMURAI {
+            "Perform seppuku?"
+        } else {
+            "Commit suicide?"
+        };
+        if self.ask_for_yes(question) {
+            let his = if self.flags.female { "her" } else { "his" };
+            self.hero_dies(Death::Died, Killer::By(&format!("{his} own player")));
+        }
+        None
+    }
+
+    /// C: wizcmds.c:wiz_kill()
+    fn slay_chosen_monster(&mut self, monster: MonsterId) {
+        let tame = self.monsters.get(monster).tameness != 0;
+        let engulfer = self.hero.swallowed && self.hero.stuck_to == Some(monster);
+        let seen = self.can_spot_monster(monster) || engulfer;
+        let mut suppress = SUPPRESS_IT | SUPPRESS_HALLUCINATION;
+        if tame && self.monster_has_given_name(monster) {
+            suppress |= SUPPRESS_SADDLE;
+        }
+        let article = match (tame, seen) {
+            (true, _) => Article::Your,
+            (false, true) => Article::The,
+            (false, false) => Article::A,
+        };
+        let adjective = match (tame, seen) {
+            (true, true) => Some("poor"),
+            (true, false) => Some("poor, unseen"),
+            (false, true) => None,
+            (false, false) => Some("unseen"),
+        };
+        let name = self.monster_name_with(monster, article, adjective, suppress, false);
+        let nonliving = self.monster_type_of(monster).nonliving();
+        if !self.instance_flags.menu_requested {
+            // Normal case: hero is credited/blamed.
+            let verb = if nonliving { "destroy" } else { "kill" };
+            self.you(&format!("{verb} {name}!"));
+            self.hero_kills_monster(monster, crate::monster_death::XKILL_NOMSG);
+        } else {
+            self.action_context.monster_moving = true;
+            let how = if nonliving { "destroyed" } else { "killed" };
+            self.print_message(&format!("{} is {how}.", capitalized(name)));
+            self.monster_killed(monster, None, AD_PHYS);
+            self.action_context.monster_moving = false;
+        }
+    }
+
+    /// The `#wizintrinsic` command: gives the hero properties for a while.
+    /// C: wizcmds.c:wiz_intrinsic()
+    /// C: timeout.c:property_by_index()
+    pub(crate) fn intrinsic_command(&mut self) -> i32 {
+        let win = self.window.create_window(WindowKind::Menu);
+        self.window.start_menu(win, MENU_BEHAVE_STANDARD);
+        let mut lines = Vec::new();
+        if self.instance_flags.cmdassist {
+            self.add_menu_text(
+                win,
+                &format!(
+                    "[Precede any selection with a count to increment by other than \
+                     {DEFAULT_TIMEOUT_INCREASE}.]"
+                ),
+            );
+            lines.push(None);
+        }
+        for (property, name) in TIMED_PROPERTIES {
+            if property == HALLUC_RES {
+                continue; // Grayswandir vs hallucination; ought to be redone.
+            }
+            if property == FIRE_RES {
+                self.add_menu_text(win, "--");
+                lines.push(None);
+            }
+            let turns = self.hero.properties[property].intrinsic & TIMEOUT;
+            let text = if turns != 0 {
+                format!("{name:<27} [{turns}]")
+            } else {
+                name.to_owned()
+            };
+            self.add_choice(win, 0, &text, MENU_ITEMFLAGS_NONE);
+            lines.push(Some((property, name)));
+        }
+        self.window.end_menu(win, Some("Which intrinsics?"));
+        let picks = self.select_menu(win, PICK_ANY);
+        self.window.destroy_window(win);
+        for pick in picks.unwrap_or_default() {
+            let turns = if pick.count == -1 {
+                DEFAULT_TIMEOUT_INCREASE
+            } else {
+                pick.count
+            };
+            if let Some((property, name)) = lines[pick.line]
+                && turns > 0
+            {
+                self.give_property_for(property, name, turns);
+            }
+        }
+        self.redraw_screen();
+        ECMD_OK
+    }
+
+    /// The hero gets property `property`, called `name`, for `turns` more turns.
+    /// C: wizcmds.c:wiz_intrinsic()
+    fn give_property_for(&mut self, property: u8, name: &str, turns: i64) {
+        let intrinsic = self.hero.properties[property].intrinsic;
+        let old = intrinsic & TIMEOUT;
+        let mut new = old + turns;
+        if matches!(property, SICK | SLIMED | STONED) && old > 0 {
+            new = old; // Avoid delaying the hero's doom.
+        }
+        let still = |g: &Self| {
+            if g.hero.properties[property].intrinsic != 0 {
+                " still"
+            } else {
+                ""
+            }
+        };
+        match property {
+            BLINDED => self.make_blinded(new, true),
+            DEAF => self.make_deaf(new, true),
+            HALLUC => {
+                self.make_hallucinated(new, true, 0);
+            }
+            SICK => {
+                let kind = if self.rng.below(2) == 0 {
+                    crate::eat::SICK_VOMITABLE
+                } else {
+                    crate::eat::SICK_NONVOMITABLE
+                };
+                self.make_sick(new, Some(INTRINSIC_COMMAND), true, kind);
+            }
+            SLIMED => {
+                let text = format!("You are{} turning into slime.", still(self));
+                self.make_slimed(new, Some(&text));
+            }
+            STONED => {
+                let text = format!("You are{} turning into stone.", still(self));
+                self.make_stoned(new, Some(&text), Some(Killer::By(INTRINSIC_COMMAND)));
+            }
+            STUNNED => self.make_stunned(new, true),
+            VOMITING => {
+                let text = format!("You are{} vomiting.", still(self));
+                self.make_vomiting(new, false);
+                self.print_message(&text);
+            }
+            _ => {
+                if property == WARN_OF_MON && !self.has_property(WARN_OF_MON) {
+                    let warning = &mut self.action_context.warning_type;
+                    warning.species_index = PM_GRID_BUG;
+                    warning.species = Some(PM_GRID_BUG as usize);
+                }
+                if property == GLIB {
+                    self.make_glib(new);
+                } else {
+                    self.increment_intrinsic_timeout(property, turns);
+                }
+                self.display_state.update_status = true; // With the message.
+                let how = if old != 0 { "increased by" } else { "set to" };
+                self.print_message(&format!("Timeout for {name} {how} {turns}."));
+            }
+        }
+        // This has to be after the timeout has changed.
+        if property == LEVITATION || property == FLYING {
+            self.float_vs_flight();
+        } else if property == PROT_FROM_SHAPE_CHANGERS {
+            self.freeze_shape_changers();
+        }
+        if matches!(property, WWALKING | LEVITATION | FLYING) && self.hero.underwater {
+            self.pool_effects(false);
+        }
+    }
+
+    /// Asks the player for a monster to create, and does.
+    /// C: read.c:create_particular()
+    pub(crate) fn create_chosen_monster(&mut self) -> bool {
+        const TRIES: i32 = 5;
+        let mut prompt = "Create what kind of monster?".to_owned();
+        let mut hinted = false;
+        for attempt in 0..TRIES {
+            let answer = self.ask_line(&prompt);
+            let answer = crate::util::collapse_spaces(answer.as_bytes());
+            let answer = String::from_utf8_lossy(&answer).into_owned();
+            if answer.starts_with('\x1b') {
+                return false;
+            }
+            if let Some(request) = self.parse_monster_request(&answer) {
+                return self.create_requested_monsters(request);
+            }
+            // No good; try again...
+            if !answer.is_empty() || hinted || attempt == TRIES - 1 {
+                self.print_message("I've never heard of such monsters.");
+            } else {
+                self.print_message("Try again (type * for random, ESC to cancel).");
+                hinted = true;
+            }
+            // When a second try is needed, expand the prompt.
+            if attempt == 0 {
+                prompt.push_str(" [type name or symbol]");
+            }
+        }
+        self.print_message("That's enough tries!");
+        false
+    }
+
+    /// What the player means by `text`, such as "3 hostile invisible orcs".
+    /// C: read.c:create_particular_parse()
+    fn parse_monster_request(&mut self, text: &str) -> Option<MonsterRequest> {
+        let mut request = MonsterRequest {
+            count: 1 + self.multi_turn.max(0),
+            species: self.role.species,
+            ..Default::default()
+        };
+        let mut text = text;
+        if text.starts_with(|c: char| c.is_ascii_digit()) {
+            request.count = crate::util::leading_integer(text);
+            text = text
+                .trim_start_matches(|c: char| c.is_ascii_digit())
+                .trim_start_matches(' ');
+        }
+        let most = ((COLNO - 1) * ROWNO) as i32;
+        if !(1..=most).contains(&request.count) {
+            request.count = most - self.monster_census(false);
+        }
+        // Blank out `word` where it first is, whatever it is part of.
+        let mut text = text.to_owned();
+        let mut take = |word: &str| {
+            let Some(at) = text.to_ascii_lowercase().find(word) else {
+                return false;
+            };
+            text.replace_range(at..at + word.len(), &" ".repeat(word.len()));
+            true
+        };
+        request.saddled = take("saddled ");
+        request.sleeping = take("sleeping ");
+        request.invisible = take("invisible ");
+        request.hidden = take("hidden ");
+        if take("female ") {
+            request.female = Some(true);
+        }
+        if take("male ") {
+            request.female = Some(false);
+        }
+        let text = crate::util::collapse_spaces(text.as_bytes());
+        let text = String::from_utf8_lossy(&text).into_owned();
+        let mut name = text.as_str();
+        for (word, tame, peaceful) in [
+            ("tame ", true, None),
+            ("peaceful ", false, Some(true)),
+            ("hostile ", false, Some(false)),
+        ] {
+            if name
+                .get(..word.len())
+                .is_some_and(|start| start.eq_ignore_ascii_case(word))
+            {
+                name = &name[word.len()..];
+                (request.tame, request.peaceful) = (tame, peaceful);
+                break;
+            }
+        }
+        // Decide whether a valid monster was chosen.
+        if self.wizard_mode && matches!(name, "*" | "random") {
+            request.random = true;
+            return Some(request);
+        }
+        let mut gender = crate::monster_type::NEUTRAL;
+        let species = crate::monster_type::name_to_monster(name, Some(&mut gender));
+        let named_female = match gender {
+            crate::monster_type::NEUTRAL => None,
+            gender => Some(gender != 0),
+        };
+        if request.female.is_none() {
+            request.female = named_female;
+        } else if named_female.is_some() && named_female != request.female {
+            request.gender_conflict = true;
+        }
+        if species != NON_PM {
+            request.species = species;
+            return Some(request);
+        }
+        let (class, species) = self.name_to_monster_class(name);
+        if species != NON_PM {
+            request.species = species;
+            return Some(request);
+        }
+        let class = class?;
+        if class == S_invisible {
+            request.species = PM_STALKER; // Not an actual monster class.
+        } else {
+            request.class = Some(class);
+        }
+        Some(request)
+    }
+
+    /// Creates what the player asked for: whether anything was made.
+    /// C: read.c:create_particular_creation()
+    fn create_requested_monsters(&mut self, request: MonsterRequest) -> bool {
+        let chosen = (!request.random).then_some(request.species);
+        let mut species = chosen;
+        if let Some(wanted) = chosen
+            && let Some(other) =
+                crate::revival::revives_as_other(&self.monster_types, wanted, false, false)
+        {
+            species = Some(other);
+            if wanted != PM_LONG_WORM_TAIL {
+                // Wizard mode can override handling of special monsters.
+                let name = |g: &Self, species: i16| {
+                    let names = &g.monster_types[species as usize].names;
+                    names[crate::monster_type::NEUTRAL as usize].unwrap_or_default()
+                };
+                let question = format!(
+                    "Creating {} instead; force {}?",
+                    name(self, other),
+                    name(self, wanted)
+                );
+                if self.y_n(&question) == b'y' {
+                    species = Some(wanted);
+                }
+            }
+        }
+        let mut any = false;
+        for _ in 0..request.count {
+            if let Some(class) = request.class {
+                species = self.random_species_of_class(class, 0);
+            } else if request.random {
+                species = self.random_species();
+            }
+            let one_gender = species.is_some_and(|s| {
+                let t = &self.monster_types[s as usize];
+                t.is_male() || t.is_female()
+            });
+            let mut flags = match request.female {
+                Some(_) if one_gender && !request.gender_conflict => 0,
+                Some(true) => MM_FEMALE,
+                Some(false) => MM_MALE,
+                None => 0,
+            };
+            if !request.gender_conflict {
+                flags |= MM_NOEXCLAM; // No surprise.
+            }
+            if request.invisible {
+                flags |= MM_MINVIS;
+            }
+            let hero = self.hero.position;
+            let Some(monster) = self.make_monster(species, hero.x, hero.y, flags) else {
+                // Quit trying if creation failed and is going to repeat.
+                if request.class.is_none() && !request.random {
+                    break;
+                }
+                continue;
+            };
+            self.adjust_requested_monster(monster, &request);
+            any = true;
+            let shapeshifter = self.monsters.get(monster).shapeshifter_species;
+            if let Some(wanted) = chosen
+                && shapeshifter != NON_PM
+                && shapeshifter != wanted
+            {
+                self.change_shape(monster, Some(wanted), false, false);
+            }
+        }
+        any
+    }
+
+    /// C: read.c:create_particular_creation()
+    fn adjust_requested_monster(&mut self, monster: MonsterId, request: &MonsterRequest) {
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        if request.tame {
+            self.tame_monster(monster, None, false);
+        } else if let Some(peaceful) = request.peaceful {
+            let m = self.monsters.get_mut(monster);
+            m.tameness = 0;
+            m.peaceful = peaceful;
+            self.set_malign(monster);
+        }
+        if request.saddled
+            && self.can_saddle(monster)
+            && self.which_armor(monster, W_SADDLE).is_none()
+        {
+            self.put_saddle_on_monster(None, monster);
+        }
+        if request.hidden {
+            let t = self.monster_type_of(monster);
+            let covered = self.level.objects_at[crate::level::cell_index(x, y)].is_some();
+            if (t.is_hider() && t.symbol != S_MIMIC)
+                || (t.hides_under() && covered)
+                || (t.symbol == S_EEL && self.is_pool(x, y))
+            {
+                self.monsters.get_mut(monster).undetected = true;
+            }
+        }
+        if request.sleeping {
+            self.monsters.get_mut(monster).sleeping = true;
+        }
+        if (request.hidden || request.invisible) && !self.can_spot_monster(monster) {
+            self.flash_monster(monster);
+        }
+    }
+
+    /// The `#migratemons` command: lists the monsters on their way elsewhere.
+    /// C: wizcmds.c:wiz_migrate_mons()
+    pub(crate) fn list_migrating_command(&mut self) -> i32 {
+        use crate::dungeon::LevelAddress;
+        let here = self.hero.level;
+        let next = if self.topology.is_named(here, "castle") {
+            self.topology.named_levels["valley"]
+        } else if here.level < self.topology.dungeon(here).level_count {
+            let depth = self.topology.depth(here);
+            self.topology.get_level(here, depth + 1)
+        } else {
+            LevelAddress::default()
+        };
+        self.list_migrating_monsters(next);
+        if next == LevelAddress::default() {
+            self.print_message("Can't get there from here.");
+            return ECMD_OK;
+        }
+        let answer = self.ask_line("How many random monsters to migrate to next level? [0]");
+        if answer.is_empty() || answer.starts_with('\x1b') {
+            return ECMD_OK;
+        }
+        // Less than none stands for those that are here already.
+        let wanted = crate::util::leading_integer(&answer);
+        let most = ((COLNO - 1) * ROWNO) as u32;
+        let off = std::mem::replace(&mut self.instance_flags.debug_mongen, false);
+        for _ in 0..wanted.unsigned_abs().min(most) {
+            let monster = if wanted > 0 {
+                let species = self.random_species();
+                self.make_monster(species, 0, 0, MM_NOMSG)
+            } else {
+                self.level.monsters
+            };
+            if let Some(monster) = monster {
+                self.migrate_to_level(monster, next, MIGR_RANDOM);
+            }
+        }
+        self.instance_flags.debug_mongen = off;
+        ECMD_OK
+    }
+
+    /// Lists the migrating monsters that the player asks for; `next` is the
+    /// level below.
+    /// C: wizcmds.c:list_migrating_mons()
+    /// C: wizcmds.c:migrsort_cmp()
+    fn list_migrating_monsters(&mut self, next: crate::dungeon::LevelAddress) {
+        let here = self.hero.level;
+        let mut travelers: Vec<(char, MonsterId)> = self
+            .monsters
+            .monster_chain(self.migrating_monsters)
+            .into_iter()
+            .map(|id| {
+                let m = self.monsters.get(id);
+                let to = (m.believed_hero_x, m.believed_hero_y);
+                let mark = if to == (here.dungeon, here.level) {
+                    'c'
+                } else if to == (next.dungeon, next.level) {
+                    'n'
+                } else {
+                    'o'
+                };
+                (mark, id)
+            })
+            .collect();
+        if travelers.is_empty() {
+            self.print_message("No monsters currently migrating.");
+            return;
+        }
+        let count = |mark| travelers.iter().filter(|t| t.0 == mark).count();
+        let (now, below, others) = (count('c'), count('n'), count('o'));
+        self.print_message(&format!(
+            "{now} mon{} pending for current level, {below} for next level, {others} for others.",
+            plural_suffix(now as i64)
+        ));
+        let (mut choices, mut unseen) = (String::new(), String::new());
+        for (mark, count) in [('c', now), ('n', below), ('o', others)] {
+            if count != 0 {
+                choices.push(mark);
+            } else {
+                unseen.push(mark);
+            }
+        }
+        choices.push_str("a q");
+        if !unseen.is_empty() {
+            choices.push_str(&format!("\x1b{unseen}"));
+        }
+        let answer = char::from(self.ask_yes_no("List which?", &choices, b'q', true));
+        if answer == 'q' {
+            return;
+        }
+        travelers.retain(|t| answer == 'a' || t.0 == answer);
+        if travelers.is_empty() || !"cnoa".contains(answer) {
+            self.print_message("None.");
+            return;
+        }
+        let s = plural_suffix(travelers.len() as i64);
+        let mut lines = vec![
+            match answer {
+                'c' => format!("Monster{s} migrating to current level:"),
+                'n' => format!("Monster{s} migrating to next level:"),
+                'o' => format!("Monster{s} migrating to 'other' levels:"),
+                _ => "All migrating monsters:".to_owned(),
+            },
+            String::new(),
+        ];
+        travelers.sort_by_key(|t| {
+            let m = self.monsters.get(t.1);
+            (m.believed_hero_x, m.believed_hero_y, m.id)
+        });
+        for (_, id) in travelers {
+            let mut line = format!("  {}", self.minimal_monster_name(id));
+            if let Some(name) = self.monster_given_name(id) {
+                line.push_str(&format!(" named {name}"));
+            }
+            let m = self.monsters.get(id);
+            if matches!(answer, 'o' | 'a') {
+                line.push_str(&format!(" to {}:{}", m.believed_hero_x, m.believed_hero_y));
+            }
+            if m.track[0].x == MIGR_EXACT_XY {
+                line.push_str(&format!(" at <{},{}>", m.track[1].x, m.track[1].y));
+            }
+            lines.push(line);
+        }
+        self.show_text(&lines, false);
+    }
+
+    /// The `#wizmakemap` command: makes the level anew.
+    /// C: wizcmds.c:wiz_makemap()
+    pub(crate) fn remake_level_command(&mut self) -> i32 {
+        let hero = self.hero.position;
+        let in_tower = self.in_wizards_tower(hero.x, hero.y);
+        self.discard_level();
+        let data_dir = self.data_dir.clone();
+        let strong_seed = self.strong_seed;
+        self.make_level(&data_dir, strong_seed)
+            .unwrap_or_else(|e| panic!("mklev: {e:?}"));
+        self.arrive_on_remade_level(in_tower);
+        ECMD_OK
+    }
+
+    /// The hero's level is about to be replaced; only pets next to the hero
+    /// are kept.
+    /// C: cmd.c:makemap_prepost()
+    fn discard_level(&mut self) {
+        const ACH_MINE_PRIZE: i8 = 10;
+        const ACH_SOKO_PRIZE: i8 = 11;
+        self.discard_level_monsters();
+        let here = self.hero.level;
+        self.seen_levels.remove(&(here.dungeon, here.level));
+        if self.topology.is_named(here, "minend") {
+            if self.remove_achievement(ACH_MINE_PRIZE) {
+                self.print_message("Mine's-end achievement revoked.");
+            }
+            self.action_context.achievements.mines_prize_id = 0;
+        } else if self.topology.is_named(here, "soko1") {
+            if self.remove_achievement(ACH_SOKO_PRIZE) {
+                self.print_message("Soko-prize achievement revoked.");
+            }
+            self.action_context.achievements.sokoban_prize_id = 0;
+        }
+        if self.worn.ball.is_some() {
+            self.release_ball(false);
+            self.lift_ball_and_chain();
+        }
+        // Reset lock picking unless it's for a carried container, and digging
+        // if it was taking place on this level.
+        self.abandon_lock_of(None);
+        if self.action_context.digging.level == here {
+            self.action_context.digging = crate::action_context::DigInfo::default();
+        }
+        self.instance_flags.travel_destination = Coord { x: 0, y: 0 };
+        self.action_context.polearm.hit_monster = None;
+        self.free_hero_from_trap(false);
+        self.check_special_room(true);
+        self.up_destination = Default::default();
+        self.down_destination = Default::default();
+        self.set_hero_stuck_to(None);
+        self.hero.underwater = false;
+        self.hero.undetected = false;
+        self.free_dead_monsters();
+        self.save_level_and_free();
+    }
+
+    /// C: wizcmds.c:makemap_remove_mons()
+    fn discard_level_monsters(&mut self) {
+        self.gather_followers(true);
+        for monster in self.monsters.monster_chain(self.level.monsters) {
+            // If already dead, it will be freed with the rest.
+            if !self.monsters.get(monster).is_dead() {
+                self.remove_monster_without_trace(monster, false);
+            }
+        }
+        let here = self.hero.level;
+        for monster in self.monsters.monster_chain(self.migrating_monsters) {
+            let m = self.monsters.get(monster);
+            let belongs = m.extensions.as_ref().is_some_and(|x| {
+                let shop = x.shopkeeper.as_ref().map(|s| s.shop_level);
+                let shrine = x.priest.as_ref().map(|p| p.shrine_level);
+                let vault = x.guard.as_ref().map(|g| g.level);
+                (m.is_shopkeeper && shop == Some(here))
+                    || (m.is_priest && shrine == Some(here))
+                    || (m.is_guard && vault == Some(here))
+            });
+            if belongs {
+                self.remove_monster_without_trace(monster, true);
+            }
+        }
+        self.free_dead_monsters();
+    }
+
+    /// Takes `monster` out of the game as if it never was, from among the
+    /// migrating ones with `migrating`.
+    /// C: wizcmds.c:makemap_unmakemon()
+    fn remove_monster_without_trace(&mut self, monster: MonsterId, migrating: bool) {
+        let species = self.monsters.get(monster).species;
+        let unique = self.monster_types[species as usize].generation_flags & G_UNIQ != 0;
+        let vitals = &mut self.monster_vitals[species as usize];
+        if unique {
+            vitals.flags = (u16::from(vitals.flags) & !G_EXTINCT) as _;
+        }
+        vitals.born = vitals.born.saturating_sub(1);
+        let here = self.hero.level;
+        let m = self.monsters.get_mut(monster);
+        let shop = m.extensions.as_ref().and_then(|x| x.shopkeeper.as_ref());
+        if m.is_guard {
+            m.is_guard = false; // After this, it can be removed.
+        } else if m.is_dead() {
+            return; // Already set to be discarded.
+        } else if m.is_shopkeeper && shop.is_some_and(|s| s.shop_level == here) {
+            self.settle_bill(Some(monster));
+        }
+        if migrating {
+            let chain = self.monsters.monster_chain(self.migrating_monsters);
+            let next = self.monsters.get(monster).next;
+            match chain.iter().position(|&m| m == monster) {
+                Some(0) => self.migrating_monsters = next,
+                Some(at) => self.monsters.get_mut(chain[at - 1]).next = next,
+                None => {}
+            }
+            let first = self.level.monsters;
+            let m = self.monsters.get_mut(monster);
+            m.state |= crate::monster::MON_OFFMAP;
+            m.state &= !(crate::monster::MON_MIGRATING
+                | crate::monster::MON_LIMBO
+                | crate::monster::MON_ENDGAME_MIGRATING);
+            m.next = first;
+            self.level.monsters = Some(monster);
+        }
+        self.remove_monster(monster);
+    }
+
+    /// The hero arrives on the level made in place of the old one.
+    /// C: cmd.c:makemap_prepost()
+    fn arrive_on_remade_level(&mut self, in_tower: bool) {
+        self.vision_reset();
+        self.vision.full_recalc = true;
+        self.clear_screen();
+        let up = self.hero.special_items.amulet;
+        self.hero_on_random_spot(up, in_tower);
+        self.place_arriving_monsters();
+        self.kill_genocided_monsters();
+        let at = self.hero.position;
+        if let Some(monster) = self.monster_at_position(at.x, at.y) {
+            self.hero_collides_with_monster(monster);
+        }
+        self.init_hero_track();
+        if self.worn.ball.is_some() {
+            self.lift_ball_and_chain();
+            self.place_ball_and_chain();
+        }
+        self.redraw_screen();
+        self.flush_screen(true);
+        if let Some(message) = self.level_message.take() {
+            self.deliver_by_message(&message);
+        }
+        self.check_special_room(false);
+        self.save_current_state();
+    }
+
+    /// The `#wizloaddes` command: replaces the level by one that a script
+    /// makes.
+    /// C: wizcmds.c:wiz_load_splua()
+    /// C: sp_lev.c:lspo_reset_level()
+    /// C: sp_lev.c:lspo_finalize_level()
+    pub(crate) fn load_level_script_command(&mut self) -> i32 {
+        let Some(name) = self.ask_for_script("Load which des lua file?") else {
+            return ECMD_CANCEL;
+        };
+        let tower = |g: &Self| {
+            let hero = g.hero.position;
+            g.in_wizards_tower(hero.x, hero.y)
+        };
+        self.instance_flags.lua_testing = true;
+        self.discard_level();
+        self.making_level = true;
+        self.init_level_objects();
+        self.clear_level_structures();
+        let data_dir = self.data_dir.clone();
+        if let Err(error) = self.load_special(&data_dir, &name) {
+            self.level_script = None;
+            self.impossible(&format!("{error}"));
+        }
+        let in_tower = tower(self);
+        self.finish_scripted_level()
+            .unwrap_or_else(|e| panic!("fixing up the level: {e:?}"));
+        self.arrive_on_remade_level(in_tower);
+        self.instance_flags.lua_testing = false;
+        ECMD_OK
+    }
+
+    /// The `#wizloadlua` command: runs a Lua script.
+    /// C: wizcmds.c:wiz_load_lua()
+    pub(crate) fn load_script_command(&mut self) -> i32 {
+        let Some(name) = self.ask_for_script("Load which lua file?") else {
+            return ECMD_CANCEL;
+        };
+        let data_dir = self.data_dir.clone();
+        if let Err(error) = crate::lua::LuaEngine::run_script(self, &data_dir, &name) {
+            self.impossible(&format!("{error}"));
+        }
+        ECMD_OK
+    }
+
+    /// Asks for the name of a Lua script.
+    fn ask_for_script(&mut self, question: &str) -> Option<String> {
+        let mut name = self.ask_line(question);
+        if name.is_empty() || name.starts_with('\x1b') {
+            return None;
+        }
+        if !name.contains('.') {
+            name.push_str(".lua");
+        }
+        Some(name)
     }
 }

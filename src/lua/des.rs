@@ -1663,7 +1663,10 @@ fn create_object(
     if let Some(name) = &o.name {
         object = game.name_object(object, name, ONAME_LEVEL_DEF);
         if game.objects.get(object).kind == crate::tables::ids::SPE_NOVEL {
-            return Err("novels (lookup_novel()) are not ported yet");
+            let index = game.objects.get(object).corpse_species;
+            if let Some((index, _)) = game.find_novel(name, index) {
+                game.objects.get_mut(object).corpse_species = index;
+            }
         }
     }
     let item = game.objects.get_mut(object);

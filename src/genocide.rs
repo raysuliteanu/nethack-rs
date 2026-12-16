@@ -116,6 +116,20 @@ impl Game {
                     self.print_message("All such monsters are already nonexistent.");
                 } else if !members.is_empty() || class == Some(S_invisible) {
                     self.you("aren't permitted to genocide such monsters.");
+                } else if self.wizard_mode && answer.starts_with('*') {
+                    let monsters: Vec<_> = self
+                        .monsters
+                        .monster_chain(self.level.monsters)
+                        .into_iter()
+                        .filter(|&m| !self.monsters.get(m).is_dead())
+                        .collect();
+                    let count = monsters.len();
+                    for monster in monsters {
+                        self.remove_monster(monster);
+                    }
+                    let s = crate::object_names::plural_suffix(count as i64);
+                    self.print_message(&format!("Eliminated {count} monster{s}."));
+                    return;
                 } else {
                     let what = if answer.len() == 1 {
                         "symbol"

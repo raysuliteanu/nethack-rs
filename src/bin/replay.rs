@@ -69,7 +69,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         // The oracle's fixed seed is C's strong seed: mklev() reseeds from it.
         game.new_game(
             std::path::Path::new(nethack_rs::REFERENCE_DAT_DIR),
-            false,
+            options.wizard,
             Some(options.seed),
         )?;
         game.move_loop_preamble(false);

@@ -1562,7 +1562,7 @@ impl Game {
         }
 
         // Resistances to troubles.
-        if self.hero.invulnerable {
+        if self.hero.properties[INVULNERABLE].intrinsic != 0 {
             self.you_were_by(report, "invulnerable", INVULNERABLE);
         }
         let has = |g: &Game, p: u8| g.has_property(p);

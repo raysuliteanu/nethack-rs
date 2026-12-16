@@ -2962,6 +2962,7 @@ impl Game {
         let msg = match wounded_legs {
             W_RINGL => format!("left {leg} is"),
             W_RINGR => format!("right {leg} is"),
+            0 => format!("{leg} is"), // The player made them so.
             _ => format!("{} are", plural(leg)),
         };
         self.your(&format!("{msg} in no shape for {what}."));

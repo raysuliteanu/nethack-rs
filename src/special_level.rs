@@ -142,7 +142,7 @@ impl Game {
             self.level.wallify(1, 0, COLNO as i16 - 1, ROWNO as i16 - 1);
         }
         let flips = self.des_coder().allow_flips;
-        self.flip_level_randomly(flips)?;
+        self.flip_level_randomly(flips, false);
         self.count_level_features();
         if self.des_coder().solidify {
             self.solidify_map();
@@ -152,6 +152,25 @@ impl Game {
             self.premap_detect();
         }
         self.level_script = None;
+        Ok(())
+    }
+
+    /// Completes the level that a script has replaced while the hero is on it.
+    /// C: sp_lev.c:lspo_finalize_level()
+    pub(crate) fn finish_scripted_level(&mut self) -> Result<(), LevelGenerationError> {
+        self.link_doors_rooms();
+        self.remove_boundary_symbols();
+        self.map_cleanup();
+        if !self.level.corridor_maze {
+            self.level.wallify(1, 0, COLNO as i16 - 1, ROWNO as i16 - 1);
+        }
+        self.count_level_features();
+        self.fixup_special()?;
+        self.level_finalize_topology();
+        for room in 0..self.level.rooms.len() {
+            self.fill_special_room(crate::level::RoomRef::Room(room))
+                .expect("every kind of room is ported");
+        }
         Ok(())
     }
 
@@ -442,9 +461,9 @@ impl Game {
     }
 
     /// Flips the level top to bottom and left to right at random, as far
-    /// as `flips` allows.
+    /// as `flips` allows; `in_play`, with the hero on it.
     /// C: sp_lev.c:flip_level_rnd()
-    fn flip_level_randomly(&mut self, flips: i32) -> Result<(), LevelGenerationError> {
+    pub(crate) fn flip_level_randomly(&mut self, flips: i32, in_play: bool) {
         let mut c = 0;
         if flips & 1 != 0 && self.rng.below(2) != 0 {
             c |= 1;
@@ -453,21 +472,20 @@ impl Game {
             c |= 2;
         }
         if c != 0 {
-            self.flip_level(c);
+            self.flip_level(c, in_play);
         }
-        Ok(())
     }
 
     /// Transposes the level top to bottom (`flips` bit 1) and left to right
-    /// (bit 2) within its extent, as when a new special level is made. C's
-    /// extra work for #wizfliplevel on a level in play is not ported.
+    /// (bit 2) within its extent, as when a new special level is made, or with
+    /// all that the hero and others know of a level `in_play`.
     /// C: sp_lev.c:flip_level()
     /// C: sp_lev.c:flip_dbridge_horizontal()
     /// C: sp_lev.c:flip_dbridge_vertical()
     /// C: sp_lev.c:flip_encoded_dir_bits()
     /// C: worm.c:flip_worm_segs_vertical()
     /// C: worm.c:flip_worm_segs_horizontal()
-    fn flip_level(&mut self, flips: i32) {
+    pub(crate) fn flip_level(&mut self, flips: i32, in_play: bool) {
         use crate::util::swap_bits;
         if flips & 3 == 0 {
             return;
@@ -510,6 +528,24 @@ impl Game {
             }
             value
         };
+        // Someone punished stays attached, if need be by moving the ball.
+        let mut ball_lifted = false;
+        if in_play
+            && let (Some(ball), Some(chain)) = (self.worn.ball, self.worn.chain)
+            && self.objects.get(ball).location != crate::object::OBJ_FREE
+        {
+            let hero = self.hero.position;
+            let o = self.objects.get_mut(ball);
+            if o.location == crate::object::OBJ_INVENT {
+                (o.x, o.y) = (hero.x, hero.y);
+            }
+            let ball_inside = in_area(o.x, o.y);
+            let o = self.objects.get(chain);
+            if ball_inside != in_area(o.x, o.y) || ball_inside != in_area(hero.x, hero.y) {
+                self.lift_ball_and_chain();
+                ball_lifted = true;
+            }
+        }
         // Stairs and ladders.
         for stairway in &mut self.level.stairs {
             if flips_y {
@@ -583,6 +619,9 @@ impl Game {
         // Monsters.
         for id in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get_mut(id);
+            if in_play && m.is_guard {
+                m.flip_guard_memory(&flip_coord);
+            }
             if m.is_guard && m.x == 0 {
                 continue;
             }
@@ -621,6 +660,31 @@ impl Game {
                     if flips_x {
                         segment.x = max_x - segment.x + min_x;
                     }
+                }
+            }
+        }
+        if in_play {
+            // Those who belong here, but are away.
+            let here = self.hero.level;
+            for id in self.monsters.monster_chain(self.migrating_monsters) {
+                let m = self.monsters.get_mut(id);
+                let (guard, priest, shopkeeper) = (m.is_guard, m.is_priest, m.is_shopkeeper);
+                let Some(x) = m.extensions.as_mut() else {
+                    continue;
+                };
+                if guard && x.guard.as_ref().is_some_and(|g| g.level == here) {
+                    m.flip_guard_memory(&flip_coord);
+                } else if let Some(info) = x.priest.as_mut()
+                    && priest
+                    && info.shrine_level == here
+                {
+                    flip_coord(&mut info.shrine_position);
+                } else if let Some(info) = x.shopkeeper.as_mut()
+                    && shopkeeper
+                    && info.shop_level == here
+                {
+                    flip_coord(&mut info.usual_position);
+                    flip_coord(&mut info.door);
                 }
             }
         }
@@ -709,6 +773,13 @@ impl Game {
             flip_drawbridge(&mut level.cells[i], vertical);
             flip_drawbridge(&mut level.cells[j], vertical);
             level.cells.swap(i, j);
+            if in_play {
+                // C keeps where the hero saw what terrain apart.
+                level.memory.swap(i, j);
+                let seen = level.memory[i].last_seen_terrain;
+                level.memory[i].last_seen_terrain = level.memory[j].last_seen_terrain;
+                level.memory[j].last_seen_terrain = seen;
+            }
             level.objects_at.swap(i, j);
             level.monster_at.swap(i, j);
         };
@@ -748,9 +819,61 @@ impl Game {
                 flip_pair(&mut zone.low_x, &mut zone.high_x, &flip_x);
             }
         }
+        if in_play {
+            let hero = self.hero.position;
+            if in_area(hero.x, hero.y) {
+                flip_coord(&mut self.hero.position);
+                (self.hero.previous_x, self.hero.previous_y) =
+                    (self.hero.position.x, self.hero.position.y);
+            }
+            if ball_lifted {
+                self.place_ball_and_chain();
+            }
+            flip_coord(&mut self.instance_flags.travel_destination);
+            flip_coord(&mut self.action_context.digging.position);
+        }
         self.level
             .fix_wall_spines(1, 0, COLNO as i16 - 1, ROWNO as i16 - 1);
-        // C resets vision here too; the port does on arrival.
+        if in_play {
+            self.level.set_wall_state();
+            for y in min_y..=max_y {
+                for x in min_x..=max_x {
+                    self.flip_remembered_look(x, y, flips);
+                }
+            }
+            self.vision_reset();
+        } // Else vision is reset on arrival.
+    }
+
+    /// The hero remembers what they saw at (`x`, `y`) from the other side, and
+    /// a wall as it looks now.
+    /// C: sp_lev.c:flip_visuals()
+    fn flip_remembered_look(&mut self, x: i16, y: i16, flips: i32) {
+        use crate::util::swap_bits;
+        let at = Coord { x, y };
+        let mut seen = i32::from(self.level.seen_angles_at(at));
+        if seen == 0 {
+            return;
+        }
+        if seen != i32::from(crate::vision::SVALL) {
+            if flips & 1 != 0 {
+                seen = swap_bits(seen, 2, 4);
+                seen = swap_bits(seen, 1, 5);
+                seen = swap_bits(seen, 0, 6);
+            }
+            if flips & 2 != 0 {
+                seen = swap_bits(seen, 2, 0);
+                seen = swap_bits(seen, 3, 7);
+                seen = swap_bits(seen, 4, 6);
+            }
+            self.level.set_seen_angles(at, seen as u8);
+        }
+        let terrain = self.terrain_at(x, y);
+        if (terrain.is_wall() || terrain == Terrain::SecretDoor)
+            && crate::display::glyph_is_map_symbol(self.level.memory[cell_index(x, y)].glyph)
+        {
+            self.level.memory[cell_index(x, y)].glyph = self.back_to_glyph(x, y);
+        }
     }
 
     /// Whether a level region of type `kind` may not go at (`x`, `y`).

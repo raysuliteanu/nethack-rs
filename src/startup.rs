@@ -42,6 +42,9 @@ pub struct StartupOptions {
     /// The oracle's `NETHACK_ORACLE_PROMPTS`: the script answers prompts
     /// and menus.
     pub prompts: bool,
+    /// The oracle's `NETHACK_ORACLE_WIZARD`: `-D`.
+    /// C macro: flag.h:wizard
+    pub wizard: bool,
 }
 
 /// The oracle's fixed clock, in seconds since the epoch (2024-03-01 12:00
@@ -63,14 +66,15 @@ impl Default for StartupOptions {
             no_monsters: false,
             supplies: String::new(),
             prompts: false,
+            wizard: false,
         }
     }
 }
 
 impl StartupOptions {
     /// Takes `--seed N`, `--role R`, `--race R`, `--gender G`,
-    /// `--align A`, `--options O`, `--supplies S`, `--no-monsters` and
-    /// `--prompts` from the front of `args`, in any order; the rest are left
+    /// `--align A`, `--options O`, `--supplies S`, `--no-monsters`,
+    /// `--wizard` and `--prompts` from the front of `args`, in any order; the rest are left
     /// for the caller.
     pub fn from_args(
         args: &mut std::iter::Peekable<impl Iterator<Item = String>>,
@@ -79,6 +83,10 @@ impl StartupOptions {
         while let Some(flag) = args.next_if(|arg| arg.starts_with("--")) {
             if flag == "--prompts" {
                 options.prompts = true;
+                continue;
+            }
+            if flag == "--wizard" {
+                options.wizard = true;
                 continue;
             }
             if flag == "--no-monsters" {
@@ -123,6 +131,7 @@ impl StartupOptions {
     /// parsing set them.
     /// C: rnd.c:init_random()
     /// C: options.c:optfn_pettype()
+    /// C: options.c:set_playmode()
     pub fn game(&self) -> Game {
         let mut game = Game::new(0, 0);
         // C's initoptions_init() sets up the commands first.
@@ -140,7 +149,11 @@ impl StartupOptions {
         // Then it renames the slime mold, so that wishing for "fruit" gives
         // the player's fruit.
         game.object_types.types[crate::tables::ids::SLIME_MOLD as usize].name = Some("fruit");
-        game.player_name.clone_from(&self.player_name);
+        game.player_name = if self.wizard {
+            "wizard".to_owned()
+        } else {
+            self.player_name.clone()
+        };
         game.birthday = self.birthday;
         game.now = self.birthday;
         // `-p` and `-r` ignore a name that matches nothing or "random".

@@ -25,6 +25,7 @@ readonly build_dir="$root/reference/build/${lane}-libnh-5.0.0"
 # --no-monsters, no monster is made from the start of newgame() (C's
 # debug_mongen), for Phase 7's monster-free scenarios. With --prompts, the
 # script answers prompts and menus, which otherwise take their defaults.
+# With --wizard, the game is in wizard mode.
 # With --supplies S, the hero starts with the things and monsters that S
 # lists (see nethack_rs::startup::StartupOptions).
 role=""
@@ -62,6 +63,12 @@ while [[ ${1:-} == --* ]]; do
     --supplies)
         game_options+=(--supplies "${2:?--supplies needs a list}")
         c_game_env+=(NETHACK_ORACLE_SUPPLIES="$2")
+        ;;
+    --wizard)
+        game_options+=(--wizard)
+        c_game_env+=(NETHACK_ORACLE_WIZARD=1)
+        shift
+        continue
         ;;
     --prompts)
         game_options+=(--prompts)
@@ -103,7 +110,7 @@ fi
 hero="$(printf '%s ' "$role" "$race" "$gender" "$align" | xargs)"
 readonly hero
 if [[ $# -lt 1 ]]; then
-    printf 'usage: %s [--role R [--race R] [--gender G] [--align A]] [--rng-through STEP]\n       [--options O] [--supplies S] [--no-monsters] [--prompts] [--no-window | --map] SCRIPT [SEED...]\n' \
+    printf 'usage: %s [--role R [--race R] [--gender G] [--align A]] [--rng-through STEP]\n       [--options O] [--supplies S] [--no-monsters] [--prompts] [--wizard] [--no-window | --map] SCRIPT [SEED...]\n' \
         "$0" >&2
     exit 2
 fi
@@ -122,7 +129,7 @@ if [[ -z ${REPLAY_BUILT:-} ]]; then
     "$root/scripts/build-shim-oracle.sh"
 
     mkdir -p "$root/reference/oracle"
-    printf '# Empty oracle system configuration\n' >"$root/reference/oracle/sysconf"
+    printf '# Oracle system configuration\nWIZARDS=*\n' >"$root/reference/oracle/sysconf"
     cp "$build_dir/dat/nhdat" "$build_dir/dat/license" "$build_dir/dat/symbols" \
         "$root/reference/oracle/"
     : >"$root/reference/oracle/perm"

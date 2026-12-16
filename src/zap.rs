@@ -3578,7 +3578,7 @@ impl Game {
     /// New ice at (`x`, `y`) will melt, in `least` turns or later, or is there
     /// to stay.
     /// C: zap.c:start_melt_ice_timeout()
-    fn start_melting_ice(&mut self, x: i16, y: i16, least: i64) {
+    pub(crate) fn start_melting_ice(&mut self, x: i16, y: i16, least: i64) {
         const LEAST: i32 = 50;
         const MOST: i32 = 2000;
         let mut when = (least as i32).max(LEAST - 1);

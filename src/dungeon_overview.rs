@@ -157,6 +157,9 @@ impl Game {
     /// C: dungeon.c:count_feat_lastseentyp()
     pub fn note_level_features(&mut self) {
         let here = self.hero.level;
+        if here.level <= 0 {
+            return; // The hero died outside the dungeon.
+        }
         let named = |g: &Game, name: &str| g.topology.is_named(here, name);
         if std::mem::take(&mut self.seen_level(here).unreachable) && self.topology.in_quest(here) {
             // Reached it; the Eye of the Aethiopica?
@@ -577,6 +580,13 @@ impl Game {
         } else {
             format!("{tab}Level {number}:")
         };
+        if self.wizard_mode {
+            // The name in dungeon.lua, for clarity.
+            let special = self.topology.special_levels.iter();
+            if let Some(special) = special.clone().find(|s| s.address == level) {
+                text.push_str(&format!(" [{}]", special.definition.name));
+            }
+        }
         if let Some(annotation) = &seen.annotation {
             text.push_str(&format!(" \"{annotation}\""));
         }

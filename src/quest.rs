@@ -141,6 +141,9 @@ impl Game {
             self.expel_from_quest();
             return;
         }
+        if self.wizard_mode {
+            self.explain_quest_purity();
+        }
         match self.quest_purity() {
             ..0 => {
                 if !self.quest_status.leader_angry {
@@ -166,6 +169,30 @@ impl Game {
 
     /// 1 if the hero has the right alignment for the quest, 0 if not enough
     /// of it, and -1 if they converted.
+    /// Tells a wizard-mode player what stands in the hero's way, and lets them
+    /// mend the alignment record.
+    /// C: quest.c:is_pure()
+    fn explain_quest_purity(&mut self) {
+        let original = self.hero.base_alignments[1];
+        let (kind, record) = (self.hero.alignment.kind, self.hero.alignment.record);
+        if kind != original {
+            let (now, then) = (
+                crate::quest_text::alignment_text(kind),
+                crate::quest_text::alignment_text(original),
+            );
+            self.you(&format!("are currently {now} instead of {then}."));
+        } else if self.hero.base_alignments[0] != original {
+            self.you("have converted.");
+        } else if record < LEAST_ALIGNMENT {
+            self.you(&format!(
+                "are currently {record} and require {LEAST_ALIGNMENT}."
+            ));
+            if self.ask_yes_no("adjust?", "", b'y', true) == b'y' {
+                self.hero.alignment.record = LEAST_ALIGNMENT;
+            }
+        }
+    }
+
     /// C: quest.c:is_pure()
     fn quest_purity(&self) -> i32 {
         const CURRENT: usize = 0;

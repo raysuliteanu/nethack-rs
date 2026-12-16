@@ -26,6 +26,7 @@ pub const MON_DETACH: i64 = 0x02;
 pub const MON_MIGRATING: i64 = 0x04;
 pub const MON_LIMBO: i64 = 0x08;
 pub const MON_ENDGAME_FREE: i64 = 0x20;
+pub const MON_ENDGAME_MIGRATING: i64 = 0x40;
 
 /// A minion's extension.
 /// C: struct emin

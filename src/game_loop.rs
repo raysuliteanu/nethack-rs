@@ -75,7 +75,10 @@ impl Game {
             "reroll_menu() is not ported yet"
         );
         self.hero_init_skills_discoveries();
-        assert!(!self.wizard_mode, "read_wizkit() is not ported yet");
+        if self.wizard_mode {
+            // Reading the WIZKIT file that the player may name is Phase 11.2.
+            self.deliver_objects(false);
+        }
         if self.flags.legacy {
             let message_id = if self.hero.roleplay.pauper {
                 "pauper_legacy"

@@ -136,9 +136,14 @@ impl Game {
     }
 
     /// Lists the skills in menu `win`, those the hero can advance to be
-    /// picked if `selectable`: the skill on each line.
+    /// picked if `selectable`, even `without_practice`: the skill on each line.
     /// C: weapon.c:add_skills_to_menu()
-    fn add_skills_to_menu(&mut self, win: WindowId, selectable: bool) -> Vec<i8> {
+    fn add_skills_to_menu(
+        &mut self,
+        win: WindowId,
+        selectable: bool,
+        without_practice: bool,
+    ) -> Vec<i8> {
         const SKILL_RANGES: [(i8, i8, &str); 3] = [
             (P_BARE_HANDED_COMBAT, P_RIDING, "Fighting Skills"),
             (P_DAGGER, P_UNICORN_HORN, "Weapon Skills"),
@@ -158,7 +163,7 @@ impl Game {
                 if restricted(self, skill) {
                     continue;
                 }
-                let can = selectable && self.can_advance(skill);
+                let can = selectable && self.can_advance_skill(skill, without_practice);
                 let prefix = if !selectable || can {
                     ""
                 } else if self.could_advance(skill) {
@@ -170,7 +175,16 @@ impl Game {
                 };
                 let name = self.skill_name(skill);
                 let level = self.skill_level_name(skill);
-                let text = format!(" {prefix} {name:longest$} [{level}]");
+                let text = if self.wizard_mode {
+                    let s = &self.hero.weapon_skills[skill as usize];
+                    let needed = 20 * i32::from(s.skill) * i32::from(s.skill);
+                    format!(
+                        " {prefix}{name:longest$} {level:<12} {:5}({needed:4})",
+                        s.advance
+                    )
+                } else {
+                    format!(" {prefix} {name:longest$} [{level}]")
+                };
                 if can {
                     self.add_choice(win, 0, &text, MENU_ITEMFLAGS_NONE);
                 } else {
@@ -182,17 +196,31 @@ impl Game {
         lines
     }
 
-    /// The `#enhance` command. Wizard mode's is Phase 9.5.
+    /// The `#enhance` command.
     /// C: weapon.c:enhance_weapon_skill()
     pub fn enhance_weapon_skill(&mut self) -> i32 {
         self.action_context.tips |= 1 << crate::pick_position::TIP_ENHANCE;
+        let without_practice =
+            self.wizard_mode && self.y_n("Advance skills without practice?") == b'y';
+        while self.enhance_one_skill(without_practice) {}
+        ECMD_OK
+    }
+
+    /// Offers the hero's skills to advance one, as if practised if
+    /// `without_practice`: whether to ask again.
+    /// C: weapon.c:enhance_weapon_skill()
+    fn enhance_one_skill(&mut self, without_practice: bool) -> bool {
         let skills = 0..P_NUM_SKILLS;
-        let can = skills.clone().filter(|&s| self.can_advance(s)).count();
+        let can = |g: &Self, s| g.can_advance_skill(s, without_practice);
         let eventually = skills
             .clone()
-            .filter(|&s| !self.can_advance(s) && self.could_advance(s))
+            .filter(|&s| !can(self, s) && self.could_advance(s))
             .count();
-        let maxxed = skills.filter(|&s| self.peaked_skill(s)).count();
+        let maxxed = skills
+            .clone()
+            .filter(|&s| !can(self, s) && !self.could_advance(s) && self.peaked_skill(s))
+            .count();
+        let can_advance = skills.filter(|&s| can(self, s)).count();
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         let mut legend = 0;
@@ -221,22 +249,32 @@ impl Game {
             self.add_menu_text(win, "");
             legend += 1;
         }
-        let lines = self.add_skills_to_menu(win, can + eventually + maxxed > 0);
-        let (title, how) = if can > 0 {
+        let lines =
+            self.add_skills_to_menu(win, can_advance + eventually + maxxed > 0, without_practice);
+        let (title, how) = if can_advance > 0 {
             ("Pick a skill to advance:", PICK_ONE)
         } else {
             ("Current skills:", PICK_NONE)
         };
-        self.window.end_menu(win, Some(title));
+        let mut title = title.to_owned();
+        if self.wizard_mode && !without_practice {
+            let slots = self.hero.skill_slots;
+            let s = plural_suffix(i64::from(slots));
+            title.push_str(&format!("  ({slots} slot{s} available)"));
+        }
+        self.window.end_menu(win, Some(&title));
         let picks = self.select_menu(win, how);
         self.window.destroy_window(win);
-        if let Some(pick) = picks.as_ref().and_then(|p| p.first()) {
-            self.skill_advance(lines[pick.line - legend]);
-            if (0..P_NUM_SKILLS).any(|s| self.can_advance(s)) {
-                self.you_feel("you could be more dangerous!");
-            }
+        let Some(pick) = picks.as_ref().and_then(|p| p.first()) else {
+            return false;
+        };
+        self.skill_advance(lines[pick.line - legend]);
+        // Check for more skills able to advance.
+        let more = (0..P_NUM_SKILLS).any(|s| can(self, s));
+        if more && !without_practice {
+            self.you_feel("you could be more dangerous!");
         }
-        ECMD_OK
+        more && without_practice
     }
 
     /// The hero's strength's bonus to damage.

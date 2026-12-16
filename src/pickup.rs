@@ -39,6 +39,9 @@ pub struct ObjectListFlags {
     /// A blind hero who feels a cockatrice corpse stops looking.
     /// C: FEEL_COCKATRICE
     pub feels_corpses: bool,
+    /// Leave out what is fully identified by now; naming a thing for the menu
+    /// may show the hero the last that was unknown about it.
+    pub unidentified_only: bool,
     /// A first line.
     /// C: gt.this_title
     pub title: Option<&'static str>,
@@ -585,6 +588,9 @@ impl Game {
                     self.window.destroy_window(win); // Stop the menu and revert.
                     self.look_here(0, 0);
                     return Some(Vec::new());
+                }
+                if flags.unidentified_only && !self.not_fully_identified(object) {
+                    continue;
                 }
                 if let Some(c) = class
                     && !printed_type_name

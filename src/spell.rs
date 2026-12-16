@@ -1382,22 +1382,31 @@ impl Game {
             !self.instance_flags.menu_tab_sep,
             "the menu_tab_sep option is Phase 11.2"
         );
-        let heading = format!("    {:<20} Level {:<12} Fail Retention", "Name", "Category");
+        let mut heading = format!("    {:<20} Level {:<12} Fail Retention", "Name", "Category");
+        if self.wizard_mode {
+            heading.push_str("  turns");
+        }
         self.add_menu_heading(win, &heading);
         let n = self.spell_count();
-        for &i in &order[..n] {
+        for (position, &i) in order[..n].iter().enumerate() {
             let Spell {
                 id: sp_id,
                 level: spell_level,
                 ..
             } = self.spellbook[i];
-            let line = format!(
+            let mut line = format!(
                 "{:<20}  {spell_level:2}   {:<12} {:3}% {:>9}",
                 self.spell_name(sp_id),
                 Self::spell_type_mnemonic(self.spell_skill_type(sp_id)),
                 100 - self.percent_success(i),
                 self.spell_retention(i)
             );
+            if self.wizard_mode {
+                // UB-064, bug-compatible with C: in sorted order, these are the
+                // turns of another spell.
+                let turns = self.spellbook[position].retention;
+                line.push_str(&format!(" {turns:6}"));
+            }
             let flags = if what == SpellMenu::Swap(i) {
                 MENU_ITEMFLAGS_SELECTED
             } else {

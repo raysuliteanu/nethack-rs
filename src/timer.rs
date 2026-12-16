@@ -466,7 +466,12 @@ impl Game {
         self.hero.properties[SLIMED].intrinsic &= !I_SPECIAL;
         self.display_state.update_status = true;
         if u16::from(flags) & G_GENOD != 0 {
-            self.urgent_message("Unfortunately, green slime has been genocided...");
+            let declined = crate::end_of_game::PLNMSG_OK_DONT_DIE;
+            self.urgent_message(if self.instance_flags.last_msg == declined {
+                "Yes, you do.  Green slime has been genocided..."
+            } else {
+                "Unfortunately, green slime has been genocided..."
+            });
             self.hero_dies(Death::Genocided, Killer::By("slimicide"));
         }
     }
@@ -478,13 +483,11 @@ impl Game {
         use crate::end_of_game::{Death, Killer};
         use crate::tables::ids::{G_UNIQ, LOW_PM, SICK};
         self.urgent_message("You die from your illness.");
-        let mut cause = self
-            .delayed_killer_of(SICK)
-            .map(|k| k.name)
-            .unwrap_or_default();
+        let killer = self.delayed_killer_of(SICK);
         self.free_killer(SICK);
+        let mut proper = killer.as_ref().is_some_and(|k| k.proper);
+        let mut cause = killer.map(|k| k.name).unwrap_or_default();
         let species = crate::monster_type::name_to_monster(&cause, None);
-        let mut proper = false;
         if species >= LOW_PM {
             let t = self.monster_types[species as usize];
             if t.type_is_proper_name() {
@@ -754,7 +757,16 @@ impl Game {
                 }
             }
             WARN_OF_MON => {
-                panic!("property {prop} timing out takes wizard mode, Phase 9.5")
+                if !self.has_property(WARN_OF_MON) {
+                    let warning = &mut self.action_context.warning_type;
+                    warning.species_index = NON_PM;
+                    if let Some(species) = warning.species.take() {
+                        let names = self.monster_types[species].names;
+                        let name = names[crate::monster_type::NEUTRAL as usize];
+                        let what = crate::item_actions::plural(name.unwrap_or_default());
+                        self.you(&format!("are no longer warned about {what}."));
+                    }
+                }
             }
             PASSES_WALLS => {
                 if !self.has_property(PASSES_WALLS) {

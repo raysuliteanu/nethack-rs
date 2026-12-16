@@ -651,7 +651,8 @@ impl Game {
             if could_spot {
                 self.print_monster_message(Some(monster), &format!("{old_name} disappears!"));
             }
-            self.hero_smells_monster(monster);
+            let species = self.monsters.get(monster).species;
+            self.hero_smells_species(species);
             return;
         } else if could_spot {
             // "A <monster type>" even if it has a name assigned.
@@ -669,19 +670,20 @@ impl Game {
         self.print_monster_message(Some(monster), &text);
     }
 
-    /// The hero smells the new form of unseen monster `monster`.
+    /// The hero smells a `species`, if they can and it smells of anything.
     /// C: mon.c:usmellmon()
-    fn hero_smells_monster(&mut self, monster: MonsterId) {
+    pub(crate) fn hero_smells_species(&mut self, species: i16) -> bool {
         let hero = self.creature_type(Creature::Hero);
         if !hero.olfaction() {
-            return;
+            return false;
         }
-        let t = self.monster_type_of(monster);
-        let species = t.index as i16;
+        let t = self.monster_types[species as usize];
         match species {
             PM_ROTHE | PM_MINOTAUR => self.you("notice a bovine smell."),
             PM_CAVE_DWELLER | PM_BARBARIAN | PM_NEANDERTHAL => self.you("smell body odor."),
-            PM_HORNED_DEVIL | PM_BALROG | PM_ASMODEUS | PM_DISPATER | PM_YEENOGHU | PM_ORCUS => {}
+            PM_HORNED_DEVIL | PM_BALROG | PM_ASMODEUS | PM_DISPATER | PM_YEENOGHU | PM_ORCUS => {
+                return false;
+            }
             PM_HUMAN_WEREJACKAL | PM_HUMAN_WERERAT | PM_HUMAN_WEREWOLF | PM_WEREJACKAL
             | PM_WERERAT | PM_WEREWOLF | PM_OWLBEAR => {
                 self.you("detect an odor reminiscent of an animal's den.");
@@ -689,7 +691,7 @@ impl Game {
             PM_STEAM_VORTEX => self.you("smell steam."),
             PM_GREEN_SLIME => self.print_message("Something stinks."),
             PM_VIOLET_FUNGUS | PM_SHRIEKER => self.you("smell mushrooms."),
-            PM_WHITE_UNICORN | PM_GRAY_UNICORN | PM_BLACK_UNICORN | PM_JELLYFISH => {}
+            PM_WHITE_UNICORN | PM_GRAY_UNICORN | PM_BLACK_UNICORN | PM_JELLYFISH => return false,
             _ => match t.symbol {
                 S_DOG => self.you("notice a dog smell."),
                 S_DRAGON => self.you("smell a dragon!"),
@@ -707,9 +709,10 @@ impl Game {
                         self.print_message("A foul stench makes you feel a little nauseated.");
                     }
                 }
-                _ => {}
+                _ => return false,
             },
         }
+        true
     }
 
     /// Former giants can't continue carrying boulders.
