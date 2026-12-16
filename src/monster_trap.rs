@@ -206,5 +206,8 @@ impl Game {
             self.separate_joined_pits(trap);
         }
         self.level.traps.remove(trap);
+        if matches!(kind, PIT | HOLE) {
+            self.check_sokoban_finished();
+        }
     }
 }

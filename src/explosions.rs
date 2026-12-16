@@ -94,7 +94,7 @@ pub const MONSTER_FIREBALL: i32 = -11;
 /// C: RAY
 const RAY: u8 = 3;
 /// C: PLNMSG_TOWER_OF_FLAME
-const PLNMSG_TOWER_OF_FLAME: i32 = 2;
+pub(crate) const PLNMSG_TOWER_OF_FLAME: i32 = 2;
 /// C: PLNMSG_CAUGHT_IN_EXPLOSION
 const PLNMSG_CAUGHT_IN_EXPLOSION: i32 = 3;
 
@@ -736,7 +736,7 @@ impl Game {
 
     /// Scatters the pile at (`from_x`, `from_y`), or `only` that object, whose
     /// place this is; alone, it isn't fractured. Fragile things break if
-    /// `destroys`.
+    /// `destroys`. How many went to another place.
     /// C: explode.c:scatter()
     pub(crate) fn scatter(
         &mut self,
@@ -745,7 +745,7 @@ impl Game {
         force: i32,
         only: Option<ObjectId>,
         destroys: bool,
-    ) {
+    ) -> i64 {
         const DIRECTIONS: [(i16, i16); 8] = [
             (-1, 0),
             (-1, -1),
@@ -815,9 +815,13 @@ impl Game {
             }
         }
         let mut lost_goods = false;
+        let mut total = 0;
         for fragment in fragments {
             let Coord { x, y } = fragment.at;
             if let Some(object) = fragment.object {
+                if (x, y) != (from_x, from_y) {
+                    total += self.objects.get(object).quantity;
+                }
                 let left_shop = (x, y) != (from_x, from_y)
                     && shopkeeper.is_some()
                     && !self.is_costly_spot(x, y);
@@ -850,6 +854,7 @@ impl Game {
         if let (Some(shopkeeper), Some(before), true) = (shopkeeper, before, lost_goods) {
             self.report_credit_change(shopkeeper, before);
         }
+        total
     }
 
     /// Whether `object`, at the middle of an explosion, breaks: rocks come from
@@ -903,7 +908,7 @@ impl Game {
         }
         let in_view = !self.blind() && seen;
         self.break_message(object, in_view);
-        self.break_object(object, x, y, false)
+        self.break_object(object, x, y, crate::stairs_and_dropping::Breaker::Other)
     }
 
     /// `fragment` goes on by a square.

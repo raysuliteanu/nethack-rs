@@ -64,7 +64,7 @@ const AM_MASK: u8 = 0x07;
 const AM_CHAOTIC: u8 = 0x01;
 const AM_NEUTRAL: u8 = 0x02;
 const AM_LAWFUL: u8 = 0x04;
-const AM_SANCTUM: u8 = 0x10;
+pub(crate) const AM_SANCTUM: u8 = 0x10;
 
 /// Rows `T_d`, `T_l`, `T_u`, `T_r`.
 /// C: wall_matrix[][]
@@ -801,10 +801,24 @@ impl Game {
         }
     }
 
-    /// The hero as themselves, or what they mimic (C also handles riding).
+    /// The hero's steed, or the hero as themselves, or what they mimic.
     /// C macro: display.h:display_self()
+    /// C macro: display.h:maybe_display_usteed()
+    /// C macro: display.h:ridden_mon_to_glyph()
     pub(crate) fn display_self(&mut self) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
+        if let Some(steed) = self.hero.steed.filter(|&s| self.monster_visible(s)) {
+            let m = self.monsters.get(steed);
+            let (species, female) = (m.species, m.female);
+            let offset = if female {
+                GLYPH_RIDDEN_FEM_OFF
+            } else {
+                GLYPH_RIDDEN_MALE_OFF
+            };
+            let glyph = i32::from(self.what_monster(species)) + offset;
+            self.show_glyph(x, y, glyph);
+            return;
+        }
         let appearance = self.hero.appearance;
         let glyph = match self.hero.appearance_type {
             APPEARANCE_NOTHING => self.hero_glyph(),

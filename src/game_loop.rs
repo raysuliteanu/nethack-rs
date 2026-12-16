@@ -996,6 +996,12 @@ pub struct LoopState {
     /// C: gp.polearm_range_min, gp.polearm_range_max
     pub polearm_range: (i32, i32),
     /// What the hero is zapping.
+    /// Describing what the hero is over is not put off until they trip.
+    /// C: gd.decor_fumble_override
+    pub decor_fumble_override: bool,
+    /// The hero sees ice below them although they levitate.
+    /// C: gd.decor_levitate_override
+    pub decor_levitate_override: bool,
     /// C: gc.current_wand
     pub current_wand: Option<crate::game::ObjectId>,
     /// Polymorphing has destroyed something.

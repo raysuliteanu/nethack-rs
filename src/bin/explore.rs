@@ -202,12 +202,20 @@ impl Player {
             SCROLL_CLASS | SPBOOK_CLASS => b'r',
             POTION_CLASS => b"qqqa"[self.below(4)],
             TOOL_CLASS => b"aaaw"[self.below(4)],
-            WEAPON_CLASS => b"wwaQ"[self.below(4)],
+            WEAPON_CLASS => b"wwaQttt"[self.below(7)],
             ARMOR_CLASS => b"WT"[self.below(2)],
             RING_CLASS | AMULET_CLASS => b"PR"[self.below(2)],
             FOOD_CLASS => b"eea"[self.below(3)],
-            _ => b'd',
+            _ => b"dt"[self.below(2)],
         };
+        // Now and then anything gets thrown.
+        let command = if self.below(16) == 0 { b't' } else { command };
+        let direction = self.pick_target(game);
+        vec![command, letter, direction]
+    }
+
+    /// A direction, towards a monster if there is one.
+    fn pick_target(&mut self, game: &Game) -> u8 {
         let hero = game.hero.position;
         let target = STEPS.iter().position(|&(dx, dy)| {
             (1..8).any(|far| {
@@ -215,11 +223,81 @@ impl Player {
                     .is_some()
             })
         });
-        let direction = match target {
+        match target {
             Some(i) if self.below(8) != 0 => DIRECTIONS[i],
             _ => b"hykulnjb<>."[self.below(11)],
+        }
+    }
+
+    /// Fires what is ready, or kicks something next to the hero.
+    fn use_force(&mut self, game: &Game) -> Vec<u8> {
+        if self.below(2) == 0 {
+            return vec![b'f', self.pick_target(game)];
+        }
+        let hero = game.hero.position;
+        let kickable: Vec<usize> = (0..STEPS.len())
+            .filter(|&i| {
+                let at = Coord {
+                    x: hero.x + STEPS[i].0,
+                    y: hero.y + STEPS[i].1,
+                };
+                on_map(at)
+                    && (game.level.objects_at[index(at)].is_some()
+                        || game.monster_at_position(at.x, at.y).is_some()
+                        || is_furniture(game, at)
+                        || game.level.cell(at).is_ok_and(|c| {
+                            matches!(
+                                c.terrain,
+                                Terrain::Door
+                                    | Terrain::Tree
+                                    | Terrain::SecretDoor
+                                    | Terrain::SecretCorridor
+                                    | Terrain::IronBars
+                            )
+                        }))
+            })
+            .collect();
+        let direction = if kickable.is_empty() || self.below(8) == 0 {
+            self.pick(DIRECTIONS)
+        } else {
+            DIRECTIONS[kickable[self.below(kickable.len())]]
         };
-        vec![command, letter, direction]
+        vec![0x04, direction]
+    }
+
+    /// Disarms a trap that the hero knows, or looks for one on a door or box.
+    fn disarm(&mut self, game: &Game) -> Vec<u8> {
+        let hero = game.hero.position;
+        let near: Vec<u8> = STEPS
+            .iter()
+            .zip(DIRECTIONS)
+            .chain([(&(0, 0), &b'.')])
+            .filter(|&(&(dx, dy), _)| {
+                let at = Coord {
+                    x: hero.x + dx,
+                    y: hero.y + dy,
+                };
+                on_map(at)
+                    && (game.trap_at(at).is_some_and(|t| game.level.traps[t].seen)
+                        || game
+                            .level
+                            .cell(at)
+                            .is_ok_and(|c| c.terrain == Terrain::Door)
+                        || (at == hero && game.level.objects_at[index(at)].is_some()))
+            })
+            .map(|(_, &key)| key)
+            .collect();
+        let direction = if near.is_empty() || self.below(8) == 0 {
+            self.pick(b"hykulnjb<>.")
+        } else {
+            self.pick(&near)
+        };
+        vec![meta(b'u'), direction]
+    }
+
+    /// Talks to someone next to the hero, or to nobody.
+    fn chat(&mut self, game: &Game) -> Vec<u8> {
+        vec![meta(b'c'), self.pick_target(game)]
     }
 
     /// The letter of one of the things in the inventory.
@@ -271,6 +349,15 @@ impl Player {
         }
         if self.uses_things && self.below(16) == 0 {
             return self.look(game);
+        }
+        if self.uses_things && self.below(16) == 0 {
+            return self.disarm(game);
+        }
+        if self.uses_things && self.below(32) == 0 {
+            return self.chat(game);
+        }
+        if self.uses_things && self.below(12) == 0 {
+            return self.use_force(game);
         }
         if self.uses_things && is_furniture(game, hero) && self.below(2) == 0 {
             return self.use_furniture(game);

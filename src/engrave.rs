@@ -959,9 +959,22 @@ impl Game {
         attempt.result
     }
 
+    /// Wakes the undead in the grave at (`x`, `y`).
+    /// C: engrave.c:disturb_grave()
+    pub(crate) fn disturb_grave(&mut self, x: i16, y: i16) {
+        self.you("disturb the undead!");
+        // In a grave, C's `disturbed` is the same bit as `horizontal`.
+        let cell = self
+            .level
+            .cell_mut(crate::level::Coord { x, y })
+            .expect("a grave");
+        cell.horizontal = true;
+        self.make_monster(Some(PM_GHOUL), x, y, NO_MM_FLAGS);
+        self.exercise(A_WIS, false);
+    }
+
     /// The rest of [`Game::engrave_command`], with the stylus chosen.
     /// C: engrave.c:doengrave_ctx_verb()
-    /// C: engrave.c:disturb_grave()
     fn engrave_with(&mut self, attempt: &mut EngravingAttempt, stylus: Chosen) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let object = match stylus {
@@ -1018,11 +1031,9 @@ impl Game {
             };
             // In a grave, C's `disturbed` is the same bit as `horizontal`.
             let at = self.hero.position;
-            let cell = self.level.cell_mut(at).expect("a grave");
-            if !std::mem::replace(&mut cell.horizontal, true) {
-                self.you("disturb the undead!");
-                self.make_monster(Some(PM_GHOUL), at.x, at.y, NO_MM_FLAGS);
-                self.exercise(A_WIS, false);
+            let cell = self.level.cell(at).expect("a grave");
+            if !cell.horizontal {
+                self.disturb_grave(at.x, at.y);
                 return;
             }
         }

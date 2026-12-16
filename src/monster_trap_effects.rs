@@ -687,7 +687,7 @@ impl Game {
                     }
                     return TrapResult::Finished;
                 } else {
-                    self.level.traps[trap].destination
+                    self.clamp_hole_destination(self.level.traps[trap].destination)
                 }
             }
             MAGIC_PORTAL => {
@@ -753,14 +753,17 @@ impl Game {
         {
             return current;
         }
-        assert!(
-            !self.topology.in_quest(here) && !self.topology.in_hell(here),
-            "random level teleports in the quest and Gehennom are Phase 9.2"
-        );
-        let dungeon = self.topology.dungeon(here);
-        let minimum = 1;
-        let maximum = i32::from(dungeon.level_count)
-            + (dungeon.depth_start.expect("the hero's dungeon has a depth") - 1);
+        // What I really want to do is as follows: in the quest, stay in it, and
+        // above its locate level until that has been reached; elsewhere, can't
+        // reach the Sanctum if the invocation hasn't been performed.
+        let start = self
+            .topology
+            .dungeon(here)
+            .depth_start
+            .expect("the hero's dungeon has a depth");
+        let in_quest = self.topology.in_quest(here);
+        let minimum = if in_quest { start } else { 1 };
+        let maximum = i32::from(self.fall_limit(here)) + (start - 1);
         // Range is 1 to current+3, current not counting.
         let mut depth = self.rng.below(current + 3 - minimum) + minimum;
         if depth >= current {

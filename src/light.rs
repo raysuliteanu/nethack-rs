@@ -78,8 +78,7 @@ impl Game {
 }
 
 impl Game {
-    /// A camera's flash lights (`x`, `y`) a moment. Lit things flying by
-    /// are Phase 9.2.
+    /// A camera's flash lights (`x`, `y`) a moment.
     /// C: light.c:show_transient_light()
     pub fn show_transient_light(&mut self, x: i16, y: i16) {
         if self
@@ -105,12 +104,43 @@ impl Game {
         self.recalculate_vision(0);
         self.flush_screen(false);
         // The flash lights just the one spot.
+        self.light_up_monsters(x, y, 0);
+    }
+
+    /// Monsters that light of radius `range` at (`x`, `y`) shows are lit for a
+    /// moment.
+    /// C: light.c:show_transient_light()
+    fn light_up_monsters(&mut self, x: i16, y: i16, range: i32) {
         for monster in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(monster);
-            if !m.is_dead() && (m.x, m.y) == (x, y) && self.can_see_monster(monster) {
+            if !m.is_dead()
+                && !(m.is_guard && m.x == 0)
+                && crate::util::distance_squared(m.x, m.y, x, y) <= range * range
+                && self.can_see_monster(monster)
+            {
                 self.monsters.get_mut(monster).temporarily_lit = true;
             }
         }
+    }
+
+    /// Lit `object`, flying by, lights up the surroundings of (`x`, `y`) for a
+    /// moment.
+    /// C: light.c:show_transient_light()
+    pub(crate) fn show_lit_object_flying(&mut self, object: ObjectId, x: i16, y: i16) {
+        let range = self
+            .lights
+            .iter()
+            .find(|l| l.kind == LS_OBJECT && l.id == LightId::Object(object))
+            .map(|l| i32::from(l.range))
+            .expect("what is lit is a light source");
+        // Put lit candle or lamp temporarily on the map.
+        self.place_object(object, x, y);
+        // Full recalc; finds the light sources' places.
+        self.recalculate_vision(0);
+        self.flush_screen(false);
+        self.light_up_monsters(x, y, range);
+        self.window.delay_output();
+        self.remove_object(object);
     }
 
     /// The flashes go out; what they showed is remembered as unseen.

@@ -631,7 +631,12 @@ impl Game {
 
     /// The hero's natural attack `attack` hits `monster`: what came of it.
     /// C: uhitm.c:damageum()
-    fn form_attack_hits(&mut self, monster: MonsterId, attack: &Attack, special: i32) -> i32 {
+    pub(crate) fn form_attack_hits(
+        &mut self,
+        monster: MonsterId,
+        attack: &Attack,
+        special: i32,
+    ) -> i32 {
         let damage = self
             .rng
             .dice(attack.dice_count.into(), attack.dice_sides.into());

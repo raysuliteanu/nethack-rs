@@ -648,7 +648,7 @@ impl Game {
                         self.print_message(&format!("{what} into flame!"));
                         told += 1;
                     }
-                    self.remove_worn_item(object);
+                    self.remove_worn_item_or_chain(object, true);
                 }
                 self.use_up_all(object);
                 burnt += 1;

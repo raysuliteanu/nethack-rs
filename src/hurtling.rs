@@ -1,9 +1,8 @@
-//! Hurtling through the air (`dothrow.c`). Throwing is Phase 9.2.
+//! Hurtling through the air.
 //!
 //! C: dothrow.c
 
-use crate::game::{Game, MonsterId, ObjectId};
-use crate::hero_attack::BlowKind;
+use crate::game::{Game, MonsterId};
 use crate::level::{Coord, Terrain};
 use crate::monster_traits::Creature;
 use crate::object_names::an;
@@ -125,7 +124,7 @@ impl Game {
             self.hero_bumps_into(monster, x, y);
             return false;
         }
-        if squeezing && self.topology.in_sokoban(self.hero.level) {
+        if squeezing && self.sokoban_rules() {
             self.you("come to an abrupt halt!");
             return false;
         }
@@ -145,12 +144,16 @@ impl Game {
         }
         self.check_special_room(false);
         if self.is_pool(x, y) && !self.hero.underwater {
-            assert!(
-                !self.is_water_wall(x, y)
-                    && (jumping || self.levitation() || self.flying() || self.water_walking()),
-                "falling into water is Phase 9.1"
-            );
-            if !stopping_short {
+            if self.is_water_wall(x, y)
+                || !(jumping || self.levitation() || self.flying() || self.water_walking())
+            {
+                // Couldn't move while hurtling; allow movement now so that
+                // drowning will let the hero crawl out of the water.
+                self.multi_turn = 0;
+                self.hero_enters_water();
+                return false;
+            }
+            if !self.is_water_plane(self.hero.level) && !stopping_short {
                 let what = an(if self.is_moat(x, y) { "moat" } else { "pool" });
                 self.message_no_repeat(&format!("You move over {what}."));
             }
@@ -160,22 +163,31 @@ impl Game {
         if let Some(t) = self.trap_at(at).filter(|_| !stopping_short) {
             let trap_type = self.level.traps[t].kind;
             let pit_or_hole = crate::trap::is_pit(i32::from(trap_type))
-                || matches!(i32::from(trap_type), HOLE | TRAPDOOR);
-            assert!(
-                !matches!(
-                    i32::from(trap_type),
-                    MAGIC_PORTAL | VIBRATING_SQUARE | FIRE_TRAP
-                ),
-                "triggering a trap (dotrap()) is Phase 9.1"
-            );
-            if pit_or_hole && self.topology.in_sokoban(self.hero.level) {
-                assert!(jumping, "triggering a trap (dotrap()) is Phase 9.1");
-                *range = 0;
-                return true;
-            }
-            if self.level.traps[t].seen {
-                let name = self.trap_name(trap_type, false);
-                self.you(&format!("pass right over {}.", an(&name)));
+                || crate::trap::is_hole(i32::from(trap_type));
+            match i32::from(trap_type) {
+                MAGIC_PORTAL => {
+                    self.trigger_trap(t, 0);
+                    return false;
+                }
+                VIBRATING_SQUARE => {
+                    self.print_message("The ground vibrates as you pass it.");
+                    self.trigger_trap(t, 0); // Doesn't print messages.
+                }
+                FIRE_TRAP => self.trigger_trap(t, 0),
+                _ if pit_or_hole && self.sokoban_rules() => {
+                    // Air currents overcome the recoil in Sokoban; when
+                    // jumping, the caller performs the last step.
+                    if !jumping {
+                        self.trigger_trap(t, 0);
+                    }
+                    *range = 0;
+                    return true;
+                }
+                _ if self.level.traps[t].seen => {
+                    let name = self.trap_name(trap_type, false);
+                    self.you(&format!("pass right over {}.", an(&name)));
+                }
+                _ => {}
             }
         }
         *range = (*range - 1).max(0);
@@ -430,6 +442,8 @@ impl Game {
             let how = if range > 1 { "hurtle" } else { "float" };
             self.you(&format!("{how} in the opposite direction."));
         }
+        // If we're in the midst of shooting multiple projectiles, stop.
+        self.end_volley(true);
         let source = self.hero.position;
         let destination = Coord {
             x: source.x + (dx * range) as i16,
@@ -439,99 +453,5 @@ impl Game {
         walk_path(source, destination, |x, y| {
             self.hurtle_step(&mut range, x, y, false)
         });
-    }
-
-    /// Wielded `weapon`, a polearm or grappling hook, hits or misses `monster`
-    /// from afar. Throwing is Phase 9.2.
-    /// C: dothrow.c:thitmonst()
-    pub fn hero_hits_from_afar(&mut self, monster: MonsterId, weapon: ObjectId) {
-        // Differences from melee weapons: dexterity still gives a bonus, but
-        // strength does not; there's a base -1 to hit; no bonuses for fleeing
-        // or stunned targets; not affected by traps; distance and monster size
-        // affect chance to hit.
-        let level = if self.hero_polymorphed() {
-            i32::from(self.creature_type(Creature::Hero).level)
-        } else {
-            self.hero.experience_level
-        };
-        let mut bonus = -1
-            + self.luck()
-            + self.monster_armor_class(monster)
-            + i32::from(self.hero.to_hit_bonus)
-            + level;
-        bonus += match i32::from(self.current_attribute(A_DEX)) {
-            ..4 => -3,
-            4 | 5 => -2,
-            6 | 7 => -1,
-            8..14 => 0,
-            dexterity => dexterity - 14,
-        };
-        // Polearms get a distance penalty even when wielded; it's hard to hit
-        // at a distance.
-        let m = self.monsters.get(monster);
-        let (at, x, y) = (self.hero.position, m.x, m.y);
-        let distance = crate::util::chebyshev_distance(at.x, at.y, x, y);
-        bonus += (3 - distance).max(-4);
-        bonus += self.missile_adjustment(monster, weapon, true);
-        if self.monster_type_of(monster).is_orc()
-            && self.hero_counts_as(PM_ELF, crate::tables::MonsterType::is_elf)
-        {
-            bonus += 1;
-        }
-        let roll = self.rng.roll(20);
-        bonus += self.skill_to_hit_bonus(Some(weapon));
-        if bonus < roll {
-            self.hero_misses_from_afar(monster, weapon, true);
-            self.wake_up(monster, true);
-            return;
-        }
-        let chops = self.is_axe(weapon);
-        self.hero.conduct.weapon_hits += 1;
-        if self.hero_hits_monster(monster, Some(weapon), BlowKind::Applied, roll)
-            && self.monsters.get(monster).worm_number != 0
-        {
-            let at = self.projectile_position;
-            self.cut_worm(monster, at.x, at.y, chops);
-        }
-        self.exercise(A_DEX, true);
-        if self.objects.contains(weapon) {
-            self.defender_affects_object(Creature::Monster(monster), weapon, None);
-        }
-    }
-
-    /// `weapon` misses `monster`, and may wake it.
-    /// C: dothrow.c:tmiss()
-    fn hero_misses_from_afar(&mut self, monster: MonsterId, weapon: ObjectId, wakes: bool) {
-        let what = self.object_name(weapon);
-        // If the target can't be seen or doesn't look like a valid target,
-        // avoid "the arrow misses it".
-        let disguised = !matches!(
-            self.monsters.get(monster).appearance_kind(),
-            crate::monster_creation::APPEARANCE_NOTHING
-                | crate::monster_creation::APPEARANCE_MONSTER
-        );
-        if !self.can_see_monster(monster) || disguised {
-            let what = self.the_upper(&what);
-            let miss = self.object_tense(weapon, "miss");
-            self.print_message(&format!("{what} {miss}."));
-        } else {
-            self.report_missile(&what, monster, "miss", ".");
-        }
-        if wakes && self.rng.below(3) == 0 {
-            self.wake_up(monster, true);
-        }
-    }
-
-    /// Whether `object` is a weapon meant to be thrown.
-    /// C: dothrow.c:throwing_weapon()
-    pub(crate) fn is_throwing_weapon(&self, object: ObjectId) -> bool {
-        const PIERCE: u8 = 1;
-        let o = self.objects.get(object);
-        let t = &self.object_types.types[o.kind as usize];
-        self.is_missile(object)
-            || (o.class == WEAPON_CLASS && t.subtype == P_SPEAR)
-            // Daggers and knife (excludes scalpel).
-            || (self.is_blade(object) && !self.is_sword(object) && t.direction & PIERCE != 0)
-            || matches!(o.kind, WAR_HAMMER | AKLYS)
     }
 }

@@ -26,7 +26,7 @@ impl Game {
     /// Lets the first monster that `sound` is right for make it; whether there
     /// was one.
     /// C: mon.c:get_iter_mons()
-    fn monster_sounds(&mut self, sound: fn(&mut Self, MonsterId) -> bool) -> bool {
+    pub(crate) fn monster_sounds(&mut self, sound: fn(&mut Self, MonsterId) -> bool) -> bool {
         self.monsters
             .monster_chain(self.level.monsters)
             .into_iter()

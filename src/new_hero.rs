@@ -1636,16 +1636,31 @@ impl Game {
     /// C: invent.c:addinv()
     /// C: invent.c:addinv_core0()
     pub fn add_to_inventory(&mut self, object: ObjectId) -> ObjectId {
-        let object = self.add_to_inventory_core0(object);
+        self.add_to_inventory_before(object, None)
+    }
+
+    /// Puts free object `object` back in the inventory, as it is, before
+    /// object `before`; as [`Game::add_to_inventory`] does if that is not there.
+    /// C: invent.c:addinv_before()
+    pub(crate) fn add_to_inventory_before(
+        &mut self,
+        object: ObjectId,
+        before: Option<ObjectId>,
+    ) -> ObjectId {
+        let object = self.add_to_inventory_at(object, before);
         self.update_inventory();
         object
     }
 
     /// [`Game::add_to_inventory`] without showing the inventory, as C's
-    /// `update_perm_invent` asks. C can also put `object` back before
-    /// another object, for a thrown weapon that returns (Phase 9.2).
+    /// `update_perm_invent` asks.
     /// C: invent.c:addinv_core0()
     pub(crate) fn add_to_inventory_core0(&mut self, item: ObjectId) -> ObjectId {
+        self.add_to_inventory_at(item, None)
+    }
+
+    /// C: invent.c:addinv_core0()
+    fn add_to_inventory_at(&mut self, item: ObjectId, before: Option<ObjectId>) -> ObjectId {
         let o = self.objects.get_mut(item);
         assert!(o.location == OBJ_FREE, "addinv: obj not free");
         assert!(
@@ -1666,6 +1681,21 @@ impl Game {
 
         let mut item = item;
         let added = 'added: {
+            // For addinv_before(); if something has been removed and is now
+            // being reinserted, try to put it in the same place instead of
+            // merging or placing at end; for thrown-and-return weapon.
+            if before.is_some()
+                && let Some(previous) = self
+                    .objects
+                    .object_chain(self.inventory)
+                    .into_iter()
+                    .find(|&o| self.objects.get(o).next == before)
+            {
+                self.objects.get_mut(item).next = before;
+                self.objects.get_mut(previous).next = Some(item);
+                self.objects.get_mut(item).location = OBJ_INVENT;
+                break 'added item;
+            }
             if let Some(q) = self.worn.quiver
                 && let Some(merged) = self.merged(q, item)
             {
@@ -1701,6 +1731,7 @@ impl Game {
                 && self.flags.pickup_thrown
                 && self.worn.quiver.is_none()
                 && i16::from(self.objects.get(item).artifact) != ART_MJOLLNIR
+                && self.objects.get(item).kind != AKLYS
                 && (self.is_throwing_weapon(item) || self.is_ammo(item))
             {
                 self.set_quiver(Some(item));
@@ -2028,7 +2059,11 @@ impl Game {
             .topology
             .is_special(self.hero.level)
             .is_some_and(|l| l.definition.name == "air");
-        if levitation || on_air {
+        let steed_carries = self
+            .hero
+            .steed
+            .is_some_and(|steed| self.monster_type_of(steed).is_strong());
+        if levitation || on_air || steed_carries {
             carrying_capacity = MAX_CARR_CAP;
         } else {
             carrying_capacity = carrying_capacity.min(MAX_CARR_CAP);

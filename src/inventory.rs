@@ -1593,12 +1593,17 @@ impl Game {
             let hero_level = self.hero.level;
             let drift = self.topology.is_named(hero_level, "air")
                 || self.topology.is_named(hero_level, "water");
-            assert!(!self.is_ice(hero_x, hero_y), "describing ice is Phase 9.1");
             if dungeon_feature
                 .as_deref()
                 .is_some_and(|d| d.starts_with("altar "))
             {
                 self.you("try to feel what is here.");
+            } else if self.is_ice(hero_x, hero_y) {
+                // Using describe_decor() to handle ice is simpler than
+                // replicating it in the conditional message construction.
+                self.force_decor(false);
+                self.you("try to feel what is on it.");
+                skip_feature = true; // Ice already described.
             } else {
                 let surface_name = self.surface(hero_x, hero_y);
                 let place = if drift {
@@ -2072,10 +2077,25 @@ impl Game {
             if (letter == b'$' || gold) && count.is_some_and(|n| n <= 0) {
                 return None;
             }
-            assert!(
-                count.is_none() || word != "throw",
-                "throwing a count is Phase 9.2"
-            );
+            // Permit counts for throwing gold, but don't accept counts for other
+            // things since the throw code will split off a single item anyway.
+            if word == "throw"
+                && let Some(count) = count
+            {
+                const ONLY_ONE: &str = "can only throw one at a time";
+                let chosen = object.filter(|_| count != 0)?;
+                let quantity = self.objects.get(chosen).quantity;
+                if count > 1 && (!gold || count > quantity) {
+                    self.you(&if count <= quantity {
+                        format!("{ONLY_ONE}.")
+                    } else if !gold && quantity > 1 {
+                        format!("only have {quantity} and {ONLY_ONE}.")
+                    } else {
+                        format!("only have {quantity}.")
+                    });
+                    continue;
+                }
+            }
             // The amount of money may have changed.
             self.display_state.update_status = true;
             if object.is_some() && !self.loop_state.repeating_command {

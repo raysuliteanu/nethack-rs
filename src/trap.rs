@@ -345,7 +345,17 @@ impl Game {
                     self.add_damage(x, y, cost);
                 }
                 if level.terrain == Terrain::DrawbridgeUp {
-                    panic!("pits on drawbridge spans are not ported yet");
+                    // Bridge is closed and we're putting a hole or pit at the
+                    // span spot; terrain becomes room floor even if it was
+                    // moat, lava, or ice.
+                    use crate::drawbridge::{DB_FLOOR, DB_ICE, DB_UNDER};
+                    self.set_door_flags(x, y, |flags| flags & !DB_UNDER | DB_FLOOR);
+                    if level.door_flags & DB_UNDER == DB_ICE {
+                        // Frozen corpses resume rotting, no more ice to melt
+                        // away.
+                        self.object_ice_effects(x, y, true);
+                        self.spot_stop_timers(x, y, crate::timer::MELT_ICE_AWAY);
+                    }
                 } else if level.terrain >= Terrain::Room {
                     self.set_terrain_if_allowed(x, y, Terrain::Room as i8);
                 } else if matches!(level.terrain, Terrain::Stone | Terrain::SecretCorridor) {
@@ -360,10 +370,9 @@ impl Game {
                     };
                     self.set_terrain_if_allowed(x, y, terrain as i8);
                 }
-                self.level
-                    .cell_mut(position)
-                    .expect("on the map")
-                    .door_flags = 0;
+                if level.terrain != Terrain::DrawbridgeUp {
+                    self.set_door_flags(x, y, |_| 0);
+                }
                 self.unearth_objects(x, y);
                 self.recalculate_block_point(x, y);
             }
@@ -380,6 +389,7 @@ impl Game {
             Some(index) => {
                 // C keeps the old trap's position in the list.
                 self.level.traps[index] = trap;
+                self.check_sokoban_finished();
                 Some(index)
             }
             None => {
@@ -590,11 +600,31 @@ impl Game {
         self.can_dig_down(level) || self.topology.is_named(level, "castle")
     }
 
-    /// The level a hole or trap door on the hero's level leads to.
-    /// C: trap.c:hole_destination()
+    /// Once the last pit or hole of a Sokoban level is gone, its rules are
+    /// lifted.
+    /// C: trap.c:maybe_finish_sokoban()
+    pub(crate) fn check_sokoban_finished(&mut self) {
+        if self.level.sokoban_rules && !self.making_level {
+            let left = self.level.traps.iter().any(|t| {
+                !t.made_by_hero && matches!(i32::from(t.kind), crate::tables::ids::PIT | HOLE)
+            });
+            self.level.sokoban_rules = left;
+        }
+    }
+
+    /// `destination`, or the furthest level one should be able to fall to.
+    /// C: trap.c:clamp_hole_destination()
+    pub(crate) fn clamp_hole_destination(
+        &self,
+        mut destination: crate::dungeon::LevelAddress,
+    ) -> crate::dungeon::LevelAddress {
+        destination.level = destination.level.min(self.fall_limit(destination));
+        destination
+    }
+
+    /// The deepest level one may fall to in the dungeon of `hero_level`.
     /// C: trap.c:dng_bottom()
-    pub fn hole_destination(&mut self) -> crate::dungeon::LevelAddress {
-        let hero_level = self.hero.level;
+    pub(crate) fn fall_limit(&self, hero_level: crate::dungeon::LevelAddress) -> i16 {
         let dungeon = &self.topology.dungeons[hero_level.dungeon as usize];
         let mut bottom = dungeon.level_count;
         if self.topology.in_quest(hero_level) {
@@ -611,10 +641,19 @@ impl Game {
             }
         } else if self.topology.in_hell(hero_level) {
             // Until the invocation, the vibrating square level is the
-            // bottom of Gehennom; C reads u.uevent.invoked, which cannot be
-            // set yet.
-            bottom -= 1;
+            // bottom of Gehennom.
+            if !self.hero.events.invoked {
+                bottom -= 1;
+            }
         }
+        bottom
+    }
+
+    /// The level a hole or trap door on the hero's level leads to.
+    /// C: trap.c:hole_destination()
+    pub fn hole_destination(&mut self) -> crate::dungeon::LevelAddress {
+        let hero_level = self.hero.level;
+        let bottom = self.fall_limit(hero_level);
         let mut destination = hero_level;
         while destination.level < bottom {
             destination.level += 1;
@@ -652,22 +691,24 @@ impl Game {
         if self.level.sokoban_rules {
             return (position, position);
         }
-        // A launch point the level script gave. C's linedup() needs line
-        // of sight, which the port has no vision for; with no launch
-        // point given it fails at once.
+        // A launch point the level script gave.
         let boulder_at = Coord {
             x: position.x + self.launch_place.x,
             y: position.y + self.launch_place.y,
         };
-        assert!(
-            !(crate::teleport::is_on_map(boulder_at.x, boulder_at.y) && boulder_at != position),
-            "rolling boulder launch points (linedup()) are not ported yet"
-        );
-        let mut distance = self.rng.range(5, 4);
-        let mut direction = self.rng.below(8) as usize;
+        let given = crate::teleport::is_on_map(boulder_at.x, boulder_at.y)
+            && self
+                .line_to(position.x, position.y, boulder_at.x, boulder_at.y, 1)
+                .is_some();
+        let mut launch = if given { boulder_at } else { position };
+        let mut success = given;
+        let mut distance = 0;
+        let mut direction = 0;
+        if !given {
+            distance = self.rng.range(5, 4);
+            direction = self.rng.below(8) as usize;
+        }
         let mut tries = 0;
-        let mut launch = position;
-        let mut success = false;
         while distance >= 2 {
             let dx = XDIR[direction];
             let dy = YDIR[direction];

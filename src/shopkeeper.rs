@@ -394,6 +394,59 @@ impl Game {
         }
     }
 
+    /// The shopkeeper at (`x`, `y`) catches the hero's pick-axe `object` as it
+    /// flies by, if they are near enough.
+    /// C: shk.c:shkcatch()
+    pub(crate) fn shopkeeper_catches(
+        &mut self,
+        object: ObjectId,
+        x: i16,
+        y: i16,
+    ) -> Option<MonsterId> {
+        let room = self.shop_room_inside(x, y);
+        let shopkeeper = self
+            .shopkeeper_of(room)
+            .filter(|&shopkeeper| self.in_his_shop(shopkeeper))?;
+        let m = self.monsters.get(shopkeeper);
+        let hero = self.hero.position;
+        if m.is_helpless()
+            || (self.hero.shops[0] == self.shop_of(shopkeeper).shop_room as u8
+                && self.inside_shop(hero.x, hero.y))
+            || crate::util::distance_squared(m.x, m.y, x, y) >= 3
+            // If it is the shopkeeper's position, you hit and anger them.
+            || (m.x, m.y) == (x, y)
+        {
+            return None;
+        }
+        let in_the_way = self.monster_at_position(x, y).is_some();
+        if self.move_monster_to(shopkeeper, x, y, crate::teleport::RLOC_NOMSG)
+            && in_the_way
+            && !self.deaf()
+            && !self.is_mute(shopkeeper)
+        {
+            self.verbalize("Out of my way, scum!");
+        }
+        if self.vision.can_see_location(x, y) {
+            let name = self.shopkeeper_name_upper(shopkeeper);
+            let m = self.monsters.get(shopkeeper);
+            let reaches = if (m.x, m.y) == (x, y) {
+                ""
+            } else {
+                " reaches over and"
+            };
+            let what = self.the_object_name(object);
+            self.print_message(&format!("{name} nimbly{reaches} catches {what}."));
+            if !self.can_spot_monster(shopkeeper) {
+                self.map_invisible(x, y);
+            }
+            self.window.delay_output();
+            self.window.mark_synch();
+        }
+        self.take_off_bill(object, shopkeeper);
+        self.monster_pick_up(shopkeeper, object);
+        Some(shopkeeper)
+    }
+
     /// `shopkeeper` comes after the hero.
     /// C: shk.c:hot_pursuit()
     /// C: shk.c:clear_no_charge_pets()

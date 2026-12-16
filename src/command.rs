@@ -576,8 +576,10 @@ impl Game {
             // reset_cmd_vars() clears context.move.
             if result & ECMD_TIME != 0 {
                 self.action_context.hero_moved = true;
-                // Not a kick, so pets need not avoid the kicked spot.
-                self.loop_state.kicked_location = crate::level::Coord { x: 0, y: 0 };
+                if EXTCMDLIST[prefix_text].name != "kick" {
+                    // So pets need not avoid the kicked spot.
+                    self.loop_state.kicked_location = crate::level::Coord { x: 0, y: 0 };
+                }
             }
             return;
         }
@@ -949,8 +951,13 @@ impl Game {
             "inventory" => self.inventory_command(),
             "loot" => self.loot_command(),
             "open" => self.open_command(),
+            "throw" => self.throw_command(),
+            "fire" => self.fire_command(),
+            "kick" => self.kick_command(),
             "close" => self.close_command(),
             "force" => self.force_command(),
+            "chat" => self.chat_command(),
+            "untrap" => self.untrap_command(),
             "teleport" => self.teleport_command(),
             "tip" => self.tip_command(),
             "call" | "name" => self.call_command(),

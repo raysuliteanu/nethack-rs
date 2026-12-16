@@ -1206,9 +1206,9 @@ impl Game {
                 self.level.cell(Coord { x, y }).expect("on the map").terrain as i32
             );
         }
-        if self.distance_to_hero(x, y) > near_distance
-            || (!self.vision.can_see_location(x, y) && (!self.hero_at(x, y) || self.levitation()))
-        {
+        let far = self.distance_to_hero(x, y) > near_distance
+            || (!self.vision.can_see_location(x, y) && (!self.hero_at(x, y) || self.levitation()));
+        if far && !self.loop_state.decor_levitate_override {
             return self.water_body_name(x, y);
         }
         // How soon it melts, if it does.
@@ -1520,6 +1520,8 @@ impl Game {
 /// C: pager.c:checkfile()
 struct LookedUp {
     name: String,
+    /// How much was cut off before it.
+    cut: usize,
     other: Option<String>,
     called: Option<String>,
 }
@@ -1567,6 +1569,7 @@ fn names_to_look_up(name: &str) -> Option<LookedUp> {
         s = skip_digits(&s[1..]);
         strip(&mut s, &[" "]);
     }
+    let cut = name.len() - s.len();
     if let Some(rest) = s.strip_prefix("moist towel") {
         s = format!("wet towel{rest}");
     }
@@ -1605,6 +1608,7 @@ fn names_to_look_up(name: &str) -> Option<LookedUp> {
     }
     Some(LookedUp {
         name: s,
+        cut,
         other,
         called,
     })
@@ -1614,13 +1618,20 @@ impl Game {
     /// What the encyclopedia may have `name` under, the less usual name first.
     /// C: pager.c:checkfile()
     fn look_up_names(&mut self, name: &str) -> Option<(LookedUp, String)> {
-        let names = names_to_look_up(name)?;
+        let mut names = names_to_look_up(name)?;
         // If the object is named, then the name is the alternate description;
         // otherwise, the result of makesingular() applied to the name is.
         let other = match &names.other {
             Some(other) => other.clone(),
             None if self.fruit_from_name(names.name.as_bytes(), true).is_ok() => {
-                "slime mold".to_owned()
+                // What C renames the type of object to. It overwrites the start
+                // of the text that the name is in (UB-059, bug-compatible with
+                // C).
+                let fruit = "fruit";
+                if names.cut <= fruit.len() {
+                    names.name = fruit[names.cut..].to_owned();
+                }
+                fruit.to_owned()
             }
             None => {
                 let single = crate::object_names::make_singular(names.name.as_bytes());

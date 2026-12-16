@@ -237,10 +237,12 @@ impl Game {
         // C goes no further if there are bones for this level; the port has no
         // bones files yet, like an empty playground.
         self.unleash_all();
-        assert!(
-            self.worn.ball.is_none() && self.hero.steed.is_none(),
-            "bones of a punished or riding hero are Phase 10.5"
-        );
+        if self.worn.ball.is_some() {
+            self.unpunish();
+        }
+        if self.hero.steed.is_some() {
+            self.dismount(crate::monster_death::DismountReason::Bones);
+        }
         // In case these characters are not in their home bases.
         for monster in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(monster);

@@ -9,6 +9,7 @@ use crate::display::{
 use crate::eat::{SICK_ALL, SICK_NONVOMITABLE};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::OccupationAction;
+use crate::hurtling::walk_path;
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::item_actions::plural;
 use crate::level::{Coord, Terrain};
@@ -16,7 +17,6 @@ use crate::look::{glyph_is_statue, glyph_object};
 use crate::monster_traits::Creature;
 use crate::object_names::{FACE, FOOT, HAND, HEAD, LEG, NOSE, an, plural_suffix, verb_tense};
 use crate::tables::ids::*;
-use crate::throw::walk_path;
 use crate::timer::{FIG_TRANSFORM, HATCH_EGG, REVIVE_MON, TimerArg};
 use crate::util::{integer_sqrt, s_suffix};
 use crate::window::WindowKind;
@@ -55,6 +55,9 @@ const CANT_REACH: &str = "can't reach that spot from here.";
 /// C: struct trapinfo
 #[derive(Clone, Copy, Debug, Default)]
 pub struct TrapSetting {
+    /// The hero, reaching from a steed, sets it off.
+    /// C: force_bungle
+    pub bungled: bool,
     /// C: tobj
     pub object: Option<ObjectId>,
     /// C: tx
@@ -385,7 +388,7 @@ impl Game {
             }
             WOODEN_FLUTE | MAGIC_FLUTE | TOOLED_HORN | FROST_HORN | FIRE_HORN | WOODEN_HARP
             | MAGIC_HARP | BUGLE | LEATHER_DRUM | DRUM_OF_EARTHQUAKE => {
-                panic!("playing instruments is Phase 9.3")
+                self.play_instrument(object)
             }
             HORN_OF_PLENTY => {
                 self.use_horn_of_plenty(object, false, None);
@@ -407,7 +410,7 @@ impl Game {
                     P_NONE
                 };
                 match skill {
-                    P_POLEARMS | P_LANCE => self.use_pole(object),
+                    P_POLEARMS | P_LANCE => self.use_pole(object, false),
                     P_PICK_AXE | P_AXE => self.apply_digging_tool(object),
                     _ => {
                         self.print_message("Sorry, I don't know how to use that.");
@@ -571,25 +574,150 @@ impl Game {
                 let n = self.rng.roll(3);
                 self.objects.get_mut(object).special = n as i8;
             }
-            assert!(
-                matches!(
-                    object_type,
-                    WAN_OPENING
-                        | WAN_WISHING
-                        | WAN_NOTHING
-                        | WAN_LOCKING
-                        | WAN_PROBING
-                        | WAN_ENLIGHTENMENT
-                        | WAN_SECRET_DOOR_DETECTION
-                        | WAN_STASIS
-                ),
-                "wands exploding (explode()) is Phase 9.2"
-            );
+            if self.broken_wand_explodes(object) {
+                self.discard_broken_wand(object);
+                return ECMD_TIME;
+            }
         }
         self.print_message("But nothing else happens...");
-        self.destroy_object(object);
-        self.set_multi_turn(0);
+        self.discard_broken_wand(object);
         ECMD_TIME
+    }
+
+    /// C: apply.c:discard_broken_wand()
+    fn discard_broken_wand(&mut self, wand: ObjectId) {
+        self.loop_state.current_wand = None;
+        if self.objects.contains(wand) {
+            self.destroy_object(wand);
+        }
+        self.set_multi_turn(0);
+    }
+
+    /// What is left in broken wand `wand` gets out: false if nothing happens.
+    /// C: apply.c:do_break_wand()
+    /// C: apply.c:broken_wand_explode()
+    fn broken_wand_explodes(&mut self, wand: ObjectId) -> bool {
+        use crate::explosions::{BlastLook, BlastSource};
+        let hero = self.hero.position;
+        // Destroying items might reset this.
+        self.loop_state.current_wand = Some(wand);
+        let o = self.objects.get_mut(wand);
+        (o.x, o.y) = (hero.x, hero.y);
+        let kind = o.kind;
+        let charges = i32::from(o.special);
+        let mut damage = charges * 4;
+        let mut affects_objects = false;
+        let blast = |g: &mut Game, damage, look| {
+            let source = BlastSource::Wand(kind);
+            g.explode(
+                hero.x,
+                hero.y,
+                -i32::from(kind),
+                damage,
+                source,
+                look,
+                false,
+            );
+        };
+        let ray = match kind {
+            WAN_OPENING if self.hero.stuck_to.is_some() => {
+                self.release_hold();
+                if self.objects.get(wand).description_known {
+                    self.make_known(WAN_OPENING);
+                }
+                return true;
+            }
+            WAN_OPENING
+            | WAN_WISHING
+            | WAN_NOTHING
+            | WAN_LOCKING
+            | WAN_PROBING
+            | WAN_ENLIGHTENMENT
+            | WAN_SECRET_DOOR_DETECTION
+            | WAN_STASIS => return false,
+            WAN_DEATH | WAN_LIGHTNING => Some((4, BlastLook::Magical)),
+            WAN_FIRE => Some((2, BlastLook::Fiery)),
+            WAN_COLD => Some((2, BlastLook::Frosty)),
+            WAN_MAGIC_MISSILE => Some((1, BlastLook::Magical)),
+            WAN_STRIKING => {
+                // We want this before the explosion instead of at the very end.
+                self.print_message("A wall of force smashes down around you!");
+                damage = self.rng.dice(1 + charges, 6); // Normally 2d12.
+                affects_objects = true;
+                None
+            }
+            WAN_CANCELLATION | WAN_POLYMORPH | WAN_TELEPORTATION | WAN_UNDEAD_TURNING => {
+                affects_objects = true;
+                None
+            }
+            _ => None,
+        };
+        if let Some((times, look)) = ray {
+            blast(self, damage * times, look);
+            self.make_known(kind); // The explosion describes the effect.
+            return true;
+        }
+        // Magical explosion and its visual effect occur before specific
+        // effects.
+        let damage = self.rng.roll(damage);
+        blast(self, damage, BlastLook::Magical);
+        self.loop_state.object_zapped = false;
+        let (mut shop_damage, mut filled) = (false, false);
+        // This makes it hit us last, so that we can see the action first.
+        for direction in 0..=8 {
+            let x = hero.x + i16::from(crate::command::XDIR[direction]);
+            let y = hero.y + i16::from(crate::command::YDIR[direction]);
+            self.projectile_position = Coord { x, y };
+            if !crate::teleport::is_on_map(x, y) {
+                continue;
+            }
+            if kind == WAN_DIGGING {
+                shop_damage |= self.broken_wand_digs(wand, Coord { x, y }, &mut filled);
+                continue;
+            }
+            if kind == WAN_CREATE_MONSTER {
+                // The hero's position creates it near them; the place itself
+                // might be in rock.
+                let hero = self.hero.position;
+                self.make_monster(None, hero.x, hero.y, 0);
+                continue;
+            }
+            let at_hero = self.hero_at(x, y);
+            if !at_hero && let Some(monster) = self.monster_at_position(x, y) {
+                self.zap_hits_monster(monster, wand);
+            }
+            if affects_objects && self.level.objects_at[crate::level::cell_index(x, y)].is_some() {
+                self.beam_hit_pile(wand, x, y, 0);
+                self.update_status_if_needed(); // Potion effects.
+            }
+            if at_hero {
+                let damage = self.zap_yourself(wand, false);
+                if damage != 0 {
+                    let him = if self.flags.female { "her" } else { "him" };
+                    let damage = self.maybe_half_physical_damage(damage);
+                    let story = format!("killed {him}self by breaking a wand");
+                    self.lose_hit_points(damage, crate::end_of_game::Killer::Plain(&story));
+                }
+                self.update_status_if_needed(); // Blindness.
+            }
+        }
+        // Potentially give post zap/break feedback.
+        if std::mem::take(&mut self.loop_state.object_zapped) {
+            self.you_feel("shuddering vibrations.");
+        }
+        if shop_damage {
+            self.pay_for_damage("dig into", false);
+        }
+        if kind == WAN_LIGHT {
+            self.light_room(true, Some(wand)); // Only needs to be done once.
+        }
+        true
+    }
+
+    fn update_status_if_needed(&mut self) {
+        if self.display_state.update_status {
+            self.update_status_lines();
+        }
     }
 
     /// C: apply.c:flip_through_book()
@@ -603,11 +731,21 @@ impl Game {
         let o = self.objects.get(object);
         let (object_type, studied) = (o.kind, o.use_count);
         let hallucinating = self.hallucination();
-        assert!(
-            object_type != SPE_BOOK_OF_THE_DEAD,
-            "the Book of the Dead is Phase 10.5"
-        );
-        if self.blind() {
+        if object_type == SPE_BOOK_OF_THE_DEAD {
+            if !self.deaf() {
+                let sound = if hallucinating {
+                    "chuckling"
+                } else {
+                    "rustling"
+                };
+                self.you_hear(&format!("the pages make an unpleasant {sound} sound."));
+            } else if !self.blind() {
+                let red = self.hallucination_color(Some("red"));
+                self.you_see(&format!("the pages glow faintly {red}."));
+            } else {
+                self.you_feel("the pages tremble.");
+            }
+        } else if self.blind() {
             let how = if hallucinating {
                 "freshly picked"
             } else {
@@ -805,7 +943,7 @@ impl Game {
     }
 
     /// C: apply.c:use_whip()
-    fn use_whip(&mut self, object: ObjectId) -> i32 {
+    pub(crate) fn use_whip(&mut self, object: ObjectId) -> i32 {
         if Some(object) != self.worn.weapon {
             return self.wield_to_apply(object, "lash");
         }
@@ -825,7 +963,6 @@ impl Game {
             return ECMD_OK;
         }
         let target = self.monster_at_position(target_x, target_y);
-        assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
         let dexterity = i32::from(self.current_attribute(A_DEX));
         let mut proficient = i32::from(self.role.species == PM_ARCHEOLOGIST);
         if dexterity < 6 {
@@ -847,6 +984,15 @@ impl Game {
         } else if dz < 0 {
             let ceiling = self.ceiling(hero_x, hero_y);
             self.you(&format!("flick a bug off of the {ceiling}."));
+        } else if (dz > 0 || (dx == 0 && dy == 0))
+            && (dz != 0 || !liquid)
+            && let Some(steed) = self.hero.steed
+            && self.rng.below(proficient + 2) == 0
+        {
+            // Sometimes you hit your steed by mistake.
+            let name = self.monster_name(steed);
+            self.you(&format!("whip {name}!"));
+            self.kick_steed();
         } else if (dz == 0 && liquid) || ((dz > 0 || (dx == 0 && dy == 0)) && here_wet) {
             self.you("cause a small splash.");
             if self.terrain_at(target_x, target_y) == Terrain::LavaWall && dz == 0 {
@@ -855,7 +1001,7 @@ impl Game {
                 self.fire_damage(object, false, hero_x, hero_y);
             }
         } else if dz > 0 || (dx == 0 && dy == 0) {
-            if self.levitation() || self.flying() {
+            if self.levitation() || self.flying() || self.hero.steed.is_some() {
                 let top = self.level.objects_at[crate::level::cell_index(hero_x, hero_y)];
                 if let Some(top) = top {
                     let o = self.objects.get(top);
@@ -1284,7 +1430,7 @@ impl Game {
             self.monsters.get_mut(monster).undetected = false;
             self.relocate_monster_to(monster, to.x, to.y);
         } else {
-            self.hero_hits_from_afar(monster, hook);
+            self.missile_meets_monster(monster, hook);
         }
         true
     }
@@ -1293,6 +1439,27 @@ impl Game {
     fn polearm_range(&mut self) {
         // The same reach as a grappling hook's.
         self.loop_state.polearm_range = (4, self.grapple_range());
+    }
+
+    /// The monster last hit with a polearm, if it can be hit again.
+    fn last_polearm_victim(&self) -> Option<MonsterId> {
+        let (min_range, max_range) = self.loop_state.polearm_range;
+        self.action_context.polearm.hit_monster.filter(|&m| {
+            self.monsters.contains(m)
+                && !self.monsters.get(m).is_dead()
+                && self.senses_monster(m)
+                && {
+                    let m = self.monsters.get(m);
+                    (min_range..=max_range).contains(&self.distance_to_hero(m.x, m.y))
+                }
+        })
+    }
+
+    /// Whether there is someone to hit with the wielded polearm.
+    /// C: apply.c:could_pole_mon()
+    pub(crate) fn could_hit_with_polearm(&mut self) -> bool {
+        self.polearm_range();
+        self.find_polearm_target().is_some() || self.last_polearm_victim().is_some()
     }
 
     /// The only spot with something to hit with a polearm, if there is
@@ -1329,9 +1496,11 @@ impl Game {
         found
     }
 
+    /// The hero hits from afar with polearm `object`: someone they pick, or
+    /// `at_once` whom they can.
     /// C: apply.c:use_pole()
     /// C: apply.c:snickersnee_used_dist_attk()
-    fn use_pole(&mut self, object: ObjectId) -> i32 {
+    pub(crate) fn use_pole(&mut self, object: ObjectId, at_once: bool) -> i32 {
         if self.hero.swallowed {
             self.print_message(NOT_ENOUGH_ROOM);
             return ECMD_OK;
@@ -1341,29 +1510,25 @@ impl Game {
         }
         self.polearm_range();
         let (min_range, max_range) = self.loop_state.polearm_range;
-        self.print_message(WHERE_TO_HIT);
+        if !at_once {
+            self.print_message(WHERE_TO_HIT);
+        }
         // Failing that, the last one hit.
-        let last = self.action_context.polearm.hit_monster.filter(|&m| {
-            self.monsters.contains(m)
-                && !self.monsters.get(m).is_dead()
-                && self.senses_monster(m)
-                && {
-                    let m = self.monsters.get(m);
-                    (min_range..=max_range).contains(&self.distance_to_hero(m.x, m.y))
-                }
-        });
+        let last = self.last_polearm_victim();
         let mut spot = self.find_polearm_target().unwrap_or_else(|| {
             last.map_or(self.hero.position, |m| {
                 let m = self.monsters.get(m);
                 Coord { x: m.x, y: m.y }
             })
         });
-        self.set_position_highlight(
-            Some(display_polearm_positions),
-            Some(get_valid_polearm_position),
-        );
-        if self.get_position(&mut spot, true, Some("the spot to hit")) < 0 {
-            return ECMD_CANCEL;
+        if !at_once {
+            self.set_position_highlight(
+                Some(display_polearm_positions),
+                Some(get_valid_polearm_position),
+            );
+            if self.get_position(&mut spot, true, Some("the spot to hit")) < 0 {
+                return ECMD_CANCEL;
+            }
         }
         let Coord { x, y } = spot;
         let glyph = self.glyph_at(x, y);
@@ -1371,7 +1536,11 @@ impl Game {
             self.print_message("Too far!");
             return ECMD_FAIL;
         } else if self.distance_to_hero(x, y) < min_range {
-            self.print_message("Too close!");
+            self.print_message(if at_once && self.hero_at(x, y) {
+                "Don't know what to hit."
+            } else {
+                "Too close!"
+            });
             return ECMD_FAIL;
         } else if !self.vision.can_see_location(x, y) && !glyph_is_polearm_target(glyph) {
             self.you(CANT_SEE_SPOT);
@@ -1411,7 +1580,7 @@ impl Game {
                     self.print_message("Shkinng!");
                 }
             }
-            self.hero_hits_from_afar(monster, object);
+            self.missile_meets_monster(monster, object);
         } else if glyph_is_statue(glyph) && self.object_kind_at(STATUE, x, y) {
             let trap = self
                 .trap_at(spot)
@@ -3124,8 +3293,34 @@ impl Game {
                 x: hero_x,
                 y: hero_y,
                 time_needed: needed,
+                bungled: false,
             };
-            assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
+            if let Some(steed) = self.hero.steed
+                && self.skill_level(P_RIDING) < P_BASIC
+            {
+                let clumsy = self.fumbling() || self.objects.get(item).cursed;
+                let luck = self.luck();
+                let bungles = self.rng.luck_adjusted(10, luck) > if clumsy { 3 } else { 5 };
+                let name = self.monster_name(steed);
+                self.you(&format!("aren't very skilled at reaching from {name}."));
+                let name = self.trap_name(trap_type as u8, false);
+                let name = self.the(&name);
+                if self.y_n(&format!("Continue your attempt to set {name}?")) != b'y' {
+                    self.loop_state.trap_setting.object = None;
+                    return;
+                }
+                if bungles && trap_type == LANDMINE {
+                    // Set it off.
+                    self.loop_state.trap_setting.time_needed = 0;
+                    self.loop_state.trap_setting.bungled = true;
+                } else if bungles {
+                    // Drop it without arming it.
+                    self.loop_state.trap_setting.object = None;
+                    self.you(&format!("drop {name}!"));
+                    self.drop_carried(item);
+                    return;
+                }
+            }
             let name = self.trap_name(trap_type as u8, false);
             self.you(&format!("begin setting {your}{name}."));
             if self.objects.get(item).unpaid {
@@ -3176,10 +3371,18 @@ impl Game {
             }
             let name = self.trap_name(trap_type as u8, false);
             let name = self.the(&name);
-            self.you(&format!("finish arming {name}."));
+            if !info.bungled {
+                self.you(&format!("finish arming {name}."));
+            }
             let luck = self.luck();
-            if (cursed || self.fumbling()) && self.rng.luck_adjusted(10, luck) > 5 {
-                panic!("triggering a trap (dotrap()) is Phase 9.1");
+            if ((cursed || self.fumbling()) && self.rng.luck_adjusted(10, luck) > 5) || info.bungled
+            {
+                let flags = if info.bungled {
+                    crate::monster_trap::FORCEBUNGLE
+                } else {
+                    0
+                };
+                self.trigger_trap(t, flags);
             }
         } else {
             self.your("trap setting attempt fails.");

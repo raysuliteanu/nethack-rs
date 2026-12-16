@@ -1654,7 +1654,11 @@ impl Game {
         let n = self.intrinsic_timeout_plus(HALLUC, n);
         self.make_hallucinated(n, true, 0);
         if (blessed && self.rng.below(3) == 0) || (!cursed && self.rng.below(6) == 0) {
-            self.hero_gains_insight();
+            self.you("perceive yourself...");
+            self.show_messages();
+            self.show_enlightenment(false, true, crate::enlightenment::LookedAt::Playing);
+            self.your("awareness re-normalizes.");
+            self.exercise(A_WIS, true);
         }
     }
 
@@ -2800,13 +2804,21 @@ impl Game {
             return ECMD_TIME;
         }
         let weapon = class == WEAPON_CLASS || self.is_weapon_tool(object);
-        if potion_type == POT_OIL && (weapon || potion_cursed || self.objects.get(potion).lit) {
+        if potion_type == POT_OIL && self.objects.get(potion).lit {
+            let hero = self.hero.position;
+            self.fire_damage(object, true, hero.x, hero.y);
+            self.exercise(A_WIS, false);
+            if potion_looks_known {
+                self.make_known(potion_type);
+            }
+            self.use_up(potion);
+            return ECMD_TIME;
+        }
+        if potion_type == POT_OIL && (weapon || potion_cursed) {
             let mut exercise_wisdom = false;
             let o = self.objects.get(object);
             let (rust, corrosion) = (o.erosion, o.corrosion);
-            if self.objects.get(potion).lit {
-                panic!("dipping into burning oil (explode()) is Phase 9.2");
-            } else if potion_cursed {
+            if potion_cursed {
                 let what = self.fingers_or_gloves(true);
                 self.print_message_the(&format!("potion spills and covers your {what} with oil."));
                 let n = self.intrinsic_timeout_of(GLIB) + i64::from(self.rng.dice(2, 10));

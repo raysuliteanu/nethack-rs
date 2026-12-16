@@ -422,7 +422,10 @@ impl Game {
                 self.make_known(book_type);
                 return true;
             }
-            assert!(book_type != SPE_NOVEL, "reading novels is Phase 9.4");
+            if book_type == SPE_NOVEL {
+                self.read_novel(book);
+                return true;
+            }
             let delay = i32::from(object_class.delay);
             self.action_context.spellbook.delay = match level {
                 1 | 2 => -delay,
@@ -839,6 +842,136 @@ impl Game {
         Ok(energy)
     }
 
+    /// Whether a spell can be centered on (`x`, `y`).
+    /// C: spell.c:can_center_spell_location()
+    fn can_center_spell(&self, x: i16, y: i16) -> bool {
+        let hero = self.hero.position;
+        crate::util::chebyshev_distance(hero.x, hero.y, x, y) <= 10
+            && crate::teleport::is_on_map(x, y)
+            && self.vision.can_see_location(x, y)
+            && self.terrain_at(x, y) > crate::level::Terrain::DrawbridgeWall
+    }
+
+    /// Marks where a spell can be centered, or stops marking it.
+    /// C: spell.c:display_spell_target_positions()
+    fn display_spell_target_positions(&mut self, on: bool) {
+        if !on {
+            self.temporary_glyph_at(crate::display::DISP_END, 0);
+            return;
+        }
+        let glyph = self.map_symbol_glyph(S_goodpos);
+        self.temporary_glyph_at(crate::display::DISP_BEAM, glyph as i16);
+        let hero = self.hero.position;
+        for x in hero.x - 10..=hero.x + 10 {
+            for y in hero.y - 10..=hero.y + 10 {
+                if !self.hero_at(x, y) && self.can_center_spell(x, y) {
+                    self.temporary_glyph_at(x, y);
+                }
+            }
+        }
+    }
+
+    /// The player picks where a spell explodes, which is left in the hero's
+    /// direction: whether it gets there.
+    /// C: spell.c:throwspell()
+    /// C: spell.c:spell_aim_step()
+    fn aim_spell(&mut self) -> bool {
+        use crate::level::Terrain;
+        if self.hero.underwater {
+            self.print_message("You're joking!  In this weather?");
+            return false;
+        }
+        if self.is_water_plane(self.hero.level) {
+            self.you("had better wait for the sun to come out.");
+            return false;
+        }
+        self.print_message("Where do you want to cast the spell?");
+        let hero = self.hero.position;
+        let mut center = hero;
+        self.set_position_highlight(
+            Some(Game::display_spell_target_positions),
+            Some(Game::can_center_spell),
+        );
+        if self.get_position(&mut center, true, Some("the desired position")) < 0 {
+            return false; // User pressed ESC.
+        }
+        // Discard any autodescribe feedback.
+        let messages = self.windows.message;
+        self.window.clear_window(messages);
+        // The number of moves from hero to where the spell drops.
+        let (x, y) = (center.x, center.y);
+        if crate::util::chebyshev_distance(hero.x, hero.y, x, y) > 10 {
+            self.print_message_the("spell dissipates over the distance!");
+            return false;
+        }
+        if self.hero.swallowed {
+            self.print_message_the("spell is cut short!");
+            self.exercise(A_WIS, false); // What were you THINKING!
+            (self.hero.dx, self.hero.dy) = (0, 0);
+            return true;
+        }
+        let unseen = center != hero
+            && !self.vision.can_see_location(x, y)
+            && !self
+                .monster_at_position(x, y)
+                .is_some_and(|m| self.can_spot_monster(m));
+        if unseen || self.terrain_at(x, y) <= Terrain::DrawbridgeWall {
+            self.your("mind fails to lock onto that location!");
+            return false;
+        }
+        // Stop at what blocks it on the way.
+        const D_ISOPEN: u8 = 2;
+        let reached = crate::hurtling::walk_path(hero, center, |x, y| {
+            crate::teleport::is_on_map(x, y)
+                && (crate::zap::zap_position(self.terrain_at(x, y))
+                    || (self.terrain_at(x, y) == Terrain::Door
+                        && self.door_flags_at(x, y) & D_ISOPEN != 0))
+        });
+        let center = reached.unwrap_or(center);
+        (self.hero.dx, self.hero.dy) = (center.x.into(), center.y.into());
+        true
+    }
+
+    /// Spell `pseudo`, a fireball or cone of cold by a skilled caster, explodes
+    /// a few times around the place in the hero's direction.
+    /// C: spell.c:spelleffects(), for SPE_FIREBALL and SPE_CONE_OF_COLD
+    fn spell_explodes_around(&mut self, pseudo: ObjectId) {
+        use crate::explosions::{BlastLook, BlastSource};
+        let kind = self.objects.get(pseudo).kind;
+        let (center_x, center_y) = (self.hero.dx, self.hero.dy);
+        let look = if kind == SPE_CONE_OF_COLD {
+            BlastLook::Frosty
+        } else {
+            BlastLook::Fiery
+        };
+        for _ in 0..self.rng.roll(8) + 1 {
+            if (self.hero.dx, self.hero.dy, self.hero.dz) == (0, 0, 0) {
+                let damage = self.zap_yourself(pseudo, true);
+                if damage != 0 {
+                    let him = if self.flags.female { "her" } else { "him" };
+                    let story = format!("zapped {him}self with a spell");
+                    self.lose_hit_points(damage, crate::end_of_game::Killer::Plain(&story));
+                }
+            } else {
+                let damage = self.spell_damage_with_bonus(self.hero.experience_level / 2 + 1);
+                let (x, y) = (self.hero.dx as i16, self.hero.dy as i16);
+                let ray = i32::from(kind - SPE_MAGIC_MISSILE) + 10;
+                self.explode(x, y, ray, damage, BlastSource::Magic, look, false);
+            }
+            self.hero.dx = center_x + self.rng.roll(3) - 2;
+            self.hero.dy = center_y + self.rng.roll(3) - 2;
+            let (x, y) = (self.hero.dx as i16, self.hero.dy as i16);
+            if !crate::teleport::is_on_map(x, y)
+                || !self.vision.can_see_location(x, y)
+                || self.terrain_at(x, y) <= crate::level::Terrain::DrawbridgeWall
+                || self.hero.swallowed
+            {
+                // Spell is reflected back to center.
+                (self.hero.dx, self.hero.dy) = (center_x, center_y);
+            }
+        }
+    }
+
     /// Casts spell type `object_type`, which the hero knows, at themselves if
     /// `at_hero`.
     /// C: spell.c:spelleffects()
@@ -864,7 +997,9 @@ impl Game {
         let skilled = role_skill >= i32::from(P_SKILLED);
         match object_type {
             SPE_FIREBALL | SPE_CONE_OF_COLD if skilled => {
-                panic!("explode() is Phase 9.2")
+                if self.aim_spell() {
+                    self.spell_explodes_around(pseudo);
+                }
             }
             SPE_FIREBALL | SPE_CONE_OF_COLD | SPE_FORCE_BOLT | SPE_SLEEP | SPE_MAGIC_MISSILE
             | SPE_KNOCK | SPE_SLOW_MONSTER | SPE_WIZARD_LOCK | SPE_DIG | SPE_TURN_UNDEAD

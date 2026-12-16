@@ -359,7 +359,7 @@ impl Game {
             };
             self.verbalize(&format!("Take off your {name}; {why}."));
         }
-        self.remove_worn_item(armor);
+        self.remove_worn_item_or_chain(armor, true);
     }
 
     /// `monster` regrets that the hero stays dressed, and leaves.

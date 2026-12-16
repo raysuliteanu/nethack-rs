@@ -56,7 +56,7 @@ pub fn exclamation(force: i32) -> &'static str {
 }
 
 /// C: hacklib.c:ordin()
-fn ordinal_suffix(n: i32) -> &'static str {
+pub(crate) fn ordinal_suffix(n: i32) -> &'static str {
     match (n % 10, n % 100 / 10) {
         (_, 1) => "th",
         (1, _) => "st",
@@ -171,7 +171,7 @@ impl Game {
     }
 
     /// C macro: obj.h:stone_missile()
-    fn is_stone_missile(&self, object: ObjectId) -> bool {
+    pub(crate) fn is_stone_missile(&self, object: ObjectId) -> bool {
         matches!(self.material(object), GEMSTONE | MINERAL)
             && self.objects.get(object).class != RING_CLASS
     }
@@ -225,7 +225,7 @@ impl Game {
             self.destroy_object(object);
         } else {
             if self.down_gate(x, y).is_some() {
-                gone = self.ship_object(object, x, y);
+                gone = self.ship_object(object, x, y, false);
             }
             if !gone {
                 let monster = self.monster_at_position(x, y);
@@ -801,12 +801,23 @@ impl Game {
         y: i16,
         always: bool,
     ) -> bool {
+        let hits = self.hits_bars(object, always);
+        if hits {
+            self.missile_strikes_bars(object, x, y);
+        }
+        hits
+    }
+
+    /// Whether `object` is too big to fly between iron bars, or hits them
+    /// `always`.
+    /// C: mthrowu.c:hits_bars()
+    pub(crate) fn hits_bars(&self, object: ObjectId, always: bool) -> bool {
         let o = self.objects.get(object);
         let (kind, class, species) = (o.kind, o.class, o.corpse_species);
         let bigger_than_tiny =
             || species >= 0 && self.monster_types[species as usize].size > MZ_TINY;
         let skill = self.object_skill(object);
-        let hits = always
+        always
             || match class {
                 WEAPON_CLASS => {
                     // But not dagger.
@@ -836,16 +847,12 @@ impl Game {
                 }
                 SPBOOK_CLASS | WAND_CLASS | BALL_CLASS | CHAIN_CLASS => true,
                 _ => false,
-            };
-        if hits {
-            self.missile_strikes_bars(object, x, y);
-        }
-        hits
+            }
     }
 
     /// Whether `object` does no harm when it hits.
     /// C: dothrow.c:harmless_missile()
-    fn is_harmless_missile(&self, object: ObjectId) -> bool {
+    pub(crate) fn is_harmless_missile(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         match o.kind {
             SLING | EUCALYPTUS_LEAF | KELP_FROND | SPRIG_OF_WOLFSBANE | FORTUNE_COOKIE
@@ -870,7 +877,12 @@ impl Game {
             } = self.projectile_position;
             let in_view = !self.blind() && self.vision.can_see_location(from_x, from_y);
             self.break_message(object, in_view);
-            self.break_object(object, from_x, from_y, false);
+            self.break_object(
+                object,
+                from_x,
+                from_y,
+                crate::stairs_and_dropping::Breaker::Other,
+            );
             if acid {
                 self.acid_hits_bars(x, y);
             }
@@ -1318,7 +1330,7 @@ impl Game {
                 self.monster_killed(monster, how, AD_PHYS);
             }
         }
-        if !self.ship_object(missile, x, y) {
+        if !self.ship_object(missile, x, y, false) {
             if self.floor_effects_with(missile, x, y, "drop") {
                 if self.vision.can_see_location(x, y) {
                     self.update_location(x, y);

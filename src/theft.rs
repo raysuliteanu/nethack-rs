@@ -252,7 +252,7 @@ impl Game {
         self.instance_flags.last_msg = PLNMSG_MON_TAKES_OFF_ITEM;
         // Removal might trigger more messages (due to loss of Lev|Fly; descend
         // happens before the theft in progress finishes).
-        self.remove_worn_item(object);
+        self.remove_worn_item_or_chain(object, true);
     }
 
     /// The hero stops putting on or taking off armor, silently if it is
@@ -616,7 +616,7 @@ impl Game {
         self.set_multi_turn(-delay);
         self.loop_state.multi_reason = Some("taking off clothes".to_owned());
         self.loop_state.can_move_message = None;
-        self.remove_worn_item(object);
+        self.remove_worn_item_or_chain(object, true);
         self.objects.get_mut(object).cursed = cursed;
         if self.multi_turn >= 0 {
             return false;
@@ -662,7 +662,7 @@ impl Game {
         let quantity = self.objects.get(object).quantity;
         if self.carried(object) {
             if self.objects.get(object).worn_mask != 0 {
-                self.remove_worn_item(object);
+                self.remove_worn_item_or_chain(object, true);
             }
             self.take_stolen_off_bill(object);
             let m = self.monsters.get(monster);

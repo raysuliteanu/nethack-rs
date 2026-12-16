@@ -219,7 +219,7 @@ impl Game {
                 if let Some(monster) = carrier {
                     self.extract_from_monster_inventory(monster, object, true);
                 } else {
-                    self.remove_worn_item(object);
+                    self.remove_worn_item_or_chain(object, true);
                 }
             }
             self.destroy_object(object);
@@ -721,10 +721,10 @@ impl Game {
     pub(crate) fn splash_lit(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         if o.lit && o.kind == BRASS_LANTERN && self.carried(object) {
-            assert!(
-                !self.is_pool(self.hero.position.x, self.hero.position.y),
-                "dunking a lantern is Phase 9.1"
-            );
+            let hero = self.hero.position;
+            let dunked = self.is_pool(hero.x, hero.y)
+                && (!(self.levitation() || self.flying() || self.water_walking())
+                    || self.is_water_plane(self.hero.level));
             let (see, hear) = (!self.blind(), !self.deaf());
             if see || hear {
                 let name = self.your_object_name_capitalized(object);
@@ -735,7 +735,14 @@ impl Game {
                 };
                 self.print_message(&format!("{name} {how}."));
             }
-            return false;
+            if !dunked {
+                return false;
+            }
+            let snuffed = self.snuff_lit(object);
+            // Drain some of the battery but don't short it out entirely.
+            let o = self.objects.get_mut(object);
+            o.age -= if o.age > 200 { 100 } else { o.age / 2 };
+            return snuffed;
         }
         self.snuff_lit(object)
     }

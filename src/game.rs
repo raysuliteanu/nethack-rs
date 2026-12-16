@@ -769,6 +769,10 @@ pub struct Game {
     /// relative to the map being placed.
     /// C: gl.launchplace
     pub launch_place: crate::level::Coord,
+    /// Where the oracles that the hero has not heard are in their file, once
+    /// that has been read; the special one comes first.
+    /// C: svo.oracle_loc, svo.oracle_cnt, go.oracle_flg
+    pub oracle_offsets: Option<Vec<usize>>,
     /// The maze area's far corner.
     /// C: gx.x_maze_max
     pub maze_max_x: i16,
@@ -950,6 +954,7 @@ impl Game {
             data_files: std::collections::HashMap::new(),
             made_branch: false,
             launch_place: crate::level::Coord { x: 0, y: 0 },
+            oracle_offsets: None,
             maze_max_x: (crate::level::COLNO as i16 - 1) & !1,
             maze_max_y: (crate::level::ROWNO as i16 - 1) & !1,
             align_shift_cache: None,

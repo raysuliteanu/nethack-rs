@@ -1377,7 +1377,7 @@ impl Game {
                     self.your(&format!("{w}{name} {rot} away{end}"));
                 }
                 if worn != 0 {
-                    self.remove_worn_item(object);
+                    self.remove_worn_item_or_chain(object, true);
                     self.stop_occupation();
                 }
             }

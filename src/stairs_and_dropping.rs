@@ -15,9 +15,19 @@ use crate::tables::ids::*;
 use crate::timer::{TIMER_OBJECT, TimerArg, ZOMBIFY_MON};
 use crate::window_helpers::PICK_ANY;
 
+/// Whose fault it is that something breaks.
+/// C: BRK_BY_HERO, BRK_FROM_INV
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Breaker {
+    Other,
+    Hero,
+    /// The hero, whose it was: they held or threw it.
+    HeroHolding,
+}
+
 /// Heavier things make a splash in water.
 /// C: WT_SPLASH_THRESHOLD
-const SPLASH_WEIGHT: i32 = 9;
+pub(crate) const SPLASH_WEIGHT: i32 = 9;
 
 /// How a scheduled level change arrives.
 /// C: UTOTYPE_*
@@ -864,13 +874,16 @@ impl Game {
     /// C: do.c:canletgo()
     pub fn can_let_go(&mut self, object: ObjectId, word: &str) -> bool {
         let o = self.objects.get(object);
-        let (worn, object_type, cursed, quantity, some) = (
+        let (worn, object_type, cursed, quantity, mut some) = (
             o.worn_mask,
             o.kind,
             o.cursed,
             o.quantity,
             o.corpse_species != 0,
         );
+        if word == "throw" && object_type == LOADSTONE && cursed && quantity > 1 {
+            some = true;
+        }
         if worn & (W_ARMOR | W_ACCESSORY) != 0 {
             if !word.is_empty() {
                 self.message_no_repeat(&format!("You cannot {word} something you are wearing."));
@@ -879,11 +892,10 @@ impl Game {
         }
         if self.welded(object) {
             if !word.is_empty() {
-                let hand = if self.bimanual(object) {
-                    "hands"
-                } else {
-                    "hand"
-                };
+                let mut hand = self.body_part(crate::object_names::HAND).to_owned();
+                if self.bimanual(object) {
+                    hand = crate::item_actions::plural(&hand);
+                }
                 self.message_no_repeat(&format!(
                     "You cannot {word} something welded to your {hand}."
                 ));
@@ -905,11 +917,17 @@ impl Game {
         }
         if object_type == LEASH && self.objects.get(object).corpse_species > 0 {
             if !word.is_empty() {
-                self.print_message_the("leash is tied around your hand.");
+                let hand = self.body_part(crate::object_names::HAND);
+                self.print_message_the(&format!("leash is tied around your {hand}."));
             }
             return false;
         }
-        // C also keeps a saddle being sat on (Phase 9.6).
+        if worn & W_SADDLE != 0 {
+            if !word.is_empty() {
+                self.you(&format!("cannot {word} something you are sitting on."));
+            }
+            return false;
+        }
         true
     }
 
@@ -922,15 +940,13 @@ impl Game {
         }
         let o = self.objects.get(object);
         let (object_type, class) = (o.kind, o.class);
-        if object_type == CORPSE {
-            let stone = self.hero.properties[STONE_RES];
-            assert!(
-                self.worn.gloves.is_some()
-                    || !self.monster_types[o.corpse_species as usize].touch_petrifies()
-                    || stone.intrinsic != 0
-                    || stone.extrinsic != 0,
-                "handling a cockatrice corpse is Phase 10.6"
-            );
+        if object_type == CORPSE && self.hand_is_petrified_by(object) {
+            let name = self.object_monster_name(object);
+            let hand = self.body_part(crate::object_names::HAND);
+            let query = format!("Drop the {name} corpse without {hand} protection on?");
+            if !self.ask_for_yes(&query) {
+                return ECMD_FAIL;
+            }
         }
         // C checks for a welded weapon again, which canletgo() refused.
         self.unwield_dropped(object);
@@ -1001,7 +1017,7 @@ impl Game {
             return self.drop_free(object, false);
         }
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        if self.ship_object(object, x, y) {
+        if self.ship_object(object, x, y, false) {
             return;
         }
         if self
@@ -1097,14 +1113,7 @@ impl Game {
             let verb = self.object_tense(object, verb);
             self.print_message(&format!("{name} {verb} the {surface_name}."));
         }
-        if self.break_test(object) {
-            let in_view = !self.blind();
-            self.break_message(object, in_view);
-            if self.break_object(object, x, y, true) {
-                return;
-            }
-        }
-        if self.ship_object(object, x, y) {
+        if self.hero_breaks(object, x, y, true) || self.ship_object(object, x, y, false) {
             return;
         }
         self.drop_free(object, true);
@@ -1170,7 +1179,14 @@ impl Game {
 
     /// `object` breaks at (`x`, `y`): false if it does not after all.
     /// C: dothrow.c:breakobj()
-    pub fn break_object(&mut self, object: ObjectId, x: i16, y: i16, hero_caused: bool) -> bool {
+    pub(crate) fn break_object(
+        &mut self,
+        object: ObjectId,
+        x: i16,
+        y: i16,
+        breaker: Breaker,
+    ) -> bool {
+        let hero_caused = breaker != Breaker::Other;
         use crate::erosion::{EF_DESTROY, EF_VERBOSE, ErosionOutcome, ErosionType};
         if self.is_crackable(object) {
             let name = self.armor_simple_name(object);
@@ -1225,7 +1241,12 @@ impl Game {
             }
             _ => {}
         }
-        if hero_caused {
+        let shopping = self.hero.shops[0] != 0;
+        if breaker == Breaker::HeroHolding || (hero_caused && self.objects.get(object).unpaid) {
+            if shopping || self.objects.get(object).unpaid {
+                self.check_shop_object(object, x, y, true);
+            }
+        } else if hero_caused {
             self.pay_for_breakage(object, x, y);
         }
         self.destroy_object(object);
@@ -1379,7 +1400,7 @@ impl Game {
         {
             let t = &self.level.traps[trap];
             if !crate::trap::is_pit(i32::from(t.kind)) {
-                return self.ship_object(object, x, y);
+                return self.ship_object(object, x, y, false);
             }
             let whose = if t.made_by_hero { "your" } else { "the" };
             if self.blind() && !self.deaf() {
@@ -1651,7 +1672,7 @@ impl Game {
         } else {
             self.you_hear("a shattering noise.");
         }
-        self.break_object(object, x, y, false);
+        self.break_object(object, x, y, Breaker::Other);
         true
     }
 
@@ -1818,7 +1839,7 @@ impl Game {
     /// Disturbs the zombies buried near where heavy `object` landed.
     /// C: hack.c:impact_disturbs_zombies()
     /// C: hack.c:disturb_buried_zombies()
-    fn impact_disturbs_zombies(&mut self, object: ObjectId, violent: bool) {
+    pub(crate) fn impact_disturbs_zombies(&mut self, object: ObjectId, violent: bool) {
         let o = self.objects.get(object);
         let class = &self.object_types.types[o.kind as usize];
         // C is_flimsy()
@@ -2090,10 +2111,10 @@ impl Game {
         None
     }
 
-    /// Lets free `object` fall down the stairs at (`x`, `y`): whether it
-    /// went.
+    /// Lets free `object` fall down the stairs at (`x`, `y`), from a shop's
+    /// floor if `from_shop_floor`: whether it went.
     /// C: dokick.c:ship_object()
-    pub fn ship_object(&mut self, object: ObjectId, x: i16, y: i16) -> bool {
+    pub fn ship_object(&mut self, object: ObjectId, x: i16, y: i16, from_shop_floor: bool) -> bool {
         let Some(fall) = self.down_gate(x, y) else {
             return false;
         };
@@ -2120,9 +2141,19 @@ impl Game {
             }
             return false;
         }
-        if self.is_unpaid(object) {
+        let unpaid = self.is_unpaid(object);
+        if unpaid || from_shop_floor {
             let hero = self.hero.position;
-            self.steal_from_shop(object, hero.x, hero.y, true, false);
+            if unpaid {
+                self.steal_from_shop(object, hero.x, hero.y, true, false);
+            } else {
+                let o = self.objects.get(object);
+                let (from_x, from_y) = (o.x, o.y);
+                let room = self.shop_room_at(from_x, from_y);
+                let peaceful =
+                    self.is_costly_spot(hero.x, hero.y) && self.hero.rooms.contains(&room);
+                self.steal_from_shop(object, from_x, from_y, peaceful, false);
+            }
             if self.objects.get(object).contents.is_some() {
                 self.picked_container(object);
             }
@@ -2132,7 +2163,7 @@ impl Game {
             }
         }
         let o = self.objects.get(object);
-        let (object_type, class, worn) = (o.kind, o.class, o.worn_mask);
+        let (object_type, worn) = (o.kind, o.worn_mask);
         assert!(worn == 0, "things are taken off before they fall");
         if self.break_test(object) {
             let o = self.objects.get(object);
@@ -2153,9 +2184,6 @@ impl Game {
             self.you_hear(&format!("a muffled {result}."));
             self.delete_object(object, None);
             return true;
-        }
-        if class != COIN_CLASS {
-            self.objects.get_mut(object).no_charge = false;
         }
         self.migrate_object(object, &fall);
         if impact {
@@ -2409,7 +2437,7 @@ impl Game {
                     if self.break_test(object) {
                         let seen = !self.blind() && self.vision.can_see_location(x, y);
                         self.break_message(object, seen);
-                        if self.break_object(object, x, y, false) {
+                        if self.break_object(object, x, y, Breaker::Other) {
                             continue;
                         }
                     }
@@ -2445,23 +2473,48 @@ impl Game {
         self.delete_object(object, None);
     }
 
-    /// The hero broke `object` at (`x`, `y`), perhaps a shop's.
-    /// C: dothrow.c:breakobj()
-    /// C: dothrow.c:check_shop_obj(), for something broken
-    fn pay_for_breakage(&mut self, object: ObjectId, x: i16, y: i16) {
-        let o = self.objects.get(object);
-        if o.unpaid || (self.hero.shops[0] != 0 && !self.is_costly_spot(o.x, o.y)) {
-            let Some(shopkeeper) = self.shopkeeper_of(self.hero.shops[0]) else {
-                return;
-            };
+    /// The hero in a shop has thrown `object` to (`x`, `y`), or it has `broken`
+    /// there: they may have to pay, or can sell it.
+    /// C: dothrow.c:check_shop_obj()
+    pub(crate) fn check_shop_object(&mut self, object: ObjectId, x: i16, y: i16, broken: bool) {
+        let shop = self.hero.shops[0];
+        let Some(shopkeeper) = self.shopkeeper_of(shop) else {
+            return;
+        };
+        let costly = self.is_costly_spot(x, y);
+        let room = self.shop_room_at(x, y);
+        if broken || !costly || room != shop {
+            // Thrown out of a shop or into a different shop.
             if self.is_unpaid(object) {
                 let hero = self.hero.position;
-                let peaceful = !self.is_angry(shopkeeper);
+                let peaceful = self.monsters.get(shopkeeper).peaceful;
                 self.steal_from_shop(object, hero.x, hero.y, peaceful, false);
             }
-            self.objects.get_mut(object).no_charge = true;
-            return;
+            if broken {
+                self.objects.get_mut(object).no_charge = true;
+            }
+        } else if self.is_unpaid(object) {
+            let gold = if self.objects.get(object).contents.is_some() {
+                self.contained_gold(object, true)
+            } else {
+                0
+            };
+            self.take_off_bill(object, shopkeeper);
+            if gold > 0 {
+                self.donate_gold(gold, shopkeeper, true);
+            }
+        } else {
+            let m = self.monsters.get(shopkeeper);
+            if (m.x, m.y) != (x, y) {
+                self.sell_object(object, x, y);
+            }
         }
+    }
+
+    /// The hero broke `object` at (`x`, `y`), perhaps a shop's.
+    /// C: dothrow.c:breakobj()
+    fn pay_for_breakage(&mut self, object: ObjectId, x: i16, y: i16) {
+        let o = self.objects.get(object);
         if o.no_charge || !self.is_costly_spot(x, y) {
             return;
         }

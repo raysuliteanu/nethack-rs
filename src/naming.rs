@@ -443,15 +443,20 @@ impl Game {
         }
         self.flush_screen(true);
         let object_type = self.objects.get(object).kind;
-        // C asks otherwise of a sink's water (Phase 9.1).
-        let name = self
-            .fit_name(
+        let o = self.objects.get(object);
+        let name = if o.class == POTION_CLASS && o.corpse_species != 0 {
+            // C's `fromsink`: sink water.
+            let look = self.object_types.description(object_type as usize);
+            format!("a stream of {} fluid", look.unwrap_or_default())
+        } else {
+            self.fit_name(
                 object,
                 "Call :".len(),
                 Game::call_type_name,
                 Game::simple_object_names,
             )
-            .unwrap_or_else(|| "thing".to_owned());
+            .unwrap_or_else(|| "thing".to_owned())
+        };
         let Some(buf) = self.name_from_player(&format!("Call {name}:")) else {
             return;
         };

@@ -208,7 +208,7 @@ impl Game {
 
     /// The leader gets quest artifact `object`, or sees the hero's Amulet.
     /// C: quest.c:finish_quest()
-    fn finish_quest(&mut self, object: Option<ObjectId>) {
+    pub(crate) fn finish_quest(&mut self, object: Option<ObjectId>) {
         if self.hero.special_items.amulet {
             // Most likely the player has already completed the quest and
             // stopped in on the way back up.

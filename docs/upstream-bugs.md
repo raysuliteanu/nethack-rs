@@ -915,6 +915,33 @@ fix-up working.
 - **Fix:** pass `t_at(x, y)`.
 - **Port:** bug-compatible: `Game::hero_struggles()`.
 
+### UB-059: looking up a fruit garbles its name
+
+- **Where:** `src/pager.c`, `checkfile()`, at `fruit_from_name()`.
+- **Bug:** for a fruit, `strcpy(newstr, obj_descr[SLIME_MOLD].oc_name)` sets
+  the alternate name to "fruit". `dbase_str`, the name itself, points into the
+  same buffer, behind any article, so it becomes what is left of "fruit".
+- **Reproduction:** look with `/` at a slime mold, or ask for "slime mold".
+- **Symptom:** only the entry for fruits is shown, never the one for slime
+  molds; "a slime mold" is then looked up as "uit".
+- **Fix:** copy to `givenname`, as is done for " called ".
+- **Port:** bug-compatible: `Game::look_up_names()`.
+
+### UB-060: zapping digging from a pit opens doors and undiggable rock
+
+- **Where:** `src/dig.c`, `adj_pit_checks()`.
+- **Bug:** `ltyp = room->typ, room->flags = 0` clears the flags before they
+  are tested, so `closed_door()` is never true and `W_NONDIGGABLE` is never
+  set. The flags stay cleared even when no pit can be dug; under a raised
+  drawbridge, `DB_MOAT` is 0, so the span becomes moat.
+- **Reproduction:** in a pit, zap a wand of digging at a closed door next to
+  it, or at a fountain the watch has warned about.
+- **Symptom:** the door is gone and a pit is dug in the doorway, instead of
+  "The foundation is too hard to dig through from this angle."; "The rock
+  glows then fades." is never seen.
+- **Fix:** leave the flags alone here; `dighole()` clears them.
+- **Port:** bug-compatible: `Game::can_dig_adjacent_pit()`.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

@@ -116,25 +116,38 @@ impl Game {
         }
         match i32::from(self.level.traps[trap].kind) {
             // It falls into the water.
-            LANDMINE => self.trap_becomes_buried_object(trap, LAND_MINE),
-            BEAR_TRAP => self.trap_becomes_buried_object(trap, BEARTRAP),
+            LANDMINE => self.trap_becomes_object(trap, LAND_MINE, 1, true),
+            BEAR_TRAP => self.trap_becomes_object(trap, BEARTRAP, 1, true),
             MAGIC_PORTAL | VIBRATING_SQUARE => {}
             _ => self.delete_trap(trap),
         }
     }
 
-    /// Trap `trap` turns into a buried object of type `kind`.
-    /// C: trap.c:cnv_trap_obj(), burying it
-    fn trap_becomes_buried_object(&mut self, trap: usize, kind: i16) {
+    /// Trap `trap` turns into `count` objects of type `kind`, and is buried if
+    /// `buries`.
+    /// C: trap.c:cnv_trap_obj()
+    pub(crate) fn trap_becomes_object(&mut self, trap: usize, kind: i16, count: i32, buries: bool) {
         let Coord { x, y } = self.level.traps[trap].position;
         let object = self.make_object(kind, true, false);
         let o = self.objects.get_mut(object);
-        o.quantity = 1;
-        o.trapped = false; // Not poisoned: only darts may be poisonous.
+        o.quantity = count.into();
+        // Only dart traps are capable of being poisonous.
+        if kind != crate::tables::ids::DART {
+            o.trapped = false;
+        }
         let weight = self.weight(object);
         self.objects.get_mut(object).weight = weight as u32;
         self.place_object(object, x, y);
-        self.bury_an_object(object);
+        if buries {
+            // Magical digging first disarms this trap, then will unearth it.
+            self.bury_an_object(object);
+        } else {
+            // Sell your own traps only...
+            if self.level.traps[trap].made_by_hero {
+                self.sell_object(object, x, y);
+            }
+            self.stack_object(object);
+        }
         self.update_location(x, y);
         if self.hero.trap_turns != 0 && self.hero_at(x, y) {
             self.free_hero_from_trap(true);

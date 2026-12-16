@@ -1,0 +1,252 @@
+//! Passages of the books of Terry Pratchett, from the `tribute` file: read from
+//! novels, and quoted by Death.
+//!
+//! C: files.c
+
+use crate::game::{Game, ObjectId};
+use crate::tables::ids::*;
+use crate::window::{TextAttribute, WindowKind};
+
+/// How many passages of one book are kept track of.
+/// C: MAXPASSAGES
+const MAX_PASSAGES: i32 = 30;
+
+/// What part of the tribute file a line belongs to.
+/// C: SECTIONSCOPE, TITLESCOPE, PASSAGESCOPE
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum FilePart {
+    File,
+    Section,
+    Title,
+    Passage,
+}
+
+impl Game {
+    /// The number of a passage of book `book_id`, of `count`, not repeating one
+    /// until all were read; 0 if there is none.
+    /// C: files.c:choose_passage()
+    fn choose_passage(&mut self, count: i32, book_id: u32) -> i32 {
+        if count < 1 {
+            return 0;
+        }
+        // If a different book or we've used up all the passages already, reset
+        // in order to have all available.
+        if book_id != self.action_context.novel.id || self.action_context.novel.count == 0 {
+            let passages = if count <= MAX_PASSAGES {
+                (1..=count).collect()
+            } else {
+                self.sample_passages(count)
+            };
+            let novel = &mut self.action_context.novel;
+            novel.id = book_id;
+            novel.count = count.min(MAX_PASSAGES);
+            if count <= MAX_PASSAGES {
+                novel.passages.fill(0);
+            }
+            for (slot, passage) in novel.passages.iter_mut().zip::<Vec<i32>>(passages) {
+                *slot = passage as i8;
+            }
+        }
+        let left = self.action_context.novel.count;
+        let index = self.rng.below(left) as usize;
+        let novel = &mut self.action_context.novel;
+        let chosen = novel.passages[index];
+        // Move the last slot's passage into the hole, so that it can be used next
+        // time.
+        novel.count -= 1;
+        novel.passages[index] = novel.passages[novel.count as usize];
+        chosen.into()
+    }
+
+    /// `MAX_PASSAGES` of the numbers 1 to `count`.
+    /// C: files.c:choose_passage()
+    fn sample_passages(&mut self, count: i32) -> Vec<i32> {
+        let mut limit = MAX_PASSAGES;
+        let mut chosen = Vec::new();
+        for i in 0..count {
+            if self.rng.below(count - i) < limit {
+                chosen.push(i + 1);
+                limit -= 1;
+            }
+        }
+        chosen
+    }
+
+    /// A random passage of `title` in `section` of the tribute file, and its
+    /// number.
+    /// C: files.c:read_tribute()
+    fn tribute_passage(
+        &mut self,
+        section: &str,
+        title: &str,
+        book_id: u32,
+    ) -> Option<(Vec<String>, i32)> {
+        let file = self.data_file("tribute");
+        let text = String::from_utf8_lossy(&file);
+        let (mut in_section, mut in_title) = (false, false);
+        let mut part = FilePart::File;
+        let (mut count, mut target) = (0, 0);
+        let mut passage: Option<Vec<String>> = None;
+        for line in text.lines() {
+            let Some(command) = line.strip_prefix('%') else {
+                if !line.starts_with('#')
+                    && let Some(passage) = &mut passage
+                {
+                    passage.push(line.to_owned());
+                }
+                continue;
+            };
+            if let Some(name) = command.strip_prefix("section ") {
+                part = FilePart::Section;
+                in_section = name.eq_ignore_ascii_case(section);
+            } else if let Some(rest) = command.strip_prefix("title ") {
+                // The number of passages follows in parentheses.
+                let Some((name, number)) = rest
+                    .split_once('(')
+                    .and_then(|(name, rest)| Some((name, rest.split_once(')')?.0)))
+                else {
+                    continue;
+                };
+                count = leading_number(number);
+                part = FilePart::Title;
+                in_title = in_section && collapse(name).eq_ignore_ascii_case(title);
+                if in_title {
+                    target = self.choose_passage(count, book_id);
+                }
+            } else if let Some(number) = command.strip_prefix("passage ") {
+                let number = leading_number(number);
+                if (1..=count).contains(&number) {
+                    part = FilePart::Passage;
+                    if in_title && number == target {
+                        passage = Some(Vec::new());
+                    }
+                }
+            } else if command.starts_with("e ") {
+                if passage.is_some() {
+                    break;
+                }
+                part = match part {
+                    FilePart::Passage => FilePart::Title,
+                    FilePart::Title => {
+                        in_title = false;
+                        FilePart::Section
+                    }
+                    FilePart::Section | FilePart::File => {
+                        in_section = false;
+                        FilePart::File
+                    }
+                };
+            }
+        }
+        passage.map(|lines| (lines, target))
+    }
+
+    /// Shows a passage of the book `title`, whose id is `book_id`: whether the
+    /// hero made sense of it.
+    /// C: files.c:read_tribute(), into a window
+    fn read_book_passage(&mut self, title: &str, book_id: u32) -> bool {
+        let passage = self.tribute_passage("books", title, book_id);
+        if let Some((lines, number)) = passage {
+            let window = self.window.create_window(WindowKind::Menu);
+            for line in &lines {
+                self.window.put_string(window, TextAttribute::NONE, line);
+            }
+            let source = lines.iter().rev().find(|line| !line.is_empty()).cloned();
+            if let Some(source) = &source {
+                self.window.display_window(window, false);
+                // The final line is the source of the passage; construct one if
+                // necessary.
+                let mut source = if source.contains('[') {
+                    collapse(source)
+                } else {
+                    format!("[{title}, by Terry Pratchett]")
+                };
+                if let Some(end) = source.rfind(']') {
+                    source.truncate(end);
+                    source.push_str(&format!("; passage #{number}]"));
+                }
+                self.window.put_message_history(&source, false);
+            }
+            self.window.destroy_window(window);
+            if source.is_some() {
+                return true;
+            }
+        }
+        // Problem in the file.
+        self.print_message(&format!(
+            "It seems to be an incomprehensible foreign translation of \"{title}\"!"
+        ));
+        false
+    }
+
+    /// A quote of Death.
+    /// C: files.c:Death_quote()
+    pub(crate) fn death_quote(&mut self) -> Option<String> {
+        // Chance of oid #1 being a novel is negligible.
+        const DEATH_ID: u32 = 1;
+        let (lines, _) = self.tribute_passage("Death", "Death Quotes", DEATH_ID)?;
+        lines.into_iter().next().filter(|line| !line.is_empty())
+    }
+
+    /// The title of novel `book`, which is now settled.
+    pub(crate) fn title_of_novel(&mut self, book: ObjectId) -> &'static str {
+        // C `novelidx` is `corpse_species`.
+        let mut index = self.objects.get(book).corpse_species;
+        let title = self.novel_title(&mut index);
+        self.objects.get_mut(book).corpse_species = index;
+        title
+    }
+
+    /// The hero reads novel `book`.
+    /// C: spell.c:study_book(), for a novel
+    pub(crate) fn read_novel(&mut self, book: ObjectId) {
+        const ACH_NOVL: i8 = 20;
+        let title = self.title_of_novel(book);
+        let book_id = self.objects.get(book).id;
+        if !self.read_book_passage(title, book_id) {
+            return;
+        }
+        self.hero.conduct.literate += 1;
+        self.charge_for_use(book, false);
+        self.make_known(SPE_NOVEL);
+        if !self.hero.events.read_tribute {
+            self.record_achievement(ACH_NOVL);
+            // Give bonus of 20 experience points and 4 * 20 + 0 for the score.
+            self.more_experienced(20, 0);
+            self.check_new_experience_level();
+            self.hero.events.read_tribute = true; // Only once.
+        }
+    }
+}
+
+/// The number that `text` starts with, or 0, as C's atoi() reads it.
+fn leading_number(text: &str) -> i32 {
+    let text = text.trim_start();
+    let end = text
+        .find(|c: char| !c.is_ascii_digit())
+        .unwrap_or(text.len());
+    text[..end].parse().unwrap_or(0)
+}
+
+/// C: hacklib.c:mungspaces()
+fn collapse(text: &str) -> String {
+    text.split_ascii_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_novel_has_a_passage() {
+        let mut game = Game::new(1, 1);
+        for index in 0..41 {
+            let title = game.novel_title(&mut { index });
+            let (lines, number) = game
+                .tribute_passage("books", title, 100 + index as u32)
+                .unwrap_or_else(|| panic!("no passage of {title}"));
+            assert!(!lines.is_empty() && number > 0, "{title}");
+        }
+        assert!(game.death_quote().is_some());
+    }
+}

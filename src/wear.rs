@@ -673,19 +673,35 @@ impl Game {
                 );
             }
             AMULET_OF_CHANGE => {
-                self.change_sex();
-                self.make_known(object_type);
-                self.on_message(object);
+                let sex = self.hero_form_gender();
+                if !self.has_property(UNCHANGING) {
+                    self.change_sex();
+                }
+                let changed = self.hero_form_gender() != sex;
+                if changed {
+                    self.make_known(object_type);
+                }
+                self.on_message(object); // Show "amulet of change (being worn)".
                 on_msg_done = true;
-                self.update_location(self.hero.position.x, self.hero.position.y);
-                self.display_state.update_status = true;
-                let sex = if self.flags.female {
-                    "feminine"
+                // Don't use same message as polymorph.
+                if changed {
+                    self.update_location(self.hero.position.x, self.hero.position.y);
+                    self.display_state.update_status = true;
+                    let sex = if self.flags.female {
+                        "feminine"
+                    } else {
+                        "masculine"
+                    };
+                    self.you(&format!("are suddenly very {sex}!"));
                 } else {
-                    "masculine"
-                };
-                self.you(&format!("are suddenly very {sex}!"));
+                    // Already polymorphed into single-gender monster; only
+                    // changed the character's base sex.
+                    self.you("don't feel like yourself.");
+                }
                 self.print_message_the("amulet disintegrates!");
+                if !changed && self.objects.get(object).description_known {
+                    self.try_call(object);
+                }
                 self.use_up(object);
             }
             AMULET_OF_STRANGULATION => {
@@ -2093,17 +2109,34 @@ impl Game {
                 .objects
                 .object_chain(self.inventory)
                 .into_iter()
-                .any(|o| {
-                    let o = self.objects.get(o);
-                    o.kind == CORPSE
-                        && self.monster_types[o.corpse_species as usize].touch_petrifies()
-                });
-            assert!(!corpse, "handling a cockatrice corpse is Phase 10.6");
+                .find(|&o| self.is_petrifying_corpse(o));
+            if let Some(corpse) = corpse {
+                let gloves = self.armor_simple_name(object);
+                let dead = self.object_monster_name(corpse);
+                let query = format!("Take off your {gloves} despite carrying a dead {dead}?");
+                if !self.ask_for_yes(&query) {
+                    return;
+                }
+            }
         }
-        assert!(
-            !(is(w.boots) && self.hero.trap_turns != 0),
-            "traps are Phase 9.1"
-        );
+        if is(w.boots) && self.hero.trap_turns != 0 {
+            let foot = self.body_part(crate::object_names::FOOT);
+            if self.hero.trap_type == crate::hero_traps::TT_BEARTRAP {
+                self.print_message_the(&format!(
+                    "bear trap prevents you from pulling your {foot} out."
+                ));
+                return;
+            }
+            if self.hero.trap_type == crate::trap::TT_INFLOOR {
+                let feet = plural(foot);
+                let hero = self.hero.position;
+                let surface = self.surface(hero.x, hero.y);
+                self.you(&format!(
+                    "are stuck in the {surface}, and cannot pull your {feet} out."
+                ));
+                return;
+            }
+        }
         if is(w.body_armor) || is(w.shirt) {
             let cursed = |o: Option<ObjectId>| o.filter(|&o| self.objects.get(o).cursed);
             let mut why = None;

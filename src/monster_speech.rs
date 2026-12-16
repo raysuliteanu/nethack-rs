@@ -2,10 +2,12 @@
 //!
 //! C: sounds.c
 
-use crate::command::{ECMD_OK, ECMD_TIME};
+use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, MonsterId};
+use crate::level::Terrain;
+use crate::monster_creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::monster_traits::Creature;
-use crate::object_names::BLOOD;
+use crate::object_names::{BLOOD, an};
 use crate::tables::ids::*;
 
 /// C: FULL_MOON
@@ -234,6 +236,169 @@ impl Game {
         self.print_message(&format!("{name} {what} at you..."));
     }
 
+    /// The `#chat` command.
+    /// C: sounds.c:dotalk()
+    /// C: sounds.c:dochat()
+    pub fn chat_command(&mut self) -> i32 {
+        let t = self.creature_type(Creature::Hero);
+        if t.is_silent() {
+            let what = an(crate::monster_names::species_name(&t, self.flags.female));
+            self.print_message(&format!("As {what}, you cannot speak."));
+            return ECMD_OK;
+        }
+        if self.hero.properties[STRANGLED].intrinsic != 0 {
+            self.you_cant("speak.  You're choking!");
+            return ECMD_OK;
+        }
+        if self.hero.swallowed {
+            self.print_message("They won't hear you out there.");
+            return ECMD_OK;
+        }
+        if self.underwater() {
+            self.your("speech is unintelligible underwater.");
+            return ECMD_OK;
+        }
+        let hero = self.hero.position;
+        if !self.deaf()
+            && !self.blind()
+            && let Some(object) = self.priced_object_at(hero.x, hero.y)
+        {
+            // Standing on something in a shop and chatting causes the shopkeeper
+            // to describe the price(s).
+            self.quote_prices(object);
+            return ECMD_TIME;
+        }
+        if !self.get_direction(Some("Talk to whom? (in what direction)")) {
+            return ECMD_CANCEL;
+        }
+        if self.hero.dz > 0
+            && let Some(steed) = self.hero.steed
+        {
+            if !self.monsters.get(steed).is_helpless() {
+                return self.monster_makes_noise(steed);
+            }
+            let name = self.monster_name_upper(steed);
+            self.print_message(&format!("{name} seems not to notice you."));
+            return ECMD_TIME;
+        }
+        if self.hero.dz != 0 {
+            let place = if self.hero.dz < 0 { "up" } else { "down" };
+            self.print_message(&format!("They won't hear you {place} there."));
+            return ECMD_OK;
+        }
+        if self.hero.dx == 0 && self.hero.dy == 0 {
+            self.print_message("Talking to yourself is a bad habit for a dungeoneer.");
+            return ECMD_OK;
+        }
+        let x = hero.x + self.hero.dx as i16;
+        let y = hero.y + self.hero.dy as i16;
+        if !crate::teleport::is_on_map(x, y) {
+            return ECMD_OK;
+        }
+        let monster = self.monster_at_position(x, y);
+        let revealed = monster.filter(|&m| !self.monsters.get(m).undetected);
+        if revealed.is_none() && self.chat_with_scenery(x, y) {
+            return ECMD_OK;
+        }
+        let Some(monster) = revealed.filter(|&m| {
+            !matches!(
+                self.monsters.get(m).appearance_type,
+                APPEARANCE_FURNITURE | APPEARANCE_OBJECT
+            )
+        }) else {
+            return ECMD_OK;
+        };
+        // Sleeping monsters won't talk, except priests (who wake up).
+        let m = self.monsters.get(monster);
+        if m.is_helpless() && !m.is_priest {
+            // If it is unseen, the player can't tell the difference between not
+            // noticing them and just not existing, so skip the message.
+            if self.can_spot_monster(monster) {
+                let name = self.monster_name_upper(monster);
+                self.print_message(&format!("{name} seems not to notice you."));
+            }
+            return ECMD_OK;
+        }
+        // If this monster is waiting for something, prod it into action.
+        self.monsters.get_mut(monster).strategy &= !STRAT_WAITMASK;
+        let m = self.monsters.get(monster);
+        if !self.deaf() && m.tameness != 0 && m.eating_timeout != 0 {
+            if !self.can_spot_monster(monster) {
+                self.map_invisible(x, y);
+            }
+            let name = self.monster_name_upper(monster);
+            self.print_message(&format!("{name} is eating noisily."));
+            return ECMD_OK;
+        }
+        if self.deaf() {
+            let response = if t.humanoid() {
+                "falls on deaf ears"
+            } else {
+                "is inaudible"
+            };
+            let from = if self.can_spot_monster(monster) {
+                format!(" from {}", self.monster_name(monster))
+            } else {
+                String::new()
+            };
+            self.print_message(&format!("Any response{from} {response}."));
+            return ECMD_OK;
+        }
+        self.monster_makes_noise(monster)
+    }
+
+    /// The hero talks to a statue or wall at (`x`, `y`): whether there is one.
+    /// C: sounds.c:dochat()
+    fn chat_with_scenery(&mut self, x: i16, y: i16) -> bool {
+        const REPLIES: [&str; 8] = [
+            "gripes about its job.",
+            "tells you a funny joke!",
+            "insults your heritage!",
+            "chuckles.",
+            "guffaws merrily!",
+            "deprecates your exploration efforts.",
+            "suggests a stint of rehab...",
+            "doesn't seem to be interested.",
+        ];
+        if self
+            .visible_object_at(x, y)
+            .is_some_and(|o| self.objects.get(o).kind == STATUE)
+        {
+            if !self.blind() {
+                // If hallucinating, you can't tell it's a statue.
+                let what = if self.hallucination() {
+                    self.random_monster_name()
+                } else {
+                    "statue".to_owned()
+                };
+                self.print_message_the(&format!("{what} seems not to notice you."));
+            }
+            return true;
+        }
+        let terrain = self.terrain_at(x, y);
+        if self.deaf() || !(terrain.is_wall() || terrain == Terrain::SecretDoor) {
+            return false;
+        }
+        // Talking to a wall; secret door remains hidden by behaving like a
+        // wall; IS_WALL() test excludes solid rock even when that serves as a
+        // wall bordering a corridor.
+        if self.blind()
+            && !self.level.memory[crate::level::cell_index(x, y)]
+                .last_seen_terrain
+                .is_wall()
+        {
+            // When blind, you can only talk to a wall if it has already been
+            // mapped as a wall.
+        } else if self.hallucination() {
+            let reply = self.rng.below(10) as usize;
+            let reply = REPLIES[reply.min(REPLIES.len() - 1)];
+            self.print_message_the(&format!("wall {reply}"));
+        } else {
+            self.print_message("It's like talking to a wall.");
+        }
+        true
+    }
+
     /// Monster `monster` makes its noise, or speaks.
     /// C: sounds.c:domonnoise()
     pub fn monster_makes_noise(&mut self, monster: MonsterId) -> i32 {
@@ -278,10 +443,7 @@ impl Game {
         }
         let speech = match sound {
             MS_HISS if m.peaceful => return ECMD_OK, // No sound.
-            MS_SELL if self.hallucination() && !t.is_silent() && !m.is_shopkeeper => {
-                let zorkmids = self.currency(15);
-                Speech::Says(format!("15 minutes could save you 15 {zorkmids}."))
-            }
+            MS_ORACLE => return self.consult_oracle(monster),
             ..=MS_ANIMAL => self.animal_noise(monster, sound),
             _ => self.monster_talk(monster, sound),
         };
@@ -528,8 +690,55 @@ impl Game {
                 self.monster_cusses(monster);
                 Speech::Nothing
             }
-            _ => panic!("speaking to a monster of voice {sound} is not ported yet"),
+            MS_SELL
+                if !self.hallucination()
+                    || t.is_silent()
+                    || (m.is_shopkeeper && self.rng.below(2) == 0) =>
+            {
+                self.chat_with_shopkeeper(monster);
+                Speech::Nothing
+            }
+            MS_SELL => {
+                // Approximation of GEICO's advertising slogan (it actually
+                // concludes with "save you 15% or more on car insurance.").
+                let zorkmids = self.currency(15);
+                Speech::Says(format!("15 minutes could save you 15 {zorkmids}."))
+            }
+            MS_RIDER => self.rider_talk(monster),
+            _ => Speech::Nothing,
         }
+    }
+
+    /// What one of the Riders says. Death comments on a novel that the hero
+    /// carries, and quotes himself.
+    /// C: sounds.c:domonnoise()
+    /// C: invent.c:u_have_novel()
+    fn rider_talk(&mut self, rider: MonsterId) -> Speech {
+        let death = self.monsters.get(rider).species == PM_DEATH;
+        let novel = self
+            .carrying(SPE_NOVEL)
+            .filter(|_| death && !self.action_context.tribute.death_notice);
+        if let Some(book) = novel {
+            let title = self.title_of_novel(book);
+            self.action_context.tribute.death_notice = true;
+            let mut text = format!("Ah, so you have a copy of /{title}/.");
+            // No Death featured in these two, so exclude them.
+            if !matches!(title, "Snuff" | "The Wee Free Men") {
+                text.push_str("  I may have been misquoted there.");
+            }
+            return Speech::Says(text);
+        }
+        if death {
+            if self.rng.below(3) != 0
+                && let Some(quote) = self.death_quote()
+            {
+                return Speech::Says(quote);
+            }
+            if self.rng.below(10) == 0 {
+                return Speech::Does("is busy reading a copy of Sandman #8.");
+            }
+        }
+        Speech::Says("Who do you think you are, War?".to_owned())
     }
 
     /// Vampires' talk depends on tameness, peacefulness, and time of night.

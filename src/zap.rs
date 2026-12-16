@@ -25,7 +25,7 @@ const WAND_WREST_CHANCE: i32 = 121;
 
 /// The state of a door.
 /// C: D_*
-const D_NODOOR: u8 = 0;
+pub(crate) const D_NODOOR: u8 = 0;
 pub(crate) const D_BROKEN: u8 = 1;
 const D_ISOPEN: u8 = 2;
 const D_CLOSED: u8 = 4;
@@ -1698,7 +1698,7 @@ impl Game {
                 self.print_message("Probing exposes a secret corridor.");
                 learn_it = true;
             } else if (surface == Terrain::Ice || surface.is_furniture()) && self.hero.dz > 0 {
-                self.describe_decor();
+                self.force_decor(true);
                 learn_it = true;
             }
             if let Some(t) = trap {
@@ -1760,13 +1760,18 @@ impl Game {
                 }
             }
         }
+        // Possibly update #overview.
+        let room = self.level.cell(at).expect("on the map").room_no;
+        if !confused && room >= crate::level::ROOM_OFFSET {
+            self.note_room(usize::from(room - crate::level::ROOM_OFFSET));
+        }
     }
 
     /// Wand or spell `wand` acts on the objects at (`x`, `y`): how many
     /// it affected.
     /// C: zap.c:bhitpile()
     /// C: mkobj.c:recreate_pile_at()
-    fn beam_hit_pile(&mut self, wand: ObjectId, x: i16, y: i16, dz: i32) -> i32 {
+    pub(crate) fn beam_hit_pile(&mut self, wand: ObjectId, x: i16, y: i16, dz: i32) -> i32 {
         let index = crate::level::cell_index(x, y);
         if self.level.objects_at[index].is_none() {
             return 0;
@@ -1826,7 +1831,7 @@ impl Game {
             }
             previous_type = object_type;
         }
-        // A boulder in a pit fills it (Phase 9.1).
+        self.fill_pit(x, y);
         hit
     }
 
@@ -1933,7 +1938,12 @@ impl Game {
                     if broke {
                         let in_view = !self.blind() && self.vision.can_see_location(x, y);
                         self.break_message(object, in_view);
-                        broke = self.break_object(object, x, y, by_hero);
+                        let breaker = if by_hero {
+                            crate::stairs_and_dropping::Breaker::Hero
+                        } else {
+                            crate::stairs_and_dropping::Breaker::Other
+                        };
+                        broke = self.break_object(object, x, y, breaker);
                     }
                     if broke {
                         self.update_location_forced(x, y);
@@ -2677,7 +2687,7 @@ impl Game {
         } else {
             self.wear_slot(new) & old_worn_mask
         };
-        self.remove_worn_item(object);
+        self.remove_worn_item_or_chain(object, true);
         if new_worn_mask & W_WEP != 0 {
             if was_two_handed || !self.bimanual(new) || self.worn.shield.is_none() {
                 self.set_weapon(Some(new));
@@ -2921,7 +2931,7 @@ impl Game {
             let stairs = self.stairway_at(hero_x, hero_y);
             if self.hero.dz > 0 && stairs.is_none() {
                 self.watchman_sees_digging(None, hero_x, hero_y, true);
-                self.dig_hole(false, self.hero.position);
+                self.dig_hole(false, true, self.hero.position);
                 return;
             }
             let ceiling = self.ceiling(hero_x, hero_y);
@@ -2941,7 +2951,9 @@ impl Game {
             self.rock_falls();
             return;
         }
-        assert!(self.hero.trap_turns == 0, "digging from a pit is Phase 9.1");
+        let from_pit = self.hero.trap_turns != 0
+            && self.hero.trap_type == crate::trap::TT_PIT
+            && self.trap_at(self.hero.position).is_some();
         let maze_dig = self.level.is_maze && !self.topology.is_named(hero_level, "earth");
         let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
         let (mut x, mut y) = (hero_x + dx, hero_y + dy);
@@ -2958,6 +2970,16 @@ impl Game {
             let terrain = self.terrain_at(x, y);
             self.temporary_glyph_at(x, y);
             self.window.delay_output();
+            if from_pit {
+                // We are already in a pit if this is true.
+                if self.zap_would_join_pits(at) {
+                    self.zap_digs_from_pit(at); // Limited to the adjacent location only.
+                    return;
+                }
+                x += dx;
+                y += dy;
+                continue;
+            }
             let in_shop = self.shop_room_at(x, y) != 0;
             let dug = |g: &mut Game, terrain: Terrain| {
                 let cell = g.level.cell_mut(at).expect("on the map");
@@ -3272,11 +3294,8 @@ impl Game {
             if see_it {
                 let whose = if hero_zap { "Your" } else { "The" };
                 self.print_message(&format!("{whose} {zap_verb} reveals a secret door."));
-            } else {
-                assert!(
-                    !self.topology.is_named(self.hero.level, "rogue"),
-                    "feeling a draft (draft_message()) is Phase 9.1"
-                );
+            } else if self.topology.is_named(self.hero.level, "rogue") {
+                self.feel_draft(false);
             }
         }
         // Regular door absorbs remaining zap range, possibly gets destroyed.

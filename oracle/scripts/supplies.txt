@@ -54,3 +54,24 @@ scroll of punishment;scroll of punishment;wand of opening;^bear trap;^web;^pit
 =pool;=lava;=ice;^land mine;^polymorph trap;ring of levitation;fire resistance
 crystal ball;scroll of gold detection;cursed scroll of gold detection;scroll of food detection;scroll of magic mapping;potion of monster detection;potion of object detection;spellbook of clairvoyance
 wand of wishing;potion of enlightenment;wand of enlightenment;~luck=2
+20 arrows;bow;boomerang;12 daggers;@newt;@jackal;~level=8
+aklys;3 potions of acid;2 eggs;cream pie;@giant rat;=sink;100 gold pieces
+=tree;=bars;10 crossbow bolts;crossbow;@hill orc;~luck=2
+chest;large box;=throne;=grave;kicking boots;~luck=1
+diamond;worthless piece of blue glass;ruby;@white unicorn;@black unicorn;sling;15 flint stones
+=ice;tallow candle;oil lamp;pick-axe;heavy iron ball;100 gold pieces;@soldier;@leprechaun
+^arrow trap;^dart trap;^bear trap;^land mine;^squeaky board;can of grease;2 potions of oil;~luck=2
+^web;^web;^spiked pit;^pit;@gnome;@kobold;pair of leather gloves;long sword
+=pool;=pool;=pool;^pit;^land mine;wand of digging;wand of digging;pick-axe;boulder
+=lava;=ice;=moat;wand of digging;wand of cold;wand of fire;pick-axe;potion of blindness
+=grave;=grave;=fountain;=sink;=altar;pick-axe;wand of digging;~level=8
+wooden flute;magic flute;tooled horn;bugle;wooden harp;magic harp;@garter snake;@water nymph;@soldier;~level=12
+drum of earthquake;leather drum;frost horn;fire horn;=fountain;=altar;=throne;~level=10;@giant rat
+wand of digging;wand of striking;wand of create monster;wand of light;wand of polymorph;wand of lightning;~level=10
+chest;large box;chest;^pit;Master Key of Thievery;skeleton key;potion of confusion;~level=4
+100 gold pieces;500 gold pieces;3000 gold pieces;>oracle
+novel;novel;novel;@Death;@shopkeeper;@Kop Sergeant;@nurse
+saddle;@pony;~level=14;3 apples;lance;@newt;^bear trap
+scroll of fire;blessed scroll of fire;cursed scroll of fire;scroll of fire;cockatrice corpse;potion of oil;oil lamp;potion of confusion
+spellbook of fireball;spellbook of cone of cold;~level=14;robe;@giant ant;@hill orc;potion of gain energy;potion of gain energy
+saddle;@pony;bullwhip;beartrap;land mine;leash;~level=5;3 apples;amulet of change

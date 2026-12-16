@@ -209,7 +209,222 @@ pub fn rumors_file(tru: &[u8], fal: &[u8]) -> Vec<u8> {
     out
 }
 
+/// The consultation that the Oracle sells to those who pay too little.
+const SPECIAL_ORACLE: [&str; 10] = [
+    "\"...it is rather disconcerting to be confronted with the",
+    "following theorem from [Baker, Gill, and Solovay, 1975].",
+    "",
+    "Theorem 7.18  There exist recursive languages A and B such that",
+    "  (1)  P(A) == NP(A), and",
+    "  (2)  P(B) != NP(B)",
+    "",
+    "This provides impressive evidence that the techniques that are",
+    "currently available will not suffice for proving that P != NP or          ",
+    "that P == NP.\"  [Garey and Johnson, p. 185.]",
+];
+
+/// The `oracles` file as `makedefs` builds it from `oracles.txt`: the number of
+/// oracles, the offset of each and of the end, then their encrypted text, each
+/// ended by "---".
+/// Ports the build tool `util/makedefs.c`: do_oracles().
+pub fn oracles_file(source: &[u8]) -> Vec<u8> {
+    const END: &[u8] = b"---\n";
+    let mut text = END.to_vec();
+    let mut offsets = vec![text.len()];
+    for line in SPECIAL_ORACLE {
+        text.extend(xor_crypt(line.as_bytes()));
+        text.push(b'\n');
+    }
+    text.extend(END);
+    offsets.push(text.len());
+    let mut in_oracle = false;
+    for line in source.split_inclusive(|&c| c == b'\n') {
+        if line.starts_with(b"#") {
+            continue;
+        }
+        if line.starts_with(b"-----") {
+            if std::mem::take(&mut in_oracle) {
+                text.extend(END);
+                offsets.push(text.len());
+            }
+        } else {
+            in_oracle = true;
+            text.extend(xor_crypt(line));
+        }
+    }
+    if in_oracle {
+        text.extend(END);
+        offsets.push(text.len());
+    }
+    let count = offsets.len() - 1;
+    let mut out = DONT_EDIT_DATA.to_vec();
+    out.extend(format!("{count:5}\n").into_bytes());
+    let start = out.len() + offsets.len() * "00000\n".len();
+    for offset in offsets {
+        out.extend(format!("{:05x}\n", start + offset).into_bytes());
+    }
+    out.extend(text);
+    out
+}
+
 impl Game {
+    /// Reads where each oracle is in their file.
+    /// C: rumors.c:init_oracles()
+    fn load_oracles(&mut self, file: &[u8]) {
+        let mut position = 0;
+        read_line(file, &mut position, BUFSZ); // Skip "don't edit" comment.
+        let number = |line: Option<Vec<u8>>, radix| {
+            let line = line.expect("the oracles file's header");
+            let line = String::from_utf8_lossy(&line);
+            usize::from_str_radix(line.trim(), radix).expect("a number in the oracles file")
+        };
+        let count = number(read_line(file, &mut position, BUFSZ), 10);
+        self.oracle_offsets = Some(
+            (0..count)
+                .map(|_| number(read_line(file, &mut position, BUFSZ), 16))
+                .collect(),
+        );
+    }
+
+    /// The Oracle speaks: the `special` oracle, or one that the hero has not
+    /// heard.
+    /// C: rumors.c:outoracle()
+    fn speak_oracle(&mut self, special: bool) {
+        use crate::window::{TextAttribute, WindowKind};
+        let file = self.data_file("oracles");
+        if self.oracle_offsets.is_none() {
+            self.load_oracles(&file);
+        }
+        let count = self.oracle_offsets.as_ref().map_or(0, Vec::len);
+        if count == 0 || (count == 1 && !special) {
+            return;
+        }
+        let index = if special {
+            0
+        } else {
+            self.rng.roll(count as i32 - 1) as usize
+        };
+        let offsets = self.oracle_offsets.as_mut().expect("loaded above");
+        let mut position = offsets[index];
+        if !special {
+            // Move offset of very last one into this slot.
+            offsets.swap_remove(index);
+        }
+        let window = self.window.create_window(WindowKind::Text);
+        let put = |g: &mut Self, line: &str| g.window.put_string(window, TextAttribute::NONE, line);
+        put(
+            self,
+            if special {
+                "The Oracle scornfully takes all your gold and says:"
+            } else {
+                "The Oracle meditates for a moment and then intones:"
+            },
+        );
+        put(self, "");
+        while let Some(line) =
+            read_line(&file, &mut position, crate::level::COLNO).filter(|line| line != b"---\n")
+        {
+            let line = line.strip_suffix(b"\n").unwrap_or(&line);
+            put(self, &String::from_utf8_lossy(&xor_crypt(line)));
+        }
+        self.window.display_window(window, true);
+        self.window.destroy_window(window);
+    }
+
+    /// The hero consults the Oracle.
+    /// C: rumors.c:doconsult()
+    pub(crate) fn consult_oracle(&mut self, oracle: crate::game::MonsterId) -> i32 {
+        use crate::command::{ECMD_OK, ECMD_TIME};
+        const ACH_ORCL: i8 = 19;
+        const MINOR_COST: i64 = 50;
+        let major_cost = 500 + 50 * i64::from(self.hero.experience_level);
+        self.multi_turn = 0;
+        let money = self.money_count();
+        if !self.monsters.get(oracle).peaceful {
+            let name = self.monster_name_upper(oracle);
+            self.print_message(&format!("{name} is in no mood for consultations."));
+            return ECMD_OK;
+        }
+        if money == 0 {
+            self.you("have no gold.");
+            return ECMD_OK;
+        }
+        let zorkmids = self.currency(MINOR_COST);
+        let query =
+            format!("\"Wilt thou settle for a minor consultation?\" ({MINOR_COST} {zorkmids})");
+        let payment = match self.ask_yes_no_quit(&query) {
+            b'y' if money < MINOR_COST => {
+                self.you("don't even have enough gold for that!");
+                return ECMD_OK;
+            }
+            b'y' => MINOR_COST,
+            b'n' => {
+                // Don't even ask if it can't be paid, or none is left.
+                let left = self.oracle_offsets.as_ref().map(Vec::len);
+                if money <= MINOR_COST || left == Some(1) {
+                    return ECMD_OK;
+                }
+                let zorkmids = self.currency(major_cost);
+                let query =
+                    format!("\"Then dost thou desire a major one?\" ({major_cost} {zorkmids})");
+                if self.y_n(&query) != b'y' {
+                    return ECMD_OK;
+                }
+                money.min(major_cost)
+            }
+            _ => return ECMD_OK,
+        };
+        self.pay_monster(oracle, payment);
+        self.display_state.update_status = true;
+        let events = self.hero.events;
+        if !events.major_oracle && !events.minor_oracle {
+            self.record_achievement(ACH_ORCL);
+        }
+        // The first oracle of each type gives experience points, fewer if the
+        // other was done.
+        let mut experience = 0;
+        if payment == MINOR_COST {
+            self.speak_minor_oracle();
+            if !events.minor_oracle {
+                experience = payment / if events.major_oracle { 25 } else { 10 };
+            }
+            self.hero.events.minor_oracle = true;
+        } else {
+            let cheapskate = payment < major_cost;
+            self.speak_oracle(cheapskate);
+            if !cheapskate && !events.major_oracle {
+                experience = payment / if events.minor_oracle { 25 } else { 10 };
+            }
+            self.hero.events.major_oracle = true;
+            self.exercise(crate::tables::ids::A_WIS, !cheapskate);
+        }
+        if experience != 0 {
+            self.more_experienced(experience as i32, (payment / 50) as i32);
+            self.check_new_experience_level();
+        }
+        ECMD_TIME
+    }
+
+    /// The Oracle tells a true rumor.
+    /// C: rumors.c:outrumor(), for BY_ORACLE
+    fn speak_minor_oracle(&mut self) {
+        let mut rumor = self.get_rumor(1, true);
+        if rumor.is_empty() {
+            rumor = "NetHack rumors file closed for renovation.".to_owned();
+        }
+        let how = if self.rng.below(4) == 0 {
+            "offhandedly "
+        } else if self.rng.below(3) == 0 {
+            "casually "
+        } else if self.rng.below(2) != 0 {
+            "nonchalantly "
+        } else {
+            ""
+        };
+        self.print_message(&format!("True to her word, the Oracle {how}says: "));
+        self.verbalize(&rumor);
+    }
+
     /// A data file built from `dat/` as `makedefs` builds it, read once and
     /// kept.
     pub(crate) fn data_file(&mut self, name: &str) -> std::rc::Rc<Vec<u8>> {
@@ -226,6 +441,10 @@ impl Game {
             read(name)
         } else if name == "rumors" {
             rumors_file(&read("rumors.tru"), &read("rumors.fal"))
+        } else if name == "tribute" {
+            read(name)
+        } else if name == "oracles" {
+            oracles_file(&read("oracles.txt"))
         } else {
             let pad = if name == "bogusmon" {
                 MD_PAD_BOGONS
@@ -386,6 +605,18 @@ mod tests {
     fn decrypting_twice_restores_the_text() {
         let text = b"No matter where I went, here I am.";
         assert_eq!(xor_crypt(&xor_crypt(text)), text);
+    }
+
+    #[test]
+    fn oracles_file_gives_where_each_oracle_is() {
+        let file = oracles_file(b"# comment\n-----\nfirst\n-----\nsecond\nline\n-----\n");
+        let mut game = Game::new(1, 1);
+        game.load_oracles(&file);
+        let offsets = game.oracle_offsets.expect("the file was read");
+        assert_eq!(offsets.len(), 3);
+        let mut position = offsets[2];
+        let line = read_line(&file, &mut position, BUFSZ).expect("the second oracle");
+        assert_eq!(xor_crypt(&line[..6]), b"second");
     }
 
     #[test]

@@ -1493,12 +1493,30 @@ impl Game {
             let acid = self.objects.get(object).kind == crate::tables::ids::POT_ACID;
             let in_view = !self.blind();
             self.break_message(object, in_view);
-            self.break_object(object, hero.x, hero.y, true);
+            self.break_object(
+                object,
+                hero.x,
+                hero.y,
+                crate::stairs_and_dropping::Breaker::HeroHolding,
+            );
             if acid {
                 self.acid_hits_bars(x, y);
             }
             return;
         }
+        self.hero_batters_bars(object, x, y, 40);
+    }
+
+    /// The hero's `object` hits the iron bars at (`x`, `y`) and may break them
+    /// apart; `odds` are the odds against that for a weak hero.
+    /// C: mthrowu.c:hit_bars()
+    pub(crate) fn hero_batters_bars(
+        &mut self,
+        object: crate::game::ObjectId,
+        x: i16,
+        y: i16,
+        odds: i32,
+    ) {
         let loud = self.bars_clang(object);
         let mut noise = if loud { 4 * 4 } else { 0 };
         let o = self.objects.get(object);
@@ -1513,7 +1531,7 @@ impl Game {
             } else {
                 i32::from(o.special)
             };
-            let chance = 40 - i32::from(self.condensed_strength()) - bonus;
+            let chance = odds - i32::from(self.condensed_strength()) - bonus;
             if self.rng.below(chance.max(2)) == 0 {
                 self.you("break the bars apart!");
                 self.dissolve_bars(x, y);
@@ -3569,6 +3587,14 @@ impl Game {
 }
 
 impl Game {
+    /// Whether the player types "yes" when asked `query`.
+    /// C: cmd.c:paranoid_ynq(), being paranoid
+    pub(crate) fn ask_for_yes(&mut self, query: &str) -> bool {
+        let answer = self.ask_line(&format!("{query} [yes|n] (n)"));
+        let answer = crate::util::collapse_spaces(answer.as_ref());
+        answer.eq_ignore_ascii_case(b"yes")
+    }
+
     /// Attacks (`x`, `y`) where no monster is: with the `F` prefix, or
     /// moving onto a remembered unseen monster. False if neither applies.
     /// C: hack.c:domove_fight_empty()

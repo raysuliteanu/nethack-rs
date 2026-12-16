@@ -2132,14 +2132,57 @@ impl Game {
     fn scroll_effect_fire(&mut self, source_scroll: ObjectId) -> bool {
         let known = self.object_types.types[SCR_FIRE as usize].name_known;
         let blessing = self.blessing_sign(source_scroll);
-        let _damage = (2 * (self.rng.range(3, 3) + 2 * blessing) + 1) / 3;
+        let mut damage = (2 * (self.rng.range(3, 3) + 2 * blessing) + 1) / 3;
         self.use_up(source_scroll);
         if !known {
             self.learn_scroll_type(SCR_FIRE);
         }
-        assert!(self.confusion(), "explode() is Phase 9.2");
+        if !self.confusion() {
+            if self.underwater() {
+                let water = self.hallucination_liquid("water");
+                self.print_message_the(&format!("{water} around you vaporizes violently!"));
+            }
+            let mut center = self.hero.position;
+            if !self.underwater() {
+                if blessing > 0 {
+                    if !known {
+                        self.print_message("This is a scroll of fire!");
+                    }
+                    damage *= 5;
+                    self.print_message("Where do you want to center the explosion?");
+                    self.set_position_highlight(
+                        Some(Game::display_stinking_cloud_positions),
+                        Some(Game::can_center_cloud),
+                    );
+                    self.get_position(&mut center, true, Some("the desired position"));
+                    if !self.can_center_cloud(center.x, center.y) {
+                        center = self.hero.position; // Try to reach too far, get burned.
+                    }
+                }
+                if self.hero_at(center.x, center.y) {
+                    self.print_message_the("scroll erupts in a tower of flame!");
+                    self.instance_flags.last_msg = crate::explosions::PLNMSG_TOWER_OF_FLAME;
+                    self.burn_away_slime();
+                }
+            }
+            /// C: ZT_SPELL_O_FIRE
+            const FIRE_SPELL_RAY: i32 = 11;
+            self.explode(
+                center.x,
+                center.y,
+                FIRE_SPELL_RAY,
+                damage,
+                crate::explosions::BlastSource::Scroll,
+                crate::explosions::BlastLook::Fiery,
+                false,
+            );
+            return true;
+        }
         let hands = plural(self.body_part(HAND));
-        if self.has_property(FIRE_RES) {
+        if self.underwater() {
+            let water = self.hallucination_liquid("water");
+            self.print_message(&format!("A little {water} around you vaporizes."));
+        } else if self.has_property(FIRE_RES) {
             self.shield_effect(self.hero.position.x, self.hero.position.y);
             self.monsters_notice_resistance(crate::tables::ids::M_SEEN_FIRE);
             if self.blind() {

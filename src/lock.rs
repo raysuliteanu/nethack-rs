@@ -16,12 +16,12 @@ use crate::tables::ids::*;
 
 /// Door states.
 /// C: D_NODOOR, D_BROKEN, D_ISOPEN, D_CLOSED
-const D_NODOOR: u8 = 0;
-const D_BROKEN: u8 = 1;
-const D_ISOPEN: u8 = 2;
-const D_CLOSED: u8 = 4;
-const D_LOCKED: u8 = 8;
-const D_TRAPPED: u8 = 16;
+pub(crate) const D_NODOOR: u8 = 0;
+pub(crate) const D_BROKEN: u8 = 1;
+pub(crate) const D_ISOPEN: u8 = 2;
+pub(crate) const D_CLOSED: u8 = 4;
+pub(crate) const D_LOCKED: u8 = 8;
+pub(crate) const D_TRAPPED: u8 = 16;
 
 /// The kind of `autounlock` that uses a key, the default.
 /// C: AUTOUNLOCK_APPLY_KEY
@@ -49,7 +49,7 @@ pub struct LockWork {
 impl Game {
     /// Asks `query`; `q` if the player answers with Escape.
     /// C macro: hack.h:ynq()
-    fn ask_yes_no_quit(&mut self, query: &str) -> u8 {
+    pub(crate) fn ask_yes_no_quit(&mut self, query: &str) -> u8 {
         self.ask_yes_no(query, "ynq", b'q', true)
     }
 
@@ -712,7 +712,7 @@ impl Game {
     /// Asks about `object`, between `prefix` and `suffix`, shortened to fit;
     /// `last_resort` is what it is then called.
     /// C: objnam.c:safe_qbuf()
-    fn query_about(
+    pub(crate) fn query_about(
         &mut self,
         object: ObjectId,
         prefix: &str,
@@ -867,7 +867,7 @@ impl Game {
 
     /// Whether the hero bumps into a mimic that poses as a door.
     /// C: lock.c:stumble_on_door_mimic()
-    fn stumbles_on_door_mimic(&mut self, x: i16, y: i16) -> bool {
+    pub(crate) fn stumbles_on_door_mimic(&mut self, x: i16, y: i16) -> bool {
         if let Some(monster) = self.monster_at_position(x, y)
             && self.is_posing_as_door(monster)
             && !self.has_property(PROT_FROM_SHAPE_CHANGERS)

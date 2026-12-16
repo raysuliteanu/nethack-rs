@@ -36,6 +36,9 @@ pub struct ObjectListFlags {
     pub include_venom: bool,
     /// `INCLUDE_HERO`: also the hero, inside an engulfer.
     pub include_hero: bool,
+    /// A blind hero who feels a cockatrice corpse stops looking.
+    /// C: FEEL_COCKATRICE
+    pub feels_corpses: bool,
     /// A first line.
     /// C: gt.this_title
     pub title: Option<&'static str>,
@@ -243,7 +246,9 @@ impl Game {
             !self.flags.mention_decor,
             "the mention_decor option is Phase 11.2"
         );
-        if self.hero.properties[FUMBLING].intrinsic & crate::attributes::TIMEOUT == 1 {
+        if self.hero.properties[FUMBLING].intrinsic & crate::attributes::TIMEOUT == 1
+            && !self.loop_state.decor_fumble_override
+        {
             // C defers this until the hero trips, for an option that is
             // off.
             return;
@@ -272,6 +277,21 @@ impl Game {
             });
         }
         self.instance_flags.previous_decor = 0;
+    }
+
+    /// Says what the hero is over in any case, if `via_probing` even when they
+    /// float above it.
+    /// C: pickup.c:force_decor()
+    pub(crate) fn force_decor(&mut self, via_probing: bool) {
+        self.loop_state.decor_fumble_override = true;
+        self.loop_state.decor_levitate_override = via_probing;
+        self.instance_flags.previous_decor = 0;
+        self.describe_decor();
+        self.loop_state.decor_fumble_override = false;
+        self.loop_state.decor_levitate_override = false;
+        let Coord { x, y } = self.hero.position;
+        let terrain = self.terrain_at(x, y);
+        self.level.memory[crate::level::cell_index(x, y)].last_seen_terrain = terrain;
     }
 
     /// Picks up what is at the hero's spot: automatically when the hero
@@ -392,10 +412,10 @@ impl Game {
                     .into_iter()
                     .filter(|&o| Some(o) != self.worn.chain)
                     .collect();
-                assert!(
-                    !all.iter().any(|&o| self.will_feel_cockatrice(o)),
-                    "a menu stopped by a cockatrice corpse is Phase 10.6"
-                );
+                let flags = ObjectListFlags {
+                    feels_corpses: true,
+                    ..flags
+                };
                 self.query_object_list("Pick up what?", &all, flags, PICK_ANY)
                     .unwrap_or_default()
             }
@@ -540,6 +560,11 @@ impl Game {
                 let (object_class, letter) = (o.class, o.inventory_letter as u8);
                 if class.is_some_and(|c| c != object_class) {
                     continue;
+                }
+                if flags.feels_corpses && self.will_feel_cockatrice(object) {
+                    self.window.destroy_window(win); // Stop the menu and revert.
+                    self.look_here(0, 0);
+                    return Some(Vec::new());
                 }
                 if let Some(c) = class
                     && !printed_type_name

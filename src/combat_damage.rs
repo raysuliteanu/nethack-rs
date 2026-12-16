@@ -26,7 +26,7 @@ impl Game {
         i32::from(o.erosion.max(o.corrosion))
     }
 
-    fn hates_blessings(&self, creature: Creature) -> bool {
+    pub(crate) fn hates_blessings(&self, creature: Creature) -> bool {
         match creature {
             Creature::Hero => {
                 self.creature_type(creature).hates_blessings() || self.hero_is_shifted_vampire()

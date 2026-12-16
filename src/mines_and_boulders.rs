@@ -193,10 +193,12 @@ impl Game {
         if old == Terrain::Door {
             self.level.cell_mut(at).expect("on the map").door_flags = D_BROKEN;
         }
-        assert!(
-            !matches!(old, Terrain::DrawbridgeDown | Terrain::DrawbridgeWall),
-            "a mine destroying a drawbridge (destroy_drawbridge()) is Phase 9.1"
-        );
+        if old == Terrain::DrawbridgeDown || self.is_drawbridge_wall(x, y) {
+            // If under the portcullis, the bridge is adjacent.
+            if let Some(span) = self.drawbridge_span(x, y) {
+                self.destroy_drawbridge(span.x, span.y);
+            }
+        }
         // The trap could be gone if scattering blew up oil which melted ice.
         if let Some(trap) = self.trap_at(at) {
             let here = self.hero.level;
@@ -204,18 +206,24 @@ impl Game {
                 self.delete_trap(trap); // No pits here.
             } else {
                 // Fill pit with water, if applicable.
-                assert!(
-                    self.hole_filling(x, y) == Terrain::Room,
-                    "a pit filling with liquid (liquid_flow()) is Phase 9.1"
-                );
-                let t = &mut self.level.traps[trap];
-                t.kind = PIT as u8; // Explosion creates a pit.
-                t.made_by_hero = false; // Resulting pit isn't yours.
-                self.see_trap(trap); // And it isn't concealed.
+                let filling = self.hole_filling(x, y, false);
+                if filling != Terrain::Room {
+                    self.level.cell_mut(at).expect("on the map").terrain = filling;
+                    let seen = self.vision.can_see_location(x, y);
+                    let message = seen.then_some("The hole fills with %s!");
+                    self.liquid_flows(at, filling, Some(trap), message);
+                } else {
+                    let t = &mut self.level.traps[trap];
+                    t.kind = PIT as u8; // Explosion creates a pit.
+                    t.made_by_hero = false; // Resulting pit isn't yours.
+                    self.see_trap(trap); // And it isn't concealed.
+                }
             }
         }
         self.fill_pit(x, y);
+        self.boulders_sink_in_liquid(x, y);
         self.recalculate_block_point(x, y);
+        self.check_former_ice(at, old);
     }
 
     /// Rolling boulder trap `trap` goes off under the hero.
@@ -468,7 +476,7 @@ impl Game {
         step: (i16, i16),
     ) -> Rolled {
         let Coord { x, y } = at;
-        if self.down_gate(x, y).is_some() && self.ship_object(boulder, x, y) {
+        if self.down_gate(x, y).is_some() && self.ship_object(boulder, x, y, false) {
             return Rolled::Gone;
         }
         let seen = self.vision.can_see_location(x, y);
@@ -571,12 +579,30 @@ impl Game {
         let hero = self.hero.position;
         let sees = !self.blind();
         let first = self.rng.dice(2, 4);
-        assert!(!self.underwater(), "fire underwater is Phase 9.1");
         let source = match box_ {
             Some(box_) => self.object_name(box_),
             None => self.surface(hero.x, hero.y).to_owned(),
         };
         let source = self.the(&source);
+        let under_water = match box_.filter(|&box_| !self.carried(box_)) {
+            Some(box_) => {
+                let o = self.objects.get(box_);
+                self.is_pool(o.x, o.y)
+            }
+            None => self.underwater(),
+        };
+        if under_water {
+            self.print_message(&format!(
+                "A cascade of steamy bubbles erupts from {source}!"
+            ));
+            if self.resists_fire(Creature::Hero) {
+                self.you("are uninjured.");
+            } else {
+                let damage = self.rng.roll(3);
+                self.lose_hit_points(damage, crate::end_of_game::Killer::By("boiling water"));
+            }
+            return;
+        }
         let how = if box_.is_some() { "bursts" } else { "erupts" };
         self.print_message(&format!("A {TOWER_OF_FLAME} {how} from {source}!"));
         let damage;

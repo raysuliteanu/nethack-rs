@@ -19,7 +19,7 @@ use crate::trap::{
 
 /// Whether one steps into a trap of `kind`, not onto it.
 /// C: trap.c:into_vs_onto()
-fn enters_into(kind: i32) -> bool {
+pub(crate) fn enters_into(kind: i32) -> bool {
     matches!(
         kind,
         BEAR_TRAP | PIT | SPIKED_PIT | HOLE | TELEP_TRAP | LEVEL_TELEP | MAGIC_PORTAL | WEB
@@ -699,11 +699,78 @@ impl Game {
                 "There's a gaping hole under you!"
             });
         }
+        if self.hero_stays_above_hole(plunged) {
+            return;
+        }
         let t = self.creature_type(Creature::Hero);
-        let stays = if sokoban {
+        let flies = self.flying() && plunged;
+        if plunged && (flies || t.is_clinger()) {
+            let how = if flies { "swoop" } else { "deliberately drop" };
+            let place = if trapdoor {
+                "through the trap door"
+            } else {
+                "into the gaping hole"
+            };
+            self.you(&format!("{how} down {place}!"));
+        }
+        // Don't fall beyond the bottom, in case this came from a bones file
+        // with different dungeon size.
+        // C does not fall beyond the bottom, in case this came from a bones
+        // file with different dungeon size.
+        let to = self.clamp_hole_destination(self.level.traps[trap].destination);
+        self.hero_drops_to(to, flies, None);
+    }
+
+    /// The hero falls or, if `flies`, flies down to level `to`; `message` is for
+    /// when they arrive. From the castle, all ways lead to the Valley.
+    /// C: trap.c:fall_through()
+    /// C: dungeon.c:find_hell()
+    fn hero_drops_to(
+        &mut self,
+        to: crate::dungeon::LevelAddress,
+        flies: bool,
+        message: Option<&str>,
+    ) {
+        if self.hero.shops[0] != 0 {
+            self.shopkeeper_sees_digging(true);
+        }
+        let here = self.hero.level;
+        let mut to = to;
+        if self.topology.is_named(here, "castle") {
+            to = self.topology.named_levels["valley"];
+            to.level = 1;
+        } else {
+            let levels = self.topology.depth(to) - self.topology.depth(here);
+            if levels > 1 {
+                let how = if flies { "fly" } else { "fall" };
+                let very = if levels > 3 { "very " } else { "" };
+                let deep = if levels > 2 { "deep " } else { "" };
+                self.you(&format!("{how} down a {very}{deep}shaft!"));
+            }
+        }
+        let how = if self.flying() {
+            crate::stairs_and_dropping::UTOTYPE_NONE
+        } else {
+            crate::stairs_and_dropping::UTOTYPE_FALLING
+        };
+        self.schedule_level_change(to, how, None, message);
+    }
+
+    /// Whether the hero doesn't fall through the hole under them, though what
+    /// lies there might; `plunged` if they mean to.
+    /// C: trap.c:fall_through()
+    fn hero_stays_above_hole(&mut self, plunged: bool) -> bool {
+        let t = self.creature_type(Creature::Hero);
+        let here = self.hero.level;
+        let stays = if self.sokoban_rules() && self.can_fall_through(here) {
             None // KMH -- You can't escape the Sokoban level traps.
         } else if self.levitation()
             || self.hero.stuck_to.is_some()
+            || !(self.can_fall_through(here)
+                || self
+                    .level
+                    .cell(self.hero.position)
+                    .is_ok_and(|cell| cell.can_dig))
             || ((self.flying() || t.is_clinger() || (t.ceiling_hider() && self.hero.undetected))
                 && !plunged)
         {
@@ -715,43 +782,38 @@ impl Game {
         } else {
             None
         };
-        if let Some(why) = stays {
-            self.you(why);
-            // Hero didn't fall through, but any objects here might.
-            let hero = self.hero.position;
-            self.impact_drop(None, hero.x, hero.y, None);
+        let Some(why) = stays else {
+            return false;
+        };
+        self.you(why);
+        // Hero didn't fall through, but any objects here might.
+        let hero = self.hero.position;
+        self.impact_drop(None, hero.x, hero.y, None);
+        true
+    }
+
+    /// The floor opens under the hero, where there is no trap, and closes again.
+    /// C: trap.c:fall_through(), without a trap
+    pub(crate) fn floor_opens_under_hero(&mut self) {
+        if self.blind() && self.levitation() && !self.sokoban_rules() {
             return;
         }
-        let flies = self.flying() && plunged;
-        if plunged && (flies || t.is_clinger()) {
-            let how = if flies { "swoop" } else { "deliberately drop" };
-            let place = if trapdoor {
-                "through the trap door"
-            } else {
-                "into the gaping hole"
-            };
-            self.you(&format!("{how} down {place}!"));
+        let hero = self.hero.position;
+        let surface = self.surface(hero.x, hero.y);
+        self.print_message_the(&format!("{surface} opens up under you!"));
+        if self.hero_stays_above_hole(false) {
+            self.show_messages();
+            self.print_message_the("opening under you closes up.");
+            return;
         }
-        assert!(
-            !self.topology.is_named(here, "castle"),
-            "falling into the Valley is Phase 9.4"
-        );
-        // Don't fall beyond the bottom, in case this came from a bones file
-        // with different dungeon size.
-        let to = self.level.traps[trap].destination;
-        let levels = self.topology.depth(to) - self.topology.depth(here);
-        if levels > 1 {
-            let how = if flies { "fly" } else { "fall" };
-            let very = if levels > 3 { "very " } else { "" };
-            let deep = if levels > 2 { "deep " } else { "" };
-            self.you(&format!("{how} down a {very}{deep}shaft!"));
-        }
-        let how = if self.flying() {
-            0
-        } else {
-            crate::stairs_and_dropping::UTOTYPE_FALLING
+        let here = self.hero.level;
+        let to = crate::dungeon::LevelAddress {
+            dungeon: here.dungeon,
+            level: here.level + 1,
         };
-        self.schedule_level_change(to, how, None, None);
+        let ceiling = self.ceiling(hero.x, hero.y);
+        let message = format!("The hole in the {ceiling} above you closes up.");
+        self.hero_drops_to(to, false, Some(&message));
     }
 
     /// C: trap.c:trapeffect_web()

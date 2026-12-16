@@ -2087,7 +2087,7 @@ impl Game {
 
     /// Noise wakes `monster`, and scares it if `scary`.
     /// C: music.c:awaken_scare()
-    fn noise_wakes_monster(&mut self, monster: MonsterId, scary: bool) {
+    pub(crate) fn noise_wakes_monster(&mut self, monster: MonsterId, scary: bool) {
         let t = self.monster_type_of(monster);
         let m = self.monsters.get_mut(monster);
         m.sleeping = false;

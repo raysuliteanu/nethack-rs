@@ -93,7 +93,7 @@ pub fn ray_type(kind: i32) -> i32 {
 
 /// The remainder of C's ray types for damage `damage_type`.
 /// C: BZ_OFS_AD()
-fn ray_of_damage(damage_type: i32) -> i32 {
+pub(crate) fn ray_of_damage(damage_type: i32) -> i32 {
     (damage_type - AD_MAGM).abs() % 10
 }
 
@@ -110,7 +110,11 @@ impl Game {
             report_misses: false,
             misses: false,
             shooter: None,
-            from_horn: false,
+            // Horns get handled as wands by the caller.
+            from_horn: self
+                .loop_state
+                .current_wand
+                .is_some_and(|w| self.objects.get(w).class == TOOL_CLASS),
         });
     }
 
@@ -1306,10 +1310,12 @@ impl Game {
             }
             let terrain = self.terrain_at(x, y);
             if kind == WAN_STRIKING {
-                assert!(
-                    !matches!(terrain, Terrain::DrawbridgeDown | Terrain::DrawbridgeWall),
-                    "destroying drawbridges is Phase 9.1"
-                );
+                if terrain == Terrain::DrawbridgeDown || self.is_drawbridge_wall(x, y) {
+                    // This might kill the monster that zaps.
+                    if let Some(span) = self.drawbridge_span(x, y) {
+                        self.destroy_drawbridge(span.x, span.y);
+                    }
+                }
                 if matches!(terrain, Terrain::Door | Terrain::SecretDoor)
                     && self.door_lock(wand, x, y)
                 {
