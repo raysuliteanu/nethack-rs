@@ -27,7 +27,8 @@ Related documents:
 
 ## Where the port stands
 
-Phases 0 to 8 are complete; Phase 9 is next.
+Phases 0 to 8 are complete. Phase 9 is complete on macOS arm64 and Linux
+arm64, and awaits x86-64 CI; Phase 10 is next.
 
 | Area | State |
 | --- | --- |
@@ -42,9 +43,10 @@ Phases 0 to 8 are complete; Phase 9 is next.
 | Display, vision and messages | Done; `vision.c`, `display.c` with the glyph map and the built-in symbol sets, `pline.c`, `botl.c`'s status line, `objnam.c`'s names, `getpos.c`; the commands that take no time (`:`, `;`, `i`) match C for every role, race, gender and alignment (`just look-sweep`); option-driven parts are left to Phase 11.2 |
 | Monsters and combat | Done; monster turns, combat both ways and between monsters, missiles, item use, spells, theft, pets, shops, priests, vault guards, worms, shapechangers and random generation match C in 5,000-command games of a bot for 200 seeds × 13 roles, and in fixed scripts (`just play-sweep`, `just monster-sweep`); what is left to later phases is listed under Phase 8 |
 | The hero's actions | Done; the move loop, movement, travel and stairs, timers, inventory and containers, and wearing, eating, drinking, reading, casting, zapping and using tools match C in scripted replays (`just move-sweep`, `just item-sweep`); what each milestone left to later phases is listed under Phase 7 |
+| Everything else in the game | Done; traps, digging, liquids, kicking, throwing, riding, punishment, prayer, offerings, artifacts, instruments, detection, lookups, enlightenment, the quest, the endgame and wizard mode match C in games of a bot that start in unusual states, for 200 seeds × 13 roles, and in fixed scripts that visit Gehennom, the Quest and the endgame (`just supplied-sweep`, `just feature-sweep`); what is left to later phases is listed under Phase 9 |
 | Window port | `WindowPort` with menus, `yn_function` and `getlin`, plus a headless capture that ends the run when its input does (ADR 0011) |
 | Oracle | In-process oracle (`crates/nethack-oracle`, one process per test), process-level shim oracle for replays, level and replay comparison, `just verify` on macOS arm64, Linux arm64 and Linux x86-64 (CI) |
-| Coverage | 3,313 of 5,177 C functions have markers (`just port-coverage`) |
+| Coverage | 3,903 of 5,177 C functions have markers, and 299 need none or wait for a later phase (`just port-coverage`) |
 
 About 250,000 lines of C in `src/` remain, plus about 9,500 lines of Unix
 and tty code in `sys/unix` and `win/tty`, and 131 Lua scripts in `dat/` that
@@ -601,6 +603,8 @@ Goal: every C file in `src/` that is part of gameplay is ported.
    `quest.lua`).
 5. Wizard mode: `wizcmds.c`, which the replay scenarios already rely on for
    setup.
+6. Replays that use wished-for items: what 7.4.5 ported that no level 1 map
+   has.
 
 Exit: `just port-coverage` lists no gameplay file below full coverage, and
 the long-replay sweeps also cover the Gehennom, quest and endgame levels
@@ -615,6 +619,22 @@ what a swallowed, changed or hallucinating hero does.
 - At least 2,600 games that start with those lines, on seeds not played
   before, match C on every lane. A game that stops at unported code fails
   too, unless this plan leaves that code to Phase 10 or 11.
+
+That exit is `just supplied-sweep 800 6801 7000`. `just feature-sweep` replays
+the scripts for item 6 and those that visit Gehennom, the Quest and the
+endgame.
+
+Full coverage has exceptions: `scripts/port-coverage-exceptions.txt` lists the
+C functions that need no counterpart, or whose phase is still to come, with
+the reason for each.
+
+What Phase 9 leaves to later items: leaving the dungeon, by the stairs, by
+ascending or in celestial disgrace, and Schroedinger's cat at the end (10.6);
+reading bones and telling of them (10.5); `#version` and the version in `?`'s
+menu (11.1); the list of options, commands that set them, and what options
+other than the replays' change, such as `menustyle`, `mention_decor` and
+`number_pad` (11.2); the tutorial's callbacks (11.2); mail (11.4); and fuzz
+testing in wizard mode (12.1).
 
 ## Phase 10: Persistence and end of game
 

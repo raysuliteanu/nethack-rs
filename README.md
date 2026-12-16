@@ -24,7 +24,8 @@ engine; see [docs/adr/0001-porting-strategy.md](docs/adr/0001-porting-strategy.m
 
 ## Porting status
 
-The port is not yet playable. Phases 0 through 8 of 12 are complete:
+The port is not yet playable. Phases 0 through 9 of 12 are complete
+(Phase 9 awaits its final test on Linux x86-64):
 
 - verification infrastructure: an in-process C oracle, level and replay
   comparison, and `just verify` in CI
@@ -49,15 +50,21 @@ The port is not yet playable. Phases 0 through 8 of 12 are complete:
 - the move loop and the hero's actions, on levels without monsters: moving,
   travel and stairs, time passing, the inventory and containers, and wearing,
   eating, drinking, reading, casting, zapping and using tools match C in
-  scripted replays; traps, digging, throwing and prayer come later
+  scripted replays
 - monsters and combat: monsters and pets move, fight, shoot, cast, steal, use
   items and change shape; the hero fights, changes form and dies; shops,
   priests, the vault guard and the quest's figures deal with the hero. Whole
   games that a bot plays, of up to 5,000 commands, match C for every role on
   200 seeds, on macOS arm64, Linux arm64 and Linux x86-64
+- everything else in the game: traps, digging, drawbridges, kicking, throwing,
+  riding, punishment, prayer, artifacts, instruments, detection, lookups, the
+  quest, the endgame and wizard mode. Games that a bot plays from unusual
+  states (in another form, riding, under water, deep in Gehennom) match C for
+  every role on 200 seeds
 
-Next is Phase 9, everything else in the game. As of December 2026, 3,313 of the
-5,177 C functions are ported; run `just port-coverage` for the current count.
+Next is Phase 10, saved games, bones and the end of the game. As of December
+2026, 3,903 of the 5,177 C functions are ported; run `just port-coverage` for
+the current count.
 
 The phases and their exit criteria are described in
 [docs/porting-plan.md](docs/porting-plan.md), and progress is tracked item
