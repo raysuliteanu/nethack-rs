@@ -292,7 +292,13 @@ impl Game {
             self.bypass_object(weapon);
             self.is_untouchable(weapon, drop);
         }
-        assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
+        // In case someone is daft enough to add artifact or silver saddle.
+        if let Some(steed) = self.hero.steed
+            && let Some(saddle) = self.which_armor(steed, W_SADDLE)
+            && self.is_untouchable(saddle, false)
+        {
+            self.dismount(crate::monster_death::DismountReason::Thrown);
+        }
         let drop = dropping == DropUntouchable::Everything;
         // The hero might lose inventory items, so rescan it each time.
         while let Some(object) = self.next_unbypassed_object(self.inventory) {

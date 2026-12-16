@@ -129,7 +129,13 @@ impl Game {
             self.you("come to an abrupt halt!");
             return false;
         }
-        assert!(self.worn.ball.is_none(), "the ball and chain are Phase 9.2");
+        // Caller has already determined that dragging the ball is allowed; if
+        // ball is carried we might still need to drag the chain.
+        if self.worn.ball.is_some()
+            && let Some(drag) = self.drag_ball(x, y, true)
+        {
+            self.settle_ball_and_chain(drag);
+        }
         self.hero_on_new_position(x, y);
         self.update_location(hero_x, hero_y);
         self.recalculate_vision(1);
@@ -300,16 +306,22 @@ impl Game {
             return false;
         }
         if self.monster_can_hurtle(monster, x, y) && self.monster_crosses_regions(monster, x, y) {
-            assert!(
-                self.hero.steed != Some(monster),
-                "a steed knocked back is Phase 9.4"
-            );
-            let m = self.monsters.get(monster);
-            let (from_x, from_y) = (m.x, m.y);
-            self.take_monster_off_map(from_x, from_y);
-            self.update_location(from_x, from_y);
-            self.place_monster(monster, x, y);
-            self.update_location(x, y);
+            if self.hero.steed == Some(monster) {
+                // Steed is hurtling, move hero which will also move steed.
+                let hero = self.hero.position;
+                self.hero.previous_x = hero.x;
+                self.hero.previous_y = hero.y;
+                self.hero_on_new_position(x, y);
+                self.update_location(hero.x, hero.y); // Update old position.
+                self.recalculate_vision(0); // New location => different lines of sight.
+            } else {
+                let m = self.monsters.get(monster);
+                let (from_x, from_y) = (m.x, m.y);
+                self.take_monster_off_map(from_x, from_y);
+                self.update_location(from_x, from_y);
+                self.place_monster(monster, x, y);
+                self.update_location(x, y);
+            }
             self.flush_screen(true);
             self.window.delay_output();
             self.set_believed_hero_position(monster);
@@ -385,7 +397,14 @@ impl Game {
     /// `dy`).
     /// C: dothrow.c:hurtle()
     pub fn hurtle(&mut self, dx: i32, dy: i32, range: i32, verbose: bool) {
-        assert!(self.worn.ball.is_none(), "the ball and chain are Phase 9.2");
+        // The chain is stretched vertically, so you shouldn't be able to move
+        // very far diagonally. Rather than bother with all of that, assume
+        // that there is no slack in the chain for diagonal movement.
+        if self.worn.ball.is_some_and(|ball| !self.carried(ball)) {
+            self.you_feel("a tug from the iron ball.");
+            self.set_multi_turn(0);
+            return;
+        }
         if self.hero.trap_turns != 0 {
             let hero = self.hero.position;
             let what = match self.hero.trap_type {

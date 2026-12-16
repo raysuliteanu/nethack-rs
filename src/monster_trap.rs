@@ -15,6 +15,8 @@ pub const FORCETRAP: u32 = 0x01;
 pub const FORCEBUNGLE: u32 = 0x04;
 /// C: RECURSIVETRAP
 pub const RECURSIVETRAP: u32 = 0x08;
+/// A web says nothing.
+pub const NOWEBMSG: u32 = 0x02;
 /// C: TOOKPLUNGE
 pub const TOOKPLUNGE: u32 = 0x10;
 /// C: VIASITTING

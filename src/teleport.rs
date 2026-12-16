@@ -5,7 +5,7 @@
 //! C: dbridge.c
 //! C: monmove.c
 
-use crate::game::Game;
+use crate::game::{Game, ObjectId};
 use crate::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::monster::Monster;
 use crate::tables::ids::*;
@@ -38,17 +38,42 @@ pub const RLOC_MSG: u32 = 2;
 pub const RLOC_NOMSG: u32 = 4;
 
 impl Game {
-    /// Moves the hero to (`new_x`, `new_y`), saying so if `teleport`.
-    /// Dragging or leaving a ball and chain is Phase 9.2.
+    /// Moves the hero to (`new_x`, `new_y`), as `how` (`MOVE_*`) says.
     /// C: teleport.c:teleds()
-    pub fn teleport_hero_to(&mut self, new_x: i16, new_y: i16, teleport: bool) {
-        assert!(self.worn.ball.is_none(), "the ball and chain are Phase 9.2");
+    pub fn teleport_hero_to(&mut self, new_x: i16, new_y: i16, how: u32) {
+        use crate::hero_teleport::{MOVE_ALLOW_DRAG, MOVE_TELEPORT};
         let rooms = self.hero.rooms;
         let vault_guard = if self.vault_occupied(&rooms) != 0 {
             self.find_vault_guard()
         } else {
             None
         };
+        if self.hero.trap_type == crate::trap::TT_BURIEDBALL {
+            self.buried_ball_to_punishment(); // Unearth it.
+        }
+        // If they have to move the ball, then drag it if distance is 1 and
+        // dragging is allowed; otherwise they are teleporting, so it leaves
+        // the map and follows.
+        let mut ball_active = self
+            .worn
+            .ball
+            .is_some_and(|ball| self.objects.get(ball).location != crate::object::OBJ_FREE);
+        let here = self.hero.position;
+        let step = crate::util::chebyshev_distance(here.x, here.y, new_x, new_y);
+        let mut may_drag = how & MOVE_ALLOW_DRAG != 0
+            && ball_active
+            && self.near_capacity() <= crate::hero_movement::SLT_ENCUMBER
+            && step <= 1;
+        let mut ball_in_range = false;
+        if let Some(ball) = self.worn.ball.filter(|_| ball_active) {
+            let o = self.objects.get(ball);
+            let (x, y) = (o.x, o.y);
+            if !self.carried(ball) && crate::util::chebyshev_distance(new_x, new_y, x, y) <= 2 {
+                ball_in_range = true; // Don't have to move the ball.
+            } else if !may_drag {
+                self.lift_ball_and_chain(); // Have to move the ball.
+            }
+        }
         self.free_hero_from_trap(false);
         let was_swallowed = self.hero.swallowed;
         self.set_hero_stuck_to(None);
@@ -62,17 +87,44 @@ impl Game {
             self.hero.appearance_type = crate::monster_creation::APPEARANCE_NOTHING;
         }
         if was_swallowed {
+            if self.worn.ball.is_some() {
+                // Ball&chain are off map while swallowed.
+                ball_active = true;
+                ball_in_range = false;
+                may_drag = false;
+            }
             self.redraw_screen();
         }
+        if ball_active && (ball_in_range || may_drag) {
+            if let Some(drag) = self.drag_ball(new_x, new_y, may_drag) {
+                self.settle_ball_and_chain(drag);
+            } else {
+                // Dragging fails if hero is encumbered beyond 'burdened'. The
+                // ball might've been cleared via drag_ball -> spoteffects ->
+                // dotrap -> magic trap unless dragging is disallowed.
+                ball_active = self
+                    .worn
+                    .ball
+                    .is_some_and(|ball| self.objects.get(ball).location != crate::object::OBJ_FREE);
+                if ball_active {
+                    self.lift_ball_and_chain(); // To match placing it below.
+                }
+            }
+        }
+        // Must set the position after drag_ball(), which may need to know the
+        // old position if allow_drag is true.
         self.hero_on_new_position(new_x, new_y);
         self.fill_pit(x0, y0);
+        if ball_active && self.chain_is_free() {
+            self.place_ball_and_chain(); // Put it back if it was taken off map.
+        }
         self.update_hero_regions();
         self.update_location(x0, y0);
         self.see_monsters();
         self.vision.full_recalc = true;
         self.set_multi_turn(0);
         self.recalculate_vision(0);
-        if teleport && self.flags.verbose {
+        if how & MOVE_TELEPORT != 0 && self.flags.verbose {
             let what = if (new_x, new_y) == (x0, y0) {
                 "the same"
             } else {
@@ -208,11 +260,17 @@ impl Game {
     /// Whether an object of type `object_type` lies at (`x`, `y`).
     /// C: invent.c:sobj_at()
     pub fn object_kind_at(&self, object_type: i16, x: i16, y: i16) -> bool {
+        self.first_object_of_kind_at(object_type, x, y).is_some()
+    }
+
+    /// The topmost object of type `object_type` at (`x`, `y`).
+    /// C: invent.c:sobj_at()
+    pub fn first_object_of_kind_at(&self, object_type: i16, x: i16, y: i16) -> Option<ObjectId> {
         let head = self.level.objects_at[x as usize * ROWNO + y as usize];
         self.objects
             .next_here_chain(head)
             .into_iter()
-            .any(|o| self.objects.get(o).kind == object_type)
+            .find(|&o| self.objects.get(o).kind == object_type)
     }
 
     /// `on_scary_square()` for a monster not made yet, from its species alone.
@@ -731,10 +789,10 @@ impl Game {
     /// Moves monster `monster` to a random good spot, saying so as `flags`
     /// (`RLOC_*`) ask; false if there is none.
     pub(crate) fn relocate_monster_with(&mut self, monster: MonsterId, flags: u32) -> bool {
-        assert!(
-            self.hero.steed != Some(monster),
-            "teleporting with a steed (tele()) is Phase 9.2"
-        );
+        if self.hero.steed == Some(monster) {
+            self.teleport_hero(None);
+            return true;
+        }
         use crate::tables::ids::{
             CC_INCL_CENTER, CC_SKIP_INACCS, CC_SKIP_MONS, CC_UNSHUFFLED, NO_MM_FLAGS,
         };

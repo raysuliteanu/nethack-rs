@@ -7,11 +7,15 @@ use crate::game::{Game, ObjectId};
 use crate::level::Coord;
 use crate::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
 use crate::monster_traits::Creature;
-use crate::monster_trap::{FAILEDUNTRAP, FORCEBUNGLE, FORCETRAP, HURTLING, TOOKPLUNGE, VIASITTING};
+use crate::monster_trap::{
+    FAILEDUNTRAP, FORCEBUNGLE, FORCETRAP, HURTLING, NOWEBMSG, TOOKPLUNGE, VIASITTING,
+};
 use crate::monster_trap_effects::{GUSH_OF_WATER, squeak};
 use crate::object_names::{ARM, FOOT, HEAD, LEG, SPINE, an};
 use crate::tables::ids::*;
-use crate::trap::{TT_PIT, is_floor_triggered, is_hole, is_pit};
+use crate::trap::{
+    TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, is_floor_triggered, is_hole, is_pit,
+};
 
 /// Whether one steps into a trap of `kind`, not onto it.
 /// C: trap.c:into_vs_onto()
@@ -74,6 +78,12 @@ impl Game {
         } else {
             "a"
         };
+        let from = self.trap_at(Coord {
+            x: self.hero.previous_x,
+            y: self.hero.previous_y,
+        });
+        let joined_pit = self.enters_joined_pit(trap, from);
+        let adjacent_pit = self.enters_adjacent_pit(trap, from);
         if self.sokoban_rules() && (is_pit(kind) || is_hole(kind)) {
             // KMH -- You can't escape the Sokoban level traps.
             let whose = if own { "your" } else { "a" };
@@ -95,6 +105,8 @@ impl Game {
                 && !self.has_property(FUMBLING)
                 && !matches!(kind, MAGIC_PORTAL | VIBRATING_SQUARE | ANTI_MAGIC)
                 && flags & (FORCEBUNGLE | TOOKPLUNGE) == 0
+                && !joined_pit
+                && !adjacent_pit
                 && (self.rng.below(5) == 0 || (is_pit(kind) && clings))
             {
                 let what = self.trap_name(kind as u8, false);
@@ -102,10 +114,9 @@ impl Game {
                 return;
             }
         }
-        assert!(
-            self.hero.steed.is_none(),
-            "traps under a rider are Phase 9.4"
-        );
+        if let Some(steed) = self.hero.steed {
+            self.monsters.get_mut(steed).monster_learns_traps(kind);
+        }
         self.monsters_see_trap(trap);
         self.trap_affects_hero(trap, flags);
     }
@@ -131,6 +142,7 @@ impl Game {
                     self.fall_asleep(-turns, true);
                     self.monsters_forget_resistance(M_SEEN_SLEEP);
                 }
+                self.trap_affects_steed(trap, None);
             }
             RUST_TRAP => self.rust_trap_hits_hero(trap),
             PIT | SPIKED_PIT => self.hero_falls_into_pit(trap, flags),
@@ -215,6 +227,12 @@ impl Game {
             self.objects.get_mut(missile).set_poisoned(true);
         }
         let damage = self.weapon_damage(missile, Creature::Hero);
+        if self.hero.steed.is_some()
+            && self.rng.below(2) == 0
+            && self.trap_affects_steed(trap, Some(missile))
+        {
+            return;
+        }
         let damage = self.maybe_half_physical_damage(damage);
         let (level, name) = if dart {
             (7, "little dart")
@@ -327,14 +345,28 @@ impl Game {
             self.print_message(&format!("{whose} bear trap closes harmlessly through you."));
             return;
         }
-        if t.size <= MZ_SMALL {
+        if self.hero.steed.is_none() && t.size <= MZ_SMALL {
             self.print_message(&format!("{whose} bear trap closes harmlessly over you."));
             return;
         }
         let turns = self.rng.range(4, 4) as u32;
         self.set_hero_trapped(turns, TT_BEARTRAP);
+        if let Some(steed) = self.hero.steed {
+            let name = self.monster_name(steed);
+            let name = crate::monster_death::possessive(&name);
+            let foot = self.monster_body_part(steed, FOOT);
+            self.print_message(&format!("{whose} bear trap closes on {name} {foot}!"));
+            if self.missile_hits_monster(0, steed, None, damage, false) {
+                self.free_hero_from_trap(true); // Steed died, hero not trapped.
+            }
+            self.exercise(A_DEX, false);
+            return;
+        }
         let foot = self.body_part(FOOT);
         self.print_message(&format!("{whose} bear trap closes on your {foot}!"));
+        if matches!(self.hero.current_species, PM_OWLBEAR | PM_BUGBEAR) {
+            self.you("howl in anger!");
+        }
         if let Some(boots) = self
             .worn
             .boots
@@ -427,6 +459,8 @@ impl Game {
         self.see_trap(trap);
         let verb = if flags & VIASITTING != 0 {
             "trigger".to_owned() // Follows "You sit down."
+        } else if let Some(steed) = self.hero.steed {
+            format!("lead {} onto", self.steed_name(steed, None))
         } else {
             format!("{} onto", self.hero_locomotion("step"))
         };
@@ -452,6 +486,7 @@ impl Game {
             self.you_feel("momentarily different.");
             // Trap did nothing; don't remove it.
         } else {
+            self.trap_affects_steed(trap, None);
             // Delete trap before polymorph, and get rid of trap symbol.
             self.remove_trap_under_hero(trap);
             self.you_feel("a change coming over you.");
@@ -478,7 +513,7 @@ impl Game {
     fn hero_falls_into_pit(&mut self, trap: usize, flags: u32) {
         let t = &self.level.traps[trap];
         let (spiked, own) = (i32::from(t.kind) == SPIKED_PIT, t.made_by_hero);
-        let (known, at) = (t.seen, t.position);
+        let known = t.seen;
         let plunged = flags & TOOKPLUNGE != 0;
         let sitting = flags & VIASITTING != 0;
         let sokoban = self.sokoban_rules();
@@ -501,15 +536,35 @@ impl Game {
             }
             return;
         }
+        let from = self.trap_at(Coord {
+            x: self.hero.previous_x,
+            y: self.hero.previous_y,
+        });
+        let joined = self.enters_joined_pit(trap, from);
+        let adjacent = self.enters_adjacent_pit(trap, from);
         let mut deliberate = false;
         if !sokoban {
-            if self.instance_flags.menu_requested && known {
+            if let Some(steed) = self.hero.steed {
+                let how = if flags & crate::monster_trap::RECURSIVETRAP != 0 {
+                    format!("and {} fall", self.steed_name(steed, None))
+                } else {
+                    format!("lead {}", self.poor_steed_name(steed))
+                };
+                self.you(&format!("{how} into {whose} pit!"));
+            } else if self.instance_flags.menu_requested && known {
                 let how = self.hero_locomotion("lower yourself");
                 self.you(&format!("carefully {how} into the pit."));
                 deliberate = true;
+            } else if joined {
+                self.you("move into an adjacent pit.");
+            } else if adjacent {
+                let between = if self.rng.below(5) == 0 {
+                    " between the pits"
+                } else {
+                    ""
+                };
+                self.you(&format!("stumble over debris{between}."));
             } else {
-                // The hero can't still be in another pit: trapmove() doesn't
-                // let them move out of one into the next.
                 let how = if !plunged {
                     "fall"
                 } else if self.flying() {
@@ -544,27 +599,46 @@ impl Game {
                 self.print_message(&format!("{what} protects you from the sharp iron spikes."));
                 spikes = false;
             } else {
-                self.you("land on a set of sharp iron spikes!");
+                let predicament = "on a set of sharp iron spikes";
+                if let Some(steed) = self.hero.steed {
+                    let name = crate::object_names::capitalized(self.poor_steed_name(steed));
+                    let how = if joined { "steps" } else { "lands" };
+                    self.print_message(&format!("{name} {how} {predicament}!"));
+                } else {
+                    let how = if joined { "step" } else { "land" };
+                    self.you(&format!("{how} {predicament}!"));
+                }
             }
         }
         // Wumpus-hole time spent doesn't depend on the way in.
         let turns = self.rng.range(6, 2) as u32;
         self.set_hero_trapped(turns, TT_PIT);
+        if self.trap_affects_steed(trap, None) {
+            return;
+        }
         if spikes {
-            let damage = self.rng.roll(10);
+            let damage = self.rng.roll(if joined {
+                4
+            } else if adjacent {
+                6
+            } else {
+                10
+            });
             let damage = self.maybe_half_physical_damage(damage);
             self.lose_hit_points(
                 damage,
                 Killer::Plain(if plunged {
                     "deliberately plunged into a pit of iron spikes"
-                } else if deliberate {
+                } else if joined || deliberate {
                     "stepped into a pit of iron spikes"
+                } else if adjacent {
+                    "stumbled into a pit of iron spikes"
                 } else {
                     "fell into a pit of iron spikes"
                 }),
             );
             if self.rng.below(6) == 0 {
-                let killer = if deliberate {
+                let killer = if joined || adjacent || deliberate {
                     "stepping on poison spikes"
                 } else {
                     "fall onto poison spikes"
@@ -573,9 +647,9 @@ impl Game {
                 // attrib loss.
                 self.hero_is_poisoned("spikes", A_STR, Killer::An(killer), 8, false);
             }
-        } else if !deliberate && !(plunged && (self.flying() || clings)) {
+        } else if !joined && !deliberate && !(plunged && (self.flying() || clings)) {
             // Plunging flyers take spike damage but not pit damage.
-            let damage = self.rng.roll(6);
+            let damage = self.rng.roll(if adjacent { 3 } else { 6 });
             let damage = self.maybe_half_physical_damage(damage);
             self.lose_hit_points(
                 damage,
@@ -586,9 +660,14 @@ impl Game {
                 }),
             );
         }
-        assert!(self.worn.ball.is_none(), "the ball and chain are Phase 9.2");
-        self.self_touch(); // "Falling, you"
-        let _ = at;
+        if self.worn.ball.is_some_and(|ball| !self.carried(ball)) {
+            self.lift_ball_and_chain();
+            self.ball_falls();
+            self.place_ball_and_chain();
+        }
+        if !joined {
+            self.self_touch(); // "Falling, you"
+        }
         self.vision.full_recalc = true; // Vision limits change.
         self.exercise(A_STR, false);
         self.exercise(A_DEX, false);
@@ -682,6 +761,7 @@ impl Game {
         let own = self.level.traps[trap].made_by_hero;
         let whose = if own { "your" } else { "a" };
         let t = self.creature_type(Creature::Hero);
+        let mut tells = flags & NOWEBMSG == 0;
         if t.amorphous()
             || t.is_whirly()
             || t.flaming()
@@ -690,31 +770,58 @@ impl Game {
         {
             if t.flaming() || t.acidic() {
                 let how = if t.flaming() { "burn" } else { "dissolve" };
-                self.you(&format!("{how} {whose} spider web!"));
+                if tells {
+                    self.you(&format!("{how} {whose} spider web!"));
+                }
                 self.remove_trap_under_hero(trap);
-            } else {
+            } else if tells {
                 self.you(&format!("flow through {whose} spider web."));
             }
             return;
         }
         if t.webmaker() {
-            self.print_message(if own {
-                "You take a walk on your web."
-            } else {
-                "There is a spider web here."
-            });
+            if tells {
+                self.print_message(if own {
+                    "You take a walk on your web."
+                } else {
+                    "There is a spider web here."
+                });
+            }
             return;
         }
-        let how = if flags & (FORCETRAP | FAILEDUNTRAP | VIASITTING) != 0 {
-            "are caught by".to_owned()
-        } else {
-            format!("{} into", self.hero_locomotion("stumble"))
-        };
-        self.you(&format!("{how} {whose} spider web!"));
+        if tells {
+            let how = if flags & (FORCETRAP | FAILEDUNTRAP | VIASITTING) != 0 {
+                "are caught by".to_owned()
+            } else if let Some(steed) = self.hero.steed {
+                format!("lead {} into", self.poor_steed_name(steed))
+            } else {
+                format!("{} into", self.hero_locomotion("stumble"))
+            };
+            self.you(&format!("{how} {whose} spider web!"));
+        }
         // Time will be adjusted below.
         self.set_hero_trapped(1, TT_WEB);
         // Time stuck in the web depends on your/steed strength.
-        let turns = match i32::from(self.current_attribute(A_STR)) {
+        let mut strength = i32::from(self.current_attribute(A_STR));
+        // If mounted, the steed gets trapped. Use mintrap to do all the work.
+        // If it is trapped as a result, unset that and trap the hero instead.
+        // Monsters have no specific strength, so use player strength, except
+        // for a strong one.
+        if let Some(steed) = self.hero.steed.filter(|_| tells) {
+            self.steed_shares_position();
+            if self.trigger_monster_trap(steed, flags)
+                == crate::monster_movement::TrapResult::Finished
+            {
+                self.free_hero_from_trap(false);
+                return;
+            }
+            self.monsters.get_mut(steed).trapped = false;
+            if self.monster_type_of(steed).is_strong() {
+                strength = 17;
+            }
+            tells = false; // That gave the messages.
+        }
+        let turns = match strength {
             ..=3 => self.rng.range(6, 6),
             4..6 => self.rng.range(6, 4),
             6..9 => self.rng.range(4, 4),
@@ -723,7 +830,9 @@ impl Game {
             15..18 => self.rng.roll(2),
             18..69 => 1,
             _ => {
-                self.you(&format!("tear through {whose} web!"));
+                if tells {
+                    self.you(&format!("tear through {whose} web!"));
+                }
                 self.remove_trap_under_hero(trap); // Get rid of trap symbol.
                 0
             }
@@ -958,44 +1067,157 @@ impl Game {
     /// go on.
     /// C: hack.c:trapmove()
     pub fn hero_struggles(&mut self, x: i16, y: i16) -> bool {
-        let _ = (x, y); // For lava and buried balls.
+        if self.hero.trap_turns == 0 {
+            return true; // Sanity check.
+        }
+        let steed = self
+            .hero
+            .steed
+            .map(|steed| crate::object_names::capitalized(self.monster_name_your(steed)));
+        // "You are" or "Your pony is" held so.
+        let held = |g: &mut Self, predicament: &str| {
+            if g.flags.verbose {
+                g.message_no_repeat(&match &steed {
+                    Some(name) => format!("{name} is {predicament}."),
+                    None => format!("You are {predicament}."),
+                });
+            }
+        };
         match self.hero.trap_type {
-            0 if self.hero.trap_turns == 0 => return true, // Sanity check.
             TT_BEARTRAP => {
-                if self.flags.verbose {
-                    self.message_no_repeat("You are caught in a bear trap.");
-                }
+                held(self, "caught in a bear trap");
                 // [Why does diagonal movement give quickest escape?]
                 if (self.hero.dx != 0 && self.hero.dy != 0) || self.rng.below(5) == 0 {
                     self.hero.trap_turns -= 1;
                 }
                 if self.hero.trap_turns == 0 {
-                    self.you("finally wriggle free.");
+                    match &steed {
+                        Some(name) => self.print_message(&format!("{name} finally lurches free.")),
+                        None => self.you("finally wriggle free."),
+                    }
                 }
             }
             TT_PIT => {
-                // Try to escape; position stays same regardless of success.
+                // Try to escape; position stays same regardless of success,
+                // even if there is an adjacent pit to move into (UB-058,
+                // bug-compatible with C).
                 self.climb_out_of_pit();
             }
             TT_WEB => {
-                if self
-                    .worn
-                    .weapon
-                    .is_some_and(|w| self.objects.get(w).artifact as i16 == ART_STING)
-                {
+                if self.wields_artifact(ART_STING) {
                     // Escape trap but don't move and don't destroy it.
                     self.hero.trap_turns = 0; // Caller will call reset_utrap().
                     self.print_message("Sting cuts through the web!");
                     return false;
                 }
                 self.hero.trap_turns -= 1;
-                if self.hero.trap_turns == 0 {
-                    self.you("disentangle yourself.");
-                } else if self.flags.verbose {
-                    self.message_no_repeat("You are stuck to the web.");
+                if self.hero.trap_turns != 0 {
+                    held(self, "stuck to the web");
+                } else {
+                    match &steed {
+                        Some(name) => {
+                            self.print_message(&format!("{name} breaks out of the web."));
+                        }
+                        None => self.you("disentangle yourself."),
+                    }
                 }
             }
-            kind => panic!("being held by {kind} (trapmove()) is Phase 9.1"),
+            TT_LAVA => {
+                held(self, "stuck in the lava");
+                if !self.is_lava(x, y) {
+                    self.hero.trap_turns -= 1;
+                    if self.hero.trap_turns & 0xff == 0 {
+                        self.hero.trap_turns = 0;
+                        let lava = self.hallucination_liquid("lava");
+                        match self.hero.steed {
+                            Some(steed) => {
+                                let name = self.monster_name_your(steed);
+                                self.you(&format!("lead {name} to the edge of the {lava}."));
+                            }
+                            None => {
+                                self.you(&format!("pull yourself to the edge of the {lava}."));
+                            }
+                        }
+                    }
+                }
+                self.hero.moved = true;
+            }
+            kind @ (TT_INFLOOR | TT_BURIEDBALL) => {
+                return self.hero_strains_at_anchor(x, y, kind == TT_BURIEDBALL);
+            }
+            _ => self.impossible(&format!(
+                "trapmove: stuck in unknown trap? ({})",
+                self.hero.trap_type
+            )),
+        }
+        false
+    }
+
+    /// The hero, stuck in the floor or tethered to a buried ball (`anchored`),
+    /// tries to move to (`x`, `y`); true if they may go on.
+    /// C: hack.c:trapmove()
+    fn hero_strains_at_anchor(&mut self, x: i16, y: i16, anchored: bool) -> bool {
+        let steed = self.hero.steed.map(|steed| self.monster_name_your(steed));
+        if anchored {
+            // Can move normally within radius 1 of buried ball.
+            let near = self
+                .buried_ball_near(self.hero.position)
+                .is_some_and(|ball| {
+                    let o = self.objects.get(ball);
+                    crate::util::distance_squared(x, y, o.x, o.y) <= 2
+                });
+            if near {
+                // We need to issue some message here in case "you are chained
+                // to the buried ball" was the most recent message given,
+                // otherwise our next attempt to move out of tether range after
+                // this successful move would have its can't-do-that message
+                // suppressed.
+                if self.flags.verbose {
+                    self.message_no_repeat("You move within the chain's reach.");
+                }
+                return true;
+            }
+        }
+        self.hero.trap_turns -= 1;
+        if self.hero.trap_turns != 0 {
+            if self.flags.verbose {
+                let hero = self.hero.position;
+                let held = if anchored {
+                    "chained to the buried ball".to_owned()
+                } else {
+                    format!("stuck in the {}", self.surface(hero.x, hero.y))
+                };
+                self.message_no_repeat(&match steed {
+                    Some(name) if anchored => format!("You and {name} are {held}."),
+                    Some(name) => {
+                        format!("{} is {held}.", crate::object_names::capitalized(name))
+                    }
+                    None => format!("You are {held}."),
+                });
+            }
+            return false;
+        }
+        match steed {
+            Some(name) => {
+                let name = crate::object_names::capitalized(name);
+                let how = if anchored {
+                    "wrenches the ball"
+                } else {
+                    "lurches"
+                };
+                self.print_message(&format!("{name} finally {how} free."));
+            }
+            None => {
+                let how = if anchored {
+                    "wrench the ball"
+                } else {
+                    "wriggle"
+                };
+                self.you(&format!("finally {how} free."));
+            }
+        }
+        if anchored {
+            self.buried_ball_to_punishment();
         }
         false
     }

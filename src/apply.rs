@@ -321,7 +321,7 @@ impl Game {
                 ECMD_TIME
             }
             LEASH => self.use_leash(object),
-            SADDLE => panic!("saddles are Phase 9.2"),
+            SADDLE => self.use_saddle(object),
             MAGIC_WHISTLE => {
                 self.use_magic_whistle(object);
                 ECMD_TIME
@@ -372,7 +372,10 @@ impl Game {
             }
             EXPENSIVE_CAMERA => self.use_camera(object),
             TOWEL => self.use_towel(object),
-            CRYSTAL_BALL => panic!("crystal balls are Phase 9.4"),
+            CRYSTAL_BALL => {
+                self.use_crystal_ball(object);
+                ECMD_TIME
+            }
             MAGIC_MARKER => self.write_command(object),
             TIN_OPENER => self.use_tin_opener(object),
             FIGURINE => self.use_figurine(object),
@@ -960,7 +963,7 @@ impl Game {
             if let Some(spot) = spot {
                 self.you("yank yourself out of the pit!");
                 self.free_hero_from_trap(true);
-                self.teleport_hero_to(spot.x, spot.y, false);
+                self.teleport_hero_to(spot.x, spot.y, crate::hero_teleport::MOVE_ALLOW_DRAG);
                 self.vision.full_recalc = true;
             }
         } else {
@@ -1935,7 +1938,6 @@ impl Game {
                 ECMD_OK
             };
         self.action_context.stethoscope_sequence = self.loop_state.hero_sequence;
-        assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let dz = self.hero.dz;
         // Tentative, reset below.
@@ -2260,13 +2262,28 @@ impl Game {
     /// C: apply.c:use_bell()
     fn use_bell(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
-        let (cursed, special) = (o.cursed, o.kind == BELL_OF_OPENING);
-        assert!(!special, "the Bell of Opening is Phase 10.5");
+        let cursed = o.cursed;
+        let is_relic = o.kind == BELL_OF_OPENING;
+        let ordinary = !is_relic || o.special == 0;
+        let at = self.hero.position;
+        let invoking = is_relic
+            && self.is_invocation_spot(at.x, at.y)
+            && self.stairway_at(at.x, at.y).is_none();
         let name = self.object_name(object);
         let name = self.the(&name);
         self.you(&format!("ring {name}."));
-        if self.underwater() || self.hero.swallowed {
+        if self.underwater() || (self.hero.swallowed && ordinary) {
             self.print_message("But the sound is muffled.");
+            return;
+        }
+        if invoking && ordinary {
+            // Needs to be recharged...
+            self.print_message("But it makes no sound.");
+            self.learn_bell_of_opening(object); // Help player figure out why.
+            return;
+        }
+        if !ordinary {
+            self.ring_bell_of_opening(object);
             return;
         }
         const G_GONE: u8 = 0x03;
@@ -2569,7 +2586,6 @@ impl Game {
         {
             return self.spell_effects(SPE_JUMPING, false);
         }
-        assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
         let hero_level = self.hero.level;
         let t = self.creature_type(Creature::Hero);
         if physical && (t.has_no_limbs() || t.slithy()) {
@@ -2592,6 +2608,8 @@ impl Game {
             }
             self.print_message("This calls for swimming, not jumping!");
             return ECMD_OK;
+        } else if physical && self.steed_is_stuck(false) {
+            return ECMD_OK; // The steed cannot jump.
         } else if let Some(holder) = self.hero.stuck_to {
             let m = self.monsters.get(holder);
             let lets_go = m.tameness != 0 && !self.conflict() && !m.confused;
@@ -2625,7 +2643,11 @@ impl Game {
             self.you("lack the strength to jump!");
             return ECMD_OK;
         } else if physical && self.has_property(WOUNDED_LEGS) {
-            self.legs_in_no_shape("jumping");
+            self.legs_in_no_shape("jumping", true);
+            return ECMD_OK;
+        } else if let Some(steed) = self.hero.steed.filter(|_| self.hero.trap_turns != 0) {
+            let name = self.monster_name_upper(steed);
+            self.print_message(&format!("{name} is stuck in a trap."));
             return ECMD_OK;
         }
         self.print_message("Where do you want to jump?");
@@ -2637,6 +2659,11 @@ impl Game {
         }
         if let Some(msg) = self.jump_obstacle(spot.x, spot.y, magic) {
             self.print_message(msg);
+            return ECMD_FAIL;
+        }
+        if let Some(steed) = self.hero.steed.filter(|_| self.hero_at(spot.x, spot.y)) {
+            let name = self.monster_name_your_upper(steed);
+            self.print_message(&format!("{name} isn't capable of jumping in place."));
             return ECMD_FAIL;
         }
         let was_trapped = self.hero.trap_turns != 0;
@@ -2680,7 +2707,7 @@ impl Game {
         }) {
             spot = previous;
         }
-        self.teleport_hero_to(spot.x, spot.y, false);
+        self.teleport_hero_to(spot.x, spot.y, crate::hero_teleport::MOVE_QUIETLY);
         self.set_multi_turn(-1);
         self.loop_state.multi_reason = Some("jumping around".to_owned());
         self.loop_state.can_move_message = Some(String::new());
@@ -2743,8 +2770,15 @@ impl Game {
         true
     }
 
+    /// The hero's legs, or with `by_steed` those of a steed they ride, are
+    /// wounded.
     /// C: do.c:legs_in_no_shape()
-    fn legs_in_no_shape(&mut self, what: &str) {
+    pub(crate) fn legs_in_no_shape(&mut self, what: &str, by_steed: bool) {
+        if let Some(steed) = self.hero.steed.filter(|_| by_steed) {
+            let name = self.monster_name_upper(steed);
+            self.print_message(&format!("{name} is in no shape for {what}."));
+            return;
+        }
         let wounded_legs = self.hero.properties[WOUNDED_LEGS].extrinsic & (W_RINGL | W_RINGR);
         let leg = self.body_part(LEG);
         let msg = match wounded_legs {

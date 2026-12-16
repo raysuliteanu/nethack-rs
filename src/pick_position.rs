@@ -50,10 +50,12 @@ const NUM_GFILTER: i32 = 3;
 
 /// The `whatis_coord` option's values.
 /// C: GPCOORDS_*
-const GPCOORDS_MAP: u8 = b'm';
-const GPCOORDS_COMPASS: u8 = b'c';
+/// C: GPCOORDS_NONE
+pub(crate) const GPCOORDS_NONE: u8 = b'n';
+pub(crate) const GPCOORDS_MAP: u8 = b'm';
+pub(crate) const GPCOORDS_COMPASS: u8 = b'c';
 const GPCOORDS_COMFULL: u8 = b'f';
-const GPCOORDS_SCREEN: u8 = b's';
+pub(crate) const GPCOORDS_SCREEN: u8 = b's';
 
 /// The default keys of C's getpos `NHKF_*` special keys; the options that
 /// rebind them are Phase 11.2.
@@ -442,10 +444,7 @@ impl Game {
     /// C: getpos.c:getpos_help()
     fn position_help(&mut self, force: bool, goal: &str) {
         const FASTMOVEMODE: [&str; 2] = ["8 units at a time", "skipping same glyphs"];
-        const TER_MAP: u32 = 0x02;
-        const TER_OBJ: u32 = 0x04;
-        const TER_MON: u32 = 0x08;
-        const TER_DETECT: u32 = 0x10;
+        use crate::detection::{TER_DETECT, TER_MAP, TER_MON, TER_OBJ};
         let window = self.window.create_window(WindowKind::Menu);
         let key = |g: &Game, name: &str| {
             visible_control(g.key_bindings.command_by_function(command_function(name)))
@@ -824,7 +823,7 @@ impl Game {
             x: cursor_x,
             y: cursor_y,
         };
-        let (found, _out, first_match) = self.do_screen_description(at, true, 0);
+        let (found, _out, first_match, _species) = self.do_screen_description(at, true, 0);
         if found != 0 {
             let symbol_text = self.coordinate_description(
                 cursor_x,
@@ -868,7 +867,7 @@ impl Game {
         self.window.start_menu(window, MENU_BEHAVE_STANDARD);
         let mut spots = Vec::new();
         for c in &all_locations[1..] {
-            let (found, _out, first_match) = self.do_screen_description(*c, true, 0);
+            let (found, _out, first_match, _species) = self.do_screen_description(*c, true, 0);
             if found != 0 {
                 let symbol_text = self.coordinate_description(
                     c.x,

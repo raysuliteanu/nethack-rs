@@ -14,6 +14,16 @@ use crate::trap::TT_BURIEDBALL;
 /// C: shudder_for_moment[]
 const SHUDDER: &str = "shudder for a moment.";
 
+/// How [`Game::teleport_hero_to`] moves the hero.
+/// C: TELEDS_NO_FLAGS
+pub const MOVE_QUIETLY: u32 = 0;
+/// A ball and chain may be dragged along.
+/// C: TELEDS_ALLOW_DRAG
+pub const MOVE_ALLOW_DRAG: u32 = 1;
+/// The hero teleports, and is told so.
+/// C: TELEDS_TELEPORT
+pub const MOVE_TELEPORT: u32 = 2;
+
 impl Game {
     /// The hero goes to a random pet of theirs, if any.
     /// C: teleport.c:tele_to_rnd_pet()
@@ -36,7 +46,7 @@ impl Game {
             let x = x + self.rng.below(3) as i16 - 1;
             let y = y + self.rng.below(3) as i16 - 1;
             if crate::teleport::is_on_map(x, y) && self.teleport_ok(x, y, false) {
-                self.teleport_hero_to(x, y, true);
+                self.teleport_hero_to(x, y, MOVE_TELEPORT);
             }
         }
     }
@@ -62,13 +72,13 @@ impl Game {
     /// Teleports the hero somewhere random on this level; false if there is
     /// nowhere to go.
     /// C: teleport.c:safe_teleds()
-    pub fn teleport_hero_safely(&mut self, teleport: bool) -> bool {
+    pub fn teleport_hero_safely(&mut self, how: u32) -> bool {
         // Try random spots on the map.
         for _ in 0..40 {
             let x = self.rng.roll(COLNO as i32 - 1) as i16;
             let y = self.rng.below(ROWNO as i32) as i16;
             if self.teleport_ok(x, y, false) {
-                self.teleport_hero_to(x, y, teleport);
+                self.teleport_hero_to(x, y, how);
                 return true;
             }
         }
@@ -81,7 +91,7 @@ impl Game {
         let mut backup = None;
         for at in self.collect_coordinates(hero.x, hero.y, 0, flags) {
             if self.teleport_ok(at.x, at.y, false) {
-                self.teleport_hero_to(at.x, at.y, teleport);
+                self.teleport_hero_to(at.x, at.y, how);
                 return true;
             }
             if backup.is_none() && self.trap_at(at).is_some() && self.teleport_ok(at.x, at.y, true)
@@ -90,7 +100,7 @@ impl Game {
             }
         }
         if let Some(at) = backup {
-            self.teleport_hero_to(at.x, at.y, teleport);
+            self.teleport_hero_to(at.x, at.y, how);
         }
         backup.is_some()
     }
@@ -104,7 +114,7 @@ impl Game {
                 .random_room_free_spot_by_index(vault, &mut self.rng)
             && self.teleport_ok(at.x, at.y, false)
         {
-            self.teleport_hero_to(at.x, at.y, true);
+            self.teleport_hero_to(at.x, at.y, MOVE_TELEPORT);
             return;
         }
         self.teleport_hero(None);
@@ -136,11 +146,11 @@ impl Game {
             if self.unconscious() {
                 self.print_message("Being unconscious, you cannot control your teleport.");
             } else {
-                assert!(
-                    self.hero.steed.is_none(),
-                    "teleporting with a steed is Phase 9.4"
-                );
-                self.print_message("Where do you want to be teleported?");
+                let whom = match self.hero.steed {
+                    Some(steed) => format!("you and {}", self.monster_name(steed)),
+                    None => "you".to_owned(),
+                };
+                self.print_message(&format!("Where do {whom} want to be teleported?"));
                 if let Some(scroll) = scroll {
                     self.learn_scroll(scroll);
                 }
@@ -155,7 +165,7 @@ impl Game {
                     return; // Abort.
                 }
                 if self.teleport_ok(at.x, at.y, false) {
-                    self.teleport_hero_to(at.x, at.y, true);
+                    self.teleport_hero_to(at.x, at.y, MOVE_TELEPORT);
                     if self.hero.position == self.instance_flags.travel_destination {
                         self.instance_flags.travel_destination = Coord { x: 0, y: 0 };
                     }
@@ -167,13 +177,19 @@ impl Game {
         if let Some(scroll) = scroll {
             self.learn_scroll(scroll);
         }
-        self.teleport_hero_safely(true);
+        self.teleport_hero_safely(MOVE_TELEPORT);
     }
 
     /// The ^T command: teleports at will.
     /// C: teleport.c:dotelecmd()
-    /// C: teleport.c:dotele()
     pub fn teleport_command(&mut self) -> i32 {
+        self.teleport_at_will(false)
+    }
+
+    /// The hero teleports at will, whether or not they can if
+    /// `break_the_rules`.
+    /// C: teleport.c:dotele()
+    pub(crate) fn teleport_at_will(&mut self, break_the_rules: bool) -> i32 {
         use crate::command::{ECMD_OK, ECMD_TIME};
         let hero = self.hero.position;
         let mut trap = self.trap_at(hero).filter(|&t| self.level.traps[t].seen);
@@ -209,6 +225,7 @@ impl Game {
             }
         }
         if trap.is_none()
+            && !break_the_rules
             && let Some(result) = self.prepare_teleport_at_will()
         {
             return result;
@@ -224,7 +241,7 @@ impl Game {
         if trap.is_some() && once {
             self.teleport_hero_into_vault();
         } else if let Some(at) = fixed {
-            self.teleport_hero_to(at.x, at.y, true);
+            self.teleport_hero_to(at.x, at.y, MOVE_TELEPORT);
         } else {
             self.instance_flags.travel_destination = Coord { x: 0, y: 0 };
             self.teleport_hero(None);
@@ -475,10 +492,9 @@ impl Game {
                 depth
             }
         };
-        assert!(
-            !(self.hero.trap_turns != 0 && self.hero.trap_type == TT_BURIEDBALL),
-            "the ball and chain are Phase 9.2"
-        );
+        if self.hero.trap_turns != 0 && self.hero.trap_type == TT_BURIEDBALL {
+            self.buried_ball_to_punishment();
+        }
         if self.leashed_pet_is_away() {
             self.you(SHUDDER);
             return;
@@ -566,10 +582,9 @@ impl Game {
     /// C: teleport.c:domagicportal()
     pub(crate) fn portal_moves_hero(&mut self, trap: usize) {
         use crate::attributes::TIMEOUT;
-        assert!(
-            !(self.hero.trap_turns != 0 && self.hero.trap_type == TT_BURIEDBALL),
-            "the ball and chain are Phase 9.2"
-        );
+        if self.hero.trap_turns != 0 && self.hero.trap_type == TT_BURIEDBALL {
+            self.buried_ball_to_punishment();
+        }
         if self.leashed_pet_is_away() {
             self.you(SHUDDER);
             return;
@@ -640,7 +655,7 @@ impl Game {
                 };
                 self.relocate_monster_to(monster, at.x, at.y);
             }
-            self.teleport_hero_to(to.x, to.y, true);
+            self.teleport_hero_to(to.x, to.y, MOVE_TELEPORT);
         } else {
             self.teleport_hero(None);
         }

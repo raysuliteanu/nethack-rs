@@ -296,14 +296,9 @@ impl Game {
         if self.grab_fails(creature, Creature::Hero, attack) {
             return false;
         }
-        assert!(
-            self.worn.ball.is_none(),
-            "the ball and chain (unplacebc()) are Phase 9.2"
-        );
-        assert!(
-            self.hero.steed.is_none(),
-            "being plucked off a steed is Phase 9.4"
-        );
+        if self.worn.ball.is_some() {
+            self.lift_ball_and_chain(); // Ball&chain go away.
+        }
         let m = self.monsters.get(monster);
         let (from_x, from_y) = (m.x, m.y);
         self.take_monster_off_map(from_x, from_y);
@@ -312,15 +307,36 @@ impl Game {
         self.set_hero_stuck_to(Some(monster));
         self.update_location(hero.x, hero.y);
         let t = self.monster_type_of(monster);
-        let name = self.monster_name_upper(monster);
-        let how = if t.digests() {
-            "swallows you whole"
-        } else if t.enfolds() {
-            "folds itself around you"
+        if let Some(steed) = self.hero.steed {
+            let steed_name = self.monster_name(steed);
+            let name = self.monster_name_upper(monster);
+            // Most of these have no monster yet that can engulf so.
+            let how = if t.is_animal() {
+                "lunges"
+            } else if t.is_whirly() {
+                "whirls"
+            } else if t.unsolid() {
+                "flows"
+            } else if t.amorphous() {
+                "oozes"
+            } else {
+                "surges"
+            };
+            self.urgent_message(&format!(
+                "{name} {how} forward and plucks you off {steed_name}!"
+            ));
+            self.dismount(crate::monster_death::DismountReason::Engulfed);
         } else {
-            "engulfs you"
-        };
-        self.urgent_message(&format!("{name} {how}!"));
+            let name = self.monster_name_upper(monster);
+            let how = if t.digests() {
+                "swallows you whole"
+            } else if t.enfolds() {
+                "folds itself around you"
+            } else {
+                "engulfs you"
+            };
+            self.urgent_message(&format!("{name} {how}!"));
+        }
         self.stop_occupation();
         self.reset_occupations(); // Behave as if you had moved.
         if self.hero.trap_turns != 0 {
@@ -341,6 +357,9 @@ impl Game {
             self.petrify_monster(monster, true);
             // Normally unstuck() would do this, but we're not fully swallowed
             // yet so that won't work here.
+            if self.worn.ball.is_some() {
+                self.place_ball_and_chain();
+            }
             self.set_hero_stuck_to(None);
             return true;
         }
@@ -728,7 +747,7 @@ impl Game {
         let seen = self.can_see_monster(monster);
         if seen {
             let name = possessive(&self.monster_name_upper(monster));
-            self.hero_reflects(&format!("{name} gaze is reflected by your "), ".");
+            self.hero_reflects(&format!("{name} gaze is reflected by your"), ".");
         }
         if self.monster_reflects(monster) {
             if seen {

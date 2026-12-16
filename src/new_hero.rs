@@ -1265,11 +1265,14 @@ impl Game {
         self.display_state.update_status = true;
     }
 
-    /// Riding blocks stealth; the hero cannot ride until `steed.c` is
-    /// ported (Phase 9.2), so this only clears the block.
+    /// Riding blocks stealth unless hero and steed fly.
     /// C: polyself.c:steed_vs_stealth()
-    fn steed_vs_stealth(&mut self) {
-        self.hero.properties[STEALTH].blocked &= !FROMOUTSIDE;
+    pub(crate) fn steed_vs_stealth(&mut self) {
+        if self.hero.steed.is_some() && !self.flying() && !self.levitation() {
+            self.hero.properties[STEALTH].blocked |= FROMOUTSIDE;
+        } else {
+            self.hero.properties[STEALTH].blocked &= !FROMOUTSIDE;
+        }
     }
 
     /// The monster types the hero's form senses.
@@ -2401,7 +2404,7 @@ impl Game {
     }
 
     /// C: weapon.c:unrestrict_weapon_skill()
-    fn unrestrict_weapon_skill(&mut self, skill: i8) {
+    pub(crate) fn unrestrict_weapon_skill(&mut self, skill: i8) {
         if skill < P_NUM_SKILLS {
             let s = &mut self.hero.weapon_skills[skill as usize];
             if s.skill == i16::from(P_ISRESTRICTED) {

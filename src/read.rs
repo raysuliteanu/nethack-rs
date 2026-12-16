@@ -914,7 +914,9 @@ impl Game {
     /// `all_spells` is false.
     /// C: read.c:forget()
     fn forget(&mut self, all_spells: bool) {
-        assert!(self.worn.ball.is_none(), "a ball and chain is Phase 9.1");
+        if self.worn.ball.is_some() {
+            self.hero.ball_and_chain_felt = 0; // Forget felt ball&chain.
+        }
         if all_spells {
             self.lose_spells();
         }
@@ -1188,11 +1190,16 @@ impl Game {
                 }
                 false
             }
-            SCR_GOLD_DETECTION => panic!("detecting gold and traps is Phase 9.4"),
-            SCR_FOOD_DETECTION | SPE_DETECT_FOOD => panic!("detecting food is Phase 9.4"),
+            // Failing to find any uses the scroll up.
+            SCR_GOLD_DETECTION if self.confusion() || cursed => self.detect_traps(Some(object)),
+            SCR_GOLD_DETECTION => self.detect_gold(object),
+            SCR_FOOD_DETECTION | SPE_DETECT_FOOD => self.detect_food(Some(object)),
             SCR_IDENTIFY | SPE_IDENTIFY => self.scroll_effect_identify(object),
             SCR_CHARGING => self.scroll_effect_charging(object),
-            SCR_MAGIC_MAPPING | SPE_MAGIC_MAPPING => panic!("magic mapping is Phase 9.4"),
+            SCR_MAGIC_MAPPING | SPE_MAGIC_MAPPING => {
+                self.magic_mapping(object);
+                false
+            }
             SCR_AMNESIA => {
                 self.loop_state.effect_known = true;
                 self.forget(!blessed);
@@ -1222,8 +1229,11 @@ impl Game {
             }
             SCR_PUNISHMENT => {
                 self.loop_state.effect_known = true;
-                assert!(confused || blessed, "a ball and chain is Phase 9.1");
-                self.you_feel("guilty.");
+                if confused || blessed {
+                    self.you_feel("guilty.");
+                } else {
+                    self.punish(Some(object));
+                }
                 false
             }
             SCR_STINKING_CLOUD => {
@@ -1684,12 +1694,15 @@ impl Game {
                     }
                 }
             }
-            assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
         }
-        assert!(
-            self.worn.ball.is_none() && self.hero.trap_turns == 0,
-            "a ball and chain is Phase 9.1"
-        );
+        if self.worn.ball.is_some() && !confused {
+            self.unpunish();
+        }
+        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_BURIEDBALL {
+            self.buried_ball_to_freedom();
+            let leg = self.body_part(crate::object_names::LEG);
+            self.print_message_the(&format!("clasp on your {leg} vanishes."));
+        }
         self.update_inventory();
     }
 
@@ -1949,7 +1962,6 @@ impl Game {
         });
         let hero_level = self.hero.level;
         let engulfer = self.hero.stuck_to.filter(|_| self.hero.swallowed);
-        assert!(self.worn.ball.is_none(), "a ball and chain is Phase 9.1");
         let no_effect =
             engulfer.is_some() || self.underwater() || self.topology.is_named(hero_level, "water");
         let blind = self.blind();

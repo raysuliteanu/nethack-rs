@@ -53,6 +53,7 @@ impl Game {
         let whose = if own { "your" } else { "a" };
         let forced = flags & (FORCETRAP | FAILEDUNTRAP) != 0;
         let hero = self.hero.position;
+        let mut lost_steed = None;
         if (self.levitation() || self.flying()) && !forced {
             if !seen && self.rng.below(3) != 0 {
                 return;
@@ -82,6 +83,10 @@ impl Game {
         } else {
             self.feel_trap(trap);
             self.print_message(&format!("KAABLAMM!!!  You triggered {whose} land mine!"));
+            let steed = self.hero.steed.map(|steed| self.monsters.get(steed).id);
+            self.trap_affects_steed(trap, None);
+            let saddle = self.object_kind_id_at(SADDLE, hero.x, hero.y);
+            lost_steed = steed.zip(saddle);
             for side in [LEFT_SIDE, RIGHT_SIDE] {
                 let turns = self.rng.range(35, 41);
                 self.set_wounded_legs(side, turns);
@@ -95,6 +100,9 @@ impl Game {
         let damage = self.maybe_half_physical_damage(damage);
         self.lose_hit_points(damage, "land mine");
         self.blow_up_mine(trap);
+        if let Some((steed, saddle)) = lost_steed.filter(|_| self.hero.steed.is_none()) {
+            self.keep_saddle_with_steed_corpse(steed, self.level.floor_objects, saddle);
+        }
         self.update_location(hero.x, hero.y); // Update trap symbol.
         // Fall recursively into the pit...
         if let Some(pit) = self.trap_at(hero) {

@@ -103,7 +103,7 @@ impl Game {
                 let n = self.intrinsic_timeout_of(BLINDED) + i64::from(self.rng.range(100, 250));
                 self.make_blinded(n, true);
             }
-            3 => panic!("take_gold() is Phase 9.1"),
+            3 => self.lose_all_gold(),
             4 => {
                 self.print_message("These runes were just too much to comprehend.");
                 let n =
@@ -160,6 +160,10 @@ impl Game {
     /// Curses some of the hero's things.
     /// C: sit.c:rndcurse()
     pub fn random_curse(&mut self) {
+        if self.wields_artifact(ART_MAGICBANE) && self.rng.below(20) != 0 {
+            self.you("feel a malignant aura surround the magic-absorbing blade.");
+            return;
+        }
         let antimagic = self.has_property(ANTIMAGIC);
         if antimagic {
             self.shield_effect(self.hero.position.x, self.hero.position.y);
@@ -194,7 +198,32 @@ impl Game {
             }
             self.update_inventory();
         }
-        assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
+        // Treat steed's saddle as extended part of hero's inventory.
+        if let Some(steed) = self.hero.steed
+            && self.rng.below(4) == 0
+            && let Some(saddle) = self.which_armor(steed, W_SADDLE)
+            && !self.objects.get(saddle).cursed
+        {
+            if self.objects.get(saddle).blessed {
+                self.unbless(saddle);
+            } else {
+                self.curse(saddle);
+            }
+            if self.blind() {
+                self.objects.get_mut(saddle).buc_known = false;
+            } else {
+                let glows = self.your_object_with_verb_capitalized(saddle, Some("glow"));
+                let color = if self.objects.get(saddle).cursed {
+                    "black"
+                } else {
+                    "brown"
+                };
+                let color = self.hallucination_color(Some(color));
+                self.print_message(&format!("{glows} {color}."));
+                let known = !self.hallucination();
+                self.objects.get_mut(saddle).buc_known = known;
+            }
+        }
     }
 
     /// The hero studies `book` while confused: whether it is destroyed.
@@ -283,10 +312,10 @@ impl Game {
         }
         self.exercise(A_WIS, true);
         let mut book_type = self.objects.get(book).kind;
-        assert!(
-            book_type != SPE_BOOK_OF_THE_DEAD,
-            "the Book of the Dead is Phase 10.5"
-        );
+        if book_type == SPE_BOOK_OF_THE_DEAD {
+            self.read_book_of_the_dead(book);
+            return 0;
+        }
         let name = self.spell_name(book_type);
         let spell_name = if self.object_types.types[book_type as usize].name_known {
             format!("\"{name}\"")
@@ -499,8 +528,58 @@ impl Game {
     }
 }
 
+/// How well the hero knows a spell.
+/// C: spe_Unknown, spe_Fresh, spe_GoingStale, spe_Forgotten
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SpellKnowledge {
+    Unknown,
+    Fresh,
+    GoingStale,
+    Forgotten,
+}
+
 // Casting.
 impl Game {
+    /// How well the hero knows the spell of book type `object_type`.
+    /// C: spell.c:known_spell()
+    pub(crate) fn spell_knowledge(&self, object_type: i16) -> SpellKnowledge {
+        match self
+            .spell_index(object_type)
+            .map(|i| self.spellbook[i].retention)
+        {
+            None => SpellKnowledge::Unknown,
+            Some(retention) if retention > KEEN / 10 => SpellKnowledge::Fresh,
+            Some(1..) => SpellKnowledge::GoingStale,
+            Some(_) => SpellKnowledge::Forgotten,
+        }
+    }
+
+    /// The hero learns the spell of book type `object_type` without a book, or
+    /// relearns it: its letter, if that does anything.
+    /// C: spell.c:force_learn_spell()
+    pub(crate) fn learn_spell_at_once(&mut self, object_type: i16) -> Option<u8> {
+        if matches!(object_type, SPE_BLANK_PAPER | SPE_BOOK_OF_THE_DEAD)
+            || self.spell_knowledge(object_type) == SpellKnowledge::Fresh
+        {
+            return None;
+        }
+        let i = self
+            .spell_index(object_type)
+            .unwrap_or_else(|| self.spell_count());
+        if i >= self.spellbook.len() {
+            self.impossible("Too many spells memorized");
+            return None;
+        }
+        self.spellbook[i] = Spell {
+            id: object_type,
+            level: self.object_types.types[object_type as usize]
+                .spell_level()
+                .into(),
+            retention: KEEN, // Set spl_book[i].sp_know to KEEN.
+        };
+        Some(spell_letter(i))
+    }
+
     /// Which of the hero's spells is type `object_type`.
     /// C: spell.c:spell_idx()
     pub fn spell_index(&self, object_type: i16) -> Option<usize> {
@@ -829,7 +908,7 @@ impl Game {
             }
             SPE_CLAIRVOYANCE => {
                 if self.hero.properties[CLAIRVOYANT].blocked == 0 {
-                    panic!("clairvoyance is Phase 9.4");
+                    self.map_vicinity(Some(pseudo));
                 } else if self
                     .worn
                     .helmet

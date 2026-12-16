@@ -306,6 +306,53 @@ impl Game {
         }
     }
 
+    /// In wizard mode, what protects the hero's things from damage of kind
+    /// `damage_type`: " by your ...".
+    /// C: zap.c:item_what()
+    pub(crate) fn source_of_item_protection(&mut self, damage_type: i32) -> String {
+        let prop = match damage_type {
+            AD_COLD => COLD_RES,
+            AD_FIRE => FIRE_RES,
+            AD_ELEC => SHOCK_RES,
+            AD_ACID => ACID_RES,
+            AD_DISN => DISINT_RES,
+            _ => return String::new(),
+        };
+        let from = self.hero.properties[prop].extrinsic;
+        if !self.wizard_mode || from == 0 {
+            return String::new();
+        }
+        let w = self.worn;
+        let armor = [
+            (W_ARMC, w.cloak),
+            (W_ARM, w.body_armor),
+            (W_ARMU, w.shirt),
+            (W_ARMH, w.helmet),
+            (W_ARMG, w.gloves),
+            (W_ARMF, w.boots),
+            (W_ARMS, w.shield),
+        ];
+        let others = [
+            (W_AMUL, w.amulet),
+            (W_TOOL, w.blindfold),
+            (W_RINGL, w.left_ring),
+            (W_RINGR, w.right_ring),
+            (W_WEP, w.weapon),
+        ];
+        let gives = |&(mask, object): &(i64, Option<ObjectId>)| object.filter(|_| from & mask != 0);
+        let what = if let Some(piece) = armor.iter().find_map(gives) {
+            self.armor_simple_name(piece)
+        } else if from & (W_AMUL | W_TOOL) == 0 && from & W_RING == W_RING {
+            "rings".to_owned()
+        } else if let Some(object) = others.iter().find_map(gives) {
+            self.simple_object_names(object)
+        } else {
+            return String::new();
+        };
+        let what: String = what.chars().take(40).collect();
+        format!(" by your {what}")
+    }
+
     /// `object` gets wet; `force` if luck does not help.
     /// C: trap.c:water_damage()
     pub fn water_damage(&mut self, object: ObjectId, force: bool) -> ErosionOutcome {
@@ -550,6 +597,45 @@ impl Game {
             self.print_message(&format!("{name} {how}."));
         }
         self.burn_up(object);
+        true
+    }
+
+    /// `object` has fallen into lava at (`x`, `y`). True if it is gone.
+    /// C: trap.c:lava_damage()
+    pub(crate) fn lava_damage(&mut self, object: ObjectId, x: i16, y: i16) -> bool {
+        let kind = self.objects.get(object).kind;
+        // The Amulet, invocation items, and Rider corpses are never destroyed.
+        if self.object_resists(object, 0, 0) && kind != SPE_BOOK_OF_THE_DEAD {
+            return false;
+        }
+        let o = self.objects.get(object);
+        let t = self.object_types.types[kind as usize];
+        // Destroy liquid (venom), wax, veggy, flesh, paper (except for scrolls
+        // and spellbooks, which have special feedback), cloth and leather.
+        let burns = t.material < DRAGON_HIDE
+            && !matches!(o.class, SCROLL_CLASS | SPBOOK_CLASS)
+            && t.property != FIRE_RES
+            && !matches!(kind, WAN_FIRE | FIRE_HORN)
+            && !o.erosion_proof
+            && o.contents.is_none();
+        if !burns {
+            return self.fire_damage(object, true, x, y);
+        }
+        if self.vision.can_see_location(x, y) {
+            // This feedback is pretty clunky and can become very verbose when
+            // former contents of a burned container get here.
+            if self.loop_state.thrown_object == Some(object)
+                || self.loop_state.kicked_object == Some(object)
+            {
+                let which = if self.is_plural(object) { "They" } else { "It" };
+                let burn = self.object_tense(object, "burn");
+                self.print_message(&format!("{which} {burn} up!"));
+            } else {
+                let name = self.full_object_name(object);
+                self.you_see(&format!("{name} hit lava and burn up!"));
+            }
+        }
+        self.destroy_object(object);
         true
     }
 

@@ -1007,7 +1007,7 @@ impl Game {
                 };
                 self.you(&format!("make a motion towards the altar with {writer}."));
             }
-            panic!("altar_wrath() is Phase 9.4");
+            self.altar_wrath(x, y);
         }
         let grave = terrain == Terrain::Grave;
         if grave {

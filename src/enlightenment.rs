@@ -8,6 +8,7 @@
 use crate::game::Game;
 use crate::item_actions::plural;
 use crate::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
+use crate::monster_names::{Article, SUPPRESS_HALLUCINATION, SUPPRESS_SADDLE};
 use crate::monster_traits::Creature;
 use crate::object_names::{an, capitalized, plural_suffix};
 use crate::quest_text::alignment_text;
@@ -112,7 +113,7 @@ fn times(n: i64) -> String {
 
 /// A combat bonus or penalty in words.
 /// C: insight.c:enlght_combatinc()
-fn combat_bonus(what: &str, amount: i32, when: LookedAt) -> String {
+fn combat_bonus(what: &str, amount: i32, exact: bool) -> String {
     let mut size = amount.abs();
     // Protection amount is typically larger than damage or to-hit; reduce
     // magnitude by a third.
@@ -132,7 +133,7 @@ fn combat_bonus(what: &str, amount: i32, when: LookedAt) -> String {
     } else {
         format!("{size} {what} {bonus}")
     };
-    if when.is_over() {
+    if exact {
         let plus = if amount > 0 { "+" } else { "" };
         text.push_str(&format!(" ({plus}{amount})"));
     }
@@ -189,6 +190,41 @@ impl Game {
         self.report_fact(report, "You ", "can ", "could ", what);
     }
 
+    /// " (n)", which only a wizard-mode player sees.
+    fn wizard_note(&self, n: i64) -> String {
+        if self.wizard_mode {
+            format!(" ({n})")
+        } else {
+            String::new()
+        }
+    }
+
+    /// [`Game::you_were`], with the source of property `p` in wizard mode.
+    fn you_were_by(&mut self, report: &Report, what: &str, p: u8) {
+        let why = self.source_of_property(p);
+        self.you_were(report, &format!("{what}{why}"));
+    }
+
+    /// [`Game::report_fact`], with the source of property `p` in wizard mode.
+    /// `parts` are who, what now, what in the past, and what else.
+    fn report_fact_by(&mut self, report: &Report, parts: [&str; 4], p: u8) {
+        let [who, now, past, what] = parts;
+        let why = self.source_of_property(p);
+        self.report_fact(report, who, now, past, &format!("{what}{why}"));
+    }
+
+    /// [`Game::you_had`], with the source of property `p` in wizard mode.
+    fn you_had_by(&mut self, report: &Report, what: &str, p: u8) {
+        let why = self.source_of_property(p);
+        self.you_had(report, &format!("{what}{why}"));
+    }
+
+    /// [`Game::you_could`], with the source of property `p` in wizard mode.
+    fn you_could_by(&mut self, report: &Report, what: &str, p: u8) {
+        let why = self.source_of_property(p);
+        self.you_could(report, &format!("{what}{why}"));
+    }
+
     /// C macro: insight.c:you_have_been()
     fn you_had_been(&mut self, report: &Report, what: &str) {
         self.report_fact(report, "You ", "have been ", "were ", what);
@@ -207,17 +243,16 @@ impl Game {
     /// The `#attributes` command.
     /// C: insight.c:doattributes()
     pub fn attributes_command(&mut self) -> i32 {
-        self.show_enlightenment(self.flags.explore, LookedAt::Playing);
+        // Show more--as if final disclosure--for wizard and explore modes.
+        let magic = self.wizard_mode || self.flags.explore;
+        self.show_enlightenment(true, magic, LookedAt::Playing);
         crate::command::ECMD_OK
     }
 
-    /// Shows what the hero is like, with `magic` also their powers.
+    /// Shows what the hero is like: what they know anyway (`basic`), and with
+    /// `magic` also their powers.
     /// C: insight.c:enlightenment()
-    pub fn show_enlightenment(&mut self, magic: bool, when: LookedAt) {
-        assert!(
-            !self.wizard_mode && self.hero.steed.is_none(),
-            "enlightenment in wizard mode and for riders is not ported yet"
-        );
+    pub fn show_enlightenment(&mut self, basic: bool, magic: bool, when: LookedAt) {
         let window = self.window.create_window(WindowKind::Menu);
         let report = Report {
             window,
@@ -230,13 +265,15 @@ impl Game {
         let name = capitalized(self.player_name.clone());
         let role = self.role_name();
         self.report_line(&report, &format!("{name} the {role}'s attributes:"));
-        self.report_background(&report);
-        self.report_basics(&report);
-        let title = if when.is_over() { "Final " } else { "" };
-        self.report_line(&report, "");
-        self.report_line(&report, &format!("{title}Characteristics:"));
-        for attribute in [A_STR, A_DEX, A_CON, A_INT, A_WIS, A_CHA] {
-            self.report_characteristic(&report, magic, attribute);
+        if basic {
+            self.report_background(&report);
+            self.report_basics(&report);
+            let title = if when.is_over() { "Final " } else { "" };
+            self.report_line(&report, "");
+            self.report_line(&report, &format!("{title}Characteristics:"));
+            for attribute in [A_STR, A_DEX, A_CON, A_INT, A_WIS, A_CHA] {
+                self.report_characteristic(&report, magic, attribute);
+            }
         }
         self.report_status(&report, magic);
         if magic {
@@ -244,8 +281,10 @@ impl Game {
         }
         self.report_line(&report, "");
         self.report_line(&report, "Miscellaneous:");
-        if self.flags.explore || when.is_over() {
-            if self.flags.explore {
+        if basic && (self.wizard_mode || self.flags.explore || when.is_over()) {
+            if self.wizard_mode {
+                self.you_were(&report, "running in debug mode");
+            } else if self.flags.explore {
                 self.you_were(&report, "running in explore mode");
             }
             let count = self.hero.roleplay.bones_count;
@@ -664,13 +703,18 @@ impl Game {
         }
         let points = self.hero.experience;
         let mut text = format!("{points} experience point{}", plural_suffix(points));
-        if level < 30 && over {
+        if level < 30 && (over || self.wizard_mode) {
             let needed = crate::attributes::experience_for_level(level) - points;
             let more = if points > 0 { "more " } else { "" };
-            let were = if needed == 1 { "was" } else { "were" };
+            // Present tense is "needed", past tense "were needed".
+            let were = match needed {
+                _ if !over => "",
+                1 => "was ",
+                _ => "were ",
+            };
             let to = if level < 18 { "to attain" } else { "for" };
             let next = level + 1;
-            text.push_str(&format!(", {needed} {more}{were} needed {to} level {next}"));
+            text.push_str(&format!(", {needed} {more}{were}needed {to} level {next}"));
         }
         self.you_had(report, &text);
     }
@@ -795,8 +839,8 @@ impl Game {
         let worn = self.worn;
         let polymorphed = self.hero_polymorphed();
         let mut hidden = polymorphed
-            || cursed(self, worn.left_ring, RIN_SUSTAIN_ABILITY)
-            || cursed(self, worn.right_ring, RIN_SUSTAIN_ABILITY);
+            || (self.hero.properties[FIXED_ABIL].extrinsic != 0
+                && self.what_holds_either_ring(RIN_SUSTAIN_ABILITY).is_some());
         hidden |= match index {
             A_STR => cursed(self, worn.gloves, GAUNTLETS_OF_POWER),
             A_CON => {
@@ -850,6 +894,21 @@ impl Game {
         // Not a traditional status but inherently obvious to player; more
         // detail given below (attributes section) for magic enlightenment.
         let hero = self.hero.position;
+        // A riding accident ends the ride before this.
+        let steed = self
+            .hero
+            .steed
+            .filter(|_| !(report.when == LookedAt::Dead && self.loop_state.riding_accident));
+        let steed_name = steed.map(|steed| {
+            let article = if self.monsters.get(steed).tameness != 0 {
+                Article::Your
+            } else {
+                Article::The
+            };
+            let flags = SUPPRESS_SADDLE | SUPPRESS_HALLUCINATION;
+            self.monster_name_with(steed, article, None, flags, false)
+        });
+        let mut you_too = "You ".to_owned();
         if self.hero_polymorphed() {
             let mut text = "transformed".to_owned();
             if self.hero_is_genocided() {
@@ -859,27 +918,41 @@ impl Game {
             }
             self.you_were(report, &text);
         }
+        if let Some(name) = &steed_name {
+            self.you_were(report, &format!("riding {name}"));
+            you_too.push_str(&format!("and {name} "));
+        }
+        // Other movement situations that hero should always know.
         if self.levitation() {
             let at_will = self.hero.properties[LEVITATION].intrinsic & I_SPECIAL != 0
                 || self.hero.properties[LEVITATION].extrinsic & W_ARTI != 0;
-            let how = if at_will && magic {
-                "levitating, at will"
+            if at_will && magic {
+                self.you_were(report, "levitating, at will");
             } else {
-                "levitating"
-            };
-            self.you_were(report, how);
+                let how = format!("levitating{}", self.source_of_property(LEVITATION));
+                self.report_fact(report, &you_too, "are ", "were ", &how);
+            }
         } else if self.flying() {
-            self.you_were(report, "flying");
+            // Can only fly when not levitating.
+            let how = format!("flying{}", self.source_of_property(FLYING));
+            self.report_fact(report, &you_too, "are ", "were ", &how);
         }
         if self.underwater() {
             self.you_were(report, "underwater");
+        } else if self.hero.underwater {
+            let how = if self.swimming() {
+                "swimming"
+            } else {
+                "in water"
+            };
+            self.you_were_by(report, how, SWIMMING);
         } else if self.walks_on_water() {
             let on = if self.is_pool(hero.x, hero.y) {
                 "water"
             } else {
                 "lava"
             };
-            self.you_were(report, &format!("walking on {on}"));
+            self.you_were_by(report, &format!("walking on {on}"), WWALKING);
         }
         if self.hero_polymorphed()
             && (self.hero.undetected
@@ -904,11 +977,14 @@ impl Game {
             }
         }
         let strangled = property(self, STRANGLED);
-        if strangled != 0 {
+        if strangled != 0 && self.hero.buried {
+            self.you_were(report, "buried");
+        } else if strangled != 0 {
             if over && strangled & I_SPECIAL != 0 {
                 self.report_line(report, " You died from strangulation.");
             } else {
-                self.you_were(report, "being strangled");
+                let left = self.wizard_note(strangled & crate::attributes::TIMEOUT);
+                self.you_were_by(report, &format!("being strangled{left}"), STRANGLED);
             }
         }
         let sick = property(self, SICK);
@@ -959,19 +1035,48 @@ impl Game {
                 // Timed, possibly combined with blindfold.
                 "temporarily"
             };
-            self.you_were(report, &format!("{how} blind"));
+            let only_timed = blinded & !crate::attributes::TIMEOUT == 0
+                && self
+                    .worn
+                    .blindfold
+                    .is_none_or(|blindfold| self.objects.get(blindfold).kind == LENSES);
+            let left = if only_timed {
+                self.wizard_note(blinded)
+            } else {
+                String::new()
+            };
+            let text = format!("{how} blind{left}");
+            // Avoid "you are innately blind innately".
+            if self.creature_type(Creature::Hero).has_eyes() {
+                self.you_were_by(report, &text, BLINDED);
+            } else {
+                self.you_were(report, &text);
+            }
         }
         if self.deaf() {
-            self.you_were(report, "deaf");
+            self.you_were_by(report, "deaf", DEAF);
         }
         // External troubles, more or less.
-        assert!(
-            self.worn.ball.is_none(),
-            "a punished hero's enlightenment is Phase 9.2"
-        );
+        if let Some(ball) = self.worn.ball {
+            let ball = self.a_simple_object_name(ball);
+            self.you_were(report, &format!("chained to {ball}"));
+        }
         if self.hero.trap_turns != 0 {
-            let predicament = self.trap_predicament();
-            self.you_were(report, &predicament);
+            let mut predicament = self.trap_predicament(over);
+            if self.wizard_mode {
+                predicament.push_str(&format!(" {{{}}}", self.hero.trap_turns));
+            }
+            if let Some(name) = steed_name.as_ref().filter(|_| self.hero.steed.is_some()) {
+                let anchored = self.hero.trap_type == crate::trap::TT_BURIEDBALL;
+                let (who, are, were) = if anchored {
+                    (format!("You and {name} "), "are ", "were ")
+                } else {
+                    (format!("{} ", capitalized(name.clone())), "is ", "was ")
+                };
+                self.report_fact(report, &who, are, were, &predicament);
+            } else {
+                self.you_were(report, &predicament);
+            }
         }
         if let Some(monster) = self.hero.stuck_to {
             let mut name = self.a_monster_name(monster);
@@ -983,12 +1088,15 @@ impl Game {
                 let how = if t.digests() { "swallowed" } else { "engulfed" };
                 let digestion = if !t.has_damage_type(AD_DGST) {
                     ""
+                } else if !over {
+                    " and are being digested"
                 } else if self.hero.swallow_turns == 0 {
                     " and got totally digested"
                 } else {
                     " and were being digested"
                 };
-                self.you_were(report, &format!("{how} by {name}{digestion}"));
+                let left = self.wizard_note(self.hero.swallow_turns.into());
+                self.you_were(report, &format!("{how} by {name}{digestion}{left}"));
             } else {
                 let m = self.monsters.get(monster);
                 let (dx, dy) = (m.x - hero.x, m.y - hero.y);
@@ -1002,30 +1110,59 @@ impl Game {
                 self.you_were(report, &format!("{how} {name} ({where_})"));
             }
         }
+        if let Some((steed, name)) = steed.zip(steed_name.as_ref())
+            && let Some(saddle) = self.which_armor(steed, W_SADDLE)
+            && self.objects.get(saddle).cursed
+        {
+            let whose = crate::monster_death::possessive(name);
+            let saddle = self.simple_object_names(saddle);
+            self.you_were(report, &format!("stuck to {whose} {saddle}"));
+        }
         let legs = self.hero.properties[WOUNDED_LEGS];
         if legs.intrinsic != 0 || legs.extrinsic != 0 {
-            let leg = self.body_part(crate::object_names::LEG);
+            let part = crate::object_names::LEG;
+            let leg = match self.hero.steed {
+                Some(steed) => self.monster_body_part(steed, part),
+                None => self.body_part(part),
+            };
             // When mounted, Wounded_legs applies to steed rather than to hero.
             let text = match legs.extrinsic & (LEFT_SIDE | RIGHT_SIDE) {
                 LEFT_SIDE => format!("a wounded left {leg}"),
                 both if both == LEFT_SIDE | RIGHT_SIDE => format!("wounded {}", plural(leg)),
                 _ => format!("a wounded right {leg}"),
             };
-            self.you_had(report, &text);
+            if self.hero.steed.is_none() {
+                self.you_had(report, &text);
+            } else if let Some(name) = steed_name.filter(|_| self.wizard_mode) {
+                self.report_fact(report, &capitalized(name), " has ", " had ", &text);
+            }
         }
+        let timeout = crate::attributes::TIMEOUT;
         if property(self, GLIB) != 0 {
             let what = self.fingers_or_gloves(true);
-            self.you_had(report, &format!("slippery {what}"));
+            let left = self.wizard_note(property(self, GLIB) & timeout);
+            self.you_had(report, &format!("slippery {what}{left}"));
         }
         if self.fumbling() && (magic || self.knows_cause(FUMBLING)) {
-            self.report_fact(report, "You ", "fumble", "fumbled", "");
+            let why = self.source_of_property(FUMBLING);
+            self.report_fact(report, "You ", "fumble", "fumbled", &why);
         }
         if self.sleepy() && (magic || self.knows_cause(SLEEPY)) {
-            self.report_fact(report, "You ", "fall", "fell", " asleep uncontrollably");
+            let why = self.source_of_property(SLEEPY);
+            let left = self.wizard_note(property(self, SLEEPY) & timeout);
+            let how = format!(" asleep uncontrollably{why}{left}");
+            self.report_fact(report, "You ", "fall", "fell", &how);
         }
         // Hunger/nutrition.
         if self.hunger() && (magic || self.knows_cause(HUNGER)) {
-            self.report_fact(report, "You ", "hunger", "hungered", " rapidly");
+            let why = self.source_of_property(HUNGER);
+            self.report_fact(
+                report,
+                "You ",
+                "hunger",
+                "hungered",
+                &format!(" rapidly{why}"),
+            );
         }
         // "Satiated" and so on.
         let hunger = crate::status_line::hunger_text(self.hero.hunger_state)
@@ -1037,9 +1174,19 @@ impl Game {
             faint if faint.starts_with("faint") => format!("{faint} due to starvation"),
             _ => hunger,
         };
-        self.you_were(report, &hunger);
+        let exactly = |g: &Self, n: i32| {
+            if g.wizard_mode {
+                format!(" <{n}>")
+            } else {
+                String::new()
+            }
+        };
+        let nutrition = exactly(self, self.hero.nutrition);
+        self.you_were(report, &format!("{hunger}{nutrition}"));
         // Encumbrance.
         let load = self.near_capacity();
+        let weight = self.inventory_weight();
+        let weight = exactly(self, weight);
         let load_text = if load > 0 {
             let name = crate::status_line::encumbrance_text(load).to_lowercase();
             let was = if over { "was" } else { "is" };
@@ -1050,9 +1197,9 @@ impl Game {
                 4 => "extremely slowed",
                 _ => "not possible",
             };
-            format!("{name}; movement {was} {how}")
+            format!("{name}{weight}; movement {was} {how}")
         } else {
-            "unencumbered".to_owned()
+            format!("unencumbered{weight}")
         };
         self.you_were(report, &load_text);
         // Current weapon(s) and corresponding skill level(s).
@@ -1063,7 +1210,8 @@ impl Game {
             && !self.hero_polymorphed()
             && let Some(suit) = self.worn.body_armor
         {
-            let penalty = combat_bonus("to hit", -self.role.spell_armor, report.when);
+            let exact = over || self.wizard_mode;
+            let penalty = combat_bonus("to hit", -self.role.spell_armor, exact);
             let suit = self.armor_simple_name(suit);
             self.you_had(report, &format!("{penalty} due to your {suit}"));
         }
@@ -1140,11 +1288,15 @@ impl Game {
 
     /// What holds the hero.
     /// C: insight.c:trap_predicament()
-    pub(crate) fn trap_predicament(&mut self) -> String {
+    pub(crate) fn trap_predicament(&mut self, over: bool) -> String {
         match self.hero.trap_type {
             crate::trap::TT_BURIEDBALL => return "tethered to something buried".to_owned(),
             crate::trap::TT_LAVA => {
-                let lava = self.hallucination_liquid("lava");
+                let lava = if over {
+                    "lava"
+                } else {
+                    self.hallucination_liquid("lava")
+                };
                 return format!("sinking into {lava}");
             }
             crate::trap::TT_INFLOOR => {
@@ -1264,7 +1416,8 @@ impl Game {
         } else {
             ("are", "were")
         };
-        let what = format!(" protected from {what}");
+        let why = self.source_of_item_protection(damage_type);
+        let what = format!(" protected from {what}{why}");
         self.report_fact(report, "Your items ", now, past, &what);
     }
 
@@ -1309,36 +1462,45 @@ impl Game {
         } else {
             self.you_had(report, piety);
         }
+        if self.wizard_mode {
+            self.report_fact(
+                report,
+                "Your alignment ",
+                "is",
+                "was",
+                &format!(" {record}"),
+            );
+        }
 
         // Resistances to troubles.
         if self.hero.invulnerable {
-            self.you_were(report, "invulnerable");
+            self.you_were_by(report, "invulnerable", INVULNERABLE);
         }
         let has = |g: &Game, p: u8| g.has_property(p);
         if has(self, ANTIMAGIC) {
-            self.you_were(report, "magic-protected");
+            self.you_were_by(report, "magic-protected", ANTIMAGIC);
         }
         if has(self, FIRE_RES) {
-            self.you_were(report, "fire resistant");
+            self.you_were_by(report, "fire resistant", FIRE_RES);
         }
         self.report_item_protection(report, AD_FIRE, "fire");
         if has(self, COLD_RES) {
-            self.you_were(report, "cold resistant");
+            self.you_were_by(report, "cold resistant", COLD_RES);
         }
         self.report_item_protection(report, AD_COLD, "cold");
         if has(self, SLEEP_RES) {
-            self.you_were(report, "sleep resistant");
+            self.you_were_by(report, "sleep resistant", SLEEP_RES);
         }
         if has(self, DISINT_RES) {
-            self.you_were(report, "disintegration resistant");
+            self.you_were_by(report, "disintegration resistant", DISINT_RES);
         }
         self.report_item_protection(report, AD_DISN, "disintegration");
         if has(self, SHOCK_RES) {
-            self.you_were(report, "shock resistant");
+            self.you_were_by(report, "shock resistant", SHOCK_RES);
         }
         self.report_item_protection(report, AD_ELEC, "electric shocks");
         if has(self, POISON_RES) {
-            self.you_were(report, "poison resistant");
+            self.you_were_by(report, "poison resistant", POISON_RES);
         }
         let briefly = |g: &Game, p: u8| {
             let prop = g.hero.properties[p];
@@ -1349,21 +1511,25 @@ impl Game {
         };
         if has(self, ACID_RES) {
             let how = briefly(self, ACID_RES);
-            self.you_were(report, &format!("{how}acid resistant"));
+            self.you_were_by(report, &format!("{how}acid resistant"), ACID_RES);
         }
         self.report_item_protection(report, AD_ACID, "acid");
         if has(self, DRAIN_RES) {
-            self.you_were(report, "level-drain resistant");
+            self.you_were_by(report, "level-drain resistant", DRAIN_RES);
         }
         if has(self, SICK_RES) || self.is_defended(Creature::Hero, AD_DISE) {
-            self.you_were(report, "immune to sickness");
+            self.you_were_by(report, "immune to sickness", SICK_RES);
         }
         if has(self, STONE_RES) {
             let how = briefly(self, STONE_RES);
-            self.you_were(report, &format!("{how}petrification resistant"));
+            self.you_were_by(report, &format!("{how}petrification resistant"), STONE_RES);
         }
         if has(self, HALLUC_RES) {
-            self.report_fact(report, "You ", "resist", "resisted", " hallucinations");
+            self.report_fact_by(
+                report,
+                ["You ", "resist", "resisted", " hallucinations"],
+                HALLUC_RES,
+            );
         }
         if self.hero.senses_edibility {
             self.you_could(report, "recognize detrimental food");
@@ -1372,14 +1538,15 @@ impl Game {
         // Vision and senses.
         let sight = self.hero.properties[BLINDED];
         if (sight.intrinsic != 0 || sight.extrinsic != 0) && sight.blocked != 0 {
-            self.you_could(report, "see"); // Eyes of the Overworld.
+            let why = self.blocker_of_property(BLINDED);
+            self.you_could(report, &format!("see{why}")); // Eyes of the Overworld.
         }
         if has(self, BLND_RES) && !self.blind() {
-            self.you_were(report, "not subject to light-induced blindness");
+            self.you_were_by(report, "not subject to light-induced blindness", BLND_RES);
         }
         if has(self, SEE_INVIS) {
             if !self.blind() {
-                self.report_fact(report, "You ", "see", "saw", " invisible");
+                self.report_fact_by(report, ["You ", "see", "saw", " invisible"], SEE_INVIS);
             } else if sight.intrinsic & FROMOUTSIDE == 0 {
                 self.report_fact(
                     report,
@@ -1399,10 +1566,10 @@ impl Game {
             }
         }
         if has(self, TELEPAT) {
-            self.you_were(report, "telepathic");
+            self.you_were_by(report, "telepathic", TELEPAT);
         }
         if has(self, WARNING) {
-            self.you_were(report, "warned");
+            self.you_were_by(report, "warned", WARNING);
         }
         if has(self, WARN_OF_MON) {
             let warned = self.action_context.warning_type.clone();
@@ -1416,44 +1583,78 @@ impl Game {
                 } else {
                     "something"
                 };
+                let text = format!("aware of the presence of {whom}");
+                self.you_were_by(report, &text, WARN_OF_MON);
+            }
+            if warned.polymorphed != 0 {
+                const HUMANS_AND_ELVES: u64 = M2_HUMAN | M2_ELF;
+                let has = |flag: u64| warned.polymorphed & flag != 0;
+                let whom = if warned.polymorphed & HUMANS_AND_ELVES == HUMANS_AND_ELVES {
+                    "humans and elves"
+                } else if has(M2_HUMAN) {
+                    "humans"
+                } else if has(M2_ELF) {
+                    "elves"
+                } else if has(M2_ORC) {
+                    "orcs"
+                } else if has(M2_DEMON) {
+                    "demons"
+                } else {
+                    "certain monsters"
+                };
                 self.you_were(report, &format!("aware of the presence of {whom}"));
             }
             if warned.species_index > 0 {
                 let species = self.monster_types[warned.species_index as usize];
                 let name = plural(species_name_neutral(&species));
-                self.you_were(report, &format!("aware of the presence of {name}"));
+                let text = format!("aware of the presence of {name}");
+                self.you_were_by(report, &text, WARN_OF_MON);
             }
         }
         if has(self, WARN_UNDEAD) {
-            self.you_were(report, "warned of undead");
+            self.you_were_by(report, "warned of undead", WARN_UNDEAD);
         }
         if has(self, SEARCHING) {
-            self.you_had(report, "automatic searching");
+            self.you_had_by(report, "automatic searching", SEARCHING);
         }
         if self.clairvoyant() {
-            self.you_were(report, "clairvoyant");
+            self.you_were_by(report, "clairvoyant", CLAIRVOYANT);
         } else if has(self, CLAIRVOYANT) {
+            let why =
+                self.blocker_of_property(CLAIRVOYANT)
+                    .replacen(" because of ", " if not for ", 1);
             self.report_fact(
                 report,
                 "You ",
                 "could be",
                 "could have been",
-                " clairvoyant",
+                &format!(" clairvoyant{why}"),
             );
         }
         if has(self, INFRAVISION) {
-            self.you_had(report, "infravision");
+            self.you_had_by(report, "infravision", INFRAVISION);
         }
         if has(self, DETECT_MONSTERS) {
-            self.you_were(report, "sensing the presence of monsters");
+            let left = self.hero.properties[DETECT_MONSTERS].intrinsic & crate::attributes::TIMEOUT;
+            let left = if left == 0 {
+                String::new()
+            } else {
+                self.wizard_note(left)
+            };
+            self.you_were(report, &format!("sensing the presence of monsters{left}"));
         }
         if self.hero.confusing_touch != 0 {
+            let hits = match self.hero.confusing_touch {
+                _ if over || !self.wizard_mode => String::new(),
+                1 => " (next hit only)".to_owned(),
+                hits => format!(" (next {hits} hits)"),
+            };
             self.report_fact(
                 report,
                 "You ",
                 "will confuse",
                 "would have confused",
-                " monsters when hitting them",
+                &format!(" monsters when hitting them{hits}"),
             );
         }
 
@@ -1473,22 +1674,23 @@ impl Game {
                 0 => "",
                 _ => "less ",
             };
-            self.you_were(report, &format!("{how}charismatic"));
+            self.you_were_by(report, &format!("{how}charismatic"), ADORNED);
         }
         let invisible = self.invisible();
         if invisible && !has(self, SEE_INVIS) {
-            self.you_were(report, "invisible");
+            self.you_were_by(report, "invisible", INVIS);
         } else if invisible {
-            self.you_were(report, "invisible to others");
+            self.you_were_by(report, "invisible to others", INVIS);
         } else if has(self, INVIS) {
             // Ordinarily "visible" is redundant.
-            self.you_were(report, "visible");
+            let why = self.blocker_of_property(INVIS);
+            self.you_were(report, &format!("visible{why}"));
         }
         if self.hero_displaced() {
-            self.you_were(report, "displaced");
+            self.you_were_by(report, "displaced", DISPLACED);
         }
         if self.stealth() {
-            self.you_were(report, "stealthy");
+            self.you_were_by(report, "stealthy", STEALTH);
         } else if has(self, STEALTH) {
             let how = if self.hero.properties[STEALTH].blocked == FROMOUTSIDE {
                 " stealthy if not mounted"
@@ -1498,21 +1700,25 @@ impl Game {
             self.report_fact(report, "You ", "would be", "would have been", how);
         }
         if has(self, AGGRAVATE_MONSTER) {
-            self.report_fact(report, "You aggravate", "", "d", " monsters");
+            self.report_fact_by(
+                report,
+                ["You aggravate", "", "d", " monsters"],
+                AGGRAVATE_MONSTER,
+            );
         }
         if has(self, CONFLICT) {
-            self.report_fact(report, "You cause", "", "d", " conflict");
+            self.report_fact_by(report, ["You cause", "", "d", " conflict"], CONFLICT);
         }
 
         // Transportation.
         if has(self, JUMPING) {
-            self.you_could(report, "jump");
+            self.you_could_by(report, "jump", JUMPING);
         }
         if has(self, TELEPORT) {
-            self.you_could(report, "teleport");
+            self.you_could_by(report, "teleport", TELEPORT);
         }
         if has(self, TELEPORT_CONTROL) {
-            self.you_had(report, "teleport control");
+            self.you_had_by(report, "teleport control", TELEPORT_CONTROL);
         }
         // Actively levitating handled earlier as a status condition.
         let blocked = self.hero.properties[LEVITATION].blocked;
@@ -1554,39 +1760,57 @@ impl Game {
         // clinging has inconsistencies...
         if self.creature_type(Creature::Hero).is_clinger() {
             let hero_level = self.hero.level;
-            if !self.has_ceiling(hero_level) {
-                let why = " to the ceiling if there was one";
-                self.report_fact(report, "You ", "could cling", "could have clung", why);
+            let lid = self.has_ceiling(hero_level);
+            if !lid || self.hero.underwater {
+                let no_lid = if lid { "" } else { "there was one" };
+                let and = if !lid && self.hero.underwater {
+                    " and "
+                } else {
+                    ""
+                };
+                let water = if self.underwater() {
+                    "you weren't underwater"
+                } else if self.hero.underwater {
+                    "you weren't in the water"
+                } else {
+                    ""
+                };
+                let why = format!(" to the ceiling if {no_lid}{and}{water}");
+                self.report_fact(report, "You ", "could cling", "could have clung", &why);
             } else {
                 self.you_could(report, "cling to the ceiling");
             }
         }
         if self.water_walking() && !self.walks_on_water() {
-            self.you_could(report, "walk on water");
+            self.you_could_by(report, "walk on water", WWALKING);
         }
         // Actively swimming (in water but not under it) handled earlier.
-        if self.swimming() {
-            self.you_could(report, "swim");
+        if self.swimming() && (self.underwater() || !self.hero.underwater) {
+            self.you_could_by(report, "swim", SWIMMING);
         }
         if self.hero_breathless() {
-            self.you_could(report, "survive without air");
+            self.you_could_by(report, "survive without air", MAGICAL_BREATHING);
         } else if self.hero_amphibious() {
-            self.you_could(report, "breathe water");
+            self.you_could_by(report, "breathe water", MAGICAL_BREATHING);
         }
         if has(self, PASSES_WALLS) {
-            self.you_could(report, "walk through walls");
+            self.you_could_by(report, "walk through walls", PASSES_WALLS);
         }
 
         // Physical attributes.
         if has(self, REGENERATION) {
-            self.report_fact(report, "You regenerate", "", "d", "");
+            {
+                let why = self.source_of_property(REGENERATION);
+                self.report_fact(report, "You regenerate", "", "d", &why);
+            }
         }
         if has(self, SLOW_DIGESTION) {
-            self.you_had(report, "slower digestion");
+            self.you_had_by(report, "slower digestion", SLOW_DIGESTION);
         }
+        let exact = over || self.wizard_mode;
         let to_hit = i32::from(self.hero.to_hit_bonus);
         if to_hit != 0 {
-            let mut text = combat_bonus("to hit", to_hit, report.when);
+            let mut text = combat_bonus("to hit", to_hit, exact);
             if self.instance_flags.tux_penalty && !self.hero_polymorphed() {
                 let penalty = self.role.spell_armor;
                 let how = if to_hit < 0 {
@@ -1604,7 +1828,7 @@ impl Game {
         }
         let damage = i32::from(self.hero.damage_bonus);
         if damage != 0 {
-            let text = combat_bonus("damage", damage, report.when);
+            let text = combat_bonus("damage", damage, exact);
             self.you_had(report, &text);
         }
         if self.hero.spell_protection != 0 || has(self, PROTECTION) {
@@ -1621,7 +1845,7 @@ impl Game {
             }
             protection += i32::from(self.hero.spell_protection);
             if protection != 0 {
-                let text = combat_bonus("defense", protection, report.when);
+                let text = combat_bonus("defense", protection, exact);
                 self.you_had(report, &text);
             }
         }
@@ -1634,8 +1858,9 @@ impl Game {
         }
         for (p, what) in [(HALF_PHDAM, "physical"), (HALF_SPDAM, "spell")] {
             if has(self, p) {
-                let how = if over { "half" } else { "reduced" };
-                let text = format!(" {how} {what} damage");
+                let how = if exact { "half" } else { "reduced" };
+                let why = self.source_of_property(p);
+                let text = format!(" {how} {what} damage{why}");
                 self.report_fact(report, "You ", "take", "took", &text);
             }
         }
@@ -1666,11 +1891,15 @@ impl Game {
         }
         // Polymorph and other shape change.
         if has(self, PROT_FROM_SHAPE_CHANGERS) {
-            self.you_were(report, "protected from shape changers");
+            self.you_were_by(
+                report,
+                "protected from shape changers",
+                PROT_FROM_SHAPE_CHANGERS,
+            );
         }
         if self.unchanging() {
             if !self.hero_polymorphed() {
-                self.you_could(report, "not change from your current form");
+                self.you_could_by(report, "not change from your current form", UNCHANGING);
             }
             // Blocked shape changes.
             let what = if self.polymorph() {
@@ -1695,10 +1924,10 @@ impl Game {
                 self.report_fact(report, "You ", &text, &text, why);
             }
         } else if self.polymorph() {
-            self.you_were(report, "polymorphing periodically");
+            self.you_were_by(report, "polymorphing periodically", POLYMORPH);
         }
         if has(self, POLYMORPH_CONTROL) {
-            self.you_had(report, "polymorph control");
+            self.you_had_by(report, "polymorph control", POLYMORPH_CONTROL);
         }
         let form = self.hero.current_species;
         let lycanthropy = self.hero.lycanthropy;
@@ -1716,7 +1945,8 @@ impl Game {
             } else {
                 format!("polymorphed into {}", an(name))
             };
-            self.you_were(report, &text);
+            let left = self.wizard_note(self.hero.polymorph_turns_left.into());
+            self.you_were(report, &format!("{text}{left}"));
         }
         if self.creature_type(Creature::Hero).lays_eggs() && self.flags.female {
             self.you_could(report, "lay eggs");
@@ -1728,14 +1958,15 @@ impl Game {
                 self.flags.female,
             ));
             let beast = if form == lycanthropy {
-                " in beast form"
+                let left = self.wizard_note(self.hero.polymorph_turns_left.into());
+                format!(" in beast form{left}")
             } else {
-                ""
+                String::new()
             };
             self.you_were(report, &format!("{name}{beast}"));
         }
         if self.unchanging() && self.hero_polymorphed() {
-            self.you_could(report, "not change from your current form");
+            self.you_could_by(report, "not change from your current form", UNCHANGING);
         }
         if self.hero_hates_silver() {
             self.you_were(report, "harmed by silver");
@@ -1747,16 +1978,16 @@ impl Game {
             } else {
                 "fast"
             };
-            self.you_were(report, how);
+            self.you_were_by(report, how, FAST);
         }
         if has(self, REFLECTING) {
-            self.you_had(report, "reflection");
+            self.you_had_by(report, "reflection", REFLECTING);
         }
         if has(self, FREE_ACTION) {
-            self.you_had(report, "free action");
+            self.you_had_by(report, "free action", FREE_ACTION);
         }
         if self.hero.properties[FIXED_ABIL].extrinsic != 0 {
-            self.you_had(report, "fixed abilities");
+            self.you_had_by(report, "fixed abilities", FIXED_ABIL);
         }
         if has(self, LIFESAVED) {
             self.report_fact(report, "Your life ", "will be", "would have been", " saved");
@@ -1771,7 +2002,10 @@ impl Game {
                 _ => "",
             };
             let un = if luck < 0 { "un" } else { "" };
-            self.you_were(report, &format!("{how}{un}lucky"));
+            let exactly = self.wizard_note(luck.into());
+            self.you_were(report, &format!("{how}{un}lucky{exactly}"));
+        } else if self.wizard_mode {
+            self.report_fact(report, "Your luck ", "is", "was", " zero");
         }
         match self.hero.luck_bonus {
             1.. => self.you_had(report, "extra luck"),
@@ -1795,11 +2029,26 @@ impl Game {
                 _ => "",
             };
             let god = self.alignment_god_name(self.hero.alignment.kind);
-            self.report_fact(report, god, " is", " was", &format!(" {how}angry with you"));
+            let exactly = self.wizard_note(self.hero.god_anger.into());
+            self.report_fact(
+                report,
+                god,
+                " is",
+                " was",
+                &format!(" {how}angry with you{exactly}"),
+            );
         } else {
             // We need to suppress this when the game is over, because death
             // can change the value calculated by can_pray().
-            assert!(over, "whether the hero can pray (can_pray()) is Phase 9.3");
+            if !over {
+                let not = if self.hero_can_pray(false) {
+                    ""
+                } else {
+                    "not "
+                };
+                let timeout = self.wizard_note(self.hero.prayer_timeout.into());
+                self.you_could(report, &format!("{not}safely pray{timeout}"));
+            }
         }
 
         // Named fruit and so on come after this in debugging builds only.
@@ -1833,10 +2082,6 @@ impl Game {
     /// Shows the challenges that the hero has kept to, and achievements.
     /// C: insight.c:show_conduct()
     pub fn show_conduct(&mut self, when: LookedAt) {
-        assert!(
-            !self.wizard_mode,
-            "conduct in wizard mode is not ported yet"
-        );
         let window = self.window.create_window(WindowKind::Menu);
         let report = &Report {
             window,
@@ -1892,12 +2137,20 @@ impl Game {
         }
         if conduct.weapon_hits == 0 {
             self.you_never(report, "hit with a wielded weapon");
+        } else if self.wizard_mode {
+            let hits = conduct.weapon_hits;
+            let s = plural_suffix(hits);
+            self.you_did(report, &format!("hit with a wielded weapon {hits} time{s}"));
         }
         if conduct.kills == 0 {
             self.you_had_been(report, "a pacifist");
         }
         if conduct.literate == 0 {
             self.you_had_been(report, "illiterate");
+        } else if self.wizard_mode {
+            let count = conduct.literate;
+            let s = plural_suffix(count);
+            self.you_did(report, &format!("read items or engraved {count} time{s}"));
         }
         if conduct.pets == 0 {
             self.you_never(report, "had a pet");
@@ -1914,9 +2167,17 @@ impl Game {
         }
         if conduct.polymorphed_objects == 0 {
             self.you_never(report, "polymorphed an object");
+        } else if self.wizard_mode {
+            let count = conduct.polymorphed_objects;
+            let s = plural_suffix(count);
+            self.you_did(report, &format!("polymorphed {count} item{s}"));
         }
         if conduct.polymorphed_self == 0 {
             self.you_never(report, "changed form");
+        } else if self.wizard_mode {
+            let count = conduct.polymorphed_self;
+            let s = plural_suffix(count);
+            self.you_did(report, &format!("changed form {count} time{s}"));
         }
         let (wishes, artifacts) = (conduct.wishes, conduct.artifact_wishes);
         if wishes == 0 {
@@ -2430,12 +2691,12 @@ mod tests {
     #[test]
     fn a_bonus_is_named_by_its_size() {
         assert_eq!(
-            combat_bonus("to hit", -5, LookedAt::Playing),
+            combat_bonus("to hit", -5, false),
             "a moderate penalty to hit"
         );
         // Protection counts for two thirds.
         assert_eq!(
-            combat_bonus("defense", 5, LookedAt::Dead),
+            combat_bonus("defense", 5, true),
             "a small defense bonus (+5)"
         );
     }

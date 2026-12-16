@@ -341,10 +341,10 @@ impl Game {
         }
         if self.hero.gallop_turns != 0 {
             self.hero.gallop_turns -= 1;
-            assert!(
-                !(self.hero.gallop_turns == 0 && self.hero.steed.is_some()),
-                "galloping is Phase 9.2"
-            );
+            if let Some(steed) = self.hero.steed.filter(|_| self.hero.gallop_turns == 0) {
+                let name = self.monster_name_upper(steed);
+                self.print_message(&format!("{name} stops galloping."));
+            }
         }
         let was_flying = self.flying();
         for i in 0..self.hero.properties.0.len() {
@@ -722,12 +722,11 @@ impl Game {
     /// C: timeout.c:slip_or_trip()
     fn slip_or_trip(&mut self) {
         use crate::tables::ids::*;
-        assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let hallucinating = self.hallucination();
         let object = self
             .visible_object_at(x, y)
-            .filter(|_| self.hero.underwater || !self.is_pool(x, y));
+            .filter(|_| self.hero.steed.is_none() && (self.hero.underwater || !self.is_pool(x, y)));
         if let Some(object) = object {
             let o = self.objects.get(object);
             let one = o.quantity == 1;
@@ -772,20 +771,40 @@ impl Game {
         }
         let outside = self.hero.properties[FUMBLING].intrinsic & FROMOUTSIDE != 0;
         if outside || (self.is_ice(x, y) && self.rng.below(3) == 0) {
-            let verb = if self.rng.below(2) != 0 {
-                "slip"
-            } else {
-                "slide"
+            // Is fumbling from ice alone?
+            let p = self.hero.properties[FUMBLING];
+            let ice_only = p.extrinsic == 0 && p.intrinsic & !FROMOUTSIDE == 0;
+            let who = self.hero.steed.map(|steed| {
+                use crate::monster_names::{Article, SUPPRESS_SADDLE};
+                let name =
+                    self.monster_name_with(steed, Article::The, None, SUPPRESS_SADDLE, false);
+                crate::object_names::capitalized(name)
+            });
+            let slips = self.rng.below(2) != 0;
+            let verb = match (who.is_some(), slips) {
+                (true, true) => "slips",
+                (true, false) => "slides",
+                (false, true) => "slip",
+                (false, false) => "slide",
             };
             // Sometimes slipping due to ice occurs during turn that hero has
             // just moved off the ice.
             let on = if self.is_ice(x, y) { "on" } else { "off" };
-            self.you(&format!("{verb} {on} the ice."));
+            let riding = who.is_some();
+            let who = who.unwrap_or_else(|| "You".to_owned());
+            self.print_message(&format!("{who} {verb} {on} the ice."));
+            if riding && !self.saddle_is_cursed() && (!ice_only || self.rng.below(3) == 0) {
+                self.you("lose your balance.");
+                self.dismount(crate::monster_death::DismountReason::Fell);
+                return;
+            }
             let dexterity = i32::from(self.current_attribute(A_DEX));
             if self.rng.below(10 + dexterity) == 0 {
                 // Maybe slip in a random direction, after the hero has already
                 // changed location.
-                self.confused_direction(true);
+                if self.hero.current_species != PM_GRID_BUG {
+                    self.confused_direction(true);
+                }
                 let (dx, dy) = (self.hero.dx, self.hero.dy);
                 // Only hurtle if the random direction won't move hero back to
                 // same spot where this move started.
@@ -797,6 +816,19 @@ impl Game {
                 {
                     self.hurtle(dx, dy, 1, false);
                 }
+            }
+            return;
+        }
+        if self.hero.steed.is_some() {
+            if !self.saddle_is_cursed() {
+                let foot = crate::item_actions::plural(self.body_part(crate::object_names::FOOT));
+                match self.rng.below(4) {
+                    1 => self.your(&format!("{foot} slip out of the stirrups.")),
+                    2 => self.you("let go of the reins."),
+                    3 => self.you("bang into the saddle-horn."),
+                    _ => self.you("slide to one side of the saddle."),
+                }
+                self.dismount(crate::monster_death::DismountReason::Fell);
             }
             return;
         }

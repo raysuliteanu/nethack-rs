@@ -240,6 +240,14 @@ pub struct Hero {
     /// (`BC_BALL`, `BC_CHAIN`).
     /// C: u.bc_felt
     pub ball_and_chain_felt: u8,
+    /// Which of them is on top, and the glyphs remembered under each, while
+    /// the hero is blind.
+    /// C: u.bc_order
+    pub ball_order: crate::ball_and_chain::BallOrder,
+    /// C: u.bglyph
+    pub glyph_under_ball: i32,
+    /// C: u.cglyph
+    pub glyph_under_chain: i32,
     /// The direction of the hero's current command.
     /// C: u.dx, u.dy, u.dz
     pub dx: i32,
@@ -288,6 +296,9 @@ pub struct Hero {
     /// Turns the steed keeps galloping.
     /// C: u.ugallop
     pub gallop_turns: i64,
+    /// Turns ridden since riding last trained the skill.
+    /// C: u.urideturns
+    pub riding_turns: i32,
     /// Turns left in a polymorphed form.
     /// C: u.mtimedone
     pub polymorph_turns_left: i32,
@@ -311,6 +322,9 @@ pub struct Hero {
     /// How angry the hero's god is.
     /// C: u.ugangr
     pub god_anger: i32,
+    /// The artifacts and such that the hero's god has given them.
+    /// C: u.ugifts
+    pub gifts: i32,
     /// Where travel goes.
     /// C: u.tx
     pub travel_x: i16,

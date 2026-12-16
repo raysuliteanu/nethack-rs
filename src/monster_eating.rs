@@ -106,10 +106,15 @@ impl Game {
         if self.objects.get(object).contents.is_some() {
             self.monster_empties_container(monster, object);
         }
-        assert!(
-            Some(object) != self.worn.ball && Some(object) != self.worn.chain,
-            "eating the ball and chain (unpunish()) is Phase 9.2"
-        );
+        if Some(object) == self.worn.ball {
+            self.unpunish();
+            self.destroy_object(object);
+            return;
+        }
+        if Some(object) == self.worn.chain {
+            self.unpunish(); // Frees the chain.
+            return;
+        }
         let seen = self.can_see_monster(monster);
         let o = self.objects.get(object);
         let (kind, species) = (o.kind, o.corpse_species as i16);

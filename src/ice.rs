@@ -50,17 +50,20 @@ impl Game {
     pub fn melt_ice(&mut self, x: i16, y: i16, message: Option<&str>) {
         let at = Coord { x, y };
         let cell = self.level.cell_mut(at).expect("on the map");
-        assert!(
-            cell.terrain == Terrain::Ice,
-            "ice under a drawbridge is Phase 9.1"
-        );
-        // The ice remembers what it covers.
-        cell.terrain = if cell.door_flags == crate::cave_generation::ICED_POOL {
-            Terrain::Pool
+        if matches!(
+            cell.terrain,
+            Terrain::DrawbridgeUp | Terrain::DrawbridgeDown
+        ) {
+            cell.door_flags &= !crate::drawbridge::DB_ICE; // Revert to moat.
         } else {
-            Terrain::Moat
-        };
-        cell.door_flags = 0;
+            // The ice remembers what it covers.
+            cell.terrain = if cell.door_flags == crate::cave_generation::ICED_POOL {
+                Terrain::Pool
+            } else {
+                Terrain::Moat
+            };
+            cell.door_flags = 0;
+        }
         // No more ice to melt away.
         self.spot_stop_timers(x, y, crate::timer::MELT_ICE_AWAY);
         if self.trap_at(at).is_some() {

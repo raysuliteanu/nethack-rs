@@ -183,7 +183,185 @@ fn role_abilities(r: i16) -> &'static [InnateIntrinsic] {
     }
 }
 
+/// Where an intrinsic comes from.
+/// C: FROM_NONE and friends
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum InnateSource {
+    Role,
+    Race,
+    Intrinsic,
+    Experience,
+    Lycanthropy,
+    Form,
+}
+
 impl Game {
+    /// The innate ability for property `p` that the hero has from their role
+    /// (its level).
+    /// C: attrib.c:check_innate_abil()
+    fn role_gives(&self, p: u8) -> Option<i32> {
+        role_abilities(self.role.species)
+            .iter()
+            .find(|a| a.ability == p && self.hero.experience_level >= a.level)
+            .map(|a| a.level)
+    }
+
+    /// Whether the hero has property `p` from their race.
+    /// C: attrib.c:check_innate_abil()
+    fn race_gives(&self, p: u8) -> bool {
+        let abilities: &[InnateIntrinsic] = match self.race.species {
+            PM_ELF => &ELF_ABIL,
+            PM_ORC => &ORC_ABIL,
+            PM_DWARF | PM_GNOME => return p == INFRAVISION,
+            _ => &[],
+        };
+        abilities
+            .iter()
+            .any(|a| a.ability == p && self.hero.experience_level >= a.level)
+    }
+
+    /// What makes the hero have intrinsic property `p`.
+    /// C: attrib.c:is_innate()
+    /// C: attrib.c:innately()
+    fn innate_source(&self, p: u8) -> Option<InnateSource> {
+        // innately() would report FROM_FORM for this; caller wants specificity.
+        if p == DRAIN_RES && self.hero.lycanthropy >= 0 {
+            return Some(InnateSource::Lycanthropy);
+        }
+        if p == FAST && self.very_fast() {
+            return None; // Can't become very fast innately.
+        }
+        match self.role_gives(p) {
+            Some(1) => return Some(InnateSource::Role),
+            Some(_) => return Some(InnateSource::Experience),
+            None => {}
+        }
+        let property = self.hero.properties[p];
+        if self.race_gives(p) {
+            Some(InnateSource::Race)
+        } else if property.intrinsic & FROMOUTSIDE != 0 {
+            Some(InnateSource::Intrinsic)
+        } else if property.intrinsic & FROMFORM != 0 {
+            Some(InnateSource::Form)
+        } else if p == JUMPING && self.role.species == PM_KNIGHT && property.extrinsic == 0 {
+            // Knights can jump, but not while wearing jumping boots.
+            Some(InnateSource::Role)
+        } else if p == BLINDED
+            && !self
+                .creature_type(crate::monster_traits::Creature::Hero)
+                .has_eyes()
+        {
+            Some(InnateSource::Form)
+        } else {
+            None
+        }
+    }
+
+    /// In wizard mode, why the hero has property `p`: " because of ..." or the
+    /// like.
+    /// C: attrib.c:from_what()
+    pub(crate) fn source_of_property(&mut self, p: u8) -> String {
+        if !self.wizard_mode {
+            return String::new();
+        }
+        let property = self.hero.properties[p];
+        if (p == BLINDED && self.hero.roleplay.blind) || (p == DEAF && self.hero.roleplay.deaf) {
+            return " from birth".to_owned();
+        }
+        if let Some(source) = self.innate_source(p) {
+            // Innately dominates, then learned, then from lycanthropy.
+            return match source {
+                InnateSource::Role | InnateSource::Race => " innately",
+                InnateSource::Intrinsic => " intrinsically",
+                InnateSource::Experience => " because of your experience",
+                InnateSource::Lycanthropy => " due to your lycanthropy",
+                InnateSource::Form => " from your creature form",
+            }
+            .to_owned();
+        }
+        let because = if p == FAST && self.very_fast() {
+            let boots = self.worn.boots.filter(|&boots| {
+                let o = self.objects.get(boots);
+                property.extrinsic & W_ARMF != 0
+                    && o.description_known
+                    && self.object_types.types[o.kind as usize].name_known
+            });
+            if property.intrinsic & TIMEOUT != 0 {
+                "a potion or spell".to_owned()
+            } else if let Some(boots) = boots {
+                self.your_simple_name(boots) // Speed boots.
+            } else if property.extrinsic != 0 {
+                "worn equipment".to_owned()
+            } else {
+                "something".to_owned()
+            }
+        } else if let Some(object) = self.object_giving_property(p) {
+            if self.objects.get(object).artifact != 0 {
+                self.bare_artifact_name(object)
+            } else {
+                self.your_simple_name(object)
+            }
+        } else if let Some(blindfold) = self
+            .worn
+            .blindfold
+            .filter(|&b| p == BLINDED && self.objects.get(b).kind != LENSES)
+            .filter(|_| property.intrinsic == 0)
+        {
+            self.your_simple_name(blindfold)
+        } else if p == BLINDED
+            && self.hero.creamed != 0
+            && property.intrinsic == i64::from(self.hero.creamed)
+            && property.extrinsic == 0
+        {
+            // C forgets the space before it (UB-056, bug-compatible with C).
+            let face = self.body_part(crate::object_names::FACE);
+            return format!("due to goop covering your {face}");
+        } else {
+            return String::new();
+        };
+        // Remove some verbosity and/or redundancy.
+        let mut text = format!(" because of {because}");
+        if let Some(at) = text.find(" pair of ") {
+            // C copies over itself, from the start of the string.
+            text = text[at + " pair of ".len()..].to_owned();
+            text = format!("{}{text}", &format!(" because of {because}")[..=at]);
+        } else if p == STRANGLED
+            && let Some(at) = text.find(" of strangulation")
+        {
+            text.truncate(at);
+        }
+        text
+    }
+
+    /// In wizard mode, what blocks property `p`.
+    /// C: attrib.c:from_what(), for a negative index
+    pub(crate) fn blocker_of_property(&mut self, p: u8) -> String {
+        if !self.wizard_mode {
+            return String::new();
+        }
+        let blocked = self.hero.properties[p].blocked;
+        let because = match p {
+            BLINDED => {
+                // Wearing the Eyes of the Overworld overrides blindness.
+                let eyes = self.worn.blindfold.filter(|&eyes| {
+                    blocked != 0
+                        && i16::from(self.objects.get(eyes).artifact) == ART_EYES_OF_THE_OVERWORLD
+                });
+                eyes.map(|eyes| self.bare_artifact_name(eyes))
+            }
+            // Mummy wrapping.
+            INVIS if blocked & W_ARMC != 0 => {
+                self.worn.cloak.map(|cloak| self.your_simple_name(cloak))
+            }
+            // Cornuthaum.
+            CLAIRVOYANT if blocked & W_ARMH != 0 => {
+                self.worn.helmet.map(|helmet| self.your_simple_name(helmet))
+            }
+            _ => None,
+        };
+        because.map_or(String::new(), |because| format!(" because of {because}"))
+    }
+
     /// C macro: attrib.h:ATTRMAX()
     pub(crate) fn attribute_maximum(&self, attribute: usize) -> i32 {
         if attribute == A_STR && self.hero_polymorphed() {
@@ -1146,7 +1324,7 @@ impl Game {
 
     /// The hero can train skills in `n` more slots.
     /// C: weapon.c:add_weapon_skill()
-    fn add_weapon_skill(&mut self, n: i32) {
+    pub(crate) fn add_weapon_skill(&mut self, n: i32) {
         let before = self.skills_to_advance();
         self.hero.skill_slots += n;
         if before < self.skills_to_advance() {

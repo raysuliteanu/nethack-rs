@@ -137,6 +137,8 @@ const STEPS: [(i16, i16); 8] = [
 enum Goal {
     Thing,
     Stairs,
+    /// A fountain, altar or the like, to use.
+    Furniture,
     Place,
 }
 
@@ -220,8 +222,59 @@ impl Player {
         vec![command, letter, direction]
     }
 
+    /// The letter of one of the things in the inventory.
+    fn pick_thing(&mut self, game: &Game) -> u8 {
+        let things = game.objects.object_chain(game.inventory);
+        if things.is_empty() {
+            return 0x1b;
+        }
+        let thing = things[self.below(things.len())];
+        game.objects.get(thing).inventory_letter as u8
+    }
+
+    /// Something to do at the fountain, altar or the like where the hero is.
+    fn use_furniture(&mut self, game: &Game) -> Vec<u8> {
+        let hero = game.hero.position;
+        let terrain = game.level.cell(hero).map_or(Terrain::Stone, |c| c.terrain);
+        let dip = |player: &mut Self| vec![meta(b'd'), player.pick_thing(game), b'y'];
+        match terrain {
+            Terrain::Fountain | Terrain::Sink => match self.below(8) {
+                0..=3 => vec![b'q', b'y'],
+                4 | 5 => dip(self),
+                6 => vec![b'd', self.pick_thing(game)],
+                _ => vec![meta(b's')],
+            },
+            Terrain::Altar => match self.below(6) {
+                0 | 1 => vec![meta(b'p'), b'y'],
+                2 | 3 => vec![meta(b'o'), b'y'],
+                4 => vec![b'd', self.pick_thing(game)],
+                _ => vec![meta(b's')],
+            },
+            _ => vec![meta(b's')],
+        }
+    }
+
+    /// A command about the hero that needs nothing special.
+    fn use_body(&mut self) -> Vec<u8> {
+        match self.below(6) {
+            0 | 1 => vec![meta(b'p'), b'y'],
+            2 | 3 => vec![meta(b'R'), self.pick(DIRECTIONS)],
+            4 => vec![meta(b't')],
+            _ => vec![meta(b's')],
+        }
+    }
+
     fn command(&mut self, game: &Game) -> Vec<u8> {
         let hero = game.hero.position;
+        if self.uses_things && self.below(24) == 0 {
+            return self.use_body();
+        }
+        if self.uses_things && self.below(16) == 0 {
+            return self.look(game);
+        }
+        if self.uses_things && is_furniture(game, hero) && self.below(2) == 0 {
+            return self.use_furniture(game);
+        }
         if self.uses_things && self.below(4) == 0 {
             return self.use_thing(game);
         }
@@ -252,6 +305,66 @@ impl Player {
             return self.whim(game);
         }
         self.walk(game)
+    }
+
+    /// Looks at something, up close or on the map, and perhaps looks it up.
+    fn look(&mut self, game: &Game) -> Vec<u8> {
+        let hero = game.hero.position;
+        let shown: Vec<Coord> = (1..COLNO as i16)
+            .flat_map(|x| (0..ROWNO as i16).map(move |y| Coord { x, y }))
+            .filter(|&c| {
+                game.monster_at_position(c.x, c.y).is_some()
+                    || game.level.objects_at[index(c)].is_some()
+                    || game.trap_at(c).is_some()
+                    || is_furniture(game, c)
+            })
+            .collect();
+        match self.below(12) {
+            0 => vec![b'^', self.pick(DIRECTIONS)],
+            1 => {
+                let mut keys = vec![b'#'];
+                keys.extend(b"terrain\n");
+                keys.extend([self.pick(b"abc"), b'.']);
+                keys
+            }
+            2 | 3 => vec![b'/', self.pick(b"mMoOtTeE")],
+            4 => vec![b'/', b'i', self.pick_thing(game)],
+            5 => {
+                let names: [&[u8]; 6] = [
+                    b"newt\n",
+                    b"long sword\n",
+                    b"elbereth\n",
+                    b"^\n",
+                    b"@\n",
+                    b"a tame dog called Rex\n",
+                ];
+                let mut keys = vec![b'/', b'?'];
+                keys.extend(names[self.below(names.len())]);
+                keys
+            }
+            _ if shown.is_empty() => vec![b';', b'.'],
+            choice => {
+                let at = shown[self.below(shown.len())];
+                let mut keys = if choice < 9 {
+                    vec![b';']
+                } else {
+                    vec![b'/', b'/']
+                };
+                let mut step = |count: i16, less: u8, more: u8| {
+                    let key = if count < 0 { less } else { more };
+                    let far = usize::from(count.unsigned_abs());
+                    keys.extend(std::iter::repeat_n(key.to_ascii_uppercase(), far / 8));
+                    keys.extend(std::iter::repeat_n(key, far % 8));
+                };
+                step(at.x - hero.x, b'h', b'l');
+                step(at.y - hero.y, b'k', b'j');
+                keys.push(self.pick(b".,;:"));
+                if choice >= 9 {
+                    keys.extend(b"y\x1b\x1b");
+                }
+                keys
+            }
+        }
     }
 
     /// Something at random.
@@ -308,6 +421,7 @@ impl Player {
                     self.visited.push((level.dungeon, level.level, goal));
                     vec![b',']
                 }
+                Goal::Furniture => self.use_furniture(game),
                 Goal::Place => vec![b's'],
             };
         }
@@ -372,8 +486,15 @@ impl Player {
             .map(|s| s.position)
             .collect();
         let here = stairs.contains(&game.hero.position);
+        let furniture = near(
+            all.iter()
+                .copied()
+                .filter(|&c| self.uses_things && is_furniture(game, c))
+                .collect(),
+        );
         let choice = self.below(10);
         self.goal = match choice {
+            0..=4 if furniture.is_some() => furniture.map(|c| (c, Goal::Furniture)),
             0..=6 if wares.is_some() => wares.map(|c| (c, Goal::Thing)),
             0 | 1 if loot.is_some() => loot.map(|c| (c, Goal::Thing)),
             2..=6 if here => Some((game.hero.position, Goal::Stairs)),
@@ -389,6 +510,19 @@ impl Player {
         };
         self.patience = 80;
     }
+}
+
+/// `key` with the Meta key.
+fn meta(key: u8) -> u8 {
+    key | 0x80
+}
+
+/// Whether there is something at `at` to drink from, sit on or pray at.
+fn is_furniture(game: &Game, at: Coord) -> bool {
+    matches!(
+        game.level.cell(at).map_or(Terrain::Stone, |c| c.terrain),
+        Terrain::Fountain | Terrain::Sink | Terrain::Throne | Terrain::Altar | Terrain::Grave
+    )
 }
 
 fn on_map(at: Coord) -> bool {

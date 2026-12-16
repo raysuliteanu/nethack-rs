@@ -383,7 +383,7 @@ impl Game {
                 spot = other;
             }
         }
-        self.teleport_hero_to(spot.x, spot.y, false);
+        self.teleport_hero_to(spot.x, spot.y, crate::hero_teleport::MOVE_ALLOW_DRAG);
         self.set_believed_hero_position(monster);
         let hero = self.hero.position;
         self.update_location(hero.x, hero.y);

@@ -418,13 +418,22 @@ impl Game {
 
     /// Buries object `object` where it is: rocks and boulders merge into the
     /// ground and are freed (the result is then true), organic objects
-    /// start to rot. C also handles the hero's ball and chain and leashes,
-    /// which a level being made has none of.
+    /// start to rot, and the hero's ball holds them from below.
     /// C: dig.c:bury_an_obj()
     pub fn bury_an_object(&mut self, object: crate::game::ObjectId) -> bool {
-        use crate::tables::ids::{BOULDER, POT_OIL, POTION_CLASS, ROCK};
-        if self.object_resists(object, 0, 0) {
+        use crate::tables::ids::{BOULDER, LEASH, POT_OIL, POTION_CLASS, ROCK};
+        if Some(object) == self.worn.ball {
+            self.unpunish();
+            let turns = self.rng.range(50, 20) as u32;
+            self.set_hero_trapped(turns, TT_BURIEDBALL);
+            self.print_message_the("iron ball gets buried!");
+        }
+        if Some(object) == self.worn.chain || self.object_resists(object, 0, 0) {
             return false;
+        }
+        let o = self.objects.get(object);
+        if o.kind == LEASH && o.corpse_species != 0 {
+            self.release_leash(object);
         }
         let o = self.objects.get(object);
         if o.lit && o.kind != POT_OIL {
@@ -487,15 +496,23 @@ impl Game {
     }
 
     /// Brings the objects buried at (`x`, `y`) to the surface and removes
-    /// any engraving there. C also restores a buried ball and chain to a
-    /// hero trapped by it, which cannot happen while a level is made.
+    /// any engraving there; a buried ball that holds the hero punishes them
+    /// again.
     /// C: dig.c:unearth_objs()
     pub fn unearth_objects(&mut self, x: i16, y: i16) {
         let mut next = self.level.buried_objects;
+        let ball = self.buried_ball_near(Coord { x, y });
         while let Some(object) = next {
             let o = self.objects.get(object);
             next = o.next;
             if (o.x, o.y) == (x, y) {
+                if ball == Some(object)
+                    && self.hero.trap_turns != 0
+                    && self.hero.trap_type == TT_BURIEDBALL
+                {
+                    self.buried_ball_to_punishment();
+                    continue;
+                }
                 self.extract_object(object);
                 if self.objects.get(object).timer_count != 0 {
                     self.stop_timer(
@@ -560,13 +577,11 @@ impl Game {
     /// Whether one can dig down from level `level`.
     /// C: dungeon.c:Can_dig_down()
     /// C: dungeon.c:Is_botlevel()
-    /// C: dungeon.c:Invocation_lev()
     pub fn can_dig_down(&self, level: crate::dungeon::LevelAddress) -> bool {
         let topology = &self.topology;
         let num_levels = topology.dungeons[level.dungeon as usize].level_count;
         let bottom_level = level.level == num_levels;
-        let invocation = topology.in_hell(level) && level.level == num_levels - 1;
-        !self.level.hard_floor && !bottom_level && !invocation
+        !self.level.hard_floor && !bottom_level && !topology.is_invocation_level(level)
     }
 
     /// Whether one can fall through level `level`.

@@ -47,7 +47,7 @@ fn alignment_side(alignment: i8) -> i8 {
 
 impl Game {
     /// Whether no more monsters of type `species` can appear.
-    fn species_is_gone(&self, species: i16) -> bool {
+    pub(crate) fn species_is_gone(&self, species: i16) -> bool {
         u16::from(self.monster_vitals[species as usize].flags) & G_GONE != 0
     }
 

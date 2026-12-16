@@ -212,11 +212,26 @@ impl Game {
                     }
                 } else if self.hero_at(x, y) && range >= 0 {
                     self.set_multi_turn(0);
-                    assert!(
-                        self.hero.steed.is_none(),
-                        "rays that hit a steed are Phase 9.4"
-                    );
-                    if !ray.misses && self.zap_hit(i32::from(self.hero.armor_class), 0) {
+                    // A ray may hit the steed instead.
+                    let steed = self
+                        .hero
+                        .steed
+                        .filter(|_| self.rng.below(3) == 0)
+                        .filter(|&steed| !self.monster_reflects(steed));
+                    if let Some(steed) = steed {
+                        match self.ray_meets_monster(&ray, steed, flash) {
+                            RayMeets::Missed => {}
+                            RayMeets::Hit => range -= 2,
+                            RayMeets::Reflected => {
+                                range -= 2;
+                                (dx, dy) = (-dx, -dy);
+                                if self.vision.can_see_location(x, y) {
+                                    gas_hit = false;
+                                }
+                            }
+                            RayMeets::Absorbed => break,
+                        }
+                    } else if !ray.misses && self.zap_hit(i32::from(self.hero.armor_class), 0) {
                         range -= 2;
                         let what = self.flash_text(flash);
                         let what = self.the_upper(&what);

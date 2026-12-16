@@ -1118,7 +1118,24 @@ impl Game {
         };
         let (picks, mattocks) = (count(self, PICK_AXE), count(self, DWARVISH_MATTOCK));
         if picks == 0 && mattocks == 0 {
-            assert!(self.hero.steed.is_none(), "riding into shops is Phase 9.4");
+            if let Some(steed) = self.hero.steed {
+                let upset = self.shop_of(shopkeeper).surcharge;
+                let name = self.monster_name_your(steed);
+                if self.hears_shopkeeper(shopkeeper) {
+                    self.verbalize(&if upset {
+                        format!("Leave {name} outside.")
+                    } else {
+                        format!("Will you please leave {name} outside?")
+                    });
+                } else {
+                    let shopkeeper = self.shopkeeper_name_upper(shopkeeper);
+                    let how = if upset { "refuses" } else { "doesn't want" };
+                    self.print_message(&format!(
+                        "{shopkeeper} {how} to let you in while you're riding {name}."
+                    ));
+                }
+                return true;
+            }
             let hero = self.hero.position;
             return self.fast()
                 && (self.object_kind_at(PICK_AXE, hero.x, hero.y)
@@ -1494,7 +1511,22 @@ impl Game {
         if !spots.iter().any(|s| s.3) {
             return Vec::new();
         }
-        assert!(self.worn.ball.is_none(), "the ball and chain are Phase 9.2");
+        let lies_here = |o: ObjectId| {
+            let o = self.objects.get(o);
+            (o.x, o.y) == (x, y)
+        };
+        if !self.hero.swallowed
+            && (self.worn.chain.is_some_and(lies_here)
+                || (self.ball_is_on_floor() && self.worn.ball.is_some_and(lies_here)))
+        {
+            // Either the ball or chain is in the repair location. Take the
+            // easy way out and put ball&chain under hero.
+            if self.hears_shopkeeper(shopkeeper) {
+                self.verbalize("Get your junk out of my wall!");
+            }
+            self.lift_ball_and_chain(); // Pick 'em up.
+            self.place_ball_and_chain(); // Put 'em down.
+        }
         let mut updated = Vec::new();
         while let Some(object) = pile(self) {
             let kind = self.objects.get(object).kind;

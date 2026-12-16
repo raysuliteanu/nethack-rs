@@ -136,7 +136,7 @@ fn existence_and_discoveries_match_c() {
             });
             game.rng.start_trace();
             let object = game.make_object(object_type, false, false);
-            let object = game.make_artifact(object, nethack_rs::artifact::A_NONE, 99, true);
+            let object = game.make_artifact(object, 99, true);
             assert_same_draws(&draws, &game.rng.take_trace(), "mk_artifact");
             for abil in [SPFX_LUCK, 1, 2, 0x200, 0x4000] {
                 // SAFETY: c_obj is live.

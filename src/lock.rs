@@ -651,8 +651,11 @@ impl Game {
         if self.terrain_at(x, y) != Terrain::Door {
             let learned = self.learns_by_feeling(x, y);
             let see = if self.blind() { "feel" } else { "see" };
-            self.assert_no_drawbridge(x, y);
-            self.you(&format!("{see} no door there."));
+            if self.is_drawbridge_wall(x, y) {
+                self.you(&format!("{see} no lock on the drawbridge."));
+            } else {
+                self.you(&format!("{see} no door there."));
+            }
             return Err(learned);
         }
         let flags = self.level.cell(at).expect("on the map").door_flags;
@@ -695,16 +698,15 @@ impl Game {
         })
     }
 
-    /// No drawbridge is at or next to (`x`, `y`).
-    /// C: dbridge.c:is_drawbridge_wall()
-    fn assert_no_drawbridge(&self, x: i16, y: i16) {
-        assert!(
-            !matches!(
-                self.terrain_at(x, y),
-                Terrain::DrawbridgeWall | Terrain::DrawbridgeUp | Terrain::DrawbridgeDown
-            ),
-            "drawbridges are Phase 9.1"
-        );
+    /// What the hero is told of the drawbridge at (`x`, `y`), if there is one:
+    /// whether it is raised.
+    /// C: lock.c:doopen_indir(), doclose()
+    fn drawbridge_state(&self, x: i16, y: i16) -> Option<bool> {
+        match self.terrain_at(x, y) {
+            Terrain::DrawbridgeWall | Terrain::DrawbridgeUp => Some(true),
+            Terrain::DrawbridgeDown => Some(false),
+            _ => self.is_drawbridge_wall(x, y).then_some(false),
+        }
     }
 
     /// Asks about `object`, between `prefix` and `suffix`, shortened to fit;
@@ -939,7 +941,6 @@ impl Game {
         if self.confusion() || self.stunned() {
             result = ECMD_TIME;
         }
-        self.assert_no_drawbridge(x, y);
         {
             let index = crate::level::cell_index(x, y);
             let glyph = self.level.memory[index].glyph;
@@ -952,6 +953,14 @@ impl Game {
             }
         }
         let door = *self.level.cell(spot).expect("on the map");
+        if let Some(raised) = self.drawbridge_state(x, y) {
+            if raised {
+                self.there("is no obvious way to open the drawbridge.");
+            } else {
+                self.print_message_the("drawbridge is already open.");
+            }
+            return result;
+        }
         if door.terrain != Terrain::Door {
             if self.containers_at(x, y).is_empty() {
                 let see = if self.blind() { "feel" } else { "see" };
@@ -1098,12 +1107,19 @@ impl Game {
         if self.confusion() || self.stunned() {
             result = ECMD_TIME;
         }
-        self.assert_no_drawbridge(x, y);
         if self.blind() && self.learns_by_feeling(x, y) {
             result = ECMD_TIME; // Learned something.
         }
         let at = Coord { x, y };
         let door = *self.level.cell(at).expect("on the map");
+        if let Some(raised) = self.drawbridge_state(x, y) {
+            if raised {
+                self.print_message_the("drawbridge is already closed.");
+            } else {
+                self.there("is no obvious way to close the drawbridge.");
+            }
+            return result;
+        }
         if door.terrain != Terrain::Door {
             self.you(&format!("{see} no door there."));
             return result;
@@ -1392,10 +1408,17 @@ impl Game {
             loss += self.steal_from_shop(container, x, y, peaceful, true);
         }
         self.delete_contents(container);
-        assert!(
-            self.worn.ball.is_none(),
-            "a chest exploding next to a ball and chain is Phase 9.1"
-        );
+        // Unpunish in advance if either ball or chain (or both) is going to be
+        // destroyed.
+        let lies_here = |o: ObjectId| {
+            let o = self.objects.get(o);
+            (o.x, o.y) == (x, y)
+        };
+        if self.worn.chain.is_some_and(lies_here)
+            || (self.ball_is_on_floor() && self.worn.ball.is_some_and(lies_here))
+        {
+            self.unpunish();
+        }
         // Destroy everything at the spot (the Amulet, the invocation tools,
         // and Rider corpses will remain intact); usually the chest will be
         // destroyed too, but not if it is being carried.

@@ -15,6 +15,10 @@ use crate::tables::ids::*;
 use crate::timer::{TIMER_OBJECT, TimerArg, ZOMBIFY_MON};
 use crate::window_helpers::PICK_ANY;
 
+/// Heavier things make a splash in water.
+/// C: WT_SPLASH_THRESHOLD
+const SPLASH_WEIGHT: i32 = 9;
+
 /// How a scheduled level change arrives.
 /// C: UTOTYPE_*
 pub const UTOTYPE_NONE: i32 = 0x00;
@@ -93,7 +97,9 @@ impl Game {
         if self.hero_is_rooted() {
             return ECMD_TIME;
         }
-        assert!(self.hero.steed.is_none(), "stucksteed() is Phase 9.2");
+        if self.steed_is_stuck(true) {
+            return ECMD_TIME;
+        }
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let (mut stairs_down, mut ladder_down) = (false, false);
         if let Some(s) = self.stairway_at(hero_x, hero_y)
@@ -234,7 +240,9 @@ impl Game {
             self.you_cant("go up here.");
             return ECMD_OK;
         }
-        assert!(self.hero.steed.is_none(), "stucksteed() is Phase 9.2");
+        if self.steed_is_stuck(true) {
+            return ECMD_TIME;
+        }
         if self.hero_stuck_cannot_go("up") {
             return ECMD_TIME;
         }
@@ -443,6 +451,10 @@ impl Game {
             self.core_callback_counts[crate::lua::core_state::NHCB_LVL_LEAVE] == 0,
             "the tutorial's level callbacks are not ported yet"
         );
+        // Tethered movement makes level change while trapped feasible.
+        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_BURIEDBALL {
+            self.buried_ball_to_punishment(); // Before we leave the old level.
+        }
         // Writing the current level flushes output before writing.
         self.window.mark_synch();
         // Context that applies to the level being left; a carried container's
@@ -457,7 +469,9 @@ impl Game {
             self.impact_drop(None, hero.x, hero.y, Some(new_level.level));
         }
         self.check_special_room(true);
-        assert!(self.worn.ball.is_none(), "the ball and chain are Phase 9.2");
+        if self.worn.ball.is_some() {
+            self.lift_ball_and_chain();
+        }
         self.free_hero_from_trap(false);
         let hero = self.hero.position;
         self.fill_pit(hero.x, hero.y);
@@ -541,11 +555,16 @@ impl Game {
                 self.hero_on_up_stairs();
             }
             if up {
-                let great_effort = false;
+                let great_effort = self.worn.ball.is_some() && !self.levitation();
                 if self.flags.verbose || great_effort {
                     let climb = self.hero_locomotion("climb");
+                    let who = if great_effort {
+                        "With great effort, you"
+                    } else {
+                        "You"
+                    };
                     self.print_message(&format!(
-                        "You {climb} up{} the {}.",
+                        "{who} {climb} up{} the {}.",
                         if self.flying() && at_ladder {
                             " along"
                         } else {
@@ -567,21 +586,33 @@ impl Game {
                         }
                     ));
                 }
-            } else if self.near_capacity() > crate::hero_movement::UNENCUMBERED || self.fumbling() {
+            } else if self.near_capacity() > crate::hero_movement::UNENCUMBERED
+                || self.worn.ball.is_some()
+                || self.fumbling()
+            {
                 let what = if at_ladder { "ladder" } else { "stairs" };
                 self.you(&format!("fall down the {what}."));
-                // A ball and chain drag the hero (Phase 9.2).
-                assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
-                let damage_taken = self.rng.roll(3);
-                let damage_taken = self.maybe_half_physical_damage(damage_taken);
-                self.lose_hit_points(
-                    damage_taken,
-                    crate::end_of_game::Killer::By(if at_ladder {
-                        "falling off a ladder"
-                    } else {
-                        "tumbling down a flight of stairs"
-                    }),
-                );
+                if let Some(ball) = self.worn.ball {
+                    self.ball_drags_hero_downstairs();
+                    if !self.welded(ball) {
+                        self.release_ball(false);
+                    }
+                }
+                // Falling off steed has its own loss of hit points.
+                if self.hero.steed.is_some() {
+                    self.dismount(crate::monster_death::DismountReason::Fell);
+                } else {
+                    let damage_taken = self.rng.roll(3);
+                    let damage_taken = self.maybe_half_physical_damage(damage_taken);
+                    self.lose_hit_points(
+                        damage_taken,
+                        crate::end_of_game::Killer::By(if at_ladder {
+                            "falling off a ladder"
+                        } else {
+                            "tumbling down a flight of stairs"
+                        }),
+                    );
+                }
                 self.self_touch();
             } else if self.flags.verbose {
                 self.you(if at_ladder {
@@ -593,11 +624,17 @@ impl Game {
         } else {
             self.hero_on_random_spot(up);
             if falling {
+                if self.worn.ball.is_some_and(|ball| !self.welded(ball)) {
+                    self.ball_falls();
+                }
                 self.self_touch(); // "Falling, you"
                 falls = true;
             }
         }
 
+        if self.worn.ball.is_some() {
+            self.place_ball_and_chain();
+        }
         self.deliver_objects(false);
         self.place_arriving_monsters();
         self.kill_genocided_monsters(); // For those wiped out while in limbo.
@@ -921,10 +958,10 @@ impl Game {
             .cell(self.hero.position)
             .expect("on the map")
             .terrain;
-        assert!(
-            !((class == RING_CLASS || object_type == MEAT_RING) && terrain == Terrain::Sink),
-            "dropping a ring down a sink is Phase 9.1"
-        );
+        if (class == RING_CLASS || object_type == MEAT_RING) && terrain == Terrain::Sink {
+            self.drop_ring_down_sink(object);
+            return ECMD_TIME;
+        }
         if !self.can_reach_floor(true) {
             if self.flags.verbose {
                 let name = self.full_object_name(object);
@@ -1009,11 +1046,9 @@ impl Game {
             self.container_impact_damage(object, x, y);
         }
         self.impact_disturbs_zombies(object, with_impact);
-        assert!(
-            Some(object) != self.worn.ball,
-            "a ball and chain is Phase 9.1"
-        );
-        if self.level.has_shop {
+        if Some(object) == self.worn.ball {
+            self.drop_ball(x, y);
+        } else if self.level.has_shop {
             self.sell_object(object, x, y);
         }
         self.stack_object(object);
@@ -1322,9 +1357,20 @@ impl Game {
             }
         }
         if self.is_lava(x, y) {
-            panic!("things landing in lava (lava_damage()) are Phase 9.1");
+            return self.lava_damage(object, x, y);
         } else if self.is_pool(x, y) {
-            assert!(!here, "the hero dropping things into water is Phase 9.1");
+            let in_air = self.levitation() || self.flying();
+            if (self.blind() || in_air) && !self.deaf() && here {
+                if !self.underwater() {
+                    if self.weight(object) > SPLASH_WEIGHT {
+                        self.print_message("Splash!");
+                    } else if in_air {
+                        self.print_message("Plop!");
+                    }
+                }
+                self.map_background(x, y, false);
+                self.update_location(x, y);
+            }
             return self.water_damage(object, false) == crate::erosion::ErosionOutcome::Destroyed;
         } else if here
             && let Some(trap) = self
@@ -1495,14 +1541,16 @@ impl Game {
         let what = self.object_name(boulder);
         let what = self.the(&what);
         if fills {
-            assert!(
-                terrain != Terrain::DrawbridgeUp,
-                "filling the moat under a drawbridge is Phase 9.1"
-            );
             let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
-            cell.terrain = Terrain::Room;
-            cell.door_flags = 0;
-            self.recalculate_block_point(x, y);
+            if terrain == Terrain::DrawbridgeUp {
+                use crate::drawbridge::{DB_FLOOR, DB_UNDER};
+                cell.door_flags &= !DB_UNDER; // Clear lava.
+                cell.door_flags |= DB_FLOOR;
+            } else {
+                cell.terrain = Terrain::Room;
+                cell.door_flags = 0;
+                self.recalculate_block_point(x, y);
+            }
             if let Some(monster) = self.monster_at_position(x, y)
                 && self.monsters.get(monster).hit_points > 0
                 && !self.monster_in_air(self.monsters.get(monster))
@@ -1515,7 +1563,12 @@ impl Game {
             self.bury_objects(x, y);
             self.update_location(x, y);
             if pushed {
-                self.you(&format!("push {what} into the {place}."));
+                if let Some(steed) = self.hero.steed {
+                    let name = self.monster_name_your_upper(steed);
+                    self.print_message(&format!("{name} pushes {what} into the {place}."));
+                } else {
+                    self.you(&format!("push {what} into the {place}."));
+                }
                 if self.flags.verbose && !self.blind() {
                     self.print_message("Now you can cross it!");
                 }

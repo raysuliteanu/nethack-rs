@@ -28,7 +28,7 @@ pub enum Theft {
 impl Game {
     /// How much of `gold` a thief takes.
     /// C: steal.c:somegold()
-    fn some_gold(&mut self, gold: i64) -> i64 {
+    pub(crate) fn some_gold(&mut self, gold: i64) -> i64 {
         let gold = gold.min(i64::from(i32::MAX)) as i32;
         let least = match gold {
             ..50 => return i64::from(gold), // All gold.
@@ -62,12 +62,19 @@ impl Game {
             self.extract_object(gold);
             self.add_to_monster_inventory(monster, gold);
             self.update_location(hero.x, hero.y);
-            assert!(
-                self.hero.steed.is_none(),
-                "stealing from under a rider is Phase 9.4"
-            );
-            let feet = crate::item_actions::plural(self.body_part(FOOT));
-            let feet = if self.creature_type(Creature::Hero).slithy() {
+            let (who, whose, foot) = match self.hero.steed {
+                Some(steed) => {
+                    let name = self.monster_name_your(steed);
+                    (
+                        Creature::Monster(steed),
+                        crate::monster_death::possessive(&name),
+                        self.monster_body_part(steed, FOOT),
+                    )
+                }
+                None => (Creature::Hero, "your".to_owned(), self.body_part(FOOT)),
+            };
+            let feet = crate::item_actions::plural(foot);
+            let feet = if self.creature_type(who).slithy() {
                 "coils"
             } else {
                 // Avoid "rear regions".
@@ -80,7 +87,7 @@ impl Game {
                 "between"
             };
             self.print_message(&format!(
-                "{name} quickly snatches some gold from {where_} your {feet}!"
+                "{name} quickly snatches some gold from {where_} {whose} {feet}!"
             ));
             if carried.is_none() || self.rng.below(5) == 0 {
                 self.thief_vanishes(monster);
@@ -212,7 +219,13 @@ impl Game {
         let mut what = name;
         for article in ["the ", "an ", "a "] {
             if let Some(rest) = what.strip_prefix(article) {
-                what = format!("your {rest}");
+                // "An iron chain (attached to you)" is not "your".
+                let whose = if Some(object) == self.worn.chain {
+                    "the"
+                } else {
+                    "your"
+                };
+                what = format!("{whose} {rest}");
                 break;
             }
         }
@@ -286,11 +299,27 @@ impl Game {
 
     /// Monster `monster` finds nothing to steal.
     /// C: steal.c:steal()
-    fn nothing_to_steal(&mut self, name: &str) -> Theft {
-        assert!(
-            self.worn.ball.is_none(),
-            "a nymph unchaining the hero is Phase 9.2"
-        );
+    fn nothing_to_steal(&mut self, monster: MonsterId, monkey: bool, name: &str) -> Theft {
+        if let Some(chain) = self
+            .worn
+            .chain
+            .filter(|_| !monkey && self.rng.below(4) != 0)
+        {
+            // The hero becomes unpunished but nymph ends up empty handed.
+            self.monster_takes_off(monster, chain);
+            return Theft::Leaves(None);
+        }
+        if self.hero.trap_turns != 0
+            && self.hero.trap_type == crate::trap::TT_BURIEDBALL
+            && !monkey
+            && self.rng.below(4) == 0
+        {
+            // Buried ball is not tracked as worn and there is no chain at all
+            // (hence nothing to take off).
+            self.print_message(&format!("{name} takes off your unseen chain."));
+            self.holding_trap_frees_hero();
+            return Theft::Leaves(None);
+        }
         // Nymphs might target uchain if hero has no other items.
         if self.blind() {
             self.print_message("Somebody tries to rob you, but finds nothing to steal.");
@@ -428,8 +457,9 @@ impl Game {
         if self.loop_state.occupation.is_some() {
             self.maybe_finished_meal(false);
         }
-        if self.inventory_count(false) == 0 {
-            return self.nothing_to_steal(&name);
+        let count = self.inventory_count(false);
+        if count == 0 || (count == 1 && self.worn.skin.is_some()) {
+            return self.nothing_to_steal(monster, monkey, &name);
         }
         let worn = self.worn;
         let adorned = self.hero.properties[ADORNED].extrinsic;
@@ -445,7 +475,7 @@ impl Game {
         };
         let object = loop {
             let Some(loot) = object.take().or_else(|| self.choose_loot()) else {
-                return self.nothing_to_steal(&name);
+                return self.nothing_to_steal(monster, monkey, &name);
             };
             // Animals can't overcome curse stickiness nor unlock chains.
             if self.objects.get(loot).id == self.loop_state.stolen_object_id {

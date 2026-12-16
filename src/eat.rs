@@ -350,6 +350,30 @@ fn tin_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     }
 }
 
+/// C: eat.c:offer_ok()
+fn offer_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
+    let Some(object) = object else {
+        return if game.loop_state.allow_other_choice {
+            ObjectSuitability::ExcludeNoninvent
+        } else {
+            ObjectSuitability::Exclude
+        };
+    };
+    let o = game.objects.get(object);
+    if o.class != FOOD_CLASS && o.class != AMULET_CLASS {
+        return ObjectSuitability::Exclude;
+    }
+    if !matches!(o.kind, CORPSE | AMULET_OF_YENDOR | FAKE_AMULET_OF_YENDOR) {
+        return ObjectSuitability::ExcludeSelectable;
+    }
+    let astral = game.topology.is_named(game.hero.level, "astral");
+    if astral != (o.class == AMULET_CLASS) {
+        ObjectSuitability::Downplay
+    } else {
+        ObjectSuitability::Suggest
+    }
+}
+
 /// C: eat.c:tinopen_ok()
 fn tin_open_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     match object {
@@ -2123,7 +2147,7 @@ impl Game {
         if self.hero.attribute_temporary.values[A_DEX] < 0 {
             self.hero.attribute_temporary.values[A_DEX] += 1;
         }
-        if how != 2 {
+        if how != 2 && self.hero.steed.is_none() {
             let both = W_RINGL | W_RINGR;
             let mut name = self.body_part(crate::object_names::LEG).to_owned();
             if legs.extrinsic & both == both {
@@ -2372,12 +2396,21 @@ impl Game {
             self.print_message("If you can't breathe air, how can you consume solids?");
             return ECMD_OK;
         }
-        let Some(object) = self.floor_food("eat") else {
-            return ECMD_OK;
-        };
-        if self.check_capacity(None) {
+        self.loop_state.eats_iron_bars = false;
+        let food = self.floor_food("eat");
+        let eats_bars = std::mem::take(&mut self.loop_state.eats_iron_bars);
+        if (food.is_none() && !eats_bars) || self.check_capacity(None) {
             return ECMD_OK;
         }
+        let Some(object) = food else {
+            let hero = self.hero.position;
+            if self.still_chewing(hero.x, hero.y)
+                && self.terrain_at(hero.x, hero.y) == crate::level::Terrain::IronBars
+            {
+                self.you("pause to swallow.");
+            }
+            return ECMD_TIME;
+        };
         if self.hero.senses_edibility
             && let Some(eat) = self.edibility_prompts(object)
         {
@@ -2676,19 +2709,114 @@ impl Game {
         self.display_state.update_status = true;
     }
 
-    /// What to `verb` ("eat" or "tin"), from the floor or the inventory.
-    /// C's other use (sacrifice) is Phase 9.3.
+    /// Asks a metal eater whether to eat the bear trap, iron bars or gold where
+    /// they are: the choice, if it ends there.
+    /// C: eat.c:floorfood()
+    fn offer_floor_metal(&mut self) -> Option<Option<ObjectId>> {
+        use crate::trap::TT_BEARTRAP;
+        let hero = self.hero.position;
+        let bear_trap = self.trap_at(hero).filter(|&trap| {
+            let t = &self.level.traps[trap];
+            t.seen && i32::from(t.kind) == BEAR_TRAP
+        });
+        if let Some(trap) = bear_trap {
+            let held = self.hero.trap_turns != 0 && self.hero.trap_type == TT_BEARTRAP;
+            let state = if held { "holding you" } else { "armed" };
+            let query = format!("There is a bear trap here ({state}); eat it?");
+            match self.ask_yes_no(&query, "ynq", b'n', true) {
+                b'y' => {
+                    self.delete_trap(trap);
+                    if held {
+                        self.free_hero_from_trap(true);
+                    }
+                    let bear_trap = self.make_object(BEARTRAP, true, false);
+                    let how = if held { "free yourself from" } else { "disarm" };
+                    if self
+                        .check_capacity(Some(&format!("You only manage to {how} the bear trap.")))
+                    {
+                        self.drop_free(bear_trap, false); // Put it on the floor.
+                        return Some(None);
+                    }
+                    return Some(Some(bear_trap));
+                }
+                b'q' => return Some(None),
+                _ => self.loop_state.allow_other_choice = true,
+            }
+        }
+        if self.terrain_at(hero.x, hero.y) == crate::level::Terrain::IronBars {
+            let tough = self.door_flags_at(hero.x, hero.y) & crate::level::W_NONDIGGABLE != 0;
+            if tough || self.hero.nutrition > 1500 {
+                let why = if tough { "cannot" } else { "are too full to" };
+                self.print_message(&format!("There are iron bars here but you {why} eat them."));
+            } else {
+                let digging = &self.action_context.digging;
+                let resumes =
+                    digging.chew && digging.position == hero && digging.level == self.hero.level;
+                let how = if resumes { "resume eating" } else { "eat" };
+                let query = format!("There are iron bars here; {how} them?");
+                match self.ask_yes_no(&query, "ynq", b'n', true) {
+                    b'y' => {
+                        self.loop_state.eats_iron_bars = true;
+                        return Some(None);
+                    }
+                    b'q' => return Some(None),
+                    _ => {}
+                }
+            }
+            self.loop_state.allow_other_choice = true;
+        }
+        if self.hero.current_species != PM_RUST_MONSTER
+            && let Some(gold) = self.gold_at(hero.x, hero.y)
+        {
+            let count = self.objects.get(gold).quantity;
+            let query = if count == 1 {
+                "There is 1 gold piece here; eat it?".to_owned()
+            } else {
+                format!("There are {count} gold pieces here; eat them?")
+            };
+            match self.ask_yes_no(&query, "ynq", b'n', true) {
+                b'y' => return Some(Some(gold)),
+                b'q' => return Some(None),
+                _ => self.loop_state.allow_other_choice = true,
+            }
+        }
+        None
+    }
+
+    /// What to `verb` ("eat", "tin" or "sacrifice"), from the floor or the
+    /// inventory.
     /// C: eat.c:floorfood()
     pub fn floor_food(&mut self, verb: &str) -> Option<ObjectId> {
         let tin = verb == "tin";
+        let offering = verb == "sacrifice";
+        let feeding = !tin && !offering;
         self.loop_state.allow_other_choice = false;
-        if !self.instance_flags.menu_requested && self.can_reach_floor(true) {
-            let (x, y) = (self.hero.position.x, self.hero.position.y);
+        let t = self.creature_type(Creature::Hero);
+        let crate::level::Coord { x, y } = self.hero.position;
+        // If we can't touch floor objects then use invent food only; same when
+        // over water or lava, since what is there is out of sight.
+        let over_liquid = self.is_pool_or_lava(x, y)
+            && (self.water_walking()
+                || t.is_clinger()
+                || (self.flying() && !self.hero_breathless()));
+        if !self.instance_flags.menu_requested
+            && self.can_reach_floor(true)
+            && !(feeding && self.hero.steed.is_some())
+            && !over_liquid
+        {
+            if feeding
+                && t.metallivorous()
+                && let Some(answer) = self.offer_floor_metal()
+            {
+                return answer;
+            }
             for object in self
                 .objects
                 .next_here_chain(self.level.objects_at[crate::level::cell_index(x, y)])
             {
-                let ok = if tin {
+                let ok = if offering {
+                    self.objects.get(object).kind == CORPSE
+                } else if tin {
                     tinnable(self, object)
                 } else {
                     self.objects.get(object).class != COIN_CLASS && self.is_edible(object)
@@ -2720,10 +2848,24 @@ impl Game {
                 }
             }
         }
-        let ok = if tin { tin_ok } else { eat_ok };
+        let ok = if offering {
+            offer_ok
+        } else if tin {
+            tin_ok
+        } else {
+            eat_ok
+        };
         let chosen = self.get_object(verb, ok, false, false);
         self.loop_state.allow_other_choice = false;
         match chosen {
+            Some(Chosen::Object(object))
+                if offering
+                    && !matches!(self.objects.get(object).class, AMULET_CLASS)
+                    && self.objects.get(object).kind != CORPSE =>
+            {
+                self.you_cant("sacrifice that!");
+                None
+            }
             Some(Chosen::Object(object)) if tin && !tinnable(self, object) => {
                 self.you_cant("tin that!");
                 None
@@ -2749,11 +2891,6 @@ impl Game {
                 let stomach = self.body_part(crate::object_names::STOMACH);
                 self.your(&format!("{stomach} heaves convulsively!"));
             } else {
-                let altar = self
-                    .level
-                    .cell(self.hero.position)
-                    .is_ok_and(|c| c.terrain == crate::level::Terrain::Altar);
-                assert!(!altar, "altar_wrath() is Phase 9.4");
                 vomited = true;
             }
         }
@@ -2773,6 +2910,10 @@ impl Game {
             self.hero_breathes_on_self(breath);
         }
         let hero = self.hero.position;
+        // Vomiting on an altar is, all things considered, rather impolite.
+        if self.terrain_at(hero.x, hero.y) == crate::level::Terrain::Altar {
+            self.altar_wrath(hero.x, hero.y);
+        }
         // Stomach acid is stronger than normal.
         if you.acidic() && self.is_ice(hero.x, hero.y) {
             let melts = "Your stomach acid melts straight through the ice!";

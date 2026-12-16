@@ -88,6 +88,11 @@ pub enum Death {
     Drowned,
     /// C: BURNING
     Burned,
+    /// Sunk into lava.
+    /// C: DISSOLVED
+    Dissolved,
+    /// C: CRUSHING
+    Crushed,
     /// C: STONING
     Petrified,
     /// C: TURNED_SLIME
@@ -104,6 +109,8 @@ impl Death {
             Death::Poisoned => "poisoned by ",
             Death::Starved => "died of ",
             Death::Burned => "burned by ",
+            Death::Dissolved => "dissolved in ",
+            Death::Crushed => "crushed to death by ",
             Death::Choked => "choked on ",
             Death::Drowned => "drowned in ",
             Death::Petrified => "petrified by ",
@@ -120,6 +127,8 @@ impl Death {
             Death::Poisoned => "were poisoned",
             Death::Starved => "starved",
             Death::Burned => "burned",
+            Death::Dissolved => "dissolved in the lava",
+            Death::Crushed => "were crushed",
             Death::Choked => "choked",
             Death::Drowned => "drowned",
             Death::Petrified => "turned to stone",
@@ -346,6 +355,10 @@ impl Game {
     /// The hero dies of `killer`. Returns only if their life is saved.
     /// C: end.c:done()
     pub fn hero_dies(&mut self, how: Death, killer: Killer) {
+        self.loop_state.riding_accident = matches!(
+            killer,
+            Killer::An("riding accident") | Killer::By("riding accident")
+        );
         self.display_state.redraw_status = true; // Force full status update.
         self.update_status_lines();
         self.hero.deaths += 1;
@@ -464,7 +477,7 @@ impl Game {
         if leaves_bones {
             self.place_rolling_boulder();
         }
-        if how == Death::Burned {
+        if matches!(how, Death::Burned | Death::Dissolved) {
             self.hero.rises_as = crate::bones::LEAVES_NO_CORPSE; // Corpse burns up too.
         } else if how == Death::Petrified {
             self.hero.rises_as = crate::bones::LEAVES_STATUE;
@@ -670,7 +683,7 @@ impl Game {
             }
         }
         match ask(self, "Do you want to see your attributes?") {
-            b'y' => self.show_enlightenment(true, when),
+            b'y' => self.show_enlightenment(true, true, when),
             b'q' => return true,
             _ => {}
         }

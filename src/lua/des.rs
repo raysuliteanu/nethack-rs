@@ -2562,7 +2562,7 @@ unsafe fn table_align(state: *mut ffi::lua_State) -> i32 {
 }
 
 /// C macro: align.h:Align2amask()
-fn alignment_to_mask(x: i8) -> i32 {
+pub(crate) fn alignment_to_mask(x: i8) -> i32 {
     match x {
         crate::artifact::A_NONE => 0,
         1 => 4,

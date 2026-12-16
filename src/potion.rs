@@ -109,7 +109,10 @@ impl Game {
                     "A cloud of darkness falls upon you."
                 });
             }
-            // A ball and chain are moved here (Phase 9.1).
+            // Before the hero goes blind, note what is under the ball & chain.
+            if self.worn.ball.is_some() {
+                self.remember_under_ball_and_chain(false);
+            }
         } else if old == 0 && turns != 0 && talk {
             itch(self, "twitch", ("dim", "happier"));
         }
@@ -609,8 +612,7 @@ impl Game {
     }
 
     /// Changes the hero's alignment to `new`: a helm of opposite
-    /// alignment going on (`helm_on`) or coming off. Conversion at an
-    /// altar is Phase 9.4.
+    /// alignment going on (`helm_on`) or coming off.
     /// C: attrib.c:uchangealign()
     pub fn hero_change_alignment(&mut self, new: i8, helm_on: bool) {
         let old = self.hero.alignment.kind;
@@ -638,6 +640,30 @@ impl Game {
         }
         if self.hero.alignment.kind != old {
             self.hero.alignment.record = 0;
+            self.retouch_equipment(crate::artifact_powers::DropUntouchable::Nothing);
+        }
+    }
+
+    /// The hero converts to alignment `new` at an altar.
+    /// C: attrib.c:uchangealign(), for A_CG_CONVERT
+    pub(crate) fn hero_converts(&mut self, new: i8) {
+        let old = self.hero.alignment.kind;
+        self.hero.divine_protection = 0; // Lose divine protection.
+        self.display_state.update_status = true;
+        self.hero.base_alignments[0] = new;
+        // Worn helm of opposite alignment might block change.
+        let blocked = self
+            .worn
+            .helmet
+            .is_some_and(|helmet| self.objects.get(helmet).kind == HELM_OF_OPPOSITE_ALIGNMENT);
+        if !blocked {
+            self.hero.alignment.kind = new;
+        }
+        let changed = self.hero.alignment.kind != old;
+        let sudden = if changed { "sudden " } else { "" };
+        self.you(&format!("have a {sudden}sense of a new direction."));
+        if changed {
+            self.hero.alignment.record = 0; // Slate is wiped clean.
             self.retouch_equipment(crate::artifact_powers::DropUntouchable::Nothing);
         }
     }
@@ -757,11 +783,13 @@ impl Game {
     /// C: trap.c:float_up()
     pub fn float_up(&mut self) {
         self.display_state.update_status = true;
-        assert!(
-            self.hero.trap_turns == 0 && !self.hero.underwater,
-            "floating up from a trap or water is Phase 9.1"
-        );
-        if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
+        if self.hero.trap_turns != 0 {
+            self.trap_holds_floating_hero();
+            // When still trapped, float_vs_flight() below will block
+            // levitation.
+        } else if self.hero.underwater {
+            self.spot_effects(true);
+        } else if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
             if self.monster_type_of(engulfer).is_animal() {
                 let hero = self.hero.position;
                 let surface = self.surface(hero.x, hero.y);
@@ -777,6 +805,19 @@ impl Game {
         } else {
             self.you("start to float in the air!");
         }
+        if let Some(steed) = self.hero.steed {
+            let t = self.monster_type_of(steed);
+            if !t.is_floater() && !t.is_flyer() {
+                if self.levitates_at_will() {
+                    let name = self.monster_name_upper(steed);
+                    self.print_message(&format!("{name} magically floats up!"));
+                } else {
+                    let name = self.monster_name(steed);
+                    self.you(&format!("cannot stay on {name}."));
+                    self.dismount(crate::monster_death::DismountReason::Generic);
+                }
+            }
+        }
         if self.flying() {
             self.you("are no longer able to control your flight.");
         }
@@ -784,27 +825,91 @@ impl Game {
         self.encumbrance_message();
     }
 
+    /// The hero, held by a trap, starts to levitate.
+    /// C: trap.c:float_up()
+    fn trap_holds_floating_hero(&mut self) {
+        use crate::object_names::LEG;
+        use crate::trap::{TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT};
+        let leg = self.body_part(LEG);
+        match self.hero.trap_type {
+            TT_PIT => {
+                self.free_hero_from_trap(false);
+                let pit = self.trap_name(PIT as u8, false);
+                self.you(&format!("float up, out of the {pit}!"));
+                self.vision.full_recalc = true; // Vision limits change.
+                let hero = self.hero.position;
+                self.fill_pit(hero.x, hero.y);
+            }
+            // Molten or solidified lava.
+            TT_LAVA | TT_INFLOOR => {
+                let legs = crate::item_actions::plural(leg);
+                self.your(&format!(
+                    "body pulls upward, but your {legs} are still stuck."
+                ));
+            }
+            TT_BURIEDBALL => {
+                // Tethered.
+                let at =
+                    self.buried_ball_near(self.hero.position)
+                        .map_or(self.hero.position, |ball| {
+                            let o = self.objects.get(ball);
+                            crate::level::Coord { x: o.x, y: o.y }
+                        });
+                let what = if self.terrain_at(at.x, at.y).is_room() {
+                    "floor"
+                } else {
+                    "ground"
+                };
+                self.you(&format!(
+                    "feel lighter, but your {leg} is still chained to the {what}."
+                ));
+            }
+            // C compares the kind of hold with a kind of trap here, which it
+            // never is, so a web counts as a bear trap (UB-052,
+            // bug-compatible with C).
+            _ => self.you(&format!(
+                "float up slightly, but your {leg} is still stuck."
+            )),
+        }
+    }
+
     /// The hero stops levitating from sources `intrinsic_mask` (intrinsic) and
     /// `extrinsic_mask` (extrinsic): whether the hero came down.
     /// C: trap.c:float_down()
     pub fn float_down(&mut self, intrinsic_mask: i64, extrinsic_mask: i64) -> bool {
+        use crate::monster_movement::NO_TRAP_FLAGS;
+        use crate::trap::{TT_BEARTRAP, TT_BURIEDBALL, TT_LAVA, TT_WEB, is_hole, is_pit};
         self.hero.properties[LEVITATION].intrinsic &= !intrinsic_mask;
         self.hero.properties[LEVITATION].extrinsic &= !extrinsic_mask;
         if self.levitation() {
-            return false;
+            return false; // Maybe another ring/potion/boots.
         }
         if self.hero.properties[LEVITATION].blocked != 0 {
-            assert!(
-                self.hero.properties[LEVITATION].blocked != I_SPECIAL,
-                "floating from a trap is Phase 9.1"
-            );
+            // If blocked by terrain, we haven't actually been levitating so we
+            // don't give any end-of-levitation feedback or side-effects, but if
+            // blocking is solely due to being trapped in/on floor, do give some
+            // feedback but skip other float_down() effects.
+            let trapped = self.hero.properties[LEVITATION].blocked == I_SPECIAL;
             self.float_vs_flight();
-            self.encumbrance_message();
+            if trapped && self.hero.trap_turns != 0 {
+                let what = match self.hero.trap_type {
+                    TT_BEARTRAP => "trap's jaws",
+                    TT_WEB => "web",
+                    TT_BURIEDBALL => "chain",
+                    TT_LAVA => "lava",
+                    _ => "ground",
+                };
+                self.you(&format!(
+                    "are no longer trying to float up from the {what}."
+                ));
+            }
+            self.encumbrance_message(); // Carrying capacity might have changed.
             return false;
         }
         self.display_state.update_status = true;
-        self.set_multi_turn(0);
+        self.set_multi_turn(0); // Stop running or resting.
         if self.hero.properties[FLYING].blocked != 0 {
+            // Controlled flight no longer overridden by levitation.
             self.float_vs_flight();
             if self.flying() {
                 self.you("have stopped levitating and are now flying.");
@@ -812,19 +917,52 @@ impl Game {
                 return true;
             }
         }
-        let (x, y) = (self.hero.position.x, self.hero.position.y);
-        if let Some(holder) = self.hero.stuck_to {
-            if self.hero.swallowed {
-                let how = if self.monster_type_of(holder).digests() {
-                    "swallowed"
-                } else {
-                    "engulfed"
-                };
-                self.you(&format!("float down, but you are still {how}."));
-                self.encumbrance_message();
-                return true;
+        if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
+            let how = if self.monster_type_of(engulfer).digests() {
+                "swallowed"
+            } else {
+                "engulfed"
+            };
+            self.you(&format!("float down, but you are still {how}."));
+            self.encumbrance_message();
+            return true;
+        }
+        // The ball pulls the hero into what it hangs over.
+        let ball_place = self
+            .worn
+            .ball
+            .filter(|&ball| !self.carried(ball))
+            .map(|ball| {
+                let o = self.objects.get(ball);
+                crate::level::Coord { x: o.x, y: o.y }
+            })
+            .filter(|at| self.monster_at_position(at.x, at.y).is_none());
+        let mut trap = None;
+        if let Some(at) = ball_place {
+            let pool = self.is_pool(at.x, at.y);
+            if !pool {
+                trap = self.trap_at(at);
             }
-            if !self.flying() {
+            let hole = trap.is_some_and(|t| {
+                let kind = i32::from(self.level.traps[t].kind);
+                is_pit(kind) || is_hole(kind)
+            });
+            if pool || hole {
+                let hero = self.hero.position;
+                self.hero.previous_x = hero.x;
+                self.hero.previous_y = hero.y;
+                self.hero.position = at;
+                if let Some(chain) = self.worn.chain {
+                    self.move_object(chain, at.x, at.y);
+                }
+                self.update_location(hero.x, hero.y);
+                self.vision.full_recalc = true; // In case the hero moved.
+            }
+        }
+        let mut told = false;
+        // Check for falling into pool - added by GAN 10/20/86.
+        if !self.flying() {
+            if let Some(holder) = self.hero.stuck_to.filter(|_| !self.hero.swallowed) {
                 let name = self.monster_name(holder);
                 if self.creature_type(Creature::Hero).sticks() {
                     self.you(&format!("aren't able to maintain your hold on {name}."));
@@ -833,39 +971,109 @@ impl Game {
                 }
                 self.set_hero_stuck_to(None);
             }
-        }
-        assert!(self.worn.ball.is_none(), "a ball and chain is Phase 9.1");
-        assert!(
-            !self.is_pool(x, y) && !self.is_lava(x, y),
-            "floating down into water is Phase 9.1"
-        );
-        let hero_level = self.hero.level;
-        if self.topology.is_named(hero_level, "air") {
-            self.you("begin to tumble in place.");
-        } else if self.topology.is_named(hero_level, "water") {
-            self.you_feel("heavier.");
-        } else if extrinsic_mask & W_SADDLE == 0 {
-            if self.hallucination() {
-                self.print_message("Bummer!  You've hit the ground.");
-            } else {
-                let what = self.surface(x, y);
-                self.you(&format!("float gently to the {what}."));
+            // Kludge alert: drown() and lava_effects() print various messages
+            // almost every time they're called which conflict with the "fall
+            // into" message below. Thus, we want to avoid printing confusing,
+            // duplicate or out-of-order messages. Use knowledge of the two
+            // routines as a hack.
+            let hero = self.hero.position;
+            if self.is_pool(hero.x, hero.y)
+                && !self.water_walking()
+                && !self.swimming()
+                && !self.hero.underwater
+            {
+                told = self.hero_enters_water();
+            }
+            let hero = self.hero.position;
+            if self.is_lava(hero.x, hero.y) && self.instance_flags.in_lava_effects == 0 {
+                self.lava_burns_hero();
+                told = true;
             }
         }
+        if trap.is_none() {
+            trap = self.trap_at(self.hero.position);
+            self.hero_lands(trap, told, extrinsic_mask);
+        }
         self.encumbrance_message();
-        let trap = self.trap_at(crate::level::Coord { x, y });
-        assert!(
-            trap.is_none_or(|t| i32::from(self.level.traps[t].kind) == STATUE_TRAP),
-            "floating down into a trap is Phase 9.1"
-        );
+        // Levelport might be triggered by trap.
         let level = self.hero.level;
-        if !self.hero.swallowed
-            && !self.topology.is_named(level, "air")
-            && !self.topology.is_named(level, "water")
+        if let Some(trap) = trap {
+            let kind = i32::from(self.level.traps[trap].kind);
+            let inert = kind == STATUE_TRAP
+                || (is_hole(kind)
+                    && (!self.can_fall_through(level) || self.hero.stuck_to.is_some()));
+            if !inert && self.hero.trap_turns == 0 {
+                self.trigger_trap(trap, NO_TRAP_FLAGS);
+            }
+        }
+        let here = self.hero.level;
+        if !self.is_air_plane(here)
+            && !self.is_water_plane(here)
+            && !self.hero.swallowed
+            // Falling through trap door calls goto_level, and goto_level does
+            // its own pickup() call.
+            && here == level
         {
             self.pickup(1);
         }
         true
+    }
+
+    /// Tells how the hero comes down, perhaps onto `trap`, unless what
+    /// happened was `told`.
+    /// C: trap.c:float_down()
+    fn hero_lands(&mut self, trap: Option<usize>, told: bool, extrinsic_mask: i64) {
+        let level = self.hero.level;
+        if self.is_air_plane(level) {
+            self.you("begin to tumble in place.");
+            return;
+        }
+        if told {
+            return;
+        }
+        if self.is_water_plane(level) {
+            self.you_feel("heavier.");
+            return;
+        }
+        // Being in water was told of already, and getting off a steed tells its
+        // own story.
+        if self.hero.underwater || extrinsic_mask & W_SADDLE != 0 {
+            return;
+        }
+        let hallucinating = self.hallucination();
+        let hero = self.hero.position;
+        if self.sokoban_rules() && trap.is_some() {
+            // Justification elsewhere for Sokoban traps is based on air
+            // currents. This is consistent with that. The unexpected additional
+            // force of the air currents once levitation ceases knocks you off
+            // your feet.
+            if hallucinating {
+                self.print_message("Bummer!  You've crashed.");
+            } else {
+                self.you("fall over.");
+            }
+            let damage = self.rng.roll(2);
+            self.lose_hit_points(damage, crate::end_of_game::Killer::By("dangerous winds"));
+            if self.hero.steed.is_some() {
+                self.dismount(crate::monster_death::DismountReason::Fell);
+            }
+            self.self_touch_as("As you fall, you");
+        } else if self.hero.steed.is_some_and(|steed| {
+            let t = self.monster_type_of(steed);
+            t.is_floater() || t.is_flyer()
+        }) {
+            self.you("settle more firmly in the saddle.");
+        } else if hallucinating {
+            let what = if self.is_pool(hero.x, hero.y) {
+                "splashed down"
+            } else {
+                "hit the ground"
+            };
+            self.print_message(&format!("Bummer!  You've {what}."));
+        } else {
+            let what = self.surface(hero.x, hero.y);
+            self.you(&format!("float gently to the {what}."));
+        }
     }
 
     /// The hero loses `n` hit points to `killer`.
@@ -1041,21 +1249,30 @@ impl Game {
         self.loop_state.allow_other_choice = false;
         if !self.instance_flags.menu_requested {
             let here = self.terrain_at(self.hero.position.x, self.hero.position.y);
-            let what = match here {
-                Terrain::Fountain => "fountain",
-                Terrain::Sink => "sink",
-                _ => "",
-            };
-            if !what.is_empty() && self.can_reach_floor(false) {
-                if self.y_n(&format!("Drink from the {what}?")) == b'y' {
-                    panic!("drinking from a {what} is Phase 9.1");
+            // Is there a fountain to drink from here? Or a kitchen sink? Not as
+            // low as floor level but similar restrictions apply.
+            if here == Terrain::Fountain && self.can_reach_floor(false) {
+                if self.y_n("Drink from the fountain?") == b'y' {
+                    self.drink_from_fountain();
+                    return ECMD_TIME;
                 }
                 self.loop_state.allow_other_choice = true;
             }
-            assert!(
-                !self.underwater() || self.hero.swallowed,
-                "drinking underwater is Phase 9.1"
-            );
+            if here == Terrain::Sink && self.can_reach_floor(false) {
+                if self.y_n("Drink from the sink?") == b'y' {
+                    self.drink_from_sink();
+                    return ECMD_TIME;
+                }
+                self.loop_state.allow_other_choice = true;
+            }
+            // Or are you surrounded by water?
+            if self.underwater() && !self.hero.swallowed {
+                if self.y_n("Drink the water around you?") == b'y' {
+                    self.print_message("Do you know what lives in this water?");
+                    return ECMD_TIME;
+                }
+                self.loop_state.allow_other_choice = true;
+            }
         }
         let chosen = self.get_object("drink", drink_ok, false, false);
         self.loop_state.allow_other_choice = false;
@@ -1099,7 +1316,9 @@ impl Game {
     pub fn drink_potion(&mut self, object: ObjectId) -> i32 {
         self.objects.get_mut(object).in_use = true;
         let mut feedback = PotionFeedback::default();
-        self.potion_effects(object, &mut feedback);
+        if self.potion_effects(object, &mut feedback) {
+            return ECMD_TIME; // Nothing detected.
+        }
         if feedback.nothing != 0 {
             feedback.unidentified += 1;
             let how = if self.hallucination() {
@@ -1130,7 +1349,8 @@ impl Game {
         self.potion_effects(object, &mut PotionFeedback::default());
     }
 
-    /// What potion (or spell) `object` does to the hero.
+    /// What potion (or spell) `object` does to the hero: whether that used it
+    /// up already, having found nothing to detect.
     /// C: potion.c:peffects()
     /// C: potion.c:peffect_enlightenment()
     /// C: potion.c:peffect_sleeping()
@@ -1144,7 +1364,7 @@ impl Game {
     /// C: potion.c:peffect_oil()
     /// C: potion.c:peffect_acid()
     /// C: potion.c:peffect_polymorph()
-    fn potion_effects(&mut self, object: ObjectId, feedback: &mut PotionFeedback) {
+    fn potion_effects(&mut self, object: ObjectId, feedback: &mut PotionFeedback) -> bool {
         let o = self.objects.get(object);
         let (cursed, blessed) = (o.cursed, o.blessed);
         let blessing = self.blessing_sign(object);
@@ -1156,10 +1376,17 @@ impl Game {
             POT_WATER => self.potion_effect_water(object, feedback),
             POT_BOOZE => self.potion_effect_booze(object, feedback),
             POT_ENLIGHTENMENT => {
-                assert!(cursed, "enlightenment() is Phase 9.4");
-                feedback.unidentified += 1;
-                self.you("have an uneasy feeling...");
-                self.exercise(A_WIS, false);
+                if cursed {
+                    feedback.unidentified += 1;
+                    self.you("have an uneasy feeling...");
+                    self.exercise(A_WIS, false);
+                } else {
+                    if blessed {
+                        self.adjust_attribute(A_INT, 1, 0);
+                        self.adjust_attribute(A_WIS, 1, 0);
+                    }
+                    self.hero_gains_insight();
+                }
             }
             POT_INVISIBILITY | SPE_INVISIBILITY => {
                 self.potion_effect_invisibility(object, feedback)
@@ -1181,10 +1408,13 @@ impl Game {
                 }
             }
             POT_MONSTER_DETECTION | SPE_DETECT_MONSTERS => {
-                panic!("detecting monsters is Phase 9.4")
+                return self.potion_effect_monster_detection(object, feedback);
             }
             POT_OBJECT_DETECTION | SPE_DETECT_TREASURE => {
-                panic!("detecting objects is Phase 9.4")
+                if self.detect_objects(Some(object), 0) {
+                    return true; // Nothing detected.
+                }
+                self.exercise(A_WIS, true);
             }
             POT_SICKNESS => self.potion_effect_sickness(object),
             POT_CONFUSION => {
@@ -1337,6 +1567,7 @@ impl Game {
             }
             object_type => panic!("What a funny potion! ({object_type})"),
         }
+        false
     }
 
     /// C: potion.c:peffect_restore_ability()
@@ -1423,8 +1654,66 @@ impl Game {
         let n = self.intrinsic_timeout_plus(HALLUC, n);
         self.make_hallucinated(n, true, 0);
         if (blessed && self.rng.below(3) == 0) || (!cursed && self.rng.below(6) == 0) {
-            panic!("enlightenment() is Phase 9.4");
+            self.hero_gains_insight();
         }
+    }
+
+    /// The hero gets to know themself.
+    /// C: zap.c:do_enlightenment_effect()
+    pub(crate) fn hero_gains_insight(&mut self) {
+        self.you_feel("self-knowledgeable...");
+        self.show_messages();
+        self.show_enlightenment(false, true, crate::enlightenment::LookedAt::Playing);
+        self.print_message_the("feeling subsides.");
+        self.exercise(A_WIS, true);
+    }
+
+    /// Detects monsters with potion or spell `object`: whether that found none,
+    /// which used it up.
+    /// C: potion.c:peffect_monster_detection()
+    fn potion_effect_monster_detection(
+        &mut self,
+        object: ObjectId,
+        feedback: &mut PotionFeedback,
+    ) -> bool {
+        let o = self.objects.get(object);
+        if o.blessed {
+            let book = o.class == SPBOOK_CLASS;
+            if self.detect_monsters() {
+                feedback.nothing += 1;
+            }
+            feedback.unidentified += 1;
+            // After a while, repeated uses become less effective.
+            let more = if self.hero.properties[DETECT_MONSTERS].intrinsic & TIMEOUT >= 300 {
+                1
+            } else if book {
+                self.rng.range(40, 21)
+            } else {
+                self.rng.below(100) + 100
+            };
+            self.increment_intrinsic_timeout(DETECT_MONSTERS, i64::from(more));
+            for x in 1..crate::level::COLNO as i16 {
+                for y in 0..crate::level::ROWNO as i16 {
+                    self.unmap_invisible(x, y);
+                    if self.monster_at_position(x, y).is_some() {
+                        feedback.unidentified = 0;
+                    }
+                }
+            }
+            // If swallowed or underwater, fall through to uncursed case.
+            if !self.hero.swallowed && !self.underwater() {
+                self.see_monsters();
+                if feedback.unidentified != 0 {
+                    self.you_feel("lonely.");
+                }
+                return false;
+            }
+        }
+        if self.detect_monsters_on_level(Some(object), 0) {
+            return true; // Nothing detected.
+        }
+        self.exercise(A_WIS, true);
+        false
     }
 
     /// C: potion.c:peffect_water()
@@ -2234,7 +2523,7 @@ impl Game {
     }
 }
 
-// Dipping. Into fountains, sinks and pools is Phase 9.1.
+// Dipping.
 impl Game {
     /// The `#dip` command.
     /// C: potion.c:dodip()
@@ -2289,7 +2578,8 @@ impl Game {
                 into.to_owned()
             };
             if self.y_n(&format!("Dip {name} into the {into}?")) == b'y' {
-                panic!("dipping into a {into} is Phase 9.1");
+                self.dip_here(chosen, &into);
+                return ECMD_TIME;
             }
             self.loop_state.allow_other_choice = true;
         }
@@ -2298,6 +2588,56 @@ impl Game {
         match potion {
             Some(Chosen::Object(potion)) => self.potion_dip(chosen, potion),
             _ => ECMD_CANCEL,
+        }
+    }
+
+    /// The hero dips `chosen` into the fountain, sink or water (`into`) where
+    /// they are.
+    /// C: potion.c:dodip()
+    fn dip_here(&mut self, chosen: Chosen, into: &str) {
+        use crate::fountain::Dipped;
+        let object = match chosen {
+            Chosen::Object(object) => Some(object),
+            Chosen::Hands => None,
+        };
+        let dipped = object.map_or(Dipped::Hands, Dipped::Object);
+        let forgets_pickup = |g: &mut Self| {
+            if let Some(object) = object {
+                g.objects.get_mut(object).previously_picked_up = false;
+            }
+        };
+        let hero = self.hero.position;
+        match self.terrain_at(hero.x, hero.y) {
+            Terrain::Fountain => {
+                forgets_pickup(self);
+                self.dip_into_fountain(dipped);
+            }
+            Terrain::Sink => {
+                forgets_pickup(self);
+                self.dip_into_sink(dipped);
+            }
+            _ if self.levitation() => self.report_floating_above(into),
+            _ if self.hero.steed.is_some_and(|steed| {
+                !self.monster_type_of(steed).is_swimmer() && self.rides_unskilled()
+            }) =>
+            {
+                self.rider_cant_reach(); // Not skilled enough to reach.
+            }
+            _ => {
+                forgets_pickup(self);
+                let Some(object) = object.filter(|&o| Some(o) != self.worn.gloves) else {
+                    self.wash_hands();
+                    return;
+                };
+                if self.objects.get(object).kind == POT_ACID {
+                    self.objects.get_mut(object).in_use = true;
+                }
+                if self.water_damage(object, true) != crate::erosion::ErosionOutcome::Destroyed
+                    && self.objects.get(object).in_use
+                {
+                    self.use_up(object);
+                }
+            }
         }
     }
 
@@ -2609,7 +2949,8 @@ impl Game {
         match chance {
             0 => {
                 self.verbalize("I am in your debt.  I will grant one wish!");
-                panic!("wishing (makewish()) is Phase 11.3");
+                // Give a wish and discard the monster.
+                self.monster_grants_wish(djinni);
             }
             1 => {
                 self.verbalize("Thank you for freeing me!");

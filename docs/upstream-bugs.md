@@ -803,6 +803,118 @@ fix-up working.
 - **Fix:** have `Concat()` copy instead of append.
 - **Port:** bug-compatible: `Game::full_object_name()`.
 
+### UB-049: a hero turned grid bug can still land diagonally from a steed
+
+- **Where:** `src/steed.c`, `landing_spot()`.
+- **Bug:** a hero whose new form cannot move diagonally (a grid bug) is meant
+  to land on an orthogonal spot only. The test for a diagonal direction is
+  `(j % 1) != 0`, which is never true; `j % 2` is meant.
+- **Reproduction:** turn into a grid bug while riding.
+- **Symptom:** the hero can land diagonally from the steed.
+- **Fix:** test `(j % 2) != 0`.
+- **Port:** bug-compatible: `Game::landing_spot()`.
+
+### UB-050: two wounded legs are asked about as one
+
+- **Where:** `src/steed.c`, `mount_steed()`.
+- **Bug:** the wizard-mode question "Heal your leg%s?" adds the "s" if
+  `HWounded_legs & BOTH_SIDES` says that both legs are hurt. The sides are
+  bits of `EWounded_legs`; `HWounded_legs` is the time left.
+- **Reproduction:** in wizard mode, wound both legs and `#ride`.
+- **Symptom:** the question has "leg" or "legs" depending on the time left.
+- **Fix:** test `EWounded_legs`.
+- **Port:** bug-compatible: `Game::hero_is_fit_to_ride()`.
+
+### UB-051: a second death under a drawbridge passes an empty message
+
+- **Where:** `src/dbridge.c`, `e_died()`.
+- **Bug:** a monster that survives its death under the bridge (with an amulet
+  of life saving) is killed again, with `XKILL_NOMSG`. The first
+  `monkilled()` call turns that flag into a null message, but the second
+  always passes `""`, which still tells of the death.
+- **Reproduction:** have a monster close a drawbridge on another monster that
+  wears an amulet of life saving.
+- **Symptom:** the second death is told of although it is meant to be silent.
+- **Fix:** use `mk_message(xkill_flags)` in the second call too.
+- **Port:** bug-compatible: `Game::bridge_kills_monster()`.
+
+### UB-052: floating up while in a web is told as if in a bear trap
+
+- **Where:** `src/trap.c`, `float_up()`.
+- **Bug:** the branch for webs tests `u.utraptype == WEB`, the kind of trap,
+  where `TT_WEB`, the kind of hold, is meant. `utraptype` never has the value
+  `WEB`.
+- **Reproduction:** get stuck in a web and put on a ring of levitation.
+- **Symptom:** "You float up slightly, but your leg is still stuck."; the
+  text about the web never shows.
+- **Fix:** test `TT_WEB`.
+- **Port:** bug-compatible: `Game::trap_holds_floating_hero()`.
+
+### UB-053: "seeems" in a message of Vlad's throne
+
+- **Where:** `src/sit.c`, `special_throne_effect()`, effect 9.
+- **Bug:** "The throne seeems to be calling for help!" has an "e" too many.
+- **Reproduction:** sit on the throne in Vlad's Tower until it happens.
+- **Fix:** "seems".
+- **Port:** bug-compatible: `Game::vlads_throne_acts()`.
+
+### UB-054: sitting in water never wets the boots
+
+- **Where:** `src/sit.c`, `dosit()`, at `in_water`.
+- **Bug:** after checking that the boots are not water walking boots, the code
+  calls `water_damage(uarm, "armor", TRUE)`, the body armor again, where
+  `uarmf` is meant.
+- **Reproduction:** sit in water in boots and body armor that can rust.
+- **Symptom:** the armor rusts twice as often, the boots never.
+- **Fix:** `water_damage(uarmf, "boots", TRUE)`.
+- **Port:** bug-compatible: `Game::sit_in_water()`.
+
+### UB-055: a demon cannot pray to a chaotic god
+
+- **Where:** `src/pray.c`, `can_pray()`.
+- **Bug:** the comment says a demon may pray to a chaotic god or to Moloch. The
+  test is `p_aligntyp == A_LAWFUL || p_aligntyp != A_NEUTRAL`, which is true
+  for all but a neutral god; the second part should be `==`. The message then
+  calls every such god lawful.
+- **Reproduction:** as a chaotic hero, turn into a demon and pray.
+- **Symptom:** "The very idea of praying to a lawful god is repugnant to you.";
+  a neutral hero may pray.
+- **Fix:** `p_aligntyp == A_NEUTRAL`.
+- **Port:** bug-compatible: `Game::hero_can_pray()`.
+
+### UB-056: no space before "due to goop covering your face"
+
+- **Where:** `src/attrib.c`, `from_what()`.
+- **Bug:** every reason starts with a space but this one.
+- **Reproduction:** in wizard mode, get a cream pie in the face and look at the
+  attributes (`^X`).
+- **Symptom:** "You are temporarily blinddue to goop covering your face."
+- **Fix:** start the format with a space.
+- **Port:** bug-compatible: `Game::source_of_property()`.
+
+### UB-057: "more info" about a marauding orc cannot be asked for directly
+
+- **Where:** `src/pager.c`, `do_supplemental_info()`.
+- **Bug:** `yes_to_moreinfo` is set only by the answer to the question, and
+  the question is skipped when `without_asking`. `checkfile()` tests
+  `without_asking || yes_to_moreinfo`; this function tests only the latter.
+- **Reproduction:** look with `/` at an orc called "Foo of Bar", and pick the
+  spot with `:`.
+- **Symptom:** the orc's entry is shown, but not the text about its horde.
+- **Fix:** test `without_asking || yes_to_moreinfo`.
+- **Port:** bug-compatible: `Game::tell_of_marauder()`.
+
+### UB-058: the hero cannot walk from a pit into the next one
+
+- **Where:** `src/hack.c`, `domove_core()`, its call of `trapmove()`.
+- **Bug:** `trapmove()` lets a hero in a pit move at once to a seen pit next
+  to it, given as `desttrap`. Its only caller passes a null pointer.
+- **Reproduction:** dig two pits side by side and walk from one to the other.
+- **Symptom:** the hero first has to climb out of the pit, and then falls into
+  the other; "You move into an adjacent pit." is never seen on foot.
+- **Fix:** pass `t_at(x, y)`.
+- **Port:** bug-compatible: `Game::hero_struggles()`.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

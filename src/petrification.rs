@@ -148,22 +148,23 @@ impl Game {
     }
 
     /// The hero touches `object` with the hand, which is fatal for a
-    /// cockatrice's corpse.
+    /// cockatrice's corpse: whether it was, if they live on.
     /// C: pickup.c:fatal_corpse_mistake()
     /// C: pickup.c:u_safe_from_fatal_corpse()
-    pub(crate) fn fatal_corpse_mistake(&mut self, object: ObjectId) {
+    pub(crate) fn fatal_corpse_mistake(&mut self, object: ObjectId) -> bool {
         if !self.hand_is_petrified_by(object) {
-            return;
+            return false;
         }
         if self.stone_makes_golem() {
             let messages = self.windows.message;
             self.window.display_window(messages, false); // --More--
-            return;
+            return false;
         }
         let what = self.corpse_name(object, None, CXN_SINGULAR | CXN_ARTICLE);
         self.print_message(&format!("Touching {what} is a fatal mistake."));
         let cause = self.killer_object_name(object);
         self.petrify_hero(&cause);
+        true
     }
 
     /// The hero tries to wield `object` with bare hands.

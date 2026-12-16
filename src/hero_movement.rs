@@ -418,6 +418,7 @@ impl Game {
             None => {}
             Some(AfterMove::HearAgain) => self.hear_again(),
             Some(AfterMove::Unfaint) => self.unfaint(),
+            Some(AfterMove::FinishPrayer) => self.finish_prayer(),
             Some(AfterMove::ArmorOn(slot)) => self.armor_on(slot),
             Some(AfterMove::ArmorOff(slot)) => self.armor_off(slot),
             Some(AfterMove::ArmorStolen) => self.finish_giving_armor(),
@@ -489,28 +490,6 @@ impl Game {
             self.exercise(crate::tables::ids::A_CON, false);
             self.fall_asleep(-10, false);
         }
-    }
-
-    /// Leaving or entering water or lava where the hero stands; `new_spot`
-    /// is true from `spot_effects()`. True if the hero ended up elsewhere.
-    /// C: hack.c:pooleffects()
-    pub fn pool_effects(&mut self, new_spot: bool) -> bool {
-        let _ = new_spot;
-        assert!(!self.hero.underwater, "leaving water is Phase 9.1");
-        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        if self.hero.stuck_to.is_none()
-            && !self.levitation()
-            && !self.flying()
-            && (self.is_pool(hero_x, hero_y) || self.is_lava(hero_x, hero_y))
-        {
-            // A hider on the ceiling doesn't enter the pool by itself.
-            let you = self.monster_types[self.hero.current_species as usize];
-            if self.hero_polymorphed() && you.ceiling_hider() && self.hero.undetected {
-                return false;
-            }
-            panic!("entering water or lava is Phase 9.1");
-        }
-        false
     }
 
     /// Whether the hero could step onto the boulders at (`boulder_x`, `boulder_y`).
@@ -691,11 +670,9 @@ impl Game {
                 return false;
             } else {
                 if mode == DO_MOVE {
-                    assert!(
-                        location.terrain != Terrain::DrawbridgeWall,
-                        "the drawbridge message is Phase 9.1"
-                    );
-                    if self.hero_passes_walls()
+                    if location.terrain == Terrain::DrawbridgeWall {
+                        self.print_message("That drawbridge is up!");
+                    } else if self.hero_passes_walls()
                         && !self.may_pass_wall(x, y)
                         && self.topology.in_sokoban(self.hero.level)
                     {
@@ -771,9 +748,15 @@ impl Game {
                                 || self.current_attribute(crate::tables::ids::A_DEX) < 10
                                 || self.fumbling()
                             {
-                                assert!(self.hero.steed.is_none(), "leading a steed is Phase 9.2");
-                                self.print_message("Ouch!  You bump into a door.");
-                                self.exercise(crate::tables::ids::A_DEX, false);
+                                if let Some(steed) = self.hero.steed {
+                                    let name = self.monster_name_your(steed);
+                                    self.you_cant(&format!(
+                                        "lead {name} through that closed door."
+                                    ));
+                                } else {
+                                    self.print_message("Ouch!  You bump into a door.");
+                                    self.exercise(crate::tables::ids::A_DEX, false);
+                                }
                                 // Use this move; running stops by hand.
                                 self.action_context.door_opened = true;
                                 self.action_context.hero_moved = true;
@@ -1252,7 +1235,15 @@ impl Game {
         if !displaces && !self.may_step_to(x, y, location) {
             return;
         }
-        assert!(self.worn.ball.is_none(), "the ball and chain are Phase 9.2");
+        // Move ball and chain.
+        let drag = if self.worn.ball.is_some() {
+            match self.drag_ball(x, y, true) {
+                Some(drag) => Some(drag),
+                None => return,
+            }
+        } else {
+            None
+        };
         if !self.in_out_region(x, y) {
             return;
         }
@@ -1260,6 +1251,10 @@ impl Game {
         self.hero.position.x += self.hero.dx as i16;
         self.hero.position.y += self.hero.dy as i16;
         self.hero_leaves_cloud(hero_x, hero_y);
+        if self.hero.steed.is_some() {
+            self.steed_shares_position();
+            self.exercise_riding();
+        }
         // If safepet at destination then move the pet to the hero's previous
         // location. Ceiling-hiding pets are skipped, to be caught by the normal
         // falling-monster code.
@@ -1323,8 +1318,18 @@ impl Game {
             self.recalculate_vision(1);
             self.invocation_message();
         }
+        if let Some(drag) = drag {
+            self.settle_ball_and_chain(drag); // Put back ball and chain.
+        }
         if self.hero.moved {
             self.spot_effects(true);
+        }
+        // Delay next move because of ball dragging; must come after we
+        // finished picking up, in spoteffects().
+        if drag.is_some_and(|drag| drag.delays) {
+            self.set_multi_turn(-2);
+            self.loop_state.multi_reason = Some("dragging an iron ball".to_owned());
+            self.loop_state.can_move_message = Some(String::new());
         }
         self.run_mode_delay_output();
     }
@@ -1414,7 +1419,6 @@ impl Game {
     /// Whether the hero, who has no monster in the way, goes on to (`x`, `y`),
     /// of `terrain`.
     /// C: hack.c:domove_core()
-    /// C: steed.c:stucksteed()
     fn may_step_to(&mut self, x: i16, y: i16, terrain: Terrain) -> bool {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         if self.action_context.force_fight {
@@ -1435,7 +1439,10 @@ impl Game {
             return false;
         }
         self.unmap_invisible(x, y);
-        assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
+        if (self.hero.dx != 0 || self.hero.dy != 0) && self.steed_is_stuck(false) {
+            self.set_multi_turn(0);
+            return false;
+        }
         if self.hero_is_rooted() {
             return false;
         }
@@ -1892,8 +1899,8 @@ impl Game {
         use crate::attributes::TIMEOUT;
         use crate::monster_traits::Creature;
         use crate::tables::ids::{FROMOUTSIDE, FUMBLING};
-        assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
-        let t = self.creature_type(Creature::Hero);
+        let skater = self.hero.steed.map_or(Creature::Hero, Creature::Monster);
+        let t = self.creature_type(skater);
         let sure_footed = || {
             self.worn
                 .boots
@@ -2177,17 +2184,6 @@ impl Game {
         undetected
     }
 
-    /// A clue when the hero is on the vibrating square.
-    /// C: hack.c:invocation_message()
-    /// C: hack.c:invocation_pos()
-    pub(crate) fn invocation_message(&mut self) {
-        let (x, y) = (self.hero.position.x, self.hero.position.y);
-        assert!(
-            self.level.invocation_position != Some(crate::level::Coord { x, y }),
-            "the invocation is Phase 9"
-        );
-    }
-
     /// What arriving at a spot does: water, rooms, traps and autopickup.
     /// C: hack.c:spoteffects()
     pub fn spot_effects(&mut self, pick: bool) {
@@ -2197,12 +2193,44 @@ impl Game {
             y: hero_y,
         };
         let trap = self.trap_at(at);
-        // C's recursion guard (inspoteffects) cannot trigger without the
-        // water and trap effects, which are Phase 9.1.
+        let kind_of = |g: &Self, t: usize| g.level.traps[t].kind;
+        let spot_terrain = self.terrain_at(hero_x, hero_y);
+        // Prevent recursion from affecting 'u.ux,u.uy' more than once, except
+        // when reason is transformed terrain (ice -> water) or transformed
+        // trap (land mine -> pit).
+        let guard = self.loop_state.arriving;
+        if guard.depth != 0
+            && guard.at == at
+            && guard.terrain == Some(spot_terrain)
+            && guard
+                .trap
+                .zip(trap)
+                .is_none_or(|(old, trap)| kind_of(self, trap) == old)
+        {
+            return;
+        }
+        // Being in lava already has its own recursion.
         if self.instance_flags.in_lava_effects != 0 {
             return;
         }
-        let spot_terrain = self.terrain_at(hero_x, hero_y);
+        let arriving = &mut self.loop_state.arriving;
+        arriving.depth += 1;
+        arriving.terrain = Some(spot_terrain);
+        arriving.at = at;
+        self.arrive_at_spot(pick, trap, spot_terrain);
+        let arriving = &mut self.loop_state.arriving;
+        arriving.depth -= 1;
+        if arriving.depth == 0 {
+            arriving.terrain = None;
+            arriving.at = crate::level::Coord::default();
+        }
+    }
+
+    /// C: hack.c:spoteffects()
+    fn arrive_at_spot(&mut self, pick: bool, trap: Option<usize>, spot_terrain: Terrain) {
+        use crate::attributes::TIMEOUT;
+        use crate::tables::ids::{I_SPECIAL, LEVITATION};
+        let (mut pick, mut trap) = (pick, trap);
         let (x0, y0) = (self.hero.previous_x, self.hero.previous_y);
         if spot_terrain != self.terrain_at(x0, y0) || self.instance_flags.terrain_type == MAX_TYPE {
             self.switch_terrain();
@@ -2211,34 +2239,146 @@ impl Game {
             return;
         }
         self.check_special_room(false);
-        if spot_terrain == Terrain::Sink && self.levitation() {
-            panic!("dosinkfall() is Phase 9.1");
+        let hero = self.hero.position;
+        if self.terrain_at(hero.x, hero.y) == Terrain::Sink && self.levitation() {
+            self.hero_falls_into_sink();
         }
-        let level = self.hero.properties[crate::tables::ids::LEVITATION];
-        assert!(
-            !(trap.is_some() && level.intrinsic & crate::attributes::TIMEOUT == 1),
-            "levitation timing out over a trap is Phase 9.1"
-        );
-        let pit = trap.is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].kind)));
-        if pick && !pit {
-            self.pickup(1);
+        if !self.loop_state.dismounting {
+            // If dismounting, check again later. If levitation is due to time
+            // out at the end of this turn, allowing it to do so could give the
+            // perception that a trap here is being triggered twice, so adjust
+            // the timeout to prevent that.
+            let p = self.hero.properties[LEVITATION];
+            if trap.is_some()
+                && p.intrinsic & TIMEOUT == 1
+                && p.extrinsic == 0
+                && p.intrinsic & !(I_SPECIAL | TIMEOUT) == 0
+            {
+                if self.rng.below(2) != 0 {
+                    self.increment_intrinsic_timeout(LEVITATION, 1); // Defer timeout.
+                } else if self.float_down(I_SPECIAL | TIMEOUT, 0) {
+                    // Timeout early; levitation has ended, and float_down()
+                    // has already set off the trap and picked things up.
+                    trap = None;
+                    pick = false;
+                }
+            }
+            let kind = trap.map(|t| self.level.traps[t].kind);
+            // If not a pit, pick up before triggering trap. If pit, trigger
+            // trap before picking up.
+            let pit = kind.is_some_and(|k| crate::trap::is_pit(i32::from(k)));
+            if pick && !pit {
+                self.pickup(1);
+            }
+            if let (Some(trap), Some(kind)) = (trap, kind)
+                && self.loop_state.arriving.trap != Some(kind)
+            {
+                self.loop_state.arriving.trap = Some(kind);
+                let flags = if self.instance_flags.failing_untrap != 0 {
+                    crate::monster_trap::FAILEDUNTRAP
+                } else {
+                    0
+                };
+                self.trigger_trap(trap, flags); // Fall into arrow trap, etc.
+                self.loop_state.arriving.trap = None;
+            }
+            if pick && pit {
+                self.pickup(1);
+            }
         }
-        if let Some(trap) = trap {
-            let flags = if self.instance_flags.failing_untrap != 0 {
-                crate::monster_trap::FAILEDUNTRAP
-            } else {
-                0
-            };
-            self.trigger_trap(trap, flags);
-        }
-        if pick && pit {
-            self.pickup(1);
-        }
-        if self.warning() && self.is_ice(hero_x, hero_y) {
-            panic!("ice warnings are Phase 9.1");
+        // Warning alerts you to ice danger.
+        let hero = self.hero.position;
+        if self.warning() && self.is_ice(hero.x, hero.y) {
+            match self.spot_time_left(hero.x, hero.y, crate::timer::MELT_ICE_AWAY) {
+                0 | 15.. => {}
+                10.. => self.print_message("The ice seems very soft and slushy."),
+                5.. => self.print_message("You feel the ice shift beneath you!"),
+                _ => self.print_message("The ice, is gonna BREAK!"), // The Dead Zone.
+            }
         }
         let at = self.hero.position;
         self.monster_surprises_hero(at);
+    }
+
+    /// The levitating hero crashes onto a sink.
+    /// C: hack.c:dosinkfall()
+    fn hero_falls_into_sink(&mut self) {
+        use crate::attributes::TIMEOUT;
+        use crate::end_of_game::Killer;
+        use crate::tables::ids::*;
+        const FELL: Killer = Killer::Plain("fell onto a sink");
+        let wears_boots = |g: &Self| {
+            g.worn
+                .boots
+                .filter(|&b| g.objects.get(b).kind == LEVITATION_BOOTS)
+        };
+        let boots = wears_boots(self);
+        let saved = self.hero.properties[LEVITATION];
+        let innate = saved.intrinsic & (FROMOUTSIDE | FROMFORM) != 0;
+        let blocked = saved.blocked == I_SPECIAL;
+        let falls = !innate && !blocked && !self.has_property(FLYING);
+        if !falls {
+            self.you(if innate || blocked {
+                "wobble unsteadily for a moment."
+            } else {
+                "gain control of your flight."
+            });
+        } else {
+            let p = &mut self.hero.properties[LEVITATION];
+            p.extrinsic = 0;
+            p.intrinsic = 0;
+            self.you("crash to the floor!");
+            let most = 25 - i32::from(self.current_attribute(A_CON));
+            let damage = self.rng.range(8, most);
+            let damage = self.maybe_half_physical_damage(damage);
+            self.lose_hit_points(damage, FELL);
+            self.exercise(A_DEX, false);
+            self.self_touch(); // "Falling, you"
+            let hero = self.hero.position;
+            let pile = self.level.objects_at[crate::level::cell_index(hero.x, hero.y)];
+            for object in self.objects.next_here_chain(pile) {
+                if self.is_weapon_or_tool(object) {
+                    let name = self.full_object_name(object);
+                    self.you(&format!("fell on {name}."));
+                    let damage = self.rng.roll(3);
+                    let damage = self.maybe_half_physical_damage(damage);
+                    self.lose_hit_points(damage, FELL);
+                    self.exercise(A_CON, false);
+                }
+            }
+            let p = &mut self.hero.properties[LEVITATION];
+            p.extrinsic = saved.extrinsic;
+            p.intrinsic = saved.intrinsic;
+        }
+        if falls || boots.is_some() {
+            // Interrupt (if any) donning of armor.
+            self.stop_dressing(boots);
+        }
+        // Remove worn levitation items, without float_down() having any
+        // effect.
+        let p = &mut self.hero.properties[LEVITATION];
+        p.extrinsic &= !W_ARTI;
+        p.intrinsic &= !(I_SPECIAL | TIMEOUT);
+        p.intrinsic += 1;
+        for left in [true, false] {
+            let ring = if left {
+                self.worn.left_ring
+            } else {
+                self.worn.right_ring
+            };
+            if let Some(ring) = ring.filter(|&r| self.objects.get(r).kind == RIN_LEVITATION) {
+                self.ring_off(ring, false);
+                self.off_message(ring);
+            }
+        }
+        // Recalculate in case the boots have come off.
+        if let Some(boots) = wears_boots(self) {
+            self.armor_off(crate::wear::ArmorSlot::Boots);
+            self.off_message(boots);
+        }
+        self.hero.properties[LEVITATION].intrinsic -= 1;
+        // Levitation's reign might have ended, so flying might resume.
+        self.float_vs_flight();
     }
 
     /// Levitation and flight stop or resume as the terrain allows.
@@ -2692,11 +2832,17 @@ impl Game {
             self.map_invisible(beyond_x, beyond_y);
         }
         if self.flags.verbose {
-            assert!(self.hero.steed.is_none(), "a steed pushing is Phase 9.2");
+            let who = match self.hero.steed {
+                Some(steed) => self.monster_name_your(steed),
+                None => "you".to_owned(),
+            };
             self.print_message(&if told {
-                "Perhaps that's why you cannot move it.".to_owned()
+                format!("Perhaps that's why {who} cannot move it.")
             } else {
-                format!("You cannot move {what}.")
+                format!(
+                    "{} cannot move {what}.",
+                    crate::object_names::capitalized(who)
+                )
             });
         }
     }
@@ -2800,10 +2946,16 @@ impl Game {
                     }
                     depth = Some(to);
                 }
-                assert!(self.hero.steed.is_none(), "a steed pushing is Phase 9.2");
                 let what = self.object_name(boulder);
                 let what = self.the(&what);
-                self.you(&format!("push {what} and suddenly it disappears!"));
+                if let Some(steed) = self.hero.steed {
+                    let name = self.monster_name_your_upper(steed);
+                    self.print_message(&format!(
+                        "{name} pushes {what} and suddenly it disappears!"
+                    ));
+                } else {
+                    self.you(&format!("push {what} and suddenly it disappears!"));
+                }
                 // C `next_boulder`, reset before moving it.
                 self.objects.get_mut(boulder).corpse_species = 0;
                 if let Some(depth) = depth {
@@ -2875,9 +3027,14 @@ impl Game {
         } else {
             String::new()
         };
-        assert!(self.hero.steed.is_none(), "a steed pushing is Phase 9.2");
-        let easy_push = self.monster_types[self.hero.current_species as usize].throws_rocks();
-        if give_message {
+        let easy_push = self.monster_types[self.hero.current_species as usize].throws_rocks()
+            || self.hero.steed.is_some();
+        if let Some(steed) = self.hero.steed {
+            if give_message {
+                let name = self.monster_name_your_upper(steed);
+                self.print_message(&format!("{name} moves {what}."));
+            }
+        } else if give_message {
             self.print_message(&format!(
                 "With {} effort you move {what}.",
                 if easy_push { "little" } else { "great" }
@@ -2936,8 +3093,12 @@ impl Game {
     ) {
         let x = self.object_name(object);
         let what = self.the(&x);
-        assert!(self.hero.steed.is_none(), "a steed pushing is Phase 9.2");
-        self.you(&format!("try to move {what}, but in vain."));
+        if let Some(steed) = self.hero.steed {
+            let name = self.monster_name_your_upper(steed);
+            self.print_message(&format!("{name} tries to move {what}, but cannot."));
+        } else {
+            self.you(&format!("try to move {what}, but in vain."));
+        }
         if self.blind() {
             self.feel_location(boulder_x, boulder_y);
         }
@@ -2985,31 +3146,54 @@ impl Game {
 
     /// Breaking Sokoban's rules costs luck.
     /// C: trap.c:sokoban_guilt()
-    fn sokoban_guilt(&mut self) {
+    pub(crate) fn sokoban_guilt(&mut self) {
         if self.topology.in_sokoban(self.hero.level) {
             self.hero.conduct.sokoban_cheats += 1;
             self.change_luck(-1);
         }
     }
 
-    /// Revives a Rider's corpse at (`x`, `y`) when a boulder would land
-    /// on it.
+    /// Revives Riders' corpses at (`x`, `y`) when a boulder would land on them:
+    /// whether any were.
     /// C: hack.c:revive_nasty()
-    fn revive_nasty(&mut self, x: i16, y: i16) -> bool {
+    pub(crate) fn revive_nasty(&mut self, x: i16, y: i16) -> bool {
+        use crate::tables::ids::{CORPSE, PM_WIZARD_OF_YENDOR};
+        let mut revived = false;
         let head = self.level.objects_at[x as usize * crate::level::ROWNO + y as usize];
-        for o in self.objects.next_here_chain(head) {
-            let object = self.objects.get(o);
-            if object.kind == crate::tables::ids::CORPSE {
-                let species = object.corpse_species as usize;
-                assert!(
-                    !(self.monster_types[species].is_rider()
-                        || object.corpse_species
-                            == i32::from(crate::tables::ids::PM_WIZARD_OF_YENDOR)),
-                    "reviving a Rider is Phase 9"
-                );
+        for corpse in self.objects.next_here_chain(head) {
+            let object = self.objects.get(corpse);
+            let species = object.corpse_species;
+            if object.kind != CORPSE
+                || !(self.monster_types[species as usize].is_rider()
+                    || species == i32::from(PM_WIZARD_OF_YENDOR))
+            {
+                continue;
             }
+            // Move any living monster already at that location.
+            if let Some(monster) = self.monster_at_position(x, y) {
+                self.move_monster_aside(monster, x, y);
+            }
+            revived = self.revive_corpse(corpse);
         }
-        false
+        // This location might not be safe; if not, move revived monster.
+        if revived
+            && let Some(monster) = self.monster_at_position(x, y)
+            && {
+                let m = self.monsters.get(monster).clone();
+                !self.good_position(x, y, Some(&m), 0)
+            }
+        {
+            self.move_monster_aside(monster, x, y);
+        }
+        revived
+    }
+
+    /// `monster` goes from (`x`, `y`) to a place near it.
+    fn move_monster_aside(&mut self, monster: crate::game::MonsterId, x: i16, y: i16) {
+        let species = self.monsters.get(monster).species;
+        if let Some(at) = self.nearby_position(x, y, species) {
+            self.relocate_monster_to(monster, at.x, at.y);
+        }
     }
 
     /// Moves object `object` on the floor to (`old_x`, `old_y`).
@@ -3022,6 +3206,17 @@ impl Game {
         self.place_object(object, old_x, old_y);
         self.update_location(old_x, old_y);
     }
+}
+
+/// Keeps the effects of arriving at a spot from coming about twice.
+/// C: hack.c:spoteffects(), its static variables
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ArrivalGuard {
+    depth: i32,
+    at: crate::level::Coord,
+    terrain: Option<Terrain>,
+    /// The kind of the trap that is going off.
+    trap: Option<u8>,
 }
 
 /// Modes of `find_travel_path()`.

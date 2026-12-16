@@ -4608,6 +4608,8 @@ pub const NECK: usize = 11;
 pub const SPINE: usize = 12;
 pub const BLOOD: usize = 15;
 pub const LUNG: usize = 16;
+/// C: TOE
+pub const TOE: usize = 13;
 pub const NOSE: usize = 17;
 pub const STOMACH: usize = 18;
 

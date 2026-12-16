@@ -707,10 +707,20 @@ impl Game {
                 },
             );
         }
-        assert!(
-            self.hero.steed != Some(monster),
-            "the steed's status is Phase 9.2"
-        );
+        if self.hero.steed == Some(monster) {
+            add(true, "carrying you");
+            if self.has_property(WOUNDED_LEGS) {
+                // Both apply to steed instead of hero when mounted.
+                let legs = self.hero.properties[WOUNDED_LEGS].extrinsic & (W_RINGL | W_RINGR);
+                let leg = self.monster_body_part(monster, crate::object_names::LEG);
+                let leg = if legs == W_RINGL | W_RINGR {
+                    crate::item_actions::plural(leg)
+                } else {
+                    leg.to_owned()
+                };
+                add(true, &format!("injured {leg}"));
+            }
+        }
         add(m.leashed, "leashed");
         // Avoid "Status of the invisible newt ..., invisible", and use
         // "saddled" even if it has a name.
@@ -846,7 +856,12 @@ impl Game {
     /// A bear trap or web opens for `monster`, if it is in one; sets `noticed`
     /// if the hero notices.
     /// C: trap.c:openholdingtrap(), for a monster
-    fn holding_trap_opens(&mut self, monster: MonsterId, noticed: &mut bool) -> bool {
+    pub(crate) fn holding_trap_opens(&mut self, monster: MonsterId, noticed: &mut bool) -> bool {
+        if self.hero.steed == Some(monster) {
+            let opens = self.holding_trap_frees_hero();
+            *noticed |= opens;
+            return opens;
+        }
         let m = self.monsters.get(monster);
         let (x, y) = (m.x, m.y);
         let Some(trap) = self.trap_at(Coord { x, y }) else {
@@ -925,13 +940,19 @@ impl Game {
     /// The hole, trap door or pit where `monster` is takes it, which makes it
     /// angry; here only a trap door, or the one a falling rock comes from.
     /// C: trap.c:openfallingtrap(), for a monster
-    fn falling_trap_opens(&mut self, monster: MonsterId, noticed: &mut bool) -> bool {
+    pub(crate) fn falling_trap_opens(&mut self, monster: MonsterId, noticed: &mut bool) -> bool {
+        if self.hero.steed == Some(monster) {
+            return self.falling_trap_opens_under_hero(true, noticed);
+        }
         self.trap_springs(monster, [TRAPDOOR, ROCKTRAP], true, noticed)
     }
 
     /// A bear trap or web closes around `monster`.
     /// C: trap.c:closeholdingtrap(), for a monster
     fn holding_trap_closes(&mut self, monster: MonsterId, noticed: &mut bool) -> bool {
+        if self.hero.steed == Some(monster) {
+            return self.holding_trap_closes_on_hero(noticed);
+        }
         self.trap_springs(monster, [BEAR_TRAP, WEB], false, noticed)
     }
 

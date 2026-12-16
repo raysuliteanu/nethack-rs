@@ -653,7 +653,7 @@ impl Game {
                     self.object_mut(object).trapped = true;
                 }
                 if allow_artifact && self.rng.below(20 + 10 * self.artifact_count()) == 0 {
-                    object = self.make_artifact(object, crate::artifact::A_NONE, 99, true);
+                    object = self.make_artifact(object, 99, true);
                 }
             }
             FOOD_CLASS => {
@@ -800,7 +800,7 @@ impl Game {
                     self.bless_or_curse(object, 10);
                 }
                 if allow_artifact && self.rng.below(40 + 10 * self.artifact_count()) == 0 {
-                    object = self.make_artifact(object, crate::artifact::A_NONE, 99, true);
+                    object = self.make_artifact(object, 99, true);
                 }
                 let hero_level = self.hero.level;
                 if self.role_is(PM_SAMURAI)
@@ -1059,7 +1059,7 @@ impl Game {
         }
 
         if self.class_of_type(object_type).unique && self.object(object).artifact == 0 {
-            object = self.make_artifact(object, crate::artifact::A_NONE, 99, false);
+            object = self.make_artifact(object, 99, false);
         }
         self.object_mut(object).weight = self.weight(object) as u32;
         object

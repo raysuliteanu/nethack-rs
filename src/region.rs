@@ -258,6 +258,43 @@ impl Game {
             .any(|r| r.player_flags & REG_HERO_INSIDE != 0 && r.inside_callback == INSIDE_GAS_CLOUD)
     }
 
+    /// The hero's god saves them from poison gas.
+    /// C: region.c:region_safety()
+    pub(crate) fn escape_region(&mut self) {
+        let clouds: Vec<usize> = (0..self.level.regions.len())
+            .filter(|&i| {
+                let region = &self.level.regions[i];
+                region.player_flags & REG_HERO_INSIDE != 0
+                    && region.inside_callback == INSIDE_GAS_CLOUD
+            })
+            .collect();
+        match clouds[..] {
+            // Cloud dissipated on its own, so nothing needs to be done.
+            [] => self.print_message_the("gas cloud has dissipated."),
+            [cloud] if self.level.regions[cloud].time_to_live >= 0 => {
+                self.remove_region(cloud);
+                self.print_message_the("gas cloud enveloping you dissipates.");
+            }
+            // Multiple overlapping cloud regions or non-expiring one.
+            _ => {
+                self.teleport_hero_safely(0);
+                if self.region_danger() {
+                    let turns = self.rng.dice(4, 4) + 4;
+                    self.set_intrinsic_timeout(
+                        crate::tables::ids::MAGICAL_BREATHING,
+                        i64::from(turns),
+                    );
+                    // Not already Breathless or wouldn't be in region danger.
+                    self.you_feel("able to breathe.");
+                }
+            }
+        }
+        // Maybe cure blindness too.
+        if self.intrinsic_timeout_of(crate::tables::ids::BLINDED) == 1 {
+            self.make_blinded(0, true);
+        }
+    }
+
     /// Whether the hero is breathing poison gas.
     /// C: region.c:region_danger()
     pub fn region_danger(&self) -> bool {

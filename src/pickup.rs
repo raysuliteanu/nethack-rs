@@ -215,12 +215,11 @@ impl Game {
         });
         let trap_type = trap.map(|t| i32::from(self.level.traps[t].kind));
         if !self.can_reach_floor(trap_type.is_some_and(crate::trap::is_pit)) {
-            assert!(
-                !trap_type.is_some_and(crate::trap::is_pit),
-                "teetering at a pit is Phase 9.1"
-            );
-            assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
-            if self.blind() {
+            if trap.is_some_and(|t| self.hero_teeters_at_pit(t)) {
+                self.you("cannot reach the bottom of the pit.");
+            } else if self.rides_unskilled() {
+                self.rider_cant_reach();
+            } else if self.blind() {
                 self.you("cannot reach anything here.");
             } else {
                 let surface_name = match trap_type {
@@ -939,9 +938,9 @@ impl Game {
         }
         let o = self.objects.get(object);
         if o.kind == CORPSE {
-            let rider = self.monster_types[o.corpse_species as usize].is_rider();
-            self.fatal_corpse_mistake(object);
-            assert!(!rider, "a Rider's revival is Phase 9");
+            if self.fatal_corpse_mistake(object) || self.riders_corpse_revives(object, false) {
+                return -1;
+            }
         } else if o.kind == SCR_SCARE_MONSTER {
             let quantity = o.quantity;
             let want = if count != 0 { count } else { quantity };

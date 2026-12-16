@@ -2739,7 +2739,7 @@ impl Game {
         {
             return false;
         }
-        let (a, d) = (self.creature_type(aggressor), self.creature_type(defender));
+        let a = self.creature_type(aggressor);
         // Don't knockback if attacker also wants to grab or engulf.
         if a.has_attack_type(AT_ENGL) || a.has_attack_type(AT_HUGS) || a.sticks() {
             return false;
@@ -2774,11 +2774,20 @@ impl Game {
             }
         }
         let dead = |c: Creature| c.monster().is_some_and(|m| self.monsters.get(m).is_dead());
-        // If hero is stuck to a cursed saddle, knock the steed back.
-        assert!(
-            !(defender.is_hero() && self.hero.steed.is_some()),
-            "knocking a rider back is Phase 9.2"
-        );
+        // If hero is stuck to a cursed saddle, knock the steed back; if the
+        // saddle is not cursed, knock hero out of it.
+        let mut dismount = false;
+        let mut with_rider = None;
+        let mut defender = defender;
+        if let Some(steed) = self.hero.steed.filter(|_| defender.is_hero()) {
+            if self.saddle_is_cursed() {
+                defender = Creature::Monster(steed);
+                with_rider = Some(steed);
+            } else {
+                dismount = true;
+            }
+        }
+        let d = self.creature_type(defender);
         if dead(aggressor) || dead(defender) {
             return false;
         }
@@ -2804,12 +2813,19 @@ impl Game {
         // Steadfast defender cannot be pushed around.
         if self.is_steadfast(defender) {
             match defender {
-                Creature::Hero => self.you("don't budge."),
-                Creature::Monster(m) if self.can_see_monster(m) => {
-                    let name = self.monster_name_upper(m);
-                    self.print_message(&format!("{name} doesn't budge."));
+                Creature::Monster(m) if self.hero.steed != Some(m) => {
+                    if self.can_see_monster(m) {
+                        let name = self.monster_name_upper(m);
+                        self.print_message(&format!("{name} doesn't budge."));
+                    }
                 }
-                Creature::Monster(_) => {}
+                _ => {
+                    let and = match self.hero.steed {
+                        Some(steed) => format!("and {} ", self.monster_name_your(steed)),
+                        None => String::new(),
+                    };
+                    self.you(&format!("{and}don't budge."));
+                }
             }
             return false;
         }
@@ -2826,16 +2842,23 @@ impl Game {
             }
             Creature::Monster(m) => self.monster_can_hurtle(m, x + dx, y + dy),
         };
-        let how = if moves { "backward" } else { "back" };
+        let how = if dismount {
+            "out of your saddle"
+        } else if moves {
+            "backward"
+        } else {
+            "back"
+        };
         let seen = defender.monster().is_none_or(|m| self.can_see_monster(m));
         if seen {
             let who = match aggressor {
                 Creature::Hero => "You".to_owned(),
                 Creature::Monster(m) => self.monster_name_upper(m),
             };
-            let whom = match defender {
-                Creature::Hero => "you".to_owned(),
-                Creature::Monster(m) => self.monster_name_your(m),
+            let whom = match (defender, with_rider) {
+                (_, Some(steed)) => format!("you and {}", self.monster_name_your(steed)),
+                (Creature::Hero, None) => "you".to_owned(),
+                (Creature::Monster(m), None) => self.monster_name_your(m),
             };
             let knock = crate::object_names::verb_tense(Some(&who), "knock");
             // Both draws are arguments of one C call, so their order is the
@@ -2864,8 +2887,15 @@ impl Game {
         // Do the actual knockback effect.
         match defender {
             Creature::Hero => {
-                self.hurtle(i32::from(dx), i32::from(dy), distance, false);
-                *flags |= ATTACK_HIT;
+                if dismount {
+                    // The direction is for the landing spot.
+                    self.hero.dx = i32::from(dx);
+                    self.hero.dy = i32::from(dy);
+                    self.dismount(crate::monster_death::DismountReason::Knocked);
+                } else {
+                    self.hurtle(i32::from(dx), i32::from(dy), distance, false);
+                    *flags |= ATTACK_HIT;
+                }
                 if let Creature::Monster(m) = aggressor {
                     // Update its idea of where you are.
                     self.set_believed_hero_position(m);
@@ -2880,9 +2910,18 @@ impl Game {
                     *flags |= ATTACK_HIT;
                 }
                 if self.monsters.get(m).is_dead() {
-                    *flags |= ATTACK_DEFENDER_DIED;
+                    if with_rider.is_none() {
+                        *flags |= ATTACK_DEFENDER_DIED;
+                    }
                 } else if self.rng.below(4) == 0 {
                     self.monsters.get_mut(m).stunned = true;
+                    // If steed and hero were knocked back, update attacker's
+                    // idea of where hero is.
+                    if let Creature::Monster(a) = aggressor
+                        && self.hero.steed == Some(m)
+                    {
+                        self.set_believed_hero_position(a);
+                    }
                 }
             }
         }

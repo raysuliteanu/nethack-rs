@@ -40,11 +40,16 @@ impl Game {
                 // Monster won't follow if it hasn't noticed you yet.
                 && !waiting;
             if follows {
-                assert!(!steed, "a steed changing levels is Phase 9.4");
                 if self.monsters.get(monster).trapped {
                     self.trigger_monster_trap(monster, NO_TRAP_FLAGS); // Try to escape.
                 }
-                if self.stays_behind(monster) {
+                if steed {
+                    // Make sure steed is eligible to accompany hero.
+                    let m = self.monsters.get_mut(monster);
+                    m.trapped = false; // Escape trap.
+                    m.eating_timeout = 0; // Terminate eating.
+                    self.monster_drop_special_objects(monster); // Drop Amulet.
+                } else if self.stays_behind(monster) {
                     if leashed {
                         let whose = if !self.monster_type_of(monster).humanoid() {
                             "Its"

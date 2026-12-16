@@ -118,7 +118,7 @@ impl Game {
     }
 
     /// C: do_wear.c:off_msg()
-    fn off_message(&mut self, object: ObjectId) {
+    pub(crate) fn off_message(&mut self, object: ObjectId) {
         if self.flags.verbose {
             let name = self.full_object_name(object);
             self.you(&format!("were wearing {name}."));
@@ -181,8 +181,21 @@ impl Game {
                 "walk very quietly."
             });
         } else {
-            // C names a steed here too (Phase 9.6).
-            self.you("sure are noisy.");
+            let who = match self.hero.steed {
+                Some(steed) => {
+                    let name = self.monster_name_with(
+                        steed,
+                        crate::monster_names::Article::Your,
+                        None,
+                        crate::monster_names::SUPPRESS_SADDLE
+                            | crate::monster_names::SUPPRESS_HALLUCINATION,
+                        false,
+                    );
+                    format!("and {name}")
+                }
+                None => "sure".to_owned(),
+            };
+            self.you(&format!("{who} are noisy."));
         }
     }
 
@@ -1199,6 +1212,10 @@ impl Game {
             if self.flags.verbose {
                 self.you_cant("see any more.");
             }
+            // Note what is under the ball & chain before the hero goes blind.
+            if self.worn.ball.is_some() {
+                self.remember_under_ball_and_chain(false);
+            }
         } else if already_blind && !blind {
             if self.hero.roleplay.blind {
                 self.print_message("For the first time in your life, you can see!");
@@ -1232,6 +1249,9 @@ impl Game {
             }
         } else if blind {
             self.you_cant("see anything now!");
+            if self.worn.ball.is_some() {
+                self.remember_under_ball_and_chain(false);
+            }
         } else if was_blind {
             if self.engulfer_blinds_hero_again() {
                 return;
@@ -1352,10 +1372,15 @@ impl Game {
         self.action_context.takeoff.what = 0;
     }
 
-    /// Takes off or unwields `object`. C can also unchain a ball (Phase
-    /// 9.1).
-    /// C: steal.c:remove_worn_item()
+    /// Takes off or unwields `object`; the hero stays chained to the ball.
     pub fn remove_worn_item(&mut self, object: ObjectId) {
+        self.remove_worn_item_or_chain(object, false);
+    }
+
+    /// Takes off or unwields `object`, and with `unchain` frees the hero if it
+    /// is the iron ball or its chain.
+    /// C: steal.c:remove_worn_item()
+    pub fn remove_worn_item_or_chain(&mut self, object: ObjectId, unchain: bool) {
         if self.donning(object) {
             self.cancel_don();
         }
@@ -1383,11 +1408,14 @@ impl Game {
                 }
             }
         }
-        assert!(
-            mask & (W_BALL | W_CHAIN) == 0,
-            "a ball and chain is Phase 9.1"
-        );
-        if self.objects.get(object).worn_mask != 0 {
+        if self.objects.get(object).worn_mask & (W_BALL | W_CHAIN) != 0 {
+            if unchain {
+                self.unpunish();
+            }
+            if !self.objects.contains(object) {
+                return; // That was the chain.
+            }
+        } else if self.objects.get(object).worn_mask != 0 {
             self.set_not_worn(Some(object));
         }
         self.objects.get_mut(object).in_use = in_use;

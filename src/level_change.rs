@@ -107,8 +107,7 @@ impl Game {
     }
 
     /// Puts the hero at (`x`, `y`): on a new level the hero remembers the
-    /// spot, on the same level nearby objects may be recognized. The hero
-    /// has no steed and cannot hide yet.
+    /// spot, on the same level nearby objects may be recognized.
     /// C: dungeon.c:u_on_newpos()
     pub fn hero_on_new_position(&mut self, x: i16, y: i16) {
         assert!(
@@ -118,8 +117,7 @@ impl Game {
         self.hero.position = crate::level::Coord { x, y };
         self.window.clip_around(x, y);
         self.hero.undetected = false;
-        // A ridden steed shares the hero's spot.
-        assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
+        self.steed_shares_position();
         if self.hero.level != self.hero.previous_level {
             self.hero.previous_x = x;
             self.hero.previous_y = y;

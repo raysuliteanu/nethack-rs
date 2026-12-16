@@ -36,6 +36,9 @@ const MSGTYP_STOP: i32 = 3;
 pub const PLNMSG_UNKNOWN: i32 = 0;
 /// C `PLNMSG_OBJNAM_ONLY`: only an object's name, from `#tip`.
 pub const PLNMSG_OBJNAM_ONLY: i32 = 6;
+/// The hero has left water.
+/// C: PLNMSG_BACK_ON_GROUND
+pub const PLNMSG_BACK_ON_GROUND: i32 = 8;
 
 /// The message state (`gp.pline_flags`, `gp.prevmsg`, `vpline()`'s
 /// `showing_message` and the dumplog's `gs.saved_plines`).

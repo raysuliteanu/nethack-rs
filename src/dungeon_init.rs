@@ -819,6 +819,12 @@ impl DungeonTopology {
         level.level == self.dungeon(level).level_count
     }
 
+    /// Whether the hero can perform the invocation on `level`.
+    /// C: dungeon.c:Invocation_lev()
+    pub fn is_invocation_level(&self, level: LevelAddress) -> bool {
+        self.in_hell(level) && level.level == self.dungeon(level).level_count - 1
+    }
+
     /// C macro: dungeon.h:In_endgame()
     pub fn in_endgame(&self, level: LevelAddress) -> bool {
         self.named_levels

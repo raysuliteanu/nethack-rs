@@ -374,10 +374,9 @@ impl Game {
             m.invisibility_blocked = on;
             m.invisible = if on { false } else { m.permanently_invisible };
         }
-        assert!(
-            on || self.hero.steed != Some(monster) || self.objects.get(object).kind != SADDLE,
-            "losing the steed's saddle (dismount_steed()) is Phase 9.4"
-        );
+        if !on && self.hero.steed == Some(monster) && self.objects.get(object).kind == SADDLE {
+            self.dismount(crate::monster_death::DismountReason::Fell);
+        }
         // If couldn't see it but now can, or vice versa, update display.
         if !silently && seen != self.can_see_monster(monster) {
             let m = self.monsters.get(monster);

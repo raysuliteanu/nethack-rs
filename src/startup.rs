@@ -4,10 +4,11 @@
 //! `NETHACKOPTIONS`. Option parsing proper is ported in Phase 11.
 
 use crate::game::Game;
+use crate::level::{Coord, Terrain};
 use crate::object_names::Wish;
 use crate::rng::RngStream;
 use crate::role::{alignment_from_name, gender_from_name, race_from_name, role_from_name};
-use crate::tables::ids::{NO_MM_FLAGS, NON_PM};
+use crate::tables::ids::{NO_MM_FLAGS, NON_PM, TRAPNUM};
 
 /// The C oracle's game options. An empty role, race, gender or alignment
 /// leaves that choice to `role_init()`.
@@ -171,11 +172,115 @@ impl StartupOptions {
     }
 }
 
+/// Where a supply that is part of the map goes: the first plain floor next to
+/// the hero, or a bit further.
+fn supply_spot(game: &Game) -> Option<Coord> {
+    let hero = game.hero.position;
+    (1..=3i16)
+        .flat_map(|r| (-r..=r).flat_map(move |dx| (-r..=r).map(move |dy| (dx, dy))))
+        .map(|(dx, dy)| Coord {
+            x: hero.x + dx,
+            y: hero.y + dy,
+        })
+        .find(|&at| {
+            at != hero
+                && crate::teleport::is_on_map(at.x, at.y)
+                && game.terrain_at(at.x, at.y) == Terrain::Room
+                && game.trap_at(at).is_none()
+        })
+}
+
+/// "=fountain": a feature of the map next to the hero.
+fn supply_terrain(game: &mut Game, name: &str) {
+    let Some(at) = supply_spot(game) else {
+        return;
+    };
+    let mut alignment = game.hero.alignment.kind;
+    let mut what = name;
+    for (god, kind) in [
+        ("chaotic ", -1),
+        ("neutral ", 0),
+        ("lawful ", 1),
+        ("unaligned ", -128),
+    ] {
+        if let Some(rest) = name.strip_prefix(god) {
+            alignment = kind;
+            what = rest;
+        }
+    }
+    let terrain = match what {
+        "fountain" => Terrain::Fountain,
+        "sink" => Terrain::Sink,
+        "throne" => Terrain::Throne,
+        "altar" => Terrain::Altar,
+        "grave" => Terrain::Grave,
+        "pool" => Terrain::Pool,
+        "moat" => Terrain::Moat,
+        "lava" => Terrain::LavaPool,
+        "ice" => Terrain::Ice,
+        "tree" => Terrain::Tree,
+        "bars" => Terrain::IronBars,
+        _ => return,
+    };
+    if terrain == Terrain::Grave {
+        game.make_grave(at.x, at.y, Some("Supplied"));
+    } else {
+        game.set_terrain_if_allowed(at.x, at.y, terrain as i8);
+        if terrain == Terrain::Altar {
+            game.level.cell_mut(at).expect("on the map").door_flags =
+                crate::lua::des::alignment_to_mask(alignment) as u8;
+        }
+    }
+    game.recalculate_block_point(at.x, at.y);
+    game.update_location(at.x, at.y);
+}
+
+/// "^bear trap": a trap next to the hero.
+fn supply_trap(game: &mut Game, name: &str) {
+    if let Some(at) = supply_spot(game)
+        && let Some(kind) = (1..TRAPNUM).find(|&kind| game.trap_name(kind as u8, true) == name)
+    {
+        game.make_trap(at, kind);
+    }
+}
+
+/// "~luck=5": a number of the hero's.
+fn supply_number(game: &mut Game, text: &str) {
+    let Some((name, value)) = text.split_once('=') else {
+        return;
+    };
+    let value = crate::util::leading_integer(value);
+    let hero = &mut game.hero;
+    match name {
+        "luck" => hero.luck = value as i8,
+        "record" => hero.alignment.record = value,
+        "timeout" => hero.prayer_timeout = value,
+        "anger" => hero.god_anger = value,
+        "hunger" => hero.nutrition = value,
+        "level" => {
+            while game.hero.experience_level < value {
+                game.gain_experience_level(false);
+            }
+        }
+        _ => {}
+    }
+}
+
 /// Gives the hero of `game` what `supplies` lists
 /// ([`StartupOptions::supplies`]).
 pub(crate) fn give_supplies(game: &mut Game, supplies: &str) {
     for name in supplies.split(';').filter(|name| !name.is_empty()) {
-        if let Some(monster) = name.strip_prefix('@') {
+        if let Some(terrain) = name.strip_prefix('=') {
+            supply_terrain(game, terrain);
+        } else if let Some(trap) = name.strip_prefix('^') {
+            supply_trap(game, trap);
+        } else if let Some(number) = name.strip_prefix('~') {
+            supply_number(game, number);
+        } else if let Some(level) = name.strip_prefix('>') {
+            if let Some(&level) = game.topology.named_levels.get(level) {
+                game.schedule_level_change(level, 0, None, None);
+            }
+        } else if let Some(monster) = name.strip_prefix('@') {
             let species = crate::monster_type::name_to_monster(monster, None);
             if species != NON_PM {
                 let at = game.hero.position;

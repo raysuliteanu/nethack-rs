@@ -224,7 +224,7 @@ impl Game {
 
     /// Whether a door or secret door is at or next to (`spot_x`, `spot_y`).
     /// C: mkroom.c:nexttodoor()
-    fn adjacent_to_door(&self, spot_x: i16, spot_y: i16) -> bool {
+    pub(crate) fn adjacent_to_door(&self, spot_x: i16, spot_y: i16) -> bool {
         (-1..=1).any(|dx| {
             (-1..=1).any(|dy| {
                 let (x, y) = (spot_x + dx, spot_y + dy);

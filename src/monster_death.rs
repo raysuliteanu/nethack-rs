@@ -930,10 +930,13 @@ impl Game {
             self.death_state.swallower = None;
             let m = self.monsters.get(monster);
             self.hero.position = Coord { x: m.x, y: m.y };
-            assert!(
-                self.worn.chain.is_none(),
-                "the ball and chain (placebc()) are Phase 9.2"
-            );
+            if self
+                .worn
+                .chain
+                .is_some_and(|chain| self.objects.get(chain).location != crate::object::OBJ_FLOOR)
+            {
+                self.place_ball_and_chain();
+            }
             self.vision.full_recalc = true;
             self.redraw_screen();
         }

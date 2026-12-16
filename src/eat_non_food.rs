@@ -212,10 +212,13 @@ impl Game {
         if mask != 0 {
             self.weapon_slot_gone(mask);
         }
-        assert!(
-            self.worn.ball != Some(object) && self.worn.chain != Some(object),
-            "eating the ball and chain (unpunish()) is Phase 9.2"
-        );
+        if self.worn.ball == Some(object) {
+            self.unpunish();
+        }
+        if self.worn.chain == Some(object) {
+            self.unpunish(); // But no using it up!
+            return;
+        }
         if self.carried(object) {
             self.use_up(object);
         } else {

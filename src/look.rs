@@ -1,7 +1,6 @@
-//! Looking at things on the map (`pager.c`): the `;` command, picking a
-//! spot and describing what is shown there. The descriptions of map
-//! symbols, objects and other monsters, and the `/` command's menu and
-//! data file lookup, are the rest of farlook (Phase 9.4).
+//! Looking at things on the map: the `;` and `/` commands, picking a spot and
+//! describing what is shown there, and looking it up in the game's
+//! encyclopedia. Lists of what the map shows are in `look_lists.rs`.
 //!
 //! C: pager.c
 
@@ -20,6 +19,33 @@ use crate::tables::ids::*;
 use crate::tables::{DEF_MONSYMS, DEF_OC_SYMS, DEF_WARNSYMS, DEFSYMS};
 use crate::util::{chebyshev_distance, find_substring_ignore_case};
 use crate::window::TextAttribute;
+
+/// What coyotes are called.
+/// C: coynames[]
+const COYOTE_NAMES: [&str; 22] = [
+    "Carnivorous Vulgaris",
+    "Road-Runnerus Digestus",
+    "Eatibus Anythingus",
+    "Famishus-Famishus",
+    "Eatibus Almost Anythingus",
+    "Eatius Birdius",
+    "Famishius Fantasticus",
+    "Eternalii Famishiis",
+    "Famishus Vulgarus",
+    "Famishius Vulgaris Ingeniusi",
+    "Eatius-Slobbius",
+    "Hardheadipus Oedipus",
+    "Carnivorous Slobbius",
+    "Hard-Headipus Ravenus",
+    "Evereadii Eatibus",
+    "Apetitius Giganticus",
+    "Hungrii Flea-Bagius",
+    "Overconfidentii Vulgaris",
+    "Caninus Nervous Rex",
+    "Grotesques Appetitus",
+    "Nemesis Ridiculii",
+    "Canis latrans",
+];
 
 /// C: what_is_a_location[]
 pub const WHAT_IS_A_LOCATION: &str = "a monster, object or location";
@@ -126,7 +152,10 @@ impl Game {
         let name = monster_type.names[hero_gender as usize]
             .or(monster_type.names[NEUTRAL as usize])
             .expect("a monster name");
-        // C also tells of the steed and the ball and chain.
+        let steed = match self.hero.steed {
+            Some(steed) => format!(", mounted on {}", self.monster_name_your(steed)),
+            None => String::new(),
+        };
         let hero = self.hero.position;
         let glyph = self.glyph_at(hero.x, hero.y);
         let pose = if self.hero_polymorphed() {
@@ -170,13 +199,17 @@ impl Game {
             Some(_) => ", in a cloud of vapor",
             None => "",
         };
+        let chain = match self.worn.ball {
+            Some(ball) => format!(", chained to {}", self.a_simple_object_name(ball)),
+            None => String::new(),
+        };
         let trap = if self.hero.trap_turns != 0 {
-            format!(", {}", self.trap_predicament())
+            format!(", {}", self.trap_predicament(false))
         } else {
             String::new()
         };
         format!(
-            "{invisible}{race}{name} called {}{hidden}{cloud}{trap}",
+            "{invisible}{race}{name} called {}{steed}{hidden}{cloud}{chain}{trap}",
             self.player_name
         )
     }
@@ -328,7 +361,7 @@ impl Game {
 
     /// Describes the object that `glyph` shows at (`x`, `y`).
     /// C: pager.c:look_at_object()
-    fn look_at_object(&mut self, x: i16, y: i16, glyph: i32) -> String {
+    pub(crate) fn look_at_object(&mut self, x: i16, y: i16, glyph: i32) -> String {
         let (object, fake) = self.object_from_map(x, y, glyph);
         let mut buf = if self.objects.get(object).kind != STRANGE_OBJECT {
             let function: fn(&mut Game, crate::game::ObjectId) -> String =
@@ -342,14 +375,17 @@ impl Game {
             "strange object".to_owned()
         };
         let terrain = self.level.cell(Coord { x, y }).expect("on the map").terrain;
-        let buried = self.objects.get(object).location == crate::object::OBJ_BURIED;
+        let buried = !fake && self.objects.get(object).location == crate::object::OBJ_BURIED;
+        let fruit = !fake && is_tree_fruit(self.objects.get(object).kind);
         if fake {
             self.delete_shown_object(object);
         }
         if buried {
             buf.push_str(" (buried)");
         } else if terrain == Terrain::Tree {
-            panic!("objects in trees are Phase 9.4");
+            // "dangling": "hanging" could imply that it's growing on this tree.
+            let how = if fruit { "dangling" } else { "stuck" };
+            buf.push_str(&format!(" {how} in a tree"));
         } else if matches!(terrain, Terrain::Stone | Terrain::SecretCorridor) {
             buf.push_str(" embedded in stone");
         } else if terrain.is_wall() || terrain == Terrain::SecretDoor {
@@ -364,38 +400,228 @@ impl Game {
         buf
     }
 
+    /// Describes monster `monster`, shown at (`x`, `y`).
+    /// C: pager.c:look_at_monster()
+    /// C: pager.c:monhealthdescr()
+    /// C: do_name.c:coyotename()
+    pub(crate) fn look_at_monster(&mut self, monster: MonsterId, x: i16, y: i16) -> String {
+        let accurate = !self.hallucination();
+        let name = if accurate && self.monsters.get(monster).species == PM_COYOTE {
+            let name =
+                self.monster_name_with(monster, crate::monster_names::Article::None, None, 0, true);
+            let m = self.monsters.get(monster);
+            let latin = if m.cancelled {
+                COYOTE_NAMES[COYOTE_NAMES.len() - 1]
+            } else {
+                COYOTE_NAMES[m.id as usize % (COYOTE_NAMES.len() - 1)]
+            };
+            format!("{name} - {latin}")
+        } else {
+            self.distant_monster_name(monster, crate::monster_names::Article::None)
+        };
+        let m = self.monsters.get(monster).clone();
+        let tail = match ((m.x, m.y) == (x, y), m.is_shopkeeper && accurate) {
+            (true, _) => "",
+            (false, true) => "tail of ",
+            (false, false) => "tail of a ",
+        };
+        let mood = if m.tameness != 0 && accurate {
+            "tame "
+        } else if m.peaceful && accurate {
+            "peaceful "
+        } else {
+            ""
+        };
+        let mut text = format!("{tail}{mood}{name}");
+        let t = self.monster_type_of(monster);
+        if self.hero.stuck_to == Some(monster) {
+            text += if self.hero.swallowed || self.instance_flags.saved_swallowed {
+                if t.digests() {
+                    ", swallowing you"
+                } else {
+                    ", engulfing you"
+                }
+            } else if self.hero_polymorphed()
+                && self
+                    .creature_type(crate::monster_traits::Creature::Hero)
+                    .sticks()
+            {
+                ", being held"
+            } else {
+                ", holding you"
+            };
+        }
+        if m.frozen_timeout != 0 {
+            text += ", can't move (paralyzed or sleeping or busy)";
+        } else if m.sleeping {
+            // Sleeping for an indeterminate duration.
+            text += ", asleep";
+        } else if m.strategy & STRAT_WAITMASK != 0 {
+            // Arbitrary reason why it isn't moving.
+            text += ", meditating";
+        }
+        if m.leashed {
+            text += ", leashed to you";
+        }
+        // Describe trap if it's not visible.
+        if m.trapped
+            && self.vision.can_see_location(m.x, m.y)
+            && let Some(trap) = self.trap_at(Coord { x: m.x, y: m.y })
+        {
+            let kind = self.level.traps[trap].kind;
+            if matches!(i32::from(kind), BEAR_TRAP | WEB | PIT | SPIKED_PIT) {
+                text += &format!(", trapped in {}", an(&self.trap_name(kind, false)));
+                self.level.traps[trap].seen = true;
+            }
+        }
+        if m.undetected || m.appearance_kind() != 0 || self.visible_region_at(x, y).is_some() {
+            let how = crate::wand_effects::HiddenDescription {
+                prefix: true,
+                article: true,
+                region: true,
+                ..Default::default()
+            };
+            text += &self.describe_hidden_monster(monster, how);
+        }
+        text
+    }
+
+    /// How the hero perceives `monster`, unless it is plainly seen.
+    /// C: pager.c:look_at_monster()
+    fn how_monster_shows(&mut self, monster: MonsterId) -> String {
+        use crate::vision::{
+            MONSEEN_DETECT, MONSEEN_INFRAVIS, MONSEEN_NORMAL, MONSEEN_SEEINVIS, MONSEEN_TELEPAT,
+            MONSEEN_WARNMON, MONSEEN_XRAYVIS,
+        };
+        let how = self.how_monster_seen(monster);
+        if how == MONSEEN_NORMAL {
+            return String::new();
+        }
+        let mut ways: Vec<String> = [
+            (MONSEEN_NORMAL, "normal vision"),
+            (MONSEEN_SEEINVIS, "see invisible"),
+            (MONSEEN_INFRAVIS, "infravision"),
+            (MONSEEN_TELEPAT, "telepathy"),
+            // Eyes of the Overworld.
+            (MONSEEN_XRAYVIS, "astral vision"),
+            (MONSEEN_DETECT, "monster detection"),
+        ]
+        .into_iter()
+        .filter(|&(bit, _)| how & bit != 0)
+        .map(|(_, way)| way.to_owned())
+        .collect();
+        if how & MONSEEN_WARNMON != 0 {
+            ways.push(if self.hallucination() {
+                "paranoid delusion".to_owned()
+            } else {
+                let warned = &self.action_context.warning_type;
+                let t = self.monster_type_of(monster);
+                let kinds = (warned.object | warned.polymorphed) & t.flags2;
+                let whom = if kinds & M2_HUMAN != 0 {
+                    "human"
+                } else if kinds & M2_ELF != 0 {
+                    "elf"
+                } else if kinds & M2_ORC != 0 {
+                    "orc"
+                } else if kinds & M2_DEMON != 0 {
+                    "demon"
+                } else {
+                    let female = self.monsters.get(monster).female;
+                    crate::monster_names::species_name(&t, female)
+                };
+                format!("warned of {}", crate::item_actions::plural(whom))
+            });
+        }
+        ways.join(", ")
+    }
+
+    /// Describes a trap of `kind` that the map shows at (`x`, `y`).
+    /// C: pager.c:trap_description()
+    pub(crate) fn trap_description(&mut self, kind: i32, x: i16, y: i16) -> String {
+        if self.trapped_chest_at(kind, x, y) {
+            "trapped chest".to_owned() // Might actually be a large box.
+        } else if self.trapped_door_at(kind, x, y) {
+            "trapped door".to_owned() // Not "trap door"...
+        } else {
+            self.trap_name(kind as u8, false)
+        }
+    }
+
+    /// Whether the hero is under water, but not on the Plane of Water.
+    fn is_submerged(&self) -> bool {
+        self.underwater() && !self.is_water_plane(self.hero.level)
+    }
+
     /// Describes the glyph at (`x`, `y`) into a name, and a note on how a
-    /// monster is seen (`monbuf`); returns the monster type for the data
-    /// file. Other monsters, objects and traps (which need monster and
-    /// trap names) are the rest of farlook, Phase 9.4.
+    /// monster is seen; returns the monster type too.
     /// C: pager.c:lookat()
     #[allow(non_upper_case_globals)] // C's S_* names in the patterns
     fn look_at(&mut self, x: i16, y: i16) -> (String, String, Option<i16>) {
-        assert!(
-            self.instance_flags.terrain_mode == 0,
-            "farlook in #terrain is not ported yet"
-        );
+        use crate::detection::TER_MON;
         let glyph = self.glyph_at(x, y);
         let mut species = None;
-        let buf = if self.hero_at(x, y) && self.can_spot_self() {
-            if self.role.species == PM_WIZARD && self.race.species == PM_GNOME {
+        let mut seen_how = String::new();
+        let mode = self.instance_flags.terrain_mode;
+        let shows_self = self.hero_at(x, y)
+            && self.can_spot_self()
+            && !(self.instance_flags.saved_swallowed
+                && self
+                    .hero
+                    .stuck_to
+                    .is_some_and(|engulfer| glyph == self.true_monster_glyph(engulfer)))
+            && (mode == 0 || mode & TER_MON != 0);
+        let next_to_hero = self.distance_to_hero(x, y) <= 2;
+        let buf = if shows_self {
+            if self.role.species == PM_WIZARD
+                && self.race.species == PM_GNOME
+                && !self.hero_polymorphed()
+            {
                 species = Some(PM_WIZARD);
             }
-            // C then notes how an invisible or hidden hero sees themself.
-            self.look_at_self()
+            let mut text = self.look_at_self();
+            // When you see yourself normally, no explanation is appended (even
+            // if you could also see yourself via other means).
+            let unseen = self.invisible() && !self.see_invisible();
+            if (unseen || self.hero.undetected)
+                && !self.blind()
+                && !self.hero.swallowed
+                && !self.instance_flags.saved_swallowed
+            {
+                let ways: Vec<&str> = [
+                    (self.has_property(INFRAVISION), "infravision"),
+                    (self.unblind_telepathy(), "telepathy"),
+                    (self.detect_monsters(), "monster detection"),
+                ]
+                .into_iter()
+                .filter(|&(has, _)| has)
+                .map(|(_, way)| way)
+                .collect();
+                if !ways.is_empty() {
+                    text += &format!(" [seen: {}]", ways.join(", "));
+                }
+            }
+            text
         } else if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
+            // All locations when swallowed other than the hero are the monster.
             species = Some(self.monsters.get(engulfer).species);
             format!("interior of {}", self.monster_name(engulfer))
-        } else if (GLYPH_MON_OFF..GLYPH_INVIS_OFF).contains(&glyph)
-            || (GLYPH_DETECT_OFF..GLYPH_BODY_OFF).contains(&glyph)
-            || (GLYPH_RIDDEN_OFF..GLYPH_OBJ_OFF).contains(&glyph)
-        {
-            panic!("looking at monsters is Phase 9.4");
-        } else if (GLYPH_BODY_OFF..GLYPH_RIDDEN_OFF).contains(&glyph)
-            || (GLYPH_OBJ_OFF..GLYPH_CMAP_OFF).contains(&glyph)
-            || (GLYPH_STATUE_OFF..GLYPH_UNEXPLORED_OFF).contains(&glyph)
-        {
+        } else if crate::display::glyph_is_monster(glyph) {
+            if let Some(monster) = self.monster_at_position(x, y) {
+                species = Some(self.monsters.get(monster).species);
+                let text = self.look_at_monster(monster, x, y);
+                seen_how = self.how_monster_shows(monster);
+                text
+            } else if self.hallucination() {
+                // 'monster' must actually be a statue.
+                self.random_monster_name()
+            } else {
+                String::new()
+            }
+        } else if glyph_is_object(glyph) {
             self.look_at_object(x, y, glyph)
+        } else if crate::display::glyph_is_trap(glyph) {
+            let kind = crate::display::glyph_map_symbol(glyph) - S_arrow_trap + 1;
+            self.trap_description(kind as i32, x, y)
         } else if (GLYPH_WARNING_OFF..GLYPH_STATUE_OFF).contains(&glyph) {
             DEF_WARNSYMS[(glyph - GLYPH_WARNING_OFF) as usize]
                 .explanation
@@ -406,17 +632,34 @@ impl Game {
         } else if glyph == GLYPH_NOTHING_OFF {
             "dark part of a room".to_owned()
         } else if glyph == crate::display::GLYPH_UNEXPLORED {
-            assert!(!self.underwater(), "farlook under water is not ported yet");
-            "unexplored area".to_owned()
+            match (self.is_submerged(), next_to_hero) {
+                // "unknown" == previously mapped but not visible when submerged;
+                // better terminology appreciated...
+                (true, true) => "land",
+                (true, false) => "unknown",
+                _ => "unexplored area",
+            }
+            .to_owned()
         } else if crate::display::glyph_is_map_symbol(glyph) {
             let symbol_index = crate::display::glyph_map_symbol(glyph);
             let position = Coord { x, y };
             let cell = *self.level.cell(position).expect("on the map");
-            if (S_arrow_trap..S_arrow_trap + TRAPNUM as u32 - 1).contains(&symbol_index) {
-                panic!("describing traps is Phase 9.4");
-            }
             match symbol_index {
-                S_altar => panic!("describing altars is Phase 9.4"),
+                S_altar => {
+                    const AM_SANCTUM: u8 = 0x10;
+                    let mask = self.altar_mask_at(x, y);
+                    let high = mask & AM_SANCTUM != 0;
+                    let astral = self.topology.is_named(self.hero.level, "astral");
+                    // Like endgame high priests, endgame high altars are only
+                    // recognizable when immediately adjacent.
+                    let whose = if astral && !next_to_hero && high {
+                        "aligned"
+                    } else {
+                        crate::quest_text::alignment_text(crate::priest::altar_alignment(mask))
+                    };
+                    format!("{whose} {}altar", if high { "high " } else { "" })
+                }
+                S_ndoor if self.is_drawbridge_wall(x, y) => "open drawbridge portcullis".to_owned(),
                 S_ndoor => {
                     const D_BROKEN: u8 = 0x01;
                     const D_TRAPPED: u8 = 0x10;
@@ -435,6 +678,9 @@ impl Game {
                 S_pool | S_water | S_lava | S_lavawall | S_ice => self.water_body_name(x, y),
                 S_engroom | S_engrcorr => "engraving".to_owned(),
                 S_stone if self.level.seen_angles_at(position) == 0 => "unexplored".to_owned(),
+                S_stone if self.is_submerged() => {
+                    if next_to_hero { "land" } else { "unknown" }.to_owned()
+                }
                 S_stone if matches!(cell.terrain, Terrain::Stone | Terrain::SecretCorridor) => {
                     "stone".to_owned()
                 }
@@ -448,95 +694,129 @@ impl Game {
         };
         (
             buf,
-            String::new(),
+            seen_how,
             if self.hallucination() { None } else { species },
         )
     }
 
     /// Describes the symbol at `at` (with `looked`) or symbol `symbol`.
     /// Returns how many things it could be and the description, which
-    /// starts with the symbol; `first_match` is the first thing it could
-    /// be, to look up in the data file.
+    /// starts with the symbol; the first thing it could be, to look up in the
+    /// data file; and the monster type that is there.
     /// C: pager.c:do_screen_description()
+    /// C: pager.c:is_swallow_sym()
     pub(crate) fn do_screen_description(
         &mut self,
         at: Coord,
         looked: bool,
         symbol: u8,
-    ) -> (i32, String, String) {
-        assert!(looked, "looking up a typed symbol is Phase 9.4");
-        let glyph = self.glyph_buffer.rows[at.y as usize][at.x as usize].glyph;
-        let symbol = if looked {
-            self.glyph_info(at.x, at.y, glyph, 0).tty_char
+    ) -> (i32, String, String, Option<i16>) {
+        use crate::detection::{TER_DETECT, TER_MAP, TER_MON, TER_OBJ};
+        let (glyph, symbol, prefix) = if looked {
+            let glyph = self.glyph_buffer.rows[at.y as usize][at.x as usize].glyph;
+            (
+                glyph,
+                self.glyph_info(at.x, at.y, glyph, 0).tty_char,
+                format!("{}        ", self.encode_glyph(glyph)),
+            )
         } else {
-            symbol
+            (NO_GLYPH, symbol, format!("{}        ", char::from(symbol)))
         };
-        let prefix = format!("{}        ", self.encode_glyph(glyph));
+        let mode = self.instance_flags.terrain_mode;
+        let submerged = self.is_submerged();
+        let hallucinating = self.hallucination() && !self.program_state.game_over;
         let mut out_str = String::new();
         let mut first_match = String::new();
         let mut found = 0;
         let mut need_to_look = false;
         let hero = self.hero.position;
-        assert!(
-            !self.underwater() && self.instance_flags.terrain_mode == 0,
-            "farlook underwater or in #terrain is not ported yet"
-        );
-        // An engulfed hero sees only next to themself.
-        if self.hero.swallowed && chebyshev_distance(at.x, at.y, hero.x, hero.y) > 1 {
+        // An engulfed or submerged hero sees only next to themself; detection
+        // shows some category, so it is mostly background.
+        if looked
+            && (((self.hero.swallowed || submerged)
+                && chebyshev_distance(at.x, at.y, hero.x, hero.y) > 1)
+                || (mode & (TER_DETECT | TER_MAP) == TER_DETECT
+                    && glyph == self.map_symbol_glyph(S_stone)))
+        {
             let unreconnoitered = "unreconnoitered";
             return (
                 1,
                 format!("{prefix}{unreconnoitered}"),
                 unreconnoitered.to_owned(),
+                None,
             );
         }
         let shown = &self.symbols.shown_symbols[S_sw_tl as usize..=S_sw_br as usize];
-        if shown.contains(&symbol) {
+        if looked && shown.contains(&symbol) {
             first_match = "the interior of a monster".to_owned();
             out_str = format!("{prefix}{first_match}");
             need_to_look = true; // For the specific monster type.
             found = 1;
         }
 
-        // Monsters. With the default symbols, the symbols shown are the
-        // default ones.
-        for (i, m) in DEF_MONSYMS
-            .iter()
-            .enumerate()
-            .take(MAXMCLASSES as usize)
-            .skip(1)
-        {
-            if i == S_invisible as usize {
-                continue;
+        // The symbol that is looked for: as shown, or the default one.
+        let symbol_of = |g: &Game, offset: usize, i: usize, default: u8| {
+            if looked {
+                g.symbols.shown_symbols[offset + i]
+            } else {
+                default
             }
-            if symbol == m.symbol as u8
-                && let Some(explain) = m.explanation.filter(|e| !e.is_empty())
+        };
+
+        // Monsters.
+        if mode == 0 || mode & TER_MON != 0 {
+            for (i, m) in DEF_MONSYMS
+                .iter()
+                .enumerate()
+                .take(MAXMCLASSES as usize)
+                .skip(1)
             {
-                need_to_look = true;
-                if found == 0 {
-                    out_str = format!("{prefix}{}", an(explain));
-                    first_match = explain.to_owned();
-                    found += 1;
-                } else {
-                    found += i32::from(append_text(&mut out_str, &an(explain)));
+                if i == S_invisible as usize {
+                    continue; // Avoid matching on this.
+                }
+                if symbol == symbol_of(self, crate::symbols::SYM_OFF_M, i, m.symbol as u8)
+                    && let Some(explain) = m.explanation.filter(|e| !e.is_empty())
+                {
+                    need_to_look = true;
+                    if found == 0 {
+                        out_str = format!("{prefix}{}", an(explain));
+                        first_match = explain.to_owned();
+                        found += 1;
+                    } else {
+                        found += i32::from(append_text(&mut out_str, &an(explain)));
+                    }
                 }
             }
-        }
-        // '@' for a hero who is not normally shown as one.
-        if symbol == DEF_MONSYMS[S_HUMAN as usize].symbol as u8
-            && at == self.hero.position
-            && !(self.race.species == PM_HUMAN || self.race.species == PM_ELF)
-            && !self.hero_polymorphed()
-        {
-            found += i32::from(append_text(&mut out_str, "you"));
+            // '@' as a special case: as a hero who is not normally shown as one.
+            let human = S_HUMAN as usize;
+            let default = DEF_MONSYMS[human].symbol;
+            if symbol == symbol_of(self, crate::symbols::SYM_OFF_M, human, default as u8)
+                && (if looked {
+                    at == self.hero.position
+                } else {
+                    !self.flags.showrace
+                })
+                && !(self.race.species == PM_HUMAN || self.race.species == PM_ELF)
+                && !self.hero_polymorphed()
+            {
+                found += i32::from(append_text(&mut out_str, "you"));
+            }
         }
 
         // Objects.
         let boulder_symbol =
             self.symbols.shown_symbols[crate::symbols::SYM_BOULDER + crate::symbols::SYM_OFF_X];
         let mut skipped_venom = 0;
-        for i in 1..MAXOCLASSES as usize {
-            let class_symbol = self.symbols.shown_symbols[crate::symbols::SYM_OFF_O + i];
+        for (i, class) in DEF_OC_SYMS
+            .iter()
+            .enumerate()
+            .take(MAXOCLASSES as usize)
+            .skip(1)
+        {
+            if mode != 0 && mode & TER_OBJ == 0 {
+                break;
+            }
+            let class_symbol = symbol_of(self, crate::symbols::SYM_OFF_O, i, class.symbol as u8);
             let hit = if i != ROCK_CLASS as usize {
                 symbol == class_symbol
             } else {
@@ -545,7 +825,7 @@ impl Game {
             if !hit {
                 continue;
             }
-            let mut class_explanation = DEF_OC_SYMS[i].explanation.unwrap_or("");
+            let mut class_explanation = class.explanation.unwrap_or("");
             if i == ROCK_CLASS as usize && class_explanation == "boulder or statue" {
                 if symbol == boulder_symbol {
                     class_explanation = "boulder";
@@ -570,7 +850,9 @@ impl Game {
         }
         // C `DEF_INVISIBLE`: a remembered, unseen monster.
         if symbol == b'I' {
-            let unseen = if self.blind() {
+            // For active clairvoyance, use alternate "unseen creature".
+            let clairvoyant = self.hero.properties[DETECT_MONSTERS].extrinsic & I_SPECIAL != 0;
+            let unseen = if clairvoyant || self.blind() {
                 "unseen creature"
             } else {
                 "remembered, unseen, creature"
@@ -600,7 +882,7 @@ impl Game {
         if glyph == crate::display::GLYPH_UNEXPLORED
             || (looked && symbol == show_symbol(self, SYM_UNEXPLORED + SYM_OFF_X))
         {
-            let x_str = "unexplored";
+            let x_str = if submerged { "land" } else { "unexplored" };
             if found == 0 {
                 out_str = format!("{prefix}{x_str}");
                 first_match = x_str.to_owned();
@@ -627,7 +909,8 @@ impl Game {
             else {
                 continue;
             };
-            if symbol != show_symbol(self, alternative_symbol as usize) {
+            let i = alternative_symbol as usize;
+            if symbol != symbol_of(self, 0, i, DEFSYMS[i].symbol) {
                 continue;
             }
             if alternative_symbol == S_darkroom && glyph == GLYPH_NOTHING_OFF {
@@ -672,13 +955,15 @@ impl Game {
                 || alternative_symbol == S_engroom
                 || alternative_symbol == S_engrcorr
                 || alternative_symbol == S_grave
+                || (hallucinating
+                    && [S_water, S_lava, S_lavawall, S_ice].contains(&alternative_symbol))
             {
                 need_to_look = true;
             }
         }
         // Warnings.
         for (i, w) in DEF_WARNSYMS.iter().enumerate().skip(1) {
-            if symbol == show_symbol(self, crate::symbols::SYM_OFF_W + i) {
+            if symbol == symbol_of(self, crate::symbols::SYM_OFF_W, i, w.symbol) {
                 let x_str = w.explanation.unwrap_or("");
                 if found == 0 {
                     out_str = format!("{prefix}{x_str}");
@@ -710,33 +995,37 @@ impl Game {
         if found > 4 {
             out_str = format!("{prefix}can be many things");
         }
+        let mut there = None;
         if looked && (found > 1 || need_to_look) {
-            let (look_buf, monster_text, _species) = self.look_at(at.x, at.y);
+            let (mut look_buf, monster_text, species) = self.look_at(at.x, at.y);
+            there = species;
+            if look_text_is_ice(&look_buf) {
+                look_buf = self.ice_description(at.x, at.y);
+            }
+            if look_buf == "staircase down"
+                && self.topology.is_named(self.hero.level, "x-strt")
+                && !self.may_go_on_quest()
+            {
+                look_buf = "blocked staircase down".to_owned();
+            }
             if !look_buf.is_empty() {
                 first_match = look_buf;
             }
-            if look_text_is_ice(&first_match) {
-                first_match = self.ice_description(at.x, at.y);
-            }
-            assert!(
-                !(first_match == "staircase down"
-                    && self.topology.is_named(self.hero.level, "x-strt")),
-                "the quest's blocked stairs are Phase 9.4"
-            );
             if !first_match.is_empty() {
                 let mut extra_text = format!(" ({first_match}");
-                self.add_quoted_engraving(at.x, at.y, &mut extra_text);
+                self.add_quoted_engraving(at.x, at.y, &mut extra_text, false);
                 extra_text.push(')');
                 let room = crate::message::BUFSZ - 1 - out_str.len().min(crate::message::BUFSZ - 1);
                 out_str.push_str(&extra_text[..extra_text.len().min(room)]);
                 found = 1;
             }
-            assert!(
-                monster_text.is_empty(),
-                "how monsters are seen is Phase 9.4"
-            );
+            if !monster_text.is_empty() {
+                let note = format!(" [seen: {monster_text}]");
+                let room = crate::message::BUFSZ - 1 - out_str.len().min(crate::message::BUFSZ - 1);
+                out_str.push_str(&note[..note.len().min(room)]);
+            }
         }
-        (found, out_str, first_match)
+        (found, out_str, first_match, there)
     }
 
     /// Adds map symbol `idx`'s description `x_str` (with article
@@ -939,14 +1228,21 @@ impl Game {
 
     /// Adds an engraving's text to `buf` when farlook describes the
     /// engraving itself (`buf` is " (engraving" or " (grave").
+    /// Adds it to any `buf` if `always`, for the lists of engravings.
     /// C: pager.c:add_quoted_engraving()
-    fn add_quoted_engraving(&self, x: i16, y: i16, buf: &mut String) -> bool {
+    pub(crate) fn add_quoted_engraving(
+        &self,
+        x: i16,
+        y: i16,
+        buf: &mut String,
+        always: bool,
+    ) -> bool {
         let Some(engraving) = self.engraving_at(x, y) else {
             return false;
         };
         let is_engraving = buf == " (engraving";
         let headstone = buf == " (grave";
-        if !is_engraving && !headstone {
+        if !is_engraving && !headstone && !always {
             return false;
         }
         let e = &self.level.engravings[engraving];
@@ -970,34 +1266,141 @@ impl Game {
         true
     }
 
-    /// Farlook: picks spots on the map and describes them. `mode` 1 is
-    /// `;` (quick, one spot); the `/` menu (mode 0) and mouse clicks (2)
-    /// are Phase 9.4.
+    /// Asks what to look at with the `/` command: one of the menu's letters.
     /// C: pager.c:do_look()
-    fn do_look(&mut self, mode: i32) -> i32 {
-        let quick = mode == 1;
-        assert!(quick, "the / command is Phase 9.4");
-        // C first takes a key from the command queue (Phase 9.4).
-        let from_screen = true;
+    fn ask_what_to_look_at(&mut self) -> Option<u8> {
+        use crate::window_helpers::{
+            MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE,
+        };
+        let mut choices = vec![
+            (b'/', b'y', "something on the map"),
+            (b'i', 0, "something you're carrying"),
+            (b'?', b'n', "something else (by symbol or name)"),
+        ];
+        if !self.hero.swallowed && !self.hallucination() {
+            choices.extend([
+                (0, 0, ""),
+                (b'm', 0, "nearby monsters"),
+                (b'M', 0, "all monsters shown on map"),
+                (b'o', 0, "nearby objects"),
+                (b'O', 0, "all objects shown on map"),
+                (b't', b'^', "nearby traps"),
+                (b'T', b'"', "all seen or remembered traps"),
+                (b'e', b'`', "nearby engravings"),
+                (b'E', b'|', "all seen or remembered engravings"),
+            ]);
+        }
+        let window = self.window.create_window(crate::window::WindowKind::Menu);
+        self.window.start_menu(window, MENU_BEHAVE_STANDARD);
+        for &(key, group, text) in &choices {
+            if key == 0 {
+                self.add_menu_text(window, text);
+                continue;
+            }
+            self.add_menu(
+                window,
+                NO_GLYPH,
+                key,
+                group,
+                TextAttribute::NONE.0,
+                NO_COLOR,
+                text,
+                MENU_ITEMFLAGS_NONE,
+                true,
+            );
+        }
+        self.window
+            .end_menu(window, Some("What do you want to look at:"));
+        let picks = self.select_menu(window, PICK_ONE);
+        self.window.destroy_window(window);
+        Some(choices[picks?.first()?.line].0)
+    }
+
+    /// Looks at something that is not on the map, as chosen with `choice`, or
+    /// lists what is. Returns the symbol to describe, or `None` if done; 0 if
+    /// the player is to pick a place on the map.
+    /// C: pager.c:do_look()
+    fn look_elsewhere(&mut self, choice: u8) -> Option<u8> {
+        match choice {
+            b'y' | b'/' => return Some(0),
+            b'i' => {
+                let letter = self.display_inventory(b"", true);
+                if letter == 0 || letter == 0x1b {
+                    return None;
+                }
+                let object = self
+                    .objects
+                    .object_chain(self.inventory)
+                    .into_iter()
+                    .find(|&o| self.objects.get(o).inventory_letter as u8 == letter)?;
+                let name = self.singular(object, Game::object_name);
+                if !name.is_empty() {
+                    self.look_up(&name, true, true, &mut None);
+                }
+            }
+            b'?' => {
+                let mut text = self.ask_line("Specify what? (type the word)");
+                if text != " " {
+                    // Keep single space as-is.
+                    let spaced = crate::util::collapse_spaces(text.as_bytes());
+                    text = String::from_utf8_lossy(&spaced).into_owned();
+                }
+                match text.as_bytes() {
+                    [] | [0x1b, ..] => {}
+                    &[symbol] => return Some(symbol),
+                    // User typed in a complete string.
+                    _ => {
+                        self.look_up(&text, true, true, &mut None);
+                    }
+                }
+            }
+            b'm' | b'M' => self.list_shown_things(choice == b'm', true),
+            b'o' | b'O' => self.list_shown_things(choice == b'o', false),
+            b't' | b'T' => self.list_shown_traps(choice == b't'),
+            b'e' | b'E' => self.list_shown_engravings(choice == b'e'),
+            _ => {}
+        }
+        None
+    }
+
+    /// Farlook: picks spots on the map and describes them; with `quick`, as
+    /// `;` does, one spot and no more. Mouse clicks are not ported.
+    /// C: pager.c:do_look()
+    fn do_look(&mut self, quick: bool) -> i32 {
+        let queued = self.pop_queued_command();
+        let choice = match queued {
+            Some(crate::command::QueuedCommand::Key(key)) => Some(key),
+            Some(_) => {
+                self.loop_state.canned_queue.clear();
+                None
+            }
+            None if quick => Some(b'y'),
+            None => self.ask_what_to_look_at(),
+        };
+        let Some(symbol) = choice.and_then(|choice| self.look_elsewhere(choice)) else {
+            return ECMD_OK;
+        };
+        let from_screen = symbol == 0;
         let mut at = self.hero.position;
 
         let save_verbose = self.flags.verbose;
         self.flags.verbose = self.flags.verbose && !quick;
         loop {
-            let mut matches = 0;
+            let mut answer = 0;
             if from_screen {
                 if self.flags.verbose {
                     self.print_message(&format!("Please move the cursor to {WHAT_IS_A_LOCATION}."));
                 } else {
                     self.print_message(&format!("Pick {WHAT_IS_A_LOCATION}."));
                 }
-                matches = self.get_position(&mut at, quick, Some(WHAT_IS_A_LOCATION));
-                if matches < 0 || at.x < 0 {
+                answer = self.get_position(&mut at, quick, Some(WHAT_IS_A_LOCATION));
+                if answer < 0 || at.x < 0 {
                     break;
                 }
                 self.flags.verbose = false;
             }
-            let (found, out_str, _first_match) = self.do_screen_description(at, from_screen, 0);
+            let (found, out_str, first_match, species) =
+                self.do_screen_description(at, from_screen, symbol);
             if found != 0 {
                 let win = self.windows.message;
                 self.put_mixed(win, TextAttribute::NONE, &out_str);
@@ -1011,17 +1414,24 @@ impl Game {
                     dump_text[0] = b' ';
                 }
                 self.dumplog_message(&String::from_utf8_lossy(&dump_text));
-                assert!(
-                    !(found == 1
-                        && matches != LOOK_QUICK
-                        && matches != LOOK_ONCE
-                        && (matches == LOOK_VERBOSE || (self.flags.help && !quick))),
-                    "the data file lookup is Phase 9.4"
-                );
+                // Check the data file for information about this thing.
+                let verbose = answer == LOOK_VERBOSE;
+                if found == 1
+                    && answer != LOOK_QUICK
+                    && answer != LOOK_ONCE
+                    && (verbose || (self.flags.help && !quick))
+                {
+                    let mut called = Some(String::new());
+                    self.look_up(&first_match, false, verbose, &mut called);
+                    if let Some(species) = species {
+                        let called = called.unwrap_or_default();
+                        self.tell_of_marauder(&called, species, verbose);
+                    }
+                }
             } else {
                 self.print_message("I've never heard of such things.");
             }
-            if !(from_screen && !quick && matches != LOOK_ONCE) {
+            if !(from_screen && !quick && answer != LOOK_ONCE) {
                 break;
             }
         }
@@ -1032,109 +1442,298 @@ impl Game {
     /// The `;` command.
     /// C: pager.c:doquickwhatis()
     pub fn quick_what_is_command(&mut self) -> i32 {
-        self.do_look(1)
+        self.do_look(true)
+    }
+
+    /// The `/` command.
+    /// C: pager.c:dowhatis()
+    pub fn what_is_command(&mut self) -> i32 {
+        self.do_look(false)
+    }
+
+    /// Tells more of an orc of the horde that raided a town, whom `name` names,
+    /// after asking unless `without_asking`.
+    /// C: pager.c:do_supplemental_info()
+    fn tell_of_marauder(&mut self, name: &str, species: i16, without_asking: bool) {
+        // Provide some info on some specific things meant to support in-game
+        // mythology, and not available from data.base or other sources.
+        const HORDE: [&str; 8] = [
+            "%s is a member of a marauding horde of orcs",
+            "rumored to have brutally attacked and plundered",
+            "the ordinarily sheltered town that is located ",
+            "deep within The Gnomish Mines.",
+            "",
+            "The members of that vicious horde proudly and ",
+            "defiantly acclaim their allegiance to their",
+            "leader %s in their names.",
+        ];
+        const FENCE: [&str; 6] = [
+            "\"%s\" is the common dungeon name of",
+            "a nefarious orc who is known to acquire property",
+            "from thieves and sell it off for profit.",
+            "",
+            "The perpetrator was last seen hanging around the",
+            "stairs leading to the Gnomish Mines.",
+        ];
+        if !self.monster_types[species as usize].is_orc() {
+            return;
+        }
+        let gang = find_substring_ignore_case(name.as_bytes(), b" of ");
+        let fence = find_substring_ignore_case(name.as_bytes(), b" the Fence");
+        if gang.is_none() && fence.is_none() {
+            return;
+        }
+        // C never tells `without_asking` (UB-057, bug-compatible with C).
+        if without_asking || !self.ask_for_more_info(name) {
+            return;
+        }
+        let (text, leader) = match gang {
+            Some(at) => (&HORDE[..], &name[at + " of ".len()..]),
+            None => (&FENCE[..], ""),
+        };
+        let window = self.window.create_window(crate::window::WindowKind::Menu);
+        let mut named = false;
+        for line in text {
+            let line = if line.contains("%s") {
+                let who = if named { leader } else { name };
+                named = true;
+                line.replacen("%s", who, 1)
+            } else {
+                (*line).to_owned()
+            };
+            self.window.put_string(window, TextAttribute::NONE, &line);
+        }
+        self.window.display_window(window, false);
+        self.window.destroy_window(window);
+    }
+
+    fn ask_for_more_info(&mut self, what: &str) -> bool {
+        const START: &str = "More info about \"";
+        let room = crate::window_helpers::QBUFSZ - 1 - (START.len() + 2);
+        let what: String = what.chars().take(room).collect();
+        self.y_n(&format!("{START}{what}\"?")) == b'y'
     }
 }
 
+/// What the encyclopedia may have `name` under, without a count, curses,
+/// parentheses and the like: its name, another, and what it is called.
+/// C: pager.c:checkfile()
+struct LookedUp {
+    name: String,
+    other: Option<String>,
+    called: Option<String>,
+}
+
+/// C: pager.c:checkfile()
+fn names_to_look_up(name: &str) -> Option<LookedUp> {
+    let strip = |s: &mut String, prefixes: &[&str]| match prefixes
+        .iter()
+        .find_map(|p| s.strip_prefix(p).map(str::to_owned))
+    {
+        Some(rest) => {
+            *s = rest;
+            true
+        }
+        None => false,
+    };
+    let skip_digits = |s: &str| {
+        s.trim_start_matches(|c: char| c.is_ascii_digit())
+            .to_owned()
+    };
+    let mut s = name.to_ascii_lowercase();
+    strip(&mut s, &["interior of "]);
+    // Remove leading article, or count prefix ("2 ya") which can come from
+    // looking at map.
+    if !strip(&mut s, &["a ", "an ", "the ", "some "])
+        && s.starts_with(|c: char| c.is_ascii_digit())
+    {
+        s = skip_digits(&s);
+        strip(&mut s, &[" "]);
+    }
+    strip(&mut s, &["pair of "]);
+    strip(&mut s, &["tame ", "peaceful "]);
+    strip(&mut s, &["invisible "]);
+    strip(&mut s, &["saddled "]);
+    strip(&mut s, &["blessed ", "uncursed ", "cursed "]);
+    strip(&mut s, &["empty "]);
+    strip(&mut s, &["partly used ", "partly eaten "]);
+    if s.starts_with("statue of ") {
+        s.truncate(6);
+    } else if s.starts_with("figurine of ") {
+        s.truncate(8);
+    }
+    // Remove enchantment ("+0 aklys").
+    if let [b'+' | b'-', b'0'..=b'9', ..] = s.as_bytes() {
+        s = skip_digits(&s[1..]);
+        strip(&mut s, &[" "]);
+    }
+    if let Some(rest) = s.strip_prefix("moist towel") {
+        s = format!("wet towel{rest}");
+    }
+    if s.is_empty() {
+        return None;
+    }
+    // Adjust the input to remove "named " and "called ".
+    let mut other = None;
+    let mut called = None;
+    let end = match (s.find(" named "), s.find(" called ")) {
+        (Some(n), called) => {
+            other = Some(s[n + 7..].to_owned());
+            // "named" is the other but truncate at "called".
+            Some(called.filter(|&c| c < n).unwrap_or(n))
+        }
+        (None, Some(c)) => {
+            other = Some(s[c + 8..].to_owned());
+            called = find_substring_ignore_case(name.as_bytes(), b" called ")
+                .map(|at| name[at + 8..].to_owned());
+            Some(c)
+        }
+        (None, None) => s.find(", "),
+    };
+    if let Some(end) = end.filter(|&e| e > 0) {
+        s.truncate(end);
+    }
+    // Strip article from alternate name ("called a wand of something").
+    if let Some(other) = &mut other {
+        strip(other, &["a ", "an ", "the "]);
+    }
+    // Remove charges or "(lit)" or wizmode "(N aum)".
+    for s in [Some(&mut s), other.as_mut()].into_iter().flatten() {
+        if let Some(i) = s.find(" (").filter(|&i| i > 0) {
+            s.truncate(i);
+        }
+    }
+    Some(LookedUp {
+        name: s,
+        other,
+        called,
+    })
+}
+
 impl Game {
-    /// Whether the game's database has an entry for `name`. Showing it
-    /// (the `/` command) is Phase 9.4.
+    /// What the encyclopedia may have `name` under, the less usual name first.
     /// C: pager.c:checkfile()
-    pub fn check_file_has(&mut self, name: &str) -> bool {
-        let strip = |s: &mut String, prefixes: &[&str]| match prefixes
-            .iter()
-            .find_map(|p| s.strip_prefix(p).map(str::to_owned))
-        {
-            Some(rest) => {
-                *s = rest;
-                true
+    fn look_up_names(&mut self, name: &str) -> Option<(LookedUp, String)> {
+        let names = names_to_look_up(name)?;
+        // If the object is named, then the name is the alternate description;
+        // otherwise, the result of makesingular() applied to the name is.
+        let other = match &names.other {
+            Some(other) => other.clone(),
+            None if self.fruit_from_name(names.name.as_bytes(), true).is_ok() => {
+                "slime mold".to_owned()
             }
-            None => false,
+            None => {
+                let single = crate::object_names::make_singular(names.name.as_bytes());
+                String::from_utf8_lossy(&single).into_owned()
+            }
         };
-        let skip_digits = |s: &str| {
-            s.trim_start_matches(|c: char| c.is_ascii_digit())
-                .to_owned()
-        };
-        let mut s = name.to_ascii_lowercase();
-        strip(&mut s, &["interior of "]);
-        if !strip(&mut s, &["a ", "an ", "the ", "some "])
-            && s.starts_with(|c: char| c.is_ascii_digit())
-        {
-            s = skip_digits(&s);
-            strip(&mut s, &[" "]);
-        }
-        strip(&mut s, &["pair of "]);
-        strip(&mut s, &["tame ", "peaceful "]);
-        strip(&mut s, &["invisible "]);
-        strip(&mut s, &["saddled "]);
-        strip(&mut s, &["blessed ", "uncursed ", "cursed "]);
-        strip(&mut s, &["empty "]);
-        strip(&mut s, &["partly used ", "partly eaten "]);
-        if s.starts_with("statue of ") {
-            s.truncate(6);
-        } else if s.starts_with("figurine of ") {
-            s.truncate(8);
-        }
-        if let [b'+' | b'-', b'0'..=b'9', ..] = s.as_bytes() {
-            s = skip_digits(&s[1..]);
-            strip(&mut s, &[" "]);
-        }
-        if let Some(rest) = s.strip_prefix("moist towel") {
-            s = format!("wet towel{rest}");
-        }
-        if s.is_empty() {
-            return false;
-        }
-        // A given name is another thing to look up.
-        let mut alt = None;
-        let end = match (s.find(" named "), s.find(" called ")) {
-            (Some(n), called) => {
-                alt = Some(s[n + 7..].to_owned());
-                Some(called.filter(|&c| c < n).unwrap_or(n))
-            }
-            (None, Some(c)) => {
-                alt = Some(s[c + 8..].to_owned());
-                Some(c)
-            }
-            (None, None) => s.find(", "),
-        };
-        if let Some(end) = end.filter(|&e| e > 0) {
-            s.truncate(end);
-        }
-        if let Some(a) = &mut alt {
-            strip(a, &["a ", "an ", "the "]);
-        }
-        for s in [Some(&mut s), alt.as_mut()].into_iter().flatten() {
-            if let Some(i) = s.find(" (").filter(|&i| i > 0) {
-                s.truncate(i);
-            }
-        }
-        let alt = alt.unwrap_or_else(|| {
-            if self.fruit_from_name(s.as_bytes(), true).is_ok() {
-                return "slime mold".to_owned();
-            }
-            let single = crate::object_names::make_singular(s.as_bytes());
-            String::from_utf8_lossy(&single).into_owned()
-        });
-        self.database_has(&alt) || (alt != s && self.database_has(&s))
+        Some((names, other))
     }
 
-    /// Whether a key in the database matches `name`.
-    fn database_has(&mut self, name: &str) -> bool {
+    /// Whether the game's encyclopedia has an entry for `name`.
+    /// C: pager.c:checkfile(), with chkfilIaCheck
+    pub fn check_file_has(&mut self, name: &str) -> bool {
+        let Some((names, other)) = self.look_up_names(name) else {
+            return false;
+        };
+        self.encyclopedia_entry(&other).is_some()
+            || (other != names.name && self.encyclopedia_entry(&names.name).is_some())
+    }
+
+    /// Looks up `name` in the encyclopedia and shows what it has, after asking
+    /// unless the player `typed` it or `without_asking`. Sets `called` (if
+    /// wanted) to what the thing is called.
+    /// C: pager.c:checkfile()
+    pub(crate) fn look_up(
+        &mut self,
+        name: &str,
+        typed: bool,
+        without_asking: bool,
+        called: &mut Option<String>,
+    ) {
+        let Some((names, other)) = self.look_up_names(name) else {
+            return;
+        };
+        if let (Some(called), Some(name)) = (called.as_mut(), &names.called) {
+            called.clone_from(name);
+        }
+        let mut shown = None;
+        let passes = if other == names.name { 0..1 } else { 0..2 };
+        for pass in passes.rev() {
+            let wanted = if pass == 1 { &other } else { &names.name };
+            let Some(entry) = self.encyclopedia_entry(wanted) else {
+                if typed && pass == 0 && shown.is_none() {
+                    self.print_message("You don't have any information on those things.");
+                }
+                continue;
+            };
+            let place = entry.start;
+            if shown == Some(place) {
+                return; // The same entry again.
+            }
+            shown = Some(place);
+            if !typed && !without_asking && !self.ask_for_more_info(wanted) {
+                continue;
+            }
+            let file = self.data_file("data.base");
+            let window = self.window.create_window(crate::window::WindowKind::Menu);
+            for line in file[entry].split(|&c| c == b'\n') {
+                if line.first() == Some(&b'#') {
+                    continue;
+                }
+                // Text in 'data' file is indented with a tab or 8 spaces.
+                let line = match line {
+                    [b'\t', rest @ ..] => rest,
+                    _ => {
+                        let spaces = line.iter().take(8).take_while(|&&c| c == b' ').count();
+                        &line[spaces..]
+                    }
+                };
+                let text = crate::util::expand_tabs(line);
+                let text = String::from_utf8_lossy(&text).into_owned();
+                self.window.put_string(window, TextAttribute::NONE, &text);
+            }
+            self.window.display_window(window, false);
+            self.window.destroy_window(window);
+        }
+    }
+
+    /// Where in the encyclopedia the text is of the first entry with a key
+    /// that matches `name`.
+    /// C: pager.c:checkfile()
+    fn encyclopedia_entry(&mut self, name: &str) -> Option<std::ops::Range<usize>> {
         let file = self.data_file("data.base");
         let matches = |key: &[u8]| crate::string_util::pattern_match(key, name.as_bytes());
+        let mut found = false;
         let mut skipping = false;
-        for line in file.split(|&c| c == b'\n') {
+        let mut text: Option<std::ops::Range<usize>> = None;
+        let mut start = 0;
+        for line in file.split_inclusive(|&c| c == b'\n') {
+            let end = start + line.len();
+            let line = line.strip_suffix(b"\n").unwrap_or(line);
             match line.first() {
                 Some(b'#') => {}
                 // An entry's text ends its keys.
-                None | Some(b'\t' | b' ') => skipping = false,
-                Some(_) if skipping => {}
+                None | Some(b'\t' | b' ') => {
+                    skipping = false;
+                    if found {
+                        let line_end = start + line.len();
+                        text = Some(text.map_or(start, |t| t.start)..line_end);
+                    }
+                }
+                Some(_) if text.is_some() => break,
+                Some(_) if found || skipping => {}
                 Some(b'~') => skipping = matches(&line[1..]),
-                Some(_) if matches(line) => return true,
-                Some(_) => {}
+                Some(_) => found = matches(line),
             }
+            start = end;
         }
-        false
+        text
     }
+}
+
+/// Whether an object of type `kind` grows on trees.
+/// C: mkobj.c:is_treefruit()
+fn is_tree_fruit(kind: i16) -> bool {
+    matches!(kind, APPLE | ORANGE | BANANA | PEAR | EUCALYPTUS_LEAF)
 }

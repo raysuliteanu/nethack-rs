@@ -528,10 +528,9 @@ impl Game {
         if !new.throws_rocks() {
             self.monster_drops_boulders(monster, by_polymorph);
         }
-        assert!(
-            self.hero.steed != Some(monster),
-            "a steed changing shape is Phase 9.4"
-        );
+        if self.hero.steed == Some(monster) {
+            self.steed_changed_shape(monster, old.index as i16);
+        }
         // Give it a new chance to pinpoint hero's location.
         let m = self.monsters.get(monster);
         if self.action_context.monster_moving && !self.hero_at(m.believed_hero_x, m.believed_hero_y)

@@ -201,21 +201,142 @@ impl Game {
         };
     }
 
+    /// The first thing the hero has that gives them property `p`.
+    /// C: artifact.c:what_gives()
+    /// C: artifact.c:abil_to_adtyp()
+    /// C: artifact.c:abil_to_spfx()
+    pub(crate) fn object_giving_property(&self, p: u8) -> Option<ObjectId> {
+        use crate::tables::ids::*;
+        let damage_type = match p {
+            FIRE_RES => AD_FIRE,
+            COLD_RES => AD_COLD,
+            SHOCK_RES => AD_ELEC,
+            ANTIMAGIC => AD_MAGM,
+            DISINT_RES => AD_DISN,
+            POISON_RES => AD_DRST,
+            DRAIN_RES => AD_DRLI,
+            _ => 0,
+        };
+        let effect = match p {
+            SEARCHING => SPFX_SEARCH,
+            HALLUC_RES => SPFX_HALRES,
+            TELEPAT => SPFX_ESP,
+            STEALTH => SPFX_STLTH,
+            REGENERATION => SPFX_REGEN,
+            TELEPORT_CONTROL => SPFX_TCTRL,
+            WARN_OF_MON | WARNING => SPFX_WARN,
+            ENERGY_REGENERATION => SPFX_EREGEN,
+            HALF_SPDAM => SPFX_HSPDAM,
+            HALF_PHDAM => SPFX_HPHDAM,
+            REFLECTING => SPFX_REFLECT,
+            _ => 0,
+        };
+        let mut worn = W_ARMOR | W_AMUL | W_RING | W_TOOL | W_ART | W_ARTI;
+        if self.hero.two_weapon {
+            worn |= W_SWAPWEP;
+        }
+        let extrinsic = self.hero.properties[p].extrinsic;
+        let bits = worn & extrinsic;
+        let warned = p != WARN_OF_MON || self.action_context.warning_type.object != 0;
+        self.objects
+            .object_chain(self.inventory)
+            .into_iter()
+            .find(|&object| {
+                let o = self.objects.get(object);
+                if o.artifact == 0 || !warned {
+                    return bits != 0 && bits == worn & o.worn_mask;
+                }
+                let a = &self.artifacts.list[o.artifact as usize];
+                // Conferred when carried, or when worn.
+                (damage_type != 0
+                    && (i32::from(a.carried_defense.damage_type) == damage_type
+                        || (i32::from(a.defense.damage_type) == damage_type
+                            && o.worn_mask & !(W_ART | W_ARTI) != 0)))
+                    || (effect != 0
+                        && (a.carried_special_effects & effect == effect
+                            || (a.special_effects & effect == effect && o.worn_mask != 0)))
+                    // Sunsword.
+                    || (Some(object) == self.worn.weapon
+                        && p == BLND_RES
+                        && extrinsic & W_WEP != 0)
+            })
+    }
+
+    /// Makes an artifact worth at most `max_gift_value` for the god of
+    /// `alignment` to give to the hero, if there is a suitable one.
+    /// C: artifact.c:mk_artifact()
+    pub(crate) fn make_gift_artifact(
+        &mut self,
+        alignment: i8,
+        max_gift_value: u8,
+    ) -> Option<ObjectId> {
+        use crate::tables::ids::{NON_PM, P_BASIC, P_SKILLED, WEAPON_CLASS};
+        let role = self.role.species;
+        let mut eligible = Vec::new();
+        // Resorted to if there is nothing better.
+        let mut fallback = Vec::new();
+        for m in 1..self.artifacts.list.len() {
+            let a = self.artifacts.list[m];
+            if a.object_type == 0 {
+                break;
+            }
+            if self.artifacts.states[m].exists
+                || a.special_effects & SPFX_NOGEN != 0
+                || (a.gift_value > max_gift_value && a.role != role)
+                || (a.alignment != alignment && a.alignment != A_NONE)
+                // Avoid enemies' equipment.
+                || (a.race != NON_PM
+                    && self.monster_types[a.race as usize].race_hostile(self.race.hate_mask))
+            {
+                continue;
+            }
+            // When a role-specific first choice is available, use it.
+            if a.role == role {
+                eligible = vec![m];
+                break;
+            }
+            // Check if this is skill-compatible.
+            let t = &self.object_types.types[a.object_type as usize];
+            let skill = if t.class == WEAPON_CLASS {
+                self.hero.weapon_skills[t.subtype.unsigned_abs() as usize].max_skill
+            } else {
+                P_SKILLED.into()
+            };
+            // Found something to consider for random selection.
+            let considered = a.alignment != A_NONE || self.hero.gifts > 0 || self.rng.below(3) == 0;
+            if considered
+                && (self.rng.below(4) == 0
+                    || skill >= P_SKILLED.into()
+                    || (skill >= P_BASIC.into() && self.rng.below(2) != 0))
+            {
+                eligible.push(m);
+            } else if eligible.is_empty() {
+                fallback.push(m);
+            }
+        }
+        // Resort to fallback list if main list was empty.
+        if eligible.is_empty() {
+            eligible = fallback;
+        }
+        if eligible.is_empty() {
+            return None;
+        }
+        let m = eligible[self.rng.below(eligible.len() as i32) as usize];
+        let kind = self.artifacts.list[m].object_type;
+        let object = self.make_object(kind, true, false);
+        Some(self.christen_artifact(object, m, true))
+    }
+
     /// Makes object `object` a random artifact of its type that does not exist
     /// yet, if there is one, raising its enchantment with `adjust_special`; a
     /// unique type never becomes one this way.
-    ///
-    /// C also makes divine gifts when given an alignment; that comes with
-    /// prayer (Phase 9.3), so `alignment` must be `A_NONE`.
     /// C: artifact.c:mk_artifact()
     pub fn make_artifact(
         &mut self,
         object: ObjectId,
-        alignment: i8,
         max_gift_value: u8,
         adjust_special: bool,
     ) -> ObjectId {
-        assert_eq!(alignment, A_NONE, "divine gifts are not ported yet");
         let object_type = self.objects.get(object).kind;
         let unique = self.object_types.types[object_type as usize].unique;
         let role = self.role.species;
@@ -237,25 +358,33 @@ impl Game {
             .collect();
         if !eligible.is_empty() {
             let m = eligible[self.rng.below(eligible.len() as i32) as usize];
-            let art = self.artifacts.list[m];
-            let o = self.objects.get_mut(object);
-            o.erosion = 0;
-            o.corrosion = 0;
-            self.name_object(
-                object,
-                art.name.unwrap_or_default(),
-                crate::tables::ids::ONAME_NO_FLAGS,
-            );
-            let o = self.objects.get_mut(object);
-            o.artifact = m as i8;
-            self.artifact_origin(object, ONAME_RANDOM);
-            if adjust_special {
-                let o = self.objects.get_mut(object);
-                let new_special = i32::from(o.special) + i32::from(art.generation_bonus);
-                if (-10..10).contains(&new_special) {
-                    o.special = new_special as i8;
-                }
-            }
+            return self.christen_artifact(object, m, adjust_special);
+        }
+        if self.permanently_poisoned(object) {
+            self.objects.get_mut(object).trapped = true;
+        }
+        object
+    }
+
+    /// Makes object `object` the artifact numbered `m`.
+    /// C: artifact.c:mk_artifact()
+    fn christen_artifact(&mut self, object: ObjectId, m: usize, adjust_special: bool) -> ObjectId {
+        let art = self.artifacts.list[m];
+        // Prevent erosion from generating.
+        let o = self.objects.get_mut(object);
+        o.erosion = 0;
+        o.corrosion = 0;
+        let object = self.name_object(
+            object,
+            art.name.unwrap_or_default(),
+            crate::tables::ids::ONAME_NO_FLAGS,
+        );
+        self.objects.get_mut(object).artifact = m as i8;
+        self.artifact_origin(object, ONAME_RANDOM);
+        let o = self.objects.get_mut(object);
+        let new_special = i32::from(o.special) + i32::from(art.generation_bonus);
+        if adjust_special && (-10..10).contains(&new_special) {
+            o.special = new_special as i8;
         }
         if self.permanently_poisoned(object) {
             self.objects.get_mut(object).trapped = true;

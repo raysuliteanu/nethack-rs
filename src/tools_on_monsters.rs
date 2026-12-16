@@ -39,7 +39,7 @@ impl Game {
 
     /// The leashes that the hero has in use.
     /// C: apply.c:number_leashed()
-    fn leashes_in_use(&self) -> Vec<ObjectId> {
+    pub(crate) fn leashes_in_use(&self) -> Vec<ObjectId> {
         self.objects
             .object_chain(self.inventory)
             .into_iter()
@@ -221,7 +221,10 @@ impl Game {
             return ECMD_OK;
         }
         if self.hero_at(x, y) {
-            assert!(self.hero.steed.is_none(), "leashing a steed is Phase 9.2");
+            if let Some(steed) = self.hero.steed.filter(|_| self.hero.dz > 0) {
+                self.use_leash_on(leash, steed, x, y);
+                return ECMD_TIME;
+            }
             self.print_message("Leash yourself?  Very funny...");
             return ECMD_OK;
         }

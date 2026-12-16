@@ -162,10 +162,10 @@ the linked phase before starting an item.
 
 ## [Phase 9: Everything else in the game](porting-plan.md#phase-9-everything-else-in-the-game)
 
-- [ ] 9.1 Traps and terrain: `trap.c`, `dig.c`, `lock.c`, `dbridge.c`, `fountain.c`, `sit.c`
-- [ ] 9.2 Physical actions: `dokick.c`, `dothrow.c`, `ball.c`, `steed.c`, `teleport.c`, `explode.c`
-- [ ] 9.3 Self and divine: `polyself.c`, `pray.c`, `artifact.c`, `music.c`, `sounds.c`
-- [ ] 9.4 Information: `detect.c`, `pager.c`, `insight.c`, `rumors.c`, `quest.c`, `questpgr.c`
+- [ ] 9.1 Traps and terrain: `trap.c`, `dig.c`, `lock.c`, `dbridge.c`, `fountain.c`, `sit.c` (in progress: wkxxxtpt)
+- [ ] 9.2 Physical actions: `dokick.c`, `dothrow.c`, `ball.c`, `steed.c`, `teleport.c`, `explode.c` (in progress: wkxxxtpt)
+- [ ] 9.3 Self and divine: `polyself.c`, `pray.c`, `artifact.c`, `music.c`, `sounds.c` (in progress: wkxxxtpt)
+- [ ] 9.4 Information: `detect.c`, `pager.c`, `insight.c`, `rumors.c`, `quest.c`, `questpgr.c` (in progress: wkxxxtpt)
 - [ ] 9.5 Wizard mode: `wizcmds.c`
 - [ ] 9.6 Replays that use wished-for items: what 7.4.5 ported that no
   level 1 map has

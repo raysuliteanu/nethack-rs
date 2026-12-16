@@ -44,3 +44,13 @@ ring of polymorph;ring of polymorph control;touchstone;can of grease;wand of sle
 5 potions of hallucination;violet fungus corpse;violet fungus corpse;@dwarf;@hill orc;@jackal;@acid blob
 5 potions of hallucination;violet fungus corpse;potion of acid;@ochre jelly;@hill orc;@giant beetle;@kitten
 5 potions of hallucination;violet fungus corpse;ring of conflict;ring of conflict;@owlbear;@floating eye;@jackal;@bugbear
+=fountain;long sword;3 potions of water;~level=6
+=throne;~luck=3
+=altar;~luck=3;~record=20;~timeout=0;newt corpse;jackal corpse;hill orc corpse
+=chaotic altar;gnome corpse;human corpse;~record=-5
+=sink;ring of hunger;ring of polymorph;ring of teleportation;ring of levitation;potion of polymorph;potion of levitation
+saddle;@pony;~level=3;2 apples;2 carrots
+scroll of punishment;scroll of punishment;wand of opening;^bear trap;^web;^pit
+=pool;=lava;=ice;^land mine;^polymorph trap;ring of levitation;fire resistance
+crystal ball;scroll of gold detection;cursed scroll of gold detection;scroll of food detection;scroll of magic mapping;potion of monster detection;potion of object detection;spellbook of clairvoyance
+wand of wishing;potion of enlightenment;wand of enlightenment;~luck=2

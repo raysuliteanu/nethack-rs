@@ -601,6 +601,25 @@ impl Game {
         }
     }
 
+    /// Touching `corpse`, or trying to get it `remotely`, revives a Rider:
+    /// whether it did.
+    /// C: pickup.c:rider_corpse_revival()
+    pub(crate) fn riders_corpse_revives(&mut self, corpse: ObjectId, remotely: bool) -> bool {
+        let o = self.objects.get(corpse);
+        if o.kind != CORPSE || !self.monster_types[o.corpse_species as usize].is_rider() {
+            return false;
+        }
+        let how = if remotely {
+            "attempted acquisition"
+        } else {
+            "touch"
+        };
+        self.print_message(&format!("At your {how}, the corpse suddenly moves..."));
+        self.revive_corpse(corpse);
+        self.exercise(A_WIS, false);
+        true
+    }
+
     /// The timer of `corpse`, a troll's or a Rider's, goes off.
     /// C: do.c:revive_mon()
     pub fn corpse_timer_revives(&mut self, corpse: ObjectId) {

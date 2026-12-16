@@ -249,6 +249,104 @@ build_all_levels(void)
    by semicolons, before the first command: things by the names that wishes
    use, and with a leading '@' monsters next to the hero.
    Keep in sync with nethack_rs::startup::give_supplies(). */
+/* Where a supply that is part of the map goes: the first plain floor next to
+   the hero, or a bit further. */
+static boolean
+supply_spot(coord *cc)
+{
+    int r, dx, dy;
+
+    for (r = 1; r <= 3; r++)
+        for (dx = -r; dx <= r; dx++)
+            for (dy = -r; dy <= r; dy++) {
+                cc->x = u.ux + dx, cc->y = u.uy + dy;
+                if (!u_at(cc->x, cc->y) && isok(cc->x, cc->y)
+                    && levl[cc->x][cc->y].typ == ROOM
+                    && !t_at(cc->x, cc->y))
+                    return TRUE;
+            }
+    return FALSE;
+}
+
+/* "=fountain": a feature of the map next to the hero. */
+static void
+supply_terrain(const char *name)
+{
+    static const struct {
+        const char *name;
+        schar typ;
+    } kinds[] = {
+        { "fountain", FOUNTAIN }, { "sink", SINK },     { "throne", THRONE },
+        { "altar", ALTAR },       { "grave", GRAVE },   { "pool", POOL },
+        { "moat", MOAT },         { "lava", LAVAPOOL }, { "ice", ICE },
+        { "tree", TREE },         { "bars", IRONBARS },
+    };
+    static const char *const gods[] = { "chaotic ", "neutral ", "lawful " };
+    const char *p = name;
+    aligntyp al = u.ualign.type;
+    coord cc;
+    int i;
+
+    if (!supply_spot(&cc))
+        return;
+    for (i = 0; i < SIZE(gods); i++)
+        if (!strncmp(name, gods[i], strlen(gods[i]))) {
+            al = (aligntyp) (i - 1);
+            p = name + strlen(gods[i]);
+        }
+    if (!strncmp(name, "unaligned ", 10)) {
+        al = A_NONE;
+        p = name + 10;
+    }
+    for (i = 0; i < SIZE(kinds); i++)
+        if (!strcmp(p, kinds[i].name)) {
+            if (kinds[i].typ == GRAVE) {
+                make_grave(cc.x, cc.y, "Supplied");
+            } else {
+                (void) set_levltyp(cc.x, cc.y, kinds[i].typ);
+                if (kinds[i].typ == ALTAR)
+                    levl[cc.x][cc.y].altarmask = Align2amask(al);
+            }
+            recalc_block_point(cc.x, cc.y);
+            newsym(cc.x, cc.y);
+        }
+}
+
+/* "^bear trap": a trap next to the hero. */
+static void
+supply_trap(const char *name)
+{
+    coord cc;
+    int kind;
+
+    if (supply_spot(&cc))
+        for (kind = NO_TRAP + 1; kind < TRAPNUM; kind++)
+            if (!strcmp(name, trapname(kind, TRUE)))
+                (void) maketrap(cc.x, cc.y, kind);
+}
+
+/* "~luck=5": a number of the hero's. */
+static void
+supply_number(const char *name)
+{
+    const char *value = strchr(name, '=');
+    int n = value ? atoi(value + 1) : 0;
+
+    if (!strncmp(name, "luck=", 5))
+        u.uluck = (schar) n;
+    else if (!strncmp(name, "record=", 7))
+        u.ualign.record = n;
+    else if (!strncmp(name, "timeout=", 8))
+        u.ublesscnt = n;
+    else if (!strncmp(name, "anger=", 6))
+        u.ugangr = n;
+    else if (!strncmp(name, "hunger=", 7))
+        u.uhunger = n;
+    else if (!strncmp(name, "level=", 6))
+        while (u.ulevel < n)
+            pluslvl(FALSE);
+}
+
 static void
 give_supplies(void)
 {
@@ -269,7 +367,19 @@ give_supplies(void)
         (void) memcpy(name, list, len);
         name[len] = '\0';
         list += len + (list[len] != '\0');
-        if (*name == '@') {
+        if (*name == '=') {
+            supply_terrain(name + 1);
+        } else if (*name == '^') {
+            supply_trap(name + 1);
+        } else if (*name == '~') {
+            supply_number(name + 1);
+        } else if (*name == '>') {
+            s_level *slev = find_level(name + 1);
+
+            if (slev)
+                schedule_goto(&slev->dlevel, UTOTYPE_NONE, (char *) 0,
+                              (char *) 0);
+        } else if (*name == '@') {
             int mndx = name_to_mon(name + 1, (int *) 0);
 
             if (mndx != NON_PM)

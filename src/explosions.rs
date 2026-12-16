@@ -731,13 +731,21 @@ impl Game {
     /// break, and hit whoever is in its way.
     /// C: explode.c:scatter(), of a whole pile, with all its flags
     pub fn scatter_objects(&mut self, from_x: i16, from_y: i16, force: i32) {
-        self.scatter(from_x, from_y, force, None);
+        self.scatter(from_x, from_y, force, None, true);
     }
 
     /// Scatters the pile at (`from_x`, `from_y`), or `only` that object, whose
-    /// place this is; alone, it isn't fractured.
+    /// place this is; alone, it isn't fractured. Fragile things break if
+    /// `destroys`.
     /// C: explode.c:scatter()
-    pub(crate) fn scatter(&mut self, from_x: i16, from_y: i16, force: i32, only: Option<ObjectId>) {
+    pub(crate) fn scatter(
+        &mut self,
+        from_x: i16,
+        from_y: i16,
+        force: i32,
+        only: Option<ObjectId>,
+        destroys: bool,
+    ) {
         const DIRECTIONS: [(i16, i16); 8] = [
             (-1, 0),
             (-1, -1),
@@ -761,10 +769,14 @@ impl Game {
         } else {
             self.level.objects_at[index]
         } {
-            assert!(
-                Some(object) != self.worn.ball && Some(object) != self.worn.chain,
-                "an explosion freeing the hero from a ball (unpunish()) is Phase 9.1"
-            );
+            if Some(object) == self.worn.ball || Some(object) == self.worn.chain {
+                let was_chain = Some(object) == self.worn.chain;
+                self.print_message_the("chain shatters!");
+                self.unpunish();
+                if was_chain {
+                    continue;
+                }
+            }
             let quantity = self.objects.get(object).quantity;
             let object = if quantity > 1 {
                 let some = (quantity - 1).min(i64::from(i32::MAX)) as i32;
@@ -775,7 +787,7 @@ impl Game {
                 object
             };
             self.extract_object(object);
-            if self.breaks_apart(object, from_x, from_y, only.is_none()) {
+            if destroys && self.breaks_apart(object, from_x, from_y, only.is_none()) {
                 continue;
             }
             let (dx, dy) = DIRECTIONS[self.rng.below(8) as usize];

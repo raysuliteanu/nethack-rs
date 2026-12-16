@@ -337,10 +337,17 @@ impl Game {
                 }
             }
             WAN_WISHING => {
-                assert!(self.luck() + self.rng.below(5) < 0, "wishing is Phase 11.3");
-                self.print_message("Unfortunately, nothing happens.");
+                if self.luck() + self.rng.below(5) < 0 {
+                    self.print_message("Unfortunately, nothing happens.");
+                } else {
+                    known = self.objects.get(object).description_known;
+                    self.make_wish();
+                }
             }
-            WAN_ENLIGHTENMENT => panic!("enlightenment() is Phase 9.4"),
+            WAN_ENLIGHTENMENT => {
+                known = self.objects.get(object).description_known;
+                self.hero_gains_insight();
+            }
             _ => {}
         }
         if known {
@@ -356,7 +363,7 @@ impl Game {
     /// C: detect.c:findone()
     /// C: detect.c:detect_obj_traps()
     /// C: detect.c:sense_trap()
-    fn find_hidden(&mut self) -> i32 {
+    pub(crate) fn find_hidden(&mut self) -> i32 {
         const BOLT_LIM: i32 = 8;
         const FOUND_FLASH_COUNT: i32 = 6;
         if self.hero.swallowed {
@@ -399,8 +406,7 @@ impl Game {
                 let glyph = g.map_symbol_glyph(S_arrow_trap + trap_type as u32 - 1);
                 g.flash_glyph_at(x, y, glyph, FOUND_FLASH_COUNT);
                 g.level.traps[t].seen = true;
-                assert!(!g.hallucination(), "hallucinated traps are Phase 9.4");
-                g.map_trap(t, true);
+                g.sense_trap(Some(t), trap_type, at, false);
                 g.found_one(x, y, glyph);
                 found[2] += 1;
             }
@@ -498,9 +504,7 @@ impl Game {
     fn find_trapped(&mut self, at: Coord, kind: i32, flashes: i32) {
         let glyph = self.map_symbol_glyph(S_arrow_trap + kind as u32 - 1);
         self.flash_glyph_at(at.x, at.y, glyph, flashes);
-        assert!(!self.hallucination(), "hallucinated traps are Phase 9.4");
-        self.remember_glyph(at.x, at.y, glyph);
-        self.show_glyph(at.x, at.y, glyph);
+        self.sense_trap(None, kind, at, false);
         self.found_one(at.x, at.y, glyph);
     }
 
@@ -1063,19 +1067,32 @@ impl Game {
             }
             WAN_OPENING | SPE_KNOCK => {
                 learn_it = false;
-                assert!(
-                    self.hero.stuck_to.is_none()
-                        && self.worn.ball.is_none()
-                        && self.hero.trap_turns == 0,
-                    "letting the hero go is Phase 9.1"
-                );
-                self.box_lock_inventory(object);
-                self.assert_no_trap_here();
+                if self.hero.stuck_to.is_some() {
+                    // Zapping either self or holder/holdee will release
+                    // holder's grasp from the hero or hero's grasp from it.
+                    self.release_hold();
+                    learn_it = true;
+                }
+                if self.worn.ball.is_some() {
+                    learn_it = true;
+                    self.unpunish();
+                }
+                // The inventory is hit iff hero doesn't escape from a trap.
+                if self.holding_trap_frees_hero() {
+                    learn_it = true;
+                } else {
+                    self.box_lock_inventory(object);
+                    // Trigger previously escaped trapdoor.
+                    self.falling_trap_opens_under_hero(true, &mut learn_it);
+                }
             }
             WAN_LOCKING | SPE_WIZARD_LOCK => {
                 learn_it = false;
-                self.assert_no_trap_here();
-                self.box_lock_inventory(object);
+                // Similar logic to opening; the inventory is hit iff no trap
+                // is triggered.
+                if self.hero.trap_turns != 0 || !self.holding_trap_closes_on_hero(&mut learn_it) {
+                    self.box_lock_inventory(object);
+                }
             }
             WAN_DIGGING | SPE_DIG | SPE_DETECT_UNSEEN | WAN_NOTHING => learn_it = false,
             WAN_PROBING => {
@@ -1120,13 +1137,41 @@ impl Game {
         false
     }
 
-    /// There is no trap under the hero for magic to spring, which is
-    /// Phase 9.1.
-    fn assert_no_trap_here(&self) {
-        assert!(
-            self.trap_at(self.hero.position).is_none(),
-            "springing traps by magic is Phase 9.1"
-        );
+    /// Cancellation hits `trap`, which explodes if it is magical: whether the
+    /// hero sees that.
+    /// C: zap.c:maybe_explode_trap()
+    fn cancelled_trap_explodes(&mut self, trap: usize) -> bool {
+        let t = &self.level.traps[trap];
+        let (kind, Coord { x, y }) = (i32::from(t.kind), t.position);
+        let seen = self.vision.can_see_location(x, y);
+        match kind {
+            MAGIC_PORTAL | VIBRATING_SQUARE => {
+                self.shield_effect(x, y);
+                if seen {
+                    self.level.traps[trap].seen = true;
+                    self.update_location(x, y);
+                }
+                seen
+            }
+            TELEP_TRAP | LEVEL_TELEP | MAGIC_TRAP | ANTI_MAGIC | POLY_TRAP => {
+                let damage = 20 + self.rng.dice(3, 6);
+                self.explode(
+                    x,
+                    y,
+                    -i32::from(WAN_CANCELLATION),
+                    damage,
+                    crate::explosions::BlastSource::Trap,
+                    crate::explosions::BlastLook::Magical,
+                    false,
+                );
+                if let Some(trap) = self.trap_at(Coord { x, y }) {
+                    self.delete_trap(trap);
+                }
+                self.update_location(x, y);
+                seen
+            }
+            _ => false,
+        }
     }
 
     /// C: zap.c:revive_egg()
@@ -1271,6 +1316,7 @@ impl Game {
         let hero_level = self.hero.level;
         let on_planes = self.topology.is_named(hero_level, "air")
             || self.topology.is_named(hero_level, "water");
+        let mut disclose = false;
         match object_type {
             WAN_PROBING => {
                 let mut found = false;
@@ -1291,17 +1337,7 @@ impl Game {
                         format!("the {}", self.surface(x, y))
                     };
                     self.you(&format!("probe beneath {surface_name}."));
-                    assert!(
-                        !self
-                            .objects
-                            .object_chain(self.level.buried_objects)
-                            .into_iter()
-                            .any(|o| {
-                                let o = self.objects.get(o);
-                                (o.x, o.y) == (x, y)
-                            }),
-                        "finding buried things is Phase 9.1"
-                    );
+                    found |= self.display_buried_objects(x, y, true) != 0;
                 }
                 if !found {
                     self.your("probe reveals nothing.");
@@ -1309,19 +1345,54 @@ impl Game {
                 return true;
             }
             WAN_OPENING | SPE_KNOCK => {
-                // The quest's stairs (Phase 10.5) and drawbridges.
-                if dz > 0 {
-                    assert!(self.hero.trap_turns == 0, "being trapped is Phase 9.1");
-                    self.assert_no_trap_here();
+                // Up or down, but at closed portcullis only.
+                let on_quest_stairs = dz > 0
+                    && self.level.stairs.iter().any(|s| {
+                        !s.is_ladder
+                            && !s.up
+                            && s.destination.dungeon == hero_level.dungeon
+                            && (s.position.x, s.position.y) == (x, y)
+                    })
+                    && self.topology.is_named(hero_level, "x-strt")
+                    && !self.may_go_on_quest();
+                if self.is_portcullis(x, y)
+                    && let Some(span) = self.drawbridge_span(x, y)
+                {
+                    self.open_drawbridge(span.x, span.y);
+                    disclose = true;
+                } else if on_quest_stairs {
+                    self.print_message_the("stairs seem to ripple momentarily.");
+                    disclose = true;
+                }
+                if dz > 0 && self.hero.trap_turns != 0 {
+                    // Down will release you from bear trap or web.
+                    disclose |= self.holding_trap_frees_hero();
+                } else if dz > 0 {
+                    // Down will trigger trapdoor, hole, or [spiked-] pit.
+                    self.falling_trap_opens_under_hero(false, &mut disclose);
                 }
             }
             WAN_STRIKING | SPE_FORCE_BOLT | WAN_LOCKING | SPE_WIZARD_LOCK => {
                 let striking = matches!(object_type, WAN_STRIKING | SPE_FORCE_BOLT);
-                assert!(
-                    self.terrain_at(x, y) != Terrain::DrawbridgeDown,
-                    "drawbridges are Phase 9.1"
-                );
-                if striking && dz < 0 && self.rng.below(3) != 0 && !on_planes && !self.underwater()
+                // Down at open bridge or up or down at open portcullis.
+                let at_bridge = if self.terrain_at(x, y) == Terrain::DrawbridgeDown {
+                    dz > 0
+                } else {
+                    self.is_drawbridge_wall(x, y) && !self.is_portcullis(x, y)
+                };
+                if let Some(span) = self.drawbridge_span(x, y).filter(|_| at_bridge) {
+                    if striking {
+                        self.destroy_drawbridge(span.x, span.y);
+                    } else {
+                        self.close_drawbridge(span.x, span.y);
+                    }
+                    disclose = true;
+                } else if striking
+                    && dz < 0
+                    && self.rng.below(3) != 0
+                    && !on_planes
+                    && !self.underwater()
+                    && !self.topology.is_named(hero_level, "x-strt")
                 {
                     let ceiling = self.ceiling(x, y);
                     let head = self.body_part(HEAD);
@@ -1329,12 +1400,18 @@ impl Game {
                         "A rock is dislodged from the {ceiling} and falls on your {head}."
                     ));
                     self.rock_falls();
-                } else if dz > 0 {
-                    self.assert_no_trap_here();
+                } else if dz > 0
+                    && self.trap_at(Coord { x, y }).is_some()
+                    && (striking || !self.holding_trap_closes_on_hero(&mut disclose))
+                {
+                    disclose |= self.zap_changes_hole(striking);
                 }
             }
             SPE_STONE_TO_FLESH => {
-                if on_planes || self.underwater() {
+                if on_planes
+                    || self.underwater()
+                    || (dz < 0 && self.topology.is_named(hero_level, "x-strt"))
+                {
                     self.print_message("Nothing happens.");
                 } else if dz < 0 {
                     let face = self.body_part(FACE);
@@ -1344,13 +1421,14 @@ impl Game {
                         .engraving_at(x, y)
                         .is_some_and(|e| self.level.engravings[e].kind == crate::engrave::ENGRAVE);
                     if !engraved {
-                        assert!(
-                            !self.is_pool(x, y) && !self.is_ice(x, y) && !self.is_lava(x, y),
-                            "blood in water is Phase 9.1"
-                        );
-                        let place = if self.levitation() { "beneath" } else { "at" };
-                        let feet = plural(self.body_part(FOOT));
-                        self.print_message(&format!("Blood pools {place} your {feet}."));
+                        if self.is_pool(x, y) || self.is_ice(x, y) {
+                            self.print_message("Nothing happens.");
+                        } else {
+                            let how = if self.is_lava(x, y) { "boils" } else { "pools" };
+                            let place = if self.levitation() { "beneath" } else { "at" };
+                            let feet = plural(self.body_part(FOOT));
+                            self.print_message(&format!("Blood {how} {place} your {feet}."));
+                        }
                     }
                 }
             }
@@ -1371,7 +1449,7 @@ impl Game {
             self.hero_hide_under();
             return true;
         }
-        false
+        disclose
     }
 
     /// A rock falls on the hero's head.
@@ -1397,9 +1475,15 @@ impl Game {
         let object_class = self.object_types.types[object_type as usize];
         let (dx, dy) = (self.hero.dx, self.hero.dy);
         self.exercise(A_WIS, true);
-        assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
         let mut disclose = false;
-        if object_class.direction == IMMEDIATE {
+        if self.hero.steed.is_some()
+            && object_class.direction != NODIR
+            && (dx, dy) == (0, 0)
+            && self.hero.dz > 0
+            && self.zap_steed(object)
+        {
+            disclose = true;
+        } else if object_class.direction == IMMEDIATE {
             self.loop_state.object_zapped = false;
             if self.hero.swallowed {
                 let engulfer = self.hero.stuck_to.expect("what swallowed the hero");
@@ -1515,17 +1599,16 @@ impl Game {
 
     /// Wand or spell `object` acts on the map at (`x`, `y`).
     /// C: zap.c:zap_map()
-    /// C: zap.c:maybe_explode_trap()
-    /// C: dbridge.c:find_drawbridge()
     fn zap_map(&mut self, x: i16, y: i16, object: ObjectId) {
         let at = Coord { x, y };
         let object_type = self.objects.get(object).kind;
         let trap = self.trap_at(at);
         let mut learn_it = false;
-        assert!(
-            trap.is_none() || !matches!(object_type, WAN_CANCELLATION | SPE_CANCELLATION),
-            "cancelling traps is Phase 9.1"
-        );
+        if let Some(trap) =
+            trap.filter(|_| matches!(object_type, WAN_CANCELLATION | SPE_CANCELLATION))
+        {
+            learn_it |= self.cancelled_trap_explodes(trap);
+        }
         if self.hero.dz > 0 {
             let engraving = self
                 .engraving_at(x, y)
@@ -1561,13 +1644,33 @@ impl Game {
                 }
             }
         } else if self.hero.dz == 0 {
-            assert!(
-                !matches!(
-                    self.terrain_at(x, y),
-                    Terrain::DrawbridgeDown | Terrain::DrawbridgeUp | Terrain::DrawbridgeWall
-                ),
-                "drawbridges are Phase 9.1"
-            );
+            let terrain = self.terrain_at(x, y);
+            if let Some(span) = self.drawbridge_span(x, y) {
+                let seen = self.vision.can_see_location(span.x, span.y)
+                    || self.vision.can_see_location(x, y);
+                match object_type {
+                    WAN_OPENING | SPE_KNOCK => {
+                        // The 'closed door' of raised drawbridge.
+                        if self.is_portcullis(x, y) {
+                            learn_it |= seen;
+                            self.open_drawbridge(span.x, span.y);
+                        }
+                    }
+                    WAN_LOCKING | SPE_WIZARD_LOCK => {
+                        // Span of lowered drawbridge.
+                        learn_it |=
+                            seen && self.terrain_at(span.x, span.y) == Terrain::DrawbridgeDown;
+                        self.close_drawbridge(span.x, span.y);
+                    }
+                    // Not the spot in front of raised bridge, so either span of
+                    // lowered bridge or portcullis.
+                    WAN_STRIKING | SPE_FORCE_BOLT if terrain != Terrain::DrawbridgeUp => {
+                        learn_it = true;
+                        self.destroy_drawbridge(span.x, span.y);
+                    }
+                    _ => {}
+                }
+            }
         }
         if object_type == WAN_PROBING {
             let index = crate::level::cell_index(x, y);
@@ -1741,10 +1844,17 @@ impl Game {
             }
             self.objects.get_mut(object).bypass = false;
         }
-        assert!(
-            Some(object) != self.worn.ball && Some(object) != self.worn.chain,
-            "a ball and chain is Phase 9.1"
-        );
+        if Some(object) == self.worn.ball {
+            return 0;
+        }
+        if Some(object) == self.worn.chain {
+            if !matches!(self.objects.get(wand).kind, WAN_OPENING | SPE_KNOCK) {
+                return 0;
+            }
+            self.unpunish();
+            self.learn_wand(wand);
+            return 1;
+        }
         let o = self.objects.get(object);
         let (object_type, x, y) = (o.kind, o.x, o.y);
         let boxy = matches!(object_type, LARGE_BOX | CHEST);
@@ -3018,7 +3128,10 @@ impl Game {
         } else if from & W_AMUL != 0 {
             ("medallion", Some(AMULET_OF_REFLECTION))
         } else if from & W_ARM != 0 {
-            ("armor", None)
+            let skin = self.worn.skin.is_some();
+            (if skin { "luster" } else { "armor" }, None)
+        } else if self.hero.current_species == PM_SILVER_DRAGON {
+            ("scales", None)
         } else {
             return false;
         };

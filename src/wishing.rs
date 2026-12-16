@@ -1,0 +1,225 @@
+//! Making wishes.
+//!
+//! C: zap.c, potion.c
+
+use crate::game::{Game, MonsterId};
+use crate::level::Terrain;
+use crate::object_names::Wish;
+use crate::tables::ids::*;
+use crate::window::{TextAttribute, WindowKind};
+
+/// How often the player may name something that does not exist.
+/// C: MAXWISHTRY
+const MOST_TRIES: usize = 5;
+
+/// The wishes a wizard-mode player can repeat from a menu.
+/// C: MAX_WISH_HISTORY
+const HISTORY_LENGTH: usize = 20;
+
+impl Game {
+    /// Explains wishing, with `tries_left`.
+    /// C: zap.c:wishcmdassist()
+    fn explain_wishing(&mut self, tries_left: usize) {
+        const TEXT: [&str; 14] = [
+            "Wish details:",
+            "",
+            "Enter the name of an object, such as \"potion of monster detection\",",
+            "\"scroll labeled README\", \"elven mithril-coat\", or \"Grimtooth\"",
+            "(without the quotes).",
+            "",
+            "For object types which come in stacks, you may specify a plural name",
+            "such as \"potions of healing\", or specify a count, such as \"1000 gold",
+            "pieces\", although that aspect of your wish might not be granted.",
+            "",
+            "You may also specify various prefix values which might be used to",
+            "modify the item, such as \"uncursed\" or \"rustproof\" or \"+1\".",
+            "Most modifiers shown when viewing your inventory can be specified.",
+            "",
+        ];
+        const CARDINALS: [&str; 6] = ["zero", "one", "two", "three", "four", "five"];
+        let window = self.window.create_window(WindowKind::Text);
+        let mut put = |line: &str| self.window.put_string(window, TextAttribute::NONE, line);
+        for line in TEXT {
+            put(line);
+        }
+        put("You may specify 'nothing' to explicitly decline this wish.");
+        if self.hero.conduct.wishes == 0 {
+            put("Doing so will preserve 'wishless' conduct.");
+        }
+        put("");
+        let count = CARDINALS.get(tries_left).unwrap_or(&"too many");
+        let more = if tries_left < MOST_TRIES { " more" } else { "" };
+        let plural = if tries_left == 1 { "" } else { "s" };
+        put(&format!(
+            "If you specify an unrecognized object name {count}{more} time{plural},"
+        ));
+        put("a randomly chosen item will be granted.");
+        put("");
+        if self.instance_flags.cmdassist {
+            put("(Suppress this assistance with !cmdassist in your config file.)");
+        }
+        self.window.display_window(window, true);
+        self.window.destroy_window(window);
+    }
+
+    /// A wizard-mode player can repeat wish `text` later.
+    /// C: zap.c:wish_history_add()
+    fn remember_wish(&mut self, text: &str) {
+        if !self.wizard_mode {
+            return;
+        }
+        let history = &mut self.loop_state.wish_history;
+        let repeated = history.iter().any(|old| {
+            text.get(..old.len())
+                .is_some_and(|start| start.eq_ignore_ascii_case(old))
+        });
+        if !repeated {
+            history.push(text.to_owned());
+            if history.len() > HISTORY_LENGTH {
+                history.remove(0);
+            }
+        }
+    }
+
+    /// Asks which earlier wish to repeat.
+    /// C: zap.c:wish_history_menu()
+    fn choose_earlier_wish(&mut self) -> Option<String> {
+        use crate::window_helpers::{
+            MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE,
+        };
+        let window = self.window.create_window(WindowKind::Menu);
+        self.window.start_menu(window, MENU_BEHAVE_STANDARD);
+        let history = self.loop_state.wish_history.clone();
+        for wish in history.iter().rev() {
+            self.add_menu(
+                window,
+                crate::display::NO_GLYPH,
+                0,
+                0,
+                TextAttribute::NONE.0,
+                NO_COLOR,
+                wish,
+                MENU_ITEMFLAGS_NONE,
+                true,
+            );
+        }
+        self.window.end_menu(window, Some("Wish what?"));
+        let picks = self.select_menu(window, PICK_ONE);
+        self.window.destroy_window(window);
+        let pick = picks?.first()?.line;
+        history.iter().rev().nth(pick).cloned()
+    }
+
+    /// The hero makes a wish.
+    /// C: zap.c:makewish()
+    pub(crate) fn make_wish(&mut self) {
+        self.action_context.resume_wish = false;
+        if self.flags.verbose {
+            self.you("may wish for an object.");
+        }
+        let mut tries = 0;
+        let (object, text) = loop {
+            let hint = if self.instance_flags.cmdassist && tries > 0 {
+                " (enter 'help' for assistance)"
+            } else {
+                ""
+            };
+            let from_menu = self.instance_flags.menu_requested
+                && tries == 0
+                && !self.loop_state.wish_history.is_empty();
+            let answer = if from_menu {
+                self.choose_earlier_wish().unwrap_or_default()
+            } else {
+                self.ask_line(&format!("For what do you wish{hint}?"))
+            };
+            let answer = crate::util::collapse_spaces(answer.as_bytes());
+            let mut answer = String::from_utf8_lossy(&answer).into_owned();
+            if answer.starts_with('\x1b') {
+                answer.clear();
+            } else if answer.eq_ignore_ascii_case("help") {
+                self.explain_wishing(MOST_TRIES - tries);
+                continue;
+            }
+            let wish = self
+                .read_object_name(Some(answer.as_bytes()))
+                .expect("wishes of every kind are ported");
+            match wish {
+                Wish::Object(object) => break (object, answer),
+                // Declined to make a wish.
+                Wish::NoWish => return,
+                Wish::Denied => {
+                    self.remember_wish(&answer);
+                    return;
+                }
+                Wish::Nothing => {
+                    self.print_message("Nothing fitting that description exists in the game.");
+                    tries += 1;
+                    if tries < MOST_TRIES {
+                        continue;
+                    }
+                    self.print_message("That's enough tries!");
+                    match self.read_object_name(None) {
+                        Ok(Wish::Object(object)) => break (object, answer),
+                        _ => return, // For safety; should never happen.
+                    }
+                }
+            }
+        };
+        self.remember_wish(&text);
+        if self.objects.get(object).artifact != 0 {
+            // Update artifact bookkeeping.
+            self.artifact_origin(object, ONAME_WISH | ONAME_KNOW_ARTI);
+        }
+        // For the livelog (Phase 10.6); the hero gets a look at it.
+        self.full_object_name(object);
+        self.hero.conduct.wishes += 1;
+        let fatal = self.hand_is_petrified_by(object);
+        if fatal {
+            self.objects.get_mut(object).use_count = 1; // C `wishedfor`.
+        }
+        let level = self.hero.level;
+        let hero = self.hero.position;
+        let air = self.is_air_plane(level);
+        let verb = if air || self.hero.underwater {
+            "slip"
+        } else if fatal {
+            "materialize"
+        } else {
+            "drop"
+        };
+        let what = self.object_name_with_verb(object, Some(verb));
+        let what = self.the_upper(&what);
+        let terrain = self.terrain_at(hero.x, hero.y);
+        let dropped = if self.hero.swallowed {
+            format!("Oops!  {what} out of your reach!")
+        } else if air
+            || self.is_water_plane(level)
+            || (terrain as i8) < Terrain::IronBars as i8
+            || terrain as i8 >= Terrain::Ice as i8
+        {
+            format!("Oops!  {what} away from you!")
+        } else if fatal {
+            format!("Careful! {what} on the floor!")
+        } else {
+            format!("Oops!  {what} to the floor!")
+        };
+        self.hold_another_object(object, Some(&dropped), None);
+        self.hero.prayer_timeout += self.rng.range(100, 50); // The gods take notice.
+    }
+
+    /// `monster` grants a wish and is gone.
+    /// C: potion.c:mongrantswish()
+    pub(crate) fn monster_grants_wish(&mut self, monster: MonsterId) {
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        let glyph = self.glyph_at(x, y);
+        // Remove the monster first in case wish proves to be fatal (blasted by
+        // artifact), to keep it out of resulting bones file.
+        self.remove_monster(monster);
+        // Hide that removal from player--map is visible during wish prompt.
+        self.temporary_glyph_at(crate::display::DISP_ALWAYS, glyph as i16);
+        self.temporary_glyph_at(x, y);
+        self.make_wish();
+        self.temporary_glyph_at(crate::display::DISP_END, 0);
+    }
+}

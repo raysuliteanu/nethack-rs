@@ -124,6 +124,24 @@ impl Game {
         })
     }
 
+    /// Whether the hero goes from the pit `from`, where they are, into pit
+    /// `into` without a wall between them.
+    /// C: trap.c:conjoined_pits(), with `u_entering_trap2`
+    pub(crate) fn enters_joined_pit(&self, into: usize, from: Option<usize>) -> bool {
+        self.hero_is_in_pit() && self.pits_are_joined(Some(into), from)
+    }
+
+    /// Whether the hero goes from the pit `from`, where they are, into another
+    /// next to it.
+    /// C: trap.c:adj_nonconjoined_pit()
+    pub(crate) fn enters_adjacent_pit(&self, into: usize, from: Option<usize>) -> bool {
+        let pit = |t: usize| is_pit(i32::from(self.level.traps[t].kind));
+        self.hero_is_in_pit()
+            && from.is_some_and(pit)
+            && pit(into)
+            && direction_from_delta(self.hero.dx, self.hero.dy).is_some()
+    }
+
     /// Whether the hero is in a pit.
     fn hero_is_in_pit(&self) -> bool {
         self.hero.trap_turns != 0 && self.hero.trap_type == TT_PIT
@@ -597,7 +615,7 @@ impl Game {
                 return false;
             }
             if terrain.is_obstructed() && target == Some(DigTarget::Rock) {
-                let what = if self.is_drawbridge_wall(x, y) {
+                let what = if self.is_portcullis(x, y) {
                     "drawbridge"
                 } else {
                     "wall"
@@ -660,10 +678,14 @@ impl Game {
         match self.rng.below(3) {
             0 => {
                 if self.welded(tool) {
-                    assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
                     let bounces = self.your_object_with_verb_capitalized(tool, Some("bounce"));
                     let hits = self.object_tense(tool, "hit");
-                    self.print_message(&format!("Ouch!  {bounces} and {hits} you!"));
+                    if let Some(steed) = self.hero.steed {
+                        let name = self.monster_name(steed);
+                        self.print_message(&format!("{bounces} and {hits} {name}!"));
+                    } else {
+                        self.print_message(&format!("Ouch!  {bounces} and {hits} you!"));
+                    }
                     let turns = 5 + self.rng.roll(5);
                     self.set_wounded_legs(RIGHT_SIDE, turns);
                 } else {
@@ -1438,10 +1460,9 @@ impl Game {
         let mut loss = 0;
         let head = self.level.objects_at[cell_index(x, y)];
         for object in self.objects.next_here_chain(head) {
-            assert!(
-                self.worn.ball != Some(object) && self.worn.chain != Some(object),
-                "burying the ball and chain is Phase 9.2"
-            );
+            if !self.objects.contains(object) {
+                continue; // The chain, which went when the ball was buried.
+            }
             if let Some(shopkeeper) = owner
                 && !self.action_context.monster_moving
             {

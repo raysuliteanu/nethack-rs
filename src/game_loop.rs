@@ -214,7 +214,9 @@ impl Game {
         }
         // C's sanity_check() runs only with the sanity_check option or
         // the fuzzer.
-        assert!(!self.action_context.resume_wish, "makewish() is Phase 9");
+        if self.action_context.resume_wish {
+            self.make_wish(); // Player resumed game after dropping connection.
+        }
 
         if self.action_context.hero_moved {
             // Actual time passed.
@@ -250,22 +252,19 @@ impl Game {
             self.encumbrance_message();
             // C also ends temporary status highlights here, which are off.
             if self.moves >= self.action_context.seer_turn {
-                assert!(
-                    !(self.hero.special_items.amulet || self.clairvoyant())
-                        || self.topology.in_endgame(self.hero.level)
-                        || self.clairvoyance_blocked(),
-                    "do_vicinity_map() is Phase 9"
-                );
+                if (self.hero.special_items.amulet || self.clairvoyant())
+                    && !self.topology.in_endgame(self.hero.level)
+                    && !self.clairvoyance_blocked()
+                {
+                    self.map_vicinity(None);
+                }
                 // On average again 30 turns from now.
                 self.action_context.seer_turn = self.moves + i64::from(self.rng.range(31, 15));
             }
-            assert!(
-                !(self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_LAVA),
-                "sink_into_lava() is Phase 9.1"
-            );
-            if !(self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_LAVA)
-                && !self.hero.moved
-            {
+            if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_LAVA {
+                self.sink_into_lava();
+            } else if !self.hero.moved {
+                // When/if hero escapes from lava, he can't just stay there.
                 self.pool_effects(false);
             }
             if self.underwater() {
@@ -569,13 +568,12 @@ impl Game {
     /// extrinsic speed, and the load.
     /// C: allmain.c:u_calc_moveamt()
     fn hero_movement_amount(&mut self, load: i32) {
-        assert!(
-            !(self.hero.steed.is_some() && self.hero.moved),
-            "a steed's movement is Phase 9.2"
-        );
         let mut move_amount =
             i32::from(self.monster_types[self.hero.current_species as usize].speed);
-        if self.very_fast() {
+        if let Some(steed) = self.hero.steed.filter(|_| self.hero.moved) {
+            // Your speed doesn't augment steed's speed.
+            move_amount = i32::from(self.monster_movement(steed, true));
+        } else if self.very_fast() {
             // A free action on 2/3 of turns.
             if self.rng.below(3) != 0 {
                 move_amount += NORMAL_SPEED;
@@ -843,6 +841,8 @@ pub enum AfterMove {
     HearAgain,
     /// C: eat.c:unfaint()
     Unfaint,
+    /// C: pray.c:prayer_done()
+    FinishPrayer,
     /// C: do_wear.c:Armor_off() and the like
     ArmorOff(crate::wear::ArmorSlot),
     /// C: steal.c:stealarm()
@@ -860,6 +860,16 @@ pub enum AfterMove {
 /// `struct you` and the context.
 #[derive(Clone, Debug, Default)]
 pub struct LoopState {
+    /// The hero died falling off their steed.
+    /// C: svk.killer.name
+    pub riding_accident: bool,
+    /// The player chose to eat the iron bars where the hero is.
+    /// C: &hands_obj, from floorfood()
+    pub eats_iron_bars: bool,
+    pub prayer: crate::prayer::Prayer,
+    /// What the player wished for in wizard mode, oldest first.
+    /// C: wish_history[]
+    pub wish_history: Vec<String>,
     /// C: go.occupation, go.occtxt, go.occtime
     pub occupation: Option<Occupation>,
     /// C: go.occtxt
@@ -1036,6 +1046,9 @@ pub struct LoopState {
     /// What the hero has thrown, while it flies.
     /// C: gt.thrownobj
     pub thrown_object: Option<crate::game::ObjectId>,
+    /// The object that the hero has kicked, while it moves.
+    /// C: gk.kickedobj
+    pub kicked_object: Option<crate::game::ObjectId>,
     /// A thrown weapon that comes back to the hero.
     /// C: iflags.returning_missile
     pub returning_missile: Option<crate::game::ObjectId>,
@@ -1045,4 +1058,13 @@ pub struct LoopState {
     /// The monster that the hero last saw hide.
     /// C: gl.last_hider
     pub last_hider_id: u32,
+    /// The number of who may put the lifted ball and chain down, or 0.
+    /// C: bcrestriction
+    pub ball_restriction: i32,
+    /// The hero is getting off a steed.
+    /// C: gi.in_steed_dismounting
+    pub dismounting: bool,
+    /// Where arriving is having its effects.
+    /// C: hack.c:spoteffects(), `inspoteffects` and the like
+    pub arriving: crate::hero_movement::ArrivalGuard,
 }

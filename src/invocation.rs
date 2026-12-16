@@ -1,0 +1,446 @@
+//! The invocation that opens the way to Moloch's Sanctum, and the Bell of
+//! Opening and the Book of the Dead, which it needs.
+//!
+//! C: spell.c
+//! C: mklev.c
+
+use crate::game::{Game, MonsterId, ObjectId};
+use crate::level::{Coord, Terrain};
+use crate::object_names::{FOOT, SPINE};
+use crate::tables::ids::*;
+use crate::vision::{COULD_SEE, IN_SIGHT};
+
+/// C: ACH_INVK
+const ACHIEVEMENT_INVOCATION: i8 = 5;
+
+impl Game {
+    /// Whether (`x`, `y`) is where the invocation is to be performed.
+    /// C: hack.c:invocation_pos()
+    pub(crate) fn is_invocation_spot(&self, x: i16, y: i16) -> bool {
+        self.topology.is_invocation_level(self.hero.level)
+            && self.level.invocation_position == Some(Coord { x, y })
+    }
+
+    /// Whether the hero is where the invocation is still to be performed.
+    fn hero_can_invoke(&self) -> bool {
+        let Coord { x, y } = self.hero.position;
+        self.is_invocation_spot(x, y) && self.stairway_at(x, y).is_none()
+    }
+
+    /// A clue when the hero is on the vibrating square.
+    /// C: hack.c:invocation_message()
+    pub(crate) fn invocation_message(&mut self) {
+        if !self.hero_can_invoke() {
+            return;
+        }
+        let candelabrum = self.carrying(CANDELABRUM_OF_INVOCATION);
+        self.set_multi_turn(0); // Stop running or travelling.
+        let place = if let Some(steed) = self.hero.steed {
+            format!("beneath {}", self.monster_name_your(steed))
+        } else if self.levitation() || self.flying() {
+            "beneath you".to_owned()
+        } else {
+            let feet = crate::item_actions::plural(self.body_part(FOOT));
+            format!("under your {feet}")
+        };
+        self.you_feel(&format!("a strange vibration {place}."));
+        self.hero.events.felt_vibration = true;
+        if let Some(candelabrum) = candelabrum.filter(|&o| self.is_lit_with_seven_candles(o)) {
+            let what = self.object_name(candelabrum);
+            let what = self.the_upper(&what);
+            let how = if self.blind() {
+                "throbs palpably"
+            } else {
+                "glows with a strange light"
+            };
+            self.print_message(&format!("{what} {how}!"));
+        }
+    }
+
+    fn is_lit_with_seven_candles(&self, candelabrum: ObjectId) -> bool {
+        let o = self.objects.get(candelabrum);
+        o.special == 7 && o.lit
+    }
+
+    /// The hero rings `bell`, a Bell of Opening with charges left.
+    /// C: apply.c:use_bell()
+    pub(crate) fn ring_bell_of_opening(&mut self, bell: ObjectId) {
+        let (mut learned, mut wakes) = (false, false);
+        self.consume_object_charge(bell);
+        let o = self.objects.get(bell);
+        let (cursed, blessed) = (o.cursed, o.blessed);
+        if self.hero.swallowed {
+            if cursed {
+                self.print_message("Nothing happens.");
+            } else {
+                self.open_everything_near();
+            }
+        } else if cursed {
+            self.make_undead(false);
+            wakes = true;
+        } else if self.hero_can_invoke() {
+            let issues = self.the_object_with_verb(bell, Some("issue"));
+            self.print_message(&format!("{issues} an unsettling shrill sound..."));
+            self.objects.get_mut(bell).age = self.moves;
+            (learned, wakes) = (true, true);
+        } else if blessed {
+            let mut opened = 0;
+            if self.worn.chain.is_some() {
+                self.unpunish();
+                opened = 1;
+            } else if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_BURIEDBALL
+            {
+                self.buried_ball_to_freedom();
+                opened = 1;
+            }
+            opened += self.open_everything_near();
+            learned = opened != 0;
+            self.print_message(match opened {
+                0 => "Nothing happens.",
+                1 => "Something opens...",
+                _ => "Things open around you...",
+            });
+        } else if self.find_hidden() != 0 {
+            learned = true;
+        } else {
+            self.print_message("Nothing happens.");
+        }
+        if learned {
+            self.learn_bell_of_opening(bell);
+        }
+        if wakes {
+            self.wake_nearby_monsters(true);
+        }
+    }
+
+    /// The hero finds out what `bell` is.
+    /// C: apply.c:use_bell()
+    pub(crate) fn learn_bell_of_opening(&mut self, bell: ObjectId) {
+        self.make_known(BELL_OF_OPENING);
+        self.objects.get_mut(bell).known = true;
+    }
+
+    /// Makes undead around the hero, from corpses there if `from_corpses`.
+    /// C: mkroom.c:mkundead()
+    fn make_undead(&mut self, from_corpses: bool) {
+        let Coord { x, y } = self.hero.position;
+        let difficulty = (self.level_difficulty() + 1) / 10;
+        for _ in 0..difficulty + self.rng.roll(5) {
+            let Some(species) = self.morgue_monster() else {
+                continue;
+            };
+            let Some(at) = self.nearby_position(x, y, species) else {
+                continue;
+            };
+            if from_corpses
+                && let Some(corpse) = self.first_object_of_kind_at(CORPSE, at.x, at.y)
+                && self.revive(corpse, false).is_some()
+            {
+                continue;
+            }
+            self.make_monster(Some(species), at.x, at.y, NO_MINVENT);
+        }
+        self.level.graveyard = true; // Reduced chance for undead corpse.
+    }
+
+    /// The hero has read `book`, the Book of the Dead.
+    /// C: spell.c:deadbook()
+    pub(crate) fn read_book_of_the_dead(&mut self, book: ObjectId) {
+        self.you("turn the pages of the Book of the Dead...");
+        self.make_known(SPE_BOOK_OF_THE_DEAD);
+        self.observe_object(book); // In case blind now and hasn't been seen yet.
+        // Need `known` to avoid "_a_ Book of the Dead".
+        self.objects.get_mut(book).known = true;
+        let (cursed, blessed) = {
+            let o = self.objects.get(book);
+            (o.cursed, o.blessed)
+        };
+        if self.hero_can_invoke() {
+            if cursed {
+                self.print_message_the(if self.blind() {
+                    "Book seems to be ignoring you!"
+                } else {
+                    "runes appear scrambled.  You can't read them!"
+                });
+                return;
+            }
+            let held = self.hero.special_items;
+            if !held.bell || !held.menorah {
+                let spine = self.body_part(SPINE);
+                self.print_message(&format!("A chill runs down your {spine}."));
+                if !held.bell {
+                    self.you_hear("a faint chime...");
+                }
+                if !held.menorah {
+                    self.print_message("Vlad's doppelganger is amused.");
+                }
+                return;
+            }
+            let (mut candles_burn, mut bell_rung, mut any_cursed) = (false, false, false);
+            for object in self.objects.object_chain(self.inventory) {
+                let o = self.objects.get(object);
+                let ready = match o.kind {
+                    CANDELABRUM_OF_INVOCATION if self.is_lit_with_seven_candles(object) => {
+                        &mut candles_burn
+                    }
+                    // The hero rang it recently.
+                    BELL_OF_OPENING if self.moves - o.age < 5 => &mut bell_rung,
+                    _ => continue,
+                };
+                if o.cursed {
+                    any_cursed = true;
+                } else {
+                    *ready = true;
+                }
+            }
+            if any_cursed {
+                self.print_message_the("invocation fails!");
+                self.print_message("At least one of your relics is cursed...");
+                return;
+            }
+            if candles_burn && bell_rung {
+                // Time until the Wizard next intervenes.
+                let soon = self.rng.dice(2, 6) as u32;
+                self.open_way_to_sanctum();
+                self.hero.events.invoked = true;
+                self.record_achievement(ACHIEVEMENT_INVOCATION);
+                // As if the Wizard were dead.
+                self.hero.events.demigod = true;
+                let countdown = &mut self.hero.intervention_countdown;
+                if *countdown == 0 || *countdown > soon {
+                    *countdown = soon;
+                }
+                return;
+            }
+            // At least one relic not prepared properly.
+            self.you("have a feeling that something is amiss...");
+            self.raise_dead();
+        } else if cursed {
+            self.raise_dead();
+        } else if blessed {
+            for monster in self.monsters.monster_chain(self.level.monsters) {
+                self.book_pacifies_undead(monster);
+            }
+        } else {
+            match self.rng.below(3) {
+                0 => self.your("ancestors are annoyed with you!"),
+                1 => self.print_message_the("headstones in the cemetery begin to move!"),
+                _ => self.print_message("Oh my!  Your name appears in the book!"),
+            }
+        }
+    }
+
+    /// The Book of the Dead raises the dead.
+    /// C: spell.c:deadbook()
+    fn raise_dead(&mut self) {
+        self.you("raised the dead!");
+        let Coord { x, y } = self.hero.position;
+        // First maybe place a dangerous adversary.
+        if self.rng.below(3) == 0 {
+            let adversary = self
+                .make_monster(Some(PM_MASTER_LICH), x, y, NO_MINVENT)
+                .or_else(|| self.make_monster(Some(PM_NALFESHNEE), x, y, NO_MINVENT));
+            if let Some(adversary) = adversary {
+                self.monsters.get_mut(adversary).peaceful = false;
+                self.set_malign(adversary);
+            }
+        }
+        // Next handle the effect on things the hero is carrying.
+        self.unturn_dead(None);
+        // Last place some monsters around the hero.
+        self.make_undead(true);
+    }
+
+    /// The blessed Book of the Dead calms or tames `monster`, if undead.
+    /// C: spell.c:deadbook_pacify_undead()
+    fn book_pacifies_undead(&mut self, monster: MonsterId) {
+        if self.monsters.get(monster).is_dead() {
+            return;
+        }
+        let t = self.monster_type_of(monster);
+        let (x, y) = {
+            let m = self.monsters.get(monster);
+            (m.x, m.y)
+        };
+        if !(t.is_undead() || self.monsters.get(monster).is_vampire_shapeshifter())
+            || !self.vision.can_see_location(x, y)
+        {
+            return;
+        }
+        self.monsters.get_mut(monster).peaceful = true;
+        let same_side =
+            i32::from(t.alignment).signum() == i32::from(self.hero.alignment.kind).signum();
+        if same_side && self.distance_to_hero(x, y) < 4 {
+            let tameness = self.monsters.get(monster).tameness;
+            if tameness == 0 {
+                self.tame_monster(monster, None, true);
+            } else if tameness < 20 {
+                self.monsters.get_mut(monster).tameness += 1;
+            }
+        } else {
+            self.monster_flees(monster, 0, false, true);
+        }
+    }
+
+    /// Whether (`x`, `y`) is a wall that the invocation would bring down.
+    /// C: mklev.c:mkinvk_check_wall()
+    fn invocation_breaks_wall(&self, x: i16, y: i16) -> bool {
+        crate::teleport::is_on_map(x, y) && {
+            let terrain = self.terrain_at(x, y);
+            terrain <= Terrain::DrawbridgeWall || terrain == Terrain::IronBars
+        }
+    }
+
+    /// The places `distance` steps out from `center`, in the order in which
+    /// the invocation changes them. The area is wider than it is high.
+    /// C: mklev.c:mkinvokearea()
+    fn invocation_ring(center: Coord, distance: i16) -> (Vec<Coord>, Vec<Coord>) {
+        let half_width = distance;
+        let half_height = if distance >= 3 {
+            distance - 1
+        } else {
+            distance
+        };
+        let (left, right) = (center.x - half_width, center.x + half_width);
+        let (top, bottom) = (center.y - half_height, center.y + half_height);
+        let rows = if distance == 3 {
+            Vec::new()
+        } else {
+            (left + 1..right)
+                .flat_map(|x| [Coord { x, y: top }, Coord { x, y: bottom }])
+                .collect()
+        };
+        let columns = (top..=bottom)
+            .flat_map(|y| [Coord { x: left, y }, Coord { x: right, y }])
+            .collect();
+        (rows, columns)
+    }
+
+    /// The invocation succeeds: makes a stairway down, with fire and a moat
+    /// around it.
+    /// C: mklev.c:mkinvokearea()
+    fn open_way_to_sanctum(&mut self) {
+        // Slightly odd if levitating, but not wrong.
+        self.print_message_the("floor shakes violently under you!");
+        let center = self
+            .level
+            .invocation_position
+            .expect("the hero is on the invocation position");
+        let breaks = |g: &Game, places: &[Coord]| {
+            places.iter().any(|at| g.invocation_breaks_wall(at.x, at.y))
+        };
+        let near_walls = breaks(self, &[center])
+            || (1..7).any(|distance| {
+                let (rows, columns) = Self::invocation_ring(center, distance);
+                breaks(self, &rows) || breaks(self, &columns)
+            });
+        if near_walls {
+            self.print_message_the("walls around you begin to bend and crumble!");
+        }
+        let messages = self.windows.message;
+        self.window.display_window(messages, true);
+
+        // Any trap hero is stuck in will be going away now.
+        if self.hero.trap_turns != 0 {
+            if self.hero.trap_type == crate::trap::TT_BURIEDBALL {
+                self.buried_ball_to_punishment();
+            }
+            self.free_hero_from_trap(false);
+        }
+
+        self.change_invocation_place(center, 0); // Middle, before placing stairs.
+        for distance in 1..7 {
+            let (rows, columns) = Self::invocation_ring(center, distance);
+            for at in rows.into_iter().chain(columns) {
+                self.change_invocation_place(at, distance);
+            }
+            self.flush_screen(true); // Make sure the new glyphs show up.
+            self.window.delay_output();
+        }
+
+        self.you("are standing at the top of a stairwell leading down!");
+        let Coord { x, y } = self.hero.position;
+        self.place_stairs(x, y, false, false);
+        self.update_location(x, y);
+        self.vision.full_recalc = true; // Everything changed.
+    }
+
+    /// Changes the terrain at `at`, `distance` steps from the new stairs.
+    /// C: mklev.c:mkinvpos()
+    fn change_invocation_place(&mut self, at: Coord, distance: i16) {
+        let Coord { x, y } = at;
+        // Clip at existing map borders if necessary.
+        if !(2..=self.maze_max_x).contains(&x) || !(2..=self.maze_max_y).contains(&y) {
+            // Outermost 2 columns and/or rows may be truncated due to edge.
+            if distance < 7 - 2 {
+                self.impossible(&format!("mkinvpos: <{x},{y}> ({distance}) off map edge!"));
+            }
+            return;
+        }
+        if let Some(trap) = self.trap_at(at) {
+            self.delete_trap(trap);
+        }
+        // Clear boulders; leave some rocks for non-{moat|trap} locations.
+        let mut makes_rocks = !matches!(distance, 1 | 4 | 5);
+        while let Some(boulder) = self.first_object_of_kind_at(BOULDER, x, y) {
+            if makes_rocks {
+                self.fracture_rock(boulder);
+                makes_rocks = false; // Don't bother with more rocks.
+            } else {
+                self.extract_object(boulder);
+                self.delete_object(boulder, None);
+            }
+        }
+
+        // Fake out saved state.
+        let memory = &mut self.level.memory[crate::level::cell_index(x, y)];
+        memory.seen_angles = 0;
+        memory.was_lit = true;
+        let cell = self.level.cell_mut(at).expect("on the map");
+        cell.door_flags = 0;
+        if distance < 6 {
+            cell.lit = true;
+        }
+        cell.horizontal = false;
+        // Short-circuit vision recalc.
+        let sight = if distance < 6 {
+            IN_SIGHT | COULD_SEE
+        } else {
+            COULD_SEE
+        };
+        self.vision.set_vision_array(x, y, sight);
+
+        match distance {
+            // Fire traps.
+            1 => {
+                if !self.is_pool(x, y) {
+                    self.level.cell_mut(at).expect("on the map").terrain = Terrain::Room;
+                    if let Some(trap) = self.make_trap(at, FIRE_TRAP) {
+                        self.level.traps[trap].seen = true;
+                    }
+                }
+            }
+            // Pools (aka a wide moat). No kelp!
+            4 | 5 => self.level.cell_mut(at).expect("on the map").terrain = Terrain::Moat,
+            // Room locations, lit but for the outermost.
+            _ => self.level.cell_mut(at).expect("on the map").terrain = Terrain::Room,
+        }
+
+        if let Some(monster) = self.monster_at_position(x, y) {
+            // Wake up mimics, don't want to deal with them blocking vision.
+            if self.monsters.get(monster).appearance_type != 0 {
+                self.reveal_mimic(monster);
+            }
+            if self.trap_at(at).is_some() {
+                self.trigger_monster_trap(monster, 0);
+            } else {
+                self.monster_in_liquid(monster);
+            }
+        }
+        if self.does_block(x, y) == 0 {
+            self.unblock_point(x, y); // Make sure vision knows location is open.
+        }
+        // Display new value of position; could have a monster/object on it.
+        self.update_location(x, y);
+    }
+}

@@ -34,8 +34,8 @@ const DETECTED: i32 = 0x2;
 
 /// C: M_AP_*
 const APPEARANCE_NOTHING: u8 = 0;
-const APPEARANCE_FURNITURE: u8 = 1;
-const APPEARANCE_OBJECT: u8 = 2;
+pub(crate) const APPEARANCE_FURNITURE: u8 = 1;
+pub(crate) const APPEARANCE_OBJECT: u8 = 2;
 const APPEARANCE_MONSTER: u8 = 3;
 
 /// The wall modes.
@@ -1505,6 +1505,37 @@ impl Game {
         self.monster_glyph_at(monster, GLYPH_MON_MALE_OFF, GLYPH_MON_FEM_OFF)
     }
 
+    /// The glyph for monster `monster` that detection shows.
+    /// C macro: display.h:detected_mon_to_glyph()
+    pub(crate) fn detected_monster_glyph(&mut self, monster: MonsterId) -> i32 {
+        self.monster_glyph_at(monster, GLYPH_DETECT_MALE_OFF, GLYPH_DETECT_FEM_OFF)
+    }
+
+    /// The glyph for tame monster `monster`.
+    /// C macro: display.h:pet_to_glyph()
+    pub(crate) fn pet_monster_glyph(&mut self, monster: MonsterId) -> i32 {
+        self.monster_glyph_at(monster, GLYPH_PET_MALE_OFF, GLYPH_PET_FEM_OFF)
+    }
+
+    /// Shows the tail of long worm `worm`, whether or not the hero sees it.
+    /// C: worm.c:detect_wsegs()
+    pub(crate) fn show_worm_tail(&mut self, worm: MonsterId) {
+        let species = self.what_monster(PM_LONG_WORM_TAIL);
+        let m = self.monsters.get(worm);
+        let glyph = if m.tameness != 0 {
+            pet_glyph(species, m.female)
+        } else {
+            monster_glyph(species, m.female)
+        };
+        let mut segments = self.level.worms.segments[m.worm_number as usize]
+            .clone()
+            .unwrap_or_default();
+        segments.pop(); // The head.
+        for at in segments {
+            self.show_glyph(at.x, at.y, glyph);
+        }
+    }
+
     /// The glyph for monster `monster`'s type, whatever its gender.
     pub(crate) fn monster_glyph_as_male(&mut self, monster: MonsterId) -> i32 {
         self.monster_glyph_at(monster, GLYPH_MON_MALE_OFF, GLYPH_MON_MALE_OFF)
@@ -1584,7 +1615,7 @@ impl Game {
     /// Water (unless the hero is in it) and lava hide what is under them.
     /// C macro: display.h:covers_objects()
     /// C macro: display.h:covers_traps()
-    fn covers_objects(&self, x: i16, y: i16) -> bool {
+    pub(crate) fn covers_objects(&self, x: i16, y: i16) -> bool {
         let terrain = self.level.cell(Coord { x, y }).expect("on the map").terrain;
         (self.is_pool(x, y) && !self.underwater())
             || terrain == Terrain::LavaPool
@@ -1669,19 +1700,24 @@ impl Game {
         }
     }
 
-    /// Remembers and maybe shows engraving `engraving`.
-    /// C: display.c:map_engraving()
+    /// The glyph for engraving `engraving`.
     /// C macro: engrave.h:engraving_to_defsym()
-    pub fn map_engraving(&mut self, engraving: usize, show: bool) {
+    pub(crate) fn engraving_glyph(&self, engraving: usize) -> i32 {
         let shown_engraving = &self.level.engravings[engraving];
-        let (x, y) = (shown_engraving.x, shown_engraving.y);
-        let terrain = self.level.cell(Coord { x, y }).expect("on the map").terrain;
-        let symbol = if terrain == Terrain::Corridor {
+        let terrain = self.terrain_at(shown_engraving.x, shown_engraving.y);
+        self.map_symbol_glyph(if terrain == Terrain::Corridor {
             S_engrcorr
         } else {
             S_engroom
-        };
-        let glyph = self.map_symbol_glyph(symbol);
+        })
+    }
+
+    /// Remembers and maybe shows engraving `engraving`.
+    /// C: display.c:map_engraving()
+    pub fn map_engraving(&mut self, engraving: usize, show: bool) {
+        let glyph = self.engraving_glyph(engraving);
+        let shown_engraving = &self.level.engravings[engraving];
+        let (x, y) = (shown_engraving.x, shown_engraving.y);
         self.remember_glyph(x, y, glyph);
         if show {
             self.show_glyph(x, y, glyph);
@@ -2115,10 +2151,22 @@ impl Game {
                 }
             }
             self.map_location(x, y, true);
-            assert!(
-                self.worn.ball.is_none(),
-                "feeling the ball and chain is not ported yet"
-            );
+            if self.worn.ball.is_some() {
+                // A ball or chain is only felt if it is first on the object
+                // location list. Otherwise, we need to clear the felt bit --
+                // something has been dropped on the ball/chain. If the bit is
+                // not cleared, then when the ball/chain is moved it will drop
+                // the wrong glyph.
+                let top = self.level.objects_at[index];
+                use crate::ball_and_chain::{BC_BALL, BC_CHAIN};
+                for (object, bit) in [(self.worn.chain, BC_CHAIN), (self.worn.ball, BC_BALL)] {
+                    if object.is_some() && object == top {
+                        self.hero.ball_and_chain_felt |= bit;
+                    } else {
+                        self.hero.ball_and_chain_felt &= !bit;
+                    }
+                }
+            }
             let glyph = self.level.memory[index].glyph;
             let was_lit = self.level.was_lit_at(position);
             if cell.terrain == Terrain::Room

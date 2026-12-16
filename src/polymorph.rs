@@ -826,7 +826,6 @@ impl Game {
 
     /// [`Game::become_monster`], for a change that may be of sex too.
     /// C: polyself.c:polymon()
-    /// C: mon.c:egg_type_from_parent()
     fn become_monster_perhaps_changing_sex(&mut self, species: i16, may_change_sex: bool) -> bool {
         let mut species = species;
         let old_type = self.hero_type();
@@ -992,7 +991,23 @@ impl Game {
             }));
         }
         let expelled = self.new_form_and_holder(sticking, &mut holder_name);
-        assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
+        if let Some(steed) = self.hero.steed {
+            if self.monster_type_of(steed).touch_petrifies()
+                && !self.resists_stoning(Creature::Hero)
+                && {
+                    let luck = self.luck();
+                    self.rng.luck_adjusted(3, luck)
+                } != 0
+            {
+                let name = self.monster_name(steed);
+                self.print_message(&format!("No longer petrify-resistant, you touch {name}."));
+                let name = crate::object_names::an(self.monster_species_name(steed));
+                self.petrify_hero(&format!("riding {name}"));
+            }
+            if !self.can_ride(steed) {
+                self.dismount(crate::monster_death::DismountReason::Polymorph);
+            }
+        }
         self.find_armor_class();
         let over_liquid = !self.levitation()
             && self.hero.stuck_to.is_none()
@@ -1068,8 +1083,12 @@ impl Game {
         let trapped = |g: &Self| g.hero.trap_turns != 0;
         let shapeless = t.amorphous() || t.is_whirly() || t.unsolid();
         if self.hero_passes_walls() && trapped(self) && matches!(kind, TT_INFLOOR | TT_BURIEDBALL) {
-            assert!(kind == TT_INFLOOR, "the buried ball is Phase 9.2");
-            self.print_message_the("rock seems to no longer trap you.");
+            if kind == TT_INFLOOR {
+                self.print_message_the("rock seems to no longer trap you.");
+            } else {
+                self.print_message_the("buried ball is no longer bound to you.");
+                self.buried_ball_to_freedom();
+            }
             self.free_hero_from_trap(true);
         } else if t.likes_lava() && trapped(self) && kind == TT_LAVA {
             let lava = self.hallucination_liquid("lava");
@@ -1077,10 +1096,13 @@ impl Game {
             self.free_hero_from_trap(true);
         }
         if shapeless {
-            assert!(
-                self.worn.ball.is_none() && !(trapped(self) && kind == TT_BURIEDBALL),
-                "slipping out of the iron chain is Phase 9.2"
-            );
+            if self.worn.ball.is_some() {
+                self.you("slip out of the iron chain.");
+                self.unpunish();
+            } else if trapped(self) && self.hero.trap_type == TT_BURIEDBALL {
+                self.you("slip free of the buried ball and chain.");
+                self.buried_ball_to_freedom();
+            }
         }
         if trapped(self)
             && matches!(kind, TT_WEB | TT_BEARTRAP)

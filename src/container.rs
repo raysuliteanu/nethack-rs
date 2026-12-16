@@ -108,7 +108,7 @@ impl Game {
 
     /// Whether the hero has hands to open things with, saying why not.
     /// C: pickup.c:u_handsy()
-    fn hero_has_hands(&mut self) -> bool {
+    pub(crate) fn hero_has_hands(&mut self) -> bool {
         if self.monster_types[self.hero.current_species as usize].has_no_hands() {
             self.you("have no hands!");
             false
@@ -129,14 +129,23 @@ impl Game {
             .trap_at(self.hero.position)
             .is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].kind)));
         if !self.can_reach_floor(pit) {
-            assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
-            self.cant_reach_floor(x, y, true, false);
+            if self.rides_unskilled() {
+                self.rider_cant_reach(); // Not skilled enough to reach.
+            } else {
+                self.cant_reach_floor(x, y, true, false);
+            }
             return false;
         }
-        assert!(
-            !self.is_pool(x, y) && !self.is_lava(x, y),
-            "looting in water is Phase 9.1"
-        );
+        let lava = self.is_lava(x, y);
+        if (self.is_pool(x, y) && (looting || !self.underwater())) || lava {
+            // At present, can't loot in water even when Underwater; can tip
+            // underwater, but not when over--or stuck in--lava.
+            let liquid = self.hallucination_liquid(if lava { "lava" } else { "water" });
+            self.you(&format!(
+                "cannot {verb} things that are deep in the {liquid}."
+            ));
+            return false;
+        }
         if self.monster_types[self.hero.current_species as usize].has_no_limbs() {
             self.print_message(&format!("Without limbs, you cannot {verb} anything."));
             return false;
@@ -587,7 +596,7 @@ impl Game {
                 let o = self.objects.get_mut(object);
                 o.x = hero.x;
                 o.y = hero.y;
-                self.scatter(hero.x, hero.y, 4, Some(object));
+                self.scatter(hero.x, hero.y, 4, Some(object), true);
             }
         }
     }
@@ -693,7 +702,9 @@ impl Game {
         } else if Some(object) == self.worn.quiver {
             self.set_quiver(None);
         }
-        self.fatal_corpse_mistake(object);
+        if self.fatal_corpse_mistake(object) {
+            return -1;
+        }
         // Boxes, boulders and big statues fit in nothing.
         let o = self.objects.get(object);
         if matches!(object_type, ICE_BOX | LARGE_BOX | CHEST | BOULDER)
@@ -774,7 +785,9 @@ impl Game {
         if self.hero_touches_artifact(item) == crate::artifact::ArtifactTouch::Evaded {
             return 0;
         }
-        self.fatal_corpse_mistake(item);
+        if self.fatal_corpse_mistake(item) {
+            return -1;
+        }
         let mut count = self.objects.get(item).quantity;
         let result = self.lift_object(item, Some(container), &mut count, false);
         if result <= 0 {
