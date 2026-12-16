@@ -1866,6 +1866,9 @@ impl Game {
             }
             previous_type = object_type;
         }
+        if hides {
+            self.maybe_unhide_at(x, y); // The pile may be gone.
+        }
         self.fill_pit(x, y);
         hit
     }

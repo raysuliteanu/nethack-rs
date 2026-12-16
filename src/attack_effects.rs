@@ -2790,8 +2790,7 @@ impl Game {
                 if !is_on_map(x + dx, y + dy) {
                     return false;
                 }
-                let doorway = self.terrain_at(x, y) == Terrain::Door
-                    && self.door_flags_at(x, y) & !(crate::monster_positions::D_BROKEN) != 0;
+                let doorway = self.terrain_at(x, y) == Terrain::Door && !self.doorless_door(x, y);
                 // For a hero's blow, C compares with gy.youmonst.mx and .my,
                 // which stay 0 (UB-045, bug-compatible with C).
                 let diagonal = aggressor.is_hero() || (x != aggressor_x && y != aggressor_y);

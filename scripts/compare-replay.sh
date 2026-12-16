@@ -163,6 +163,9 @@ for seed in "${seeds[@]}"; do
     perl -pi -e 's/id=0x[0-9a-f]+/id=0x0/g' "$playground/startup.jsonl"
     "$root/target/debug/replay" --seed "$seed" "${role_options[@]}" "${game_options[@]}" \
         "$script" "$playground/rust"
+    # So does the timer list, for objects and monsters.
+    perl -pi -e 's/((?:object|monster) +\w+)\(0x[0-9a-f]+\)/$1(0x0)/g' \
+        "$playground/startup.jsonl" "$playground/rust/trace.jsonl"
 
     if [[ -n $rng_through ]]; then
         compared=0

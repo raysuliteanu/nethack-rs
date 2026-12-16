@@ -34,8 +34,9 @@ pub struct ObjectListFlags {
     pub in_inventory_order: bool,
     /// `INCLUDE_VENOM`.
     pub include_venom: bool,
-    /// `INCLUDE_HERO`: also the hero, inside an engulfer.
-    pub include_hero: bool,
+    /// `INCLUDE_HERO`: also the hero, inside an engulfer, as the species they
+    /// are.
+    pub include_hero: Option<i16>,
     /// A blind hero who feels a cockatrice corpse stops looking.
     /// C: FEEL_COCKATRICE
     pub feels_corpses: bool,
@@ -553,7 +554,7 @@ impl Game {
         flags: ObjectListFlags,
         how: i32,
     ) -> Option<Vec<(ObjectId, i64)>> {
-        if objects.is_empty() && !flags.include_hero {
+        if objects.is_empty() && flags.include_hero.is_none() {
             return Some(Vec::new());
         }
         let worn_by_engulfer = |g: &Self, o: ObjectId| {
@@ -628,7 +629,7 @@ impl Game {
                 first = false;
             }
         }
-        if flags.include_hero {
+        if let Some(species) = flags.include_hero {
             let engulfer = self
                 .hero
                 .stuck_to
@@ -645,7 +646,9 @@ impl Game {
             const CONTAINED_SYM: u8 = b'>';
             // UB-039: the hero looks like the engulfer, bug-compatible with C.
             let glyph = self.monster_glyph_as_male(engulfer);
+            let shown = std::mem::replace(&mut self.hero.current_species, species);
             let name = crate::object_names::an(&self.look_at_self());
+            self.hero.current_species = shown;
             self.add_menu(
                 win,
                 glyph,

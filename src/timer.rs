@@ -20,6 +20,20 @@ pub const SHRINK_GLOB: i16 = 7;
 pub const MELT_ICE_AWAY: i16 = 8;
 pub const NUM_TIME_FUNCS: i16 = 9;
 
+/// The names that reports have for these.
+/// C: timeout_funcs[]
+pub const TIMER_NAMES: [&str; NUM_TIME_FUNCS as usize] = [
+    "rot_organic",
+    "rot_corpse",
+    "revive_mon",
+    "zombify_mon",
+    "burn_object",
+    "hatch_egg",
+    "fig_transform",
+    "shrink_glob",
+    "melt_ice_away",
+];
+
 /// What a timer belongs to.
 /// C: TIMER_LEVEL and the other `TIMER_*`
 pub const TIMER_LEVEL: i16 = 1;
@@ -84,6 +98,10 @@ impl Game {
             .iter()
             .any(|t| t.kind == kind && t.function_index == index_of_function && t.argument == arg)
         {
+            let name = TIMER_NAMES[index_of_function as usize];
+            self.impossible(&format!(
+                "Attempted to start duplicate {name} timer, aborted."
+            ));
             return false;
         }
         let timer = Timer {

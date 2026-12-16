@@ -114,6 +114,8 @@ impl Game {
         // Must set the position after drag_ball(), which may need to know the
         // old position if allow_drag is true.
         self.hero_on_new_position(new_x, new_y);
+        // While the hero is changing levels, that also changed these.
+        let (x0, y0) = (self.hero.previous_x, self.hero.previous_y);
         self.fill_pit(x0, y0);
         if ball_active && self.chain_is_free() {
             self.place_ball_and_chain(); // Put it back if it was taken off map.

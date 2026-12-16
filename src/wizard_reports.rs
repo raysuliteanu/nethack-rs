@@ -435,8 +435,10 @@ impl Game {
                 TimerArg::Global(argument) => argument,
             };
             lines.push(format!(
-                " {:4}   {:4}  {kind:<6} #{}(0x{argument:x})",
-                timer.timeout, timer.id, timer.function_index
+                " {:4}   {:4}  {kind:<6} {}(0x{argument:x})",
+                timer.timeout,
+                timer.id,
+                crate::timer::TIMER_NAMES[timer.function_index as usize]
             ));
         }
         lines.push(String::new());

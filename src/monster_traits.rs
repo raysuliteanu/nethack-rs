@@ -229,6 +229,12 @@ impl Game {
         })
     }
 
+    /// Whether disease does not harm the hero.
+    /// C macro: youprop.h:Sick_resistance()
+    pub fn resists_sickness(&self) -> bool {
+        self.has_property(SICK_RES) || self.is_defended(Creature::Hero, AD_DISE)
+    }
+
     /// For the hero or a monster.
     /// C: mondata.c:Resists_Elem()
     pub fn creature_resists_element(&self, creature: Creature, property: u8) -> bool {

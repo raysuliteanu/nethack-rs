@@ -136,6 +136,12 @@ move-sweep:
 play-sweep commands="1500" first="1" last="5":
     ./scripts/play-sweep.sh {{commands}} $(seq {{first}} {{last}})
 
+# As `play-sweep`, but each game starts with the monsters, things and places
+# of one line of oracle/scripts/supplies.txt. Phase 9's exit is
+# `just supplied-sweep 800 6801 7000`, which CI runs in parts beside `verify`.
+supplied-sweep commands="800" first="1" last="5":
+    ./scripts/play-sweep.sh --supplies oracle/scripts/supplies.txt {{commands}} $(seq {{first}} {{last}})
+
 # Replay what monsters do to a hero and their things, and what eating one does
 # (Phase 8): a fixed script for each effect of a corpse, a long one that waits,
 # runs and fights for up to 3,000 turns, then games of the bot that start
@@ -151,7 +157,7 @@ monster-sweep count="46":
 # teleport in wizard mode to Gehennom, the Quest and the Planes, then games
 # of the bot that start with the lines of oracle/scripts/supplies.txt that
 # `monster-sweep` leaves out.
-feature-sweep count="149":
+feature-sweep count="151":
     ./scripts/replay-scenarios.py --prompts \
         --require grappled,horn-of-plenty,unicorn-horn-cured,royal-jelly-rubbed,candelabrum-filled,candelabrum-lit,trap-set,corpse-tinned \
         oracle/scripts/wishes

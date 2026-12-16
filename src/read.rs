@@ -2154,12 +2154,13 @@ impl Game {
         } else {
             self.bless(water);
         }
-        let glows = if self.blind() {
-            String::new()
-        } else {
+        let seen = !self.blind();
+        let glows = if seen {
             self.your_object_with_verb_capitalized(object, Some("glow"))
+        } else {
+            String::new()
         };
-        self.water_potion_dip(water, object, &glows);
+        self.water_potion_dip(water, object, seen, &glows);
         self.free_object_tree(water);
     }
 

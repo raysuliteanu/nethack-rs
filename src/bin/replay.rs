@@ -200,7 +200,7 @@ fn shim_event(seq: usize, event: &WindowEvent) -> String {
             "\"shim_yn_function\",\"query\":{},\"choices\":{},\"answer\":{}",
             json_string(query),
             json_string(choices),
-            *answer as i8
+            *answer as std::ffi::c_char // As C prints it: signed on some lanes.
         ),
         WindowEvent::Getlin { prompt: None } => "\"shim_getlin\"".to_owned(),
         WindowEvent::Getlin {

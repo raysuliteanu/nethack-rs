@@ -691,6 +691,14 @@ impl crate::game::Game {
                     Some(previous) => self.monsters.get_mut(previous).next = next,
                 }
                 self.monsters.remove(id);
+                // Upstream bug UB-078 (docs/upstream-bugs.md): squares may
+                // still name it. C then uses freed memory; not reproduced,
+                // since it is undefined.
+                for square in &mut self.level.monster_at {
+                    if *square == Some(id) {
+                        *square = None;
+                    }
+                }
                 count += 1;
             } else {
                 previous = Some(id);
@@ -711,6 +719,21 @@ impl crate::game::Game {
 mod tests {
     use super::*;
     use crate::game::Game;
+
+    #[test]
+    fn freeing_a_dead_monster_clears_its_squares() {
+        let mut game = Game::new(1, 1);
+        game.monsters.insert(Monster {
+            id: 2,
+            ..Monster::default()
+        });
+        game.level.monsters = Some(MonsterId(2));
+        game.instance_flags.monsters_to_purge = 1;
+        let square = crate::level::cell_index(18, 15);
+        game.level.monster_at[square] = Some(MonsterId(2));
+        game.free_dead_monsters();
+        assert_eq!(game.level.monster_at[square], None);
+    }
 
     #[test]
     fn freeing_dead_monsters_spares_guards() {

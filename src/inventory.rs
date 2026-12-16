@@ -1891,7 +1891,9 @@ impl Game {
         let objects = self.objects.object_chain(m.inventory);
         let flags = crate::pickup::ObjectListFlags {
             in_inventory_order: true,
-            include_hero: self.is_engulfing_hero(monster),
+            include_hero: self
+                .is_engulfing_hero(monster)
+                .then_some(self.hero.current_species),
             ..Default::default()
         };
         // So that a weapon is "in claw" and the like.
@@ -1931,7 +1933,7 @@ impl Game {
             self.instance_flags.suppress_price += 1;
             let flags = crate::pickup::ObjectListFlags {
                 in_inventory_order: true,
-                include_hero: true,
+                include_hero: Some(self.hero.current_species),
                 ..Default::default()
             };
             self.query_object_list(&title, &objects, flags, PICK_NONE);

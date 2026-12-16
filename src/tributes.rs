@@ -233,7 +233,8 @@ fn collapse(text: &str) -> String {
     text.split_ascii_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-#[cfg(test)]
+// This test reads a data file, which Miri's isolation forbids.
+#[cfg(all(test, not(miri)))]
 mod tests {
     use super::*;
 

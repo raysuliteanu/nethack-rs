@@ -1682,7 +1682,7 @@ impl Game {
                 rotted -= 2;
             }
         }
-        let resists_sickness = self.has_property(SICK_RES);
+        let resists_sickness = self.resists_sickness();
         let sick = self.hero.properties[SICK].intrinsic;
         let mut told = false;
         if !glob && !stoneable && !slimeable && rotted > 5 {
@@ -2348,8 +2348,8 @@ impl Game {
         let the = self.the_upper(item);
         self.print_message(&format!("KABOOM!!  {the} was booby-trapped!"));
         self.wake_nearby_monsters(false);
-        let damage = self.maybe_half_physical_damage(damage);
-        self.lose_hit_points(damage, "explosion");
+        let hurts = self.maybe_half_physical_damage(damage);
+        self.lose_hit_points(hurts, "explosion");
         self.exercise(A_STR, false);
         if body_part {
             self.exercise(A_CON, false);
@@ -2401,7 +2401,7 @@ impl Game {
                 }
             }
         }
-        let resists_sickness = self.has_property(SICK_RES);
+        let resists_sickness = self.resists_sickness();
         let conduct = &self.hero.conduct;
         let animal = matches!(material, LEATHER | BONE | DRAGON_HIDE);
         let what = if cadaver && rotted > 5 && !resists_sickness {

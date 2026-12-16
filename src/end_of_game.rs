@@ -640,17 +640,25 @@ impl Game {
                 self.use_up(object);
             }
         }
-        if let Some(object) = self.loop_state.thrown_object.take()
-            && self.objects.contains(object)
-            && self.objects.get(object).location == crate::object::OBJ_FREE
-        {
-            let hero = self.hero.position;
-            let (mut x, mut y) = (hero.x + self.hero.dx as i16, hero.y + self.hero.dy as i16);
-            if !crate::teleport::is_on_map(x, y) || !self.accessible(x, y) {
-                (x, y) = (hero.x, hero.y);
+        let hero = self.hero.position;
+        let (mut x, mut y) = (hero.x + self.hero.dx as i16, hero.y + self.hero.dy as i16);
+        if !crate::teleport::is_on_map(x, y) || !self.accessible(x, y) {
+            (x, y) = (hero.x, hero.y);
+        }
+        let missiles = [
+            self.loop_state.thrown_object.take(),
+            self.loop_state.kicked_object.take(),
+        ];
+        for object in missiles.into_iter().flatten() {
+            if self.objects.contains(object)
+                && self.objects.get(object).location == crate::object::OBJ_FREE
+            {
+                self.place_object(object, x, y);
+                self.stack_object(object);
             }
-            self.place_object(object, x, y);
-            self.stack_object(object);
+        }
+        if self.chain_is_free() {
+            self.place_ball_and_chain_for(None);
         }
     }
 

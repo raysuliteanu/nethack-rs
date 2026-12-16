@@ -313,6 +313,10 @@ impl Game {
         }
         let mut trap = Trap::new(position, terrain as u8);
         trap.seen = terrain == HOLE;
+        // Until the caller reveals it, the map shows what it hides.
+        if let Some(index) = existing {
+            self.level.traps[index] = trap.clone();
+        }
         match terrain {
             SQKY_BOARD => {
                 let trap_note = self.choose_trap_note(existing) as i16;
@@ -372,10 +376,6 @@ impl Game {
                 }
                 if level.terrain != Terrain::DrawbridgeUp {
                     self.set_door_flags(x, y, |_| 0);
-                }
-                // Until the caller reveals it, the map shows what it hides.
-                if let Some(index) = existing {
-                    self.level.traps[index] = trap.clone();
                 }
                 self.unearth_objects(x, y);
                 self.recalculate_block_point(x, y);
@@ -703,6 +703,7 @@ impl Game {
         const YDIR: [i16; 8] = [0, -1, -1, -1, 0, 1, 1, 1];
         // No random launch point in Sokoban: the trap has no boulder.
         if self.level.sokoban_rules {
+            self.update_location(position.x, position.y);
             return (position, position);
         }
         // A launch point the level script gave.

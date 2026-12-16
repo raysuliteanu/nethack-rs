@@ -353,7 +353,7 @@ impl Game {
         // C's Invocation_lev() is in Gehennom, whose levels have a file.
         assert!(
             !self.topology.in_hell(level),
-            "the vibrating square (pick_vibrasquare_location()) is not ported yet"
+            "every level of Gehennom is made by a level script"
         );
         self.level.is_maze = true;
         self.level.corridor_maze = self.rng.below(3) == 0;

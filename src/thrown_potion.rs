@@ -44,8 +44,7 @@ impl Game {
         if self.objects.get(potion).kind == POT_WATER {
             let glows = self.object_name_with_verb(saddle, Some("glow"));
             let glows = format!("{whose} {glows}");
-            let glows = if sees { glows } else { String::new() };
-            affected = self.water_potion_dip(potion, saddle, &glows);
+            affected = self.water_potion_dip(potion, saddle, sees, &glows);
         }
         if sees && !affected {
             let gets = self.object_name_with_verb(saddle, Some("get"));

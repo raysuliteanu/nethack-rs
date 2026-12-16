@@ -930,7 +930,7 @@ impl Game {
         if self.resists_stoning(Creature::Hero) && self.hero.properties[STONED].intrinsic != 0 {
             self.make_stoned(0, Some("You no longer seem to be petrifying."), None);
         }
-        if self.has_property(SICK_RES) && self.hero.properties[SICK].intrinsic != 0 {
+        if self.resists_sickness() && self.hero.properties[SICK].intrinsic != 0 {
             self.make_sick(0, None, false, crate::eat::SICK_ALL);
             self.you("no longer feel sick.");
         }
@@ -1814,7 +1814,13 @@ impl Game {
         }
     }
 
-    /// What the hero's form is called.
+    /// What the hero's form is called for one of the form's own sex.
+    pub(crate) fn hero_form_name_by_current_sex(&self) -> &'static str {
+        species_name(&self.hero_type(), self.flags.female)
+    }
+
+    /// What the hero's form is called for one of the sex they had before.
+    /// C macro: you.h:Ugender()
     pub(crate) fn hero_form_name(&self) -> &'static str {
         species_name(&self.hero_type(), self.hero_own_form_is_female())
     }

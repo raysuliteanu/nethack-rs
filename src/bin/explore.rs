@@ -41,18 +41,32 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         used: port.consumed(),
         given: Vec::new(),
     }));
-    let mut player = Player::new(options.seed, !options.supplies.is_empty());
+    let player = Player::new(options.seed, !options.supplies.is_empty());
+    let player = Rc::new(RefCell::new(player));
     let mut game = options.game();
     game.window = Box::new(port);
 
     let mut left = commands;
     let (hook_keys, hook_script) = (keys.clone(), script.clone());
     game.input_hook = Some(Box::new(move |game: &mut Game| {
-        let mut keys = hook_keys.borrow_mut();
         if game.prompt_waits {
-            keys.give(&player.answer());
+            let answer = player.borrow_mut().answer();
+            hook_keys.borrow_mut().give(&answer);
             return;
         }
+        if game.program_state.in_move_loop && !game.supplies.is_empty() {
+            // Receive them now: a question that comes up meanwhile would
+            // take the keys of the first command. This hook is out of the
+            // game while it runs, so another one answers.
+            let (keys, player) = (hook_keys.clone(), player.clone());
+            game.input_hook = Some(Box::new(move |_: &mut Game| {
+                let answer = player.borrow_mut().answer();
+                keys.borrow_mut().give(&answer);
+            }));
+            let supplies = std::mem::take(&mut game.supplies);
+            nethack_rs::startup::give_supplies(game, &supplies);
+        }
+        let mut keys = hook_keys.borrow_mut();
         if !keys.queue.borrow().is_empty() {
             return; // The last command still has keys to give.
         }
@@ -60,7 +74,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             finish(&keys, &hook_script);
         }
         left -= 1;
-        keys.give(&player.command(game));
+        let mut command = player.borrow_mut().command(game);
+        if command.is_empty() {
+            command.push(b's'); // Nothing to do after all.
+        }
+        keys.give(&command);
     }));
     let (end_keys, end_script) = (keys.clone(), script.clone());
     game.end_hook = Some(Box::new(move |_: &mut Game| {

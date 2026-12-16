@@ -265,6 +265,27 @@ with a line of `oracle/scripts/supplies.txt`. These reach code of Phases 9 to
 difference fails. Like the monster-free switch, this is a test-only state,
 the same on both sides, and not an RNG reset boundary.
 
+### Games in unusual states (Phase 9)
+
+A list of supplies may also name the hero's form, steed, level or experience,
+and traps or terrain next to them; `StartupOptions::supplies` in
+`src/startup.rs` lists the prefixes.
+
+`just feature-sweep` replays the scripts in `oracle/scripts/wishes`, which use
+wished-for items, and, in wizard mode, those in `oracle/scripts/wishes-wizard`,
+which also go to Gehennom, the Quest, Vlad's Tower and the endgame. It fails if
+one of the features it requires does not show.
+
+`just supplied-sweep [COMMANDS] [FIRST] [LAST]` plays the bot's games with a
+line of `oracle/scripts/supplies.txt` each, and fails at any difference; games
+that stop at unported code are counted and listed. Phase 9's exit is
+`just supplied-sweep 800 6801 7000`, which the x86-64 CI workflow runs in four
+parts when it is started by hand. `scripts/play-sweep.sh --wizard` does the
+same in wizard mode.
+
+`compare-replay.sh` replaces the addresses that C prints (of light sources and
+in the list of timers) on both sides, since they differ in each run.
+
 ## Level comparison
 
 `just level-compare [SEEDS...]` compares level 1 of a new game.
@@ -364,7 +385,10 @@ before anything that changes them for a game (`init_objects()`,
 `artilist[]` is `static`, so `oracle/patches/0004-oracle-artifact-table.patch`
 adds an accessor for it, and `0005-oracle-fixed-clock.patch` lets a test
 set the time `getnow()` returns, so the calendar helpers can be compared
-for any date. The named symbol sets in `dat/symbols` are data
+for any date. `0006-oracle-direction-out-of-range.patch` is the one that
+changes what the game does: `getdir()` reads before the start of an array
+(UB-067), which gives a different key in each binary, so the oracle takes
+that for no key at all. The named symbol sets in `dat/symbols` are data
 files, loaded at run time, and are not part of these tables.
 
 ## Option and context defaults

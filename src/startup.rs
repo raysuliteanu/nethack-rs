@@ -37,7 +37,15 @@ pub struct StartupOptions {
     pub no_monsters: bool,
     /// The oracle's `NETHACK_ORACLE_SUPPLIES`: what the hero gets before the
     /// first command, separated by semicolons: things by the names that wishes
-    /// use, and with a leading `@` monsters next to the hero.
+    /// use, or by what it starts with
+    ///
+    /// - `!`: one object of exactly that name;
+    /// - `@`: a monster next to the hero;
+    /// - `*`: a tame one with a saddle;
+    /// - `&`: the form that the hero takes;
+    /// - `^`: a trap and `=`: terrain, next to the hero;
+    /// - `~`: a number of the hero's, as in `~level=14`;
+    /// - `>`: the level that the game goes to, by its name, or `invocation`.
     pub supplies: String,
     /// The oracle's `NETHACK_ORACLE_PROMPTS`: the script answers prompts
     /// and menus.
@@ -312,7 +320,7 @@ fn supply_number(game: &mut Game, text: &str) {
 
 /// Gives the hero of `game` what `supplies` lists
 /// ([`StartupOptions::supplies`]).
-pub(crate) fn give_supplies(game: &mut Game, supplies: &str) {
+pub fn give_supplies(game: &mut Game, supplies: &str) {
     for name in supplies.split(';').filter(|name| !name.is_empty()) {
         if let Some(terrain) = name.strip_prefix('=') {
             supply_terrain(game, terrain);

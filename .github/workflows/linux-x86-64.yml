@@ -44,3 +44,19 @@ jobs:
           persist-credentials: false
       - name: play-sweep
         run: ./scripts/linux-lane.sh amd64 play-sweep 5000 ${{ matrix.seeds }}
+
+  # Phase 9's exit: games in unusual states, started by hand like the above.
+  supplied-sweep:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        seeds: ["6801 6850", "6851 6900", "6901 6950", "6951 7000"]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: supplied-sweep
+        run: ./scripts/linux-lane.sh amd64 supplied-sweep 800 ${{ matrix.seeds }}

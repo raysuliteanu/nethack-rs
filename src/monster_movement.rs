@@ -51,6 +51,9 @@ pub enum MonsterMove {
 /// What a monster can do to doors and walls, for [`Game::after_monster_move`].
 #[derive(Clone, Copy, Debug)]
 struct DoorSkills {
+    /// What kind of monster it was before it moved.
+    /// C: postmov()'s ptr
+    species: i16,
     can_tunnel: bool,
     can_unlock: bool,
     can_open: bool,
@@ -1575,7 +1578,13 @@ impl Game {
         if matches!(moved, MonsterMove::Moved | MonsterMove::Done) {
             let m = self.monsters.get(monster);
             let (x, y) = (m.x, m.y);
-            let t = self.monster_type_of(monster);
+            // C goes on with the old kind of a pet that changed shape by what it
+            // ate without moving.
+            let t = if moved == MonsterMove::Moved {
+                self.monster_type_of(monster)
+            } else {
+                self.monster_types[skills.species as usize]
+            };
             let objects_here = self.level.objects_at[x as usize * ROWNO + y as usize].is_some();
             if objects_here && m.can_move {
                 // Maybe a rock mole just ate some metal object, or a
@@ -1776,6 +1785,7 @@ impl Game {
         let can_unlock =
             (can_open && self.monster_has_key(monster, true)) || m.is_wizard || t.is_rider();
         let skills = |can_tunnel| DoorSkills {
+            species: t.index as i16,
             can_tunnel,
             can_unlock,
             can_open,

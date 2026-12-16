@@ -666,7 +666,7 @@ impl Game {
     }
 
     /// C: spell.c:spelltypemnemonic()
-    fn spell_type_mnemonic(skill: i8) -> &'static str {
+    fn spell_type_mnemonic(&mut self, skill: i8) -> &'static str {
         match skill {
             P_ATTACK_SPELL => "attack",
             P_HEALING_SPELL => "healing",
@@ -675,7 +675,10 @@ impl Game {
             P_CLERIC_SPELL => "clerical",
             P_ESCAPE_SPELL => "escape",
             P_MATTER_SPELL => "matter",
-            _ => panic!("Unknown spell skill, {skill};"),
+            _ => {
+                self.impossible(&format!("Unknown spell skill, {skill};"));
+                ""
+            }
         }
     }
 
@@ -1402,10 +1405,11 @@ impl Game {
                 level: spell_level,
                 ..
             } = self.spellbook[i];
+            let mnemonic = self.spell_type_mnemonic(self.spell_skill_type(sp_id));
             let mut line = format!(
                 "{:<20}  {spell_level:2}   {:<12} {:3}% {:>9}",
                 self.spell_name(sp_id),
-                Self::spell_type_mnemonic(self.spell_skill_type(sp_id)),
+                mnemonic,
                 100 - self.percent_success(i),
                 self.spell_retention(i)
             );
@@ -1527,7 +1531,11 @@ impl Game {
         if difficulty > 0 {
             chance -= crate::util::integer_sqrt(900 * difficulty + 2000);
         } else {
-            chance += (15 * -difficulty / spell_level).min(20);
+            // Upstream bug UB-077 (docs/upstream-bugs.md): C divides by zero
+            // for a book without a level, which gives 0 on arm64.
+            chance += (15 * -difficulty)
+                .checked_div(spell_level)
+                .map_or(0, |learning| learning.min(20));
         }
         chance = chance.clamp(0, 120);
         let small = self.object_types.types[SMALL_SHIELD as usize].weight as i32;

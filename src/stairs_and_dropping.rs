@@ -1859,7 +1859,14 @@ impl Game {
                 let damage = self.rng.dice(if resists { 1 } else { 3 }, 6);
                 let damage = self.maybe_half_physical_damage(damage);
                 self.lose_hit_points(damage, crate::end_of_game::Killer::By("molten lava"));
-            } else if !fills && self.flags.verbose && seen {
+            } else if !fills
+                && self.flags.verbose
+                && if pushed {
+                    !self.blind()
+                } else {
+                    self.vision.can_see_location(x, y) // The splash may change that.
+                }
+            {
                 self.print_message("It sinks without a trace!");
             }
         }
@@ -2735,6 +2742,7 @@ impl Game {
         let (on_floor, x, y) = (o.location == crate::object::OBJ_FLOOR, o.x, o.y);
         self.extract_object(object);
         if on_floor {
+            self.maybe_unhide_at(x, y);
             self.update_location(x, y);
         }
         self.delete_object(object, None);

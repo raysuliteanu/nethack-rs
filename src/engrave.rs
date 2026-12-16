@@ -1260,7 +1260,7 @@ impl Game {
             let text = attempt.post_engrave_text.clone();
             self.print_message(&text);
         }
-        if attempt.blinding {
+        if attempt.blinding && !self.resists_blinding(crate::monster_traits::Creature::Hero) {
             self.you("are blinded by the flash!");
             let n = self.rng.roll(50);
             self.make_blinded(i64::from(n), false);

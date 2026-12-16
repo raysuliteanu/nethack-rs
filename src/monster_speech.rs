@@ -817,7 +817,7 @@ impl Game {
                 .or(self.race.noun)
                 .unwrap_or_default();
             let race = crate::object_names::an(if polymorphed {
-                self.hero_form_name()
+                self.hero_form_name_by_current_sex()
             } else {
                 race
             });

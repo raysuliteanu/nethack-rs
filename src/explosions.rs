@@ -102,6 +102,8 @@ const PLNMSG_CAUGHT_IN_EXPLOSION: i32 = 3;
 /// there is immune.
 #[derive(Clone, Copy, Debug)]
 struct BlastSquare {
+    /// The hero's own blast, inside what engulfs them.
+    inside_engulfer: bool,
     at: Coord,
     symbol: u32,
     monster_immune: bool,
@@ -276,6 +278,7 @@ impl Game {
                 visible |= seen;
                 any_shield |= hero_immune || monster_immune;
                 squares.push(BlastSquare {
+                    inside_engulfer,
                     at,
                     symbol,
                     monster_immune,
@@ -557,7 +560,7 @@ impl Game {
             // Call resist() and do damage.
             let mut loss = damage;
             if self.monster_resists(monster, source.resisted_class(), 0, false) {
-                if seen {
+                if seen || square.inside_engulfer {
                     let who = self.monster_name_upper(monster);
                     self.print_message(&format!("{who} resists the {name}!"));
                 }

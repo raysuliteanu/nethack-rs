@@ -1,0 +1,17 @@
+diff --git a/src/cmd.c b/src/cmd.c
+--- a/src/cmd.c
++++ b/src/cmd.c
+@@ -3964,7 +3964,12 @@
+     if (cmdq) {
+         if (cmdq->typ == CMDQ_DIR) {
+             if (!cmdq->dirz) {
+-                dirsym = gc.Cmd.dirchars[xytodir(cmdq->dirx, cmdq->diry)];
++                /* nethack-rs oracle: no direction for a spot that is in none,
++                   instead of reading dirchars[-1] */
++                int dirindx = xytodir(cmdq->dirx, cmdq->diry);
++
++                dirsym = (dirindx == DIR_ERR) ? '\0'
++                                              : gc.Cmd.dirchars[dirindx];
+             } else {
+                 dirsym = gc.Cmd.dirchars[(cmdq->dirz > 0) ? DIR_DOWN
+                                                           : DIR_UP];

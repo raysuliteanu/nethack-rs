@@ -1023,10 +1023,11 @@ fix-up working.
 - **Reproduction:** `#therecmdmenu`, answer the direction with `_`, pick a spot
   in line with you two or more squares away with `,` and choose "Throw
   something".
-- **Symptom:** undefined; usually the byte is 0 and nothing is thrown.
+- **Symptom:** undefined: the byte depends on the binary. It is usually 0, and
+  nothing is thrown; the Linux arm64 build says "Invalid direction key!" first.
 - **Fix:** use the signs of `dx` and `dy` for throwing.
 - **Port:** not reproduced, since it is undefined: `Game::get_direction()` gives
-  no direction.
+  no direction, and oracle patch 0006 makes C do so in replays.
 
 ### UB-068: the help on menu keys says "Exter a target string"
 
@@ -1130,11 +1131,38 @@ fix-up working.
   and `set_bc(0)` takes the chain off a floor where it isn't.
 - **Reproduction:** while punished and not carrying the ball, take stairs down with
   a potion of blindness until the ball drags the hero and the potion breaks (the
-  bot's game `Wiz`, seed 4641, with the supplies of that seed).
+  bot's wizard-mode game `Arc`, seed 6709, with the supplies of that seed).
 - **Symptom:** "panic: remove_object: obj where=0, not on floor", and the game
   ends.
 - **Fix:** skip `set_bc()` unless `uchain` is on the floor.
 - **Port:** the same: `Game::remove_object()` panics.
+
+### UB-077: division by zero for a known "spell" without a level
+
+- **Where:** `src/spell.c`, `percent_success()`; also `spelltypemnemonic()`.
+- **Bug:** the spell list may hold a book with level 0 (blank paper, when the
+  book changed while the hero was studying it). `15 * -difficulty /
+  spellev(spell)` then divides by zero.
+- **Reproduction:** the bot's wizard-mode game `Mon`, seed 5276: a studied
+  book is blanked before the hero finishes, then `+` lists the spells.
+- **Symptom:** "Unknown spell skill, 0;", then a crash where integer division by
+  zero traps (x86-64); arm64 yields 0.
+- **Fix:** don't learn from a book that is no longer a spellbook.
+- **Port:** as C on arm64: `Game::percent_success()`.
+
+### UB-078: `#wizfliplevel` tears a shopkeeper's long worm tail off
+
+- **Where:** `src/sp_lev.c`, `flip_level()`.
+- **Bug:** a monster is handled as a priest, a shopkeeper or a long worm, but a
+  shopkeeper that was polymorphed is both of the last two. The tail's squares
+  on the map are flipped, its segments' positions are not.
+- **Reproduction:** in wizard mode polymorph a shopkeeper into a long worm, let
+  it grow a tail, flip the level with `#wizfliplevel`, and kill it.
+- **Symptom:** the old tail stays on the map; once the worm is dead,
+  `level.monsters[][]` points at freed memory.
+- **Fix:** flip the segments of any monster with a `wormno`.
+- **Port:** bug-compatible until the worm is freed, when
+  `Game::free_dead_monsters()` clears its squares.
 
 ## Reported
 

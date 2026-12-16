@@ -641,10 +641,12 @@ impl Game {
                     let name = possessive(&self.monster_name(monster));
                     self.you(&format!("meet {name} gaze."));
                     self.stop_occupation();
-                    let t = self.monster_type_of(monster);
-                    let killer = species_name(&t, m.female);
-                    self.urgent_message("You turn to stone...");
-                    self.hero_dies(Death::Petrified, Killer::By(killer));
+                    if !self.stone_makes_golem() {
+                        let t = self.monster_type_of(monster);
+                        let killer = species_name(&t, m.female);
+                        self.urgent_message("You turn to stone...");
+                        self.hero_dies(Death::Petrified, Killer::By(killer));
+                    }
                 }
             }
             AD_CONF => {

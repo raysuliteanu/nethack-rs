@@ -333,7 +333,7 @@ impl Game {
         }
         if self.multi_turn < 0 {
             let what = if self.hero_polymorphed() {
-                form
+                an(self.hero_form_name_by_current_sex())
             } else {
                 "yourself".to_owned()
             };
@@ -1046,7 +1046,7 @@ impl Game {
     /// C: mhitu.c:diseasemu()
     pub fn monster_infects_hero(&mut self, monster: MonsterId) -> bool {
         const SICK_NONVOMITABLE: u32 = 2;
-        if self.has_property(SICK_RES) {
+        if self.resists_sickness() {
             self.you_feel("a slight illness.");
             return false;
         }

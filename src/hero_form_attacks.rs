@@ -569,7 +569,7 @@ impl Game {
             if result == ATTACK_DEFENDER_DIED
                 && matches!(symbol, S_ZOMBIE | S_MUMMY)
                 && self.rng.below(5) != 0
-                && !self.has_property(SICK_RES)
+                && !self.resists_sickness()
             {
                 let very = if self.hero.properties[SICK].intrinsic != 0 {
                     "very "

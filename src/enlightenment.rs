@@ -501,7 +501,7 @@ impl Game {
         } else {
             "currently "
         };
-        let name = self.hero_form_name();
+        let name = self.hero_form_name_by_current_sex();
         self.you_were(report, &format!("{currently}{what}{name} form"));
     }
 
@@ -1610,7 +1610,7 @@ impl Game {
         if has(self, DRAIN_RES) {
             self.you_were_by(report, "level-drain resistant", DRAIN_RES);
         }
-        if has(self, SICK_RES) || self.is_defended(Creature::Hero, AD_DISE) {
+        if self.resists_sickness() {
             self.you_were_by(report, "immune to sickness", SICK_RES);
         }
         if has(self, STONE_RES) {
@@ -2031,7 +2031,7 @@ impl Game {
             // Dying of turning into slime is not worth mentioning again.
             && !(report.when == LookedAt::Dead && form == PM_GREEN_SLIME && !self.unchanging())
         {
-            let name = self.hero_form_name();
+            let name = self.hero_form_name_by_current_sex();
             let is_vampire = self.creature_type(Creature::Hero).is_vampire();
             let text = if self.hero_is_shifted_vampire() && !is_vampire {
                 let vampire = &self.monster_types[self.hero.shapeshifter_species as usize];

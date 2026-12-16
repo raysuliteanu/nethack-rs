@@ -509,11 +509,7 @@ impl Game {
                 return;
             }
         }
-        if !self.blind()
-            || (Some(object) == self.worn.blindfold
-                && self.hero.properties[BLINDED].extrinsic != 0
-                && !self.eyes_blinded())
-        {
+        if self.sees_own_object_glow(object) {
             let (what, color) = self.in_call_order(
                 |g| match what {
                     Some(what) => what.to_owned(),

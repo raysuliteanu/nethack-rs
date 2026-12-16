@@ -323,7 +323,7 @@ impl Game {
     pub fn make_sick(&mut self, turns: i64, cause: Option<&str>, talk: bool, kind: u32) {
         let old = self.hero.properties[SICK].intrinsic;
         if turns > 0 {
-            if self.has_property(SICK_RES) {
+            if self.resists_sickness() {
                 return;
             }
             if old == 0 {
@@ -2759,7 +2759,8 @@ impl Game {
         let (object_type, class) = (o.kind, o.class);
         if potion_type == POT_WATER {
             let glows = self.your_object_with_verb_capitalized(object, Some("glow"));
-            if self.water_potion_dip(potion, object, &glows) {
+            let seen = self.sees_own_object_glow(object);
+            if self.water_potion_dip(potion, object, seen, &glows) {
                 self.poof(potion);
                 return ECMD_TIME;
             }
@@ -3283,22 +3284,28 @@ impl Game {
         self.update_inventory();
     }
 
-    /// Dips `object` into potion of water `potion`: whether it did anything.
+    /// Whether the hero sees `object`, which they have, glow: also their own
+    /// blindfold, which they see around.
+    pub(crate) fn sees_own_object_glow(&self, object: ObjectId) -> bool {
+        !self.blind()
+            || (self.worn.blindfold == Some(object)
+                && self.hero.properties[BLINDED].extrinsic != 0
+                && !self.eyes_blinded())
+    }
+
+    /// Dips `object` into potion of water `potion`, which glows if it is
+    /// `seen`: whether it did anything.
     /// C: potion.c:H2Opotion_dip()
     pub(crate) fn water_potion_dip(
         &mut self,
         potion: ObjectId,
         object: ObjectId,
+        seen: bool,
         object_phrase: &str,
     ) -> bool {
         let p = self.objects.get(potion);
         let (blessed, cursed, known) = (p.blessed, p.cursed, p.buc_known && p.description_known);
         let o = self.objects.get(object);
-        let blindness = self.hero.properties[BLINDED];
-        let hero_sees_it = !self.blind()
-            || (self.worn.blindfold == Some(object)
-                && blindness.extrinsic != 0
-                && (blindness.intrinsic == 0 || blindness.blocked != 0));
         // What to do, how it looks, and what a shop charges for it: adding a
         // blessing or a curse only raises the price.
         type Change = (
@@ -3323,7 +3330,7 @@ impl Game {
             }
             _ => return false,
         };
-        if hero_sees_it {
+        if seen {
             let color = self.hallucination_color(Some(color));
             self.print_message(&if cost.is_none() {
                 format!("{object_phrase} with {} aura.", an(color))
