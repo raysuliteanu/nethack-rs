@@ -642,10 +642,10 @@ impl Game {
             let (x, y) = (m.x, m.y);
             self.shield_effect(x, y);
         }
-        assert!(
-            !(spell && self.role.species == PM_KNIGHT && self.hero.special_items.quest_artifact),
-            "a Knight's spells with the Magic Mirror are Phase 10.5"
-        );
+        // A Knight's spells are stronger with the Magic Mirror.
+        if spell && self.role.species == PM_KNIGHT && self.hero.special_items.quest_artifact {
+            damage *= 2;
+        }
         if damage > 0 && saves {
             let class = if ray.kind < 10 { WAND_CLASS } else { 0 };
             if self.monster_resists(monster, class, 0, false) {

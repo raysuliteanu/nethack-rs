@@ -346,7 +346,7 @@ impl Game {
         {
             assert!(
                 !self.flags.mention_decor,
-                "describe_decor() is not ported yet"
+                "the mention_decor option is Phase 11.2"
             );
             self.read_engraving_at(hero_x, hero_y);
             return 0;
@@ -480,7 +480,7 @@ impl Game {
     fn check_here(&mut self, picked_some: bool) {
         assert!(
             !self.flags.mention_decor,
-            "describe_decor() is not ported yet"
+            "the mention_decor option is Phase 11.2"
         );
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let count = self

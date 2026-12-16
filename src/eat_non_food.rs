@@ -88,11 +88,22 @@ impl Game {
         meal.can_choke = satiated;
         meal.nutrition_modifier = nutrition;
         meal.eating = true; // Needed for less_hungry().
-        self.hero.conduct.food += 1;
+        let mut logged = self.first_breach(|c| &mut c.food);
+        if logged {
+            let what = self.food_name(object, false);
+            let text = format!("ate for the first time ({what})");
+            self.live_log(crate::chronicle::LOG_CONDUCT, &text);
+        }
         let material = self.object_types.types[kind as usize].material;
         if matches!(material, LEATHER | BONE | DRAGON_HIDE | WAX) {
-            self.hero.conduct.unvegan += 1;
+            if self.first_breach(|c| &mut c.unvegan) && !logged {
+                self.log_animal_product(object);
+                logged = true;
+            }
             if material != WAX {
+                if self.hero.conduct.unvegetarian == 0 && !logged {
+                    self.log_meat(object, "meat by-products");
+                }
                 self.violated_vegetarian();
             }
         }

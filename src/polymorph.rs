@@ -238,6 +238,7 @@ impl Game {
     /// C: polyself.c:newman()
     /// C: attrib.c:redist_attr()
     fn become_new_person(&mut self, may_change_sex: bool) {
+        let old_gender = self.hero_form_gender();
         let old_level = self.hero.experience_level;
         let mut new_level = old_level + self.rng.range(5, -2);
         if !(1..=127).contains(&new_level) {
@@ -347,6 +348,13 @@ impl Game {
             .or(self.race.noun)
             .expect("a race has a noun");
         self.become_person(&format!("You feel like a new {form}!"));
+        if new_level != old_level {
+            let text = format!("became experience level {new_level} as a new {form}");
+            self.live_log(crate::chronicle::LOG_MINOR_ACHIEVEMENT, &text);
+        } else {
+            let gender = self.hero_form_gender();
+            self.log_new_form(true, old_gender, gender);
+        }
         if self.hero.properties[SLIMED].intrinsic != 0 {
             self.your("body transforms, but there is still slime on you.");
             self.make_slimed(10, None);
@@ -840,7 +848,11 @@ impl Game {
             self.exercise(A_WIS, true);
             return false;
         }
-        self.hero.conduct.polymorphed_self += 1;
+        if self.first_breach(|c| &mut c.polymorphed_self) {
+            let what = crate::object_names::an(species_name(&t, self.flags.female));
+            let text = format!("changed form for the first time, becoming {what}");
+            self.live_log(crate::chronicle::LOG_CONDUCT, &text);
+        }
         // Exercise used to be at the very end but only Wis was affected there
         // since the polymorph was always in effect by then.
         self.exercise(A_CON, false);

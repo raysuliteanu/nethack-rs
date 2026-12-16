@@ -1184,7 +1184,21 @@ impl Game {
             return true;
         }
         // Okay, you've chewed through something.
-        self.hero.conduct.food += 1;
+        if self.first_breach(|c| &mut c.food) {
+            let what = if boulder.is_some() {
+                "a boulder"
+            } else if tree {
+                "a tree"
+            } else if rock {
+                "rock"
+            } else if bars {
+                "iron bars"
+            } else {
+                "a door"
+            };
+            let text = format!("ate for the first time, by chewing through {what}");
+            self.live_log(crate::chronicle::LOG_CONDUCT, &text);
+        }
         self.hero.nutrition += self.rng.roll(20);
         let mut text = "";
         let mut damage = None;

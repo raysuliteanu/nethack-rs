@@ -365,7 +365,11 @@ impl Game {
             object_type,
             SPE_BOOK_OF_THE_DEAD | SPE_NOVEL | SPE_BLANK_PAPER | SCR_BLANK_PAPER
         ) {
-            self.hero.conduct.literate += 1;
+            let what = match class {
+                SPBOOK_CLASS => "a book",
+                _ => "a scroll",
+            };
+            self.becomes_literate(&format!("reading {what}"));
         }
         if class == SPBOOK_CLASS {
             return if self.study_book(scroll) {
@@ -439,7 +443,7 @@ impl Game {
                 let truth = self.blessing_sign(object);
                 self.read_fortune_cookie(truth);
                 if !blind {
-                    self.hero.conduct.literate += 1;
+                    self.becomes_literate("reading a fortune cookie");
                 }
                 self.use_up(object);
                 return ECMD_TIME;
@@ -462,7 +466,12 @@ impl Game {
                     self.print_message(&format!("{what} features {design}."));
                     return ECMD_TIME;
                 }
-                self.hero.conduct.literate += 1;
+                let what = if object_type == T_SHIRT {
+                    "a T-shirt"
+                } else {
+                    "an apron"
+                };
+                self.becomes_literate(&format!("reading {what}"));
                 let message = if object_type == T_SHIRT {
                     self.t_shirt_text(object)
                 } else {
@@ -494,7 +503,12 @@ impl Game {
                     "WIZZARD"
                 };
                 self.print_message(&format!("{what} on the {name}.  It reads:  {text}."));
-                self.hero.conduct.literate += 1;
+                let what = if object_type == DUNCE_CAP {
+                    "a dunce cap"
+                } else {
+                    "a cornuthaum"
+                };
+                self.becomes_literate(&format!("reading {what}"));
                 self.try_call(object);
             }
             CREDIT_CARD => {
@@ -504,8 +518,10 @@ impl Game {
                     if verbose {
                         self.print_message("It reads:");
                     }
-                    // Artifacts (the last message) are Phase 9.3.
-                    let msg = CARD_MSGS[o_id as usize % (CARD_MSGS.len() - 1)];
+                    // The last message is for an artifact.
+                    let last = CARD_MSGS.len() - 1;
+                    let artifact = self.objects.get(object).artifact != 0;
+                    let msg = CARD_MSGS[if artifact { last } else { o_id as usize % last }];
                     self.print_message(&format!("\"{msg}\""));
                 }
                 let id = i64::from(o_id as i32);
@@ -519,7 +535,7 @@ impl Game {
                     i32::from(id % 3 == 0),
                     (o_id as i32).wrapping_mul(7) % 10
                 ));
-                self.hero.conduct.literate += 1;
+                self.becomes_literate("reading a credit card");
             }
             CAN_OF_GREASE => {
                 let name = self.singular(object, Game::object_name);
@@ -542,7 +558,7 @@ impl Game {
                 self.print_message(&format!(
                     "\"Magic Marker(TM) {name} Red Ink Marker Pen.  Water Soluble.\""
                 ));
-                self.hero.conduct.literate += 1;
+                self.becomes_literate("reading a magic marker");
             }
             CANDY_BAR => {
                 if blind {
@@ -555,7 +571,7 @@ impl Game {
                     return ECMD_OK;
                 }
                 self.print_message(&format!("The wrapper reads: \"{wrapper}\"."));
-                self.hero.conduct.literate += 1;
+                self.becomes_literate("reading a candy bar wrapper");
             }
             _ if self.objects.get(object).class == COIN_CLASS => {
                 if blind {
@@ -564,9 +580,17 @@ impl Game {
                     self.you("read:");
                 }
                 self.print_message("\"1 Zorkmid.  857 GUE.  In Frobs We Trust.\"");
-                self.hero.conduct.literate += 1;
+                self.becomes_literate("reading a coin's engravings");
             }
-            // The Orb of Fate, an artifact (Phase 9.3).
+            _ if i16::from(self.objects.get(object).artifact) == ART_ORB_OF_FATE => {
+                if blind {
+                    self.you("feel the engraved signature:");
+                } else {
+                    self.print_message("It is signed:");
+                }
+                self.print_message("\"Odin.\"");
+                self.becomes_literate("reading the divine signature of Odin");
+            }
             _ => {
                 self.print_message("That is a silly thing to read.");
                 return ECMD_OK;
@@ -1419,9 +1443,16 @@ impl Game {
         if s >= 0 && (GRAY_DRAGON_SCALES..=YELLOW_DRAGON_SCALES).contains(&object_type) {
             let name = self.your_object_name_capitalized(object);
             self.print_message(&format!("{name} merges and hardens!"));
+            // Don't let blessing it adjust its light, which grows as a whole
+            // below.
+            let was_lit = self.objects.get(object).lit;
+            let old_light = self
+                .artifact_light(object)
+                .then(|| self.artifact_light_radius(object));
             self.set_worn(None, W_ARM);
-            self.objects.get_mut(object).kind += GRAY_DRAGON_SCALE_MAIL - GRAY_DRAGON_SCALES;
-            assert!(!self.objects.get(object).lit, "lit artifacts are Phase 9.3");
+            let o = self.objects.get_mut(object);
+            o.kind += GRAY_DRAGON_SCALE_MAIL - GRAY_DRAGON_SCALES;
+            o.lit = false;
             if scroll_blessed {
                 self.objects.get_mut(object).special += 1;
                 self.cap_enchantment(object);
@@ -1434,6 +1465,10 @@ impl Game {
             self.objects.get_mut(object).known = true;
             self.set_worn(Some(object), W_ARM);
             self.bill_higher_price(object);
+            self.objects.get_mut(object).lit = was_lit;
+            if let Some(old_light) = old_light {
+                self.adjust_artifact_light(object, old_light);
+            }
             return false;
         }
         let color = color(self);

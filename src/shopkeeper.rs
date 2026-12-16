@@ -961,9 +961,12 @@ impl Game {
         self.shop_of_mut(shopkeeper).robbed += total;
         let zorkmids = self.currency(total);
         self.you(&format!("stole {total} {zorkmids} worth of merchandise."));
-        // C's live log names the money and the shopkeeper again, which draws
-        // for a hallucinating hero.
-        self.in_call_order(|g| g.currency(total), |g| g.shopkeeper_name(shopkeeper));
+        let (zorkmids, name) =
+            self.in_call_order(|g| g.currency(total), |g| g.shopkeeper_name(shopkeeper));
+        let whose = crate::monster_death::possessive(&name);
+        let shop = self.shop_kind_name(shopkeeper);
+        let text = format!("stole {total} {zorkmids} worth of merchandise from {whose} {shop}");
+        self.live_log(crate::chronicle::LOG_ACHIEVEMENT, &text);
         if self.role.species != PM_ROGUE {
             // Stealing is in character for Rogue.
             let kind = i32::from(self.hero.alignment.kind);

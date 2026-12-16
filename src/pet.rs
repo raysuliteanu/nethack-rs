@@ -268,9 +268,15 @@ impl Game {
         if pet_memory.hungry_time < min_hungry_time {
             pet_memory.hungry_time = min_hungry_time;
         }
-        // C livelogs a first pet obtained in play; a starting pet is made
-        // before the move loop, and the oracle keeps no livelog.
-        self.hero.conduct.pets += 1;
+        // The starting pet is made before the move loop, and is not logged.
+        if self.first_breach(|c| &mut c.pets) && self.program_state.in_move_loop {
+            let (his, what) = (
+                self.hero_his(),
+                crate::object_names::an(self.monster_species_name(monster)),
+            );
+            let text = format!("obtained {his} first pet ({what})");
+            self.live_log(crate::chronicle::LOG_CONDUCT, &text);
+        }
     }
 
     /// Records that the hero has seen monster `monster` up close, and with

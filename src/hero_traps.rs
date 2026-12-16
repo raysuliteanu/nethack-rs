@@ -239,13 +239,15 @@ impl Game {
         } else {
             (8, "arrow")
         };
+        let deaths = self.hero.deaths;
         if !self.missile_hits_hero(level, damage, Some(missile), Some(name)) {
             self.missile_lands_at_hero(missile);
             return;
         }
         if dart && self.objects.get(missile).poisoned() {
             // If damage triggered life-saving, poison is limited to attrib loss.
-            self.hero_is_poisoned("dart", A_CON, Killer::An("little dart"), 10, true);
+            let fatal = if self.hero.deaths > deaths { 0 } else { 10 };
+            self.hero_is_poisoned("dart", A_CON, Killer::An("little dart"), fatal, true);
         }
         self.free_object(missile);
     }
@@ -625,6 +627,7 @@ impl Game {
                 10
             });
             let damage = self.maybe_half_physical_damage(damage);
+            let deaths = self.hero.deaths;
             self.lose_hit_points(
                 damage,
                 Killer::Plain(if plunged {
@@ -645,7 +648,8 @@ impl Game {
                 };
                 // If damage triggered life-saving, poison is limited to
                 // attrib loss.
-                self.hero_is_poisoned("spikes", A_STR, Killer::An(killer), 8, false);
+                let fatal = if self.hero.deaths > deaths { 0 } else { 8 };
+                self.hero_is_poisoned("spikes", A_STR, Killer::An(killer), fatal, false);
             }
         } else if !joined && !deliberate && !(plunged && (self.flying() || clings)) {
             // Plunging flyers take spike damage but not pit damage.

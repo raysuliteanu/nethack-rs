@@ -127,10 +127,6 @@ impl Game {
         if old.max_hit_points <= 0 && !t.is_rider() {
             return None;
         }
-        assert!(
-            !old.is_shopkeeper,
-            "reviving a shopkeeper (replshk()) is not ported yet"
-        );
         let flags = NO_MINVENT
             | MM_NOWAIT
             | MM_NOCOUNTBIRTH

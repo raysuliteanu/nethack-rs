@@ -1726,7 +1726,14 @@ fn create_object(
             None => {
                 // The container was freed.
                 if game.objects.get(object).artifact != 0 {
-                    return Err("uncreating artifacts is not ported yet");
+                    // Uncreate a random artifact.
+                    let name = game
+                        .objects
+                        .get(object)
+                        .given_name()
+                        .unwrap_or_default()
+                        .to_owned();
+                    game.artifact_exists(object, &name, false, crate::tables::ids::ONAME_NO_FLAGS);
                 }
                 game.free_object_tree(object);
                 return Ok(None);
@@ -4093,8 +4100,7 @@ fn room_location(
     }
 }
 
-/// Registers the implemented part of the global `des` table.
-/// Gas clouds need the region code (`region.c`).
+/// Makes a gas cloud, at a place or where a selection says.
 /// C: sp_lev.c:lspo_gas_cloud()
 unsafe extern "C" fn des_gas_cloud(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
@@ -4116,10 +4122,12 @@ unsafe extern "C" fn des_gas_cloud(state: *mut ffi::lua_State) -> c_int {
             let time_to_live = i64::from(table_int(state, c"ttl", -2));
             let game = game(state);
             let Some(slot) = chosen else {
-                return raise_error(
-                    state,
-                    "gas clouds at a point (create_gas_cloud()) are not ported yet",
-                );
+                game.create_gas_cloud(x, y, 1, damage);
+                if time_to_live > -2 {
+                    let region = game.level.regions.last_mut().expect("the new cloud");
+                    region.time_to_live = time_to_live;
+                }
+                return 0;
             };
             let chosen = game.lua_selection_slots[slot]
                 .as_mut()

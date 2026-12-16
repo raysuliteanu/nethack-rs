@@ -2330,7 +2330,7 @@ impl Game {
             .copied()
             .take_while(|&a| a != 0)
             .collect();
-        if !report.when.is_over() || achieved.is_empty() {
+        if !(report.when.is_over() || self.wizard_mode) || achieved.is_empty() {
             return;
         }
         self.report_line(report, ""); // Separator.
@@ -2668,7 +2668,7 @@ impl Game {
     /// How many kinds of monsters have been wiped out in the way `flag`.
     /// C: insight.c:num_genocides()
     /// C: insight.c:num_extinct()
-    fn count_wiped_out(&self, flag: u16) -> i64 {
+    pub(crate) fn count_wiped_out(&self, flag: u16) -> i64 {
         (0..NUMMONS as usize)
             .filter(|&i| {
                 let gone = u16::from(self.monster_vitals[i].flags) & (G_GENOD | G_EXTINCT);
@@ -2695,8 +2695,11 @@ impl Game {
     /// C: insight.c:num_gone()
     pub fn list_wiped_out(&mut self, answer: u8, ask: bool) -> bool {
         use sort_order::*;
+        let genociding = answer == b'g';
+        let answer = if genociding { b'y' } else { answer };
         // Extinct species are only told of when the game is over.
-        let both = self.program_state.game_over || self.flags.explore;
+        let both =
+            !genociding && (self.program_state.game_over || self.wizard_mode || self.flags.explore);
         let genocided = self.count_wiped_out(G_GENOD);
         let extinct = if both {
             self.count_wiped_out(G_EXTINCT)
@@ -2711,7 +2714,8 @@ impl Game {
             .collect();
         if species.is_empty() {
             if !self.program_state.game_over {
-                self.print_message("No creatures have been genocided.");
+                let yet = if genociding { " yet" } else { "" };
+                self.print_message(&format!("No creatures have been genocided{yet}."));
             }
             return false;
         }

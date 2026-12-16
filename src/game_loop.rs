@@ -158,7 +158,9 @@ impl Game {
             self.player_name
         );
         self.print_message(&msg);
-        // C's livelog entry is not kept by the oracle build.
+        // So that there is always a major event.
+        let text = format!("{} the{buf} entered the dungeon", self.player_name);
+        self.live_log(crate::chronicle::LOG_ACHIEVEMENT, &text);
     }
 
     /// Starts the move loop for a new game: the moon and Friday the 13th,
@@ -171,15 +173,19 @@ impl Game {
         self.loop_state.hero_sequence = self.moves << 3;
         let now = LocalTime::from_epoch(self.now);
         self.flags.moon_phase = phase_of_the_moon(&now) as u32;
-        assert!(
-            self.flags.moon_phase as i32 != FULL_MOON && self.flags.moon_phase as i32 != NEW_MOON,
-            "the moon's messages are not ported yet"
-        );
+        match self.flags.moon_phase as i32 {
+            FULL_MOON => {
+                self.you("are lucky!  Full moon tonight.");
+                self.change_luck(1);
+            }
+            NEW_MOON => self.print_message("Be careful!  New moon tonight."),
+            _ => {}
+        }
         self.flags.friday_13th = friday_13th(&now);
-        assert!(
-            !self.flags.friday_13th,
-            "the Friday the 13th message is not ported yet"
-        );
+        if self.flags.friday_13th {
+            self.print_message("Watch out!  Bad things can happen on Friday the 13th.");
+            self.change_luck(-1);
+        }
 
         self.program_state.beyond_savefile_load = true;
         self.action_context.random_encoding = self.rng.roll(9000);

@@ -708,10 +708,35 @@ unsafe extern "C" fn obj_timer_start(state: *mut ffi::lua_State) -> c_int {
     0
 }
 
-/// `o:bury()` needs `bury_an_object()` (`dig.c`), not ported yet.
+/// `o:bury([x, y])`: buries the object where it is, or there; whether it is
+/// gone.
 /// C: nhlobj.c:l_obj_bury()
 unsafe extern "C" fn obj_bury(state: *mut ffi::lua_State) -> c_int {
-    unsafe { raise_error(state, "obj:bury() needs bury_an_obj(), not ported yet") }
+    unsafe {
+        let argument_count = ffi::lua_gettop(state);
+        let low = check_obj(state, 1);
+        let game = game(state);
+        let object = lua_object(game, low);
+        let at = match argument_count {
+            1 => object.map(|o| (game.objects.get(o).x, game.objects.get(o).y)),
+            3 => {
+                let x = ffi::lua_tointegerx(state, 2, std::ptr::null_mut()) as i16;
+                let y = ffi::lua_tointegerx(state, 3, std::ptr::null_mut()) as i16;
+                Some(to_absolute_coord(game, x, y))
+            }
+            _ => return raise_error(state, "l_obj_bury: Wrong args"),
+        };
+        let mut gone = false;
+        if let (Some(object), Some((x, y))) = (object, at)
+            && crate::teleport::is_on_map(x, y)
+        {
+            let o = game.objects.get_mut(object);
+            (o.x, o.y) = (x, y);
+            gone = game.bury_an_object(object);
+        }
+        ffi::lua_pushboolean(state, c_int::from(gone));
+    }
+    1
 }
 
 /// Registers the global `obj` table and the `obj` userdata metatable.

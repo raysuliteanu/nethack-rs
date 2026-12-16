@@ -1078,6 +1078,9 @@ impl Game {
             }
             let force = self.rng.below(5) == 0;
             if range == 0 || self.flight_ends(missile, dx, dy, false, force) {
+                if !self.objects.contains(missile) {
+                    break; // It broke on iron bars.
+                }
                 self.report_missile_end(missile, range, at);
                 if tethered {
                     returns = true;
@@ -1172,6 +1175,7 @@ impl Game {
     ) -> bool {
         let o = self.objects.get(missile);
         let (kind, special) = (o.kind, i32::from(o.special));
+        let deaths = self.hero.deaths;
         let hit = match kind {
             EGG | CREAM_PIE | BLINDING_VENOM => self.missile_hits_hero(8, 0, Some(missile), None),
             _ => {
@@ -1207,11 +1211,13 @@ impl Game {
         if self.objects.get(missile).poisoned() && self.is_poisonable(missile) {
             let name = self.object_name(missile);
             let killer = self.killer_object_name(missile);
+            // If the damage triggered life-saving, the poison only weakens.
+            let fatal = if self.hero.deaths > deaths { 0 } else { 10 };
             self.hero_is_poisoned(
                 &name,
                 A_STR,
                 crate::end_of_game::Killer::By(&killer),
-                10,
+                fatal,
                 true,
             );
         }

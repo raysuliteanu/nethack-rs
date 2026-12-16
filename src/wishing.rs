@@ -113,6 +113,8 @@ impl Game {
     /// The hero makes a wish.
     /// C: zap.c:makewish()
     pub(crate) fn make_wish(&mut self) {
+        use crate::chronicle::{LOG_ARTIFACT, LOG_CONDUCT, LOG_WISH};
+        let artifact_wishes = self.hero.conduct.artifact_wishes;
         self.action_context.resume_wish = false;
         if self.flags.verbose {
             self.you("may wish for an object.");
@@ -146,7 +148,10 @@ impl Game {
             match wish {
                 Wish::Object(object) => break (object, answer),
                 // Declined to make a wish.
-                Wish::NoWish => return,
+                Wish::NoWish => {
+                    self.live_log(LOG_WISH, "declined to make a wish");
+                    return;
+                }
                 Wish::Denied => {
                     self.remember_wish(&answer);
                     return;
@@ -170,9 +175,20 @@ impl Game {
             // Update artifact bookkeeping.
             self.artifact_origin(object, ONAME_WISH | ONAME_KNOW_ARTI);
         }
-        // For the livelog (Phase 10.6); the hero gets a look at it.
-        self.full_object_name(object);
-        self.hero.conduct.wishes += 1;
+        let name = self.full_object_name(object);
+        let wish = format!("\"{text}\", got \"{name}\"");
+        let wished_for_artifact = artifact_wishes < self.hero.conduct.artifact_wishes;
+        let artifact = if wished_for_artifact { LOG_ARTIFACT } else { 0 };
+        let his = self.hero_his();
+        let (flags, event) = if self.first_breach(|c| &mut c.wishes) {
+            (LOG_CONDUCT, format!("made {his} first wish - {wish}"))
+        } else if artifact_wishes == 0 && wished_for_artifact {
+            let event = format!("made {his} first artifact wish - {wish}");
+            (LOG_CONDUCT, event)
+        } else {
+            (0, format!("wished for {wish}"))
+        };
+        self.live_log(LOG_WISH | artifact | flags, &event);
         let fatal = self.hand_is_petrified_by(object);
         if fatal {
             self.objects.get_mut(object).use_count = 1; // C `wishedfor`.

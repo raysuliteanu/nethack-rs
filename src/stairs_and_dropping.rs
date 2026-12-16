@@ -409,7 +409,10 @@ impl Game {
             i += 1;
         }
         self.hero.achievements[i] = achievement;
-        // C's livelog entry is not kept by the oracle build.
+        // What is recorded during the final disclosure is not logged.
+        if !self.program_state.game_over {
+            self.log_achievement(achievement);
+        }
     }
 
     /// Takes achievement `achievement` back, if the hero has it.
@@ -819,7 +822,16 @@ impl Game {
         }
         self.temperature_change_message(prev_temperature);
         if new {
-            // The oracle build does not keep the livelog "entered ...".
+            let major = self.topology.in_endgame(hero_level)
+                && !self.topology.is_named(hero_level, "astral")
+                || self.topology.in_quest(hero_level);
+            let flags = if major {
+                crate::chronicle::LOG_ACHIEVEMENT
+            } else {
+                crate::chronicle::LOG_DEBUG
+            };
+            let what = self.level_description(hero_level, true);
+            self.live_log(flags, &format!("entered {what}"));
             if self.role.species == crate::tables::ids::PM_TOURIST {
                 let difference = self.level_difficulty();
                 self.more_experienced(difference, 0);
@@ -1809,7 +1821,7 @@ impl Game {
                     self.print_message(&format!(
                         "There is a large splash as {what} {how} the {place}."
                     ));
-                } else {
+                } else if !self.deaf() {
                     let how = if lava { " sizzling" } else { "" };
                     self.you_hear(&format!("a{how} splash."));
                 }
@@ -2078,12 +2090,14 @@ impl Game {
         if self.blind() {
             return;
         }
-        let o = self.objects.get_mut(object);
-        if o.class != COIN_CLASS {
-            if !self.action_context.monster_moving {
-                self.hero.conduct.gnostic += 1;
+        if self.objects.get(object).class != COIN_CLASS {
+            if !self.action_context.monster_moving && self.first_breach(|c| &mut c.gnostic) {
+                let what = self.full_object_name(object);
+                let text = format!("eschewed atheism, by dropping {what} on an altar");
+                self.live_log(crate::chronicle::LOG_CONDUCT, &text);
             }
         } else {
+            let o = self.objects.get_mut(object);
             o.blessed = false;
             o.cursed = false;
         }
@@ -2308,9 +2322,21 @@ impl Game {
         // A hole will always be flagged as seen; a trap door might or might not.
         let trap = &self.level.traps[self.trap_at(Coord { x, y })?];
         if trap.seen && crate::trap::is_hole(i32::from(trap.kind)) {
+            // Things fall one level, however deep the shaft is for the hero.
+            let topology = &self.topology;
+            let to = if topology.is_named(hero_level, "castle") {
+                topology.named_level("valley")?
+            } else if topology.in_endgame(hero_level) || topology.is_bottom_level(hero_level) {
+                return None;
+            } else {
+                LevelAddress {
+                    level: hero_level.level + 1,
+                    ..hero_level
+                }
+            };
             return Some(Fall {
                 how: MIGR_RANDOM,
-                to: trap.destination,
+                to,
                 gate: if i32::from(trap.kind) == TRAPDOOR {
                     "through the trap door"
                 } else {

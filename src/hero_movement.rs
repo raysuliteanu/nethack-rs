@@ -438,7 +438,7 @@ impl Game {
             }
             assert!(
                 !self.flags.terrainstatus,
-                "classify_terrain() is not ported yet"
+                "the terrainstatus option (classify_terrain()) is Phase 11.2"
             );
         }
         if and_travel {
@@ -666,7 +666,10 @@ impl Game {
                         || object_type == crate::tables::ids::DWARVISH_MATTOCK
                 })
             {
-                assert!(mode != DO_MOVE, "autodig (use_pick_axe2()) is Phase 9.1");
+                if mode == DO_MOVE {
+                    let tool = self.worn.weapon.expect("a digging tool");
+                    self.use_digging_tool(tool);
+                }
                 return false;
             } else {
                 if mode == DO_MOVE {
@@ -1876,7 +1879,9 @@ impl Game {
             TrapResult::Killed => {
                 // You killed your pet by direct action, so get experience and
                 // possibly penalties.
-                self.hero.conduct.kills += 1;
+                if self.first_breach(|c| &mut c.kills) {
+                    self.live_log(crate::chronicle::LOG_CONDUCT, "killed for the first time");
+                }
                 let dead = self.monsters.get(monster).clone();
                 let killed = i32::from(self.monster_vitals[dead.species as usize].died);
                 let experience = self.experience_for_kill(&dead, killed);
@@ -2469,7 +2474,7 @@ impl Game {
         }
         assert!(
             !self.flags.terrainstatus,
-            "classify_terrain() is not ported yet"
+            "the terrainstatus option (classify_terrain()) is Phase 11.2"
         );
     }
 

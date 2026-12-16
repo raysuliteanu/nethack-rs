@@ -369,6 +369,21 @@ impl Player {
         }
     }
 
+    /// Lists something about the game so far.
+    fn read_report(&mut self) -> Vec<u8> {
+        let name = [
+            "attributes",
+            "chronicle",
+            "chronicle",
+            "chronicle",
+            "conduct",
+            "genocided",
+            "overview",
+            "vanquished",
+        ][self.below(8)];
+        format!("#{name}\n").into_bytes()
+    }
+
     /// A command of wizard mode.
     fn use_wizardry(&mut self, game: &Game) -> Vec<u8> {
         const WISHES: [&str; 39] = [
@@ -601,6 +616,9 @@ impl Player {
         }
         if self.uses_things && self.below(20) == 0 {
             return self.use_power(game);
+        }
+        if self.uses_things && self.below(40) == 0 {
+            return self.read_report();
         }
         if self.uses_things && self.below(16) == 0 {
             return self.disarm(game);

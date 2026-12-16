@@ -116,14 +116,14 @@ impl Game {
         } else if self.quest_status.got_quest {
             self.show_role_text("encourage");
         } else {
-            self.leader_judges_hero();
+            self.leader_judges_hero(leader);
         }
     }
 
     /// The hero isn't yet acceptable for the quest, or are they?
     /// C: quest.c:chat_with_leader()
     /// C: quest.c:not_capable()
-    fn leader_judges_hero(&mut self) {
+    fn leader_judges_hero(&mut self, leader: MonsterId) {
         if self.quest_status.met_leader {
             self.show_role_text("leader_next");
         } else {
@@ -150,6 +150,9 @@ impl Game {
                     self.show_common_text("banished");
                     self.quest_status.leader_angry = true;
                     self.expel_from_quest();
+                    let name = self.monster_name_never_it(leader);
+                    let text = format!("{name} has expelled you from the quest");
+                    self.live_log(crate::chronicle::LOG_ACHIEVEMENT, &text);
                 }
             }
             0 => {
@@ -163,6 +166,9 @@ impl Game {
                 self.show_role_text("assignquest");
                 self.exercise(A_WIS, true);
                 self.quest_status.got_quest = true;
+                let name = self.monster_name_never_it(leader);
+                let text = format!("{name} has granted access to proceed deeper into the quest");
+                self.live_log(crate::chronicle::LOG_ACHIEVEMENT, &text);
             }
         }
     }

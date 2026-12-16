@@ -19,9 +19,10 @@ pub(crate) enum Carried {
     Monster(MonsterId),
     /// C: CONS_HERO
     Hero,
-    /// The trap there, which is always the portal.
+    /// The trap there, by its index: the portal, or one that a wizard wished
+    /// for. Where bubbles overlap, each carries it and the last one wins.
     /// C: CONS_TRAP
-    Trap,
+    Trap(usize),
 }
 
 /// Something in a bubble, and where it was.
@@ -138,8 +139,8 @@ impl Game {
                 cargo.push((at, Carried::Hero));
                 self.loop_state.hero_bubble = Some(index);
             }
-            if self.trap_at(at).is_some() {
-                cargo.push((at, Carried::Trap));
+            if let Some(trap) = self.trap_at(at) {
+                cargo.push((at, Carried::Trap(trap)));
             }
             self.reset_place(at, Terrain::Water, water, false);
             self.block_point(x, y);
@@ -268,11 +269,7 @@ impl Game {
                         self.move_monster_next_to_with(monster, RLOC_NOMSG);
                     }
                 }
-                Carried::Trap => {
-                    if let Some(trap) = self.trap_at(from) {
-                        self.level.traps[trap].position = Coord { x, y };
-                    }
-                }
+                Carried::Trap(trap) => self.level.traps[trap].position = Coord { x, y },
             }
         }
     }

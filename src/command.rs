@@ -1063,6 +1063,7 @@ impl Game {
             "drop" => self.drop_command(),
             "pay" => self.pay_command(),
             "attributes" => self.attributes_command(),
+            "chronicle" => self.chronicle_command(),
             "conduct" => self.conduct_command(),
             "vanquished" => self.vanquished_command(),
             "genocided" => self.genocided_command(),

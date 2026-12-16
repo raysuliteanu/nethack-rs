@@ -1,6 +1,7 @@
 //! Hunger and eating (`eat.c`).
 //! C: eat.c
 
+use crate::chronicle::LOG_CONDUCT;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, ObjectId};
@@ -651,7 +652,7 @@ impl Game {
         self.update_hunger_state(false);
         if let Some(msg) = self.loop_state.can_move_message.take() {
             if message {
-                self.print_message(&msg);
+                self.print_message_even_if_blank(&msg);
             }
         } else if message {
             let name = self.food_name(piece, true);
@@ -680,15 +681,42 @@ impl Game {
     /// The conducts eating a `species` breaks.
     /// C: eat.c:eating_conducts()
     pub(crate) fn eating_conducts(&mut self, species: i16) {
-        self.hero.conduct.food += 1;
         let monster_type = &self.monster_types[species as usize];
         let (vegan, vegetarian) = (monster_type.vegan(), monster_type.vegetarian());
-        if !vegan {
-            self.hero.conduct.unvegan += 1;
+        let name = monster_type.names[2].unwrap_or_default();
+        // Only the first breach of a meal is logged.
+        let mut logged = self.first_breach(|c| &mut c.food);
+        if logged {
+            self.live_log(LOG_CONDUCT, &format!("ate for the first time - {name}"));
+        }
+        if !vegan && self.first_breach(|c| &mut c.unvegan) && !logged {
+            let text = format!("consumed animal products ({name}) for the first time");
+            self.live_log(LOG_CONDUCT, &text);
+            logged = true;
         }
         if !vegetarian {
+            if self.hero.conduct.unvegetarian == 0 && !logged {
+                let text = format!("tasted meat ({name}) for the first time");
+                self.live_log(LOG_CONDUCT, &text);
+            }
             self.violated_vegetarian();
         }
+    }
+
+    /// Logs the first animal product the hero eats, `food`.
+    pub(crate) fn log_animal_product(&mut self, food: ObjectId) {
+        let what = self.food_name(food, false);
+        let what = crate::object_names::an(&what);
+        let text = format!("consumed animal products for the first time, by eating {what}");
+        self.live_log(LOG_CONDUCT, &text);
+    }
+
+    /// Logs the first time the hero tastes `meat`, in `food`.
+    pub(crate) fn log_meat(&mut self, food: ObjectId, meat: &str) {
+        let what = self.food_name(food, false);
+        let what = crate::object_names::an(&what);
+        let text = format!("tasted {meat} for the first time, by eating {what}");
+        self.live_log(LOG_CONDUCT, &text);
     }
 
     /// C: eat.c:violated_vegetarian()
@@ -969,7 +997,11 @@ impl Game {
         } else {
             "a pile of gold"
         };
-        self.hero.conduct.polymorphed_self += 1; // You're changing form.
+        // You're changing form.
+        if self.first_breach(|c| &mut c.polymorphed_self) {
+            let text = format!("changed form for the first time by mimicking {shape}");
+            self.live_log(LOG_CONDUCT, &text);
+        }
         self.you_cant(&format!("resist the temptation to mimic {shape}."));
         self.set_multi_turn(-turns);
         self.loop_state.multi_reason = Some("pretending to be a pile of gold".to_owned());
@@ -1245,7 +1277,9 @@ impl Game {
                 self.use_up_tin(tin);
                 return;
             }
-            self.hero.conduct.food += 1;
+            if self.first_breach(|c| &mut c.food) {
+                self.live_log(LOG_CONDUCT, "ate for the first time (spinach)");
+            }
             if !cursed {
                 let who = if hallucinating {
                     "Swee'pea"
@@ -1618,10 +1652,15 @@ impl Game {
             && !self.unchanging()
             && !you.slimeproof();
         let nonrotting = non_rotting_corpse(self, species);
-        if !vegan {
-            self.hero.conduct.unvegan += 1;
+        let mut logged = false;
+        if !vegan && self.first_breach(|c| &mut c.unvegan) {
+            self.log_animal_product(object);
+            logged = true;
         }
         if !vegetarian {
+            if self.hero.conduct.unvegetarian == 0 && !logged {
+                self.log_meat(object, "meat");
+            }
             self.violated_vegetarian();
         }
         let mut rotted = 0;
@@ -2029,7 +2068,7 @@ impl Game {
                 let truth = self.blessing_sign(object);
                 self.read_fortune_cookie(truth);
                 if !self.blind() {
-                    self.hero.conduct.literate += 1;
+                    self.becomes_literate("reading the fortune inside a cookie");
                 }
             }
             LUMP_OF_ROYAL_JELLY => {
@@ -2477,7 +2516,11 @@ impl Game {
             self.start_tin(object);
             return ECMD_TIME;
         }
-        self.hero.conduct.food += 1;
+        let logged = self.first_breach(|c| &mut c.food);
+        if logged {
+            let what = self.food_name(object, false);
+            self.live_log(LOG_CONDUCT, &format!("ate for the first time - {what}"));
+        }
         let already_partly_eaten = self.objects.get(object).nutrition_left != 0;
         let Some(object) = self.touch_food(object) else {
             self.do_reset_eat();
@@ -2497,7 +2540,7 @@ impl Game {
                 0 => {}
                 _ => dont_start = true,
             }
-        } else if !self.start_on_food(object, already_partly_eaten, &mut dont_start) {
+        } else if !self.start_on_food(object, already_partly_eaten, logged, &mut dont_start) {
             self.do_reset_eat();
             return ECMD_TIME;
         }
@@ -2535,6 +2578,7 @@ impl Game {
         &mut self,
         object: ObjectId,
         already_partly_eaten: bool,
+        mut logged: bool,
         dont_start: &mut bool,
     ) -> bool {
         let o = self.objects.get(object);
@@ -2542,15 +2586,25 @@ impl Game {
         let (age, is_rotten) = (o.age, o.erosion != 0);
         let object_class = self.object_types.types[object_type as usize];
         if object_class.material == FLESH {
-            self.hero.conduct.unvegan += 1;
+            if self.first_breach(|c| &mut c.unvegan) && !logged {
+                self.log_animal_product(object);
+                logged = true;
+            }
             if object_type != EGG {
+                if self.hero.conduct.unvegetarian == 0 && !logged {
+                    self.log_meat(object, "meat");
+                }
                 self.violated_vegetarian();
             }
         } else if matches!(
             object_type,
             PANCAKE | FORTUNE_COOKIE | CREAM_PIE | CANDY_BAR | LUMP_OF_ROYAL_JELLY
-        ) {
-            self.hero.conduct.unvegan += 1;
+        ) && self.first_breach(|c| &mut c.unvegan)
+            && !logged
+        {
+            let what = self.food_name(object, false);
+            let text = format!("consumed animal products ({what}) for the first time");
+            self.live_log(LOG_CONDUCT, &text);
         }
         self.action_context.meal.required_time = i32::from(object_class.delay);
         // C nonrotting_food()

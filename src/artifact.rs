@@ -3,6 +3,7 @@
 //! names, and creating an artifact from an ordinary object.
 //! C: artifact.c
 
+use crate::chronicle::{LOG_ARTIFACT, LOG_CONDUCT};
 use crate::game::{Game, ObjectId};
 use crate::tables::ids::{
     NROFARTIFACTS, NUM_OBJECTS, ONAME_BONES, ONAME_GIFT, ONAME_KNOW_ARTI, ONAME_LEVEL_DEF,
@@ -427,7 +428,23 @@ impl Game {
                 self.alter_price(object, None);
             }
             if origin_flags & ONAME_VIA_NAMING != 0 {
-                self.hero.conduct.literate += 1;
+                let text = if self.first_breach(|c| &mut c.literate) {
+                    let artifact = self.bare_artifact_name(object);
+                    (
+                        LOG_CONDUCT | LOG_ARTIFACT,
+                        format!("became literate by naming {artifact}"),
+                    )
+                } else {
+                    let (what, artifact) = self.in_call_order(
+                        |g| g.a_simple_object_name(object),
+                        |g| g.bare_artifact_name(object),
+                    );
+                    (
+                        LOG_ARTIFACT,
+                        format!("chose {what} to be named \"{artifact}\""),
+                    )
+                };
+                self.live_log(text.0, &text.1);
             }
         }
         if self.carried(object) && origin_flags & ONAME_SKIP_INVUPD == 0 {
@@ -492,14 +509,24 @@ impl Game {
         }
     }
 
-    /// Marks artifact `object` as found if it was not yet. C also writes a
-    /// livelog entry, which the oracle build does not keep (no livelog
-    /// file is configured).
+    /// Marks artifact `object` as found if it was not yet, and logs it.
     /// C: artifact.c:find_artifact()
     pub fn find_artifact(&mut self, object: ObjectId) {
         let a = i32::from(self.objects.get(object).artifact);
         if a != 0 && !self.artifacts.states[a as usize].found {
             self.found_artifact(a);
+            let o = self.objects.get(object);
+            let place = match o.location {
+                crate::object::OBJ_FLOOR if self.shop_room_inside(o.x, o.y) != 0 => " in a shop",
+                crate::object::OBJ_FLOOR => " on the floor",
+                // Could be inside one if it comes from a bones level.
+                crate::object::OBJ_CONTAINED => " in a container",
+                // Perhaps probing, or seeing the monster wield it.
+                crate::object::OBJ_MINVENT => " carried by a monster",
+                _ => "",
+            };
+            let name = self.bare_artifact_name(object);
+            self.live_log(LOG_ARTIFACT, &format!("found {name}{place}"));
         }
     }
 

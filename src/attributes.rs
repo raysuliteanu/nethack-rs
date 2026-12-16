@@ -1210,6 +1210,8 @@ impl Game {
             self.print_message(&format!("Welcome {back}to experience level {hero_level}."));
             self.hero.max_experience_level = self.hero.max_experience_level.max(hero_level);
             self.adjust_abilities(hero_level - 1, hero_level);
+            let count = |g: &Self| g.hero.achievements.iter().filter(|&&a| a != 0).count();
+            let achievements = count(self);
             let new_rank = crate::status_line::level_to_rank(hero_level);
             if new_rank > old_rank {
                 const ACH_RNK1: i8 = 23;
@@ -1219,6 +1221,13 @@ impl Game {
                 } else {
                     achievement
                 });
+            }
+            // A new rank achievement logs its own message.
+            if count(self) == achievements {
+                let again = hero_level <= self.hero.peak_experience_level;
+                let re = if again { "re" } else { "" };
+                let text = format!("{re}gained experience level {hero_level}");
+                self.live_log(crate::chronicle::LOG_MINOR_ACHIEVEMENT, &text);
             }
             self.hero.peak_experience_level = self.hero.peak_experience_level.max(hero_level);
         }
@@ -1250,6 +1259,9 @@ impl Game {
         if self.hero.experience_level > 1 {
             self.hero.experience_level -= 1;
             self.adjust_abilities(self.hero.experience_level + 1, self.hero.experience_level);
+            let lost = self.hero.experience_level + 1;
+            let text = format!("lost experience level {lost}");
+            self.live_log(crate::chronicle::LOG_MINOR_ACHIEVEMENT, &text);
         } else {
             if let Some(drainer) = drainer {
                 self.hero_dies(
@@ -1258,6 +1270,10 @@ impl Game {
                 );
             }
             self.hero.experience = 0;
+            self.live_log(
+                crate::chronicle::LOG_MINOR_ACHIEVEMENT,
+                "lost all experience",
+            );
         }
         let hero_level = self.hero.experience_level;
         let old_max_hit_points = self.hero.max_hit_points;

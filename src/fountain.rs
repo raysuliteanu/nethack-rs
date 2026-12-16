@@ -579,6 +579,12 @@ impl Game {
             }
             self.objects.get_mut(sword).erosion_proof = false;
             self.exercise(A_WIS, false);
+            let name =
+                crate::artifact::artifact_name(&self.artifacts.list, i32::from(ART_EXCALIBUR));
+            let him = if self.flags.female { "her" } else { "him" };
+            let text =
+                format!("was denied {name}!  The Lady of the Lake has deemed {him} unworthy");
+            self.live_log(crate::chronicle::LOG_ARTIFACT, &text);
         } else {
             // The lady of the lake acts! - Eric Backus. Be *REAL* nice.
             self.print_message("From the murky depths, a hand reaches up to bless the sword.");
@@ -593,6 +599,8 @@ impl Game {
             o.corrosion = 0;
             o.erosion_proof = true;
             self.exercise(A_WIS, true);
+            let text = format!("was given {name} by the Lady of the Lake");
+            self.live_log(crate::chronicle::LOG_ARTIFACT, &text);
         }
         self.update_inventory();
         let hero = self.hero.position;

@@ -1130,6 +1130,10 @@ impl Game {
         self.hero.vampire_species = self.hero.shapeshifter_species;
 
         let resistances = monster_type.resists;
+        // What the wielded weapon does is not due to the form.
+        let weapon = self.worn.weapon.take();
+        let resists_drain = self.resists_level_drain(crate::monster_traits::Creature::Hero);
+        self.worn.weapon = weapon;
         let props = [
             (FIRE_RES, resistances & MR_FIRE != 0),
             (COLD_RES, resistances & MR_COLD != 0),
@@ -1139,10 +1143,7 @@ impl Game {
             (POISON_RES, resistances & MR_POISON != 0),
             (ACID_RES, resistances & MR_ACID != 0),
             (STONE_RES, resistances & MR_STONE != 0),
-            (
-                DRAIN_RES,
-                self.hero_resists_level_drain_by_form(&monster_type),
-            ),
+            (DRAIN_RES, resists_drain),
             (
                 ANTIMAGIC,
                 monster_type.has_damage_type(AD_MAGM)
@@ -1213,31 +1214,6 @@ impl Game {
     /// C macro: you.h:Upolyd
     pub fn hero_polymorphed(&self) -> bool {
         self.hero.current_species != self.hero.original_species
-    }
-
-    /// Whether the hero resists level drain with the wielded weapon
-    /// ignored, as `set_hero_as_monster()` asks it.
-    /// C: mondata.c:resists_drli()
-    fn hero_resists_level_drain_by_form(&self, monster_type: &crate::tables::MonsterType) -> bool {
-        let species = self.hero.current_species;
-        let vampshifter = {
-            let shifter_species = self.hero.shapeshifter_species;
-            shifter_species >= LOW_PM
-                && self.monster_types[shifter_species as usize].is_vampire()
-                && (species == PM_VAMPIRE_BAT
-                    || species == PM_FOG_CLOUD
-                    || (species == PM_WOLF && shifter_species != PM_VAMPIRE))
-        };
-        if monster_type.is_undead()
-            || monster_type.is_demon()
-            || monster_type.is_were()
-            || self.hero.lycanthropy >= LOW_PM
-            || species == PM_DEATH
-            || vampshifter
-        {
-            return true;
-        }
-        self.is_defended(crate::monster_traits::Creature::Hero, AD_DRLI)
     }
 
     /// Whether levitation blocks flying, and being stuck in the floor
@@ -1837,7 +1813,7 @@ impl Game {
             let name = self.your_object_name(object);
             self.print_message(&format!("You decipher the label on {name}."));
             self.make_known(object_type);
-            self.hero.conduct.literate += 1;
+            self.becomes_literate("deciphering a scroll label");
         }
     }
 

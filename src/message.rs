@@ -141,9 +141,14 @@ impl Game {
         // C puts a11y.msg_loc's location in front for the `accessiblemsg`
         // option, which is off by default, and always resets it.
         self.message_state.message_location = crate::level::Coord { x: 0, y: 0 };
-        if line.is_empty() {
-            return;
+        if !line.is_empty() {
+            self.print_message_even_if_blank(line);
         }
+    }
+
+    /// Shows `line`, which C formats with "%s" and so shows even when empty.
+    /// C: pline.c:vpline()
+    pub(crate) fn print_message_even_if_blank(&mut self, line: &str) {
         let line = truncate_message(line);
         let mut message_type = MSGTYP_NORMAL;
 

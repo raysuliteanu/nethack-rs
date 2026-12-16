@@ -2,6 +2,7 @@
 //!
 //! C: read.c (genocide), mon.c
 
+use crate::chronicle::{LOG_CONDUCT, LOG_GENOCIDE};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster_traits::Creature;
@@ -88,6 +89,7 @@ impl Game {
                 continue;
             }
             if declines(&answer) {
+                self.live_log(LOG_GENOCIDE, "declined to perform class genocide");
                 return;
             }
             if matches!(answer.as_str(), "?" | "'?'") {
@@ -148,7 +150,7 @@ impl Game {
     /// Wipes out those `members` of a class that can be.
     /// C: read.c:do_class_genocide()
     fn wipe_out_class(&mut self, members: &[i16]) {
-        let (mut game_over, mut told_of_death) = (false, false);
+        let (mut game_over, mut told_of_death, mut logged) = (false, false, false);
         for &species in members {
             let t = self.monster_types[species as usize];
             let name = t.names[2].unwrap_or_default();
@@ -158,6 +160,11 @@ impl Game {
             {
                 // This check must be first since player monsters might have
                 // been genocided or not be allowed to be.
+                if !std::mem::replace(&mut logged, true) {
+                    let class = t.symbol;
+                    let symbol = crate::tables::DEF_MONSYMS[class as usize].symbol as u8 as char;
+                    self.log_genocide(&format!("class {symbol}"), &format!("(class {symbol})"));
+                }
                 self.mark_genocided(species);
                 self.kill_genocided_monsters();
                 self.update_inventory(); // Eggs & tins.
@@ -225,6 +232,16 @@ impl Game {
         }
     }
 
+    /// Logs that the hero wipes out `whom`, or `first` if nothing was before.
+    fn log_genocide(&mut self, whom: &str, first: &str) {
+        if self.count_wiped_out(G_GENOD) == 0 {
+            let text = format!("performed {} first genocide {first}", self.hero_his());
+            self.live_log(LOG_CONDUCT | LOG_GENOCIDE, &text);
+        } else {
+            self.live_log(LOG_GENOCIDE, &format!("genocided {whom}"));
+        }
+    }
+
     /// Setting no-corpse affects wishing and random tin generation.
     fn mark_genocided(&mut self, species: i16) {
         self.monster_vitals[species as usize].flags |= (G_GENOD | G_NOCORPSE) as u8;
@@ -266,6 +283,9 @@ impl Game {
                 } else {
                     None
                 };
+                if species.is_none() {
+                    self.live_log(LOG_GENOCIDE, "declined to perform genocide");
+                }
                 return species.map(|s| (s, false));
             }
             if matches!(answer.as_str(), "?" | "'?'") {
@@ -357,6 +377,8 @@ impl Game {
             self.send_in_monsters(species, &shown);
             return;
         }
+        let real = plural(name);
+        self.log_genocide(&real, &format!("({real})"));
         self.mark_genocided(species);
         let what = if which == "all " {
             plural(&shown)

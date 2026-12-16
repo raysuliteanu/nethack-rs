@@ -613,6 +613,16 @@ impl Game {
                 !t.made_by_hero && matches!(i32::from(t.kind), crate::tables::ids::PIT | HOLE)
             });
             self.level.sokoban_rules = left;
+            if !left {
+                // As players think about it: 1 for the entry level, 4 for the
+                // top one.
+                let here = self.hero.level;
+                let entry = self.topology.dungeon(here).entry_level;
+                let number = i32::from(entry - here.level + 1);
+                let th = crate::util::ordinal_suffix(number);
+                let flags = crate::chronicle::LOG_MINOR_ACHIEVEMENT | crate::chronicle::LOG_DUMP;
+                self.live_log(flags, &format!("completed {number}{th} Sokoban level"));
+            }
         }
     }
 

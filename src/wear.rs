@@ -716,6 +716,8 @@ impl Game {
                     // changed the character's base sex.
                     self.you("don't feel like yourself.");
                 }
+                let new_sex = self.hero_form_gender();
+                self.log_new_form(false, sex, new_sex);
                 self.print_message_the("amulet disintegrates!");
                 if !changed && self.objects.get(object).description_known {
                     self.try_call(object);
@@ -900,7 +902,9 @@ impl Game {
                 low = high;
             }
         }
-        // Ogresmasher's constitution is Phase 9.3.
+        if which == A_CON && self.wields_artifact(crate::tables::ids::ART_OGRESMASHER) {
+            low = high;
+        }
         if (which == A_INT || which == A_WIS) && wears(self.worn.helmet, DUNCE_CAP) {
             low = 6;
             high = 6;

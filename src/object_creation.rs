@@ -1097,13 +1097,10 @@ impl Game {
                 self.object_mut(object).weight = self.weight(object) as u32;
             }
             FIGURINE => {
-                let where_ = self.object(object).location;
-                assert!(
-                    id == i32::from(NON_PM)
-                        || self.dead_species(id, true)
-                        || (where_ != OBJ_INVENT && where_ != OBJ_MINVENT),
-                    "figurine transform timers are not ported yet"
-                );
+                let carried = matches!(self.object(object).location, OBJ_INVENT | OBJ_MINVENT);
+                if id != i32::from(NON_PM) && !self.dead_species(id, true) && carried {
+                    self.attach_figurine_transform_timeout(object);
+                }
                 self.object_mut(object).weight = self.weight(object) as u32;
             }
             EGG => {
@@ -2502,8 +2499,7 @@ impl Game {
     /// `monster_type` if given, with the gender and historic bits of
     /// `corpse_flags` (C `CORPSTAT_*`).
     ///
-    /// C also places it at random for (0, 0) and records a dead monster's
-    /// traits; those come with level and monster death code.
+    /// At (0, 0) it goes to a random place.
     /// C: mkobj.c:mkcorpstat()
     pub fn make_corpse_or_statue(
         &mut self,
@@ -2513,9 +2509,14 @@ impl Game {
         y: i16,
         corpse_flags: i8,
     ) -> ObjectId {
-        assert!(x != 0 || y != 0, "rloco() is not ported yet");
         let init = corpse_flags & CORPSTAT_INIT != 0;
-        let object = self.make_object_at(object_type, x, y, init, false);
+        let object = if (x, y) == (0, 0) {
+            let object = self.make_object(object_type, init, false);
+            self.relocate_object(object);
+            object
+        } else {
+            self.make_object_at(object_type, x, y, init, false)
+        };
         let never_revives = self.corpses_never_revive;
         let o = self.object_mut(object);
         o.special = corpse_flags & CORPSTAT_SPE_VAL;

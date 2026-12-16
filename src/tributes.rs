@@ -206,7 +206,7 @@ impl Game {
         if !self.read_book_passage(title, book_id) {
             return;
         }
-        self.hero.conduct.literate += 1;
+        self.becomes_literate(&format!("reading {title}"));
         self.charge_for_use(book, false);
         self.make_known(SPE_NOVEL);
         if !self.hero.events.read_tribute {

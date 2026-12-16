@@ -5,7 +5,9 @@
 
 use crate::artifact::A_NONE;
 use crate::game::{Game, MonsterId};
+use crate::monster_names::{Article, EXACT_NAME};
 use crate::monster_traits::Creature;
+use crate::object_names::plural_suffix;
 use crate::tables::MonsterType;
 use crate::tables::ids::*;
 use crate::teleport::RLOC_MSG;
@@ -382,6 +384,11 @@ impl Game {
         };
         let name = self.a_monster_name_upper(demon);
         self.print_message(&format!("{name} {how}"));
+        // The log reveals what a hallucinating hero can't tell.
+        let name = self.monster_name_with(demon, Article::A, None, EXACT_NAME, false);
+        let s = plural_suffix(offer);
+        let text = format!("bribed {name} with {offer} zorkmid{s} for safe passage");
+        self.live_log(crate::chronicle::LOG_UNIQUE_MONSTER, &text);
         self.remove_monster(demon);
         true
     }

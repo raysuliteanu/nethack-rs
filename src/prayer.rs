@@ -1067,14 +1067,21 @@ impl Game {
         let sword_name = crate::artifact::artifact_name(&self.artifacts.list, i32::from(sword));
         let in_hand = alignment != A_LAWFUL && self.wields_artifact(sword);
         let exists = alignment != A_LAWFUL && self.exist_artifact(sword_kind, sword_name);
+        use crate::chronicle::{LOG_ARTIFACT, LOG_DIVINE_GIFT, LOG_SPOILER};
+        const ARTIFACT_GIFT: i64 = LOG_DIVINE_GIFT | LOG_ARTIFACT;
+        let god = self.hero_god_name();
         match alignment {
             A_LAWFUL => {
                 self.hero.events.hand_of_elbereth = 1;
                 self.verbalize("I crown thee...  The Hand of Elbereth!");
+                let text = format!("was crowned \"The Hand of Elbereth\" by {god}");
+                self.live_log(LOG_DIVINE_GIFT, &text);
             }
             A_NEUTRAL => {
                 self.hero.events.hand_of_elbereth = 2;
                 self.verbalize("Thou shalt be my Envoy of Balance!");
+                let whose = crate::monster_death::possessive(god);
+                self.live_log(LOG_DIVINE_GIFT, &format!("became {whose} Envoy of Balance"));
             }
             _ => {
                 self.hero.events.hand_of_elbereth = 3;
@@ -1084,11 +1091,13 @@ impl Game {
                     "steal souls"
                 };
                 self.verbalize(&format!("Thou art chosen to {what} for My Glory!"));
+                let text = format!("was chosen to {what} for the Glory of {god}");
+                self.live_log(LOG_DIVINE_GIFT, &text);
             }
         }
         if let Some(kind) = book {
             let gift = self.make_object(kind, true, false);
-            self.actual_object_name(gift);
+            let title = self.actual_object_name(gift);
             self.bless(gift);
             self.objects.get_mut(gift).buc_known = true;
             self.observe_object(gift);
@@ -1096,6 +1105,10 @@ impl Game {
             self.appears_at_feet(&name);
             self.drop_free(gift, false);
             self.hero.gifts += 1;
+            // Not an artifact, but treated like one for this; the hero may not
+            // have identified the book yet.
+            let text = format!("was bestowed with {title}");
+            self.live_log(ARTIFACT_GIFT | LOG_SPOILER, &text);
             object = Some(gift);
             // When getting a new book for known spell, enhance currently
             // wielded weapon rather than the book.
@@ -1113,7 +1126,7 @@ impl Game {
                 o.kind == LONG_SWORD && o.artifact == 0
             });
             if let Some(blade) = blade {
-                self.simple_object_names(blade);
+                let before = self.simple_object_names(blade);
                 if !self.blind() {
                     self.your("sword shines brightly for a moment.");
                 }
@@ -1121,6 +1134,9 @@ impl Game {
                 object = Some(blade);
                 if i16::from(self.objects.get(blade).artifact) == sword {
                     self.hero.gifts += 1;
+                    let his = self.hero_his();
+                    let text = format!("had {his} wielded {before} transformed into {sword_name}");
+                    self.live_log(ARTIFACT_GIFT, &text);
                 }
             }
         } else if let Some(blade) = object.filter(|_| in_hand) {
@@ -1141,6 +1157,7 @@ impl Game {
             self.appears_at_feet(&name);
             self.drop_free(blade, false);
             self.hero.gifts += 1;
+            self.live_log(ARTIFACT_GIFT, &format!("was bestowed with {sword_name}"));
             object = Some(blade);
         }
         // Acquire the sword's skill regardless of weapon or gift.
@@ -1701,7 +1718,7 @@ impl Game {
         if confirms && !self.paranoid_query("Are you sure you want to pray?") {
             return ECMD_OK;
         }
-        self.hero.conduct.gnostic += 1;
+        self.turns_to_gods("rejected atheism with a prayer");
         // Set up the prayer.
         if !self.hero_can_pray(true) {
             return ECMD_OK;
@@ -2137,11 +2154,12 @@ impl Game {
     /// The hero offers corpse `offering` at an altar of `altar`.
     /// C: pray.c:offer_corpse()
     fn offer_corpse(&mut self, offering: ObjectId, high: bool, altar: i8) {
-        if self.hero.conduct.gnostic == 0 {
-            // For the livelog (Phase 10.6).
-            self.corpse_name(offering, None, CXN_ARTICLE);
+        if self.first_breach(|c| &mut c.gnostic) {
+            let what = self.corpse_name(offering, None, CXN_ARTICLE);
+            let god = self.altar_god_name();
+            let text = format!("rejected atheism by offering {what} on an altar of {god}");
+            self.live_log(crate::chronicle::LOG_CONDUCT, &text);
         }
-        self.hero.conduct.gnostic += 1;
         // Is this the right kind of corpse? Give feedback for touching one
         // that petrifies.
         self.feel_cockatrice(offering);
@@ -2530,7 +2548,7 @@ impl Game {
             self.you("don't know how to turn undead!");
             return ECMD_OK;
         }
-        self.hero.conduct.gnostic += 1;
+        self.turns_to_gods("rejected atheism by turning undead");
         let own = self.hero.alignment.kind;
         let hallucinating = self.hallucination();
         let god = self.god_name_perhaps_hallucinated(own, hallucinating);

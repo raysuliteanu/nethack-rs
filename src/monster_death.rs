@@ -474,16 +474,6 @@ impl Game {
         true
     }
 
-    /// Records the death of an important monster. The log it goes to is not
-    /// kept by the oracle build, so only killing Medusa matters.
-    /// C: mon.c:logdeadmon()
-    fn log_monster_death(&mut self, species: i16) {
-        const ACH_MEDU: i8 = 12;
-        if species == PM_MEDUSA && self.monster_vitals[species as usize].died == 1 {
-            self.record_achievement(ACH_MEDU);
-        }
-    }
-
     /// Monster `monster` dies, dropping what it carries, unless its life is
     /// saved: callers check [`crate::monster::Monster::is_dead`] afterwards.
     /// C: mon.c:mondead()
@@ -563,7 +553,7 @@ impl Game {
             }
         }
         // Dead monsters have "achieved" something in the log.
-        self.log_monster_death(species);
+        self.log_monster_death(monster, species);
         let remembered = self.level.memory[crate::level::cell_index(x, y)].glyph;
         if crate::display::glyph_is_invisible(remembered) {
             self.unmap_object(x, y);
@@ -972,8 +962,8 @@ impl Game {
         let be_sad = std::mem::replace(&mut self.instance_flags.sad_feeling, false);
         self.monsters.get_mut(monster).hit_points = 0; // Caller may not have.
         // KMH, conduct.
-        if flags & XKILL_NOCONDUCT == 0 {
-            self.hero.conduct.kills += 1;
+        if flags & XKILL_NOCONDUCT == 0 && self.first_breach(|c| &mut c.kills) {
+            self.live_log(crate::chronicle::LOG_CONDUCT, "killed for the first time");
         }
         if !no_message {
             let verb = if self.monster_type_of(monster).nonliving() {
@@ -1225,6 +1215,20 @@ impl Game {
                 self.you_hear("the rumble of distant thunder...");
             } else {
                 self.you_hear("the studio audience applaud!");
+            }
+            if !t.unique_corpse_statue() {
+                let given = dead
+                    .extensions
+                    .as_ref()
+                    .and_then(|x| x.given_name.as_ref())
+                    .map(|name| format!("{name}, "));
+                let text = format!(
+                    "murdered {}{} faithful {}",
+                    given.unwrap_or_default(),
+                    self.hero_his(),
+                    crate::monster_names::species_name(&t, dead.female)
+                );
+                self.live_log(crate::chronicle::LOG_KILLED_PET, &text);
             }
         } else if dead.peaceful {
             self.adjust_alignment(-5);

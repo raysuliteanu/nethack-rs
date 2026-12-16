@@ -350,13 +350,15 @@ impl Game {
     /// Tells the hero about an engraving at (`x`, `y`), and reads it.
     /// C: engrave.c:read_engr_at()
     pub fn read_engraving_at(&mut self, x: i16, y: i16) {
+        // Named even with nothing to read: a hallucinating hero draws for
+        // what the water looks like.
+        let surface_name = self.surface(x, y);
         let Some(engraving) = self.engraving_at(x, y) else {
             return;
         };
         if self.level.engravings[engraving].actual.is_empty() {
             return;
         }
-        let surface_name = self.surface(x, y);
         let blind = self.blind();
         let mut sensed = false;
         match self.level.engravings[engraving].kind {
@@ -1225,7 +1227,8 @@ impl Game {
         }
         // An illiterate hero signs with an X.
         if len != 1 || !(text.contains(&b'x') || text.contains(&b'X')) {
-            self.hero.conduct.literate += 1;
+            let engraved = String::from_utf8_lossy(&text).into_owned();
+            self.becomes_literate(&format!("engraving \"{engraved}\""));
         }
         // The surface or the hero's mind may be unsound.
         for c in &mut text {

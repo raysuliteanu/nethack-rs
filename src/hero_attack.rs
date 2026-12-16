@@ -793,6 +793,7 @@ impl Game {
             None
         };
         let at = self.projectile_position;
+        let deaths = self.hero.deaths;
         // 0: single hit, 1: first of two hits; affects strength bonus and
         // silver rings; known_hitum() -> hmon() -> hmon_hitmon() will copy
         // gt.twohits into struct _hitmon_data hmd.twohits.
@@ -822,6 +823,7 @@ impl Game {
         if twice
             && !(self.fight_state.bloodthirsty
                 || self.multi_turn < 0
+                || self.hero.deaths > deaths // Killed and life-saved.
                 || !alive
                 || self.monster_at_position(at.x, at.y) != Some(monster))
         {
@@ -1124,7 +1126,18 @@ impl Game {
         {
             may_knock_back = true;
         }
-        // C logs the first hit with a wielded weapon here (livelog, Phase 10.6).
+        if !already_killed
+            && blow.joust.is_none()
+            && matches!(kind, BlowKind::Melee | BlowKind::Applied)
+            && blow.damage > 0
+            && self.hero.conduct.weapon_hits <= 1
+            && let Some(object) = object
+            && (Some(object) == self.worn.weapon
+                || (Some(object) == self.worn.swap_weapon && self.hero.two_weapon))
+            && (self.objects.get(object).class == WEAPON_CLASS || self.is_weapon_or_tool(object))
+        {
+            self.log_first_weapon_hit(object);
+        }
         let m = self.monsters.get_mut(monster);
         if !already_killed {
             m.hit_points -= blow.damage;
@@ -2027,6 +2040,9 @@ impl Game {
             "."
         };
         self.you(&format!("joust {name}{end}"));
+        if self.hero.conduct.weapon_hits <= 1 {
+            self.log_first_weapon_hit(lance);
+        }
         if joust == Joust::BreaksLance {
             // It must be either primary or secondary weapon to get here.
             self.set_two_weapon(false); // Untwoweapon() is too verbose here.

@@ -630,6 +630,7 @@ impl Game {
         self.display_state.update_status = true;
         self.hero.alignment.kind = new;
         let hallucinating = self.hallucination();
+        let adjective = crate::quest_text::alignment_text(new);
         if helm_on {
             self.adjust_alignment(-7);
             let how = if hallucinating { "wildly" } else { "briefly" };
@@ -640,6 +641,9 @@ impl Game {
             if astral || (self.rng.below(50) as u32) < self.hero.alignment.abuse {
                 self.summon_furies(if astral { 0 } else { 1 });
             }
+            // Taking it back off isn't logged.
+            let text = format!("used a helm to turn {adjective}");
+            self.live_log(crate::chronicle::LOG_ALIGNMENT, &text);
         } else {
             let how = if hallucinating {
                 "much of a muchness"
@@ -660,6 +664,9 @@ impl Game {
         let old = self.hero.alignment.kind;
         self.hero.divine_protection = 0; // Lose divine protection.
         self.display_state.update_status = true;
+        let adjective = crate::quest_text::alignment_text(new);
+        let text = format!("permanently converted to {adjective}");
+        self.live_log(crate::chronicle::LOG_ALIGNMENT, &text);
         self.hero.base_alignments[0] = new;
         // Worn helm of opposite alignment might block change.
         let blocked = self
@@ -2123,7 +2130,7 @@ impl Game {
             "rising to the endgame is Phase 10.5"
         );
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        if on_level_1 || !self.can_rise_up() {
+        if on_level_1 || !self.can_rise_up(x, y) {
             self.you("have an uneasy feeling.");
             return;
         }
@@ -2139,13 +2146,16 @@ impl Game {
         self.go_to_level(new_level, false, false, false);
     }
 
-    /// Whether the hero could go up through the ceiling.
+    /// Whether something at (`x`, `y`) could go up through the ceiling.
     /// C: dungeon.c:Can_rise_up()
     /// C: stairs.c:stairway_find_special_dir()
-    pub fn can_rise_up(&self) -> bool {
+    pub fn can_rise_up(&self, x: i16, y: i16) -> bool {
         let hero_level = self.hero.level;
-        // The Wizard's Tower counts too (Phase 10).
-        if self.topology.in_endgame(hero_level) || self.topology.in_sokoban(hero_level) {
+        // Nothing can rise up from inside the top of the Wizard's Tower.
+        if self.topology.in_endgame(hero_level)
+            || self.topology.in_sokoban(hero_level)
+            || (self.topology.is_named(hero_level, "wizard1") && self.in_wizards_tower(x, y))
+        {
             return false;
         }
         let way_out = || {
@@ -2791,8 +2801,8 @@ impl Game {
                 self.poof(potion);
                 return ECMD_TIME;
             }
-            // Grimtooth stays poisoned (Phase 9.3).
             if poisoned
+                && !self.permanently_poisoned(object)
                 && matches!(
                     potion_type,
                     POT_HEALING | POT_EXTRA_HEALING | POT_FULL_HEALING
@@ -2897,7 +2907,10 @@ impl Game {
             self.objects.get_mut(potion).in_use = false;
             return ECMD_TIME;
         }
-        self.hero.conduct.polymorphed_objects += 1;
+        if self.first_breach(|c| &mut c.polymorphed_objects) {
+            let text = format!("polymorphed {} first item", self.hero_his());
+            self.live_log(crate::chronicle::LOG_CONDUCT, &text);
+        }
         match self.polymorph_object(object, STRANGE_OBJECT) {
             None => self.make_known(POT_POLYMORPH),
             Some(new) if self.objects.get(new).kind != object_type => {

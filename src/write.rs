@@ -214,7 +214,8 @@ impl Game {
             }
             _ => {}
         }
-        self.hero.conduct.literate += 1;
+        let what = crate::object_names::an(type_word);
+        self.becomes_literate(&format!("writing {what}"));
         let new_object = self.make_object(object_type, false, false);
         let buc_known = self.objects.get(paper).buc_known && self.objects.get(pen).buc_known;
         self.objects.get_mut(new_object).buc_known = buc_known;

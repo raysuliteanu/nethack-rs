@@ -13,6 +13,7 @@ pub mod bones;
 pub mod c_qsort;
 pub mod calendar;
 pub mod cave_generation;
+pub mod chronicle;
 pub mod combat_damage;
 pub mod command;
 pub mod container;

@@ -1,0 +1,290 @@
+//! The chronicle: the major events of the game, which `#chronicle` lists.
+//!
+//! C: insight.c
+
+use crate::command::ECMD_OK;
+use crate::game::{Game, MonsterId, ObjectId};
+use crate::monster_names::{Article, EXACT_NAME};
+use crate::pet::Conduct;
+use crate::window::{TextAttribute, WindowKind};
+
+/// What the hero wished for.
+/// C: LL_WISH
+pub const LOG_WISH: i64 = 0x0001;
+/// Achievements.
+/// C: LL_ACHIEVE
+pub const LOG_ACHIEVEMENT: i64 = 0x0002;
+/// Dealings with unique monsters.
+/// C: LL_UMONST
+pub const LOG_UNIQUE_MONSTER: i64 = 0x0004;
+/// Gifts from a god.
+/// C: LL_DIVINEGIFT
+pub const LOG_DIVINE_GIFT: i64 = 0x0008;
+/// C: LL_LIFESAVE
+pub const LOG_LIFE_SAVING: i64 = 0x0010;
+/// Conducts broken.
+/// C: LL_CONDUCT
+pub const LOG_CONDUCT: i64 = 0x0020;
+/// C: LL_ARTIFACT
+pub const LOG_ARTIFACT: i64 = 0x0040;
+/// C: LL_GENOCIDE
+pub const LOG_GENOCIDE: i64 = 0x0080;
+/// C: LL_KILLEDPET
+pub const LOG_KILLED_PET: i64 = 0x0100;
+/// C: LL_ALIGNMENT
+pub const LOG_ALIGNMENT: i64 = 0x0200;
+/// C: LL_MINORAC
+pub const LOG_MINOR_ACHIEVEMENT: i64 = 0x1000;
+/// Tells what the hero does not know yet.
+/// C: LL_SPOILER
+pub const LOG_SPOILER: i64 = 0x2000;
+/// For the record of a finished game.
+/// C: LL_DUMP
+pub const LOG_DUMP: i64 = 0x4000;
+/// C: LL_DEBUG
+pub const LOG_DEBUG: i64 = 0x8000;
+
+const MINOR_DUMPED: i64 = LOG_MINOR_ACHIEVEMENT | LOG_DUMP;
+
+/// How each achievement, from 1, is logged; none for those the log leaves out.
+/// The ranks, whose titles depend on the role, have no text here.
+/// C: achieve_msg
+const ACHIEVEMENT_EVENTS: [Option<(i64, &str)>; 32] = [
+    None,
+    Some((LOG_ACHIEVEMENT, "acquired the Bell of Opening")),
+    Some((LOG_ACHIEVEMENT, "entered Gehennom")),
+    Some((LOG_ACHIEVEMENT, "acquired the Candelabrum of Invocation")),
+    Some((LOG_ACHIEVEMENT, "acquired the Book of the Dead")),
+    Some((LOG_ACHIEVEMENT, "performed the invocation")),
+    Some((LOG_ACHIEVEMENT, "acquired The Amulet of Yendor")),
+    Some((LOG_ACHIEVEMENT, "entered the Elemental Planes")),
+    Some((LOG_ACHIEVEMENT, "entered the Astral Plane")),
+    Some((LOG_ACHIEVEMENT, "ascended")),
+    Some((LOG_ACHIEVEMENT | LOG_SPOILER, "acquired the Mines' End")),
+    Some((LOG_ACHIEVEMENT | LOG_SPOILER, "acquired the Sokoban")),
+    Some((LOG_ACHIEVEMENT | LOG_UNIQUE_MONSTER, "killed Medusa")),
+    Some((0, "hero was always blond, no, blind")),
+    Some((0, "hero never wore armor")),
+    Some((MINOR_DUMPED, "entered the Gnomish Mines")),
+    Some((LOG_ACHIEVEMENT, "reached Mine Town")),
+    Some((LOG_MINOR_ACHIEVEMENT, "entered a shop")),
+    Some((LOG_MINOR_ACHIEVEMENT, "entered a temple")),
+    Some((LOG_ACHIEVEMENT, "consulted the Oracle")),
+    Some((MINOR_DUMPED, "read a Discworld novel")),
+    Some((LOG_ACHIEVEMENT, "entered Sokoban")),
+    Some((LOG_ACHIEVEMENT, "entered the Bigroom")),
+    Some((MINOR_DUMPED, "")),
+    Some((MINOR_DUMPED, "")),
+    Some((MINOR_DUMPED, "")),
+    Some((LOG_ACHIEVEMENT, "")),
+    Some((LOG_ACHIEVEMENT, "")),
+    Some((LOG_ACHIEVEMENT, "")),
+    Some((LOG_ACHIEVEMENT, "")),
+    Some((LOG_ACHIEVEMENT, "")),
+    Some((LOG_MINOR_ACHIEVEMENT, "learned castle drawbridge's tune")),
+];
+
+/// C: ACH_MINE_PRIZE
+const MINES_PRIZE: i8 = 10;
+/// C: ACH_SOKO_PRIZE
+const SOKOBAN_PRIZE: i8 = 11;
+/// The achievement of reaching the first rank after the starting one.
+/// C: ACH_RNK1
+const FIRST_RANK: i8 = 23;
+/// C: ACH_RNK8
+const LAST_RANK: i8 = 30;
+
+impl Game {
+    /// The `#chronicle` command.
+    /// C: insight.c:do_gamelog()
+    pub(crate) fn chronicle_command(&mut self) -> i32 {
+        if self.message_state.game_log.is_empty() {
+            self.print_message("No chronicled events.");
+        } else {
+            self.show_game_log();
+        }
+        ECMD_OK
+    }
+
+    /// Lists the events so far. C also lists the major ones in the record of a
+    /// finished game, which the oracle does not write.
+    /// C: insight.c:show_gamelog()
+    fn show_game_log(&mut self) {
+        let events: Vec<String> = self
+            .message_state
+            .game_log
+            .iter()
+            .filter(|(flags, _, _)| self.wizard_mode || flags & LOG_SPOILER == 0)
+            .map(|(_, turn, text)| format!("{turn:5}: {text}"))
+            .collect();
+        let window = self.window.create_window(WindowKind::Text);
+        let heading = if events.is_empty() { " none" } else { " Turn" };
+        for line in ["Logged events:", heading]
+            .into_iter()
+            .chain(events.iter().map(String::as_str))
+        {
+            self.window.put_string(window, TextAttribute::NONE, line);
+        }
+        self.window.display_window(window, true);
+        self.window.destroy_window(window);
+    }
+
+    /// Logs `achievement`, which the hero has just attained.
+    /// C: insight.c:record_achievement()
+    pub(crate) fn log_achievement(&mut self, achievement: i8) {
+        let number = achievement.abs();
+        let Some((flags, text)) = ACHIEVEMENT_EVENTS[number as usize] else {
+            return;
+        };
+        let text = if (FIRST_RANK..=LAST_RANK).contains(&number) {
+            let level = crate::status_line::rank_to_level(i32::from(number - (FIRST_RANK - 1)));
+            let rank = self.rank_of(level, achievement < 0);
+            let level = self.hero.experience_level;
+            format!("attained the rank of {rank} (level {level})")
+        } else if matches!(achievement, MINES_PRIZE | SOKOBAN_PRIZE) {
+            let prizes = &self.action_context.achievements;
+            let kind = if achievement == MINES_PRIZE {
+                prizes.mines_prize_type
+            } else {
+                prizes.sokoban_prize_type
+            };
+            let prize = self.object_types.types[kind as usize].name;
+            format!("{text} {}", prize.unwrap_or_default())
+        } else {
+            text.to_owned()
+        };
+        self.live_log(flags, &text);
+    }
+
+    /// Counts one more breach of the conduct that `count` picks: whether it is
+    /// the first.
+    pub(crate) fn first_breach(&mut self, count: fn(&mut Conduct) -> &mut i64) -> bool {
+        let count = count(&mut self.hero.conduct);
+        *count += 1;
+        *count == 1
+    }
+
+    /// The hero may have become literate, as `how` tells.
+    pub(crate) fn becomes_literate(&mut self, how: &str) {
+        if self.first_breach(|c| &mut c.literate) {
+            self.live_log(LOG_CONDUCT, &format!("became literate by {how}"));
+        }
+    }
+
+    /// The hero may have given up atheism, as `how` tells.
+    pub(crate) fn turns_to_gods(&mut self, how: &str) {
+        if self.first_breach(|c| &mut c.gnostic) {
+            self.live_log(LOG_CONDUCT, how);
+        }
+    }
+
+    /// "his" or "her", for the hero.
+    /// C macro: you.h:uhis()
+    pub(crate) fn hero_his(&self) -> &'static str {
+        if self.flags.female { "her" } else { "his" }
+    }
+
+    /// Logs the hero's first hit with a wielded `weapon`.
+    /// C: uhitm.c:first_weapon_hit()
+    pub(crate) fn log_first_weapon_hit(&mut self, weapon: ObjectId) {
+        let o = self.objects.get(weapon);
+        let (cursed, artifact) = (o.cursed && o.buc_known, o.artifact != 0);
+        let mut what = if cursed { "cursed " } else { "" }.to_owned();
+        if self.object_is_proper_name(weapon) {
+            // A fully identified artifact.
+            let o = self.objects.get(weapon);
+            what.push_str(o.given_name().unwrap_or_default());
+        } else {
+            what.push_str(&self.simple_object_names(weapon));
+            if artifact && self.objects.get(weapon).description_known {
+                what.push_str(&format!(" named {}", self.bare_artifact_name(weapon)));
+            }
+        }
+        self.live_log(
+            LOG_CONDUCT,
+            &format!("hit with a wielded weapon ({what}) for the first time"),
+        );
+    }
+
+    /// Logs a change of the hero's sex, if it was not into another form.
+    /// `before` and `after` are indexes in `GENDERS`.
+    /// C: polyself.c:livelog_newform()
+    pub(crate) fn log_new_form(&mut self, polymorphed: bool, before: i32, after: i32) {
+        if self.hero_polymorphed() || before == after {
+            return;
+        }
+        let (was_female, female) = (before != 0, after != 0);
+        let name = self.role.name;
+        let role = |female: bool| name.female.filter(|_| female).or(name.male);
+        let level = self.hero.experience_level;
+        let rank = self.rank_of(level, female);
+        let what = if role(was_female) != role(female) {
+            role(female).unwrap_or_default().to_owned()
+        } else if self.rank_of(level, was_female) != rank {
+            rank.to_owned()
+        } else {
+            let sex = if self.flags.female { "female" } else { "male" };
+            format!("{sex} {rank}")
+        };
+        let how = if polymorphed {
+            "polymorphed"
+        } else {
+            "transformed"
+        };
+        let what = crate::object_names::an(&what);
+        self.live_log(LOG_MINOR_ACHIEVEMENT, &format!("{how} into {what}"));
+    }
+
+    /// Logs the death of `monster`, of `species`, if it matters.
+    /// C: mon.c:logdeadmon()
+    pub(crate) fn log_monster_death(&mut self, monster: MonsterId, species: i16) {
+        use crate::tables::ids::{PM_HIGH_CLERIC, PM_MEDUSA};
+        const KILLED_MEDUSA: i8 = 12;
+        let mut count = i32::from(self.monster_vitals[species as usize].died);
+        if species == PM_MEDUSA && count == 1 {
+            self.record_achievement(KILLED_MEDUSA);
+            return;
+        }
+        let m = self.monsters.get(monster);
+        let (shopkeeper, revived) = (m.is_shopkeeper, m.revived);
+        let (wizard, female) = (m.is_wizard, m.female);
+        let t = self.monster_type_of(monster);
+        if !(t.unique_corpse_statue() && (species != PM_HIGH_CLERIC || !revived)
+            || shopkeeper && !revived)
+        {
+            return;
+        }
+        let by_hero = !self.action_context.monster_moving;
+        let mut trade = String::new();
+        if shopkeeper {
+            count = 1;
+            let who = if female { "proprietrix" } else { "proprietor" };
+            let end = if by_hero { "" } else { "," };
+            trade = format!(", the {} {who}{end}", self.shop_kind_name(monster));
+        } else if species == PM_HIGH_CLERIC {
+            // There are several, and this one's first death.
+            count = 1;
+        }
+        // Killing a unique monster more than once isn't logged every time.
+        if !(count <= 3 || matches!(count, 5 | 10 | 25) || count % 50 == 0) {
+            return;
+        }
+        let mut flags = LOG_UNIQUE_MONSTER;
+        if count == 1 || wizard || t.is_rider() {
+            flags |= LOG_ACHIEVEMENT;
+        }
+        let times = if count > 1 {
+            format!(" ({count}{} time)", crate::util::ordinal_suffix(count))
+        } else {
+            String::new()
+        };
+        let killed = if t.nonliving() { "destroyed" } else { "killed" };
+        let name = self.monster_name_with(monster, Article::The, None, EXACT_NAME, false);
+        let text = if by_hero {
+            format!("{killed} {name}{trade}{times}")
+        } else {
+            format!("{name}{trade} has been {killed}{times}")
+        };
+        self.live_log(flags, &text);
+    }
+}

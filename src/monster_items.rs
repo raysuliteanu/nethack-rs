@@ -2061,7 +2061,8 @@ impl Game {
         let above = self
             .topology
             .get_level(hero_level, self.topology.depth(hero_level) - 1);
-        if self.can_rise_up() && above != hero_level {
+        let m = self.monsters.get(monster);
+        if self.can_rise_up(m.x, m.y) && above != hero_level {
             if seen {
                 let name = self.monster_name_upper(monster);
                 let m = self.monsters.get(monster);

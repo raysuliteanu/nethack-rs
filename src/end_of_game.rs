@@ -393,6 +393,9 @@ impl Game {
             self.adjust_attribute(A_CON, -1, 1);
             self.save_life(how);
             if how != Death::Genocided {
+                let story = killer_story(how, killer);
+                let text = format!("averted death ({story})");
+                self.live_log(crate::chronicle::LOG_LIFE_SAVING, &text);
                 return;
             }
             self.print_message("Unfortunately you are still genocided...");

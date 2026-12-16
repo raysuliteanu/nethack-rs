@@ -1874,7 +1874,10 @@ impl Game {
                 if self.object_unpolymorphable(object) {
                     result = 0;
                 } else {
-                    self.hero.conduct.polymorphed_objects += 1;
+                    if self.first_breach(|c| &mut c.polymorphed_objects) {
+                        let text = format!("polymorphed {} first object", self.hero_his());
+                        self.live_log(crate::chronicle::LOG_CONDUCT, &text);
+                    }
                     if self.object_shudders(object) {
                         let hero = self.hero.position;
                         let top = self.level.objects_at[crate::level::cell_index(hero.x, hero.y)];
@@ -2201,16 +2204,22 @@ impl Game {
     /// C: teleport.c:rloco()
     pub fn relocate_object(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
-        assert!(
-            o.kind != CORPSE || !self.monster_types[o.corpse_species as usize].is_rider(),
-            "reviving Riders is Phase 10.5"
-        );
+        let is_rider = o.kind == CORPSE && self.monster_types[o.corpse_species as usize].is_rider();
+        if is_rider && self.revive_corpse(object) {
+            return false;
+        }
+        let o = self.objects.get(object);
         let (object_x, object_y) = (o.x, o.y);
         self.extract_object(object);
         // What falls from above lands where the hero would.
         let area = self.down_destination;
         let restricted = object_x == 0 && area.low_x != 0;
-        let allowed = |_: &Game, x: i16, y: i16| {
+        let was_in_tower = self.in_wizards_tower(object_x, object_y);
+        let allowed = |g: &Game, x: i16, y: i16| {
+            // Things stay in or out of the Wizard's Tower.
+            if g.in_wizards_tower(x, y) != was_in_tower {
+                return false;
+            }
             let inside = |low_x, low_y, high_x, high_y| {
                 (low_x..=high_x).contains(&x) && (low_y..=high_y).contains(&y)
             };
@@ -2229,7 +2238,6 @@ impl Game {
             let x = self.rng.range(crate::level::COLNO as i32 - 3, 2) as i16;
             let y = self.rng.below(crate::level::ROWNO as i32) as i16;
             try_limit -= 1;
-            // C keeps things in or out of the Wizard's Tower (Phase 10.5).
             if try_limit == 0 || (self.good_position(x, y, None, 0) && allowed(self, x, y)) {
                 break (x, y);
             }

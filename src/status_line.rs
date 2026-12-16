@@ -489,10 +489,8 @@ impl Game {
     /// defaults; the options that change them are Phase 11.2).
     /// C: botl.c:bot_via_windowport()
     fn condition_mask(&self) -> u64 {
-        let prop = |p: u8| {
-            let q = self.hero.properties[p];
-            q.intrinsic != 0 || q.extrinsic != 0
-        };
+        // What is worn does not count for these.
+        let prop = |p: u8| self.hero.properties[p].intrinsic != 0;
         let mut tests = [false; CONDITION_COUNT];
         if self.hero.trap_turns != 0 {
             let enabled = |c: usize| CONDTEST_ENABLED[c];
