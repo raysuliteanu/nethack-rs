@@ -27,7 +27,8 @@ Related documents:
 
 ## Where the port stands
 
-Phases 0 to 7 are complete; Phase 8 is next.
+Phases 0 to 7 are complete. Phase 8 is complete on macOS arm64 and Linux
+arm64, and awaits x86-64 CI; Phase 9 is next.
 
 | Area | State |
 | --- | --- |
@@ -40,10 +41,11 @@ Phases 0 to 7 are complete; Phase 8 is next.
 | Level generation | Done; every level of every dungeon matches C for 200 seeds: 15,556 levels made one at a time (every role's quest), and a whole dungeon built in one game by `goto_level()`'s level-building half (`just level-sweep`) |
 | Game state | `Game` with the RNG, topology, level, hero, options, default key bindings, object and monster types and stores, migrating monsters and objects, timers, light sources and artifacts; freeing a level as `savelev()` does |
 | Display, vision and messages | Done; `vision.c`, `display.c` with the glyph map and the built-in symbol sets, `pline.c`, `botl.c`'s status line, `objnam.c`'s names, `getpos.c`; the commands that take no time (`:`, `;`, `i`) match C for every role, race, gender and alignment (`just look-sweep`); option-driven parts are left to Phase 11.2 |
-| The hero's actions | Done on levels without monsters; the move loop, movement, travel and stairs, timers, inventory and containers, and wearing, eating, drinking, reading, casting, zapping and using tools match C in scripted replays (`just move-sweep`, `just item-sweep`); what each milestone left to later phases is listed under Phase 7 |
+| Monsters and combat | Done; monster turns, combat both ways and between monsters, missiles, item use, spells, theft, pets, shops, priests, vault guards, worms, shapechangers and random generation match C in 5,000-command games of a bot for 200 seeds × 13 roles, and in fixed scripts (`just play-sweep`, `just monster-sweep`); what is left to later phases is listed under Phase 8 |
+| The hero's actions | Done; the move loop, movement, travel and stairs, timers, inventory and containers, and wearing, eating, drinking, reading, casting, zapping and using tools match C in scripted replays (`just move-sweep`, `just item-sweep`); what each milestone left to later phases is listed under Phase 7 |
 | Window port | `WindowPort` with menus, `yn_function` and `getlin`, plus a headless capture that ends the run when its input does (ADR 0011) |
 | Oracle | In-process oracle (`crates/nethack-oracle`, one process per test), process-level shim oracle for replays, level and replay comparison, `just verify` on macOS arm64, Linux arm64 and Linux x86-64 (CI) |
-| Coverage | 2,088 of 5,177 C functions have markers (`just port-coverage`) |
+| Coverage | 3,313 of 5,177 C functions have markers (`just port-coverage`) |
 
 About 250,000 lines of C in `src/` remain, plus about 9,500 lines of Unix
 and tty code in `sys/unix` and `win/tty`, and 131 Lua scripts in `dat/` that
@@ -564,6 +566,24 @@ Games this long reach code planned for later phases, such as hero traps (9.1)
 and dying (10.6). The exit test is not loosened for that: whatever those
 replays reach is ported as part of Phase 8, and a replay that stops at
 unported code does not count as a match.
+
+The exit is `just play-sweep 5000 1 200`: 2,600 games of the bot, half of
+them longer than 1,000 turns. `just monster-sweep` adds a fixed script of up
+to 3,000 turns for every role, race, gender and alignment, a replay for each
+effect of eating a monster, and games that start with items and monsters
+that ordinary games seldom meet.
+
+Reaching those games' ends meant porting parts of later phases: most of
+hero traps, digging and locks (9.1), explosions, teleporting and being
+thrown (9.2), polymorph (9.3), and dying, graves and the final disclosure
+(10.6). Those items stay open for what no such game reaches.
+
+What Phase 8 leaves to later items: jousting, and throwing things to or at
+shopkeepers and pets (9.2); asking what a shop charges, detecting long
+worms, rival adventurers on the Astral Plane, and what happens when the
+Planes are too crowded (9.4); the accessibility messages about monster
+movement (11.2); and saving monsters' extensions (10.3.2). A supplied game of
+`just monster-sweep` may stop at unported code, which it counts and lists.
 
 ## Phase 9: Everything else in the game
 

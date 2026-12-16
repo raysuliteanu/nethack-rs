@@ -149,16 +149,16 @@ the linked phase before starting an item.
 
 ## [Phase 8: Monsters and combat](porting-plan.md#phase-8-monsters-and-combat)
 
-- [ ] 8.1 `mon.c` (in progress: wxyumsuz)
-- [ ] 8.2 `monmove.c` (in progress: wxyumsuz)
-- [ ] 8.3 Combat: `uhitm.c`, `mhitu.c`, `mhitm.c`, `mthrowu.c` (in progress: kzwsrpmx)
-- [ ] 8.4 `muse.c`, `mcastu.c`, `steal.c` (in progress: wxyumsuz)
-- [ ] 8.5 Pets: `dog.c`, `dogmove.c` (in progress: wxyumsuz)
-- [ ] 8.6 Special monsters: `shk.c`, `priest.c`, `vault.c`, `minion.c`, `wizard.c`, `worm.c`, `were.c`, `mplayer.c` (in progress: kzwsrpmx)
-- [ ] 8.7 Generation over time
-- [ ] 8.8 Replays that eat monsters: the powers and other effects ported
+- [x] 8.1 `mon.c`
+- [x] 8.2 `monmove.c`
+- [x] 8.3 Combat: `uhitm.c`, `mhitu.c`, `mhitm.c`, `mthrowu.c`
+- [x] 8.4 `muse.c`, `mcastu.c`, `steal.c`
+- [x] 8.5 Pets: `dog.c`, `dogmove.c`
+- [x] 8.6 Special monsters: `shk.c`, `priest.c`, `vault.c`, `minion.c`, `wizard.c`, `worm.c`, `were.c`, `mplayer.c`
+- [x] 8.7 Generation over time
+- [x] 8.8 Replays that eat monsters: the powers and other effects ported
   in 7.4.2 that no monster-free replay reaches
-- [ ] 8.exit Long replays match for 200 seeds × every role
+- [ ] 8.exit Long replays match for 200 seeds × every role (awaiting x86-64 CI)
 
 ## [Phase 9: Everything else in the game](porting-plan.md#phase-9-everything-else-in-the-game)
 

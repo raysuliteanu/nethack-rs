@@ -29,12 +29,12 @@ check-asan: reference-lua
 # Everything CI runs: the checks, Miri, ASAN, then the C comparisons that pass.
 verify: check check-miri check-asan oracle-test dungeon-sweep level-sweep oracle-smoke replay-sweep look-sweep move-sweep item-sweep monster-sweep play-sweep port-coverage
 
-# Fetch and verify the pinned C reference source and Lua submodule.
 # Check names and `C:` markers in the Rust code against AGENTS.md and the
 # pinned C source. Words it should accept go in scripts/naming-exceptions.txt.
 naming-check: reference
     ./scripts/naming-check.py
 
+# Fetch and verify the pinned C reference source and Lua submodule.
 reference:
     ./scripts/prepare-reference.sh
 
@@ -140,7 +140,7 @@ play-sweep commands="1500" first="1" last="5":
 # (Phase 8): a fixed script for each effect of a corpse, a long one that waits,
 # runs and fights for up to 3,000 turns, then games of the bot that start
 # with the monsters and things in oracle/scripts/supplies.txt.
-monster-sweep count="20":
+monster-sweep count="43":
     ./scripts/replay-scenarios.py --prompts \
         --require telepathy,poison-resistant,fire-resistant,cold-resistant,sleep-resistant,disintegration-resistant,shock-resistant,acid-resistant,stoning-resistant,teleporting,teleport-control,strength-eaten,wraith-eaten,newt-buzz,invisible-eaten,stunned-by-bat,hallucinating-eaten,speed-uncertain,shape-changed,mimicked,lycanthropy,displaced-eaten,brain-food,nurse-eaten,pet-eaten,cannibal,slimed,petrified,sickness-cured \
         oracle/scripts/corpses
