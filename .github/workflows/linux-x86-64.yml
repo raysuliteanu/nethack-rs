@@ -11,7 +11,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # The event is part of the group so that a push does not cancel a manual run.
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -27,8 +28,10 @@ jobs:
       - name: reference-build
         run: ./scripts/linux-lane.sh amd64 reference-build
 
-  # Phase 8's exit: long games of the bot for 200 seeds and every role.
+  # Phase 8's exit: long games of the bot for 200 seeds and every role. Too
+  # long for every push: start it by hand with `gh workflow run linux-x86-64`.
   play-sweep:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     strategy:

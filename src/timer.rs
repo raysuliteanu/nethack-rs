@@ -7,7 +7,8 @@ use crate::attributes::TIMEOUT;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::Coord;
 
-/// C `enum timeout_types`: what a timer does when it goes off.
+/// What a timer does when it goes off.
+/// C: enum timeout_types
 pub const ROT_ORGANIC: i16 = 0;
 pub const ROT_CORPSE: i16 = 1;
 pub const REVIVE_MON: i16 = 2;
@@ -19,13 +20,15 @@ pub const SHRINK_GLOB: i16 = 7;
 pub const MELT_ICE_AWAY: i16 = 8;
 pub const NUM_TIME_FUNCS: i16 = 9;
 
-/// C timer kinds (`TIMER_*`).
+/// What a timer belongs to.
+/// C: TIMER_LEVEL and the other `TIMER_*`
 pub const TIMER_LEVEL: i16 = 1;
 pub const TIMER_GLOBAL: i16 = 2;
 pub const TIMER_OBJECT: i16 = 3;
 pub const TIMER_MONSTER: i16 = 4;
 
-/// C `MAX_EGG_HATCH_TIME`: the longest an egg stays unhatched.
+/// The longest an egg stays unhatched.
+/// C: MAX_EGG_HATCH_TIME
 pub const MAX_EGG_HATCH_TIME: i32 = 200;
 
 /// What a timer is attached to; C keeps it in an `anything` union, chosen
@@ -39,12 +42,12 @@ pub enum TimerArg {
     Global(i64),
 }
 
-/// One pending timer; the original C type is `timer_element`.
+/// One pending timer.
+/// C: timer_element
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Timer {
     /// The turn it goes off on.
     pub timeout: i64,
-    /// C `unsigned long`.
     /// C: tid
     pub id: u64,
     pub kind: i16,
@@ -227,6 +230,7 @@ impl Game {
     /// Once a turn: luck times out, the hero's timed troubles count down
     /// and end, and the timers that are due go off.
     /// C: timeout.c:nh_timeout()
+    /// C: timeout.c:sleep_dialogue()
     pub fn process_timeouts(&mut self) {
         use crate::tables::ids::*;
         let mut baseluck = i8::from(self.flags.moon_phase == 4);
@@ -289,7 +293,6 @@ impl Game {
             "the dialogues of troubles fixed by prayer are Phase 9.4"
         );
         if self.hero.properties[SLEEPY].intrinsic & TIMEOUT == 4 {
-            // C: sleep_dialogue()
             self.you("yawn.");
         }
         if self.hero.polymorph_turns_left != 0 {
@@ -687,7 +690,7 @@ impl Game {
                     let n = self.rng.roll(20);
                     self.increment_intrinsic_timeout(FUMBLING, i64::from(n));
                 }
-                // C: deferred_decor(), for mention_decor (off).
+                // C mentions the decor here if that option is on.
             }
             DETECT_MONSTERS => self.see_monsters(),
             GLIB => self.make_glib(0),

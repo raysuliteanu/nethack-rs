@@ -53,7 +53,8 @@ enum ShopSeen {
 /// C: struct mapseen_rooms
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 struct SeenRoom {
-    /// C's index in `svr.rooms`.
+    /// The room's index in C.
+    /// C: svr.rooms[]
     index: usize,
     /// A shop or temple without its owner.
     untended: bool,
@@ -391,6 +392,7 @@ impl Game {
     }
 
     /// C: dungeon.c:print_mapseen()
+    /// C: dungeon.c:shop_string()
     fn show_seen_level(
         &mut self,
         window: WindowId,
@@ -421,7 +423,6 @@ impl Game {
             if f.shops > 1 {
                 parts.push(how_many(f.shops, "shop"));
             } else if f.shops == 1 {
-                // C: shop_string()
                 parts.push(an(match f.shop {
                     Some(ShopSeen::Untended) => "untended shop",
                     Some(ShopSeen::Kind(kind)) => {

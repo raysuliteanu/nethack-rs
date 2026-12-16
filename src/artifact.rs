@@ -1,6 +1,7 @@
 //! Artifacts as one game sees them: C `artilist[]` after `customize_artifacts()`,
 //! which artifacts exist, have been found and have been discovered, artifact
 //! names, and creating an artifact from an ordinary object.
+//! C: artifact.c
 
 use crate::game::{Game, ObjectId};
 use crate::tables::ids::{
@@ -10,14 +11,16 @@ use crate::tables::ids::{
 };
 use crate::tables::{ALIGNS, ARTIFACTS, Artifact};
 
-/// C `A_NONE`: no alignment (an `aligntyp`).
+/// No alignment (an `aligntyp`).
+/// C: A_NONE
 pub const A_NONE: i8 = -128;
-/// C `PL_PSIZ`: the longest object or monster name, with its NUL.
+/// The longest object or monster name, with its NUL.
+/// C: PL_PSIZ
 pub const PL_PSIZ: usize = 63;
 const ART_EXCALIBUR: usize = crate::tables::ids::ART_EXCALIBUR as usize;
 
-/// What the game knows of one artifact; the original C type is
-/// `struct arti_info`.
+/// What the game knows of one artifact.
+/// C: struct arti_info
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct ArtifactState {
     pub exists: bool,
@@ -38,9 +41,10 @@ pub struct ArtifactState {
 /// changes for the hero's role), `artiexist[]` and `artidisco[]`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Artifacts {
-    /// C `artilist[]`, entry 0 and the terminator included.
+    /// Entry 0 and the terminator included.
+    /// C: artilist[]
     pub list: Vec<Artifact>,
-    /// C `artiexist[]`, indexed by artifact number (entry 0 unused).
+    /// Indexed by artifact number (entry 0 unused).
     /// C: exist
     pub states: Vec<ArtifactState>,
     /// The artifacts discovered, in discovery order.
@@ -49,7 +53,7 @@ pub struct Artifacts {
 }
 
 impl Default for Artifacts {
-    /// C's tables before `init_artifacts()`.
+    /// The tables before `init_artifacts()`.
     fn default() -> Self {
         Self {
             list: ARTIFACTS.to_vec(),
@@ -480,10 +484,11 @@ impl Game {
 
     /// Whether dragon armor of type `kind` protects from `damage_type`.
     /// C: artifact.c:defends()
+    /// C macro: obj.h:Is_dragon_mail()
+    /// C macro: obj.h:Is_dragon_scales()
     pub(crate) fn dragon_armor_defends(&self, damage_type: u8, kind: i16) -> bool {
         use crate::tables::ids::*;
         let mut object_type = kind;
-        // C: obj.h:Is_dragon_mail(), Is_dragon_scales()
         let mail = (GRAY_DRAGON_SCALE_MAIL..=YELLOW_DRAGON_SCALE_MAIL).contains(&object_type);
         if !mail && !(GRAY_DRAGON_SCALES..=YELLOW_DRAGON_SCALES).contains(&object_type) {
             return false;

@@ -21,7 +21,8 @@ pub const XKILL_NOMSG: u32 = 1;
 pub const XKILL_NOCORPSE: u32 = 2;
 pub const XKILL_NOCONDUCT: u32 = 4;
 
-/// C `TAINT_AGE`: the age when corpses go bad.
+/// The age when corpses go bad.
+/// C: TAINT_AGE
 const TAINT_AGE: i64 = 50;
 
 /// What killing monsters keeps in C globals for the length of a call.
@@ -41,7 +42,8 @@ pub struct DeathState {
     pub swallower: Option<Creature>,
 }
 
-/// C `s_suffix()` for text.
+/// `name` in the possessive.
+/// C: hacklib.c:s_suffix()
 pub(crate) fn possessive(name: &str) -> String {
     String::from_utf8_lossy(&crate::util::s_suffix(name.as_bytes())).into_owned()
 }
@@ -1300,7 +1302,8 @@ impl Game {
         experience
     }
 
-    /// C `ALIGNLIM`: how good the hero's alignment record can be.
+    /// How good the hero's alignment record can be.
+    /// C macro: align.h:ALIGNLIM
     pub fn alignment_limit(&self) -> i32 {
         (10 + self.moves / 200) as i32
     }

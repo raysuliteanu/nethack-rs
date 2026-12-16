@@ -15,8 +15,8 @@ use crate::window::{TextAttribute, WindowKind};
 use crate::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE};
 
 /// The commands a menu line queues: each a command's name, then the keys
-/// that answer its prompts. The original C type is `enum
-/// item_action_actions`.
+/// that answer its prompts.
+/// C: enum item_action_actions
 type Keys = (Vec<&'static str>, Vec<u8>);
 
 pub(crate) fn plural(s: &str) -> String {
@@ -249,6 +249,10 @@ impl Game {
     /// C: iactions.c:itemactions()
     /// C: iactions.c:itemactions_pushkeys()
     /// C: iactions.c:ia_addmenu()
+    /// C macro: obj.h:is_blade()
+    /// C: worn.c:armcat_to_wornmask()
+    /// C: worn.c:wearmask_to_obj()
+    /// C: pager.c:ia_checkfile()
     pub fn item_actions(&mut self, object: ObjectId) -> i32 {
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
@@ -350,7 +354,6 @@ impl Game {
                 "Scribble graffiti on the floor",
             );
         } else if matches!(class, WEAPON_CLASS | WAND_CLASS | GEM_CLASS | RING_CLASS) {
-            // C: is_blade()
             let blade = class == WEAPON_CLASS && (P_DAGGER..=P_SABER).contains(&ocl.subtype);
             let hard = matches!(class, GEM_CLASS | RING_CLASS) && ocl.tough;
             let verb = if blade || class == WAND_CLASS || hard {
@@ -535,7 +538,6 @@ impl Game {
         }
         if !already_worn && class == ARMOR_CLASS {
             let w = &self.worn;
-            // C: armcat_to_wornmask(), wearmask_to_obj()
             let worn = match ocl.subtype {
                 ARM_SHIELD => w.shield,
                 ARM_HELM => w.helmet,
@@ -588,7 +590,6 @@ impl Game {
             let text = "Zap this wand to release its magic";
             add(self, &["zap"], &[il], b'z', text);
         }
-        // C: pager.c:ia_checkfile()
         let itemnam = self.singular(object, Game::object_name);
         if self.check_file_has(&itemnam) {
             let which = if one { "this" } else { "these" };

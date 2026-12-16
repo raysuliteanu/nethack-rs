@@ -3,29 +3,36 @@
 //!
 //! C: attrib.c
 //! C: exper.c
+//! C: weapon.c
 
 use crate::game::Game;
 use crate::tables::ids::*;
 
-/// The six attributes; the original C type is `struct attribs`.
+/// The six attributes.
+/// C: struct attribs
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Attributes {
     /// C: a
     pub values: [i8; A_MAX],
 }
 
-/// One property of the hero; the original C type is `struct prop`.
+/// One property of the hero.
+/// C: struct prop
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Property {
-    /// C `extrinsic`: `W_*` bits of the objects that give it.
+    /// `W_*` bits of the objects that give it.
+    /// C: extrinsic
     pub extrinsic: i64,
-    /// C `blocked`: `W_*` bits of the objects that block it.
+    /// `W_*` bits of the objects that block it.
+    /// C: blocked
     pub blocked: i64,
-    /// C `intrinsic`: a timeout and the `FROM*` sources.
+    /// A timeout and the `FROM*` sources.
+    /// C: intrinsic
     pub intrinsic: i64,
 }
 
-/// C `u.uprops[]`, by `prop_types` index.
+/// By `prop_types` index.
+/// C: u.uprops[]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Properties(pub [Property; LAST_PROP as usize + 1]);
 
@@ -48,7 +55,9 @@ impl std::ops::IndexMut<u8> for Properties {
     }
 }
 
-/// C `STR18(x)`, `STR19(x)`: encoded strengths 18/xx and 19 and above.
+/// Encoded strengths 18/xx and 19 and above.
+/// C macro: attrib.h:STR18()
+/// C macro: attrib.h:STR19()
 pub const fn str18(x: i32) -> i32 {
     18 + x
 }
@@ -56,8 +65,8 @@ pub const fn str19(x: i32) -> i32 {
     100 + x
 }
 
-/// One intrinsic that a role or race gains at an experience level; the
-/// original C type is `struct innate`.
+/// One intrinsic that a role or race gains at an experience level.
+/// C: struct innate
 struct InnateIntrinsic {
     /// C: ulevel
     level: i32,
@@ -175,7 +184,7 @@ fn role_abilities(r: i16) -> &'static [InnateIntrinsic] {
 }
 
 impl Game {
-    /// C `ATTRMAX(x)`.
+    /// C macro: attrib.h:ATTRMAX()
     pub(crate) fn attribute_maximum(&self, ndx: usize) -> i32 {
         if ndx == A_STR && self.hero_polymorphed() {
             return self.form_maximum_strength();
@@ -183,7 +192,7 @@ impl Game {
         i32::from(self.race.attribute_max[ndx])
     }
 
-    /// C `ATTRMIN(x)`.
+    /// C macro: attrib.h:ATTRMIN()
     pub(crate) fn attribute_minimum(&self, ndx: usize) -> i32 {
         i32::from(self.race.attribute_min[ndx])
     }
@@ -616,134 +625,137 @@ pub fn experience_for_level(level: i32) -> i64 {
 
 /// The hero's properties (`youprop.h`), as far as the move loop reads them.
 impl Game {
-    /// C `Hfoo || Efoo`: the hero has property `p` from any source.
+    /// The hero has property `p` from any source.
+    /// C: Hfoo || Efoo
     pub(crate) fn has_property(&self, p: u8) -> bool {
         let prop = self.hero.properties[p];
         prop.intrinsic != 0 || prop.extrinsic != 0
     }
 
-    /// C `Fast`.
+    /// C macro: youprop.h:Fast
     pub fn fast(&self) -> bool {
         self.has_property(FAST)
     }
 
-    /// C `Very_fast`: speed from anything but an intrinsic.
+    /// Speed from anything but an intrinsic.
+    /// C macro: youprop.h:Very_fast
     pub fn very_fast(&self) -> bool {
         let prop = self.hero.properties[FAST];
         prop.intrinsic & !INTRINSIC != 0 || prop.extrinsic != 0
     }
 
-    /// C `Searching`.
+    /// C macro: youprop.h:Searching
     pub fn searching(&self) -> bool {
         self.has_property(SEARCHING)
     }
 
-    /// C `Stealth`.
+    /// C macro: youprop.h:Stealth
     pub fn stealth(&self) -> bool {
         self.has_property(STEALTH) && self.hero.properties[STEALTH].blocked == 0
     }
 
-    /// C `Teleportation`.
+    /// C macro: youprop.h:Teleportation
     pub fn teleportation(&self) -> bool {
         self.has_property(TELEPORT)
     }
 
-    /// C `Polymorph`.
+    /// C macro: youprop.h:Polymorph
     pub fn polymorph(&self) -> bool {
         self.has_property(POLYMORPH)
     }
 
-    /// C `Unchanging`.
+    /// C macro: youprop.h:Unchanging
     pub fn unchanging(&self) -> bool {
         self.has_property(UNCHANGING)
     }
 
-    /// C `Regeneration`.
+    /// C macro: youprop.h:Regeneration
     pub fn regeneration(&self) -> bool {
         self.has_property(REGENERATION)
     }
 
-    /// C `Energy_regeneration`.
+    /// C macro: youprop.h:Energy_regeneration
     pub fn energy_regeneration(&self) -> bool {
         self.has_property(ENERGY_REGENERATION)
     }
 
-    /// C `Sleepy`.
+    /// C macro: youprop.h:Sleepy
     pub fn sleepy(&self) -> bool {
         self.has_property(SLEEPY)
     }
 
-    /// C `U_CAN_REGEN()` (`allmain.c`).
+    /// C macro: allmain.c:U_CAN_REGEN()
     pub fn hero_can_regenerate(&self) -> bool {
         self.regeneration() || (self.sleepy() && self.hero.fell_asleep_at != 0)
     }
 
-    /// C `Warning`.
+    /// C macro: youprop.h:Warning
     pub fn warning(&self) -> bool {
         self.has_property(WARNING)
     }
 
-    /// C `Warn_of_mon`.
+    /// C macro: youprop.h:Warn_of_mon
     pub fn warn_of_monster(&self) -> bool {
         self.has_property(WARN_OF_MON)
     }
 
-    /// C `Unblind_telepat`: telepathy from a worn item.
+    /// Telepathy from a worn item.
+    /// C macro: youprop.h:Unblind_telepat
     pub fn unblind_telepathy(&self) -> bool {
         self.hero.properties[TELEPAT].extrinsic != 0
     }
 
-    /// C `BClairvoyant`.
+    /// C macro: youprop.h:BClairvoyant
     pub fn clairvoyance_blocked(&self) -> bool {
         self.hero.properties[CLAIRVOYANT].blocked != 0
     }
 
-    /// C `Clairvoyant`.
+    /// C macro: youprop.h:Clairvoyant
     pub fn clairvoyant(&self) -> bool {
         self.has_property(CLAIRVOYANT) && !self.clairvoyance_blocked()
     }
 
-    /// C `Stunned`.
+    /// C macro: youprop.h:Stunned
     pub fn stunned(&self) -> bool {
         self.hero.properties[STUNNED].intrinsic != 0
     }
 
-    /// C `Confusion`.
+    /// C macro: youprop.h:Confusion
     pub fn confusion(&self) -> bool {
         self.hero.properties[CONFUSION].intrinsic != 0
     }
 
-    /// C `Fumbling`.
+    /// C macro: youprop.h:Fumbling
     pub fn fumbling(&self) -> bool {
         self.has_property(FUMBLING)
     }
 
-    /// C `Passes_walls`.
+    /// C macro: youprop.h:Passes_walls
     pub fn hero_passes_walls(&self) -> bool {
         self.has_property(PASSES_WALLS)
     }
 
-    /// C `Wwalking`.
+    /// C macro: youprop.h:Wwalking
     pub fn water_walking(&self) -> bool {
         self.has_property(WWALKING) && !self.topology.is_named(self.hero.level, "water")
     }
 
-    /// C `Hunger`.
+    /// C macro: youprop.h:Hunger
     pub fn hunger(&self) -> bool {
         self.has_property(HUNGER)
     }
 
-    /// C `Slow_digestion`.
+    /// C macro: youprop.h:Slow_digestion
     pub fn slow_digestion(&self) -> bool {
         self.has_property(SLOW_DIGESTION)
     }
 
-    /// C `Cold_resistance`.
+    /// C macro: youprop.h:Cold_resistance
     pub fn cold_resistance(&self) -> bool {
         self.has_property(COLD_RES)
     }
 
-    /// C `Swimming`.
+    /// C macro: youprop.h:Swimming
     pub fn swimming(&self) -> bool {
         self.has_property(SWIMMING)
             || self.hero.steed.is_some_and(|s| {
@@ -751,28 +763,29 @@ impl Game {
             })
     }
 
-    /// C `Amphibious`.
+    /// C macro: youprop.h:Amphibious
     pub fn hero_amphibious(&self) -> bool {
         self.has_property(MAGICAL_BREATHING)
             || self.monster_types[self.hero.current_species as usize].amphibious()
     }
 
-    /// C `Breathless`.
+    /// C macro: youprop.h:Breathless
     pub fn hero_breathless(&self) -> bool {
         self.has_property(MAGICAL_BREATHING)
             || self.monster_types[self.hero.current_species as usize].breathless()
     }
 }
 
-/// C `AVAL` (`attrib.c`): how much exercise or abuse adds up before it
-/// counts.
+/// How much exercise or abuse adds up before it counts.
+/// C: AVAL
 const AVAL: i32 = 50;
 
-/// C `TIMEOUT` (`prop.h`): the timeout bits of an intrinsic.
+/// The timeout bits of an intrinsic.
+/// C: TIMEOUT
 pub const TIMEOUT: i64 = 0x00ff_ffff;
 
-/// C `exertext[][]` (`attrib.c`): what exercising and abusing each
-/// attribute is called.
+/// What exercising and abusing each attribute is called.
+/// C: exertext[][]
 const EXERTEXT: [[&str; 2]; A_MAX] = [
     ["exercising diligently", "exercising properly"],
     ["", ""],
@@ -967,6 +980,7 @@ impl Game {
 
     /// The hero gains a level; `incr` if by experience.
     /// C: exper.c:pluslvl()
+    /// C: insight.c:achieve_rank()
     pub fn gain_experience_level(&mut self, incr: bool) {
         if !incr {
             self.you_feel("more experienced.");
@@ -1007,7 +1021,6 @@ impl Game {
             self.adjust_abilities(ulevel - 1, ulevel);
             let newrank = crate::status_line::level_to_rank(ulevel);
             if newrank > oldrank {
-                // C: achieve_rank()
                 const ACH_RNK1: i8 = 23;
                 let achidx = newrank as i8 - 1 + ACH_RNK1;
                 self.record_achievement(if self.flags.female { -achidx } else { achidx });

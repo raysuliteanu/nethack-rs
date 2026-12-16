@@ -357,7 +357,7 @@ impl Game {
     pub(crate) fn hero_left_vault(&mut self, guard: MonsterId) {
         let m = self.monsters.get(guard);
         if !m.is_guard || m.is_dead() {
-            return; // C: impossible("escaping vault without guard?")
+            return; // Should not happen.
         }
         let (x, y) = (m.x, m.y);
         // Arriving with gold anywhere but next to the guard sets it loose.
@@ -419,7 +419,7 @@ impl Game {
                 }
             }
         }
-        // C: impossible("Not a single corridor on this level?")
+        // Should not happen: not a single corridor on this level.
         self.teleport_hero(None);
         None
     }
@@ -897,7 +897,7 @@ impl Game {
             // Grab the gold from between the hero's feet. If the guard is two
             // or more steps away, bring him closer first.
             let Some(gold) = self.g_at(at.x, at.y) else {
-                return; // C: impossible("vault guard: no gold at hero's feet?")
+                return; // Should not happen.
             };
             let distance = self.distance_to_hero(from.x, from.y);
             if distance > 2 && seen {

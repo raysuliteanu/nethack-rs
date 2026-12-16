@@ -14,7 +14,8 @@
 //!
 //! C: hacklib.c
 
-/// C `BUFSZ`: the size of NetHack's standard text buffers.
+/// The size of NetHack's standard text buffers.
+/// C: BUFSZ
 pub const BUFSZ: usize = 256;
 
 /// A byte as a C `char` value: `char` is unsigned on aarch64 Linux and
@@ -205,7 +206,8 @@ pub fn copy_case(buf: &mut Vec<u8>, at: usize, src: &[u8]) {
     buf.truncate(dst);
 }
 
-/// C `strcmpi()`: `compare_ignore_case_n()` with no length limit.
+/// `compare_ignore_case_n()` with no length limit.
+/// C macro: global.h:strcmpi()
 pub fn compare_ignore_case(s1: &[u8], s2: &[u8]) -> i32 {
     compare_ignore_case_n(s1, s2, -1)
 }
@@ -359,8 +361,8 @@ pub fn substitute(s: &[u8], orig: &[u8], replacement: &[u8]) -> Vec<u8> {
     }
 }
 
-/// C `strstr()`: the first position of `needle`, which an empty needle
-/// matches at 0.
+/// The first position of `needle`, which an empty needle matches at 0, as
+/// `strstr()` finds it.
 fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     if needle.is_empty() {
         return Some(0);

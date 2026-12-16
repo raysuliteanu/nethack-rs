@@ -75,7 +75,7 @@ const MALEDICTIONS: [&str; 11] = [
 ];
 
 /// What a covetous monster is after.
-/// C: mondata.h:M3_WANTSAMUL
+/// C macro: monflag.h:M3_WANTSAMUL
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Prize {
     Amulet,
@@ -111,7 +111,7 @@ impl Prize {
 }
 
 /// What a covetous monster will do.
-/// C: monst.h:STRAT_HEAL
+/// C macro: monst.h:STRAT_HEAL
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Strategy {
     None,

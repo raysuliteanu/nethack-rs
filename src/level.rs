@@ -1,4 +1,8 @@
 //! Active-level terrain, rooms, and stair placement.
+//! C: mklev.c
+//! C: mkroom.c
+//! C: mkmaze.c
+//! C: stairs.c
 
 use crate::Coordxy;
 use crate::dungeon::LevelAddress;
@@ -7,16 +11,18 @@ use crate::rng::GameRng;
 
 pub const COLNO: usize = 80;
 pub const ROWNO: usize = 21;
-/// C `ROOMOFFSET`: `roomno - ROOM_OFFSET` is the room's index in C `svr.rooms`.
+/// `roomno - ROOM_OFFSET` is the room's index in C `svr.rooms`.
+/// C: ROOMOFFSET
 pub(crate) const ROOM_OFFSET: u8 = 3;
-/// C `LA_UP` and `LA_DOWN`: a stairway's direction, which C stores in the
-/// location's flags (`rm.ladder`, the same bits as `rm.door_flags`).
+/// A stairway's direction, which C stores in the location's flags
+/// (`rm.ladder`, the same bits as `rm.door_flags`).
+/// C: LA_UP, LA_DOWN
 pub(crate) const LA_UP: u8 = 1;
 pub(crate) const LA_DOWN: u8 = 2;
-/// C `MAXNROFROOMS`.
+/// C: MAXNROFROOMS
 pub(crate) const MAX_ROOMS: usize = 40;
-/// C `gs.subrooms` points at `svr.rooms[MAXNROFROOMS + 1]`, so subroom `i`
-/// has C room index `SUBROOM_BASE + i`.
+/// `gs.subrooms` points at `svr.rooms[MAXNROFROOMS + 1]` in C, so subroom
+/// `i` has C room index `SUBROOM_BASE + i`.
 pub const SUBROOM_BASE: usize = MAX_ROOMS + 1;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -25,11 +31,12 @@ pub struct Coord {
     pub y: Coordxy,
 }
 
-/// Location types; the original C type is `enum levl_typ_types` in `rm.h`.
+/// Location types in `rm.h`.
 ///
 /// Discriminants are the exact C values: upstream predicates compare them
 /// with `<`/`>=`, and saves and oracle dumps store them numerically. The
 /// derived ordering follows the discriminants.
+/// C: enum levl_typ_types
 #[derive(Clone, Copy, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u8)]
 pub enum Terrain {
@@ -73,13 +80,14 @@ pub enum Terrain {
 }
 
 impl Terrain {
-    /// C `IS_ROOM()`: floor, stairs, furniture and beyond.
+    /// Floor, stairs, furniture and beyond.
+    /// C macro: rm.h:IS_ROOM()
     pub fn is_room(self) -> bool {
         self >= Self::Room
     }
 
-    /// C `IS_POOL()` on a location type: pool, moat, water or a raised
-    /// drawbridge's water.
+    /// Pool, moat, water or a raised drawbridge's water.
+    /// C macro: rm.h:IS_POOL()
     pub fn is_pool_type(self) -> bool {
         (Self::Pool..=Self::DrawbridgeUp).contains(&self)
     }
@@ -130,37 +138,40 @@ impl Terrain {
         Self::ALL.get(usize::from(value)).copied()
     }
 
-    /// C `IS_WALL`: every wall shape, corner and T-wall, but not stone.
+    /// Every wall shape, corner and T-wall, but not stone.
+    /// C macro: rm.h:IS_WALL
     pub fn is_wall(self) -> bool {
         self != Self::Stone && self <= Self::DrawbridgeWall
     }
 
-    /// C `IS_OBSTRUCTED`: everything ordered before `POOL`, which includes
-    /// trees, secret doors and secret corridors.
+    /// Everything ordered before `POOL`, which includes trees, secret doors
+    /// and secret corridors.
+    /// C macro: rm.h:IS_OBSTRUCTED
     pub fn is_obstructed(self) -> bool {
         self < Self::Pool
     }
 
-    /// C `IS_FURNITURE()`: stairs, ladders, fountains, thrones, sinks,
-    /// graves and altars.
+    /// Stairs, ladders, fountains, thrones, sinks, graves and altars.
+    /// C macro: rm.h:IS_FURNITURE()
     pub fn is_furniture(self) -> bool {
         (Self::Stairs..=Self::Altar).contains(&self)
     }
 }
 
-/// A map location; the original C type is `struct rm`.
+/// A map location.
+/// C: struct rm
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Cell {
     pub terrain: Terrain,
-    /// C stores this in a 6-bit bitfield, so values of 64 and above wrap.
+    /// A 6-bit bitfield in C, so values of 64 and above wrap.
     pub room_no: u8,
     pub edge: bool,
     pub horizontal: bool,
     pub lit: bool,
     /// C: doormask
     pub door_flags: u8,
-    /// C `candig`, also `arboreal_sdoor`: a secret door in a garden that
-    /// looks like a tree.
+    /// A secret door in a garden that looks like a tree, or rock that can
+    /// be dug in a maze.
     /// C: candig
     pub can_dig: bool,
 }
@@ -179,8 +190,10 @@ impl Default for Cell {
     }
 }
 
-/// A room's special type, in C value order; the original C type is
-/// `enum roomtype_types`. Every type from `Shop` (C `SHOPBASE`) on is a shop.
+/// A room's special type, in C value order. Every type from `Shop` on is a
+/// shop.
+/// C: SHOPBASE
+/// C: enum roomtype_types
 #[derive(Clone, Copy, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u8)]
 pub enum RoomKind {
@@ -248,8 +261,9 @@ impl RoomKind {
         Self::ALL.get(usize::from(value)).copied()
     }
 
-    /// The name level scripts use for this type (C `room_types[]`).
+    /// The name level scripts use for this type.
     /// C: sp_lev.c:get_mkroom_name()
+    /// C: room_types[]
     pub fn name(self) -> &'static std::ffi::CStr {
         ROOM_TYPE_NAMES
             .iter()
@@ -270,7 +284,8 @@ impl RoomKind {
     }
 }
 
-/// C `room_types[]` in `sp_lev.c`, in its order.
+/// In the order of `sp_lev.c`.
+/// C: room_types[]
 const ROOM_TYPE_NAMES: [(&std::ffi::CStr, RoomKind); 26] = [
     (c"ordinary", RoomKind::Ordinary),
     (c"themed", RoomKind::Themed),
@@ -307,9 +322,9 @@ pub enum RoomRef {
     Subroom(usize),
 }
 
-/// C `struct exclusion_zone`: an area a level script keeps teleports or
-/// monster generation out of. C saves it field by field
-/// (`save_exclusions()`).
+/// An area a level script keeps teleports or monster generation out of. C
+/// saves it field by field (`save_exclusions()`).
+/// C: struct exclusion_zone
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ExclusionZone {
     /// One of the `LR_*` level region types.
@@ -355,7 +370,8 @@ pub struct Room {
     pub door_count: usize,
     /// C: fdoor
     pub first_door: usize,
-    /// C `sbrooms`: indices into [`Level::subrooms`].
+    /// Indices into [`Level::subrooms`].
+    /// C: sbrooms
     pub subrooms: Vec<usize>,
 }
 
@@ -384,7 +400,8 @@ impl Room {
     }
 }
 
-/// A stairway; the original C type is `stairway`.
+/// A stairway.
+/// C: stairway
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Stairway {
     pub position: Coord,
@@ -394,12 +411,14 @@ pub struct Stairway {
     pub traversed: bool,
 }
 
-/// C `MAX_BMASK`: the most rows a bubble has.
+/// The most rows a bubble has.
+/// C: MAX_BMASK
 pub const MAX_BMASK: usize = 4;
 
-/// A bubble of air in the Plane of Water, or a cloud in the Plane of
-/// Air; the original C type is `struct bubble`. Bubbles hold nothing
-/// while a level is made, so C's `cons` has no counterpart yet.
+/// A bubble of air in the Plane of Water, or a cloud in the Plane of Air.
+/// Bubbles hold nothing while a level is made, so C's `cons` has no
+/// counterpart yet.
+/// C: struct bubble
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Bubble {
     /// The upper left corner.
@@ -413,8 +432,8 @@ pub struct Bubble {
     pub bitmap: [u8; MAX_BMASK + 2],
 }
 
-/// Damage a shopkeeper will repair; the original C type is
-/// `struct damage`.
+/// Damage a shopkeeper will repair.
+/// C: struct damage
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Damage {
     pub when: i64,
@@ -451,7 +470,8 @@ pub enum ObjectKind {
 /// (Phase 10) must merge the two back into C's `struct rm` layout.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct MapMemory {
-    /// C `glyph`: what the hero remembers seeing there.
+    /// What the hero remembers seeing there.
+    /// C: glyph
     pub glyph: i32,
     /// The angles the hero has seen the position from (`SV*`).
     /// C: seenv
@@ -465,7 +485,8 @@ pub struct MapMemory {
 }
 
 impl Default for MapMemory {
-    /// A new level's memory: unexplored (C `zerorm` in `mklev.c`).
+    /// A new level's memory: unexplored.
+    /// C: zerorm
     fn default() -> Self {
         Self {
             glyph: crate::display::GLYPH_UNEXPLORED,
@@ -484,15 +505,19 @@ pub struct Level {
     pub memory: Vec<MapMemory>,
     pub(crate) rects: crate::room_generation::RectList,
     pub rooms: Vec<Room>,
-    /// C `gv.vault_x`, `gv.vault_y`: the room-sized hole reserved by
-    /// `makerooms()` for a vault, before `generate_level()` fills it.
+    /// The room-sized hole reserved by `makerooms()` for a vault, before
+    /// `generate_level()` fills it.
+    /// C: gv.vault_x, gv.vault_y
     pub vault_position: Option<Coord>,
-    /// C `gs.subrooms`: every subroom on the level, in creation order.
+    /// Every subroom on the level, in creation order.
+    /// C: gs.subrooms
     pub subrooms: Vec<Room>,
     pub stairs: Vec<Stairway>,
-    /// C `gf.ftrap`, in newest-first `ntrap` order.
+    /// Newest first.
+    /// C: gf.ftrap
     pub traps: Vec<crate::trap::Trap>,
-    /// C `head_engr`: the level's engravings, newest first.
+    /// The level's engravings, newest first.
+    /// C: head_engr
     pub engravings: Vec<crate::engrave::Engraving>,
     pub doors: Vec<Coord>,
     pub objects: Vec<LevelObject>,
@@ -503,26 +528,28 @@ pub struct Level {
     /// The monster at each location.
     /// C: svl.level.monsters[x][y]
     pub monster_at: Vec<Option<MonsterId>>,
-    /// C `fobj` (`svl.level.objlist`): the floor objects, linked by `next`.
+    /// The floor objects, linked by `next`.
     /// C: objlist
     pub floor_objects: Option<ObjectId>,
     /// C: svl.level.buriedobjlist
     pub buried_objects: Option<ObjectId>,
-    /// C `fmon` (`svl.level.monlist`): the monsters, linked by `next`. Dead
-    /// monsters stay on it until C `dmonsfree()` removes them.
+    /// The monsters, linked by `next`. Dead monsters stay on it until C
+    /// `dmonsfree()` removes them.
     /// C: monlist
     pub monsters: Option<MonsterId>,
     /// The level's long worm tails.
     pub worms: crate::worm::Worms,
-    /// C `svl.level.flags.temperature`: +1 hot, -1 cold, 0 neither.
+    /// +1 hot, -1 cold, 0 neither.
+    /// C: svl.level.flags.temperature
     pub temperature: i8,
     /// Teleporting is blocked.
     /// C: svl.level.flags.noteleport
     pub no_teleport: bool,
-    /// C `svl.level.flags.stasis_until`: a wand of stasis blocks teleports
-    /// until this turn.
+    /// A wand of stasis blocks teleports until this turn.
+    /// C: svl.level.flags.stasis_until
     pub stasis_until: i64,
-    /// C `svl.level.flags.has_vault` and the other special-room flags.
+    /// The special-room flags.
+    /// C: svl.level.flags.has_vault
     pub has_vault: bool,
     pub has_shop: bool,
     pub has_zoo: bool,
@@ -533,34 +560,37 @@ pub struct Level {
     pub has_barracks: bool,
     pub has_temple: bool,
     pub has_swamp: bool,
-    /// C `svb.bbubbles` to `ge.ebubbles`: the bubbles of the Plane of
-    /// Water, or the clouds of the Plane of Air, in list order.
+    /// The bubbles of the Plane of Water, or the clouds of the Plane of
+    /// Air, in list order.
+    /// C: svb.bbubbles, ge.ebubbles
     pub bubbles: Vec<Bubble>,
-    /// C `svx.xmin`, `svy.ymin`, `svx.xmax`, `svy.ymax`: the area the
-    /// bubbles move in, with a border of one.
+    /// The area the bubbles move in, with a border of one.
+    /// C: svx.xmin, svy.ymin, svx.xmax, svy.ymax
     pub bubble_area: [i16; 4],
     /// Repairs a shopkeeper will make, newest
     /// first.
     /// C: svl.level.damagelist
     pub damage: Vec<Damage>,
-    /// C `gb.bughack.inarea` while Baalzebub's lair is fixed up: an area
-    /// whose walls wallification keeps (the insect's legs).
+    /// While Baalzebub's lair is fixed up: an area whose walls
+    /// wallification keeps (the insect's legs).
     /// C: bughack
     pub kept_walls_area: Option<[i16; 4]>,
-    /// C `svi.inv_pos` on the invocation level: where the vibrating square
-    /// is, which no other feature may take.
+    /// Where the vibrating square is on the invocation level; no other
+    /// feature may take it.
     /// C: invocation_pos
     pub invocation_position: Option<Coord>,
-    /// C `sve.exclusion_zones`, newest first.
+    /// Newest first.
+    /// C: sve.exclusion_zones
     pub exclusion_zones: Vec<ExclusionZone>,
-    /// C `gr.regions`: gas clouds and other areas with effects.
+    /// Gas clouds and other areas with effects.
+    /// C: gr.regions
     pub regions: Vec<crate::region::Region>,
-    /// C `svl.level.flags.arboreal`: the level is outdoors, among trees.
+    /// The level is outdoors, among trees.
+    /// C: svl.level.flags.arboreal
     pub arboreal: bool,
     /// The floor cannot be dug through.
     /// C: svl.level.flags.hardfloor
     pub hard_floor: bool,
-    /// C `svl.level.flags.nfountains`, `nsinks`.
     /// C: svl.level.flags.nfountains
     pub fountain_count: u8,
     /// C: svl.level.flags.nsinks
@@ -578,23 +608,24 @@ pub struct Level {
     /// Magic mapping fails.
     /// C: svl.level.flags.nommap
     pub no_magic_mapping: bool,
-    /// C `svl.level.flags.hero_memory`: the hero remembers what was seen.
+    /// The hero remembers what was seen.
+    /// C: svl.level.flags.hero_memory
     pub hero_memory: bool,
     /// Monsters can't see far.
     /// C: svl.level.flags.shortsighted
     pub short_sighted: bool,
-    /// C `svl.level.flags.sokoban_rules`.
+    /// C: svl.level.flags.sokoban_rules
     pub sokoban_rules: bool,
-    /// C `svl.level.flags.has_town`.
+    /// C: svl.level.flags.has_town
     pub has_town: bool,
     /// Dying monsters leave objects.
     /// C: svl.level.flags.deathdrops
     pub death_drops: bool,
     /// C: svl.level.flags.noautosearch
     pub no_auto_search: bool,
-    /// C `svl.level.flags.fumaroles`.
+    /// C: svl.level.flags.fumaroles
     pub fumaroles: bool,
-    /// C `svl.level.flags.stormy`.
+    /// C: svl.level.flags.stormy
     pub stormy: bool,
     /// Random monsters may be made; C sets
     /// it when it starts making a level (`clear_level_structures()`).
@@ -788,7 +819,7 @@ impl Level {
         self.index(position).map(|index| &self.cells[index])
     }
 
-    /// C `levl[x][y].seenv`.
+    /// C: levl[x][y].seenv
     pub fn seen_angles_at(&self, position: Coord) -> u8 {
         self.memory[cell_index(position.x, position.y)].seen_angles
     }
@@ -797,7 +828,7 @@ impl Level {
         self.memory[cell_index(position.x, position.y)].seen_angles = seenv;
     }
 
-    /// C `levl[x][y].waslit`.
+    /// C: levl[x][y].waslit
     pub fn was_lit_at(&self, position: Coord) -> bool {
         self.memory[cell_index(position.x, position.y)].was_lit
     }
@@ -1015,7 +1046,6 @@ impl Level {
             .any(|stairway| !stairway.up && self.inside_room(room, stairway.position))
     }
 
-    /// C: mklev.c:mkstairs()
     /// Adds a stairway (or ladder) to the front of the list.
     /// C: stairs.c:stairway_add()
     pub(crate) fn stairway_add(
@@ -1037,6 +1067,7 @@ impl Level {
         );
     }
 
+    /// C: mklev.c:mkstairs()
     fn make_stairs(
         &mut self,
         address: LevelAddress,
@@ -1313,17 +1344,14 @@ impl Level {
             .is_none_or(|cell| cell.terrain <= Terrain::DrawbridgeWall)
     }
 
-    /// C's `gb.bughack` area is only set for the Baalzebub level, so it is
-    /// not modelled; levels made here leave it at (0,0)-(0,0), where C
-    /// treats the single corner cell specially. That cell is never a wall
-    /// on the levels generated so far.
-    /// C: mkmaze.c:wall_cleanup()
-    /// C `within_bounded_area()` of `gb.bughack.inarea`.
+    /// Whether (`x`, `y`) is in the area whose walls wallification keeps.
+    /// C macro: dungeon.h:within_bounded_area(), of `gb.bughack.inarea`
     fn in_kept_walls_area(&self, x: i16, y: i16) -> bool {
         self.kept_walls_area
             .is_some_and(|[x1, y1, x2, y2]| x >= x1 && x <= x2 && y >= y1 && y <= y2)
     }
 
+    /// C: mkmaze.c:wall_cleanup()
     fn wall_cleanup(&mut self, x1: i16, y1: i16, x2: i16, y2: i16) {
         for x in x1..=x2 {
             for y in y1..=y2 {
@@ -1589,7 +1617,8 @@ pub(crate) fn cell_index(x: i16, y: i16) -> usize {
     x as usize * ROWNO + y as usize
 }
 
-/// C `SET_LIT_RANDOM` and `SET_LIT_NOCHANGE` for `set_terrain_and_lit_if_allowed()`.
+/// Light values of `set_terrain_and_lit_if_allowed()`.
+/// C: SET_LIT_RANDOM, SET_LIT_NOCHANGE
 pub(crate) const SET_LIT_RANDOM: i8 = -1;
 pub(crate) const SET_LIT_NOCHANGE: i8 = -2;
 
@@ -1710,7 +1739,8 @@ impl crate::game::Game {
     }
 }
 
-/// C `W_NONDIGGABLE` and `W_NONPASSWALL`, kept in a wall's flags.
+/// Kept in a wall's flags.
+/// C: W_NONDIGGABLE, W_NONPASSWALL
 pub(crate) const W_NONDIGGABLE: u8 = 0x08;
 pub(crate) const W_NONPASSWALL: u8 = 0x10;
 

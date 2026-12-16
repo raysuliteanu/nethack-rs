@@ -6,12 +6,13 @@
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::tables::ids::*;
 
-/// C `M_AP_NOTHING`, `M_AP_MONSTER` (`monst.h`): what a monster poses as.
+/// What a monster poses as.
+/// C: M_AP_NOTHING, M_AP_MONSTER
 const APPEARANCE_NOTHING: u8 = 0;
 const APPEARANCE_MONSTER: u8 = 3;
 
-/// What the hero's conduct records; the original C type is
-/// `struct u_conduct`. Each counts how often the hero did it.
+/// What the hero's conduct records. Each counts how often the hero did it.
+/// C: struct u_conduct
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Conduct {
     pub unvegetarian: i64,

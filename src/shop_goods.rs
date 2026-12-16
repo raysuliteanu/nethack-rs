@@ -314,12 +314,12 @@ impl Game {
 
     /// The base price of `object`, before haggling.
     /// C: shk.c:getprice()
+    /// C: artifact.c:arti_cost()
     fn base_price(&self, object: ObjectId, buying: bool) -> i64 {
         let o = self.objects.get(object);
         let base = i64::from(self.object_types.types[o.kind as usize].cost);
         let mut price = base;
         if o.artifact != 0 {
-            // C: artifact.c:arti_cost()
             let cost = crate::tables::ARTIFACTS[o.artifact as usize].cost;
             price = if cost != 0 { cost } else { 100 * base };
             if buying {

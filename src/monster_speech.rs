@@ -606,12 +606,12 @@ impl Game {
 
     /// Generic humanoid behavior.
     /// C: sounds.c:domonnoise()
+    /// C: mplayer.c:mplayer_talk()
     fn humanoid_talk(&mut self, monster: MonsterId) -> Speech {
         let m = self.monsters.get(monster).clone();
         let t = self.monster_type_of(monster);
         let says = |what: &str| Speech::Says(what.to_owned());
         if !m.peaceful {
-            // C: mplayer.c:mplayer_talk()
             if self.topology.in_endgame(self.hero.level) && t.is_player_monster() {
                 const SAME_ROLE: [&str; 3] = [
                     "I can't win, and neither will you!",

@@ -843,6 +843,7 @@ impl Game {
     /// Whether `object`, at the middle of an explosion, breaks: rocks come from
     /// boulders and statues, and go back on the pile.
     /// C: explode.c:scatter()
+    /// C: dothrow.c:breaks()
     fn breaks_apart(&mut self, object: ObjectId, x: i16, y: i16, fractures: bool) -> bool {
         let kind = self.objects.get(object).kind;
         let seen = self.vision.can_see_location(x, y);
@@ -885,7 +886,6 @@ impl Game {
         let fragile = self.rng.below(10) == 0
             || self.material(object) == GLASS
             || self.objects.get(object).kind == EGG;
-        // C: dothrow.c:breaks()
         if !fragile || !self.break_test(object) {
             return false;
         }

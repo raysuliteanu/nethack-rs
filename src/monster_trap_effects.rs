@@ -2,6 +2,7 @@
 //! `trapeffect_*()`).
 //!
 //! C: trap.c
+//! C: teleport.c
 
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster_death::possessive;
@@ -299,7 +300,8 @@ impl Game {
             }
         } else {
             // Same near/far threshold as mzapmsg().
-            const BOLT_RANGE: i32 = 8; // C: BOLT_LIM
+            /// C: BOLT_LIM
+            const BOLT_RANGE: i32 = 8;
             let range = if self.vision.could_see(x, y) {
                 BOLT_RANGE + 1
             } else {
@@ -607,6 +609,7 @@ impl Game {
     }
 
     /// C: teleport.c:mtele_trap()
+    /// C: teleport.c:mvault_tele()
     fn teleport_trap_moves_monster(&mut self, monster: MonsterId, trap: usize) {
         let in_sight = self.sees_monster_in_trap(monster);
         if self.no_teleport_level(monster) || !self.teleport_frees_pet(monster) {
@@ -615,9 +618,8 @@ impl Game {
         // Save the name with pre-movement visibility.
         let name = self.monster_name_upper(monster);
         let t = &self.level.traps[trap];
-        let (once, fixed) = (t.once, t.launch); // C: teledest
+        let (once, fixed) = (t.once, t.launch);
         if once {
-            // C: teleport.c:mvault_tele()
             let vault = self.search_special(Some(crate::level::RoomKind::Vault));
             let spot = vault.and_then(|room| {
                 self.level

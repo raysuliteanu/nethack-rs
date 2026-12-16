@@ -1,4 +1,5 @@
 //! Hunger and eating (`eat.c`).
+//! C: eat.c
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::end_of_game::{Death, Killer};
@@ -286,8 +287,8 @@ pub(crate) fn tin_variety_named(text: &[u8]) -> (i32, usize) {
         .map_or((-1, 0), |k| (k as i32, TINTXTS[k].0.len() + 1))
 }
 
-/// C `tintxts[]`: how a tin was prepared, its nutrition, and whether it
-/// is greasy.
+/// How a tin was prepared, its nutrition, and whether it is greasy.
+/// C: tintxts[]
 const TINTXTS: [(&str, i32, bool); 15] = [
     ("rotten", -50, false),
     ("homemade", 50, false),
@@ -308,7 +309,8 @@ const TINTXTS: [(&str, i32, bool); 15] = [
 const HOMEMADE_TIN: i32 = 1;
 const SPINACH_TIN: i32 = -1;
 
-/// C `SICK_VOMITABLE`, `SICK_ALL`: kinds of sickness.
+/// Kinds of sickness.
+/// C: SICK_VOMITABLE, SICK_ALL
 pub const SICK_VOMITABLE: u32 = 1;
 pub const SICK_NONVOMITABLE: u32 = 2;
 pub const SICK_ALL: u32 = 3;
@@ -353,7 +355,7 @@ fn tin_open_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     }
 }
 
-/// C `nonrotting_corpse()`.
+/// C macro: eat.c:nonrotting_corpse()
 fn non_rotting_corpse(g: &Game, species: i32) -> bool {
     species == i32::from(PM_LIZARD)
         || species == i32::from(PM_LICHEN)
@@ -363,7 +365,8 @@ fn non_rotting_corpse(g: &Game, species: i32) -> bool {
 
 // Eating. A polymorphed hero's diet is in `eat_non_food.rs`.
 impl Game {
-    /// No meal is under way (C `zero_victual`).
+    /// No meal is under way.
+    /// C: zero_victual
     pub(crate) fn clear_victual(&mut self) {
         let v = &mut self.action_context.meal;
         v.piece = None;
@@ -669,7 +672,7 @@ impl Game {
         }
     }
 
-    /// C `CANNIBAL_ALLOWED()`.
+    /// C macro: eat.c:CANNIBAL_ALLOWED()
     fn cannibal_allowed(&self) -> bool {
         self.role.species == PM_CAVE_DWELLER || self.race.species == PM_ORC
     }
@@ -1337,7 +1340,7 @@ impl Game {
         }
     }
 
-    /// C `y_n()`.
+    /// C macro: hack.h:y_n()
     pub fn y_n(&mut self, query: &str) -> u8 {
         self.yn_function(query, "yn", b'n', true)
     }
@@ -2265,7 +2268,7 @@ impl Game {
     }
 
     /// Damage `dmg`, or half of it for a hero who resists.
-    /// C macro: you.h:Maybe_Half_Phys()
+    /// C macro: hack.h:Maybe_Half_Phys()
     pub fn maybe_half_physical_damage(&self, dmg: i32) -> i32 {
         if self.has_property(HALF_PHDAM) {
             (dmg + 1) / 2
@@ -2595,7 +2598,8 @@ impl Game {
         self.update_hunger_state(true);
     }
 
-    /// The hero is eating (C's `go.occupation == eatfood`).
+    /// The hero is eating.
+    /// C: go.occupation == eatfood
     pub(crate) fn eating_now(&self) -> bool {
         self.loop_state
             .occupation

@@ -325,7 +325,7 @@ impl Game {
             }
             lines.push(line);
         }
-        // C: qsort(); no two lines are equal, so the order is settled.
+        // No two lines are equal, so the order is settled.
         lines.sort_by_key(|l| {
             (
                 l.status > ItemStatus::PartlyUsedUp,
@@ -724,6 +724,7 @@ impl Game {
     /// Pays for what is on the bill: whether the shopkeeper should thank the
     /// hero, if they `paid` anything.
     /// C: shk.c:pay_billed_items()
+    /// C: shk.c:cheapest_item()
     fn pay_billed_items(
         &mut self,
         shopkeeper: MonsterId,
@@ -747,7 +748,6 @@ impl Game {
         let several = count > 1
             || first < entry.quantity
             || lines[0].status == ItemStatus::UndisclosedContainer;
-        // C: shk.c:cheapest_item()
         let cheapest = lines.iter().map(|l| l.cost).min().unwrap_or(0);
         if money + credit < cheapest {
             let (any, s) = if several { (" any of", "s") } else { ("", "") };
@@ -764,7 +764,7 @@ impl Game {
             }
             return true;
         }
-        // C: the menustyle option is not traditional.
+        // The menustyle option is not traditional.
         let mut via_menu = !self.instance_flags.menu_requested;
         let mut chosen = false;
         let mut itemize = false;

@@ -27,6 +27,7 @@ impl Game {
     /// Artifact `object` starts (`on`) or stops giving the hero its powers, for
     /// being used in slot `mask`, or carried (`W_ART`).
     /// C: artifact.c:set_artifact_intrinsic()
+    /// C: artifact.c:spec_m2()
     pub fn set_artifact_powers(&mut self, object: ObjectId, on: bool, mask: i64) {
         if !self.is_artifact(object) {
             return;
@@ -107,7 +108,6 @@ impl Game {
             set(self, TELEPORT_CONTROL);
         }
         if effects & SPFX_WARN != 0 {
-            // C: spec_m2()
             if artifact.target != 0 {
                 set(self, WARN_OF_MON);
                 let warned = &mut self.action_context.warning_type.object;

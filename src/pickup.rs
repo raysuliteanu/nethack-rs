@@ -1,5 +1,6 @@
 //! Picking things up (`pickup.c`): the `,` command, autopickup, and the
 //! menus of objects that other commands share.
+//! C: pickup.c
 
 use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
@@ -13,7 +14,8 @@ use crate::window_helpers::{
     PICK_ONE,
 };
 
-/// C `LOST_*` (`obj.h`): how the hero lost an object.
+/// How the hero lost an object.
+/// C: LOST_*
 pub const LOST_THROWN: u8 = 1;
 pub const LOST_DROPPED: u8 = 2;
 pub const LOST_STOLEN: u8 = 3;
@@ -34,7 +36,8 @@ pub struct ObjectListFlags {
     pub include_venom: bool,
     /// `INCLUDE_HERO`: also the hero, inside an engulfer.
     pub include_hero: bool,
-    /// C `gt.this_title`: a first line.
+    /// A first line.
+    /// C: gt.this_title
     pub title: Option<&'static str>,
 }
 
@@ -51,8 +54,8 @@ pub struct CategoryFlags {
     pub buc_types: bool,
     /// `WORN_TYPES`: only what is worn or wielded.
     pub worn: bool,
-    /// `JUSTPICKED`.
-    /// C: justpicked
+    /// Only what was just picked up.
+    /// C: JUSTPICKED
     pub just_picked: bool,
     /// Things used up that the hero still owes for.
     /// C: BILLED_TYPES
@@ -60,11 +63,11 @@ pub struct CategoryFlags {
     pub include_venom: bool,
 }
 
-/// C `ALL_TYPES_SELECTED`.
+/// C: ALL_TYPES_SELECTED
 pub const ALL_TYPES_SELECTED: i32 = -2;
 
-/// The classes and kinds a menu is limited to (C `valid_menu_classes[]`
-/// and its filter flags).
+/// The classes and kinds a menu is limited to.
+/// C: valid_menu_classes[]
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct MenuClasses(Vec<i32>);
 
@@ -1039,6 +1042,7 @@ impl Game {
     /// of `container`; `count` becomes how many. 1 to lift, 0 to leave it,
     /// -1 to stop.
     /// C: pickup.c:lift_object()
+    /// C: invent.c:nxtobj()
     pub(crate) fn lift_object(
         &mut self,
         object: ObjectId,
@@ -1075,7 +1079,7 @@ impl Game {
         if n < 1 {
             result = -1;
         } else if class != COIN_CLASS && !room && self.merge_choice(object).is_none() {
-            // C: nxtobj(), the gold after `obj` in its pile or container.
+            // As C's `nxtobj()`, the gold after `obj` in its pile or container.
             let o = self.objects.get(object);
             let floor = o.location == crate::object::OBJ_FLOOR;
             let rest = self.object_list(if floor { o.next_here } else { o.next }, floor);
@@ -1137,6 +1141,7 @@ impl Game {
     /// How many of `count` of `object` the hero can carry, saying so if
     /// fewer; with the load before and after.
     /// C: pickup.c:carry_count()
+    /// C: hack.c:max_capacity()
     fn carry_count(
         &mut self,
         object: ObjectId,
@@ -1154,7 +1159,6 @@ impl Game {
             self.objects.get(object).weight,
         );
         let umoney = self.money_count();
-        // C: hack.c:max_capacity()
         let mut iw = self.inventory_weight() - 2 * self.weight_capacity;
         let before = iw;
         if count != savequan {
@@ -1324,5 +1328,6 @@ impl Game {
     }
 }
 
-/// C `invlet_basic`: how many inventory letters there are.
+/// How many inventory letters there are.
+/// C: invlet_basic
 const INVLET_BASIC: usize = 52;

@@ -494,6 +494,7 @@ impl Game {
 
     /// Names the type of an object picked on the map.
     /// C: do_name.c:namefloorobj()
+    /// C: do_name.c:roguename()
     fn name_floor_object(&mut self) {
         let mut cc = self.hero.position;
         let you = &self.monster_types[self.hero.current_species as usize];
@@ -532,7 +533,6 @@ impl Game {
             let level = self.rng.below_on_display_rng(30) + 1;
             let rank = self.rank_of(level, female);
             let bogus = self.bogus_monster_name();
-            // C: roguename()
             let rogue = if self.rng.below(3) == 0 {
                 "Glenn Wichman"
             } else if self.rng.below(2) != 0 {

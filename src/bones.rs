@@ -51,7 +51,7 @@ impl Game {
         for object in self.objects.object_chain(self.inventory) {
             let o = self.objects.get_mut(object);
             if o.kind == LEASH {
-                o.corpse_species = 0; // C: leashmon
+                o.corpse_species = 0; // No longer on a leash.
             }
         }
         for monster in self.monsters.monster_chain(self.level.monsters) {
@@ -175,7 +175,7 @@ impl Game {
             self.level
                 .cell_mut(Coord { x, y })
                 .expect("on the map")
-                .door_flags = 1; // C: emptygrave
+                .door_flags = 1; // The grave is empty.
         }
         Some(corpse)
     }

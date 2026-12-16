@@ -14,7 +14,8 @@ use crate::object_names::{FINGER, an, upstart_string};
 use crate::shop_goods::Alteration;
 use crate::tables::ids::*;
 
-/// C door states (`D_*`, `rm.h`).
+/// Door states.
+/// C: D_NODOOR, D_BROKEN, D_ISOPEN, D_CLOSED
 const D_NODOOR: u8 = 0;
 const D_BROKEN: u8 = 1;
 const D_ISOPEN: u8 = 2;
@@ -879,7 +880,7 @@ impl Game {
     fn learns_by_feeling(&mut self, x: i16, y: i16) -> bool {
         let index = crate::level::cell_index(x, y);
         let glyph = self.level.memory[index].glyph;
-        self.note_level_features(); // C: dungeon.c:update_mapseen_for()
+        self.note_level_features();
         let seen = self.level.memory[index].last_seen_terrain;
         self.feel_location(x, y);
         let now = &self.level.memory[index];
@@ -942,7 +943,7 @@ impl Game {
         {
             let index = crate::level::cell_index(x, y);
             let glyph = self.level.memory[index].glyph;
-            self.note_level_features(); // C: dungeon.c:update_mapseen_for()
+            self.note_level_features();
             let seen = self.level.memory[index].last_seen_terrain;
             self.update_location(x, y);
             let now = &self.level.memory[index];

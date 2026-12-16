@@ -262,7 +262,7 @@ impl Game {
         {
             (x, y) = (near.x, near.y);
         }
-        let never = self.objects.get(corpse).corrosion != 0; // C: norevive
+        let never = self.objects.get(corpse).corrosion != 0; // Marked so.
         if never
             || (t.symbol == S_EEL
                 && !(Terrain::Pool..=Terrain::DrawbridgeUp).contains(&self.terrain_at(x, y)))

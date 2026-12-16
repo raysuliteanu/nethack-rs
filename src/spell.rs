@@ -1,4 +1,5 @@
 //! Spells (`spell.c`): studying spellbooks, and casting.
+//! C: spell.c
 
 use crate::command::{ECMD_FAIL, ECMD_OK, ECMD_TIME, QueuedCommand};
 use crate::erosion::{EF_GREASE, EF_VERBOSE, ErosionType};
@@ -13,7 +14,8 @@ use crate::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, PICK_NONE, PICK_ONE,
 };
 
-/// C `MAX_SPELL_STUDY`: how often a book can be reread.
+/// How often a book can be reread.
+/// C: MAX_SPELL_STUDY
 const MAX_SPELL_STUDY: i32 = 3;
 
 /// What the spell menu is for; C `SPELLMENU_*`.
@@ -675,6 +677,7 @@ impl Game {
     /// Whether spell `spell` can be cast: the energy it takes, or what
     /// the failed attempt comes to (C `ECMD_*`).
     /// C: spell.c:spelleffects_check()
+    /// C macro: spell.h:SPELL_LEV_PW()
     fn spell_effects_check(&mut self, spell: usize) -> Result<i32, i32> {
         let confused = self.confusion();
         if self.reject_casting() {
@@ -685,7 +688,6 @@ impl Game {
             level: sp_lev,
             retention: sp_know,
         } = self.spellbook[spell];
-        // C: SPELL_LEV_PW()
         let energy = i32::from(sp_lev) * 5;
         if sp_know <= 0 {
             self.your("knowledge of this spell is twisted.");
@@ -856,8 +858,8 @@ impl Game {
     /// C: spell.c:propagate_chain_lightning()
     fn cast_chain_lightning(&mut self) {
         const CHAIN_LIGHTNING_LIMIT: usize = 100;
-        /// A bolt, with where it is going; the original C type is
-        /// `struct chain_lightning_zap`.
+        /// A bolt, with where it is going.
+        /// C: struct chain_lightning_zap
         #[derive(Clone, Copy)]
         struct ChainLightningBolt {
             /// C: dir

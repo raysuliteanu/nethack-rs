@@ -1,29 +1,37 @@
 //! Where a monster may be placed: the terrain tests from `dbridge.c`,
 //! `monmove.c` and `hack.c`, and `good_position()`, `collect_coordinates()` and
 //! `nearby_position()` from `teleport.c`.
+//! C: teleport.c
+//! C: dbridge.c
+//! C: monmove.c
 
 use crate::game::Game;
 use crate::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::monster::Monster;
 use crate::tables::ids::*;
 
-/// C `drawbridgemask` values for what is under a raised drawbridge.
+/// What is under a raised drawbridge.
+/// C: DB_MOAT, DB_LAVA, DB_ICE, DB_UNDER
 const DB_MOAT: u8 = 0;
 const DB_LAVA: u8 = 4;
 const DB_ICE: u8 = 8;
 const DB_UNDER: u8 = 28;
-/// C door states (`D_*`).
+/// Door states.
+/// C: D_CLOSED, D_LOCKED
 const D_CLOSED: u8 = 0x04;
 const D_LOCKED: u8 = 0x08;
-/// C `W_NONPASSWALL`: a wall that cannot be phased through.
+/// A wall that cannot be phased through.
+/// C: W_NONPASSWALL
 const W_NONPASSWALL: u8 = 0x10;
 
-/// C `isok()`: inside the map (column 0 is not used).
+/// Inside the map (column 0 is not used).
+/// C: cmd.c:isok()
 pub fn is_on_map(x: i16, y: i16) -> bool {
     x >= 1 && (x as usize) < COLNO && y >= 0 && (y as usize) < ROWNO
 }
 
-/// C `enum rloc_flags`: what [`Game::relocate_monster_with`] says.
+/// What [`Game::relocate_monster_with`] says.
+/// C: RLOC_NONE and the other `RLOC_*`
 pub const RLOC_NONE: u32 = 0;
 pub const RLOC_ERR: u32 = 1;
 pub const RLOC_MSG: u32 = 2;
@@ -100,7 +108,8 @@ impl Game {
         self.level.cell(Coord { x, y }).map_or(0, |c| c.door_flags)
     }
 
-    /// C `m_at()`: the monster at (`x`, `y`).
+    /// The monster at (`x`, `y`).
+    /// C macro: rm.h:m_at()
     pub fn monster_at_position(&self, x: i16, y: i16) -> Option<crate::game::MonsterId> {
         if x < 0 || y < 0 || x as usize >= COLNO || y as usize >= ROWNO {
             return None;
@@ -108,7 +117,7 @@ impl Game {
         self.level.monster_at[x as usize * ROWNO + y as usize]
     }
 
-    /// C `u_at()`.
+    /// C macro: you.h:u_at()
     pub fn hero_at(&self, x: i16, y: i16) -> bool {
         self.hero.position == Coord { x, y }
     }
@@ -153,7 +162,8 @@ impl Game {
         self.terrain(x, y) == Terrain::Door && self.cell_flags(x, y) & (D_LOCKED | D_CLOSED) != 0
     }
 
-    /// C `SURFACE_AT()`: the terrain, or what is under a raised drawbridge.
+    /// The terrain, or what is under a raised drawbridge.
+    /// C macro: rm.h:SURFACE_AT()
     pub(crate) fn surface_at(&self, x: i16, y: i16) -> Terrain {
         let ltyp = self.terrain(x, y);
         if ltyp != Terrain::DrawbridgeUp {
@@ -194,7 +204,8 @@ impl Game {
                 && monster.undetected)
     }
 
-    /// C `sobj_at()`: whether an object of type `object_type` lies at (`x`, `y`).
+    /// Whether an object of type `object_type` lies at (`x`, `y`).
+    /// C: invent.c:sobj_at()
     pub fn object_kind_at(&self, object_type: i16, x: i16, y: i16) -> bool {
         let head = self.level.objects_at[x as usize * ROWNO + y as usize];
         self.objects
@@ -238,12 +249,12 @@ impl Game {
     }
 
     /// Whether monster `monster` is a minion of a lawful god.
-    /// C macro: mondata.h:is_lminion()
+    /// C macro: monst.h:is_lminion()
     pub(crate) fn is_lawful_minion(&self, monster: MonsterId) -> bool {
         self.minion_is_lawful(self.monsters.get(monster))
     }
 
-    /// C macro: mondata.h:is_lminion()
+    /// C macro: monst.h:is_lminion()
     /// C: priest.c:mon_aligntyp()
     fn minion_is_lawful(&self, monster: &Monster) -> bool {
         let aligntyp = if monster.is_priest {
@@ -571,6 +582,7 @@ impl Game {
     }
 
     /// C: priest.c:inhistemple(), for a monster by value.
+    /// C macro: align.h:Amask2align()
     fn monster_in_his_temple(&self, m: &Monster) -> bool {
         const AM_SHRINE: u8 = 0x08;
         if !m.is_priest {
@@ -594,7 +606,6 @@ impl Game {
         if level.terrain != crate::level::Terrain::Altar || level.door_flags & AM_SHRINE == 0 {
             return false;
         }
-        // C: align.h:Amask2align()
         let align = match level.door_flags & !AM_SHRINE & 7 {
             0 => crate::artifact::A_NONE,
             4 => 1,
@@ -779,6 +790,7 @@ impl Game {
     /// `flags` (`RLOC_*`) ask.
     /// C: teleport.c:rloc_to_core()
     /// C: teleport.c:rloc_to_flag()
+    /// C: monmove.c:mon_track_clear()
     pub(crate) fn relocate_monster_to_with(
         &mut self,
         monster: MonsterId,
@@ -817,7 +829,6 @@ impl Game {
                 self.update_location(old_x, old_y); // Update old location.
             }
         }
-        // C: monmove.c:mon_track_clear()
         self.monsters.get_mut(monster).track = Default::default();
         self.place_monster(monster, x, y); // Put monster down.
         self.update_monster_regions(monster);
@@ -883,7 +894,8 @@ impl Game {
         appears: bool,
         reappears: bool,
     ) {
-        const CLOSE: i32 = 8 * 8; // C: BOLT_LIM * BOLT_LIM
+        /// C: BOLT_LIM * BOLT_LIM
+        const CLOSE: i32 = 8 * 8;
         let m = self.monsters.get(monster);
         let (x, y) = (m.x, m.y);
         let hero = self.hero.position;

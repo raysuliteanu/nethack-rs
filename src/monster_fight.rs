@@ -372,7 +372,7 @@ impl Game {
     }
 
     /// Whether monster `monster` turns into a stone golem instead of a statue.
-    /// C macro: mondata.h:poly_when_stoned()
+    /// C: mondata.c:poly_when_stoned()
     pub fn golem_when_stoned(&self, monster: MonsterId) -> bool {
         let genocided =
             u16::from(self.monster_vitals[PM_STONE_GOLEM as usize].flags) & G_GENOD != 0;

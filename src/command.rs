@@ -6,22 +6,25 @@
 use crate::game::Game;
 use crate::tables::{Command, EXTCMDLIST};
 
-/// C `INTERNALCMD`: a command no key may be bound to.
+/// A command no key may be bound to.
+/// C: INTERNALCMD
 const INTERNALCMD: u32 = 0x0040;
 
-/// C `C(c)`: the control key for `c`.
+/// The control key for `c`.
+/// C macro: global.h:C()
 const fn ctrl(c: u8) -> u8 {
     0x1f & c
 }
 
-/// C `M(c)`: the meta key for `c`.
+/// The meta key for `c`.
+/// C macro: amiconf.h:M()
 const fn meta(c: u8) -> u8 {
     0x80 | c
 }
 
-/// One key's binding; the original C type is `struct Cmd_bind`. C also
-/// keeps a parameter for commands that take one and whether the player
-/// bound it, which only binding options set.
+/// One key's binding. C also keeps a parameter for commands that take one
+/// and whether the player bound it, which only binding options set.
+/// C: struct Cmd_bind
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct KeyBinding {
     pub key: u8,
@@ -31,28 +34,28 @@ pub struct KeyBinding {
     pub command: Option<usize>,
 }
 
-/// The key bindings; the original C type is `struct cmd`. C's other
-/// fields (special keys, `number_pad` variants, the extended command
-/// key) come with the options and commands that use them.
+/// The key bindings. C's other fields (special keys, `number_pad` variants,
+/// the extended command key) come with the options and commands that use
+/// them.
+/// C: struct cmd
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct KeyBindings {
-    /// C `cmdbinds`, newest first.
+    /// Newest first.
     /// C: binds
     pub bindings: Vec<KeyBinding>,
-    /// C `num_pad`.
+    /// C: num_pad
     pub num_pad: bool,
     /// The keys for the ten directions.
     /// C: dirchars
     pub direction_keys: &'static [u8],
-    /// C `update_rest_on_space()`'s `space_command_without_rest`: space's command
-    /// while `rest_on_space` is off.
+    /// Space's command while `rest_on_space` is off.
     /// C: unrestonspace
     space_command_without_rest: Option<usize>,
 }
 
-/// The commands for moving in each direction (C `dirchars` order), by
-/// walking, running and rushing; up and down have only one.
-/// C `cmd.c:move_funcs[][]`
+/// The commands for moving in each direction, by walking, running and
+/// rushing; up and down have only one.
+/// C: move_funcs[][]
 const MOVE_CMDS: [[&str; 3]; 10] = [
     ["movewest", "runwest", "rushwest"],
     ["movenorthwest", "runnorthwest", "rushnorthwest"],
@@ -281,8 +284,8 @@ impl Game {
     }
 }
 
-/// One entry of a command queue; the original C type is
-/// `struct _cmd_queue`.
+/// One entry of a command queue.
+/// C: struct _cmd_queue
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum QueuedCommand {
     /// A command, by index in `EXTCMDLIST`.
@@ -294,13 +297,15 @@ pub enum QueuedCommand {
     Int(i32),
 }
 
-/// C `ECMD_*`: what a command did.
+/// What a command did.
+/// C: ECMD_*
 pub const ECMD_OK: i32 = 0x00;
 pub const ECMD_TIME: i32 = 0x01;
 pub const ECMD_CANCEL: i32 = 0x02;
 pub const ECMD_FAIL: i32 = 0x04;
 
-/// C `func_tab.h` command flags.
+/// Command flags.
+/// C: WIZMODECMD, GENERALCMD and the other flags of `func_tab.h`
 const WIZMODECMD: u32 = 0x0004;
 const CMD_M_PREFIX: u32 = 0x0080;
 const PREFIXCMD: u32 = 0x0200;
@@ -310,8 +315,9 @@ const CMD_INSANE: u32 = 0x1000;
 
 use crate::hero_movement::{DOMOVE_RUSH, DOMOVE_WALK};
 
-/// The text of command `extcmd`'s occupation (C `f_text`), for the
-/// commands that have one.
+/// The text of command `extcmd`'s occupation, for the commands that have
+/// one.
+/// C: f_text
 fn occupation_text(extcmd: usize) -> Option<&'static str> {
     match EXTCMDLIST[extcmd].name {
         "search" => Some("searching"),
@@ -328,14 +334,16 @@ fn occupation_fn(extcmd: usize) -> crate::game_loop::OccupationAction {
     }
 }
 
-/// C `LARGEST_INT` (`global.h`).
+/// C: LARGEST_INT
 pub(crate) const LARGEST_INT: i64 = 32767;
-/// C `get_count()` flags (`GC_*`).
+/// Flags of `get_count()`.
+/// C: GC_SAVEHIST, GC_CONDHIST, GC_ECHOFIRST
 pub(crate) const GC_SAVEHIST: u32 = 0x01;
 pub(crate) const GC_CONDHIST: u32 = 0x02;
 pub(crate) const GC_ECHOFIRST: u32 = 0x04;
 
-/// C `'\033'`, the default `NHKF_ESC` key.
+/// The default escape key.
+/// C: NHKF_ESC
 const ESC: u8 = 0x1b;
 
 impl Game {
@@ -901,13 +909,14 @@ impl Game {
         self.window.destroy_window(win);
     }
 
-    /// Runs command `extcmd`'s function (C `ef_funct`).
+    /// Runs command `extcmd`'s function.
+    /// C: ef_funct
     fn run_extended_command(&mut self, extcmd: usize) -> i32 {
         let name = EXTCMDLIST[extcmd].name;
         // The movement commands: C do_move_west() and the rest.
         for (dir, funcs) in MOVE_CMDS.iter().enumerate().take(N_DIRS) {
             if let Some(mode) = funcs.iter().position(|&f| f == name) {
-                // C: walking is run mode 0, running 1 and rushing 3.
+                // Walking is run mode 0, running 1 and rushing 3.
                 self.set_move_command(dir, [0, 1, 3][mode]);
                 return ECMD_TIME;
             }
@@ -1024,6 +1033,7 @@ impl Game {
     /// if given; `inkey` is a first digit already read. The count is at
     /// most `maxcount` if that is positive.
     /// C: cmd.c:get_count()
+    /// C macro: integer.h:AppendLongDigit()
     pub fn get_count(
         &mut self,
         allowchars: Option<&[u8]>,
@@ -1051,7 +1061,6 @@ impl Game {
                 self.read_command_char()
             };
             if key.is_ascii_digit() {
-                // C: hacklib.c:AppendLongDigit()
                 number = number
                     .checked_mul(10)
                     .and_then(|c| c.checked_add(i64::from(key - b'0')))
@@ -1115,17 +1124,20 @@ impl Game {
     }
 }
 
-/// C `xdir[]`, `ydir[]`, `zdir[]` (`decl.c`): each direction's step.
+/// Each direction's step.
+/// C: xdir[], ydir[], zdir[]
 pub const XDIR: [i8; 10] = [-1, -1, 0, 1, 1, 1, 0, -1, 0, 0];
 pub const YDIR: [i8; 10] = [0, -1, -1, -1, 0, 1, 1, 1, 0, 0];
 pub const ZDIR: [i8; 10] = [0, 0, 0, 0, 0, 0, 0, 0, 1, -1];
-/// C `DIR_DOWN`, `DIR_UP`.
+/// C: DIR_DOWN, DIR_UP
 pub const DIR_DOWN: usize = 8;
 pub const DIR_UP: usize = 9;
-/// C `N_DIRS`: the eight compass directions.
+/// The eight compass directions.
+/// C: N_DIRS
 pub const N_DIRS: usize = 8;
 
-/// C `MV_WALK`, `MV_RUN`, `MV_RUSH`, `MV_ANY` (`movement_command()` modes).
+/// Modes of `movement_command()`.
+/// C: MV_WALK, MV_RUN, MV_RUSH, MV_ANY
 pub const MV_WALK: usize = 0;
 pub const MV_RUN: usize = 1;
 pub const MV_RUSH: usize = 2;

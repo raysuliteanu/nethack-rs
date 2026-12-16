@@ -9,36 +9,40 @@ use crate::game::{Game, MonsterId};
 use crate::tables::MonsterType;
 use crate::tables::ids::*;
 
-/// C `ALIGNWEIGHT`: how strongly a dungeon's alignment favors monsters.
+/// How strongly a dungeon's alignment favors monsters.
+/// C: ALIGNWEIGHT
 const ALIGNWEIGHT: i32 = 4;
-/// C `A_NEUTRAL`.
+/// C: A_NEUTRAL
 const A_NEUTRAL: i8 = 0;
-/// C `AM_*` alignment masks.
+/// Alignment masks.
+/// C: AM_LAWFUL, AM_NEUTRAL, AM_CHAOTIC
 const AM_LAWFUL: i32 = 4;
 const AM_NEUTRAL: i32 = 2;
 const AM_CHAOTIC: i32 = 1;
-/// C `MAXMCLASSES`: the number of monster classes.
+/// The number of monster classes.
+/// C: MAXMCLASSES
 const MAXMCLASSES: usize = crate::tables::ids::MAXMCLASSES as usize;
 
-/// C `monmax_difficulty()`.
+/// C macro: monst.h:monmax_difficulty()
 fn max_monster_difficulty(levdif: i32, ulevel: i32) -> i32 {
     (levdif + ulevel) / 2
 }
 
-/// C `monmin_difficulty()`.
+/// C macro: monst.h:monmin_difficulty()
 fn min_monster_difficulty(levdif: i32) -> i32 {
     levdif / 6
 }
 
-/// C `sgn()`.
+/// C: hacklib.c:sgn()
 fn sign(n: i32) -> i32 {
     n.signum()
 }
 
-/// C `init_mongen_order()`'s statics: the monsters before `SPECIAL_PM`
-/// sorted by class and then difficulty, and each class's highest
-/// frequency. C computes them when they are first needed and keeps them, though
-/// an erinys gets harder with the hero's abuse.
+/// The monsters before `SPECIAL_PM` sorted by class and then difficulty,
+/// and each class's highest frequency. C computes them when they are first
+/// needed and keeps them, though an erinys gets harder with the hero's
+/// abuse.
+/// C: init_mongen_order()
 #[derive(Debug)]
 pub struct MonsterGenerationOrder {
     order: Vec<i32>,
@@ -46,7 +50,8 @@ pub struct MonsterGenerationOrder {
     class_max_frequency: [i8; MAXMCLASSES],
 }
 
-/// C `sizeof(int)`: the element size of C's `mongen_order[]`.
+/// The element size of C's `mongen_order[]`.
+/// C: sizeof(int)
 const C_INT_SIZE: usize = 4;
 
 impl MonsterGenerationOrder {
@@ -77,19 +82,20 @@ impl MonsterGenerationOrder {
 }
 
 impl MonsterType {
-    /// C `montooweak()`.
+    /// C macro: monst.h:montooweak()
     fn monster_too_weak(&self, level: i32) -> bool {
         i32::from(self.difficulty) < level
     }
 
-    /// C `montoostrong()`.
+    /// C macro: monst.h:montoostrong()
     pub(crate) fn monster_too_strong(&self, level: i32) -> bool {
         i32::from(self.difficulty) > level
     }
 }
 
 impl Game {
-    /// C `Inhell`: whether the hero is in Gehennom.
+    /// Whether the hero is in Gehennom.
+    /// C macro: dungeon.h:Inhell
     pub fn hero_in_gehennom(&self) -> bool {
         self.topology.in_hell(self.hero.level)
     }
@@ -415,11 +421,12 @@ impl Game {
     }
 }
 
-/// C `MAXMONNO`: how many of a monster type can be born, by default.
+/// How many of a monster type can be born, by default.
+/// C: MAXMONNO
 pub const MAXMONNO: i32 = 120;
-/// C `A_LAWFUL`.
+/// C: A_LAWFUL
 const A_LAWFUL: i32 = 1;
-/// C `M_AP_*`: what a mimic looks like.
+/// What a mimic looks like.
 /// C: M_AP_NOTHING
 pub const APPEARANCE_NOTHING: u8 = 0;
 /// C: M_AP_FURNITURE
@@ -431,12 +438,14 @@ pub const APPEARANCE_MONSTER: u8 = 3;
 /// Added to a kind when the hero has seen the mimicked object up close.
 /// C: M_AP_F_DKNOWN
 pub const APPEARANCE_SEEN_CLOSE: u8 = 8;
-/// C `M_SEEN_NOTHING`.
+/// C: M_SEEN_NOTHING
 const M_SEEN_NOTHING: u64 = 0;
-/// C `C(MAXOCLASSES)` pseudo-class entries of `syms[]`: mimic furniture.
+/// Mimic furniture, a pseudo-class of `MIMIC_SYMS`.
+/// C: MAXOCLASSES
 const MAXOCLASSES_SYM: i8 = MAXOCLASSES;
 
-/// C `syms[]` (`makemon.c`): what a mimic outside a shop pretends to be.
+/// What a mimic outside a shop pretends to be.
+/// C: syms[]
 const MIMIC_SYMS: [i8; 17] = [
     MAXOCLASSES_SYM,
     MAXOCLASSES_SYM,
@@ -457,7 +466,7 @@ const MIMIC_SYMS: [i8; 17] = [
     S_MIMIC_DEF,
 ];
 
-/// C `ghostnames[]` (`do_name.c`).
+/// C: ghostnames[]
 const GHOSTNAMES: [&str; 34] = [
     "Adri",
     "Andries",
@@ -603,7 +612,7 @@ impl Game {
         }
     }
 
-    /// C `quest_mon_represents_role()`.
+    /// C macro: makemon.c:quest_mon_represents_role()
     fn quest_monster_represents_role(&self, monster_type: &MonsterType, role_pm: i16) -> bool {
         monster_type.symbol == S_HUMAN
             && self.role.species == role_pm
@@ -848,8 +857,8 @@ impl Game {
         }
     }
 
-    /// C `mon_aligntyp()`: a monster's alignment, its minion alignment if
-    /// it is one.
+    /// A monster's alignment, its minion alignment if it is one.
+    /// C: priest.c:mon_aligntyp()
     pub fn monster_alignment_type(&self, monster: crate::game::MonsterId) -> i8 {
         let m = self.monster(monster);
         let extra = m.extensions.as_ref();
@@ -1009,7 +1018,8 @@ impl Game {
             || self.level.stasis_until >= self.moves
     }
 
-    /// C `rnd_item_ok`: the shared refusal of the three `rnd_*_item()`.
+    /// The shared refusal of the three functions that choose an item for a
+    /// monster.
     fn monster_uses_items(&self, monster_type: &MonsterType) -> bool {
         !(monster_type.is_animal()
             || monster_type.has_attack_type(AT_EXPL)
@@ -1738,7 +1748,8 @@ impl Game {
         }
     }
 
-    /// C `ARM_BONUS()`: what a piece of armor adds to armor class.
+    /// What a piece of armor adds to armor class.
+    /// C macro: hack.h:ARM_BONUS()
     pub(crate) fn arm_bonus(&self, object: crate::game::ObjectId) -> i32 {
         let o = self.objects.get(object);
         let a_ac = i32::from(self.object_types.types[o.kind as usize].armor_class());
@@ -2277,7 +2288,8 @@ impl Game {
         }
     }
 
-    /// C `in_town()` at the hero's position.
+    /// Whether the hero is in a town.
+    /// C: hack.c:in_town()
     fn in_town_hero(&self) -> bool {
         self.level.in_town(self.hero.position)
     }
@@ -2302,8 +2314,9 @@ impl Game {
         }
     }
 
-    /// Frees free object `object` and everything in it (C `obfree()` with
-    /// `delete_contents()`).
+    /// Frees free object `object` and everything in it.
+    /// C: shk.c:obfree()
+    /// C: shk.c:delete_contents()
     pub(crate) fn free_object_tree(&mut self, object: crate::game::ObjectId) {
         self.delete_object(object, None);
     }
@@ -2996,6 +3009,7 @@ impl Game {
     /// Gives monster `monster` the first migrating object waiting for its
     /// kind, or `all` of them, as an orc gang's loot waits for the gang's orcs.
     /// C: dokick.c:deliver_obj_to_mon(), with DF_NONE or DF_ALL.
+    /// C: do_name.c:free_oname()
     pub(crate) fn deliver_object_to_monster(&mut self, monster: MonsterId, all: bool) {
         const MIGR_TO_SPECIES: i64 = 4096;
         const DELIVER_PM: u64 = M2_UNDEAD
@@ -3038,7 +3052,6 @@ impl Game {
                     let gang = at_crime_scene.then_some(oname.as_bytes());
                     self.christen_orc(monster, gang, " the Fence");
                 }
-                // C: free_oname()
                 if let Some(x) = self.objects.get_mut(object).extensions.as_mut() {
                     x.name = None;
                 }
@@ -3055,7 +3068,8 @@ impl Game {
     }
 }
 
-/// C `steeds[]` (`steed.c`): the classes a saddle fits.
+/// The classes a saddle fits.
+/// C: steeds[]
 const STEEDS: [i8; 6] = [
     S_QUADRUPED,
     S_UNICORN,

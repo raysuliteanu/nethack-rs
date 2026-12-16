@@ -1,11 +1,12 @@
-//! What monsters wear (`worn.c`), as far as making a monster needs it:
-//! putting on the best armor it carries, and the speed and properties that
-//! armor gives.
+//! What monsters and the hero wear (`worn.c`): putting on the best armor a
+//! monster carries, and the speed and properties that armor gives.
+//! C: worn.c
 
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::tables::ids::*;
 
-/// C `MSLOW`, `MFAST`: a monster's speed state.
+/// A monster's speed state.
+/// C: MSLOW, MFAST
 pub const MSLOW: u8 = 1;
 pub const MFAST: u8 = 2;
 
@@ -51,7 +52,8 @@ pub struct HeroWorn {
     pub chain: Option<ObjectId>,
 }
 
-/// C `res_to_mr()` (`prop.h`): a resistance property as a `MR_*` bit.
+/// A resistance property as a `MR_*` bit.
+/// C macro: prop.h:res_to_mr()
 pub(crate) fn resistance_to_monster_resistance(r: u8) -> u16 {
     if (FIRE_RES..=STONE_RES).contains(&r) {
         1 << (r - 1)
@@ -66,8 +68,8 @@ impl Game {
         (o.class == ARMOR_CLASS).then(|| self.object_types.types[o.kind as usize].subtype)
     }
 
-    /// C `w_blocks()` (`worn.c`): the property `object` blocks when worn in
-    /// `mask`.
+    /// The property `object` blocks when worn in `mask`.
+    /// C macro: worn.c:w_blocks()
     pub(crate) fn worn_blocks(&self, object: ObjectId, mask: i64) -> u8 {
         let o = self.objects.get(object);
         if o.kind == MUMMY_WRAPPING && mask & W_ARMC != 0 {
@@ -712,7 +714,7 @@ impl Game {
         }
     }
 
-    /// C `ARM_BONUS()`.
+    /// C macro: hack.h:ARM_BONUS()
     pub(crate) fn arm_bonus_of(&self, object: ObjectId) -> i32 {
         let o = self.objects.get(object);
         let a_ac = i32::from(self.object_types.types[o.kind as usize].armor_class());

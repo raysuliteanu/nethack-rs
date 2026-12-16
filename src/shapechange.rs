@@ -12,7 +12,7 @@ use crate::object_names::upstart_string;
 use crate::tables::MonsterType;
 use crate::tables::ids::*;
 
-/// C `nasties[]` (`wizard.c`).
+/// C: nasties[]
 const NASTIES: [i16; 44] = [
     PM_COCKATRICE,
     PM_ETTIN,
@@ -169,7 +169,7 @@ impl Game {
     /// C: topten.c:tt_doppel()
     fn doppelganger_topten_form(&mut self) -> i16 {
         if self.rng.below(13) != 0 {
-            // C: topten.c:get_rnd_toptenentry(); the port has no score files
+            // A name from the score file: the port has no score files
             // yet (Phase 10.6), like a playground without them.
             self.impossible("Cannot open record file!");
         }

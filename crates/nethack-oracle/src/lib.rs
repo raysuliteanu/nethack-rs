@@ -576,6 +576,20 @@ impl Oracle {
             spell_protection_period: u32::from(u.uspmtime),
             gallop_turns: u.ugallop,
             polymorph_turns_left: u.mtimedone,
+            own_attributes: Attributes { values: u.macurr.a },
+            own_attribute_max: Attributes { values: u.mamax.a },
+            own_female: u.mfemale() != 0,
+            // SAFETY: the oracle owns the C globals.
+            appearance_type: unsafe { (*(&raw const g::gy)).youmonst.m_ap_type },
+            // SAFETY: as above.
+            appearance: unsafe { (*(&raw const g::gy)).youmonst.mappearance },
+            // SAFETY: as above; data is null or points into mons[].
+            form_speed: unsafe {
+                let data = (*(&raw const g::gy)).youmonst.data;
+                data.as_ref().map_or(0, |data| data.mmove.into())
+            },
+            swallow_turns: u.uswldtim,
+            intervention_countdown: u.udg_cnt,
             polymorph_hit_points: u.mh,
             polymorph_max_hit_points: u.mhmax,
             god_anger: u.ugangr,

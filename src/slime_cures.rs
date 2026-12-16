@@ -102,6 +102,7 @@ impl Game {
     }
 
     /// C: muse.c:muse_unslime()
+    /// C: muse.c:green_mon()
     fn monster_burns_slime(&mut self, monster: MonsterId, cure: Cure, by_hero: bool) -> bool {
         let mut seen = self.can_see_monster(monster);
         let mut cured = true;
@@ -109,7 +110,6 @@ impl Game {
         let mut kind = STRANGE_OBJECT;
         if seen {
             let name = self.monster_name_upper(monster);
-            // C: green_mon()
             let green = !self.hallucination()
                 && matches!(
                     self.monster_type_of(monster).color,

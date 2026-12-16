@@ -243,7 +243,8 @@ impl Game {
     /// faint.
     /// C: hack.c:overexertion()
     pub(crate) fn overexertion(&mut self) -> bool {
-        const HEAVILY_ENCUMBERED: i32 = 3; // C: HVY_ENCUMBER
+        /// C: HVY_ENCUMBER
+        const HEAVILY_ENCUMBERED: i32 = 3;
         self.get_hungry();
         if self.moves % 3 != 0 && self.near_capacity() >= HEAVILY_ENCUMBERED {
             self.overexert_hit_points();
@@ -536,11 +537,11 @@ impl Game {
 
     /// The hero's bonus to hit for strength, dexterity and inexperience.
     /// C: weapon.c:abon()
+    /// C macro: attrib.h:STR18()
     pub fn attribute_to_hit_bonus(&self) -> i32 {
         if self.hero_polymorphed() {
             return self.adjusted_level(&self.creature_type(Creature::Hero)) - 3;
         }
-        // C: STR18(x)
         const fn strength18(x: i32) -> i32 {
             18 + x
         }

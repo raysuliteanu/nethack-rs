@@ -15,7 +15,8 @@ use crate::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_NONE, PICK_ONE,
 };
 
-/// C `names[]`: the inventory headings for each object class.
+/// The inventory headings for each object class.
+/// C: names[]
 const CLASS_NAMES: [&str; 18] = [
     "",
     "Illegal objects",
@@ -37,17 +38,17 @@ const CLASS_NAMES: [&str; 18] = [
     "Venoms",
 ];
 
-/// C `SORTLOOT_*` (`hack.h`).
+/// C: SORTLOOT_*
 const SORTLOOT_PACK: u32 = 0x01;
 const SORTLOOT_INVLET: u32 = 0x02;
 const SORTLOOT_LOOT: u32 = 0x04;
 
-/// C `sizeof (struct sortloot_item)` on the 64-bit lanes: two pointers,
-/// an `int` and four `xint16`s.
+/// The size of `struct sortloot_item` on the 64-bit lanes: two pointers, an
+/// `int` and four `xint16`s.
 const SORTLOOT_ITEM_C_SIZE: usize = 32;
 
-/// One object being sorted; the original C type is `struct sortloot_item`
-/// (`SortLootItem`).
+/// One object being sorted (`SortLootItem`).
+/// C: struct sortloot_item
 #[derive(Clone, Copy, Debug)]
 struct SortLootItem {
     /// C: obj
@@ -61,7 +62,8 @@ struct SortLootItem {
     discovery: i16,
 }
 
-/// C `invletter_value()`: '$' first, then 'a'-'z', 'A'-'Z' and '#'.
+/// '$' first, then 'a'-'z', 'A'-'Z' and '#'.
+/// C: invent.c:invletter_value()
 fn inventory_letter_value(c: u8) -> i32 {
     const INVLET_BASIC: i32 = 52;
     match c {
@@ -1203,6 +1205,7 @@ impl Game {
     /// Asks for a letter for `object`, and moves it there, merging or
     /// swapping with what is there.
     /// C: invent.c:doorganize_core()
+    /// C: mkobj.c:clear_splitobjs()
     fn organize_core(&mut self, item: ObjectId) -> i32 {
         let mut item = item;
         let invlet = self.objects.get(item).inventory_letter;
@@ -1366,7 +1369,6 @@ impl Game {
             self.print_inventory_item("Moving:", b, 0);
         }
         if splitting.is_some() {
-            // C: clear_splitobjs()
             self.action_context.object_split.parent_id = 0;
             self.action_context.object_split.child_id = 0;
         }
@@ -1422,6 +1424,7 @@ impl Game {
 
     /// The name of the dungeon feature at (`x`, `y`), if any.
     /// C: invent.c:dfeature_at()
+    /// C: dbridge.c:is_drawbridge_wall()
     pub fn feature_at(&mut self, x: i16, y: i16) -> Option<String> {
         const D_NODOOR: u8 = 0;
         const D_ISOPEN: u8 = 2;
@@ -1443,7 +1446,7 @@ impl Game {
                 D_BROKEN => dfeature = Some("broken door".to_owned()),
                 _ => cmap = Some(S_vcdoor),
             }
-            // C: dbridge.c:is_drawbridge_wall(), for a door.
+            // As C's `is_drawbridge_wall()`, for a door.
             let near_bridge = [(-1, 0), (1, 0), (0, -1), (0, 1)].iter().any(|(dx, dy)| {
                 self.level
                     .cell(Coord {
@@ -1507,6 +1510,7 @@ impl Game {
     /// What the hero calls stairway `sway`: "staircase" (with `stcase`)
     /// or "stairs", or "ladder", up or down, and where to.
     /// C: stairs.c:stairs_description()
+    /// C: stairs.c:known_branch_stairs()
     pub fn stairs_description(&self, sway: &crate::level::Stairway, stcase: bool) -> String {
         let tolev = sway.destination;
         let stairs = if sway.is_ladder {
@@ -1517,7 +1521,6 @@ impl Game {
             "stairs"
         };
         let updown = if sway.up { "up" } else { "down" };
-        // C: stairs.c:known_branch_stairs()
         let known_branch = tolev.dungeon != self.hero.level.dungeon && sway.traversed;
         if !known_branch {
             let mut out = format!("{stairs} {updown}");
@@ -1817,11 +1820,11 @@ impl Game {
     }
 }
 
-/// C `PLNMSG_ONE_ITEM_HERE`.
+/// C: PLNMSG_ONE_ITEM_HERE
 pub const PLNMSG_ONE_ITEM_HERE: i32 = 1;
 
-/// How suitable `get_object()`'s callback finds an object; the original C
-/// type is `enum getobj_callback_returns`.
+/// How suitable `get_object()`'s callback finds an object.
+/// C: enum getobj_callback_returns
 #[derive(Clone, Copy, Debug, Eq, PartialEq, PartialOrd)]
 pub enum ObjectSuitability {
     Exclude,
@@ -1836,7 +1839,8 @@ pub enum ObjectSuitability {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Chosen {
     Object(ObjectId),
-    /// C `&hands_obj`: no object (`-`).
+    /// No object (`-`).
+    /// C: &hands_obj
     Hands,
 }
 
@@ -1845,6 +1849,7 @@ impl Game {
     /// callback says what suits (`None` asks about bare hands); C's
     /// `GETOBJ_ALLOWCNT` and `GETOBJ_PROMPT` are `allowcnt` and `prompt`.
     /// C: invent.c:getobj()
+    /// C: invent.c:silly_thing()
     pub fn get_object(
         &mut self,
         word: &str,
@@ -2087,7 +2092,6 @@ impl Game {
             }
         };
         if obj_ok(self, Some(chosen)) == ObjectSuitability::Exclude {
-            // C: silly_thing()
             self.print_message(&format!("That is a silly thing to {word}."));
             return None;
         }

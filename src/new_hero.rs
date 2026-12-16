@@ -14,7 +14,8 @@ use crate::game_loop::AfterMove;
 use crate::object::{OBJ_FREE, OBJ_INVENT};
 use crate::tables::ids::*;
 
-/// One kind of starting object; the original C type is `struct trobj`.
+/// One kind of starting object.
+/// C: struct trobj
 #[derive(Clone, Copy, Debug)]
 struct StartingItem {
     /// C: trotyp
@@ -49,36 +50,42 @@ const fn trobj(
     }
 }
 
-/// C `UNDEF_TYP`, `UNDEF_SPE`, `UNDEF_BLESS`: a random type, the type's own
-/// enchantment, the object's own blessing.
+/// A random type, the type's own enchantment, the object's own blessing.
+/// C: UNDEF_TYP, UNDEF_SPE, UNDEF_BLESS
 const UNDEF_TYP: i16 = 0;
 const UNDEF_SPE: i8 = 0o177;
 const UNDEF_BLESS: i8 = 2;
 
-/// C `RIGHT_HANDED`, `LEFT_HANDED`.
+/// C: RIGHT_HANDED, LEFT_HANDED
 pub const RIGHT_HANDED: u8 = 0;
 pub const LEFT_HANDED: u8 = 1;
 
-/// C `A_CHAOTIC`.
+/// C: A_CHAOTIC
 const A_CHAOTIC: i8 = -1;
 
-/// C `TT_PIT` (`you.h`): the hero is in a pit.
+/// The hero is in a pit.
+/// C: TT_PIT
 const TT_PIT: u32 = 2;
 
-/// C `GOLD_SYM`: the inventory letter of gold.
+/// The inventory letter of gold.
+/// C: GOLD_SYM
 const GOLD_SYM: i8 = b'$' as i8;
 
-/// C `invlet_basic`: the letters a-z and A-Z.
+/// The letters a-z and A-Z.
+/// C: invlet_basic
 const INVLET_BASIC: i32 = 52;
 
-/// C `NO_SPELL`.
+/// C: NO_SPELL
 pub const NO_SPELL: i16 = 0;
-/// C `MAXSPELL`: the number of spells a hero can know.
+/// The number of spells a hero can know.
+/// C: MAXSPELL
 pub const MAXSPELL: usize = (LAST_SPELL - FIRST_SPELL + 1) as usize;
-/// C `KEEN` (`spell.c`): how long a freshly learned spell is remembered.
+/// How long a freshly learned spell is remembered.
+/// C: KEEN
 pub const KEEN: i32 = 20000;
 
-/// One remembered spell; the original C type is `struct spell`.
+/// One remembered spell.
+/// C: struct spell
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Spell {
     /// C: sp_id
@@ -89,16 +96,19 @@ pub struct Spell {
     pub retention: i32,
 }
 
-/// The hero's level in one skill; the original C type is `struct skills`.
+/// The hero's level in one skill.
+/// C: struct skills
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Skill {
-    /// C `xint16`, holding a `P_*` skill level.
+    /// Holds a `P_*` skill level.
+    /// C: skill
     pub skill: i16,
     pub max_skill: i16,
     pub advance: u16,
 }
 
-/// C `u.weapon_skills[]`, by `P_*` skill.
+/// By `P_*` skill.
+/// C: u.weapon_skills[]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Skills(pub [Skill; P_NUM_SKILLS as usize]);
 
@@ -108,7 +118,8 @@ impl Default for Skills {
     }
 }
 
-/// C `u.skill_record[]`: the skills advanced, in order.
+/// The skills advanced, in order.
+/// C: u.skill_record[]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct SkillRecord(pub [i16; 60]);
 
@@ -131,8 +142,8 @@ impl std::ops::DerefMut for Skills {
     }
 }
 
-/// The options that change how a game starts; the original C type is
-/// `struct u_roleplay`.
+/// The options that change how a game starts.
+/// C: struct u_roleplay
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct RoleplayOptions {
     pub blind: bool,
@@ -146,7 +157,7 @@ pub struct RoleplayOptions {
     pub reroll_count: i64,
 }
 
-/// C `Archeologist[]`.
+/// C: Archeologist[]
 static INI_ARCHEOLOGIST: [StartingItem; 8] = [
     trobj(BULLWHIP, 2, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
     trobj(LEATHER_JACKET, 0, ARMOR_CLASS, 1, 1, UNDEF_BLESS),
@@ -158,7 +169,7 @@ static INI_ARCHEOLOGIST: [StartingItem; 8] = [
     trobj(SACK, 0, TOOL_CLASS, 1, 1, 0),
 ];
 
-/// C `Barbarian_0[]`.
+/// C: Barbarian_0[]
 static INI_BARBARIAN_0: [StartingItem; 4] = [
     trobj(TWO_HANDED_SWORD, 0, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
     trobj(AXE, 0, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
@@ -166,7 +177,7 @@ static INI_BARBARIAN_0: [StartingItem; 4] = [
     trobj(FOOD_RATION, 0, FOOD_CLASS, 1, 1, 0),
 ];
 
-/// C `Barbarian_1[]`.
+/// C: Barbarian_1[]
 static INI_BARBARIAN_1: [StartingItem; 4] = [
     trobj(BATTLE_AXE, 0, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
     trobj(SHORT_SWORD, 0, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
@@ -174,7 +185,7 @@ static INI_BARBARIAN_1: [StartingItem; 4] = [
     trobj(FOOD_RATION, 0, FOOD_CLASS, 1, 1, 0),
 ];
 
-/// C `Cave_man[]`.
+/// C: Cave_man[]
 static INI_CAVE_MAN: [StartingItem; 5] = [
     trobj(CLUB, 1, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
     trobj(SLING, 2, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
@@ -183,7 +194,7 @@ static INI_CAVE_MAN: [StartingItem; 5] = [
     trobj(LEATHER_ARMOR, 0, ARMOR_CLASS, 1, 1, UNDEF_BLESS),
 ];
 
-/// C `Healer[]`.
+/// C: Healer[]
 static INI_HEALER: [StartingItem; 10] = [
     trobj(SCALPEL, 0, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
     trobj(LEATHER_GLOVES, 1, ARMOR_CLASS, 1, 1, UNDEF_BLESS),
@@ -197,7 +208,7 @@ static INI_HEALER: [StartingItem; 10] = [
     trobj(APPLE, 0, FOOD_CLASS, 5, 5, 0),
 ];
 
-/// C `Knight[]`.
+/// C: Knight[]
 static INI_KNIGHT: [StartingItem; 8] = [
     trobj(LONG_SWORD, 1, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
     trobj(LANCE, 1, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
@@ -209,7 +220,7 @@ static INI_KNIGHT: [StartingItem; 8] = [
     trobj(CARROT, 0, FOOD_CLASS, 10, 10, 0),
 ];
 
-/// C `Monk[]`.
+/// C: Monk[]
 static INI_MONK: [StartingItem; 8] = [
     trobj(LEATHER_GLOVES, 2, ARMOR_CLASS, 1, 1, UNDEF_BLESS),
     trobj(ROBE, 1, ARMOR_CLASS, 1, 1, UNDEF_BLESS),
@@ -221,7 +232,7 @@ static INI_MONK: [StartingItem; 8] = [
     trobj(FORTUNE_COOKIE, 0, FOOD_CLASS, 3, 3, UNDEF_BLESS),
 ];
 
-/// C `Priest[]`.
+/// C: Priest[]
 static INI_PRIEST: [StartingItem; 7] = [
     trobj(MACE, 1, WEAPON_CLASS, 1, 1, 1),
     trobj(ROBE, 0, ARMOR_CLASS, 1, 1, UNDEF_BLESS),
@@ -232,7 +243,7 @@ static INI_PRIEST: [StartingItem; 7] = [
     trobj(UNDEF_TYP, UNDEF_SPE, SPBOOK_CLASS, 2, 2, UNDEF_BLESS),
 ];
 
-/// C `Ranger[]`.
+/// C: Ranger[]
 static INI_RANGER: [StartingItem; 6] = [
     trobj(DAGGER, 1, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
     trobj(BOW, 1, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
@@ -242,7 +253,7 @@ static INI_RANGER: [StartingItem; 6] = [
     trobj(CRAM_RATION, 0, FOOD_CLASS, 4, 4, 0),
 ];
 
-/// C `Rogue[]`.
+/// C: Rogue[]
 static INI_ROGUE: [StartingItem; 6] = [
     trobj(SHORT_SWORD, 0, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
     trobj(DAGGER, 0, WEAPON_CLASS, 6, 15, 0),
@@ -252,7 +263,7 @@ static INI_ROGUE: [StartingItem; 6] = [
     trobj(SACK, 0, TOOL_CLASS, 1, 1, 0),
 ];
 
-/// C `Samurai[]`.
+/// C: Samurai[]
 static INI_SAMURAI: [StartingItem; 5] = [
     trobj(KATANA, 0, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
     trobj(SHORT_SWORD, 0, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
@@ -261,7 +272,7 @@ static INI_SAMURAI: [StartingItem; 5] = [
     trobj(SPLINT_MAIL, 0, ARMOR_CLASS, 1, 1, UNDEF_BLESS),
 ];
 
-/// C `Tourist[]`.
+/// C: Tourist[]
 static INI_TOURIST: [StartingItem; 7] = [
     trobj(DART, 2, WEAPON_CLASS, 21, 40, UNDEF_BLESS),
     trobj(UNDEF_TYP, UNDEF_SPE, FOOD_CLASS, 10, 10, 0),
@@ -272,7 +283,7 @@ static INI_TOURIST: [StartingItem; 7] = [
     trobj(CREDIT_CARD, 0, TOOL_CLASS, 1, 1, 0),
 ];
 
-/// C `Valkyrie[]`.
+/// C: Valkyrie[]
 static INI_VALKYRIE: [StartingItem; 4] = [
     trobj(SPEAR, 1, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
     trobj(DAGGER, 0, WEAPON_CLASS, 1, 1, UNDEF_BLESS),
@@ -280,7 +291,7 @@ static INI_VALKYRIE: [StartingItem; 4] = [
     trobj(FOOD_RATION, 0, FOOD_CLASS, 1, 1, 0),
 ];
 
-/// C `Wizard[]`.
+/// C: Wizard[]
 static INI_WIZARD: [StartingItem; 9] = [
     trobj(QUARTERSTAFF, 1, WEAPON_CLASS, 1, 1, 1),
     trobj(CLOAK_OF_MAGIC_RESISTANCE, 0, ARMOR_CLASS, 1, 1, UNDEF_BLESS),
@@ -293,45 +304,45 @@ static INI_WIZARD: [StartingItem; 9] = [
     trobj(MAGIC_MARKER, 19, TOOL_CLASS, 1, 1, 0),
 ];
 
-/// C `Healing_book[]`.
+/// C: Healing_book[]
 static INI_HEALING_BOOK: [StartingItem; 1] = [trobj(SPE_HEALING, UNDEF_SPE, SPBOOK_CLASS, 1, 1, 1)];
 
-/// C `Protection_book[]`.
+/// C: Protection_book[]
 static INI_PROTECTION_BOOK: [StartingItem; 1] =
     [trobj(SPE_PROTECTION, UNDEF_SPE, SPBOOK_CLASS, 1, 1, 1)];
 
-/// C `Confuse_monster_book[]`.
+/// C: Confuse_monster_book[]
 static INI_CONFUSE_MONSTER_BOOK: [StartingItem; 1] =
     [trobj(SPE_CONFUSE_MONSTER, UNDEF_SPE, SPBOOK_CLASS, 1, 1, 1)];
 
-/// C `Tinopener[]`.
+/// C: Tinopener[]
 static INI_TINOPENER: [StartingItem; 1] = [trobj(TIN_OPENER, 0, TOOL_CLASS, 1, 1, 0)];
 
-/// C `Magicmarker[]`.
+/// C: Magicmarker[]
 static INI_MAGICMARKER: [StartingItem; 1] = [trobj(MAGIC_MARKER, 19, TOOL_CLASS, 1, 1, 0)];
 
-/// C `Lamp[]`.
+/// C: Lamp[]
 static INI_LAMP: [StartingItem; 1] = [trobj(OIL_LAMP, 1, TOOL_CLASS, 1, 1, 0)];
 
-/// C `Blindfold[]`.
+/// C: Blindfold[]
 static INI_BLINDFOLD: [StartingItem; 1] = [trobj(BLINDFOLD, 0, TOOL_CLASS, 1, 1, 0)];
 
-/// C `Xtra_food[]`.
+/// C: Xtra_food[]
 static INI_XTRA_FOOD: [StartingItem; 1] = [trobj(UNDEF_TYP, UNDEF_SPE, FOOD_CLASS, 2, 2, 0)];
 
-/// C `Leash[]`.
+/// C: Leash[]
 static INI_LEASH: [StartingItem; 1] = [trobj(LEASH, 0, TOOL_CLASS, 1, 1, 0)];
 
-/// C `Towel[]`.
+/// C: Towel[]
 static INI_TOWEL: [StartingItem; 1] = [trobj(TOWEL, 0, TOOL_CLASS, 1, 1, 0)];
 
-/// C `Wishing[]`.
+/// C: Wishing[]
 static INI_WISHING: [StartingItem; 1] = [trobj(WAN_WISHING, 3, WAND_CLASS, 1, 1, 0)];
 
-/// C `Money[]`.
+/// C: Money[]
 static INI_MONEY: [StartingItem; 1] = [trobj(GOLD_PIECE, 0, COIN_CLASS, 1, 1, 0)];
 
-/// C `Skill_A[]`.
+/// C: Skill_A[]
 static SKILL_A: [(i8, i8); 19] = [
     (P_DAGGER, P_BASIC),
     (P_KNIFE, P_BASIC),
@@ -354,7 +365,7 @@ static SKILL_A: [(i8, i8); 19] = [
     (P_BARE_HANDED_COMBAT, P_EXPERT),
 ];
 
-/// C `Skill_B[]`.
+/// C: Skill_B[]
 static SKILL_B: [(i8, i8); 22] = [
     (P_DAGGER, P_BASIC),
     (P_AXE, P_EXPERT),
@@ -380,7 +391,7 @@ static SKILL_B: [(i8, i8); 22] = [
     (P_BARE_HANDED_COMBAT, P_MASTER),
 ];
 
-/// C `Skill_C[]`.
+/// C: Skill_C[]
 static SKILL_C: [(i8, i8); 20] = [
     (P_DAGGER, P_BASIC),
     (P_KNIFE, P_SKILLED),
@@ -404,7 +415,7 @@ static SKILL_C: [(i8, i8); 20] = [
     (P_BARE_HANDED_COMBAT, P_MASTER),
 ];
 
-/// C `Skill_H[]`.
+/// C: Skill_H[]
 static SKILL_H: [(i8, i8); 16] = [
     (P_DAGGER, P_SKILLED),
     (P_KNIFE, P_EXPERT),
@@ -424,7 +435,7 @@ static SKILL_H: [(i8, i8); 16] = [
     (P_BARE_HANDED_COMBAT, P_BASIC),
 ];
 
-/// C `Skill_K[]`.
+/// C: Skill_K[]
 static SKILL_K: [(i8, i8); 26] = [
     (P_DAGGER, P_BASIC),
     (P_KNIFE, P_BASIC),
@@ -454,7 +465,7 @@ static SKILL_K: [(i8, i8); 26] = [
     (P_BARE_HANDED_COMBAT, P_EXPERT),
 ];
 
-/// C `Skill_Mon[]`.
+/// C: Skill_Mon[]
 static SKILL_MON: [(i8, i8); 12] = [
     (P_QUARTERSTAFF, P_BASIC),
     (P_SPEAR, P_BASIC),
@@ -470,7 +481,7 @@ static SKILL_MON: [(i8, i8); 12] = [
     (P_BARE_HANDED_COMBAT, P_GRAND_MASTER),
 ];
 
-/// C `Skill_P[]`.
+/// C: Skill_P[]
 static SKILL_P: [(i8, i8); 21] = [
     (P_CLUB, P_EXPERT),
     (P_MACE, P_EXPERT),
@@ -495,7 +506,7 @@ static SKILL_P: [(i8, i8); 21] = [
     (P_BARE_HANDED_COMBAT, P_BASIC),
 ];
 
-/// C `Skill_R[]`.
+/// C: Skill_R[]
 static SKILL_R: [(i8, i8); 23] = [
     (P_DAGGER, P_EXPERT),
     (P_KNIFE, P_EXPERT),
@@ -522,7 +533,7 @@ static SKILL_R: [(i8, i8); 23] = [
     (P_BARE_HANDED_COMBAT, P_EXPERT),
 ];
 
-/// C `Skill_Ran[]`.
+/// C: Skill_Ran[]
 static SKILL_RAN: [(i8, i8); 24] = [
     (P_DAGGER, P_EXPERT),
     (P_KNIFE, P_SKILLED),
@@ -550,7 +561,7 @@ static SKILL_RAN: [(i8, i8); 24] = [
     (P_BARE_HANDED_COMBAT, P_BASIC),
 ];
 
-/// C `Skill_S[]`.
+/// C: Skill_S[]
 static SKILL_S: [(i8, i8); 20] = [
     (P_DAGGER, P_BASIC),
     (P_KNIFE, P_SKILLED),
@@ -574,7 +585,7 @@ static SKILL_S: [(i8, i8); 20] = [
     (P_BARE_HANDED_COMBAT, P_MASTER),
 ];
 
-/// C `Skill_T[]`.
+/// C: Skill_T[]
 static SKILL_T: [(i8, i8); 32] = [
     (P_DAGGER, P_EXPERT),
     (P_KNIFE, P_SKILLED),
@@ -610,7 +621,7 @@ static SKILL_T: [(i8, i8); 32] = [
     (P_BARE_HANDED_COMBAT, P_SKILLED),
 ];
 
-/// C `Skill_V[]`.
+/// C: Skill_V[]
 static SKILL_V: [(i8, i8); 20] = [
     (P_DAGGER, P_EXPERT),
     (P_AXE, P_EXPERT),
@@ -634,7 +645,7 @@ static SKILL_V: [(i8, i8); 20] = [
     (P_BARE_HANDED_COMBAT, P_EXPERT),
 ];
 
-/// C `Skill_W[]`.
+/// C: Skill_W[]
 static SKILL_W: [(i8, i8); 22] = [
     (P_DAGGER, P_EXPERT),
     (P_KNIFE, P_SKILLED),
@@ -660,7 +671,8 @@ static SKILL_W: [(i8, i8); 22] = [
     (P_BARE_HANDED_COMBAT, P_BASIC),
 ];
 
-/// C `inv_subs[]`: the objects that each race gets instead of another.
+/// The objects that each race gets instead of another.
+/// C: inv_subs[]
 static INV_SUBS: [(i16, i16, i16); 25] = [
     (PM_ELF, DAGGER, ELVEN_DAGGER),
     (PM_ELF, SPEAR, ELVEN_SPEAR),
@@ -689,7 +701,8 @@ static INV_SUBS: [(i16, i16, i16); 25] = [
     (PM_GNOME, ARROW, CROSSBOW_BOLT),
 ];
 
-/// C `worn[]` (`worn.c`): the hero's equipment slots, in C's order.
+/// The hero's equipment slots, in C's order.
+/// C: worn[]
 const WORN_MASKS: [i64; 16] = [
     W_ARM, W_ARMC, W_ARMH, W_ARMS, W_ARMG, W_ARMF, W_ARMU, W_RINGL, W_RINGR, W_WEP, W_SWAPWEP,
     W_QUIVER, W_AMUL, W_TOOL, W_BALL, W_CHAIN,
@@ -767,7 +780,7 @@ impl Game {
         }
     }
 
-    /// C `Role_if()`.
+    /// C macro: you.h:Role_if()
     fn role_if(&self, species: i16) -> bool {
         self.role.species == species
     }
@@ -1076,10 +1089,10 @@ impl Game {
 
     /// Sets the hero's form-given properties from `u.umonnum`.
     /// C: polyself.c:set_uasmon()
+    /// C: mondata.c:set_mon_data()
     pub fn set_hero_as_monster(&mut self) {
         let mdat = self.monster_types[self.hero.current_species as usize];
         // Prorate unused movement if the new form is slower.
-        // C: mondata.c:set_mon_data()
         let old_speed = std::mem::replace(&mut self.hero.form_speed, i32::from(mdat.speed));
         if self.hero.form_speed < old_speed {
             self.hero.movement =
@@ -1173,13 +1186,14 @@ impl Game {
         self.loop_state.lycanthropy_changes = 0;
     }
 
-    /// C `Upolyd`.
+    /// C macro: you.h:Upolyd
     pub fn hero_polymorphed(&self) -> bool {
         self.hero.current_species != self.hero.original_species
     }
 
-    /// C `resists_drli(&youmonst)` with the wielded weapon ignored, as
-    /// `set_hero_as_monster()` asks it.
+    /// Whether the hero resists level drain with the wielded weapon
+    /// ignored, as `set_hero_as_monster()` asks it.
+    /// C: mondata.c:resists_drli()
     fn hero_resists_level_drain_by_form(&self, mdat: &crate::tables::MonsterType) -> bool {
         let species = self.hero.current_species;
         let vampshifter = {
@@ -2247,32 +2261,32 @@ impl Game {
         self.object_types.types[self.objects.get(object).kind as usize].subtype
     }
 
-    /// C `is_weptool()`.
+    /// C macro: obj.h:is_weptool()
     pub(crate) fn is_weapon_tool(&self, object: ObjectId) -> bool {
         self.objects.get(object).class == TOOL_CLASS && self.object_skill(object) != P_NONE
     }
 
-    /// C `is_ammo()`.
+    /// C macro: obj.h:is_ammo()
     pub(crate) fn is_ammo(&self, object: ObjectId) -> bool {
         let c = self.objects.get(object).class;
         (c == WEAPON_CLASS || c == GEM_CLASS)
             && (-P_CROSSBOW..=-P_BOW).contains(&self.object_skill(object))
     }
 
-    /// C `is_missile()`.
+    /// C macro: obj.h:is_missile()
     pub(crate) fn is_missile(&self, object: ObjectId) -> bool {
         let c = self.objects.get(object).class;
         (c == WEAPON_CLASS || c == TOOL_CLASS)
             && (-P_BOOMERANG..=-P_DART).contains(&self.object_skill(object))
     }
 
-    /// C `is_launcher()`.
+    /// C macro: obj.h:is_launcher()
     pub(crate) fn is_launcher(&self, object: ObjectId) -> bool {
         self.objects.get(object).class == WEAPON_CLASS
             && (P_BOW..=P_CROSSBOW).contains(&self.object_skill(object))
     }
 
-    /// C `bimanual()`.
+    /// C macro: obj.h:bimanual()
     pub(crate) fn bimanual(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         (o.class == WEAPON_CLASS || o.class == TOOL_CLASS)

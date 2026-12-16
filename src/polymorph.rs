@@ -227,7 +227,7 @@ impl Game {
     }
 
     /// Whether the hero's role or race has been genocided.
-    /// C macro: you.h:ugenocided()
+    /// C: polyself.c:ugenocided()
     pub(crate) fn hero_is_genocided(&self) -> bool {
         [self.role.species, self.race.species]
             .iter()
@@ -426,7 +426,7 @@ impl Game {
     }
 
     /// Whether the hero is a vampire in another shape.
-    /// C macro: mondata.h:is_vampshifter()
+    /// C macro: monst.h:is_vampshifter()
     pub(crate) fn hero_is_shifted_vampire(&self) -> bool {
         self.hero.shapeshifter_species >= LOW_PM
             && self.monster_types[self.hero.shapeshifter_species as usize].is_vampire()
@@ -826,6 +826,7 @@ impl Game {
 
     /// [`Game::become_monster`], for a change that may be of sex too.
     /// C: polyself.c:polymon()
+    /// C: mon.c:egg_type_from_parent()
     fn become_monster_perhaps_changing_sex(&mut self, species: i16, may_change_sex: bool) -> bool {
         let mut species = species;
         let old_type = self.hero_type();
@@ -984,7 +985,6 @@ impl Game {
             let species = self.hero.current_species;
             self.learn_egg_type(i32::from(species));
             // Make queen bees recognize killer bee eggs.
-            // C: mon.c:egg_type_from_parent()
             self.learn_egg_type(i32::from(match species {
                 PM_QUEEN_BEE => PM_KILLER_BEE,
                 PM_WINGED_GARGOYLE => PM_GARGOYLE,

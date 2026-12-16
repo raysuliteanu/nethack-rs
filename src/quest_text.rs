@@ -13,7 +13,7 @@ use crate::message::BUFSZ;
 use crate::tables::GENDERS;
 use crate::window::{TextAttribute, WindowKind};
 
-/// C `QTEXT_FILE`.
+/// C: QTEXT_FILE
 const QTEXT_FILE: &str = "quest.lua";
 
 impl Game {

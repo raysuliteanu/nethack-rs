@@ -1,4 +1,5 @@
 //! Reading things (`read.c`): the `r` command, and what scrolls do.
+//! C: read.c
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::display::{DISP_BEAM, DISP_END};
@@ -13,7 +14,8 @@ use crate::shop_goods::Alteration;
 use crate::tables::ids::*;
 use crate::window_helpers::PICK_ANY;
 
-/// C `shirt_msgs[]`: what T-shirts say.
+/// What T-shirts say.
+/// C: shirt_msgs[]
 const SHIRT_MSGS: [&str; 70] = [
     "I explored the Dungeons of Doom and all I got was this lousy T-shirt!",
     "Is that Mjollnir in your pocket or are you just happy to see me?",
@@ -87,7 +89,8 @@ const SHIRT_MSGS: [&str; 70] = [
     "/Valar morghulis/ -- /Valar dohaeris/",
 ];
 
-/// C `hawaiian_motifs[]`: what Hawaiian shirts are patterned with.
+/// What Hawaiian shirts are patterned with.
+/// C: hawaiian_motifs[]
 const HAWAIIAN_MOTIFS: [&str; 16] = [
     "flamingo",
     "parrot",
@@ -107,7 +110,8 @@ const HAWAIIAN_MOTIFS: [&str; 16] = [
     "ukulele",
 ];
 
-/// C `hawaiian_bgs[]`: what Hawaiian shirts are patterned on.
+/// What Hawaiian shirts are patterned on.
+/// C: hawaiian_bgs[]
 const HAWAIIAN_BGS: [&str; 11] = [
     "purple",
     "yellow",
@@ -122,7 +126,8 @@ const HAWAIIAN_BGS: [&str; 11] = [
     "naturalistic",
 ];
 
-/// C `apron_msgs[]`: what aprons (alchemy smocks) say.
+/// What aprons (alchemy smocks) say.
+/// C: apron_msgs[]
 const APRON_MSGS: [&str; 10] = [
     "Kiss the cook",
     "I'm making SCIENCE!",
@@ -136,7 +141,8 @@ const APRON_MSGS: [&str; 10] = [
     "I am an alchemist; if you see me running, try to catch up...",
 ];
 
-/// C `candy_wrappers[]`: what candy bars' wrappers say.
+/// What candy bars' wrappers say.
+/// C: candy_wrappers[]
 const CANDY_WRAPPERS: [&str; 13] = [
     "",
     "Apollo",
@@ -153,7 +159,8 @@ const CANDY_WRAPPERS: [&str; 13] = [
     "Wonka Bar",
 ];
 
-/// C `card_msgs[]`: what credit cards say.
+/// What credit cards say.
+/// C: card_msgs[]
 const CARD_MSGS: [&str; 14] = [
     "Leprechaun Gold Tru$t - Shamrock Card",
     "Magic Memory Vault Charge Card",
@@ -171,8 +178,8 @@ const CARD_MSGS: [&str; 14] = [
     "Yendorian Express - Platinum Card",
 ];
 
-/// C `red_mons[]`: the monsters a magic marker's shade of red is named
-/// after.
+/// The monsters a magic marker's shade of red is named after.
+/// C: red_mons[]
 const RED_MONS: [i16; 14] = [
     PM_FIRE_ANT,
     PM_PYROLISK,
@@ -190,7 +197,8 @@ const RED_MONS: [i16; 14] = [
     PM_PIRANHA,
 ];
 
-/// C `SPE_LIM`: the most an enchantment can be.
+/// The most an enchantment can be.
+/// C: SPE_LIM
 const SPE_LIM: i32 = 99;
 
 /// C: read.c:read_ok()
@@ -555,7 +563,7 @@ impl Game {
                 self.print_message("\"1 Zorkmid.  857 GUE.  In Frobs We Trust.\"");
                 self.hero.conduct.literate += 1;
             }
-            // C: the Orb of Fate, an artifact (Phase 9.3).
+            // The Orb of Fate, an artifact (Phase 9.3).
             _ => {
                 self.print_message("That is a silly thing to read.");
                 return ECMD_OK;
@@ -924,6 +932,7 @@ impl Game {
 
     /// The hero forgets training in `n` skills they have advanced.
     /// C: weapon.c:drain_weapon_skill()
+    /// C macro: skills.h:practice_needed_to_advance()
     pub fn drain_weapon_skill(&mut self, n: i32) {
         let mut drained = [false; P_NUM_SKILLS as usize];
         for _ in 0..n {
@@ -945,7 +954,6 @@ impl Game {
             s.skill -= 1;
             let level = i32::from(s.skill);
             self.hero.skill_slots += self.slots_required(skill as i8);
-            // C: practice_needed_to_advance()
             let curradv = 20 * level * level;
             let prevadv = 20 * (level - 1) * (level - 1);
             if i32::from(self.hero.weapon_skills[skill].advance) >= curradv {
@@ -1102,6 +1110,12 @@ impl Game {
 
     /// What scroll (or spell) `object` does: whether that used it up.
     /// C: read.c:seffects()
+    /// C: read.c:seffect_blank_paper()
+    /// C: read.c:seffect_create_monster()
+    /// C: read.c:seffect_teleportation()
+    /// C: read.c:seffect_amnesia()
+    /// C: read.c:seffect_punishment()
+    /// C: read.c:seffect_stinking_cloud()
     pub fn scroll_effects(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         let (object_type, cursed, blessed) = (o.kind, o.cursed, o.blessed);
@@ -1121,7 +1135,6 @@ impl Game {
                 false
             }
             SCR_BLANK_PAPER => {
-                // C: seffect_blank_paper()
                 if self.blind() {
                     self.you("don't remember there being any magic words on this scroll.");
                 } else {
@@ -1135,7 +1148,6 @@ impl Game {
                 false
             }
             SCR_CREATE_MONSTER | SPE_CREATE_MONSTER => {
-                // C: seffect_create_monster()
                 let count = 1
                     + if confused || cursed { 12 } else { 0 }
                     + if blessed || self.rng.below(73) != 0 {
@@ -1163,7 +1175,6 @@ impl Game {
                 false
             }
             SCR_TELEPORTATION => {
-                // C: seffect_teleportation()
                 if confused || cursed {
                     self.level_teleport_hero();
                     // Gives "materialize on different/same level!" message,
@@ -1180,7 +1191,6 @@ impl Game {
             SCR_CHARGING => self.scroll_effect_charging(object),
             SCR_MAGIC_MAPPING | SPE_MAGIC_MAPPING => panic!("magic mapping is Phase 9.4"),
             SCR_AMNESIA => {
-                // C: seffect_amnesia()
                 self.loop_state.effect_known = true;
                 self.forget(!blessed);
                 if self.hallucination() {
@@ -1208,14 +1218,12 @@ impl Game {
                 false
             }
             SCR_PUNISHMENT => {
-                // C: seffect_punishment()
                 self.loop_state.effect_known = true;
                 assert!(confused || blessed, "a ball and chain is Phase 9.1");
                 self.you_feel("guilty.");
                 false
             }
             SCR_STINKING_CLOUD => {
-                // C: seffect_stinking_cloud()
                 let known = self.object_types.types[object_type as usize].name_known;
                 if !known {
                     self.you("have found a scroll of stinking cloud!");
@@ -2118,6 +2126,7 @@ impl Game {
     }
 
     /// C: read.c:seffect_earth()
+    /// C: trap.c:sokoban_guilt()
     fn scroll_effect_earth(&mut self, sobj: ObjectId) {
         let o = self.objects.get(sobj);
         let (sblessed, scursed) = (o.blessed, o.cursed);
@@ -2145,7 +2154,6 @@ impl Game {
             self.print_message_the(&format!("{ceiling} rumbles {place} you!"));
         }
         self.loop_state.effect_known = true;
-        // C: sokoban_guilt()
         if self.topology.in_sokoban(uz) {
             self.hero.conduct.sokoban_cheats += 1;
             self.change_luck(-1);
@@ -2282,6 +2290,7 @@ impl Game {
     /// A boulder falls on the hero.
     /// It hits an engulfer instead, unless it `fell_through`.
     /// C: read.c:drop_boulder_on_player()
+    /// C: weapon.c:dmgval()
     pub(crate) fn drop_boulder_on_player(
         &mut self,
         confused: bool,
@@ -2302,7 +2311,7 @@ impl Game {
         if hits {
             let name = self.full_object_name(object);
             self.you(&format!("are hit by {name}!"));
-            // C: dmgval(), of a rock or boulder.
+            // As C's `dmgval()`, of a rock or boulder.
             let quan = self.objects.get(object).quantity as i32;
             let die = if confused { 3 } else { 20 };
             dmg = self.rng.roll(die) * quan;
@@ -2482,9 +2491,10 @@ impl Game {
 
     /// Whether gas can be at (`x`, `y`).
     /// C: read.c:valid_cloud_pos()
+    /// C macro: rm.h:ACCESSIBLE()
     pub fn valid_cloud_position(&self, x: i16, y: i16) -> bool {
         crate::teleport::is_on_map(x, y) && {
-            // C: ACCESSIBLE(), which closed doors are too.
+            // As C's `ACCESSIBLE()`, which closed doors are too.
             self.terrain_at(x, y) >= Terrain::Door || self.is_pool(x, y) || self.is_lava(x, y)
         }
     }

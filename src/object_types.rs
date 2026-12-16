@@ -1,6 +1,8 @@
 //! The object types of one game: C `objects[]` after `init_objects()` has
 //! shuffled the descriptions, with the class ranges and probabilities that
 //! object creation reads.
+//! C: o_init.c
+//! C: objects.c
 
 use crate::rng::GameRng;
 use crate::tables::ids;
@@ -40,7 +42,8 @@ const SPEED_BOOTS: usize = ids::SPEED_BOOTS as usize;
 const TURQUOISE: usize = ids::TURQUOISE as usize;
 const WAN_NOTHING: usize = ids::WAN_NOTHING as usize;
 
-/// C `oc_dir` values (`objclass.h`).
+/// How a wand or spell is aimed.
+/// C: NODIR, IMMEDIATE, RAY
 pub const NODIR: u8 = 1;
 pub const IMMEDIATE: u8 = 2;
 
@@ -52,24 +55,26 @@ pub struct ObjectTypes {
     /// gives the shuffled description.
     /// C: objects[]
     pub types: Vec<ObjectType>,
-    /// C `oc_descr_idx` of each entry: the `obj_descr[]` entry whose
-    /// description it shows. C `oc_name_idx` is always the entry's own
-    /// index once `init_objects()` has run, so it is not kept.
-    /// C: descr_idx
+    /// For each entry, the one whose description it shows. C's
+    /// `oc_name_idx` is always the entry's own index once `init_objects()`
+    /// has run, so it is not kept.
+    /// C: oc_descr_idx
     pub description_index: Vec<i16>,
-    /// C `svb.bases`: the first entry of each class; `[MAXOCLASSES]` and
-    /// `[MAXOCLASSES + 1]` are `NUM_OBJECTS`.
+    /// The first entry of each class; `[MAXOCLASSES]` and `[MAXOCLASSES +
+    /// 1]` are `NUM_OBJECTS`.
+    /// C: svb.bases
     pub bases: [i32; MAXOCLASSES + 2],
     /// Each class's total probability.
     /// C: go.oclass_prob_totals
     pub class_probability_totals: [i16; MAXOCLASSES],
-    /// C `oc_encountered` of each entry: the hero has seen or felt one.
+    /// For each entry, whether the hero has seen or felt one.
+    /// C: oc_encountered
     pub encountered: Vec<bool>,
     /// The object types discovered, grouped by class from
     /// `bases[]`, in discovery order within a class.
     /// C: svd.disco[]
     pub discoveries: Vec<i16>,
-    /// C `oc_uname` of each entry: what the player calls it.
+    /// For each entry, what the player calls it.
     /// C: uname
     pub called_names: Vec<Option<String>>,
     /// The prices shopkeepers have quoted for each entry.
@@ -102,8 +107,8 @@ impl Default for ObjectTypes {
 }
 
 impl ObjectTypes {
-    /// C `OBJ_DESCR(objects[otyp])`: the description `object_type` shows while
-    /// its name is unknown.
+    /// The description `object_type` shows while its name is unknown.
+    /// C macro: objclass.h:OBJ_DESCR()
     pub fn description(&self, object_type: usize) -> Option<&'static str> {
         OBJECTS[self.description_index[object_type] as usize].description
     }
@@ -211,7 +216,7 @@ impl ObjectTypes {
         }
     }
 
-    /// C `COPY_OBJ_DESCR()`.
+    /// C macro: o_init.c:COPY_OBJ_DESCR()
     fn copy_description(&mut self, to: usize, from: usize) {
         self.description_index[to] = self.description_index[from];
         self.types[to].color = self.types[from].color;
@@ -339,8 +344,8 @@ impl ObjectTypes {
     }
 }
 
-/// C `Japanese_items[]` (`objnam.c`): the types a Samurai knows by another
-/// name.
+/// The types a Samurai knows by another name.
+/// C: Japanese_items[]
 pub(crate) const JAPANESE_ITEMS: [i16; 13] = [
     ids::SHORT_SWORD,
     ids::BROADSWORD,
@@ -435,7 +440,7 @@ impl crate::game::Game {
         }
     }
 
-    /// C `makeknown()`.
+    /// C macro: hack.h:makeknown()
     pub fn make_known(&mut self, object_type: i16) {
         self.discover_object(object_type, true, true, true);
     }

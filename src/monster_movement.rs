@@ -17,8 +17,8 @@ use crate::tables::ids::*;
 use crate::teleport::{RLOC_MSG, is_on_map};
 use crate::util::{chebyshev_distance, distance_squared, sign_of};
 
-/// C `enum wpn_chk_flags`: what weapon a monster wants
-/// (`Monster::weapon_check`).
+/// What weapon a monster wants (`Monster::weapon_check`).
+/// C: enum wpn_chk_flags
 pub const NO_WEAPON_WANTED: i16 = 0;
 pub const NEED_WEAPON: i16 = 1;
 pub const NEED_RANGED_WEAPON: i16 = 2;
@@ -27,10 +27,12 @@ pub const NEED_PICK_AXE: i16 = 4;
 pub const NEED_AXE: i16 = 5;
 pub const NEED_PICK_OR_AXE: i16 = 6;
 
-/// C `MON_POLE_DIST`: how far (squared) monsters can use polearms.
+/// How far (squared) monsters can use polearms.
+/// C: MON_POLE_DIST
 pub const MONSTER_POLE_DISTANCE: i32 = 5;
 
-/// C `D_WARNED`, in a door's looted bits: the watch has warned the hero.
+/// In a door's looted bits: the watch has warned the hero.
+/// C: D_WARNED
 const DOOR_WARNED: u8 = 16;
 
 /// What a monster's move came to.
@@ -448,8 +450,8 @@ impl Game {
         true
     }
 
-    /// C macro: monmove.c:flees_light(): gremlins flee the light of Sunsword
-    /// and gold dragon scales.
+    /// Gremlins flee the light of Sunsword and gold dragon scales.
+    /// C macro: monmove.c:flees_light()
     fn flees_light(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
         let shines = |o: Option<ObjectId>| {
@@ -1473,7 +1475,7 @@ impl Game {
     ) -> MonsterMove {
         let m = self.monsters.get(monster);
         let mut can_see_it = self.vision.can_see_location(m.x, m.y);
-        // C: notice_mon() is an accessibility option, off in the oracle.
+        // C can announce the monster here, an accessibility option that is off.
         if moved == MonsterMove::Moved {
             let (x, y) = (m.x, m.y);
             // A vampire in solid form becomes fog to pass under a door.
@@ -1726,6 +1728,7 @@ impl Game {
     /// wants, or at random; with `after`, a pet following the hero does not
     /// attack.
     /// C: monmove.c:m_move()
+    /// C macro: monst.h:is_obj_mappear()
     pub fn move_monster(&mut self, monster: MonsterId, after: bool) -> MonsterMove {
         let m = self.monsters.get(monster);
         let (old_x, old_y) = (m.x, m.y);
@@ -1807,7 +1810,6 @@ impl Game {
             let should_see = self.vision.could_see(old_x, old_y)
                 && (lit(goal.x, goal.y) || !lit(old_x, old_y))
                 && distance_squared(old_x, old_y, goal.x, goal.y) <= 36;
-            // C: is_obj_mappear()
             let (disguise, as_what) = (self.hero.appearance_type, self.hero.appearance);
             let hero_mimics = |kind: i16| {
                 disguise == crate::monster_creation::APPEARANCE_OBJECT
@@ -1960,8 +1962,7 @@ impl Game {
         self.creature_leaves_trail(Creature::Monster(monster));
         self.take_monster_off_map(old_x, old_y);
         self.place_monster(monster, x, y);
-        // C: msg_mon_movement() is an accessibility option, off in the
-        // oracle.
+        // C can report the move here, an accessibility option that is off.
         // Place a segment at the old position.
         if self.monsters.get(monster).worm_number != 0 {
             self.worm_moves(monster);
@@ -2356,11 +2357,11 @@ pub const TABU: i32 = 7;
 /// C: the result of meatmetal(), meatobj() and meatcorpse()
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MonsterMeal {
-    /// C 0.
+    /// C: 0
     Nothing,
-    /// C 1.
+    /// C: 1
     Ate,
-    /// C 2.
+    /// C: 2
     Died,
 }
 
@@ -2375,5 +2376,5 @@ pub enum TrapResult {
     Moved,
 }
 
-/// C `NO_TRAP_FLAGS`.
+/// C: NO_TRAP_FLAGS
 pub const NO_TRAP_FLAGS: u32 = 0;

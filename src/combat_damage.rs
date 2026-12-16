@@ -2,6 +2,7 @@
 //! what blows do to gear (`weapon.c`, parts of `mhitu.c`, `uhitm.c`, `zap.c`).
 //!
 //! C: weapon.c
+//! C: artifact.c
 
 use crate::erosion::{EF_GREASE, EF_VERBOSE, ErosionOutcome, ErosionType};
 use crate::game::{Game, MonsterId, ObjectId};
@@ -13,7 +14,8 @@ use crate::tables::ids::*;
 /// C: kebabable[]
 const KEBABABLE: [i8; 5] = [S_XORN, S_DRAGON, S_JABBERWOCK, S_NAGA, S_GIANT];
 
-/// C `WT_IRON_BALL_INCR`: weight increment of heavy iron ball.
+/// Weight increment of heavy iron ball.
+/// C: WT_IRON_BALL_INCR
 const IRON_BALL_WEIGHT_STEP: i32 = 160;
 
 impl Game {

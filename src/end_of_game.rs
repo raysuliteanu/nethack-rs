@@ -195,6 +195,7 @@ impl Game {
     /// What the story of the hero's death calls monster `monster`, and whether
     /// that goes without an article.
     /// C: end.c:done_in_by()
+    /// C: shknam.c:shkname_is_pname()
     fn killer_name(&mut self, monster: MonsterId) -> (String, bool) {
         let m = self.monsters.get(monster).clone();
         let t = self.monster_type_of(monster);
@@ -266,7 +267,6 @@ impl Game {
             }
         } else if m.is_shopkeeper {
             let shopkeeper = self.shopkeeper_name(monster);
-            // C: shknam.c:shkname_is_pname()
             let proper = self.shop_of(monster).name.starts_with(['-', '+', '=']);
             let title = match (proper, m.female) {
                 (true, _) => "",
@@ -385,6 +385,7 @@ impl Game {
 
     /// The hero lives on after dying.
     /// C: end.c:savelife()
+    /// C: dothrow.c:endmultishot()
     fn save_life(&mut self, how: Death) {
         let healed = 50 + 10 * (i32::from(self.current_attribute(A_CON)) / 2);
         let least = self.least_max_hit_points(10);
@@ -421,7 +422,7 @@ impl Game {
         self.hero.properties[UNCHANGING].intrinsic = 0;
         self.cursor_on_hero();
         if !self.action_context.monster_moving {
-            // C: dothrow.c:endmultishot(): the current shot is the last.
+            // As C's `endmultishot()`: the current shot is the last.
             let volley = &mut self.fight_state.volley;
             volley.count = volley.count.min(volley.index);
         }
@@ -444,6 +445,9 @@ impl Game {
 
     /// The game is over.
     /// C: end.c:really_done()
+    /// C: end.c:fixup_death()
+    /// C macro: integer.h:nowrap_add()
+    /// C: invent.c:free_pickinv_cache()
     fn end_game(&mut self, how: Death, killer: Killer) -> ! {
         self.program_state.gameover = true;
         self.program_state.something_worth_saving = false;
@@ -469,7 +473,6 @@ impl Game {
         {
             self.hero.rises_as = PM_GREEN_SLIME;
         }
-        // C: fixup_death()
         if how == Death::Starved
             && self.loop_state.multi_reason.as_deref() == Some("fainted from lack of food")
         {
@@ -520,7 +523,6 @@ impl Game {
         if deepest > 20 {
             gain += 1000 * if deepest > 30 { 10 } else { deepest - 20 };
         }
-        // C: nowrap_add()
         self.hero.score_experience = self.hero.score_experience.saturating_add(gain);
 
         let rises_as = self.hero.rises_as;
@@ -543,7 +545,6 @@ impl Game {
         // Clean up unneeded windows.
         self.window.wait_synch();
         let windows = self.windows;
-        // C: invent.c:free_pickinv_cache()
         for cached in [self.cached_pick_inventory_window, windows.inventory] {
             if cached != WindowId::ERROR {
                 self.window.destroy_window(cached);
@@ -588,7 +589,7 @@ impl Game {
     fn place_objects_in_limbo(&mut self) {
         for object in self.objects.object_chain(self.inventory) {
             if self.objects.get(object).in_use {
-                self.use_up(object); // C: inven_inuse()
+                self.use_up(object);
             }
         }
         if let Some(object) = self.loop_state.thrown_object.take()
@@ -645,10 +646,11 @@ impl Game {
     /// What the player wants to see of the game that ended; true if they want
     /// no more output.
     /// C: end.c:disclose()
+    /// C: end.c:should_query_disclose_option()
     fn disclose_ending(&mut self, how: Death, killer: Killer, taken: bool) -> bool {
         use crate::enlightenment::LookedAt;
         let when = LookedAt::Dead;
-        // C: should_query_disclose_option(), with the default options
+        // As C's `should_query_disclose_option()`, with the default options
         // (others are Phase 11.2).
         let ask = |g: &mut Game, query: &str| g.yn_function(query, "ynq", b'n', true);
         if self.inventory.is_some() {
@@ -735,8 +737,8 @@ impl Game {
 
     /// Writes how the game went in window `window`.
     /// C: end.c:really_done()
+    /// C: role.c:Goodbye()
     fn show_epitaph(&mut self, window: WindowId, how: Death, gold: i64) {
-        // C: role.c:Goodbye()
         let goodbye = match self.role.species {
             PM_KNIGHT => "Fare thee well",
             PM_SAMURAI => "Sayonara",

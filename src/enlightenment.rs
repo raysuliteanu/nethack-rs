@@ -310,6 +310,7 @@ impl Game {
 
     /// The line about the hero that a stethoscope and probing show.
     /// C: insight.c:ustatusline()
+    /// C: insight.c:piousness()
     pub fn report_hero_status(&mut self) {
         use crate::eat::{SICK_NONVOMITABLE, SICK_VOMITABLE};
         let mut info = String::new();
@@ -408,7 +409,6 @@ impl Game {
             };
             info.push_str(&format!(", in a cloud of {what}"));
         }
-        // C: piousness()
         let pious = match self.hero.alignment.record {
             20.. => "piously ",
             14.. => "devoutly ",
@@ -632,8 +632,8 @@ impl Game {
         }
         // Other environmental factors.
         let moon = match self.flags.moon_phase {
-            4 => Some("full"), // C: FULL_MOON
-            0 => Some("new"),  // C: NEW_MOON
+            4 => Some("full"),
+            0 => Some("new"),
             _ => None,
         };
         if let Some(moon) = moon {
@@ -1270,6 +1270,8 @@ impl Game {
 
     /// The hero's powers.
     /// C: insight.c:attributes_enlightenment()
+    /// C: eat.c:temp_resist()
+    /// C: insight.c:enlght_halfdmg()
     fn report_powers(&mut self, report: &Report) {
         const I_SPECIAL: i64 = 0x2000_0000;
         let over = report.when.is_over();
@@ -1338,7 +1340,6 @@ impl Game {
         if has(self, POISON_RES) {
             self.you_were(report, "poison resistant");
         }
-        // C: temp_resist()
         let briefly = |g: &Game, p: u8| {
             let prop = g.hero.properties[p];
             let timed = prop.intrinsic & crate::attributes::TIMEOUT != 0
@@ -1632,7 +1633,6 @@ impl Game {
             _ => self.you_were(report, "protected"),
         }
         for (p, what) in [(HALF_PHDAM, "physical"), (HALF_SPDAM, "spell")] {
-            // C: insight.c:enlght_halfdmg()
             if has(self, p) {
                 let how = if over { "half" } else { "reduced" };
                 let text = format!(" {how} {what} damage");
@@ -2012,7 +2012,7 @@ impl Game {
                     panic!("achievement {achievement} in the list is Phase 10.6")
                 }
                 rank => {
-                    // C: ACH_RNK1
+                    // The first rank achievement is 23.
                     let level = crate::status_line::rank_to_level(i32::from(rank) - 22);
                     let title = self.rank_of(level, achievement < 0);
                     self.you_did(report, &format!("attained the rank of {title}"));

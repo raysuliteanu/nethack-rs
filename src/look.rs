@@ -21,7 +21,7 @@ use crate::tables::{DEF_MONSYMS, DEF_OC_SYMS, DEF_WARNSYMS, DEFSYMS};
 use crate::util::{chebyshev_distance, find_substring_ignore_case};
 use crate::window::TextAttribute;
 
-/// C `what_is_a_location[]`.
+/// C: what_is_a_location[]
 pub const WHAT_IS_A_LOCATION: &str = "a monster, object or location";
 
 /// Adds " or " and `new_str` to `buf` unless `buf` has it already;
@@ -46,8 +46,8 @@ fn append_text(buf: &mut String, new_str: &str) -> bool {
     true
 }
 
-/// C `glyph_to_obj()`: the object type an object, corpse or statue glyph
-/// shows.
+/// The object type an object, corpse or statue glyph shows.
+/// C macro: display.h:glyph_to_obj()
 pub(crate) fn glyph_object(glyph: i32) -> i16 {
     let n = i32::from(NUMMONS);
     let objs = i32::from(NUM_OBJECTS);
@@ -66,8 +66,8 @@ pub(crate) fn glyph_object(glyph: i32) -> i16 {
 }
 
 /// The monster type whose corpse or statue `glyph` shows.
-/// C: display.h:glyph_to_body_corpsenm()
-/// C: display.h:glyph_to_statue_corpsenm()
+/// C macro: display.h:glyph_to_body_corpsenm()
+/// C macro: display.h:glyph_to_statue_corpsenm()
 fn glyph_corpse_species(glyph: i32) -> Option<i32> {
     let n = i32::from(NUMMONS);
     [
@@ -88,8 +88,8 @@ fn look_text_is_ice(s: &str) -> bool {
     s == "ice"
 }
 
-/// C `glyph_is_statue()`: a statue glyph, of either gender, on a pile
-/// or not.
+/// A statue glyph, of either gender, on a pile or not.
+/// C macro: display.h:glyph_is_statue()
 pub(crate) fn glyph_is_statue(glyph: i32) -> bool {
     let n = i32::from(NUMMONS);
     [
@@ -105,6 +105,7 @@ pub(crate) fn glyph_is_statue(glyph: i32) -> bool {
 impl Game {
     /// What the hero looks like to themself.
     /// C: pager.c:self_lookat()
+    /// C: pager.c:mhidden_description()
     pub(crate) fn look_at_self(&mut self) -> String {
         // Include race with role unless polymorphed.
         let race = if self.hero_polymorphed() {
@@ -126,7 +127,6 @@ impl Game {
             .or(monster_type.names[NEUTRAL as usize])
             .expect("a monster name");
         // C also tells of the steed and the ball and chain.
-        // C: mhidden_description()
         let hero = self.hero.position;
         let glyph = self.glyph_at(hero.x, hero.y);
         let pose = if self.hero_polymorphed() {
@@ -183,6 +183,7 @@ impl Game {
 
     /// The object that `glyph` shows at (`x`, `y`), perhaps with an `article`.
     /// C: pager.c:mhidden_description()
+    /// C: pager.c:look_at_object()
     pub(crate) fn shown_object_name(
         &mut self,
         x: i16,
@@ -206,8 +207,6 @@ impl Game {
         if one && article { an(&name) } else { name }
     }
 
-    /// Describes the object the map shows at (`x`, `y`).
-    /// C: pager.c:look_at_object()
     /// The object that `glyph` shows at (`x`, `y`), and whether it was made up
     /// for the purpose (as there is none, or a mimic) and must be deleted.
     /// C: pager.c:object_from_map()
@@ -312,7 +311,7 @@ impl Game {
         let no_charge = kind == STRANGE_OBJECT && self.is_costly_spot(x, y);
         let o = self.objects.get_mut(object);
         if kind == LEASH {
-            o.corpse_species = 0; // C: leashmon
+            o.corpse_species = 0; // Not on a leash.
         }
         // Fields needed for the shop price.
         o.location = crate::object::OBJ_FLOOR;
@@ -996,7 +995,8 @@ impl Game {
             if found != 0 {
                 let win = self.windows.message;
                 self.put_mixed(win, TextAttribute::NONE, &out_str);
-                // C: DUMPLOG_CORE; putmixed() bypasses pline().
+                // The message log gets this here, as it did not go through
+                // print_message().
                 let mut dmpbuf = self.decode_mixed(&out_str).into_bytes();
                 if dmpbuf.first().is_some_and(|&c| !(b' '..127).contains(&c)) {
                     dmpbuf[0] = b' ';

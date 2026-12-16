@@ -8,11 +8,12 @@ use crate::calendar::{LocalTime, friday_13th, phase_of_the_moon};
 use crate::game::{Game, NewGameError};
 use crate::lua::core_state::NHCORE_START_NEW_GAME;
 
-/// C `FULL_MOON`, `NEW_MOON` (`hack.h`).
+/// C: FULL_MOON, NEW_MOON
 const NEW_MOON: i32 = 0;
 const FULL_MOON: i32 = 4;
 
-/// C `NORMAL_SPEED` (`permonst.h`): movement points per turn at speed 12.
+/// Movement points per turn at speed 12.
+/// C: NORMAL_SPEED
 pub const NORMAL_SPEED: i32 = 12;
 
 impl Game {
@@ -40,13 +41,13 @@ impl Game {
     /// windows. C first starts the sound library and maybe a splash
     /// screen, which the oracle has neither of.
     /// C: allmain.c:init_sound_disp_gamewindows()
+    /// C: windows.c:adjust_menu_promptstyle()
     pub fn init_sound_display_windows(&mut self) {
         use crate::window::WindowKind;
         self.windows.message = self.window.create_window(WindowKind::Message);
         self.status_initialize(false);
         self.windows.map = self.window.create_window(WindowKind::Map);
         self.windows.inventory = self.window.create_window(WindowKind::Menu);
-        // C: windows.c:adjust_menu_promptstyle()
         self.window.ctrl_window(self.windows.inventory);
         self.window.start_menu(self.windows.inventory, 0);
         self.window.end_menu(self.windows.inventory, None);
@@ -89,16 +90,17 @@ impl Game {
         Ok(())
     }
 
-    /// The crash-recovery checkpoint (C's `INSURANCE`): C writes the level
-    /// and the game state to the lock file. Writing them is Phase 10; what
-    /// it asks of the window port on the way is here.
+    /// The crash-recovery checkpoint: C writes the level and the game state
+    /// to the lock file. Writing them is Phase 10; what it asks of the
+    /// window port on the way is here.
     /// C: do.c:save_currentstate()
     /// C: do.c:currentlevel_rewrite()
     /// C: save.c:savestateinlock()
     /// C: save.c:save_msghistory()
+    /// C macro: config.h:INSURANCE
     pub(crate) fn save_current_state(&mut self) {
         if self.flags.insurance_checkpoint {
-            // C: currentlevel_rewrite() flushes output before writing.
+            // Writing the current level flushes output before writing.
             self.window.mark_synch();
             for ep in &mut self.level.engravings {
                 ep.unskip_spaces();
@@ -176,8 +178,7 @@ impl Game {
         self.program_state.beyond_savefile_load = true;
         self.action_context.random_encoding = self.rng.roll(9000);
         self.set_wear_all();
-        // C: pickup.c:reset_justpicked() clears pickup_prev on the
-        // inventory.
+        // Nothing carried counts as just picked up any more.
         let mut object = self.inventory;
         while let Some(o) = object {
             self.objects.get_mut(o).previously_picked_up = false;
@@ -200,6 +201,7 @@ impl Game {
     /// what the hero sees and reads and runs a command, or carries on an
     /// occupation, a count or a run.
     /// C: allmain.c:moveloop_core()
+    /// C: mkobj.c:clear_splitobjs()
     pub fn move_loop_core(&mut self) {
         self.window.get_event();
         assert!(
@@ -246,8 +248,7 @@ impl Game {
             // Once per action that took the hero time.
             self.loop_state.hero_sequence += 1;
             self.encumbrance_message();
-            // C: status_eval_next_unhilite() with hilite_delta, which is
-            // off.
+            // C also ends temporary status highlights here, which are off.
             if self.moves >= self.action_context.seer_turn {
                 assert!(
                     !(self.hero.special_items.amulet || self.clairvoyant())
@@ -276,7 +277,6 @@ impl Game {
         }
 
         // Once per input.
-        // C: clear_splitobjs()
         self.action_context.object_split.parent_id = 0;
         self.action_context.object_split.child_id = 0;
         assert!(
@@ -361,7 +361,6 @@ impl Game {
         if self.vision.full_recalc {
             self.recalculate_vision(0);
         }
-        // C: CLIPPING
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         self.window.clip_around(x, y);
         // When running in non-tport mode, domove() does this.
@@ -782,11 +781,12 @@ impl Game {
     }
 }
 
-/// C `UTSZ` (`track.c`): how many of the hero's past positions are kept.
+/// How many of the hero's past positions are kept.
+/// C: UTSZ
 pub const UTSZ: usize = 100;
 
-/// C `RUN_TPORT`, `RUN_LEAP`, `RUN_STEP`, `RUN_CRAWL`: the `runmode`
-/// option's values.
+/// The `runmode` option's values.
+/// C: RUN_TPORT, RUN_LEAP, RUN_STEP, RUN_CRAWL
 pub const RUN_TPORT: i32 = 0;
 pub const RUN_LEAP: i32 = 1;
 pub const RUN_STEP: i32 = 2;
@@ -805,29 +805,29 @@ pub struct Occupation {
 /// An occupation's function.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum OccupationAction {
-    /// C `dosearch()`.
+    /// C: detect.c:dosearch()
     Search,
-    /// C `take_off()`.
+    /// C: do_wear.c:take_off()
     TakeOff,
-    /// C `eatfood()`.
+    /// C: eat.c:eatfood()
     Eat,
-    /// C `opentin()`.
+    /// C: eat.c:opentin()
     OpenTin,
-    /// C `learn()`.
+    /// C: spell.c:learn()
     Learn,
-    /// C `engrave()`.
+    /// C: engrave.c:engrave()
     Engrave,
-    /// C `donull()`.
+    /// C: do.c:donull()
     Wait,
-    /// C `set_trap()`.
+    /// C: apply.c:set_trap()
     SetTrap,
-    /// C `wipeoff()`.
+    /// C: do.c:wipeoff()
     WipeOff,
-    /// C `dig()`.
+    /// C: dig.c:dig()
     Dig,
-    /// C `picklock()`.
+    /// C: lock.c:picklock()
     PickLock,
-    /// C `forcelock()`.
+    /// C: lock.c:forcelock()
     ForceLock,
 }
 
@@ -835,21 +835,22 @@ pub enum OccupationAction {
 /// pointer in `ga.afternmv`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AfterMove {
-    /// C `Armor_on()` and the like.
+    /// C: do_wear.c:Armor_on() and the like
     ArmorOn(crate::wear::ArmorSlot),
-    /// C `Hear_again()`.
+    /// C: eat.c:Hear_again()
     HearAgain,
-    /// C `unfaint()`.
+    /// C: eat.c:unfaint()
     Unfaint,
-    /// C `Armor_off()` and the like.
+    /// C: do_wear.c:Armor_off() and the like
     ArmorOff(crate::wear::ArmorSlot),
-    /// C `stealarm()`.
+    /// C: steal.c:stealarm()
     ArmorStolen,
-    /// C `unstolenarm()`.
+    /// C: steal.c:unstolenarm()
     ArmorKept,
-    /// C `Finish_digestion()`, of a monster of this type.
+    /// A monster of this type is digested.
+    /// C: eat.c:Finish_digestion()
     FinishDigestion(i16),
-    /// C `eatmdone()`.
+    /// C: eat.c:eatmdone()
     StopMimicking,
 }
 
@@ -857,13 +858,14 @@ pub enum AfterMove {
 /// `struct you` and the context.
 #[derive(Clone, Debug, Default)]
 pub struct LoopState {
-    /// C `go.occupation`, `go.occtxt`, `go.occtime`.
+    /// C: go.occupation, go.occtxt, go.occtime
     pub occupation: Option<Occupation>,
     /// C: go.occtxt
     pub occupation_text: Option<String>,
     /// C: go.occtime
     pub occupation_time: i32,
-    /// C `gm.multi_reason`: why the hero cannot move.
+    /// Why the hero cannot move.
+    /// C: gm.multi_reason
     pub multi_reason: Option<String>,
     /// The id of the monster that caused that, and what it was then.
     /// C: gm.multireasonbuf
@@ -880,22 +882,23 @@ pub struct LoopState {
     /// Distinct each time the hero moves.
     /// C: gh.hero_seq
     pub hero_sequence: i64,
-    /// C `allmain.c`'s `mvl_wtcap` and `mvl_change` statics.
+    /// The hero's load when the turn began.
     /// C: mvl_wtcap
     pub encumbrance: i32,
     pub change: i32,
     /// C: gw.were_changes
     pub lycanthropy_changes: i64,
-    /// C `gs.somebody_can_move`.
+    /// C: gs.somebody_can_move
     pub somebody_can_move: bool,
-    /// C `gd.domove_succeeded`.
+    /// C: gd.domove_succeeded
     pub domove_succeeded: i64,
     /// C: gk.kickedloc
     pub kicked_location: crate::level::Coord,
     /// C: gi.in_doagain
     pub repeating_command: bool,
-    /// C `gc.command_queue[]`, oldest first: what `^A` repeats
-    /// (`CQ_REPEAT`), and commands to run next (`CQ_CANNED`).
+    /// Oldest first: what `^A` repeats (`CQ_REPEAT`), and commands to run
+    /// next (`CQ_CANNED`).
+    /// C: gc.command_queue[]
     pub repeat_queue: std::collections::VecDeque<crate::command::QueuedCommand>,
     pub canned_queue: std::collections::VecDeque<crate::command::QueuedCommand>,
     /// The command `#` ran, by index in `EXTCMDLIST`.
@@ -903,14 +906,12 @@ pub struct LoopState {
     pub extended_command: Option<usize>,
     /// `hero_entered_shop()`'s static `empty_shops`.
     pub empty_shops: crate::hero_movement::RoomString,
-    /// C `gf.force_save_hs`, and `newuhs()`'s statics `saved_hunger_state` and
-    /// `saved_hs`: the hunger state at the start of a meal.
+    /// The hunger state at the start of a meal.
     /// C: force_save_hs
     pub force_save_hunger_state: bool,
     /// C: save_hs
     pub saved_hunger_state: Option<u32>,
-    /// C `ga.already_found_flag`, `gd.did_nothing_flag`: how often
-    /// searching and waiting were refused next to a monster.
+    /// How often searching and waiting were refused next to a monster.
     /// C: already_found_flag
     pub already_found_count: i32,
     /// When a shopkeeper last asked the hero to pay.
@@ -943,30 +944,32 @@ pub struct LoopState {
     pub did_nothing_count: i32,
     /// C: gm.mkot_trap_warn_count
     pub master_key_trap_warn_count: i32,
-    /// C `gb.bldrpush_oid`, `gb.bldrpushtime`: the boulder last pushed,
-    /// and when.
+    /// The boulder last pushed, and when.
     /// C: bldrpush_oid
     pub pushed_boulder_id: u32,
     /// C: gb.bldrpushtime
     pub boulder_push_time: i64,
-    /// C `gp.pickup_encumbrance`: the load when pickup last told of it.
+    /// The load when pickup last told of it.
+    /// C: gp.pickup_encumbrance
     pub pickup_encumbrance: i32,
     /// What is told of was just added to the wielded stack.
     /// C: gm.mrg_to_wielded
     pub merging_into_wielded: bool,
-    /// C `gv.valid_menu_classes` and its filters.
+    /// The classes that a menu of objects shows, and its filters.
+    /// C: gv.valid_menu_classes
     pub menu_classes: crate::pickup::MenuClasses,
-    /// C `gc.current_container`: the container being used.
+    /// The container being used.
+    /// C: gc.current_container
     pub current_container: Option<crate::game::ObjectId>,
-    /// C `ga.abort_looting`.
+    /// C: ga.abort_looting
     pub abort_looting: bool,
-    /// C `inuse_headers[4]` when changed: what accessories are called in
-    /// a list of things in use.
-    /// C: inuse_label
+    /// What accessories are called in a list of things in use, when that
+    /// was changed.
+    /// C: inuse_headers[4]
     pub in_use_label: Option<&'static str>,
     /// The stylus of `context.engraving` is C's `&hands_obj`.
     pub engraving_by_hand: bool,
-    /// C `svc.context.takeoff.disrobing`.
+    /// C: svc.context.takeoff.disrobing
     pub disrobing: &'static str,
     /// C: gi.item_action_in_progress
     pub item_action_in_progress: bool,
@@ -976,11 +979,12 @@ pub struct LoopState {
     /// The trap the hero is setting.
     /// C: gt.trapinfo
     pub trap_setting: crate::apply::TrapSetting,
-    /// C `gj.jumping_is_magic`.
+    /// C: gj.jumping_is_magic
     pub jumping_is_magic: i32,
-    /// C `gp.polearm_range_min`, `gp.polearm_range_max`.
+    /// C: gp.polearm_range_min, gp.polearm_range_max
     pub polearm_range: (i32, i32),
-    /// C `gc.current_wand`: what the hero is zapping.
+    /// What the hero is zapping.
+    /// C: gc.current_wand
     pub current_wand: Option<crate::game::ObjectId>,
     /// Polymorphing has destroyed something.
     /// C: go.obj_zapped
@@ -991,32 +995,38 @@ pub struct LoopState {
     /// A scroll did something telling.
     /// C: gk.known
     pub effect_known: bool,
-    /// C `gm.mentioned_water`: a message has said water is water.
+    /// A message has said water is water.
+    /// C: gm.mentioned_water
     pub mentioned_water: bool,
-    /// C `ga.acid_ctx`: how many potions of acid, seen and unseen, have
-    /// exploded, while things get wet.
+    /// How many potions of acid, seen and unseen, have exploded, while
+    /// things get wet.
+    /// C: ga.acid_ctx
     pub acid_booms: Option<(u32, u32)>,
-    /// C `gb.bhitpos`, as `erode_object()` uses it.
+    /// Where `erode_object()` takes the object to be.
+    /// C: gb.bhitpos
     pub erode_spot: Option<crate::level::Coord>,
-    /// C `eat.c`'s `allow_other_choice` and `potion.c`'s `drink_ok_extra`.
+    /// Whether `eat_ok()` and `drink_ok()` let the hero choose something
+    /// else.
     /// C: getobj_else
     pub allow_other_choice: bool,
-    /// The hero's equipment is being checked (C `retouch_equipment()`'s
-    /// `nesting` static).
+    /// The hero's equipment is being checked.
+    /// C: nesting
     pub retouching_equipment: bool,
-    /// C `maybe_cannibal()`'s `ate_brains` static.
+    /// When the hero last ate brains.
+    /// C: ate_brains
     pub ate_brains: i64,
-    /// C `svk.killer.next`: what delayed deaths are from, by property.
+    /// What delayed deaths are from, by property.
+    /// C: svk.killer.next
     pub delayed_killers: Vec<crate::end_of_game::DelayedKiller>,
     /// C: ga.A_first_hint
     pub a_command_first_hint: i32,
     /// The spots travel has passed this time.
     /// C: gt.travelmap
     pub travel_map: Option<Vec<bool>>,
-    /// C `ga.at_ladder`: the level change is by a ladder.
+    /// The level change is by a ladder.
+    /// C: ga.at_ladder
     pub at_ladder: bool,
-    /// C `gd.dfr_pre_msg`, `gd.dfr_post_msg`: messages around a deferred
-    /// level change.
+    /// Messages around a deferred level change.
     /// C: dfr_pre_msg
     pub deferred_pre_message: Option<String>,
     /// C: gd.dfr_post_msg

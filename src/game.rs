@@ -4,6 +4,9 @@
 //! Ported functions take `&mut Game` and must not hold a borrow of one field
 //! across a call into another subsystem. Leaf helpers that only need a few
 //! fields, such as level generation, take those fields directly.
+//! C: decl.c
+//! C: you.h
+//! C: context.h
 
 use std::path::Path;
 
@@ -27,13 +30,15 @@ pub struct ObjectId(pub u32);
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct MonsterId(pub u32);
 
-/// The hero; the original C type is `struct you`. Fields are added as the
-/// code that reads them is ported. The default is C's zeroed `u`.
+/// The hero. Fields are added as the code that reads them is ported. The
+/// default is C's zeroed `u`.
+/// C: struct you
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Hero {
-    /// C `u.uz`: the level the hero is on.
+    /// The level the hero is on.
+    /// C: u.uz
     pub level: LevelAddress,
-    /// C `u.ux`, `u.uy`.
+    /// C: u.ux, u.uy
     pub position: Coord,
     /// The experience level.
     /// C: u.ulevel
@@ -60,8 +65,7 @@ pub struct Hero {
     /// The hero's current monster type.
     /// C: u.umonnum
     pub current_species: i16,
-    /// C `u.acurr` (the base values, `ABASE()`), `u.aexe`, `u.abon`,
-    /// `u.amax`, `u.atemp` and `u.atime`.
+    /// The base values.
     /// C: u.acurr
     pub attributes: crate::attributes::Attributes,
     /// C: u.aexe
@@ -74,20 +78,19 @@ pub struct Hero {
     pub attribute_temporary: crate::attributes::Attributes,
     /// C: u.atime
     pub attribute_timeouts: crate::attributes::Attributes,
-    /// C `u.uhp`, `u.uhpmax`, `u.uhppeak`: hit points.
+    /// Hit points.
     /// C: u.uhp
     pub hit_points: i32,
     /// C: u.uhpmax
     pub max_hit_points: i32,
     /// C: u.uhppeak
     pub peak_hit_points: i32,
-    /// C `u.uen`, `u.uenpeak`: magical energy (`max_energy` is above).
+    /// Magical energy (`max_energy` is above).
     /// C: u.uen
     pub energy: i32,
     /// C: u.uenpeak
     pub peak_energy: i32,
-    /// C `u.uhpinc`, `u.ueninc`: what each level gain added to `max_hit_points`
-    /// and `max_energy`.
+    /// What each level gain added to `max_hit_points` and `max_energy`.
     /// C: u.uhpinc
     pub hit_point_increases: [i16; crate::tables::ids::MAXULEV],
     /// C: u.ueninc
@@ -98,8 +101,8 @@ pub struct Hero {
     /// The options that change how the game starts.
     /// C: u.uroleplay
     pub roleplay: crate::new_hero::RoleplayOptions,
-    /// C `u.uz0`, `u.utolev`: the level of the previous turn, and where a
-    /// level change takes the hero.
+    /// The level of the previous turn, and where a level change takes the
+    /// hero.
     /// C: u.uz0
     pub previous_level: LevelAddress,
     /// C: u.utolev
@@ -124,11 +127,11 @@ pub struct Hero {
     /// Unused skill slots.
     /// C: u.weapon_slots
     pub skill_slots: i32,
-    /// C `u.skills_advanced` and `u.skill_record[]`: the skills advanced,
-    /// in order.
+    /// The skills advanced, in order.
+    /// C: u.skills_advanced, u.skill_record[]
     pub skills_advanced: i32,
     pub skill_record: crate::new_hero::SkillRecord,
-    /// C `u.uhunger`, `u.uhs`: nutrition and hunger state.
+    /// Nutrition and hunger state.
     /// C: u.uhunger
     pub nutrition: i32,
     /// C: u.uhs
@@ -139,7 +142,6 @@ pub struct Hero {
     pub prayer_timeout: i32,
     /// C: u.ublessed
     pub divine_protection: i32,
-    /// C `u.nv_range`, `u.xray_range`, `u.unblind_telepat_range`.
     /// C: u.nv_range
     pub night_vision_range: i32,
     pub xray_range: i32,
@@ -148,7 +150,7 @@ pub struct Hero {
     /// `RIGHT_HANDED` or `LEFT_HANDED`.
     /// C: u.uhandedness
     pub handedness: u8,
-    /// C `u.uhitinc`, `u.udaminc`: bonuses to hit and to damage.
+    /// Bonuses to hit and to damage.
     /// C: u.uhitinc
     pub to_hit_bonus: i8,
     /// C: u.udaminc
@@ -156,13 +158,12 @@ pub struct Hero {
     /// Protection from the protection spell.
     /// C: u.uspellprot
     pub spell_protection: u8,
-    /// C `gy.youmonst.cham` and `u.mcham`: the vampire the hero is when
-    /// shapeshifted, or `NON_PM`.
+    /// The vampire the hero is when shapeshifted, or `NON_PM`.
     /// C: gy.youmonst.cham
     pub shapeshifter_species: i16,
     /// C: u.mcham
     pub vampire_species: i16,
-    /// C `u.utrap`, `u.utraptype`: how long and in what the hero is stuck.
+    /// How long and in what the hero is stuck.
     /// C: u.utrap
     pub trap_turns: u32,
     /// C: u.utraptype
@@ -173,21 +174,19 @@ pub struct Hero {
     /// Fighting with two weapons.
     /// C: u.twoweap
     pub two_weapon: bool,
-    /// C `u.weapon_skills`.
+    /// C: u.weapon_skills
     pub weapon_skills: crate::new_hero::Skills,
     /// Armor class.
     /// C: u.uac
     pub armor_class: i8,
     /// C: u.uconduct
     pub conduct: crate::pet::Conduct,
-    /// C `u.uluck`, `u.moreluck`: luck, and the bonus from a luckstone.
+    /// Luck, and the bonus from a luckstone.
     /// C: u.uluck
     pub luck: i8,
     /// C: u.moreluck
     pub luck_bonus: i8,
-    /// C `u.urooms`, `u.urooms0`, `u.uentered`, `u.ushops`, `u.ushops0`,
-    /// `u.ushops_entered`, `u.ushops_left`: room numbers (plus
-    /// `ROOMOFFSET`), NUL-terminated.
+    /// Room numbers (plus `ROOMOFFSET`), NUL-terminated.
     /// C: u.urooms
     pub rooms: crate::hero_movement::RoomString,
     /// C: u.urooms0
@@ -208,7 +207,7 @@ pub struct Hero {
     /// The speed of the form the hero last took.
     /// C: gy.youmonst.data
     pub form_speed: i32,
-    /// C `u.ux0`, `u.uy0`: the hero's previous position.
+    /// The hero's previous position.
     /// C: u.ux0
     pub previous_x: i16,
     /// C: u.uy0
@@ -219,8 +218,7 @@ pub struct Hero {
     /// The score's experience component.
     /// C: u.urexp
     pub score_experience: i64,
-    /// C `u.uswallow` and `u.ustuck`: the hero is engulfed by, or stuck
-    /// to (or holding), a monster.
+    /// The hero is engulfed by, or stuck to (or holding), a monster.
     /// C: u.uswallow
     pub swallowed: bool,
     /// C: u.ustuck
@@ -231,8 +229,7 @@ pub struct Hero {
     /// The monster the hero rides.
     /// C: u.usteed
     pub steed: Option<MonsterId>,
-    /// C `u.uinwater`, `u.uburied`, `u.uundetected`: the hero is under
-    /// water, buried, or hiding.
+    /// The hero is under water, buried, or hiding.
     /// C: u.uinwater
     pub underwater: bool,
     /// C: u.uburied
@@ -243,8 +240,8 @@ pub struct Hero {
     /// (`BC_BALL`, `BC_CHAIN`).
     /// C: u.bc_felt
     pub ball_and_chain_felt: u8,
-    /// C `u.dx`, `u.dy`, `u.dz`: the direction of the hero's current
-    /// command.
+    /// The direction of the hero's current command.
+    /// C: u.dx, u.dy, u.dz
     pub dx: i32,
     pub dy: i32,
     pub dz: i32,
@@ -282,8 +279,8 @@ pub struct Hero {
     /// Turns until the Wizard makes trouble again, after his first death.
     /// C: u.udg_cnt
     pub intervention_countdown: u32,
-    /// C `u.usptime`, `u.uspmtime`: turns until the protection spell
-    /// weakens, and the period it weakens at.
+    /// Turns until the protection spell weakens, and the period it weakens
+    /// at.
     /// C: u.usptime
     pub spell_protection_timeout: u32,
     /// C: u.uspmtime
@@ -306,7 +303,7 @@ pub struct Hero {
     pub appearance_type: u8,
     /// C: gy.youmonst.mappearance
     pub appearance: u32,
-    /// C `u.mh`, `u.mhmax`: hit points in a polymorphed form.
+    /// Hit points in a polymorphed form.
     /// C: u.mh
     pub polymorph_hit_points: i32,
     /// C: u.mhmax
@@ -314,7 +311,7 @@ pub struct Hero {
     /// How angry the hero's god is.
     /// C: u.ugangr
     pub god_anger: i32,
-    /// C `u.tx`, `u.ty`: where travel goes.
+    /// Where travel goes.
     /// C: u.tx
     pub travel_x: i16,
     /// C: u.ty
@@ -328,8 +325,8 @@ pub struct Hero {
     pub achievements: [i8; 32],
 }
 
-/// What has happened to the hero; the original C type is `struct u_event`,
-/// a set of bitfields.
+/// What has happened to the hero, a set of bitfields.
+/// C: struct u_event
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct HeroEvents {
     pub minor_oracle: bool,
@@ -359,20 +356,23 @@ pub struct HeroEvents {
     pub amulet_wish: bool,
 }
 
-/// The hero's alignment; the original C type is `struct align`.
+/// The hero's alignment.
+/// C: struct align
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct HeroAlignment {
     /// `A_CHAOTIC` (-1), `A_NEUTRAL` (0) or `A_LAWFUL` (1).
     /// C: type
     pub kind: i8,
-    /// C `record`: the alignment record.
+    /// The alignment record.
+    /// C: record
     pub record: i32,
-    /// C `abuse`: how often the hero has abused the alignment.
+    /// How often the hero has abused the alignment.
+    /// C: abuse
     pub abuse: u32,
 }
 
-/// The special items the hero carries; the original C type is
-/// `struct u_have`.
+/// The special items the hero carries.
+/// C: struct u_have
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct HeroSpecialItems {
     pub amulet: bool,
@@ -383,15 +383,16 @@ pub struct HeroSpecialItems {
     pub quest_artifact: bool,
 }
 
-/// C `sizeof(struct tribute_info)`, which C saves in the context as
+/// The size of `struct tribute_info`, which C saves in the context as
 /// `tribute_size` so that later versions can skip the tribute data.
 pub const TRIBUTE_INFO_C_SIZE: usize = 16;
 
-/// What the game has recorded about one monster type; the original C type
-/// is `struct mvitals`.
+/// What the game has recorded about one monster type.
+/// C: struct mvitals
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct MonsterVitals {
-    /// C `born`, `died`: how many were created and killed (at most 255).
+    /// How many were created and killed (at most 255).
+    /// C: born, died
     pub born: u8,
     pub died: u8,
     /// `G_GENOD`, `G_EXTINCT` and `G_NOCORPSE` (`G_*`).
@@ -402,11 +403,11 @@ pub struct MonsterVitals {
     pub photographed: bool,
 }
 
-/// C `disp`: which parts of the screen need updating.
+/// Which parts of the screen need updating.
+/// C: disp
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct DisplayState {
-    /// C `botl`, `botlx`, `time_botl`: redo the status lines, all of
-    /// them, or only the time.
+    /// Redo the status lines, all of them, or only the time.
     /// C: disp.botl
     pub update_status: bool,
     /// C: disp.botlx
@@ -437,22 +438,27 @@ impl Default for GameWindows {
     }
 }
 
-/// C `program_state`: where the program is in its run.
+/// Where the program is in its run.
+/// C: program_state
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct ProgramState {
-    /// C `in_moveloop`: the game has started its main loop.
+    /// The game has started its main loop.
+    /// C: in_moveloop
     pub in_moveloop: bool,
     /// The screen is being redrawn.
     /// C: in_docrt
     pub redrawing: bool,
-    /// C `something_worth_saving`: the game has started.
+    /// The game has started.
+    /// C: something_worth_saving
     pub something_worth_saving: bool,
-    /// C `beyond_savefile_load`: a new game is past where a restore would
-    /// have loaded its save file.
+    /// A new game is past where a restore would have loaded its save file.
+    /// C: beyond_savefile_load
     pub beyond_savefile_load: bool,
-    /// C `gameover`: the game has ended (Phase 10.6 sets it).
+    /// The game has ended (Phase 10.6 sets it).
+    /// C: gameover
     pub gameover: bool,
-    /// C `in_getlin`: a line of text is being asked for.
+    /// A line of text is being asked for.
+    /// C: in_getlin
     pub in_getlin: bool,
 }
 
@@ -477,38 +483,43 @@ pub enum NewGameError {
 pub struct Game {
     /// The core and display streams of C `rnd.c`.
     pub rng: GameRng,
-    /// C `svd.dungeons`, `svb.branches`, `svs.sp_levchn` and the tune.
+    /// The dungeons, branches and special levels, and the tune.
+    /// C: svd.dungeons, svb.branches, svs.sp_levchn
     pub topology: DungeonTopology,
-    /// C `svl.level`: the active level.
+    /// The active level.
+    /// C: svl.level
     pub level: Level,
-    /// C `u`.
+    /// C: u
     pub hero: Hero,
-    /// C `flags`: the options saved with the game.
+    /// The options saved with the game.
+    /// C: flags
     pub flags: crate::flags::Flags,
     /// The options of this session only.
     /// C: iflags
     pub instance_flags: crate::flags::InstanceFlags,
     /// C: svc.context
     pub action_context: crate::action_context::ActionContext,
-    /// C `svm.moves`: the turn counter.
+    /// The turn counter.
+    /// C: svm.moves
     pub moves: i64,
-    /// C `objects[]` with `svb.bases` and `go.oclass_prob_totals`.
+    /// The object types, with each class's first entry and total
+    /// probability.
     /// C: objects
     pub object_types: ObjectTypes,
     /// The monster types; `role_init()` changes the quest
     /// monsters for each game.
     /// C: mons[]
     pub monster_types: Vec<MonsterType>,
-    /// C `svm.mvitals`, one per monster type.
+    /// One per monster type.
     /// C: svm.mvitals
     pub monster_vitals: Vec<MonsterVitals>,
-    /// C `gu.urole`, `gu.urace`: the hero's role and race, which
-    /// `role_init()` copies from the tables and adjusts.
+    /// The hero's role and race, which `role_init()` copies from the tables
+    /// and adjusts.
     /// C: gu.urole
     pub role: Role,
     /// C: gu.urace
     pub race: Race,
-    /// C `svq.quest_status`.
+    /// C: svq.quest_status
     pub quest_status: QuestStatus,
     /// The player's name.
     /// C: svp.plname
@@ -525,7 +536,7 @@ pub struct Game {
     /// The hero's inventory.
     /// C: gi.invent
     pub inventory: Option<ObjectId>,
-    /// C `uarm`, `uwep` and the hero's other worn and wielded objects.
+    /// The hero's worn and wielded objects.
     /// C: uarm
     pub worn: crate::worn::HeroWorn,
     /// The spells the hero knows.
@@ -548,9 +559,8 @@ pub struct Game {
     pub weight_capacity: i32,
     /// C: gl.loot_reset_justpicked
     pub loot_reset_just_picked: bool,
-    /// C `gp.preferred_pet` (the `pettype` option: `c`, `d`, `h`, `n` or
-    /// unset) and the pet name options `gd.dogname`, `gc.catname`,
-    /// `gh.horsename`; `gp.petname_used`: a starting pet took its name.
+    /// The `pettype` option: `c`, `d`, `h`, `n` or unset.
+    /// C: gp.preferred_pet
     pub preferred_pet: u8,
     /// C: gd.dogname
     pub dog_name: String,
@@ -566,8 +576,9 @@ pub struct Game {
     /// An attack hit a long worm's tail, not its head.
     /// C: gn.notonhead
     pub not_on_head: bool,
-    /// The clock, in seconds since the epoch (C `getnow()`): the oracle
-    /// fixes it, so a new game reads the same moment throughout.
+    /// The clock, in seconds since the epoch: the oracle fixes it, so a new
+    /// game reads the same moment throughout.
+    /// C: calendar.c:getnow()
     pub now: i64,
     /// The hero's load level when last told.
     /// C: go.oldcap
@@ -575,17 +586,17 @@ pub struct Game {
     /// The starting gear is being put on.
     /// C: gi.initial_don
     pub donning_initial_gear: bool,
-    /// C `gd.defer_see_monsters`.
+    /// C: gd.defer_see_monsters
     pub defer_see_monsters: bool,
-    /// C `utrack[]`, `utcnt`, `utpnt` (`track.c`): the hero's trail.
+    /// The hero's trail.
     /// C: utrack
     pub hero_track: [crate::level::Coord; crate::game_loop::UTSZ],
     /// C: utcnt
     pub hero_track_count: i32,
     /// C: utpnt
     pub hero_track_index: i32,
-    /// The window port, and the ids of the game's windows (C
-    /// `WIN_MESSAGE`, `WIN_STATUS`, `WIN_MAP`, `WIN_INVEN`).
+    /// The window port, and the ids of the game's windows.
+    /// C: WIN_MESSAGE, WIN_STATUS, WIN_MAP, WIN_INVEN
     pub window: Box<dyn crate::window::WindowPort>,
     pub windows: GameWindows,
     /// Called each time the game is about to ask for a key; the replay
@@ -611,28 +622,27 @@ pub struct Game {
     /// What the map window shows.
     /// C: gg.gbuf
     pub glyph_buffer: Box<crate::display::GlyphBuffer>,
-    /// C `flush_screen()`'s `flushing` static.
+    /// `flush_screen()` is running.
+    /// C: flushing
     pub flushing: bool,
     /// The hero's vision (`vision.c`'s state and C `gv.viz_array`).
     pub vision: Box<crate::vision::Vision>,
-    /// C `disp` and `program_state`.
     /// C: disp
     pub display_state: DisplayState,
     pub program_state: ProgramState,
-    /// C `gm.migrating_objs`, `gb.billobjs`: objects moving to another
-    /// level, and used-up objects on a shop bill.
+    /// Objects moving to another level, and used-up objects on a shop bill.
     /// C: gm.migrating_objs
     pub migrating_objects: Option<ObjectId>,
     /// C: gb.billobjs
     pub bill_objects: Option<ObjectId>,
-    /// C `gm.migrating_mons`, `gm.mydogs`: monsters moving to another level,
-    /// and those following the hero there.
+    /// Monsters moving to another level, and those following the hero
+    /// there.
     /// C: gm.migrating_mons
     pub migrating_monsters: Option<MonsterId>,
     /// C: gm.mydogs
     pub following_pets: Option<MonsterId>,
-    /// C `gt.timer_base` (in timeout order) and `svt.timer_id`, the next
-    /// timer's id.
+    /// In timeout order.
+    /// C: gt.timer_base
     pub timers: Vec<crate::timer::Timer>,
     /// C: svt.timer_id
     pub next_timer_id: u64,
@@ -647,8 +657,7 @@ pub struct Game {
     pub(crate) lua_core: Option<crate::lua::core_state::LuaCore>,
     /// C: nhcore_call_available
     pub core_callbacks_available: [bool; crate::lua::core_state::NUM_NHCORE_CALLS],
-    /// C `nhcb_counts[]` (`nhlua.c`): how many callbacks Lua registered
-    /// for each `NHCB_*` event.
+    /// How many callbacks Lua registered for each `NHCB_*` event.
     /// C: nhcb_counts
     pub core_callback_counts: [i32; crate::lua::core_state::NUM_NHCB],
     /// The key bindings.
@@ -659,20 +668,21 @@ pub struct Game {
     /// A level is being made.
     /// C: gi.in_mklev
     pub making_level: bool,
-    /// C `gi.in_mk_themerooms` and `gt.themeroom_failed`.
     /// C: gi.in_mk_themerooms
     pub making_themed_rooms: bool,
     /// C: gt.themeroom_failed
     pub themed_room_failed: bool,
-    /// C's global `wizard` mode flag.
+    /// Wizard mode.
     /// C: wizard
     pub wizard_mode: bool,
-    /// C's global `discover` flag: explore mode.
+    /// Explore mode.
     /// C: discover
     pub explore_mode: bool,
-    /// C `gc.coder->croom`: the room whose contents callback is running.
+    /// The room whose contents callback is running.
+    /// C: gc.coder->croom
     pub current_room: Option<crate::level::RoomRef>,
-    /// C `gz.zombify`: a corpse being made may rise as a zombie.
+    /// A corpse being made may rise as a zombie.
+    /// C: gz.zombify
     pub zombify: bool,
     /// What dying monsters keep for the length of a call.
     pub death_state: crate::monster_death::DeathState,
@@ -681,25 +691,25 @@ pub struct Game {
     /// Corpses made now never revive.
     /// C: gm.mkcorpstat_norevive
     pub corpses_never_revive: bool,
-    /// C `gl.light_base`: the light sources, first first.
+    /// The light sources, first first.
+    /// C: gl.light_base
     pub lights: Vec<crate::light::LightSource>,
     /// The objects Lua scripts refer to: each `obj` userdata holds an index
     /// here. `Some(id)` names a live object; `None` one freed while the
-    /// script held it (C's `OBJ_LUAFREE`) or no object.
+    /// script held it or no object.
+    /// C: OBJ_LUAFREE
     pub lua_object_slots: Vec<Option<Option<ObjectId>>>,
     /// Selection userdata holds an index here, like `object` holds object ids.
     pub lua_selection_slots: Vec<Option<crate::lua::selection::Selection>>,
-    /// C `container_obj[]` (`sp_lev.c`), the containers that `des.object`
-    /// contents functions are filling, innermost last; `None` is one that
-    /// was freed. Its length is C `container_idx`.
+    /// The containers that `des.object` contents functions are filling,
+    /// innermost last; `None` is one that was freed. The length is C's
+    /// `container_idx`.
     /// C: container_obj
     pub filling_containers: Vec<Option<ObjectId>>,
-    /// C `invent_carrying_monster` (`sp_lev.c`): the monster whose custom
-    /// inventory `des.object` is filling.
+    /// The monster whose custom inventory `des.object` is filling.
     /// C: invent_carrying_monster
     pub inventory_carrying_monster: Option<MonsterId>,
-    /// C `gc.coder` and its file-level companions while a level script
-    /// runs; `None` otherwise.
+    /// The state of the level script that is running, if any.
     /// C: gc.coder
     pub level_script: Option<crate::special_level::LevelScriptState>,
     /// The level regions a level script asked for.
@@ -708,10 +718,10 @@ pub struct Game {
     /// Shown when the hero arrives on the level.
     /// C: gl.lev_message
     pub level_message: Option<String>,
-    /// C `gr.ransacked`: this Minetown is Orcish Town.
+    /// This Minetown is Orcish Town.
+    /// C: gr.ransacked
     pub ransacked: bool,
-    /// C `svu.updest`, `svd.dndest`: where arrivals from below and above
-    /// land on this level.
+    /// Where arrivals from below and above land on this level.
     /// C: svu.updest
     pub up_destination: crate::special_level::DestArea,
     /// C: svd.dndest
@@ -719,13 +729,13 @@ pub struct Game {
     /// The names given to slime molds, newest first.
     /// C: gf.ffruit
     pub fruits: Vec<crate::object_names::Fruit>,
-    /// C `gx.xstart`, `gy.ystart`: the origin of the map part a level
-    /// script is placing, which script coordinates are relative to.
+    /// The origin of the map part a level script is placing, which script
+    /// coordinates are relative to.
     /// C: gx.xstart
     pub map_origin_x: i16,
     /// C: gy.ystart
     pub map_origin_y: i16,
-    /// C `gx.xsize`, `gy.ysize`: dimensions of the map part being placed.
+    /// Dimensions of the map part being placed.
     /// C: gx.xsize
     pub map_width: i16,
     /// C: gy.ysize
@@ -738,27 +748,29 @@ pub struct Game {
     /// Data files built from `data_dir` as C's `makedefs` builds them, by
     /// name, read when first needed.
     pub data_files: std::collections::HashMap<String, std::rc::Rc<Vec<u8>>>,
-    /// C `gm.made_branch`: the level's branch stairs or portal exist.
+    /// The level's branch stairs or portal exist.
+    /// C: gm.made_branch
     pub made_branch: bool,
     /// A teleport trap destination a level script gave,
     /// relative to the map being placed.
     /// C: gl.launchplace
     pub launch_place: crate::level::Coord,
-    /// C `gx.x_maze_max`, `gy.y_maze_max`: the maze area's far corner.
+    /// The maze area's far corner.
     /// C: gx.x_maze_max
     pub maze_max_x: i16,
     /// C: gy.y_maze_max
     pub maze_max_y: i16,
-    /// C `align_shift()`'s statics: the turn it last looked up whether the
-    /// hero's level is special, and the special level it found. Like C, it
-    /// is not refreshed when the hero changes level within a turn.
+    /// The turn `align_shift()` last looked up whether the hero's level is
+    /// special, and the special level it found. Like C, it is not refreshed
+    /// when the hero changes level within a turn.
+    /// C: oldmoves, lev
     pub align_shift_cache: Option<(i64, Option<LevelAddress>)>,
     /// Commands still to repeat (positive) or turns the hero
     /// cannot move (negative).
     /// C: gm.multi
     pub multi_turn: i32,
-    /// C `gc.command_count`, `gl.last_command_count` and `gc.cmd_key`: the
-    /// count typed before the command, the previous one, and its key.
+    /// The count typed before the command, the previous one, and its key.
+    /// C: gc.command_count, gl.last_command_count, gc.cmd_key
     pub command_count: i32,
     pub last_command_count: i32,
     /// C: gc.cmd_key
@@ -775,8 +787,7 @@ pub struct Game {
     pub cached_pick_inventory_window: crate::window::WindowId,
     /// The map symbols in use (`symbols.c`).
     pub symbols: Box<crate::symbols::Symbols>,
-    /// C `glyphmap[]` and `gg.glyphmap_perlevel_flags`: how each glyph
-    /// is drawn on this level.
+    /// How each glyph is drawn on this level.
     /// C: glyphmap
     pub glyph_map: Vec<crate::display::GlyphMap>,
     /// C: gg.glyphmap_perlevel_flags
@@ -789,8 +800,7 @@ pub struct Game {
     /// C: mongen_order[]
     pub monster_generation_order:
         Option<std::sync::Arc<crate::monster_creation::MonsterGenerationOrder>>,
-    /// C `CapMons` (`rumors.c`): capitalized monster names that take
-    /// "the", read when first needed.
+    /// Capitalized monster names that take "the", read when first needed.
     /// C: CapMons
     pub capitalized_monsters: Option<Vec<String>>,
     /// `getpos.c`'s state.

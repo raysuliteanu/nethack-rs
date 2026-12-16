@@ -1,4 +1,5 @@
 //! Wands, rays and spells that work like them (`zap.c`).
+//! C: zap.c
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::display::{DISP_BEAM, DISP_END};
@@ -15,12 +16,15 @@ use crate::object_types::{IMMEDIATE, NODIR};
 use crate::tables::ids::*;
 use crate::timer::{REVIVE_MON, ROT_CORPSE, TIMER_OBJECT, TimerArg};
 
-/// C `WAND_BACKFIRE_CHANCE`: one in this many zaps of a cursed wand.
+/// One in this many zaps of a cursed wand.
+/// C: WAND_BACKFIRE_CHANCE
 pub const WAND_BACKFIRE_CHANCE: i32 = 100;
-/// C `WAND_WREST_CHANCE`: one in this many tries gets a last charge.
+/// One in this many tries gets a last charge.
+/// C: WAND_WREST_CHANCE
 const WAND_WREST_CHANCE: i32 = 121;
 
-/// C `D_*` (`rm.h`): the state of a door.
+/// The state of a door.
+/// C: D_*
 const D_NODOOR: u8 = 0;
 pub(crate) const D_BROKEN: u8 = 1;
 const D_ISOPEN: u8 = 2;
@@ -28,8 +32,9 @@ const D_CLOSED: u8 = 4;
 const D_LOCKED: u8 = 8;
 const D_TRAPPED: u8 = 16;
 
-/// C `ZT_*`: kinds of ray, as remainders of a type by 10. Types 0 to 9
-/// are wands', 10 to 19 spells' and 20 to 29 breath.
+/// Kinds of ray, as remainders of a type by 10. Types 0 to 9 are wands', 10
+/// to 19 spells' and 20 to 29 breath.
+/// C: ZT_*
 pub(crate) const ZT_MAGIC_MISSILE: i32 = 0;
 pub(crate) const ZT_FIRE: i32 = 1;
 pub(crate) const ZT_POISON_GAS: i32 = 6;
@@ -74,8 +79,8 @@ pub(crate) const FLASH_TYPES: [&str; 30] = [
     "",
 ];
 
-/// C `destroy_strings[]`: how one thing and several are destroyed, and
-/// what that kills.
+/// How one thing and several are destroyed, and what that kills.
+/// C: destroy_strings[]
 pub(crate) const DESTROY_STRINGS: [[&str; 3]; 7] = [
     [
         "freezes and shatters",
@@ -98,7 +103,7 @@ pub(crate) const DESTROY_STRINGS: [[&str; 3]; 7] = [
     ["breaks apart and explodes", "", "exploding wand"],
 ];
 
-/// C `materialnm[]`.
+/// C: materialnm[]
 pub const MATERIALNM: [&str; 22] = [
     "mysterious",
     "liquid",
@@ -124,7 +129,7 @@ pub const MATERIALNM: [&str; 22] = [
     "stone",
 ];
 
-/// C `hallublasts[]` (`mthrowu.c`).
+/// C: hallublasts[]
 const HALLUBLASTS: [&str; 96] = [
     "asteroids",
     "beads",
@@ -232,7 +237,8 @@ fn zap_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     }
 }
 
-/// C `ZAP_POS()`: rays pass through.
+/// Rays pass through.
+/// C macro: rm.h:ZAP_POS()
 pub(crate) fn zap_position(terrain: Terrain) -> bool {
     !terrain.is_obstructed()
 }
@@ -349,6 +355,7 @@ impl Game {
     /// C: detect.c:findit()
     /// C: detect.c:findone()
     /// C: detect.c:detect_obj_traps()
+    /// C: detect.c:sense_trap()
     fn find_hidden(&mut self) -> i32 {
         const BOLT_LIM: i32 = 8;
         const FOUND_FLASH_COUNT: i32 = 6;
@@ -392,7 +399,6 @@ impl Game {
                 let glyph = g.map_symbol_glyph(S_arrow_trap + ttyp as u32 - 1);
                 g.flash_glyph_at(x, y, glyph, FOUND_FLASH_COUNT);
                 g.level.traps[t].seen = true;
-                // C: sense_trap()
                 assert!(!g.hallucination(), "hallucinated traps are Phase 9.4");
                 g.map_trap(t, true);
                 g.found_one(x, y, glyph);
@@ -826,6 +832,8 @@ impl Game {
 
     /// The hero zaps themselves with `object`: the damage.
     /// C: zap.c:zapyourself()
+    /// C: zap.c:cancel_monst()
+    /// C: mhitu.c:u_slow_down()
     pub fn zap_yourself(&mut self, object: ObjectId, ordinary: bool) -> i32 {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let o = self.objects.get(object);
@@ -928,7 +936,6 @@ impl Game {
                 }
             }
             WAN_CANCELLATION | SPE_CANCELLATION => {
-                // C: cancel_monst()
                 for o in self.objects.object_chain(self.inventory) {
                     self.cancel_item(o);
                 }
@@ -992,7 +999,6 @@ impl Game {
             WAN_SLOW_MONSTER | SPE_SLOW_MONSTER => {
                 let fast = self.hero.properties[FAST].intrinsic;
                 if fast & (crate::attributes::TIMEOUT | INTRINSIC) != 0 {
-                    // C: u_slow_down()
                     self.hero.properties[FAST].intrinsic = 0;
                     if self.fast() {
                         self.your("quickness feels less natural.");
@@ -1257,6 +1263,7 @@ impl Game {
     /// The hero zaps `object` up or down: whether the effect gives away
     /// what it is.
     /// C: zap.c:zap_updown()
+    /// C: invent.c:display_binventory()
     fn zap_up_down(&mut self, object: ObjectId) -> bool {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let dz = self.hero.dz;
@@ -1283,7 +1290,6 @@ impl Game {
                         format!("the {}", self.surface(x, y))
                     };
                     self.you(&format!("probe beneath {surf}."));
-                    // C: display_binventory()
                     assert!(
                         !self
                             .objects
@@ -1302,7 +1308,7 @@ impl Game {
                 return true;
             }
             WAN_OPENING | SPE_KNOCK => {
-                // C: the quest's stairs (Phase 10.5) and drawbridges.
+                // The quest's stairs (Phase 10.5) and drawbridges.
                 if dz > 0 {
                     assert!(self.hero.trap_turns == 0, "being trapped is Phase 9.1");
                     self.assert_no_trap_here();
@@ -1383,6 +1389,8 @@ impl Game {
 
     /// Wand or spell `object` takes effect, in the direction chosen.
     /// C: zap.c:weffects()
+    /// C: zap.c:zapsetup()
+    /// C: zap.c:zapwrapup()
     pub fn wand_effects(&mut self, object: ObjectId) {
         let object_type = self.objects.get(object).kind;
         let ocl = self.object_types.types[object_type as usize];
@@ -1391,7 +1399,6 @@ impl Game {
         assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
         let mut disclose = false;
         if ocl.direction == IMMEDIATE {
-            // C: zapsetup()
             self.loop_state.object_zapped = false;
             if self.hero.swallowed {
                 let engulfer = self.hero.stuck_to.expect("what swallowed the hero");
@@ -1402,7 +1409,6 @@ impl Game {
                 let range = self.rng.range(8, 6);
                 self.beam_hit_wand(dx, dy, range, object);
             }
-            // C: zapwrapup()
             if self.loop_state.object_zapped {
                 self.you_feel("shuddering vibrations.");
             }
@@ -1507,6 +1513,7 @@ impl Game {
     /// Wand or spell `object` acts on the map at (`x`, `y`).
     /// C: zap.c:zap_map()
     /// C: zap.c:maybe_explode_trap()
+    /// C: dbridge.c:find_drawbridge()
     fn zap_map(&mut self, x: i16, y: i16, object: ObjectId) {
         let at = Coord { x, y };
         let object_type = self.objects.get(object).kind;
@@ -1551,7 +1558,6 @@ impl Game {
                 }
             }
         } else if self.hero.dz == 0 {
-            // C: find_drawbridge()
             assert!(
                 !matches!(
                     self.terrain_at(x, y),
@@ -1648,12 +1654,12 @@ impl Game {
                 }
             }
         }
-        // C: room_discovered(), for the overview.
     }
 
     /// Wand or spell `wand` acts on the objects at (`x`, `y`): how many
     /// it affected.
     /// C: zap.c:bhitpile()
+    /// C: mkobj.c:recreate_pile_at()
     fn beam_hit_pile(&mut self, wand: ObjectId, x: i16, y: i16, _zz: i32) -> i32 {
         let index = crate::level::cell_index(x, y);
         if self.level.objects_at[index].is_none() {
@@ -1690,7 +1696,6 @@ impl Game {
         for &o in &pile {
             let object_type = self.objects.get(o).kind;
             if object_type == BOULDER && prevotyp != BOULDER {
-                // C: recreate_pile_at()
                 for &o in &pile {
                     self.extract_object(o);
                 }
@@ -1701,12 +1706,14 @@ impl Game {
             }
             prevotyp = object_type;
         }
-        // C: fill_pit(), of a boulder in a pit (Phase 9.1).
+        // A boulder in a pit fills it (Phase 9.1).
         hit
     }
 
     /// Wand or spell `wand` acts on `object`: 1 if it has an effect.
     /// C: zap.c:bhito()
+    /// C: dothrow.c:hero_breaks()
+    /// C: dothrow.c:breaks()
     pub(crate) fn beam_hit_object(&mut self, object: ObjectId, wand: ObjectId) -> i32 {
         if object == wand {
             return 0;
@@ -1794,7 +1801,6 @@ impl Game {
                         self.print_message_the("statue shatters.");
                     }
                 } else {
-                    // C: hero_breaks() or breaks()
                     let by_hero = !self.action_context.monster_moving;
                     let mut broke = self.break_test(object);
                     if broke {
@@ -1907,12 +1913,12 @@ impl Game {
 
     /// Boulder or statue `object` falls to rocks.
     /// C: zap.c:fracture_rock()
+    /// C: trap.c:sokoban_guilt()
     pub fn fracture_rock(&mut self, object: ObjectId) {
         if self.objects.get(object).kind == BOULDER
             && !self.action_context.monster_moving
             && self.topology.in_sokoban(self.hero.level)
         {
-            // C: sokoban_guilt()
             self.hero.conduct.sokoban_cheats += 1;
             self.change_luck(-1);
         }
@@ -2277,6 +2283,7 @@ impl Game {
     /// Polymorphs `object` into something like it, or into an `id`: what it
     /// becomes, unless that is gone.
     /// C: zap.c:poly_obj()
+    /// C: mkobj.c:fixup_oil()
     pub fn polymorph_object(&mut self, object: ObjectId, id: i16) -> Option<ObjectId> {
         let o = self.objects.get(object).clone();
         let any = id == STRANGE_OBJECT;
@@ -2403,7 +2410,6 @@ impl Game {
                     let object_type = self.random_type_in_range(POT_GAIN_ABILITY, POT_WATER);
                     self.objects.get_mut(new).kind = object_type;
                 }
-                // C: fixup_oil()
                 const MAX_OIL_IN_FLASK: i64 = 400;
                 let moves = self.moves;
                 let n = self.objects.get_mut(new);
@@ -3000,6 +3006,7 @@ impl Game {
     /// what exploded, if anything. Sets `shop_damage` if the hero is to pay
     /// for it.
     /// C: zap.c:zap_over_floor()
+    /// C: zap.c:zaptype()
     pub fn zap_over_floor(
         &mut self,
         x: i16,
@@ -3014,7 +3021,6 @@ impl Game {
             return -1000;
         }
         let at = Coord { x, y };
-        // C: zaptype()
         let beam_type = if (-39..=-30).contains(&kind) {
             kind + 30
         } else {

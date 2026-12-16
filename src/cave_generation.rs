@@ -5,17 +5,20 @@
 use crate::game::Game;
 use crate::level::{COLNO, Coord, Level, ROWNO, Room, Terrain};
 
-/// C `HEIGHT` and `WIDTH`: the area a map fills.
+/// The area a map fills.
+/// C: HEIGHT, WIDTH
 const HEIGHT: i16 = ROWNO as i16 - 1;
 const WIDTH: i16 = COLNO as i16 - 2;
-/// C `NO_ROOM` and `ROOMOFFSET`.
+/// C: NO_ROOM, ROOMOFFSET
 const NO_ROOM: u8 = 0;
 pub(crate) const ROOMOFFSET: usize = 3;
-/// C `ICED_POOL` and `ICED_MOAT`, kept in an ice location's flags.
+/// What was under the ice, kept in an ice location's flags.
+/// C: ICED_POOL, ICED_MOAT
 pub(crate) const ICED_POOL: u8 = 8;
 pub(crate) const ICED_MOAT: u8 = 16;
 
-/// C `dirs[]`: the eight neighbors.
+/// The eight neighbors.
+/// C: dirs[]
 const DIRS: [(i16, i16); 8] = [
     (-1, -1),
     (-1, 0),
@@ -27,7 +30,8 @@ const DIRS: [(i16, i16); 8] = [
     (1, 1),
 ];
 
-/// C `lev_init`: how a level script asks for a random map.
+/// How a level script asks for a random map.
+/// C: lev_init
 #[derive(Clone, Copy, Debug)]
 pub struct LevelInit {
     /// C: fg
@@ -314,7 +318,6 @@ impl Game {
         let depth = self.topology.depth(self.hero.level);
         let lit = crate::room_generation::random_lit_state(init_lev.lit, depth, &mut self.rng);
         self.level.init_map(bg_typ);
-        // C: mkmap.c:init_fill()
         let limit = (i32::from(WIDTH) * i32::from(HEIGHT) * 2) / 5;
         let mut count = 0;
         while count < limit {

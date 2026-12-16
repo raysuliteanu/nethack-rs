@@ -57,8 +57,8 @@ pub fn exclamation(force: i32) -> &'static str {
     }
 }
 
+/// C: hacklib.c:ordin()
 fn ordinal_suffix(n: i32) -> &'static str {
-    // C: hacklib.c:ordin()
     match (n % 10, n % 100 / 10) {
         (_, 1) => "th",
         (1, _) => "st",
@@ -161,7 +161,6 @@ impl Game {
                 self.print_message("It burns!");
                 self.monsters_forget_resistance(M_SEEN_ACID);
             }
-            // C: kprefix
             let killer = if name.is_none() {
                 crate::end_of_game::Killer::By(&killer)
             } else {
@@ -316,7 +315,7 @@ impl Game {
         let (kind, class, quantity, cursed) = (o.kind, o.class, o.quantity, o.cursed);
         let t = self.monster_type_of(monster);
         let matching = weapon.is_some_and(|w| self.object_skill(object) == -self.object_skill(w));
-        let fires = self.is_ammo(object) && matching; // C: ammo_and_launcher()
+        let fires = self.is_ammo(object) && matching;
         let able = if self.is_ammo(object) {
             matching
         } else {
@@ -861,10 +860,10 @@ impl Game {
     /// Monster's missile `object` hits iron bars at (`x`, `y`); false if it
     /// broke.
     /// C: mthrowu.c:hit_bars(), for a monster's missile
+    /// C: dothrow.c:breaks()
     fn missile_strikes_bars(&mut self, object: ObjectId, x: i16, y: i16) -> bool {
         if self.break_test(object) {
             let acid = self.objects.get(object).kind == POT_ACID;
-            // C: dothrow.c:breaks()
             let Coord {
                 x: from_x,
                 y: from_y,
@@ -1137,7 +1136,7 @@ impl Game {
             || class == VENOM_CLASS
             || self.creature_type(Creature::Hero).has_no_hands()
             || !self.freehand()
-            || self.calculate_capacity(weight) > 1 // C: SLT_ENCUMBER
+            || self.calculate_capacity(weight) > 1 // More than burdened.
             || self.rng.below(chance) != 0
         {
             return false;

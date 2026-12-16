@@ -17,22 +17,24 @@ use crate::tables::ids::*;
 use crate::window::{TextAttribute, WindowId, WindowKind};
 use crate::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE};
 
-/// C `enum getpos_retval`: how a position was picked.
+/// How a position was picked.
+/// C: enum getpos_retval
 pub const LOOK_TRADITIONAL: i32 = 0;
 pub const LOOK_QUICK: i32 = 1;
 pub const LOOK_ONCE: i32 = 2;
 pub const LOOK_VERBOSE: i32 = 3;
 
-/// C `TIP_GETPOS` (`context.h`).
+/// C: TIP_GETPOS
 const TIP_GETPOS: u32 = 3;
-/// C `TIP_ENHANCE`.
+/// C: TIP_ENHANCE
 pub const TIP_ENHANCE: u32 = 0;
 /// C: TIP_SWIM
 pub const TIP_SWIM: u32 = 1;
 /// C: TIP_UNTRAP_MON
 pub const TIP_UNTRAP_MONSTER: u32 = 2;
 
-/// C `enum gloctypes`: what `m`, `o`, `d`, `x`, `a` and `z` jump to.
+/// What `m`, `o`, `d`, `x`, `a` and `z` jump to.
+/// C: enum gloctypes
 const GLOC_MONS: usize = 0;
 const GLOC_OBJS: usize = 1;
 const GLOC_DOOR: usize = 2;
@@ -41,12 +43,13 @@ const GLOC_INTERESTING: usize = 4;
 const GLOC_VALID: usize = 5;
 const NUM_GLOCS: usize = 6;
 
-/// C `enum gloc_filter_types`.
+/// C: enum getloc_filters
 const GFILTER_VIEW: i32 = 1;
 const GFILTER_AREA: i32 = 2;
 const NUM_GFILTER: i32 = 3;
 
-/// C `GPCOORDS_*` (`flag.h`): the `whatis_coord` option's values.
+/// The `whatis_coord` option's values.
+/// C: GPCOORDS_*
 const GPCOORDS_MAP: u8 = b'm';
 const GPCOORDS_COMPASS: u8 = b'c';
 const GPCOORDS_COMFULL: u8 = b'f';
@@ -81,7 +84,7 @@ mod keys {
     pub const SHOWVALID: u8 = b'$';
 }
 
-/// C `gloc_descr[][]`.
+/// C: gloc_descr[][]
 const GLOC_DESCR: [[&str; 4]; NUM_GLOCS] = [
     [
         "any monsters",
@@ -116,10 +119,10 @@ const GLOC_DESCR: [[&str; 4]; NUM_GLOCS] = [
     ],
 ];
 
-/// C `gloc_filtertxt[]`.
+/// C: gloc_filtertxt[]
 const GLOC_FILTERTXT: [&str; 3] = ["", " in view", " in this area"];
 
-/// C `enum getposHiliteState`.
+/// C: enum getposHiliteState
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum HighlightState {
     #[default]
@@ -128,24 +131,26 @@ pub enum HighlightState {
     Background = 2,
 }
 
-/// A caller's test of valid spots (C `getpos_getvalid`) and its way of
-/// marking them (C `getpos_hilitefunc`).
+/// A caller's test of valid spots and its way of marking them.
+/// C: getpos_getvalid
+/// C: getpos_hilitefunc
 pub type ValidPositionTest = fn(&Game, i16, i16) -> bool;
 pub type HighlightValidPositions = fn(&mut Game, bool);
 
-/// `getpos.c`'s state: the caller's valid-spot test and marker, the
-/// marking state (C `getpos_hilite_state`, `defaultHiliteState`), the
-/// window port's map frame color (C `gw.wsettings.map_frame_color`) and
-/// C `gg.getposx`, `gg.getposy`.
+/// `getpos.c`'s state: the caller's valid-spot test and marker, the marking
+/// state, the window port's map frame color and C `gg.getposx`,
+/// `gg.getposy`.
+/// C: getpos_hilite_state, defaultHiliteState
+/// C: gw.wsettings.map_frame_color
 #[derive(Clone, Debug, Default)]
 pub struct PositionPickerState {
-    /// C: getvalid
+    /// C: getpos_getvalid
     pub valid_position_test: Option<ValidPositionTest>,
-    /// C: hilitefunc
+    /// C: getpos_hilitefunc
     pub highlight_valid_positions: Option<HighlightValidPositions>,
     /// C: hilite_state
     pub highlight_state: HighlightState,
-    /// C: default_hilite_state
+    /// C: defaultHiliteState
     pub default_highlight_state: HighlightState,
     pub map_frame_color: Option<u8>,
     /// C: gg.getposx
@@ -154,39 +159,48 @@ pub struct PositionPickerState {
     pub y: i16,
 }
 
-/// C's `is_cmap_*()` tests (`sym.h`).
+/// C macro: sym.h:is_cmap_room()
 fn is_map_symbol_room(c: u32) -> bool {
     (S_room..=S_darkroom).contains(&c)
 }
+/// C macro: sym.h:is_cmap_furniture()
 fn is_map_symbol_furniture(c: u32) -> bool {
     (S_upstair..=S_fountain).contains(&c)
 }
+/// C macro: sym.h:is_cmap_wall()
 fn is_map_symbol_wall(c: u32) -> bool {
     c <= S_trwall
 }
+/// C macro: sym.h:is_cmap_corr()
 fn is_map_symbol_corridor(c: u32) -> bool {
     (S_corr..=S_litcorr).contains(&c)
 }
+/// C macro: sym.h:is_cmap_water()
 fn is_map_symbol_water(c: u32) -> bool {
     c == S_pool || c == S_water
 }
+/// C macro: sym.h:is_cmap_lava()
 fn is_map_symbol_lava(c: u32) -> bool {
     c == S_lava || c == S_lavawall
 }
+/// C macro: sym.h:is_cmap_door()
 fn is_map_symbol_door(c: u32) -> bool {
     (S_vodoor..=S_hcdoor).contains(&c)
 }
+/// C macro: sym.h:is_cmap_drawbridge()
 fn is_map_symbol_drawbridge(c: u32) -> bool {
     (S_vodbridge..=S_hcdbridge).contains(&c)
 }
+/// C macro: sym.h:is_cmap_trap()
 fn is_map_symbol_trap(c: u32) -> bool {
     (S_arrow_trap..S_arrow_trap + TRAPNUM as u32 - 1).contains(&c)
 }
+/// C macro: sym.h:is_cmap_engraving()
 fn is_map_symbol_engraving(c: u32) -> bool {
     c == S_engroom || c == S_engrcorr
 }
 
-/// C `glyph_is_monster()` and `glyph_is_object()`.
+/// C macro: display.h:glyph_is_monster()
 fn glyph_is_monster(glyph: i32) -> bool {
     (GLYPH_MON_OFF..GLYPH_INVIS_OFF).contains(&glyph)
         || (GLYPH_DETECT_OFF..GLYPH_BODY_OFF).contains(&glyph)
@@ -198,6 +212,7 @@ pub(crate) fn glyph_is_warning(glyph: i32) -> bool {
     (GLYPH_WARNING_OFF..GLYPH_STATUE_OFF).contains(&glyph)
 }
 
+/// C macro: display.h:glyph_is_object()
 pub(crate) fn glyph_is_object(glyph: i32) -> bool {
     (GLYPH_BODY_OFF..GLYPH_RIDDEN_OFF).contains(&glyph)
         || (GLYPH_OBJ_OFF..GLYPH_CMAP_OFF).contains(&glyph)
@@ -298,6 +313,7 @@ impl Game {
     /// Sets the caller's way to mark valid spots and its test of them,
     /// redrawing the spots whose marking changes.
     /// C: getpos.c:getpos_sethilite()
+    /// C: selvar.c:selection_force_newsyms()
     pub fn set_position_highlight(
         &mut self,
         hilitef: Option<HighlightValidPositions>,
@@ -326,7 +342,7 @@ impl Game {
         self.position_picker.map_frame_color =
             (self.position_picker.highlight_state == HighlightState::Background).then_some(12);
         if !same || self.position_picker.map_frame_color != old_frame {
-            // C: sp_lev.c:selection_force_newsyms(), column by column.
+            // As C's `selection_force_newsyms()`, column by column.
             sel.sort_by_key(|c| (c.x, c.y));
             sel.dedup();
             for c in sel {
@@ -630,7 +646,7 @@ impl Game {
                     || Self::location_filter_classify_glyph(glyph)
                         == Self::location_filter_classify_glyph(match_glyph)
             };
-            // C: sp_lev.c:selection_floodfill() without diagonals; the
+            // Without diagonals; the
             // set it marks does not depend on the order it visits spots.
             let mut stack = vec![(sx, sy)];
             while let Some((x, y)) = stack.pop() {
@@ -649,9 +665,10 @@ impl Game {
 
     /// Whether (`x`, `y`) is the known vibrating square.
     /// C: getpos.c:known_vibrating_square_at()
+    /// C: hack.c:invocation_pos()
     fn known_vibrating_square_at(&self, x: i16, y: i16) -> bool {
         let pos = Coord { x, y };
-        // C: mkmaze.c:invocation_pos(); the vibrating square is the only
+        // As C's `invocation_pos()`; the vibrating square is the only
         // trap of its kind on its level.
         self.t_at(pos).is_some_and(|t| {
             let tr = &self.level.traps[t];
@@ -1009,7 +1026,7 @@ impl Game {
             keys::VALID_NEXT,
             keys::VALID_PREV,
         ];
-        /// C `quitchars[]` (`decl.c`).
+        /// C: quitchars[]
         const QUITCHARS: &[u8] = b" \r\n\x1b";
         let result;
         let mut msg_given = true;
@@ -1030,7 +1047,6 @@ impl Game {
         let (mut cx, mut cy) = (ccp.x, ccp.y);
         self.position_picker.x = cx;
         self.position_picker.y = cy;
-        // C: CLIPPING
         self.window.clip_around(cx, cy);
         let win_map = self.windows.map;
         self.window.set_cursor(win_map, cx, cy);
@@ -1238,7 +1254,6 @@ impl Game {
                     break;
                 }
             }
-            // C: nxtc
             self.position_picker.x = cx;
             self.position_picker.y = cy;
             self.window.clip_around(cx, cy);

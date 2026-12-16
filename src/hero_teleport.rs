@@ -624,7 +624,7 @@ impl Game {
             return;
         }
         let t = &self.level.traps[trap];
-        let to = t.launch; // C: teledest
+        let to = t.launch; // Where a fixed teleport trap leads.
         if t.once {
             self.delete_trap(trap);
             self.update_location(hero.x, hero.y); // Get rid of trap symbol.

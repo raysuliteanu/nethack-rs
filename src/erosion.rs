@@ -9,18 +9,19 @@ use crate::object_names::verb_tense;
 use crate::shop_goods::Alteration;
 use crate::tables::ids::*;
 
-/// C `EF_*`: how `erode_object()` behaves. With `EF_PAY`, the hero pays for
-/// damage to a shop's goods.
+/// How `erode_object()` behaves. With `EF_PAY`, the hero pays for damage to
+/// a shop's goods.
+/// C: EF_*
 pub const EF_NONE: u32 = 0;
 pub const EF_GREASE: u32 = 0x1;
 pub const EF_DESTROY: u32 = 0x2;
 pub const EF_VERBOSE: u32 = 0x4;
 pub const EF_PAY: u32 = 0x8;
 
-/// C `MAX_ERODE`.
+/// C: MAX_ERODE
 const MAX_ERODE: u8 = 3;
 
-/// C `ERODE_*`.
+/// C: ERODE_*
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ErosionType {
     Burn,

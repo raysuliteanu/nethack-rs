@@ -1,5 +1,7 @@
 //! Leaving a level. Writing it to a level file comes with saving games in
 //! Phase 10; until then a level that is left is freed.
+//! C: save.c
+//! C: restore.c
 
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::object::{OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_MINVENT};
@@ -160,7 +162,7 @@ pub struct SavedLevel {
     pub level: crate::level::Level,
     pub timers: Vec<crate::timer::Timer>,
     pub lights: Vec<crate::light::LightSource>,
-    /// C `svm.moves` when it was saved (read back into `svo.omoves`).
+    /// The turn when it was saved.
     /// C: omoves
     pub saved_at_turn: i64,
     /// C: utrack
@@ -184,13 +186,13 @@ impl Game {
     /// C: save.c:savelev()
     /// C: save.c:savelev_core()
     /// C: track.c:save_track()
+    /// C: save.c:save_adjust_levelflags()
     pub fn save_level_and_keep(&mut self) {
         let ledger = self.topology.ledger_no(self.hero.level);
         // C purges dead monsters and deleted objects first.
         if self.instance_flags.monsters_to_purge != 0 {
             self.free_dead_monsters();
         }
-        // C: save_adjust_levelflags()
         self.level.stasis_until -= self.moves;
         // Timers and light sources local to the level, in list order.
         let timers = std::mem::take(&mut self.timers);
@@ -219,7 +221,6 @@ impl Game {
             bill_objects: self.bill_objects.take(),
         };
         self.saved_levels.insert(ledger, saved);
-        // C: release_data() in save_track().
         self.init_hero_track();
     }
 
@@ -230,6 +231,8 @@ impl Game {
     /// C: restore.c:getlev()
     /// C: restore.c:find_lev_obj()
     /// C: track.c:rest_track()
+    /// C: engrave.c:rest_engravings()
+    /// C: restore.c:rest_adjust_levelflags()
     pub fn load_saved_level(&mut self, ledger: i32) {
         let saved = self
             .saved_levels
@@ -240,7 +243,7 @@ impl Game {
         self.level.stairs.reverse();
         self.up_destination = saved.up_destination;
         self.down_destination = saved.down_destination;
-        // C: restore_timers() inserts each timer in saved order.
+        // Each timer is inserted in saved order.
         for timer in saved.timers {
             self.insert_timer(timer);
         }
@@ -248,7 +251,7 @@ impl Game {
             self.lights.insert(0, light);
         }
         self.level.traps.reverse();
-        // C: find_lev_obj() places the floor objects again in list order.
+        // The floor objects are placed again in list order.
         let objs = self.objects.object_chain(self.level.floor_objects);
         self.level.objects_at.iter_mut().for_each(|o| *o = None);
         self.level.floor_objects = None;
@@ -268,7 +271,6 @@ impl Game {
         }
         self.bill_objects = saved.bill_objects;
         self.level.engravings.reverse();
-        // C: engrave.c:rest_engravings()
         let moves = self.moves;
         for ep in &mut self.level.engravings {
             ep.unskip_spaces();
@@ -276,10 +278,9 @@ impl Game {
             ep.time = moves;
         }
         self.restore_level_monsters(elapsed);
-        // C: rest_adjust_levelflags()
         self.level.stasis_until += self.moves;
         self.level.damage.reverse();
-        // C: rest_regions() ages the regions by the time away.
+        // The regions age by the time away.
         for region in &mut self.level.regions {
             if region.time_to_live >= 0 {
                 region.time_to_live = if region.time_to_live > elapsed {

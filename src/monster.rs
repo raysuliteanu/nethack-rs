@@ -1,6 +1,8 @@
 //! Monsters: C `struct monst` with every field at its C width, its
 //! extensions, and the id-keyed store that holds them
 //! ([ADR 0004](../docs/adr/0004-game-state-model.md)).
+//! C: monst.h
+//! C: mextra.h
 
 use std::collections::HashMap;
 
@@ -8,14 +10,16 @@ use crate::Coordxy;
 use crate::game::{MonsterId, ObjectId};
 use crate::level::Coord;
 
-/// C `sizeof(struct monst)` on the 64-bit lanes; the oracle tests record
+/// The size of `struct monst` on the 64-bit lanes; the oracle tests record
 /// every field's offset for the save codecs (Phase 10).
 pub const MONST_C_SIZE: usize = 192;
 
-/// C `MTSZ`: the length of a monster's track.
+/// The length of a monster's track.
+/// C: MTSZ
 pub const MTSZ: usize = 4;
 
-/// C `mstate` values (`MON_*`): where a monster is.
+/// Where a monster is.
+/// C: MON_FLOOR and the other `MON_*`
 pub const MON_FLOOR: i64 = 0x00;
 pub const MON_OFFMAP: i64 = 0x01;
 pub const MON_DETACH: i64 = 0x02;
@@ -23,29 +27,30 @@ pub const MON_MIGRATING: i64 = 0x04;
 pub const MON_LIMBO: i64 = 0x08;
 pub const MON_ENDGAME_FREE: i64 = 0x20;
 
-/// A minion's extension; the original C type is `struct emin`.
+/// A minion's extension.
+/// C: struct emin
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct MinionInfo {
     /// C: parentmid
     pub owner_id: u32,
-    /// C `aligntyp`.
     /// C: min_align
     pub alignment: i8,
     pub renegade: bool,
 }
 
-/// C `sizeof(struct epri)` on the 64-bit lanes. The C layout is recorded
+/// The size of `struct epri` on the 64-bit lanes. The C layout is recorded
 /// for Phase 10: parentmid 0, shralign 4, shroom 5, shrpos 6, shrlevel 10,
 /// cheapskate_count 16, then four longs from 24 (14..16 and 20..24 are
 /// padding).
 pub const EPRI_C_SIZE: usize = 56;
 
-/// A temple priest's extension; the original C type is `struct epri`.
+/// A temple priest's extension.
+/// C: struct epri
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct PriestInfo {
     /// C: parentmid
     pub owner_id: u32,
-    /// C `aligntyp`: the shrine's alignment.
+    /// The shrine's alignment.
     /// C: shralign
     pub shrine_alignment: i8,
     /// The shrine's room, as a C `roomno`.
@@ -62,19 +67,22 @@ pub struct PriestInfo {
     pub peaceful_time: i64,
 }
 
-/// C `BILLSZ`: the most unpaid items a shopkeeper tracks.
+/// The most unpaid items a shopkeeper tracks.
+/// C: BILLSZ
 pub const BILLSZ: usize = 200;
-/// C `sizeof(struct bill_x)`: bo_id 0, useup 4, price 8, bquan 16.
+/// Bo_id 0, useup 4, price 8, bquan 16.
+/// C: sizeof(struct bill_x)
 pub const BILL_X_C_SIZE: usize = 24;
-/// C `sizeof(struct eshk)` on the 64-bit lanes. The C layout is recorded for
-/// Phase 10: parentmid 0, robbed 8, credit 16, debit 24, loan 32,
+/// The size of `struct eshk` on the 64-bit lanes. The C layout is recorded
+/// for Phase 10: parentmid 0, robbed 8, credit 16, debit 24, loan 32,
 /// shoptype 40, shoproom 44, unused 45, following 46, surcharge 47,
 /// dismiss_kops 48, shk 50, shd 54, shoplevel 58, billct 64, bill 72,
-/// bill_p 4872, break_seq 4880, seq_peaceful 4888, visitct 4892,
-/// customer 4896, shknam 4928.
+/// bill_p 4872, break_seq 4880, seq_peaceful 4888, visitct 4892, customer
+/// 4896, shknam 4928.
 pub const ESHK_C_SIZE: usize = 4960;
 
-/// One entry of a shopkeeper's bill; the original C type is `struct bill_x`.
+/// One entry of a shopkeeper's bill.
+/// C: struct bill_x
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct BillEntry {
     /// C: bo_id
@@ -98,8 +106,9 @@ pub enum BillState {
     Away,
 }
 
-/// A shopkeeper's extension; the original C type is `struct eshk`. C's
-/// `bill_p` points at `bill` or is one of two marks; `bill_state` says which.
+/// A shopkeeper's extension. C's `bill_p` points at `bill` or is one of two
+/// marks; `bill_state` says which.
+/// C: struct eshk
 #[derive(Clone, Debug, PartialEq)]
 pub struct ShopkeeperInfo {
     /// C: parentmid
@@ -141,7 +150,8 @@ pub struct ShopkeeperInfo {
 }
 
 impl Default for ShopkeeperInfo {
-    /// C `neweshk()`: all zero.
+    /// All zero.
+    /// C: shknam.c:neweshk()
     fn default() -> Self {
         Self {
             owner_id: 0,
@@ -169,7 +179,8 @@ impl Default for ShopkeeperInfo {
     }
 }
 
-/// What a pet remembers; the original C type is `struct edog`.
+/// What a pet remembers.
+/// C: struct edog
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct PetMemory {
     /// C: parentmid
@@ -194,8 +205,9 @@ pub struct PetMemory {
     pub killed_by_hero: bool,
 }
 
-/// A monster's extensions; the original C type is `struct mextra`. The
-/// bones extension (`ebones`) comes with the code that creates it.
+/// A monster's extensions. The bones extension (`ebones`) comes with the
+/// code that creates it.
+/// C: struct mextra
 #[derive(Clone, Debug, PartialEq)]
 pub struct MonsterExtensions {
     /// C: mgivenname
@@ -216,7 +228,7 @@ pub struct MonsterExtensions {
 }
 
 impl Default for MonsterExtensions {
-    /// C `init_mextra()`.
+    /// C: makemon.c:init_mextra()
     fn default() -> Self {
         Self {
             given_name: None,
@@ -250,7 +262,6 @@ pub struct Monster {
     pub movement: i16,
     /// C: m_lev
     pub level: u8,
-    /// C `aligntyp`.
     /// C: malign
     pub alignment: i8,
     /// C: mx
@@ -277,7 +288,6 @@ pub struct Monster {
     pub intrinsics: u16,
     /// C: mextrinsics
     pub extrinsics: u16,
-    /// C `unsigned long`.
     /// C: seen_resistance
     pub seen_resistances: u64,
     /// C: mspec_used
@@ -356,12 +366,11 @@ pub struct Monster {
     pub wand_experienced: bool,
     /// C: mgenmklev
     pub made_by_level_generation: bool,
-    /// C `unsigned long`.
     /// C: mstrategy
     pub strategy: u64,
     /// C: mgoal
     pub goal: Coord,
-    /// C `long` fields.
+    /// A `long` in C.
     /// C: mtrapseen
     pub traps_seen: i64,
     /// C: mlstmv
@@ -378,7 +387,6 @@ pub struct Monster {
     /// The wielded weapon.
     /// C: mw
     pub weapon: Option<ObjectId>,
-    /// C `long`.
     /// C: misc_worn_check
     pub worn_mask: i64,
     pub weapon_check: i16,
@@ -394,7 +402,7 @@ impl Monster {
         MonsterId(self.id)
     }
 
-    /// C `DEADMONSTER()`.
+    /// C macro: monst.h:DEADMONSTER()
     pub fn is_dead(&self) -> bool {
         self.hit_points < 1
     }

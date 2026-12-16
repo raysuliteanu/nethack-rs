@@ -1,6 +1,8 @@
 //! Searching (`detect.c`): the `s` command and automatic searching, which
 //! find hidden doors, passages and traps next to the hero. The detection
 //! spells and objects are Phase 9.4.
+//! C: detect.c
+//! C: do.c
 
 use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::game::{Game, MonsterId};
@@ -9,7 +11,7 @@ use crate::tables::DEFSYMS;
 use crate::tables::ids::*;
 use crate::teleport::is_on_map;
 
-/// C `halu_trapnames[]`.
+/// C: halu_trapnames[]
 const HALU_TRAPNAMES: [&str; 62] = [
     "bottomless pit",
     "polymorphism trap",
@@ -79,16 +81,18 @@ const HALU_TRAPNAMES: [&str; 62] = [
 /// C: the result of mfind0()
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum HiddenMonster {
-    /// C -1: it is still unseen, where the hero knew of one.
+    /// It is still unseen, where the hero knew of one.
+    /// C: -1
     StillUnseen,
-    /// C 0.
+    /// C: 0
     NotHidden,
-    /// C 1.
+    /// C: 1
     Found,
 }
 
 impl Game {
-    /// C `Luck`: luck with a luckstone's bonus.
+    /// Luck with a luckstone's bonus.
+    /// C macro: you.h:Luck
     pub fn luck(&self) -> i32 {
         i32::from(self.hero.luck) + i32::from(self.hero.luck_bonus)
     }
@@ -326,6 +330,7 @@ impl Game {
 
     /// The name of trap type `kind`; `override_` ignores hallucination.
     /// C: trap.c:trapname()
+    /// C macro: rm.h:trap_to_defsym()
     pub fn trap_name(&mut self, ttyp: u8, override_: bool) -> String {
         let mut ttyp = ttyp;
         if self.hallucination() && !override_ {
@@ -352,7 +357,6 @@ impl Game {
                 ttyp = i as u8;
             }
         }
-        // C: trap_to_defsym()
         let symbol = S_arrow_trap + u32::from(ttyp) - 1;
         DEFSYMS[symbol as usize]
             .explanation

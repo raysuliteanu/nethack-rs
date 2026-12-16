@@ -1,5 +1,6 @@
 //! Background sounds (`sounds.c`): what the hero hears each turn from the
 //! level's fountains, sinks and special rooms.
+//! C: sounds.c
 
 use crate::game::{Game, MonsterId};
 use crate::level::{Coord, ROOM_OFFSET, RoomKind};
@@ -343,8 +344,9 @@ impl Game {
     }
 
     /// The C index of the first room of kind `kind`, or of any shop with
-    /// `None` (C `ANY_SHOP`).
+    /// `None`.
     /// C: mkroom.c:search_special()
+    /// C macro: mkroom.h:ANY_SHOP
     pub fn search_special(&self, kind: Option<RoomKind>) -> Option<usize> {
         let matches = |k: RoomKind| match kind {
             Some(kind) => k == kind,

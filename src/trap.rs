@@ -1,4 +1,5 @@
-//! Trap creation state. Triggering traps is a later phase.
+//! The traps of a level, and making them.
+//! C: trap.c
 
 use crate::dungeon::LevelAddress;
 use crate::game::Game;
@@ -15,13 +16,15 @@ use crate::tables::ids::{
     WAX_CANDLE, WEAPON_CLASS, WEB,
 };
 
-/// C `sizeof(struct trap)` on the 64-bit lanes. The C layout is recorded for
-/// Phase 10: ntrap 0, tx 8, ty 10, dst 12, launch 16, flags 20, one byte of
-/// padding at 21, vl 22..26, then six bytes of trailing padding to 32.
+/// The size of `struct trap` on the 64-bit lanes. The C layout is recorded
+/// for Phase 10: ntrap 0, tx 8, ty 10, dst 12, launch 16, flags 20, one
+/// byte of padding at 21, vl 22..26, then six bytes of trailing padding to
+/// 32.
 pub const TRAP_C_SIZE: usize = 32;
 
-/// A map trap; the original C type is `struct trap`. `Level::traps` holds the
-/// intrusive `ntrap` chain in newest-first order rather than storing pointers.
+/// A map trap. `Level::traps` holds the intrusive `ntrap` chain in
+/// newest-first order rather than storing pointers.
+/// C: struct trap
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Trap {
     pub position: Coord,
@@ -32,7 +35,8 @@ pub struct Trap {
     pub seen: bool,
     pub once: bool,
     pub made_by_hero: bool,
-    /// C `union vlaunchinfo`, kept as its four bytes for the Phase 10 codec.
+    /// Kept as its four bytes for the Phase 10 codec.
+    /// C: union vlaunchinfo
     pub launch_info: [u8; 4],
 }
 
@@ -54,7 +58,8 @@ impl Trap {
     }
 }
 
-/// C `MKTRAP_*` flags for `make_random_trap()`.
+/// Flags of `make_random_trap()`.
+/// C: MKTRAP_NOFLAGS and the other `MKTRAP_*`
 pub const MKTRAP_NOFLAGS: u32 = 0x0;
 pub const MKTRAP_SEEN: u32 = 0x1;
 pub const MKTRAP_MAZEFLAG: u32 = 0x2;
@@ -84,8 +89,8 @@ pub fn is_floor_triggered(kind: i32) -> bool {
     )
 }
 
-/// C `is_pit()`.
-/// C `enum utraptypes` (`you.h`): what the hero is stuck in.
+/// What the hero is stuck in.
+/// C: enum utraptypes
 pub const TT_BEARTRAP: u32 = 1;
 pub const TT_PIT: u32 = 2;
 pub const TT_WEB: u32 = 3;
@@ -93,11 +98,12 @@ pub const TT_LAVA: u32 = 4;
 pub const TT_INFLOOR: u32 = 5;
 pub const TT_BURIEDBALL: u32 = 6;
 
+/// C macro: trap.h:is_pit()
 pub(crate) fn is_pit(ttyp: i32) -> bool {
     ttyp == PIT || ttyp == SPIKED_PIT
 }
 
-/// C `is_hole()`.
+/// C macro: trap.h:is_hole()
 pub(crate) fn is_hole(ttyp: i32) -> bool {
     ttyp == HOLE || ttyp == TRAPDOOR
 }
@@ -262,6 +268,7 @@ impl Game {
     /// Makes a trap at `position`, or turns the trap already there into one
     /// of type `terrain`. Returns its index in `Level::traps`.
     /// C: trap.c:maketrap()
+    /// C: dungeon.c:single_level_branch()
     pub fn make_trap(&mut self, position: Coord, terrain: i32) -> Option<usize> {
         let (x, y) = (position.x, position.y);
         if terrain == TRAPPED_DOOR || terrain == TRAPPED_CHEST {
@@ -295,7 +302,7 @@ impl Game {
         {
             return None;
         }
-        // C: dungeon.c:single_level_branch(), which assumes Fort Ludios is
+        // As C's `single_level_branch()`, which assumes Fort Ludios is
         // the only single-level branch.
         if existing.is_none()
             && terrain == LEVEL_TELEP
@@ -501,6 +508,7 @@ impl Game {
     /// A random trap type for the level, or `NO_TRAP` for one it may not
     /// have.
     /// C: mklev.c:traptype_rnd()
+    /// C: dungeon.c:single_level_branch()
     fn random_trap_kind(&mut self, mktrapflags: u32) -> i32 {
         use crate::tables::ids::{POLY_TRAP, SLP_GAS_TRAP};
         let lvl = self.level_difficulty();
@@ -512,7 +520,6 @@ impl Game {
             MAGIC_PORTAL | VIBRATING_SQUARE => false,
             ROLLING_BOULDER_TRAP | SLP_GAS_TRAP => lvl >= 2,
             LEVEL_TELEP => {
-                // C: dungeon.c:single_level_branch()
                 lvl >= 5
                     && !self.level.no_teleport
                     && !self.topology.is_named(self.hero.level, "knox")
@@ -546,10 +553,11 @@ impl Game {
 
     /// Whether one can dig down from level `level`.
     /// C: dungeon.c:Can_dig_down()
+    /// C: dungeon.c:Is_botlevel()
+    /// C: dungeon.c:Invocation_lev()
     pub fn can_dig_down(&self, level: crate::dungeon::LevelAddress) -> bool {
         let topology = &self.topology;
         let num_levels = topology.dungeons[level.dungeon as usize].level_count;
-        // C: dungeon.c:Is_botlevel() and Invocation_lev()
         let botlevel = level.level == num_levels;
         let invocation = topology.in_hell(level) && level.level == num_levels - 1;
         !self.level.hard_floor && !botlevel && !invocation
@@ -865,7 +873,8 @@ impl Game {
     }
 }
 
-/// C `SHOP_HOLE_COST`: the cost of a hole or trap door in a shop.
+/// The cost of a hole or trap door in a shop.
+/// C: SHOP_HOLE_COST
 const SHOP_HOLE_COST: i64 = 200;
 
 impl Game {

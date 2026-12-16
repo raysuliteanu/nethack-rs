@@ -3,12 +3,15 @@
 //! The trait is an incremental Rust representation of C `struct window_procs`.
 //! Callbacks are added as the engine needs them rather than mirroring the whole
 //! interface before it is used.
+//! C: windows.c
+//! C: winprocs.h
 
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::Rc;
 
-/// A window identifier; the original C type is `winid`.
+/// A window identifier.
+/// C: winid
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct WindowId(i32);
 
@@ -46,9 +49,11 @@ impl TextAttribute {
     pub const ULINE: Self = Self(4);
     pub const BLINK: Self = Self(5);
     pub const INVERSE: Self = Self(7);
-    /// C `ATR_URGENT`: shown even after --More-- was dismissed with ESC.
+    /// Shown even after --More-- was dismissed with ESC.
+    /// C: ATR_URGENT
     pub const URGENT: Self = Self(16);
-    /// C `ATR_NOHISTORY`: kept out of the port's message history.
+    /// Kept out of the port's message history.
+    /// C: ATR_NOHISTORY
     pub const NOHISTORY: Self = Self(32);
 }
 
@@ -177,7 +182,8 @@ pub enum WindowEvent {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct InputEnded;
 
-/// One item picked from a menu; the original C type is `menu_item`.
+/// One item picked from a menu.
+/// C: menu_item
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct MenuPick {
     /// Which of the menu's lines it is, counting every `add_menu()`.
@@ -188,41 +194,44 @@ pub struct MenuPick {
 
 /// Initial engine-facing subset of C `struct window_procs`.
 pub trait WindowPort {
-    /// Equivalent to `win_create_nhwindow`.
+    /// C: win_create_nhwindow
     fn create_window(&mut self, kind: WindowKind) -> WindowId;
 
-    /// Equivalent to `win_display_nhwindow`.
+    /// C: win_display_nhwindow
     fn display_window(&mut self, id: WindowId, blocking: bool);
 
-    /// Equivalent to `win_destroy_nhwindow`.
+    /// C: win_destroy_nhwindow
     fn destroy_window(&mut self, id: WindowId);
 
-    /// Equivalent to `win_putstr`.
+    /// C: win_putstr
     fn put_string(&mut self, id: WindowId, attribute: TextAttribute, text: &str);
 
     /// Reads one raw input byte, equivalent to `win_nhgetch` when input is
     /// available. Headless callers receive `None` when their queue is empty.
     fn read_char(&mut self) -> Option<u8>;
 
-    /// Equivalent to `win_clear_nhwindow`.
+    /// C: win_clear_nhwindow
     fn clear_window(&mut self, id: WindowId);
 
-    /// Equivalent to `win_curs`.
+    /// C: win_curs
     fn set_cursor(&mut self, id: WindowId, x: i16, y: i16);
 
-    /// Equivalent to `win_print_glyph`: draws `glyph`, shown as `tty_char`
-    /// on a terminal, at (`x`, `y`) of map window `id`.
+    /// Draws `glyph`, shown as `tty_char` on a terminal, at (`x`, `y`) of
+    /// map window `id`.
+    /// C: win_print_glyph
     fn print_glyph(&mut self, id: WindowId, x: i16, y: i16, glyph: i32, ttychar: u8);
 
-    /// Equivalent to `win_status_init`.
+    /// C: win_status_init
     fn status_init(&mut self);
 
-    /// Equivalent to `win_start_menu`, with C's `MENU_BEHAVE_*` bits.
+    /// With C's `MENU_BEHAVE_*` bits.
+    /// C: win_start_menu
     fn start_menu(&mut self, id: WindowId, behavior: u64);
 
-    /// Equivalent to `win_add_menu`; see [`WindowEvent::AddMenu`]. The
-    /// item's identifier is the returned selection's, which this port's
-    /// `select_menu` never returns, so it is not passed.
+    /// See [`WindowEvent::AddMenu`]. The item's identifier is the returned
+    /// selection's, which this port's `select_menu` never returns, so it is
+    /// not passed.
+    /// C: win_add_menu
     #[allow(clippy::too_many_arguments)]
     fn add_menu(
         &mut self,
@@ -237,22 +246,24 @@ pub trait WindowPort {
         selectable: bool,
     );
 
-    /// Equivalent to `win_end_menu`.
+    /// C: win_end_menu
     fn end_menu(&mut self, id: WindowId, prompt: Option<&str>);
 
-    /// Equivalent to `win_select_menu`: the number of items picked, or -1
-    /// when the menu is dismissed.
+    /// The number of items picked, or -1 when the menu is dismissed.
+    /// C: win_select_menu
     fn select_menu(&mut self, id: WindowId, how: i32) -> Result<Option<Vec<MenuPick>>, InputEnded>;
 
-    /// Equivalent to `win_ctrl_nhwindow`, as `adjust_menu_promptstyle()`
-    /// calls it.
+    /// As `adjust_menu_promptstyle()` calls it.
+    /// C: win_ctrl_nhwindow
     fn ctrl_window(&mut self, id: WindowId);
 
-    /// Equivalent to `win_cliparound`: keep (`x`, `y`) in view.
+    /// Keep (`x`, `y`) in view.
+    /// C: win_cliparound
     fn clip_around(&mut self, x: i16, y: i16);
 
-    /// Equivalent to `win_status_update`. `value` is the field's text (for
-    /// the conditions, their mask in hex), `None` for a reset or flush.
+    /// `value` is the field's text (for the conditions, their mask in hex),
+    /// `None` for a reset or flush.
+    /// C: win_status_update
     fn status_update(
         &mut self,
         field: i32,
@@ -262,61 +273,68 @@ pub trait WindowPort {
         color: i32,
     );
 
-    /// Equivalent to `win_putmsghistory`.
+    /// C: win_putmsghistory
     fn put_message_history(&mut self, text: &str, restoring: bool);
 
-    /// Equivalent to `win_message_menu`: shows the only choice `let_` of
-    /// a menu as a message, and returns it if picked, else 0.
+    /// Shows the only choice `let_` of a menu as a message, and returns it
+    /// if picked, else 0.
+    /// C: win_message_menu
     fn message_menu(&mut self, let_: u8, how: i32, mesg: &str) -> u8;
 
-    /// Equivalent to `win_mark_synch`.
+    /// C: win_mark_synch
     fn mark_synch(&mut self);
 
-    /// Equivalent to `win_wait_synch`.
+    /// C: win_wait_synch
     fn wait_synch(&mut self);
 
-    /// Equivalent to `win_getmsghistory`: the next saved message, if any.
+    /// The next saved message, if any.
+    /// C: win_getmsghistory
     fn get_message_history(&mut self, init: bool) -> Option<String>;
 
-    /// Equivalent to `win_init_nhwindows`.
+    /// C: win_init_nhwindows
     fn init_window_port(&mut self);
 
-    /// Equivalent to `win_exit_nhwindows`: the windows are no longer needed.
+    /// The windows are no longer needed.
+    /// C: win_exit_nhwindows
     fn exit_windows(&mut self);
 
-    /// Equivalent to `win_get_nh_event`: lets the port handle pending
-    /// events.
+    /// Lets the port handle pending events.
+    /// C: win_get_nh_event
     fn get_event(&mut self);
 
-    /// Equivalent to `win_nh_poskey`: the next key, waiting for it. A port
-    /// whose input ends finishes the run itself (ADR 0011).
+    /// The next key, waiting for it. A port whose input ends finishes the
+    /// run itself (ADR 0011).
+    /// C: win_nh_poskey
     fn poll_key(&mut self) -> u8;
 
-    /// Equivalent to `win_player_selection`: the hero's role, race, gender
-    /// and alignment are already settled by the options here.
+    /// The hero's role, race, gender and alignment are already settled by
+    /// the options here.
+    /// C: win_player_selection
     fn player_selection(&mut self);
 
-    /// Equivalent to `win_raw_print`: text shown outside the windows.
+    /// Text shown outside the windows.
+    /// C: win_raw_print
     fn raw_print(&mut self, text: &str);
 
-    /// Equivalent to `win_delay_output` (C `nh_delay_output()`): pauses
-    /// so an animation shows.
+    /// Pauses so an animation shows.
+    /// C macro: winprocs.h:nh_delay_output()
+    /// C: win_delay_output
     fn delay_output(&mut self);
 
-    /// Equivalent to `win_update_inventory`: refreshes a permanent
-    /// inventory window.
+    /// Refreshes a permanent inventory window.
+    /// C: win_update_inventory
     fn update_inventory(&mut self);
 
-    /// Equivalent to `win_yn_function`: asks `query`, allowing the answers
-    /// in `choices`, with default `def`.
+    /// Asks `query`, allowing the answers in `choices`, with default `def`.
+    /// C: win_yn_function
     fn yn_function(&mut self, query: &str, choices: &str, def: u8) -> Result<u8, InputEnded>;
 
-    /// Equivalent to `win_getlin`: asks `query` for a line of text.
-    /// ESC answers "\x1b".
+    /// Asks `query` for a line of text. ESC answers "\x1b".
+    /// C: win_getlin
     fn get_line(&mut self, query: &str) -> Result<String, InputEnded>;
 
-    /// Equivalent to `win_get_ext_cmd`: the name of an extended command,
-    /// or `None`.
+    /// The name of an extended command, or `None`.
+    /// C: win_get_ext_cmd
     fn get_extended_command(&mut self) -> Result<Option<String>, InputEnded>;
 }
 
@@ -574,7 +592,6 @@ impl WindowPort for HeadlessWindowPort {
             selectable,
             selector: accelerator,
             group,
-            // C: MENU_ITEMFLAGS_SELECTED
             selected: item_flags & 1 != 0,
             count: -1,
         });

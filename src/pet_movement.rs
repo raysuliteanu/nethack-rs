@@ -21,16 +21,16 @@ use crate::tables::ids::*;
 use crate::teleport::is_on_map;
 use crate::util::{chebyshev_distance, distance_squared, sign_of};
 
-/// C `FULL_MOON`.
+/// C: FULL_MOON
 pub const FULL_MOON: i32 = 4;
 
-/// C `DOG_HUNGRY`, `DOG_WEAK`, `DOG_STARVE`: turns past its hungry time.
+/// Turns past its hungry time.
+/// C: DOG_HUNGRY, DOG_WEAK, DOG_STARVE
 const PET_HUNGRY: i64 = 300;
 const PET_WEAK: i64 = 500;
 const PET_STARVE: i64 = 750;
 
-/// C `DISPLAY_TARGETS`: what a pet heads for, and why (`DOGFOOD` and the
-/// like).
+/// What a pet heads for, and why (`DOGFOOD` and the like).
 /// C: gg.gx
 #[derive(Clone, Copy, Debug)]
 struct PetGoal {
@@ -284,7 +284,7 @@ impl Game {
             && self.objects.get(object).kind == LUMP_OF_ROYAL_JELLY
             && let Some(died) = self.bee_eats_jelly(monster, object)
         {
-            return died; // C: 0 -> 1, alive; 1 -> 2, died.
+            return died;
         }
         // Food items are eaten one at a time; entire stack for other stuff.
         let o = self.objects.get(object);
@@ -518,6 +518,7 @@ impl Game {
     /// Where pet `monster` wants to go, and whether it approaches (1), does
     /// not care (0) or flees (-1); `None` if it stays where it is.
     /// C: dogmove.c:dog_goal()
+    /// C: dogmove.c:wantdoor()
     fn choose_pet_goal(
         &mut self,
         monster: MonsterId,
@@ -670,7 +671,6 @@ impl Game {
                 const FAR_AWAY: i16 = COLNO as i16 + 2; // Position outside screen.
                 let mut far = i32::from(FAR_AWAY) * i32::from(FAR_AWAY);
                 let mut best = (FAR_AWAY, FAR_AWAY);
-                // C: dogmove.c:wantdoor()
                 self.do_clear_area(old_x, old_y, 9, false, |g, x, y| {
                     let distance = g.distance_to_hero(x, y);
                     if far > distance {

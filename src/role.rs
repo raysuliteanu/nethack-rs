@@ -1,5 +1,6 @@
 //! The hero's role, race, gender and alignment: matching names, the
 //! constraints between them, random choices and `role_init()`.
+//! C: role.c
 
 use crate::game::Game;
 use crate::rng::GameRng;
@@ -10,9 +11,11 @@ use crate::tables::ids::{
 use crate::tables::{ALIGNS, GENDERS, RACES, ROLES, Role};
 use crate::util::compare_ignore_case_n;
 
-/// No choice made (C `ROLE_NONE`).
+/// No choice made.
+/// C: ROLE_NONE
 pub const ROLE_NONE: i32 = -1;
-/// Choose at random (C `ROLE_RANDOM`).
+/// Choose at random.
+/// C: ROLE_RANDOM
 pub const ROLE_RANDOM: i32 = -2;
 /// The `allow` bits of the races, genders and alignments.
 pub const ROLE_RACEMASK: i16 = 0x0ff8;
@@ -24,11 +27,13 @@ pub const ROLE_ALIGNS: i32 = 3;
 /// The number of roles, without C's terminating entry.
 pub const NUM_ROLES: usize = 13;
 
-/// C `P_CLERIC_SPELL`: the clerical spell skill.
+/// The clerical spell skill.
+/// C: P_CLERIC_SPELL
 pub const P_CLERIC_SPELL: i8 = 32;
 
-/// The roles, races, genders and alignments the player excluded from
-/// random choices; the original C type is `struct role_filter`.
+/// The roles, races, genders and alignments the player excluded from random
+/// choices.
+/// C: struct role_filter
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct RoleFilter {
     /// Excluded roles, by index; the last entry matches C's terminator.
@@ -37,7 +42,8 @@ pub struct RoleFilter {
     pub mask: i16,
 }
 
-/// How a `pick_*` function chooses (C `PICK_RANDOM`, `PICK_RIGID`).
+/// How a `pick_*` function chooses.
+/// C: PICK_RANDOM, PICK_RIGID
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Pick {
     /// Any of the allowed choices.
@@ -46,12 +52,13 @@ pub enum Pick {
     Rigid,
 }
 
-/// The parts of the quest that `role_init()` decides; the original C type
-/// is `struct q_score`, which has more fields.
+/// The parts of the quest that `role_init()` decides, which has more
+/// fields.
+/// C: struct q_score
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct QuestStatus {
-    /// C `ldrgend`, `nemgend`, `godgend`: the leader's, the nemesis's and
-    /// the deity's gender (0 male, 1 female, 2 neuter).
+    /// The leader's, the nemesis's and the deity's gender (0 male, 1
+    /// female, 2 neuter).
     /// C: svq.quest_status.ldrgend
     pub leader_gender: u8,
     /// C: svq.quest_status.nemgend
@@ -61,9 +68,11 @@ pub struct QuestStatus {
     /// The quest leader's monster id.
     /// C: leader_m_id
     pub leader_id: u32,
-    /// C `killed_leader`: the hero killed the quest leader.
+    /// The hero killed the quest leader.
+    /// C: killed_leader
     pub killed_leader: bool,
-    /// C `killed_nemesis`: the quest nemesis is dead.
+    /// The quest nemesis is dead.
+    /// C: killed_nemesis
     pub killed_nemesis: bool,
     /// C: first_start
     pub first_start: bool,
@@ -98,13 +107,13 @@ pub struct QuestStatus {
     pub in_battle: bool,
 }
 
-/// C `IndexOkT()`: `index` names an entry of `table` other than its
-/// terminator.
+/// `index` names an entry of `table` other than its terminator.
+/// C macro: hack.h:IndexOkT()
 fn index_ok_t<T>(index: i32, table: &[T]) -> bool {
     index >= 0 && (index as usize) < table.len() - 1
 }
 
-/// C `strcmpi()`.
+/// C macro: global.h:strcmpi()
 fn equals_ignore_case(s1: &str, s2: &str) -> bool {
     compare_ignore_case_n(s1.as_bytes(), s2.as_bytes(), -1) == 0
 }

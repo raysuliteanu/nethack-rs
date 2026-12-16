@@ -15,7 +15,8 @@ use crate::tables::ids::*;
 use crate::timer::{TIMER_OBJECT, TimerArg, ZOMBIFY_MON};
 use crate::window_helpers::PICK_ANY;
 
-/// C `UTOTYPE_*` (`you.h`): how a scheduled level change arrives.
+/// How a scheduled level change arrives.
+/// C: UTOTYPE_*
 pub const UTOTYPE_NONE: i32 = 0x00;
 pub const UTOTYPE_ATSTAIRS: i32 = 0x01;
 pub const UTOTYPE_FALLING: i32 = 0x02;
@@ -23,7 +24,7 @@ pub const UTOTYPE_PORTAL: i32 = 0x04;
 pub const UTOTYPE_RMPORTAL: i32 = 0x10;
 pub const UTOTYPE_DEFERRED: i32 = 0x20;
 
-/// C `ACH_MINE`, `ACH_SOKO`, `ACH_BGRM` (`you.h`).
+/// C: ACH_MINE, ACH_SOKO, ACH_BGRM
 const ACH_MINE: i8 = 15;
 const ACH_SOKO: i8 = 21;
 const ACH_BGRM: i8 = 22;
@@ -86,6 +87,7 @@ impl Game {
 
     /// The `>` command.
     /// C: do.c:dodown()
+    /// C: fountain.c:floating_above()
     pub fn down_command(&mut self) -> i32 {
         self.set_move_command(crate::command::DIR_DOWN, 0);
         if self.hero_is_rooted() {
@@ -102,7 +104,7 @@ impl Game {
         }
         let level = self.hero.properties[crate::tables::ids::LEVITATION];
         if level.intrinsic != 0 || level.extrinsic != 0 {
-            // C: levitation from an artifact (Phase 9.3).
+            // Levitation from an artifact (Phase 9.3).
             if level.intrinsic & I_SPECIAL != 0 {
                 if self.float_down(I_SPECIAL | crate::attributes::TIMEOUT, 0) {
                     return ECMD_TIME;
@@ -131,7 +133,6 @@ impl Game {
                     "are floating in a bubble of air."
                 });
             } else {
-                // C: floating_above()
                 assert!(self.hero.trap_turns == 0, "being trapped is Phase 9.1");
                 let what = if stairs_down {
                     "stairs"
@@ -251,7 +252,6 @@ impl Game {
                 self.instance_flags.debug_fuzzer == 0,
                 "the fuzzer is not ported"
             );
-            // C: y_n()
             if self.yn_function(
                 "Beware, there will be no return!  Still climb?",
                 "yn",
@@ -391,6 +391,12 @@ impl Game {
     /// level, makes or reloads the new one, and places the hero there, by
     /// the stairs (`at_stairs`), falling, or through a portal.
     /// C: do.c:goto_level()
+    /// C: mon.c:set_ustuck()
+    /// C: hack.c:set_uinwater()
+    /// C: botl.c:check_gold_symbol()
+    /// C macro: flag.h:notice_mon_off()
+    /// C: do.c:maybe_lvltport_feedback()
+    /// C: questpgr.c:deliver_splev_message()
     pub fn go_to_level(
         &mut self,
         newlevel: LevelAddress,
@@ -417,7 +423,7 @@ impl Game {
         );
         let new_ledger = self.topology.ledger_no(newlevel);
         assert!(new_ledger > 0, "escaping is Phase 10.6");
-        // C: the mysterious force, for a hero with the Amulet.
+        // The mysterious force, for a hero with the Amulet.
         assert!(
             !self.hero.special_items.amulet,
             "the mysterious force is Phase 9"
@@ -435,12 +441,12 @@ impl Game {
             self.core_callback_counts[crate::lua::core_state::NHCB_LVL_LEAVE] == 0,
             "the tutorial's level callbacks are not ported yet"
         );
-        // C: currentlevel_rewrite() flushes output before writing.
+        // Writing the current level flushes output before writing.
         self.window.mark_synch();
         // Context that applies to the level being left; a carried container's
         // lock stays.
         self.abandon_lock_of(None);
-        self.loop_state.trap_setting.object = None; // C: reset_trapset()
+        self.loop_state.trap_setting.object = None;
         self.instance_flags.travel_destination = crate::level::Coord { x: 0, y: 0 };
         self.action_context.polearm.hit_monster = None;
         if falling {
@@ -453,7 +459,6 @@ impl Game {
         self.free_hero_from_trap(false);
         let hero = self.hero.position;
         self.fill_pit(hero.x, hero.y);
-        // C: set_ustuck(NULL) and set_uinwater(0)
         self.hero.stuck_to = None;
         self.hero.swallowed = false;
         self.hero.underwater = false;
@@ -468,7 +473,7 @@ impl Game {
             !(self.topology.is_named(newlevel, "rogue") || self.topology.is_named(uz, "rogue")),
             "the Rogue level's symbols are not ported yet"
         );
-        // C: check_gold_symbol(). Level teleports don't show the way.
+        // As C's `check_gold_symbol()`. Level teleports don't show the way.
         if at_stairs || falling || portal {
             self.note_branch(uz, newlevel);
         }
@@ -561,7 +566,7 @@ impl Game {
             } else if self.near_capacity() > crate::hero_movement::UNENCUMBERED || self.fumbling() {
                 let what = if at_ladder { "ladder" } else { "stairs" };
                 self.you(&format!("fall down the {what}."));
-                // C: a ball and chain (Phase 9.2).
+                // A ball and chain drag the hero (Phase 9.2).
                 assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
                 let dmg = self.rng.roll(3);
                 let dmg = self.maybe_half_physical_damage(dmg);
@@ -608,14 +613,11 @@ impl Game {
         // Reset the screen.
         self.vision_reset();
         self.reset_glyph_map(crate::display::GlyphmapTrigger::LevelChange);
-        // C: notice_mon_off()
         self.redraw_screen();
         self.flush_screen_postpone();
 
         // Messages after the screen reset.
-        // C: do.c:maybe_lvltport_feedback()
         self.report_materializing();
-        // C: questpgr.c:deliver_splev_message()
         if let Some(msg) = self.level_message.take() {
             self.deliver_by_message(&msg);
         }
@@ -664,7 +666,7 @@ impl Game {
         }
         self.temperature_change_message(prev_temperature);
         if new {
-            // C: livelog "entered ..." is not kept by the oracle build.
+            // The oracle build does not keep the livelog "entered ...".
             if self.role.species == crate::tables::ids::PM_TOURIST {
                 let diff = self.level_difficulty();
                 self.more_experienced(diff, 0);
@@ -673,8 +675,7 @@ impl Game {
         }
         self.hero.previous_level = self.hero.level;
         self.save_current_state();
-        // C: notice_mon_on() and notice_all_mons(TRUE); no monsters yet.
-        // C: print_level_annotation(); no level can be annotated yet.
+        // No level can be annotated yet, or C would show the annotation here.
         self.check_special_room(false);
         self.deliver_objects(true);
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
@@ -765,7 +766,8 @@ impl Game {
     }
 }
 
-/// C `MIGR_*` (`dungeon.h`): how something arrives on another level.
+/// How something arrives on another level.
+/// C: MIGR_*
 const MIGR_RANDOM: i64 = 0;
 const MIGR_STAIRS_UP: i64 = 3;
 const MIGR_LADDER_UP: i64 = 5;
@@ -778,10 +780,10 @@ const MIGR_TO_SPECIES: i64 = 4096;
 /// Where a thing dropped on a spot falls to; C's `down_gate()` and
 /// `drop_to()` results.
 pub(crate) struct Fall {
-    /// C `MIGR_*`.
+    /// C: MIGR_*
     how: i64,
     to: LevelAddress,
-    /// C `gg.gate_str`.
+    /// C: gg.gate_str
     gate: &'static str,
 }
 
@@ -870,6 +872,7 @@ impl Game {
 
     /// Drops `object`.
     /// C: do.c:drop()
+    /// C: do.c:better_not_try_to_drop_that()
     pub fn drop_object(&mut self, object: ObjectId) -> i32 {
         if !self.can_let_go(object, "drop") {
             return ECMD_FAIL;
@@ -878,7 +881,6 @@ impl Game {
         let (object_type, class) = (o.kind, o.class);
         if object_type == CORPSE {
             let stone = self.hero.properties[STONE_RES];
-            // C: better_not_try_to_drop_that()
             assert!(
                 self.worn.gloves.is_some()
                     || !self.monster_types[o.corpse_species as usize].touch_petrifies()
@@ -1018,6 +1020,7 @@ impl Game {
 
     /// Free `object` falls to the floor under a hero who cannot reach it.
     /// C: dothrow.c:hitfloor()
+    /// C: dothrow.c:hero_breaks()
     pub fn hit_floor(&mut self, object: ObjectId, verbosely: bool) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let terrain = self.terrain_at(x, y);
@@ -1052,7 +1055,6 @@ impl Game {
             let verb = self.object_tense(object, verb);
             self.print_message(&format!("{name} {verb} the {surf}."));
         }
-        // C: hero_breaks()
         if self.break_test(object) {
             let in_view = !self.blind();
             self.break_message(object, in_view);
@@ -1593,10 +1595,10 @@ impl Game {
 
     /// Merges `glob` with those like it next to it; what it became.
     /// C: mon.c:make_corpse()
+    /// C: mkobj.c:obj_nexto()
     pub fn merge_globs_nearby(&mut self, glob: ObjectId) -> ObjectId {
         let mut glob = glob;
         loop {
-            // C: mkobj.c:obj_nexto()
             let o = self.objects.get(glob);
             let (x, y) = (o.x, o.y);
             let Some(other) = self.mergeable_object_near(glob, x, y, true) else {
@@ -1723,7 +1725,7 @@ impl Game {
             s.greased = false;
         }
         if s.erosion != 0 || g.erosion != 0 {
-            s.erosion = 1; // C: orotten
+            s.erosion = 1; // Rotten.
         }
         let eaten_or = |eaten: u32, weight: u32| i64::from(if eaten != 0 { eaten } else { weight });
         let one = eaten_or(s.nutrition_left, s.weight);
@@ -2292,6 +2294,7 @@ impl Game {
     /// Delivers the objects migrating to this level, or with `near_hero`
     /// those that fell with the hero.
     /// C: dokick.c:obj_delivery()
+    /// C: dothrow.c:breaks()
     fn deliver_objects(&mut self, near_hero: bool) {
         let uz = self.hero.level;
         for object in self.objects.object_chain(self.migrating_objects) {
@@ -2341,7 +2344,6 @@ impl Game {
                 || (Terrain::Pool..=Terrain::Water).contains(&terrain);
             if !nobreak && !soft {
                 if how == MIGR_WITH_HERO {
-                    // C: dothrow.c:breaks()
                     if self.break_test(object) {
                         let seen = !self.blind() && self.vision.can_see_location(x, y);
                         self.break_message(object, seen);

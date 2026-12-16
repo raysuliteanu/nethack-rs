@@ -2,6 +2,7 @@
 //! level it describes.
 //!
 //! C: sp_lev.c
+//! C: mkmaze.c
 
 use std::path::Path;
 
@@ -12,8 +13,8 @@ use crate::lua::LuaEngine;
 use crate::lua::selection::Selection;
 use crate::tables::ids::{HOLE, MAGIC_PORTAL, TRAPDOOR, VIBRATING_SQUARE};
 
-/// C `struct sp_coder` and the file-level state `sp_lev.c` keeps with it
-/// while a level script runs.
+/// What `sp_lev.c` keeps while a level script runs.
+/// C: struct sp_coder
 #[derive(Clone, Debug)]
 pub struct LevelScriptState {
     pub premapped: bool,
@@ -26,16 +27,18 @@ pub struct LevelScriptState {
     /// Ice in the level is frozen pools, not moat.
     /// C: icedpools
     pub iced_pools: bool,
-    /// C `splev_init_present`.
+    /// C: splev_init_present
     pub init_present: bool,
     /// The locations the script set explicitly.
     /// C: SpLev_Map
     pub script_set_locations: Vec<bool>,
-    /// C `is_ok_location_func` set to `good_stair_loc()`.
+    /// Locations must be good for stairs (`good_stair_loc()`).
+    /// C: is_ok_location_func
     pub stair_locations: bool,
 }
 
-/// C `LR_*` level region types (`dungeon.h`).
+/// Level region types.
+/// C: LR_DOWNSTAIR and the other `LR_*`
 pub const LR_DOWNSTAIR: i16 = 0;
 pub const LR_UPSTAIR: i16 = 1;
 pub const LR_PORTAL: i16 = 2;
@@ -44,8 +47,9 @@ pub const LR_TELE: i16 = 4;
 pub const LR_UPTELE: i16 = 5;
 pub const LR_DOWNTELE: i16 = 6;
 
-/// C `lev_region`: an area of a special level where stairs, a branch, a
-/// portal or arrivals go, avoiding an inner area.
+/// An area of a special level where stairs, a branch, a portal or arrivals
+/// go, avoiding an inner area.
+/// C: lev_region
 #[derive(Clone, Debug)]
 pub struct LevelRegion {
     /// C: inarea
@@ -59,7 +63,8 @@ pub struct LevelRegion {
     pub destination_name: Option<String>,
 }
 
-/// C `dest_area`: where arrivals from above or below land.
+/// Where arrivals from above or below land.
+/// C: dest_area
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct DestArea {
     /// C: lx
@@ -970,6 +975,7 @@ impl Game {
     /// stairs or an unremovable way down, adding secret doors, holes or
     /// escape items where it does not.
     /// C: sp_lev.c:ensure_way_out()
+    /// C macro: trap.h:undestroyable_trap()
     fn ensure_way_out(&mut self) {
         let mut ov = Selection::default();
         let uz = self.hero.level;
@@ -990,7 +996,6 @@ impl Game {
             .map(|t| (t.position, i32::from(t.kind)))
             .collect();
         for (Coord { x, y }, ttyp) in traps {
-            // C: trap.h:undestroyable_trap()
             let undestroyable = ttyp == MAGIC_PORTAL || ttyp == VIBRATING_SQUARE;
             if (undestroyable || crate::trap::is_hole(ttyp)) && !ov.get(x, y) {
                 ov.flood_fill(self, x, y, true, flood_fill_accessible);

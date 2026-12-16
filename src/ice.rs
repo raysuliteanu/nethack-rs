@@ -54,7 +54,7 @@ impl Game {
             cell.terrain == Terrain::Ice,
             "ice under a drawbridge is Phase 9.1"
         );
-        // C: icedpool, ICED_POOL
+        // The ice remembers what it covers.
         cell.terrain = if cell.door_flags == crate::cave_generation::ICED_POOL {
             Terrain::Pool
         } else {
@@ -127,7 +127,7 @@ impl Game {
         let object = self.make_object(kind, true, false);
         let o = self.objects.get_mut(object);
         o.quantity = 1;
-        o.trapped = false; // C: opoisoned; only darts may be poisonous.
+        o.trapped = false; // Not poisoned: only darts may be poisonous.
         let weight = self.weight(object);
         self.objects.get_mut(object).weight = weight as u32;
         self.place_object(object, x, y);

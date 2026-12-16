@@ -13,7 +13,8 @@ use crate::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
 use crate::tables::ids::*;
 use crate::window_helpers::PICK_ANY;
 
-/// C `LUCKMIN`, `LUCKMAX` (`you.h`): the bounds of `u.uluck`.
+/// The bounds of `u.uluck`.
+/// C: LUCKMIN, LUCKMAX
 const LUCKMIN: i8 = -10;
 const LUCKMAX: i8 = 10;
 
@@ -54,8 +55,9 @@ impl ArmorSlot {
         }
     }
 
-    /// The slot for armor category `armor_category` (C `oc_armcat`).
+    /// The slot for armor category `armor_category`.
     /// C: worn.c:armcat_to_wornmask()
+    /// C macro: objclass.h:oc_armcat
     fn of_armor_category(armcat: i8) -> Self {
         match armcat {
             ARM_SUIT => Self::Suit,
@@ -197,7 +199,6 @@ impl Game {
         let telepat = self.hero.properties[TELEPAT];
         let detect = self.hero.properties[DETECT_MONSTERS];
         let sees_self = !blind && !self.hero.swallowed && !invisible;
-        // C: Unblind_telepat || (Blind_telepat && Blind) || Detect_monsters
         let senses_self = telepat.extrinsic != 0
             || (telepat.intrinsic != 0 && blind)
             || detect.intrinsic != 0
@@ -214,7 +215,8 @@ impl Game {
         ));
     }
 
-    /// C `Invis`: the hero is invisible.
+    /// The hero is invisible.
+    /// C macro: youprop.h:Invis
     pub fn invisible(&self) -> bool {
         let p = self.hero.properties[INVIS];
         (p.intrinsic != 0 || p.extrinsic != 0) && p.blocked == 0
@@ -435,6 +437,7 @@ impl Game {
     /// C: do_wear.c:Gloves_off()
     /// C: do_wear.c:Helmet_off()
     /// C: do_wear.c:Shield_off()
+    /// C: do_wear.c:Armor_gone()
     pub fn armor_off(&mut self, slot: ArmorSlot) {
         let object = self.armor_in(slot).expect("worn armor");
         let mask = slot.mask();
@@ -570,7 +573,6 @@ impl Game {
                 if shone && !self.artifact_light(object) {
                     self.report_end_of_light(object);
                 }
-                // C: Armor_off() or Armor_gone()
                 let on_purpose =
                     !self.action_context.monster_moving && !self.objects.get(object).in_use;
                 self.dragon_armor_handling(object, false, on_purpose);
@@ -745,10 +747,9 @@ impl Game {
                 if self.hero.properties[STRANGLED].intrinsic != 0 {
                     self.hero.properties[STRANGLED].intrinsic = 0;
                     self.display_state.update_status = true;
-                    // C: "is no longer constricted" if Breathless.
-                    let p = self.hero.properties[MAGICAL_BREATHING];
-                    if p.intrinsic != 0 || p.extrinsic != 0 {
-                        self.your("neck is no longer constricted!");
+                    if self.hero_breathless() {
+                        let neck = self.body_part(crate::object_names::NECK);
+                        self.your(&format!("{neck} is no longer constricted!"));
                     } else {
                         self.you("can breathe more easily!");
                     }
@@ -766,8 +767,13 @@ impl Game {
                 self.float_vs_flight();
                 if was_flying && !self.flying() {
                     self.display_state.update_status = true;
-                    // C: "stop flying" over water (Phase 9.1).
-                    self.you("land.");
+                    let at = self.hero.position;
+                    let level = self.hero.level;
+                    let over_liquid = self.is_pool(at.x, at.y)
+                        || self.is_lava(at.x, at.y)
+                        || self.topology.is_named(level, "water")
+                        || self.topology.is_named(level, "air");
+                    self.you(if over_liquid { "stop flying." } else { "land." });
                     mkn = true;
                     self.spot_effects(true);
                 }
@@ -830,7 +836,7 @@ impl Game {
                 lo = hi;
             }
         }
-        // C: Ogresmasher's Con is Phase 9.3.
+        // Ogresmasher's constitution is Phase 9.3.
         if (which == A_INT || which == A_WIS) && wears(self.worn.helmet, DUNCE_CAP) {
             lo = 6;
             hi = 6;
@@ -1985,6 +1991,7 @@ impl Game {
 
     /// Marks worn `object` to be taken off, or says why it can't be.
     /// C: do_wear.c:select_off()
+    /// C: do_wear.c:better_not_take_that_off()
     fn select_off(&mut self, object: ObjectId) {
         let w = self.worn;
         let is = |slot: Option<ObjectId>| slot == Some(object);
@@ -2045,7 +2052,6 @@ impl Game {
                 self.print_message(&format!("{your} {name} are too slippery to take off."));
                 return;
             }
-            // C: better_not_take_that_off()
             let corpse = self
                 .objects
                 .object_chain(self.inventory)
@@ -2310,6 +2316,7 @@ impl Game {
 
     /// Asks with menus what the `A` command is to take off.
     /// C: do_wear.c:menu_remarm()
+    /// C: pickup.c:is_worn_by_type()
     fn menu_take_off_armor(&mut self) {
         assert!(
             self.flags.menu_style == 2,
@@ -2343,7 +2350,6 @@ impl Game {
         all &= !limited;
         let mut worn = Vec::new();
         for object in self.objects.object_chain(self.inventory) {
-            // C: is_worn_by_type()
             if self.is_worn(object) && (all || self.allow_category(object)) {
                 worn.push(object);
             }

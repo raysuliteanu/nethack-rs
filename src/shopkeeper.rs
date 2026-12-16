@@ -196,9 +196,9 @@ impl Game {
     }
 
     /// `monster`'s pronouns ("he", "his", "him"), which hallucination makes up.
-    /// C macro: hack.h:noit_mhe()
-    /// C macro: hack.h:noit_mhis()
-    /// C macro: hack.h:noit_mhim()
+    /// C macro: you.h:noit_mhe()
+    /// C macro: you.h:noit_mhis()
+    /// C macro: you.h:noit_mhim()
     fn pronouns_of(&mut self, monster: MonsterId) -> [&'static str; 3] {
         const GENDERS: [[&str; 3]; 4] = [
             ["he", "his", "him"],
@@ -218,17 +218,17 @@ impl Game {
         }]
     }
 
-    /// C macro: hack.h:noit_mhe()
+    /// C macro: you.h:noit_mhe()
     pub fn shopkeeper_he(&mut self, shopkeeper: MonsterId) -> &'static str {
         self.pronouns_of(shopkeeper)[0]
     }
 
-    /// C macro: hack.h:noit_mhis()
+    /// C macro: you.h:noit_mhis()
     pub fn shopkeeper_his(&mut self, shopkeeper: MonsterId) -> &'static str {
         self.pronouns_of(shopkeeper)[1]
     }
 
-    /// C macro: hack.h:noit_mhim()
+    /// C macro: you.h:noit_mhim()
     pub fn shopkeeper_him(&mut self, shopkeeper: MonsterId) -> &'static str {
         self.pronouns_of(shopkeeper)[2]
     }
@@ -345,6 +345,7 @@ impl Game {
 
     /// `shopkeeper` is satisfied: calm again and back in their shop.
     /// C: shk.c:make_happy_shk()
+    /// C: shk.c:make_happy_shoppers()
     pub fn pacify_shopkeeper(&mut self, shopkeeper: MonsterId, silent_kops: bool) {
         let was_mad = self.is_angry(shopkeeper);
         self.calm_shopkeeper(shopkeeper, false);
@@ -385,7 +386,6 @@ impl Game {
             let who = self.shopkeeper_name_upper(shopkeeper);
             self.print_message(&format!("{who} calms down."));
         }
-        // C: shk.c:make_happy_shoppers()
         if !self.angry_shopkeeper_exists() {
             self.dismiss_kops(silent_kops);
             self.pacify_guards();

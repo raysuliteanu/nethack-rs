@@ -3,6 +3,7 @@
 //! (`dog.c`, parts of `mon.c`, `restore.c` and `do.c`).
 //!
 //! C: dog.c
+//! C: mon.c
 
 use crate::dungeon::LevelAddress;
 use crate::game::{Game, MonsterId};

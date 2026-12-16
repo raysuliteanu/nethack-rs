@@ -139,6 +139,7 @@ pub fn c_monst(m: &c::monst) -> Monster {
         );
         Box::new(MonsterExtensions {
             given_name: c_text(x.mgivenname),
+            guard: None, // Asserted above.
             // SAFETY: as above.
             pet: (!x.edog.is_null()).then(|| {
                 let e = unsafe { &*x.edog };
@@ -205,7 +206,13 @@ pub fn c_monst(m: &c::monst) -> Monster {
                         price: b.price,
                         quantity: b.bquan,
                     })),
-                    bill_active: !e.bill_p.is_null(),
+                    bill_state: if e.bill_p.is_null() {
+                        nethack_rs::monster::BillState::None
+                    } else if e.bill_p.addr() as isize == -1000 {
+                        nethack_rs::monster::BillState::Away
+                    } else {
+                        nethack_rs::monster::BillState::Active
+                    },
                     break_turn: e.break_seq,
                     peaceful_at_break: e.seq_peaceful != 0,
                     visit_count: e.visitct,

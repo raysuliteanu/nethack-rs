@@ -239,8 +239,31 @@ level 1 has its monsters. With the flag on from the start, `makemon()`
 returns at once, so level 1 is built without its monsters and its RNG
 draws differ from a normal game's. Both sides take the same path, so the
 comparison still covers every draw; it is not an RNG reset boundary.
-Remove the switch when Phase 8 ports monster movement and the move
-replays can run with monsters.
+Phase 8 ported the monsters, but the scripts under `oracle/scripts/` that
+reach one feature each were made for maps without them, so `just move-sweep`
+and `just item-sweep` still use the switch. The games below have monsters.
+
+### Games the bot plays (Phase 8)
+
+`just play-sweep [COMMANDS] [FIRST] [LAST]` lets the bot
+(`src/bin/explore.rs`) play a game of COMMANDS commands for every role and
+each seed from FIRST to LAST. It looks at the port's state to pick commands
+that do something, and writes the keys down; `compare-replay.sh --prompts`
+then gives the same keys to both engines. A game fails if anything differs,
+and also if it reaches code that is not ported yet. Phase 8's exit is
+`just play-sweep 5000 1 200`, which the x86-64 CI
+workflow runs in four parts when it is started by hand.
+
+`just monster-sweep` covers what such games seldom meet. With `--supplies
+LIST` (`NETHACK_ORACLE_SUPPLIES`), a semicolon list, both engines give the
+hero each thing in it, named as in a wish, and put each `@monster` next to
+them when the first command is asked for, with the C functions that a
+wizard-mode wish uses. The scenarios in `oracle/scripts/corpses` give one
+corpse each and need its effect to show; then the bot plays games that start
+with a line of `oracle/scripts/supplies.txt`. These reach code of Phases 9 to
+11 soon, so there a game that stops at unported code is counted, but only a
+difference fails. Like the monster-free switch, this is a test-only state,
+the same on both sides, and not an RNG reset boundary.
 
 ## Level comparison
 

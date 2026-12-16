@@ -9,7 +9,7 @@ use crate::monster_traits::Creature;
 use crate::object_names::make_plural;
 use crate::tables::ids::*;
 
-/// C `MAX_CARR_CAP` and `WT_HUMAN` (`weight.h`).
+/// C: MAX_CARR_CAP, WT_HUMAN
 const MAX_CARRYING_CAPACITY: i64 = 1000;
 const HUMAN_WEIGHT: u32 = 1450;
 
@@ -90,6 +90,9 @@ impl Game {
 
     /// Monster `monster` finishes eating `object`, which is used up.
     /// C: mon.c:m_consume_obj()
+    /// C macro: obj.h:polyfood()
+    /// C macro: obj.h:mlevelgain()
+    /// C macro: obj.h:mhealup()
     pub fn monster_consumes(&mut self, monster: MonsterId, object: ObjectId) {
         let creature = Creature::Monster(monster);
         let m = self.monsters.get(monster);
@@ -115,7 +118,6 @@ impl Game {
             corpse && matches!(species, PM_SMALL_MIMIC | PM_LARGE_MIMIC | PM_GIANT_MIMIC);
         let slimer = kind == GLOB_OF_GREEN_SLIME;
         let of_species = |wanted: i16| matches!(kind, CORPSE | TIN | EGG) && species == wanted;
-        // C: obj.h:polyfood(), mlevelgain(), mhealup()
         let polymorphs = matches!(kind, CORPSE | TIN | EGG)
             && species >= LOW_PM
             && (crate::shapechange::shapeshifter_of(species) != NON_PM

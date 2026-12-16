@@ -7,21 +7,22 @@ use crate::display::NO_GLYPH;
 use crate::game::Game;
 use crate::window::{TextAttribute, WindowId};
 
-/// C `PICK_NONE`, `PICK_ONE`.
+/// C: PICK_NONE, PICK_ONE
 pub const PICK_NONE: i32 = 0;
 pub const PICK_ONE: i32 = 1;
-/// C `PICK_ANY`.
+/// C: PICK_ANY
 pub const PICK_ANY: i32 = 2;
 
-/// C `MENU_BEHAVE_STANDARD`.
+/// C: MENU_BEHAVE_STANDARD
 pub const MENU_BEHAVE_STANDARD: u64 = 0;
-/// C `NO_COLOR`.
+/// C: NO_COLOR
 pub const NO_COLOR: i32 = 8;
-/// C `MENU_ITEMFLAGS_NONE`, `MENU_ITEMFLAGS_SKIPMENUCOLORS`.
+/// C: MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SKIPMENUCOLORS
 pub const MENU_ITEMFLAGS_NONE: u32 = 0;
 const MENU_ITEMFLAGS_SKIPMENUCOLORS: u32 = 4;
 
-/// C `hexdd[]` (`decl.c`): each hex digit in both cases.
+/// Each hex digit in both cases.
+/// C: hexdd[]
 const HEXDD: &[u8] = b"00112233445566778899aAbBcCdDeEfF";
 
 impl Game {
@@ -182,11 +183,13 @@ impl Game {
     }
 }
 
-/// C `QBUFSZ`: the longest question.
+/// The longest question.
+/// C: QBUFSZ
 pub const QBUFSZ: usize = 128;
-/// C `MENU_ITEMFLAGS_SELECTED`: already picked.
+/// Already picked.
+/// C: MENU_ITEMFLAGS_SELECTED
 pub const MENU_ITEMFLAGS_SELECTED: u32 = 1;
-/// C `MENU_ITEMFLAGS_SKIPINVERT`.
+/// C: MENU_ITEMFLAGS_SKIPINVERT
 pub const MENU_ITEMFLAGS_SKIPINVERT: u32 = 2;
 
 /// How key `c` reads in the dumplog after a question.

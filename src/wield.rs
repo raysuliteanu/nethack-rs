@@ -1,4 +1,5 @@
 //! Wielding things (`wield.c`): the `w`, `x`, `Q` and `X` commands.
+//! C: wield.c
 
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
@@ -9,7 +10,7 @@ use crate::tables::ids::*;
 const ARE_NO_LONGER_TWOWEAP: &str = "are no longer using two weapons at once";
 const CAN_NO_LONGER_TWOWEAP: &str = "can no longer wield two weapons at once";
 
-/// C `invlet_basic`.
+/// C: invlet_basic
 const INVLET_BASIC: usize = 52;
 
 /// How suitable `object` is to wield.
@@ -52,7 +53,8 @@ fn ready_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
 }
 
 impl Game {
-    /// C `TWOWEAPOK()`: `object` can be one of two weapons.
+    /// `object` can be one of two weapons.
+    /// C macro: wield.c:TWOWEAPOK()
     fn two_weapon_ok(&self, object: ObjectId) -> bool {
         if self.objects.get(object).class == WEAPON_CLASS {
             !(self.is_launcher(object) || self.is_ammo(object) || self.is_missile(object))
@@ -61,7 +63,7 @@ impl Game {
         }
     }
 
-    /// C `is_sword()`.
+    /// C macro: obj.h:is_sword()
     pub fn is_sword(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         o.class == WEAPON_CLASS
@@ -201,13 +203,13 @@ impl Game {
             && self.splittable(object)
     }
 
-    /// C `ynq()`.
+    /// C macro: hack.h:ynq()
     pub fn yes_no_quit(&mut self, query: &str) -> u8 {
         self.yn_function(query, "ynq", b'q', true)
     }
 
     /// Whether `object` is a pair of something.
-    /// C macro: objclass.h:pair_of()
+    /// C macro: obj.h:pair_of()
     pub(crate) fn pair_of(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         let subtyp = self.object_types.types[o.kind as usize].subtype;

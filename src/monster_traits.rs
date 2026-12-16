@@ -32,7 +32,8 @@ impl Creature {
     }
 }
 
-/// C `M_AP_TYPMASK`: the part of `appearance_type` that is its kind.
+/// The part of `appearance_type` that is its kind.
+/// C: M_AP_TYPMASK
 const APPEARANCE_KIND_MASK: u8 = 0x7;
 
 impl Monster {
@@ -161,32 +162,34 @@ impl Game {
             && self.vision.could_see(m.x, m.y)
     }
 
-    /// C `Invis`: the hero is invisible.
+    /// The hero is invisible.
+    /// C macro: youprop.h:Invis
     pub fn hero_invisible(&self) -> bool {
         self.has_property(INVIS) && self.hero.properties[INVIS].blocked == 0
     }
 
-    /// C `Displaced`.
+    /// C macro: youprop.h:Displaced
     pub fn hero_displaced(&self) -> bool {
         self.has_property(DISPLACED)
     }
 
-    /// C `Conflict`.
+    /// C macro: youprop.h:Conflict
     pub fn conflict(&self) -> bool {
         self.has_property(CONFLICT)
     }
 
-    /// C `Aggravate_monster`.
+    /// C macro: youprop.h:Aggravate_monster
     pub fn aggravates_monsters(&self) -> bool {
         self.has_property(AGGRAVATE_MONSTER)
     }
 
-    /// C `Protection_from_shape_changers`.
+    /// C macro: youprop.h:Protection_from_shape_changers
     pub fn protected_from_shape_changers(&self) -> bool {
         self.has_property(PROT_FROM_SHAPE_CHANGERS)
     }
 
-    /// C `Sokoban`: the level has Sokoban's rules.
+    /// The level has Sokoban's rules.
+    /// C macro: rm.h:Sokoban
     pub fn sokoban_rules(&self) -> bool {
         self.level.sokoban_rules
     }
@@ -226,7 +229,7 @@ impl Game {
         })
     }
 
-    /// C `Resists_Elem()` for the hero or a monster.
+    /// For the hero or a monster.
     /// C: mondata.c:Resists_Elem()
     pub fn creature_resists_element(&self, creature: Creature, property: u8) -> bool {
         match creature {
@@ -250,42 +253,42 @@ impl Game {
         }
     }
 
-    /// C macro: mondata.h:resists_fire()
+    /// C macro: monst.h:resists_fire()
     pub fn resists_fire(&self, creature: Creature) -> bool {
         self.creature_resists_element(creature, FIRE_RES)
     }
 
-    /// C macro: mondata.h:resists_cold()
+    /// C macro: monst.h:resists_cold()
     pub fn resists_cold(&self, creature: Creature) -> bool {
         self.creature_resists_element(creature, COLD_RES)
     }
 
-    /// C macro: mondata.h:resists_sleep()
+    /// C macro: monst.h:resists_sleep()
     pub fn resists_sleep(&self, creature: Creature) -> bool {
         self.creature_resists_element(creature, SLEEP_RES)
     }
 
-    /// C macro: mondata.h:resists_disint()
+    /// C macro: monst.h:resists_disint()
     pub fn resists_disintegration(&self, creature: Creature) -> bool {
         self.creature_resists_element(creature, DISINT_RES)
     }
 
-    /// C macro: mondata.h:resists_elec()
+    /// C macro: monst.h:resists_elec()
     pub fn resists_shock(&self, creature: Creature) -> bool {
         self.creature_resists_element(creature, SHOCK_RES)
     }
 
-    /// C macro: mondata.h:resists_poison()
+    /// C macro: monst.h:resists_poison()
     pub fn resists_poison(&self, creature: Creature) -> bool {
         self.creature_resists_element(creature, POISON_RES)
     }
 
-    /// C macro: mondata.h:resists_acid()
+    /// C macro: monst.h:resists_acid()
     pub fn resists_acid(&self, creature: Creature) -> bool {
         self.creature_resists_element(creature, ACID_RES)
     }
 
-    /// C macro: mondata.h:resists_ston()
+    /// C macro: monst.h:resists_ston()
     pub fn resists_stoning(&self, creature: Creature) -> bool {
         self.creature_resists_element(creature, STONE_RES)
     }
@@ -479,7 +482,8 @@ impl Game {
         true
     }
 
-    /// C `Blindfolded`: the hero wears something that covers the eyes.
+    /// The hero wears something that covers the eyes.
+    /// C macro: youprop.h:Blindfolded
     pub fn hero_blindfolded(&self) -> bool {
         self.worn
             .blindfold

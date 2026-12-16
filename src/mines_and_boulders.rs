@@ -111,7 +111,7 @@ impl Game {
         trap: usize,
         flags: u32,
     ) -> TrapResult {
-        // C: MINE_TRIGGER_WT
+        /// C: MINE_TRIGGER_WT
         const TRIGGER_WEIGHT: i32 = 800 / 2;
         let damage = self.mine_damage(Creature::Monster(monster));
         let t = &self.level.traps[trap];

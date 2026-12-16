@@ -1,4 +1,5 @@
 //! Using tools (`apply.c`): the `a` command, jumping and rubbing.
+//! C: apply.c
 
 use crate::attributes::TIMEOUT;
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
@@ -20,10 +21,11 @@ use crate::util::{integer_sqrt, s_suffix};
 use crate::window::WindowKind;
 use crate::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_ONE};
 
-/// C `D_ISOPEN` (`rm.h`): the state of a door.
+/// The state of a door.
+/// C: D_ISOPEN
 const D_ISOPEN: u8 = 2;
 
-/// C `c_obj_colors[]`.
+/// C: c_obj_colors[]
 pub(crate) const OBJ_COLORS: [&str; 16] = [
     "black",
     "red",
@@ -48,7 +50,8 @@ const WHERE_TO_HIT: &str = "Where do you want to hit?";
 const CANT_SEE_SPOT: &str = "won't hit anything if you can't see that spot.";
 const CANT_REACH: &str = "can't reach that spot from here.";
 
-/// A trap the hero is setting; the original C type is `struct trapinfo`.
+/// A trap the hero is setting.
+/// C: struct trapinfo
 #[derive(Clone, Copy, Debug, Default)]
 pub struct TrapSetting {
     /// C: tobj
@@ -61,7 +64,7 @@ pub struct TrapSetting {
 }
 
 /// Whether `object_type` is a gray stone.
-/// C macro: is_graystone()
+/// C macro: obj.h:is_graystone()
 fn is_gray_stone(object_type: i16) -> bool {
     matches!(object_type, LUCKSTONE | LOADSTONE | FLINT | TOUCHSTONE)
 }
@@ -122,7 +125,7 @@ fn display_jump_positions(game: &mut Game, on_off: bool) {
     display_positions(game, on_off, 4, get_valid_jump_position, false);
 }
 
-/// C `glyph_is_poleable()`.
+/// C macro: apply.c:glyph_is_poleable()
 fn glyph_is_polearm_target(glyph: i32) -> bool {
     crate::display::glyph_is_monster(glyph) || glyph_is_invisible(glyph) || glyph_is_statue(glyph)
 }
@@ -181,6 +184,10 @@ fn display_positions(
 
 /// How suitable `object` is to apply.
 /// C: apply.c:apply_ok()
+/// C macro: obj.h:is_pick()
+/// C macro: obj.h:is_axe()
+/// C macro: obj.h:is_pole()
+/// C macro: obj.h:is_graystone()
 fn apply_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     let Some(object) = object else {
         return ObjectSuitability::Exclude;
@@ -190,7 +197,6 @@ fn apply_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     match o.class {
         TOOL_CLASS | WAND_CLASS | SPBOOK_CLASS => return ObjectSuitability::Suggest,
         COIN_CLASS => return ObjectSuitability::Downplay,
-        // C: is_pick(), is_axe(), is_pole()
         WEAPON_CLASS
             if i32::from(class.subtype) == i32::from(P_PICK_AXE)
                 || i32::from(class.subtype) == i32::from(P_AXE)
@@ -213,7 +219,7 @@ fn apply_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     match o.kind {
         CREAM_PIE | EUCALYPTUS_LEAF | LUMP_OF_ROYAL_JELLY => ObjectSuitability::Suggest,
         BANANA if game.hallucination() => ObjectSuitability::Downplay,
-        // C: is_graystone(); only one known not to be a touchstone is out.
+        // As C's `is_graystone()`; only one known not to be a touchstone is out.
         LUCKSTONE | LOADSTONE | FLINT | TOUCHSTONE => {
             if o.description_known
                 && o.kind != TOUCHSTONE
@@ -244,6 +250,8 @@ impl Game {
 
     /// The `a` command.
     /// C: apply.c:doapply()
+    /// C: do_wear.c:cursed()
+    /// C macro: obj.h:is_pole()
     pub fn apply_command(&mut self) -> i32 {
         if self.monster_types[self.hero.current_species as usize].has_no_hands() {
             self.you("aren't able to use or apply tools in your current form.");
@@ -271,7 +279,6 @@ impl Game {
             BLINDFOLD | LENSES => {
                 match self.worn.blindfold {
                     Some(worn) if worn == object => {
-                        // C: cursed()
                         if !self.cursed(object) {
                             self.blindfold_off(object);
                         }
@@ -396,7 +403,6 @@ impl Game {
                     P_NONE
                 };
                 match skill {
-                    // C: is_pole()
                     P_POLEARMS | P_LANCE => self.use_pole(object),
                     P_PICK_AXE | P_AXE => self.apply_digging_tool(object),
                     _ => {
@@ -672,6 +678,7 @@ impl Game {
     }
 
     /// C: apply.c:use_cream_pie()
+    /// C: mondata.c:can_blnd()
     fn use_cream_pie(&mut self, object: ObjectId) -> i32 {
         let was_blind = self.blind();
         let was_creamed = self.hero.creamed != 0;
@@ -694,7 +701,6 @@ impl Game {
             };
             self.you(&format!("immerse your {face} in {what}."));
         }
-        // C: can_blnd()
         if self.hero.properties[BLINDED].extrinsic == 0 {
             let inc = self.rng.roll(25);
             self.hero.creamed += inc as u32;
@@ -1290,6 +1296,7 @@ impl Game {
     }
 
     /// C: apply.c:use_pole()
+    /// C: apply.c:snickersnee_used_dist_attk()
     fn use_pole(&mut self, object: ObjectId) -> i32 {
         if self.hero.swallowed {
             self.print_message(NOT_ENOUGH_ROOM);
@@ -1355,7 +1362,6 @@ impl Game {
             }
             self.action_context.polearm.hit_monster = Some(monster);
             let snickersnee = self.wields_artifact(ART_SNICKERSNEE);
-            // C: snickersnee_used_dist_attk()
             if snickersnee && self.action_context.snickersnee_turn == self.moves {
                 self.print_message_the("blade doesn't reach there!");
                 return ECMD_FAIL;
@@ -1470,6 +1476,7 @@ impl Game {
     /// Pours something out of horn `horn`, into `target` if `tipping`
     /// into a box: how many things.
     /// C: mkobj.c:hornoplenty()
+    /// C: mkobj.c:fixup_oil()
     pub fn use_horn_of_plenty(
         &mut self,
         horn: ObjectId,
@@ -1498,7 +1505,6 @@ impl Game {
                 let o = self.objects.get_mut(object);
                 o.kind = object_type;
                 if object_type == POT_OIL {
-                    // C: fixup_oil()
                     const MAX_OIL_IN_FLASK: i64 = 400;
                     o.age = MAX_OIL_IN_FLASK;
                 }
@@ -1637,6 +1643,7 @@ impl Game {
 
     /// Rubs something on stone `tstone`.
     /// C: apply.c:use_stone()
+    /// C macro: obj.h:is_flimsy()
     fn use_stone(&mut self, tstone: ObjectId) -> i32 {
         const SCRITCH: &str = "\"scritch, scritch\"";
         if !self.blind() {
@@ -1734,7 +1741,6 @@ impl Game {
                 WOOD => (false, Some("wooden")),
                 GOLD => (true, Some("golden")),
                 SILVER => (true, Some("silvery")),
-                // C: is_flimsy()
                 m if m <= LEATHER || object_type == RUBBER_HOSE => (false, Some(color)),
                 _ => (!touchstone, None),
             }
@@ -1803,10 +1809,10 @@ impl Game {
     }
 
     /// C: apply.c:use_whistle()
+    /// C: mondata.c:can_blow()
     fn use_whistle(&mut self, object: ObjectId) {
         let cursed = self.objects.get(object).cursed;
         if self.hero.properties[STRANGLED].intrinsic != 0 {
-            // C: can_blow()
             self.you("are incapable of using the whistle.");
         } else if self.underwater() {
             let name = self.your_object_name(object);
@@ -2694,6 +2700,7 @@ impl Game {
 
     /// What keeps the hero from jumping to (`x`, `y`).
     /// C: apply.c:is_valid_jump_pos()
+    /// C: apply.c:check_jump()
     fn jump_obstacle(&self, x: i16, y: i16, magic: i32) -> Option<&'static str> {
         // C `enum jump_trajectory`.
         const ANY: i32 = 0;
@@ -2746,7 +2753,6 @@ impl Game {
         if diag == DIAG && door_blocks(at) {
             return Some("You can't jump diagonally out of a doorway.");
         }
-        // C: check_jump()
         let passes = |x: i16, y: i16| {
             if self.has_property(PASSES_WALLS) {
                 return true;
@@ -2923,6 +2929,7 @@ impl Game {
 
     /// Starts setting trap `object`.
     /// C: apply.c:use_trap()
+    /// C: shk.c:use_unpaid_trapobj()
     fn use_trap(&mut self, item: ObjectId) {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let terrain = self.terrain_at(hero_x, hero_y);
@@ -3002,7 +3009,6 @@ impl Game {
             assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
             let name = self.trap_name(ttyp as u8, false);
             self.you(&format!("begin setting {your}{name}."));
-            // C: use_unpaid_trapobj()
             if self.objects.get(item).unpaid {
                 if let Some(shopkeeper) = self.owner_of(item, hero_x, hero_y)
                     && self.hears_shopkeeper(shopkeeper)

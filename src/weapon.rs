@@ -1,4 +1,5 @@
 //! The hero's skills (`weapon.c`).
+//! C: weapon.c
 
 use crate::command::ECMD_OK;
 use crate::game::Game;
@@ -7,7 +8,8 @@ use crate::tables::ids::*;
 use crate::window::{WindowId, WindowKind};
 use crate::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_NONE, PICK_ONE};
 
-/// C `P_NAME()`, but for bare-handed combat.
+/// The skills' names, but for bare-handed combat.
+/// C macro: weapon.c:P_NAME()
 const SKILL_NAMES: [&str; P_NUM_SKILLS as usize] = [
     "no skill",
     "dagger",
@@ -50,14 +52,15 @@ const SKILL_NAMES: [&str; P_NUM_SKILLS as usize] = [
 ];
 
 impl Game {
-    /// C `P_SKILL()`: the hero's level of skill `skill`.
+    /// The hero's level of skill `skill`.
+    /// C macro: skills.h:P_SKILL()
     pub fn p_skill(&self, skill: i8) -> i8 {
         self.hero.weapon_skills[skill as usize].skill as i8
     }
 
     /// C: weapon.c:skill_name()
+    /// C macro: skills.h:martial_bonus()
     pub(crate) fn skill_name(&self, skill: i8) -> &'static str {
-        // C: martial_bonus()
         if skill == P_BARE_HANDED_COMBAT && matches!(self.role.species, PM_SAMURAI | PM_MONK) {
             "martial arts"
         } else {

@@ -7,8 +7,8 @@ use crate::game::{Game, MonsterId};
 use crate::game_loop::AfterMove;
 use crate::level::{ROOM_OFFSET, RoomKind, Terrain};
 
-/// C `UNENCUMBERED`, `OVERLOADED`: the hero's load, from none to too much
-/// to move.
+/// The hero's load, from none to too much to move.
+/// C: UNENCUMBERED, OVERLOADED
 pub const UNENCUMBERED: i32 = 0;
 pub const SLT_ENCUMBER: i32 = 1;
 pub const MOD_ENCUMBER: i32 = 2;
@@ -343,17 +343,20 @@ impl Game {
     }
 }
 
-/// C `DOMOVE_WALK`, `DOMOVE_RUSH` (`decl.h`): the kind of move tried.
+/// The kind of move tried.
+/// C: DOMOVE_WALK, DOMOVE_RUSH
 pub const DOMOVE_WALK: i64 = 0x01;
 pub const DOMOVE_RUSH: i64 = 0x02;
 
-/// C `test_move()` modes (`hack.h`).
+/// Modes of `test_move()`.
+/// C: DO_MOVE, TEST_MOVE, TEST_TRAV, TEST_TRAP
 pub const DO_MOVE: i32 = 0;
 pub const TEST_MOVE: i32 = 1;
 pub const TEST_TRAV: i32 = 2;
 pub const TEST_TRAP: i32 = 3;
 
-/// C door states (`D_*`, `rm.h`).
+/// Door states.
+/// C: D_NODOOR, D_BROKEN, D_ISOPEN, D_CLOSED
 const D_NODOOR: u8 = 0;
 const D_BROKEN: u8 = 1;
 
@@ -380,6 +383,7 @@ impl Game {
     /// The hero can move again, with message `msg_override` or the
     /// pending one.
     /// C: hack.c:unmul()
+    /// C: eat.c:Finish_digestion()
     pub fn end_multi_turn(&mut self, msg_override: Option<&str>) {
         self.display_state.update_status = true;
         self.multi_turn = 0;
@@ -413,7 +417,6 @@ impl Game {
             Some(AfterMove::ArmorOff(slot)) => self.armor_off(slot),
             Some(AfterMove::ArmorStolen) => self.finish_giving_armor(),
             Some(AfterMove::ArmorKept) => self.finish_keeping_armor(),
-            // C: eat.c:Finish_digestion()
             Some(AfterMove::FinishDigestion(species)) => self.corpse_post_effects(species),
             Some(AfterMove::StopMimicking) => self.stop_mimicking(),
         }
@@ -502,6 +505,7 @@ impl Game {
 
     /// Whether the hero could step onto the boulders at (`sx`, `sy`).
     /// C: hack.c:could_move_onto_boulder()
+    /// C macro: hack.c:squeezeablylightinvent()
     fn could_move_onto_boulder(&mut self, sx: i16, sy: i16) -> bool {
         if self.hero_passes_walls() {
             return true;
@@ -520,7 +524,6 @@ impl Game {
         if you.is_very_small() {
             return true;
         }
-        // C: squeezeablylightinvent()
         self.inventory.is_none() || self.inventory_weight() <= -WT_SQUEEZABLE_INV
     }
 
@@ -931,17 +934,17 @@ impl Game {
         true
     }
 
-    /// C `Known_wwalking`: water walking the hero knows about.
+    /// Water walking the hero knows about.
+    /// C macro: hack.c:Known_wwalking
     fn known_water_walking(&self) -> bool {
-        // C: uarmf && uarmf->otyp == WATER_WALKING_BOOTS && objects known
-        // && !u.usteed
         let boots = self.worn.boots.map(|o| self.objects.get(o).kind);
         boots == Some(crate::tables::ids::WATER_WALKING_BOOTS)
             && self.object_types.types[crate::tables::ids::WATER_WALKING_BOOTS as usize].name_known
             && self.hero.steed.is_none()
     }
 
-    /// C `Known_lwalking`: lava walking the hero knows about.
+    /// Lava walking the hero knows about.
+    /// C macro: hack.c:Known_lwalking
     fn known_lava_walking(&self) -> bool {
         let fire = self.hero.properties[crate::tables::ids::FIRE_RES];
         self.known_water_walking()
@@ -957,7 +960,7 @@ impl Game {
     }
 }
 
-/// C `WT_SQUEEZABLE_INV` and `WT_TOOMUCH_DIAGONAL` (`weight.h`).
+/// C: WT_SQUEEZABLE_INV, WT_TOOMUCH_DIAGONAL
 const WT_SQUEEZABLE_INV: i32 = 850;
 const WT_TOOMUCH_DIAGONAL: i32 = 600;
 
@@ -965,6 +968,7 @@ impl Game {
     /// Moves the hero one step in direction (`u.dx`, `u.dy`), or does
     /// what bumping into the spot there does.
     /// C: hack.c:domove()
+    /// C: mkmaze.c:maybe_adjust_hero_bubble()
     pub fn move_hero(&mut self) {
         let (ux1, uy1) = (self.hero.position.x, self.hero.position.y);
         self.loop_state.domove_succeeded = 0;
@@ -972,7 +976,6 @@ impl Game {
         if self.loop_state.domove_succeeded & (DOMOVE_RUSH | DOMOVE_WALK) != 0 {
             let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
             self.maybe_smudge_engraving(ux1, uy1, hero_x, hero_y);
-            // C: mkmaze.c:maybe_adjust_hero_bubble()
             assert!(
                 !self.topology.is_named(self.hero.level, "water"),
                 "the Plane of Water's bubbles are Phase 9"
@@ -1139,6 +1142,8 @@ impl Game {
 
     /// The hero's step, from the travel path to the arrival.
     /// C: hack.c:domove_core()
+    /// C: hack.c:air_turbulence()
+    /// C: hack.c:water_turbulence()
     fn move_hero_core(&mut self) {
         if self.action_context.travel {
             if !self.find_travel_path(TRAVP_TRAVEL) {
@@ -1157,7 +1162,6 @@ impl Game {
             self.hero_on_new_position(x, y);
             return self.move_hero_to(x, y, Some(engulfer));
         }
-        // C: air_turbulence()
         assert!(
             !self.topology.is_named(self.hero.level, "air"),
             "the Plane of Air's turbulence is Phase 9"
@@ -1169,7 +1173,6 @@ impl Game {
         }
         let x = hero_x + self.hero.dx as i16;
         let y = hero_y + self.hero.dy as i16;
-        // C: water_turbulence()
         assert!(!self.hero.underwater, "moving underwater is Phase 9.1");
         if self.move_out_of_bounds(x, y) {
             return;
@@ -1235,7 +1238,6 @@ impl Game {
         if !displaces && !self.may_step_to(x, y, tmpr) {
             return;
         }
-        // C: Punished
         assert!(self.worn.ball.is_none(), "the ball and chain are Phase 9.2");
         if !self.in_out_region(x, y) {
             return;
@@ -1398,6 +1400,7 @@ impl Game {
     /// Whether the hero, who has no monster in the way, goes on to (`x`, `y`),
     /// of `terrain`.
     /// C: hack.c:domove_core()
+    /// C: steed.c:stucksteed()
     fn may_step_to(&mut self, x: i16, y: i16, terrain: Terrain) -> bool {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         if self.action_context.force_fight {
@@ -1418,7 +1421,6 @@ impl Game {
             return false;
         }
         self.unmap_invisible(x, y);
-        // C: stucksteed()
         assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
         if self.hero_is_rooted() {
             return false;
@@ -1456,6 +1458,7 @@ impl Game {
     /// The hero strikes iron bars at (`x`, `y`) with `weapon`.
     /// C: hack.c:domove_fight_ironbars()
     /// C: mthrowu.c:hit_bars(), for the hero's weapon
+    /// C: dothrow.c:hero_breaks()
     fn hero_hits_bars(&mut self, weapon: crate::game::ObjectId, x: i16, y: i16) {
         let hero = self.hero.position;
         let mut object = weapon;
@@ -1466,7 +1469,6 @@ impl Game {
                 self.set_weapon(None);
             }
             self.remove_from_inventory(object);
-            // C: hero_breaks()
             let acid = self.objects.get(object).kind == crate::tables::ids::POT_ACID;
             let in_view = !self.blind();
             self.break_message(object, in_view);
@@ -1738,7 +1740,7 @@ impl Game {
                 || m.is_shopkeeper
                 || m.is_guard
                 || species == crate::tables::ids::PM_ORACLE
-                || m.id == self.quest_status.leader_id; // C: mundisplaceable()
+                || m.id == self.quest_status.leader_id; // These stay where they are.
             let m = m.clone();
             !self.good_position(old_x, old_y, Some(&m), 0)
                 || self
@@ -2029,7 +2031,7 @@ impl Game {
         Terrain::Room
     }
 
-    /// C `grounded(gy.youmonst.data)`.
+    /// C macro: mondata.h:grounded()
     fn grounded_hero(&self) -> bool {
         self.monster_types[self.hero.current_species as usize]
             .grounded(self.has_ceiling(self.hero.level))
@@ -2086,12 +2088,12 @@ impl Game {
 
     /// Ends what moving away from something interrupts.
     /// C: cmd.c:reset_occupations()
+    /// C: do_wear.c:reset_remarm()
+    /// C: apply.c:reset_trapset()
     pub fn reset_occupations(&mut self) {
-        // C: do_wear.c:reset_remarm()
         self.action_context.takeoff.what = 0;
         self.action_context.takeoff.mask = 0;
         self.action_context.takeoff.disrobing[0] = 0;
-        // C: apply.c:reset_trapset()
         self.loop_state.trap_setting.object = None;
         self.reset_lock_work();
     }
@@ -2129,7 +2131,7 @@ impl Game {
         let at = crate::level::Coord { x, y };
         // Not while holding or held, trapped, or at a trap that isn't a
         // pit.
-        // C: holding or being held does not matter to the hero.
+        // Holding or being held does not matter to the hero.
         let undetected = if self.hero.trap_turns != 0
             || self
                 .t_at(at)
@@ -2166,9 +2168,9 @@ impl Game {
 
     /// A clue when the hero is on the vibrating square.
     /// C: hack.c:invocation_message()
+    /// C: hack.c:invocation_pos()
     pub(crate) fn invocation_message(&mut self) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        // C: invocation_pos()
         assert!(
             self.level.invocation_position != Some(crate::level::Coord { x, y }),
             "the invocation is Phase 9"
@@ -2201,7 +2203,6 @@ impl Game {
         if spotterrain == Terrain::Sink && self.levitation() {
             panic!("dosinkfall() is Phase 9.1");
         }
-        // C: !gi.in_steed_dismounting
         let level = self.hero.properties[crate::tables::ids::LEVITATION];
         assert!(
             !(trap.is_some() && level.intrinsic & crate::attributes::TIMEOUT == 1),
@@ -2458,23 +2459,25 @@ impl Game {
     }
 }
 
-/// C `PARANOID_TRAP`, `PARANOID_SWIM` (`flag.h`).
+/// C: PARANOID_TRAP, PARANOID_SWIM
 const PARANOID_TRAP: u32 = 0x0800;
 const PARANOID_SWIM: u32 = 0x0400;
-/// C `WT_ELF` (`weight.h`).
+/// C: WT_ELF
 const WT_ELF: i32 = 800;
-/// C `MAX_TYPE` (`rm.h`): no terrain type.
+/// No terrain type.
+/// C: MAX_TYPE
 const MAX_TYPE: i32 = 37;
 
 impl Game {
     /// Pushes the boulders in the hero's way; negative if the hero cannot
     /// move there.
     /// C: hack.c:moverock()
+    /// C: hack.c:moverock_done()
     fn move_boulder(&mut self) -> i32 {
         let sx = self.hero.position.x + self.hero.dx as i16;
         let sy = self.hero.position.y + self.hero.dy as i16;
         let ret = self.move_boulder_core(sx, sy);
-        // C: moverock_done(): normal xname() for the boulders again.
+        // As C's `moverock_done()`: normal xname() for the boulders again.
         let head = self.level.objects_at[sx as usize * crate::level::ROWNO + sy as usize];
         for o in self.objects.next_here_chain(head) {
             if self.objects.get(o).kind == crate::tables::ids::BOULDER {
@@ -2980,12 +2983,14 @@ impl Game {
     }
 }
 
-/// C `findtravelpath()` modes (`hack.c`).
+/// Modes of `find_travel_path()`.
+/// C: TRAVP_TRAVEL, TRAVP_GUESS, TRAVP_VALID
 const TRAVP_TRAVEL: i32 = 0;
 const TRAVP_GUESS: i32 = 1;
 const TRAVP_VALID: i32 = 2;
 
-/// C `dirs_ord[]` (`decl.c`): the order travel tries directions in.
+/// The order travel tries directions in.
+/// C: dirs_ord[]
 const DIRS_ORD: [usize; 8] = [0, 2, 4, 6, 1, 3, 5, 7];
 
 impl Game {

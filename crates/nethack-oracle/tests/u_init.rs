@@ -64,6 +64,7 @@ fn c_worn() -> HeroWorn {
             quiver: id(g::uquiver),
             ball: id(g::uball),
             chain: id(g::uchain),
+            skin: id(g::uskin),
         }
     }
 }

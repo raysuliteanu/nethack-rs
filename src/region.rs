@@ -1,4 +1,5 @@
 //! Regions (`region.c`): areas of a level with effects, such as gas clouds.
+//! C: region.c
 
 use crate::game::Game;
 use crate::room_generation::Rect;
@@ -7,23 +8,29 @@ use crate::tables::ids::{POISON_RES, TOWEL};
 /// C: PLNMSG_ENVELOPED_IN_GAS
 pub(crate) const PLNMSG_ENVELOPED_IN_GAS: i32 = 4;
 
-/// C `NO_CALLBACK`: a region without that callback.
+/// A region without that callback.
+/// C: NO_CALLBACK
 pub const NO_CALLBACK: i16 = -1;
-/// C `INSIDE_GAS_CLOUD`: the gas cloud's every-turn callback.
+/// The gas cloud's every-turn callback.
+/// C: INSIDE_GAS_CLOUD
 pub const INSIDE_GAS_CLOUD: i16 = 0;
-/// C `EXPIRE_GAS_CLOUD`: the gas cloud's expiry callback.
+/// The gas cloud's expiry callback.
+/// C: EXPIRE_GAS_CLOUD
 pub const EXPIRE_GAS_CLOUD: i16 = 1;
-/// C `REG_HERO_INSIDE`, in `player_flags`.
+/// In `player_flags`.
+/// C: REG_HERO_INSIDE
 pub const REG_HERO_INSIDE: u32 = 0x01;
-/// C `REG_NOT_HEROS`, in `player_flags`: the hero did not make the region.
+/// In `player_flags`: the hero did not make the region.
+/// C: REG_NOT_HEROS
 pub const REG_NOT_HEROS: u32 = 0x02;
-/// C `cmap_to_glyph(S_cloud)` and `cmap_to_glyph(S_poisoncloud)`.
+/// C macro: display.h:cmap_to_glyph()
+/// C macro: display.h:cmap_to_glyph()
 pub const GLYPH_CLOUD: i32 = 4024;
 pub const GLYPH_POISONCLOUD: i32 = 4091;
 
-/// C `NhRegion`. C saves it field by field (`save_regions()`), not as a
-/// struct. Its enter and leave messages are left out: no region the port
-/// makes has them.
+/// C saves it field by field (`save_regions()`), not as a struct. Its enter
+/// and leave messages are left out: no region the port makes has them.
+/// C: NhRegion
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Region {
     pub bounding_box: Rect,
@@ -48,7 +55,8 @@ pub struct Region {
     /// C: inside_f
     pub inside_callback: i16,
     pub player_flags: u32,
-    /// C `monsters`: the ids of the monsters inside.
+    /// The ids of the monsters inside.
+    /// C: monsters
     pub monsters: Vec<u32>,
     pub visible: bool,
     pub glyph: i32,
@@ -178,6 +186,7 @@ impl Game {
 
     /// Notes which regions `monster` is in now, wherever it came from.
     /// C: region.c:update_monster_region()
+    /// C: region.c:remove_mon_from_reg()
     pub fn update_monster_regions(&mut self, monster: crate::game::MonsterId) {
         let m = self.monsters.get(monster);
         let (id, x, y) = (m.id, m.x, m.y);
@@ -187,7 +196,6 @@ impl Game {
                     region.monsters.push(id);
                 }
             } else if let Some(i) = region.monsters.iter().position(|&m| m == id) {
-                // C: region.c:remove_mon_from_reg()
                 region.monsters.swap_remove(i);
             }
         }
@@ -266,9 +274,9 @@ impl Game {
     /// Outside level creation, blames the hero for it and, unless they
     /// were `inside_cloud` already, says when it envelops them.
     /// C: region.c:make_gas_cloud()
+    /// C macro: region.h:set_heros_fault()
     fn make_gas_cloud(&mut self, mut cloud: Region, damage: i32, inside_cloud: bool) {
         if !self.making_level && !self.action_context.monster_moving {
-            // C: set_heros_fault()
             cloud.player_flags &= !REG_NOT_HEROS;
         }
         cloud.inside_callback = INSIDE_GAS_CLOUD;

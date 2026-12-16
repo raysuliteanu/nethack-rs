@@ -13,8 +13,8 @@ use crate::tables::ids::{NO_MM_FLAGS, NON_PM};
 /// leaves that choice to `role_init()`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct StartupOptions {
-    /// C `sys_random_seed()`, which the oracle takes from
-    /// `NETHACK_ORACLE_SEED`.
+    /// The seed, which the oracle takes from `NETHACK_ORACLE_SEED`.
+    /// C: sys_random_seed()
     pub seed: u64,
     /// `-u`.
     /// C: plname
@@ -25,7 +25,8 @@ pub struct StartupOptions {
     pub gender: String,
     /// C: align
     pub alignment: String,
-    /// When the game starts (C `ubirthday`), from the oracle's fixed clock.
+    /// When the game starts, from the oracle's fixed clock.
+    /// C: ubirthday
     pub birthday: i64,
     /// More `NETHACKOPTIONS` (the oracle's `NETHACK_ORACLE_OPTIONS`),
     /// comma-separated. Only the options the replays use are taken.
@@ -117,8 +118,10 @@ impl StartupOptions {
     }
 
     /// The game state when C calls `new_game()`: both RNG streams seeded
-    /// from the seed (C `init_random()`) and the options applied as C's
-    /// command line and option parsing set them.
+    /// from the seed and the options applied as C's command line and option
+    /// parsing set them.
+    /// C: rnd.c:init_random()
+    /// C: options.c:optfn_pettype()
     pub fn game(&self) -> Game {
         let mut game = Game::new(0, 0);
         // C's initoptions_init() sets up the commands first.
@@ -157,7 +160,6 @@ impl StartupOptions {
         if !self.alignment.is_empty() {
             game.flags.initial_alignment = alignment_from_name(&self.alignment);
         }
-        // C: options.c:optfn_pettype()
         for option in self.options.split(',') {
             if option == "pettype:none" {
                 game.preferred_pet = b'n';

@@ -26,7 +26,7 @@ pub(crate) const SHOP_DOOR_COST: i64 = 400;
 pub(crate) const SHOP_WALL_COST: i64 = 200;
 
 /// What a digging tool can work on.
-/// C: enum dig_type
+/// C: enum dig_types
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum DigTarget {
     /// C: DIGTYP_ROCK
@@ -813,7 +813,7 @@ impl Game {
             }
         } else if terrain.is_wall() {
             if shop {
-                // C: SHOP_WALL_DMG
+                // What a shop asks for a damaged wall.
                 let cost = 10 * i64::from(self.condensed_strength());
                 self.add_damage(x, y, cost);
                 damage = Some("damage");
@@ -1033,7 +1033,7 @@ impl Game {
             }
         } else if terrain.is_wall() {
             if shop {
-                // C: SHOP_WALL_DMG
+                // What a shop asks for a damaged wall.
                 let cost = 10 * i64::from(self.condensed_strength());
                 self.add_damage(x, y, cost);
                 damage = Some("damage");

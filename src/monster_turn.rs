@@ -605,7 +605,7 @@ impl Game {
         false
     }
 
-    /// C `Blind_telepat`.
+    /// C macro: youprop.h:Blind_telepat
     pub fn blind_telepathy(&self) -> bool {
         let p = self.hero.properties[crate::tables::ids::TELEPAT];
         p.intrinsic != 0 || p.extrinsic != 0

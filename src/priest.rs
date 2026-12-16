@@ -12,23 +12,24 @@ use crate::monster_positions::{ALLOW_M, ALLOW_ROCK, NOTONL};
 use crate::object_names::an;
 use crate::tables::ids::*;
 
-/// C `ALGN_SINNED`: an alignment record of "sinned" or worse gets no
-/// sanctuary.
+/// An alignment record of "sinned" or worse gets no sanctuary.
+/// C: ALGN_SINNED
 const ALIGNMENT_SINNED: i32 = -4;
-/// C `ALGN_DEVOUT`.
+/// C: ALGN_DEVOUT
 const ALIGNMENT_DEVOUT: i32 = 14;
 
 /// What a special monster's move came to.
 /// C: the result of shk_move(), gd_move() and pri_move()
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SpecialMove {
-    /// C -2.
+    /// C: -2
     Died,
-    /// C -1: it should move as any monster.
+    /// It should move as any monster.
+    /// C: -1
     Ordinary,
-    /// C 0.
+    /// C: 0
     Stayed,
-    /// C 1.
+    /// C: 1
     Moved,
 }
 
@@ -330,7 +331,7 @@ impl Game {
             self.monster_breaks_boulder(monster, x, y);
             return SpecialMove::Moved;
         } else if info & ALLOW_M != 0 {
-            // C: mtmp is deciding it would like to attack this turn.
+            // The monster is deciding it would like to attack this turn.
             match self.move_monster_aggressively(monster, x, y) {
                 MonsterMove::Died => return SpecialMove::Died,
                 MonsterMove::Done => return SpecialMove::Moved,
@@ -666,7 +667,7 @@ impl Game {
             }
         } else if offer < suggested * count * 2 {
             self.verbalize("Thou art indeed a pious individual.");
-            // C: ALGN_SINNED
+            // -4 and below is having sinned.
             if self.money_count() < offer * 2 && coaligned && self.hero.alignment.record <= -4 {
                 self.adjust_alignment(1);
             }

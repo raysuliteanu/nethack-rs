@@ -10,7 +10,7 @@
 use crate::game::Game;
 use crate::tables::ids::*;
 
-/// C `enum statusfields` (`botl.h`).
+/// C: enum statusfields
 pub const BL_RESET: i32 = -2;
 pub const BL_FLUSH: i32 = -1;
 pub const BL_TITLE: usize = 0;
@@ -42,11 +42,11 @@ pub const BL_TERRAIN: usize = 25;
 pub const BL_VERS: usize = 26;
 pub const MAXBLSTATS: usize = 27;
 
-/// C `NO_COLOR` (`color.h`).
+/// C: NO_COLOR
 pub const NO_COLOR: i32 = 8;
 
-/// How a status field's value compares (C `enum any_types` as
-/// `initblstats[]` uses them).
+/// How a status field's value compares, as `initblstats[]` uses it.
+/// C: enum any_types
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum StatusValueKind {
     Int,
@@ -55,8 +55,9 @@ enum StatusValueKind {
     Mask32,
 }
 
-/// C `initblstats[]`: each field and its type, in C's order (which is the
-/// order fields are reported in).
+/// Each field and its type, in C's order (which is the order fields are
+/// reported in).
+/// C: initblstats[]
 const INITBLSTATS: [(usize, StatusValueKind); MAXBLSTATS] = [
     (BL_TITLE, StatusValueKind::Str),
     (BL_STR, StatusValueKind::Int),
@@ -97,7 +98,7 @@ pub fn encumbrance_text(load: i32) -> &'static str {
     ENC_STAT[load as usize]
 }
 
-/// C `enc_stat[]` and `hu_stat[]` (`eat.c`).
+/// C: enc_stat[], hu_stat[]
 const ENC_STAT: [&str; 6] = [
     "",
     "Burdened",
@@ -110,8 +111,8 @@ const HU_STAT: [&str; 7] = [
     "Satiated", "        ", "Hungry  ", "Weak    ", "Fainting", "Fainted ", "Starved ",
 ];
 
-/// C `enum blconditions` (`botl.h`): each condition's index, which is
-/// also its bit in the condition mask (C `BL_MASK_*`).
+/// Each condition's index, which is also its bit in the condition mask.
+/// C: enum blconditions
 const BL_BAREH: usize = 0;
 const BL_BLIND: usize = 1;
 const BL_CONF: usize = 3;
@@ -136,7 +137,9 @@ const BL_TRAPPED: usize = 26;
 const BL_HOLDING: usize = 29;
 const CONDITION_COUNT: usize = 30;
 
-/// C `condtests[].enabled` at its defaults: the opt-out conditions.
+/// Whether each condition is shown, at the defaults: the opt-out
+/// conditions.
+/// C: condtests[].enabled
 const CONDTEST_ENABLED: [bool; CONDITION_COUNT] = {
     let mut e = [false; CONDITION_COUNT];
     let opt_out = [
@@ -166,8 +169,8 @@ const CONDTEST_ENABLED: [bool; CONDITION_COUNT] = {
 };
 const _: () = assert!(BL_BAREH == 0 && !CONDTEST_ENABLED[BL_BAREH]);
 
-/// One status field's value; the original C type is `struct istat_s`,
-/// without what highlighting needs.
+/// One status field's value, without what highlighting needs.
+/// C: struct istat_s
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 struct StatusField {
     /// The numeric value (or mask).
@@ -227,7 +230,7 @@ pub fn percentage(val: i64, max: i64) -> i32 {
     if result == 0 && val != 0 { 1 } else { result }
 }
 
-/// C `xlev_to_rank()`.
+/// C: botl.c:xlev_to_rank()
 pub(crate) fn level_to_rank(xlev: i32) -> usize {
     if xlev <= 2 {
         0
@@ -526,7 +529,8 @@ impl Game {
         mask
     }
 
-    /// The symbol shown for gold (C `gs.showsyms[COIN_CLASS + SYM_OFF_O]`).
+    /// The symbol shown for gold.
+    /// C: gs.showsyms[COIN_CLASS + SYM_OFF_O]
     fn gold_symbol(&self) -> u8 {
         self.symbols.shown_symbols[crate::symbols::SYM_OFF_O + COIN_CLASS as usize]
     }
@@ -691,8 +695,7 @@ impl Game {
             chg = 0;
         }
         if self.status_lines.update_all || chg != 0 {
-            // C: botl.c:anything_to_s() for the fields whose text
-            // bot_via_windowport() left unset.
+            // For the fields whose text is not set yet.
             let curr = &self.status_lines.fields[idx][fld];
             let value = match anytype {
                 StatusValueKind::Mask32 => format!("{:x}", curr.value),

@@ -1,6 +1,8 @@
 //! Level-script `des.*` callbacks. This module starts with top-level room
 //! creation for ordinary levels; the other callbacks arrive with the scripts
 //! that need them.
+//! C: sp_lev.c
+//! C: nhlua.c
 
 use std::ffi::{CStr, c_int};
 
@@ -55,8 +57,8 @@ unsafe fn table_boolean(state: *mut ffi::lua_State, name: &CStr, default: bool) 
     unsafe { table_boolean_opt(state, name, i32::from(default)) != 0 }
 }
 
-/// C `get_table_boolean_opt()` with a default that need not be a boolean,
-/// such as `BOOL_RANDOM` (-1).
+/// A boolean field whose default need not be a boolean, such as
+/// `BOOL_RANDOM` (-1).
 /// C: nhlua.c:get_table_boolean_opt()
 unsafe fn table_boolean_opt(state: *mut ffi::lua_State, name: &CStr, default: i32) -> i32 {
     unsafe {
@@ -91,7 +93,8 @@ unsafe fn table_boolean_opt(state: *mut ffi::lua_State, name: &CStr, default: i3
     }
 }
 
-/// C `get_location()` flags (`getloc_flags_t`).
+/// Flags of `get_location()`.
+/// C: getloc_flags_t
 const DRY: i32 = 0x01;
 const WET: i32 = 0x02;
 const HOT: i32 = 0x04;
@@ -110,13 +113,13 @@ pub(super) enum ScriptCoord {
 }
 
 impl ScriptCoord {
-    /// C `SP_COORD_PACK(x, y)`.
+    /// C macro: sp_lev.h:SP_COORD_PACK()
     pub(super) fn pack(x: i16, y: i16) -> Self {
         Self::At(x & 0xff, y & 0xff)
     }
 
-    /// C `SP_COORD_PACK(x, y)` for a script's coordinate, or
-    /// `SP_COORD_PACK_RANDOM(0)` when it gave none (-1, -1).
+    /// A script's coordinate, or a random one when it gave none (-1, -1).
+    /// C macro: sp_lev.h:SP_COORD_PACK()
     pub(super) fn from_script(x: i16, y: i16) -> Self {
         if x == -1 && y == -1 {
             Self::Random(0)
@@ -126,8 +129,8 @@ impl ScriptCoord {
     }
 }
 
-/// C `gc.coder->croom` (the room whose contents are being made) for a
-/// `get_location()` call.
+/// The room whose contents are being made, for a `get_location()` call.
+/// C: gc.coder->croom
 fn script_current_room(game: &Game) -> Option<crate::level::RoomRef> {
     game.current_room
 }
@@ -568,14 +571,14 @@ unsafe extern "C" fn des_room(state: *mut ffi::lua_State) -> c_int {
     })
 }
 
-/// C `MAX_TYPE`, `MATCH_WALL` and `INVALID_TYPE`: map characters that are
-/// not a location type.
+/// Map characters that are not a location type.
+/// C: MAX_TYPE, MATCH_WALL, INVALID_TYPE
 const MAX_TYPE: i8 = 37;
 const MATCH_WALL: i8 = 38;
 pub(super) const INVALID_TYPE: i8 = 127;
-/// C `MAP_Y_LIM`.
+/// C: MAP_Y_LIM
 const MAP_Y_LIM: i16 = 21;
-/// C `SPLEV_LEFT` .. `SPLEV_RIGHT`, `TOP`, `BOTTOM`.
+/// C: SPLEV_LEFT, SPLEV_RIGHT, TOP, BOTTOM
 const SPLEV_LEFT: i16 = 1;
 const SPLEV_H_LEFT: i16 = 2;
 const SPLEV_CENTER: i16 = 3;
@@ -584,7 +587,7 @@ const SPLEV_RIGHT: i16 = 5;
 const TOP: i16 = 1;
 const BOTTOM: i16 = 5;
 
-/// C `TYP_CANNOT_MATCH()`.
+/// C macro: sp_lev.c:TYP_CANNOT_MATCH()
 fn terrain_cannot_match(terrain: i8) -> bool {
     terrain == MAX_TYPE || terrain == INVALID_TYPE
 }
@@ -630,7 +633,8 @@ pub(super) fn check_map_char(s: Option<&str>) -> i8 {
     }
 }
 
-/// A map from a level script; the original C type is `struct mapfragment`.
+/// A map from a level script.
+/// C: struct mapfragment
 pub(super) struct MapFragment {
     data: Vec<u8>,
     /// C: wid
@@ -663,9 +667,6 @@ impl MapFragment {
         })
     }
 
-    /// Like C, assumes every line is `wid` long; past the end of the data
-    /// it reads C's string terminator.
-    /// C: sp_lev.c:mapfrag_get()
     /// What is wrong with the fragment for matching, if anything.
     /// C: sp_lev.c:mapfrag_error()
     /// C: sp_lev.c:mapfrag_canmatch()
@@ -679,6 +680,9 @@ impl MapFragment {
         }
     }
 
+    /// Like C, assumes every line is `width` long; past the end of the data
+    /// it reads C's string terminator.
+    /// C: sp_lev.c:mapfrag_get()
     fn get(&self, x: i16, y: i16) -> i8 {
         assert!(
             !(y < 0 || x < 0 || y > self.height - 1 || x > self.width - 1),
@@ -963,6 +967,7 @@ pub(super) unsafe fn check_param_table(state: *mut ffi::lua_State) {
 
 /// C: sp_lev.c:lspo_replace_terrain()
 /// C: sp_lev.c:mapfrag_match()
+/// C: sp_lev.c:mapfrag_error()
 unsafe extern "C" fn des_replace_terrain(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
         // C create_des_coder()
@@ -981,7 +986,6 @@ unsafe extern "C" fn des_replace_terrain(state: *mut ffi::lua_State) -> c_int {
                     .to_bytes()
                     .to_vec();
                 ffi::lua_settop(state, -2);
-                // C: sp_lev.c:mapfrag_error()
                 match MapFragment::from_str(&text) {
                     None => return raise_error(state, "mapfragment error"),
                     Some(fragment) if fragment.width % 2 == 0 || fragment.height % 2 == 0 => {
@@ -1120,7 +1124,6 @@ unsafe extern "C" fn des_region(state: *mut ffi::lua_State) -> c_int {
                 if rlit {
                     sel.do_grow(W_ANY);
                 }
-                // C: sp_lev.c:sel_set_lit()
                 for (x, y) in sel.iterate() {
                     let cell = game
                         .level
@@ -1188,7 +1191,7 @@ unsafe extern "C" fn des_region(state: *mut ffi::lua_State) -> c_int {
                 game.level.topologize_by_reference(reference);
             }
 
-            // C: impossible("region as subroom") when made inside a subroom's
+            // Reported with impossible() in C when made inside a subroom's
             // contents.
             ffi::lua_getfield(state, 1, c"contents".as_ptr());
             if ffi::lua_type(state, -1) == LUA_TFUNCTION {
@@ -1293,7 +1296,8 @@ pub(super) unsafe fn table_coord_at(
     }
 }
 
-/// An object a level script asks for; the original C type is `object`.
+/// An object a level script asks for.
+/// C: object
 struct ScriptObject {
     id: i16,
     class: i32,
@@ -1317,15 +1321,19 @@ struct ScriptObject {
     greased: bool,
     broken: bool,
     achievement: bool,
-    /// C `containment`: [`SP_OBJ_CONTENT`] and [`SP_OBJ_CONTAINER`].
+    /// [`SP_OBJ_CONTENT`] and [`SP_OBJ_CONTAINER`].
+    /// C: containment
     containment: u8,
 }
 
-/// C `SP_OBJ_CONTENT`: the object goes in the container being filled.
+/// The object goes in the container being filled.
+/// C: SP_OBJ_CONTENT
 const SP_OBJ_CONTENT: u8 = 0x1;
-/// C `SP_OBJ_CONTAINER`: the object is a container with a contents function.
+/// The object is a container with a contents function.
+/// C: SP_OBJ_CONTAINER
 const SP_OBJ_CONTAINER: u8 = 0x2;
-/// C `MAX_CONTAINMENT`: how deeply containers can nest.
+/// How deeply containers can nest.
+/// C: MAX_CONTAINMENT
 const MAX_CONTAINMENT: usize = 10;
 
 /// C: sp_lev.c:get_table_int_or_random()
@@ -1452,7 +1460,6 @@ unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int {
                 o.broken = table_boolean(state, c"broken", false);
                 o.achievement = table_boolean(state, c"achievement", false);
                 (object_x, object_y) = table_xy_or_coord(state);
-                // C: sp_lev.c:get_table_objtype() and get_table_objclass()
                 let class = |state| match table_string_opt(state, c"class") {
                     Some(class) if class.len() == 1 => i32::from(class[0]),
                     _ => -1,
@@ -1559,7 +1566,6 @@ unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int {
                 ffi::lua_settop(state, -2);
             }
             let game = self::game(state);
-            // C: sp_lev.c:spo_pop_container()
             if o.containment & SP_OBJ_CONTAINER != 0 {
                 game.filling_containers.pop();
             }
@@ -1755,7 +1761,8 @@ const D_TRAPPED: i32 = 0x10;
 const D_SECRET: i32 = 0x20;
 const W_NORTH: i32 = 1;
 const W_SOUTH: i32 = 2;
-/// C `W_RANDOM`: any wall, chosen at random.
+/// Any wall, chosen at random.
+/// C: W_RANDOM
 const W_RANDOM: i32 = -1;
 const W_EAST: i32 = 4;
 const W_WEST: i32 = 8;
@@ -1809,7 +1816,6 @@ unsafe extern "C" fn des_door(state: *mut ffi::lua_State) -> c_int {
                 msk = DOORSTATES2I[table_option(state, c"state", c"random", &DOORSTATES) as usize];
             }
             let game = game(state);
-            // C: rnddoor()
             const RNDDOOR: [i32; 5] = [D_NODOOR, D_BROKEN, D_ISOPEN, D_CLOSED, D_LOCKED];
             let door_flags = if msk == -1 {
                 RNDDOOR[game.rng.below(RNDDOOR.len() as i32) as usize]
@@ -1943,7 +1949,7 @@ fn create_door(
         }
     }
     if !placed {
-        // C: impossible("create_door: Can't find a proper place!")
+        // C reports this with impossible().
         return;
     }
     let terrain = if secret {
@@ -2021,18 +2027,20 @@ pub(crate) fn set_door_orientation(game: &mut Game, x: i16, y: i16) {
         .horizontal = (wleft || wright) && !(wup && wdown);
 }
 
-/// C `has_invent` flags.
+/// Flags for what inventory a monster gets.
+/// C: has_invent
 const NO_INVENT: u8 = 0;
 const CUSTOM_INVENT: u8 = 0x01;
 const DEFAULT_INVENT: u8 = 0x02;
-/// C `AM_SPLEV_*` and `M_AP_*`.
+/// C: AM_SPLEV_*, M_AP_*
 const AM_SPLEV_RANDOM: i32 = 0x80;
 const APPEARANCE_FURNITURE: u8 = 1;
 const APPEARANCE_OBJECT: u8 = 2;
 const APPEARANCE_MONSTER: u8 = 3;
 const BOOL_RANDOM: i32 = -1;
 
-/// A monster a level script asks for; the original C type is `monster`.
+/// A monster a level script asks for.
+/// C: monster
 struct ScriptMonster {
     id: i16,
     class: i32,
@@ -2212,7 +2220,6 @@ unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int {
                     m.appearance = Some(String::from_utf8_lossy(&mappear[4..]).into_owned());
                 }
                 (monster_x, monster_y) = table_xy_or_coord(state);
-                // C: sp_lev.c:get_table_montype()
                 let mut mgend = NEUTRAL;
                 if let Some(id) = table_string_opt(state, c"id") {
                     let game = self::game(state);
@@ -2230,7 +2237,6 @@ unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int {
                 if m.female == BOOL_RANDOM {
                     m.female = 0;
                 }
-                // C: sp_lev.c:get_table_monclass()
                 m.class = match table_string_opt(state, c"class") {
                     Some(class) if class.len() == 1 => i32::from(class[0]),
                     _ => -1,
@@ -2260,7 +2266,6 @@ unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int {
                 if super::protected_call(state, 0, 0) != super::LUA_OK {
                     return ffi::lua_error(state);
                 }
-                // C: sp_lev.c:spo_end_moninvent()
                 let game = self::game(state);
                 if let Some(monster) = game.inventory_carrying_monster.take() {
                     game.monster_wear(monster, true);
@@ -2306,6 +2311,8 @@ pub(crate) fn monster_humidity(game: &Game, monster_type: Option<i16>) -> i32 {
 /// Makes the monster a level script asked for. Errors name C paths that
 /// are not ported yet.
 /// C: sp_lev.c:create_monster()
+/// C macro: align.h:Amask2align()
+/// C macro: monst.h:vampshifted()
 fn create_monster(
     game: &mut Game,
     m: &ScriptMonster,
@@ -2374,7 +2381,6 @@ fn create_monster(
         return Ok(());
     }
     let made = if m.alignment_mask != AM_SPLEV_RANDOM {
-        // C: align.h:Amask2align()
         let alignment = match amask & AM_MASK {
             0 => crate::artifact::A_NONE,
             4 => 1,
@@ -2483,7 +2489,6 @@ fn create_monster(
         // A vampire made already shifted into bat, fog or wolf form shifts
         // back unless the script asked for a shape.
         let (cham, data) = (target_monster.shapeshifter_species, target_monster.species);
-        // C: monst.h:vampshifted()
         let vampshifted = target_monster.is_vampire_shapeshifter()
             && !game.monster_types[data as usize].is_vampire();
         if vampshifted && m.appearance_type != APPEARANCE_MONSTER {
@@ -2506,7 +2511,7 @@ fn create_monster(
     Ok(())
 }
 
-/// C `AM_MASK`, `AM_SPLEV_CO` and `AM_SPLEV_NONCO`.
+/// C: AM_MASK, AM_SPLEV_CO, AM_SPLEV_NONCO
 const AM_MASK: i32 = 0x07;
 const AM_SPLEV_CO: i32 = 0x20;
 const AM_SPLEV_NONCO: i32 = 0x40;
@@ -2527,7 +2532,7 @@ unsafe fn table_align(state: *mut ffi::lua_State) -> i32 {
     unsafe { ALIGNS2I[table_option(state, c"align", c"random", &ALIGNS) as usize] }
 }
 
-/// C: align.h:Align2amask()
+/// C macro: align.h:Align2amask()
 fn alignment_to_mask(x: i8) -> i32 {
     match x {
         crate::artifact::A_NONE => 0,
@@ -2746,7 +2751,7 @@ unsafe extern "C" fn des_drawbridge(state: *mut ffi::lua_State) -> c_int {
         if db_open == -1 {
             db_open = i32::from(game.rng.below(2) == 0);
         }
-        // C: dbridge.c:create_drawbridge(); "random" (-1) is reported with
+        // As C's `create_drawbridge()`; "random" (-1) is reported with
         // impossible() and made west.
         let lava = game
             .level
@@ -2922,6 +2927,7 @@ unsafe fn set_wall_property_in_selection(state: *mut ffi::lua_State, prop: u8) -
 /// Sets a wall property (undiggable or not passable) in a rectangle,
 /// by default the map being placed with a border of one.
 /// C: sp_lev.c:lspo_wall_property()
+/// C: sp_lev.c:get_table_coords_or_region()
 unsafe extern "C" fn des_wall_property(state: *mut ffi::lua_State) -> c_int {
     const WPROPS: [*const std::ffi::c_char; 3] = [
         c"nondiggable".as_ptr(),
@@ -2932,7 +2938,6 @@ unsafe extern "C" fn des_wall_property(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || unsafe {
         game(state).des_coder();
         check_param_table(state);
-        // C: sp_lev.c:get_table_coords_or_region()
         let (mut dx1, mut dy1, mut dx2, mut dy2) = (
             table_int(state, c"x1", -1),
             table_int(state, c"y1", -1),
@@ -3232,7 +3237,6 @@ unsafe extern "C" fn des_maze_walk(state: *mut ffi::lua_State) -> c_int {
                 .and_then(Terrain::from_c)
                 .expect("a map character");
             if dir == -1 {
-                // C: sp_lev.c:random_wdir()
                 dir = [W_NORTH, W_SOUTH, W_EAST, W_WEST][game.rng.below(4) as usize];
             }
             match dir {
@@ -3452,6 +3456,7 @@ unsafe extern "C" fn des_ladder(state: *mut ffi::lua_State) -> c_int {
 
 /// C: sp_lev.c:l_create_stairway()
 /// C: sp_lev.c:set_ok_location_func()
+/// C: nhlua.c:nhl_get_xy_params()
 unsafe fn create_stairway(state: *mut ffi::lua_State, using_ladder: bool) -> c_int {
     const STAIRDIRS: [*const std::ffi::c_char; 3] =
         [c"down".as_ptr(), c"up".as_ptr(), std::ptr::null()];
@@ -3473,7 +3478,6 @@ unsafe fn create_stairway(state: *mut ffi::lua_State, using_ladder: bool) -> c_i
                 ffi::lua_settop(state, -2);
             }
             up = is_up;
-            // C: nhlua.c:nhl_get_xy_params()
             (x, y) = match ffi::lua_gettop(state) {
                 2 => (
                     ffi::lua_tointegerx(state, 1, std::ptr::null_mut()) as i16,
@@ -3570,6 +3574,7 @@ unsafe extern "C" fn des_exclusion(state: *mut ffi::lua_State) -> c_int {
 }
 
 /// C: sp_lev.c:lspo_engraving()
+/// C: nhlua.c:get_table_str()
 unsafe extern "C" fn des_engraving(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
         // C create_des_coder()
@@ -3598,7 +3603,6 @@ unsafe extern "C" fn des_engraving(state: *mut ffi::lua_State) -> c_int {
                 check_param_table(state);
                 (x, y) = table_xy_or_coord(state);
                 etyp = ENGRTYPES2I[table_option(state, c"type", c"engrave", &ENGRTYPES) as usize];
-                // C: nhlua.c:get_table_str()
                 ffi::lua_getfield(state, -1, c"text".as_ptr());
                 txt = checkstring(-1);
                 ffi::lua_settop(state, -2);
@@ -3697,7 +3701,7 @@ unsafe extern "C" fn des_feature(state: *mut ffi::lua_State) -> c_int {
             let game = game(state);
             let room = script_current_room(game);
             (x, y) = location_coord(game, humidity, room, crd);
-            // C: sp_lev.c:sel_set_feature(), which does not recount fountains.
+            // As C's `sel_set_feature()`, which does not recount fountains.
             if crate::teleport::is_on_map(x, y) {
                 let cell = game
                     .level
@@ -3724,7 +3728,6 @@ unsafe extern "C" fn des_feature(state: *mut ffi::lua_State) -> c_int {
                 Terrain::Tree => &[(c"looted", 1), (c"swarm", 2)],
                 _ => &[],
             };
-            // C: sp_lev.c:l_table_getset_feature_flag()
             for &(name, flag) in flags {
                 let mut val = table_boolean_opt(state, name, -2);
                 if val != -2 {

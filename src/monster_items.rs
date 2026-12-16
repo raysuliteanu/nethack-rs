@@ -32,10 +32,11 @@ pub const MIGR_WITH_HERO: i16 = 9;
 /// C: MIGR_LEFTOVERS
 pub const LEFTOVERS: i16 = 8192;
 
-/// C `RAY`, in `ObjectType::direction`.
+/// A value of `ObjectType::direction`.
+/// C: RAY
 const RAY: i32 = 3;
 
-/// C `WAND_BACKFIRE_CHANCE`.
+/// C: WAND_BACKFIRE_CHANCE
 const WAND_BACKFIRE_CHANCE: i32 = 100;
 
 /// How a monster means to get out of trouble.
@@ -101,11 +102,12 @@ pub enum MiscUse {
 /// C: the result of precheck()
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Mishap {
-    /// C 0: go ahead.
+    /// Go ahead.
+    /// C: 0
     None,
-    /// C 1.
+    /// C: 1
     Died,
-    /// C 2.
+    /// C: 2
     TookTurn,
     /// The wand exploded, so there is nothing to use. C clears `gm.m.has_*`.
     Destroyed,
@@ -992,7 +994,8 @@ impl Game {
         seen: bool,
         object_seen: bool,
     ) {
-        /// C `PLNMSG_enum`: no specific message.
+        /// No specific message.
+        /// C: PLNMSG_enum
         const PLNMSG_NONE: i32 = 12;
         let cursed = self.objects.get(scroll).cursed;
         let scroll = if self.objects.get(scroll).quantity > 1 {

@@ -1,4 +1,5 @@
 //! Special-level placement, branch construction, and dungeon fixups.
+//! C: dungeon.c
 
 use std::fmt::Write as _;
 
@@ -44,7 +45,8 @@ impl BranchType {
     }
 }
 
-/// A constructed branch; the original C type is `branch`.
+/// A constructed branch.
+/// C: branch
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Branch {
     pub id: u32,
@@ -634,7 +636,8 @@ mod tests {
     }
 }
 
-/// C `AM_*`: an alignment as the dungeon and level flags store it.
+/// An alignment as the dungeon and level flags store it.
+/// C: AM_*
 pub fn alignment_mask(alignment: Option<Alignment>) -> i32 {
     match alignment {
         None | Some(Alignment::Unaligned) => 0,
@@ -766,8 +769,9 @@ impl DungeonTopology {
             .find(|level| level.address == level_address)
     }
 
-    /// Whether `level` is the named special level (C `Lcheck()` on, for
-    /// example, `castle` for `stronghold_level`).
+    /// Whether `level` is the named special level, for example `castle` for
+    /// `stronghold_level`.
+    /// C macro: dungeon.h:Lcheck()
     pub fn is_named(&self, level: LevelAddress, name: &str) -> bool {
         self.named_levels
             .get(name)
@@ -807,8 +811,10 @@ impl DungeonTopology {
         self.dungeon(level).definition.flags.hellish
     }
 
-    /// Whether `level` is the last of its dungeon.
+    /// Whether `level` is the named special level, for example `castle` for
+    /// `stronghold_level`.
     /// C: dungeon.c:Is_botlevel()
+    /// C macro: dungeon.h:Lcheck()
     pub fn is_bottom_level(&self, level: LevelAddress) -> bool {
         level.level == self.dungeon(level).level_count
     }
@@ -821,7 +827,7 @@ impl DungeonTopology {
     }
 
     /// The level's alignment for monster generation: the special level's,
-    /// or else the dungeon's (C `AM_*`).
+    /// or else the dungeon's.
     pub fn generation_alignment(&self, level_address: LevelAddress) -> i32 {
         match self.is_special(level_address) {
             Some(level) => alignment_mask(level.flags.alignment),
@@ -829,11 +835,12 @@ impl DungeonTopology {
         }
     }
 
-    /// C `svd.dungeons[].flags.align`, as C reads it.
+    /// The dungeon's alignment, as C reads it.
     ///
     /// Upstream bug UB-016 (docs/upstream-bugs.md): bug-compatible with C,
     /// which stores the dungeon's `D_ALIGN_*` value (an `AM_*` mask
     /// shifted left four bits) in a 3-bit bitfield that keeps none of it.
+    /// C: svd.dungeons[].flags.align
     pub fn dungeon_flags_align(&self, level: LevelAddress) -> i32 {
         (alignment_mask(self.dungeon(level).definition.flags.alignment) << 4) & 0x7
     }

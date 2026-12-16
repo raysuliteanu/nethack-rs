@@ -1,4 +1,5 @@
 //! Writing with a magic marker (`write.c`).
+//! C: write.c
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
@@ -96,6 +97,8 @@ impl Game {
 
     /// Writes with magic marker `pen`.
     /// C: write.c:dowrite()
+    /// C: spell.c:known_spell()
+    /// C: write.c:new_book_description()
     pub fn write_command(&mut self, pen: ObjectId) -> i32 {
         if self.monster_types[self.hero.current_species as usize].has_no_hands() {
             self.you("need hands to be able to write!");
@@ -233,7 +236,6 @@ impl Game {
         }
         self.objects.get_mut(pen).special -= actualcost as i8;
         let ocl = self.object_types.types[object_type as usize];
-        // C: known_spell()
         let know = self
             .spell_index(object_type)
             .filter(|_| book)
@@ -279,7 +281,6 @@ impl Game {
         }
         self.use_up(paper);
         if book {
-            // C: new_book_description()
             let descr = self
                 .object_types
                 .description(object_type as usize)

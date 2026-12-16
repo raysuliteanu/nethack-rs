@@ -24,19 +24,23 @@ use crate::tables::ids::{
     SPBOOK_CLASS, SPE_NOVEL, STATUE, TIN, TOUCHSTONE, VEGGY, W_ARMC, WAND_CLASS,
 };
 
-/// C `D_*` door states used here.
+/// Door states.
+/// C: D_NODOOR, D_ISOPEN, D_CLOSED
 const D_NODOOR: u8 = 0x00;
 const D_ISOPEN: u8 = 0x02;
 const D_CLOSED: u8 = 0x04;
 const D_LOCKED: u8 = 0x08;
 const D_TRAPPED: u8 = 0x10;
-/// C `PL_NSIZ`: the size of a shopkeeper's name buffer.
+/// The size of a shopkeeper's name buffer.
+/// C: PL_NSIZ
 const PL_NSIZ: usize = 32;
-/// C `AM_SHRINE`.
+/// C: AM_SHRINE
 const AM_SHRINE: u8 = 0x08;
-/// C `VEGETARIAN_CLASS` in `shknam.c`: a health food store's food.
+/// A health food store's food.
+/// C: VEGETARIAN_CLASS
 const VEGETARIAN_CLASS: i32 = MAXOCLASSES as i32 + 1;
-/// C `xdir[]` and `ydir[]` for the eight compass directions.
+/// The eight compass directions.
+/// C: xdir[], ydir[]
 const XDIR: [i16; 8] = [-1, -1, 0, 1, 1, 1, 0, -1];
 const YDIR: [i16; 8] = [0, -1, -1, -1, 0, 1, 1, 1];
 
@@ -327,6 +331,8 @@ impl Game {
     /// Makes the priest of the shrine at `shrine` in room `index`.
     /// C: priest.c:priestini()
     /// C: sp_lev.c:pm_good_location()
+    /// C macro: align.h:Amask2align()
+    /// C: priest.c:p_coaligned()
     pub(crate) fn init_priest(&mut self, index: usize, shrine: Coord, sanctum: bool) {
         use crate::tables::ids::PM_ALIGNED_CLERIC;
         let si = self.rng.below(8) as usize;
@@ -357,7 +363,6 @@ impl Game {
             return;
         };
         let altarmask = self.level.cell(shrine).expect("in the room").door_flags;
-        // C: align.h:Amask2align()
         let shralign = match altarmask & 7 {
             0 => crate::artifact::A_NONE,
             4 => 1,
@@ -393,7 +398,6 @@ impl Game {
         if self.rng.below(2) != 0
             && let Some(robe) = self.which_armor(priest, W_ARMC)
         {
-            // C: priest.c:p_coaligned()
             if self.hero.alignment.kind == self.monster_alignment_type(priest) {
                 self.uncurse(robe);
             } else {
@@ -762,6 +766,7 @@ impl Game {
     /// Stocks shop room `reference` (of shop type `shp_indx`) with a shopkeeper
     /// and wares.
     /// C: shknam.c:stock_room()
+    /// C: shk.c:shop_keeper()
     pub fn stock_room(&mut self, shp_indx: usize, reference: crate::level::RoomRef) {
         let rmno = self.level.room_no(reference);
         // First, try to place a shopkeeper in the room.
@@ -838,7 +843,7 @@ impl Game {
         }
         // Orcus's level is a ghost town: get rid of the shopkeepers.
         if self.topology.is_named(self.hero.level, "orcus") {
-            // C: shk.c:shop_keeper(), the room's resident.
+            // As C's `shop_keeper()`, the room's resident.
             let shk = self
                 .monsters
                 .monster_chain(self.level.monsters)

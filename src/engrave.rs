@@ -1,5 +1,6 @@
 //! Engravings (`engrave.c`): making, wearing away and reading them, and
 //! the `E` command.
+//! C: engrave.c
 
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
@@ -9,7 +10,8 @@ use crate::message::BUFSZ;
 use crate::object_names::upstart_string;
 use crate::tables::ids::*;
 
-/// C engraving types (`engr_type`).
+/// Engraving types.
+/// C: engr_type
 pub const DUST: i8 = 1;
 pub const ENGRAVE: i8 = 2;
 pub const BURN: i8 = 3;
@@ -18,19 +20,24 @@ pub const ENGR_BLOOD: i8 = 5;
 pub const HEADSTONE: i8 = 6;
 pub const N_ENGRAVE: i8 = 6;
 
-/// An engraving; the original C type is `struct engr`. `Level::engravings`
-/// holds C's `head_engr` list, newest first.
+/// An engraving. `Level::engravings` holds C's `head_engr` list, newest
+/// first.
+/// C: struct engr
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Engraving {
     pub x: i16,
     pub y: i16,
-    /// C `engr_txt[actual_text]`: what is there now.
+    /// What is there now.
+    /// C: engr_txt[actual_text]
     pub actual: String,
-    /// C `engr_txt[remembered_text]`: what the hero last read.
+    /// What the hero last read.
+    /// C: engr_txt[remembered_text]
     pub remembered: String,
-    /// C `engr_txt[pristine_text]`: the text as engraved.
+    /// The text as engraved.
+    /// C: engr_txt[pristine_text]
     pub pristine: String,
-    /// C `engr_time`: the turn the engraving was (will be) finished.
+    /// The turn the engraving was (will be) finished.
+    /// C: engr_time
     pub time: i64,
     pub kind: i8,
     /// An "Elbereth" made with the level, which guards objects.
@@ -50,11 +57,11 @@ pub struct Engraving {
 
 impl Engraving {
     /// Puts back the leading spaces passed over, as saving a level does.
-    /// C: engrave.c:save_engravings()
     ///
     /// Upstream bug UB-023 (docs/upstream-bugs.md): bug-compatible with C,
     /// whose checkpoint resets the text pointers of engravings that stay
     /// in play.
+    /// C: engrave.c:save_engravings()
     pub(crate) fn unskip_spaces(&mut self) {
         self.actual
             .insert_str(0, &" ".repeat(std::mem::take(&mut self.actual_skip)));
@@ -76,7 +83,8 @@ impl Engraving {
     }
 }
 
-/// C `rubouts[]`: what a wiped character can turn into.
+/// What a wiped character can turn into.
+/// C: rubouts[]
 const RUBOUTS: &[(u8, &[u8])] = &[
     (b'A', b"^"),
     (b'B', b"Pb["),
@@ -134,6 +142,8 @@ impl Game {
     /// from a steed, not hiding on the ceiling, and (with `check_pit`)
     /// not at the edge of a known pit or hole.
     /// C: engrave.c:can_reach_floor()
+    /// C: trap.c:uteetering_at_seen_pit()
+    /// C: trap.c:uescaped_shaft()
     pub fn can_reach_floor(&self, check_pit: bool) -> bool {
         use crate::tables::ids::{AT_HUGS, MZ_HUGE, P_BASIC, P_RIDING};
         let you = &self.monster_types[self.hero.current_species as usize];
@@ -166,7 +176,6 @@ impl Game {
                 || trap.kind == crate::tables::ids::SPIKED_PIT as u8;
             let is_hole = trap.kind == crate::tables::ids::HOLE as u8
                 || trap.kind == crate::tables::ids::TRAPDOOR as u8;
-            // C: trap.c:uteetering_at_seen_pit(), uescaped_shaft()
             let teetering =
                 is_pit && trap.seen && !(self.hero.trap_turns != 0 && self.hero.trap_type == 2);
             if teetering || (is_hole && trap.seen) {
@@ -395,7 +404,8 @@ impl Game {
         if !sensed {
             return;
         }
-        // C: BUFSZ less "You feel the words: \"\"." and its NUL.
+        /// What fits a message after "You feel the words: \"\".".
+        /// C: maxelen
         const MAXELEN: usize = 256 - 24;
         let engr = &self.level.engravings[ep];
         let mut et = engr.actual.clone();
@@ -494,7 +504,8 @@ impl Game {
     }
 }
 
-/// C `blind_writing[]`: what a blind hero writes, encrypted.
+/// What a blind hero writes, encrypted.
+/// C: blind_writing[]
 const BLIND_WRITING: [&str; 9] = [
     "Dfmibe\"E{qemr",
     "Qg`z!@qkqogc",
@@ -523,8 +534,8 @@ fn stylus_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     }
 }
 
-/// How an engraving is being made; the original C type is `struct
-/// _doengrave_ctx`.
+/// How an engraving is being made.
+/// C: struct _doengrave_ctx
 #[derive(Debug, Default)]
 struct EngravingAttempt {
     /// The engraving here is being destroyed.
@@ -624,6 +635,7 @@ impl Game {
 
     /// What engraving with wand `object` does.
     /// C: engrave.c:doengrave_sfx_item_WAN()
+    /// C: engrave.c:blengr()
     fn engrave_with_wand(&mut self, de: &mut EngravingAttempt, object: ObjectId) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let blind = self.blind();
@@ -657,7 +669,6 @@ impl Game {
                         if kind != 0 {
                             de.kind = kind;
                         }
-                        // C: blengr()
                         let i = self.rng.below(BLIND_WRITING.len() as i32) as usize;
                         let text = crate::rumors::xor_crypt(BLIND_WRITING[i].as_bytes());
                         de.wand_text = String::from_utf8_lossy(&text).into_owned();
@@ -943,6 +954,7 @@ impl Game {
 
     /// The rest of [`Game::engrave_command`], with the stylus chosen.
     /// C: engrave.c:doengrave_ctx_verb()
+    /// C: engrave.c:disturb_grave()
     fn engrave_with(&mut self, de: &mut EngravingAttempt, stylus: Chosen) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let object = match stylus {
@@ -1001,7 +1013,6 @@ impl Game {
             let at = self.hero.position;
             let cell = self.level.cell_mut(at).expect("a grave");
             if !std::mem::replace(&mut cell.horizontal, true) {
-                // C: engrave.c:disturb_grave()
                 self.you("disturb the undead!");
                 self.make_monster(Some(PM_GHOUL), at.x, at.y, NO_MM_FLAGS);
                 self.exercise(A_WIS, false);

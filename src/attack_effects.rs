@@ -386,6 +386,7 @@ impl Game {
     }
 
     /// C: uhitm.c:mhitm_ad_fire()
+    /// C: timeout.c:burn_away_slime()
     fn attack_burns(
         &mut self,
         aggressor: MonsterId,
@@ -420,7 +421,6 @@ impl Game {
             }
             self.destroy_hero_items_sometimes(aggressor, AD_FIRE, original);
             if self.hero.properties[SLIMED].intrinsic != 0 {
-                // C: timeout.c:burn_away_slime()
                 self.make_slimed(0, Some("The slime that covers you is burned away!"));
             }
             return;
@@ -1579,7 +1579,7 @@ impl Game {
         defender: Creature,
         result: &mut AttackResult,
     ) {
-        /// C `FAINTED`.
+        /// C: FAINTED
         const FAINTED: u32 = 5;
         if defender.is_hero() {
             self.report_monster(aggressor, "reaches out, and your body shrivels.");

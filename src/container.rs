@@ -1,5 +1,6 @@
 //! Containers (`pickup.c`): `#loot`, `#tip`, and putting things in and
 //! taking them out.
+//! C: pickup.c
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
@@ -15,8 +16,9 @@ use crate::window_helpers::{
     PICK_ONE, QBUFSZ,
 };
 
-/// What came of checking a container before emptying it; the original C
-/// type is `enum tipping_check_values`, whose other failures are alike.
+/// What came of checking a container before emptying it, whose other
+/// failures are alike.
+/// C: enum tipping_check_values
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum TipCheck {
     Ok,
@@ -25,10 +27,10 @@ enum TipCheck {
 
 /// Whether `object` can be stashed into the current container.
 /// C: pickup.c:stash_ok()
+/// C: pickup.c:ck_bag()
 fn stash_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     match object {
         None => ObjectSuitability::Exclude,
-        // C: ck_bag()
         Some(_)
             if game.loop_state.current_container.is_none()
                 || object == game.loop_state.current_container =>
@@ -157,6 +159,7 @@ impl Game {
 
     /// A confused hero loots backwards.
     /// C: pickup.c:reverse_loot()
+    /// C: invent.c:g_at()
     fn reverse_loot(&mut self) -> bool {
         if self.rng.below(3) == 0 {
             let mut n = self.inventory_count(true) as i32;
@@ -187,7 +190,6 @@ impl Game {
             return true;
         }
         self.drop_carried(gold);
-        // C: g_at()
         let head = self.level.objects_at[crate::level::cell_index(x, y)];
         let here = self.objects.next_here_chain(head);
         if here
@@ -202,7 +204,7 @@ impl Game {
     /// The hero, on a throne, gives `gold` to the court.
     /// C: pickup.c:reverse_loot()
     fn hero_pays_taxes(&mut self, gold: ObjectId) {
-        // C: T_LOOTED
+        /// C: T_LOOTED
         const THRONE_LOOTED: u8 = 1;
         // Find original coffers chest if present, otherwise use nearest.
         let chests: Vec<ObjectId> = self
@@ -645,6 +647,7 @@ impl Game {
     /// Puts carried `object` into the current container: 1 if it went in, 0
     /// if not, -1 to stop.
     /// C: pickup.c:in_container()
+    /// C: light.c:obj_is_burning()
     fn in_container(&mut self, object: ObjectId) -> i32 {
         let cont = self
             .loop_state
@@ -702,7 +705,7 @@ impl Game {
             return 0;
         }
         self.remove_from_inventory(object);
-        // C: obj_is_burning(); a lit magic or artifact light is not.
+        // As C's `obj_is_burning()`; a lit magic or artifact light is not.
         let o = self.objects.get(object);
         if o.lit && o.kind != MAGIC_LAMP {
             self.snuff_lit(object);

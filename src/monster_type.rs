@@ -12,7 +12,8 @@
 use crate::tables::ids::*;
 use crate::tables::{Attack, MONSTERS, MonsterType};
 
-/// C `NATTK`: the number of attacks of a monster type.
+/// The number of attacks of a monster type.
+/// C: NATTK
 pub const NATTK: usize = 6;
 
 /// An attack that reaches beyond melee range.
@@ -67,8 +68,9 @@ impl MonsterType {
         self.has_flag1(M1_CLING)
     }
     /// Whether the type stays on the ground, given whether the hero's level
-    /// has a ceiling (C `has_ceiling(&u.uz)`).
+    /// has a ceiling.
     /// C macro: mondata.h:grounded()
+    /// C: dungeon.c:has_ceiling()
     pub fn grounded(&self, has_ceiling: bool) -> bool {
         !self.is_flyer() && !self.is_floater() && (!self.is_clinger() || !has_ceiling)
     }
@@ -717,14 +719,15 @@ impl MonsterType {
     }
 }
 
-/// A race's `self_mask`, `love_mask` or `hate_mask` (C `short`, sign-extended
+/// A race's `self_mask`, `love_mask` or `hate_mask` (`short` in C, sign-extended
 /// as C converts it to `unsigned long`) as an `mflags2` mask.
 pub(crate) fn race_mask(mask: i16) -> u64 {
     i64::from(mask) as u64
 }
 
-/// C `grownups[]`: each monster type that grows up, and what it becomes.
-/// C's terminating `NON_PM` pair is left out.
+/// Each monster type that grows up, and what it becomes. C's terminating
+/// `NON_PM` pair is left out.
+/// C: grownups[]
 const GROWNUPS: [(i16, i16); 67] = [
     (PM_CHICKATRICE, PM_COCKATRICE),
     (PM_LITTLE_DOG, PM_DOG),
@@ -840,7 +843,7 @@ pub fn big_little_match(montyp1: i32, montyp2: i32) -> bool {
 
 /// The role or race that monster type `species` belongs to: quest guardians
 /// count as their role, or as human without `as_role`.
-/// C: cnus()
+/// C: mon.c:genus()
 pub fn genus(species: i16, as_role: bool) -> i16 {
     let role = match species {
         PM_STUDENT => PM_ARCHEOLOGIST,
@@ -1086,7 +1089,7 @@ impl crate::monster::Monster {
 
 impl crate::monster::Monster {
     /// A vampire in another shape.
-    /// C macro: mondata.h:is_vampshifter()
+    /// C macro: monst.h:is_vampshifter()
     pub fn is_vampire_shapeshifter(&self) -> bool {
         matches!(
             self.shapeshifter_species,
@@ -1110,7 +1113,8 @@ impl crate::monster::Monster {
     }
 }
 
-/// C `enum mgender` (`monst.h`): indices into a monster type's names.
+/// Indices into a monster type's names.
+/// C: enum mgender
 pub const MALE: i32 = 0;
 pub const FEMALE: i32 = 1;
 pub const NEUTRAL: i32 = 2;
@@ -1292,8 +1296,9 @@ pub fn property_seen_resistance(prop: u8) -> u64 {
     }
 }
 
-/// C `alt_spl` names that `name_to_monster_plus()` takes before the monster
-/// names: alternate spellings, old names and irregular plurals.
+/// The names that `name_to_monster_plus()` takes before the monster names:
+/// alternate spellings, old names and irregular plurals.
+/// C: names[]
 const ALT_SPELLINGS: [(&str, i16, i32); 55] = [
     ("grey dragon", PM_GRAY_DRAGON, NEUTRAL),
     ("baby grey dragon", PM_BABY_GRAY_DRAGON, NEUTRAL),

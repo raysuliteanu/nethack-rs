@@ -10,38 +10,42 @@ use crate::object::*;
 use crate::tables::ids::*;
 use crate::timer::{REVIVE_MON, ROT_CORPSE, SHRINK_GLOB, TIMER_OBJECT, TimerArg, ZOMBIFY_MON};
 
-/// C `ROT_AGE`, `TAINT_AGE`, `TROLL_REVIVE_CHANCE` (`hack.h`).
+/// C: ROT_AGE, TAINT_AGE, TROLL_REVIVE_CHANCE
 const ROT_AGE: i64 = 250;
 const TAINT_AGE: i64 = 50;
 const TROLL_REVIVE_CHANCE: i32 = 37;
-/// C `LARGEST_INT` (`global.h`): kept at 16-bit `int`'s maximum, which
-/// caps a corpse stack's weight.
+/// Kept at 16-bit `int`'s maximum, which caps a corpse stack's weight.
+/// C: LARGEST_INT
 const LARGEST_INT: i64 = 32767;
-/// C `ROT_ICE_ADJUSTMENT`: corpses rot this many times slower on ice.
+/// Corpses rot this many times slower on ice.
+/// C: ROT_ICE_ADJUSTMENT
 const ROT_ICE_ADJUSTMENT: i64 = 2;
-/// C `DB_UNDER`, `DB_ICE` (`rm.h`): what is under a raised drawbridge.
+/// What is under a raised drawbridge.
+/// C: DB_UNDER, DB_ICE
 const DB_UNDER: u8 = 28;
 const DB_ICE: u8 = 8;
-/// C `MAX_OIL_IN_FLASK`.
+/// C: MAX_OIL_IN_FLASK
 const MAX_OIL_IN_FLASK: i64 = 400;
-/// C `LOST_NONE`, `LOST_EXPLODING` (`how_lost`).
+/// C: LOST_NONE, LOST_EXPLODING
 const LOST_NONE: u8 = 0;
 const LOST_EXPLODING: u8 = 4;
-/// C tin varieties (`hack.h`) and the number of `tintxts[]` entries.
+/// Tin varieties, and how many there are.
+/// C: ROTTEN_TIN, HOMEMADE_TIN, TTSZ
 const ROTTEN_TIN: i32 = 0;
 const HOMEMADE_TIN: i32 = 1;
 const SPINACH_TIN: i32 = -1;
 const RANDOM_TIN: i32 = -2;
 pub(crate) const HEALTHY_TIN: i32 = -3;
-/// Which tin types (C `tintxts[].fodder`) health food shops stock.
+/// Which tin types health food shops stock.
+/// C: tintxts[].fodder
 const TIN_FODDER: [bool; 16] = [
     false, true, true, false, true, true, true, true, false, true, false, false, false, true, true,
     false,
 ];
 const TTSZ: i32 = 16;
-/// C `SIZE(candy_wrappers)`.
+/// C macro: global.h:SIZE()
 const CANDY_WRAPPERS: i32 = 13;
-/// C `sir_Terry_novels[]`.
+/// C: sir_Terry_novels[]
 const NOVELS: [&str; 41] = [
     "The Colour of Magic",
     "The Light Fantastic",
@@ -86,10 +90,11 @@ const NOVELS: [&str; 41] = [
     "The Shepherd's Crown",
 ];
 
-/// C `struct icp`: a class's share of random objects, in percent.
+/// A class's share of random objects, in percent.
+/// C: struct icp
 type ClassProbability = (i32, i8);
 
-/// C `mkobjprobs[]`, `boxiprobs[]`, `rogueprobs[]`, `hellprobs[]`.
+/// C: mkobjprobs[], boxiprobs[], rogueprobs[], hellprobs[]
 const MKOBJ_PROBS: [ClassProbability; 11] = [
     (10, WEAPON_CLASS),
     (11, ARMOR_CLASS),
@@ -136,12 +141,14 @@ const HELL_PROBS: [ClassProbability; 10] = [
     (4, AMULET_CLASS),
 ];
 
-/// C `SPBOOK_no_NOVEL`: a spellbook class request that excludes the novel.
+/// A spellbook class request that excludes the novel.
+/// C: SPBOOK_no_NOVEL
 pub const SPBOOK_NO_NOVEL: i8 = -SPBOOK_CLASS;
-/// C `RANDOM_CLASS`.
+/// C: RANDOM_CLASS
 pub const RANDOM_CLASS: i8 = 0;
 
-/// C `dknowns[]`: classes whose description is unknown at first.
+/// Classes whose description is unknown at first.
+/// C: dknowns[]
 const DKNOWNS: [i8; 9] = [
     WAND_CLASS,
     RING_CLASS,
@@ -201,7 +208,7 @@ pub fn zombie_form(monster_type: &crate::tables::MonsterType) -> i32 {
     i32::from(zombie)
 }
 
-/// C `nonrotting_corpse()` (`eat.c`).
+/// C macro: eat.c:nonrotting_corpse()
 fn non_rotting_corpse_type(species: i32) -> bool {
     species == i32::from(PM_LIZARD)
         || species == i32::from(PM_LICHEN)
@@ -222,13 +229,12 @@ impl Game {
         &self.object_types.types[object_type as usize]
     }
 
-    /// C `Blind || Hallucination`. The hero's intrinsics are not ported
-    /// yet (Phase 5), so this is always false.
+    /// Whether the hero cannot see what things look like.
     fn blind_or_hallucinating(&self) -> bool {
         self.blind() || self.hallucination()
     }
 
-    /// C `Role_if()`.
+    /// C macro: you.h:Role_if()
     fn role_is(&self, species: i16) -> bool {
         self.role.species == species
     }
@@ -959,7 +965,8 @@ impl Game {
         }
     }
 
-    /// C `rne()` with the hero's level.
+    /// `rne()` with the hero's level.
+    /// C: rnd.c:rne()
     fn random_exponential(&mut self, x: i32) -> i32 {
         let ulevel = self.hero.experience_level;
         self.rng.exponential(x, ulevel)
@@ -1857,7 +1864,7 @@ impl Game {
     pub fn add_to_migration(&mut self, object: ObjectId) {
         let o = self.object(object);
         assert_eq!(o.location, OBJ_FREE, "add_to_migration: obj not free");
-        // C: maybe_reset_pick(), for a container being unlocked (Phase
+        // C also stops the hero unlocking a container that leaves (Phase
         // 7.4.5).
         let (head, uz) = (self.migrating_objects, self.hero.level);
         let o = self.object_mut(object);

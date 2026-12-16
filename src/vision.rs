@@ -3,20 +3,24 @@
 //! in-sight tables that `recalculate_vision()` rebuilds.
 //!
 //! Positions are (row, column) inside the algorithm, as in C.
+//! C: vision.c
+//! C: display.c
 
 use crate::game::Game;
 use crate::level::{COLNO, ROWNO, Terrain};
 use crate::tables::ids::*;
 
-/// C `seenV`: the could-see bits of one position.
+/// The could-see bits of one position.
+/// C: seenV
 pub type CouldSeeBits = u8;
 
-/// C `COULD_SEE`, `IN_SIGHT`, `TEMP_LIT` (`vision.h`).
+/// C: COULD_SEE, IN_SIGHT, TEMP_LIT
 pub const COULD_SEE: CouldSeeBits = 0x1;
 pub const IN_SIGHT: CouldSeeBits = 0x2;
 pub const TEMP_LIT: CouldSeeBits = 0x4;
 
-/// C `SV0`..`SV7`, `SVALL` (`rm.h`): the angles a wall was seen from.
+/// The angles a wall was seen from.
+/// C: SV0, SVALL
 pub const SV0: u8 = 0x01;
 pub const SV1: u8 = 0x02;
 pub const SV2: u8 = 0x04;
@@ -27,10 +31,12 @@ pub const SV6: u8 = 0x40;
 pub const SV7: u8 = 0x80;
 pub const SVALL: u8 = 0xFF;
 
-/// C `TT_PIT` (`you.h`): the hero is trapped in a pit.
+/// The hero is trapped in a pit.
+/// C: TT_PIT
 const TT_PIT: u32 = 2;
 
-/// C `MONSEEN_*` (`display.h`): how the hero perceives a monster.
+/// How the hero perceives a monster.
+/// C: MONSEEN_*
 pub const MONSEEN_NORMAL: u32 = 0x0001;
 pub const MONSEEN_SEEINVIS: u32 = 0x0002;
 pub const MONSEEN_INFRAVIS: u32 = 0x0004;
@@ -39,15 +45,17 @@ pub const MONSEEN_XRAYVIS: u32 = 0x0010;
 pub const MONSEEN_DETECT: u32 = 0x0020;
 pub const MONSEEN_WARNMON: u32 = 0x0040;
 
-/// C `seenv_matrix[][]` (`display.c`): the angle bit for a position seen
-/// from the hero, by the sign of (row, column) offset plus one.
+/// The angle bit for a position seen from the hero, by the sign of (row,
+/// column) offset plus one.
+/// C: seenv_matrix[][]
 pub(crate) const SEENV_MATRIX: [[u8; 3]; 3] = [[SV2, SV1, SV0], [SV3, SVALL, SV7], [SV4, SV5, SV6]];
 
-/// C `MAX_RADIUS` (`vision.h`).
+/// C: MAX_RADIUS
 const VISION_MAX_RADIUS: i32 = 15;
 
-/// C `circle_data[]`: for each radius, the column offsets reached on each
-/// row of a quadrant, starting at `CIRCLE_START[radius]`.
+/// For each radius, the column offsets reached on each row of a quadrant,
+/// starting at `CIRCLE_START[radius]`.
+/// C: circle_data[]
 pub const CIRCLE_DATA: [i16; 137] = [
     0, 1, 1, 2, 2, 1, 3, 3, 2, 1, 4, 4, 4, 3, 2, 5, 5, 5, 4, 3, 2, 6, 6, 6, 5, 5, 4, 2, 7, 7, 7, 6,
     6, 5, 4, 2, 8, 8, 8, 7, 7, 6, 6, 4, 2, 9, 9, 9, 9, 8, 8, 7, 6, 5, 3, 10, 10, 10, 10, 9, 9, 8,
@@ -56,12 +64,13 @@ pub const CIRCLE_DATA: [i16; 137] = [
     11, 10, 9, 8, 6, 3, 15, 15, 15, 15, 14, 14, 14, 13, 13, 12, 11, 10, 9, 8, 6, 3, 16,
 ];
 
-/// C `circle_start[]`.
+/// C: circle_start[]
 pub const CIRCLE_START: [usize; 17] = [
     0, 1, 3, 6, 10, 15, 21, 28, 36, 45, 55, 66, 78, 91, 105, 120, 136,
 ];
 
-/// C `circle_ptr(z)`: the index of radius `z`'s first entry.
+/// The index of radius `z`'s first entry.
+/// C macro: vision.h:circle_ptr()
 pub fn circle_start(z: i32) -> usize {
     CIRCLE_START[z as usize]
 }
@@ -98,16 +107,15 @@ pub struct Vision {
     /// Nonzero where nothing blocks sight.
     /// C: viz_clear[][]
     clear: [[u8; COLNO]; ROWNO],
-    /// C `left_ptrs[][]`, `right_ptrs[][]`.
     /// C: left_ptrs
     left_limits: [[i16; COLNO]; ROWNO],
     /// C: right_ptrs
     right_limits: [[i16; COLNO]; ROWNO],
-    /// C `gv.vision_full_recalc`.
+    /// C: gv.vision_full_recalc
     pub full_recalc: bool,
     /// C: iflags.vision_inited
     pub initialized: bool,
-    /// C `colbump[]` (a static of `recalculate_vision()`).
+    /// Kept from one `recalculate_vision()` to the next.
     /// C: colbump
     column_bump: [i16; COLNO + 1],
 }
@@ -128,7 +136,7 @@ impl Default for Vision {
 }
 
 impl Vision {
-    /// C `gv.viz_array[y][x]`.
+    /// C: gv.viz_array[y][x]
     pub fn vision_array(&self, x: i16, y: i16) -> CouldSeeBits {
         self.tables[self.current].rows[y as usize][x as usize]
     }
@@ -138,22 +146,22 @@ impl Vision {
         self.tables[self.current].rows[y as usize][x as usize] = seen;
     }
 
-    /// C `couldsee(x, y)`.
+    /// C macro: vision.h:couldsee()
     pub fn could_see(&self, x: i16, y: i16) -> bool {
         self.vision_array(x, y) & COULD_SEE != 0
     }
 
-    /// C `cansee(x, y)`.
+    /// C macro: vision.h:cansee()
     pub fn can_see_location(&self, x: i16, y: i16) -> bool {
         self.vision_array(x, y) & IN_SIGHT != 0
     }
 
-    /// C `templit(x, y)`.
+    /// C macro: vision.h:templit()
     pub fn temporarily_lit_at(&self, x: i16, y: i16) -> bool {
         self.vision_array(x, y) & TEMP_LIT != 0
     }
 
-    /// C `gv.viz_rmin[row]`, `gv.viz_rmax[row]`.
+    /// C: gv.viz_rmin[row], gv.viz_rmax[row]
     pub fn row_bounds(&self, row: usize) -> (i16, i16) {
         let t = &self.tables[self.current];
         (t.row_min[row], t.row_max[row])
@@ -545,8 +553,9 @@ impl ViewState<'_, '_> {
         }
     }
 
-    /// C `set_cs()` with only `set_max()` (the boundary cases of
+    /// Sets only the row's right end (the boundary cases of
     /// `right_side()`).
+    /// C macro: vision.c:set_max()
     fn mark_one_max(&mut self, row: i32, col: i32) {
         if let Some(v) = self.visits.as_deref_mut() {
             v.push((col as i16, row as i16));
@@ -559,8 +568,8 @@ impl ViewState<'_, '_> {
         }
     }
 
-    /// C `set_cs()` with only `set_min()` (the boundary cases of
-    /// `left_side()`).
+    /// Sets only the row's left end (the boundary cases of `left_side()`).
+    /// C macro: vision.c:set_min()
     fn mark_one_min(&mut self, row: i32, col: i32) {
         if let Some(v) = self.visits.as_deref_mut() {
             v.push((col as i16, row as i16));
@@ -853,19 +862,20 @@ impl Vision {
 }
 
 impl Game {
-    /// C `Blind`.
+    /// C macro: youprop.h:Blind
     pub fn blind(&self) -> bool {
         let p = self.hero.properties[BLINDED];
         (p.intrinsic != 0 || p.extrinsic != 0) && p.blocked == 0
     }
 
-    /// C `Levitation`.
+    /// C macro: youprop.h:Levitation
     pub fn levitation(&self) -> bool {
         let p = self.hero.properties[LEVITATION];
         (p.intrinsic != 0 || p.extrinsic != 0) && p.blocked == 0
     }
 
-    /// C `Flying`: by itself or on a flying steed.
+    /// By itself or on a flying steed.
+    /// C macro: youprop.h:Flying
     pub fn flying(&self) -> bool {
         let p = self.hero.properties[FLYING];
         let steed_flies = self
@@ -875,19 +885,20 @@ impl Game {
         (p.intrinsic != 0 || p.extrinsic != 0 || steed_flies) && p.blocked == 0
     }
 
-    /// C `Deaf`.
+    /// C macro: youprop.h:Deaf
     pub fn deaf(&self) -> bool {
         let p = self.hero.properties[DEAF];
         p.intrinsic != 0 || p.extrinsic != 0 || self.hero.roleplay.deaf
     }
 
-    /// C `Underwater` (`u.uinwater`).
+    /// C macro: youprop.h:Underwater
     pub fn underwater(&self) -> bool {
         self.hero.underwater
     }
 
-    /// Asleep or fainted (C `Unaware`).
+    /// Asleep or fainted.
     /// C: eat.c:is_fainted()
+    /// C macro: youprop.h:Unaware
     pub fn unaware(&self) -> bool {
         const FAINTED: u32 = 5;
         self.unconscious() || (self.multi_turn < 0 && self.hero.hunger_state == FAINTED)
@@ -909,7 +920,7 @@ impl Game {
                     }))
     }
 
-    /// C `See_invisible`.
+    /// C macro: youprop.h:See_invisible
     pub fn see_invisible(&self) -> bool {
         let p = self.hero.properties[SEE_INVIS];
         p.intrinsic != 0 || p.extrinsic != 0
@@ -1307,7 +1318,7 @@ impl Game {
         self.vision.column_bump[hero_x as usize] = 0;
         self.vision.column_bump[hero_x as usize + 1] = 0;
         self.update_location(hero_x, hero_y);
-        // C: notice_all_mons(TRUE), which does nothing unless the
+        // C can announce the monsters here, which does nothing unless the
         // accessibility option `mon_notices` is on.
     }
 

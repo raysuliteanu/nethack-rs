@@ -1,13 +1,16 @@
 //! Long worm tails (`worm.c`): each long worm on a level has a number
 //! (`worm_number`) and a chain of segments behind its head.
+//! C: worm.c
 
 use crate::game::{Game, MonsterId};
 use crate::level::{COLNO, Coord, ROWNO};
 
-/// C `MAX_NUM_WORMS`: the most long worms a level can hold, plus one.
+/// The most long worms a level can hold, plus one.
+/// C: MAX_NUM_WORMS
 pub const MAX_NUM_WORMS: usize = 32;
 
-/// C `xdir[]`, `ydir[]` (`decl.c`) for the eight compass directions.
+/// The eight compass directions.
+/// C: xdir[], ydir[]
 const XDIR: [i16; 8] = [-1, -1, 0, 1, 1, 1, 0, -1];
 const YDIR: [i16; 8] = [0, -1, -1, -1, 0, 1, 1, 1];
 
@@ -253,6 +256,7 @@ impl Game {
     /// if `cuts`: by a blade or axe.
     /// C: worm.c:cutworm()
     /// C: worm.c:toss_wsegs()
+    /// C: worm.c:place_wsegs()
     pub fn cut_worm(&mut self, worm: MonsterId, x: i16, y: i16, cuts: bool) {
         let w = self.monsters.get(worm);
         let number = w.worm_number as usize;
@@ -332,7 +336,6 @@ impl Game {
         w.max_hit_points = maximum;
         w.hit_points = w.hit_points.min(maximum);
         // Place the new monster at all the segment locations.
-        // C: place_wsegs()
         let mut tail = tail;
         let head = tail.pop().expect("the segment that was hit");
         for segment in &tail {

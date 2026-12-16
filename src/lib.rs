@@ -146,12 +146,15 @@ pub mod worn;
 pub mod write;
 pub mod zap;
 
-/// C `coordxy` (`global.h`): a map coordinate or distance, `int16_t`.
+/// A map coordinate or distance, `int16_t`.
+/// C: coordxy
 pub type Coordxy = i16;
-/// C `xint8` (`global.h`): a small signed value, `int8_t`. 5.0.0 replaced
-/// the old `xchar` with this and `coordxy`.
+/// A small signed value, `int8_t`. 5.0.0 replaced the old `xchar` with this
+/// and `coordxy`.
+/// C: xint8
 pub type XInt8 = i8;
-/// C `xint16` (`global.h`): a signed value, `int16_t`.
+/// A signed value, `int16_t`.
+/// C: xint16
 pub type XInt16 = i16;
 
 /// The pinned upstream `dat/` directory that `just reference` prepares.

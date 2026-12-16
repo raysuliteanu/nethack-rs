@@ -8,6 +8,8 @@
 //!
 //! The rest of `glyphs.c` customizes glyphs from options and symbol set
 //! files, which come with the options (Phase 11.2).
+//! C: display.c
+//! C: glyphs.c
 
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{COLNO, Coord, ROWNO, Terrain};
@@ -16,26 +18,28 @@ use crate::tables::DEFSYMS;
 use crate::tables::ids::*;
 use crate::vision::{SV0, SV1, SV2, SV3, SV4, SV5, SV6, SV7};
 
-/// C `NO_GLYPH`.
+/// C: NO_GLYPH
 pub const NO_GLYPH: i32 = MAX_GLYPH;
-/// C `GLYPH_UNEXPLORED`, `GLYPH_INVISIBLE`.
+/// C: GLYPH_UNEXPLORED, GLYPH_INVISIBLE
 pub const GLYPH_UNEXPLORED: i32 = GLYPH_UNEXPLORED_OFF;
 pub const GLYPH_INVISIBLE: i32 = GLYPH_INVIS_OFF;
 
-/// C `MAXTCHARS` (`sym.h`): the number of trap symbols.
+/// The number of trap symbols.
+/// C: MAXTCHARS
 const MAXTCHARS: u32 = TRAPNUM as u32 - 1;
 
-/// C `PHYSICALLY_SEEN`, `DETECTED` (`display.c`).
+/// C: PHYSICALLY_SEEN, DETECTED
 const PHYSICALLY_SEEN: i32 = 0x1;
 const DETECTED: i32 = 0x2;
 
-/// C `M_AP_*` (`monst.h`).
+/// C: M_AP_*
 const APPEARANCE_NOTHING: u8 = 0;
 const APPEARANCE_FURNITURE: u8 = 1;
 const APPEARANCE_OBJECT: u8 = 2;
 const APPEARANCE_MONSTER: u8 = 3;
 
-/// C `WM_MASK` and the wall modes (`rm.h`).
+/// The wall modes.
+/// C: WM_MASK
 const WM_MASK: u8 = 0x07;
 const WM_C_OUTER: u8 = 1;
 const WM_C_INNER: u8 = 2;
@@ -49,18 +53,21 @@ const WM_X_BR: u8 = 4;
 const WM_X_TLBR: u8 = 5;
 const WM_X_BLTR: u8 = 6;
 
-/// C `D_BROKEN`, `D_ISOPEN` (`rm.h`) and `LA_DOWN`.
+/// Door states, and which way a ladder goes.
+/// C: D_BROKEN, D_ISOPEN, LA_DOWN
 const D_BROKEN: u8 = 0x01;
 const D_ISOPEN: u8 = 0x02;
 
-/// C `AM_*` (`align.h`) and `altar_types`.
+/// Altar alignments.
+/// C: AM_MASK, enum altar_types
 const AM_MASK: u8 = 0x07;
 const AM_CHAOTIC: u8 = 0x01;
 const AM_NEUTRAL: u8 = 0x02;
 const AM_LAWFUL: u8 = 0x04;
 const AM_SANCTUM: u8 = 0x10;
 
-/// C `wall_matrix[][]` (`display.c`), rows `T_d`, `T_l`, `T_u`, `T_r`.
+/// Rows `T_d`, `T_l`, `T_u`, `T_r`.
+/// C: wall_matrix[][]
 const WALL_MATRIX: [[u32; 5]; 4] = [
     [S_stone, S_tlcorn, S_trcorn, S_hwall, S_tdwall],
     [S_stone, S_trcorn, S_brcorn, S_vwall, S_tlwall],
@@ -77,7 +84,8 @@ const T_TRCORN: usize = 2;
 const T_HWALL: usize = 3;
 const T_TDWALL: usize = 4;
 
-/// C `cross_matrix[][]`, rows `C_bl`, `C_tl`, `C_tr`, `C_br`.
+/// Rows `C_bl`, `C_tl`, `C_tr`, `C_br`.
+/// C: cross_matrix[][]
 const CROSS_MATRIX: [[u32; 6]; 4] = [
     [S_brcorn, S_blcorn, S_tlcorn, S_tuwall, S_trwall, S_crwall],
     [S_blcorn, S_tlcorn, S_trcorn, S_trwall, S_tdwall, S_crwall],
@@ -95,9 +103,9 @@ const C_TLWALL: usize = 3;
 const C_TUWALL: usize = 4;
 const C_CRWALL: usize = 5;
 
-/// How a glyph is drawn: its symbol, color and `MG_*` flags. The original
-/// C type is `glyph_map` (without the tile and custom color, which no
-/// ported window port uses).
+/// How a glyph is drawn: its symbol, color and `MG_*` flags. (without the
+/// tile and custom color, which no ported window port uses).
+/// C: glyph_map
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct GlyphMap {
     /// C: glyphflags
@@ -107,8 +115,8 @@ pub struct GlyphMap {
     pub color: u8,
 }
 
-/// A glyph with how it is drawn at one position; the original C type is
-/// `glyph_info`.
+/// A glyph with how it is drawn at one position.
+/// C: glyph_info
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct GlyphInfo {
     pub glyph: i32,
@@ -118,7 +126,8 @@ pub struct GlyphInfo {
     pub glyph_map: GlyphMap,
 }
 
-/// C `MG_*` glyph flags (`display.h`).
+/// Glyph flags.
+/// C: MG_HERO, MG_CORPSE and the other `MG_*`
 pub const MG_HERO: u32 = 0x00001;
 pub const MG_CORPSE: u32 = 0x00002;
 pub const MG_INVIS: u32 = 0x00004;
@@ -136,10 +145,11 @@ pub const MG_UNEXPL: u32 = 0x00800;
 pub const MG_MALE: u32 = 0x01000;
 pub const MG_FEMALE: u32 = 0x02000;
 
-/// C `MG_FLAG_NOOVERRIDE`: ignore the accessibility symbol overrides.
+/// Ignore the accessibility symbol overrides.
+/// C: MG_FLAG_NOOVERRIDE
 pub const MG_FLAG_NOOVERRIDE: u32 = 0x01;
 
-/// C `enum glyphmap_change_triggers`.
+/// C: enum glyphmap_change_triggers
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum GlyphmapTrigger {
     LevelChange,
@@ -149,11 +159,13 @@ pub enum GlyphmapTrigger {
     AccessibilityChange,
 }
 
-/// C `gg.glyphmap_perlevel_flags` bits.
+/// Bits of the glyph map's flags for a level.
+/// C: gg.glyphmap_perlevel_flags
 const GMAP_SET: u32 = 0x0001;
 const GMAP_ROGUELEVEL: u32 = 0x0002;
 
-/// C colors (`color.h`).
+/// Colors.
+/// C: CLR_BLACK and the other colors of `color.h`
 const CLR_BLACK: u8 = 0;
 const CLR_RED: u8 = 1;
 const CLR_GREEN: u8 = 2;
@@ -170,8 +182,9 @@ const CLR_WHITE: u8 = 15;
 const HI_DOMESTIC: u8 = CLR_WHITE;
 const HI_ZAP: u8 = CLR_BRIGHT_BLUE;
 
-/// C `zapcolors[]`, `altarcolors[]`, `explodecolors[]` and `wallcolors[]`
-/// (without `USE_GENERAL_ALTAR_COLORS`).
+/// The colors of rays, altars, explosions and walls (without
+/// `USE_GENERAL_ALTAR_COLORS`).
+/// C: zapcolors[], altarcolors[], explodecolors[], wallcolors[]
 const ZAPCOLORS: [u8; 8] = [
     HI_ZAP, CLR_ORANGE, CLR_WHITE, HI_ZAP, CLR_BLACK, CLR_WHITE, CLR_GREEN, CLR_YELLOW,
 ];
@@ -187,9 +200,9 @@ const EXPLODECOLORS: [u8; 7] = [
 ];
 const WALLCOLORS: [u8; 5] = [CLR_GRAY; 5];
 
-/// One entry of the glyph buffer: what the map window shows at a
-/// position, and whether it changed since the last flush. The original C
-/// type is `gbuf_entry`.
+/// One entry of the glyph buffer: what the map window shows at a position,
+/// and whether it changed since the last flush.
+/// C: gbuf_entry
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct GlyphBufferEntry {
     pub glyph: i32,
@@ -201,7 +214,7 @@ pub struct GlyphBufferEntry {
     pub changed: bool,
 }
 
-/// C `gg.gbuf`, `gg.gbuf_start`, `gg.gbuf_stop`.
+/// C: gg.gbuf, gg.gbuf_start, gg.gbuf_stop
 #[derive(Clone, Debug)]
 pub struct GlyphBuffer {
     pub rows: [[GlyphBufferEntry; COLNO]; ROWNO],
@@ -219,7 +232,8 @@ impl Default for GlyphBuffer {
     }
 }
 
-/// C `nul_gbuf`: an unexplored spot drawn as a blank.
+/// An unexplored spot drawn as a blank.
+/// C: nul_gbuf
 const NUL_GBUF: GlyphBufferEntry = GlyphBufferEntry {
     glyph: GLYPH_UNEXPLORED,
     tty_char: b' ',
@@ -231,8 +245,8 @@ const NUL_GBUF: GlyphBufferEntry = GlyphBufferEntry {
     changed: false,
 };
 
-/// Whether `glyph` shows a monster (C `glyph_is_monster()`): ordinary,
-/// pet, detected or ridden.
+/// Whether `glyph` shows a monster: ordinary, pet, detected or ridden.
+/// C macro: display.h:glyph_is_monster()
 pub(crate) fn glyph_is_monster(glyph: i32) -> bool {
     (GLYPH_MON_OFF..GLYPH_INVIS_OFF).contains(&glyph)
         || (GLYPH_DETECT_OFF..GLYPH_BODY_OFF).contains(&glyph)
@@ -240,7 +254,7 @@ pub(crate) fn glyph_is_monster(glyph: i32) -> bool {
 }
 
 /// The monster type that `glyph` shows, if any.
-/// C: display.h:glyph_to_mon()
+/// C macro: display.h:glyph_to_mon()
 pub(crate) fn glyph_species(glyph: i32) -> Option<i16> {
     let offset = if (GLYPH_MON_OFF..GLYPH_INVIS_OFF).contains(&glyph) {
         glyph - GLYPH_MON_OFF
@@ -255,15 +269,16 @@ pub(crate) fn glyph_species(glyph: i32) -> Option<i16> {
     Some((offset % i32::from(NUMMONS)) as i16)
 }
 
-/// C `glyph_is_generic_object()`: an object class's generic glyph, on its
-/// own or on top of a pile.
+/// An object class's generic glyph, on its own or on top of a pile.
+/// C macro: display.h:glyph_is_generic_object()
 fn glyph_is_generic_object(glyph: i32) -> bool {
     let first = i32::from(FIRST_OBJECT);
     (glyph > GLYPH_OBJ_OFF && glyph < GLYPH_OBJ_OFF + first - 1)
         || (glyph > GLYPH_OBJ_PILETOP_OFF && glyph < GLYPH_OBJ_PILETOP_OFF + first - 1)
 }
 
-/// C `monnum_to_glyph()` and `petnum_to_glyph()`.
+/// C macro: display.h:monnum_to_glyph()
+/// C macro: display.h:petnum_to_glyph()
 fn monster_glyph(species: i16, female: bool) -> i32 {
     i32::from(species)
         + if female {
@@ -283,7 +298,7 @@ fn pet_glyph(species: i16, female: bool) -> i32 {
 }
 
 impl Game {
-    /// C `Hallucination`.
+    /// C macro: youprop.h:Hallucination
     pub fn hallucination(&self) -> bool {
         let h = self.hero.properties[HALLUC];
         let r = self.hero.properties[HALLUC_RES];
@@ -292,7 +307,7 @@ impl Game {
 
     /// The glyph of map symbol `idx` (`S_*`) on the hero's level: the walls
     /// differ by dungeon.
-    /// C: display.h:cmap_to_glyph()
+    /// C macro: display.h:cmap_to_glyph()
     /// C: display.c:fn_cmap_to_glyph()
     pub fn map_symbol_glyph(&self, idx: u32) -> i32 {
         let uz = self.hero.level;
@@ -438,7 +453,7 @@ impl Game {
         self.map_symbol_glyph(idx)
     }
 
-    /// C `hero_glyph`.
+    /// C macro: display.h:hero_glyph
     fn hero_glyph(&self) -> i32 {
         let species = if self.hero_polymorphed() || !self.flags.showrace {
             self.hero.current_species
@@ -449,14 +464,14 @@ impl Game {
     }
 
     /// The glyph of the hero's form; something random while hallucinating.
-    /// C: display.h:mon_to_glyph(), for the hero
+    /// C macro: display.h:mon_to_glyph(), for the hero
     pub(crate) fn hero_as_monster_glyph(&mut self) -> i32 {
         let species = self.what_monster(self.hero.current_species);
         monster_glyph(species, false) // C does not keep gy.youmonst.female.
     }
 
-    /// Whether floor object `object` is on top of a pile (C
-    /// `object_is_pile_top()`).
+    /// Whether floor object `object` is on top of a pile.
+    /// C macro: display.h:obj_is_piletop()
     fn object_is_pile_top(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         if o.location != OBJ_FLOOR {
@@ -470,15 +485,17 @@ impl Game {
         }
     }
 
-    /// C `svl.level.flags.hero_memory`: always on but for the endgame's
-    /// Plane of Water and some special levels.
+    /// Always on but for the endgame's Plane of Water and some special
+    /// levels.
+    /// C: svl.level.flags.hero_memory
     pub(crate) fn remember_glyph(&mut self, x: i16, y: i16, glyph: i32) {
         if self.level.hero_memory {
             self.level.memory[crate::level::cell_index(x, y)].glyph = glyph;
         }
     }
 
-    /// C `distu(x, y)`: the squared distance from the hero.
+    /// The squared distance from the hero.
+    /// C macro: hack.h:distu()
     pub fn distance_to_hero(&self, x: i16, y: i16) -> i32 {
         let dx = i32::from(self.hero.position.x - x);
         let dy = i32::from(self.hero.position.y - y);
@@ -775,8 +792,8 @@ impl Game {
         }
     }
 
-    /// C `display_self()`: the hero as themselves, or what they mimic (C also
-    /// handles riding).
+    /// The hero as themselves, or what they mimic (C also handles riding).
+    /// C macro: display.h:display_self()
     pub(crate) fn display_self(&mut self) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let appearance = self.hero.appearance;
@@ -789,7 +806,7 @@ impl Game {
         self.show_glyph(x, y, glyph);
     }
 
-    /// C `canspotself()`.
+    /// C macro: display.h:canspotself()
     pub(crate) fn can_spot_self(&self) -> bool {
         let p = &self.hero.properties;
         let invis = (p[INVIS].intrinsic != 0 || p[INVIS].extrinsic != 0) && p[INVIS].blocked == 0;
@@ -800,19 +817,20 @@ impl Game {
         canseeself || senseself
     }
 
-    /// C `Detect_monsters`.
+    /// C macro: youprop.h:Detect_monsters
     pub(crate) fn detect_monsters(&self) -> bool {
         let p = self.hero.properties[DETECT_MONSTERS];
         p.intrinsic != 0 || p.extrinsic != 0
     }
 
-    /// C `mon_visible()`: not invisible to the hero, hiding or buried.
+    /// Not invisible to the hero, hiding or buried.
+    /// C: display.c:mon_visible()
     pub(crate) fn monster_visible(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
         (!m.invisible || self.see_invisible()) && !m.undetected && !m.buried
     }
 
-    /// C macro: display.h:see_with_infrared()
+    /// C: display.c:see_with_infrared()
     pub(crate) fn see_with_infrared(&self, monster: MonsterId) -> bool {
         let p = self.hero.properties[INFRAVISION];
         let m = self.monsters.get(monster);
@@ -822,7 +840,8 @@ impl Game {
             && self.vision.could_see(m.x, m.y)
     }
 
-    /// C `tp_sensemon()`: telepathy senses the monster.
+    /// Telepathy senses the monster.
+    /// C: display.c:tp_sensemon()
     pub(crate) fn telepathy_senses_monster(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
         let p = self.hero.properties[TELEPAT];
@@ -833,7 +852,7 @@ impl Game {
                 || (p.extrinsic != 0 && d <= self.hero.unblind_telepathy_range))
     }
 
-    /// C `MATCH_WARN_OF_MON()`.
+    /// C macro: hack.h:MATCH_WARN_OF_MON()
     pub(crate) fn match_warn_of_monster(&self, monster: MonsterId) -> bool {
         let p = self.hero.properties[WARN_OF_MON];
         if p.intrinsic == 0 && p.extrinsic == 0 {
@@ -869,7 +888,8 @@ impl Game {
                 || self.match_warn_of_monster(monster))
     }
 
-    /// C `canspotmon()`: the hero sees or senses monster `monster`.
+    /// The hero sees or senses monster `monster`.
+    /// C macro: display.h:canspotmon()
     pub fn can_spot_monster(&self, monster: MonsterId) -> bool {
         self.can_see_monster(monster) || self.senses_monster(monster)
     }
@@ -905,7 +925,7 @@ impl Game {
             && !prop(STUNNED)
     }
 
-    /// C `mon_warning()`.
+    /// C: display.c:mon_warning()
     pub(crate) fn monster_warning(&self, monster: MonsterId) -> bool {
         let p = self.hero.properties[WARNING];
         let m = self.monsters.get(monster);
@@ -958,7 +978,7 @@ fn t_warn(level: &crate::level::Cell) {
     );
 }
 
-/// C `altar_to_glyph()`.
+/// C macro: display.h:altar_to_glyph()
 fn altar_to_glyph(amsk: u8) -> i32 {
     // C enum altar_types: unaligned, chaotic, neutral, lawful, other.
     let offset = if amsk & AM_SANCTUM == AM_SANCTUM {
@@ -1206,7 +1226,7 @@ fn horizontal_wall_angle(mode: u8, seenv: u8) -> u32 {
     }
 }
 
-/// C `set_corner()` in `wall_angle()`.
+/// C macro: display.c:set_corner()
 fn corner(mode: u8, seenv: u8, which: u32, outer: u8, inner: u8) -> u32 {
     match mode {
         0 => which,
@@ -1228,7 +1248,8 @@ fn corner(mode: u8, seenv: u8, which: u32, outer: u8, inner: u8) -> u32 {
     }
 }
 
-/// C `DISP_*` (`display.h`): `temporary_glyph_at()` styles and controls.
+/// `temporary_glyph_at()` styles and controls.
+/// C: DISP_*
 pub const DISP_BEAM: i16 = -1;
 pub const DISP_ALL: i16 = -2;
 pub const DISP_TETHER: i16 = -3;
@@ -1237,14 +1258,16 @@ pub const DISP_ALWAYS: i16 = -5;
 pub const DISP_CHANGE: i16 = -6;
 pub const DISP_END: i16 = -7;
 pub const DISP_FREEMEM: i16 = -8;
-/// C `BACKTRACK`: a tethered object comes back along its path.
+/// A tethered object comes back along its path.
+/// C: BACKTRACK
 pub const BACKTRACK: i16 = -1;
 
-/// C `TMP_AT_MAX_GLYPHS`.
+/// C: TMP_AT_MAX_GLYPHS
 const TMP_AT_MAX_GLYPHS: usize = COLNO * 2;
 
-/// One `temporary_glyph_at()` effect in progress; the original C type is
-/// `struct tmp_glyph` (C chains nested ones through `prev`).
+/// One `temporary_glyph_at()` effect in progress (C chains nested ones
+/// through `prev`).
+/// C: struct tmp_glyph
 #[derive(Clone, Debug)]
 pub struct TemporaryGlyph {
     saved: Vec<Coord>,
@@ -1260,28 +1283,29 @@ pub struct TemporaryGlyph {
 pub struct DisplayStatics {
     swallow_last: Coord,
     water_last: Coord,
-    /// C: water_dela
+    /// C: dela
     water_delay: bool,
-    /// C: ground_dela
+    /// C: dela
     ground_delay: bool,
     /// C: in_cls
     clearing_screen: bool,
     delay_flushing: bool,
-    /// C: tglyphs
+    /// C: tglyph
     temporary_glyphs: Vec<TemporaryGlyph>,
 }
 
-/// C `glyph_is_invisible()`, `glyph_is_trap()`, `glyph_is_pet()`.
+/// C macro: display.h:glyph_is_invisible()
 pub fn glyph_is_invisible(glyph: i32) -> bool {
     glyph == GLYPH_INVISIBLE
 }
 
+/// C macro: display.h:glyph_is_trap()
 pub fn glyph_is_trap(glyph: i32) -> bool {
     let off = GLYPH_CMAP_B_OFF + (S_arrow_trap - S_grave) as i32;
     (off..off + MAXTCHARS as i32).contains(&glyph)
 }
 
-/// C `glyph_is_cmap()`.
+/// C macro: display.h:glyph_is_cmap()
 pub fn glyph_is_map_symbol(glyph: i32) -> bool {
     glyph >= GLYPH_CMAP_STONE_OFF && glyph < GLYPH_CMAP_C_OFF + (S_goodpos - S_digbeam) as i32 + 1
 }
@@ -1326,12 +1350,12 @@ pub fn glyph_map_symbol(glyph: i32) -> u32 {
     }
 }
 
-/// C `objnum_to_glyph()`.
+/// C macro: display.h:objnum_to_glyph()
 fn object_glyph(onum: i16) -> i32 {
     i32::from(onum) + GLYPH_OBJ_OFF
 }
 
-/// C `detected_monnum_to_glyph()`.
+/// C macro: display.h:detected_monnum_to_glyph()
 fn detected_monster_glyph(species: i16, female: bool) -> i32 {
     i32::from(species)
         + if female {
@@ -1341,7 +1365,7 @@ fn detected_monster_glyph(species: i16, female: bool) -> i32 {
         }
 }
 
-/// C `warning_to_glyph()`.
+/// C macro: display.h:warning_to_glyph()
 fn warning_to_glyph(level: i32) -> i32 {
     level + GLYPH_WARNING_OFF
 }
@@ -1387,12 +1411,12 @@ pub fn map_symbol_rogue_color(cmap: u32, nocolor: bool) -> u8 {
 impl Game {
     // display.h's glyph macros, with the display RNG for hallucination.
 
-    /// C `random_monster(rn2_on_display_rng)`.
+    /// C macro: display.h:random_monster()
     fn random_monster(&mut self) -> i16 {
         self.rng.below_on_display_rng(i32::from(NUMMONS)) as i16
     }
 
-    /// C `random_object(rn2_on_display_rng)`.
+    /// C macro: display.h:random_object()
     fn random_object(&mut self) -> i16 {
         (self
             .rng
@@ -1400,7 +1424,8 @@ impl Game {
             + i32::from(FIRST_OBJECT)) as i16
     }
 
-    /// C `what_mon()`: a random monster type while hallucinating.
+    /// A random monster type while hallucinating.
+    /// C macro: display.h:what_mon()
     fn what_monster(&mut self, monster: i16) -> i16 {
         if self.hallucination() {
             self.random_monster()
@@ -1409,7 +1434,7 @@ impl Game {
         }
     }
 
-    /// C `random_obj_to_glyph()`.
+    /// C macro: display.h:random_obj_to_glyph()
     fn random_object_glyph(&mut self) -> i32 {
         let otg_temp = self.random_object();
         if otg_temp == CORPSE {
@@ -1440,8 +1465,10 @@ impl Game {
         self.update_location(x, y);
     }
 
-    /// C `mon_to_glyph()`, `pet_to_glyph()` and
-    /// `detected_mon_to_glyph()`: offset `male_off`/`female_off`.
+    /// Offset `male_off`/`female_off`.
+    /// C macro: display.h:mon_to_glyph()
+    /// C macro: display.h:pet_to_glyph()
+    /// C macro: display.h:detected_mon_to_glyph()
     fn monster_glyph_at(&mut self, monster: MonsterId, male_off: i32, female_off: i32) -> i32 {
         let m = self.monsters.get(monster);
         let (species, female) = (
@@ -1464,7 +1491,7 @@ impl Game {
 
     /// The glyph object `object` shows as; hallucination shows a random
     /// object, or for a statue a random monster.
-    /// C: display.h:obj_to_glyph()
+    /// C macro: display.h:obj_to_glyph()
     pub(crate) fn object_to_glyph(&mut self, object: ObjectId) -> i32 {
         let piletop = self.object_is_pile_top(object);
         let o = self.objects.get(object);
@@ -1527,13 +1554,15 @@ impl Game {
         }
     }
 
-    /// C `vobj_at(x, y)`: the top object at (`x`, `y`).
+    /// The top object at (`x`, `y`).
+    /// C macro: display.h:vobj_at()
     pub fn visible_object_at(&self, x: i16, y: i16) -> Option<ObjectId> {
         self.level.objects_at[x as usize * ROWNO + y as usize]
     }
 
-    /// C `covers_objects()`, `covers_traps()`: water (unless the hero is
-    /// in it) and lava hide what is under them.
+    /// Water (unless the hero is in it) and lava hide what is under them.
+    /// C macro: display.h:covers_objects()
+    /// C macro: display.h:covers_traps()
     fn covers_objects(&self, x: i16, y: i16) -> bool {
         let terrain = self.level.cell(Coord { x, y }).expect("on the map").terrain;
         (self.is_pool(x, y) && !self.underwater())
@@ -1541,7 +1570,7 @@ impl Game {
             || terrain == Terrain::LavaWall
     }
 
-    /// C `spot_shows_engravings()`.
+    /// C macro: engrave.h:spot_shows_engravings()
     fn spot_shows_engravings(&self, x: i16, y: i16) -> bool {
         matches!(
             self.level.cell(Coord { x, y }).expect("on the map").terrain,
@@ -1585,7 +1614,8 @@ impl Game {
         self.update_last_seen_terrain(x, y);
     }
 
-    /// C `DARKROOMSYM`: dark floor on the Rogue level is blank.
+    /// Dark floor on the Rogue level is blank.
+    /// C macro: sym.h:DARKROOMSYM
     fn dark_room_symbol(&self) -> u32 {
         if self.topology.is_named(self.hero.level, "rogue") {
             S_stone
@@ -1618,11 +1648,11 @@ impl Game {
 
     /// Remembers and maybe shows engraving `engraving`.
     /// C: display.c:map_engraving()
+    /// C macro: engrave.h:engraving_to_defsym()
     pub fn map_engraving(&mut self, engraving: usize, show: bool) {
         let ep = &self.level.engravings[engraving];
         let (x, y) = (ep.x, ep.y);
         let terrain = self.level.cell(Coord { x, y }).expect("on the map").terrain;
-        // C: engrave.h:engraving_to_defsym()
         let symbol = if terrain == Terrain::Corridor {
             S_engrcorr
         } else {
@@ -1736,6 +1766,7 @@ impl Game {
     /// Remembers (and with `show`, shows) the top thing at (`x`, `y`): an
     /// object, a seen trap, a revealed engraving, else the terrain.
     /// C: display.c:map_location()
+    /// C: region.c:show_region()
     pub fn map_location(&mut self, x: i16, y: i16, show: bool) {
         let pos = Coord { x, y };
         if let Some(object) = self.visible_object_at(x, y)
@@ -1761,7 +1792,6 @@ impl Game {
             && !self.blind()
             && let Some(r) = self.visible_region_at(x, y)
         {
-            // C: region.c:show_region()
             let glyph = self.level.regions[r].glyph;
             self.show_glyph(x, y, glyph);
         }
@@ -1773,7 +1803,7 @@ impl Game {
     }
 
     /// Shows monster `monster` where it is, seen or not.
-    /// C: display.h:mon_to_glyph()
+    /// C macro: display.h:mon_to_glyph()
     pub(crate) fn show_monster_as_is(&mut self, monster: MonsterId) {
         let m = self.monsters.get(monster);
         let (x, y) = (m.x, m.y);
@@ -1851,7 +1881,7 @@ impl Game {
                     self.show_glyph(x, y, monster_glyph(species, m.female));
                 }
                 _ => {
-                    // C: impossible(), then shown as the monster.
+                    // Should not happen; shown as the monster.
                     let glyph =
                         self.monster_glyph_at(monster, GLYPH_MON_MALE_OFF, GLYPH_MON_FEM_OFF);
                     self.show_glyph(x, y, glyph);
@@ -1964,6 +1994,8 @@ impl Game {
     /// Updates the hero's memory of (`x`, `y`) by touch, for a blind hero
     /// next to it.
     /// C: display.c:feel_location()
+    /// C: display.c:set_seenv()
+    /// C: engrave.c:engr_can_be_felt()
     pub fn feel_location(&mut self, x: i16, y: i16) {
         if self.suppress_map_output() || !crate::teleport::is_on_map(x, y) {
             return;
@@ -1982,7 +2014,6 @@ impl Game {
         {
             return;
         }
-        // C: display.c:set_seenv()
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let sv = crate::vision::SEENV_MATRIX[((hero_y - y).signum() + 1) as usize]
             [((x - hero_x).signum() + 1) as usize];
@@ -2055,7 +2086,6 @@ impl Game {
         } else {
             if let Some(e) = self.engraving_at(x, y) {
                 use crate::engrave::{BURN, ENGRAVE, HEADSTONE};
-                // C: engrave.c:engr_can_be_felt()
                 let kind = self.level.engravings[e].kind;
                 if kind == ENGRAVE || kind == HEADSTONE || kind == BURN {
                     self.level.engravings[e].revealed = true;
@@ -2103,8 +2133,9 @@ impl Game {
         }
     }
 
-    /// C `is_worm_tail()` (`display.c`): monster `monster` shows at (`x`,
-    /// `y`) by a tail segment, not its head.
+    /// Monster `monster` shows at (`x`, `y`) by a tail segment, not its
+    /// head.
+    /// C macro: display.c:is_worm_tail()
     fn is_worm_tail(&self, monster: MonsterId, x: i16, y: i16) -> bool {
         let m = self.monsters.get(monster);
         x != m.x || y != m.y
@@ -2126,6 +2157,7 @@ impl Game {
     /// Redraws map position (`x`, `y`) from what the hero sees, senses or
     /// remembers there.
     /// C: display.c:newsym()
+    /// C: region.c:show_region()
     pub fn update_location(&mut self, x: i16, y: i16) {
         if self.suppress_map_output() {
             return;
@@ -2168,7 +2200,6 @@ impl Game {
                     || (visible && (self.is_pool(x, y) || self.is_lava(x, y))))
                     && !self.monster_overrides_region(monster, x, y)
                 {
-                    // C: region.c:show_region()
                     let glyph = self.level.regions[r].glyph;
                     self.show_glyph(x, y, glyph);
                     return;
@@ -2633,9 +2664,9 @@ impl Game {
     /// Blocks or unblocks sight at an invisible mimic posing as something
     /// that blocks it, as See_invisible changes.
     /// C: display.c:mimic_light_blocking()
+    /// C macro: monst.h:is_lightblocker_mappear()
     fn mimic_light_blocking(&mut self, monster: MonsterId) {
         let m = self.monsters.get(monster);
-        // C: monst.h:is_lightblocker_mappear()
         let blocker = (m.appearance_kind() == APPEARANCE_OBJECT && m.appearance == BOULDER as u32)
             || (m.appearance_kind() == APPEARANCE_FURNITURE
                 && (m.appearance == S_hcdoor
@@ -2908,6 +2939,7 @@ impl Game {
     /// status lines if they changed. C's `-1` (toggling a delay of all
     /// flushing) is [`Game::toggle_delay_flushing`].
     /// C: display.c:flush_screen()
+    /// C macro: display.c:reset_glyph_bbox()
     pub fn flush_screen(&mut self, cursor_on_u: bool) {
         if self.suppress_map_output() || self.display_statics.delay_flushing || self.flushing {
             return;
@@ -2936,7 +2968,6 @@ impl Game {
                 x += 1;
             }
         }
-        // C: display.c:reset_glyph_bbox()
         self.glyph_buffer.start = [COLNO as i16 - 1; ROWNO];
         self.glyph_buffer.stop = [0; ROWNO];
         if cursor_on_u {
@@ -2947,8 +2978,7 @@ impl Game {
         self.flushing = false;
     }
 
-    /// Toggles holding back all flushing, and flushes when that ends (C
-    /// `flush_screen(-1)`).
+    /// Toggles holding back all flushing, and flushes when that ends.
     /// C: display.c:flush_screen()
     pub fn flush_screen_postpone(&mut self) {
         if self.suppress_map_output() {
@@ -2960,7 +2990,8 @@ impl Game {
         }
     }
 
-    /// C `flush_screen(-1)`: toggles holding back all flushing.
+    /// Toggles holding back all flushing.
+    /// C: display.c:flush_screen()
     pub fn toggle_delay_flushing(&mut self) {
         self.display_statics.delay_flushing = !self.display_statics.delay_flushing;
     }
@@ -3055,7 +3086,8 @@ impl Game {
     }
 }
 
-/// C `docrt_flags()` flags.
+/// Flags of `redraw_screen_with()`.
+/// C: enum docrt_flags_bits
 pub const DOCRT_RECALC: u32 = 0;
 pub const DOCRT_MAP_ONLY: u32 = 1;
 pub const DOCRT_REFRESH: u32 = 2;

@@ -1,5 +1,6 @@
 //! Potions (`potion.c`): what troubles the hero's senses, for how long,
 //! drinking and dipping.
+//! C: potion.c
 
 use crate::attributes::TIMEOUT;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
@@ -13,7 +14,8 @@ use crate::object_names::an;
 use crate::tables::ids::*;
 
 impl Game {
-    /// The timeout of property `p` (C `HFoo & TIMEOUT`).
+    /// The timeout of property `p`.
+    /// C: HFoo & TIMEOUT
     pub fn intrinsic_timeout_of(&self, p: u8) -> i64 {
         self.hero.properties[p].intrinsic & TIMEOUT
     }
@@ -106,7 +108,7 @@ impl Game {
                     "A cloud of darkness falls upon you."
                 });
             }
-            // C: set_bc(), for a ball and chain (Phase 9.1).
+            // A ball and chain are moved here (Phase 9.1).
         } else if old == 0 && xtime != 0 && talk {
             itch(self, "twitch", ("dim", "happier"));
         }
@@ -424,7 +426,7 @@ impl Game {
     }
 }
 
-/// C `hcolors[]`.
+/// C: hcolors[]
 const HCOLORS: [&str; 74] = [
     "ultraviolet",
     "infrared",
@@ -502,7 +504,7 @@ const HCOLORS: [&str; 74] = [
     "selective yellow",
 ];
 
-/// C `hliquids[]`.
+/// C: hliquids[]
 const HLIQUIDS: [&str; 40] = [
     "yoghurt",
     "oobleck",
@@ -563,7 +565,7 @@ impl Game {
     pub fn random_color(&mut self) -> &'static str {
         const CLR_MAX: i32 = 16;
         const NO_COLOR: i32 = 8;
-        /// C `c_obj_colors[]`.
+        /// C: c_obj_colors[]
         const COLORS: [&str; 16] = [
             "black",
             "red",
@@ -981,7 +983,7 @@ struct PotionFeedback {
     /// Nothing much happened.
     nothing: i32,
     /// The effect did not say what the potion is.
-    /// C: unkn
+    /// C: gp.potion_unkn
     unidentified: i32,
 }
 
@@ -1144,7 +1146,6 @@ impl Game {
             POT_WATER => self.potion_effect_water(object, fb),
             POT_BOOZE => self.potion_effect_booze(object, fb),
             POT_ENLIGHTENMENT => {
-                // C: peffect_enlightenment()
                 assert!(cursed, "enlightenment() is Phase 9.4");
                 fb.unidentified += 1;
                 self.you("have an uneasy feeling...");
@@ -1154,7 +1155,6 @@ impl Game {
             POT_SEE_INVISIBLE | POT_FRUIT_JUICE => self.potion_effect_see_invisible(object, fb),
             POT_PARALYSIS => self.potion_effect_paralysis(bc),
             POT_SLEEPING => {
-                // C: peffect_sleeping()
                 if self.has_property(SLEEP_RES) || self.hero.properties[FREE_ACTION].extrinsic != 0
                 {
                     self.monsters_notice_resistance(crate::tables::ids::M_SEEN_SLEEP);
@@ -1174,7 +1174,6 @@ impl Game {
             }
             POT_SICKNESS => self.potion_effect_sickness(object),
             POT_CONFUSION => {
-                // C: peffect_confusion()
                 if self.confusion() {
                     fb.nothing += 1;
                 } else if self.hallucination() {
@@ -1190,7 +1189,6 @@ impl Game {
             POT_GAIN_ABILITY => self.potion_effect_gain_ability(cursed, blessed, fb),
             POT_SPEED | SPE_HASTE_SELF => self.potion_effect_speed(object, fb),
             POT_BLINDNESS => {
-                // C: peffect_blindness()
                 let p = self.hero.properties[BLINDED];
                 if self.blind() || ((p.intrinsic != 0 || p.extrinsic != 0) && p.blocked != 0) {
                     fb.nothing += 1;
@@ -1202,14 +1200,12 @@ impl Game {
             }
             POT_GAIN_LEVEL => self.potion_effect_gain_level(cursed, blessed, fb),
             POT_HEALING => {
-                // C: peffect_healing()
                 self.you_feel("better.");
                 let n = 8 + self.rng.dice(4 + 2 * bc, 4);
                 self.heal_up(n, i32::from(!cursed), blessed, !cursed);
                 self.exercise(A_CON, true);
             }
             POT_EXTRA_HEALING => {
-                // C: peffect_extra_healing()
                 self.you_feel("much better.");
                 let n = 16 + self.rng.dice(4 + 2 * bc, 8);
                 let nxtra = if blessed {
@@ -1228,7 +1224,6 @@ impl Game {
                 }
             }
             POT_FULL_HEALING => {
-                // C: peffect_full_healing()
                 self.you_feel("completely healed.");
                 self.heal_up(400, 4 + 4 * bc, !cursed, true);
                 if blessed && self.hero.experience_level < self.hero.max_experience_level {
@@ -1245,7 +1240,6 @@ impl Game {
             POT_LEVITATION | SPE_LEVITATION => self.potion_effect_levitation(cursed, blessed, fb),
             POT_GAIN_ENERGY => self.potion_effect_gain_energy(cursed, blessed),
             POT_OIL => {
-                // C: peffect_oil()
                 let refreshing = self.objects.get(object).lit
                     && self.monster_types[self.hero.current_species as usize].likes_fire();
                 if refreshing {
@@ -1269,7 +1263,6 @@ impl Game {
                 self.exercise(A_WIS, refreshing);
             }
             POT_ACID => {
-                // C: peffect_acid()
                 if self.has_property(ACID_RES) {
                     let how = if self.hallucination() {
                         "tangy"
@@ -1298,7 +1291,6 @@ impl Game {
                 fb.unidentified += 1;
             }
             POT_POLYMORPH => {
-                // C: peffect_polymorph()
                 let how = if self.hallucination() {
                     "normal"
                 } else {
@@ -1814,13 +1806,13 @@ impl Game {
 
     /// Whether the hero could go up through the ceiling.
     /// C: dungeon.c:Can_rise_up()
+    /// C: stairs.c:stairway_find_special_dir()
     pub fn can_rise_up(&self) -> bool {
         let uz = self.hero.level;
-        // C: the Wizard's Tower (Phase 10).
+        // The Wizard's Tower counts too (Phase 10).
         if self.topology.in_endgame(uz) || self.topology.in_sokoban(uz) {
             return false;
         }
-        // C: stairway_find_special_dir()
         let way_out = || {
             let mut stairs = self.level.stairs.iter();
             stairs.any(|s| s.destination.dungeon != uz.dungeon && s.up)
@@ -2406,7 +2398,7 @@ impl Game {
                 self.poof(potion);
                 return ECMD_TIME;
             }
-            // C: permapoisoned(), an artifact (Phase 9.3).
+            // Grimtooth stays poisoned (Phase 9.3).
             if poisoned && matches!(ptyp, POT_HEALING | POT_EXTRA_HEALING | POT_FULL_HEALING) {
                 let name = self.object_name(object);
                 let name = self.the(&name);
@@ -2716,6 +2708,7 @@ impl Game {
 
     /// Dips potions `object` into potion `potion`.
     /// C: potion.c:potion_dip()
+    /// C: mkobj.c:fixup_oil()
     fn mix_potions(&mut self, object: ObjectId, potion: ObjectId) {
         let mut object = object;
         let o = self.objects.get(object);
@@ -2782,7 +2775,6 @@ impl Game {
                     let other = self.make_random_object(POTION_CLASS, false);
                     let newtyp = self.objects.get(other).kind;
                     self.objects.get_mut(object).kind = newtyp;
-                    // C: fixup_oil()
                     if newtyp == POT_OIL {
                         let age = self.objects.get(other).age;
                         self.objects.get_mut(object).age = age;

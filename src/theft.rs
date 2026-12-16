@@ -496,7 +496,6 @@ impl Game {
                 {
                     return Theft::Stays;
                 } else {
-                    // C: ++named
                     name = "She".to_owned();
                 }
             }

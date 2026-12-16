@@ -390,7 +390,6 @@ impl Game {
                 } else {
                     self.water_hits_weapon(self.worn.weapon);
                 }
-                // C: uglovecheck
                 self.water_hits(self.worn.gloves);
             }
             _ => {
@@ -677,6 +676,7 @@ impl Game {
     }
 
     /// C: trap.c:trapeffect_web()
+    /// C: trap.c:mu_maybe_destroy_web()
     fn web_catches_hero(&mut self, trap: usize, flags: u32) {
         self.feel_trap(trap);
         let own = self.level.traps[trap].made_by_hero;
@@ -688,7 +688,6 @@ impl Game {
             || t.unsolid()
             || t.index == i32::from(PM_GELATINOUS_CUBE)
         {
-            // C: trap.c:mu_maybe_destroy_web()
             if t.flaming() || t.acidic() {
                 let how = if t.flaming() { "burn" } else { "dissolve" };
                 self.you(&format!("{how} {whose} spider web!"));

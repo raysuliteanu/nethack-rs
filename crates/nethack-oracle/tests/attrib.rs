@@ -49,6 +49,7 @@ fn new_hero_attributes_match_c() {
             game.moves = 0;
             game.hero.current_species = game.role.species;
             game.hero.original_species = game.role.species;
+            game.hero.form_speed = game.monster_types[game.role.species as usize].speed.into();
             // u_init_misc() zeroes C's u, which an earlier game in this
             // process has changed.
             // SAFETY: the oracle owns the C globals; u is plain data.
@@ -122,6 +123,9 @@ fn raising_and_lowering_attributes_matches_c() {
         game.hero.original_species = game.role.species;
         // SAFETY: as in new_hero_attributes_match_c.
         unsafe { *(&raw mut g::u) = std::mem::zeroed() };
+        game.hero.form_speed = game.monster_types[game.hero.current_species as usize]
+            .speed
+            .into();
         oracle.load_hero(&game.hero);
         // SAFETY: the oracle owns the C globals.
         unsafe {

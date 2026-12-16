@@ -1,6 +1,7 @@
 //! Changing levels without play: making each level as `go_to_level()` does,
 //! so that a whole dungeon can be built in one game. The hero's arrival
 //! is in `stairs_and_dropping.rs`.
+//! C: do.c
 
 use std::path::Path;
 
@@ -123,7 +124,7 @@ impl Game {
             self.hero.previous_x = x;
             self.hero.previous_y = y;
             self.map_location(x, y, false);
-            // C: iflags.terrain_typ = MAX_TYPE ("none of the above")
+            // No terrain type.
             self.instance_flags.terrain_type = 37;
         } else if !self.blind() && !self.hallucination() && !self.hero.swallowed {
             // Close enough to generic objects to see what they are.

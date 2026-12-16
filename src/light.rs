@@ -1,12 +1,14 @@
 //! Light sources (`light.c`): objects and monsters that light the map
-//! around them. Vision, which reads them, is ported later.
+//! around them.
+//! C: light.c
 
 use crate::game::{Game, MonsterId, ObjectId};
 
-/// C `MAX_RADIUS`: the largest light radius.
+/// The largest light radius.
+/// C: MAX_RADIUS
 pub const MAX_RADIUS: i16 = 16;
-/// C `LS_OBJECT`, `LS_MONSTER` (`vision.h`): what a light source is
-/// attached to.
+/// What a light source is attached to.
+/// C: LS_OBJECT, LS_MONSTER
 pub const LS_OBJECT: i16 = 1;
 pub const LS_MONSTER: i16 = 2;
 
@@ -21,7 +23,8 @@ pub enum LightId {
     Flash,
 }
 
-/// One light source; the original C type is `light_source`.
+/// One light source.
+/// C: light_source
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct LightSource {
     pub x: i16,
