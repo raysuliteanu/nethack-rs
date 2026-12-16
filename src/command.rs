@@ -1018,6 +1018,10 @@ impl Game {
             "overview" => self.overview_command(),
             "annotate" => self.annotate_command(),
             "droptype" => self.multi_drop_command(),
+            "monster" => self.monster_ability_command(),
+            "invoke" => self.invoke_command(),
+            "known" => self.discoveries_command(),
+            "knownclass" => self.class_discoveries_command(),
             name => panic!("the {name} command is not ported yet"),
         }
     }

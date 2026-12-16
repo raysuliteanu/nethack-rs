@@ -113,7 +113,8 @@ impl Game {
             self.you("have no hands!");
             false
         } else if !self.freehand() {
-            self.you("have no free hand.");
+            let hand = self.hands(false);
+            self.you(&format!("have no free {hand}."));
             false
         } else {
             true
@@ -151,7 +152,8 @@ impl Game {
             return false;
         }
         if looting && !self.freehand() {
-            self.print_message("Without a free hand, you cannot loot anything.");
+            let hand = self.hands(false);
+            self.print_message(&format!("Without a free {hand}, you cannot loot anything."));
             return false;
         }
         true

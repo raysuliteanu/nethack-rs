@@ -2360,8 +2360,22 @@ impl Game {
             }
             AD_ENCH => {
                 // KMH -- remove enchantment (disenchanter).
-                if let Some(weapon) = weapon.filter(|_| hit) {
-                    self.defender_affects_object(creature, weapon, Some(&passive));
+                let no_object = match kind {
+                    AT_KICK => weapon.is_none(),
+                    AT_BITE | AT_BUTT => true,
+                    _ => (AT_STNG..AT_WEAP).contains(&kind),
+                };
+                if hit && !no_object {
+                    let object = weapon.or_else(|| {
+                        let worn = self.worn;
+                        worn.swap_weapon
+                            .filter(|_| self.hero.two_weapon && self.rng.below(2) == 0)
+                            .or(worn.weapon)
+                            .or(worn.gloves) // No weapon? Then must be gloves.
+                    });
+                    if let Some(object) = object {
+                        self.defender_affects_object(creature, object, Some(&passive));
+                    }
                 }
             }
             _ => {}

@@ -120,9 +120,12 @@ impl Game {
         }
         let level = self.hero.properties[crate::tables::ids::LEVITATION];
         if level.intrinsic != 0 || level.extrinsic != 0 {
-            // Levitation from an artifact (Phase 9.3).
-            if level.intrinsic & I_SPECIAL != 0 {
-                if self.float_down(I_SPECIAL | crate::attributes::TIMEOUT, 0) {
+            if level.intrinsic & I_SPECIAL != 0 || level.extrinsic & W_ARTI != 0 {
+                // End controlled levitation.
+                if level.extrinsic & W_ARTI != 0 {
+                    self.tire_floating_artifacts();
+                }
+                if self.float_down(I_SPECIAL | crate::attributes::TIMEOUT, W_ARTI) {
                     return ECMD_TIME;
                 }
                 let level = self.hero.properties[LEVITATION];
@@ -1154,12 +1157,23 @@ impl Game {
             return ECMD_TIME;
         }
         if !self.can_reach_floor(true) {
+            // The hero might be levitating due to #invoke Heart of Ahriman; if
+            // so, that would end as it leaves the inventory, and the object
+            // should hit the floor before the hero comes down.
+            let keeps_afloat = self.object_keeps_hero_afloat(object);
+            if keeps_afloat {
+                // Other than W_ARTI.
+                self.hero.properties[LEVITATION].extrinsic = W_ART;
+            }
             if self.flags.verbose {
                 let name = self.full_object_name(object);
                 self.you(&format!("drop {name}."));
             }
             self.remove_from_inventory(object);
             self.hit_floor(object, true);
+            if keeps_afloat {
+                self.float_down(I_SPECIAL | crate::attributes::TIMEOUT, W_ARTI | W_ART);
+            }
             return ECMD_TIME;
         }
         if terrain != Terrain::Altar && self.flags.verbose {
@@ -1229,7 +1243,7 @@ impl Game {
             self.encumbrance_message();
             return;
         }
-        if self.floor_effects(object, x, y) {
+        if self.floor_effects_with(object, x, y, "drop") {
             return;
         }
         self.place_object(object, x, y);
@@ -1522,7 +1536,7 @@ impl Game {
     }
 
     /// What happens to free `object` as it lands at (`x`, `y`), which messages
-    /// call `verb`: whether it is gone.
+    /// call `verb`: whether it is gone. Without a verb, a boulder says nothing.
     /// C: do.c:flooreffects()
     pub fn floor_effects_with(&mut self, object: ObjectId, x: i16, y: i16, verb: &str) -> bool {
         // Erosion needs the spot; restored before returning.
@@ -1626,11 +1640,11 @@ impl Game {
         let monster = self.monster_at_position(x, y);
         let trapped = monster.filter(|&m| self.monsters.get(m).trapped);
         let hero_trapped = self.hero.trap_turns != 0 && here;
-        let falls = crate::object_names::verb_tense(None, verb);
         let mut squished = false;
         if trapped.is_some() || hero_trapped {
-            if self.vision.can_see_location(x, y) || here {
+            if !verb.is_empty() && (self.vision.can_see_location(x, y) || here) {
                 let which = if self.blind() { "A" } else { "The" };
+                let falls = crate::object_names::verb_tense(None, verb);
                 let with = if monster.is_some() { "" } else { " with you" };
                 self.print_message(&format!("{which} boulder {falls} into the pit{with}."));
             }
@@ -1655,7 +1669,7 @@ impl Game {
                 self.free_hero_from_trap(true);
             }
         }
-        if !squished {
+        if !squished && !verb.is_empty() {
             if self.blind() && here {
                 self.you_hear("a CRASH! beneath you.");
             } else if !self.blind() && self.vision.can_see_location(x, y) {

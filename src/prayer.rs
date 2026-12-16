@@ -877,7 +877,7 @@ impl Game {
 
     /// `n` scaled by a random factor.
     /// C: rnd.c:rnz()
-    fn random_around(&mut self, n: i32) -> i32 {
+    pub(crate) fn random_around(&mut self, n: i32) -> i32 {
         self.rng.rnz_distribution(n, self.hero.experience_level)
     }
 
@@ -2551,7 +2551,9 @@ impl Game {
         }
         let t = self.creature_type(Creature::Hero);
         // "Die, mortal!"
-        if (own != A_CHAOTIC && (t.is_demon() || t.is_undead())) || self.hero.god_anger > 6 {
+        if (own != A_CHAOTIC && (t.is_demon() || t.is_undead() || self.hero_is_shifted_vampire()))
+            || self.hero.god_anger > 6
+        {
             self.print_message(&format!("For some reason, {god} seems to ignore you."));
             self.aggravate();
             self.exercise(A_WIS, false);

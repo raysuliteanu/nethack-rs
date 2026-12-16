@@ -11,6 +11,7 @@
 //! C: display.c
 //! C: glyphs.c
 
+use crate::drawbridge::{DB_ICE, DB_LAVA, DB_MOAT, DB_UNDER};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::object::OBJ_FLOOR;
@@ -435,11 +436,10 @@ impl Game {
                     S_vcdbridge
                 }
             }
-            Terrain::DrawbridgeUp => match flags & 0x18 {
-                // C DB_UNDER: DB_MOAT, DB_LAVA, DB_ICE, DB_FLOOR
-                0x00 => S_pool,
-                0x08 => S_lava,
-                0x10 => S_ice,
+            Terrain::DrawbridgeUp => match flags & DB_UNDER {
+                DB_MOAT => S_pool,
+                DB_LAVA => S_lava,
+                DB_ICE => S_ice,
                 _ => S_room,
             },
             Terrain::DrawbridgeDown => {

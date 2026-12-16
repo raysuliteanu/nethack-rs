@@ -607,6 +607,17 @@ impl Game {
         object
     }
 
+    /// Throws `object`, which the hero never carried, in their direction.
+    /// C: dothrow.c:throwit()
+    pub(crate) fn throw_new_object(&mut self, object: ObjectId) {
+        let from = ThrownFrom {
+            worn_mask: 0,
+            two_weapon: false,
+            before: None,
+        };
+        self.throw_object(object, from);
+    }
+
     /// Throws free `object` in the hero's direction.
     /// C: dothrow.c:throwit()
     fn throw_object(&mut self, object: ObjectId, from: ThrownFrom) {

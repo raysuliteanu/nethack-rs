@@ -2382,6 +2382,24 @@ impl Game {
                     return;
                 }
                 // Continue below.
+            } else if [AD_SEDU, AD_SSEX]
+                .iter()
+                .any(|&kind| self.creature_type(Creature::Hero).has_damage_type(kind))
+            {
+                let name = self.monster_name_upper(aggressor);
+                let how = if self.deaf() {
+                    "says something but you can't hear it"
+                } else if self.monsters.get(aggressor).inventory.is_some() {
+                    "brags about the goods some dungeon explorer provided"
+                } else {
+                    "makes some remarks about how difficult theft is lately"
+                };
+                self.print_message(&format!("{name} {how}."));
+                if !self.teleport_restricted(aggressor) {
+                    self.relocate_monster_with(aggressor, crate::teleport::RLOC_MSG);
+                }
+                result.finish(ATTACK_AGGRESSOR_DONE);
+                return;
             } else if cancelled {
                 if !self.blind() {
                     let name = self.monster_name_with_adjective(aggressor, "plain");

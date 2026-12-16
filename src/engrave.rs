@@ -983,7 +983,8 @@ impl Game {
             && object
                 .is_none_or(|o| Some(o) != self.worn.weapon && self.objects.get(o).worn_mask == 0)
         {
-            self.you("have no free hand to write with!");
+            let hand = self.hands(false);
+            self.you(&format!("have no free {hand} to write with!"));
             return;
         }
         // Other engulfers have kept the hero from trying.
@@ -1014,7 +1015,7 @@ impl Game {
             if !initial_msg_given {
                 let writer = match object {
                     Some(o) => self.your_object_name(o),
-                    None => "your fingertip".to_owned(),
+                    None => format!("your {}", self.body_part(crate::object_names::FINGERTIP)),
                 };
                 self.you(&format!("make a motion towards the altar with {writer}."));
             }
@@ -1187,7 +1188,7 @@ impl Game {
                 };
                 format!("{one}{}", self.full_object_name(o))
             }
-            None => "your fingertip".to_owned(),
+            None => format!("your {}", self.body_part(crate::object_names::FINGERTIP)),
         };
         self.you(&format!("{engrave_verb} the {surface_name} with {with}."));
         let query = format!("What do you want to {engrave_verb} the {surface_name} here?");

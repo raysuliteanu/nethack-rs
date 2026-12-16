@@ -301,7 +301,8 @@ impl Game {
                     text.extend(tail);
                 }
                 buf = String::from_utf8_lossy(&text).into_owned();
-                self.print_message("While engraving, your hand slips.");
+                let hand = self.hands(false);
+                self.print_message(&format!("While engraving, your {hand} slips."));
                 let win = self.windows.message;
                 self.window.display_window(win, false);
                 self.you(&format!("engrave: \"{buf}\"."));
@@ -345,7 +346,7 @@ impl Game {
                 }
             }
             b'f' => self.name_floor_object(),
-            b'd' => panic!("naming from the discoveries is Phase 9.4"),
+            b'd' => self.name_discovery(),
             b'a' => {
                 self.annotate_command();
             }
@@ -505,7 +506,6 @@ impl Game {
 
     /// Names the type of an object picked on the map.
     /// C: do_name.c:namefloorobj()
-    /// C: do_name.c:roguename()
     fn name_floor_object(&mut self) {
         let mut spot = self.hero.position;
         let you = &self.monster_types[self.hero.current_species as usize];
@@ -519,13 +519,15 @@ impl Game {
             return;
         }
         let here = self.hero_at(spot.x, spot.y);
+        let glyph = self.glyph_at(spot.x, spot.y);
+        let mut made_up = None;
         let object = if here {
             self.visible_object_at(spot.x, spot.y)
+        } else if crate::pick_position::glyph_is_object(glyph) {
+            let (object, fake) = self.object_from_map(spot.x, spot.y, glyph);
+            made_up = fake.then_some(object);
+            Some(object)
         } else {
-            assert!(
-                !crate::pick_position::glyph_is_object(self.glyph_at(spot.x, spot.y)),
-                "naming a distant object's type is Phase 9.4"
-            );
             None
         };
         let Some(object) = object else {
@@ -533,6 +535,16 @@ impl Game {
             self.there(&format!("doesn't seem to be any object {place}."));
             return;
         };
+        self.name_type_on_map(object);
+        if let Some(object) = made_up {
+            self.delete_shown_object(object);
+        }
+    }
+
+    /// Names the type of `object`, which the map shows, if the hero can.
+    /// C: do_name.c:namefloorobj()
+    /// C: do_name.c:roguename()
+    fn name_type_on_map(&mut self, object: ObjectId) {
         let buf = self.simple_object_names(object);
         let plural = self.objects.get(object).quantity > 1;
         if self.hallucination() {

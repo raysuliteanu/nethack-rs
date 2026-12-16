@@ -3,7 +3,7 @@
 //! C: sounds.c
 
 use crate::game::{Game, MonsterId};
-use crate::level::{Coord, ROOM_OFFSET, RoomKind};
+use crate::level::{Coord, ROOM_OFFSET, RoomKind, Terrain};
 use crate::object_names::{HAIR, HEAD, NECK, verb_tense};
 use crate::tables::ids::{MS_ANIMAL, PM_ORACLE, S_ANT};
 
@@ -408,21 +408,56 @@ impl Game {
         if !self.level.stormy || self.rng.below(8) != 0 {
             return;
         }
-        panic!("thunderstorms are Phase 9");
-    }
-
-    /// The Master Key of Thievery, wielded bare-handed, warns of traps.
-    /// C: artifact.c:mkot_trap_warn()
-    pub fn master_key_trap_warning(&mut self) {
-        let wields_thievery_tool = self.worn.weapon.is_some_and(|w| {
-            i16::from(self.objects.get(w).artifact)
-                == crate::tables::ids::ART_MASTER_KEY_OF_THIEVERY
-        });
-        assert!(
-            !(self.worn.gloves.is_none() && wields_thievery_tool),
-            "the Master Key's trap warning is Phase 9.3"
-        );
-        self.loop_state.master_key_trap_warn_count = 0;
+        // The number of strikes is 8 - log2(strikes).
+        let mut strikes = self.rng.roll(64);
+        while strikes <= 64 {
+            let mut tries = 0;
+            let from = loop {
+                let x = self.rng.roll(crate::level::COLNO as i32 - 1) as i16;
+                let y = self.rng.below(crate::level::ROWNO as i32) as i16;
+                tries += 1;
+                if tries >= 100 {
+                    break None;
+                } else if self.terrain_at(x, y) == Terrain::Cloud {
+                    break Some(Coord { x, y });
+                }
+            };
+            if let Some(from) = from {
+                let dx = self.rng.below(3) - 1;
+                let dy = self.rng.below(3) - 1;
+                if dx != 0 || dy != 0 {
+                    self.ray_flies(crate::rays::Ray {
+                        kind: -15, // A monster's lightning bolt.
+                        dice: 8,
+                        from,
+                        direction: (dx, dy),
+                        report_hits: true,
+                        report_misses: true,
+                        misses: false,
+                        shooter: None, // Unspecified attacker.
+                        from_horn: false,
+                    });
+                }
+            }
+            strikes *= 2;
+        }
+        let here = self.hero.position;
+        if self.terrain_at(here.x, here.y) == Terrain::Cloud {
+            // Inside a cloud during a thunderstorm is deafening. Even if
+            // already deaf, we sense the thunder's vibrations.
+            self.print_message("Kaboom!!!  Boom!!  Boom!!");
+            let turns = self.rng.range(20, 30);
+            self.increment_intrinsic_timeout(crate::tables::ids::DEAF, turns.into());
+            self.display_state.update_status = true;
+            if !self.hero.invulnerable {
+                self.stop_occupation();
+                self.set_multi_turn(-3);
+                self.loop_state.multi_reason = Some("hiding from thunderstorm".to_owned());
+                self.loop_state.can_move_message = None;
+            }
+        } else {
+            self.you_hear("a rumbling noise.");
+        }
     }
 
     /// Spell knowledge fades a turn.

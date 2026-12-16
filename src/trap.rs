@@ -373,6 +373,10 @@ impl Game {
                 if level.terrain != Terrain::DrawbridgeUp {
                     self.set_door_flags(x, y, |_| 0);
                 }
+                // Until the caller reveals it, the map shows what it hides.
+                if let Some(index) = existing {
+                    self.level.traps[index] = trap.clone();
+                }
                 self.unearth_objects(x, y);
                 self.recalculate_block_point(x, y);
             }

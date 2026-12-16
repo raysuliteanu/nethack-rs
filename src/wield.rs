@@ -119,14 +119,16 @@ impl Game {
             } else {
                 "themselves"
             };
-            let hand = if self.bimanual(new_weapon) {
-                "hands"
+            let both = self.bimanual(new_weapon);
+            let hand = self.hands(both);
+            let which = if both {
+                ""
             } else if self.hero_right_handed() {
-                "dominant right hand"
+                "dominant right "
             } else {
-                "dominant left hand"
+                "dominant left "
             };
-            self.print_message(&format!("{the}{welds} {itself} to your {hand}!"));
+            self.print_message(&format!("{the}{welds} {itself} to your {which}{hand}!"));
             self.set_buc_known(new_weapon, true);
         } else {
             // Named as if already wielded.
@@ -516,11 +518,7 @@ impl Game {
             && self.welded(weapon)
         {
             if self.flags.verbose {
-                let hand = if self.bimanual(weapon) {
-                    "hands"
-                } else {
-                    "hand"
-                };
+                let hand = self.hands(self.bimanual(weapon));
                 if pair {
                     more = false;
                 }
@@ -600,11 +598,7 @@ impl Game {
         let (weapon, swap_weapon) = match (self.worn.weapon, self.worn.swap_weapon) {
             (Some(w), Some(s)) => (w, s),
             (w, s) => {
-                let hands = if w.is_none() && s.is_none() {
-                    "hands"
-                } else {
-                    "hand"
-                };
+                let hands = self.hands(w.is_none() && s.is_none());
                 let which = if w.is_some() {
                     "left "
                 } else if s.is_some() {
@@ -612,7 +606,7 @@ impl Game {
                 } else {
                     ""
                 };
-                let are = verb_tense(Some(hands), "are");
+                let are = verb_tense(Some(&hands), "are");
                 self.your(&format!("{which}{hands} {are} empty."));
                 return false;
             }
@@ -661,18 +655,19 @@ impl Game {
     /// C: wield.c:drop_uswapwep()
     pub fn drop_swap_weapon(&mut self) {
         let object = self.worn.swap_weapon.expect("an alternate weapon");
+        let hand = self.hands(false);
         if !self.objects.get(object).cursed {
             let name = self.your_object_with_verb_capitalized(object, Some("slip"));
-            self.print_message(&format!("{name} from your left hand!"));
+            self.print_message(&format!("{name} from your left {hand}!"));
         } else if !self.hero.two_weapon {
             let name = self.your_object_with_verb_capitalized(object, Some("evade"));
             let drop = self.object_tense(object, "drop");
             self.print_message(&format!(
-                "{name} your grasp and {drop} from your left hand!"
+                "{name} your grasp and {drop} from your left {hand}!"
             ));
         } else {
             let name = self.your_object_with_verb(object, None);
-            self.your(&format!("left hand spasms and drops {name}!"));
+            self.your(&format!("left {hand} spasms and drops {name}!"));
         }
         self.drop_carried(object);
     }

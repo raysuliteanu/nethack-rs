@@ -958,6 +958,28 @@ fix-up working.
 - **Fix:** look with `cmdq_peek()` and take out only keys.
 - **Port:** bug-compatible: `Game::ask_line()`.
 
+### UB-062: the Staff of Aesculapius says "You feel better." twice
+
+- **Where:** `src/artifact.c`, `invoke_healing()`.
+- **Bug:** the first `if`, which the second one replaced, was not removed; it
+  also compares `Blinded`, a truth value, with a number of turns.
+- **Reproduction:** `#invoke` the Staff while hurt.
+- **Symptom:** "You feel better." is said twice.
+- **Fix:** remove the first `if`.
+- **Port:** bug-compatible: `Game::invoke_healing()`.
+
+### UB-063: Demonbane may banish a demon to the Castle
+
+- **Where:** `src/artifact.c`, `invoke_banish()`.
+- **Bug:** `dest.dlevel = rn2(dunlevs_in_dungeon(&dest))` is 0 for the first
+  level and never the last. `ledger_no()` of level 0 of Gehennom is that of the
+  last level of the Dungeons of Doom.
+- **Reproduction:** `#invoke` Demonbane near demons, outside Gehennom, until one
+  goes to level 0.
+- **Symptom:** the demon waits at the Castle, not "in Gehennom".
+- **Fix:** add 1.
+- **Port:** bug-compatible: `Game::invoke_banishment()`.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

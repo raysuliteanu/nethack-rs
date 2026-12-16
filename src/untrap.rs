@@ -64,7 +64,7 @@ impl Game {
     /// The `#untrap` command.
     /// C: trap.c:dountrap()
     pub fn untrap_command(&mut self) -> i32 {
-        if self.could_untrap(true, false) && self.untrap() {
+        if self.could_untrap(true, false) && self.untrap(false) {
             ECMD_TIME
         } else {
             ECMD_OK
@@ -639,10 +639,10 @@ impl Game {
     }
 
     /// The hero looks for and disarms a trap in the direction they choose:
-    /// whether it took time.
+    /// whether it took time. `sure` is not to fail.
     /// C: trap.c:untrap()
-    fn untrap(&mut self) -> bool {
-        let sure = self.hero_has_magic_key();
+    pub(crate) fn untrap(&mut self, sure: bool) -> bool {
+        let sure = sure || self.hero_has_magic_key();
         let confused = self.has_property(CONFUSION) || self.hallucination();
         if !self.get_direction(None) {
             return false;

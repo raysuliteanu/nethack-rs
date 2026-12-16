@@ -181,7 +181,7 @@ impl Game {
                 self.monsters.get_mut(monster).trapped = false;
             }
             self.extract_object(boulder);
-            self.floor_effects(boulder, x, y);
+            self.floor_effects_with(boulder, x, y, "");
             return;
         }
         // Let liquid flow into the newly created chasm; adjust corresponding

@@ -655,7 +655,8 @@ impl Game {
         }
     }
 
-    /// A camera's flash goes off in the direction chosen.
+    /// The flash of `camera`, or of an artifact, goes off in the direction
+    /// chosen.
     /// C: apply.c:do_blinding_ray()
     /// C: zap.c:bhit(), for FLASHED_LIGHT
     pub(crate) fn camera_flashes(&mut self, camera: ObjectId) {
@@ -707,7 +708,9 @@ impl Game {
         self.temporary_glyph_at(DISP_END, 0);
         if let Some(monster) = target {
             self.flash_hits_monster(monster, camera);
-            self.see_monster_close_up(monster, true);
+            if self.objects.get(camera).kind == EXPENSIVE_CAMERA {
+                self.see_monster_close_up(monster, true);
+            }
         }
         self.transient_light_cleanup();
     }

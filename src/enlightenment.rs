@@ -1251,7 +1251,7 @@ impl Game {
 
     /// How the hero hides, or what they mimic.
     /// C: insight.c:youhiding()
-    fn hiding_description(&mut self) -> String {
+    pub(crate) fn hiding_description(&mut self) -> String {
         use crate::monster_creation::{
             APPEARANCE_FURNITURE, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
         };

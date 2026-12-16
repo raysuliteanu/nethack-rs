@@ -3651,10 +3651,23 @@ impl Game {
                         "weapon in"
                     }
                 ));
-                assert!(
-                    self.blind() || !(o.lit && self.artifact_light(object)),
-                    "glowing and lit weapons in names are not ported yet"
-                );
+                // Describe its light in the same parentheses.
+                let light = if self.blind() {
+                    None
+                } else if self.warned_monster_count != 0
+                    && Some(object) == self.worn.weapon
+                    && self.hero.properties[WARN_OF_MON].extrinsic & W_WEP != 0
+                {
+                    Some(self.warning_glow(o.artifact.into()))
+                } else if o.lit && self.artifact_light(object) {
+                    Some(format!("{} lit", self.artifact_light_description(object)))
+                } else {
+                    None
+                };
+                if let Some(light) = light {
+                    base.pop();
+                    base.push_str(&format!(", {light})"));
+                }
             }
         }
         if o.worn_mask & W_SWAPWEP != 0 {
@@ -3698,10 +3711,10 @@ impl Game {
 
         if self.instance_flags.suppress_price == 0 {
             base.push_str(&self.price_suffix(object, with_price));
-            assert!(
-                !self.instance_flags.price_quotes,
-                "the pricequotes option is not ported yet"
-            );
+            if self.instance_flags.price_quotes {
+                let kind = self.objects.get(object).kind;
+                base.push_str(&self.price_quote(kind));
+            }
         }
 
         if let Some(rest) = prefix.strip_prefix("a ") {

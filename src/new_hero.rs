@@ -2235,13 +2235,19 @@ impl Game {
     }
 
     /// Says that welded `object` cannot be let go.
+    /// What the hero's hand is called in their present form, or `both`.
+    pub(crate) fn hands(&mut self, both: bool) -> String {
+        let hand = self.body_part(crate::object_names::HAND);
+        if both {
+            crate::item_actions::plural(hand)
+        } else {
+            hand.to_owned()
+        }
+    }
+
     /// C: wield.c:weldmsg()
     pub fn weld_message(&mut self, object: ObjectId) {
-        let hand = if self.bimanual(object) {
-            "hands"
-        } else {
-            "hand"
-        };
+        let hand = self.hands(self.bimanual(object));
         let saved_worn_mask = std::mem::take(&mut self.objects.get_mut(object).worn_mask);
         let name = self.your_object_with_verb_capitalized(object, Some("are"));
         self.print_message(&format!("{name} welded to your {hand}!"));
@@ -2299,6 +2305,7 @@ impl Game {
                         || self.is_ammo(o)
                         || self.is_missile(o)
                         || ((skill == P_POLEARMS || skill == P_LANCE)
+                            && self.hero.steed.is_none()
                             && i16::from(item.artifact) != ART_SNICKERSNEE)
                 } else {
                     !self.is_weapon_tool(o) && !(item.kind == TOWEL && item.special > 0)

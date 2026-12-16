@@ -654,6 +654,28 @@ impl Game {
         }));
     }
 
+    /// The prices quoted for objects of type `kind`, if any, to add to its name.
+    /// C: shk.c:append_price_quote()
+    pub(crate) fn price_quote(&self, kind: i16) -> String {
+        let seen = self.object_types.quoted_prices[kind as usize];
+        let quotes: Vec<String> = [("buy", seen.to_buy), ("sell", seen.to_sell)]
+            .into_iter()
+            .filter_map(|(what, range)| {
+                let (low, high) = range?;
+                Some(if low < high {
+                    format!("{what} {low}-{high}")
+                } else {
+                    format!("{what} {low}")
+                })
+            })
+            .collect();
+        if quotes.is_empty() {
+            String::new()
+        } else {
+            format!(" {{{}}}", quotes.join(" "))
+        }
+    }
+
     /// Prices on bills change as the hero learns gem type `kind`, or forgets
     /// any (`None`).
     /// C: shk.c:gem_learned()

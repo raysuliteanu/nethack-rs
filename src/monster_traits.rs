@@ -302,9 +302,10 @@ impl Game {
             || monster_type.is_were()
             || (creature.is_hero() && self.hero.lycanthropy >= LOW_PM)
             || monster_type.index == i32::from(PM_DEATH)
-            || creature
-                .monster()
-                .is_some_and(|m| self.monsters.get(m).is_vampire_shapeshifter())
+            || creature.monster().map_or_else(
+                || self.hero_is_shifted_vampire(),
+                |m| self.monsters.get(m).is_vampire_shapeshifter(),
+            )
             || self.is_defended(creature, AD_DRLI)
     }
 

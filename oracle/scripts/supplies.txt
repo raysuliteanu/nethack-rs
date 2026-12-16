@@ -100,3 +100,38 @@ saddle;@pony;bullwhip;beartrap;land mine;leash;~level=5;3 apples;amulet of chang
 !Amulet of Yendor;>astral;~level=25;~record=20;potion of full healing;long sword
 >minend;~level=10;pick-axe;wand of digging;lamp
 >soko1;~level=10;wand of striking;scroll of earth
+~level=14;~luck=5;blessed Staff of Aesculapius;@newt
+~level=14;~luck=5;Sunsword;@gremlin;oil lamp
+~level=14;~luck=5;Grimtooth;@hill orc;@newt
+~level=14;~luck=5;Demonbane;@imp;@succubus;@horned devil
+~level=14;~luck=5;Frost Brand;@giant ant;@red naga
+~level=14;~luck=5;Fire Brand;@giant ant;@white unicorn
+~level=14;~luck=5;Orb of Detection;wand of digging
+~level=14;~luck=5;Heart of Ahriman;potion of levitation;3 apples
+~level=14;~luck=5;Sceptre of Might;@hill orc;@newt;@jackal
+~level=14;~luck=5;Eyes of the Overworld;@newt;potion of blindness
+~level=14;~luck=5;Mitre of Holiness;@soldier ant
+~level=14;~luck=5;blessed Longbow of Diana;@hill orc
+~level=14;~luck=5;blessed Master Key of Thievery;^bear trap;^dart trap;chest;large box
+~level=14;~luck=5;blessed Platinum Yendorian Express Card;wand of sleep;magic marker
+~level=14;~luck=5;Orb of Fate;wand of digging
+~level=14;~luck=5;Eye of the Aethiopica;wand of digging
+~level=14;&red dragon;@newt;@hill orc
+~level=14;&black dragon;@newt;@hill orc
+~level=14;&cobra;@newt;@hill orc
+~level=14;&water nymph;scroll of punishment;@newt
+~level=14;&umber hulk;@newt;@hill orc;@giant ant
+~level=14;&pyrolisk;@newt;@hill orc;@giant ant
+~level=14;&werejackal;@newt
+~level=14;&cave spider;3 apples;rock
+~level=14;&giant spider;^pit;^squeaky board;@newt
+~level=14;&giant mimic;@newt
+~level=14;&lurker above;@newt
+~level=14;&giant eel;=pool;=fountain
+~level=14;&mind flayer;@newt;@hill orc;@giant ant
+~level=14;&gremlin;=fountain;=pool
+~level=14;&white unicorn;potion of confusion;potion of hallucination
+~level=14;&shrieker;@newt
+~level=14;&vampire leader;@newt;@hill orc
+~level=14;saddle;@pony;potion of see invisible;scroll of identify;3 blessed scrolls of identify
+>air;~level=20;potion of levitation;blessed Heart of Ahriman

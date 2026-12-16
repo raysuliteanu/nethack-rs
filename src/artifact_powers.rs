@@ -141,23 +141,18 @@ impl Game {
             set(self, PROTECTION);
         }
         if carrying && !on {
-            self.assert_not_invoked(object);
+            // Might have to turn off invoked power too.
+            let property = artifact.invoke_property;
+            if property != 0
+                && property <= LAST_PROP
+                && self.hero.properties[property].extrinsic & W_ARTI != 0
+            {
+                self.invoke_artifact(object);
+            }
         }
         if mask == W_WEP && i16::from(self.objects.get(object).artifact) == ART_SUNSWORD {
             set(self, BLND_RES);
         }
-    }
-
-    /// The power of artifact `object`, which would have to end, has not been
-    /// invoked.
-    fn assert_not_invoked(&self, object: ObjectId) {
-        let property = self.get_artifact(object).invoke_property;
-        assert!(
-            property == 0
-                || property > LAST_PROP
-                || self.hero.properties[property].extrinsic & W_ARTI == 0,
-            "ending an invoked power (arti_invoke()) is Phase 9.3"
-        );
     }
 
     /// Whether the hero can (still) use carried `object`, which may be an
@@ -263,10 +258,20 @@ impl Game {
             let artifact = self.get_artifact(object);
             artifact.carried_defense.damage_type != 0 || artifact.carried_special_effects != 0
         };
-        if self.is_artifact(object) {
-            self.assert_not_invoked(object);
+        // It is giving a power that was invoked.
+        let invoked = self.is_artifact(object) && {
+            let property = self.get_artifact(object).invoke_property;
+            property != 0
+                && property <= LAST_PROP
+                && self.hero.properties[property].extrinsic & W_ARTI != 0
+        };
+        if !(in_use || powers || invoked) || self.retouch_object(object, drop) {
+            return false;
         }
-        (in_use || powers) && !self.retouch_object(object, drop)
+        if invoked && self.objects.contains(object) {
+            self.invoke_artifact(object); // Reverse #invoke.
+        }
+        true
     }
 
     /// The hero, changed, finds out what of their equipment they can no longer

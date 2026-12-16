@@ -84,6 +84,20 @@ fn adjust_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
 }
 
 impl Game {
+    /// What `object` sorts by: class, subclass and discovery state.
+    /// C: o_init.c:sortloot_descr()
+    pub(crate) fn loot_sort_key(&mut self, object: ObjectId) -> (i16, i16, i16) {
+        let mut item = SortLootItem {
+            object,
+            index: 0,
+            order_class: 0,
+            subclass: 0,
+            discovery: 0,
+        };
+        self.loot_classify(&mut item);
+        (item.order_class, item.subclass, item.discovery)
+    }
+
     /// Sets how `object` sorts: by class, subclass and discovery state.
     /// C: invent.c:loot_classify()
     fn loot_classify(&mut self, item: &mut SortLootItem) {
@@ -1589,7 +1603,10 @@ impl Game {
         }
 
         let object = self.level.objects_at[hero_x as usize * crate::level::ROWNO + hero_y as usize];
-        let dungeon_feature = self.feature_at(hero_x, hero_y);
+        let underwater = self.underwater();
+        let dungeon_feature = self
+            .feature_at(hero_x, hero_y)
+            .filter(|feature| !(underwater && feature == "pool of water"));
         let mut skip_feature = skip_feature;
         if blind {
             let hero_level = self.hero.level;

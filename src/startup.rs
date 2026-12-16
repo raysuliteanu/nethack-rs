@@ -300,6 +300,11 @@ pub(crate) fn give_supplies(game: &mut Game, supplies: &str) {
             }
         } else if let Some(kind) = name.strip_prefix('!') {
             supply_exact_object(game, kind);
+        } else if let Some(form) = name.strip_prefix('&') {
+            let species = crate::monster_type::name_to_monster(form, None);
+            if species != NON_PM {
+                game.become_monster(species);
+            }
         } else if let Some(monster) = name.strip_prefix('@') {
             let species = crate::monster_type::name_to_monster(monster, None);
             if species != NON_PM {

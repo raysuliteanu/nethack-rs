@@ -133,9 +133,9 @@ impl Game {
         } else if self.flags.verbose {
             let name = self.object_name(object);
             let how = if self.objects.get(object).kind == TOWEL {
-                " around your head"
+                format!(" around your {}", self.body_part(crate::object_names::HEAD))
             } else {
-                ""
+                String::new()
             };
             let name = if self.object_is_proper_name(object) {
                 self.the(&name)
@@ -1998,7 +1998,7 @@ impl Game {
             };
             let two = self.bimanual(weapon);
             if (mask == main || two) && self.welded(weapon) {
-                let hand = if two { "hands" } else { "hand" };
+                let hand = self.hands(two);
                 self.you(&format!(
                     "cannot free your weapon {hand} to put on the ring."
                 ));
@@ -2100,7 +2100,8 @@ impl Game {
                 && self.welded(weapon)
                 && (is(main) || self.bimanual(weapon))
             {
-                self.you("cannot free a weapon hand to remove the ring.");
+                let hand = self.hands(false);
+                self.you(&format!("cannot free a weapon {hand} to remove the ring."));
                 self.set_buc_known(weapon, true);
                 return;
             }

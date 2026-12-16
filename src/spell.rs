@@ -190,7 +190,14 @@ impl Game {
                 if o.cursed {
                     continue;
                 }
-                if o.blessed {
+                let (blessed, artifact) = (o.blessed, o.artifact != 0);
+                if artifact
+                    && self.has_special_ability(object, SPFX_INTEL)
+                    && self.rng.below(10) < 8
+                {
+                    let resists = self.the_object_with_verb(object, Some("resist"));
+                    self.print_message(&format!("{resists}!"));
+                } else if blessed {
                     self.unbless(object);
                 } else {
                     self.curse(object);
@@ -985,6 +992,18 @@ impl Game {
             Ok(energy) => energy,
             Err(result) => return result,
         };
+        let result = self.perform_spell(object_type, at_hero, energy);
+        // Gain skill for successful cast.
+        let skill = self.spell_skill_type(object_type);
+        let level = self.spellbook[spell].level;
+        self.use_skill(skill, level.into());
+        result
+    }
+
+    /// Casts spell type `object_type`, for so much `energy`, whether or not
+    /// the hero knows it.
+    /// C: spell.c:spelleffects()
+    pub(crate) fn perform_spell(&mut self, object_type: i16, at_hero: bool, energy: i32) -> i32 {
         self.hero.energy -= energy;
         self.display_state.update_status = true;
         self.exercise(A_WIS, true);
@@ -994,7 +1013,6 @@ impl Game {
         o.blessed = false;
         o.cursed = false;
         o.quantity = 20;
-        let skill = self.spell_skill_type(object_type);
         let role_skill = self.spell_skill(object_type);
         let skilled = role_skill >= i32::from(P_SKILLED);
         match object_type {
@@ -1031,13 +1049,16 @@ impl Game {
             SPE_CURE_BLINDNESS => self.heal_up(0, 0, false, true),
             SPE_CURE_SICKNESS => {
                 let was_sick = self.hero.properties[SICK].intrinsic != 0;
-                assert!(
-                    self.hero.properties[SLIMED].intrinsic == 0,
-                    "turning to slime is Phase 10.6"
-                );
+                let was_slimed = self.hero.properties[SLIMED].intrinsic != 0;
+                // Cure conditions (which updates status) before feedback.
                 self.heal_up(0, 0, true, false);
-                let how = if was_sick { "no longer" } else { "not" };
-                self.you(&format!("are {how} ill."));
+                if was_sick || !was_slimed {
+                    let how = if was_sick { "no longer" } else { "not" };
+                    self.you(&format!("are {how} ill."));
+                }
+                if was_slimed {
+                    self.make_slimed(0, Some("The slime disappears!"));
+                }
             }
             SPE_CREATE_FAMILIAR => {
                 let at = self.hero.position;
@@ -1064,8 +1085,6 @@ impl Game {
             SPE_CHAIN_LIGHTNING => self.cast_chain_lightning(),
             _ => panic!("Unknown spell {object_type} attempted."),
         }
-        let level = self.spellbook[spell].level;
-        self.use_skill(skill, level.into());
         self.delete_object(pseudo, None);
         ECMD_TIME
     }

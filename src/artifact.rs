@@ -830,6 +830,24 @@ fn glow_strength(count: i32) -> usize {
 }
 
 impl Game {
+    /// How Sting, Orcrist or Grimtooth, artifact `number`, glows now.
+    /// C: artifact.c:glow_verb()
+    /// C: artifact.c:glow_color()
+    pub(crate) fn warning_glow(&mut self, number: i16) -> String {
+        let verb = glow_verb(self.warned_monster_count);
+        format!("{verb}ing {}", self.glow_color(number))
+    }
+
+    /// C: artifact.c:glow_color()
+    fn glow_color(&mut self, number: i16) -> String {
+        let color = if number == crate::tables::ids::ART_GRIMTOOTH {
+            "red"
+        } else {
+            "light blue"
+        };
+        self.hallucination_color(Some(color)).to_string()
+    }
+
     /// Sting, Orcrist or Grimtooth warns of `count` creatures now, or -1 when
     /// the hero has just become blind or can see again.
     /// C: artifact.c:Sting_effects()
@@ -855,12 +873,7 @@ impl Game {
             self.report_materializing();
             if !blind {
                 let glows = self.object_tense(blade, glow_verb(count));
-                let color = if artifact == ART_GRIMTOOTH {
-                    "red"
-                } else {
-                    "light blue"
-                };
-                let color = self.hallucination_color(Some(color));
+                let color = self.glow_color(artifact);
                 let end = if new > old { '!' } else { '.' };
                 self.print_message(&format!("{name} {glows} {color}{end}"));
             } else if old == 0 {

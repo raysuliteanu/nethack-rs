@@ -294,10 +294,12 @@ impl Game {
         if timed(LEVITATION) {
             self.levitation_dialogue();
         }
-        assert!(
-            !timed(PASSES_WALLS) && !timed(MAGICAL_BREATHING),
-            "the dialogues of troubles fixed by prayer are Phase 9.4"
-        );
+        if timed(PASSES_WALLS) {
+            self.phasing_dialogue();
+        }
+        if timed(MAGICAL_BREATHING) {
+            self.gas_dialogue();
+        }
         if self.hero.properties[SLEEPY].intrinsic & TIMEOUT == 4 {
             self.you("yawn.");
         }
@@ -508,6 +510,42 @@ impl Game {
         self.hero.sickness_type = 0;
     }
 
+    /// The hero survived the end of deadly `property`.
+    /// C: timeout.c:done_timeout()
+    fn survive_timeout(&mut self, property: u8) {
+        self.hero.properties[property].intrinsic &= !crate::tables::ids::I_SPECIAL;
+        self.display_state.update_status = true;
+    }
+
+    /// The hero will soon stop passing through walls.
+    /// C: timeout.c:phaze_dialogue()
+    fn phasing_dialogue(&mut self) {
+        let p = self.hero.properties[crate::tables::ids::PASSES_WALLS];
+        if p.extrinsic == 0 && p.intrinsic & !TIMEOUT == 0 {
+            match p.intrinsic & TIMEOUT {
+                5 => self.print_message("You start to feel bloated."),
+                3 => self.print_message("You are feeling rather flabby."),
+                _ => {}
+            }
+        }
+    }
+
+    /// The hero will soon need to breathe the gas around them again.
+    /// C: timeout.c:region_dialogue()
+    fn gas_dialogue(&mut self) {
+        use crate::tables::ids::MAGICAL_BREATHING;
+        let turns = self.hero.properties[MAGICAL_BREATHING].intrinsic & TIMEOUT;
+        // The hero might have moved out of the gas cloud, or not breathe.
+        self.hero.properties[MAGICAL_BREATHING].intrinsic &= !TIMEOUT;
+        let in_danger = !self.hero_breathless() && self.region_danger();
+        self.hero.properties[MAGICAL_BREATHING].intrinsic |= turns;
+        match turns {
+            5 if in_danger => self.print_message("You seem to have some trouble breathing."),
+            3 if in_danger => self.print_message("The air here seems foul."),
+            _ => {}
+        }
+    }
+
     /// Timed property `prop` runs out.
     /// C: timeout.c:nh_timeout()
     fn prop_times_out(&mut self, prop: u8, was_flying: bool) {
@@ -526,6 +564,7 @@ impl Game {
                     DelayedKiller::as_killer,
                 );
                 self.hero_dies(Death::Petrified, killer);
+                self.survive_timeout(STONED);
             }
             STRANGLED => {
                 let cause = if self.hero.buried {
@@ -535,6 +574,15 @@ impl Game {
                 };
                 self.hero.properties[STRANGLED].intrinsic |= I_SPECIAL;
                 self.hero_dies(Death::Died, Killer::By(cause));
+                self.survive_timeout(STRANGLED);
+                // Must be declining to die in wizard or explore mode; treat it
+                // like being cured of strangulation by prayer.
+                if let Some(amulet) = self.worn.amulet
+                    && self.objects.get(amulet).kind == AMULET_OF_STRANGULATION
+                {
+                    self.your("amulet vanishes!");
+                    self.use_up(amulet);
+                }
             }
             VOMITING => self.make_vomiting(0, true),
             SICK => {
@@ -700,11 +748,35 @@ impl Game {
             }
             DETECT_MONSTERS => self.see_monsters(),
             GLIB => self.make_glib(0),
-            PROT_FROM_SHAPE_CHANGERS | WARN_OF_MON => {
-                panic!("property {prop} timing out takes wizard mode, Phase 11.3")
+            PROT_FROM_SHAPE_CHANGERS => {
+                if !self.protected_from_shape_changers() {
+                    self.release_shape_changers();
+                }
             }
-            PASSES_WALLS | MAGICAL_BREATHING => {
-                panic!("property {prop} timing out is Phase 9.4")
+            WARN_OF_MON => {
+                panic!("property {prop} timing out takes wizard mode, Phase 9.5")
+            }
+            PASSES_WALLS => {
+                if !self.has_property(PASSES_WALLS) {
+                    if self.hero_is_stuck_in_wall() {
+                        self.you_feel("hemmed in again.");
+                    } else {
+                        let usual = if self.hero_polymorphed() {
+                            "unusual"
+                        } else {
+                            "normal"
+                        };
+                        self.print_message(&format!("You're back to your {usual} self again."));
+                    }
+                }
+            }
+            MAGICAL_BREATHING if !self.hero_breathless() && self.region_danger() => {
+                let how = if self.has_property(POISON_RES) {
+                    "."
+                } else {
+                    " and spit blood!"
+                };
+                self.you(&format!("cough{how}"));
             }
             _ => {}
         }

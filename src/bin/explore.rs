@@ -342,6 +342,32 @@ impl Player {
         }
     }
 
+    /// Uses the hero's form, or an artifact or the like, or lists discoveries.
+    fn use_power(&mut self, game: &Game) -> Vec<u8> {
+        match self.below(8) {
+            0 => vec![b'\\'],
+            1 => vec![b'm', b'\\', self.pick(b"osca")],
+            2 => vec![b'`', self.pick(b"abcdefg")],
+            3 => vec![b'm', b'`', self.pick(b"osca"), b'a'],
+            4 => vec![b'C', b'd', self.pick(b"abcdef")],
+            5 if game.hero_polymorphed() => {
+                vec![meta(b'm'), self.pick_target(game)]
+            }
+            _ => {
+                let artifact = game
+                    .objects
+                    .object_chain(game.inventory)
+                    .into_iter()
+                    .find(|&o| game.objects.get(o).artifact != 0);
+                let letter = match artifact {
+                    Some(o) if self.below(8) != 0 => game.objects.get(o).inventory_letter as u8,
+                    _ => self.pick_thing(game),
+                };
+                vec![meta(b'i'), letter, self.pick_target(game)]
+            }
+        }
+    }
+
     fn command(&mut self, game: &Game) -> Vec<u8> {
         let hero = game.hero.position;
         if self.uses_things && self.below(24) == 0 {
@@ -349,6 +375,9 @@ impl Player {
         }
         if self.uses_things && self.below(16) == 0 {
             return self.look(game);
+        }
+        if self.uses_things && self.below(20) == 0 {
+            return self.use_power(game);
         }
         if self.uses_things && self.below(16) == 0 {
             return self.disarm(game);

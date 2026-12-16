@@ -425,6 +425,11 @@ give_supplies(void)
                 }
         } else if (*name == '!') {
             supply_exact_object(name + 1);
+        } else if (*name == '&') {
+            int form = name_to_mon(name + 1, (int *) 0);
+
+            if (form != NON_PM)
+                (void) polymon(form);
         } else if (*name == '@') {
             int mndx = name_to_mon(name + 1, (int *) 0);
 

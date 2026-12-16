@@ -209,6 +209,9 @@ impl Game {
             level: from.y,
         };
         self.restore_shapeshifter(monster);
+        if self.hero.steed == Some(monster) {
+            return; // Don't place steed on the map.
+        }
         if with_hero {
             // When a monster accompanies you, sometimes it will arrive at your
             // intended destination and you'll end up next to that spot.

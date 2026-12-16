@@ -271,15 +271,27 @@ impl Game {
         if !self.retouch_object(object, false) {
             return ECMD_TIME; // Evading your grasp costs a turn; just be grateful.
         }
-        let o = self.objects.get(object);
-        let object_type = o.kind;
-        match o.class {
+        match self.objects.get(object).class {
             WAND_CLASS => return self.do_break_wand(object),
             SPBOOK_CLASS => return self.flip_through_book(object),
             COIN_CLASS => return self.flip_coin(object),
             _ => {}
         }
-        match object_type {
+        let Some(result) = self.apply_tool(object) else {
+            self.print_message("Sorry, I don't know how to use that.");
+            return ECMD_FAIL;
+        };
+        if self.objects.contains(object) && self.objects.get(object).artifact != 0 {
+            return result | self.artifact_speaks(object);
+        }
+        result
+    }
+
+    /// Applies `object`, if the hero knows how.
+    /// C: apply.c:doapply()
+    fn apply_tool(&mut self, object: ObjectId) -> Option<i32> {
+        let object_type = self.objects.get(object).kind;
+        Some(match object_type {
             BLINDFOLD | LENSES => {
                 match self.worn.blindfold {
                     Some(worn) if worn == object => {
@@ -412,13 +424,10 @@ impl Game {
                 match skill {
                     P_POLEARMS | P_LANCE => self.use_pole(object, false),
                     P_PICK_AXE | P_AXE => self.apply_digging_tool(object),
-                    _ => {
-                        self.print_message("Sorry, I don't know how to use that.");
-                        ECMD_FAIL
-                    }
+                    _ => return None,
                 }
             }
-        }
+        })
     }
 
     /// Lights lamp or candles `object`, or puts them out.

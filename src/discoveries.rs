@@ -1,0 +1,535 @@
+//! The lists of what the hero has discovered.
+//!
+//! C: o_init.c
+
+use crate::command::ECMD_OK;
+use crate::game::Game;
+use crate::tables::ids::*;
+use crate::window::{TextAttribute, WindowId, WindowKind};
+use crate::window_helpers::NO_COLOR;
+use crate::window_helpers::{
+    MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, PICK_ONE,
+};
+
+/// The unique items listed among the discoveries, in the order of the major
+/// oracularity.
+/// C: uniq_objs
+const UNIQUE_ITEMS: [i16; 4] = [
+    AMULET_OF_YENDOR,
+    BELL_OF_OPENING,
+    SPE_BOOK_OF_THE_DEAD,
+    CANDELABRUM_OF_INVOCATION,
+];
+
+/// The ways to sort discoveries: the option's letter, and what it is.
+/// C: disco_order_let, disco_orders_descr
+const ORDERS: [(u8, &str); 4] = [
+    (b'o', "by order of discovery within each class"),
+    (
+        b's',
+        "sortloot order (by class with some sub-class groupings)",
+    ),
+    (b'c', "alphabetical within each class"),
+    (b'a', "alphabetical across all classes"),
+];
+
+/// The id of an object made only to show its type.
+const EXAMPLE: u32 = u32::MAX;
+
+/// What a menu of discoveries to view stands for.
+#[derive(Clone, Copy)]
+enum Choice {
+    Unique,
+    Artifacts,
+    Class(i8),
+}
+
+impl Game {
+    /// The letter of the order that discoveries are listed in.
+    fn discoveries_order(&mut self) -> u8 {
+        let order = self.flags.discoveries_sort as u8;
+        if ORDERS.iter().any(|&(letter, _)| letter == order) {
+            order
+        } else {
+            self.flags.discoveries_sort = b'o' as i8;
+            b'o'
+        }
+    }
+
+    /// Asks how to list discoveries, all or of one class: false if the player
+    /// gives up.
+    /// C: o_init.c:choose_disco_sort()
+    fn choose_discoveries_order(&mut self, one_class: bool) -> bool {
+        let current = self.flags.discoveries_sort as u8;
+        let window = self.window.create_window(WindowKind::Menu);
+        self.window.start_menu(window, MENU_BEHAVE_STANDARD);
+        for (letter, text) in ORDERS {
+            let flags = if letter == current {
+                MENU_ITEMFLAGS_SELECTED
+            } else {
+                MENU_ITEMFLAGS_NONE
+            };
+            self.add_discovery_choice(window, letter, 0, text, flags);
+        }
+        if one_class {
+            // Full alphabetizing makes no sense here, but the order will stick.
+            for text in [
+                "",
+                "Note: full alphabetical and alphabetical within class",
+                "      are equivalent for single class discovery, but",
+                "      will matter for future use of total discoveries.",
+            ] {
+                self.add_menu_text(window, text);
+            }
+        }
+        self.window
+            .end_menu(window, Some("Ordering of discoveries"));
+        let picks = self.select_menu(window, PICK_ONE);
+        self.window.destroy_window(window);
+        let Some(picks) = picks else {
+            return false;
+        };
+        let mut chosen = picks.iter().map(|pick| ORDERS[pick.line].0);
+        if let Some(mut letter) = chosen.next() {
+            // Skip the preselected entry if there is another.
+            if letter == current
+                && let Some(other) = chosen.next()
+            {
+                letter = other;
+            }
+            self.flags.discoveries_sort = letter as i8;
+        }
+        true
+    }
+
+    fn add_discovery_choice(
+        &mut self,
+        window: WindowId,
+        letter: u8,
+        group: u8,
+        text: &str,
+        flags: u32,
+    ) {
+        self.add_menu(
+            window,
+            crate::display::NO_GLYPH,
+            letter,
+            group,
+            TextAttribute::NONE.0,
+            NO_COLOR,
+            text,
+            flags,
+            true,
+        );
+    }
+
+    /// Whether discovered object type `kind` is worth listing.
+    /// C: o_init.c:interesting_to_discover()
+    fn is_worth_listing(&self, kind: i16) -> bool {
+        let types = &self.object_types;
+        let i = kind as usize;
+        // Pre-discovered objects are now printed with a '*'.
+        self.has_samurai_name(kind)
+            || types.called_names[i].is_some()
+            || ((types.types[i].name_known || types.encountered[i])
+                && types.description(i).is_some())
+    }
+
+    /// Whether the hero, a Samurai, has another name for object type `kind`.
+    fn has_samurai_name(&self, kind: i16) -> bool {
+        self.role.species == PM_SAMURAI && crate::object_types::JAPANESE_ITEMS.contains(&kind)
+    }
+
+    /// What object type `kind` is called in the list of discoveries, with
+    /// the prices that the hero was quoted. A Samurai is told its ordinary name
+    /// too.
+    /// C: o_init.c:disco_append_typename()
+    fn discovery_name(&self, kind: i16) -> String {
+        let mut name = self.object_type_name(kind);
+        if self.has_samurai_name(kind) {
+            name = self.add_ordinary_name(kind, name);
+        }
+        name.push_str(&self.price_quote(kind));
+        name
+    }
+
+    /// `name` of object type `kind`, with its ordinary name.
+    /// C: o_init.c:disco_typename()
+    fn add_ordinary_name(&self, kind: i16, name: String) -> String {
+        let t = &self.object_types.types[kind as usize];
+        let ordinary = if !matches!(kind, MAGIC_HARP | WOODEN_HARP) || t.name_known {
+            t.name.unwrap_or_default()
+        } else {
+            "harp"
+        };
+        for before in [" called", " ("] {
+            if name.contains(before) {
+                return name.replacen(before, &format!(" [{ordinary}]{before}"), 1);
+            }
+        }
+        format!("{name} [{ordinary}]")
+    }
+
+    /// The types of `class` that the hero knows of, in order of discovery.
+    fn discovered_types(&self, class: i8) -> Vec<i16> {
+        let types = &self.object_types;
+        (types.bases[class as usize] as usize..types.types.len())
+            .take_while(|&i| types.types[i].class == class)
+            .map(|i| types.discoveries[i])
+            .filter(|&kind| kind != 0 && self.is_worth_listing(kind))
+            .collect()
+    }
+
+    /// The classes of things that can be discovered, in inventory order.
+    fn classes_to_discover(&self) -> Vec<i8> {
+        let order = self.flags.inventory_order;
+        let mut classes: Vec<i8> = order.into_iter().take_while(|&c| c != 0).collect();
+        if !classes.contains(&VENOM_CLASS) {
+            classes.push(VENOM_CLASS);
+        }
+        classes
+    }
+
+    /// The discovered unique items.
+    fn discovered_unique_items(&self) -> Vec<i16> {
+        UNIQUE_ITEMS
+            .into_iter()
+            .filter(|&kind| {
+                let i = kind as usize;
+                self.object_types.types[i].name_known
+                    || (self.object_types.encountered[i] && kind != AMULET_OF_YENDOR)
+            })
+            .collect()
+    }
+
+    /// The line for unique item `kind`.
+    /// C: o_init.c:disco_fmt_uniq()
+    fn unique_item_line(&self, kind: i16) -> String {
+        let t = &self.object_types.types[kind as usize];
+        if t.name_known {
+            return format!("  {}", t.name.unwrap_or_default());
+        }
+        let look = self.object_types.description(kind as usize);
+        let what = if t.class == SPBOOK_CLASS {
+            " spellbook"
+        } else {
+            ""
+        };
+        format!("  {}{what}", look.unwrap_or_default())
+    }
+
+    /// Lists the discovered artifacts in `window`: how many there are.
+    /// C: artifact.c:disp_artifact_discoveries()
+    fn list_discovered_artifacts(&mut self, window: WindowId) -> usize {
+        let found: Vec<i16> = self
+            .artifacts
+            .discovered
+            .iter()
+            .copied()
+            .take_while(|&m| m != 0)
+            .collect();
+        if !found.is_empty() {
+            self.put_discovery_heading(window, "Artifacts");
+        }
+        for &m in &found {
+            let a = self.artifacts.list[m as usize];
+            let name = crate::artifact::artifact_name(&self.artifacts.list, m.into());
+            let alignment = match crate::quest_text::alignment_text(a.alignment) {
+                "unaligned" => "non-aligned",
+                alignment => alignment,
+            };
+            let kind = self.simple_type_name(a.object_type);
+            self.put_discovery(window, &format!("  {name} [{alignment} {kind}]"));
+        }
+        found.len()
+    }
+
+    fn put_discovery(&mut self, window: WindowId, text: &str) {
+        self.window.put_string(window, TextAttribute::NONE, text);
+    }
+
+    fn put_discovery_heading(&mut self, window: WindowId, text: &str) {
+        let attribute = TextAttribute(self.instance_flags.menu_headings.attribute);
+        self.window.put_string(window, attribute, text);
+    }
+
+    /// The line for discovered type `kind`. A '*' marks one that the hero has
+    /// not met. `by_loot` puts what to sort by in front of it.
+    /// C: o_init.c:sortloot_descr()
+    fn discovery_line(&mut self, kind: i16, by_loot: bool) -> (String, String) {
+        let mark = if self.object_types.encountered[kind as usize] {
+            "  "
+        } else {
+            "* "
+        };
+        let key = if by_loot {
+            let t = &self.object_types.types[kind as usize];
+            let example = self.objects.insert(crate::object::Object {
+                id: EXAMPLE,
+                kind,
+                class: t.class,
+                description_known: true,
+                known: t.name_known || !t.uses_known,
+                corpse_species: NON_PM.into(),
+                special: if kind == SLIME_MOLD {
+                    self.action_context.current_fruit as i8
+                } else {
+                    0
+                },
+                ..Default::default()
+            });
+            let (class, subclass, discovery) = self.loot_sort_key(example);
+            self.objects.remove(example);
+            format!("{class:02}{subclass:02}{discovery:1} ")
+        } else {
+            String::new()
+        };
+        let name = self.discovery_name(kind);
+        (format!("{key}{name}"), format!("{mark}{name}"))
+    }
+
+    /// Lists `lines`, of what to sort by and what to show.
+    /// C: o_init.c:disco_output_sorted()
+    /// C: o_init.c:discovered_cmp()
+    fn put_sorted_discoveries(&mut self, window: WindowId, lines: &mut Vec<(String, String)>) {
+        lines.sort_by(|a, b| {
+            crate::util::compare_ignore_case(a.0.as_bytes(), b.0.as_bytes()).cmp(&0)
+        });
+        for (_, line) in lines.drain(..) {
+            self.put_discovery(window, &line);
+        }
+    }
+
+    /// The `\` command: lists all that the hero has discovered.
+    /// C: o_init.c:dodiscovered()
+    pub(crate) fn discoveries_command(&mut self) -> i32 {
+        self.discoveries_order();
+        if self.instance_flags.menu_requested && !self.choose_discoveries_order(false) {
+            return ECMD_OK;
+        }
+        let order = self.discoveries_order();
+        let by_loot = order == b's';
+        let across_classes = order == b'a';
+        let window = self.window.create_window(WindowKind::Text);
+        let how = ORDERS
+            .iter()
+            .find(|&&(letter, _)| letter == order)
+            .map_or("", |&(_, text)| text);
+        self.put_discovery(window, &format!("Discoveries, {how}"));
+        self.put_discovery(window, "");
+        let unique = self.discovered_unique_items();
+        if !unique.is_empty() {
+            self.put_discovery_heading(window, "Unique items or Relics");
+        }
+        for &kind in &unique {
+            let line = self.unique_item_line(kind);
+            self.put_discovery(window, &line);
+        }
+        let mut count = unique.len() + self.list_discovered_artifacts(window);
+        let special = count != 0;
+        let mut sorted = Vec::new();
+        for class in self.classes_to_discover() {
+            let found = self.discovered_types(class);
+            count += found.len();
+            if !found.is_empty() && !across_classes {
+                // Output previous class.
+                self.put_sorted_discoveries(window, &mut sorted);
+                let heading = self.class_heading_text(class, false, false);
+                self.put_discovery_heading(window, &heading);
+            }
+            for kind in found {
+                let line = self.discovery_line(kind, by_loot);
+                if order == b'o' {
+                    self.put_discovery(window, &line.1);
+                } else {
+                    sorted.push(line);
+                }
+            }
+        }
+        if count == 0 {
+            self.you("haven't discovered anything yet...");
+        } else {
+            if !sorted.is_empty() {
+                // If not alphabetizing across all classes, the header was
+                // already shown.
+                if special && across_classes {
+                    self.put_discovery_heading(window, "Discovered items");
+                }
+                self.put_sorted_discoveries(window, &mut sorted);
+            }
+            self.window.display_window(window, true);
+        }
+        self.window.destroy_window(window);
+        ECMD_OK
+    }
+
+    /// Asks for a sort of discoveries to view.
+    /// C: o_init.c:doclassdisco()
+    /// C: o_init.c:oclass_to_name()
+    fn choose_discoveries(&mut self) -> Option<Choice> {
+        let window = self.window.create_window(WindowKind::Menu);
+        self.window.start_menu(window, MENU_BEHAVE_STANDARD);
+        let mut choices = Vec::new();
+        if !self.discovered_unique_items().is_empty() {
+            choices.push((Choice::Unique, b'r', "unique items or relics".to_owned()));
+        }
+        if self.artifacts.discovered[0] != 0 {
+            choices.push((Choice::Artifacts, 0, "artifacts".to_owned()));
+        }
+        for class in self.classes_to_discover() {
+            if !self.discovered_types(class).is_empty() {
+                let symbol = crate::tables::DEF_OC_SYMS[class as usize].symbol as u8;
+                let name = self.class_heading_text(class, false, false);
+                choices.push((Choice::Class(class), symbol, name.to_lowercase()));
+            }
+        }
+        if choices.is_empty() {
+            self.you("haven't discovered any items yet.");
+            self.window.destroy_window(window);
+            return None;
+        }
+        for (letter, (_, group, text)) in (b'a'..).zip(&choices) {
+            self.add_discovery_choice(window, letter, *group, text, MENU_ITEMFLAGS_NONE);
+        }
+        self.window
+            .end_menu(window, Some("View discoveries for which sort of objects?"));
+        let picks = self.select_menu(window, PICK_ONE);
+        self.window.destroy_window(window);
+        picks.and_then(|picks| picks.first().map(|pick| choices[pick.line].0))
+    }
+
+    /// The `` ` `` command: lists the discoveries of one class.
+    /// C: o_init.c:doclassdisco()
+    pub(crate) fn class_discoveries_command(&mut self) -> i32 {
+        self.discoveries_order();
+        if self.instance_flags.menu_requested && !self.choose_discoveries_order(true) {
+            return ECMD_OK;
+        }
+        assert!(
+            self.flags.menu_style == 2,
+            "the menustyle option is Phase 11.2"
+        );
+        let order = self.discoveries_order();
+        let Some(choice) = self.choose_discoveries() else {
+            return ECMD_OK; // Player declined to make a selection.
+        };
+        let window = self.window.create_window(WindowKind::Text);
+        match choice {
+            Choice::Unique => {
+                self.put_discovery_heading(window, "Unique items or relics");
+                for kind in self.discovered_unique_items() {
+                    let line = self.unique_item_line(kind);
+                    self.put_discovery(window, &line);
+                }
+            }
+            Choice::Artifacts => {
+                if self.wizard_mode && self.y_n("Dump information about all artifacts?") == b'y' {
+                    self.list_all_artifacts(window);
+                } else {
+                    self.list_discovered_artifacts(window);
+                }
+            }
+            Choice::Class(class) => {
+                let name = self.class_heading_text(class, false, false);
+                let how = match order {
+                    b'o' => "order of discovery",
+                    b's' => "'sortloot' order",
+                    _ => "alphabetical order",
+                };
+                self.put_discovery(window, &format!("Discovered {name} in {how}"));
+                let mut sorted = Vec::new();
+                for kind in self.discovered_types(class) {
+                    let line = self.discovery_line(kind, order == b's');
+                    if order == b'o' {
+                        self.put_discovery(window, &line.1);
+                    } else {
+                        sorted.push(line);
+                    }
+                }
+                self.put_sorted_discoveries(window, &mut sorted);
+            }
+        }
+        self.window.display_window(window, true);
+        self.window.destroy_window(window);
+        ECMD_OK
+    }
+
+    /// Lists what became of every artifact in `window`, for wizard mode.
+    /// C: artifact.c:dump_artifact_info()
+    fn list_all_artifacts(&mut self, window: WindowId) {
+        self.put_discovery_heading(window, "Artifacts");
+        for m in 1..=NROFARTIFACTS as usize {
+            let a = &self.artifacts.states[m];
+            let facts: String = [
+                (a.exists, "exists;"),
+                (a.found, " hero knows;"),
+                (a.gift, " gift"),
+                (a.wish, " wish"),
+                (a.named, " named"),
+                (a.via_dip, " viadip"),
+                (a.level_defined, " lvldef"),
+                (a.bones, " bones"),
+                (a.random, " random"),
+            ]
+            .into_iter()
+            .filter(|&(so, _)| so)
+            .map(|(_, text)| text)
+            .collect();
+            let name = crate::artifact::artifact_name(&self.artifacts.list, m as i32);
+            self.put_discovery(window, &format!("  {name:<36.36}[{facts}]"));
+        }
+    }
+
+    /// Asks for a discovered type of object to name.
+    /// C: o_init.c:rename_disco()
+    pub(crate) fn name_discovery(&mut self) {
+        let window = self.window.create_window(WindowKind::Menu);
+        self.window.start_menu(window, MENU_BEHAVE_STANDARD);
+        let mut lines = Vec::new();
+        let mut any = false;
+        let order = self.flags.inventory_order;
+        for class in order.into_iter().take_while(|&c| c != 0) {
+            let mut headed = false;
+            for kind in self.discovered_types(class) {
+                any = true;
+                if !self.object_type_is_callable(kind) {
+                    continue;
+                }
+                if !headed {
+                    let heading = self.class_heading_text(class, false, false);
+                    self.add_menu_heading(window, &heading);
+                    lines.push(STRANGE_OBJECT);
+                    headed = true;
+                }
+                let name = self.discovery_name(kind);
+                self.add_discovery_choice(window, 0, 0, &name, MENU_ITEMFLAGS_NONE);
+                lines.push(kind);
+            }
+        }
+        if !any {
+            self.you("haven't discovered anything yet...");
+        } else if lines.is_empty() {
+            self.print_message("None of your discoveries can be assigned names...");
+        } else {
+            self.window
+                .end_menu(window, Some("Pick an object type to name"));
+            let picks = self.select_menu(window, PICK_ONE);
+            if let Some(pick) = picks.as_ref().and_then(|picks| picks.first()) {
+                let kind = lines[pick.line];
+                let t = &self.object_types.types[kind as usize];
+                let example = self.objects.insert(crate::object::Object {
+                    id: EXAMPLE,
+                    kind,
+                    class: t.class,
+                    quantity: 1,
+                    known: !t.uses_known,
+                    description_known: true,
+                    ..Default::default()
+                });
+                self.call_object_type(example);
+                self.objects.remove(example);
+            }
+        }
+        self.window.destroy_window(window);
+    }
+}

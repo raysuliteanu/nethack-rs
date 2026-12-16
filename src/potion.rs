@@ -79,7 +79,11 @@ impl Game {
                 g.hero.properties[BLINDED].intrinsic & FROMOUTSIDE != 0 || g.hero.roleplay.blind;
             if permanent || !g.creature_type(Creature::Hero).has_eyes() {
                 g.strange_feeling(None, None);
-            } else if g.worn.blindfold.is_some() {
+            } else if g
+                .worn
+                .blindfold
+                .is_some_and(|b| g.objects.get(b).kind != LENSES)
+            {
                 let (eyes, verb) = g.eyes_that(eyes);
                 g.your(&format!("{eyes} momentarily {verb}."));
             } else {
