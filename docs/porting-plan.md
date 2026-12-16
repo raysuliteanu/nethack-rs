@@ -607,6 +607,16 @@ Exit: `just port-coverage` lists no gameplay file below full coverage, and
 the long-replay sweeps also cover the Gehennom, quest and endgame levels
 through wizard-mode level teleports.
 
+The exit also needs games in unusual states, which the bot's ordinary games
+seldom reach: in Phase 8 all 2,600 of those matched while bugs remained in
+what a swallowed, changed or hallucinating hero does.
+
+- Each item adds lines to `oracle/scripts/supplies.txt` whose items and
+  monsters reach what it ports (being underwater, riding or praying, say).
+- At least 2,600 games that start with those lines, on seeds not played
+  before, match C on every lane. A game that stops at unported code fails
+  too, unless this plan leaves that code to Phase 10 or 11.
+
 ## Phase 10: Persistence and end of game
 
 Goal: saves, bones and score files are exchangeable with the C 5.0.0 tty

@@ -169,7 +169,8 @@ the linked phase before starting an item.
 - [ ] 9.5 Wizard mode: `wizcmds.c`
 - [ ] 9.6 Replays that use wished-for items: what 7.4.5 ported that no
   level 1 map has
-- [ ] 9.exit Every gameplay file fully covered; replays cover Gehennom, quest and endgame
+- [ ] 9.exit Every gameplay file fully covered; replays cover Gehennom, quest and endgame;
+  2,600 games with unusual items and monsters match on fresh seeds
 
 ## [Phase 10: Persistence and end of game](porting-plan.md#phase-10-persistence-and-end-of-game)
 
