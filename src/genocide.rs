@@ -5,7 +5,7 @@
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster_traits::Creature;
-use crate::object_names::{an, make_plural, upstart_string};
+use crate::object_names::{an, capitalized, make_plural};
 use crate::polymorph::PolymorphOptions;
 use crate::tables::ids::*;
 use crate::util::sign_of;
@@ -188,7 +188,7 @@ impl Game {
             } else if game_over {
                 // No more feedback.
             } else if self.genocided(species) {
-                let names = upstart_string(names);
+                let names = capitalized(names);
                 self.print_message(&format!("{names} are already nonexistent."));
             } else {
                 // Suppress feedback about quest beings except for those

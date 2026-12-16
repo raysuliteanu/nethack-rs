@@ -13,7 +13,7 @@ use crate::monster_missiles::exclamation;
 use crate::monster_movement::TrapResult;
 use crate::monster_traits::Creature;
 use crate::monster_trap::FORCETRAP;
-use crate::object_names::{an, upstart_string};
+use crate::object_names::{an, capitalized};
 use crate::tables::ids::*;
 use crate::teleport::RLOC_MSG;
 use crate::worn::{MFAST, MSLOW};
@@ -472,7 +472,7 @@ impl Game {
                 let what = if self.can_spot_monster(monster) {
                     format!("{whose} {what}")
                 } else {
-                    upstart_string(an(&self.distant_name(saddle, Game::object_name)))
+                    capitalized(an(&self.distant_name(saddle, Game::object_name)))
                 };
                 let surface = self.surface(x, y);
                 self.print_message(&format!("{what} falls to the {surface}."));
@@ -849,7 +849,7 @@ impl Game {
     fn holding_trap_opens(&mut self, monster: MonsterId, noticed: &mut bool) -> bool {
         let m = self.monsters.get(monster);
         let (x, y) = (m.x, m.y);
-        let Some(trap) = self.t_at(Coord { x, y }) else {
+        let Some(trap) = self.trap_at(Coord { x, y }) else {
             return false;
         };
         let t = &self.level.traps[trap];
@@ -877,7 +877,7 @@ impl Game {
             self.print_message(&if i32::from(kind) == WEB {
                 format!("Something is released from {what}.")
             } else {
-                format!("{} opens.", upstart_string(what))
+                format!("{} opens.", capitalized(what))
             });
         }
         // Might pacify monster if adjacent.
@@ -946,7 +946,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let at = Coord { x: m.x, y: m.y };
         let trapped = m.trapped;
-        let Some(trap) = self.t_at(at) else {
+        let Some(trap) = self.trap_at(at) else {
             return false;
         };
         if !kinds.contains(&i32::from(self.level.traps[trap].kind)) || trapped {

@@ -41,13 +41,13 @@ pub enum ErosionOutcome {
 }
 
 impl Game {
-    /// Erodes `object`, called `ostr` in messages. One that nothing carries
+    /// Erodes `object`, called `object_text` in messages. One that nothing carries
     /// is at C's `gb.bhitpos`, here `spot`.
     /// C: trap.c:erode_obj()
     pub fn erode_object(
         &mut self,
         object: ObjectId,
-        ostr: Option<&str>,
+        object_text: Option<&str>,
         kind: ErosionType,
         flags: u32,
     ) -> ErosionOutcome {
@@ -60,15 +60,15 @@ impl Game {
         let carrier = o
             .carrier
             .filter(|_| o.location == crate::object::OBJ_MINVENT);
-        let uvictim = self.carried(object);
-        let vismon = carrier.is_some_and(|m| self.can_see_monster(m));
-        let visobj = !uvictim
+        let hero_is_victim = self.carried(object);
+        let monster_visible = carrier.is_some_and(|m| self.can_see_monster(m));
+        let object_visible = !hero_is_victim
             && carrier.is_none()
             && self.vision.can_see_location(spot.x, spot.y)
             && (!self.is_pool(spot.x, spot.y)
                 || (self.underwater() && self.distance_to_hero(spot.x, spot.y) <= 2));
         let print = flags & EF_VERBOSE != 0;
-        let (action, msg, bythe) = match kind {
+        let (action, msg, by_the) = match kind {
             ErosionType::Burn => ("smoulder", "burnt", "heat"),
             ErosionType::Rust => ("rust", "rusted", "oxidation"),
             ErosionType::Rot => ("rot", "rotten", "decay"),
@@ -78,7 +78,7 @@ impl Game {
         let mut check_grease = flags & EF_GREASE != 0;
         let vulnerable = match kind {
             ErosionType::Burn => {
-                if uvictim && self.inventory_resistance_check(AD_FIRE) {
+                if hero_is_victim && self.inventory_resistance_check(AD_FIRE) {
                     return ErosionOutcome::Nothing;
                 }
                 check_grease = false;
@@ -90,7 +90,7 @@ impl Game {
                 self.is_rottable(object)
             }
             ErosionType::Corrode => {
-                if uvictim && self.inventory_resistance_check(AD_ACID) {
+                if hero_is_victim && self.inventory_resistance_check(AD_ACID) {
                     return ErosionOutcome::Nothing;
                 }
                 self.is_corrodeable(object)
@@ -100,17 +100,19 @@ impl Game {
         let primary = !matches!(kind, ErosionType::Rot | ErosionType::Corrode);
         let o = self.objects.get(object);
         let erosion = if primary { o.erosion } else { o.corrosion };
-        let ostr = match ostr {
+        let object_text = match object_text {
             Some(s) => s.to_owned(),
             None => self.object_name_with_corpse(object),
         };
-        let mut ostr = ostr.as_str();
-        if visobj && crate::util::compare_ignore_case_n(ostr.as_bytes(), b"the ", 4) == 0 {
-            ostr = &ostr[4..];
+        let mut object_text = object_text.as_str();
+        if object_visible
+            && crate::util::compare_ignore_case_n(object_text.as_bytes(), b"the ", 4) == 0
+        {
+            object_text = &object_text[4..];
         }
         // "Your", "The", or whose it is, starting a sentence or within one.
         let whose = |g: &mut Game, starts: bool| match carrier {
-            Some(monster) if vismon => {
+            Some(monster) if monster_visible => {
                 let name = if starts {
                     g.monster_name_upper(monster)
                 } else {
@@ -118,7 +120,7 @@ impl Game {
                 };
                 possessive(&name)
             }
-            _ => match (uvictim, starts) {
+            _ => match (hero_is_victim, starts) {
                 (true, true) => "Your",
                 (true, false) => "your",
                 (false, true) => "The",
@@ -126,7 +128,7 @@ impl Game {
             }
             .to_owned(),
         };
-        let seen = uvictim || vismon || visobj;
+        let seen = hero_is_victim || monster_visible || object_visible;
         let pays = flags & EF_PAY != 0;
         let cost = match kind {
             ErosionType::Burn => Alteration::Burn,
@@ -137,34 +139,36 @@ impl Game {
         };
         let o = self.objects.get(object);
         if check_grease && o.greased {
-            self.grease_protect(object, Some(ostr));
+            self.grease_protect(object, Some(object_text));
             return ErosionOutcome::Greased;
         }
         if !self.erosion_matters(object) {
             return ErosionOutcome::Nothing;
         }
         let o = self.objects.get(object);
-        if !vulnerable || (o.erodeproof && o.erodeproof_known) {
-            if self.flags.verbose && print && (uvictim || vismon) {
-                let are = verb_tense(Some(ostr), "are");
+        if !vulnerable || (o.erosion_proof && o.erosion_proof_known) {
+            if self.flags.verbose && print && (hero_is_victim || monster_visible) {
+                let are = verb_tense(Some(object_text), "are");
                 let whose = whose(self, true);
-                self.print_message(&format!("{whose} {ostr} {are} not affected by {bythe}."));
+                self.print_message(&format!(
+                    "{whose} {object_text} {are} not affected by {by_the}."
+                ));
             }
             return ErosionOutcome::Nothing;
         }
-        let proof = o.erodeproof;
+        let proof = o.erosion_proof;
         let luck = self.luck();
         if proof || (o.blessed && self.rng.luck_adjusted(4, luck) == 0) {
             if self.flags.verbose && (print || proof) && seen {
                 let whose = whose(self, false);
-                let are = verb_tense(Some(ostr), "are");
+                let are = verb_tense(Some(object_text), "are");
                 self.print_message(&format!(
-                    "Somehow, {whose} {ostr} {are} not affected by the {bythe}."
+                    "Somehow, {whose} {object_text} {are} not affected by the {by_the}."
                 ));
             }
             if proof {
-                self.objects.get_mut(object).erodeproof_known = true;
-                if uvictim {
+                self.objects.get_mut(object).erosion_proof_known = true;
+                if hero_is_victim {
                     self.update_inventory();
                 }
             }
@@ -179,9 +183,9 @@ impl Game {
                 ""
             };
             if seen {
-                let action = verb_tense(Some(ostr), action);
+                let action = verb_tense(Some(object_text), action);
                 let whose = whose(self, true);
-                self.print_message(&format!("{whose} {ostr} {action}{adverb}!"));
+                self.print_message(&format!("{whose} {object_text} {action}{adverb}!"));
             }
             if pays {
                 self.pay_for_alteration(object, cost);
@@ -192,7 +196,7 @@ impl Game {
             } else {
                 o.corrosion += 1;
             }
-            if uvictim {
+            if hero_is_victim {
                 self.update_inventory();
             }
             return ErosionOutcome::Damaged;
@@ -203,10 +207,10 @@ impl Game {
                 let act = if kind == ErosionType::Crack {
                     "shatters".to_owned()
                 } else {
-                    format!("{} away", verb_tense(Some(ostr), action))
+                    format!("{} away", verb_tense(Some(object_text), action))
                 };
                 let whose = whose(self, true);
-                self.print_message(&format!("{whose} {ostr} {act}!"));
+                self.print_message(&format!("{whose} {object_text} {act}!"));
             }
             if pays {
                 self.pay_for_alteration(object, cost);
@@ -222,22 +226,22 @@ impl Game {
             return ErosionOutcome::Destroyed;
         }
         if self.flags.verbose && print && seen {
-            let verb = if uvictim && self.blind() {
+            let verb = if hero_is_victim && self.blind() {
                 "feel"
             } else {
                 "look"
             };
             let whose = whose(self, true);
-            let look = verb_tense(Some(ostr), verb);
-            self.print_message(&format!("{whose} {ostr} {look} completely {msg}."));
+            let look = verb_tense(Some(object_text), verb);
+            self.print_message(&format!("{whose} {object_text} {look} completely {msg}."));
         }
         ErosionOutcome::Nothing
     }
 
-    /// The grease on someone's `object`, called `ostr`, protects it, and
+    /// The grease on someone's `object`, called `object_text`, protects it, and
     /// may come off: whether it did.
     /// C: trap.c:grease_protect()
-    pub fn grease_protect(&mut self, object: ObjectId, ostr: Option<&str>) -> bool {
+    pub fn grease_protect(&mut self, object: ObjectId, object_text: Option<&str>) -> bool {
         const PROTECTED: &str = "protected by the layer of grease!";
         let o = self.objects.get(object);
         let carrier = o
@@ -245,7 +249,7 @@ impl Game {
             .filter(|_| o.location == crate::object::OBJ_MINVENT)
             .filter(|&m| self.can_see_monster(m));
         if self.carried(object) || carrier.is_some() {
-            let what = match (ostr, carrier) {
+            let what = match (object_text, carrier) {
                 (Some(s), Some(monster)) => {
                     let name = self.monster_name_upper(monster);
                     format!("{name}'s {s} {}", verb_tense(Some(s), "are"))
@@ -319,18 +323,18 @@ impl Game {
         if self.splash_lit(object) {
             return ErosionOutcome::Damaged;
         }
-        let ostr = match name {
+        let object_text = match name {
             Some(name) => name.to_owned(),
             None => self.object_name_with_corpse(object),
         };
         let o = self.objects.get(object);
-        let (object_type, class, spe, cursed) = (o.kind, o.class, o.special, o.cursed);
+        let (object_type, class, special, cursed) = (o.kind, o.class, o.special, o.cursed);
         let waterproof = matches!(object_type, OILSKIN_SACK | ICE_BOX | LARGE_BOX | CHEST);
-        if object_type == CAN_OF_GREASE && spe > 0 {
+        if object_type == CAN_OF_GREASE && special > 0 {
             return ErosionOutcome::Nothing;
         }
-        if object_type == TOWEL && spe < 7 {
-            let n = self.rng.roll(7 - i32::from(spe)) as i8;
+        if object_type == TOWEL && special < 7 {
+            let n = self.rng.roll(7 - i32::from(special)) as i8;
             self.wet_a_towel(object, -n, true);
             return ErosionOutcome::Nothing;
         }
@@ -352,7 +356,7 @@ impl Game {
         if Self::is_container(object_type) && (!waterproof || (cursed && self.rng.below(3) == 0)) {
             if in_invent {
                 let water = self.hallucination_liquid("water");
-                self.print_message(&format!("Some {water} gets into your {ostr}!"));
+                self.print_message(&format!("Some {water} gets into your {object_text}!"));
                 self.loop_state.mentioned_water = !self.hallucination();
             }
             let contents = self.objects.get(object).contents;
@@ -362,7 +366,7 @@ impl Game {
         if waterproof {
             if in_invent && !self.blind() && !self.underwater() {
                 let water = self.hallucination_liquid("water");
-                self.print_message_the(&format!("{water} cannot get into your {ostr}."));
+                self.print_message_the(&format!("{water} cannot get into your {object_text}."));
                 self.loop_state.mentioned_water = !self.hallucination();
                 self.make_known(object_type);
             }
@@ -373,8 +377,8 @@ impl Game {
         }
         let fade = |g: &mut Game| {
             if in_invent {
-                let fade = verb_tense(Some(&ostr), "fade");
-                g.your(&format!("{ostr} {fade}."));
+                let fade = verb_tense(Some(&object_text), "fade");
+                g.your(&format!("{object_text} {fade}."));
             }
         };
         match class {
@@ -425,9 +429,9 @@ impl Game {
                     return ErosionOutcome::Nothing;
                 }
                 if in_invent {
-                    let dilute = verb_tense(Some(&ostr), "dilute");
+                    let dilute = verb_tense(Some(&object_text), "dilute");
                     let further = if diluted { " further" } else { "" };
-                    self.your(&format!("{ostr} {dilute}{further}."));
+                    self.your(&format!("{object_text} {dilute}{further}."));
                 }
                 let o = self.objects.get_mut(object);
                 if diluted {
@@ -440,7 +444,7 @@ impl Game {
                     o.erosion = 1;
                 }
             }
-            _ => return self.erode_object(object, Some(&ostr), ErosionType::Rust, EF_NONE),
+            _ => return self.erode_object(object, Some(&object_text), ErosionType::Rust, EF_NONE),
         }
         if in_invent {
             self.update_inventory();
@@ -592,11 +596,11 @@ impl Game {
             self.objects.get_mut(object).description_known = false;
         }
         let o = self.objects.get(object);
-        let (one, dknown) = (o.quantity == 1, o.description_known);
+        let (one, description_known) = (o.quantity == 1, o.description_known);
         let before = self
             .loop_state
             .acid_booms
-            .is_some_and(|(seen, unseen)| if dknown { seen } else { unseen } > 0);
+            .is_some_and(|(seen, unseen)| if description_known { seen } else { unseen } > 0);
         if described {
             let s = if one { "" } else { "s" };
             let explode = self.object_tense(object, "explode");
@@ -613,7 +617,7 @@ impl Game {
             self.print_message(&format!("{which} {name} {explode}!"));
         }
         if let Some((seen, unseen)) = &mut self.loop_state.acid_booms {
-            if dknown {
+            if description_known {
                 *seen += 1;
             } else {
                 *unseen += 1;
@@ -650,13 +654,17 @@ impl Game {
         self.snuff_lit(object)
     }
 
-    /// Wets towel `object`: to wetness `amt`, or by `-amt`.
+    /// Wets towel `object`: to wetness `amount`, or by `-amount`.
     /// C: weapon.c:wet_a_towel()
-    pub fn wet_a_towel(&mut self, object: ObjectId, amt: i8, verbose: bool) {
-        let spe = self.objects.get(object).special;
-        let newspe = if amt <= 0 { spe - amt } else { amt };
-        if newspe > spe && verbose && self.carried(object) {
-            let wetness = match (newspe < 3, spe == 0) {
+    pub fn wet_a_towel(&mut self, object: ObjectId, amount: i8, verbose: bool) {
+        let special = self.objects.get(object).special;
+        let new_special = if amount <= 0 {
+            special - amount
+        } else {
+            amount
+        };
+        if new_special > special && verbose && self.carried(object) {
+            let wetness = match (new_special < 3, special == 0) {
                 (true, true) => "damp",
                 (true, false) => "damper",
                 (false, true) => "wet",
@@ -665,8 +673,8 @@ impl Game {
             let name = self.your_object_with_verb_capitalized(object, None);
             self.print_message(&format!("{name} gets {wetness}."));
         }
-        if newspe != spe {
-            self.finish_towel_change(object, newspe);
+        if new_special != special {
+            self.finish_towel_change(object, new_special);
         }
     }
 

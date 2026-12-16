@@ -102,21 +102,21 @@ impl Game {
     /// or leaving the tutorial.
     /// C: dog.c:discard_migrations()
     pub fn discard_migrations(&mut self) {
-        let endgame = |game: &Game, dungeon: i16, level: i16| {
+        let in_endgame = |game: &Game, dungeon: i16, level: i16| {
             game.topology
                 .in_endgame(crate::dungeon::LevelAddress { dungeon, level })
         };
         let mut kept: Vec<MonsterId> = Vec::new();
         for monster in self.monsters.monster_chain(self.migrating_monsters) {
             let m = self.monsters.get(monster);
-            if m.is_wizard || endgame(self, m.believed_hero_x, m.believed_hero_y) {
+            if m.is_wizard || in_endgame(self, m.believed_hero_x, m.believed_hero_y) {
                 kept.push(monster);
                 continue;
             }
             self.monsters.get_mut(monster).next = None;
             self.discard_monster_inventory(monster, false);
             if self.monster_types[self.monsters.get(monster).species as usize].emits_light() != 0 {
-                self.del_light_source(
+                self.delete_light_source(
                     crate::light::LS_MONSTER,
                     crate::light::LightId::Monster(monster),
                 );
@@ -134,7 +134,7 @@ impl Game {
         let mut kept: Vec<ObjectId> = Vec::new();
         for object in self.objects.object_chain(self.migrating_objects) {
             let o = self.objects.get(object);
-            if endgame(self, o.x, o.y) {
+            if in_endgame(self, o.x, o.y) {
                 kept.push(object);
                 continue;
             }
@@ -172,9 +172,9 @@ pub struct SavedLevel {
     /// C: utpnt
     pub hero_track_index: i32,
     /// C: updest
-    pub up_destination: crate::special_level::DestArea,
+    pub up_destination: crate::special_level::DestinationArea,
     /// C: dndest
-    pub down_destination: crate::special_level::DestArea,
+    pub down_destination: crate::special_level::DestinationArea,
     /// C: billobjs
     pub bill_objects: Option<ObjectId>,
 }
@@ -207,14 +207,14 @@ impl Game {
                 crate::light::LightId::Monster(m) => self.monster_is_local(m),
             });
         self.lights = global_lights;
-        let utcnt = self.hero_track_count;
+        let track_count = self.hero_track_count;
         let saved = SavedLevel {
             level: std::mem::take(&mut self.level),
             timers: local,
             lights: local_lights,
             saved_at_turn: self.moves,
-            hero_track: self.hero_track[..utcnt as usize].to_vec(),
-            hero_track_count: utcnt,
+            hero_track: self.hero_track[..track_count as usize].to_vec(),
+            hero_track_count: track_count,
             hero_track_index: self.hero_track_index,
             up_destination: std::mem::take(&mut self.up_destination),
             down_destination: std::mem::take(&mut self.down_destination),
@@ -252,16 +252,16 @@ impl Game {
         }
         self.level.traps.reverse();
         // The floor objects are placed again in list order.
-        let objs = self.objects.object_chain(self.level.floor_objects);
+        let objects = self.objects.object_chain(self.level.floor_objects);
         self.level.objects_at.iter_mut().for_each(|o| *o = None);
         self.level.floor_objects = None;
-        for &o in objs.iter().rev() {
+        for &o in objects.iter().rev() {
             self.objects.get_mut(o).location = crate::object::OBJ_FREE;
             self.objects.get_mut(o).next = None;
         }
         // C reverses the chain, then places each object from the old
         // tail end, which puts them back in order.
-        for &o in objs.iter().rev() {
+        for &o in objects.iter().rev() {
             // C's shops have no shopkeeper yet, so the hero's goods there are
             // no longer free: UB-047 (docs/upstream-bugs.md), bug-compatible
             // with C.
@@ -272,11 +272,12 @@ impl Game {
         self.bill_objects = saved.bill_objects;
         self.level.engravings.reverse();
         let moves = self.moves;
-        for ep in &mut self.level.engravings {
-            ep.unskip_spaces();
-            ep.skip_spaces();
-            ep.time = moves;
+        for engraving in &mut self.level.engravings {
+            engraving.unskip_spaces();
+            engraving.skip_spaces();
+            engraving.time = moves;
         }
+        self.shift_pet_times(elapsed);
         self.restore_level_monsters(elapsed);
         self.level.stasis_until += self.moves;
         self.level.damage.reverse();
@@ -294,6 +295,28 @@ impl Game {
         self.hero_track_index = saved.hero_track_index;
         for (i, c) in saved.hero_track.into_iter().enumerate() {
             self.hero_track[i] = c;
+        }
+    }
+
+    /// The pets of the level the hero returns to after `turns`, and those
+    /// its corpses remember, keep their times relative to the current turn.
+    /// C: restore.c:relative_time_to_moves()
+    fn shift_pet_times(&mut self, turns: i64) {
+        let mut heads = vec![self.level.floor_objects, self.level.buried_objects];
+        for monster in self.monsters.monster_chain(self.level.monsters) {
+            let m = self.monsters.get_mut(monster);
+            m.shift_pet_times(turns);
+            heads.push(m.inventory);
+        }
+        heads.push(self.bill_objects);
+        while let Some(head) = heads.pop() {
+            for object in self.objects.object_chain(head) {
+                let o = self.objects.get_mut(object);
+                heads.push(o.contents);
+                if let Some(m) = o.extensions.as_mut().and_then(|x| x.monster.as_mut()) {
+                    m.shift_pet_times(turns);
+                }
+            }
         }
     }
 }

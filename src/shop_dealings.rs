@@ -777,7 +777,7 @@ impl Game {
                 break;
             }
             let answer = if several {
-                self.yn_function("Itemized billing?", "ynq m", b'q', true)
+                self.ask_yes_no("Itemized billing?", "ynq m", b'q', true)
             } else {
                 b'y'
             };
@@ -827,7 +827,7 @@ impl Game {
                     *paid = true;
                     if itemize || chosen {
                         self.update_inventory();
-                        self.bot();
+                        self.update_status_lines();
                     }
                 }
             }
@@ -921,7 +921,7 @@ impl Game {
             let name = self
                 .fit_name(object, end.len(), name, Game::a_simple_object_name)
                 .unwrap_or_else(|| fallback.to_owned());
-            if self.yn_function(&format!("{name}{end}"), "yn", b'n', true) == b'n' {
+            if self.ask_yes_no(&format!("{name}{end}"), "yn", b'n', true) == b'n' {
                 result = Payment::Skipped; // Don't want to buy.
             }
         }
@@ -1330,9 +1330,11 @@ impl Game {
             self.your("debt is paid off.");
         }
         if credit == delta {
-            let re = if selling { "" } else { "re-" };
+            let prefix_re = if selling { "" } else { "re-" };
             let zorkmids = self.currency(delta);
-            self.you(&format!("have {re}established {delta} {zorkmids} credit."));
+            self.you(&format!(
+                "have {prefix_re}established {delta} {zorkmids} credit."
+            ));
         } else {
             let back = if selling { "" } else { " back" };
             let (zorkmids, total) =
@@ -1587,7 +1589,7 @@ impl Game {
                     Game::the_simple_object_name,
                 )
                 .unwrap_or_else(|| if quantity == 1 { "that" } else { "those" }.to_owned());
-            let answer = self.yn_function(&format!("{start}{what}?"), "ynaq", b'y', true);
+            let answer = self.ask_yes_no(&format!("{start}{what}?"), "ynaq", b'y', true);
             if answer == b'a' {
                 self.loop_state.selling.takes_credit = true;
                 b'y'
@@ -1686,7 +1688,7 @@ impl Game {
                     Game::simple_object_names,
                 )
                 .unwrap_or_else(|| if one { "that" } else { "those" }.to_owned());
-            self.yn_function(&format!("{start}{what}{end}"), "ynaq", b'n', true)
+            self.ask_yes_no(&format!("{start}{what}{end}"), "ynaq", b'n', true)
         };
         if matches!(answer, b'q' | b'n') {
             if answer == b'q' {
@@ -1868,7 +1870,7 @@ impl Game {
                 }
                 let letter = char::from(o.inventory_letter as u8);
                 if !std::mem::replace(&mut heading, true) {
-                    let text = self.let_to_name(class, true, false);
+                    let text = self.class_heading_text(class, true, false);
                     put(self, &text);
                 }
                 let (name, price) = self.unpaid_name_and_price(object);
@@ -2025,7 +2027,7 @@ impl Game {
             let (cost, contents_only, line) = last;
             if cost == 0 {
                 // "<doname(obj)>, no charge".
-                let line = crate::object_names::upstart_string(line);
+                let line = crate::object_names::capitalized(line);
                 self.verbalize(&format!("{line}!"));
             } else {
                 // Print cost in slightly different format, so can't reuse buf.
@@ -2035,7 +2037,7 @@ impl Game {
                     ""
                 };
                 let name = self.full_object_name(first);
-                let name = crate::object_names::upstart_string(format!("{of}{name}"));
+                let name = crate::object_names::capitalized(format!("{of}{name}"));
                 let each = if self.objects.get(first).quantity > 1 {
                     " each"
                 } else {

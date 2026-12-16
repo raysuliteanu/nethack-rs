@@ -58,8 +58,8 @@ impl ArmorSlot {
     /// The slot for armor category `armor_category`.
     /// C: worn.c:armcat_to_wornmask()
     /// C macro: objclass.h:oc_armcat
-    fn of_armor_category(armcat: i8) -> Self {
-        match armcat {
+    fn of_armor_category(armor_category: i8) -> Self {
+        match armor_category {
             ARM_SUIT => Self::Suit,
             ARM_SHIELD => Self::Shield,
             ARM_HELM => Self::Helmet,
@@ -67,7 +67,7 @@ impl ArmorSlot {
             ARM_BOOTS => Self::Boots,
             ARM_CLOAK => Self::Cloak,
             ARM_SHIRT => Self::Shirt,
-            _ => unreachable!("not an armor category: {armcat}"),
+            _ => unreachable!("not an armor category: {armor_category}"),
         }
     }
 }
@@ -159,9 +159,9 @@ impl Game {
     /// Notes the hero becoming stealthy (`on`) or not by `object`, unless
     /// something else already makes the hero so (`old_property`).
     /// C: do_wear.c:toggle_stealth()
-    fn toggle_stealth(&mut self, object: ObjectId, oldprop: i64, on: bool) {
+    fn toggle_stealth(&mut self, object: ObjectId, old_property: i64, on: bool) {
         let p = self.hero.properties[STEALTH];
-        if self.quiet_change(on) || oldprop != 0 || p.intrinsic != 0 || p.blocked != 0 {
+        if self.quiet_change(on) || old_property != 0 || p.intrinsic != 0 || p.blocked != 0 {
             return;
         }
         let object_type = self.objects.get(object).kind;
@@ -189,18 +189,18 @@ impl Game {
     /// Notes the hero becoming displaced (`on`) or not, by `object` or a
     /// timeout.
     /// C: do_wear.c:toggle_displacement()
-    pub fn toggle_displacement(&mut self, object: Option<ObjectId>, oldprop: i64, on: bool) {
+    pub fn toggle_displacement(&mut self, object: Option<ObjectId>, old_property: i64, on: bool) {
         let p = self.hero.properties[DISPLACED];
-        if self.quiet_change(on) || oldprop != 0 || p.intrinsic != 0 || p.blocked != 0 {
+        if self.quiet_change(on) || old_property != 0 || p.intrinsic != 0 || p.blocked != 0 {
             return;
         }
         let blind = self.blind();
         let invisible = self.invisible() && !self.see_invisible();
-        let telepat = self.hero.properties[TELEPAT];
+        let telepathy = self.hero.properties[TELEPAT];
         let detect = self.hero.properties[DETECT_MONSTERS];
         let sees_self = !blind && !self.hero.swallowed && !invisible;
-        let senses_self = telepat.extrinsic != 0
-            || (telepat.intrinsic != 0 && blind)
+        let senses_self = telepathy.extrinsic != 0
+            || (telepathy.intrinsic != 0 && blind)
             || detect.intrinsic != 0
             || detect.extrinsic != 0;
         if !sees_self && !senses_self {
@@ -228,20 +228,20 @@ impl Game {
         self.hero.properties[p].extrinsic & !mask
     }
 
-    /// Adds `incr` to the timeout of property `p`.
+    /// Adds `increase` to the timeout of property `p`.
     /// C: potion.c:incr_itimeout()
     /// C: potion.c:itimeout_incr()
-    pub fn increment_intrinsic_timeout(&mut self, p: u8, incr: i64) {
+    pub fn increment_intrinsic_timeout(&mut self, p: u8, increase: i64) {
         let old = self.hero.properties[p].intrinsic;
-        self.set_intrinsic_timeout(p, (old & TIMEOUT) + incr);
+        self.set_intrinsic_timeout(p, (old & TIMEOUT) + increase);
     }
 
     /// Sets the timeout of property `p`.
     /// C: potion.c:set_itimeout()
     /// C: potion.c:itimeout()
-    pub fn set_intrinsic_timeout(&mut self, p: u8, val: i64) {
+    pub fn set_intrinsic_timeout(&mut self, p: u8, value: i64) {
         let prop = &mut self.hero.properties[p].intrinsic;
-        *prop = (*prop & !TIMEOUT) | val.clamp(0, TIMEOUT);
+        *prop = (*prop & !TIMEOUT) | value.clamp(0, TIMEOUT);
     }
 
     /// Adds the enchantment `delta` of gauntlets of dexterity or a helm
@@ -249,7 +249,7 @@ impl Game {
     /// C: do_wear.c:adj_abon()
     pub fn adjust_attribute_bonus(&mut self, object: ObjectId, delta: i8) {
         let object_type = self.objects.get(object).kind;
-        let attrs: &[usize] =
+        let attributes: &[usize] =
             if Some(object) == self.worn.gloves && object_type == GAUNTLETS_OF_DEXTERITY {
                 &[A_DEX]
             } else if Some(object) == self.worn.helmet && object_type == HELM_OF_BRILLIANCE {
@@ -259,7 +259,7 @@ impl Game {
             };
         if delta != 0 {
             self.make_known(object_type);
-            for &a in attrs {
+            for &a in attributes {
                 self.hero.attribute_bonus.values[a] += delta;
             }
         }
@@ -279,12 +279,12 @@ impl Game {
             return;
         };
         let o = self.objects.get(object);
-        let (object_type, spe) = (o.kind, o.special);
-        let oldprop = self.old_property(object_type, slot.mask());
+        let (object_type, special) = (o.kind, o.special);
+        let old_property = self.old_property(object_type, slot.mask());
         match object_type {
             CLOAK_OF_PROTECTION => self.make_known(object_type),
-            ELVEN_CLOAK | ELVEN_BOOTS => self.toggle_stealth(object, oldprop, true),
-            CLOAK_OF_DISPLACEMENT => self.toggle_displacement(Some(object), oldprop, true),
+            ELVEN_CLOAK | ELVEN_BOOTS => self.toggle_stealth(object, old_property, true),
+            CLOAK_OF_DISPLACEMENT => self.toggle_displacement(Some(object), old_property, true),
             MUMMY_WRAPPING => {
                 let p = self.hero.properties[INVIS];
                 if (p.intrinsic != 0 || p.extrinsic != 0) && !self.blind() {
@@ -297,7 +297,8 @@ impl Game {
                 }
             }
             CLOAK_OF_INVISIBILITY => {
-                if oldprop == 0 && self.hero.properties[INVIS].intrinsic == 0 && !self.blind() {
+                if old_property == 0 && self.hero.properties[INVIS].intrinsic == 0 && !self.blind()
+                {
                     self.make_known(object_type);
                     self.update_location(self.hero.position.x, self.hero.position.y);
                     let how = if self.see_invisible() {
@@ -318,21 +319,21 @@ impl Game {
             }
             SPEED_BOOTS => {
                 let fast = self.hero.properties[FAST].intrinsic;
-                if oldprop == 0 && fast & TIMEOUT == 0 {
+                if old_property == 0 && fast & TIMEOUT == 0 {
                     self.make_known(object_type);
                     let more = if fast != 0 { " a bit more" } else { "" };
                     self.you_feel(&format!("yourself speed up{more}."));
                 }
             }
             FUMBLE_BOOTS | GAUNTLETS_OF_FUMBLING => {
-                if oldprop == 0 && self.hero.properties[FUMBLING].intrinsic & !TIMEOUT == 0 {
+                if old_property == 0 && self.hero.properties[FUMBLING].intrinsic & !TIMEOUT == 0 {
                     let n = self.rng.roll(20);
                     self.increment_intrinsic_timeout(FUMBLING, i64::from(n));
                 }
             }
             LEVITATION_BOOTS => {
                 let p = self.hero.properties[LEVITATION];
-                if oldprop == 0 && p.intrinsic == 0 && p.blocked & FROMOUTSIDE == 0 {
+                if old_property == 0 && p.intrinsic == 0 && p.blocked & FROMOUTSIDE == 0 {
                     self.objects.get_mut(object).known = true;
                     self.display_state.update_status = true;
                     self.make_known(object_type);
@@ -348,7 +349,9 @@ impl Game {
                 self.make_known(object_type);
                 self.display_state.update_status = true;
             }
-            GAUNTLETS_OF_DEXTERITY | HELM_OF_BRILLIANCE => self.adjust_attribute_bonus(object, spe),
+            GAUNTLETS_OF_DEXTERITY | HELM_OF_BRILLIANCE => {
+                self.adjust_attribute_bonus(object, special)
+            }
             FEDORA => {
                 if self.role.species == PM_ARCHEOLOGIST {
                     self.change_luck(1);
@@ -442,8 +445,8 @@ impl Game {
         let object = self.armor_in(slot).expect("worn armor");
         let mask = slot.mask();
         let o = self.objects.get(object);
-        let (object_type, spe, in_use) = (o.kind, o.special, o.in_use);
-        let oldprop = self.old_property(object_type, mask);
+        let (object_type, special, in_use) = (o.kind, o.special, o.in_use);
+        let old_property = self.old_property(object_type, mask);
         self.action_context.takeoff.mask &= !mask;
         let cancelled = self.action_context.takeoff.cancelled_donning;
         match slot {
@@ -465,7 +468,9 @@ impl Game {
                         self.see_monsters();
                         return;
                     }
-                    HELM_OF_BRILLIANCE if !cancelled => self.adjust_attribute_bonus(object, -spe),
+                    HELM_OF_BRILLIANCE if !cancelled => {
+                        self.adjust_attribute_bonus(object, -special)
+                    }
                     HELM_OF_OPPOSITE_ALIGNMENT => {
                         let base = self.hero.base_alignments[0];
                         self.hero_change_alignment(base, false);
@@ -478,13 +483,13 @@ impl Game {
             ArmorSlot::Gloves => {
                 let on_purpose = !self.action_context.monster_moving && !in_use;
                 match object_type {
-                    GAUNTLETS_OF_FUMBLING => self.stop_fumbling(oldprop),
+                    GAUNTLETS_OF_FUMBLING => self.stop_fumbling(old_property),
                     GAUNTLETS_OF_POWER => {
                         self.make_known(object_type);
                         self.display_state.update_status = true;
                     }
                     GAUNTLETS_OF_DEXTERITY if !cancelled => {
-                        self.adjust_attribute_bonus(object, -spe)
+                        self.adjust_attribute_bonus(object, -special)
                     }
                     _ => {}
                 }
@@ -512,11 +517,11 @@ impl Game {
                             "walking on water is Phase 9.1"
                         );
                     }
-                    ELVEN_BOOTS => self.toggle_stealth(object, oldprop, false),
-                    FUMBLE_BOOTS => self.stop_fumbling(oldprop),
+                    ELVEN_BOOTS => self.toggle_stealth(object, old_property, false),
+                    FUMBLE_BOOTS => self.stop_fumbling(old_property),
                     LEVITATION_BOOTS => {
                         let p = self.hero.properties[LEVITATION];
-                        if oldprop == 0
+                        if old_property == 0
                             && p.intrinsic == 0
                             && p.blocked & FROMOUTSIDE == 0
                             && !cancelled
@@ -535,8 +540,10 @@ impl Game {
                 self.set_worn(None, mask);
                 let (x, y) = (self.hero.position.x, self.hero.position.y);
                 match object_type {
-                    ELVEN_CLOAK => self.toggle_stealth(object, oldprop, false),
-                    CLOAK_OF_DISPLACEMENT => self.toggle_displacement(Some(object), oldprop, false),
+                    ELVEN_CLOAK => self.toggle_stealth(object, old_property, false),
+                    CLOAK_OF_DISPLACEMENT => {
+                        self.toggle_displacement(Some(object), old_property, false)
+                    }
                     MUMMY_WRAPPING => {
                         if self.invisible() && !self.blind() {
                             self.update_location(x, y);
@@ -548,7 +555,7 @@ impl Game {
                         }
                     }
                     CLOAK_OF_INVISIBILITY => {
-                        if oldprop == 0
+                        if old_property == 0
                             && self.hero.properties[INVIS].intrinsic == 0
                             && !self.blind()
                         {
@@ -583,9 +590,9 @@ impl Game {
 
     /// Fumbling from worn armor stops, unless `old_property` or a curse keeps
     /// it.
-    fn stop_fumbling(&mut self, oldprop: i64) {
+    fn stop_fumbling(&mut self, old_property: i64) {
         let p = &mut self.hero.properties[FUMBLING];
-        if oldprop == 0 && p.intrinsic & !TIMEOUT == 0 {
+        if old_property == 0 && p.intrinsic & !TIMEOUT == 0 {
             p.intrinsic = 0;
             p.extrinsic = 0;
         }
@@ -593,7 +600,7 @@ impl Game {
 
     /// The second property of dragon armor `object`, going on or off.
     /// C: do_wear.c:dragon_armor_handling()
-    fn dragon_armor_handling(&mut self, object: ObjectId, puton: bool, on_purpose: bool) {
+    fn dragon_armor_handling(&mut self, object: ObjectId, putting_on: bool, on_purpose: bool) {
         let object_type = self.objects.get(object).kind;
         let prop = match object_type {
             BLACK_DRAGON_SCALES | BLACK_DRAGON_SCALE_MAIL => DRAIN_RES,
@@ -605,7 +612,7 @@ impl Game {
             WHITE_DRAGON_SCALES | WHITE_DRAGON_SCALE_MAIL => SLOW_DIGESTION,
             _ => return,
         };
-        if puton {
+        if putting_on {
             if prop == FAST && !self.very_fast() {
                 let more = if self.fast() { " a bit more" } else { "" };
                 self.you(&format!("speed up{more}."));
@@ -681,11 +688,11 @@ impl Game {
                 }
             }
             AMULET_OF_RESTFUL_SLEEP => {
-                let newnap = i64::from(self.rng.roll(98)) + 2;
+                let new_sleep = i64::from(self.rng.roll(98)) + 2;
                 let p = &mut self.hero.properties[SLEEPY].intrinsic;
-                let oldnap = *p & TIMEOUT;
-                if newnap < oldnap || oldnap == 0 {
-                    *p = (*p & !TIMEOUT) | newnap;
+                let old_sleep = *p & TIMEOUT;
+                if new_sleep < old_sleep || old_sleep == 0 {
+                    *p = (*p & !TIMEOUT) | new_sleep;
                 }
             }
             AMULET_OF_FLYING => {
@@ -709,8 +716,8 @@ impl Game {
             }
             _ => {}
         }
-        if !on_msg_done && let Some(uamul) = self.worn.amulet {
-            self.on_message(uamul);
+        if !on_msg_done && let Some(amulet) = self.worn.amulet {
+            self.on_message(amulet);
         }
     }
 
@@ -720,7 +727,7 @@ impl Game {
         let object = self.worn.amulet.expect("a worn amulet");
         let object_type = self.objects.get(object).kind;
         self.action_context.takeoff.mask &= !W_AMUL;
-        let mut mkn = false;
+        let mut learn_it = false;
         // Those that say so before their effect ends.
         let early = matches!(
             object_type,
@@ -740,7 +747,7 @@ impl Game {
                 assert!(!self.hero.underwater, "drowning is Phase 9.1");
                 if self.region_danger() {
                     self.you("are breathing poison gas!");
-                    mkn = true;
+                    learn_it = true;
                 }
             }
             AMULET_OF_STRANGULATION => {
@@ -753,7 +760,7 @@ impl Game {
                     } else {
                         self.you("can breathe more easily!");
                     }
-                    mkn = true;
+                    learn_it = true;
                 }
             }
             AMULET_OF_RESTFUL_SLEEP => {
@@ -774,7 +781,7 @@ impl Game {
                         || self.topology.is_named(level, "water")
                         || self.topology.is_named(level, "air");
                     self.you(if over_liquid { "stop flying." } else { "land." });
-                    mkn = true;
+                    learn_it = true;
                     self.spot_effects(true);
                 }
             }
@@ -785,7 +792,7 @@ impl Game {
         if !early {
             self.off_message(object);
         }
-        if mkn {
+        if learn_it {
             self.make_known(object_type);
         }
     }
@@ -801,20 +808,20 @@ impl Game {
                 self.make_known(object_type);
             }
         }
-        let ocl = self.object_types.types[object_type as usize];
-        if self.objects.get(object).description_known && ocl.name_known {
-            if ocl.charged {
+        let object_class = self.object_types.types[object_type as usize];
+        if self.objects.get(object).description_known && object_class.name_known {
+            if object_class.charged {
                 self.objects.get_mut(object).known = true;
             }
             self.update_inventory();
         }
     }
 
-    /// Adds `val` to the hero's attribute `which`, from ring `object`.
+    /// Adds `value` to the hero's attribute `which`, from ring `object`.
     /// C: do_wear.c:adjust_attrib()
-    fn adjust_attribute_from_ring(&mut self, object: ObjectId, which: usize, val: i8) {
+    fn adjust_attribute_from_ring(&mut self, object: ObjectId, which: usize, value: i8) {
         let old = self.current_attribute(which);
-        self.hero.attribute_bonus.values[which] += val;
+        self.hero.attribute_bonus.values[which] += value;
         let observable = old != self.current_attribute(which);
         if observable || !self.extreme_attribute(which) {
             self.learn_ring(object, observable);
@@ -828,29 +835,29 @@ impl Game {
         let wears = |o: Option<ObjectId>, object_type| {
             o.is_some_and(|o| self.objects.get(o).kind == object_type)
         };
-        let cur = i32::from(self.current_attribute(which));
-        let (mut lo, mut hi) = (3, 25);
+        let current = i32::from(self.current_attribute(which));
+        let (mut low, mut high) = (3, 25);
         if which == A_STR {
-            hi = crate::attributes::str19(25);
+            high = crate::attributes::str19(25);
             if wears(self.worn.gloves, GAUNTLETS_OF_POWER) {
-                lo = hi;
+                low = high;
             }
         }
         // Ogresmasher's constitution is Phase 9.3.
         if (which == A_INT || which == A_WIS) && wears(self.worn.helmet, DUNCE_CAP) {
-            lo = 6;
-            hi = 6;
+            low = 6;
+            high = 6;
         }
-        cur == lo || cur == hi
+        current == low || current == high
     }
 
     /// What ring `object` does, now that it is on.
     /// C: do_wear.c:Ring_on()
     pub(crate) fn ring_on(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
-        let (object_type, spe) = (o.kind, o.special);
+        let (object_type, special) = (o.kind, o.special);
         let p = self.object_types.types[object_type as usize].property;
-        let mut oldprop = self.hero.properties[p].extrinsic;
+        let mut old_property = self.hero.properties[p].extrinsic;
         if Some(object) == self.worn.weapon {
             self.set_weapon(None);
         } else if Some(object) == self.worn.swap_weapon {
@@ -859,18 +866,18 @@ impl Game {
             self.set_quiver(None);
         }
         // Unless the other hand has one like it.
-        if oldprop & W_RING != W_RING {
-            oldprop &= !W_RING;
+        if old_property & W_RING != W_RING {
+            old_property &= !W_RING;
         }
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         match object_type {
-            RIN_STEALTH => self.toggle_stealth(object, oldprop, true),
+            RIN_STEALTH => self.toggle_stealth(object, old_property, true),
             RIN_WARNING => self.see_monsters(),
             RIN_SEE_INVISIBLE => {
                 self.set_mimic_blocking();
                 self.see_monsters();
                 if self.invisible()
-                    && oldprop == 0
+                    && old_property == 0
                     && self.hero.properties[SEE_INVIS].intrinsic == 0
                     && !self.blind()
                 {
@@ -881,7 +888,7 @@ impl Game {
             }
             RIN_INVISIBILITY => {
                 let i = self.hero.properties[INVIS];
-                if oldprop == 0 && i.intrinsic == 0 && i.blocked == 0 && !self.blind() {
+                if old_property == 0 && i.intrinsic == 0 && i.blocked == 0 && !self.blind() {
                     self.learn_ring(object, true);
                     self.update_location(x, y);
                     self.self_invisibility_message();
@@ -889,7 +896,7 @@ impl Game {
             }
             RIN_LEVITATION => {
                 let l = self.hero.properties[LEVITATION];
-                if oldprop == 0 && l.intrinsic == 0 && l.blocked & FROMOUTSIDE == 0 {
+                if old_property == 0 && l.intrinsic == 0 && l.blocked & FROMOUTSIDE == 0 {
                     self.float_up();
                     self.learn_ring(object, true);
                     if self.levitation() {
@@ -899,15 +906,15 @@ impl Game {
                     self.float_vs_flight();
                 }
             }
-            RIN_GAIN_STRENGTH => self.adjust_attribute_from_ring(object, A_STR, spe),
-            RIN_GAIN_CONSTITUTION => self.adjust_attribute_from_ring(object, A_CON, spe),
-            RIN_ADORNMENT => self.adjust_attribute_from_ring(object, A_CHA, spe),
-            RIN_INCREASE_ACCURACY => self.hero.to_hit_bonus += spe,
-            RIN_INCREASE_DAMAGE => self.hero.damage_bonus += spe,
+            RIN_GAIN_STRENGTH => self.adjust_attribute_from_ring(object, A_STR, special),
+            RIN_GAIN_CONSTITUTION => self.adjust_attribute_from_ring(object, A_CON, special),
+            RIN_ADORNMENT => self.adjust_attribute_from_ring(object, A_CHA, special),
+            RIN_INCREASE_ACCURACY => self.hero.to_hit_bonus += special,
+            RIN_INCREASE_DAMAGE => self.hero.damage_bonus += special,
             RIN_PROTECTION_FROM_SHAPE_CHAN => self.freeze_shape_changers(),
             RIN_PROTECTION => {
-                self.learn_ring(object, spe != 0);
-                if spe != 0 {
+                self.learn_ring(object, special != 0);
+                if special != 0 {
                     self.find_armor_class();
                 }
             }
@@ -931,8 +938,8 @@ impl Game {
         let left = slips(self, self.worn.left_ring, !righty);
         let right = slips(self, self.worn.right_ring, righty);
         let mut also = "";
-        let nolimbs = self.monster_types[self.hero.current_species as usize].has_no_limbs();
-        if self.worn.gloves.is_none() && (left.is_some() || right.is_some()) && !nolimbs {
+        let no_limbs = self.monster_types[self.hero.current_species as usize].has_no_limbs();
+        if self.worn.gloves.is_none() && (left.is_some() || right.is_some()) && !no_limbs {
             let msg = if left.is_some() && right.is_some() {
                 let fingers = self.fingers_or_gloves(false);
                 format!("rings slip off your {fingers}.")
@@ -958,9 +965,9 @@ impl Game {
         } else {
             "left "
         };
-        let mut otherwep = None;
-        let wastwoweap = self.hero.two_weapon && self.worn.swap_weapon.is_some();
-        if let Some(object) = self.worn.swap_weapon.filter(|_| wastwoweap) {
+        let mut other_weapon = None;
+        let was_two_weapon = self.hero.two_weapon && self.worn.swap_weapon.is_some();
+        if let Some(object) = self.worn.swap_weapon.filter(|_| was_two_weapon) {
             let mut what = self.slipping_name(object);
             if self.objects.get(object).quantity > 1 {
                 what = plural(&what);
@@ -968,7 +975,7 @@ impl Game {
             let slip = self.object_tense(object, "slip");
             self.your(&format!("{what} {also}{slip} from your {off_hand}{hand}."));
             also = "also ";
-            otherwep = Some(what);
+            other_weapon = Some(what);
             self.set_swap_weapon(None);
             self.hero.two_weapon = false;
             self.loop_state.canned_queue.clear();
@@ -983,15 +990,15 @@ impl Game {
             return;
         }
         let mut what = self.slipping_name(object);
-        let other = if otherwep
+        let other = if other_weapon
             .is_some_and(|o| crate::object_names::make_singular(o.as_bytes()) == what.as_bytes())
         {
             "other "
         } else {
             ""
         };
-        let quan = self.objects.get(object).quantity;
-        if quan > 1 {
+        let quantity = self.objects.get(object).quantity;
+        if quantity > 1 {
             if what == "food" {
                 self.objects.get_mut(object).quantity = 1;
             } else {
@@ -1000,7 +1007,7 @@ impl Game {
         }
         let hand = if self.bimanual(object) {
             plural(hand)
-        } else if wastwoweap {
+        } else if was_two_weapon {
             format!("{main_hand}{hand}")
         } else {
             hand.to_owned()
@@ -1014,7 +1021,7 @@ impl Game {
         self.print_message(&format!(
             "{whose} {other}{what} {also}{slip} from your {hand}."
         ));
-        self.objects.get_mut(object).quantity = quan;
+        self.objects.get_mut(object).quantity = quantity;
         self.set_weapon(None);
         self.loop_state.canned_queue.clear();
         if self.can_let_go(object, "") {
@@ -1068,7 +1075,7 @@ impl Game {
             Ok(UNICORN_HORN),
         ];
         let o = self.objects.get(object);
-        let obj_name = |object_type: i16| {
+        let object_name = |object_type: i16| {
             self.object_types.types[object_type as usize]
                 .name
                 .unwrap_or_default()
@@ -1078,14 +1085,14 @@ impl Game {
             .unwrap_or_default();
         let skill = self.weapon_type(Some(object));
         let ammo = self.is_ammo(object);
-        let descr = match skill {
+        let description = match skill {
             P_NONE
                 if matches!(
                     o.kind,
                     CORPSE | TIN | EGG | STATUE | BOULDER | TOWEL | TIN_OPENER
                 ) =>
             {
-                obj_name(o.kind)
+                object_name(o.kind)
             }
             P_NONE if o.globby => "glob",
             P_NONE => class_name,
@@ -1102,9 +1109,10 @@ impl Game {
             P_CROSSBOW if ammo => "bolt",
             P_FLAIL if o.kind == GRAPPLING_HOOK => "hook",
             P_PICK_AXE if o.kind == DWARVISH_MATTOCK => "mattock",
-            _ => SKILL_NAMES[skill as usize].map_or_else(|odd| odd, obj_name),
+            _ => SKILL_NAMES[skill as usize].map_or_else(|odd| odd, object_name),
         };
-        String::from_utf8_lossy(&crate::object_names::make_singular(descr.as_bytes())).into_owned()
+        String::from_utf8_lossy(&crate::object_names::make_singular(description.as_bytes()))
+            .into_owned()
     }
 
     /// Takes off ring `object`.
@@ -1113,7 +1121,7 @@ impl Game {
     /// C: do_wear.c:Ring_off_or_gone()
     pub fn ring_off(&mut self, object: ObjectId, gone: bool) {
         let o = self.objects.get(object);
-        let (object_type, spe, mask) = (o.kind, o.special, o.worn_mask & W_RING);
+        let (object_type, special, mask) = (o.kind, o.special, o.worn_mask & W_RING);
         self.action_context.takeoff.mask &= !mask;
         if gone {
             self.set_not_worn(Some(object));
@@ -1160,14 +1168,14 @@ impl Game {
                     self.float_vs_flight();
                 }
             }
-            RIN_GAIN_STRENGTH => self.adjust_attribute_from_ring(object, A_STR, -spe),
-            RIN_GAIN_CONSTITUTION => self.adjust_attribute_from_ring(object, A_CON, -spe),
-            RIN_ADORNMENT => self.adjust_attribute_from_ring(object, A_CHA, -spe),
-            RIN_INCREASE_ACCURACY => self.hero.to_hit_bonus -= spe,
-            RIN_INCREASE_DAMAGE => self.hero.damage_bonus -= spe,
+            RIN_GAIN_STRENGTH => self.adjust_attribute_from_ring(object, A_STR, -special),
+            RIN_GAIN_CONSTITUTION => self.adjust_attribute_from_ring(object, A_CON, -special),
+            RIN_ADORNMENT => self.adjust_attribute_from_ring(object, A_CHA, -special),
+            RIN_INCREASE_ACCURACY => self.hero.to_hit_bonus -= special,
+            RIN_INCREASE_DAMAGE => self.hero.damage_bonus -= special,
             RIN_PROTECTION => {
-                self.learn_ring(object, spe != 0);
-                if spe != 0 {
+                self.learn_ring(object, special != 0);
+                if special != 0 {
                     self.find_armor_class();
                 }
             }
@@ -1325,11 +1333,11 @@ impl Game {
     /// Stops putting on or taking off `object`, which is leaving its slot,
     /// unless the `A` command is taking it off.
     /// C: do_wear.c:cancel_doff()
-    pub fn cancel_doff(&mut self, object: ObjectId, slotmask: i64) {
+    pub fn cancel_doff(&mut self, object: ObjectId, slot_mask: i64) {
         if self.action_context.takeoff.mask & I_SPECIAL == 0 && self.donning(object) {
             self.cancel_don();
         }
-        self.action_context.takeoff.mask &= !slotmask;
+        self.action_context.takeoff.mask &= !slot_mask;
     }
 
     /// Stops putting on or taking off armor.
@@ -1485,9 +1493,9 @@ impl Game {
     /// C: do_wear.c:ia_dotakeoff()
     pub fn item_action_take_off(&mut self) -> i32 {
         self.loop_state.item_action_in_progress = true;
-        let res = self.take_off_command();
+        let result = self.take_off_command();
         self.loop_state.item_action_in_progress = false;
-        res
+        result
     }
 
     /// The `R` command.
@@ -1513,7 +1521,8 @@ impl Game {
     /// C: do_wear.c:cursed()
     pub(crate) fn cursed(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
-        let (bknown, worn, quan, is_cursed) = (o.buc_known, o.worn_mask, o.quantity, o.cursed);
+        let (buc_known, worn, quantity, is_cursed) =
+            (o.buc_known, o.worn_mask, o.quantity, o.cursed);
         let stuck = if Some(object) == self.worn.weapon {
             self.welded(object)
         } else {
@@ -1523,15 +1532,15 @@ impl Game {
             return false;
         }
         let o = self.objects.get(object);
-        let subtyp = self.object_types.types[o.kind as usize].subtype;
-        let plural = (o.class == ARMOR_CLASS && (subtyp == ARM_BOOTS || subtyp == ARM_GLOVES))
+        let subtype = self.object_types.types[o.kind as usize].subtype;
+        let plural = (o.class == ARMOR_CLASS && (subtype == ARM_BOOTS || subtype == ARM_GLOVES))
             || o.kind == LENSES
-            || quan > 1;
+            || quantity > 1;
         let slips = match self.worn.gloves {
             Some(_) => Some(object) == self.worn.weapon,
             None => worn & (W_WEP | W_RING) != 0,
         };
-        if self.glib() && bknown && slips {
+        if self.glib() && buc_known && slips {
             let what = self.fingers_or_gloves(true);
             self.print_message(&format!("Despite your slippery {what}, you can't."));
         } else {
@@ -1548,10 +1557,10 @@ impl Game {
         if self.cursed(object) {
             return;
         }
-        let ocl = self.object_types.types[self.objects.get(object).kind as usize];
-        let slot = ArmorSlot::of_armor_category(ocl.subtype);
-        if ocl.delay != 0 {
-            self.set_multi_turn(-i32::from(ocl.delay));
+        let object_class = self.object_types.types[self.objects.get(object).kind as usize];
+        let slot = ArmorSlot::of_armor_category(object_class.subtype);
+        if object_class.delay != 0 {
+            self.set_multi_turn(-i32::from(object_class.delay));
             self.loop_state.multi_reason = Some("disrobing".to_owned());
             let what = self.armor_simple_name(object);
             self.loop_state.after_move = Some(AfterMove::ArmorOff(slot));
@@ -1569,9 +1578,9 @@ impl Game {
     /// C: do_wear.c:canwearobj()
     /// C: do_wear.c:already_wearing()
     fn can_wear_object_noisy(&mut self, object: ObjectId) -> Option<i64> {
-        if let Some(uwep) = self.worn.weapon {
+        if let Some(weapon) = self.worn.weapon {
             // Asking whether it is welded tells the hero so.
-            self.welded(uwep);
+            self.welded(weapon);
         }
         match self.can_wear_object(object) {
             Ok(mask) => Some(mask),
@@ -1622,13 +1631,13 @@ impl Game {
         let polymorphed = self.hero_polymorphed();
         let form = self.monster_types[self.hero.current_species as usize];
         let o = self.objects.get(object);
-        let ocl = &self.object_types.types[o.kind as usize];
+        let object_class = &self.object_types.types[o.kind as usize];
         let w = &self.worn;
         let you = |s: &str| Err(WearProblem::You(s.to_owned()));
         if form.is_very_small() || form.has_no_hands() {
             return you("can't wear any armor in your current form.");
         }
-        let slot = ArmorSlot::of_armor_category(ocl.subtype);
+        let slot = ArmorSlot::of_armor_category(object_class.subtype);
         let which = match slot {
             ArmorSlot::Cloak => "cloak",
             ArmorSlot::Shirt => "shirt",
@@ -1781,7 +1790,7 @@ impl Game {
         } else if ring {
             match self.ring_finger() {
                 Ok(m) => mask = m,
-                Err(res) => return res,
+                Err(result) => return result,
             }
         } else if amulet {
             if self.worn.amulet.is_some() {
@@ -1875,7 +1884,7 @@ impl Game {
             (None, None) => loop {
                 let finger = self.body_part(crate::object_names::FINGER);
                 let query = format!("Which {ring}{finger}, Right or Left?");
-                match self.yn_function(&query, "rl", 0, true) {
+                match self.ask_yes_no(&query, "rl", 0, true) {
                     0 | 0x1b => return Err(ECMD_OK),
                     b'l' | b'L' => break W_RINGL,
                     b'r' | b'R' => break W_RINGR,
@@ -1898,15 +1907,15 @@ impl Game {
                 return Err(if learned { ECMD_TIME } else { ECMD_OK });
             }
         }
-        if let Some(uwep) = w.weapon {
-            let learned = !self.objects.get(uwep).buc_known;
+        if let Some(weapon) = w.weapon {
+            let learned = !self.objects.get(weapon).buc_known;
             let main = if self.hero_right_handed() {
                 W_RINGR
             } else {
                 W_RINGL
             };
-            let two = self.bimanual(uwep);
-            if (mask == main || two) && self.welded(uwep) {
+            let two = self.bimanual(weapon);
+            if (mask == main || two) && self.welded(weapon) {
                 let hand = if two { "hands" } else { "hand" };
                 self.you(&format!(
                     "cannot free your weapon {hand} to put on the ring."
@@ -1939,10 +1948,10 @@ impl Game {
                 let o = self.objects.get(o);
                 o.class == ARMOR_CLASS && o.worn_mask & W_ARMOR == 0
             });
-        if let Some(uwep) = self.worn.weapon
+        if let Some(weapon) = self.worn.weapon
             && armor
         {
-            self.welded(uwep);
+            self.welded(weapon);
         }
     }
 
@@ -2005,12 +2014,12 @@ impl Game {
             } else {
                 w.left_ring
             };
-            if let Some(uwep) = w.weapon
-                && self.welded(uwep)
-                && (is(main) || self.bimanual(uwep))
+            if let Some(weapon) = w.weapon
+                && self.welded(weapon)
+                && (is(main) || self.bimanual(weapon))
             {
                 self.you("cannot free a weapon hand to remove the ring.");
-                self.set_buc_known(uwep, true);
+                self.set_buc_known(weapon, true);
                 return;
             }
             if let Some(gloves) = w.gloves
@@ -2028,10 +2037,10 @@ impl Game {
             }
         }
         if is(w.gloves) {
-            if let Some(uwep) = w.weapon
-                && self.welded(uwep)
+            if let Some(weapon) = w.weapon
+                && self.welded(weapon)
             {
-                let what = if self.is_sword(uwep) {
+                let what = if self.is_sword(weapon) {
                     "sword"
                 } else {
                     "weapon"
@@ -2039,7 +2048,7 @@ impl Game {
                 self.you(&format!(
                     "are unable to take off your gloves while wielding that {what}."
                 ));
-                self.set_buc_known(uwep, true);
+                self.set_buc_known(weapon, true);
                 return;
             }
             if self.glib() {
@@ -2075,12 +2084,12 @@ impl Game {
                 why = Some((cloak, format!("remove your {name}")));
             } else if let Some(suit) = cursed(w.body_armor).filter(|_| is(w.shirt)) {
                 why = Some((suit, "remove your suit".to_owned()));
-            } else if let Some(uwep) = w.weapon
-                && self.welded(uwep)
-                && self.bimanual(uwep)
+            } else if let Some(weapon) = w.weapon
+                && self.welded(weapon)
+                && self.bimanual(weapon)
             {
-                let what = self.two_handed_kind(uwep);
-                why = Some((uwep, format!("release your {what}")));
+                let what = self.two_handed_kind(weapon);
+                why = Some((weapon, format!("release your {what}")));
             }
             if let Some((why, what)) = why {
                 let name = self.object_name(object);
@@ -2121,17 +2130,17 @@ impl Game {
     /// or an accessory that says so afterwards.
     /// C: do_wear.c:do_takeoff()
     fn take_off_item(&mut self) -> Option<ObjectId> {
-        let was_twoweap = self.hero.two_weapon;
+        let was_two_weapon = self.hero.two_weapon;
         let what = self.action_context.takeoff.what;
         self.action_context.takeoff.mask |= I_SPECIAL;
         let mut taken = None;
         let w = self.worn;
         match what {
             W_WEP => {
-                let uwep = w.weapon.expect("a weapon");
-                if !self.cursed(uwep) {
+                let weapon = w.weapon.expect("a weapon");
+                if !self.cursed(weapon) {
                     self.set_weapon(None);
-                    if was_twoweap {
+                    if was_two_weapon {
                         self.you("are no longer wielding either weapon.");
                     } else {
                         let how = self.empty_handed();
@@ -2141,7 +2150,7 @@ impl Game {
             }
             W_SWAPWEP => {
                 self.set_swap_weapon(None);
-                self.you(if was_twoweap {
+                self.you(if was_two_weapon {
                     "are no longer wielding two weapons at once."
                 } else {
                     "no longer have a second weapon readied."
@@ -2303,13 +2312,13 @@ impl Game {
         let Some(swap) = self.worn.swap_weapon.filter(|_| hands) else {
             return ECMD_FAIL;
         };
-        let oldbknown = self.objects.get(swap).buc_known;
+        let old_buc_known = self.objects.get(swap).buc_known;
         self.reset_take_off();
         self.action_context.takeoff.what = W_SWAPWEP;
         self.action_context.takeoff.mask = W_SWAPWEP;
         self.take_off_item();
         match self.worn.swap_weapon {
-            Some(s) if self.objects.get(s).buc_known == oldbknown => ECMD_OK,
+            Some(s) if self.objects.get(s).buc_known == old_buc_known => ECMD_OK,
             _ => ECMD_TIME,
         }
     }
@@ -2359,8 +2368,8 @@ impl Game {
             return;
         }
         let flags = ObjectListFlags {
-            use_invlet: true,
-            invorder_sort: true,
+            use_inventory_letters: true,
+            in_inventory_order: true,
             ..ObjectListFlags::default()
         };
         let picks = self.query_object_list("What do you want to take off?", &worn, flags, PICK_ANY);

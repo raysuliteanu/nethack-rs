@@ -8,7 +8,7 @@ use crate::game::{Game, MonsterId};
 use crate::level::Coord;
 use crate::monster_fight::{ATTACK_HIT, ATTACK_MISSED};
 use crate::monster_traits::Creature;
-use crate::object_names::{EYE, HEAD, an, upstart_string};
+use crate::object_names::{EYE, HEAD, an, capitalized};
 use crate::tables::Attack;
 use crate::tables::ids::*;
 
@@ -883,7 +883,7 @@ impl Game {
             };
             let appear = crate::object_names::verb_tense(Some(&what), "appear");
             if self.deaf() {
-                self.print_message(&format!("{} {appear}.", upstart_string(what)));
+                self.print_message(&format!("{} {appear}.", capitalized(what)));
             } else {
                 self.you_hear(&format!(
                     "someone summoning something, and {what} {appear}."

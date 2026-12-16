@@ -15,27 +15,36 @@ fn at(s: &[u8], i: usize) -> u8 {
 /// `pmatchz()`, which 5.0.0 declares but never defines (UB-005), so only
 /// the reachable modes are ported.
 /// C: strutil.c:pmatch_internal()
-fn pattern_match_internal(pattern: &[u8], s: &[u8], ci: bool) -> bool {
-    let (mut pi, mut si) = (0, 0);
+fn pattern_match_internal(pattern: &[u8], s: &[u8], ignore_case: bool) -> bool {
+    let (mut pattern_index, mut text_index) = (0, 0);
     loop {
-        let sc = at(s, si);
-        si += 1;
-        let pc = at(pattern, pi);
-        pi += 1;
+        let text_char = at(s, text_index);
+        text_index += 1;
+        let pc = at(pattern, pattern_index);
+        pattern_index += 1;
         if pc == 0 {
-            return sc == 0;
+            return text_char == 0;
         }
         if pc == b'*' {
-            return at(pattern, pi) == 0
-                || pattern_match_internal(&pattern[pi..], &s[si - 1..], ci)
-                || (sc != 0 && pattern_match_internal(&pattern[pi - 1..], &s[si..], ci));
+            return at(pattern, pattern_index) == 0
+                || pattern_match_internal(
+                    &pattern[pattern_index..],
+                    &s[text_index - 1..],
+                    ignore_case,
+                )
+                || (text_char != 0
+                    && pattern_match_internal(
+                        &pattern[pattern_index - 1..],
+                        &s[text_index..],
+                        ignore_case,
+                    ));
         }
-        let differs = if ci {
-            lower_char(pc) != lower_char(sc)
+        let differs = if ignore_case {
+            lower_char(pc) != lower_char(text_char)
         } else {
-            pc != sc
+            pc != text_char
         };
-        if differs && (pc != b'?' || sc == 0) {
+        if differs && (pc != b'?' || text_char == 0) {
             return false;
         }
     }

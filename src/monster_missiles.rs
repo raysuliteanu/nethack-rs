@@ -11,9 +11,7 @@ use crate::monster_creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::monster_death::{XKILL_NOMSG, possessive};
 use crate::monster_movement::{NEED_RANGED_WEAPON, NEED_WEAPON};
 use crate::monster_traits::Creature;
-use crate::object_names::{
-    ARM, EYE, FACE, FOOT, HAND, an, make_plural, upstart_string, verb_tense,
-};
+use crate::object_names::{ARM, EYE, FACE, FOOT, HAND, an, capitalized, make_plural, verb_tense};
 use crate::tables::Attack;
 use crate::tables::ids::*;
 use crate::thrown_potion::PotionSource;
@@ -129,7 +127,7 @@ impl Game {
                 self.print_message("It misses.");
             } else if chance <= roll - 2 {
                 let verb = verb_tense(Some(&what), "miss");
-                let what = upstart_string(what);
+                let what = capitalized(what);
                 self.print_message(&format!("{what} {verb} you."));
             } else {
                 self.you(&format!("are almost hit by {what}."));
@@ -415,14 +413,14 @@ impl Game {
     ) {
         let m = self.monsters.get(monster);
         let (x, y) = (m.x, m.y);
-        let (tx, ty) = match target {
+        let (target_x, target_y) = match target {
             Some(target) => {
                 let t = self.monsters.get(target);
                 (t.x, t.y)
             }
             None => (m.believed_hero_x, m.believed_hero_y),
         };
-        let distance = chebyshev_distance(x, y, tx, ty);
+        let distance = chebyshev_distance(x, y, target_x, target_y);
         let count = self.volley_size(monster, object, weapon);
         let mut volley = Volley {
             count,
@@ -447,8 +445,8 @@ impl Game {
             volley.kind = Some(self.objects.get(object).kind);
         }
         self.fight_state.volley = volley;
-        let dx = sign_of(i32::from(tx - x)) as i16;
-        let dy = sign_of(i32::from(ty - y)) as i16;
+        let dx = sign_of(i32::from(target_x - x)) as i16;
+        let dy = sign_of(i32::from(target_y - y)) as i16;
         for index in 1..=count {
             self.fight_state.volley.index = index;
             self.missile_flies(monster, x, y, dx, dy, distance, object);
@@ -1165,9 +1163,10 @@ impl Game {
             _ => {
                 let mut damage = self.weapon_damage(missile, Creature::Hero);
                 let m = self.monsters.get(monster);
-                let (mx, my, weapon) = (m.x, m.y, m.weapon);
+                let (monster_x, monster_y, weapon) = (m.x, m.y, m.weapon);
                 let hero = self.hero.position;
-                let mut chance = (3 - chebyshev_distance(hero.x, hero.y, mx, my)).max(-4);
+                let mut chance =
+                    (3 - chebyshev_distance(hero.x, hero.y, monster_x, monster_y)).max(-4);
                 if self.monster_type_of(monster).is_elf() && self.object_skill(missile) == -P_BOW {
                     chance += 1;
                     if weapon.is_some_and(|w| self.objects.get(w).kind == ELVEN_BOW) {
@@ -1348,13 +1347,13 @@ impl Game {
             return false;
         }
         let (m, t) = (self.monsters.get(thrower), self.monsters.get(target));
-        let (x, y, tx, ty, weapon) = (m.x, m.y, t.x, t.y, m.weapon);
-        let chance = (BOLT_RANGE - chebyshev_distance(x, y, tx, ty)).max(1);
+        let (x, y, target_x, target_y, weapon) = (m.x, m.y, t.x, t.y, m.weapon);
+        let chance = (BOLT_RANGE - chebyshev_distance(x, y, target_x, target_y)).max(1);
         if t.fleeing && self.rng.below(chance) != 0 {
             return false;
         }
         if self.ammo_and_launcher(object, weapon)
-            && distance_squared(x, y, tx, ty) > PET_MISSILE_RANGE
+            && distance_squared(x, y, target_x, target_y) > PET_MISSILE_RANGE
         {
             return false; // Out of range.
         }
@@ -1388,8 +1387,8 @@ impl Game {
         target: MonsterId,
     ) -> Option<(i16, i16)> {
         let (m, t) = (self.monsters.get(monster), self.monsters.get(target));
-        let (x, y, tx, ty) = (m.x, m.y, t.x, t.y);
-        self.line_to(tx, ty, x, y, 0)
+        let (x, y, target_x, target_y) = (m.x, m.y, t.x, t.y);
+        self.line_to(target_x, target_y, x, y, 0)
     }
 
     /// Monster `monster` throws, shoots or applies a polearm at the hero.
@@ -1402,9 +1401,9 @@ impl Game {
             return;
         };
         let m = self.monsters.get(monster);
-        let (x, y, bx, by) = (m.x, m.y, m.believed_hero_x, m.believed_hero_y);
+        let (x, y, believed_x, believed_y) = (m.x, m.y, m.believed_hero_x, m.believed_hero_y);
         let weapon = m.weapon;
-        let range = distance_squared(x, y, bx, by);
+        let range = distance_squared(x, y, believed_x, believed_y);
         let mut always = false;
         if self.is_polearm(object) {
             if Some(object) != weapon {
@@ -1433,7 +1432,7 @@ impl Game {
         let retreating = chebyshev_distance(h.position.x, h.position.y, x, y)
             > chebyshev_distance(h.previous_x, h.previous_y, x, y);
         if retreating && !always {
-            let chance = BOLT_RANGE - chebyshev_distance(x, y, bx, by);
+            let chance = BOLT_RANGE - chebyshev_distance(x, y, believed_x, believed_y);
             if self.rng.below(chance) != 0 {
                 return;
             }
@@ -1498,14 +1497,14 @@ impl Game {
         let venom = self.make_object(venom, true, false);
         let m = self.monsters.get(monster);
         let (x, y) = (m.x, m.y);
-        let (tx, ty) = match target {
+        let (target_x, target_y) = match target {
             Some(target) => {
                 let t = self.monsters.get(target);
                 (t.x, t.y)
             }
             None => (m.believed_hero_x, m.believed_hero_y),
         };
-        let distance = chebyshev_distance(x, y, tx, ty);
+        let distance = chebyshev_distance(x, y, target_x, target_y);
         if self.rng.below(BOLT_RANGE - distance) != 0 {
             self.free_object(venom);
             return false;
@@ -1515,8 +1514,8 @@ impl Game {
             self.print_message(&format!("{name} spits venom!"));
         }
         self.fight_state.missile_target = target;
-        let dx = sign_of(i32::from(tx - x)) as i16;
-        let dy = sign_of(i32::from(ty - y)) as i16;
+        let dx = sign_of(i32::from(target_x - x)) as i16;
+        let dy = sign_of(i32::from(target_y - y)) as i16;
         self.missile_flies(monster, x, y, dx, dy, distance, venom);
         self.fight_state.missile_target = None;
         self.set_multi_turn(0);

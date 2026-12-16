@@ -101,7 +101,7 @@ proptest! {
         h::uppercase(&mut rust);
         prop_assert_eq!(in_place(&s, c::ucase), rust);
         let mut rust = s.clone();
-        h::upstart(&mut rust);
+        h::capitalize_first(&mut rust);
         prop_assert_eq!(in_place(&s, c::upstart), rust);
         let mut rust = s.clone();
         h::capitalize_words(&mut rust);
@@ -135,7 +135,7 @@ proptest! {
         // SAFETY: C only reads these NUL-terminated strings.
         unsafe {
             prop_assert_eq!(c::strncmpi(ca.as_ptr(), cb.as_ptr(), n), h::compare_ignore_case_n(&a, &b, n));
-            prop_assert_eq!(c::case_insensitive_comp(ca.as_ptr(), cb.as_ptr()), h::case_insensitive_comp(&a, &b));
+            prop_assert_eq!(c::case_insensitive_comp(ca.as_ptr(), cb.as_ptr()), h::compare_lowercase(&a, &b));
             prop_assert_eq!(c::str_start_is(ca.as_ptr(), cb.as_ptr(), blind.into()) != 0, h::starts_with(&a, &b, blind));
             prop_assert_eq!(c::str_end_is(ca.as_ptr(), cb.as_ptr()) != 0, h::ends_with(&a, &b));
             let found = c::strstri(ca.as_ptr(), cb.as_ptr());
@@ -265,7 +265,7 @@ fn data_models_match_c() {
             for [s, i, l, ll, p] in models {
                 assert_eq!(
                     read(c::what_datamodel_is_this(retidx, s, i, l, ll, p)),
-                    h::what_datamodel_is_this(retidx, s, i, l, ll, p).as_bytes()
+                    h::identify_data_model(retidx, s, i, l, ll, p).as_bytes()
                 );
             }
         }

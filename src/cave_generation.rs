@@ -57,40 +57,40 @@ impl Level {
     }
 
     /// C: mkmap.c:init_map()
-    fn init_map(&mut self, bg_typ: Terrain) {
+    fn init_map(&mut self, background: Terrain) {
         for x in 1..COLNO as i16 {
             for y in 0..ROWNO as i16 {
                 let cell = self.cell_mut(Coord { x, y }).expect("on the map");
                 cell.room_no = NO_ROOM;
-                cell.terrain = bg_typ;
+                cell.terrain = background;
                 cell.lit = false;
             }
         }
     }
 
     /// C: mkmap.c:get_map()
-    fn get_map(&self, col: i16, row: i16, bg_typ: Terrain) -> Terrain {
-        if col <= 0 || row < 0 || col > WIDTH || row >= HEIGHT {
-            bg_typ
+    fn get_map(&self, column: i16, row: i16, background: Terrain) -> Terrain {
+        if column <= 0 || row < 0 || column > WIDTH || row >= HEIGHT {
+            background
         } else {
-            self.terrain_of(col, row)
+            self.terrain_of(column, row)
         }
     }
 
-    fn count_neighbors(&self, x: i16, y: i16, bg_typ: Terrain, fg_typ: Terrain) -> i32 {
+    fn count_neighbors(&self, x: i16, y: i16, background: Terrain, foreground: Terrain) -> i32 {
         DIRS.iter()
-            .filter(|(dx, dy)| self.get_map(x + dx, y + dy, bg_typ) == fg_typ)
+            .filter(|(dx, dy)| self.get_map(x + dx, y + dy, background) == foreground)
             .count() as i32
     }
 
     /// C: mkmap.c:pass_one()
-    fn pass_one(&mut self, bg_typ: Terrain, fg_typ: Terrain) {
+    fn pass_one(&mut self, background: Terrain, foreground: Terrain) {
         for x in 2..=WIDTH {
             for y in 1..HEIGHT {
-                match self.count_neighbors(x, y, bg_typ, fg_typ) {
+                match self.count_neighbors(x, y, background, foreground) {
                     // Death.
-                    0..=2 => self.set_terrain_of(x, y, bg_typ),
-                    5..=8 => self.set_terrain_of(x, y, fg_typ),
+                    0..=2 => self.set_terrain_of(x, y, background),
+                    5..=8 => self.set_terrain_of(x, y, foreground),
                     _ => {}
                 }
             }
@@ -99,23 +99,23 @@ impl Level {
 
     /// C: mkmap.c:pass_two()
     /// C: mkmap.c:pass_three()
-    fn pass_two_three(&mut self, bg_typ: Terrain, fg_typ: Terrain, three: bool) {
+    fn pass_two_three(&mut self, background: Terrain, foreground: Terrain, three: bool) {
         let mut new_locations = vec![Terrain::Stone; ((WIDTH + 1) * HEIGHT) as usize];
-        let new_loc = |x: i16, y: i16| (y * (WIDTH + 1) + x) as usize;
+        let location_index = |x: i16, y: i16| (y * (WIDTH + 1) + x) as usize;
         for x in 2..=WIDTH {
             for y in 1..HEIGHT {
-                let count = self.count_neighbors(x, y, bg_typ, fg_typ);
+                let count = self.count_neighbors(x, y, background, foreground);
                 let clear = if three { count < 3 } else { count == 5 };
-                new_locations[new_loc(x, y)] = if clear {
-                    bg_typ
+                new_locations[location_index(x, y)] = if clear {
+                    background
                 } else {
-                    self.get_map(x, y, bg_typ)
+                    self.get_map(x, y, background)
                 };
             }
         }
         for x in 2..=WIDTH {
             for y in 1..HEIGHT {
-                self.set_terrain_of(x, y, new_locations[new_loc(x, y)]);
+                self.set_terrain_of(x, y, new_locations[location_index(x, y)]);
             }
         }
     }
@@ -127,16 +127,16 @@ impl Level {
         let (x1, y1) = (x1.max(1), y1.max(0));
         let (x2, y2) = (x2.min(COLNO as i16 - 1), y2.min(ROWNO as i16 - 1));
         for y in y1..=y2 {
-            let lo_yy = if y > 0 { y - 1 } else { 0 };
-            let hi_yy = if y < y2 { y + 1 } else { y2 };
+            let low_y = if y > 0 { y - 1 } else { 0 };
+            let high_y = if y < y2 { y + 1 } else { y2 };
             for x in x1..=x2 {
                 if self.terrain_of(x, y) != Terrain::Stone {
                     continue;
                 }
-                let lo_xx = if x > 1 { x - 1 } else { 1 };
-                let hi_xx = if x < x2 { x + 1 } else { x2 };
-                'found: for yy in lo_yy..=hi_yy {
-                    for xx in lo_xx..=hi_xx {
+                let low_x = if x > 1 { x - 1 } else { 1 };
+                let high_x = if x < x2 { x + 1 } else { x2 };
+                'found: for yy in low_y..=high_y {
+                    for xx in low_x..=high_x {
                         let t = self.terrain_of(xx, yy);
                         // C IS_ROOM()
                         if t >= Terrain::Room || t == Terrain::CrossWall {
@@ -157,11 +157,11 @@ impl Level {
     /// C: mkmap.c:finish_map()
     fn finish_map(
         &mut self,
-        fg_typ: Terrain,
-        bg_typ: Terrain,
+        foreground: Terrain,
+        background: Terrain,
         lit: bool,
         walled: bool,
-        icedpools: bool,
+        iced_pools: bool,
     ) {
         if walled {
             self.wallify_map(1, 0, COLNO as i16 - 1, ROWNO as i16 - 1);
@@ -172,9 +172,9 @@ impl Level {
             for x in 1..COLNO as i16 {
                 for y in 0..ROWNO as i16 {
                     let t = self.terrain_of(x, y);
-                    if (open(fg_typ) && t == fg_typ)
-                        || (open(bg_typ) && t == bg_typ)
-                        || (bg_typ == Terrain::Tree && t == bg_typ)
+                    if (open(foreground) && t == foreground)
+                        || (open(background) && t == background)
+                        || (background == Terrain::Tree && t == background)
                         || (walled && t.is_wall())
                     {
                         self.cell_mut(Coord { x, y }).expect("on the map").lit = true;
@@ -193,7 +193,7 @@ impl Level {
                 if cell.terrain == Terrain::LavaPool {
                     cell.lit = true;
                 } else if cell.terrain == Terrain::Ice {
-                    cell.door_flags = if icedpools { ICED_POOL } else { ICED_MOAT };
+                    cell.door_flags = if iced_pools { ICED_POOL } else { ICED_MOAT };
                 }
             }
         }
@@ -212,38 +212,38 @@ impl Level {
 }
 
 impl Game {
-    /// Finds the separate areas of `fg_typ` with temporary rooms, erasing
+    /// Finds the separate areas of `foreground` with temporary rooms, erasing
     /// tiny ones, and joins them with passages of it.
     /// C: mkmap.c:join_map()
-    fn join_map(&mut self, bg_typ: Terrain, fg_typ: Terrain) {
+    fn join_map(&mut self, background: Terrain, foreground: Terrain) {
         'joinm: for x in 2..=WIDTH {
             for y in 1..HEIGHT {
                 let cell = *self.level.cell(Coord { x, y }).expect("on the map");
-                if cell.terrain != fg_typ || cell.room_no != NO_ROOM {
+                if cell.terrain != foreground || cell.room_no != NO_ROOM {
                     continue;
                 }
-                let rmno = self.level.rooms.len() + ROOMOFFSET;
+                let room_number = self.level.rooms.len() + ROOMOFFSET;
                 // C keeps room numbers in 6 bits; its fill would not stop
                 // with more.
-                assert!(rmno < 64, "join_map: more areas than room numbers");
-                let rmno = rmno as u8;
+                assert!(room_number < 64, "join_map: more areas than room numbers");
+                let room_number = room_number as u8;
                 let mut bounds = crate::room_generation::Rect {
                     low_x: x,
                     low_y: y,
                     high_x: x,
                     high_y: y,
                 };
-                let mut n_loc_filled = 0;
+                let mut filled_count = 0;
                 self.level.flood_fill_room(
                     x,
                     y,
-                    rmno,
+                    room_number,
                     false,
                     false,
                     &mut bounds,
-                    &mut n_loc_filled,
+                    &mut filled_count,
                 );
-                if n_loc_filled > 3 {
+                if filled_count > 3 {
                     // C add_room() of an unlit, wall-less ("special") room.
                     let index = self.level.rooms.len();
                     let mut room =
@@ -257,14 +257,17 @@ impl Game {
                     }
                 } else {
                     // A tiny hole; erase it so the hero can't get stuck there.
-                    for sx in bounds.low_x..=bounds.high_x {
-                        for sy in bounds.low_y..=bounds.high_y {
+                    for spot_x in bounds.low_x..=bounds.high_x {
+                        for spot_y in bounds.low_y..=bounds.high_y {
                             let cell = self
                                 .level
-                                .cell_mut(Coord { x: sx, y: sy })
+                                .cell_mut(Coord {
+                                    x: spot_x,
+                                    y: spot_y,
+                                })
                                 .expect("on the map");
-                            if cell.room_no == rmno {
-                                cell.terrain = bg_typ;
+                            if cell.room_no == room_number {
+                                cell.terrain = background;
                                 cell.room_no = NO_ROOM;
                             }
                         }
@@ -273,75 +276,95 @@ impl Game {
             }
         }
         // Join the areas; they are already in order.
-        let (mut current_room, mut croom2) = (0, 1);
-        while croom2 < self.level.rooms.len() {
+        let (mut current_room, mut second_room) = (0, 1);
+        while second_room < self.level.rooms.len() {
             let a = crate::level::RoomRef::Room(current_room);
-            let b = crate::level::RoomRef::Room(croom2);
-            let (ok_a, mut sm) = self.level.random_room_spot(a, &mut self.rng);
-            let (ok_b, mut em) = if ok_a {
+            let b = crate::level::RoomRef::Room(second_room);
+            let (ok_a, mut first_spot) = self.level.random_room_spot(a, &mut self.rng);
+            let (ok_b, mut second_spot) = if ok_a {
                 self.level.random_room_spot(b, &mut self.rng)
             } else {
                 (false, Coord::default())
             };
             if !ok_a || !ok_b {
                 // C reports this with impossible() and uses the centers.
-                let (r1, r2) = (&self.level.rooms[current_room], &self.level.rooms[croom2]);
-                sm = Coord {
-                    x: r1.low_x + (r1.high_x - r1.low_x) / 2,
-                    y: r1.low_y + (r1.high_y - r1.low_y) / 2,
+                let (first, second) = (
+                    &self.level.rooms[current_room],
+                    &self.level.rooms[second_room],
+                );
+                first_spot = Coord {
+                    x: first.low_x + (first.high_x - first.low_x) / 2,
+                    y: first.low_y + (first.high_y - first.low_y) / 2,
                 };
-                em = Coord {
-                    x: r2.low_x + (r2.high_x - r2.low_x) / 2,
-                    y: r2.low_y + (r2.high_y - r2.low_y) / 2,
+                second_spot = Coord {
+                    x: second.low_x + (second.high_x - second.low_x) / 2,
+                    y: second.low_y + (second.high_y - second.low_y) / 2,
                 };
             }
             self.with_corridor_hooks(|level, rng, game| {
-                level.dig_corridor(sm, em, false, fg_typ, bg_typ, rng, game);
+                level.dig_corridor(
+                    first_spot,
+                    second_spot,
+                    false,
+                    foreground,
+                    background,
+                    rng,
+                    game,
+                );
             });
             // Move on only if the two don't overlap.
-            let (r1, r2) = (&self.level.rooms[current_room], &self.level.rooms[croom2]);
-            if r2.low_x > r1.high_x
-                || ((r2.low_y > r1.high_y || r2.high_y < r1.low_y) && self.rng.below(3) != 0)
+            let (first, second) = (
+                &self.level.rooms[current_room],
+                &self.level.rooms[second_room],
+            );
+            if second.low_x > first.high_x
+                || ((second.low_y > first.high_y || second.high_y < first.low_y)
+                    && self.rng.below(3) != 0)
             {
-                current_room = croom2;
+                current_room = second_room;
             }
-            croom2 += 1;
+            second_room += 1;
         }
         self.level.join_map_cleanup();
     }
 
-    /// Fills the map with a random cave of `init_lev`'s terrain.
+    /// Fills the map with a random cave of `settings`'s terrain.
     /// C: mkmap.c:mkmap()
     /// C: mkmap.c:init_fill()
-    pub fn make_cave_map(&mut self, init_lev: &LevelInit) {
-        let (bg_typ, fg_typ) = (init_lev.background, init_lev.foreground);
+    pub fn make_cave_map(&mut self, settings: &LevelInit) {
+        let (background, foreground) = (settings.background, settings.foreground);
         let depth = self.topology.depth(self.hero.level);
-        let lit = crate::room_generation::random_lit_state(init_lev.lit, depth, &mut self.rng);
-        self.level.init_map(bg_typ);
+        let lit = crate::room_generation::random_lit_state(settings.lit, depth, &mut self.rng);
+        self.level.init_map(background);
         let limit = (i32::from(WIDTH) * i32::from(HEIGHT) * 2) / 5;
         let mut count = 0;
         while count < limit {
             let x = self.rng.range(i32::from(WIDTH) - 1, 2) as i16;
             let y = self.rng.roll(i32::from(HEIGHT) - 1) as i16;
-            if self.level.terrain_of(x, y) == bg_typ {
-                self.level.set_terrain_of(x, y, fg_typ);
+            if self.level.terrain_of(x, y) == background {
+                self.level.set_terrain_of(x, y, foreground);
                 count += 1;
             }
         }
-        self.level.pass_one(bg_typ, fg_typ);
-        self.level.pass_two_three(bg_typ, fg_typ, false);
-        if init_lev.smoothed {
+        self.level.pass_one(background, foreground);
+        self.level.pass_two_three(background, foreground, false);
+        if settings.smoothed {
             for _ in 0..2 {
-                self.level.pass_two_three(bg_typ, fg_typ, true);
+                self.level.pass_two_three(background, foreground, true);
             }
         }
-        if init_lev.joined {
-            self.join_map(bg_typ, fg_typ);
+        if settings.joined {
+            self.join_map(background, foreground);
         }
-        self.level
-            .finish_map(fg_typ, bg_typ, lit, init_lev.walled, init_lev.iced_pools);
+        self.level.finish_map(
+            foreground,
+            background,
+            lit,
+            settings.walled,
+            settings.iced_pools,
+        );
         // A walled, joined level is cavernous, not mazelike.
-        if init_lev.walled && init_lev.joined {
+        if settings.walled && settings.joined {
             self.level.is_maze = false;
             self.level.is_cavernous = true;
         }

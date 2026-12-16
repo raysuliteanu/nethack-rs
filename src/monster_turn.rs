@@ -414,7 +414,7 @@ impl Game {
         // Can't hide while trapped, except in pits.
         let held = m.trapped
             && self
-                .t_at(Coord { x: m.x, y: m.y })
+                .trap_at(Coord { x: m.x, y: m.y })
                 .is_some_and(|t| !crate::trap::is_pit(i32::from(self.level.traps[t].kind)));
         if held
             || (t.ceiling_hider() && !self.has_ceiling(self.hero.level))
@@ -507,34 +507,34 @@ impl Game {
     /// C: mon.c:mcalcmove()
     pub fn monster_movement(&mut self, monster: MonsterId, m_moving: bool) -> i16 {
         let m = self.monsters.get(monster);
-        let mut mmove = i32::from(self.monster_types[m.species as usize].speed);
+        let mut movement = i32::from(self.monster_types[m.species as usize].speed);
         if m.speed == crate::worn::MSLOW {
             // Slowing works better against faster monsters.
-            if mmove < NORMAL_SPEED {
-                mmove = (2 * mmove + 1) / 3;
+            if movement < NORMAL_SPEED {
+                movement = (2 * movement + 1) / 3;
             } else {
-                mmove = 4 + mmove / 3;
+                movement = 4 + movement / 3;
             }
         } else if m.speed == crate::worn::MFAST {
-            mmove = (4 * mmove + 2) / 3;
+            movement = (4 * movement + 2) / 3;
         }
         if self.hero.steed == Some(monster)
             && self.hero.gallop_turns != 0
             && self.action_context.multi_turn_move
         {
             // 1.5 times, with more variance.
-            mmove = (if self.rng.below(2) != 0 { 4 } else { 5 }) * mmove / 3;
+            movement = (if self.rng.below(2) != 0 { 4 } else { 5 }) * movement / 3;
         }
         if m_moving {
             // Randomly round to a multiple of NORMAL_SPEED, so that free
             // turns cannot be predicted.
-            let mmove_adj = mmove % NORMAL_SPEED;
-            mmove -= mmove_adj;
-            if self.rng.below(NORMAL_SPEED) < mmove_adj {
-                mmove += NORMAL_SPEED;
+            let movement_rest = movement % NORMAL_SPEED;
+            movement -= movement_rest;
+            if self.rng.below(NORMAL_SPEED) < movement_rest {
+                movement += NORMAL_SPEED;
             }
         }
-        mmove as i16
+        movement as i16
     }
 
     /// Notes the monsters the hero sees up close for the first time.

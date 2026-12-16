@@ -219,41 +219,41 @@ pub(crate) fn glyph_is_object(glyph: i32) -> bool {
         || (GLYPH_STATUE_OFF..GLYPH_UNEXPLORED_OFF).contains(&glyph)
 }
 
-/// Moves (`cx`, `cy`) by (`dx`, `dy`), shortened to stay on the map with
+/// Moves (`cursor_x`, `cursor_y`) by (`dx`, `dy`), shortened to stay on the map with
 /// a diagonal keeping its slope.
 /// C: getpos.c:truncate_to_map()
-fn truncate_to_map(cx: &mut i16, cy: &mut i16, dx: i16, dy: i16) {
+fn truncate_to_map(cursor_x: &mut i16, cursor_y: &mut i16, dx: i16, dy: i16) {
     let (mut dx, mut dy) = (dx, dy);
-    if *cx + dx < 1 {
-        dy -= dy.signum() * (1 - (*cx + dx));
-        dx = 1 - *cx;
-    } else if *cx + dx > COLNO as i16 - 1 {
-        dy += dy.signum() * ((COLNO as i16 - 1) - (*cx + dx));
-        dx = (COLNO as i16 - 1) - *cx;
+    if *cursor_x + dx < 1 {
+        dy -= dy.signum() * (1 - (*cursor_x + dx));
+        dx = 1 - *cursor_x;
+    } else if *cursor_x + dx > COLNO as i16 - 1 {
+        dy += dy.signum() * ((COLNO as i16 - 1) - (*cursor_x + dx));
+        dx = (COLNO as i16 - 1) - *cursor_x;
     }
-    if *cy + dy < 0 {
-        dx -= dx.signum() * (0 - (*cy + dy));
-        dy = -*cy;
-    } else if *cy + dy > ROWNO as i16 - 1 {
-        dx += dx.signum() * ((ROWNO as i16 - 1) - (*cy + dy));
-        dy = (ROWNO as i16 - 1) - *cy;
+    if *cursor_y + dy < 0 {
+        dx -= dx.signum() * (0 - (*cursor_y + dy));
+        dy = -*cursor_y;
+    } else if *cursor_y + dy > ROWNO as i16 - 1 {
+        dx += dx.signum() * ((ROWNO as i16 - 1) - (*cursor_y + dy));
+        dy = (ROWNO as i16 - 1) - *cursor_y;
     }
-    *cx += dx;
-    *cy += dy;
+    *cursor_x += dx;
+    *cursor_y += dy;
 }
 
 /// How far and which way (`dx`, `dy`) is: "here", a compass direction,
-/// or "3n,5e" (full words with `fulldir`).
+/// or "3n,5e" (full words with `full_direction`).
 /// C: getpos.c:dxdy_to_dist_descr()
-pub fn distance_description(dx: i16, dy: i16, fulldir: bool) -> String {
+pub fn distance_description(dx: i16, dy: i16, full_direction: bool) -> String {
     if dx == 0 && dy == 0 {
         return "here".to_owned();
     }
-    if let Some(dst) = direction_from_delta(i32::from(dx), i32::from(dy)) {
-        return crate::command::direction_name(Some(dst)).to_owned();
+    if let Some(destination) = direction_from_delta(i32::from(dx), i32::from(dy)) {
+        return crate::command::direction_name(Some(destination)).to_owned();
     }
     const DIRNAMES: [[&str; 2]; 4] = [["n", "north"], ["s", "south"], ["w", "west"], ["e", "east"]];
-    let f = usize::from(fulldir);
+    let f = usize::from(full_direction);
     let mut buf = String::new();
     if dy != 0 {
         let dy = dy.clamp(-9999, 9999);
@@ -316,17 +316,17 @@ impl Game {
     /// C: selvar.c:selection_force_newsyms()
     pub fn set_position_highlight(
         &mut self,
-        hilitef: Option<HighlightValidPositions>,
-        getvalidf: Option<ValidPositionTest>,
+        highlight: Option<HighlightValidPositions>,
+        is_valid: Option<ValidPositionTest>,
     ) {
-        let old_getvalid = self.position_picker.valid_position_test;
+        let old_test = self.position_picker.valid_position_test;
         let old_frame = self.position_picker.map_frame_color;
         self.position_picker.default_highlight_state = if self.instance_flags.bgcolors {
             HighlightState::Background
         } else {
             HighlightState::NormalMap
         };
-        let same = match (getvalidf, old_getvalid) {
+        let same = match (is_valid, old_test) {
             (Some(a), Some(b)) => std::ptr::fn_addr_eq(a, b),
             (None, None) => true,
             _ => false,
@@ -334,27 +334,27 @@ impl Game {
         if !same {
             self.position_picker.highlight_state = self.position_picker.default_highlight_state;
         }
-        let mut sel = self.valid_positions_selection(old_getvalid);
-        self.position_picker.highlight_valid_positions = hilitef;
-        self.position_picker.valid_position_test = getvalidf;
-        sel.extend(self.valid_positions_selection(getvalidf));
+        let mut selection = self.valid_positions_selection(old_test);
+        self.position_picker.highlight_valid_positions = highlight;
+        self.position_picker.valid_position_test = is_valid;
+        selection.extend(self.valid_positions_selection(is_valid));
         // C HI_ZAP for the background, else NO_COLOR.
         self.position_picker.map_frame_color =
             (self.position_picker.highlight_state == HighlightState::Background).then_some(12);
         if !same || self.position_picker.map_frame_color != old_frame {
             // As C's `selection_force_newsyms()`, column by column.
-            sel.sort_by_key(|c| (c.x, c.y));
-            sel.dedup();
-            for c in sel {
+            selection.sort_by_key(|c| (c.x, c.y));
+            selection.dedup();
+            for c in selection {
                 self.update_location_forced(c.x, c.y);
             }
         }
     }
 
-    /// The spots `validf` accepts.
+    /// The spots `is_valid` accepts.
     /// C: getpos.c:getpos_getvalids_selection()
-    fn valid_positions_selection(&self, validf: Option<ValidPositionTest>) -> Vec<Coord> {
-        let Some(f) = validf else {
+    fn valid_positions_selection(&self, is_valid: Option<ValidPositionTest>) -> Vec<Coord> {
+        let Some(f) = is_valid else {
             return Vec::new();
         };
         let mut out = Vec::new();
@@ -406,28 +406,36 @@ impl Game {
 
     /// One help line for a pair of jump keys.
     /// C: getpos.c:getpos_help_keyxhelp()
-    fn position_key_help(&mut self, tmpwin: WindowId, k1: u8, k2: u8, gloc: usize) {
+    fn position_key_help(
+        &mut self,
+        window: WindowId,
+        next_key: u8,
+        previous_key: u8,
+        location_kind: usize,
+    ) {
         let mut move_cursor_to = "move the cursor to ";
-        let mut filtertxt = GLOC_FILTERTXT[self.instance_flags.location_filter as usize].to_owned();
-        if gloc == GLOC_EXPLORE {
+        let mut filter_text =
+            GLOC_FILTERTXT[self.instance_flags.location_filter as usize].to_owned();
+        if location_kind == GLOC_EXPLORE {
             move_cursor_to = "move the cursor next to an ";
             if self.instance_flags.location_use_menu {
-                filtertxt = filtertxt.replacen("this area", "area", 1);
+                filter_text = filter_text.replacen("this area", "area", 1);
             }
         }
-        let usemenu = usize::from(self.instance_flags.location_use_menu);
-        let sbuf = format!(
-            "Use '{}'/'{}' to {}{}{filtertxt}.",
-            visible_control(k1),
-            visible_control(k2),
+        let use_menu = usize::from(self.instance_flags.location_use_menu);
+        let summary = format!(
+            "Use '{}'/'{}' to {}{}{filter_text}.",
+            visible_control(next_key),
+            visible_control(previous_key),
             if self.instance_flags.location_use_menu {
                 "get a menu of "
             } else {
                 move_cursor_to
             },
-            GLOC_DESCR[gloc][2 + usemenu]
+            GLOC_DESCR[location_kind][2 + use_menu]
         );
-        self.window.put_string(tmpwin, TextAttribute::NONE, &sbuf);
+        self.window
+            .put_string(window, TextAttribute::NONE, &summary);
     }
 
     /// The `?` help in getpos.
@@ -438,11 +446,11 @@ impl Game {
         const TER_OBJ: u32 = 0x04;
         const TER_MON: u32 = 0x08;
         const TER_DETECT: u32 = 0x10;
-        let tmpwin = self.window.create_window(WindowKind::Menu);
+        let window = self.window.create_window(WindowKind::Menu);
         let key = |g: &Game, name: &str| {
             visible_control(g.key_bindings.command_by_function(command_function(name)))
         };
-        let put = |g: &mut Game, s: &str| g.window.put_string(tmpwin, TextAttribute::NONE, s);
+        let put = |g: &mut Game, s: &str| g.window.put_string(window, TextAttribute::NONE, s);
         let s = format!(
             "Use '{}', '{}', '{}', '{}' to move the cursor to {goal}.",
             key(self, "movewest"),
@@ -472,22 +480,22 @@ impl Game {
             visible_control(keys::SELF)
         );
         put(self, &s);
-        let tm = self.instance_flags.terrain_mode;
-        if tm == 0 || tm & TER_MON != 0 {
-            self.position_key_help(tmpwin, keys::MON_NEXT, keys::MON_PREV, GLOC_MONS);
+        let mode = self.instance_flags.terrain_mode;
+        if mode == 0 || mode & TER_MON != 0 {
+            self.position_key_help(window, keys::MON_NEXT, keys::MON_PREV, GLOC_MONS);
         }
         // C compares the goal pointer with what_is_a_location.
         let doing_what_is = goal == crate::look::WHAT_IS_A_LOCATION;
-        let not_mons = goal != "a monster";
-        if not_mons {
-            if tm == 0 || tm & TER_OBJ != 0 {
-                self.position_key_help(tmpwin, keys::OBJ_NEXT, keys::OBJ_PREV, GLOC_OBJS);
+        let not_monster = goal != "a monster";
+        if not_monster {
+            if mode == 0 || mode & TER_OBJ != 0 {
+                self.position_key_help(window, keys::OBJ_NEXT, keys::OBJ_PREV, GLOC_OBJS);
             }
-            if tm == 0 || tm & TER_MAP != 0 {
-                self.position_key_help(tmpwin, keys::DOOR_NEXT, keys::DOOR_PREV, GLOC_DOOR);
-                self.position_key_help(tmpwin, keys::UNEX_NEXT, keys::UNEX_PREV, GLOC_EXPLORE);
+            if mode == 0 || mode & TER_MAP != 0 {
+                self.position_key_help(window, keys::DOOR_NEXT, keys::DOOR_PREV, GLOC_DOOR);
+                self.position_key_help(window, keys::UNEX_NEXT, keys::UNEX_PREV, GLOC_EXPLORE);
                 self.position_key_help(
-                    tmpwin,
+                    window,
                     keys::INTERESTING_NEXT,
                     keys::INTERESTING_PREV,
                     GLOC_INTERESTING,
@@ -499,7 +507,7 @@ impl Game {
                 FASTMOVEMODE[usize::from(!self.instance_flags.location_move_skip)]
             );
             put(self, &s);
-            if tm == 0 || tm & TER_DETECT == 0 {
+            if mode == 0 || mode & TER_DETECT == 0 {
                 let s = format!(
                     "Use '{}' to toggle menu listing for possible targets.",
                     visible_control(keys::MENU)
@@ -512,8 +520,8 @@ impl Game {
                 put(self, &s);
             }
         }
-        if tm == 0 {
-            if not_mons {
+        if mode == 0 {
+            if not_monster {
                 if self.position_picker.valid_position_test.is_some() {
                     let s = format!(
                         "Use '{}' or '{}' to move to valid locations.",
@@ -537,7 +545,7 @@ impl Game {
                 // C formats a whatis_coord reminder here under cmdassist
                 // but never shows it.
             }
-            let kbuf = if doing_what_is {
+            let key_text = if doing_what_is {
                 format!(
                     "'{}' or '{}' or '{}' or '{}'",
                     visible_control(keys::PICK),
@@ -550,7 +558,7 @@ impl Game {
             };
             put(
                 self,
-                &format!("Type a {kbuf} when you are at the right place."),
+                &format!("Type a {key_text} when you are at the right place."),
             );
             if doing_what_is {
                 let s = format!(
@@ -584,8 +592,8 @@ impl Game {
             put(self, "Type Space or Escape when you're done.");
         }
         put(self, "");
-        self.window.display_window(tmpwin, true);
-        self.window.destroy_window(tmpwin);
+        self.window.display_window(window, true);
+        self.window.destroy_window(window);
     }
 
     /// The kind of terrain glyph `glyph` shows, for the area filter:
@@ -635,8 +643,8 @@ impl Game {
         } else {
             Some((hero_x, hero_y))
         };
-        if let Some((sx, sy)) = start {
-            let match_glyph = self.back_to_glyph(sx, sy);
+        if let Some((start_x, start_y)) = start {
+            let match_glyph = self.back_to_glyph(start_x, start_y);
             let matches = |x: i16, y: i16| {
                 if self.level.seen_angles_at(Coord { x, y }) == 0 {
                     return false;
@@ -648,7 +656,7 @@ impl Game {
             };
             // Without diagonals; the
             // set it marks does not depend on the order it visits spots.
-            let mut stack = vec![(sx, sy)];
+            let mut stack = vec![(start_x, start_y)];
             while let Some((x, y)) = stack.pop() {
                 if !crate::teleport::is_on_map(x, y)
                     || map[x as usize][y as usize]
@@ -667,23 +675,23 @@ impl Game {
     /// C: getpos.c:known_vibrating_square_at()
     /// C: hack.c:invocation_pos()
     fn known_vibrating_square_at(&self, x: i16, y: i16) -> bool {
-        let pos = Coord { x, y };
+        let position = Coord { x, y };
         // As C's `invocation_pos()`; the vibrating square is the only
         // trap of its kind on its level.
-        self.t_at(pos).is_some_and(|t| {
-            let tr = &self.level.traps[t];
-            tr.kind == VIBRATING_SQUARE as u8 && tr.seen
+        self.trap_at(position).is_some_and(|t| {
+            let trap = &self.level.traps[t];
+            trap.kind == VIBRATING_SQUARE as u8 && trap.seen
         })
     }
 
-    /// Whether (`x`, `y`) is a spot of kind `gloc` for the jump keys,
+    /// Whether (`x`, `y`) is a spot of kind `location_kind` for the jump keys,
     /// within the filter in effect (`area` for the area filter).
     /// C: getpos.c:gather_locs_interesting()
     fn location_is_interesting(
         &self,
         x: i16,
         y: i16,
-        gloc: usize,
+        location_kind: usize,
         area: Option<&Vec<Vec<bool>>>,
     ) -> bool {
         if self.instance_flags.location_filter == GFILTER_VIEW
@@ -716,7 +724,7 @@ impl Game {
                     == crate::display::GLYPH_UNEXPLORED
                 && self.level.seen_angles_at(Coord { x, y }) == 0
         };
-        match gloc {
+        match location_kind {
             GLOC_OBJS => {
                 glyph_is_object(glyph)
                     && glyph != i32::from(BOULDER) + GLYPH_OBJ_OFF
@@ -771,15 +779,17 @@ impl Game {
         }
     }
 
-    /// The hero's spot and the spots of kind `gloc`, nearest first.
+    /// The hero's spot and the spots of kind `location_kind`, nearest first.
     /// C: getpos.c:gather_locs()
     /// C: getpos.c:cmp_coord_distu()
-    fn gather_locations(&self, gloc: usize) -> Vec<Coord> {
+    fn gather_locations(&self, location_kind: usize) -> Vec<Coord> {
         let area = self.init_location_filter();
         let mut out = Vec::new();
         for x in 1..COLNO as i16 {
             for y in 0..ROWNO as i16 {
-                if self.hero_at(x, y) || self.location_is_interesting(x, y, gloc, area.as_ref()) {
+                if self.hero_at(x, y)
+                    || self.location_is_interesting(x, y, location_kind, area.as_ref())
+                {
                     out.push(Coord { x, y });
                 }
             }
@@ -790,15 +800,15 @@ impl Game {
         out
     }
 
-    /// (`x`, `y`) as the `whatis_coord` option `cmode` describes it.
+    /// (`x`, `y`) as the `whatis_coord` option `coordinate_mode` describes it.
     /// C: getpos.c:coord_desc()
-    pub fn coordinate_description(&self, x: i16, y: i16, cmode: u8) -> String {
-        match cmode {
+    pub fn coordinate_description(&self, x: i16, y: i16, coordinate_mode: u8) -> String {
+        match coordinate_mode {
             GPCOORDS_COMFULL | GPCOORDS_COMPASS => {
                 let (dx, dy) = (x - self.hero.position.x, y - self.hero.position.y);
                 format!(
                     "({})",
-                    distance_description(dx, dy, cmode == GPCOORDS_COMFULL)
+                    distance_description(dx, dy, coordinate_mode == GPCOORDS_COMFULL)
                 )
             }
             GPCOORDS_MAP => format!("<{x},{y}>"),
@@ -809,62 +819,68 @@ impl Game {
 
     /// Describes the spot under the cursor as it moves.
     /// C: getpos.c:auto_describe()
-    fn auto_describe(&mut self, cx: i16, cy: i16) {
-        let cc = Coord { x: cx, y: cy };
-        let (found, _out, firstmatch) = self.do_screen_description(cc, true, 0);
+    fn auto_describe(&mut self, cursor_x: i16, cursor_y: i16) {
+        let at = Coord {
+            x: cursor_x,
+            y: cursor_y,
+        };
+        let (found, _out, first_match) = self.do_screen_description(at, true, 0);
         if found != 0 {
-            let tmpbuf =
-                self.coordinate_description(cx, cy, self.instance_flags.position_coordinates as u8);
+            let symbol_text = self.coordinate_description(
+                cursor_x,
+                cursor_y,
+                self.instance_flags.position_coordinates as u8,
+            );
             let invalid = self.instance_flags.autodescribe
                 && self.position_picker.valid_position_test.is_some()
-                && !self.map_position_valid(cx, cy);
-            let no_path =
-                self.instance_flags.location_travel_mode && !self.is_valid_travel_point(cx, cy);
+                && !self.map_position_valid(cursor_x, cursor_y);
+            let no_path = self.instance_flags.location_travel_mode
+                && !self.is_valid_travel_point(cursor_x, cursor_y);
             self.custom_message(
                 SUPPRESS_HISTORY | OVERRIDE_MSGTYPE | NO_CURS_ON_U,
                 &format!(
-                    "{firstmatch}{}{tmpbuf}{}{}",
-                    if tmpbuf.is_empty() { "" } else { " " },
+                    "{first_match}{}{symbol_text}{}{}",
+                    if symbol_text.is_empty() { "" } else { " " },
                     if invalid { " (invalid target)" } else { "" },
                     if no_path { " (no travel path)" } else { "" }
                 ),
             );
             let win_map = self.windows.map;
-            self.window.set_cursor(win_map, cx, cy);
+            self.window.set_cursor(win_map, cursor_x, cursor_y);
             self.flush_screen(false);
         }
     }
 
-    /// A menu of the spots of kind `gloc` to jump to.
+    /// A menu of the spots of kind `location_kind` to jump to.
     /// C: getpos.c:getpos_menu()
-    fn position_menu(&mut self, gloc: usize) -> Option<Coord> {
-        let garr = self.gather_locations(gloc);
-        if garr.len() < 2 {
+    fn position_menu(&mut self, location_kind: usize) -> Option<Coord> {
+        let all_locations = self.gather_locations(location_kind);
+        if all_locations.len() < 2 {
             let verb = if self.instance_flags.location_filter == GFILTER_VIEW {
                 "see"
             } else {
                 "detect"
             };
-            self.you(&format!("cannot {verb} {}.", GLOC_DESCR[gloc][0]));
+            self.you(&format!("cannot {verb} {}.", GLOC_DESCR[location_kind][0]));
             return None;
         }
-        let tmpwin = self.window.create_window(WindowKind::Menu);
-        self.window.start_menu(tmpwin, MENU_BEHAVE_STANDARD);
+        let window = self.window.create_window(WindowKind::Menu);
+        self.window.start_menu(window, MENU_BEHAVE_STANDARD);
         let mut spots = Vec::new();
-        for c in &garr[1..] {
-            let (found, _out, firstmatch) = self.do_screen_description(*c, true, 0);
+        for c in &all_locations[1..] {
+            let (found, _out, first_match) = self.do_screen_description(*c, true, 0);
             if found != 0 {
-                let tmpbuf = self.coordinate_description(
+                let symbol_text = self.coordinate_description(
                     c.x,
                     c.y,
                     self.instance_flags.position_coordinates as u8,
                 );
                 let full = format!(
-                    "{firstmatch}{}{tmpbuf}",
-                    if tmpbuf.is_empty() { "" } else { " " }
+                    "{first_match}{}{symbol_text}",
+                    if symbol_text.is_empty() { "" } else { " " }
                 );
                 self.add_menu(
-                    tmpwin,
+                    window,
                     crate::display::NO_GLYPH,
                     0,
                     0,
@@ -879,7 +895,7 @@ impl Game {
         }
         let prompt = format!(
             "Pick {}{}{}",
-            crate::object_names::an(GLOC_DESCR[gloc][1]),
+            crate::object_names::an(GLOC_DESCR[location_kind][1]),
             GLOC_FILTERTXT[self.instance_flags.location_filter as usize],
             if self.instance_flags.location_travel_mode {
                 " for travel destination"
@@ -887,10 +903,10 @@ impl Game {
                 ""
             }
         );
-        self.window.end_menu(tmpwin, Some(&prompt));
-        let pick_cnt = self.select_menu(tmpwin, PICK_ONE);
-        self.window.destroy_window(tmpwin);
-        pick_cnt.and_then(|p| p.first().map(|p| spots[p.line]))
+        self.window.end_menu(window, Some(&prompt));
+        let picked = self.select_menu(window, PICK_ONE);
+        self.window.destroy_window(window);
+        picked.and_then(|p| p.first().map(|p| spots[p.line]))
     }
 
     /// `^R` in getpos: redraws the map, keeping the marking of valid
@@ -921,29 +937,29 @@ impl Game {
     fn find_symbol_position(
         &mut self,
         c: u8,
-        cx: &mut i16,
-        cy: &mut i16,
+        cursor_x: &mut i16,
+        cursor_y: &mut i16,
         msg_given: &mut bool,
     ) -> Option<bool> {
         let mut matching = [0u8; MAXPCHARS as usize];
         let mut k = 0u8;
-        for sidx in 0..MAXPCHARS {
-            if is_map_symbol_wall(sidx)
-                || is_map_symbol_room(sidx)
-                || is_map_symbol_corridor(sidx)
-                || is_map_symbol_door(sidx)
-                || sidx == S_ndoor
+        for symbol_index in 0..MAXPCHARS {
+            if is_map_symbol_wall(symbol_index)
+                || is_map_symbol_room(symbol_index)
+                || is_map_symbol_corridor(symbol_index)
+                || is_map_symbol_door(symbol_index)
+                || symbol_index == S_ndoor
             {
                 continue;
             }
-            if c == DEFSYMS[sidx as usize].symbol
-                || c == self.symbols.shown_symbols[sidx as usize]
-                || (c == b'^' && is_map_symbol_trap(sidx))
+            if c == DEFSYMS[symbol_index as usize].symbol
+                || c == self.symbols.shown_symbols[symbol_index as usize]
+                || (c == b'^' && is_map_symbol_trap(symbol_index))
                 || (c == self.symbols.shown_symbols[S_engroom as usize]
-                    && is_map_symbol_engraving(sidx))
+                    && is_map_symbol_engraving(symbol_index))
             {
                 k += 1;
-                matching[sidx as usize] = k;
+                matching[symbol_index as usize] = k;
             }
         }
         if k == 0 {
@@ -952,27 +968,35 @@ impl Game {
         let matches =
             |g: i32| glyph_is_map_symbol(g) && matching[glyph_map_symbol(g) as usize] != 0;
         for pass in 0..=1 {
-            let lo_y = if pass == 0 { *cy } else { 0 };
-            let hi_y = if pass == 0 { ROWNO as i16 - 1 } else { *cy };
-            for ty in lo_y..=hi_y {
-                let lo_x = if pass == 0 && ty == lo_y { *cx + 1 } else { 1 };
-                let hi_x = if pass == 1 && ty == hi_y {
-                    *cx
+            let low_y = if pass == 0 { *cursor_y } else { 0 };
+            let high_y = if pass == 0 {
+                ROWNO as i16 - 1
+            } else {
+                *cursor_y
+            };
+            for map_y in low_y..=high_y {
+                let low_x = if pass == 0 && map_y == low_y {
+                    *cursor_x + 1
+                } else {
+                    1
+                };
+                let high_x = if pass == 1 && map_y == high_y {
+                    *cursor_x
                 } else {
                     COLNO as i16 - 1
                 };
-                for tx in lo_x..=hi_x {
-                    let idx = crate::level::cell_index(tx, ty);
-                    let found = matches(self.glyph_at(tx, ty))
+                for map_x in low_x..=high_x {
+                    let index = crate::level::cell_index(map_x, map_y);
+                    let found = matches(self.glyph_at(map_x, map_y))
                         || (self.level.hero_memory
                             && self.instance_flags.terrain_mode == 0
-                            && matches(self.level.memory[idx].glyph))
-                        || (c == b'~' && self.known_vibrating_square_at(tx, ty))
-                        || (self.level.seen_angles_at(Coord { x: tx, y: ty }) != 0
-                            && matches(self.back_to_glyph(tx, ty)));
+                            && matches(self.level.memory[index].glyph))
+                        || (c == b'~' && self.known_vibrating_square_at(map_x, map_y))
+                        || (self.level.seen_angles_at(Coord { x: map_x, y: map_y }) != 0
+                            && matches(self.back_to_glyph(map_x, map_y)));
                     if found {
-                        *cx = tx;
-                        *cy = ty;
+                        *cursor_x = map_x;
+                        *cursor_y = map_y;
                         if *msg_given {
                             let win = self.windows.message;
                             self.window.clear_window(win);
@@ -988,19 +1012,19 @@ impl Game {
         Some(false)
     }
 
-    /// Lets the player move the cursor from `ccp` and pick a position,
-    /// which goes back in `ccp`; `goal` says what to pick and `force`
+    /// Lets the player move the cursor from `cursor` and pick a position,
+    /// which goes back in `cursor`; `goal` says what to pick and `force`
     /// insists on a pick. Returns how it was picked (C `LOOK_*`), or -1
     /// if the player escaped.
     /// C: getpos.c:getpos()
-    pub fn get_position(&mut self, ccp: &mut Coord, force: bool, goal: Option<&str>) -> i32 {
+    pub fn get_position(&mut self, cursor: &mut Coord, force: bool, goal: Option<&str>) -> i32 {
         // A queued direction is the spot next to the hero.
         if !self.loop_state.repeating_command
             && let Some(queued) = self.pop_queued_command()
         {
             if let crate::command::QueuedCommand::Dir(dx, dy, 0) = queued {
-                ccp.x = self.hero.position.x + i16::from(dx);
-                ccp.y = self.hero.position.y + i16::from(dy);
+                cursor.x = self.hero.position.x + i16::from(dx);
+                cursor.y = self.hero.position.y + i16::from(dy);
                 return 0;
             }
             self.loop_state.canned_queue.clear();
@@ -1030,9 +1054,9 @@ impl Game {
         const QUITCHARS: &[u8] = b" \r\n\x1b";
         let result;
         let mut msg_given = true;
-        let (udx, udy, udz) = (self.hero.dx, self.hero.dy, self.hero.dz);
-        let mut garr: [Option<Vec<Coord>>; NUM_GLOCS] = Default::default();
-        let mut gidx = [0usize; NUM_GLOCS];
+        let (hero_dx, hero_dy, hero_dz) = (self.hero.dx, self.hero.dy, self.hero.dz);
+        let mut all_locations: [Option<Vec<Coord>>; NUM_GLOCS] = Default::default();
+        let mut cursor_index = [0usize; NUM_GLOCS];
 
         // The tip overwrites the prompt in the message window.
         let mut show_goal_msg = self.handle_tip(TIP_GETPOS);
@@ -1044,12 +1068,12 @@ impl Game {
             ));
             msg_given = true;
         }
-        let (mut cx, mut cy) = (ccp.x, ccp.y);
-        self.position_picker.x = cx;
-        self.position_picker.y = cy;
-        self.window.clip_around(cx, cy);
+        let (mut cursor_x, mut cursor_y) = (cursor.x, cursor.y);
+        self.position_picker.x = cursor_x;
+        self.position_picker.y = cursor_y;
+        self.window.clip_around(cursor_x, cursor_y);
         let win_map = self.windows.map;
-        self.window.set_cursor(win_map, cx, cy);
+        self.window.set_cursor(win_map, cursor_x, cursor_y);
         self.flush_screen(false);
         let run_key = self
             .key_bindings
@@ -1060,69 +1084,73 @@ impl Game {
         loop {
             if show_goal_msg {
                 self.print_message(&format!("Move cursor to {goal}:"));
-                self.window.set_cursor(win_map, cx, cy);
+                self.window.set_cursor(win_map, cursor_x, cursor_y);
                 self.flush_screen(false);
                 show_goal_msg = false;
             } else if self.instance_flags.autodescribe && !msg_given {
-                self.auto_describe(cx, cy);
+                self.auto_describe(cursor_x, cursor_y);
             }
-            let mut rushrun = false;
+            let mut rush_or_run = false;
             let mut c = self.read_command_char();
             if self.instance_flags.autodescribe {
                 msg_given = false;
             }
             if c == keys::ESC {
-                cx = -10;
-                cy = -10;
+                cursor_x = -10;
+                cursor_y = -10;
                 msg_given = true;
                 result = -1;
                 break;
             }
             if c == run_key || c == rush_key {
                 c = self.read_command_char();
-                rushrun = true;
+                rush_or_run = true;
             }
-            if let Some(&(_, ret)) = PICK_CHARS.iter().find(|(k, _)| *k == c) {
-                result = ret;
+            if let Some(&(_, outcome)) = PICK_CHARS.iter().find(|(k, _)| *k == c) {
+                result = outcome;
                 break;
             }
             let walk = self.movement_command(c, MV_WALK);
-            if walk && !rushrun {
+            if walk && !rush_or_run {
                 let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
-                truncate_to_map(&mut cx, &mut cy, dx, dy);
-            } else if (walk && rushrun)
+                truncate_to_map(&mut cursor_x, &mut cursor_y, dx, dy);
+            } else if (walk && rush_or_run)
                 || self.movement_command(c, MV_RUSH)
                 || self.movement_command(c, MV_RUN)
             {
-                let (sdx, sdy) = (self.hero.dx as i16, self.hero.dy as i16);
+                let (saved_dx, saved_dy) = (self.hero.dx as i16, self.hero.dy as i16);
                 let (dx, dy) = if self.instance_flags.location_move_skip {
-                    let glyph = self.glyph_at(cx, cy);
-                    let (mut dx, mut dy) = (sdx, sdy);
-                    while crate::teleport::is_on_map(cx + dx, cy + dy)
-                        && glyph == self.glyph_at(cx + dx, cy + dy)
-                        && crate::teleport::is_on_map(cx + dx + sdx, cy + dy + sdy)
-                        && glyph == self.glyph_at(cx + dx + sdx, cy + dy + sdy)
+                    let glyph = self.glyph_at(cursor_x, cursor_y);
+                    let (mut dx, mut dy) = (saved_dx, saved_dy);
+                    while crate::teleport::is_on_map(cursor_x + dx, cursor_y + dy)
+                        && glyph == self.glyph_at(cursor_x + dx, cursor_y + dy)
+                        && crate::teleport::is_on_map(
+                            cursor_x + dx + saved_dx,
+                            cursor_y + dy + saved_dy,
+                        )
+                        && glyph
+                            == self.glyph_at(cursor_x + dx + saved_dx, cursor_y + dy + saved_dy)
                     {
-                        dx += sdx;
-                        dy += sdy;
+                        dx += saved_dx;
+                        dy += saved_dy;
                     }
                     (dx, dy)
                 } else {
-                    (8 * sdx, 8 * sdy)
+                    (8 * saved_dx, 8 * saved_dy)
                 };
-                truncate_to_map(&mut cx, &mut cy, dx, dy);
+                truncate_to_map(&mut cursor_x, &mut cursor_y, dx, dy);
             } else if c == keys::HELP || c == 0x12 {
                 // '?' or ^R (C redraw_cmd()); both redraw.
                 if c == keys::HELP {
                     self.position_help(force, goal);
                 }
                 self.position_refresh();
-                self.window.set_cursor(win_map, cx, cy);
+                self.window.set_cursor(win_map, cursor_x, cursor_y);
                 show_goal_msg = true;
             } else if c == keys::SHOWVALID {
                 if self.position_picker.highlight_valid_positions.is_some() {
                     self.toggle_position_highlight();
-                    self.window.set_cursor(win_map, cx, cy);
+                    self.window.set_cursor(win_map, cursor_x, cursor_y);
                 }
                 show_goal_msg = true;
             } else if c == keys::AUTODESC {
@@ -1152,8 +1180,8 @@ impl Game {
                 ];
                 self.instance_flags.location_filter =
                     (self.instance_flags.location_filter + 1) % NUM_GFILTER;
-                garr = Default::default();
-                gidx = [0; NUM_GLOCS];
+                all_locations = Default::default();
+                cursor_index = [0; NUM_GLOCS];
                 self.print_message(&format!(
                     "{}.",
                     VIEW_FILTERS[self.instance_flags.location_filter as usize]
@@ -1176,9 +1204,9 @@ impl Game {
                 ));
                 msg_given = true;
             } else if c == keys::SELF {
-                gidx = [0; NUM_GLOCS];
-                cx = self.hero.position.x;
-                cy = self.hero.position.y;
+                cursor_index = [0; NUM_GLOCS];
+                cursor_x = self.hero.position.x;
+                cursor_y = self.hero.position.y;
             } else if c == keys::MOVESKIP {
                 self.instance_flags.location_move_skip = !self.instance_flags.location_move_skip;
                 self.print_message(&format!(
@@ -1190,34 +1218,35 @@ impl Game {
                     }
                 ));
                 msg_given = true;
-            } else if let Some(gtmp) = M_MO_OD_DX_X.iter().position(|&k| k == c) {
-                let gloc = gtmp >> 1;
+            } else if let Some(key_index) = M_MO_OD_DX_X.iter().position(|&k| k == c) {
+                let location_kind = key_index >> 1;
                 if self.instance_flags.location_use_menu {
-                    if let Some(tmpcrd) = self.position_menu(gloc) {
-                        cx = tmpcrd.x;
-                        cy = tmpcrd.y;
+                    if let Some(picked_spot) = self.position_menu(location_kind) {
+                        cursor_x = picked_spot.x;
+                        cursor_y = picked_spot.y;
                     }
                 } else {
-                    if garr[gloc].is_none() {
-                        garr[gloc] = Some(self.gather_locations(gloc));
-                        gidx[gloc] = 0;
+                    if all_locations[location_kind].is_none() {
+                        all_locations[location_kind] = Some(self.gather_locations(location_kind));
+                        cursor_index[location_kind] = 0;
                     }
-                    let arr = garr[gloc].as_ref().expect("gathered");
-                    let n = arr.len();
-                    gidx[gloc] = if gtmp & 1 == 0 {
-                        (gidx[gloc] + 1) % n
-                    } else if gidx[gloc] == 0 {
+                    let locations = all_locations[location_kind].as_ref().expect("gathered");
+                    let n = locations.len();
+                    cursor_index[location_kind] = if key_index & 1 == 0 {
+                        (cursor_index[location_kind] + 1) % n
+                    } else if cursor_index[location_kind] == 0 {
                         n - 1
                     } else {
-                        gidx[gloc] - 1
+                        cursor_index[location_kind] - 1
                     };
-                    cx = arr[gidx[gloc]].x;
-                    cy = arr[gidx[gloc]].y;
+                    cursor_x = locations[cursor_index[location_kind]].x;
+                    cursor_y = locations[cursor_index[location_kind]].y;
                 }
             } else {
                 let mut moved_on = false;
                 if !QUITCHARS.contains(&c) {
-                    match self.find_symbol_position(c, &mut cx, &mut cy, &mut msg_given) {
+                    match self.find_symbol_position(c, &mut cursor_x, &mut cursor_y, &mut msg_given)
+                    {
                         Some(_) => moved_on = true,
                         None => {
                             let note = if !force {
@@ -1248,30 +1277,30 @@ impl Game {
                 if !moved_on && !force {
                     self.print_message("Done.");
                     msg_given = false;
-                    cx = -1;
-                    cy = 0;
+                    cursor_x = -1;
+                    cursor_y = 0;
                     result = 0;
                     break;
                 }
             }
-            self.position_picker.x = cx;
-            self.position_picker.y = cy;
-            self.window.clip_around(cx, cy);
-            self.window.set_cursor(win_map, cx, cy);
+            self.position_picker.x = cursor_x;
+            self.position_picker.y = cursor_y;
+            self.window.clip_around(cursor_x, cursor_y);
+            self.window.set_cursor(win_map, cursor_x, cursor_y);
             self.flush_screen(false);
         }
         if msg_given {
             let win = self.windows.message;
             self.window.clear_window(win);
         }
-        ccp.x = cx;
-        ccp.y = cy;
+        cursor.x = cursor_x;
+        cursor.y = cursor_y;
         self.position_picker.x = 0;
         self.position_picker.y = 0;
         self.set_position_highlight(None, None);
-        self.hero.dx = udx;
-        self.hero.dy = udy;
-        self.hero.dz = udz;
+        self.hero.dx = hero_dx;
+        self.hero.dy = hero_dy;
+        self.hero.dz = hero_dz;
         result
     }
 }

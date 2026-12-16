@@ -37,7 +37,17 @@ Trace every renamed item back to C with a doc comment naming the original:
   `just port-coverage` checks that each marker names a real function in
   the pinned C source and reports coverage.
 
-When a doc comment already explains an item, put the `C:` line last.
+When a doc comment already explains an item, put the `C:` line last. Do not
+write `// C:` notes inside functions: code that covers a C function gets that
+function's marker in the doc comment of the Rust function it is in.
+
+`just naming-check`, part of `just check`, enforces this: it rejects names
+built from C identifiers (`uwep`, `ltyp`, `seenv` instead of `weapon`,
+`terrain`, `seen_angles`) and markers that name nothing in the C source. Name
+things as you port them, and run it before each commit. Put a word in
+`scripts/naming-exceptions.txt` only if it is an ordinary word or a name that
+must stay, under the heading with the reason. The check cannot tell whether a
+name is misleading, so when a phase ends, review the names it added.
 
 Porting work follows `docs/porting-plan.md` and is tracked in
 `docs/porting-checklist.md`. Before starting, pick an open item from the

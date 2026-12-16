@@ -129,15 +129,17 @@ impl ObjectTypes {
             }
         }
         // Not the terminating entry past NUM_OBJECTS.
-        for (index, descr_idx) in self.description_index[..NUM_OBJECTS].iter_mut().enumerate() {
-            *descr_idx = index as i16;
+        for (index, description_index) in
+            self.description_index[..NUM_OBJECTS].iter_mut().enumerate()
+        {
+            *description_index = index as i16;
         }
         let mut first = MAXOCLASSES;
-        let mut prevoclass = -1;
+        let mut previous_class = -1;
         while first < NUM_OBJECTS {
             let object_class = self.types[first].class;
             assert!(
-                i32::from(object_class) >= prevoclass,
+                i32::from(object_class) >= previous_class,
                 "objects[{first}] class #{object_class} not in order!"
             );
             let mut last = first + 1;
@@ -150,7 +152,7 @@ impl ObjectTypes {
                 self.randomize_gem_colors(rng);
             }
             first = last;
-            prevoclass = i32::from(object_class);
+            previous_class = i32::from(object_class);
         }
         self.bases[MAXOCLASSES] = NUM_OBJECTS as i32;
         self.bases[MAXOCLASSES + 1] = NUM_OBJECTS as i32;
@@ -309,10 +311,10 @@ impl ObjectTypes {
     }
 
     /// Shuffles the descriptions (with toughness, color and, if
-    /// `domaterial`, material) among the types `o_low..=o_high` whose
+    /// `shuffle_material`, material) among the types `o_low..=o_high` whose
     /// names are not known in advance.
     /// C: o_init.c:shuffle()
-    fn shuffle(&mut self, rng: &mut GameRng, o_low: usize, o_high: usize, domaterial: bool) {
+    fn shuffle(&mut self, rng: &mut GameRng, o_low: usize, o_high: usize, shuffle_material: bool) {
         let unknown = (o_low..=o_high)
             .filter(|&j| !self.types[j].name_known)
             .count();
@@ -335,7 +337,7 @@ impl ObjectTypes {
             self.types[j].color = self.types[i].color;
             self.types[i].tough = tough;
             self.types[i].color = color;
-            if domaterial {
+            if shuffle_material {
                 let material = self.types[j].material;
                 self.types[j].material = self.types[i].material;
                 self.types[i].material = material;
@@ -363,32 +365,35 @@ pub(crate) const JAPANESE_ITEMS: [i16; 13] = [
 ];
 
 impl crate::game::Game {
-    /// Records that the hero knows object type `oindx` (with
+    /// Records that the hero knows object type `object_type` (with
     /// `mark_as_known`) or has met one (with `mark_as_encountered`).
     ///
     /// With `credit_hero`, that exercises wisdom.
     /// C: o_init.c:discover_object()
     pub fn discover_object(
         &mut self,
-        oindx: i16,
+        object_type: i16,
         mark_as_known: bool,
         mark_as_encountered: bool,
         credit_hero: bool,
     ) {
-        if oindx < ids::FIRST_OBJECT {
+        if object_type < ids::FIRST_OBJECT {
             return;
         }
-        let i = oindx as usize;
-        let japanese = self.role.species == ids::PM_SAMURAI && JAPANESE_ITEMS.contains(&oindx);
+        let i = object_type as usize;
+        let japanese =
+            self.role.species == ids::PM_SAMURAI && JAPANESE_ITEMS.contains(&object_type);
         let types = &mut self.object_types;
         let known = types.types[i].name_known;
         if (!known && mark_as_known) || (!types.encountered[i] && mark_as_encountered) || japanese {
-            let acls = types.types[i].class as usize;
-            let mut dindx = types.bases[acls] as usize;
-            while types.discoveries[dindx] != 0 && types.discoveries[dindx] != oindx {
-                dindx += 1;
+            let class = types.types[i].class as usize;
+            let mut description_index = types.bases[class] as usize;
+            while types.discoveries[description_index] != 0
+                && types.discoveries[description_index] != object_type
+            {
+                description_index += 1;
             }
-            types.discoveries[dindx] = oindx;
+            types.discoveries[description_index] = object_type;
             if mark_as_encountered {
                 types.encountered[i] = true;
             }
@@ -399,10 +404,10 @@ impl crate::game::Game {
                     self.exercise(A_WIS, true);
                 }
                 // Not for the initial inventory or the final disclosure.
-                if self.program_state.in_moveloop && !self.program_state.gameover {
+                if self.program_state.in_move_loop && !self.program_state.game_over {
                     if self.object_types.types[i].class == ids::GEM_CLASS {
                         // Could affect price of unpaid gems.
-                        self.reprice_gems(Some(oindx));
+                        self.reprice_gems(Some(object_type));
                     }
                     self.update_inventory();
                 }
@@ -410,33 +415,33 @@ impl crate::game::Game {
         }
     }
 
-    /// Forgets object type `oindx`, which the player no longer calls
+    /// Forgets object type `object_type`, which the player no longer calls
     /// anything, unless the hero has met one.
     /// C: o_init.c:undiscover_object()
-    pub fn undiscover_object(&mut self, oindx: i16) {
+    pub fn undiscover_object(&mut self, object_type: i16) {
         let types = &mut self.object_types;
-        let i = oindx as usize;
+        let i = object_type as usize;
         if types.types[i].name_known || types.encountered[i] {
             return;
         }
-        let acls = types.types[i].class;
+        let class = types.types[i].class;
         let mut found = false;
-        let mut dindx = types.bases[acls as usize] as usize;
-        while dindx < NUM_OBJECTS
-            && types.discoveries[dindx] != 0
-            && types.types[dindx].class == acls
+        let mut description_index = types.bases[class as usize] as usize;
+        while description_index < NUM_OBJECTS
+            && types.discoveries[description_index] != 0
+            && types.types[description_index].class == class
         {
             if found {
-                types.discoveries[dindx - 1] = types.discoveries[dindx];
-            } else if types.discoveries[dindx] == oindx {
+                types.discoveries[description_index - 1] = types.discoveries[description_index];
+            } else if types.discoveries[description_index] == object_type {
                 found = true;
             }
-            dindx += 1;
+            description_index += 1;
         }
         assert!(found, "named object not in disco");
-        types.discoveries[dindx - 1] = 0;
-        if acls == ids::GEM_CLASS {
-            self.reprice_gems(Some(oindx)); // It's actually been unlearned.
+        types.discoveries[description_index - 1] = 0;
+        if class == ids::GEM_CLASS {
+            self.reprice_gems(Some(object_type)); // It's actually been unlearned.
         }
     }
 

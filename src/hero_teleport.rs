@@ -45,7 +45,7 @@ impl Game {
     /// `trap_ok`.
     /// C: teleport.c:teleok()
     fn teleport_ok(&mut self, x: i16, y: i16, trap_ok: bool) -> bool {
-        if !trap_ok && let Some(trap) = self.t_at(Coord { x, y }) {
+        if !trap_ok && let Some(trap) = self.trap_at(Coord { x, y }) {
             let kind = i32::from(self.level.traps[trap].kind);
             let over_hole = (crate::trap::is_pit(kind) || crate::trap::is_hole(kind))
                 && (self.levitation() || self.flying());
@@ -55,7 +55,7 @@ impl Game {
         }
         let hero = self.hero.position;
         self.hero_good_position(x, y, false)
-            && self.tele_jump_ok(hero.x, hero.y, x, y)
+            && self.teleport_jump_allowed(hero.x, hero.y, x, y)
             && self.in_out_region(x, y)
     }
 
@@ -84,7 +84,8 @@ impl Game {
                 self.teleport_hero_to(at.x, at.y, teleport);
                 return true;
             }
-            if backup.is_none() && self.t_at(at).is_some() && self.teleport_ok(at.x, at.y, true) {
+            if backup.is_none() && self.trap_at(at).is_some() && self.teleport_ok(at.x, at.y, true)
+            {
                 backup = Some(at);
             }
         }
@@ -175,7 +176,7 @@ impl Game {
     pub fn teleport_command(&mut self) -> i32 {
         use crate::command::{ECMD_OK, ECMD_TIME};
         let hero = self.hero.position;
-        let mut trap = self.t_at(hero).filter(|&t| self.level.traps[t].seen);
+        let mut trap = self.trap_at(hero).filter(|&t| self.level.traps[t].seen);
         let mut once = false;
         if let Some(t) = trap {
             match i32::from(self.level.traps[t].kind) {
@@ -532,7 +533,7 @@ impl Game {
     /// The hero chose level 0.
     /// C: teleport.c:level_tele()
     fn hero_goes_nowhere(&mut self) {
-        if self.yn_function("Go to Nowhere.  Are you sure?", "ynq", b'q', true) != b'y' {
+        if self.ask_yes_no("Go to Nowhere.  Are you sure?", "ynq", b'q', true) != b'y' {
             return;
         }
         let silent = self

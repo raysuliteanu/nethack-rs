@@ -5,7 +5,7 @@
 
 use crate::game::{Game, MonsterId};
 use crate::monster_creation::APPEARANCE_MONSTER;
-use crate::object_names::{an, upstart_string};
+use crate::object_names::{an, capitalized};
 use crate::tables::ids::*;
 use crate::tables::{GENDERS, Gender, MonsterType};
 
@@ -99,14 +99,14 @@ impl Game {
         let mut article = article;
         let mut suppress = suppress;
         let m = self.monsters.get(monster);
-        let mdat = self.monster_types[m.species as usize];
+        let monster_type = self.monster_types[m.species as usize];
         let (invisible, tame, female) = (m.invisible, m.tameness != 0, m.female);
         let (is_priest, is_minion, is_shopkeeper) = (m.is_priest, m.is_minion, m.is_shopkeeper);
         let (worn_mask, level, appearance) = (m.worn_mask, m.level, m.appearance);
         let appears_as_monster = m.appearance_kind() == APPEARANCE_MONSTER;
-        let gameover = self.program_state.gameover;
+        let game_over = self.program_state.game_over;
 
-        if gameover {
+        if game_over {
             suppress |= SUPPRESS_HALLUCINATION;
         }
         if article == Article::Your && !tame {
@@ -117,17 +117,17 @@ impl Game {
             suppress |= SUPPRESS_INVISIBLE;
         }
         let do_hallu = self.hallucination() && suppress & SUPPRESS_HALLUCINATION == 0;
-        let do_invis = invisible && suppress & SUPPRESS_INVISIBLE == 0;
+        let show_invisible = invisible && suppress & SUPPRESS_INVISIBLE == 0;
         let do_it = !self.can_spot_monster(monster)
             && article != Article::Your
-            && !gameover
+            && !game_over
             && self.hero.steed != Some(monster)
             && !self.is_engulfing_hero(monster)
             && suppress & SUPPRESS_IT == 0;
         let do_saddle = suppress & SUPPRESS_SADDLE == 0;
-        let do_mappear = appears_as_monster && suppress & SUPPRESS_MAPPEARANCE == 0;
+        let use_appearance = appears_as_monster && suppress & SUPPRESS_MAPPEARANCE == 0;
         let do_exact = suppress & EXACT_NAME == EXACT_NAME;
-        let do_name = suppress & SUPPRESS_NAME == 0 || mdat.type_is_proper_name();
+        let do_name = suppress & SUPPRESS_NAME == 0 || monster_type.type_is_proper_name();
 
         if do_it {
             if suppress & AUGMENT_IT == 0 {
@@ -136,15 +136,15 @@ impl Game {
             let someone = if do_hallu {
                 self.rng.below(2) == 0
             } else {
-                mdat.humanoid() && !mdat.is_animal() && !mdat.mindless()
+                monster_type.humanoid() && !monster_type.is_animal() && !monster_type.mindless()
             };
             return if someone { "someone" } else { "something" }.to_owned();
         }
 
         // Priests and minions: don't name an "invisible" priest when that
         // is suppressed, nor hallucinate one.
-        if (is_priest || is_minion) && !do_mappear {
-            let name = self.priest_name(monster, article, do_exact, do_hallu, do_invis);
+        if (is_priest || is_minion) && !use_appearance {
+            let name = self.priest_name(monster, article, do_exact, do_hallu, show_invisible);
             if article == Article::None
                 && let Some(rest) = name.strip_prefix("the ")
             {
@@ -153,24 +153,24 @@ impl Game {
             return name;
         }
 
-        let pm_name = if do_mappear {
+        let monster_name = if use_appearance {
             species_name(&self.monster_types[appearance as usize], female)
         } else {
-            species_name(&mdat, female)
+            species_name(&monster_type, female)
         };
 
         // Shopkeepers: use the shopkeeper's name, and the type only for a
         // polymorphed or invisible one.
-        if is_shopkeeper && !do_hallu && !do_mappear {
+        if is_shopkeeper && !do_hallu && !use_appearance {
             let name = self.shopkeeper_name(monster);
             if let Some(adjective) = adjective
                 && article == Article::The
             {
                 return format!("the {adjective} {name}");
             }
-            if mdat.index != i32::from(PM_SHOPKEEPER) || do_invis {
-                let invis = if do_invis { "invisible " } else { "" };
-                return format!("{name} the {invis}{pm_name}");
+            if monster_type.index != i32::from(PM_SHOPKEEPER) || show_invisible {
+                let invisible_word = if show_invisible { "invisible " } else { "" };
+                return format!("{name} the {invisible_word}{monster_name}");
             }
             return name;
         }
@@ -180,7 +180,7 @@ impl Game {
             buf.push_str(adjective);
             buf.push(' ');
         }
-        if do_invis {
+        if show_invisible {
             buf.push_str("invisible ");
         }
         if do_saddle && worn_mask & W_SADDLE != 0 && !self.blind() && !self.hallucination() {
@@ -196,15 +196,15 @@ impl Game {
             name_at_start = matches!(code, Some(b'-' | b'+' | b'='));
         } else if let Some(name) = given_name.filter(|_| do_name) {
             let title = crate::util::find_substring_ignore_case(name.as_bytes(), b" the ");
-            if mdat.index == i32::from(PM_GHOST) {
+            if monster_type.index == i32::from(PM_GHOST) {
                 let possessive = crate::util::s_suffix(name.as_bytes());
                 buf.push_str(&String::from_utf8_lossy(&possessive));
                 buf.push_str(" ghost");
                 name_at_start = true;
             } else if called {
-                buf.push_str(&format!("{pm_name} called {name}"));
-                name_at_start = mdat.type_is_proper_name();
-            } else if let Some(at) = title.filter(|_| mdat.is_player_monster()) {
+                buf.push_str(&format!("{monster_name} called {name}"));
+                name_at_start = monster_type.type_is_proper_name();
+            } else if let Some(at) = title.filter(|_| monster_type.is_player_monster()) {
                 // "<name> the <adjective> <invisible> <saddled> <rank>"
                 let split = at + " the ".len();
                 let adjectives = std::mem::take(&mut buf);
@@ -215,22 +215,23 @@ impl Game {
                 buf.push_str(&name);
                 name_at_start = true;
             }
-        } else if mdat.is_player_monster() && !self.topology.in_endgame(self.hero.level) {
-            let rank = self.rank_title_of(i32::from(level), mdat.species_index_of(), female);
+        } else if monster_type.is_player_monster() && !self.topology.in_endgame(self.hero.level) {
+            let rank =
+                self.rank_title_of(i32::from(level), monster_type.species_index_of(), female);
             buf.push_str(&rank.to_lowercase());
             name_at_start = false;
         } else {
-            buf.push_str(pm_name);
-            name_at_start = mdat.type_is_proper_name();
+            buf.push_str(monster_name);
+            name_at_start = monster_type.type_is_proper_name();
         }
 
         if name_at_start && (article == Article::Your || !has_adjectives) {
-            article = if mdat.index == i32::from(PM_WIZARD_OF_YENDOR) {
+            article = if monster_type.index == i32::from(PM_WIZARD_OF_YENDOR) {
                 Article::The
             } else {
                 Article::None
             };
-        } else if mdat.generation_flags & G_UNIQ != 0 && article == Article::A {
+        } else if monster_type.generation_flags & G_UNIQ != 0 && article == Article::A {
             article = Article::The;
         }
         match article {
@@ -279,17 +280,17 @@ impl Game {
 
     /// C: do_name.c:Monnam()
     pub fn monster_name_upper(&mut self, monster: MonsterId) -> String {
-        upstart_string(self.monster_name(monster))
+        capitalized(self.monster_name(monster))
     }
 
     /// C: do_name.c:noit_Monnam()
     pub fn monster_name_never_it_upper(&mut self, monster: MonsterId) -> String {
-        upstart_string(self.monster_name_never_it(monster))
+        capitalized(self.monster_name_never_it(monster))
     }
 
     /// C: do_name.c:Some_Monnam()
     pub fn monster_name_or_someone_upper(&mut self, monster: MonsterId) -> String {
-        upstart_string(self.monster_name_or_someone(monster))
+        capitalized(self.monster_name_or_someone(monster))
     }
 
     /// The monster's type, without its given name.
@@ -322,20 +323,14 @@ impl Game {
 
     /// C: do_name.c:YMonnam()
     pub fn monster_name_your_upper(&mut self, monster: MonsterId) -> String {
-        upstart_string(self.monster_name_your(monster))
+        capitalized(self.monster_name_your(monster))
     }
 
     /// "The <adjective> <monster>".
     /// C: do_name.c:Adjmonnam()
     pub fn monster_name_with_adjective(&mut self, monster: MonsterId, adjective: &str) -> String {
         let suppress = self.suppress_saddle_if_named(monster);
-        upstart_string(self.monster_name_with(
-            monster,
-            Article::The,
-            Some(adjective),
-            suppress,
-            false,
-        ))
+        capitalized(self.monster_name_with(monster, Article::The, Some(adjective), suppress, false))
     }
 
     /// "a <monster>".
@@ -347,7 +342,7 @@ impl Game {
 
     /// C: do_name.c:Amonnam()
     pub fn a_monster_name_upper(&mut self, monster: MonsterId) -> String {
-        upstart_string(self.a_monster_name(monster))
+        capitalized(self.a_monster_name(monster))
     }
 
     /// A monster's name from afar, which on the Astral Plane does not give
@@ -419,8 +414,8 @@ impl Game {
     /// C: mondata.c:pronoun_gender()
     pub fn pronoun_gender(&mut self, monster: MonsterId, flags: u32) -> usize {
         let override_vis = flags & PRONOUN_NO_IT != 0;
-        let hallu_rand = flags & PRONOUN_HALLU != 0;
-        if hallu_rand && self.hallucination() {
+        let random_if_hallucinating = flags & PRONOUN_HALLU != 0;
+        if random_if_hallucinating && self.hallucination() {
             // "he", "she", "it" or "they".
             return self.rng.below(4) as usize;
         }
@@ -428,11 +423,14 @@ impl Game {
             return 2;
         }
         let m = self.monsters.get(monster);
-        let mdat = &self.monster_types[m.species as usize];
-        if mdat.is_neuter() {
+        let monster_type = &self.monster_types[m.species as usize];
+        if monster_type.is_neuter() {
             return 2;
         }
-        if mdat.humanoid() || mdat.generation_flags & G_UNIQ != 0 || mdat.type_is_proper_name() {
+        if monster_type.humanoid()
+            || monster_type.generation_flags & G_UNIQ != 0
+            || monster_type.type_is_proper_name()
+        {
             usize::from(m.female)
         } else {
             2

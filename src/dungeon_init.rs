@@ -177,7 +177,7 @@ impl DungeonTopology {
     /// C: dungeon.c:fixup_level_locations()
     pub(crate) fn finish_initialization(
         &mut self,
-        role_filecode: &str,
+        role_file_code: &str,
         rng: &mut GameRng,
     ) -> Result<(), DungeonError> {
         for _ in 0..5 {
@@ -186,7 +186,7 @@ impl DungeonTopology {
 
         for level in self.placed_levels.iter_mut().flatten() {
             if let Some(suffix) = level.definition.name.strip_prefix("x-") {
-                level.definition.name = format!("{role_filecode}-{suffix}");
+                level.definition.name = format!("{role_file_code}-{suffix}");
             }
         }
         self.special_levels = self.placed_levels.iter().flatten().cloned().collect();
@@ -196,7 +196,7 @@ impl DungeonTopology {
         self.named_levels.clear();
         for name in LEVEL_NAMES {
             let transformed = if let Some(suffix) = name.strip_prefix("x-") {
-                format!("{role_filecode}-{suffix}")
+                format!("{role_file_code}-{suffix}")
             } else {
                 name.to_owned()
             };
@@ -217,11 +217,11 @@ impl DungeonTopology {
             tutorial: self.dungeon_index("The Tutorial")?,
         };
 
-        let knox = self.required_named_level("knox")?;
+        let fort_ludios = self.required_named_level("knox")?;
         if let Some(index) = self
             .connections
             .iter()
-            .position(|branch| branch.end2 == knox)
+            .position(|branch| branch.end2 == fort_ludios)
         {
             self.connections[index].end1.dungeon = self.dungeons.len() as i16;
             let branch = self.connections.remove(index);
@@ -566,8 +566,8 @@ fn dungeon_alignment_fallback(definition: &DungeonDefinition) -> Option<Alignmen
 }
 
 /// C: dungeon.c:pick_level()
-fn pick_level(map: &[bool; (MAX_LEVEL + 1) as usize], nth: i32) -> Result<i16, DungeonError> {
-    let mut remaining = nth;
+fn pick_level(map: &[bool; (MAX_LEVEL + 1) as usize], number: i32) -> Result<i16, DungeonError> {
+    let mut remaining = number;
     for (index, present) in map.iter().enumerate().skip(1) {
         if *present {
             if remaining == 0 {
@@ -662,31 +662,31 @@ impl DungeonTopology {
         i32::from((dungeon.depth_start.unwrap_or(0) + i32::from(level.level) - 1) as i8)
     }
 
-    /// The level at depth `levnum`, for a hero on `uz`: in this dungeon or
+    /// The level at depth `level_number`, for a hero on `hero_level`: in this dungeon or
     /// the ones above it.
     /// C: dungeon.c:get_level()
-    pub fn get_level(&self, uz: LevelAddress, levnum: i32) -> LevelAddress {
+    pub fn get_level(&self, hero_level: LevelAddress, level_number: i32) -> LevelAddress {
         let start = |d: i16| self.dungeons[d as usize].depth_start.unwrap_or(0);
-        let mut dgn = uz.dungeon;
-        let dunlevs = i32::from(self.dungeon(uz).level_count);
-        let level = if levnum <= 0 {
-            i32::from(uz.level)
-        } else if levnum > start(dgn) + dunlevs - 1 {
-            dunlevs
+        let mut dungeon_number = hero_level.dungeon;
+        let level_count = i32::from(self.dungeon(hero_level).level_count);
+        let level = if level_number <= 0 {
+            i32::from(hero_level.level)
+        } else if level_number > start(dungeon_number) + level_count - 1 {
+            level_count
         } else {
-            while levnum < start(dgn) {
-                dgn = self
+            while level_number < start(dungeon_number) {
+                dungeon_number = self
                     .connections
                     .iter()
-                    .find(|br| br.end2.dungeon == dgn)
+                    .find(|branch| branch.end2.dungeon == dungeon_number)
                     .expect("get_level: can't find parent dungeon")
                     .end1
                     .dungeon;
             }
-            levnum - start(dgn) + 1
+            level_number - start(dungeon_number) + 1
         };
         LevelAddress {
-            dungeon: dgn,
+            dungeon: dungeon_number,
             level: level as _,
         }
     }
@@ -700,14 +700,14 @@ impl DungeonTopology {
     /// C: dungeon.c:dungeon_branch()
     /// C: dungeon.c:dname_to_dnum()
     pub fn dungeon_branch(&self, name: &str) -> usize {
-        let dnum = self
+        let dungeon_number = self
             .dungeons
             .iter()
             .position(|dungeon| dungeon.definition.name == name)
             .unwrap_or_else(|| panic!("Couldn't resolve dungeon number for name \"{name}\"."));
         self.connections
             .iter()
-            .position(|branch| branch.end2.dungeon == dnum as i16)
+            .position(|branch| branch.end2.dungeon == dungeon_number as i16)
             .unwrap_or_else(|| panic!("dgn_entrance: can't find entrance to {name}"))
     }
 
@@ -740,12 +740,12 @@ impl DungeonTopology {
     }
 
     /// The depth of the deepest level reached, leaving out the Quest with
-    /// `noquest`.
+    /// `no_quest`.
     /// C: dungeon.c:deepest_lev_reached()
-    pub fn deepest_level_reached(&self, noquest: bool) -> i32 {
+    pub fn deepest_level_reached(&self, no_quest: bool) -> i32 {
         let mut deepest = 0;
         for (i, dungeon) in self.dungeons.iter().enumerate() {
-            if noquest && i as i16 == self.special_dungeons.quest {
+            if no_quest && i as i16 == self.special_dungeons.quest {
                 continue;
             }
             if dungeon.deepest_reached == 0 {
@@ -873,8 +873,8 @@ impl crate::game::Game {
     /// C: dungeon.c:level_difficulty()
     pub fn level_difficulty(&self) -> i32 {
         let topology = &self.topology;
-        let uz = self.hero.level;
-        let res = if topology.in_endgame(uz) {
+        let hero_level = self.hero.level;
+        let result = if topology.in_endgame(hero_level) {
             let sanctum = topology
                 .named_levels
                 .get("sanctum")
@@ -884,25 +884,25 @@ impl crate::game::Game {
         } else if self.hero.special_items.amulet {
             topology.deepest_level_reached(false)
         } else {
-            let mut res = topology.depth(uz);
-            if topology.builds_up(uz) {
-                res += 2
-                    * (i32::from(topology.dungeons[uz.dungeon as usize].entry_level)
-                        - i32::from(uz.level)
+            let mut result = topology.depth(hero_level);
+            if topology.builds_up(hero_level) {
+                result += 2
+                    * (i32::from(topology.dungeons[hero_level.dungeon as usize].entry_level)
+                        - i32::from(hero_level.level)
                         + 1);
             }
-            res
+            result
         };
         // Ring of aggravate monster.
         let aggravates = crate::tables::ids::AGGRAVATE_MONSTER;
-        let res = if self.hero.properties[aggravates].extrinsic == 0 {
-            res
-        } else if res > 25 {
+        let result = if self.hero.properties[aggravates].extrinsic == 0 {
+            result
+        } else if result > 25 {
             50
         } else {
-            res * 2
+            result * 2
         };
         // C keeps it in an xint16.
-        i32::from(res as i16)
+        i32::from(result as i16)
     }
 }

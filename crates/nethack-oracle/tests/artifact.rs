@@ -1,5 +1,5 @@
 //! Artifact names, existence and discoveries match C: `artifact_name()`,
-//! `artifact_name()`, `restrict_name()`, `spec_ability()`,
+//! `artifact_name()`, `restrict_name()`, `has_special_ability()`,
 //! `confers_luck()`, `found_artifact()`, `find_artifact()`,
 //! `discover_artifact()` and `undiscovered_artifact()`, and
 //! `init_artifacts()` forgetting what an earlier game made.
@@ -141,7 +141,11 @@ fn existence_and_discoveries_match_c() {
             for abil in [SPFX_LUCK, 1, 2, 0x200, 0x4000] {
                 // SAFETY: c_obj is live.
                 let c_has = unsafe { c::spec_ability(c_obj, abil as _) } != 0;
-                assert_eq!(c_has, game.spec_ability(object, abil), "spec_ability");
+                assert_eq!(
+                    c_has,
+                    game.has_special_ability(object, abil),
+                    "spec_ability"
+                );
             }
             // SAFETY: as above.
             let c_luck = unsafe { c::confers_luck(c_obj) } != 0;

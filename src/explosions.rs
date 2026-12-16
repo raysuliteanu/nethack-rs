@@ -368,9 +368,9 @@ impl Game {
             if hurt {
                 // If polymorphed hero is grabbing another victim, hero takes
                 // double damage.
-                if grabbed_at
-                    .is_some_and(|(gx, gy)| crate::util::distance_squared(gx, gy, x, y) <= 2)
-                {
+                if grabbed_at.is_some_and(|(cell_x, cell_y)| {
+                    crate::util::distance_squared(cell_x, cell_y, x, y) <= 2
+                }) {
                     hero_damage *= 2;
                 }
                 if self.hero_polymorphed() {
@@ -865,7 +865,7 @@ impl Game {
                     self.place_object(other, x, y);
                 }
             } else {
-                if let Some(trap) = self.t_at(Coord { x, y })
+                if let Some(trap) = self.trap_at(Coord { x, y })
                     && i32::from(self.level.traps[trap].kind) == STATUE_TRAP
                 {
                     self.delete_trap(trap);

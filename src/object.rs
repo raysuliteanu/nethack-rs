@@ -108,7 +108,7 @@ pub struct Object {
     /// C: bknown
     pub buc_known: bool,
     /// C: rknown
-    pub erodeproof_known: bool,
+    pub erosion_proof_known: bool,
     /// C: cknown
     pub contents_known: bool,
     /// C: lknown
@@ -123,7 +123,7 @@ pub struct Object {
     /// C: oeroded2
     pub corrosion: u8,
     /// C: oerodeproof
-    pub erodeproof: bool,
+    pub erosion_proof: bool,
     /// C: olocked
     pub locked: bool,
     /// Also C `degraded_horn`.

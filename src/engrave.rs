@@ -7,7 +7,7 @@ use crate::game::{Game, ObjectId};
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::level::Terrain;
 use crate::message::BUFSZ;
-use crate::object_names::upstart_string;
+use crate::object_names::capitalized;
 use crate::tables::ids::*;
 
 /// Engraving types.
@@ -170,7 +170,7 @@ impl Game {
         if self.flying() || you.size >= MZ_HUGE {
             return true;
         }
-        if check_pit && let Some(t) = self.t_at(self.hero.position) {
+        if check_pit && let Some(t) = self.trap_at(self.hero.position) {
             let trap = &self.level.traps[t];
             let is_pit = trap.kind == crate::tables::ids::PIT as u8
                 || trap.kind == crate::tables::ids::SPIKED_PIT as u8;
@@ -191,7 +191,7 @@ impl Game {
         self.level
             .engravings
             .iter()
-            .position(|ep| ep.x == x && ep.y == y)
+            .position(|engraving| engraving.x == x && engraving.y == y)
     }
 
     /// C: engrave.c:del_engr()
@@ -221,7 +221,7 @@ impl Game {
         if let Some(index) = self.engraving_at(x, y) {
             self.delete_engraving(index);
         }
-        let mut ep = Engraving {
+        let mut engraving = Engraving {
             x,
             y,
             actual: s.to_owned(),
@@ -234,18 +234,18 @@ impl Game {
             // Made with the level, an old-style Elbereth that guards
             // objects; engraved by the hero, it exercises wisdom.
             if self.making_level {
-                ep.guards_objects = true;
+                engraving.guards_objects = true;
             } else {
                 const A_WIS: usize = 2;
                 self.exercise(A_WIS, true);
             }
         }
-        ep.kind = if e_type > 0 {
+        engraving.kind = if e_type > 0 {
             e_type
         } else {
             self.rng.roll(i32::from(N_ENGRAVE) - 1) as i8
         };
-        self.level.engravings.insert(0, ep);
+        self.level.engravings.insert(0, engraving);
     }
 
     /// Wears away `count` characters of the engraving at (`x`, `y`).
@@ -254,12 +254,12 @@ impl Game {
         let Some(index) = self.engraving_at(x, y) else {
             return;
         };
-        let ep = &self.level.engravings[index];
+        let engraving = &self.level.engravings[index];
         // Headstones and some specially marked engravings are indelible.
-        if ep.kind == HEADSTONE || ep.no_wipeout {
+        if engraving.kind == HEADSTONE || engraving.no_wipeout {
             return;
         }
-        if ep.kind != BURN || self.is_ice(x, y) || (magical && self.rng.below(2) == 0) {
+        if engraving.kind != BURN || self.is_ice(x, y) || (magical && self.rng.below(2) == 0) {
             let kind = self.level.engravings[index].kind;
             if kind != DUST && kind != ENGR_BLOOD {
                 count = if self.rng.below(1 + 50 / (i32::from(count) + 1)) != 0 {
@@ -276,44 +276,44 @@ impl Game {
             if text.is_empty() {
                 self.delete_engraving(index);
             } else {
-                let ep = &mut self.level.engravings[index];
-                ep.actual = text;
-                ep.actual_skip += start;
+                let engraving = &mut self.level.engravings[index];
+                engraving.actual = text;
+                engraving.actual_skip += start;
             }
         }
     }
 
-    /// Degrades `count` characters of `engr`, randomly or, with a nonzero
+    /// Degrades `count` characters of `text`, randomly or, with a nonzero
     /// `seed`, reproducibly.
     /// C: engrave.c:wipeout_text()
-    pub fn wipeout_text(&mut self, engr: &mut Vec<u8>, mut count: i32, mut seed: u32) {
+    pub fn wipeout_text(&mut self, text: &mut Vec<u8>, mut count: i32, mut seed: u32) {
         const BUFSZ: u32 = 256;
-        let lth = engr.len();
-        if lth != 0 && count > 0 {
+        let length = text.len();
+        if length != 0 && count > 0 {
             while count > 0 {
                 count -= 1;
                 // Pick the next character.
-                let (nxt, use_rubout) = if seed == 0 {
-                    let nxt = self.rng.below(lth as i32) as usize;
-                    (nxt, self.rng.below(4))
+                let (next_char, use_rubout) = if seed == 0 {
+                    let next_char = self.rng.below(length as i32) as usize;
+                    (next_char, self.rng.below(4))
                 } else {
-                    let nxt = seed as usize % lth;
+                    let next_char = seed as usize % length;
                     seed = seed.wrapping_mul(31) % (BUFSZ - 1);
-                    (nxt, (seed & 3) as i32)
+                    (next_char, (seed & 3) as i32)
                 };
-                let s = engr[nxt];
+                let s = text[next_char];
                 if s == b' ' {
                     continue;
                 }
                 // Rub out unreadable and small punctuation marks.
                 if b"?.,'`-|_".contains(&s) {
-                    engr[nxt] = b' ';
+                    text[next_char] = b' ';
                     continue;
                 }
                 let rubout = (use_rubout != 0)
                     .then(|| RUBOUTS.iter().find(|(from, _)| *from == s))
                     .flatten();
-                engr[nxt] = match rubout {
+                text[next_char] = match rubout {
                     Some((_, to)) => {
                         let j = if seed == 0 {
                             self.rng.below(to.len() as i32) as usize
@@ -329,8 +329,8 @@ impl Game {
             }
         }
         // Trim trailing spaces.
-        while engr.last() == Some(&b' ') {
-            engr.pop();
+        while text.last() == Some(&b' ') {
+            text.pop();
         }
     }
 }
@@ -350,16 +350,16 @@ impl Game {
     /// Tells the hero about an engraving at (`x`, `y`), and reads it.
     /// C: engrave.c:read_engr_at()
     pub fn read_engraving_at(&mut self, x: i16, y: i16) {
-        let Some(ep) = self.engraving_at(x, y) else {
+        let Some(engraving) = self.engraving_at(x, y) else {
             return;
         };
-        if self.level.engravings[ep].actual.is_empty() {
+        if self.level.engravings[engraving].actual.is_empty() {
             return;
         }
-        let eloc = self.surface(x, y);
+        let surface_name = self.surface(x, y);
         let blind = self.blind();
         let mut sensed = false;
-        match self.level.engravings[ep].kind {
+        match self.level.engravings[engraving].kind {
             DUST => {
                 if !blind {
                     sensed = true;
@@ -370,7 +370,9 @@ impl Game {
             ENGRAVE | HEADSTONE => {
                 if !blind || self.can_reach_floor(true) {
                     sensed = true;
-                    self.print_message(&format!("Something is engraved here on the {eloc}."));
+                    self.print_message(&format!(
+                        "Something is engraved here on the {surface_name}."
+                    ));
                 }
             }
             BURN => {
@@ -381,13 +383,17 @@ impl Game {
                     } else {
                         "burned"
                     };
-                    self.print_message(&format!("Some text has been {how} into the {eloc} here."));
+                    self.print_message(&format!(
+                        "Some text has been {how} into the {surface_name} here."
+                    ));
                 }
             }
             MARK => {
                 if !blind {
                     sensed = true;
-                    self.print_message(&format!("There's some graffiti on the {eloc} here."));
+                    self.print_message(&format!(
+                        "There's some graffiti on the {surface_name} here."
+                    ));
                 }
             }
             ENGR_BLOOD => {
@@ -407,20 +413,20 @@ impl Game {
         /// What fits a message after "You feel the words: \"\".".
         /// C: maxelen
         const MAXELEN: usize = 256 - 24;
-        let engr = &self.level.engravings[ep];
-        let mut et = engr.actual.clone();
-        if et.len() > MAXELEN {
-            et.truncate(MAXELEN);
+        let text = &self.level.engravings[engraving];
+        let mut engraved_text = text.actual.clone();
+        if engraved_text.len() > MAXELEN {
+            engraved_text.truncate(MAXELEN);
         }
-        let elen = et.len();
-        let last = et.as_bytes().last().copied();
+        let text_length = engraved_text.len();
+        let last = engraved_text.as_bytes().last().copied();
         // Skip the period only for original punctuation, not a degraded
         // character.
-        let endpunct = if elen < 2
-            || !(engr
+        let end_punctuation = if text_length < 2
+            || !(text
                 .pristine
                 .as_bytes()
-                .get(engr.actual_skip + elen - 1)
+                .get(text.actual_skip + text_length - 1)
                 .copied()
                 == last
                 && last.is_some_and(|c| b".!?".contains(&c)))
@@ -430,11 +436,11 @@ impl Game {
             ""
         };
         let verb = if blind { "feel the words" } else { "read" };
-        self.you(&format!("{verb}: \"{et}\"{endpunct}"));
-        let engr = &mut self.level.engravings[ep];
-        engr.remembered = engr.actual.clone();
-        engr.read = true;
-        engr.revealed = true;
+        self.you(&format!("{verb}: \"{engraved_text}\"{end_punctuation}"));
+        let text = &mut self.level.engravings[engraving];
+        text.remembered = text.actual.clone();
+        text.read = true;
+        text.revealed = true;
         if self.action_context.run_mode > 0 {
             self.set_multi_turn(0);
         }
@@ -444,7 +450,7 @@ impl Game {
     /// C: dungeon.c:surface()
     pub fn surface(&self, x: i16, y: i16) -> &'static str {
         use crate::level::Terrain;
-        let levtyp = self.surface_at(x, y);
+        let terrain = self.surface_at(x, y);
         if let Some(engulfer) = self.hero.stuck_to
             && self.hero.swallowed
             && self.hero_at(x, y)
@@ -454,18 +460,18 @@ impl Game {
                 return if t.digests() { "maw" } else { "husk" };
             }
         }
-        let uz = self.hero.level;
-        if matches!(levtyp, Terrain::Air | Terrain::Cloud) {
-            if self.topology.is_named(uz, "water") {
+        let hero_level = self.hero.level;
+        if matches!(terrain, Terrain::Air | Terrain::Cloud) {
+            if self.topology.is_named(hero_level, "water") {
                 "air bubble"
-            } else if levtyp == Terrain::Cloud {
+            } else if terrain == Terrain::Cloud {
                 "cloud"
             } else {
                 "air"
             }
         } else if self.is_pool(x, y) {
             assert!(!self.hallucination(), "strange liquids are Phase 9.1");
-            if self.underwater() && !self.topology.is_named(uz, "water") {
+            if self.underwater() && !self.topology.is_named(hero_level, "water") {
                 "bottom"
             } else {
                 "water"
@@ -477,11 +483,11 @@ impl Game {
             "lava"
         } else if self.terrain_at(x, y) == Terrain::DrawbridgeDown {
             "bridge"
-        } else if levtyp == Terrain::Altar {
+        } else if terrain == Terrain::Altar {
             "altar"
-        } else if levtyp == Terrain::Grave {
+        } else if terrain == Terrain::Grave {
             "headstone"
-        } else if levtyp == Terrain::Fountain {
+        } else if terrain == Terrain::Fountain {
             "fountain"
         } else if self
             .level
@@ -490,13 +496,13 @@ impl Game {
             .any(|s| s.position == crate::level::Coord { x, y })
         {
             "stairs"
-        } else if levtyp.is_wall() || levtyp == Terrain::SecretDoor {
+        } else if terrain.is_wall() || terrain == Terrain::SecretDoor {
             // The surface while passing through walls.
             "wall"
-        } else if levtyp == Terrain::Door {
+        } else if terrain == Terrain::Door {
             // Even a closed door.
             "doorway"
-        } else if levtyp.is_room() && !self.topology.is_named(uz, "earth") {
+        } else if terrain.is_room() && !self.topology.is_named(hero_level, "earth") {
             "floor"
         } else {
             "ground"
@@ -579,7 +585,7 @@ impl Game {
     /// C: engrave.c:u_can_engrave()
     fn hero_can_engrave(&mut self) -> bool {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        let levtyp = self.surface_at(x, y);
+        let terrain = self.surface_at(x, y);
         if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
             let t = self.monster_type_of(engulfer);
             if t.is_animal() {
@@ -591,13 +597,13 @@ impl Game {
             }
             // For amorphous engulfers, writing attempt is allowed here but
             // yields the 'jello' result later.
-        } else if self.is_lava(x, y) || self.is_pool(x, y) || levtyp == Terrain::Fountain {
+        } else if self.is_lava(x, y) || self.is_pool(x, y) || terrain == Terrain::Fountain {
             let what = self.surface(x, y);
             self.you_cant(&format!("write on the {what}!"));
             return false;
         }
-        if matches!(levtyp, Terrain::Air | Terrain::Cloud) {
-            let what = if levtyp == Terrain::Cloud {
+        if matches!(terrain, Terrain::Air | Terrain::Cloud) {
+            let what = if terrain == Terrain::Cloud {
                 "cloud vapor"
             } else {
                 "thin air"
@@ -606,7 +612,7 @@ impl Game {
             return false;
         }
         // C ACCESSIBLE()
-        if levtyp < Terrain::Door {
+        if terrain < Terrain::Door {
             self.you_cant("write here.");
             return false;
         }
@@ -636,13 +642,13 @@ impl Game {
     /// What engraving with wand `object` does.
     /// C: engrave.c:doengrave_sfx_item_WAN()
     /// C: engrave.c:blengr()
-    fn engrave_with_wand(&mut self, de: &mut EngravingAttempt, object: ObjectId) {
+    fn engrave_with_wand(&mut self, attempt: &mut EngravingAttempt, object: ObjectId) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let blind = self.blind();
         let surface = self.surface(x, y);
         let object_type = self.objects.get(object).kind;
-        let oep = self.engraving_at(x, y);
-        let kind = oep.map(|i| self.level.engravings[i].kind);
+        let engraving_index = self.engraving_at(x, y);
+        let kind = engraving_index.map(|i| self.level.engravings[i].kind);
         match object_type {
             WAN_LIGHT
             | WAN_SECRET_DOOR_DETECTION
@@ -651,7 +657,7 @@ impl Game {
             | WAN_WISHING
             | WAN_ENLIGHTENMENT => self.zap_no_direction(object),
             WAN_STRIKING => {
-                de.post_engrave_text =
+                attempt.post_engrave_text =
                     "The wand unsuccessfully fights your attempt to write!".to_owned();
             }
             WAN_SLOW_MONSTER | WAN_SPEED_MONSTER if !blind => {
@@ -660,38 +666,39 @@ impl Game {
                 } else {
                     "speed up"
                 };
-                de.post_engrave_text = format!("The bugs on the {surface} {how}!");
+                attempt.post_engrave_text = format!("The bugs on the {surface} {how}!");
             }
             WAN_POLYMORPH => {
                 if let Some(kind) = kind {
                     if blind {
                         // The kind stays the same, to the touch.
                         if kind != 0 {
-                            de.kind = kind;
+                            attempt.kind = kind;
                         }
                         let i = self.rng.below(BLIND_WRITING.len() as i32) as usize;
                         let text = crate::rumors::xor_crypt(BLIND_WRITING[i].as_bytes());
-                        de.wand_text = String::from_utf8_lossy(&text).into_owned();
+                        attempt.wand_text = String::from_utf8_lossy(&text).into_owned();
                     } else {
-                        de.kind = 0;
-                        (de.wand_text, de.pristine_text) = self.random_engraving();
+                        attempt.kind = 0;
+                        (attempt.wand_text, attempt.pristine_text) = self.random_engraving();
                     }
-                    de.destroying = true;
+                    attempt.destroying = true;
                 }
             }
             WAN_MAGIC_MISSILE => {
                 // Like C, even for a hero who cannot reach the floor.
-                de.can_write = true;
+                attempt.can_write = true;
                 if !blind {
-                    de.post_engrave_text = format!("The {surface} is riddled by bullet holes!");
+                    attempt.post_engrave_text =
+                        format!("The {surface} is riddled by bullet holes!");
                 }
             }
             WAN_SLEEP | WAN_DEATH if !blind => {
-                de.post_engrave_text = format!("The bugs on the {surface} stop moving!");
+                attempt.post_engrave_text = format!("The bugs on the {surface} stop moving!");
             }
             WAN_COLD | WAN_CANCELLATION | WAN_MAKE_INVISIBLE => {
                 if object_type == WAN_COLD && !blind {
-                    de.post_engrave_text = "A few ice cubes drop from the wand.".to_owned();
+                    attempt.post_engrave_text = "A few ice cubes drop from the wand.".to_owned();
                 }
                 if object_type == WAN_COLD && kind != Some(BURN) {
                     return;
@@ -700,7 +707,7 @@ impl Game {
                     if !blind {
                         self.print_message_the(&format!("engraving on the {surface} vanishes!"));
                     }
-                    de.destroying = true;
+                    attempt.destroying = true;
                 }
             }
             WAN_TELEPORTATION => {
@@ -708,12 +715,12 @@ impl Game {
                     if !blind {
                         self.print_message_the(&format!("engraving on the {surface} vanishes!"));
                     }
-                    de.teleporting = true;
+                    attempt.teleporting = true;
                 }
             }
             WAN_DIGGING | WAN_FIRE | WAN_LIGHTNING => {
-                de.can_write = true;
-                de.kind = if object_type == WAN_DIGGING {
+                attempt.can_write = true;
+                attempt.kind = if object_type == WAN_DIGGING {
                     ENGRAVE
                 } else {
                     BURN
@@ -728,22 +735,22 @@ impl Game {
                         let name = self.object_name(object);
                         self.print_message(&format!("This {name} is a wand of {what}!"));
                     }
-                    de.identifies_stylus = true;
+                    attempt.identifies_stylus = true;
                 }
                 let deaf = self.deaf();
-                de.post_engrave_text = match object_type {
+                attempt.post_engrave_text = match object_type {
                     WAN_DIGGING if blind && !deaf => "You hear drilling!",
                     WAN_DIGGING if blind => "You feel tremors.",
                     WAN_DIGGING => match self.terrain_at(x, y) {
                         Terrain::Grave => "Chips fly out from the headstone.",
-                        _ if de.frosted => "Ice chips fly up from the ice surface!",
+                        _ if attempt.frosted => "Ice chips fly up from the ice surface!",
                         Terrain::DrawbridgeDown => "Splinters fly up from the bridge.",
                         _ => "Gravel flies up from the floor.",
                     },
                     WAN_FIRE if blind => "You feel the wand heat up.",
                     WAN_FIRE => "Flames fly from the wand.",
                     _ if !blind => {
-                        de.blinding = true;
+                        attempt.blinding = true;
                         "Lightning arcs from the wand."
                     }
                     _ if !deaf => "You hear crackling!",
@@ -759,51 +766,51 @@ impl Game {
     /// C: engrave.c:doengrave_sfx_item()
     fn engrave_special_effects_item(
         &mut self,
-        de: &mut EngravingAttempt,
+        attempt: &mut EngravingAttempt,
         object: ObjectId,
     ) -> bool {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let o = self.objects.get(object);
-        let (object_type, class, spe, cursed) = (o.kind, o.class, o.special, o.cursed);
-        let ocl = self.object_types.types[object_type as usize];
+        let (object_type, class, special, cursed) = (o.kind, o.class, o.special, o.cursed);
+        let object_class = self.object_types.types[object_type as usize];
         let kind = self
             .engraving_at(x, y)
             .map(|i| self.level.engravings[i].kind);
         match class {
-            RING_CLASS | GEM_CLASS if ocl.tough => de.kind = ENGRAVE,
-            ARMOR_CLASS if ocl.subtype == ARM_BOOTS => de.kind = DUST,
+            RING_CLASS | GEM_CLASS if object_class.tough => attempt.kind = ENGRAVE,
+            ARMOR_CLASS if object_class.subtype == ARM_BOOTS => attempt.kind = DUST,
             ARMOR_CLASS | BALL_CLASS | ROCK_CLASS => {
                 self.you_cant("engrave with such a large object!");
-                de.can_write = false;
+                attempt.can_write = false;
             }
             FOOD_CLASS | SCROLL_CLASS | SPBOOK_CLASS => {
                 let name = self.your_object_name_capitalized(object);
-                let how = if de.frosted {
+                let how = if attempt.frosted {
                     "all frosty"
                 } else {
                     "too dirty"
                 };
                 self.print_message(&format!("{name} would get {how}."));
-                de.can_write = false;
+                attempt.can_write = false;
             }
             WAND_CLASS => {
                 if self.zappable(object) {
                     self.charge_for_use(object, false);
                     if cursed && self.rng.below(crate::zap::WAND_BACKFIRE_CHANCE) == 0 {
                         self.wand_explode(object, 0);
-                        de.result = ECMD_TIME;
+                        attempt.result = ECMD_TIME;
                         return false;
                     }
-                    de.zapping_wand = true;
+                    attempt.zapping_wand = true;
                     if !self.can_reach_floor(true) {
-                        de.can_write = false;
+                        attempt.can_write = false;
                     }
-                    self.engrave_with_wand(de, object);
+                    self.engrave_with_wand(attempt, object);
                 } else {
-                    de.can_write = false;
+                    attempt.can_write = false;
                     if self.can_reach_floor(true) {
-                        if spe < 0 {
-                            de.zapping_wand = true;
+                        if special < 0 {
+                            attempt.zapping_wand = true;
                         } else {
                             self.print_message_the("wand is too worn out to engrave.");
                         }
@@ -820,32 +827,32 @@ impl Game {
                         let name = self.your_object_name_capitalized(object);
                         let what = self.surface(x, y);
                         self.print_message(&format!("{name} can only scratch the {what}."));
-                    } else if spe <= -3 {
+                    } else if special <= -3 {
                         let name = self.your_object_with_verb_capitalized(object, Some("are"));
                         self.print_message(&format!("{name} too dull for engraving."));
                     } else {
-                        de.kind = ENGRAVE;
+                        attempt.kind = ENGRAVE;
                     }
                 }
             }
             TOOL_CLASS if Some(object) == self.worn.blindfold => {
                 self.print_message("That is a bit difficult to engrave with, don't you think?");
-                de.result = ECMD_FAIL;
+                attempt.result = ECMD_FAIL;
                 return false;
             }
             TOOL_CLASS if object_type == MAGIC_MARKER => {
-                if spe <= 0 {
+                if special <= 0 {
                     self.your("marker has dried out.");
                 } else {
-                    de.kind = MARK;
+                    attempt.kind = MARK;
                 }
             }
             TOOL_CLASS if object_type == TOWEL => {
-                de.can_write = false;
-                let dusty = if de.frosted { "frosty" } else { "dusty" };
+                attempt.can_write = false;
+                let dusty = if attempt.frosted { "frosty" } else { "dusty" };
                 match kind {
                     Some(DUST | ENGR_BLOOD | MARK) => {
-                        if spe > 0 {
+                        if special > 0 {
                             self.dry_a_towel(object, -1, true);
                         }
                         if self.blind() {
@@ -854,7 +861,7 @@ impl Game {
                         } else {
                             self.you("wipe out the message here.");
                         }
-                        de.destroying = true;
+                        attempt.destroying = true;
                     }
                     Some(_) => {
                         let name = self.your_object_name_capitalized(object);
@@ -880,15 +887,15 @@ impl Game {
             && (P_DAGGER..=P_SABER).contains(&self.object_types.types[o.kind as usize].subtype)
     }
 
-    /// Dries towel `object`: to wetness `amt`, or by `-amt`.
+    /// Dries towel `object`: to wetness `amount`, or by `-amount`.
     /// C: weapon.c:dry_a_towel()
-    pub fn dry_a_towel(&mut self, object: ObjectId, amt: i8, verbose: bool) {
-        let spe = self.objects.get(object).special;
-        let newspe = if amt < 0 { spe + amt } else { amt };
-        if newspe == spe {
+    pub fn dry_a_towel(&mut self, object: ObjectId, amount: i8, verbose: bool) {
+        let special = self.objects.get(object).special;
+        let new_special = if amount < 0 { special + amount } else { amount };
+        if new_special == special {
             return;
         }
-        if newspe < spe && verbose {
+        if new_special < special && verbose {
             let o = self.objects.get(object);
             let carrier = o
                 .carrier
@@ -904,20 +911,20 @@ impl Game {
                 })
             };
             if let Some(name) = name {
-                let out = if newspe == 0 { " out" } else { "" };
+                let out = if new_special == 0 { " out" } else { "" };
                 self.print_message(&format!("{name} dries{out}."));
             }
         }
-        self.finish_towel_change(object, newspe);
+        self.finish_towel_change(object, new_special);
     }
 
-    /// Makes towel `object`'s wetness `newspe`.
+    /// Makes towel `object`'s wetness `new_special`.
     /// C: weapon.c:finish_towel_change()
-    pub fn finish_towel_change(&mut self, object: ObjectId, newspe: i8) {
-        self.objects.get_mut(object).special = newspe.min(7);
+    pub fn finish_towel_change(&mut self, object: ObjectId, new_special: i8) {
+        self.objects.get_mut(object).special = new_special.min(7);
         if self.carried(object) {
             if Some(object) == self.worn.weapon {
-                self.wielding_non_weapon = newspe <= 0;
+                self.wielding_non_weapon = new_special <= 0;
             }
             self.update_inventory();
         }
@@ -933,7 +940,7 @@ impl Game {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let you = &self.monster_types[self.hero.current_species as usize];
         let writes_in_blood = you.is_demon() || you.is_vampire();
-        let mut de = EngravingAttempt {
+        let mut attempt = EngravingAttempt {
             can_write: true,
             kind: if writes_in_blood { ENGR_BLOOD } else { DUST },
             frosted: self.is_ice(x, y),
@@ -945,17 +952,17 @@ impl Game {
         let Some(stylus) = self.get_object("write with", stylus_ok, false, true) else {
             return ECMD_CANCEL;
         };
-        self.engrave_with(&mut de, stylus);
-        if de.refresh_display {
+        self.engrave_with(&mut attempt, stylus);
+        if attempt.refresh_display {
             self.update_location(x, y);
         }
-        de.result
+        attempt.result
     }
 
     /// The rest of [`Game::engrave_command`], with the stylus chosen.
     /// C: engrave.c:doengrave_ctx_verb()
     /// C: engrave.c:disturb_grave()
-    fn engrave_with(&mut self, de: &mut EngravingAttempt, stylus: Chosen) {
+    fn engrave_with(&mut self, attempt: &mut EngravingAttempt, stylus: Chosen) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let object = match stylus {
             Chosen::Object(object) => Some(object),
@@ -1020,11 +1027,11 @@ impl Game {
             }
         }
         if let Some(o) = object
-            && !self.engrave_special_effects_item(de, o)
+            && !self.engrave_special_effects_item(attempt, o)
         {
             return;
         }
-        if de.identifies_stylus
+        if attempt.identifies_stylus
             && let Some(o) = object
         {
             self.learn_wand(o);
@@ -1032,68 +1039,68 @@ impl Game {
                 self.more_experienced(0, 10);
             }
         }
-        if de.teleporting {
+        if attempt.teleporting {
             let i = self.engraving_at(x, y).expect("an engraving");
             self.relocate_engraving(i);
-            de.refresh_display = true;
+            attempt.refresh_display = true;
         }
-        if de.destroying {
+        if attempt.destroying {
             self.delete_engraving_at(x, y);
-            de.refresh_display = true;
+            attempt.refresh_display = true;
         }
-        if !de.wand_text.is_empty() {
-            let (buf, ebuf) = (de.wand_text.clone(), de.pristine_text.clone());
-            self.make_engraving_at(x, y, &buf, Some(&ebuf), self.moves, de.kind);
+        if !attempt.wand_text.is_empty() {
+            let (buf, pristine_text) = (attempt.wand_text.clone(), attempt.pristine_text.clone());
+            self.make_engraving_at(x, y, &buf, Some(&pristine_text), self.moves, attempt.kind);
             if !self.blind() {
                 self.print_message_the(&format!("engraving now reads: \"{buf}\"."));
                 let i = self.engraving_at(x, y).expect("just made");
-                let ep = &mut self.level.engravings[i];
-                ep.read = true;
-                ep.revealed = true;
-                de.refresh_display = true;
+                let engraving_index = &mut self.level.engravings[i];
+                engraving_index.read = true;
+                engraving_index.revealed = true;
+                attempt.refresh_display = true;
             }
-            de.can_write = false;
+            attempt.can_write = false;
         }
         let mut object = object;
         if let Some(o) = object
-            && de.zapping_wand
+            && attempt.zapping_wand
             && self.objects.get(o).special < 0
         {
             let name = self.object_name(o);
-            let name = upstart_string(self.the(&name));
+            let name = capitalized(self.the(&name));
             let glows = if self.blind() {
                 ""
             } else {
                 "glows violently, then "
             };
             self.print_message(&format!("{name} {glows}turns to dust."));
-            let dust = if de.frosted { "frost" } else { "dust" };
+            let dust = if attempt.frosted { "frost" } else { "dust" };
             self.you(&format!(
                 "are not going to get anywhere trying to write in the {dust} with your dust."
             ));
             self.use_up(o);
             object = None;
-            de.can_write = false;
+            attempt.can_write = false;
         }
-        if !de.can_write {
+        if !attempt.can_write {
             if object.is_some_and(|o| self.objects.get(o).class == WAND_CLASS)
                 && !self.can_reach_floor(true)
             {
                 self.cant_reach_floor(x, y, true, true);
             }
-            de.result = ECMD_TIME;
+            attempt.result = ECMD_TIME;
             return;
         }
         // Something is written here already.
         let old = self.engraving_at(x, y).map(|i| {
-            let ep = &self.level.engravings[i];
-            (ep.kind, ep.actual.len())
+            let engraving_index = &self.level.engravings[i];
+            (engraving_index.kind, engraving_index.actual.len())
         });
         if let Some((kind, len)) = old {
             let mut c = b'n';
-            if de.kind == kind && (!self.blind() || kind == BURN || kind == ENGRAVE) {
+            if attempt.kind == kind && (!self.blind() || kind == BURN || kind == ENGRAVE) {
                 let query = "Do you want to add to the current engraving?";
-                c = self.yn_function(query, "ynq", b'y', true);
+                c = self.ask_yes_no(query, "ynq", b'y', true);
                 if c == b'q' {
                     self.print_message("Never mind.");
                     return;
@@ -1103,21 +1110,21 @@ impl Game {
                 if matches!(kind, DUST | ENGR_BLOOD | MARK) {
                     if self.blind() {
                         // It goes once the hero is engraving.
-                        de.overwriting = true;
+                        attempt.overwriting = true;
                     } else {
                         let how = match kind {
-                            DUST if de.frosted => "written in the frost",
+                            DUST if attempt.frosted => "written in the frost",
                             DUST => "written in the dust",
                             ENGR_BLOOD => "scrawled in blood",
                             _ => "written",
                         };
                         self.you(&format!("wipe out the message that was {how} here."));
                         self.delete_engraving_at(x, y);
-                        de.refresh_display = true;
+                        attempt.refresh_display = true;
                     }
-                } else if matches!(de.kind, DUST | MARK | ENGR_BLOOD) {
+                } else if matches!(attempt.kind, DUST | MARK | ENGR_BLOOD) {
                     let how = match kind {
-                        BURN if de.frosted => "melted into",
+                        BURN if attempt.frosted => "melted into",
                         BURN => "burned into",
                         _ => "engraved in",
                     };
@@ -1125,32 +1132,32 @@ impl Game {
                     self.you(&format!(
                         "cannot wipe out the message that is {how} the {what} here."
                     ));
-                    de.result = ECMD_TIME;
+                    attempt.result = ECMD_TIME;
                     return;
-                } else if de.kind != kind || c == b'n' {
+                } else if attempt.kind != kind || c == b'n' {
                     if !self.blind() || self.can_reach_floor(true) {
                         self.you("will overwrite the current message.");
                     }
-                    de.overwriting = true;
+                    attempt.overwriting = true;
                 }
             } else if len >= BUFSZ - 1 {
                 self.there("is no room to add anything else here.");
-                de.result = ECMD_TIME;
+                attempt.result = ECMD_TIME;
                 return;
             }
         }
-        let mut eloc = self.surface(x, y);
-        let adding = self.engraving_at(x, y).is_some() && !de.overwriting;
-        let everb = match (de.kind, adding) {
+        let mut surface_name = self.surface(x, y);
+        let adding = self.engraving_at(x, y).is_some() && !attempt.overwriting;
+        let engrave_verb = match (attempt.kind, adding) {
             (DUST, true) => "add to the writing in",
             (DUST, false) => "write in",
             (HEADSTONE, true) => "add to the epitaph on",
             (HEADSTONE, false) => "engrave on",
             (ENGRAVE, true) => "add to the engraving in",
             (ENGRAVE, false) => "engrave in",
-            (BURN, true) if de.frosted => "add to the text melted into",
+            (BURN, true) if attempt.frosted => "add to the text melted into",
             (BURN, true) => "add to the text burned into",
-            (BURN, false) if de.frosted => "melt into",
+            (BURN, false) if attempt.frosted => "melt into",
             (BURN, false) => "burn into",
             (MARK, true) => "add to the graffiti on",
             (MARK, false) => "scribble on",
@@ -1159,12 +1166,12 @@ impl Game {
             (_, true) => "add to the weird writing on",
             (_, false) => "write strangely on",
         };
-        if de.kind == DUST {
-            eloc = if de.frosted { "frost" } else { "dust" };
+        if attempt.kind == DUST {
+            surface_name = if attempt.frosted { "frost" } else { "dust" };
         }
         let with = match object {
             Some(o) => {
-                let one = if de.kind == ENGRAVE && self.objects.get(o).quantity > 1 {
+                let one = if attempt.kind == ENGRAVE && self.objects.get(o).quantity > 1 {
                     "1 of "
                 } else {
                     ""
@@ -1173,20 +1180,20 @@ impl Game {
             }
             None => "your fingertip".to_owned(),
         };
-        self.you(&format!("{everb} the {eloc} with {with}."));
-        let query = format!("What do you want to {everb} the {eloc} here?");
+        self.you(&format!("{engrave_verb} the {surface_name} with {with}."));
+        let query = format!("What do you want to {engrave_verb} the {surface_name} here?");
         let answer = self.ask_line(&query);
         let mut text = crate::util::collapse_spaces(answer.as_bytes());
         let len = text.iter().filter(|&&c| c != b' ').count();
         if len == 0 || text.contains(&0x1b) {
             match object {
-                Some(o) if de.zapping_wand => {
+                Some(o) if attempt.zapping_wand => {
                     if !self.blind() {
                         let name = self.the_object_with_verb(o, Some("glow"));
                         let fade = self.object_tense(o, "fade");
                         self.print_message(&format!("{name}, then {fade}."));
                     }
-                    de.result = ECMD_TIME;
+                    attempt.result = ECMD_TIME;
                 }
                 _ => self.print_message("Never mind."),
             }
@@ -1201,7 +1208,7 @@ impl Game {
             if *c == b' ' {
                 continue;
             }
-            if (matches!(de.kind, DUST | ENGR_BLOOD) && self.rng.below(25) == 0)
+            if (matches!(attempt.kind, DUST | ENGR_BLOOD) && self.rng.below(25) == 0)
                 || (self.blind() && self.rng.below(11) == 0)
                 || (self.confusion() && self.rng.below(7) == 0)
                 || (self.stunned() && self.rng.below(4) == 0)
@@ -1210,9 +1217,9 @@ impl Game {
                 *c = b' ' + self.rng.roll(96 - 2) as u8;
             }
         }
-        if de.overwriting {
+        if attempt.overwriting {
             self.delete_engraving_at(x, y);
-            de.refresh_display = true;
+            attempt.refresh_display = true;
         }
         let engraving = &mut self.action_context.engraving;
         engraving.text = [0; 256];
@@ -1221,16 +1228,16 @@ impl Game {
         }
         engraving.next_char = Some(0);
         engraving.stylus = object;
-        engraving.kind = de.kind;
+        engraving.kind = attempt.kind;
         engraving.position = self.hero.position;
         engraving.action_count = 0;
         self.loop_state.engraving_by_hand = object.is_none();
         self.set_occupation(crate::game_loop::OccupationAction::Engrave, "engraving", 0);
-        if !de.post_engrave_text.is_empty() {
-            let text = de.post_engrave_text.clone();
+        if !attempt.post_engrave_text.is_empty() {
+            let text = attempt.post_engrave_text.clone();
             self.print_message(&text);
         }
-        if de.blinding {
+        if attempt.blinding {
             self.you("are blinded by the flash!");
             let n = self.rng.roll(50);
             self.make_blinded(i64::from(n), false);
@@ -1243,33 +1250,35 @@ impl Game {
     /// Moves engraving `index` to a random place.
     /// C: engrave.c:rloc_engr()
     pub(crate) fn relocate_engraving(&mut self, index: usize) {
-        let mut tryct = 200;
-        let (tx, ty) = loop {
-            tryct -= 1;
-            if tryct < 0 {
+        let mut tries = 200;
+        let (spot_x, spot_y) = loop {
+            tries -= 1;
+            if tries < 0 {
                 return;
             }
-            let tx = self.rng.below(crate::level::COLNO as i32 - 3) as i16 + 2;
-            let ty = self.rng.below(crate::level::ROWNO as i32) as i16;
-            if self.engraving_at(tx, ty).is_none() && self.good_position(tx, ty, None, 0) {
-                break (tx, ty);
+            let spot_x = self.rng.below(crate::level::COLNO as i32 - 3) as i16 + 2;
+            let spot_y = self.rng.below(crate::level::ROWNO as i32) as i16;
+            if self.engraving_at(spot_x, spot_y).is_none()
+                && self.good_position(spot_x, spot_y, None, 0)
+            {
+                break (spot_x, spot_y);
             }
         };
-        let ep = &mut self.level.engravings[index];
-        ep.x = tx;
-        ep.y = ty;
-        self.update_location(tx, ty);
-        let ep = &mut self.level.engravings[index];
-        ep.read = false;
-        ep.revealed = false;
+        let engraving = &mut self.level.engravings[index];
+        engraving.x = spot_x;
+        engraving.y = spot_y;
+        self.update_location(spot_x, spot_y);
+        let engraving = &mut self.level.engravings[index];
+        engraving.read = false;
+        engraving.revealed = false;
     }
 
     /// Goes on engraving, as an occupation: 1 if there is more to do.
     /// C: engrave.c:engrave()
     pub fn engrave(&mut self) -> i32 {
-        let pos = self.hero.position;
-        let (x, y) = (pos.x, pos.y);
-        if self.action_context.engraving.position != pos {
+        let position = self.hero.position;
+        let (x, y) = (position.x, position.y);
+        if self.action_context.engraving.position != position {
             self.you("are unable to continue engraving.");
             return 0;
         }
@@ -1285,21 +1294,21 @@ impl Game {
             stylus
         };
         let kind = self.action_context.engraving.kind;
-        let firsttime = self.action_context.engraving.action_count == 0;
+        let first_time = self.action_context.engraving.action_count == 0;
         let carving = kind == ENGRAVE || kind == HEADSTONE;
         let (class, object_type) = stylus.map_or((0, 0), |s| {
             let o = self.objects.get(s);
             (o.class, o.kind)
         });
-        let dulling_wep = carving
+        let dulls_weapon = carving
             && stylus.is_some_and(|s| {
                 class == WEAPON_CLASS && (object_type != ATHAME || self.objects.get(s).cursed)
             });
         let marker = object_type == MAGIC_MARKER && kind == MARK;
         self.action_context.engraving.action_count += 1;
-        let actionct = self.action_context.engraving.action_count;
+        let actions_done = self.action_context.engraving.action_count;
         let mut rate = 10;
-        if carving && (dulling_wep || class == RING_CLASS || class == GEM_CLASS) {
+        if carving && (dulls_weapon || class == RING_CLASS || class == GEM_CLASS) {
             rate = 1;
         } else if let Some(s) = stylus.filter(|_| marker) {
             rate = rate.min(i32::from(self.objects.get(s).special) * 2);
@@ -1326,25 +1335,25 @@ impl Game {
             end += 1;
         }
         let mut truncate = false;
-        if let Some(mut s) = stylus.filter(|_| dulling_wep) {
+        if let Some(mut s) = stylus.filter(|_| dulls_weapon) {
             let mut split = false;
             let mut dulled = false;
             if self.objects.get(s).quantity > 1 {
-                if firsttime {
+                if first_time {
                     let name = self.your_object_name(s);
                     self.print_message(&format!("One of {name} gets dull."));
                 }
                 s = self.split_object(s, 1);
                 self.action_context.engraving.stylus = Some(s);
                 split = true;
-            } else if firsttime {
+            } else if first_time {
                 let name = self.your_object_name_capitalized(s);
                 self.print_message(&format!("{name} gets dull."));
             }
-            if actionct % 2 == 1 {
+            if actions_done % 2 == 1 {
                 if self.objects.get(s).special <= -3 {
                     truncate = true;
-                } else if end < text.len() || actionct == 1 {
+                } else if end < text.len() || actions_done == 1 {
                     self.objects.get_mut(s).special -= 1;
                     dulled = true;
                 }
@@ -1372,7 +1381,7 @@ impl Game {
             }
         }
         let ice = self.is_ice(x, y);
-        let finishverb = match kind {
+        let finish_verb = match kind {
             DUST if ice => "writing in the frost",
             DUST => "writing in the dust",
             HEADSTONE | ENGRAVE => "engraving",
@@ -1404,23 +1413,23 @@ impl Game {
         let time = self.moves - i64::from(self.multi_turn);
         self.make_engraving_at(x, y, &buf, None, time, kind);
         let i = self.engraving_at(x, y).expect("just made");
-        let ep = &mut self.level.engravings[i];
-        ep.read = true;
-        ep.revealed = true;
+        let engraving = &mut self.level.engravings[i];
+        engraving.read = true;
+        engraving.revealed = true;
         let more = end < text.len();
         if more {
             self.action_context.engraving.next_char = Some(end);
         } else {
             if truncate {
                 self.you("cannot write any more.");
-            } else if !firsttime {
-                self.you(&format!("finish {finishverb}."));
+            } else if !first_time {
+                self.you(&format!("finish {finish_verb}."));
             }
             self.action_context.engraving.text[0] = 0;
             self.action_context.engraving.next_char = None;
             self.action_context.engraving.stylus = None;
         }
-        if firsttime {
+        if first_time {
             self.update_location(x, y);
         }
         i32::from(more)

@@ -653,7 +653,7 @@ impl Game {
         } else if !m.can_see {
             says("I can't see!")
         } else if m.trapped {
-            if let Some(trap) = self.t_at(crate::level::Coord { x: m.x, y: m.y }) {
+            if let Some(trap) = self.trap_at(crate::level::Coord { x: m.x, y: m.y }) {
                 self.level.traps[trap].seen = true;
             }
             says("I'm trapped!")

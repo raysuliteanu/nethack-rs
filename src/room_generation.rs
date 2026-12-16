@@ -87,7 +87,7 @@ impl RectList {
     }
 
     /// C: rect.c:get_rect_ind()
-    fn get_rect_ind(&self, other: &Rect) -> Option<usize> {
+    fn index_of_rect(&self, other: &Rect) -> Option<usize> {
         self.rects[..self.count]
             .iter()
             .position(|rect| rect == other)
@@ -95,7 +95,7 @@ impl RectList {
 
     /// C: rect.c:remove_rect()
     fn remove_rect(&mut self, other: &Rect) {
-        if let Some(index) = self.get_rect_ind(other) {
+        if let Some(index) = self.index_of_rect(other) {
             // C leaves the moved rectangle in its old slot too.
             self.count -= 1;
             self.rects[index] = self.rects[self.count];
@@ -228,11 +228,11 @@ pub(crate) enum CreatedRoom {
 }
 
 /// C: mkmap.c:litstate_rnd()
-pub(crate) fn random_lit_state(litstate: i16, depth: i32, rng: &mut GameRng) -> bool {
-    if litstate < 0 {
+pub(crate) fn random_lit_state(lit_request: i16, depth: i32, rng: &mut GameRng) -> bool {
+    if lit_request < 0 {
         rng.roll(1 + depth.abs()) < 11 && rng.below(77) != 0
     } else {
-        litstate != 0
+        lit_request != 0
     }
 }
 
@@ -348,10 +348,10 @@ impl Level {
             y += 1;
         }
         let lit = random_lit_state(spec.lit, depth, rng);
-        let (lx, ly) = (parent_room.low_x + x, parent_room.low_y + y);
-        let (hx, hy) = (lx + w - 1, ly + h - 1);
-        for xx in lx - 1..=hx + 1 {
-            for yy in ly - 1..=hy + 1 {
+        let (left, top) = (parent_room.low_x + x, parent_room.low_y + y);
+        let (right, bottom) = (left + w - 1, top + h - 1);
+        for xx in left - 1..=right + 1 {
+            for yy in top - 1..=bottom + 1 {
                 if lit {
                     self.cell_mut(Coord { x: xx, y: yy })
                         .expect("subroom perimeter")
@@ -359,22 +359,22 @@ impl Level {
                 }
             }
         }
-        for xx in lx - 1..=hx + 1 {
-            for yy in [ly - 1, hy + 1] {
+        for xx in left - 1..=right + 1 {
+            for yy in [top - 1, bottom + 1] {
                 let cell = self.cell_mut(Coord { x: xx, y: yy }).expect("subroom wall");
                 cell.terrain = Terrain::HorizontalWall;
                 cell.horizontal = true;
             }
         }
-        for xx in [lx - 1, hx + 1] {
-            for yy in ly..=hy {
+        for xx in [left - 1, right + 1] {
+            for yy in top..=bottom {
                 let cell = self.cell_mut(Coord { x: xx, y: yy }).expect("subroom wall");
                 cell.terrain = Terrain::VerticalWall;
                 cell.horizontal = false;
             }
         }
-        for xx in lx..=hx {
-            for yy in ly..=hy {
+        for xx in left..=right {
+            for yy in top..=bottom {
                 self.cell_mut(Coord { x: xx, y: yy })
                     .expect("subroom interior")
                     .terrain = Terrain::Room;
@@ -382,10 +382,10 @@ impl Level {
         }
         let index = self.subrooms.len();
         self.subrooms.push(Room {
-            low_x: lx,
-            high_x: hx,
-            low_y: ly,
-            high_y: hy,
+            low_x: left,
+            high_x: right,
+            low_y: top,
+            high_y: bottom,
             kind: spec.kind,
             original_kind: RoomKind::Ordinary,
             fill: 0,
@@ -400,7 +400,7 @@ impl Level {
         let parent_room = self.room_mut(parent);
         parent_room.subrooms.push(index);
         parent_room.irregular = true;
-        self.wallify(lx - 1, ly - 1, hx + 1, hy + 1);
+        self.wallify(left - 1, top - 1, right + 1, bottom + 1);
         Some(crate::level::RoomRef::Subroom(index))
     }
 
@@ -411,7 +411,7 @@ impl Level {
         bounds: Rect,
         kind: RoomKind,
         lit: bool,
-        needfill: i8,
+        needs_fill: i8,
         joined: bool,
     ) -> usize {
         let index = self.add_special_room(
@@ -421,7 +421,7 @@ impl Level {
             bounds.high_y,
             false,
             kind,
-            needfill,
+            needs_fill,
             joined,
         );
         self.rooms[index].lit = lit;
@@ -436,53 +436,53 @@ impl Level {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn add_special_room(
         &mut self,
-        mut lowx: i16,
-        mut lowy: i16,
-        mut hix: i16,
-        mut hiy: i16,
+        mut left: i16,
+        mut top: i16,
+        mut right: i16,
+        mut bottom: i16,
         lit: bool,
         kind: RoomKind,
-        needfill: i8,
+        needs_fill: i8,
         joined: bool,
     ) -> usize {
         // Locations might bump level edges in wall-less rooms.
-        if lowx == 0 {
-            lowx += 1;
+        if left == 0 {
+            left += 1;
         }
-        if lowy == 0 {
-            lowy += 1;
+        if top == 0 {
+            top += 1;
         }
-        if hix >= COLNO as i16 - 1 {
-            hix = COLNO as i16 - 2;
+        if right >= COLNO as i16 - 1 {
+            right = COLNO as i16 - 2;
         }
-        if hiy >= ROWNO as i16 - 1 {
-            hiy = ROWNO as i16 - 2;
+        if bottom >= ROWNO as i16 - 1 {
+            bottom = ROWNO as i16 - 2;
         }
         if lit {
-            for x in lowx - 1..=hix + 1 {
-                for y in lowy - 1..=hiy + 1 {
+            for x in left - 1..=right + 1 {
+                for y in top - 1..=bottom + 1 {
                     self.cell_mut(Coord { x, y }).expect("room in bounds").lit = true;
                 }
             }
         }
-        let roomnoidx = self.rooms.len();
+        let new_room = self.rooms.len();
         self.rooms.push(Room {
-            low_x: lowx,
-            high_x: hix,
-            low_y: lowy,
-            high_y: hiy,
+            low_x: left,
+            high_x: right,
+            low_y: top,
+            high_y: bottom,
             kind,
             original_kind: RoomKind::Ordinary,
-            fill: needfill,
+            fill: needs_fill,
             needs_joining: joined,
             irregular: false,
-            room_index: roomnoidx,
+            room_index: new_room,
             lit,
             door_count: 0,
             first_door: self.doors.len(),
             subrooms: Vec::new(),
         });
-        roomnoidx
+        new_room
     }
 
     /// The `create_vault()` macro: reserve a 2 by 2 room, but do not add it
@@ -523,24 +523,24 @@ impl Level {
         const BOTTOM: i16 = 5;
 
         let lit = random_lit_state(spec.lit, depth, rng);
-        let xlim = XLIM + i16::from(vault);
-        let ylim = YLIM + i16::from(vault);
+        let limit_x = XLIM + i16::from(vault);
+        let limit_y = YLIM + i16::from(vault);
         let mut candidate = None;
 
         // C `do { ... } while (++trycnt <= 100 && !r1)` makes 101 attempts.
         for _ in 0..=100 {
-            let mut wtmp = spec.width;
-            let mut htmp = spec.height;
-            let mut xtmp = spec.x;
-            let mut ytmp = spec.y;
-            let mut xaltmp = spec.x_align;
-            let mut yaltmp = spec.y_align;
+            let mut room_width = spec.width;
+            let mut room_height = spec.height;
+            let mut grid_x = spec.x;
+            let mut grid_y = spec.y;
+            let mut align_x = spec.x_align;
+            let mut align_y = spec.y_align;
             let first;
             let second;
-            let mut xabs;
-            let mut yabs;
+            let mut left;
+            let mut top;
 
-            if (xtmp < 0 && ytmp < 0 && wtmp < 0 && xaltmp < 0 && yaltmp < 0) || vault {
+            if (grid_x < 0 && grid_y < 0 && room_width < 0 && align_x < 0 && align_y < 0) || vault {
                 let Some(rect) = self.rects.random(rng) else {
                     return Ok(None);
                 };
@@ -556,127 +556,127 @@ impl Level {
                     }
                     (dx, dy)
                 };
-                let xborder = if rect.low_x > 0 && rect.high_x < COLNO as i16 - 1 {
-                    2 * xlim
+                let border_x = if rect.low_x > 0 && rect.high_x < COLNO as i16 - 1 {
+                    2 * limit_x
                 } else {
-                    xlim + 1
+                    limit_x + 1
                 };
-                let yborder = if rect.low_y > 0 && rect.high_y < ROWNO as i16 - 1 {
-                    2 * ylim
+                let border_y = if rect.low_y > 0 && rect.high_y < ROWNO as i16 - 1 {
+                    2 * limit_y
                 } else {
-                    ylim + 1
+                    limit_y + 1
                 };
-                if rect.high_x - rect.low_x < dx + 3 + xborder
-                    || rect.high_y - rect.low_y < dy + 3 + yborder
+                if rect.high_x - rect.low_x < dx + 3 + border_x
+                    || rect.high_y - rect.low_y < dy + 3 + border_y
                 {
                     continue;
                 }
-                xabs = rect.low_x
-                    + if rect.low_x > 0 { xlim } else { 3 }
+                left = rect.low_x
+                    + if rect.low_x > 0 { limit_x } else { 3 }
                     + rng.below(
-                        (rect.high_x - if rect.low_x > 0 { rect.low_x } else { 3 } - dx - xborder
+                        (rect.high_x - if rect.low_x > 0 { rect.low_x } else { 3 } - dx - border_x
                             + 1) as i32,
                     ) as i16;
-                yabs = rect.low_y
-                    + if rect.low_y > 0 { ylim } else { 2 }
+                top = rect.low_y
+                    + if rect.low_y > 0 { limit_y } else { 2 }
                     + rng.below(
-                        (rect.high_y - if rect.low_y > 0 { rect.low_y } else { 2 } - dy - yborder
+                        (rect.high_y - if rect.low_y > 0 { rect.low_y } else { 2 } - dy - border_y
                             + 1) as i32,
                     ) as i16;
                 if rect.low_y == 0
                     && rect.high_y >= ROWNO as i16 - 1
                     && (self.rooms.is_empty() || rng.below(self.rooms.len() as i32) == 0)
-                    && yabs + dy > ROWNO as i16 / 2
+                    && top + dy > ROWNO as i16 / 2
                 {
-                    yabs = rng.range(3, 2) as i16;
+                    top = rng.range(3, 2) as i16;
                     if self.rooms.len() < 4 && dy > 1 {
                         dy -= 1;
                     }
                 }
-                if !self.check_room(&mut xabs, &mut dx, &mut yabs, &mut dy, rng, vault, themed) {
+                if !self.check_room(&mut left, &mut dx, &mut top, &mut dy, rng, vault, themed) {
                     continue;
                 }
-                wtmp = dx + 1;
-                htmp = dy + 1;
+                room_width = dx + 1;
+                room_height = dy + 1;
                 second = Rect {
-                    low_x: xabs - 1,
-                    low_y: yabs - 1,
-                    high_x: xabs + wtmp,
-                    high_y: yabs + htmp,
+                    low_x: left - 1,
+                    low_y: top - 1,
+                    high_x: left + room_width,
+                    high_y: top + room_height,
                 };
             } else {
-                let mut rndpos = 0;
-                if xtmp < 0 && ytmp < 0 {
-                    xtmp = rng.roll(5) as i16;
-                    ytmp = rng.roll(5) as i16;
-                    rndpos = 1;
+                let mut place_at_random = 0;
+                if grid_x < 0 && grid_y < 0 {
+                    grid_x = rng.roll(5) as i16;
+                    grid_y = rng.roll(5) as i16;
+                    place_at_random = 1;
                 }
-                if wtmp < 0 || htmp < 0 {
-                    wtmp = rng.range(15, 3) as i16;
-                    htmp = rng.range(8, 2) as i16;
+                if room_width < 0 || room_height < 0 {
+                    room_width = rng.range(15, 3) as i16;
+                    room_height = rng.range(8, 2) as i16;
                 }
-                if xaltmp == -1 {
-                    xaltmp = rng.roll(3) as i16;
+                if align_x == -1 {
+                    align_x = rng.roll(3) as i16;
                 }
-                if yaltmp == -1 {
-                    yaltmp = rng.roll(3) as i16;
+                if align_y == -1 {
+                    align_y = rng.roll(3) as i16;
                 }
-                xabs = ((xtmp - 1) * COLNO as i16) / 5 + 1;
-                yabs = ((ytmp - 1) * ROWNO as i16) / 5 + 1;
-                match xaltmp {
-                    SPLEV_RIGHT => xabs += COLNO as i16 / 5 - wtmp,
-                    SPLEV_CENTER => xabs += (COLNO as i16 / 5 - wtmp) / 2,
+                left = ((grid_x - 1) * COLNO as i16) / 5 + 1;
+                top = ((grid_y - 1) * ROWNO as i16) / 5 + 1;
+                match align_x {
+                    SPLEV_RIGHT => left += COLNO as i16 / 5 - room_width,
+                    SPLEV_CENTER => left += (COLNO as i16 / 5 - room_width) / 2,
                     SPLEV_LEFT => {}
                     _ => {}
                 }
-                match yaltmp {
-                    BOTTOM => yabs += ROWNO as i16 / 5 - htmp,
-                    SPLEV_CENTER => yabs += (ROWNO as i16 / 5 - htmp) / 2,
+                match align_y {
+                    BOTTOM => top += ROWNO as i16 / 5 - room_height,
+                    SPLEV_CENTER => top += (ROWNO as i16 / 5 - room_height) / 2,
                     TOP => {}
                     _ => {}
                 }
-                if xabs + wtmp - 1 > COLNO as i16 - 2 {
-                    xabs = COLNO as i16 - wtmp - 3;
+                if left + room_width - 1 > COLNO as i16 - 2 {
+                    left = COLNO as i16 - room_width - 3;
                 }
-                xabs = xabs.max(2);
-                if yabs + htmp - 1 > ROWNO as i16 - 2 {
-                    yabs = ROWNO as i16 - htmp - 3;
+                left = left.max(2);
+                if top + room_height - 1 > ROWNO as i16 - 2 {
+                    top = ROWNO as i16 - room_height - 3;
                 }
-                yabs = yabs.max(2);
+                top = top.max(2);
                 second = Rect {
-                    low_x: xabs - 1,
-                    low_y: yabs - 1,
-                    high_x: xabs + wtmp + rndpos,
-                    high_y: yabs + htmp + rndpos,
+                    low_x: left - 1,
+                    low_y: top - 1,
+                    high_x: left + room_width + place_at_random,
+                    high_y: top + room_height + place_at_random,
                 };
                 let Some(rect) = self.rects.get_rect(&second) else {
                     continue;
                 };
                 first = rect;
-                let mut dx = wtmp;
-                let mut dy = htmp;
-                if !self.check_room(&mut xabs, &mut dx, &mut yabs, &mut dy, rng, vault, themed) {
+                let mut dx = room_width;
+                let mut dy = room_height;
+                if !self.check_room(&mut left, &mut dx, &mut top, &mut dy, rng, vault, themed) {
                     continue;
                 }
             }
-            candidate = Some((xabs, wtmp, yabs, htmp, first, second));
+            candidate = Some((left, room_width, top, room_height, first, second));
             break;
         }
 
-        let Some((xabs, width, yabs, height, first, second)) = candidate else {
+        let Some((left, width, top, height, first, second)) = candidate else {
             return Ok(None);
         };
         self.rects.split_rectangles(&first, &second);
         if vault {
-            return Ok(Some(CreatedRoom::Vault(Coord { x: xabs, y: yabs })));
+            return Ok(Some(CreatedRoom::Vault(Coord { x: left, y: top })));
         }
         self.connected_room[self.rooms.len()] = self.rooms.len();
         let index = self.rooms.len();
         self.add_generated_room_of_kind(
-            xabs,
-            yabs,
-            xabs + width - 1,
-            yabs + height - 1,
+            left,
+            top,
+            left + width - 1,
+            top + height - 1,
             lit,
             spec.kind,
         );
@@ -687,40 +687,40 @@ impl Level {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn check_room(
         &self,
-        lowx: &mut i16,
-        ddx: &mut i16,
-        lowy: &mut i16,
-        ddy: &mut i16,
+        left: &mut i16,
+        out_x: &mut i16,
+        top: &mut i16,
+        out_y: &mut i16,
         rng: &mut GameRng,
         vault: bool,
         themed: bool,
     ) -> bool {
-        let original = (*lowx, *ddx, *lowy, *ddy);
-        let mut hix = *lowx + *ddx;
-        let mut hiy = *lowy + *ddy;
-        let xlim = XLIM + i16::from(vault);
-        let ylim = YLIM + i16::from(vault);
-        *lowx = (*lowx).max(3);
-        *lowy = (*lowy).max(2);
-        hix = hix.min(COLNO as i16 - 3);
-        hiy = hiy.min(ROWNO as i16 - 3);
-        let all_changed = |lowx, ddx, lowy, ddy| {
-            original.0 != lowx && original.1 != ddx && original.2 != lowy && original.3 != ddy
+        let original = (*left, *out_x, *top, *out_y);
+        let mut right = *left + *out_x;
+        let mut bottom = *top + *out_y;
+        let limit_x = XLIM + i16::from(vault);
+        let limit_y = YLIM + i16::from(vault);
+        *left = (*left).max(3);
+        *top = (*top).max(2);
+        right = right.min(COLNO as i16 - 3);
+        bottom = bottom.min(ROWNO as i16 - 3);
+        let all_changed = |left, out_x, top, out_y| {
+            original.0 != left && original.1 != out_x && original.2 != top && original.3 != out_y
         };
 
         'check: loop {
-            if hix <= *lowx || hiy <= *lowy {
+            if right <= *left || bottom <= *top {
                 return false;
             }
-            if themed && all_changed(*lowx, *ddx, *lowy, *ddy) {
+            if themed && all_changed(*left, *out_x, *top, *out_y) {
                 return false;
             }
-            for x in (*lowx - xlim)..=(hix + xlim) {
+            for x in (*left - limit_x)..=(right + limit_x) {
                 if x <= 0 || x >= COLNO as i16 {
                     continue;
                 }
-                let start_y = (*lowy - ylim).max(0);
-                let end_y = (hiy + ylim).min(ROWNO as i16 - 1);
+                let start_y = (*top - limit_y).max(0);
+                let end_y = (bottom + limit_y).min(ROWNO as i16 - 1);
                 for y in start_y..=end_y {
                     if self
                         .cell(Coord { x, y })
@@ -731,15 +731,15 @@ impl Level {
                         if rng.below(3) == 0 || themed {
                             return false;
                         }
-                        if x < *lowx {
-                            *lowx = x + xlim + 1;
+                        if x < *left {
+                            *left = x + limit_x + 1;
                         } else {
-                            hix = x - xlim - 1;
+                            right = x - limit_x - 1;
                         }
-                        if y < *lowy {
-                            *lowy = y + ylim + 1;
+                        if y < *top {
+                            *top = y + limit_y + 1;
                         } else {
-                            hiy = y - ylim - 1;
+                            bottom = y - limit_y - 1;
                         }
                         continue 'check;
                     }
@@ -747,34 +747,34 @@ impl Level {
             }
             break;
         }
-        if themed && all_changed(*lowx, *ddx, *lowy, *ddy) {
+        if themed && all_changed(*left, *out_x, *top, *out_y) {
             return false;
         }
-        *ddx = hix - *lowx;
-        *ddy = hiy - *lowy;
+        *out_x = right - *left;
+        *out_y = bottom - *top;
         true
     }
 
     /// C: mklev.c:add_room()
     /// C: mklev.c:do_room_or_subroom()
-    pub fn add_generated_room(&mut self, lowx: i16, lowy: i16, hix: i16, hiy: i16, lit: bool) {
-        self.add_generated_room_of_kind(lowx, lowy, hix, hiy, lit, RoomKind::Ordinary);
+    pub fn add_generated_room(&mut self, left: i16, top: i16, right: i16, bottom: i16, lit: bool) {
+        self.add_generated_room_of_kind(left, top, right, bottom, lit, RoomKind::Ordinary);
     }
 
     /// C: mklev.c:add_room()
     /// C: mklev.c:do_room_or_subroom()
     pub(crate) fn add_generated_room_of_kind(
         &mut self,
-        lowx: i16,
-        lowy: i16,
-        hix: i16,
-        hiy: i16,
+        left: i16,
+        top: i16,
+        right: i16,
+        bottom: i16,
         lit: bool,
         kind: RoomKind,
     ) {
-        let roomnoidx = self.rooms.len();
-        for x in lowx - 1..=hix + 1 {
-            for y in lowy - 1..=hiy + 1 {
+        let new_room = self.rooms.len();
+        for x in left - 1..=right + 1 {
+            for y in top - 1..=bottom + 1 {
                 if lit {
                     self.cell_mut(Coord { x, y })
                         .expect("room perimeter in bounds")
@@ -782,22 +782,22 @@ impl Level {
                 }
             }
         }
-        for x in lowx - 1..=hix + 1 {
-            for y in [lowy - 1, hiy + 1] {
+        for x in left - 1..=right + 1 {
+            for y in [top - 1, bottom + 1] {
                 let cell = self.cell_mut(Coord { x, y }).expect("room wall in bounds");
                 cell.terrain = Terrain::HorizontalWall;
                 cell.horizontal = true;
             }
         }
-        for x in [lowx - 1, hix + 1] {
-            for y in lowy..=hiy {
+        for x in [left - 1, right + 1] {
+            for y in top..=bottom {
                 let cell = self.cell_mut(Coord { x, y }).expect("room wall in bounds");
                 cell.terrain = Terrain::VerticalWall;
                 cell.horizontal = false;
             }
         }
-        for x in lowx..=hix {
-            for y in lowy..=hiy {
+        for x in left..=right {
+            for y in top..=bottom {
                 self.cell_mut(Coord { x, y })
                     .expect("room interior in bounds")
                     .terrain = Terrain::Room;
@@ -806,29 +806,29 @@ impl Level {
         for (position, terrain) in [
             (
                 Coord {
-                    x: lowx - 1,
-                    y: lowy - 1,
+                    x: left - 1,
+                    y: top - 1,
                 },
                 Terrain::TopLeftCorner,
             ),
             (
                 Coord {
-                    x: hix + 1,
-                    y: lowy - 1,
+                    x: right + 1,
+                    y: top - 1,
                 },
                 Terrain::TopRightCorner,
             ),
             (
                 Coord {
-                    x: lowx - 1,
-                    y: hiy + 1,
+                    x: left - 1,
+                    y: bottom + 1,
                 },
                 Terrain::BottomLeftCorner,
             ),
             (
                 Coord {
-                    x: hix + 1,
-                    y: hiy + 1,
+                    x: right + 1,
+                    y: bottom + 1,
                 },
                 Terrain::BottomRightCorner,
             ),
@@ -838,16 +838,16 @@ impl Level {
                 .terrain = terrain;
         }
         self.rooms.push(Room {
-            low_x: lowx,
-            high_x: hix,
-            low_y: lowy,
-            high_y: hiy,
+            low_x: left,
+            high_x: right,
+            low_y: top,
+            high_y: bottom,
             kind,
             original_kind: RoomKind::Ordinary,
             fill: 0,
             needs_joining: true,
             irregular: false,
-            room_index: roomnoidx,
+            room_index: new_room,
             lit,
             door_count: 0,
             first_door: self.doors.len(),
@@ -905,14 +905,14 @@ impl Level {
         // the platform's qsort() order (ADR 0007).
         crate::c_qsort::c_qsort(&mut self.rooms, MKROOM_C_SIZE, room_order);
         // ri[old index] = new index, as C builds it.
-        let mut ri = [0_usize; MAX_ROOMS + 1];
+        let mut new_index = [0_usize; MAX_ROOMS + 1];
         for (index, room) in self.rooms.iter().enumerate() {
-            ri[room.room_index] = index;
+            new_index[room.room_index] = index;
         }
         // C starts at x = 1; column 0 is never part of a room.
         for cell in &mut self.cells[ROWNO..] {
             if cell.room_no >= ROOM_OFFSET && (cell.room_no as usize) < MAX_ROOMS + 1 {
-                cell.room_no = ri[(cell.room_no - ROOM_OFFSET) as usize] as u8 + ROOM_OFFSET;
+                cell.room_no = new_index[(cell.room_no - ROOM_OFFSET) as usize] as u8 + ROOM_OFFSET;
             }
         }
     }

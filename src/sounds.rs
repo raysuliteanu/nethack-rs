@@ -228,7 +228,7 @@ impl Game {
         if self.deaf() || !self.flags.acoustics || self.hero.swallowed || self.underwater() {
             return;
         }
-        let hallu = usize::from(self.hallucination());
+        let hallucinating = usize::from(self.hallucination());
         if self.level.fountain_count != 0 && self.rng.below(400) == 0 {
             const FOUNTAIN_MSG: [&str; 4] = [
                 "bubbling water.",
@@ -236,13 +236,13 @@ impl Game {
                 "the splashing of a naiad.",
                 "a soda fountain!",
             ];
-            let i = self.rng.below(3) as usize + hallu;
+            let i = self.rng.below(3) as usize + hallucinating;
             self.you_hear(FOUNTAIN_MSG[i]);
         }
         if self.level.sink_count != 0 && self.rng.below(300) == 0 {
             const SINK_MSG: [&str; 3] =
                 ["a slow drip.", "a gurgling noise.", "dishes being washed!"];
-            let i = self.rng.below(2) as usize + hallu;
+            let i = self.rng.below(2) as usize + hallucinating;
             self.you_hear(SINK_MSG[i]);
         }
         if self.level.has_court
@@ -254,7 +254,7 @@ impl Game {
         if self.level.has_swamp && self.rng.below(200) == 0 {
             const SWAMP_MSG: [&str; 3] =
                 ["hear mosquitoes!", "smell marsh gas!", "hear Donald Duck!"];
-            let i = self.rng.below(2) as usize + hallu;
+            let i = self.rng.below(2) as usize + hallucinating;
             self.you(SWAMP_MSG[i]);
             return;
         }
@@ -265,27 +265,28 @@ impl Game {
                 return;
             };
             if self.guard_is_heard() {
-                match self.rng.below(2) as usize + hallu {
+                match self.rng.below(2) as usize + hallucinating {
                     1 => {
                         let room = self
                             .level
                             .room_by_c_index(vault)
                             .expect("search_special() found it");
-                        let (lx, hx, ly, hy) = (room.low_x, room.high_x, room.low_y, room.high_y);
+                        let (low_x, high_x, low_y, high_y) =
+                            (room.low_x, room.high_x, room.low_y, room.high_y);
                         let mut gold_in_vault = false;
-                        for vx in lx..=hx {
-                            for vy in ly..=hy {
-                                if self.g_at(vx, vy).is_some() {
+                        for room_x in low_x..=high_x {
+                            for room_y in low_y..=high_y {
+                                if self.gold_at(room_x, room_y).is_some() {
                                     gold_in_vault = true;
                                 }
                             }
                         }
-                        let urooms = self.hero.rooms;
-                        if i32::from(self.vault_occupied(&urooms))
+                        let hero_rooms = self.hero.rooms;
+                        if i32::from(self.vault_occupied(&hero_rooms))
                             != vault as i32 + i32::from(ROOM_OFFSET)
                         {
                             if gold_in_vault {
-                                self.you_hear(if hallu == 0 {
+                                self.you_hear(if hallucinating == 0 {
                                     "someone counting gold coins."
                                 } else {
                                     "the quarterback calling the play."
@@ -330,15 +331,16 @@ impl Game {
             self.shop_sounds();
             return;
         }
-        let uz = self.hero.level;
+        let hero_level = self.hero.level;
         if self.level.has_temple
             && self.rng.below(200) == 0
-            && !(self.topology.is_named(uz, "astral") || self.topology.is_named(uz, "sanctum"))
+            && !(self.topology.is_named(hero_level, "astral")
+                || self.topology.is_named(hero_level, "sanctum"))
             && self.monster_sounds(Self::temple_sounds)
         {
             return;
         }
-        if self.topology.is_named(uz, "oracle") && self.rng.below(400) == 0 {
+        if self.topology.is_named(hero_level, "oracle") && self.rng.below(400) == 0 {
             self.monster_sounds(Self::oracle_sounds);
         }
     }
@@ -412,12 +414,12 @@ impl Game {
     /// The Master Key of Thievery, wielded bare-handed, warns of traps.
     /// C: artifact.c:mkot_trap_warn()
     pub fn master_key_trap_warning(&mut self) {
-        let wields_mkot = self.worn.weapon.is_some_and(|w| {
+        let wields_thievery_tool = self.worn.weapon.is_some_and(|w| {
             i16::from(self.objects.get(w).artifact)
                 == crate::tables::ids::ART_MASTER_KEY_OF_THIEVERY
         });
         assert!(
-            !(self.worn.gloves.is_none() && wields_mkot),
+            !(self.worn.gloves.is_none() && wields_thievery_tool),
             "the Master Key's trap warning is Phase 9.3"
         );
         self.loop_state.master_key_trap_warn_count = 0;

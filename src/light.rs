@@ -41,7 +41,7 @@ impl Game {
     ///
     /// C reports a missing light with impossible().
     /// C: light.c:del_light_source()
-    pub fn del_light_source(&mut self, type_: i16, id: LightId) {
+    pub fn delete_light_source(&mut self, type_: i16, id: LightId) {
         if let Some(index) = self
             .lights
             .iter()
@@ -143,41 +143,41 @@ impl Game {
         }
     }
 
-    /// Gives stack `dest`, split off lit stack `src`, its own light.
+    /// Gives stack `destination`, split off lit stack `source`, its own light.
     /// C: light.c:obj_split_light_source()
-    pub fn object_split_light_source(&mut self, src: ObjectId, dest: ObjectId) {
+    pub fn object_split_light_source(&mut self, source: ObjectId, destination: ObjectId) {
         let Some(i) = self
             .lights
             .iter()
-            .position(|l| l.kind == LS_OBJECT && l.id == LightId::Object(src))
+            .position(|l| l.kind == LS_OBJECT && l.id == LightId::Object(source))
         else {
             return;
         };
         let mut new = self.lights[i];
-        if Self::is_candle(self.objects.get(src).kind) {
-            self.lights[i].range = self.candle_light_range(src);
-            new.range = self.candle_light_range(dest);
+        if Self::is_candle(self.objects.get(source).kind) {
+            self.lights[i].range = self.candle_light_range(source);
+            new.range = self.candle_light_range(destination);
             self.vision.full_recalc = true;
         }
-        new.id = LightId::Object(dest);
+        new.id = LightId::Object(destination);
         self.lights.insert(0, new);
-        self.objects.get_mut(dest).lit = true;
+        self.objects.get_mut(destination).lit = true;
     }
 
-    /// Puts out lit stack `src`, which merged into `dest` (or is the
-    /// candelabrum `dest` itself), whose light grows.
+    /// Puts out lit stack `source`, which merged into `destination` (or is the
+    /// candelabrum `destination` itself), whose light grows.
     /// C: light.c:obj_merge_light_sources()
-    pub fn object_merge_light_sources(&mut self, src: ObjectId, dest: ObjectId) {
-        if src != dest {
-            self.end_burn(src, true);
+    pub fn object_merge_light_sources(&mut self, source: ObjectId, destination: ObjectId) {
+        if source != destination {
+            self.end_burn(source, true);
         }
-        let range = self.candle_light_range(dest);
-        if let Some(ls) = self
+        let range = self.candle_light_range(destination);
+        if let Some(light_source) = self
             .lights
             .iter_mut()
-            .find(|l| l.kind == LS_OBJECT && l.id == LightId::Object(dest))
+            .find(|l| l.kind == LS_OBJECT && l.id == LightId::Object(destination))
         {
-            ls.range = range;
+            light_source.range = range;
             self.vision.full_recalc = true;
         }
     }

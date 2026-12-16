@@ -40,28 +40,28 @@ impl Game {
     /// C: windows.c:decode_glyph()
     pub(crate) fn decode_glyph(&self, s: &[u8]) -> (usize, i32) {
         let hex = |c: u8| HEXDD.iter().position(|&d| d == c).map(|p| (p / 2) as i32);
-        let mut retval = 0;
-        let mut rndchk = 0;
+        let mut return_value = 0;
+        let mut random_check = 0;
         let mut i = 0;
         while i < s.len() && i < 4 {
             let Some(d) = hex(s[i]) else { break };
-            retval += 1;
-            rndchk = rndchk * 16 + d;
+            return_value += 1;
+            random_check = random_check * 16 + d;
             i += 1;
         }
-        if rndchk != self.action_context.random_encoding {
+        if random_check != self.action_context.random_encoding {
             return (0, 0);
         }
         let mut glyph = 0;
         let mut j = 0;
         while i < s.len() && j < 4 {
             let Some(d) = hex(s[i]) else { break };
-            retval += 1;
+            return_value += 1;
             glyph = glyph * 16 + d;
             i += 1;
             j += 1;
         }
-        (retval, glyph)
+        (return_value, glyph)
     }
 
     /// `s` with each encoded glyph replaced by its map symbol (the default
@@ -77,12 +77,12 @@ impl Game {
                 i += 1;
                 match s.get(i) {
                     Some(b'G') => {
-                        let (dcount, ggv) = self.decode_glyph(&s[i + 1..]);
-                        if dcount != 0 {
-                            i += dcount + 1;
-                            let gi = self.glyph_info(0, 0, ggv, 0);
+                        let (digit_count, glyph_value) = self.decode_glyph(&s[i + 1..]);
+                        if digit_count != 0 {
+                            i += digit_count + 1;
+                            let info = self.glyph_info(0, 0, glyph_value, 0);
                             out.push(
-                                self.symbols.shown_symbols[gi.glyph_map.symbol_index as usize],
+                                self.symbols.shown_symbols[info.glyph_map.symbol_index as usize],
                             );
                             continue;
                         }
@@ -102,20 +102,20 @@ impl Game {
 
     /// Shows text that may hold encoded glyphs in window `win`.
     /// C: windows.c:genl_putmixed()
-    pub fn put_mixed(&mut self, win: WindowId, attr: TextAttribute, s: &str) {
+    pub fn put_mixed(&mut self, win: WindowId, attribute: TextAttribute, s: &str) {
         let text = self.decode_mixed(s);
-        self.window.put_string(win, attr, &text);
+        self.window.put_string(win, attribute, &text);
     }
 
     /// Adds a heading line to menu `win`.
     /// C: windows.c:add_menu_heading()
     pub fn add_menu_heading(&mut self, win: WindowId, text: &str) {
-        let (mut attr, mut color) = (
+        let (mut attribute, mut color) = (
             self.instance_flags.menu_headings.attribute,
             self.instance_flags.menu_headings.color,
         );
-        if self.program_state.gameover {
-            attr = TextAttribute::NONE.0;
+        if self.program_state.game_over {
+            attribute = TextAttribute::NONE.0;
             color = NO_COLOR;
         }
         self.add_menu(
@@ -123,7 +123,7 @@ impl Game {
             NO_GLYPH,
             0,
             0,
-            attr,
+            attribute,
             color,
             text,
             MENU_ITEMFLAGS_SKIPMENUCOLORS,
@@ -158,26 +158,26 @@ impl Game {
         glyph: i32,
         accelerator: u8,
         group: u8,
-        attr: i32,
+        attribute: i32,
         color: i32,
         text: &str,
-        itemflags: u32,
+        item_flags: u32,
         selectable: bool,
     ) {
         assert!(
             !self.instance_flags.use_menu_color,
             "the menucolors option is not ported yet"
         );
-        let itemflags = itemflags & !MENU_ITEMFLAGS_SKIPMENUCOLORS;
+        let item_flags = item_flags & !MENU_ITEMFLAGS_SKIPMENUCOLORS;
         self.window.add_menu(
             win,
             glyph,
             accelerator,
             group,
-            attr,
+            attribute,
             color,
             text,
-            itemflags,
+            item_flags,
             selectable,
         );
     }
@@ -235,12 +235,12 @@ impl Game {
     /// meanwhile.
     /// C: windows.c:getlin()
     pub fn ask_line(&mut self, query: &str) -> String {
-        self.program_state.in_getlin = true;
+        self.program_state.in_get_line = true;
         let old = self.status_lines.disabled;
         self.status_lines.disabled = true;
         let s = self.ask_window(|window| window.get_line(query));
         self.status_lines.disabled = old;
-        self.program_state.in_getlin = false;
+        self.program_state.in_get_line = false;
         s
     }
 
@@ -260,14 +260,20 @@ impl Game {
         n
     }
 
-    /// Asks `query` with single-key answers `resp` (default `def`): the
-    /// answer, or ESC. With `addcmdq`, a queued key answers, and the
+    /// Asks `query` with single-key answers `choices` (default `fallback`): the
+    /// answer, or ESC. With `queue_answer`, a queued key answers, and the
     /// answer is kept for `^A`. C can ask through a menu with the `query_menu` option (off
     /// by default); the dumplog keeps the question and answer.
     /// C: cmd.c:yn_function()
-    pub fn yn_function(&mut self, query: &str, resp: &str, def: u8, addcmdq: bool) -> u8 {
+    pub fn ask_yes_no(
+        &mut self,
+        query: &str,
+        choices: &str,
+        fallback: u8,
+        queue_answer: bool,
+    ) -> u8 {
         self.instance_flags.last_msg = crate::message::PLNMSG_UNKNOWN;
-        let idx = self.message_state.saved_message_index;
+        let index = self.message_state.saved_message_index;
         let query = if query.len() >= QBUFSZ {
             // C also records it in the paniclog (Phase 10.3).
             format!("{}...", &query[..QBUFSZ - 1 - 3])
@@ -278,47 +284,47 @@ impl Game {
             !self.instance_flags.query_menu,
             "the query_menu option is not ported yet"
         );
-        let queued = if addcmdq {
+        let queued = if queue_answer {
             self.pop_queued_command()
         } else {
             None
         };
-        let mut res = match queued {
+        let mut result = match queued {
             Some(crate::command::QueuedCommand::Key(key)) => key,
             None | Some(crate::command::QueuedCommand::UserInput) => {
-                let res = self.ask_window(|window| window.yn_function(&query, resp, def));
-                if addcmdq {
+                let result = self.ask_window(|window| window.ask_yes_no(&query, choices, fallback));
+                if queue_answer {
                     self.loop_state
                         .repeat_queue
-                        .push_back(crate::command::QueuedCommand::Key(res));
+                        .push_back(crate::command::QueuedCommand::Key(result));
                 }
-                res
+                result
             }
             Some(_) => {
                 self.loop_state.canned_queue.clear();
                 0x1b
             }
         };
-        if idx == self.message_state.saved_message_index {
-            let s = format!("{query} {}", key_text(res));
+        if index == self.message_state.saved_message_index {
+            let s = format!("{query} {}", key_text(result));
             self.dumplog_message(&s);
         }
-        if !resp.is_empty() && res != 0 && !resp.as_bytes().contains(&res) {
-            let altres = if def != 0 { def } else { 0x1b };
+        if !choices.is_empty() && result != 0 && !choices.as_bytes().contains(&result) {
+            let default_answer = if fallback != 0 { fallback } else { 0x1b };
             self.impossible(&format!(
                 "yn_function() returned '{}'; using '{}' instead",
-                crate::command::visible_control(res),
-                crate::command::visible_control(altres)
+                crate::command::visible_control(result),
+                crate::command::visible_control(default_answer)
             ));
-            res = altres;
+            result = default_answer;
         }
-        res
+        result
     }
 
-    /// The window ports' `message_menu` fallback: shows `mesg`.
+    /// The window ports' `message_menu` fallback: shows `message`.
     /// C: windows.c:genl_message_menu()
-    pub fn generic_message_menu(&mut self, _let: u8, _how: i32, mesg: &str) -> u8 {
-        self.print_message(mesg);
+    pub fn generic_message_menu(&mut self, _let: u8, _how: i32, message: &str) -> u8 {
+        self.print_message(message);
         0
     }
 
@@ -351,9 +357,12 @@ impl Game {
         s: &'s str,
     ) -> (Option<crate::display::GlyphInfo>, &'s str) {
         if let Some(rest) = s.strip_prefix("\\G") {
-            let (dcount, ggv) = self.decode_glyph(rest.as_bytes());
-            if dcount != 0 {
-                return (Some(self.glyph_info(0, 0, ggv, 0)), &rest[dcount..]);
+            let (digit_count, glyph_value) = self.decode_glyph(rest.as_bytes());
+            if digit_count != 0 {
+                return (
+                    Some(self.glyph_info(0, 0, glyph_value, 0)),
+                    &rest[digit_count..],
+                );
             }
         }
         (None, s)
@@ -362,8 +371,8 @@ impl Game {
     /// Whether a menu item may be inverted (selected by a group key):
     /// one flagged to skip it only by the `menuinvertmode` option.
     /// C: windows.c:menuitem_invert_test()
-    pub fn menuitem_invert_test(&self, _mode: i32, itemflags: u32, is_selected: bool) -> bool {
-        if itemflags & MENU_ITEMFLAGS_SKIPINVERT == 0 {
+    pub fn menu_item_invert_test(&self, _mode: i32, item_flags: u32, is_selected: bool) -> bool {
+        if item_flags & MENU_ITEMFLAGS_SKIPINVERT == 0 {
             return true;
         }
         match self.instance_flags.menuinvertmode {
@@ -376,7 +385,7 @@ impl Game {
 
 /// The `preference_update` fallback: nothing to update.
 /// C: windows.c:genl_preference_update()
-pub fn generic_preference_update(_pref: &str) {}
+pub fn generic_preference_update(_preference: &str) {}
 
 /// The `get_message_history` fallback: no history to save.
 /// C: windows.c:genl_getmsghistory()
@@ -412,29 +421,29 @@ mod tests {
     use super::*;
 
     #[test]
-    fn yn_function_takes_the_ports_answer_and_logs_it() {
+    fn ask_yes_no_takes_the_ports_answer_and_logs_it() {
         let mut game = Game::new(1, 1);
         game.window = Box::new(crate::window::HeadlessWindowPort::new());
         game.instance_flags.window_initialized = true;
-        assert_eq!(game.yn_function("Really quit?", "yn", b'n', false), b'n');
+        assert_eq!(game.ask_yes_no("Really quit?", "yn", b'n', false), b'n');
         assert_eq!(game.message_state.saved_messages[0], "Really quit? n");
         // An answer outside the choices falls back to the default.
-        assert_eq!(game.yn_function("Pick?", "ab", b'z', false), b'z');
+        assert_eq!(game.ask_yes_no("Pick?", "ab", b'z', false), b'z');
         assert!(game.ask_line("Call it:").is_empty());
-        assert!(!game.status_lines.disabled && !game.program_state.in_getlin);
+        assert!(!game.status_lines.disabled && !game.program_state.in_get_line);
     }
 
     #[test]
     fn mixed_text_starts_with_a_glyph_or_not() {
         let mut game = Game::new(1, 1);
-        game.reset_glyph_map(crate::display::GlyphmapTrigger::NewGame);
+        game.reset_glyph_map(crate::display::GlyphMapTrigger::NewGame);
         game.action_context.random_encoding = 7;
-        let enc = format!(
+        let encoded = format!(
             "{}:42",
             game.encode_glyph(crate::tables::ids::GLYPH_MON_OFF)
         );
-        let (gi, rest) = game.mixed_to_glyph_info(&enc);
-        assert_eq!(gi.map(|g| g.tty_char), Some(b'a'));
+        let (info, rest) = game.mixed_to_glyph_info(&encoded);
+        assert_eq!(info.map(|g| g.tty_char), Some(b'a'));
         assert_eq!(rest, ":42");
         assert_eq!(game.mixed_to_glyph_info("plain").1, "plain");
     }
@@ -442,11 +451,11 @@ mod tests {
     #[test]
     fn decode_mixed_replaces_glyphs_with_the_right_code_only() {
         let mut game = Game::new(1, 1);
-        game.reset_glyph_map(crate::display::GlyphmapTrigger::NewGame);
+        game.reset_glyph_map(crate::display::GlyphMapTrigger::NewGame);
         game.action_context.random_encoding = 0x1234;
         let hero = crate::tables::ids::GLYPH_MON_OFF; // a giant ant
-        let enc = game.encode_glyph(hero);
-        assert_eq!(game.decode_mixed(&format!("{enc}  x")), "a  x");
+        let encoded = game.encode_glyph(hero);
+        assert_eq!(game.decode_mixed(&format!("{encoded}  x")), "a  x");
         // A wrong code is left as it is.
         assert_eq!(game.decode_mixed("\\G00000001y"), "\\G00000001y");
         // An escaped backslash becomes one; a trailing one stays.

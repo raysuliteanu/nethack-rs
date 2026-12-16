@@ -313,7 +313,7 @@ pub struct Dungeon {
     pub index: i16,
     pub definition: DungeonDefinition,
     pub entry_level: i16,
-    /// C: num_levels
+    /// C: num_dunlevs
     pub level_count: i16,
     pub deepest_reached: i16,
     pub ledger_start: i32,
@@ -383,7 +383,7 @@ impl DungeonTopology {
     pub fn from_lua(
         engine: &mut LuaEngine,
         wizard: bool,
-        role_filecode: &str,
+        role_file_code: &str,
     ) -> Result<Self, DungeonError> {
         let count = engine.global_table_length("dungeon")?;
         if count >= MAX_DUNGEONS {
@@ -428,7 +428,7 @@ impl DungeonTopology {
             topology.resolve_current_branch(engine.rng_mut())?;
             topology.place_special_levels(level_start, wizard, engine.rng_mut())?;
         }
-        topology.finish_initialization(role_filecode, engine.rng_mut())?;
+        topology.finish_initialization(role_file_code, engine.rng_mut())?;
         Ok(topology)
     }
 }

@@ -63,7 +63,7 @@ impl Game {
         cell.door_flags = 0;
         // No more ice to melt away.
         self.spot_stop_timers(x, y, crate::timer::MELT_ICE_AWAY);
-        if self.t_at(at).is_some() {
+        if self.trap_at(at).is_some() {
             self.trap_loses_ice(at);
         }
         self.object_ice_effects(x, y, false);
@@ -79,7 +79,7 @@ impl Game {
         if let Some(first) = self.object_kind_id_at(BOULDER, x, y) {
             if self.vision.can_see_location(x, y) {
                 let name = self.object_name(first);
-                let name = crate::object_names::upstart_string(crate::object_names::an(&name));
+                let name = crate::object_names::capitalized(crate::object_names::an(&name));
                 self.print_message(&format!("{name} settles..."));
             }
             let mut next = Some(first);
@@ -107,7 +107,7 @@ impl Game {
     /// The trap at `at` loses the ice that it was on.
     /// C: trap.c:trap_ice_effects()
     fn trap_loses_ice(&mut self, at: Coord) {
-        let Some(trap) = self.t_at(at) else { return };
+        let Some(trap) = self.trap_at(at) else { return };
         if let Some(monster) = self.monster_at_position(at.x, at.y) {
             self.monsters.get_mut(monster).trapped = false;
         }

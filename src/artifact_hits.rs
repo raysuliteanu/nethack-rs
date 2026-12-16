@@ -6,7 +6,7 @@
 use crate::attributes::TIMEOUT;
 use crate::game::{Game, ObjectId};
 use crate::monster_traits::Creature;
-use crate::object_names::{NECK, upstart_string, verb_tense};
+use crate::object_names::{NECK, capitalized, verb_tense};
 use crate::tables::ids::*;
 
 /// Added to twice the victim's hit points for a blow that should kill.
@@ -117,12 +117,12 @@ impl Game {
             // No further attacks have side-effects on inventory.
             return false;
         }
-        if self.spec_ability(artifact, SPFX_BEHEAD)
+        if self.has_special_ability(artifact, SPFX_BEHEAD)
             && let Some(told) = self.artifact_cuts(&hit, damage)
         {
             return told;
         }
-        if self.spec_ability(artifact, SPFX_DRLI) {
+        if self.has_special_ability(artifact, SPFX_DRLI) {
             return self.artifact_drains_life(&hit, damage);
         }
         false
@@ -529,7 +529,7 @@ impl Game {
             // The fake name keeps an assigned name ending in 's' from looking
             // plural.
             let subject = if hit.defender.is_hero() { "you" } else { "mon" };
-            let victim = upstart_string(std::mem::take(&mut hit.victim));
+            let victim = capitalized(std::mem::take(&mut hit.victim));
             if resisted {
                 let resists = verb_tense(Some(subject), "resist");
                 self.print_message(&format!("{victim} {resists}!"));

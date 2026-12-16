@@ -1,0 +1,46 @@
+# Words that scripts/naming-check.py accepts although C uses them too. Put a
+# word under the heading that gives the reason; add a heading if none fits.
+
+# Ordinary English words that NetHack's prose happens not to use
+abuse adjective adverb aggravate amorphous amphibious article atmosphere
+avenge balk barbs barracks beehive bias bimanual boxing cad cadaver calculate
+cannibal carving census cheapskate clairvoyant cleanup clockwise compare
+conjoined contaminant currency debit defer demigod divisor donning draconian
+drown duration enfolds engulfer eroded exclaim expulsion extrinsic fake
+fireball flag freehand gasp growl headstone hello helpers herbivorous historic
+honorific hurtle immobile impact increment indices integer intersect
+invulnerable kindred launch ledger literate loan locomotion malign menorah
+metallivorous motif multiplier museum noncorporeal notify noun nth obstructed
+olfaction overexertion pal photo poof preamble predicament propagate ransacked
+reassessment renegade resident resurrect retry revivals robbed scramble
+semantics shatter solidify spillage stale starving stylus surcharge tactics
+tag telekinesis temperature tethered tinned tipping tome trapdoor truncate
+unconscious underfoot variant verb verbs victual wail wetness wimpy wipeout
+worsen yummy poll
+
+# Words of the game
+anthole antimagic baalzebub bigroom coaligned glib gnostic infravisible
+infravision lifelist lifelists ogresmasher popeye propellor slimeproof slithy
+tinnable webmaker zappable zombify
+
+# Common programming terms and abbreviations
+abs args binary bitmap bitmask buf byte callback callbacks delta err exec
+filepath fn func goto id init iter len locale misc rng runtime savefile tmp
+
+# The oracle's and the RNG trace's vocabulary
+compactify rnz shim
+
+# Offsets and map cells: kept by docs/naming-cleanup-questions.md
+coordxy dy dz rect rects yy
+
+# Option and flag names that players set, kept by the same document
+attr bgcolors biff customcolors customsymbols idlecheckpoint iflags invlet
+menuinvertmode nap wc wizmgender
+
+# Names of the Lua C API, of libc, and of the Lua tables that scripts call
+alloc ar ci ctx currentline errfunc hhmmss loadstring localtime nparams nsize
+osize param ptr qsort realloc sb src sys ud yyyymmdd tm_mon
+check_obj obj_add_to_container obj_at_location obj_bury obj_container
+obj_contents obj_gc obj_is_null obj_new_from_name obj_next
+obj_objects_to_table obj_place obj_timer_has obj_timer_peek obj_timer_start
+obj_timer_stop obj_to_table push_obj register_obj

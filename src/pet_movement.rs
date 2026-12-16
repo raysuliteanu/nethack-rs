@@ -272,11 +272,11 @@ impl Game {
         if m.tameness < 20 {
             m.tameness += 1;
         }
-        let (mx, my, species) = (m.x, m.y, m.species);
-        if (x, y) != (mx, my) {
+        let (monster_x, monster_y, species) = (m.x, m.y, m.species);
+        if (x, y) != (monster_x, monster_y) {
             // Moved & ate on same turn.
             self.update_location(x, y);
-            self.update_location(mx, my);
+            self.update_location(monster_x, monster_y);
         }
         let mut object = object;
         // Unlike hungry, stuck-in-a-box hero, a bee becomes a queen.
@@ -294,8 +294,8 @@ impl Game {
         // If unpaid, then thrown or kicked by hero.
         let unpaid = self.objects.get(object).unpaid;
         self.instance_flags.suppress_price += i32::from(unpaid);
-        if !(self.is_pool(mx, my) && !self.underwater()) {
-            let sees_object = self.vision.can_see_location(mx, my);
+        if !(self.is_pool(monster_x, monster_y) && !self.underwater()) {
+            let sees_object = self.vision.can_see_location(monster_x, monster_y);
             let saw_pet = self.vision.can_see_location(x, y) && self.monster_visible(monster);
             let verb = if devour { "devours" } else { "eats" };
             // Observe the action if either new location is in view and
@@ -322,12 +322,12 @@ impl Game {
         } else {
             String::new()
         };
-        if species == PM_RUST_MONSTER && self.objects.get(object).erodeproof {
+        if species == PM_RUST_MONSTER && self.objects.get(object).erosion_proof {
             // The object's rustproofing is gone now.
             if unpaid {
                 self.pay_for_alteration(object, crate::shop_goods::Alteration::Degrade);
             }
-            self.objects.get_mut(object).erodeproof = false;
+            self.objects.get_mut(object).erosion_proof = false;
             self.monsters.get_mut(monster).stunned = true;
             if self.can_see_monster(monster) {
                 let what = self.distant_name(object, Game::full_object_name);
@@ -1147,7 +1147,7 @@ impl Game {
             // order to follow player. (Non-harmful traps do not have
             // ALLOW_TRAPS in info[].)
             if p.info & ALLOW_TRAPS != 0
-                && let Some(trap) = self.t_at(Coord { x, y })
+                && let Some(trap) = self.trap_at(Coord { x, y })
             {
                 if leashed {
                     if !self.deaf() {
@@ -1256,12 +1256,15 @@ impl Game {
             && self.monsters.get(other).last_move != self.moves
         {
             let m = self.monsters.get(monster);
-            let (mx, my) = (m.x, m.y);
-            if !self.is_scary_square(mx, my, other)
+            let (monster_x, monster_y) = (m.x, m.y);
+            if !self.is_scary_square(monster_x, monster_y, other)
                 // Monnear check needed: long worms hit on tail.
-                && self.is_near_monster(other, mx, my)
+                && self.is_near_monster(other, monster_x, monster_y)
             {
-                self.projectile_position = Coord { x: mx, y: my };
+                self.projectile_position = Coord {
+                    x: monster_x,
+                    y: monster_y,
+                };
                 self.not_on_head = false;
                 let result = self.monster_attacks_monster(other, monster);
                 if result & ATTACK_DEFENDER_DIED != 0 {

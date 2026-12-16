@@ -15,7 +15,7 @@ use crate::monster_movement::{NEED_HTH_WEAPON, NEED_WEAPON};
 use crate::monster_names::species_name;
 use crate::monster_traits::Creature;
 use crate::monster_type::NATTK;
-use crate::object_names::{an, upstart_string};
+use crate::object_names::{an, capitalized};
 use crate::tables::Attack;
 use crate::tables::ids::*;
 
@@ -232,13 +232,13 @@ impl Game {
     /// C: mhitu.c:calc_mattacku_vars()
     fn attack_situation(&mut self, monster: MonsterId) -> AttackSituation {
         let m = self.monsters.get(monster);
-        let (bx, by) = (m.believed_hero_x, m.believed_hero_y);
+        let (believed_x, believed_y) = (m.believed_hero_x, m.believed_hero_y);
         // Initialize/reset Mthrown location.
         self.projectile_position = self.hero.position;
         self.not_on_head = false;
         AttackSituation {
-            out_of_reach: !self.is_near_monster(monster, bx, by),
-            found_hero: self.hero_at(bx, by),
+            out_of_reach: !self.is_near_monster(monster, believed_x, believed_y),
+            found_hero: self.hero_at(believed_x, believed_y),
             seen: self.can_see_monster(monster),
         }
     }
@@ -558,7 +558,7 @@ impl Game {
             };
             results[index] = result;
             if self.display_state.update_status {
-                self.bot();
+                self.update_status_lines();
             }
             // Give player a chance of waking up before dying -kaa.
             if result == ATTACK_HIT
@@ -887,7 +887,7 @@ impl Game {
                 } else {
                     format!("{} appear", plural(kind))
                 };
-                let what = upstart_string(what);
+                let what = capitalized(what);
                 self.print_message(&format!("{what}{from_nowhere}!"));
             }
         } // Else no help came; but you didn't know it tried.

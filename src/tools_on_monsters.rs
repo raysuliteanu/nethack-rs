@@ -11,7 +11,7 @@ use crate::monster_creation::{
 };
 use crate::monster_death::XKILL_NOMSG;
 use crate::monster_movement::TrapResult;
-use crate::object_names::upstart_string;
+use crate::object_names::capitalized;
 use crate::tables::ids::*;
 use crate::teleport::{RLOC_MSG, RLOC_NOMSG, RLOC_NONE, is_on_map};
 
@@ -390,7 +390,7 @@ impl Game {
             if shift > 1 {
                 shifts = format!("{} creatures shift locations", how_many(shift));
             }
-            text = upstart_string(shifts);
+            text = capitalized(shifts);
         }
         if appear > 0 {
             if appear > 1 {
@@ -402,7 +402,7 @@ impl Game {
                 appears = format!("{} {what} appear", how_many(appear));
             }
             if shift == 0 {
-                text = upstart_string(appears);
+                text = capitalized(appears);
             } else {
                 let and = if disappear != 0 { "," } else { " and" };
                 text.push_str(&format!("{and} {appears}"));
@@ -420,7 +420,7 @@ impl Game {
                 disappears = format!("{} {what} disappear", how_many(disappear));
             }
             if shift + appear == 0 {
-                text = upstart_string(disappears);
+                text = capitalized(disappears);
             } else {
                 let comma = if shift != 0 && appear != 0 { "," } else { "" };
                 text.push_str(&format!("{comma} and {disappears}"));
@@ -607,7 +607,7 @@ impl Game {
                 let who = self.monster_name_upper(monster);
                 let admires = self.monster_verb_itself(monster, &who, "admire", None);
                 self.print_message(&format!("{admires} in your {name}."));
-                let she = upstart_string(self.monster_he(monster).to_owned());
+                let she = capitalized(self.monster_he(monster).to_owned());
                 self.print_message(&format!("{she} takes it!"));
             } else {
                 self.print_message(&format!("It steals your {name}!"));

@@ -194,8 +194,8 @@ impl Game {
 
     /// Whether the gas of a poison cloud shows at (`x`, `y`).
     fn poison_cloud_at(&self, x: i16, y: i16) -> bool {
-        self.visible_region_at(x, y).is_some_and(|reg| {
-            self.level.regions[reg].glyph == self.map_symbol_glyph(S_poisoncloud)
+        self.visible_region_at(x, y).is_some_and(|region| {
+            self.level.regions[region].glyph == self.map_symbol_glyph(S_poisoncloud)
         })
     }
 
@@ -261,15 +261,18 @@ impl Game {
             }
             let max_x = (x + 1).min(COLNO as i16 - 1);
             let max_y = (y + 1).min(ROWNO as i16 - 1);
-            for nx in (x - 1).max(1)..=max_x {
-                for ny in (y - 1).max(0)..=max_y {
-                    if (nx, ny) == (x, y) {
+            for next_x in (x - 1).max(1)..=max_x {
+                for next_y in (y - 1).max(0)..=max_y {
+                    if (next_x, next_y) == (x, y) {
                         continue;
                     }
-                    let terrain = self.terrain_at(nx, ny);
+                    let terrain = self.terrain_at(next_x, next_y);
                     let cell_flags = self
                         .level
-                        .cell(Coord { x: nx, y: ny })
+                        .cell(Coord {
+                            x: next_x,
+                            y: next_y,
+                        })
                         .map_or(0, |c| c.door_flags);
                     let can_dig = if terrain == Terrain::Tree {
                         tree_ok
@@ -277,8 +280,8 @@ impl Game {
                         rock_ok
                     };
                     if terrain.is_obstructed()
-                        && !(flags & ALLOW_WALL != 0 && self.may_pass_wall(nx, ny))
-                        && !(can_dig && self.may_dig(nx, ny))
+                        && !(flags & ALLOW_WALL != 0 && self.may_pass_wall(next_x, next_y))
+                        && !(can_dig && self.may_dig(next_x, next_y))
                     {
                         continue;
                     }
@@ -288,7 +291,7 @@ impl Game {
                         && rock_ok
                         && !t.mindless()
                         && (m.peaceful || m.tameness != 0)
-                        && self.in_shop_or_temple(nx, ny)
+                        && self.in_shop_or_temple(next_x, next_y)
                         && !self.in_shop_or_temple(x, y)
                     {
                         continue;
@@ -312,10 +315,10 @@ impl Game {
                         continue;
                     }
                     // Avoid poison gas unless already in it.
-                    if !gas_ok && !in_gas && self.poison_cloud_at(nx, ny) {
+                    if !gas_ok && !in_gas && self.poison_cloud_at(next_x, next_y) {
                         continue;
                     }
-                    let diagonal = nx != x && ny != y;
+                    let diagonal = next_x != x && next_y != y;
                     if diagonal
                         && (no_diagonal
                             || (terrain_here == Terrain::Door && flags_here & !D_BROKEN != 0)
@@ -324,24 +327,30 @@ impl Game {
                                 && rogue_level)
                             // A long worm cannot squeeze between its own or
                             // another's segments.
-                            || (self.monster_at_position(x, ny).is_some()
-                                && self.monster_at_position(nx, y).is_some()
-                                && self.worm_crosses(x, y, nx, ny)
-                                && self.monster_at_position(nx, ny).is_none()
-                                && !self.hero_at(nx, ny)))
+                            || (self.monster_at_position(x, next_y).is_some()
+                                && self.monster_at_position(next_x, y).is_some()
+                                && self.worm_crosses(x, y, next_x, next_y)
+                                && self.monster_at_position(next_x, next_y).is_none()
+                                && !self.hero_at(next_x, next_y)))
                     {
                         continue;
                     }
                     if (!lava_ok || flags & ALLOW_WALL == 0) && terrain == Terrain::LavaWall {
                         continue;
                     }
-                    if !((pool_ok || self.is_pool(nx, ny) == want_pool)
-                        && (lava_ok || !self.is_lava(nx, ny)))
+                    if !((pool_ok || self.is_pool(next_x, next_y) == want_pool)
+                        && (lava_ok || !self.is_lava(next_x, next_y)))
                     {
                         continue;
                     }
-                    if let Some(info) = self.position_info(monster, &mut flags, nx, ny, sees_hero) {
-                        positions.push(MonsterPosition { x: nx, y: ny, info });
+                    if let Some(info) =
+                        self.position_info(monster, &mut flags, next_x, next_y, sees_hero)
+                    {
+                        positions.push(MonsterPosition {
+                            x: next_x,
+                            y: next_y,
+                            info,
+                        });
                     }
                 }
             }
@@ -358,28 +367,29 @@ impl Game {
             || self.first_room_at(x, y, RoomKind::Shop) != 0
     }
 
-    /// What it takes monster `monster` to step to (`nx`, `ny`), whose terrain
+    /// What it takes monster `monster` to step to (`next_x`, `next_y`), whose terrain
     /// it can enter, or `None` if `flags` do not allow it.
     /// C: mon.c:mfndpos()
     fn position_info(
         &mut self,
         monster: MonsterId,
         flags: &mut i64,
-        nx: i16,
-        ny: i16,
+        next_x: i16,
+        next_y: i16,
         sees_hero: bool,
     ) -> Option<i64> {
         let m = self.monsters.get(monster).clone();
         let (x, y) = (m.x, m.y);
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let objects_here = self.level.objects_at[nx as usize * ROWNO + ny as usize].is_some();
+        let objects_here =
+            self.level.objects_at[next_x as usize * ROWNO + next_y as usize].is_some();
         let mut info = 0;
         // A displaced image stands where the monster thinks the hero is.
-        let believed_here = (m.believed_hero_x, m.believed_hero_y) == (nx, ny);
+        let believed_here = (m.believed_hero_x, m.believed_hero_y) == (next_x, next_y);
         let (scary_x, scary_y) = if self.hero_displaced() && sees_hero && believed_here {
             (hero_x, hero_y)
         } else {
-            (nx, ny)
+            (next_x, next_y)
         };
         if self.is_scary_square(scary_x, scary_y, monster) {
             if *flags & ALLOW_SSM == 0 {
@@ -387,8 +397,8 @@ impl Game {
             }
             info |= ALLOW_SSM;
         }
-        if self.hero_at(nx, ny) || believed_here {
-            if self.hero_at(nx, ny) {
+        if self.hero_at(next_x, next_y) || believed_here {
+            if self.hero_at(next_x, next_y) {
                 // If it's right next to the hero, it has noticed.
                 let m = self.monsters.get_mut(monster);
                 (m.believed_hero_x, m.believed_hero_y) = (hero_x, hero_y);
@@ -398,7 +408,7 @@ impl Game {
             }
             info |= ALLOW_U;
         } else {
-            if let Some(other) = self.monster_at_position(nx, ny) {
+            if let Some(other) = self.monster_at_position(next_x, next_y) {
                 let with_aggression = *flags | self.monster_aggression(monster, other);
                 if with_aggression & ALLOW_M != 0 {
                     info |= ALLOW_M;
@@ -420,9 +430,9 @@ impl Game {
             // Note: ALLOW_SANCT only prevents movement, not attack, into a
             // temple.
             if self.level.has_temple
-                && self.first_room_at(nx, ny, RoomKind::Temple) != 0
+                && self.first_room_at(next_x, next_y, RoomKind::Temple) != 0
                 && self.first_room_at(x, y, RoomKind::Temple) == 0
-                && self.in_hero_sanctuary(nx, ny)
+                && self.in_hero_sanctuary(next_x, next_y)
             {
                 if *flags & ALLOW_SANCT == 0 {
                     return None;
@@ -430,38 +440,43 @@ impl Game {
                 info |= ALLOW_SANCT;
             }
         }
-        if objects_here && self.object_kind_at(CLOVE_OF_GARLIC, nx, ny) {
+        if objects_here && self.object_kind_at(CLOVE_OF_GARLIC, next_x, next_y) {
             if *flags & NOGARLIC != 0 {
                 return None;
             }
             info |= NOGARLIC;
         }
-        if objects_here && self.object_kind_at(BOULDER, nx, ny) {
+        if objects_here && self.object_kind_at(BOULDER, next_x, next_y) {
             if *flags & ALLOW_ROCK == 0 {
                 return None;
             }
             info |= ALLOW_ROCK;
         }
         let m = self.monsters.get(monster);
-        if sees_hero && crate::util::shares_line(nx, ny, m.believed_hero_x, m.believed_hero_y) {
+        if sees_hero
+            && crate::util::shares_line(next_x, next_y, m.believed_hero_x, m.believed_hero_y)
+        {
             if *flags & NOTONL != 0 {
                 return None;
             }
             info |= NOTONL;
         }
         // Check for diagonal tight squeeze.
-        if nx != x
-            && ny != y
-            && self.bad_rock(m.species, x, ny)
-            && self.bad_rock(m.species, nx, y)
+        if next_x != x
+            && next_y != y
+            && self.bad_rock(m.species, x, next_y)
+            && self.bad_rock(m.species, next_x, y)
             && self.monster_cant_squeeze_through(monster)
         {
             return None;
         }
         // The monster avoids a particular type of trap if it's familiar
         // with the trap type; pets get ALLOW_TRAPS and must be careful.
-        if let Some(trap) = self.t_at(Coord { x: nx, y: ny }) {
-            if self.is_fixed_teleport_trap(trap) && self.hero_passed(nx, ny) {
+        if let Some(trap) = self.trap_at(Coord {
+            x: next_x,
+            y: next_y,
+        }) {
+            if self.is_fixed_teleport_trap(trap) && self.hero_passed(next_x, next_y) {
                 info |= ALLOW_TRAPS;
             } else if !self.trap_is_harmless(monster, trap) {
                 let kind = i32::from(self.level.traps[trap].kind);
@@ -509,12 +524,12 @@ impl Game {
                 return 0;
             }
         }
-        let (at, dt) = (
+        let (at, terrain) = (
             self.monster_type_of(attacker),
             self.monster_type_of(defender),
         );
         if self.makes_zombies(Creature::Monster(attacker))
-            && crate::object_creation::zombie_form(&dt) != i32::from(NON_PM)
+            && crate::object_creation::zombie_form(&terrain) != i32::from(NON_PM)
         {
             // Don't let monsters created with the level fight each other.
             if a.made_by_level_generation && d.made_by_level_generation {
@@ -522,7 +537,7 @@ impl Game {
             }
             if !self.topology.is_named(self.hero.level, "castle")
                 && !at.unique_corpse_statue()
-                && !dt.unique_corpse_statue()
+                && !terrain.unique_corpse_statue()
             {
                 return ALLOW_M | ALLOW_TM;
             }
@@ -550,19 +565,19 @@ impl Game {
     /// C: mon.c:mm_displacement()
     fn monster_displacement(&self, attacker: MonsterId, defender: MonsterId) -> i64 {
         let (a, d) = (self.monsters.get(attacker), self.monsters.get(defender));
-        let (at, dt) = (
+        let (at, terrain) = (
             self.monster_type_of(attacker),
             self.monster_type_of(defender),
         );
         let displaces = at.is_displacer()
-            && (!dt.is_displacer() || a.level > d.level)
+            && (!terrain.is_displacer() || a.level > d.level)
             // No displacing a grid bug diagonally.
             && !(a.x != d.x && a.y != d.y && Self::cannot_move_diagonally(d.species))
             // No displacing trapped monsters or multi-location longworms.
             && !d.trapped
             && (d.worm_number == 0 || self.count_worm_segments(defender) == 0)
             // Riders can move anything; others, same size or smaller only.
-            && (at.is_rider() || at.size >= dt.size);
+            && (at.is_rider() || at.size >= terrain.size);
         if displaces { ALLOW_MDISP } else { 0 }
     }
 

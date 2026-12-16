@@ -63,7 +63,7 @@ impl Game {
                 && (self.is_rust_prone(object) || m.species != PM_RUST_MONSTER)
             {
                 // Non-rustproofed ferrous based metals are preferred.
-                return if self.is_rust_prone(object) && !self.objects.get(object).erodeproof {
+                return if self.is_rust_prone(object) && !self.objects.get(object).erosion_proof {
                     DOGFOOD
                 } else {
                     ACCFOOD

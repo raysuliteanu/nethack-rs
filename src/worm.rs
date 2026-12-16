@@ -45,40 +45,42 @@ impl Game {
             .map_or(0, |n| n as u8)
     }
 
-    /// Gives long worm `worm` a tail of `wseg_count` segments, off the map,
+    /// Gives long worm `worm` a tail of `segment_count` segments, off the map,
     /// behind a head segment at the worm.
     /// C: worm.c:initworm()
     /// C: worm.c:create_worm_tail()
-    pub fn init_worm(&mut self, worm: MonsterId, wseg_count: i32) {
+    pub fn init_worm(&mut self, worm: MonsterId, segment_count: i32) {
         let m = self.monsters.get(worm);
-        let wnum = m.worm_number as usize;
-        let len = if wseg_count > 0 {
-            wseg_count as usize + 1
+        let worm_number = m.worm_number as usize;
+        let len = if segment_count > 0 {
+            segment_count as usize + 1
         } else {
             1
         };
         let mut segs = vec![Coord::default(); len];
         segs[len - 1] = Coord { x: m.x, y: m.y };
-        self.level.worms.segments[wnum] = Some(segs);
-        self.level.worms.grow_time[wnum] = 0;
+        self.level.worms.segments[worm_number] = Some(segs);
+        self.level.worms.grow_time[worm_number] = 0;
     }
 
     /// Takes long worm `worm`'s segments, the head's included, off the map;
     /// they stay in its tail, off the map.
     /// C: worm.c:remove_worm()
     pub fn remove_worm(&mut self, worm: MonsterId) {
-        let wnum = self.monsters.get(worm).worm_number as usize;
-        let count = self.level.worms.segments[wnum].as_ref().map_or(0, Vec::len);
+        let worm_number = self.monsters.get(worm).worm_number as usize;
+        let count = self.level.worms.segments[worm_number]
+            .as_ref()
+            .map_or(0, Vec::len);
         for i in 0..count {
             let segment = |g: &mut Self| {
-                g.level.worms.segments[wnum]
+                g.level.worms.segments[worm_number]
                     .as_mut()
                     .map_or(Coord::default(), |s| s[i])
             };
             let Coord { x, y } = segment(self);
             if x != 0 {
                 self.clear_worm_segment(x, y);
-                if let Some(segments) = self.level.worms.segments[wnum].as_mut() {
+                if let Some(segments) = self.level.worms.segments[worm_number].as_mut() {
                     segments[i].x = 0;
                 }
             }
@@ -212,17 +214,17 @@ impl Game {
     /// C: worm.c:wormgone()
     /// C: worm.c:toss_wsegs()
     pub fn worm_gone(&mut self, worm: MonsterId) {
-        let wnum = self.monsters.get(worm).worm_number as usize;
+        let worm_number = self.monsters.get(worm).worm_number as usize;
         // C reports a worm number of 0 with impossible().
         self.monsters.get_mut(worm).worm_number = 0;
-        if let Some(segs) = self.level.worms.segments[wnum].take() {
-            for seg in segs {
-                if seg.x != 0 {
-                    self.clear_worm_segment(seg.x, seg.y);
+        if let Some(segs) = self.level.worms.segments[worm_number].take() {
+            for segment in segs {
+                if segment.x != 0 {
+                    self.clear_worm_segment(segment.x, segment.y);
                 }
             }
         }
-        self.level.worms.grow_time[wnum] = 0;
+        self.level.worms.grow_time[worm_number] = 0;
         // A long worm made by polymorph is polymorph-proof until now.
         let m = self.monsters.get_mut(worm);
         if m.species == crate::tables::ids::PM_LONG_WORM
@@ -235,8 +237,10 @@ impl Game {
     /// Redraws every segment of long worm `worm` but its head.
     /// C: worm.c:see_wsegs()
     pub fn see_worm_segments(&mut self, worm: MonsterId) {
-        let wnum = self.monsters.get(worm).worm_number as usize;
-        let segs = self.level.worms.segments[wnum].clone().unwrap_or_default();
+        let worm_number = self.monsters.get(worm).worm_number as usize;
+        let segs = self.level.worms.segments[worm_number]
+            .clone()
+            .unwrap_or_default();
         // The head is the last segment.
         for c in segs.iter().take(segs.len().saturating_sub(1)) {
             self.update_location(c.x, c.y);
@@ -246,8 +250,8 @@ impl Game {
     /// Whether the hero sees any segment of long worm `worm`.
     /// C: worm.c:worm_known()
     pub fn worm_known(&self, worm: MonsterId) -> bool {
-        let wnum = self.monsters.get(worm).worm_number as usize;
-        self.level.worms.segments[wnum]
+        let worm_number = self.monsters.get(worm).worm_number as usize;
+        self.level.worms.segments[worm_number]
             .as_ref()
             .is_some_and(|segs| segs.iter().any(|c| self.vision.can_see_location(c.x, c.y)))
     }
@@ -411,11 +415,11 @@ impl Game {
     /// The number of segments behind the head of long worm `monster`.
     /// C: worm.c:count_wsegs()
     pub fn count_worm_segments(&self, monster: MonsterId) -> i32 {
-        let wnum = self.monsters.get(monster).worm_number as usize;
-        if wnum == 0 {
+        let worm_number = self.monsters.get(monster).worm_number as usize;
+        if worm_number == 0 {
             return 0;
         }
-        self.level.worms.segments[wnum]
+        self.level.worms.segments[worm_number]
             .as_ref()
             .map_or(0, |s| s.len() as i32 - 1)
     }
@@ -434,8 +438,8 @@ impl Game {
             dirs.swap(j, i - 1);
         }
         let m = self.monsters.get(monster).clone();
-        for dir in dirs {
-            let (next_x, next_y) = (x + XDIR[dir], y + YDIR[dir]);
+        for direction in dirs {
+            let (next_x, next_y) = (x + XDIR[direction], y + YDIR[direction]);
             if self.good_position(next_x, next_y, Some(&m), 0) {
                 return Some(Coord {
                     x: next_x,
@@ -454,13 +458,13 @@ impl Game {
     /// C: worm.c:toss_wsegs()
     pub fn place_worm_tail_randomly(&mut self, worm: MonsterId, x: i16, y: i16) {
         let m = self.monsters.get(worm);
-        let wnum = m.worm_number as usize;
+        let worm_number = m.worm_number as usize;
         let (monster_x, monster_y) = (m.x, m.y);
-        let Some(old) = self.level.worms.segments[wnum].clone() else {
+        let Some(old) = self.level.worms.segments[worm_number].clone() else {
             return;
         };
         if old.len() == 1 {
-            self.level.worms.segments[wnum] = Some(vec![Coord {
+            self.level.worms.segments[worm_number] = Some(vec![Coord {
                 x: monster_x,
                 y: monster_y,
             }]);
@@ -472,16 +476,17 @@ impl Game {
         let last = rest.len() - 1;
         rest[last] = Coord::default();
         let mut placed: Vec<Coord> = Vec::new();
-        let (mut ox, mut oy) = (x, y);
+        let (mut old_x, mut old_y) = (x, y);
         let mut tossed = Vec::new();
         for i in 0..rest.len() {
-            match self.random_good_position_next_to(ox, oy, worm) {
-                Some(pos) => {
-                    self.level.monster_at[pos.x as usize * ROWNO + pos.y as usize] = Some(worm);
-                    ox = pos.x;
-                    oy = pos.y;
-                    placed.push(pos);
-                    self.update_location(pos.x, pos.y);
+            match self.random_good_position_next_to(old_x, old_y, worm) {
+                Some(position) => {
+                    self.level.monster_at[position.x as usize * ROWNO + position.y as usize] =
+                        Some(worm);
+                    old_x = position.x;
+                    old_y = position.y;
+                    placed.push(position);
+                    self.update_location(position.x, position.y);
                 }
                 None => {
                     tossed.extend_from_slice(&rest[i..]);
@@ -489,13 +494,13 @@ impl Game {
                 }
             }
         }
-        for seg in tossed {
-            if seg.x != 0 && (seg.x as usize) < COLNO {
-                self.level.monster_at[seg.x as usize * ROWNO + seg.y as usize] = None;
+        for segment in tossed {
+            if segment.x != 0 && (segment.x as usize) < COLNO {
+                self.level.monster_at[segment.x as usize * ROWNO + segment.y as usize] = None;
             }
         }
         let mut segs: Vec<Coord> = placed.into_iter().rev().collect();
         segs.push(Coord { x, y });
-        self.level.worms.segments[wnum] = Some(segs);
+        self.level.worms.segments[worm_number] = Some(segs);
     }
 }

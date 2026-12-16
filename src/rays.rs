@@ -98,12 +98,12 @@ fn ray_of_damage(damage_type: i32) -> i32 {
 }
 
 impl Game {
-    /// The hero's ray of type `beam_type`, of `nd` dice.
+    /// The hero's ray of type `beam_type`, of `dice_count` dice.
     /// C: zap.c:ubuzz()
-    pub fn hero_buzz(&mut self, beam_type: i32, nd: i32) {
+    pub fn hero_buzz(&mut self, beam_type: i32, dice_count: i32) {
         self.ray_flies(Ray {
             kind: beam_type,
-            dice: nd,
+            dice: dice_count,
             from: self.hero.position,
             direction: (self.hero.dx, self.hero.dy),
             report_hits: true,
@@ -467,7 +467,7 @@ impl Game {
     /// C: zap.c:zhitm()
     fn ray_damages_monster(&mut self, monster: MonsterId, ray: &Ray) -> RayDamage {
         let victim = Creature::Monster(monster);
-        let nd = ray.dice;
+        let dice_count = ray.dice;
         let damage_type = ray_type(ray.kind) % 10;
         let spell = (10..20).contains(&ray.kind);
         // C clears `type` where there is to be no saving throw.
@@ -475,7 +475,7 @@ impl Game {
         let mut shielded = false;
         let mut damage = 0;
         let roll = |g: &mut Game| {
-            let damage = g.rng.dice(nd, 6);
+            let damage = g.rng.dice(dice_count, 6);
             if spell {
                 g.spell_damage_with_bonus(damage)
             } else {
@@ -512,7 +512,7 @@ impl Game {
                     damage = roll(self);
                     let original = damage;
                     if self.resists_fire(victim) {
-                        damage += self.rng.dice(nd, 3);
+                        damage += self.rng.dice(dice_count, 3);
                     }
                     if self.rng.below(3) == 0 {
                         damage += self.destroy_monster_items(monster, AD_COLD, original);
@@ -522,7 +522,7 @@ impl Game {
             ZT_SLEEP => {
                 // Resistance and shield effect and revealing concealed mimic
                 // are handled there.
-                let turns = self.rng.dice(nd, 25);
+                let turns = self.rng.dice(dice_count, 25);
                 let class = if ray.kind == ZT_SLEEP { WAND_CLASS } else { 0 };
                 self.put_monster_to_sleep(monster, turns, Some(class));
             }
@@ -582,7 +582,7 @@ impl Game {
                 }
                 if !self.resists_blinding(victim)
                     && !(ray.kind > 0 && self.is_engulfing_hero(monster))
-                    && nd > 2
+                    && dice_count > 2
                 {
                     // Sufficiently powerful lightning blinds monsters.
                     let turns = self.rng.roll(50);
@@ -598,14 +598,14 @@ impl Game {
                 if self.resists_poison(victim) || self.is_defended(victim, AD_DRST) {
                     shielded = true;
                 } else {
-                    damage = self.rng.dice(nd, 6);
+                    damage = self.rng.dice(dice_count, 6);
                 }
             }
             ZT_ACID => {
                 if self.resists_acid(victim) || self.is_defended(victim, AD_ACID) {
                     shielded = true;
                 } else {
-                    damage = self.rng.dice(nd, 6);
+                    damage = self.rng.dice(dice_count, 6);
                     if self.rng.below(6) == 0
                         && let Some(weapon) = self.monsters.get(monster).weapon
                     {
@@ -704,7 +704,7 @@ impl Game {
     /// C: zap.c:zhitu()
     fn ray_hits_hero(&mut self, ray: &Ray, flash: i32) {
         let Coord { x, y } = self.hero.position;
-        let nd = ray.dice;
+        let dice_count = ray.dice;
         // For the story of the hero's death, never hallucinated.
         let what = crate::zap::FLASH_TYPES[flash as usize];
         let mut damage = 0;
@@ -715,13 +715,13 @@ impl Game {
                     self.print_message_the("missiles bounce off!");
                     self.monsters_notice_resistance(M_SEEN_MAGR);
                 } else {
-                    damage = self.rng.dice(nd, 6);
+                    damage = self.rng.dice(dice_count, 6);
                     self.exercise(A_STR, false);
                     self.monsters_forget_resistance(M_SEEN_MAGR);
                 }
             }
             ZT_FIRE => {
-                let original = self.rng.dice(nd, 6);
+                let original = self.rng.dice(dice_count, 6);
                 if self.has_property(FIRE_RES) {
                     self.shield_effect(x, y);
                     self.you("don't feel hot!");
@@ -742,7 +742,7 @@ impl Game {
                 }
             }
             ZT_COLD => {
-                let original = self.rng.dice(nd, 6);
+                let original = self.rng.dice(dice_count, 6);
                 if self.has_property(COLD_RES) {
                     self.shield_effect(x, y);
                     self.you("don't feel cold.");
@@ -762,7 +762,7 @@ impl Game {
                     self.monsters_notice_resistance(M_SEEN_SLEEP);
                 } else {
                     self.monsters_forget_resistance(M_SEEN_SLEEP);
-                    let turns = self.rng.dice(nd, 25);
+                    let turns = self.rng.dice(dice_count, 25);
                     self.fall_asleep(-turns, true);
                 }
             }
@@ -780,7 +780,7 @@ impl Game {
                 return; // Lifesaved.
             }
             ZT_LIGHTNING => {
-                let original = self.rng.dice(nd, 6);
+                let original = self.rng.dice(dice_count, 6);
                 if self.has_property(SHOCK_RES) {
                     self.shield_effect(x, y);
                     self.you("aren't affected.");
@@ -804,7 +804,7 @@ impl Game {
                     self.monsters_notice_resistance(M_SEEN_ACID);
                 } else {
                     self.print_message_the(&format!("{acid} burns!"));
-                    damage = self.rng.dice(nd, 6);
+                    damage = self.rng.dice(dice_count, 6);
                     self.exercise(A_STR, false);
                     self.monsters_forget_resistance(M_SEEN_ACID);
                 }

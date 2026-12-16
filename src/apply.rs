@@ -428,7 +428,7 @@ impl Game {
         if o.lit {
             if let Some(lamp) = lamp {
                 let whose = self.shopkeeper_your(object);
-                let whose = crate::object_names::upstart_string(whose);
+                let whose = crate::object_names::capitalized(whose);
                 self.print_message(&format!("{whose}{lamp} is now off."));
             } else {
                 let name = self.your_object_name(object);
@@ -477,7 +477,7 @@ impl Game {
             Some(lamp) => {
                 self.charge_for_use(object, false);
                 let whose = self.shopkeeper_your(object);
-                let whose = crate::object_names::upstart_string(whose);
+                let whose = crate::object_names::capitalized(whose);
                 self.print_message(&format!("{whose}{lamp} is now on."));
             }
             None => {
@@ -593,27 +593,27 @@ impl Game {
         self.you(&format!("flip through the pages of {name}."));
         let o = self.objects.get(object);
         let (object_type, studied) = (o.kind, o.use_count);
-        let hallu = self.hallucination();
+        let hallucinating = self.hallucination();
         assert!(
             object_type != SPE_BOOK_OF_THE_DEAD,
             "the Book of the Dead is Phase 10.5"
         );
         if self.blind() {
-            let how = if hallu {
+            let how = if hallucinating {
                 "freshly picked"
             } else {
                 "rough and dry"
             };
             self.print_message(&format!("The pages feel {how}."));
         } else if object_type == SPE_BLANK_PAPER {
-            let how = if hallu {
+            let how = if hallucinating {
                 "doesn't have much of a plot"
             } else {
                 "has nothing written in it"
             };
             self.print_message(&format!("This spellbook {how}."));
             self.make_known(object_type);
-        } else if hallu {
+        } else if hallucinating {
             self.you("enjoy the animated initials.");
         } else if object_type == SPE_NOVEL {
             self.print_message("This looks like it might be interesting to read.");
@@ -641,11 +641,14 @@ impl Game {
     fn flip_coin(&mut self, object: ObjectId) -> i32 {
         let name = an(&self.singular(object, Game::object_name));
         self.you(&format!("flip {name}."));
-        let dex = i32::from(self.current_attribute(A_DEX));
+        let dexterity = i32::from(self.current_attribute(A_DEX));
         let lose = if self.underwater() {
             self.print_message("It tumbles away.");
             true
-        } else if self.glib() || self.fumbling() || (dex < 10 && self.rng.below(dex) == 0) {
+        } else if self.glib()
+            || self.fumbling()
+            || (dexterity < 10 && self.rng.below(dexterity) == 0)
+        {
             let what = self.fingers_or_gloves(false);
             self.print_message(&format!("It slips between your {what}."));
             true
@@ -702,9 +705,9 @@ impl Game {
             self.you(&format!("immerse your {face} in {what}."));
         }
         if self.hero.properties[BLINDED].extrinsic == 0 {
-            let inc = self.rng.roll(25);
-            self.hero.creamed += inc as u32;
-            let n = self.intrinsic_timeout_of(BLINDED) + i64::from(inc);
+            let increase = self.rng.roll(25);
+            self.hero.creamed += increase as u32;
+            let n = self.intrinsic_timeout_of(BLINDED) + i64::from(increase);
             self.make_blinded(n, false);
             if !self.blind() || was_blind {
                 let more = if was_creamed { "more " } else { "" };
@@ -754,11 +757,11 @@ impl Game {
             self.print_message("Nothing happens.");
         } else {
             let o = self.objects.get_mut(egg);
-            let (oldnm, was_timed) = (o.corpse_species, o.timer_count != 0);
-            if oldnm == i32::from(PM_KILLER_BEE) {
+            let (old_species, was_timed) = (o.corpse_species, o.timer_count != 0);
+            if old_species == i32::from(PM_KILLER_BEE) {
                 o.corpse_species = i32::from(PM_QUEEN_BEE);
             }
-            let changed = o.corpse_species != oldnm;
+            let changed = o.corpse_species != old_species;
             let quivers = if cursed {
                 was_timed || changed
             } else {
@@ -807,25 +810,28 @@ impl Game {
         self.confused_direction(false);
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let (dx, dy, dz) = (self.hero.dx, self.hero.dy, self.hero.dz);
-        let (rx, ry) = (hero_x + dx as i16, hero_y + dy as i16);
-        if !crate::teleport::is_on_map(rx, ry) {
+        let (target_x, target_y) = (hero_x + dx as i16, hero_y + dy as i16);
+        if !crate::teleport::is_on_map(target_x, target_y) {
             self.you("miss.");
             return ECMD_OK;
         }
-        let target = self.monster_at_position(rx, ry);
+        let target = self.monster_at_position(target_x, target_y);
         assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
-        let dex = i32::from(self.current_attribute(A_DEX));
+        let dexterity = i32::from(self.current_attribute(A_DEX));
         let mut proficient = i32::from(self.role.species == PM_ARCHEOLOGIST);
-        if dex < 6 {
+        if dexterity < 6 {
             proficient -= 1;
-        } else if dex >= 14 {
-            proficient += dex - 14;
+        } else if dexterity >= 14 {
+            proficient += dexterity - 14;
         }
         if self.fumbling() {
             proficient -= 1;
         }
         let proficient = proficient.clamp(0, 3);
-        let liquid = matches!(self.terrain_at(rx, ry), Terrain::Water | Terrain::LavaWall);
+        let liquid = matches!(
+            self.terrain_at(target_x, target_y),
+            Terrain::Water | Terrain::LavaWall
+        );
         let here_wet = self.is_pool(hero_x, hero_y) || self.is_lava(hero_x, hero_y);
         if self.underwater() {
             self.print_message("There is too much resistance to flick your bullwhip.");
@@ -834,8 +840,8 @@ impl Game {
             self.you(&format!("flick a bug off of the {ceiling}."));
         } else if (dz == 0 && liquid) || ((dz > 0 || (dx == 0 && dy == 0)) && here_wet) {
             self.you("cause a small splash.");
-            if self.terrain_at(rx, ry) == Terrain::LavaWall && dz == 0 {
-                self.fire_damage(object, false, rx, ry);
+            if self.terrain_at(target_x, target_y) == Terrain::LavaWall && dz == 0 {
+                self.fire_damage(object, false, target_x, target_y);
             } else if self.is_lava(hero_x, hero_y) {
                 self.fire_damage(object, false, hero_x, hero_y);
             }
@@ -863,30 +869,46 @@ impl Game {
                     }
                 }
             }
-            let dam = self.rng.roll(2)
+            let damage = self.rng.roll(2)
                 + self.strength_damage_bonus()
                 + i32::from(self.objects.get(object).special);
             let foot = self.body_part(FOOT);
             self.you(&format!("hit your {foot} with your bullwhip."));
-            let dam = self.maybe_half_physical_damage(dam.max(1));
+            let damage = self.maybe_half_physical_damage(damage.max(1));
             let (him, his) = if self.flags.female {
                 ("her", "her")
             } else {
                 ("him", "his")
             };
             let story = format!("killed {him}self with {his} bullwhip");
-            self.lose_hit_points(dam, crate::end_of_game::Killer::Plain(&story));
+            self.lose_hit_points(damage, crate::end_of_game::Killer::Plain(&story));
         } else if (self.fumbling() || self.glib()) && self.rng.below(5) == 0 {
             let hand = self.body_part(HAND);
             self.print_message_the(&format!("bullwhip slips out of your {hand}."));
             self.drop_carried(object);
         } else if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_PIT {
-            return self.whip_out_of_pit(target, Coord { x: rx, y: ry }, proficient);
+            return self.whip_out_of_pit(
+                target,
+                Coord {
+                    x: target_x,
+                    y: target_y,
+                },
+                proficient,
+            );
         } else if let Some(monster) = target {
-            return self.whip_monster(monster, Coord { x: rx, y: ry }, proficient);
+            return self.whip_monster(
+                monster,
+                Coord {
+                    x: target_x,
+                    y: target_y,
+                },
+                proficient,
+            );
         } else {
-            let uz = self.hero.level;
-            if self.topology.is_named(uz, "air") || self.topology.is_named(uz, "water") {
+            let hero_level = self.hero.level;
+            if self.topology.is_named(hero_level, "air")
+                || self.topology.is_named(hero_level, "water")
+            {
                 self.you("snap your whip through thin air.");
             } else {
                 self.print_message("Snap!");
@@ -1103,18 +1125,18 @@ impl Game {
         if !self.wield_tool(object, verb) {
             return ECMD_OK;
         }
-        let invlet = self.objects.get(object).inventory_letter as u8;
+        let letter = self.objects.get(object).inventory_letter as u8;
         self.queue_extended_command("apply");
-        self.queue_key(invlet);
+        self.queue_key(letter);
         ECMD_TIME
     }
 
     /// C: apply.c:grapple_range()
     fn grapple_range(&self) -> i32 {
         let skill = self.wielded_weapon_skill_type();
-        if skill == P_NONE || self.p_skill(skill) <= P_BASIC {
+        if skill == P_NONE || self.skill_level(skill) <= P_BASIC {
             4
-        } else if self.p_skill(skill) == P_SKILLED {
+        } else if self.skill_level(skill) == P_SKILLED {
             5
         } else {
             8
@@ -1131,25 +1153,25 @@ impl Game {
             return self.wield_to_apply(object, "cast");
         }
         self.print_message(WHERE_TO_HIT);
-        let mut cc = self.hero.position;
+        let mut spot = self.hero.position;
         self.set_position_highlight(Some(display_grapple_positions), Some(can_grapple_location));
-        if self.get_position(&mut cc, true, Some("the spot to hit")) < 0 {
+        if self.get_position(&mut spot, true, Some("the spot to hit")) < 0 {
             return ECMD_CANCEL;
         }
         let skill = self.wielded_weapon_skill_type();
-        if self.distance_to_hero(cc.x, cc.y) > self.grapple_range() {
+        if self.distance_to_hero(spot.x, spot.y) > self.grapple_range() {
             self.print_message("Too far!");
             return ECMD_OK;
-        } else if !self.vision.can_see_location(cc.x, cc.y) {
+        } else if !self.vision.can_see_location(spot.x, spot.y) {
             self.you(CANT_SEE_SPOT);
             return ECMD_OK;
-        } else if !self.vision.could_see(cc.x, cc.y) {
+        } else if !self.vision.could_see(spot.x, spot.y) {
             self.you(CANT_REACH);
             return ECMD_OK;
         }
-        let surface = self.surface(cc.x, cc.y);
-        let mut tohit = self.rng.below(5);
-        if skill != P_NONE && self.p_skill(skill) >= P_SKILLED {
+        let surface = self.surface(spot.x, spot.y);
+        let mut to_hit = self.rng.below(5);
+        if skill != P_NONE && self.skill_level(skill) >= P_SKILLED {
             let win = self.window.create_window(WindowKind::Menu);
             self.window.start_menu(win, MENU_BEHAVE_STANDARD);
             for text in [
@@ -1160,61 +1182,64 @@ impl Game {
                 self.add_choice(win, 0, text, MENU_ITEMFLAGS_NONE);
             }
             self.window.end_menu(win, Some("Aim for what?"));
-            tohit = self.rng.below(4);
+            to_hit = self.rng.below(4);
             let picks = self.select_menu(win, PICK_ONE);
             if let Some(pick) = picks.as_ref().and_then(|p| p.first()) {
-                let odds = if self.p_skill(skill) > P_SKILLED {
+                let odds = if self.skill_level(skill) > P_SKILLED {
                     20
                 } else {
                     2
                 };
                 if self.rng.below(odds) != 0 {
-                    tohit = pick.line as i32 + 1;
+                    to_hit = pick.line as i32 + 1;
                 }
             }
             self.window.destroy_window(win);
         }
-        if tohit == 2 || self.rng.below(2) == 0 {
+        if to_hit == 2 || self.rng.below(2) == 0 {
             let n = self.rng.roll(2);
             self.hero_wipe_engraving(n);
         }
-        match tohit {
+        match to_hit {
             1 => {
-                let top = self.level.objects_at[crate::level::cell_index(cc.x, cc.y)];
+                let top = self.level.objects_at[crate::level::cell_index(spot.x, spot.y)];
                 if let Some(top) = top {
                     self.you(&format!("snag an object from the {surface}!"));
                     self.pickup_object(top, 1, false);
-                    self.update_location(cc.x, cc.y);
+                    self.update_location(spot.x, spot.y);
                     return ECMD_TIME;
                 }
             }
             2 | 3 => {
-                if tohit == 2 {
-                    let Some(monster) = self.monster_at_position(cc.x, cc.y) else {
+                if to_hit == 2 {
+                    let Some(monster) = self.monster_at_position(spot.x, spot.y) else {
                         self.print_message("Nothing happens.");
                         return ECMD_TIME;
                     };
-                    if self.grapple_monster(monster, object, cc) {
+                    if self.grapple_monster(monster, object, spot) {
                         return ECMD_TIME;
                     }
                 }
-                let air = matches!(self.terrain_at(cc.x, cc.y), Terrain::Air | Terrain::Cloud);
-                if air || self.is_pool(cc.x, cc.y) {
+                let air = matches!(
+                    self.terrain_at(spot.x, spot.y),
+                    Terrain::Air | Terrain::Cloud
+                );
+                if air || self.is_pool(spot.x, spot.y) {
                     self.print_message_the(&format!("hook slices through the {surface}."));
                 } else {
                     self.you(&format!("are yanked toward the {surface}!"));
                     let at = self.hero.position;
-                    let (dx, dy) = ((cc.x - at.x).signum(), (cc.y - at.y).signum());
+                    let (dx, dy) = ((spot.x - at.x).signum(), (spot.y - at.y).signum());
                     self.hurtle(dx.into(), dy.into(), 1, false);
                     self.spot_effects(true);
                 }
                 return ECMD_TIME;
             }
-            4 if self.p_skill(skill) <= P_BASIC => {
+            4 if self.skill_level(skill) <= P_BASIC => {
                 self.you("hook yourself!");
-                let dmg = self.rng.range(10, 10);
-                let dmg = self.maybe_half_physical_damage(dmg);
-                self.lose_hit_points(dmg, crate::end_of_game::Killer::By("a grappling hook"));
+                let damage = self.rng.range(10, 10);
+                let damage = self.maybe_half_physical_damage(damage);
+                self.lose_hit_points(damage, crate::end_of_game::Killer::By("a grappling hook"));
                 return ECMD_TIME;
             }
             _ => {}
@@ -1267,10 +1292,10 @@ impl Game {
     fn find_polearm_target(&self) -> Option<Coord> {
         let impaired = self.confusion() || self.stunned() || self.hallucination();
         let at = self.hero.position;
-        let rt = integer_sqrt(self.loop_state.polearm_range.1) as i16;
+        let reach = integer_sqrt(self.loop_state.polearm_range.1) as i16;
         let mut found = None;
-        for x in at.x - rt..=at.x + rt {
-            for y in at.y - rt..=at.y + rt {
+        for x in at.x - reach..=at.x + reach {
+            for y in at.y - reach..=at.y + reach {
                 if !get_valid_polearm_position(self, x, y) {
                     continue;
                 }
@@ -1318,7 +1343,7 @@ impl Game {
                     (min_range..=max_range).contains(&self.distance_to_hero(m.x, m.y))
                 }
         });
-        let mut cc = self.find_polearm_target().unwrap_or_else(|| {
+        let mut spot = self.find_polearm_target().unwrap_or_else(|| {
             last.map_or(self.hero.position, |m| {
                 let m = self.monsters.get(m);
                 Coord { x: m.x, y: m.y }
@@ -1328,10 +1353,10 @@ impl Game {
             Some(display_polearm_positions),
             Some(get_valid_polearm_position),
         );
-        if self.get_position(&mut cc, true, Some("the spot to hit")) < 0 {
+        if self.get_position(&mut spot, true, Some("the spot to hit")) < 0 {
             return ECMD_CANCEL;
         }
-        let Coord { x, y } = cc;
+        let Coord { x, y } = spot;
         let glyph = self.glyph_at(x, y);
         if self.distance_to_hero(x, y) > max_range {
             self.print_message("Too far!");
@@ -1347,7 +1372,7 @@ impl Game {
             return ECMD_FAIL;
         }
         self.action_context.polearm.hit_monster = None;
-        self.projectile_position = cc;
+        self.projectile_position = spot;
         let mut free_hit = false;
         if let Some(monster) = self.monster_at_position(x, y) {
             if self.attack_is_stopped(monster, self.worn.weapon) {
@@ -1380,9 +1405,9 @@ impl Game {
             self.hero_hits_from_afar(monster, object);
         } else if glyph_is_statue(glyph) && self.object_kind_at(STATUE, x, y) {
             let trap = self
-                .t_at(cc)
+                .trap_at(spot)
                 .filter(|&t| i32::from(self.level.traps[t].kind) == STATUE_TRAP);
-            if trap.is_none_or(|t| self.statue_trap_goes_off(t, cc, false).is_none()) {
+            if trap.is_none_or(|t| self.statue_trap_goes_off(t, spot, false).is_none()) {
                 self.print_message("Thump!  Your blow bounces harmlessly off the statue.");
                 self.wake_monsters_near(x, y, 25);
             }
@@ -1417,13 +1442,13 @@ impl Game {
         let o = self.objects.get(bag);
         if o.special < 1 {
             let empty = tipping && o.contents_known;
-            let (dknown, object_type) = (o.description_known, o.kind);
+            let (description_known, object_type) = (o.description_known, o.kind);
             self.print_message(if empty {
                 "It's empty."
             } else {
                 "Nothing happens."
             });
-            if dknown && self.object_types.types[object_type as usize].name_known {
+            if description_known && self.object_types.types[object_type as usize].name_known {
                 self.objects.get_mut(bag).contents_known = true;
                 self.update_inventory();
             }
@@ -1438,13 +1463,13 @@ impl Game {
         } else {
             self.consume_object_charge(bag);
         }
-        let mut creatcnt = 1;
+        let mut created_count = 1;
         if self.rng.below(23) == 0 {
-            creatcnt += self.rng.roll(7);
+            created_count += self.rng.roll(7);
         }
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let (mut made, mut seen) = (0, 0);
-        for _ in 0..creatcnt {
+        for _ in 0..created_count {
             let Some(monster) = self.make_monster(None, x, y, 0) else {
                 continue;
             };
@@ -1521,12 +1546,12 @@ impl Game {
         let spill = verb_tense(Some(what), "spill");
         self.print_message(&format!("{what} {spill} out."));
         let h = self.objects.get(horn);
-        let (blessed, cursed, dknown) = (h.blessed, h.cursed, h.description_known);
+        let (blessed, cursed, description_known) = (h.blessed, h.cursed, h.description_known);
         let o = self.objects.get_mut(object);
         o.blessed = blessed;
         o.cursed = cursed;
-        let wt = self.weight(object) as u32;
-        self.objects.get_mut(object).weight = wt;
+        let weight = self.weight(object) as u32;
+        self.objects.get_mut(object).weight = weight;
         // Using a shop's horn of plenty entails a usage fee and also confers
         // ownership of the created item to the shopkeeper.
         if self.objects.get(horn).unpaid {
@@ -1536,10 +1561,10 @@ impl Game {
         self.instance_flags.suppress_price += 1;
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         if !tipping {
-            let uz = self.hero.level;
+            let hero_level = self.hero.level;
             let terrain = self.terrain_at(x, y);
-            let away = self.topology.is_named(uz, "air")
-                || self.topology.is_named(uz, "water")
+            let away = self.topology.is_named(hero_level, "air")
+                || self.topology.is_named(hero_level, "water")
                 || terrain < Terrain::IronBars
                 || terrain >= Terrain::Ice;
             let name = self.object_name_with_verb(object, Some("slip"));
@@ -1554,8 +1579,8 @@ impl Game {
             self.hold_another_object(object, Some(&format!("Oops!  {name} {where_}!")), None);
         } else if let Some(target) = target {
             self.add_to_container(target, object);
-            let wt = self.weight(target) as u32;
-            self.objects.get_mut(target).weight = wt;
+            let weight = self.weight(target) as u32;
+            self.objects.get_mut(target).weight = weight;
             if self.carried(target) {
                 self.encumbrance_message();
                 self.update_inventory();
@@ -1574,7 +1599,7 @@ impl Game {
             self.drop_free(object, false);
         }
         self.instance_flags.suppress_price -= 1;
-        if dknown {
+        if description_known {
             self.make_known(HORN_OF_PLENTY);
         }
         1
@@ -1593,8 +1618,8 @@ impl Game {
             return slips(self);
         }
         let o = self.objects.get(object);
-        let (spe, cursed, known) = (o.special, o.cursed, o.known);
-        if spe > 0 {
+        let (special, cursed, known) = (o.special, o.cursed, o.known);
+        if special > 0 {
             if (cursed || self.fumbling()) && self.rng.below(2) == 0 {
                 self.consume_object_charge(object);
                 return slips(self);
@@ -1608,7 +1633,7 @@ impl Game {
                 return ECMD_OK;
             }
             self.consume_object_charge(object);
-            let oldglib = self.intrinsic_timeout_of(GLIB);
+            let old_slippery = self.intrinsic_timeout_of(GLIB);
             match chosen {
                 Chosen::Object(o) => {
                     let name = self.your_object_name(o);
@@ -1616,7 +1641,7 @@ impl Game {
                     self.objects.get_mut(o).greased = true;
                     if cursed {
                         let n = self.rng.range(6, 10);
-                        self.make_glib(oldglib + i64::from(n));
+                        self.make_glib(old_slippery + i64::from(n));
                         let what = self.fingers_or_gloves(true);
                         self.print_message(&format!(
                             "Some of the grease gets all over your {what}."
@@ -1625,7 +1650,7 @@ impl Game {
                 }
                 Chosen::Hands => {
                     let n = self.rng.range(11, 5);
-                    self.make_glib(oldglib + i64::from(n));
+                    self.make_glib(old_slippery + i64::from(n));
                     let what = self.fingers_or_gloves(true);
                     self.you(&format!("coat your {what} with grease."));
                 }
@@ -1641,15 +1666,15 @@ impl Game {
         ECMD_TIME
     }
 
-    /// Rubs something on stone `tstone`.
+    /// Rubs something on stone `stone`.
     /// C: apply.c:use_stone()
     /// C macro: obj.h:is_flimsy()
-    fn use_stone(&mut self, tstone: ObjectId) -> i32 {
+    fn use_stone(&mut self, stone: ObjectId) -> i32 {
         const SCRITCH: &str = "\"scritch, scritch\"";
         if !self.blind() {
-            self.observe_object(tstone);
+            self.observe_object(stone);
         }
-        let t = self.objects.get(tstone);
+        let t = self.objects.get(stone);
         let touchstone = t.kind == TOUCHSTONE;
         let (blessed, cursed) = (t.blessed, t.cursed);
         let known = touchstone
@@ -1667,8 +1692,8 @@ impl Game {
             return ECMD_CANCEL;
         };
         let o = self.objects.get(object);
-        let (object_type, class, quan, okn) = (o.kind, o.class, o.quantity, o.known);
-        if object == tstone && quan == 1 {
+        let (object_type, class, quantity, object_known) = (o.kind, o.class, o.quantity, o.known);
+        if object == stone && quantity == 1 {
             let name = self.object_name(object);
             let name = self.the(&name);
             self.you_cant(&format!("rub {name} on itself."));
@@ -1687,7 +1712,7 @@ impl Game {
             } else {
                 let name = self.object_name(object);
                 let name = self.the(&name);
-                let one = if quan > 1 { "one of " } else { "" };
+                let one = if quantity > 1 { "one of " } else { "" };
                 self.print_message(&format!("A sharp crack shatters {one}{name}."));
             }
             self.use_up(object);
@@ -1700,10 +1725,10 @@ impl Game {
             self.print_message("Oh wow, man: Fractals!");
             return ECMD_TIME;
         }
-        let ocl = self.object_types.types[object_type as usize];
-        let color = OBJ_COLORS[ocl.color as usize];
+        let object_class = self.object_types.types[object_type as usize];
+        let color = OBJ_COLORS[object_class.color as usize];
         let gemmy = class == GEM_CLASS
-            || (class == RING_CLASS && matches!(ocl.material, GEMSTONE | MINERAL));
+            || (class == RING_CLASS && matches!(object_class.material, GEMSTONE | MINERAL));
         let (scratch, streak) = if gemmy {
             if !touchstone {
                 (true, Some(color))
@@ -1716,21 +1741,21 @@ impl Game {
                 self.make_known(object_type);
                 self.print_inventory_item("", object, 0);
                 return ECMD_TIME;
-            } else if ocl.material == GLASS {
+            } else if object_class.material == GLASS {
                 (true, None)
             } else {
                 (false, Some(color))
             }
         } else {
-            match ocl.material {
+            match object_class.material {
                 CLOTH => {
-                    let name = self.the_object_with_verb(tstone, Some("look"));
+                    let name = self.the_object_with_verb(stone, Some("look"));
                     self.print_message(&format!("{name} a little more polished now."));
                     return ECMD_TIME;
                 }
                 LIQUID => {
-                    if okn {
-                        let name = self.the_object_with_verb(tstone, Some("are"));
+                    if object_known {
+                        let name = self.the_object_with_verb(stone, Some("are"));
                         self.print_message(&format!("{name} a little wetter now."));
                     } else {
                         self.you("must think this is a wetstone, do you?");
@@ -1767,7 +1792,7 @@ impl Game {
             return;
         };
         let c = self.objects.get(corpse);
-        let corpsenm = c.corpse_species;
+        let corpse_species = c.corpse_species;
         if c.nutrition_left != 0 {
             self.you("cannot tin something which is partly eaten.");
             return;
@@ -1779,7 +1804,7 @@ impl Game {
             ));
             self.petrify_hero(&format!("trying to tin {name} without gloves"));
         }
-        let monster_type = &self.monster_types[corpsenm as usize];
+        let monster_type = &self.monster_types[corpse_species as usize];
         assert!(!monster_type.is_rider(), "the Riders are Phase 10.5");
         if monster_type.corpse_nutrition == 0 {
             self.print_message("That's too insubstantial to tin.");
@@ -1790,12 +1815,12 @@ impl Game {
         let kit = self.objects.get(object);
         let (cursed, blessed) = (kit.cursed, kit.blessed);
         let o = self.objects.get_mut(can);
-        o.corpse_species = corpsenm;
+        o.corpse_species = corpse_species;
         o.cursed = cursed;
         o.blessed = blessed;
-        let wt = self.weight(can) as u32;
+        let weight = self.weight(can) as u32;
         let o = self.objects.get_mut(can);
-        o.weight = wt;
+        o.weight = weight;
         o.known = true;
         self.set_tin_variety(can, HOMEMADE_TIN);
         if self.carried(corpse) {
@@ -1896,11 +1921,12 @@ impl Game {
         if !self.get_direction(None) {
             return ECMD_CANCEL;
         }
-        let mut res = if self.loop_state.hero_sequence == self.action_context.stethoscope_sequence {
-            ECMD_TIME
-        } else {
-            ECMD_OK
-        };
+        let mut result =
+            if self.loop_state.hero_sequence == self.action_context.stethoscope_sequence {
+                ECMD_TIME
+            } else {
+                ECMD_OK
+            };
         self.action_context.stethoscope_sequence = self.loop_state.hero_sequence;
         assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
@@ -1912,13 +1938,13 @@ impl Game {
             && (self.hero.dx, self.hero.dy, dz) != (0, 0, 0)
         {
             self.report_monster_status(engulfer);
-            return res;
+            return result;
         }
         if let Some(engulfer) = interferes {
             let name = self.monster_name_upper(engulfer);
             self.print_message(&format!("{name} interferes."));
             self.report_monster_status(engulfer);
-            return res;
+            return result;
         }
         if dz != 0 {
             if self.underwater() {
@@ -1928,7 +1954,7 @@ impl Game {
                 self.you_cant(&format!("reach the {ceiling}."));
             } else if !self.can_reach_floor(true) {
                 self.cant_reach_floor(hero_x, hero_y, true, false);
-            } else if self.its_dead(hero_x, hero_y, &mut res) {
+            } else if self.its_dead(hero_x, hero_y, &mut result) {
                 // It has said so.
             } else if self.topology.is_named(self.hero.level, "castle") {
                 self.you_hear("the crackling of hellfire.");
@@ -1936,62 +1962,65 @@ impl Game {
                 let floor = self.surface(hero_x, hero_y);
                 self.print_message_the(&format!("{floor} seems healthy enough."));
             }
-            return res;
+            return result;
         }
         if self.objects.get(object).cursed && self.rng.below(2) == 0 {
             self.you_hear("your heart beat.");
-            return res;
+            return result;
         }
         self.confused_direction(false);
         if (self.hero.dx, self.hero.dy) == (0, 0) {
             self.report_hero_status();
-            return res;
+            return result;
         }
-        let (rx, ry) = (hero_x + self.hero.dx as i16, hero_y + self.hero.dy as i16);
-        if !crate::teleport::is_on_map(rx, ry) {
+        let (target_x, target_y) = (hero_x + self.hero.dx as i16, hero_y + self.hero.dy as i16);
+        if !crate::teleport::is_on_map(target_x, target_y) {
             self.you_hear("a faint typing noise.");
             return ECMD_OK;
         }
-        if let Some(monster) = self.monster_at_position(rx, ry) {
-            self.listen_to_monster(monster, rx, ry);
-            return res;
+        if let Some(monster) = self.monster_at_position(target_x, target_y) {
+            self.listen_to_monster(monster, target_x, target_y);
+            return result;
         }
-        if self.unmap_invisible(rx, ry) {
+        if self.unmap_invisible(target_x, target_y) {
             self.print_message_the("invisible monster must have moved.");
         }
-        let at = Coord { x: rx, y: ry };
-        match self.terrain_at(rx, ry) {
+        let at = Coord {
+            x: target_x,
+            y: target_y,
+        };
+        match self.terrain_at(target_x, target_y) {
             Terrain::SecretDoor => {
                 self.you_hear("a hollow sound.  This must be a secret door!");
                 self.secret_door_to_door(at);
-                self.recalculate_block_point(rx, ry);
-                self.feel_or_update_location(rx, ry);
-                return res;
+                self.recalculate_block_point(target_x, target_y);
+                self.feel_or_update_location(target_x, target_y);
+                return result;
             }
             Terrain::SecretCorridor => {
                 self.you_hear("a hollow sound.  This must be a secret passage!");
                 let cell = self.level.cell_mut(at).expect("on the map");
                 cell.terrain = Terrain::Corridor;
                 cell.door_flags = 0;
-                self.unblock_point(rx, ry);
-                self.feel_or_update_location(rx, ry);
-                return res;
+                self.unblock_point(target_x, target_y);
+                self.feel_or_update_location(target_x, target_y);
+                return result;
             }
             _ => {}
         }
-        if !self.its_dead(rx, ry, &mut res) {
+        if !self.its_dead(target_x, target_y, &mut result) {
             self.you("hear nothing special.");
         }
-        res
+        result
     }
 
-    /// Whether there is a corpse or statue to listen to at (`rx`, `ry`),
+    /// Whether there is a corpse or statue to listen to at (`target_x`, `target_y`),
     /// which the hero does.
     /// C: apply.c:its_dead()
-    fn its_dead(&mut self, rx: i16, ry: i16, res: &mut i32) -> bool {
+    fn its_dead(&mut self, target_x: i16, target_y: i16, result: &mut i32) -> bool {
         let pile = self
             .objects
-            .next_here_chain(self.level.objects_at[crate::level::cell_index(rx, ry)]);
+            .next_here_chain(self.level.objects_at[crate::level::cell_index(target_x, target_y)]);
         let reaches = self.can_reach_floor(true);
         let tiny = |g: &Game, o: ObjectId| {
             g.monster_types[g.objects.get(o).corpse_species as usize].size == MZ_TINY
@@ -2007,34 +2036,34 @@ impl Game {
         };
         let object = pile[top];
         let o = self.objects.get(object);
-        let (corpsenm, quan) = (o.corpse_species, o.quantity);
+        let (corpse_species, quantity) = (o.corpse_species, o.quantity);
         let is_corpse = o.kind == CORPSE;
         let corpses: Vec<ObjectId> = pile[top..]
             .iter()
             .copied()
             .filter(|&o| self.objects.get(o).kind == CORPSE)
             .collect();
-        let one = quan == 1 && corpses.len() == 1;
-        let here = self.hero_at(rx, ry);
-        let pd = &self.monster_types[corpsenm as usize];
+        let one = quantity == 1 && corpses.len() == 1;
+        let here = self.hero_at(target_x, target_y);
+        let monster_type = &self.monster_types[corpse_species as usize];
         let healer = self.role.species == PM_HEALER;
         if self.hallucination() {
             let who = if !is_corpse {
                 "You're both stoned"
             } else if !one {
                 "They're dead"
-            } else if pd.is_female() {
+            } else if monster_type.is_female() {
                 "She's dead"
-            } else if pd.is_male() {
+            } else if monster_type.is_male() {
                 "He's dead"
             } else {
                 "It's dead"
             };
             self.you_hear(&format!("a voice say, \"{who}, Jim.\""));
-            *res = ECMD_TIME;
+            *result = ECMD_TIME;
         } else if is_corpse {
             let glyph = self.object_to_glyph(object);
-            if self.blind() && self.glyph_at(rx, ry) != glyph {
+            if self.blind() && self.glyph_at(target_x, target_y) != glyph {
                 self.map_object(object, true);
             }
             let reviver = healer
@@ -2055,19 +2084,26 @@ impl Game {
         } else {
             let what = if self.blind() {
                 let that = if here { "This" } else { "That" };
-                let kind = if pd.humanoid() { "person" } else { "creature" };
+                let kind = if monster_type.humanoid() {
+                    "person"
+                } else {
+                    "creature"
+                };
                 format!("{that} {kind}")
             } else {
-                let pname = pd.type_is_proper_name();
+                let is_proper_name = monster_type.type_is_proper_name();
                 let name = self.object_monster_name(object);
-                if pname {
+                if is_proper_name {
                     name.to_owned()
                 } else {
                     self.the_upper(name)
                 }
             };
             let trapped = self
-                .t_at(Coord { x: rx, y: ry })
+                .trap_at(Coord {
+                    x: target_x,
+                    y: target_y,
+                })
                 .is_some_and(|t| i32::from(self.level.traps[t].kind) == STATUE_TRAP);
             let how = if healer && trapped {
                 "extraordinary"
@@ -2086,7 +2122,7 @@ impl Game {
         if !self.get_direction(None) {
             return ECMD_CANCEL;
         }
-        let useeit = !self.blind() && (!self.invisible() || self.see_invisible());
+        let hero_sees_it = !self.blind() && (!self.invisible() || self.see_invisible());
         let visage = self.beautiful();
         let mirror = self.simple_object_names(object);
         if self.objects.get(object).cursed && self.rng.below(2) == 0 {
@@ -2100,7 +2136,7 @@ impl Game {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let (dx, dy, dz) = (self.hero.dx, self.hero.dy, self.hero.dz);
         if (dx, dy, dz) == (0, 0, 0) {
-            if !useeit {
+            if !hero_sees_it {
                 let face = self.body_part(FACE);
                 self.you_cant(&format!("see your {visage} {face}."));
             } else if self.hero.current_species == PM_FLOATING_EYE {
@@ -2128,13 +2164,13 @@ impl Game {
                 self.you(&format!("look as {visage} as ever."));
             }
         } else if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
-            if useeit {
+            if hero_sees_it {
                 let whose = crate::monster_death::possessive(&self.monster_name(engulfer));
                 let stomach = self.monster_body_part(engulfer, crate::object_names::STOMACH);
                 self.you(&format!("reflect {whose} {stomach}."));
             }
         } else if self.underwater() {
-            if useeit {
+            if hero_sees_it {
                 self.you(if self.hallucination() {
                     "give the fish a chance to fix their makeup."
                 } else {
@@ -2142,7 +2178,7 @@ impl Game {
                 });
             }
         } else if dz != 0 {
-            if useeit {
+            if hero_sees_it {
                 let what = if dz > 0 {
                     self.surface(hero_x, hero_y)
                 } else {
@@ -2265,15 +2301,15 @@ impl Game {
     /// C: apply.c:use_candelabrum()
     fn use_candelabrum(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
-        let (spe, cursed, lit) = (o.special, o.cursed, o.lit);
-        let s = if spe == 1 { "candle" } else { "candles" };
+        let (special, cursed, lit) = (o.special, o.cursed, o.lit);
+        let s = if special == 1 { "candle" } else { "candles" };
         let blind = self.blind();
         if lit {
             self.you(&format!("snuff the {s}."));
             self.end_burn(object, true);
             return;
         }
-        if spe <= 0 {
+        if special <= 0 {
             let name = self.object_name(object);
             self.print_message(&format!("This {name} has no {s}."));
             let candles = self
@@ -2302,12 +2338,12 @@ impl Game {
             return;
         }
         let name = self.object_name(object);
-        if spe < 7 {
+        if special < 7 {
             let are = verb_tense(Some(s), "are");
             let name = self.the(&name);
-            self.print_message(&format!("There {are} only {spe} {s} in {name}."));
+            self.print_message(&format!("There {are} only {special} {s} in {name}."));
             if !blind {
-                let lit = if spe == 1 { "It is" } else { "They are" };
+                let lit = if special == 1 { "It is" } else { "They are" };
                 let shines = self.the_object_with_verb(object, Some("shine"));
                 self.print_message(&format!("{lit} lit.  {shines} dimly."));
             }
@@ -2343,38 +2379,38 @@ impl Game {
             self.use_lamp(object);
             return;
         }
-        let spe = i64::from(self.objects.get(holder).special);
-        let object = if spe + self.objects.get(object).quantity > 7 {
-            self.split_object(object, 7 - spe)
+        let special = i64::from(self.objects.get(holder).special);
+        let object = if special + self.objects.get(object).quantity > 7 {
+            self.split_object(object, 7 - special)
         } else {
             object
         };
-        let was_lamplit = self.objects.get(object).lit;
-        if was_lamplit {
+        let lamp_was_lit = self.objects.get(object).lit;
+        if lamp_was_lit {
             // So that its age is right.
             self.end_burn(object, true);
         }
         let o = self.objects.get(object);
-        let (quan, age) = (o.quantity, o.age);
-        let s = if quan == 1 { "candle" } else { "candles" };
-        let more = if spe == 0 { "" } else { " more" };
+        let (quantity, age) = (o.quantity, o.age);
+        let s = if quantity == 1 { "candle" } else { "candles" };
+        let more = if special == 0 { "" } else { " more" };
         let name = self.object_name(holder);
         let the = self.the(&name);
-        self.you(&format!("attach {quan}{more} {s} to {the}."));
+        self.you(&format!("attach {quantity}{more} {s} to {the}."));
         let h = self.objects.get_mut(holder);
-        if spe == 0 || h.age > age {
+        if special == 0 || h.age > age {
             h.age = age;
         }
-        h.special += quan as i8;
+        h.special += quantity as i8;
         let (lit, full) = (h.lit, h.special == 7);
-        if lit && !was_lamplit {
+        if lit && !lamp_was_lit {
             let ignite = verb_tense(Some(s), "ignite");
             self.print_message_the(&format!("new {s} magically {ignite}!"));
-        } else if !lit && was_lamplit {
-            let go = if quan > 1 { "They go" } else { "It goes" };
+        } else if !lit && lamp_was_lit {
+            let go = if quantity > 1 { "They go" } else { "It goes" };
             self.print_message(&format!("{go} out."));
         }
-        if quan < 7 && full {
+        if quantity < 7 && full {
             let name = self.object_name(holder);
             let the = self.the_upper(&name);
             let lit = if lit { " lit" } else { "" };
@@ -2384,8 +2420,8 @@ impl Game {
             self.object_merge_light_sources(holder, holder);
         }
         self.use_up_all(object);
-        let wt = self.weight(holder) as u32;
-        self.objects.get_mut(holder).weight = wt;
+        let weight = self.weight(holder) as u32;
+        self.objects.get_mut(holder).weight = weight;
         self.update_inventory();
     }
 
@@ -2413,12 +2449,12 @@ impl Game {
             object
         };
         let your = self.shopkeeper_your(object);
-        let dim = if self.blind() {
+        let is_dim = if self.blind() {
             ""
         } else {
             "  It gives off a dim light."
         };
-        self.you(&format!("light {your}potion.{dim}"));
+        self.you(&format!("light {your}potion.{is_dim}"));
         let hero = self.hero.position;
         if self.objects.get(object).unpaid && self.is_costly_spot(hero.x, hero.y) {
             // Normally, we shouldn't both partially and fully charge for an
@@ -2447,7 +2483,7 @@ impl Game {
             return ECMD_CANCEL;
         };
         let o = self.objects.get(object);
-        let (object_type, spe) = (o.kind, o.special);
+        let (object_type, special) = (o.kind, o.special);
         if matches!(o.class, GEM_CLASS | FOOD_CLASS) {
             if is_gray_stone(object_type) {
                 return self.use_stone(object);
@@ -2461,13 +2497,13 @@ impl Game {
             if !self.wield_tool(object, "rub") {
                 return ECMD_OK;
             }
-            let invlet = self.objects.get(object).inventory_letter as u8;
+            let letter = self.objects.get(object).inventory_letter as u8;
             self.queue_extended_command("rub");
-            self.queue_key(invlet);
+            self.queue_key(letter);
             return ECMD_TIME;
         }
         if object_type == MAGIC_LAMP {
-            if spe > 0 && self.rng.below(3) == 0 {
+            if special > 0 && self.rng.below(3) == 0 {
                 self.charge_for_use(object, true);
                 let age = self.rng.range(500, 1000);
                 let o = self.objects.get_mut(object);
@@ -2515,7 +2551,7 @@ impl Game {
             return self.spell_effects(SPE_JUMPING, false);
         }
         assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
-        let uz = self.hero.level;
+        let hero_level = self.hero.level;
         let t = self.creature_type(crate::monster_traits::Creature::Hero);
         if physical && (t.has_no_limbs() || t.slithy()) {
             self.you_cant("jump; you have no legs!");
@@ -2554,8 +2590,8 @@ impl Game {
             self.you(&format!("cannot escape from {name}!"));
             return ECMD_OK;
         } else if self.levitation()
-            || self.topology.is_named(uz, "air")
-            || self.topology.is_named(uz, "water")
+            || self.topology.is_named(hero_level, "air")
+            || self.topology.is_named(hero_level, "water")
         {
             if !physical {
                 self.you("flail around a little.");
@@ -2574,13 +2610,13 @@ impl Game {
             return ECMD_OK;
         }
         self.print_message("Where do you want to jump?");
-        let mut cc = self.hero.position;
+        let mut spot = self.hero.position;
         self.loop_state.jumping_is_magic = magic;
         self.set_position_highlight(Some(display_jump_positions), Some(get_valid_jump_position));
-        if self.get_position(&mut cc, true, Some("the desired position")) < 0 {
+        if self.get_position(&mut spot, true, Some("the desired position")) < 0 {
             return ECMD_CANCEL;
         }
-        if let Some(msg) = self.jump_obstacle(cc.x, cc.y, magic) {
+        if let Some(msg) = self.jump_obstacle(spot.x, spot.y, magic) {
             self.print_message(msg);
             return ECMD_FAIL;
         }
@@ -2590,11 +2626,11 @@ impl Game {
                 return ECMD_TIME;
             }
             if self.hero.trap_type == crate::trap::TT_LAVA {
-                cc = self.hero.position;
+                spot = self.hero.position;
             }
             self.free_hero_from_trap(true);
         }
-        if self.hero_at(cc.x, cc.y) {
+        if self.hero_at(spot.x, spot.y) {
             // Escaping from a trap takes precedence over jumping in place.
             if was_trapped {
                 let hunger = self.rng.roll(10);
@@ -2602,7 +2638,7 @@ impl Game {
                 return ECMD_TIME;
             }
             // Jumping in place on a trap will trigger it.
-            if let Some(trap) = self.t_at(cc) {
+            if let Some(trap) = self.trap_at(spot) {
                 let how = if self.flying() { "fly" } else { "come" };
                 self.you(&format!("jump up and {how} back down."));
                 self.trigger_trap(
@@ -2618,12 +2654,14 @@ impl Game {
             });
             return ECMD_OK;
         }
-        let src = self.hero.position;
-        let mut range = i32::from((cc.x - src.x).abs().max((cc.y - src.y).abs()));
-        if let Some(prev) = walk_path(src, cc, |x, y| self.hurtle_step(&mut range, x, y, true)) {
-            cc = prev;
+        let source = self.hero.position;
+        let mut range = i32::from((spot.x - source.x).abs().max((spot.y - source.y).abs()));
+        if let Some(previous) = walk_path(source, spot, |x, y| {
+            self.hurtle_step(&mut range, x, y, true)
+        }) {
+            spot = previous;
         }
-        self.teleport_hero_to(cc.x, cc.y, false);
+        self.teleport_hero_to(spot.x, spot.y, false);
         self.set_multi_turn(-1);
         self.loop_state.multi_reason = Some("jumping around".to_owned());
         self.loop_state.can_move_message = Some(String::new());
@@ -2659,7 +2697,7 @@ impl Game {
             TT_PIT => self.you("leap from the pit!"),
             TT_WEB => {
                 self.you("tear the web apart as you pull yourself free!");
-                if let Some(trap) = self.t_at(self.hero.position) {
+                if let Some(trap) = self.trap_at(self.hero.position) {
                     self.delete_trap(trap);
                 }
             }
@@ -2688,9 +2726,9 @@ impl Game {
 
     /// C: do.c:legs_in_no_shape()
     fn legs_in_no_shape(&mut self, what: &str) {
-        let wl = self.hero.properties[WOUNDED_LEGS].extrinsic & (W_RINGL | W_RINGR);
+        let wounded_legs = self.hero.properties[WOUNDED_LEGS].extrinsic & (W_RINGL | W_RINGR);
         let leg = self.body_part(LEG);
-        let msg = match wl {
+        let msg = match wounded_legs {
             W_RINGL => format!("left {leg} is"),
             W_RINGR => format!("right {leg} is"),
             _ => format!("{} are", plural(leg)),
@@ -2708,12 +2746,15 @@ impl Game {
         const VERT: i32 = 2;
         const DIAG: i32 = 3;
         let jumping = self.hero.properties[JUMPING];
-        let dist = self.distance_to_hero(x, y);
-        if magic == 0 && jumping.intrinsic & !INTRINSIC == 0 && jumping.extrinsic == 0 && dist != 5
+        let distance = self.distance_to_hero(x, y);
+        if magic == 0
+            && jumping.intrinsic & !INTRINSIC == 0
+            && jumping.extrinsic == 0
+            && distance != 5
         {
             return Some("Illegal move!");
         }
-        if dist > if magic != 0 { 6 + magic * 3 } else { 9 } {
+        if distance > if magic != 0 { 6 + magic * 3 } else { 9 } {
             return Some("Too far!");
         }
         if !crate::teleport::is_on_map(x, y) {
@@ -2735,22 +2776,22 @@ impl Game {
                 DIAG
             }
         };
-        let diag = kind(dx, dy);
-        let (mut ax, mut ay) = (dx.abs(), dy.abs());
-        if ax >= 2 * ay {
-            ay = 0;
-        } else if ay >= 2 * ax {
-            ax = 0;
+        let line_kind = kind(dx, dy);
+        let (mut abs_x, mut abs_y) = (dx.abs(), dy.abs());
+        if abs_x >= 2 * abs_y {
+            abs_y = 0;
+        } else if abs_y >= 2 * abs_x {
+            abs_x = 0;
         }
-        let traj = kind(ax, ay);
+        let trajectory = kind(abs_x, abs_y);
         // Whether an open door at `c` is in the way.
         let door_blocks = |c: Coord| {
             let cell = self.level.cell(c).expect("on the map");
             cell.terrain == Terrain::Door
                 && cell.door_flags & D_ISOPEN != 0
-                && (traj == DIAG || (traj & HORZ != 0) == cell.horizontal)
+                && (trajectory == DIAG || (trajectory & HORZ != 0) == cell.horizontal)
         };
-        if diag == DIAG && door_blocks(at) {
+        if line_kind == DIAG && door_blocks(at) {
             return Some("You can't jump diagonally out of a doorway.");
         }
         let passes = |x: i16, y: i16| {
@@ -2760,7 +2801,8 @@ impl Game {
             let terrain = self.terrain_at(x, y);
             terrain > Terrain::DrawbridgeWall
                 && !(terrain == Terrain::Door
-                    && (self.closed_door(x, y) || (traj != ANY && door_blocks(Coord { x, y }))))
+                    && (self.closed_door(x, y)
+                        || (trajectory != ANY && door_blocks(Coord { x, y }))))
                 && !(self.object_kind_at(BOULDER, x, y)
                     && !self.monster_types[self.hero.current_species as usize].throws_rocks())
         };
@@ -2772,21 +2814,21 @@ impl Game {
     /// C: apply.c:use_unicorn_horn()
     pub fn use_unicorn_horn(&mut self, object: Option<ObjectId>) {
         if let Some(object) = object.filter(|&o| self.objects.get(o).cursed) {
-            let lcount = i64::from(self.rng.range(90, 10));
+            let light_count = i64::from(self.rng.range(90, 10));
             match self.rng.below(13) / 2 {
                 0 => {
                     let sick = self.intrinsic_timeout_of(SICK);
                     let n = if sick != 0 {
                         sick / 3 + 1
                     } else {
-                        let con = i32::from(self.current_attribute(A_CON));
-                        i64::from(self.rng.range(con, 20))
+                        let constitution = i32::from(self.current_attribute(A_CON));
+                        i64::from(self.rng.range(constitution, 20))
                     };
                     let name = self.object_name(object);
                     self.make_sick(n, Some(&name), true, SICK_NONVOMITABLE);
                 }
                 1 => {
-                    let n = self.intrinsic_timeout_of(BLINDED) + lcount;
+                    let n = self.intrinsic_timeout_of(BLINDED) + light_count;
                     self.make_blinded(n, true);
                 }
                 2 => {
@@ -2798,11 +2840,11 @@ impl Game {
                         };
                         self.you(&format!("suddenly feel {how}."));
                     }
-                    let n = self.intrinsic_timeout_of(CONFUSION) + lcount;
+                    let n = self.intrinsic_timeout_of(CONFUSION) + light_count;
                     self.make_confused(n, true);
                 }
                 3 => {
-                    let n = self.intrinsic_timeout_of(STUNNED) + lcount;
+                    let n = self.intrinsic_timeout_of(STUNNED) + light_count;
                     self.make_stunned(n, true);
                 }
                 4 => {
@@ -2813,14 +2855,14 @@ impl Game {
                     }
                 }
                 5 => {
-                    let n = self.intrinsic_timeout_of(HALLUC) + lcount;
+                    let n = self.intrinsic_timeout_of(HALLUC) + light_count;
                     self.make_hallucinated(n, true, 0);
                 }
                 _ => {
                     if self.deaf() {
                         self.print_message("Nothing seems to happen.");
                     }
-                    let n = self.intrinsic_timeout_of(DEAF) + lcount;
+                    let n = self.intrinsic_timeout_of(DEAF) + light_count;
                     self.make_deaf(n, true);
                 }
             }
@@ -2879,9 +2921,9 @@ impl Game {
             self.you(msg);
             return ECMD_TIME;
         }
-        let uz = self.hero.level;
-        let afloat = self.topology.is_named(uz, "air")
-            || self.topology.is_named(uz, "water")
+        let hero_level = self.hero.level;
+        let afloat = self.topology.is_named(hero_level, "air")
+            || self.topology.is_named(hero_level, "water")
             || self.is_pool(x, y);
         let how = if dx != 0 || dy != 0 {
             "set the figurine beside you"
@@ -2933,8 +2975,9 @@ impl Game {
     fn use_trap(&mut self, item: ObjectId) {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let terrain = self.terrain_at(hero_x, hero_y);
-        let uz = self.hero.level;
-        let planes = self.topology.is_named(uz, "air") || self.topology.is_named(uz, "water");
+        let hero_level = self.hero.level;
+        let planes = self.topology.is_named(hero_level, "air")
+            || self.topology.is_named(hero_level, "water");
         let what = if self.stunned() {
             Some("while stunned")
         } else if self.underwater() {
@@ -2954,7 +2997,7 @@ impl Game {
         } else if terrain.is_furniture()
             || terrain.is_obstructed()
             || self.closed_door(hero_x, hero_y)
-            || self.t_at(self.hero.position).is_some()
+            || self.trap_at(self.hero.position).is_some()
         {
             Some("here")
         } else if planes {
@@ -2971,7 +3014,7 @@ impl Game {
             self.loop_state.trap_setting.object = None;
             return;
         }
-        let ttyp = if self.objects.get(item).kind == LAND_MINE {
+        let trap_type = if self.objects.get(item).kind == LAND_MINE {
             LANDMINE
         } else {
             BEAR_TRAP
@@ -2979,7 +3022,7 @@ impl Game {
         let your = self.shopkeeper_your(item);
         let info = self.loop_state.trap_setting;
         if info.object == Some(item) && self.hero_at(info.x, info.y) {
-            let name = self.trap_name(ttyp as u8, false);
+            let name = self.trap_name(trap_type as u8, false);
             self.you(&format!("resume setting {your}{name}."));
         } else {
             let mut needed = match self.current_attribute(A_DEX) {
@@ -2991,7 +3034,7 @@ impl Game {
             if self.blind() {
                 needed *= 2;
             }
-            if ttyp == BEAR_TRAP {
+            if trap_type == BEAR_TRAP {
                 // C's strengths over 18 are all 18/xx.
                 needed += match self.current_attribute(A_STR) {
                     18.. => 0,
@@ -3007,7 +3050,7 @@ impl Game {
                 time_needed: needed,
             };
             assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
-            let name = self.trap_name(ttyp as u8, false);
+            let name = self.trap_name(trap_type as u8, false);
             self.you(&format!("begin setting {your}{name}."));
             if self.objects.get(item).unpaid {
                 if let Some(shopkeeper) = self.owner_of(item, hero_x, hero_y)
@@ -3040,13 +3083,13 @@ impl Game {
         }
         let o = self.objects.get(object);
         let cursed = o.cursed;
-        let ttyp = if o.kind == LAND_MINE {
+        let trap_type = if o.kind == LAND_MINE {
             LANDMINE
         } else {
             BEAR_TRAP
         };
         let at = self.hero.position;
-        if let Some(t) = self.make_trap(at, ttyp) {
+        if let Some(t) = self.make_trap(at, trap_type) {
             let trap = &mut self.level.traps[t];
             trap.made_by_hero = true;
             trap.seen = true;
@@ -3055,7 +3098,7 @@ impl Game {
             if self.shop_room_at(at.x, at.y) != 0 {
                 self.add_damage(at.x, at.y, 0); // Schedule removal.
             }
-            let name = self.trap_name(ttyp as u8, false);
+            let name = self.trap_name(trap_type as u8, false);
             let name = self.the(&name);
             self.you(&format!("finish arming {name}."));
             let luck = self.luck();

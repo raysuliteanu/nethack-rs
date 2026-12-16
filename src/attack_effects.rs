@@ -776,7 +776,7 @@ impl Game {
             // (canspotmon suffices) but additional info about archon's glow is
             // only given if seen. C asks whether the *defender* is an Archon.
             let name = self.monster_name_upper(defender);
-            let by = if self.monsters.get(defender).species == PM_ARCHON
+            let believed_y = if self.monsters.get(defender).species == PM_ARCHON
                 && self.can_see_monster(defender)
             {
                 let whose = possessive(&self.monster_name(aggressor));
@@ -784,7 +784,7 @@ impl Game {
             } else {
                 String::new()
             };
-            self.print_message(&format!("{name} is blinded{by}."));
+            self.print_message(&format!("{name} is blinded{believed_y}."));
         }
         let turns = self
             .rng
@@ -1236,8 +1236,9 @@ impl Game {
                     && !self.topology.is_named(self.hero.level, "water");
                 let place = if moat { "moat" } else { "pool of water" };
                 let female = self.monsters.get(aggressor).female;
-                let by = crate::object_names::an(crate::monster_names::species_name(&t, female));
-                let killer = format!("{place} by {by}");
+                let believed_y =
+                    crate::object_names::an(crate::monster_names::species_name(&t, female));
+                let killer = format!("{place} by {believed_y}");
                 self.hero_dies(
                     crate::end_of_game::Death::Drowned,
                     crate::end_of_game::Killer::An(&killer),
@@ -2736,9 +2737,9 @@ impl Game {
         // being knocked out of saddle but doesn't need to be; used for
         // test_move() and for message before actual hurtle.
         let (x, y) = self.creature_position(defender);
-        let (ax, ay) = self.creature_position(aggressor);
-        let dx = sign_of(i32::from(x - ax)) as i16;
-        let dy = sign_of(i32::from(y - ay)) as i16;
+        let (aggressor_x, aggressor_y) = self.creature_position(aggressor);
+        let dx = sign_of(i32::from(x - aggressor_x)) as i16;
+        let dy = sign_of(i32::from(y - aggressor_y)) as i16;
         // Can't move most targets into or out of a doorway diagonally.
         match defender {
             Creature::Hero => {
@@ -2755,7 +2756,7 @@ impl Game {
                     && self.door_flags_at(x, y) & !(crate::monster_positions::D_BROKEN) != 0;
                 // For a hero's blow, C compares with gy.youmonst.mx and .my,
                 // which stay 0 (UB-045, bug-compatible with C).
-                let diagonal = aggressor.is_hero() || (x != ax && y != ay);
+                let diagonal = aggressor.is_hero() || (x != aggressor_x && y != aggressor_y);
                 if doorway && diagonal {
                     return false;
                 }

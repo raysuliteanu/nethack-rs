@@ -76,14 +76,14 @@ fn truncate_message(line: &str) -> String {
     if text.len() < BUFSZ {
         return line.to_owned();
     }
-    let ln = text.len();
+    let line_length = text.len();
     let mut buf = text[..BUFSZ - 1].to_vec();
     buf[BUFSZ - 7] = b'.';
     buf[BUFSZ - 6] = b'.';
     buf[BUFSZ - 5] = b'.';
-    buf[BUFSZ - 4] = text[ln - 3];
-    buf[BUFSZ - 3] = text[ln - 2];
-    buf[BUFSZ - 2] = text[ln - 1];
+    buf[BUFSZ - 4] = text[line_length - 3];
+    buf[BUFSZ - 3] = text[line_length - 2];
+    buf[BUFSZ - 2] = text[line_length - 1];
     String::from_utf8_lossy(&buf).into_owned()
 }
 
@@ -95,12 +95,12 @@ impl Game {
             return;
         }
         let p = &mut self.message_state;
-        let indx = p.saved_message_index;
-        if p.saved_messages.len() <= indx {
+        let message_index = p.saved_message_index;
+        if p.saved_messages.len() <= message_index {
             p.saved_messages.resize(DUMPLOG_MSG_COUNT, String::new());
         }
-        p.saved_messages[indx] = line.to_owned();
-        p.saved_message_index = (indx + 1) % DUMPLOG_MSG_COUNT;
+        p.saved_messages[message_index] = line.to_owned();
+        p.saved_message_index = (message_index + 1) % DUMPLOG_MSG_COUNT;
     }
 
     /// Sends a message to the message window.
@@ -109,22 +109,22 @@ impl Game {
         if self.instance_flags.debug_prevent_messages {
             return;
         }
-        let mut attr = TextAttribute::NONE.0;
+        let mut attribute = TextAttribute::NONE.0;
         // The ports ported (the shim's and the headless one) say they can
         // keep messages out of their history, but not that they show
         // urgent ones (C `WC2_SUPPRESS_HIST`, not `WC2_URGENT_MESG`).
         if self.message_state.flags & SUPPRESS_HISTORY != 0 {
-            attr |= TextAttribute::NOHISTORY.0;
+            attribute |= TextAttribute::NOHISTORY.0;
         }
         let win = self.windows.message;
-        self.window.put_string(win, TextAttribute(attr), line);
+        self.window.put_string(win, TextAttribute(attribute), line);
     }
 
     /// The `MSGTYPE` handling for `msg`: with no patterns set, a
     /// `Norep()` message is not repeated and others are normal.
     /// C: options.c:msgtype_type()
-    fn message_type(&self, _msg: &str, norepeat: bool) -> i32 {
-        if norepeat {
+    fn message_type(&self, _msg: &str, no_repeat: bool) -> i32 {
+        if no_repeat {
             MSGTYP_NOREP
         } else {
             MSGTYP_NORMAL
@@ -142,7 +142,7 @@ impl Game {
             return;
         }
         let line = truncate_message(line);
-        let mut msgtyp = MSGTYP_NORMAL;
+        let mut message_type = MSGTYP_NORMAL;
 
         if self.message_state.flags & SUPPRESS_HISTORY == 0 {
             self.dumplog_message(&line);
@@ -156,10 +156,11 @@ impl Game {
 
         let no_repeat = self.message_state.flags & PLINE_NOREPEAT != 0;
         if self.message_state.flags & OVERRIDE_MSGTYPE == 0 {
-            msgtyp = self.message_type(&line, no_repeat);
+            message_type = self.message_type(&line, no_repeat);
             if self.message_state.flags & URGENT_MESSAGE == 0
-                && (msgtyp == MSGTYP_NOSHOW
-                    || (msgtyp == MSGTYP_NOREP && line == self.message_state.previous_message))
+                && (message_type == MSGTYP_NOSHOW
+                    || (message_type == MSGTYP_NOREP
+                        && line == self.message_state.previous_message))
             {
                 self.message_state.showing_message = false;
                 return;
@@ -179,30 +180,31 @@ impl Game {
         self.exec_message_handler(&line);
         self.instance_flags.last_msg = PLNMSG_UNKNOWN;
         self.message_state.previous_message = line;
-        if msgtyp == MSGTYP_STOP {
+        if message_type == MSGTYP_STOP {
             let win = self.windows.message;
             self.window.display_window(win, true);
         }
         self.message_state.showing_message = false;
     }
 
-    /// Sets where the next message happens: direction `dir` from the
+    /// Sets where the next message happens: direction `direction` from the
     /// hero.
     /// C: pline.c:set_msg_dir()
-    pub fn set_message_direction(&mut self, dir: usize) {
+    /// C: cmd.c:dirtocoord()
+    pub fn set_message_direction(&mut self, direction: usize) {
         const XDIR: [i16; 10] = [-1, -1, 0, 1, 1, 1, 0, -1, 0, 0];
         const YDIR: [i16; 10] = [0, -1, -1, -1, 0, 1, 1, 1, 0, 0];
-        let mut loc = crate::level::Coord { x: 0, y: 0 };
-        // C: cmd.c:dirtocoord(), for a valid direction.
-        if dir < XDIR.len() {
-            loc = crate::level::Coord {
-                x: XDIR[dir],
-                y: YDIR[dir],
+        let mut spot = crate::level::Coord { x: 0, y: 0 };
+        // As C's `dirtocoord()`, for a valid direction.
+        if direction < XDIR.len() {
+            spot = crate::level::Coord {
+                x: XDIR[direction],
+                y: YDIR[direction],
             };
         }
-        loc.x += self.hero.position.x;
-        loc.y += self.hero.position.y;
-        self.message_state.message_location = loc;
+        spot.x += self.hero.position.x;
+        spot.y += self.hero.position.y;
+        self.message_state.message_location = spot;
     }
 
     /// Sets where the next message happens.
@@ -211,10 +213,10 @@ impl Game {
         self.message_state.message_location = crate::level::Coord { x, y };
     }
 
-    /// [`Game::print_message`] for something in direction `dir`.
+    /// [`Game::print_message`] for something in direction `direction`.
     /// C: pline.c:pline_dir()
-    pub fn print_message_direction(&mut self, dir: usize, line: &str) {
-        self.set_message_direction(dir);
+    pub fn print_message_direction(&mut self, direction: usize, line: &str) {
+        self.set_message_direction(direction);
         self.print_message(line);
     }
 
@@ -232,8 +234,8 @@ impl Game {
         match monster {
             None => self.set_message_location(0, 0),
             Some(m) => {
-                let mm = self.monsters.get(m);
-                let (x, y) = (mm.x, mm.y);
+                let monster_record = self.monsters.get(m);
+                let (x, y) = (monster_record.x, monster_record.y);
                 self.set_message_location(x, y);
             }
         }
@@ -267,13 +269,13 @@ impl Game {
         self.message_state.in_impossible = true;
         let mut b = s.as_bytes().to_vec();
         b.truncate(BUFSZ - 1);
-        let pbuf = String::from_utf8_lossy(&b).into_owned();
-        self.urgent_message(&pbuf);
-        let mut pbuf2 = "Program in disorder!".to_owned();
+        let text = String::from_utf8_lossy(&b).into_owned();
+        self.urgent_message(&text);
+        let mut explanation = "Program in disorder!".to_owned();
         if self.program_state.something_worth_saving {
-            pbuf2.push_str("  (Saving and reloading may fix this problem.)");
+            explanation.push_str("  (Saving and reloading may fix this problem.)");
         }
-        self.print_message(&pbuf2);
+        self.print_message(&explanation);
         self.print_message("Please report these messages to devteam@nethack.org.");
         // C then names sysopt.support, which the oracle's sysconf leaves
         // unset.
@@ -289,13 +291,13 @@ impl Game {
         ));
     }
 
-    /// Adds `s` to the game's chronicle with flags `glflags` at turn
-    /// `gltime`.
+    /// Adds `s` to the game's chronicle with flags `log_flags` at turn
+    /// `log_time`.
     /// C: pline.c:gamelog_add()
-    pub fn game_log_add(&mut self, glflags: i64, gltime: i64, s: &str) {
+    pub fn game_log_add(&mut self, log_flags: i64, log_time: i64, s: &str) {
         self.message_state
             .game_log
-            .push((glflags, gltime, s.to_owned()));
+            .push((log_flags, log_time, s.to_owned()));
     }
 
     /// Records a major event in the chronicle and the live log. The live
@@ -321,11 +323,11 @@ impl Game {
         self.message_state.saved_message_index = 0;
     }
 
-    /// Shows `line` with `pflags` (C `PLINE_NOREPEAT`, `SUPPRESS_HISTORY`,
+    /// Shows `line` with `message_flags` (C `PLINE_NOREPEAT`, `SUPPRESS_HISTORY`,
     /// ...) in effect.
     /// C: pline.c:custompline()
-    pub fn custom_message(&mut self, pflags: u32, line: &str) {
-        self.message_state.flags = pflags;
+    pub fn custom_message(&mut self, message_flags: u32, line: &str) {
+        self.message_state.flags = message_flags;
         self.print_message(line);
         self.message_state.flags = 0;
     }

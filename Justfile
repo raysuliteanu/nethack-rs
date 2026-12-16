@@ -1,7 +1,7 @@
 default: check
 
 # Run the Rust and shell checks used for each increment.
-check: reference-lua
+check: reference-lua naming-check
     cargo fmt --all -- --check
     cargo clippy --all-targets -- -D warnings
     cargo test --all-targets
@@ -30,6 +30,11 @@ check-asan: reference-lua
 verify: check check-miri check-asan oracle-test dungeon-sweep level-sweep oracle-smoke replay-sweep look-sweep move-sweep item-sweep monster-sweep play-sweep port-coverage
 
 # Fetch and verify the pinned C reference source and Lua submodule.
+# Check names and `C:` markers in the Rust code against AGENTS.md and the
+# pinned C source. Words it should accept go in scripts/naming-exceptions.txt.
+naming-check: reference
+    ./scripts/naming-check.py
+
 reference:
     ./scripts/prepare-reference.sh
 

@@ -167,8 +167,8 @@ impl Vision {
         (t.row_min[row], t.row_max[row])
     }
 
-    fn is_clear(&self, row: i32, col: i32) -> bool {
-        self.clear[row as usize][col as usize] != 0
+    fn is_clear(&self, row: i32, column: i32) -> bool {
+        self.clear[row as usize][column as usize] != 0
     }
 
     /// Whether something blocks sight at (`x`, `y`), for sanity checks.
@@ -203,15 +203,15 @@ impl Vision {
     // The index loops keep C's bounds, which come from the pointer tables.
     #[allow(clippy::needless_range_loop)]
     /// C: vision.c:dig_point()
-    fn dig_point(&mut self, row: usize, col: usize) {
-        if self.clear[row][col] != 0 {
+    fn dig_point(&mut self, row: usize, column: usize) {
+        if self.clear[row][column] != 0 {
             return;
         }
-        self.clear[row][col] = 1;
+        self.clear[row][column] = 1;
         let last = COLNO - 1;
         let clear = self.clear[row];
         let (left, right) = (&mut self.left_limits[row], &mut self.right_limits[row]);
-        if col == 0 {
+        if column == 0 {
             if clear[1] != 0 {
                 right[0] = right[1];
             } else {
@@ -220,7 +220,7 @@ impl Vision {
                     left[i] = 1;
                 }
             }
-        } else if col == last {
+        } else if column == last {
             if clear[last - 1] != 0 {
                 left[last] = left[last - 1];
             } else {
@@ -229,61 +229,61 @@ impl Vision {
                     right[i] = last as i16 - 1;
                 }
             }
-        } else if clear[col - 1] != 0 && clear[col + 1] != 0 {
-            for i in left[col - 1] as usize..=col {
+        } else if clear[column - 1] != 0 && clear[column + 1] != 0 {
+            for i in left[column - 1] as usize..=column {
                 if clear[i] != 0 {
-                    right[i] = right[col + 1];
+                    right[i] = right[column + 1];
                 }
             }
-            for i in col..=right[col + 1] as usize {
+            for i in column..=right[column + 1] as usize {
                 if clear[i] != 0 {
-                    left[i] = left[col - 1];
+                    left[i] = left[column - 1];
                 }
             }
-        } else if clear[col - 1] != 0 {
-            for i in col + 1..=right[col + 1] as usize {
-                left[i] = col as i16 + 1;
+        } else if clear[column - 1] != 0 {
+            for i in column + 1..=right[column + 1] as usize {
+                left[i] = column as i16 + 1;
             }
-            for i in left[col - 1] as usize..=col {
+            for i in left[column - 1] as usize..=column {
                 if clear[i] != 0 {
-                    right[i] = col as i16 + 1;
+                    right[i] = column as i16 + 1;
                 }
             }
-            left[col] = left[col - 1];
-        } else if clear[col + 1] != 0 {
-            for i in left[col - 1] as usize..col {
-                right[i] = col as i16 - 1;
+            left[column] = left[column - 1];
+        } else if clear[column + 1] != 0 {
+            for i in left[column - 1] as usize..column {
+                right[i] = column as i16 - 1;
             }
-            for i in col..=right[col + 1] as usize {
+            for i in column..=right[column + 1] as usize {
                 if clear[i] != 0 {
-                    left[i] = col as i16 - 1;
+                    left[i] = column as i16 - 1;
                 }
             }
-            right[col] = right[col + 1];
+            right[column] = right[column + 1];
         } else {
-            for i in left[col - 1] as usize..col {
-                right[i] = col as i16 - 1;
+            for i in left[column - 1] as usize..column {
+                right[i] = column as i16 - 1;
             }
-            for i in col + 1..=right[col + 1] as usize {
-                left[i] = col as i16 + 1;
+            for i in column + 1..=right[column + 1] as usize {
+                left[i] = column as i16 + 1;
             }
-            left[col] = col as i16 - 1;
-            right[col] = col as i16 + 1;
+            left[column] = column as i16 - 1;
+            right[column] = column as i16 + 1;
         }
     }
 
     /// Makes (`row`, `col`) block sight, keeping the pointers' rules.
     #[allow(clippy::needless_range_loop)]
     /// C: vision.c:fill_point()
-    fn fill_point(&mut self, row: usize, col: usize) {
-        if self.clear[row][col] == 0 {
+    fn fill_point(&mut self, row: usize, column: usize) {
+        if self.clear[row][column] == 0 {
             return;
         }
-        self.clear[row][col] = 0;
+        self.clear[row][column] = 0;
         let last = COLNO - 1;
         let clear = self.clear[row];
         let (left, right) = (&mut self.left_limits[row], &mut self.right_limits[row]);
-        if col == 0 {
+        if column == 0 {
             if clear[1] != 0 {
                 right[0] = 0;
             } else {
@@ -292,7 +292,7 @@ impl Vision {
                     left[i] = 0;
                 }
             }
-        } else if col == last {
+        } else if column == last {
             if clear[last - 1] != 0 {
                 left[last] = last as i16;
             } else {
@@ -301,104 +301,104 @@ impl Vision {
                     right[i] = last as i16;
                 }
             }
-        } else if clear[col - 1] != 0 && clear[col + 1] != 0 {
-            for i in left[col - 1] as usize + 1..=col {
-                right[i] = col as i16;
+        } else if clear[column - 1] != 0 && clear[column + 1] != 0 {
+            for i in left[column - 1] as usize + 1..=column {
+                right[i] = column as i16;
             }
-            if left[col - 1] == 0 {
-                right[0] = col as i16;
+            if left[column - 1] == 0 {
+                right[0] = column as i16;
             }
-            for i in col..right[col + 1] as usize {
-                left[i] = col as i16;
+            for i in column..right[column + 1] as usize {
+                left[i] = column as i16;
             }
-            if right[col + 1] as usize == last {
-                left[last] = col as i16;
+            if right[column + 1] as usize == last {
+                left[last] = column as i16;
             }
-        } else if clear[col - 1] != 0 {
-            for i in col..=right[col + 1] as usize {
-                left[i] = col as i16;
+        } else if clear[column - 1] != 0 {
+            for i in column..=right[column + 1] as usize {
+                left[i] = column as i16;
             }
-            let mut i = left[col - 1] as usize + 1;
-            while i < col {
-                right[i] = col as i16;
+            let mut i = left[column - 1] as usize + 1;
+            while i < column {
+                right[i] = column as i16;
                 i += 1;
             }
-            if left[col - 1] == 0 {
+            if left[column - 1] == 0 {
                 // C writes right_ptrs[row][i] with i left at col here.
-                right[i] = col as i16;
+                right[i] = column as i16;
             }
-            right[col] = right[col + 1];
-        } else if clear[col + 1] != 0 {
-            for i in left[col - 1] as usize..=col {
-                right[i] = col as i16;
+            right[column] = right[column + 1];
+        } else if clear[column + 1] != 0 {
+            for i in left[column - 1] as usize..=column {
+                right[i] = column as i16;
             }
-            let mut i = col + 1;
-            while i < right[col + 1] as usize {
-                left[i] = col as i16;
+            let mut i = column + 1;
+            while i < right[column + 1] as usize {
+                left[i] = column as i16;
                 i += 1;
             }
-            if right[col + 1] as usize == last {
+            if right[column + 1] as usize == last {
                 // C writes left_ptrs[row][i] with i left at the right edge.
-                left[i] = col as i16;
+                left[i] = column as i16;
             }
-            left[col] = left[col - 1];
+            left[column] = left[column - 1];
         } else {
-            for i in left[col - 1] as usize..=col {
-                right[i] = right[col + 1];
+            for i in left[column - 1] as usize..=column {
+                right[i] = right[column + 1];
             }
-            for i in col..=right[col + 1] as usize {
-                left[i] = left[col - 1];
+            for i in column..=right[column + 1] as usize {
+                left[i] = left[column - 1];
             }
         }
     }
 
     /// Whether nothing blocks sight on the straight line from
-    /// (`col1`, `row1`) to (`col2`, `row2`), ends excluded.
+    /// (`column1`, `row1`) to (`column2`, `row2`), ends excluded.
     /// C: vision.c:clear_path()
-    pub fn clear_path(&self, col1: i32, row1: i32, col2: i32, row2: i32) -> bool {
-        if col1 < col2 {
+    pub fn clear_path(&self, column1: i32, row1: i32, column2: i32, row2: i32) -> bool {
+        if column1 < column2 {
             if row1 > row2 {
-                self.quadrant1_path(row1, col1, row2, col2)
+                self.quadrant1_path(row1, column1, row2, column2)
             } else {
-                self.quadrant4_path(row1, col1, row2, col2)
+                self.quadrant4_path(row1, column1, row2, column2)
             }
         } else if row1 > row2 {
-            self.quadrant2_path(row1, col1, row2, col2)
-        } else if row1 == row2 && col1 == col2 {
+            self.quadrant2_path(row1, column1, row2, column2)
+        } else if row1 == row2 && column1 == column2 {
             true
         } else {
-            self.quadrant3_path(row1, col1, row2, col2)
+            self.quadrant3_path(row1, column1, row2, column2)
         }
     }
 
     /// Bresenham's line toward the upper right (quadrant I).
     /// C: vision.c:_q1_path()
-    fn quadrant1_path(&self, srow: i32, scol: i32, y2: i32, x2: i32) -> bool {
-        let (mut x, mut y) = (scol, srow);
+    fn quadrant1_path(&self, first_row: i32, start_column: i32, y2: i32, x2: i32) -> bool {
+        let (mut x, mut y) = (start_column, first_row);
         let (dx, dy) = (x2 - x, y - y2);
-        let (dxs, dys) = (dx << 1, dy << 1);
+        let (double_dx, double_dy) = (dx << 1, dy << 1);
         if dy > dx {
-            let mut err = dxs - dy;
+            let mut err = double_dx - dy;
             for _ in (1..dy).rev() {
                 if err >= 0 {
                     x += 1;
-                    err -= dys;
+                    err -= double_dy;
                 }
                 y -= 1;
-                err += dxs;
+                err += double_dx;
                 if !self.is_clear(y, x) {
                     return false;
                 }
             }
         } else {
-            let mut err = dys - dx;
+            let mut err = double_dy - dx;
             for _ in (1..dx).rev() {
                 if err >= 0 {
                     y -= 1;
-                    err -= dxs;
+                    err -= double_dx;
                 }
                 x += 1;
-                err += dys;
+                err += double_dy;
                 if !self.is_clear(y, x) {
                     return false;
                 }
@@ -409,32 +409,32 @@ impl Vision {
 
     /// Quadrant IV: toward the lower right.
     /// C: vision.c:_q4_path()
-    fn quadrant4_path(&self, srow: i32, scol: i32, y2: i32, x2: i32) -> bool {
-        let (mut x, mut y) = (scol, srow);
+    fn quadrant4_path(&self, first_row: i32, start_column: i32, y2: i32, x2: i32) -> bool {
+        let (mut x, mut y) = (start_column, first_row);
         let (dx, dy) = (x2 - x, y2 - y);
-        let (dxs, dys) = (dx << 1, dy << 1);
+        let (double_dx, double_dy) = (dx << 1, dy << 1);
         if dy > dx {
-            let mut err = dxs - dy;
+            let mut err = double_dx - dy;
             for _ in (1..dy).rev() {
                 if err >= 0 {
                     x += 1;
-                    err -= dys;
+                    err -= double_dy;
                 }
                 y += 1;
-                err += dxs;
+                err += double_dx;
                 if !self.is_clear(y, x) {
                     return false;
                 }
             }
         } else {
-            let mut err = dys - dx;
+            let mut err = double_dy - dx;
             for _ in (1..dx).rev() {
                 if err >= 0 {
                     y += 1;
-                    err -= dxs;
+                    err -= double_dx;
                 }
                 x += 1;
-                err += dys;
+                err += double_dy;
                 if !self.is_clear(y, x) {
                     return false;
                 }
@@ -445,32 +445,32 @@ impl Vision {
 
     /// Quadrant II: toward the upper left.
     /// C: vision.c:_q2_path()
-    fn quadrant2_path(&self, srow: i32, scol: i32, y2: i32, x2: i32) -> bool {
-        let (mut x, mut y) = (scol, srow);
+    fn quadrant2_path(&self, first_row: i32, start_column: i32, y2: i32, x2: i32) -> bool {
+        let (mut x, mut y) = (start_column, first_row);
         let (dx, dy) = (x - x2, y - y2);
-        let (dxs, dys) = (dx << 1, dy << 1);
+        let (double_dx, double_dy) = (dx << 1, dy << 1);
         if dy > dx {
-            let mut err = dxs - dy;
+            let mut err = double_dx - dy;
             for _ in (1..dy).rev() {
                 if err >= 0 {
                     x -= 1;
-                    err -= dys;
+                    err -= double_dy;
                 }
                 y -= 1;
-                err += dxs;
+                err += double_dx;
                 if !self.is_clear(y, x) {
                     return false;
                 }
             }
         } else {
-            let mut err = dys - dx;
+            let mut err = double_dy - dx;
             for _ in (1..dx).rev() {
                 if err >= 0 {
                     y -= 1;
-                    err -= dxs;
+                    err -= double_dx;
                 }
                 x -= 1;
-                err += dys;
+                err += double_dy;
                 if !self.is_clear(y, x) {
                     return false;
                 }
@@ -481,32 +481,32 @@ impl Vision {
 
     /// Quadrant III: toward the lower left.
     /// C: vision.c:_q3_path()
-    fn quadrant3_path(&self, srow: i32, scol: i32, y2: i32, x2: i32) -> bool {
-        let (mut x, mut y) = (scol, srow);
+    fn quadrant3_path(&self, first_row: i32, start_column: i32, y2: i32, x2: i32) -> bool {
+        let (mut x, mut y) = (start_column, first_row);
         let (dx, dy) = (x - x2, y2 - y);
-        let (dxs, dys) = (dx << 1, dy << 1);
+        let (double_dx, double_dy) = (dx << 1, dy << 1);
         if dy > dx {
-            let mut err = dxs - dy;
+            let mut err = double_dx - dy;
             for _ in (1..dy).rev() {
                 if err >= 0 {
                     x -= 1;
-                    err -= dys;
+                    err -= double_dy;
                 }
                 y += 1;
-                err += dxs;
+                err += double_dx;
                 if !self.is_clear(y, x) {
                     return false;
                 }
             }
         } else {
-            let mut err = dys - dx;
+            let mut err = double_dy - dx;
             for _ in (1..dx).rev() {
                 if err >= 0 {
                     y += 1;
-                    err -= dxs;
+                    err -= double_dx;
                 }
                 x -= 1;
-                err += dys;
+                err += double_dy;
                 if !self.is_clear(y, x) {
                     return false;
                 }
@@ -516,22 +516,22 @@ impl Vision {
     }
 }
 
-/// Algorithm C's globals (`start_row`, `start_col`, `step`, `cs_rows`,
+/// Algorithm C's globals (`start_row`, `first_column`, `step`, `cs_rows`,
 /// `cs_left`, `cs_right`) for one `view_from()`. Where C calls a function
 /// on each visible position instead (`vis_func`, for `do_clear_area()`),
 /// `visits` records the positions, in the order C would call it.
 struct ViewState<'a, 'v> {
     vision: &'v Vision,
     start_row: i32,
-    start_col: i32,
+    first_column: i32,
     step: i32,
     target: &'a mut CouldSeeTable,
     visits: Option<&'a mut Vec<(i16, i16)>>,
 }
 
 impl ViewState<'_, '_> {
-    fn is_clear(&self, row: i32, col: i32) -> bool {
-        self.vision.is_clear(row, col)
+    fn is_clear(&self, row: i32, column: i32) -> bool {
+        self.vision.is_clear(row, column)
     }
 
     /// Marks columns `from..=to` of `row` seen.
@@ -556,49 +556,49 @@ impl ViewState<'_, '_> {
     /// Sets only the row's right end (the boundary cases of
     /// `right_side()`).
     /// C macro: vision.c:set_max()
-    fn mark_one_max(&mut self, row: i32, col: i32) {
+    fn mark_one_max(&mut self, row: i32, column: i32) {
         if let Some(v) = self.visits.as_deref_mut() {
-            v.push((col as i16, row as i16));
+            v.push((column as i16, row as i16));
             return;
         }
         let t = &mut *self.target;
-        t.rows[row as usize][col as usize] = COULD_SEE;
-        if t.row_max[row as usize] < col as i16 {
-            t.row_max[row as usize] = col as i16;
+        t.rows[row as usize][column as usize] = COULD_SEE;
+        if t.row_max[row as usize] < column as i16 {
+            t.row_max[row as usize] = column as i16;
         }
     }
 
     /// Sets only the row's left end (the boundary cases of `left_side()`).
     /// C macro: vision.c:set_min()
-    fn mark_one_min(&mut self, row: i32, col: i32) {
+    fn mark_one_min(&mut self, row: i32, column: i32) {
         if let Some(v) = self.visits.as_deref_mut() {
-            v.push((col as i16, row as i16));
+            v.push((column as i16, row as i16));
             return;
         }
         let t = &mut *self.target;
-        t.rows[row as usize][col as usize] = COULD_SEE;
-        if t.row_min[row as usize] > col as i16 {
-            t.row_min[row as usize] = col as i16;
+        t.rows[row as usize][column as usize] = COULD_SEE;
+        if t.row_min[row as usize] > column as i16 {
+            t.row_min[row as usize] = column as i16;
         }
     }
 
-    fn path_right(&self, row: i32, col: i32) -> bool {
+    fn path_right(&self, row: i32, column: i32) -> bool {
         if self.step < 0 {
             self.vision
-                .quadrant1_path(self.start_row, self.start_col, row, col)
+                .quadrant1_path(self.start_row, self.first_column, row, column)
         } else {
             self.vision
-                .quadrant4_path(self.start_row, self.start_col, row, col)
+                .quadrant4_path(self.start_row, self.first_column, row, column)
         }
     }
 
-    fn path_left(&self, row: i32, col: i32) -> bool {
+    fn path_left(&self, row: i32, column: i32) -> bool {
         if self.step < 0 {
             self.vision
-                .quadrant2_path(self.start_row, self.start_col, row, col)
+                .quadrant2_path(self.start_row, self.first_column, row, column)
         } else {
             self.vision
-                .quadrant3_path(self.start_row, self.start_col, row, col)
+                .quadrant3_path(self.start_row, self.first_column, row, column)
         }
     }
 
@@ -606,24 +606,24 @@ impl ViewState<'_, '_> {
     /// `limits` indexes `CIRCLE_DATA` for this row, if range-limited.
     /// C: vision.c:right_side()
     fn right_side(&mut self, row: i32, mut left: i32, mut right_mark: i32, limits: Option<usize>) {
-        let nrow = row + self.step;
-        let good_row = (0..ROWNO as i32).contains(&nrow);
+        let next_row = row + self.step;
+        let good_row = (0..ROWNO as i32).contains(&next_row);
         let deeper = good_row && limits.is_none_or(|l| CIRCLE_DATA[l] >= CIRCLE_DATA[l + 1]);
-        let lim_max;
+        let right_limit;
         let mut limits = limits;
         if let Some(l) = limits {
-            lim_max = (self.start_col + i32::from(CIRCLE_DATA[l])).min(COLNO as i32 - 1);
-            if right_mark > lim_max {
-                right_mark = lim_max;
+            right_limit = (self.first_column + i32::from(CIRCLE_DATA[l])).min(COLNO as i32 - 1);
+            if right_mark > right_limit {
+                right_mark = right_limit;
             }
             limits = Some(l + 1);
         } else {
-            lim_max = COLNO as i32 - 1;
+            right_limit = COLNO as i32 - 1;
         }
         while left <= right_mark {
             let mut right_edge = i32::from(self.vision.right_limits[row as usize][left as usize]);
-            if right_edge > lim_max {
-                right_edge = lim_max;
+            if right_edge > right_limit {
+                right_edge = right_limit;
             }
             if !self.is_clear(row, left) {
                 if right_edge > right_mark {
@@ -637,18 +637,18 @@ impl ViewState<'_, '_> {
                 left = right_edge + 1;
                 continue;
             }
-            if left != self.start_col {
+            if left != self.first_column {
                 while left <= right_edge {
                     if self.path_right(row, left) {
                         break;
                     }
                     left += 1;
                 }
-                if left > lim_max {
+                if left > right_limit {
                     return;
                 }
-                if left == lim_max {
-                    self.mark_one_max(row, lim_max);
+                if left == right_limit {
+                    self.mark_one_max(row, right_limit);
                     return;
                 }
                 if left >= right_edge {
@@ -671,18 +671,18 @@ impl ViewState<'_, '_> {
             }
             if left <= right {
                 if left == right
-                    && left == self.start_col
-                    && self.start_col < COLNO as i32 - 1
-                    && !self.is_clear(row, self.start_col + 1)
+                    && left == self.first_column
+                    && self.first_column < COLNO as i32 - 1
+                    && !self.is_clear(row, self.first_column + 1)
                 {
-                    right = self.start_col + 1;
+                    right = self.first_column + 1;
                 }
-                if right > lim_max {
-                    right = lim_max;
+                if right > right_limit {
+                    right = right_limit;
                 }
                 self.mark(row, left, right);
                 if deeper {
-                    self.right_side(nrow, left, right, limits);
+                    self.right_side(next_row, left, right, limits);
                 }
                 left = right + 1;
             }
@@ -692,24 +692,24 @@ impl ViewState<'_, '_> {
     /// The mirror image of `right_side()`.
     /// C: vision.c:left_side()
     fn left_side(&mut self, row: i32, mut left_mark: i32, mut right: i32, limits: Option<usize>) {
-        let nrow = row + self.step;
-        let good_row = (0..ROWNO as i32).contains(&nrow);
+        let next_row = row + self.step;
+        let good_row = (0..ROWNO as i32).contains(&next_row);
         let deeper = good_row && limits.is_none_or(|l| CIRCLE_DATA[l] >= CIRCLE_DATA[l + 1]);
-        let lim_min;
+        let left_limit;
         let mut limits = limits;
         if let Some(l) = limits {
-            lim_min = (self.start_col - i32::from(CIRCLE_DATA[l])).max(0);
-            if left_mark < lim_min {
-                left_mark = lim_min;
+            left_limit = (self.first_column - i32::from(CIRCLE_DATA[l])).max(0);
+            if left_mark < left_limit {
+                left_mark = left_limit;
             }
             limits = Some(l + 1);
         } else {
-            lim_min = 0;
+            left_limit = 0;
         }
         while right >= left_mark {
             let mut left_edge = i32::from(self.vision.left_limits[row as usize][right as usize]);
-            if left_edge < lim_min {
-                left_edge = lim_min;
+            if left_edge < left_limit {
+                left_edge = left_limit;
             }
             if !self.is_clear(row, right) {
                 if left_edge < left_mark {
@@ -723,18 +723,18 @@ impl ViewState<'_, '_> {
                 right = left_edge - 1;
                 continue;
             }
-            if right != self.start_col {
+            if right != self.first_column {
                 while right >= left_edge {
                     if self.path_left(row, right) {
                         break;
                     }
                     right -= 1;
                 }
-                if right < lim_min {
+                if right < left_limit {
                     return;
                 }
-                if right == lim_min {
-                    self.mark_one_min(row, lim_min);
+                if right == left_limit {
+                    self.mark_one_min(row, left_limit);
                     return;
                 }
                 if right <= left_edge {
@@ -757,18 +757,18 @@ impl ViewState<'_, '_> {
             }
             if left <= right {
                 if left == right
-                    && right == self.start_col
-                    && self.start_col > 0
-                    && !self.is_clear(row, self.start_col - 1)
+                    && right == self.first_column
+                    && self.first_column > 0
+                    && !self.is_clear(row, self.first_column - 1)
                 {
-                    left = self.start_col - 1;
+                    left = self.first_column - 1;
                 }
-                if left < lim_min {
-                    left = lim_min;
+                if left < left_limit {
+                    left = left_limit;
                 }
                 self.mark(row, left, right);
                 if deeper {
-                    self.left_side(nrow, left, right, limits);
+                    self.left_side(next_row, left, right, limits);
                 }
                 right = left - 1;
             }
@@ -777,36 +777,36 @@ impl ViewState<'_, '_> {
 }
 
 impl Vision {
-    /// Everything visible from (`srow`, `scol`), within `range` (0 for no
+    /// Everything visible from (`first_row`, `start_column`), within `range` (0 for no
     /// limit), into `target`.
     /// C: vision.c:view_from()
     fn view_from(
         &self,
-        srow: i16,
-        scol: i16,
+        first_row: i16,
+        start_column: i16,
         range: i32,
         target: &mut CouldSeeTable,
         visits: Option<&mut Vec<(i16, i16)>>,
     ) {
-        let (srow_i, scol_i) = (i32::from(srow), i32::from(scol));
+        let (start_row32, start_column32) = (i32::from(first_row), i32::from(start_column));
         let (mut left, mut right);
-        if self.is_clear(srow_i, scol_i) {
-            left = i32::from(self.left_limits[srow as usize][scol as usize]);
-            right = i32::from(self.right_limits[srow as usize][scol as usize]);
+        if self.is_clear(start_row32, start_column32) {
+            left = i32::from(self.left_limits[first_row as usize][start_column as usize]);
+            right = i32::from(self.right_limits[first_row as usize][start_column as usize]);
         } else {
-            left = if scol == 0 {
+            left = if start_column == 0 {
                 0
-            } else if self.is_clear(srow_i, scol_i - 1) {
-                i32::from(self.left_limits[srow as usize][scol as usize - 1])
+            } else if self.is_clear(start_row32, start_column32 - 1) {
+                i32::from(self.left_limits[first_row as usize][start_column as usize - 1])
             } else {
-                scol_i - 1
+                start_column32 - 1
             };
-            right = if scol_i == COLNO as i32 - 1 {
+            right = if start_column32 == COLNO as i32 - 1 {
                 COLNO as i32 - 1
-            } else if self.is_clear(srow_i, scol_i + 1) {
-                i32::from(self.right_limits[srow as usize][scol as usize + 1])
+            } else if self.is_clear(start_row32, start_column32 + 1) {
+                i32::from(self.right_limits[first_row as usize][start_column as usize + 1])
             } else {
-                scol_i + 1
+                start_column32 + 1
             };
         }
         let limits = if range != 0 {
@@ -814,48 +814,48 @@ impl Vision {
                 (1..=VISION_MAX_RADIUS).contains(&range),
                 "view_from called with range {range}"
             );
-            left = left.max(scol_i - range);
-            right = right.min(scol_i + range);
+            left = left.max(start_column32 - range);
+            right = right.min(start_column32 + range);
             Some(circle_start(range) + 1)
         } else {
             None
         };
         let mut state = ViewState {
             vision: self,
-            start_row: srow_i,
-            start_col: scol_i,
+            start_row: start_row32,
+            first_column: start_column32,
             step: 0,
             target,
             visits,
         };
         if let Some(v) = state.visits.as_deref_mut() {
-            v.extend((left..=right).map(|i| (i as i16, srow)));
+            v.extend((left..=right).map(|i| (i as i16, first_row)));
         } else {
             let t = &mut *state.target;
             for i in left..=right {
-                t.rows[srow as usize][i as usize] = COULD_SEE;
+                t.rows[first_row as usize][i as usize] = COULD_SEE;
             }
-            t.row_min[srow as usize] = left as i16;
-            t.row_max[srow as usize] = right as i16;
+            t.row_min[first_row as usize] = left as i16;
+            t.row_max[first_row as usize] = right as i16;
         }
-        let nrow = srow_i + 1;
-        if nrow < ROWNO as i32 {
+        let next_row = start_row32 + 1;
+        if next_row < ROWNO as i32 {
             state.step = 1;
-            if scol_i < COLNO as i32 - 1 {
-                state.right_side(nrow, scol_i, right, limits);
+            if start_column32 < COLNO as i32 - 1 {
+                state.right_side(next_row, start_column32, right, limits);
             }
-            if scol != 0 {
-                state.left_side(nrow, left, scol_i, limits);
+            if start_column != 0 {
+                state.left_side(next_row, left, start_column32, limits);
             }
         }
-        let nrow = srow_i - 1;
-        if nrow >= 0 {
+        let next_row = start_row32 - 1;
+        if next_row >= 0 {
             state.step = -1;
-            if scol_i < COLNO as i32 - 1 {
-                state.right_side(nrow, scol_i, right, limits);
+            if start_column32 < COLNO as i32 - 1 {
+                state.right_side(next_row, start_column32, right, limits);
             }
-            if scol != 0 {
-                state.left_side(nrow, left, scol_i, limits);
+            if start_column != 0 {
+                state.left_side(next_row, left, start_column32, limits);
             }
         }
     }
@@ -991,11 +991,11 @@ impl Game {
         let mut blocks = [[false; COLNO]; ROWNO];
         for (y, row) in blocks.iter_mut().enumerate() {
             for (x, b) in row.iter_mut().enumerate().skip(1) {
-                let pos = crate::level::Coord {
+                let position = crate::level::Coord {
                     x: x as i16,
                     y: y as i16,
                 };
-                let terrain = self.level.cell(pos).expect("a map position").terrain;
+                let terrain = self.level.cell(position).expect("a map position").terrain;
                 *b = terrain.is_obstructed() || self.does_block(x as i16, y as i16) != 0;
             }
         }
@@ -1102,9 +1102,9 @@ impl Game {
                     self.vision.tables[old].row_min[row].min(self.vision.tables[next].row_min[row]);
                 let stop =
                     self.vision.tables[old].row_max[row].max(self.vision.tables[next].row_max[row]);
-                for col in start..=stop {
-                    if self.vision.tables[old].rows[row][col as usize] & IN_SIGHT != 0 {
-                        self.update_location(col, row as i16);
+                for column in start..=stop {
+                    if self.vision.tables[old].rows[row][column as usize] & IN_SIGHT != 0 {
+                        self.update_location(column, row as i16);
                     }
                 }
             }
@@ -1117,17 +1117,17 @@ impl Game {
             if self.underwater() && !self.topology.is_named(self.hero.level, "water") {
                 // Only the water around the hero; x-ray still works.
                 has_night_vision = false;
-                let lo_col = (hero_x - 1).max(1);
+                let low_column = (hero_x - 1).max(1);
                 for row in hero_y - 1..=hero_y + 1 {
-                    for col in lo_col..=hero_x + 1 {
-                        if !crate::teleport::is_on_map(col, row) || !self.is_pool(col, row) {
+                    for column in low_column..=hero_x + 1 {
+                        if !crate::teleport::is_on_map(column, row) || !self.is_pool(column, row) {
                             continue;
                         }
                         let t = &mut self.vision.tables[next];
                         let r = row as usize;
-                        t.row_min[r] = t.row_min[r].min(col);
-                        t.row_max[r] = t.row_max[r].max(col);
-                        t.rows[r][col as usize] = IN_SIGHT | COULD_SEE;
+                        t.row_min[r] = t.row_min[r].min(column);
+                        t.row_max[r] = t.row_max[r].max(column);
+                        t.rows[r][column as usize] = IN_SIGHT | COULD_SEE;
                     }
                 }
             } else if self.hero.trap_turns != 0 && self.hero.trap_type == TT_PIT {
@@ -1143,8 +1143,8 @@ impl Game {
                     let r = row as usize;
                     t.row_min[r] = (hero_x - 1).max(1);
                     t.row_max[r] = (hero_x + 1).min(COLNO as i16 - 1);
-                    for col in t.row_min[r]..=t.row_max[r] {
-                        t.rows[r][col as usize] = IN_SIGHT | COULD_SEE;
+                    for column in t.row_min[r]..=t.row_max[r] {
+                        t.rows[r][column as usize] = IN_SIGHT | COULD_SEE;
                     }
                 }
             } else {
@@ -1171,17 +1171,17 @@ impl Game {
                         let start = (i32::from(hero_x) - reach).max(1);
                         let stop = (i32::from(hero_x) + reach).min(COLNO as i32 - 1);
                         let r = row as usize;
-                        for col in start..=stop {
-                            let old_row_val = self.vision.tables[next].rows[r][col as usize];
-                            self.vision.tables[next].rows[r][col as usize] |= IN_SIGHT;
-                            let pos = crate::level::Coord {
-                                x: col as i16,
+                        for column in start..=stop {
+                            let old_row_value = self.vision.tables[next].rows[r][column as usize];
+                            self.vision.tables[next].rows[r][column as usize] |= IN_SIGHT;
+                            let position = crate::level::Coord {
+                                x: column as i16,
                                 y: row as i16,
                             };
-                            let oldseenv = self.level.seen_angles_at(pos);
-                            self.set_level_seen_angles(col as i16, row as i16, SVALL);
-                            if old_row_val & IN_SIGHT == 0 || oldseenv != SVALL {
-                                self.update_location(col as i16, row as i16);
+                            let old_seen_angles = self.level.seen_angles_at(position);
+                            self.set_level_seen_angles(column as i16, row as i16, SVALL);
+                            if old_row_value & IN_SIGHT == 0 || old_seen_angles != SVALL {
+                                self.update_location(column as i16, row as i16);
                             }
                         }
                         let t = &mut self.vision.tables[next];
@@ -1197,18 +1197,18 @@ impl Game {
                 }
             }
 
-            let nv = self.hero.night_vision_range;
-            if has_night_vision && xray < nv {
+            let night_vision = self.hero.night_vision_range;
+            if has_night_vision && xray < night_vision {
                 let t = &mut self.vision.tables[next];
-                if nv == 0 {
+                if night_vision == 0 {
                     t.rows[hero_y as usize][hero_x as usize] |= IN_SIGHT;
                     self.set_level_seen_angles(hero_x, hero_y, SVALL);
                     let t = &mut self.vision.tables[next];
                     t.row_min[hero_y as usize] = t.row_min[hero_y as usize].min(hero_x);
                     t.row_max[hero_y as usize] = t.row_max[hero_y as usize].max(hero_x);
-                } else if nv > 0 {
-                    let base = circle_start(nv);
-                    for row in i32::from(hero_y) - nv..=i32::from(hero_y) + nv {
+                } else if night_vision > 0 {
+                    let base = circle_start(night_vision);
+                    for row in i32::from(hero_y) - night_vision..=i32::from(hero_y) + night_vision {
                         if row < 0 {
                             continue;
                         }
@@ -1220,9 +1220,9 @@ impl Game {
                         let start = (i32::from(hero_x) - reach).max(1);
                         let stop = (i32::from(hero_x) + reach).min(COLNO as i32 - 1);
                         let r = row as usize;
-                        for col in start..=stop {
-                            if t.rows[r][col as usize] != 0 {
-                                t.rows[r][col as usize] |= IN_SIGHT;
+                        for column in start..=stop {
+                            if t.rows[r][column as usize] != 0 {
+                                t.rows[r][column as usize] |= IN_SIGHT;
                             }
                         }
                         t.row_min[r] = t.row_min[r].min(start as i16);
@@ -1243,76 +1243,82 @@ impl Game {
                 self.vision.tables[old].row_min[row].min(self.vision.tables[next].row_min[row]);
             let stop =
                 self.vision.tables[old].row_max[row].max(self.vision.tables[next].row_max[row]);
-            let mut svc = if start < hero_x {
+            let mut column_angle = if start < hero_x {
                 0
             } else if start > hero_x {
                 2
             } else {
                 1
             };
-            let svr = (dy + 1) as usize;
-            let mut col = start;
-            while col <= stop {
-                let c = col as usize;
+            let row_angle = (dy + 1) as usize;
+            let mut column = start;
+            while column <= stop {
+                let c = column as usize;
                 let next_v = self.vision.tables[next].rows[row][c];
                 let old_v = self.vision.tables[old].rows[row][c];
-                let sv = SEENV_MATRIX[svr][svc];
-                let pos = crate::level::Coord {
-                    x: col,
+                let angles = SEENV_MATRIX[row_angle][column_angle];
+                let position = crate::level::Coord {
+                    x: column,
                     y: row as i16,
                 };
                 if next_v & IN_SIGHT != 0 {
-                    let oldseenv = self.level.seen_angles_at(pos);
-                    self.or_seen_angles(col, row as i16, sv);
-                    if old_v & IN_SIGHT == 0 || oldseenv != self.level.seen_angles_at(pos) {
-                        self.update_location(col, row as i16);
+                    let old_seen_angles = self.level.seen_angles_at(position);
+                    self.or_seen_angles(column, row as i16, angles);
+                    if old_v & IN_SIGHT == 0
+                        || old_seen_angles != self.level.seen_angles_at(position)
+                    {
+                        self.update_location(column, row as i16);
                     }
                 } else if next_v & COULD_SEE != 0
-                    && (self.level.cell(pos).expect("on the map").lit || next_v & TEMP_LIT != 0)
+                    && (self.level.cell(position).expect("on the map").lit
+                        || next_v & TEMP_LIT != 0)
                 {
-                    let terrain = self.level.cell(pos).expect("on the map").terrain;
+                    let terrain = self.level.cell(position).expect("on the map").terrain;
                     let mut seen = true;
                     if (terrain == Terrain::Door
                         || terrain == Terrain::SecretDoor
                         || terrain.is_wall())
                         && self.vision.clear[row][c] == 0
                     {
-                        let dx = (i32::from(hero_x) - i32::from(col)).signum();
-                        let fx = (i32::from(col) + dx) as usize;
-                        let fy = (row as i32 + dy) as usize;
+                        let dx = (i32::from(hero_x) - i32::from(column)).signum();
+                        let far_x = (i32::from(column) + dx) as usize;
+                        let far_y = (row as i32 + dy) as usize;
                         let flit = self
                             .level
                             .cell(crate::level::Coord {
-                                x: fx as i16,
-                                y: fy as i16,
+                                x: far_x as i16,
+                                y: far_y as i16,
                             })
                             .expect("on the map")
                             .lit;
-                        seen = flit || self.vision.tables[next].rows[fy][fx] & TEMP_LIT != 0;
+                        seen = flit || self.vision.tables[next].rows[far_y][far_x] & TEMP_LIT != 0;
                     }
                     if seen {
                         self.vision.tables[next].rows[row][c] |= IN_SIGHT;
-                        let oldseenv = self.level.seen_angles_at(pos);
-                        self.or_seen_angles(col, row as i16, sv);
-                        if old_v & IN_SIGHT == 0 || oldseenv != self.level.seen_angles_at(pos) {
-                            self.update_location(col, row as i16);
+                        let old_seen_angles = self.level.seen_angles_at(position);
+                        self.or_seen_angles(column, row as i16, angles);
+                        if old_v & IN_SIGHT == 0
+                            || old_seen_angles != self.level.seen_angles_at(position)
+                        {
+                            self.update_location(column, row as i16);
                         }
                     } else if (old_v & IN_SIGHT != 0
                         || (next_v & COULD_SEE) ^ (old_v & COULD_SEE) != 0)
-                        && col != 0
+                        && column != 0
                     {
-                        self.update_location(col, row as i16);
+                        self.update_location(column, row as i16);
                     }
-                } else if next_v & COULD_SEE != 0 && self.level.was_lit_at(pos) {
-                    self.level.set_was_lit(pos, false);
-                    self.update_location(col, row as i16);
+                } else if next_v & COULD_SEE != 0 && self.level.was_lit_at(position) {
+                    self.level.set_was_lit(position, false);
+                    self.update_location(column, row as i16);
                 } else if (old_v & IN_SIGHT != 0 || (next_v & COULD_SEE) ^ (old_v & COULD_SEE) != 0)
-                    && col != 0
+                    && column != 0
                 {
-                    self.update_location(col, row as i16);
+                    self.update_location(column, row as i16);
                 }
-                col += 1;
-                svc = (svc as i16 + self.vision.column_bump[col as usize]) as usize;
+                column += 1;
+                column_angle =
+                    (column_angle as i16 + self.vision.column_bump[column as usize]) as usize;
             }
         }
         self.vision.column_bump[hero_x as usize] = 0;
@@ -1335,65 +1341,70 @@ impl Game {
                 y: hero_y,
             })
             .expect("the hero is on the map");
-        let rnum = i32::from(here.room_no) - i32::from(crate::level::ROOM_OFFSET);
-        if rnum >= 0 {
-            let room = self.level.rooms[rnum as usize].clone();
-            for zy in room.low_y - 1..=room.high_y + 1 {
+        let room_index = i32::from(here.room_no) - i32::from(crate::level::ROOM_OFFSET);
+        if room_index >= 0 {
+            let room = self.level.rooms[room_index as usize].clone();
+            for cell_y in room.low_y - 1..=room.high_y + 1 {
                 let (start, stop) = (room.low_x - 1, room.high_x + 1);
                 let t = &mut self.vision.tables[next];
-                t.row_min[zy as usize] = start;
-                t.row_max[zy as usize] = stop;
-                for zx in start..=stop {
+                t.row_min[cell_y as usize] = start;
+                t.row_max[cell_y as usize] = stop;
+                for cell_x in start..=stop {
                     if room.lit {
-                        self.vision.tables[next].rows[zy as usize][zx as usize] =
+                        self.vision.tables[next].rows[cell_y as usize][cell_x as usize] =
                             COULD_SEE | IN_SIGHT;
-                        self.set_level_seen_angles(zx, zy, SVALL);
+                        self.set_level_seen_angles(cell_x, cell_y, SVALL);
                     } else {
-                        self.vision.tables[next].rows[zy as usize][zx as usize] = COULD_SEE;
+                        self.vision.tables[next].rows[cell_y as usize][cell_x as usize] = COULD_SEE;
                     }
                 }
             }
         }
         let in_door = here.terrain == Terrain::Door;
-        let ylo = (hero_y - 1).max(0);
-        let yhi = (hero_y + 1).min(ROWNO as i16 - 1);
-        let xlo = (hero_x - 1).max(1);
-        let xhi = (hero_x + 1).min(COLNO as i16 - 1);
-        for zy in ylo..=yhi {
+        let low_y = (hero_y - 1).max(0);
+        let high_y = (hero_y + 1).min(ROWNO as i16 - 1);
+        let low_x = (hero_x - 1).max(1);
+        let high_x = (hero_x + 1).min(COLNO as i16 - 1);
+        for cell_y in low_y..=high_y {
             let t = &mut self.vision.tables[next];
-            let r = zy as usize;
-            t.row_min[r] = t.row_min[r].min(xlo);
-            t.row_max[r] = t.row_max[r].max(xhi);
-            for zx in xlo..=xhi {
-                self.vision.tables[next].rows[r][zx as usize] = COULD_SEE | IN_SIGHT;
+            let r = cell_y as usize;
+            t.row_min[r] = t.row_min[r].min(low_x);
+            t.row_max[r] = t.row_max[r].max(high_x);
+            for cell_x in low_x..=high_x {
+                self.vision.tables[next].rows[r][cell_x as usize] = COULD_SEE | IN_SIGHT;
                 // Walls first seen from a doorway need redrawing now.
-                if in_door && (zx == hero_x || zy == hero_y) {
-                    self.update_location(zx, zy);
+                if in_door && (cell_x == hero_x || cell_y == hero_y) {
+                    self.update_location(cell_x, cell_y);
                 }
             }
         }
     }
 
-    /// Calls `func` on every spot within `range` of (`scol`, `srow`) that
+    /// Calls `function` on every spot within `range` of (`start_column`, `first_row`) that
     /// can be seen from there; around the hero, on what the hero could
-    /// see. `detecting` says `func` is a detection function, which on the
+    /// see. `detecting` says `function` is a detection function, which on the
     /// Planes of Water and Air reaches past what blocks vision.
     /// C: vision.c:do_clear_area()
     pub fn do_clear_area(
         &mut self,
-        scol: i16,
-        srow: i16,
+        start_column: i16,
+        first_row: i16,
         range: i32,
         detecting: bool,
-        mut func: impl FnMut(&mut Game, i16, i16),
+        mut function: impl FnMut(&mut Game, i16, i16),
     ) {
-        if scol != self.hero.position.x || srow != self.hero.position.y {
+        if start_column != self.hero.position.x || first_row != self.hero.position.y {
             let mut visits = Vec::new();
             let mut scratch = CouldSeeTable::default();
-            self.vision
-                .view_from(srow, scol, range, &mut scratch, Some(&mut visits));
+            self.vision.view_from(
+                first_row,
+                start_column,
+                range,
+                &mut scratch,
+                Some(&mut visits),
+            );
             for (x, y) in visits {
-                func(self, x, y);
+                function(self, x, y);
             }
             return;
         }
@@ -1408,15 +1419,15 @@ impl Game {
             self.recalculate_vision(0);
         }
         let base = circle_start(range);
-        let max_y = (i32::from(srow) + range).min(ROWNO as i32 - 1);
-        for y in (i32::from(srow) - range).max(0)..=max_y {
+        let max_y = (i32::from(first_row) + range).min(ROWNO as i32 - 1);
+        for y in (i32::from(first_row) - range).max(0)..=max_y {
             let offset =
-                i32::from(CIRCLE_DATA[base + (y - i32::from(srow)).unsigned_abs() as usize]);
-            let min_x = (i32::from(scol) - offset).max(1);
-            let max_x = (i32::from(scol) + offset).min(COLNO as i32 - 1);
+                i32::from(CIRCLE_DATA[base + (y - i32::from(first_row)).unsigned_abs() as usize]);
+            let min_x = (i32::from(start_column) - offset).max(1);
+            let max_x = (i32::from(start_column) + offset).min(COLNO as i32 - 1);
             for x in min_x..=max_x {
                 if self.vision.could_see(x as i16, y as i16) || override_vision {
-                    func(self, x as i16, y as i16);
+                    function(self, x as i16, y as i16);
                 }
             }
         }
@@ -1425,9 +1436,9 @@ impl Game {
     /// How the hero perceives monster `monster`: C's `MONSEEN_*` bits.
     /// C: vision.c:howmonseen()
     pub fn how_monster_seen(&self, monster: crate::game::MonsterId) -> u32 {
-        let useemon = self.can_see_monster(monster);
+        let hero_sees_monster = self.can_see_monster(monster);
         let xray = self.hero.xray_range;
-        let xraydist = if xray < 0 { -1 } else { xray * xray };
+        let xray_distance = if xray < 0 { -1 } else { xray * xray };
         let m = self.monsters.get(monster);
         let mut how_seen = 0;
         let normally = if m.worm_number != 0 {
@@ -1438,7 +1449,7 @@ impl Game {
         if normally && self.monster_visible(monster) && !m.invisible {
             how_seen |= MONSEEN_NORMAL;
         }
-        if useemon && m.invisible {
+        if hero_sees_monster && m.invisible {
             how_seen |= MONSEEN_SEEINVIS;
         }
         if (!m.invisible || self.see_invisible()) && self.see_with_infrared(monster) {
@@ -1447,7 +1458,10 @@ impl Game {
         if self.telepathy_senses_monster(monster) {
             how_seen |= MONSEEN_TELEPAT;
         }
-        if useemon && xraydist > 0 && self.distance_to_hero(m.x, m.y) <= xraydist {
+        if hero_sees_monster
+            && xray_distance > 0
+            && self.distance_to_hero(m.x, m.y) <= xray_distance
+        {
             how_seen |= MONSEEN_XRAYVIS;
         }
         if self.detect_monsters() {
@@ -1459,14 +1473,15 @@ impl Game {
         how_seen
     }
 
-    fn set_level_seen_angles(&mut self, x: i16, y: i16, sv: u8) {
-        self.level.set_seen_angles(crate::level::Coord { x, y }, sv);
+    fn set_level_seen_angles(&mut self, x: i16, y: i16, angles: u8) {
+        self.level
+            .set_seen_angles(crate::level::Coord { x, y }, angles);
     }
 
-    fn or_seen_angles(&mut self, x: i16, y: i16, sv: u8) {
-        let pos = crate::level::Coord { x, y };
-        let old = self.level.seen_angles_at(pos);
-        self.level.set_seen_angles(pos, old | sv);
+    fn or_seen_angles(&mut self, x: i16, y: i16, angles: u8) {
+        let position = crate::level::Coord { x, y };
+        let old = self.level.seen_angles_at(position);
+        self.level.set_seen_angles(position, old | angles);
     }
 
     /// Lights the positions each light source reaches, in table `table`.
@@ -1476,60 +1491,60 @@ impl Game {
         let mut at_hero_range = 0;
         let hero = self.hero.position;
         for i in 0..self.lights.len() {
-            let mut ls = self.lights[i];
-            ls.flags &= !LSF_SHOW;
-            match ls.id {
+            let mut light_source = self.lights[i];
+            light_source.flags &= !LSF_SHOW;
+            match light_source.id {
                 crate::light::LightId::Object(object) => {
                     if let Some((x, y)) = self.object_location(object) {
-                        (ls.x, ls.y) = (x, y);
-                        ls.flags |= LSF_SHOW;
+                        (light_source.x, light_source.y) = (x, y);
+                        light_source.flags |= LSF_SHOW;
                     } else {
-                        (ls.x, ls.y) = (0, 0);
+                        (light_source.x, light_source.y) = (0, 0);
                     }
                 }
-                crate::light::LightId::Flash => ls.flags |= LSF_SHOW,
+                crate::light::LightId::Flash => light_source.flags |= LSF_SHOW,
                 crate::light::LightId::Hero => {
-                    (ls.x, ls.y) = (hero.x, hero.y);
-                    ls.flags |= LSF_SHOW;
+                    (light_source.x, light_source.y) = (hero.x, hero.y);
+                    light_source.flags |= LSF_SHOW;
                 }
                 crate::light::LightId::Monster(monster) => {
                     let m = self.monsters.get(monster);
                     if m.x > 0 && !m.buried {
-                        (ls.x, ls.y) = (m.x, m.y);
-                        ls.flags |= LSF_SHOW;
+                        (light_source.x, light_source.y) = (m.x, m.y);
+                        light_source.flags |= LSF_SHOW;
                     } else {
-                        (ls.x, ls.y) = (0, 0);
+                        (light_source.x, light_source.y) = (0, 0);
                     }
                 }
             }
-            let at_hero = ls.x == hero.x && ls.y == hero.y;
+            let at_hero = light_source.x == hero.x && light_source.y == hero.y;
             if at_hero {
-                if at_hero_range >= ls.range {
-                    ls.flags &= !LSF_SHOW;
+                if at_hero_range >= light_source.range {
+                    light_source.flags &= !LSF_SHOW;
                 } else {
-                    at_hero_range = ls.range;
+                    at_hero_range = light_source.range;
                 }
             }
-            self.lights[i] = ls;
-            if ls.flags & LSF_SHOW == 0 {
+            self.lights[i] = light_source;
+            if light_source.flags & LSF_SHOW == 0 {
                 continue;
             }
-            let base = circle_start(i32::from(ls.range));
-            let max_y = (ls.y + ls.range).min(ROWNO as i16 - 1);
-            let mut y = (ls.y - ls.range).max(0);
+            let base = circle_start(i32::from(light_source.range));
+            let max_y = (light_source.y + light_source.range).min(ROWNO as i16 - 1);
+            let mut y = (light_source.y - light_source.range).max(0);
             while y <= max_y {
-                let offset = CIRCLE_DATA[base + (y - ls.y).unsigned_abs() as usize];
-                let min_x = (ls.x - offset).max(1);
-                let max_x = (ls.x + offset).min(COLNO as i16 - 1);
+                let offset = CIRCLE_DATA[base + (y - light_source.y).unsigned_abs() as usize];
+                let min_x = (light_source.x - offset).max(1);
+                let max_x = (light_source.x + offset).min(COLNO as i16 - 1);
                 for x in min_x..=max_x {
                     let row = &self.vision.tables[table].rows[y as usize];
                     let lit = if at_hero {
                         row[x as usize] & COULD_SEE != 0
                     } else {
-                        (ls.x == x && ls.y == y)
+                        (light_source.x == x && light_source.y == y)
                             || self.vision.clear_path(
-                                i32::from(ls.x),
-                                i32::from(ls.y),
+                                i32::from(light_source.x),
+                                i32::from(light_source.y),
                                 i32::from(x),
                                 i32::from(y),
                             )

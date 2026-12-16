@@ -18,8 +18,11 @@ pub const NATTK: usize = 6;
 
 /// An attack that reaches beyond melee range.
 /// C macro: monattk.h:DISTANCE_ATTK_TYPE()
-fn distance_attack_type(aatyp: i32) -> bool {
-    aatyp == AT_SPIT || aatyp == AT_BREA || aatyp == AT_MAGC || aatyp == AT_GAZE
+fn distance_attack_type(attack_type: i32) -> bool {
+    attack_type == AT_SPIT
+        || attack_type == AT_BREA
+        || attack_type == AT_MAGC
+        || attack_type == AT_GAZE
 }
 
 impl MonsterType {
@@ -305,8 +308,8 @@ impl MonsterType {
     }
     /// Whether the type is of the hero's race, given its `self_mask`.
     /// C macro: mondata.h:your_race()
-    pub fn your_race(&self, urace_selfmask: i16) -> bool {
-        self.flags2 & race_mask(urace_selfmask) != 0
+    pub fn your_race(&self, race_self_mask: i16) -> bool {
+        self.flags2 & race_mask(race_self_mask) != 0
     }
     /// C macro: mondata.h:is_bat()
     pub fn is_bat(&self) -> bool {
@@ -362,13 +365,13 @@ impl MonsterType {
     }
     /// Whether the hero's race (with `hate_mask`) hates this type.
     /// C macro: mondata.h:race_hostile()
-    pub fn race_hostile(&self, urace_hatemask: i16) -> bool {
-        self.flags2 & race_mask(urace_hatemask) != 0
+    pub fn race_hostile(&self, race_hate_mask: i16) -> bool {
+        self.flags2 & race_mask(race_hate_mask) != 0
     }
     /// Whether the hero's race (with `love_mask`) likes this type.
     /// C macro: mondata.h:race_peaceful()
-    pub fn race_peaceful(&self, urace_lovemask: i16) -> bool {
-        self.flags2 & race_mask(urace_lovemask) != 0
+    pub fn race_peaceful(&self, race_love_mask: i16) -> bool {
+        self.flags2 & race_mask(race_love_mask) != 0
     }
     /// C macro: mondata.h:extra_nasty()
     pub fn extra_nasty(&self) -> bool {
@@ -601,18 +604,19 @@ impl MonsterType {
             || self.is(PM_PIRANHA)
     }
 
-    /// The first attack of type `atyp` with damage type `dtyp` (any with
+    /// The first attack of type `attack_type` with damage type `damage_type` (any with
     /// `AD_ANY`).
     /// C: mondata.c:attacktype_fordmg()
-    pub fn attack_for_damage_type(&self, atyp: i32, dtyp: i32) -> Option<&Attack> {
+    pub fn attack_for_damage_type(&self, attack_type: i32, damage_type: i32) -> Option<&Attack> {
         self.attacks.iter().find(|a| {
-            i32::from(a.kind) == atyp && (dtyp == AD_ANY || i32::from(a.damage_type) == dtyp)
+            i32::from(a.kind) == attack_type
+                && (damage_type == AD_ANY || i32::from(a.damage_type) == damage_type)
         })
     }
 
     /// C: mondata.c:attacktype()
-    pub fn has_attack_type(&self, atyp: i32) -> bool {
-        self.attack_for_damage_type(atyp, AD_ANY).is_some()
+    pub fn has_attack_type(&self, attack_type: i32) -> bool {
+        self.attack_for_damage_type(attack_type, AD_ANY).is_some()
     }
 
     /// Whether the type has no attack, a gas spore's explosion aside.
@@ -704,18 +708,19 @@ impl MonsterType {
         }
     }
 
-    /// The first attack of type `atyp` (any with `AT_ANY`) with damage type
-    /// `dtyp`.
+    /// The first attack of type `attack_type` (any with `AT_ANY`) with damage type
+    /// `damage_type`.
     /// C: mondata.c:dmgtype_fromattack()
-    pub fn damage_type_from_attack(&self, dtyp: i32, atyp: i32) -> Option<&Attack> {
+    pub fn damage_type_from_attack(&self, damage_type: i32, attack_type: i32) -> Option<&Attack> {
         self.attacks.iter().find(|a| {
-            i32::from(a.damage_type) == dtyp && (atyp == AT_ANY || i32::from(a.kind) == atyp)
+            i32::from(a.damage_type) == damage_type
+                && (attack_type == AT_ANY || i32::from(a.kind) == attack_type)
         })
     }
 
     /// C: mondata.c:dmgtype()
-    pub fn has_damage_type(&self, dtyp: i32) -> bool {
-        self.damage_type_from_attack(dtyp, AT_ANY).is_some()
+    pub fn has_damage_type(&self, damage_type: i32) -> bool {
+        self.damage_type_from_attack(damage_type, AT_ANY).is_some()
     }
 }
 
@@ -798,31 +803,31 @@ const GROWNUPS: [(i16, i16); 67] = [
     (PM_KOP_LIEUTENANT, PM_KOP_KAPTAIN),
 ];
 
-/// What `montype` grows up into, or itself.
+/// What `species` grows up into, or itself.
 /// C: mondata.c:little_to_big()
-pub fn little_to_big(montype: i32) -> i32 {
+pub fn little_to_big(species: i32) -> i32 {
     GROWNUPS
         .iter()
-        .find(|&&(little, _)| i32::from(little) == montype)
-        .map_or(montype, |&(_, big)| i32::from(big))
+        .find(|&&(little, _)| i32::from(little) == species)
+        .map_or(species, |&(_, big)| i32::from(big))
 }
 
-/// What grows up into `montype`, or itself.
+/// What grows up into `species`, or itself.
 /// C: mondata.c:big_to_little()
-pub fn big_to_little(montype: i32) -> i32 {
+pub fn big_to_little(species: i32) -> i32 {
     GROWNUPS
         .iter()
-        .find(|&&(_, big)| i32::from(big) == montype)
-        .map_or(montype, |&(little, _)| i32::from(little))
+        .find(|&&(_, big)| i32::from(big) == species)
+        .map_or(species, |&(little, _)| i32::from(little))
 }
 
 /// Whether one of the two monster types grows up into the other.
 /// C: mondata.c:big_little_match()
-pub fn big_little_match(montyp1: i32, montyp2: i32) -> bool {
-    if montyp1 == montyp2 {
+pub fn big_little_match(first_species: i32, second_species: i32) -> bool {
+    if first_species == second_species {
         return true;
     }
-    if MONSTERS[montyp1 as usize].symbol != MONSTERS[montyp2 as usize].symbol {
+    if MONSTERS[first_species as usize].symbol != MONSTERS[second_species as usize].symbol {
         return false;
     }
     let grows_into = |from: i32, to: i32| {
@@ -838,7 +843,7 @@ pub fn big_little_match(montyp1: i32, montyp2: i32) -> bool {
             l = b;
         }
     };
-    grows_into(montyp1, montyp2) || grows_into(montyp2, montyp1)
+    grows_into(first_species, second_species) || grows_into(second_species, first_species)
 }
 
 /// The role or race that monster type `species` belongs to: quest guardians
@@ -883,12 +888,12 @@ pub fn genus(species: i16, as_role: bool) -> i16 {
 
 /// Whether two monster types are of the same species.
 /// C: mondata.c:same_race()
-pub fn same_race(pm1: &MonsterType, pm2: &MonsterType) -> bool {
-    let (let1, let2) = (pm1.symbol, pm2.symbol);
-    let kobold = |pm: &MonsterType| {
-        pm.symbol == S_KOBOLD || pm.is(PM_KOBOLD_ZOMBIE) || pm.is(PM_KOBOLD_MUMMY)
+pub fn same_race(first_type: &MonsterType, second_type: &MonsterType) -> bool {
+    let (let1, let2) = (first_type.symbol, second_type.symbol);
+    let kobold = |kind: &MonsterType| {
+        kind.symbol == S_KOBOLD || kind.is(PM_KOBOLD_ZOMBIE) || kind.is(PM_KOBOLD_MUMMY)
     };
-    if pm1.index == pm2.index {
+    if first_type.index == second_type.index {
         return true;
     }
     for test in [
@@ -901,33 +906,33 @@ pub fn same_race(pm1: &MonsterType, pm2: &MonsterType) -> bool {
         MonsterType::is_golem,
         MonsterType::is_mind_flayer,
     ] {
-        if test(pm1) {
-            return test(pm2);
+        if test(first_type) {
+            return test(second_type);
         }
     }
-    if kobold(pm1) {
-        return kobold(pm2);
+    if kobold(first_type) {
+        return kobold(second_type);
     }
     for class in [S_OGRE, S_NYMPH, S_CENTAUR] {
         if let1 == class {
             return let2 == class;
         }
     }
-    if pm1.is_unicorn() {
-        return pm2.is_unicorn();
+    if first_type.is_unicorn() {
+        return second_type.is_unicorn();
     }
     for class in [S_DRAGON, S_NAGA] {
         if let1 == class {
             return let2 == class;
         }
     }
-    if pm1.is_rider() {
-        return pm2.is_rider();
+    if first_type.is_rider() {
+        return second_type.is_rider();
     }
-    if pm1.is_minion() {
-        return pm2.is_minion();
+    if first_type.is_minion() {
+        return second_type.is_minion();
     }
-    if pm1.is(PM_TENGU) || pm2.is(PM_TENGU) {
+    if first_type.is(PM_TENGU) || second_type.is(PM_TENGU) {
         return false;
     }
     if let1 == S_IMP {
@@ -935,49 +940,49 @@ pub fn same_race(pm1: &MonsterType, pm2: &MonsterType) -> bool {
     } else if let2 == S_IMP {
         return false;
     }
-    if pm1.is_demon() {
-        return pm2.is_demon();
+    if first_type.is_demon() {
+        return second_type.is_demon();
     }
-    if pm1.is_undead() {
+    if first_type.is_undead() {
         for class in [S_ZOMBIE, S_MUMMY, S_VAMPIRE, S_LICH, S_WRAITH, S_GHOST] {
             if let1 == class {
                 return let2 == class;
             }
         }
-    } else if pm2.is_undead() {
+    } else if second_type.is_undead() {
         return false;
     }
     if let1 == let2 {
-        let (m1, m2) = (pm1.index, pm2.index);
-        let mut prv = m1;
-        let mut nxt = big_to_little(m1);
-        while nxt != prv {
-            if nxt == m2 {
+        let (m1, m2) = (first_type.index, second_type.index);
+        let mut previous = m1;
+        let mut next_char = big_to_little(m1);
+        while next_char != previous {
+            if next_char == m2 {
                 return true;
             }
-            prv = nxt;
-            nxt = big_to_little(nxt);
+            previous = next_char;
+            next_char = big_to_little(next_char);
         }
-        prv = m1;
-        nxt = little_to_big(m1);
-        while nxt != prv {
-            if nxt == m2 {
+        previous = m1;
+        next_char = little_to_big(m1);
+        while next_char != previous {
+            if next_char == m2 {
                 return true;
             }
-            prv = nxt;
-            nxt = little_to_big(nxt);
+            previous = next_char;
+            next_char = little_to_big(next_char);
         }
     }
-    let gargoyle = |pm: &MonsterType| pm.is(PM_GARGOYLE) || pm.is(PM_WINGED_GARGOYLE);
-    if gargoyle(pm1) {
-        return gargoyle(pm2);
+    let gargoyle = |kind: &MonsterType| kind.is(PM_GARGOYLE) || kind.is(PM_WINGED_GARGOYLE);
+    if gargoyle(first_type) {
+        return gargoyle(second_type);
     }
-    let bee = |pm: &MonsterType| pm.is(PM_KILLER_BEE) || pm.is(PM_QUEEN_BEE);
-    if bee(pm1) {
-        return bee(pm2);
+    let bee = |kind: &MonsterType| kind.is(PM_KILLER_BEE) || kind.is(PM_QUEEN_BEE);
+    if bee(first_type) {
+        return bee(second_type);
     }
-    if pm1.is_long_worm() {
-        return pm2.is_long_worm();
+    if first_type.is_long_worm() {
+        return second_type.is_long_worm();
     }
     false
 }
@@ -1003,8 +1008,8 @@ impl MonsterType {
 
 /// The resistance a monster sees the hero show against damage `damage_type`.
 /// C: mondata.c:cvt_adtyp_to_mseenres()
-pub fn damage_type_seen_resistance(adtyp: u8) -> u64 {
-    match i32::from(adtyp) {
+pub fn damage_type_seen_resistance(damage_type: u8) -> u64 {
+    match i32::from(damage_type) {
         AD_MAGM => M_SEEN_MAGR,
         AD_FIRE => M_SEEN_FIRE,
         AD_COLD => M_SEEN_COLD,
@@ -1019,14 +1024,14 @@ pub fn damage_type_seen_resistance(adtyp: u8) -> u64 {
 
 /// A random breath type for `AD_RBRE`, else `damage_type`.
 /// C: mondata.c:get_atkdam_type()
-pub fn attack_damage_type(adtyp: i32, rng: &mut crate::rng::GameRng) -> i32 {
+pub fn attack_damage_type(damage_type: i32, rng: &mut crate::rng::GameRng) -> i32 {
     const RND_BREATH_TYP: [i32; 8] = [
         AD_MAGM, AD_FIRE, AD_COLD, AD_SLEE, AD_DISN, AD_ELEC, AD_DRST, AD_ACID,
     ];
-    if adtyp == AD_RBRE {
+    if damage_type == AD_RBRE {
         RND_BREATH_TYP[rng.below(RND_BREATH_TYP.len() as i32) as usize]
     } else {
-        adtyp
+        damage_type
     }
 }
 
@@ -1067,22 +1072,22 @@ impl crate::monster::Monster {
     /// Whether the monster knows traps of type `kind` (or, for
     /// `ALL_TRAPS`, any; for `NO_TRAP`, none).
     /// C: mondata.c:mon_knows_traps()
-    pub fn monster_knows_traps(&self, ttyp: i32) -> bool {
-        match ttyp {
+    pub fn monster_knows_traps(&self, trap_type: i32) -> bool {
+        match trap_type {
             ALL_TRAPS => self.traps_seen != 0,
             NO_TRAP => self.traps_seen == 0,
-            _ => self.traps_seen & (1i64 << (ttyp - 1)) != 0,
+            _ => self.traps_seen & (1i64 << (trap_type - 1)) != 0,
         }
     }
 
     /// The monster learns traps of type `kind` (all for `ALL_TRAPS`, none
     /// for `NO_TRAP`).
     /// C: mondata.c:mon_learns_traps()
-    pub fn monster_learns_traps(&mut self, ttyp: i32) {
-        match ttyp {
+    pub fn monster_learns_traps(&mut self, trap_type: i32) {
+        match trap_type {
             ALL_TRAPS => self.traps_seen = !0,
             NO_TRAP => self.traps_seen = 0,
-            _ => self.traps_seen |= 1i64 << (ttyp - 1),
+            _ => self.traps_seen |= 1i64 << (trap_type - 1),
         }
     }
 }
@@ -1152,10 +1157,10 @@ impl MonsterType {
             n += i32::from(at == AT_MAGC);
             n += i32::from(at == AT_WEAP && self.flags2 & M2_STRONG != 0);
             if at == AT_EXPL {
-                let ad = i32::from(a.damage_type);
-                n += if ad == AD_COLD || ad == AD_FIRE {
+                let damage_type = i32::from(a.damage_type);
+                n += if damage_type == AD_COLD || damage_type == AD_FIRE {
                     3
-                } else if ad == AD_ELEC {
+                } else if damage_type == AD_ELEC {
                     5
                 } else {
                     0
@@ -1164,14 +1169,14 @@ impl MonsterType {
         }
         let neuter = self.names[NEUTRAL as usize].unwrap_or_default();
         for a in &self.attacks {
-            let ad = i32::from(a.damage_type);
+            let damage_type = i32::from(a.damage_type);
             if matches!(
-                ad,
+                damage_type,
                 AD_DRLI | AD_STON | AD_DRST | AD_DRDX | AD_DRCO | AD_WERE
             ) {
                 n += 2;
             } else if neuter != "grid bug" {
-                n += i32::from(ad != AD_PHYS);
+                n += i32::from(damage_type != AD_PHYS);
             }
             n += i32::from(i32::from(a.dice_sides) * i32::from(a.dice_count) > 23);
         }
@@ -1194,14 +1199,14 @@ impl MonsterType {
     /// Whether this type has an attack that reaches beyond melee.
     /// C: mondata.c:mstrength_ranged_attk()
     pub fn strength_ranged_attack(&self) -> bool {
-        let atk_mask = (1 << AT_BREA) | (1 << AT_SPIT) | (1 << AT_GAZE);
+        let attack_mask = (1 << AT_BREA) | (1 << AT_SPIT) | (1 << AT_GAZE);
         self.attacks.iter().any(|a| {
             let j = i32::from(a.kind);
-            j >= AT_WEAP || (j < 32 && atk_mask & (1 << j) != 0)
+            j >= AT_WEAP || (j < 32 && attack_mask & (1 << j) != 0)
         })
     }
 
-    fn locomotion_verb(&self, verbs_index: usize, def: &'static str) -> &'static str {
+    fn locomotion_verb(&self, verbs_index: usize, default: &'static str) -> &'static str {
         if self.is_floater() {
             LEVITATE[verbs_index]
         } else if self.is_flyer() && self.size <= MZ_SMALL {
@@ -1217,31 +1222,31 @@ impl MonsterType {
         } else if self.has_no_limbs() {
             CRAWL[verbs_index]
         } else {
-            def
+            default
         }
     }
 
-    /// How this type moves, in place of the verb `def` and capitalized
+    /// How this type moves, in place of the verb `default` and capitalized
     /// like it.
     /// C: mondata.c:locomotion()
-    pub fn locomotion(&self, def: &'static str) -> &'static str {
-        let first = def.bytes().next().unwrap_or(0);
+    pub fn locomotion(&self, default: &'static str) -> &'static str {
+        let first = default.bytes().next().unwrap_or(0);
         let index = usize::from(first == crate::util::upper_char(first));
-        self.locomotion_verb(index, def)
+        self.locomotion_verb(index, default)
     }
 
-    /// How this type staggers, in place of the verb `def` and capitalized
+    /// How this type staggers, in place of the verb `default` and capitalized
     /// like it.
     /// C: mondata.c:stagger()
-    pub fn stagger(&self, def: &'static str) -> &'static str {
-        let first = def.bytes().next().unwrap_or(0);
+    pub fn stagger(&self, default: &'static str) -> &'static str {
+        let first = default.bytes().next().unwrap_or(0);
         let index = 2 + usize::from(first == crate::util::upper_char(first));
-        self.locomotion_verb(index, def)
+        self.locomotion_verb(index, default)
     }
 
-    /// What happens to this type when it is set on fire by attack `mattk`.
+    /// What happens to this type when it is set on fire by attack `attack`.
     /// C: mondata.c:on_fire()
-    pub fn on_fire(&self, mattk: &Attack) -> &'static str {
+    pub fn on_fire(&self, attack: &Attack) -> &'static str {
         match self.species_index_of() {
             PM_FLAMING_SPHERE | PM_FIRE_VORTEX | PM_FIRE_ELEMENTAL | PM_SALAMANDER => {
                 "already on fire"
@@ -1250,7 +1255,7 @@ impl MonsterType {
             PM_ICE_VORTEX | PM_GLASS_GOLEM => "melting",
             PM_STONE_GOLEM | PM_CLAY_GOLEM | PM_GOLD_GOLEM | PM_AIR_ELEMENTAL
             | PM_EARTH_ELEMENTAL | PM_DUST_VORTEX | PM_ENERGY_VORTEX => "heating up",
-            _ if i32::from(mattk.kind) == AT_HUGS => "being roasted",
+            _ if i32::from(attack.kind) == AT_HUGS => "being roasted",
             _ => "on fire",
         }
     }
@@ -1396,24 +1401,24 @@ pub fn name_to_monster_plus(
     } else {
         0
     };
-    let slen = buf.len() - start;
+    let suffix_length = buf.len() - start;
     if let Some(s) = find_substring_ignore_case(&buf[start..], b"vortices") {
         buf.truncate(start + s + 4);
         buf.extend_from_slice(b"ex");
-    } else if slen > 3
+    } else if suffix_length > 3
         && compare_ignore_case(&buf[buf.len() - 3..], b"ies") == 0
-        && (slen < 7 || compare_ignore_case(&buf[buf.len() - 7..], b"zombies") != 0)
+        && (suffix_length < 7 || compare_ignore_case(&buf[buf.len() - 7..], b"zombies") != 0)
     {
         buf.truncate(buf.len() - 3);
         buf.push(b'y');
-    } else if slen > 3 && compare_ignore_case(&buf[buf.len() - 3..], b"ves") == 0 {
+    } else if suffix_length > 3 && compare_ignore_case(&buf[buf.len() - 3..], b"ves") == 0 {
         buf.truncate(buf.len() - 3);
         buf.push(b'f');
     }
     let s = &buf[start..];
-    let slen = s.len();
+    let suffix_length = s.len();
 
-    for (name, pm, gender) in ALT_SPELLINGS {
+    for (name, kind, gender) in ALT_SPELLINGS {
         let len = name.len();
         if compare_ignore_case_n(s, name.as_bytes(), len as i32) == 0
             && matches!(s.get(len), None | Some(b' ' | b'\''))
@@ -1421,30 +1426,30 @@ pub fn name_to_monster_plus(
             if let Some(g) = gender_name_var {
                 *g = gender;
             }
-            return (pm, Some(start + len));
+            return (kind, Some(start + len));
         }
     }
 
-    let mut mntmp = NON_PM;
+    let mut species = NON_PM;
     let mut len = 0;
-    let mut matchgend = -1;
+    let mut matched_gender = -1;
     // C compares the rest of the input as a string, so its end is a NUL.
     let rest_is = |at: usize, word: &[u8]| compare_ignore_case(&s[at..], word) == 0;
     let rest_starts =
         |at: usize, word: &[u8]| compare_ignore_case_n(&s[at..], word, word.len() as i32) == 0;
     'types: for i in LOW_PM..NUMMONS {
-        for mgend in MALE..NUM_MGENDERS {
-            let Some(name) = MONSTERS[i as usize].names[mgend as usize] else {
+        for name_gender in MALE..NUM_MGENDERS {
+            let Some(name) = MONSTERS[i as usize].names[name_gender as usize] else {
                 continue;
             };
             let m_i_len = name.len();
             if m_i_len > len && compare_ignore_case_n(name.as_bytes(), s, m_i_len as i32) == 0 {
-                if m_i_len == slen {
-                    mntmp = i;
+                if m_i_len == suffix_length {
+                    species = i;
                     len = m_i_len;
-                    matchgend = mgend;
+                    matched_gender = name_gender;
                     break 'types;
-                } else if slen > m_i_len
+                } else if suffix_length > m_i_len
                     && (s[m_i_len] == b' '
                         || rest_is(m_i_len, b"s")
                         || rest_starts(m_i_len, b"s ")
@@ -1455,24 +1460,24 @@ pub fn name_to_monster_plus(
                         || rest_is(m_i_len, b"es")
                         || rest_starts(m_i_len, b"es "))
                 {
-                    mntmp = i;
+                    species = i;
                     len = m_i_len;
-                    matchgend = mgend;
+                    matched_gender = name_gender;
                 }
             }
         }
     }
-    if mntmp == NON_PM {
-        (mntmp, len) = title_to_monster(s);
+    if species == NON_PM {
+        (species, len) = title_to_monster(s);
     }
     let remainder = (len != 0).then_some(start + len);
     if let Some(g) = gender_name_var
-        && matchgend != -1
-        && (*g == -1 || matchgend != NEUTRAL)
+        && matched_gender != -1
+        && (*g == -1 || matched_gender != NEUTRAL)
     {
-        *g = matchgend;
+        *g = matched_gender;
     }
-    (mntmp, remainder)
+    (species, remainder)
 }
 
 /// C: mondata.c:name_to_mon()

@@ -11,7 +11,7 @@ use crate::monster_names::{
 };
 use crate::monster_positions::{D_NODOOR, D_TRAPPED};
 use crate::monster_traits::Creature;
-use crate::object_names::{an, upstart_string};
+use crate::object_names::{an, capitalized};
 use crate::tables::ids::*;
 
 /// How the hero kills a monster: bits for [`Game::hero_kills_monster`].
@@ -287,9 +287,9 @@ impl Game {
             .then(|| self.objects.get(object))
         {
             // Might be different from (x, y) for a pile that merged.
-            let (ox, oy) = (o.x, o.y);
-            if (ox, oy) != (x, y) {
-                self.update_location(ox, oy);
+            let (object_x, object_y) = (o.x, o.y);
+            if (object_x, object_y) != (x, y) {
+                self.update_location(object_x, object_y);
             }
         }
         Some(object)
@@ -431,7 +431,7 @@ impl Game {
                 SUPPRESS_NAME | SUPPRESS_IT | SUPPRESS_INVISIBLE,
                 false,
             );
-            let action = upstart_string(action);
+            let action = capitalized(action);
             self.print_monster_message(Some(monster), &format!("{action} {what}!"));
             self.death_state.vampire_rise_message = true;
         }
@@ -786,13 +786,13 @@ impl Game {
         };
         if let Some(weapon) = weapon.filter(|_| seen) {
             let verb = if t.nonliving() { "destroyed" } else { "killed" };
-            let by = if weapon.is_empty() {
+            let believed_y = if weapon.is_empty() {
                 String::new()
             } else {
                 format!(" by the {weapon}")
             };
             let name = self.monster_name_upper(monster);
-            self.print_monster_message(Some(monster), &format!("{name} is {verb}{by}!"));
+            self.print_monster_message(Some(monster), &format!("{name} is {verb}{believed_y}!"));
         } else {
             // Sad feeling is deferred until after potential life saving.
             self.instance_flags.sad_feeling = self.monsters.get(monster).tameness != 0;
@@ -841,7 +841,7 @@ impl Game {
             self.unleash_monster(monster, false);
         }
         if x > 0 && old_type.emits_light() != 0 {
-            self.del_light_source(
+            self.delete_light_source(
                 crate::light::LS_MONSTER,
                 crate::light::LightId::Monster(monster),
             );
@@ -995,7 +995,7 @@ impl Game {
         }
         let in_pit = self.monsters.get(monster).trapped
             && self
-                .t_at(Coord { x, y })
+                .trap_at(Coord { x, y })
                 .is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].kind)));
         if in_pit {
             if self.object_kind_at(BOULDER, x, y) {
@@ -1489,7 +1489,7 @@ impl Game {
     /// A boulder in monster `monster`'s pit, or over a hole, falls in.
     /// C: trap.c:fill_pit()
     pub fn fill_pit(&mut self, x: i16, y: i16) {
-        let pit = self.t_at(Coord { x, y }).is_some_and(|t| {
+        let pit = self.trap_at(Coord { x, y }).is_some_and(|t| {
             let kind = i32::from(self.level.traps[t].kind);
             crate::trap::is_pit(kind) || crate::trap::is_hole(kind)
         });

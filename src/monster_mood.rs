@@ -123,11 +123,11 @@ impl Game {
 
     /// Ends the disguise of mimic `monster`.
     /// C: mon.c:seemimic()
+    /// C: makemon.c:freemcorpsenm()
     pub fn reveal_mimic(&mut self, monster: MonsterId) {
         let blocked_light = self.appearance_blocks_light(monster);
         let m = self.monsters.get_mut(monster);
         if let Some(x) = m.extensions.as_mut() {
-            // C: mon.c:freemcorpsenm()
             x.corpse_species = i32::from(NON_PM);
         }
         m.appearance_type = APPEARANCE_NOTHING;
@@ -472,7 +472,7 @@ impl Game {
     }
 
     /// How difficult random monsters may be for the hero here.
-    /// C macro: makemon.c:monmax_difficulty_lev()
+    /// C macro: monst.h:monmax_difficulty_lev()
     fn hero_difficulty_limit(&mut self) -> i32 {
         let difficulty = self.level_difficulty();
         (difficulty + self.hero.experience_level) / 2

@@ -89,7 +89,7 @@ pub enum WindowEvent {
         x: i16,
         y: i16,
         glyph: i32,
-        ttychar: u8,
+        tty_char: u8,
     },
     StatusInit,
     StartMenu {
@@ -121,7 +121,7 @@ pub enum WindowEvent {
         /// menu was cancelled).
         picked: Option<i32>,
     },
-    /// `yn_function()`: the question, the answers allowed and the default,
+    /// `ask_yes_no()`: the question, the answers allowed and the default,
     /// which is the answer this port gives.
     YnFunction {
         query: String,
@@ -219,7 +219,7 @@ pub trait WindowPort {
     /// Draws `glyph`, shown as `tty_char` on a terminal, at (`x`, `y`) of
     /// map window `id`.
     /// C: win_print_glyph
-    fn print_glyph(&mut self, id: WindowId, x: i16, y: i16, glyph: i32, ttychar: u8);
+    fn print_glyph(&mut self, id: WindowId, x: i16, y: i16, glyph: i32, tty_char: u8);
 
     /// C: win_status_init
     fn status_init(&mut self);
@@ -279,7 +279,7 @@ pub trait WindowPort {
     /// Shows the only choice `let_` of a menu as a message, and returns it
     /// if picked, else 0.
     /// C: win_message_menu
-    fn message_menu(&mut self, let_: u8, how: i32, mesg: &str) -> u8;
+    fn message_menu(&mut self, let_: u8, how: i32, message: &str) -> u8;
 
     /// C: win_mark_synch
     fn mark_synch(&mut self);
@@ -325,9 +325,14 @@ pub trait WindowPort {
     /// C: win_update_inventory
     fn update_inventory(&mut self);
 
-    /// Asks `query`, allowing the answers in `choices`, with default `def`.
+    /// Asks `query`, allowing the answers in `choices`, with default `default_answer`.
     /// C: win_yn_function
-    fn yn_function(&mut self, query: &str, choices: &str, def: u8) -> Result<u8, InputEnded>;
+    fn ask_yes_no(
+        &mut self,
+        query: &str,
+        choices: &str,
+        default_answer: u8,
+    ) -> Result<u8, InputEnded>;
 
     /// Asks `query` for a line of text. ESC answers "\x1b".
     /// C: win_getlin
@@ -557,13 +562,13 @@ impl WindowPort for HeadlessWindowPort {
         self.record(WindowEvent::Curs { id, x, y });
     }
 
-    fn print_glyph(&mut self, id: WindowId, x: i16, y: i16, glyph: i32, ttychar: u8) {
+    fn print_glyph(&mut self, id: WindowId, x: i16, y: i16, glyph: i32, tty_char: u8) {
         self.record(WindowEvent::PrintGlyph {
             id,
             x,
             y,
             glyph,
-            ttychar,
+            tty_char,
         });
     }
 
@@ -665,7 +670,7 @@ impl WindowPort for HeadlessWindowPort {
     }
 
     /// Like the shim oracle's, always picks.
-    fn message_menu(&mut self, let_: u8, _how: i32, _mesg: &str) -> u8 {
+    fn message_menu(&mut self, let_: u8, _how: i32, _message: &str) -> u8 {
         self.record(WindowEvent::MessageMenu);
         let_
     }
@@ -726,9 +731,14 @@ impl WindowPort for HeadlessWindowPort {
 
     /// Like the shim oracle's, answers with the default unless prompts are
     /// scripted (its `prompt_yn()`).
-    fn yn_function(&mut self, query: &str, choices: &str, def: u8) -> Result<u8, InputEnded> {
+    fn ask_yes_no(
+        &mut self,
+        query: &str,
+        choices: &str,
+        default_answer: u8,
+    ) -> Result<u8, InputEnded> {
         let answer = if !self.scripted_prompts {
-            def
+            default_answer
         } else if choices.is_empty() {
             self.next_key().ok_or(InputEnded)?
         } else {
@@ -738,7 +748,7 @@ impl WindowPort for HeadlessWindowPort {
                     match port.next_key().ok_or(InputEnded)? {
                         0x1b if allowed.contains(&b'q') => break Ok(b'q'),
                         0x1b if allowed.contains(&b'n') => break Ok(b'n'),
-                        0x1b | b' ' | b'\r' | b'\n' => break Ok(def),
+                        0x1b | b' ' | b'\r' | b'\n' => break Ok(default_answer),
                         c if allowed.contains(&c) => break Ok(c),
                         _ => {}
                     }

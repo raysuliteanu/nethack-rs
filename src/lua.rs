@@ -98,8 +98,8 @@ mod ffi {
         ) -> c_int;
         pub fn lua_pcallk(
             state: *mut lua_State,
-            nargs: c_int,
-            nresults: c_int,
+            argument_count: c_int,
+            result_count: c_int,
             errfunc: c_int,
             ctx: lua_KContext,
             k: lua_KFunction,
@@ -279,7 +279,8 @@ unsafe extern "C" fn sandbox_alloc(
         if !sandbox.is_null()
             && !(*sandbox).state.is_null()
             && (*sandbox).memory_limit != 0
-            && memory_in_use((*sandbox).state).is_some_and(|inuse| inuse > (*sandbox).memory_limit)
+            && memory_in_use((*sandbox).state)
+                .is_some_and(|in_use| in_use > (*sandbox).memory_limit)
         {
             return std::ptr::null_mut();
         }
@@ -312,7 +313,11 @@ unsafe extern "C" fn step_hook(state: *mut ffi::lua_State, _ar: *mut ffi::lua_De
 /// makes. C also adds a traceback handler, which only changes the error
 /// message's text.
 /// C: nhlua.c:nhl_pcall()
-pub(crate) unsafe fn protected_call(state: *mut ffi::lua_State, nargs: i32, nresults: i32) -> i32 {
+pub(crate) unsafe fn protected_call(
+    state: *mut ffi::lua_State,
+    argument_count: i32,
+    result_count: i32,
+) -> i32 {
     unsafe {
         let mut ud = std::ptr::null_mut();
         ffi::lua_getallocf(state, &mut ud);
@@ -321,13 +326,13 @@ pub(crate) unsafe fn protected_call(state: *mut ffi::lua_State, nargs: i32, nres
             (*sandbox).steps = (*sandbox).steps_per_call;
             (*sandbox).hook_count = 0;
         }
-        let rv = ffi::lua_pcallk(state, nargs, nresults, 0, 0, None);
+        let status = ffi::lua_pcallk(state, argument_count, result_count, 0, 0, None);
         // C panics, as the game state may be corrupt.
         assert!(
             sandbox.is_null() || !(*sandbox).exceeded,
             "Lua time exceeded"
         );
-        rv
+        status
     }
 }
 
@@ -1186,18 +1191,18 @@ unsafe extern "C" fn rn2_callback(state: *mut ffi::lua_State) -> i32 {
 /// C: nhlua.c:nhl_random()
 unsafe extern "C" fn random_callback(state: *mut ffi::lua_State) -> i32 {
     unsafe {
-        let argc = ffi::lua_gettop(state);
-        if argc != 1 && argc != 2 {
+        let argument_count = ffi::lua_gettop(state);
+        if argument_count != 1 && argument_count != 2 {
             return raise_error(state, "Wrong args");
         }
         // C's `+` leaves its operand order unspecified; check left to right.
-        let lower = if argc == 2 {
+        let lower = if argument_count == 2 {
             ffi::luaL_checkinteger(state, 1)
         } else {
             0
         };
         // C casts to int and draws whatever the bound (UB-004).
-        let bound = ffi::luaL_checkinteger(state, argc) as i32;
+        let bound = ffi::luaL_checkinteger(state, argument_count) as i32;
         let game = game_from_upvalue(state);
         let value = lower.wrapping_add(i64::from((*game).rng.below(bound)));
         ffi::lua_pushinteger(state, value);
@@ -1213,18 +1218,18 @@ unsafe extern "C" fn hero_index_callback(state: *mut ffi::lua_State) -> i32 {
         let key = std::ffi::CStr::from_ptr(ffi::luaL_checklstring(state, 2, std::ptr::null_mut()))
             .to_bytes();
         let game = &*game_from_upvalue(state);
-        let uz = game.hero.level;
+        let level = game.hero.level;
         let value = match key {
             b"ux" => i64::from(game.hero.position.x),
             b"uy" => i64::from(game.hero.position.y),
             b"ulevel" => i64::from(game.hero.experience_level),
             b"umonster" => i64::from(game.hero.original_species),
             b"uenmax" => i64::from(game.hero.max_energy),
-            b"dlevel" => i64::from(uz.level),
-            b"dnum" => i64::from(uz.dungeon),
+            b"dlevel" => i64::from(level.level),
+            b"dnum" => i64::from(level.dungeon),
             b"moves" => game.moves,
             b"uhave_amulet" => i64::from(game.hero.special_items.amulet),
-            b"depth" => i64::from(game.topology.depth(uz)),
+            b"depth" => i64::from(game.topology.depth(level)),
             b"role" => {
                 let name = std::ffi::CString::new(game.role.name.male.unwrap_or_default())
                     .expect("no NUL");
@@ -1232,8 +1237,8 @@ unsafe extern "C" fn hero_index_callback(state: *mut ffi::lua_State) -> i32 {
                 return 1;
             }
             b"invocation_level" => {
-                let num_levels = game.topology.dungeons[uz.dungeon as usize].level_count;
-                let invocation = game.topology.in_hell(uz) && uz.level == num_levels - 1;
+                let num_levels = game.topology.dungeons[level.dungeon as usize].level_count;
+                let invocation = game.topology.in_hell(level) && level.level == num_levels - 1;
                 ffi::lua_pushboolean(state, invocation.into());
                 return 1;
             }
@@ -1257,8 +1262,8 @@ unsafe extern "C" fn is_genocided_callback(state: *mut ffi::lua_State) -> i32 {
         let name = std::ffi::CStr::from_ptr(ffi::luaL_checklstring(state, 1, std::ptr::null_mut()))
             .to_string_lossy()
             .into_owned();
-        let mut mgend = 0;
-        let i = crate::monster_type::name_to_monster(&name, Some(&mut mgend));
+        let mut gender = 0;
+        let i = crate::monster_type::name_to_monster(&name, Some(&mut gender));
         let game = &*game_from_upvalue(state);
         let genocided = i != crate::tables::ids::NON_PM
             && game.monster_vitals[i as usize].flags & crate::tables::ids::G_GENOD as u8 != 0;
@@ -1273,17 +1278,17 @@ unsafe extern "C" fn is_genocided_callback(state: *mut ffi::lua_State) -> i32 {
 /// C: sp_lev.c:nhl_abs_coord()
 unsafe extern "C" fn absolute_coord_callback(state: *mut ffi::lua_State) -> i32 {
     unsafe {
-        let argc = ffi::lua_gettop(state);
+        let argument_count = ffi::lua_gettop(state);
         let game = &*game_from_upvalue(state);
         const LUA_TTABLE: i32 = 5;
-        if argc == 2 {
+        if argument_count == 2 {
             let x = ffi::lua_tointegerx(state, 1, std::ptr::null_mut()) as i16;
             let y = ffi::lua_tointegerx(state, 2, std::ptr::null_mut()) as i16;
             let (x, y) = obj::to_absolute_coord(game, x, y);
             ffi::lua_pushinteger(state, i64::from(x));
             ffi::lua_pushinteger(state, i64::from(y));
             2
-        } else if argc == 1 && ffi::lua_type(state, 1) == LUA_TTABLE {
+        } else if argument_count == 1 && ffi::lua_type(state, 1) == LUA_TTABLE {
             // C get_table_int(): required.
             let required = |name: &std::ffi::CStr| {
                 ffi::lua_getfield(state, 1, name.as_ptr());
@@ -1328,9 +1333,9 @@ unsafe extern "C" fn text_callback(state: *mut ffi::lua_State) -> i32 {
     unsafe {
         if ffi::lua_gettop(state) > 0 {
             let game = &mut *game_from_upvalue(state);
-            let tmpwin = game.window.create_window(crate::window::WindowKind::Menu);
+            let text_window = game.window.create_window(crate::window::WindowKind::Menu);
             game.window
-                .start_menu(tmpwin, crate::window_helpers::MENU_BEHAVE_STANDARD);
+                .start_menu(text_window, crate::window_helpers::MENU_BEHAVE_STANDARD);
             while ffi::lua_gettop(state) > 0 {
                 let s = std::ffi::CStr::from_ptr(ffi::luaL_checklstring(
                     state,
@@ -1340,13 +1345,13 @@ unsafe extern "C" fn text_callback(state: *mut ffi::lua_State) -> i32 {
                 .to_bytes()
                 .to_vec();
                 for line in text_lines(&s) {
-                    game.add_menu_text(tmpwin, &String::from_utf8_lossy(&line));
+                    game.add_menu_text(text_window, &String::from_utf8_lossy(&line));
                 }
                 ffi::lua_settop(state, -2);
             }
-            game.window.end_menu(tmpwin, None);
-            game.select_menu(tmpwin, crate::window_helpers::PICK_NONE);
-            game.window.destroy_window(tmpwin);
+            game.window.end_menu(text_window, None);
+            game.select_menu(text_window, crate::window_helpers::PICK_NONE);
+            game.window.destroy_window(text_window);
         }
     }
     0
@@ -1358,17 +1363,17 @@ fn text_lines(s: &[u8]) -> Vec<Vec<u8>> {
     let mut buf = s.to_vec();
     let mut lines = Vec::new();
     if buf.is_empty() {
-        // C's `lstr` points before the string; one empty line results.
+        // C's `last` points before the string; one empty line results.
         lines.push(Vec::new());
         return lines;
     }
-    let lstr = buf.len() - 1;
+    let last = buf.len() - 1;
     let mut start = 0;
     loop {
-        let nlp = buf[start..=lstr].iter().position(|&c| c == b'\n');
-        let mut ptr = match nlp {
+        let newline = buf[start..=last].iter().position(|&c| c == b'\n');
+        let mut ptr = match newline {
             Some(n) if n <= 76 => start + n,
-            _ => (start + 76).min(lstr),
+            _ => (start + 76).min(last),
         };
         while ptr > start && !(buf[ptr] == b' ' || buf[ptr] == b'\n') {
             ptr -= 1;
@@ -1376,7 +1381,7 @@ fn text_lines(s: &[u8]) -> Vec<Vec<u8>> {
         buf[ptr] = 0;
         lines.push(buf[start..ptr].to_vec());
         start = ptr + 1;
-        if start > lstr || buf[start] == 0 {
+        if start > last || buf[start] == 0 {
             break;
         }
     }

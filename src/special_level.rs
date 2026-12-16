@@ -66,7 +66,7 @@ pub struct LevelRegion {
 /// Where arrivals from above or below land.
 /// C: dest_area
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct DestArea {
+pub struct DestinationArea {
     /// C: lx
     pub low_x: i16,
     /// C: ly
@@ -140,7 +140,7 @@ impl Game {
             self.level.wallify(1, 0, COLNO as i16 - 1, ROWNO as i16 - 1);
         }
         let flips = self.des_coder().allow_flips;
-        self.flip_level_rnd(flips)?;
+        self.flip_level_randomly(flips)?;
         self.count_level_features();
         if self.des_coder().solidify {
             self.solidify_map();
@@ -189,10 +189,10 @@ impl Game {
         }
     }
 
-    /// A swamp: a "relaxed blockwise maze" of `fg` in `bg`.
+    /// A swamp: a "relaxed blockwise maze" of `foreground` in `background`.
     /// C: sp_lev.c:lvlfill_swamp()
-    pub(crate) fn fill_swamp(&mut self, fg: i8, bg: i8, lit: i8) {
-        self.fill_solid(bg, lit);
+    pub(crate) fn fill_swamp(&mut self, foreground: i8, background: i8, lit: i8) {
+        self.fill_solid(background, lit);
         let terrain = |game: &Game, x: i16, y: i16| {
             game.level.cell(Coord { x, y }).expect("on the map").terrain as i8
         };
@@ -200,16 +200,16 @@ impl Game {
         while x <= self.maze_max_x.min(COLNO as i16 - 2) {
             let mut y = 0;
             while y <= self.maze_max_y.min(ROWNO as i16 - 2) {
-                self.set_terrain_and_lit_if_allowed(x, y, fg, lit);
+                self.set_terrain_and_lit_if_allowed(x, y, foreground, lit);
                 let c = [(x + 1, y), (x, y + 1), (x + 1, y + 1)]
                     .iter()
-                    .filter(|&&(cx, cy)| terrain(self, cx, cy) == bg)
+                    .filter(|&&(cell_x, cell_y)| terrain(self, cell_x, cell_y) == background)
                     .count();
                 if c == 3 {
                     match self.rng.below(3) {
-                        0 => self.set_terrain_and_lit_if_allowed(x + 1, y, fg, lit),
-                        1 => self.set_terrain_and_lit_if_allowed(x, y + 1, fg, lit),
-                        _ => self.set_terrain_and_lit_if_allowed(x + 1, y + 1, fg, lit),
+                        0 => self.set_terrain_and_lit_if_allowed(x + 1, y, foreground, lit),
+                        1 => self.set_terrain_and_lit_if_allowed(x, y + 1, foreground, lit),
+                        _ => self.set_terrain_and_lit_if_allowed(x + 1, y + 1, foreground, lit),
                     };
                 }
                 y += 2;
@@ -222,12 +222,12 @@ impl Game {
     /// `humidity`.
     /// C: sp_lev.c:maze1xy()
     pub(crate) fn random_maze_spot(&mut self, humidity: i32) -> Coord {
-        let mut tryct = 2000;
+        let mut tries = 2000;
         loop {
             let x = self.rng.range(i32::from(self.maze_max_x) - 3, 3) as i16;
             let y = self.rng.range(i32::from(self.maze_max_y) - 3, 3) as i16;
-            tryct -= 1;
-            if tryct < 0 {
+            tries -= 1;
+            if tries < 0 {
                 return Coord { x, y };
             }
             let marked = self.des_coder().script_set_locations[cell_index(x, y)];
@@ -247,59 +247,59 @@ impl Game {
     pub(crate) fn fill_empty_maze(&mut self) {
         use crate::tables::ids::{BOULDER, GEM_CLASS, NO_MM_FLAGS, PM_MINOTAUR};
         const DRY: i32 = 0x01;
-        let mut mapcount = (i32::from(self.maze_max_x) - 2) * (i32::from(self.maze_max_y) - 2);
-        let mapcountmax = mapcount / 2;
+        let mut map_count = (i32::from(self.maze_max_x) - 2) * (i32::from(self.maze_max_y) - 2);
+        let map_count_max = map_count / 2;
         for x in 2..self.maze_max_x {
             for y in 0..self.maze_max_y {
                 if self.des_coder().script_set_locations[cell_index(x, y)] {
-                    mapcount -= 1;
+                    map_count -= 1;
                 }
             }
         }
-        if mapcount <= mapcountmax / 10 {
+        if map_count <= map_count_max / 10 {
             return;
         }
-        let mapfact = (i64::from(mapcount) * 100 / i64::from(mapcountmax)) as i32;
-        for _ in 0..self.rng.roll(20 * mapfact / 100) {
-            let mm = self.random_maze_spot(DRY);
+        let map_fraction = (i64::from(map_count) * 100 / i64::from(map_count_max)) as i32;
+        for _ in 0..self.rng.roll(20 * map_fraction / 100) {
+            let spot = self.random_maze_spot(DRY);
             let class = if self.rng.below(2) != 0 {
                 GEM_CLASS
             } else {
                 crate::object_creation::RANDOM_CLASS
             };
-            self.make_random_object_at(class, mm.x, mm.y, true);
+            self.make_random_object_at(class, spot.x, spot.y, true);
         }
-        for _ in 0..self.rng.roll(12 * mapfact / 100) {
-            let mm = self.random_maze_spot(DRY);
-            if let Some(t) = self.t_at(mm) {
-                let ttyp = i32::from(self.level.traps[t].kind);
-                if crate::trap::is_pit(ttyp) || crate::trap::is_hole(ttyp) {
+        for _ in 0..self.rng.roll(12 * map_fraction / 100) {
+            let spot = self.random_maze_spot(DRY);
+            if let Some(t) = self.trap_at(spot) {
+                let trap_type = i32::from(self.level.traps[t].kind);
+                if crate::trap::is_pit(trap_type) || crate::trap::is_hole(trap_type) {
                     continue;
                 }
             }
-            self.make_object_at(BOULDER, mm.x, mm.y, true, false);
+            self.make_object_at(BOULDER, spot.x, spot.y, true, false);
         }
         for _ in 0..self.rng.below(2) {
-            let mm = self.random_maze_spot(DRY);
-            self.make_monster(Some(PM_MINOTAUR), mm.x, mm.y, NO_MM_FLAGS);
+            let spot = self.random_maze_spot(DRY);
+            self.make_monster(Some(PM_MINOTAUR), spot.x, spot.y, NO_MM_FLAGS);
         }
-        for _ in 0..self.rng.roll(12 * mapfact / 100) {
-            let mm = self.random_maze_spot(DRY);
-            self.make_monster(None, mm.x, mm.y, NO_MM_FLAGS);
+        for _ in 0..self.rng.roll(12 * map_fraction / 100) {
+            let spot = self.random_maze_spot(DRY);
+            self.make_monster(None, spot.x, spot.y, NO_MM_FLAGS);
         }
-        for _ in 0..self.rng.below(15 * mapfact / 100) {
-            let mm = self.random_maze_spot(DRY);
-            self.make_gold(0, mm.x, mm.y);
+        for _ in 0..self.rng.below(15 * map_fraction / 100) {
+            let spot = self.random_maze_spot(DRY);
+            self.make_gold(0, spot.x, spot.y);
         }
-        for _ in 0..self.rng.below(15 * mapfact / 100) {
-            let mm = self.random_maze_spot(DRY);
-            let mut trytrap = self.random_trap_type();
-            if self.object_kind_at(BOULDER, mm.x, mm.y) {
-                while crate::trap::is_pit(trytrap) || crate::trap::is_hole(trytrap) {
-                    trytrap = self.random_trap_type();
+        for _ in 0..self.rng.below(15 * map_fraction / 100) {
+            let spot = self.random_maze_spot(DRY);
+            let mut tried_trap = self.random_trap_type();
+            if self.object_kind_at(BOULDER, spot.x, spot.y) {
+                while crate::trap::is_pit(tried_trap) || crate::trap::is_hole(tried_trap) {
+                    tried_trap = self.random_trap_type();
                 }
             }
-            self.make_trap(mm, trytrap);
+            self.make_trap(spot, tried_trap);
         }
     }
 
@@ -318,9 +318,9 @@ impl Game {
                     self.level
                         .maybe_add_door(Coord { x, y }, crate::level::RoomRef::Room(i));
                     for m in 0..self.level.rooms[i].subrooms.len() {
-                        let sub = self.level.rooms[i].subrooms[m];
+                        let needle = self.level.rooms[i].subrooms[m];
                         self.level
-                            .maybe_add_door(Coord { x, y }, crate::level::RoomRef::Subroom(sub));
+                            .maybe_add_door(Coord { x, y }, crate::level::RoomRef::Subroom(needle));
                     }
                 }
             }
@@ -378,10 +378,10 @@ impl Game {
                     self.extract_object(object);
                     self.free_object_tree(object);
                 }
-                if let Some(t) = self.t_at(Coord { x, y }) {
+                if let Some(t) = self.trap_at(Coord { x, y }) {
                     // C undestroyable_trap()
-                    let ttyp = i32::from(self.level.traps[t].kind);
-                    if ttyp != MAGIC_PORTAL && ttyp != VIBRATING_SQUARE {
+                    let trap_type = i32::from(self.level.traps[t].kind);
+                    if trap_type != MAGIC_PORTAL && trap_type != VIBRATING_SQUARE {
                         self.level.traps.remove(t);
                     }
                 }
@@ -435,14 +435,14 @@ impl Game {
     }
 
     /// Flips the level top to bottom and left to right at random, as far
-    /// as `flp` allows.
+    /// as `flips` allows.
     /// C: sp_lev.c:flip_level_rnd()
-    fn flip_level_rnd(&mut self, flp: i32) -> Result<(), LevelGenerationError> {
+    fn flip_level_randomly(&mut self, flips: i32) -> Result<(), LevelGenerationError> {
         let mut c = 0;
-        if flp & 1 != 0 && self.rng.below(2) != 0 {
+        if flips & 1 != 0 && self.rng.below(2) != 0 {
             c |= 1;
         }
-        if flp & 2 != 0 && self.rng.below(2) != 0 {
+        if flips & 2 != 0 && self.rng.below(2) != 0 {
             c |= 2;
         }
         if c != 0 {
@@ -451,7 +451,7 @@ impl Game {
         Ok(())
     }
 
-    /// Transposes the level top to bottom (`flp` bit 1) and left to right
+    /// Transposes the level top to bottom (`flips` bit 1) and left to right
     /// (bit 2) within its extent, as when a new special level is made. C's
     /// extra work for #wizfliplevel on a level in play is not ported.
     /// C: sp_lev.c:flip_level()
@@ -460,56 +460,56 @@ impl Game {
     /// C: sp_lev.c:flip_encoded_dir_bits()
     /// C: worm.c:flip_worm_segs_vertical()
     /// C: worm.c:flip_worm_segs_horizontal()
-    fn flip_level(&mut self, flp: i32) {
+    fn flip_level(&mut self, flips: i32) {
         use crate::util::swap_bits;
-        if flp & 3 == 0 {
+        if flips & 3 == 0 {
             return;
         }
-        let (minx, miny, maxx, maxy) = self.level.level_extents();
-        let (minx, miny) = (minx.max(1), miny.max(0));
-        let (maxx, maxy) = (maxx.min(COLNO as i16 - 1), maxy.min(ROWNO as i16 - 1));
-        let (fy, fx) = (flp & 1 != 0, flp & 2 != 0);
-        let flip_x = |v: i16| maxx - v + minx;
-        let flip_y = |v: i16| maxy - v + miny;
-        let in_area = |x: i16, y: i16| x >= minx && x <= maxx && y >= miny && y <= maxy;
+        let (min_x, min_y, max_x, max_y) = self.level.level_extents();
+        let (min_x, min_y) = (min_x.max(1), min_y.max(0));
+        let (max_x, max_y) = (max_x.min(COLNO as i16 - 1), max_y.min(ROWNO as i16 - 1));
+        let (flips_y, flips_x) = (flips & 1 != 0, flips & 2 != 0);
+        let flip_x = |v: i16| max_x - v + min_x;
+        let flip_y = |v: i16| max_y - v + min_y;
+        let in_area = |x: i16, y: i16| x >= min_x && x <= max_x && y >= min_y && y <= max_y;
         // C Flip_coord()
         let flip_coord = |c: &mut Coord| {
             if c.x != 0 && in_area(c.x, c.y) {
-                if fy {
+                if flips_y {
                     c.y = flip_y(c.y);
                 }
-                if fx {
+                if flips_x {
                     c.x = flip_x(c.x);
                 }
             }
         };
-        let flip_pair = |lo: &mut i16, hi: &mut i16, f: &dyn Fn(i16) -> i16| {
-            *lo = f(*lo);
-            *hi = f(*hi);
-            if *lo > *hi {
-                std::mem::swap(lo, hi);
+        let flip_pair = |low: &mut i16, high: &mut i16, f: &dyn Fn(i16) -> i16| {
+            *low = f(*low);
+            *high = f(*high);
+            if *low > *high {
+                std::mem::swap(low, high);
             }
         };
-        let flip_encoded_dir_bits = |mut val: i32| {
-            if fy {
-                val = swap_bits(val, 1, 7);
-                val = swap_bits(val, 2, 6);
-                val = swap_bits(val, 3, 5);
+        let flip_encoded_dir_bits = |mut value: i32| {
+            if flips_y {
+                value = swap_bits(value, 1, 7);
+                value = swap_bits(value, 2, 6);
+                value = swap_bits(value, 3, 5);
             }
-            if fx {
-                val = swap_bits(val, 1, 3);
-                val = swap_bits(val, 0, 4);
-                val = swap_bits(val, 7, 5);
+            if flips_x {
+                value = swap_bits(value, 1, 3);
+                value = swap_bits(value, 0, 4);
+                value = swap_bits(value, 7, 5);
             }
-            val
+            value
         };
         // Stairs and ladders.
-        for st in &mut self.level.stairs {
-            if fy {
-                st.position.y = flip_y(st.position.y);
+        for stairway in &mut self.level.stairs {
+            if flips_y {
+                stairway.position.y = flip_y(stairway.position.y);
             }
-            if fx {
-                st.position.x = flip_x(st.position.x);
+            if flips_x {
+                stairway.position.x = flip_x(stairway.position.x);
             }
         }
         // Traps.
@@ -523,7 +523,7 @@ impl Game {
                 x: i16::from_le_bytes([t.launch_info[0], t.launch_info[1]]),
                 y: i16::from_le_bytes([t.launch_info[2], t.launch_info[3]]),
             };
-            for (on, vertical) in [(fy, true), (fx, false)] {
+            for (on, vertical) in [(flips_y, true), (flips_x, false)] {
                 if !on {
                     continue;
                 }
@@ -555,20 +555,20 @@ impl Game {
                 if !in_area(o.x, o.y) {
                     continue;
                 }
-                if fy {
+                if flips_y {
                     o.y = flip_y(o.y);
                 }
-                if fx {
+                if flips_x {
                     o.x = flip_x(o.x);
                 }
             }
         }
         for o in &mut self.level.objects {
             if in_area(o.position.x, o.position.y) {
-                if fy {
+                if flips_y {
                     o.position.y = flip_y(o.position.y);
                 }
-                if fx {
+                if flips_x {
                     o.position.x = flip_x(o.position.x);
                 }
             }
@@ -583,46 +583,46 @@ impl Game {
             if !in_area(m.x, m.y) {
                 continue;
             }
-            if fy {
+            if flips_y {
                 m.y = flip_y(m.y);
             }
-            if fx {
+            if flips_x {
                 m.x = flip_x(m.x);
             }
             flip_coord(&mut m.goal);
-            let wormno = m.worm_number as usize;
-            let (ispriest, isshk) = (m.is_priest, m.is_shopkeeper);
+            let worm_number = m.worm_number as usize;
+            let (is_priest, is_shopkeeper) = (m.is_priest, m.is_shopkeeper);
             if let Some(x) = m.extensions.as_mut() {
-                if ispriest {
-                    if let Some(epri) = x.priest.as_mut() {
-                        flip_coord(&mut epri.shrine_position);
+                if is_priest {
+                    if let Some(priest_info) = x.priest.as_mut() {
+                        flip_coord(&mut priest_info.shrine_position);
                     }
-                } else if isshk && let Some(eshk) = x.shopkeeper.as_mut() {
-                    flip_coord(&mut eshk.usual_position);
-                    flip_coord(&mut eshk.door);
+                } else if is_shopkeeper && let Some(shopkeeper_info) = x.shopkeeper.as_mut() {
+                    flip_coord(&mut shopkeeper_info.usual_position);
+                    flip_coord(&mut shopkeeper_info.door);
                 }
             }
-            if !ispriest
-                && !isshk
-                && wormno != 0
-                && let Some(segs) = self.level.worms.segments[wormno].as_mut()
+            if !is_priest
+                && !is_shopkeeper
+                && worm_number != 0
+                && let Some(segs) = self.level.worms.segments[worm_number].as_mut()
             {
-                for seg in segs {
-                    if fy {
-                        seg.y = maxy - seg.y + miny;
+                for segment in segs {
+                    if flips_y {
+                        segment.y = max_y - segment.y + min_y;
                     }
-                    if fx {
-                        seg.x = maxx - seg.x + minx;
+                    if flips_x {
+                        segment.x = max_x - segment.x + min_x;
                     }
                 }
             }
         }
         // Engravings.
         for e in &mut self.level.engravings {
-            if fy {
+            if flips_y {
                 e.y = flip_y(e.y);
             }
-            if fx {
+            if flips_x {
                 e.x = flip_x(e.x);
             }
         }
@@ -630,22 +630,22 @@ impl Game {
         for r in &mut self.level_regions {
             for area in [&mut r.area, &mut r.excluded_area] {
                 let [x1, y1, x2, y2] = area;
-                if fy {
+                if flips_y {
                     flip_pair(y1, y2, &flip_y);
                 }
-                if fx {
+                if flips_x {
                     flip_pair(x1, x2, &flip_x);
                 }
             }
         }
         // Regions (gas clouds and the like).
-        for reg in &mut self.level.regions {
-            for rect in std::iter::once(&mut reg.bounding_box).chain(reg.rects.iter_mut()) {
-                if fy {
+        for region in &mut self.level.regions {
+            for rect in std::iter::once(&mut region.bounding_box).chain(region.rects.iter_mut()) {
+                if flips_y {
                     let (a, b) = (flip_y(rect.low_y), flip_y(rect.high_y));
                     (rect.low_y, rect.high_y) = (a.min(b), a.max(b));
                 }
-                if fx {
+                if flips_x {
                     let (a, b) = (flip_x(rect.low_x), flip_x(rect.high_x));
                     (rect.low_x, rect.high_x) = (a.min(b), a.max(b));
                 }
@@ -658,10 +658,10 @@ impl Game {
             .iter_mut()
             .chain(self.level.subrooms.iter_mut())
         {
-            if fy {
+            if flips_y {
                 flip_pair(&mut room.low_y, &mut room.high_y, &flip_y);
             }
-            if fx {
+            if flips_x {
                 flip_pair(&mut room.low_x, &mut room.high_x, &flip_x);
             }
         }
@@ -670,7 +670,7 @@ impl Game {
             flip_coord(d);
         }
         // The map, with what is on each spot.
-        let flip_dbridge = |cell: &mut crate::level::Cell, vertical: bool| {
+        let flip_drawbridge = |cell: &mut crate::level::Cell, vertical: bool| {
             const DB_DIR: u8 = 3;
             const DB_NORTH: u8 = 0;
             const DB_SOUTH: u8 = 1;
@@ -687,34 +687,34 @@ impl Game {
             } else {
                 (DB_WEST, DB_EAST)
             };
-            let dir = cell.door_flags & DB_DIR;
-            if dir == a {
+            let direction = cell.door_flags & DB_DIR;
+            if direction == a {
                 cell.door_flags = (cell.door_flags & !a) | b;
-            } else if dir == b {
+            } else if direction == b {
                 cell.door_flags = (cell.door_flags & !b) | a;
             }
         };
         let swap = |level: &mut crate::level::Level,
                     (x, y): (i16, i16),
-                    (nx, ny): (i16, i16),
+                    (new_x, new_y): (i16, i16),
                     vertical: bool| {
-            let (i, j) = (cell_index(x, y), cell_index(nx, ny));
-            flip_dbridge(&mut level.cells[i], vertical);
-            flip_dbridge(&mut level.cells[j], vertical);
+            let (i, j) = (cell_index(x, y), cell_index(new_x, new_y));
+            flip_drawbridge(&mut level.cells[i], vertical);
+            flip_drawbridge(&mut level.cells[j], vertical);
             level.cells.swap(i, j);
             level.objects_at.swap(i, j);
             level.monster_at.swap(i, j);
         };
-        if fy {
-            for x in minx..=maxx {
-                for y in miny..miny + (maxy - miny + 1) / 2 {
+        if flips_y {
+            for x in min_x..=max_x {
+                for y in min_y..min_y + (max_y - min_y + 1) / 2 {
                     swap(&mut self.level, (x, y), (x, flip_y(y)), true);
                 }
             }
         }
-        if fx {
-            for x in minx..minx + (maxx - minx + 1) / 2 {
-                for y in miny..=maxy {
+        if flips_x {
+            for x in min_x..min_x + (max_x - min_x + 1) / 2 {
+                for y in min_y..=max_y {
                     swap(&mut self.level, (x, y), (flip_x(x), y), false);
                 }
             }
@@ -724,21 +724,21 @@ impl Game {
             if t.function_index == crate::timer::MELT_ICE_AWAY
                 && let crate::timer::TimerArg::Location(c) = &mut t.argument
             {
-                if fy {
+                if flips_y {
                     c.y = flip_y(c.y);
                 }
-                if fx {
+                if flips_x {
                     c.x = flip_x(c.x);
                 }
             }
         }
         // Exclusion zones.
-        for ez in &mut self.level.exclusion_zones {
-            if fy {
-                flip_pair(&mut ez.low_y, &mut ez.high_y, &flip_y);
+        for zone in &mut self.level.exclusion_zones {
+            if flips_y {
+                flip_pair(&mut zone.low_y, &mut zone.high_y, &flip_y);
             }
-            if fx {
-                flip_pair(&mut ez.low_x, &mut ez.high_x, &flip_x);
+            if flips_x {
+                flip_pair(&mut zone.low_x, &mut zone.high_x, &flip_x);
             }
         }
         self.level
@@ -748,63 +748,69 @@ impl Game {
 
     /// Whether a level region of type `kind` may not go at (`x`, `y`).
     /// C: mkmaze.c:is_exclusion_zone()
-    fn is_exclusion_zone(&self, rtype: i16, x: i16, y: i16) -> bool {
-        self.level.exclusion_zones.iter().any(|ez| {
-            ((rtype == LR_DOWNTELE && (ez.zone_type == LR_DOWNTELE || ez.zone_type == LR_TELE))
-                || (rtype == LR_UPTELE && (ez.zone_type == LR_UPTELE || ez.zone_type == LR_TELE))
-                || rtype == ez.zone_type)
-                && x >= ez.low_x
-                && x <= ez.high_x
-                && y >= ez.low_y
-                && y <= ez.high_y
+    fn is_exclusion_zone(&self, region_type: i16, x: i16, y: i16) -> bool {
+        self.level.exclusion_zones.iter().any(|zone| {
+            ((region_type == LR_DOWNTELE
+                && (zone.zone_type == LR_DOWNTELE || zone.zone_type == LR_TELE))
+                || (region_type == LR_UPTELE
+                    && (zone.zone_type == LR_UPTELE || zone.zone_type == LR_TELE))
+                || region_type == zone.zone_type)
+                && x >= zone.low_x
+                && x <= zone.high_x
+                && y >= zone.low_y
+                && y <= zone.high_y
         })
     }
 
     /// C: mkmaze.c:bad_location()
-    fn bad_location(&self, x: i16, y: i16, del: [i16; 4]) -> bool {
+    fn bad_location(&self, x: i16, y: i16, excluded: [i16; 4]) -> bool {
         let t = self.level.cell(Coord { x, y }).expect("on the map").terrain;
         self.level.occupied(Coord { x, y })
-            || (x >= del[0] && x <= del[2] && y >= del[1] && y <= del[3])
+            || (x >= excluded[0] && x <= excluded[2] && y >= excluded[1] && y <= excluded[3])
             || !((t == Terrain::Corridor && self.level.is_maze)
                 || t == Terrain::Room
                 || t == Terrain::Air)
     }
 
     /// Puts what a level region of type `kind` holds somewhere in `area`
-    /// but not in `del`; an `area` starting at x 0 means the whole level.
+    /// but not in `excluded`; an `area` starting at x 0 means the whole level.
     /// C: mkmaze.c:place_lregion()
     pub(crate) fn place_level_region(
         &mut self,
         area: [i16; 4],
-        del: [i16; 4],
-        rtype: i16,
+        excluded: [i16; 4],
+        region_type: i16,
         level: Option<crate::dungeon::LevelAddress>,
     ) -> Result<(), LevelGenerationError> {
-        let [mut lx, mut ly, mut hx, mut hy] = area;
-        if lx == 0 {
+        let [mut low_x, mut low_y, mut high_x, mut high_y] = area;
+        if low_x == 0 {
             // Let place_branch() keep branches out of corridors.
-            if rtype == LR_BRANCH && !self.level.rooms.is_empty() {
-                let br = self.topology.is_branch_level(self.hero.level);
-                self.place_branch(br, 0, 0);
+            if region_type == LR_BRANCH && !self.level.rooms.is_empty() {
+                let branch = self.topology.is_branch_level(self.hero.level);
+                self.place_branch(branch, 0, 0);
                 return Ok(());
             }
-            (lx, hx, ly, hy) = (1, COLNO as i16 - 1, 0, ROWNO as i16 - 1);
+            (low_x, high_x, low_y, high_y) = (1, COLNO as i16 - 1, 0, ROWNO as i16 - 1);
         }
-        lx = lx.max(1);
-        hx = hx.min(COLNO as i16 - 1);
-        ly = ly.max(0);
-        hy = hy.min(ROWNO as i16 - 1);
-        let oneshot = lx == hx && ly == hy;
+        low_x = low_x.max(1);
+        high_x = high_x.min(COLNO as i16 - 1);
+        low_y = low_y.max(0);
+        high_y = high_y.min(ROWNO as i16 - 1);
+        let one_shot = low_x == high_x && low_y == high_y;
         for _ in 0..200 {
-            let x = self.rng.range(i32::from(hx - lx) + 1, i32::from(lx)) as i16;
-            let y = self.rng.range(i32::from(hy - ly) + 1, i32::from(ly)) as i16;
-            if self.put_level_region_here(x, y, del, rtype, oneshot, level)? {
+            let x = self
+                .rng
+                .range(i32::from(high_x - low_x) + 1, i32::from(low_x)) as i16;
+            let y = self
+                .rng
+                .range(i32::from(high_y - low_y) + 1, i32::from(low_y)) as i16;
+            if self.put_level_region_here(x, y, excluded, region_type, one_shot, level)? {
                 return Ok(());
             }
         }
-        for x in lx..=hx {
-            for y in ly..=hy {
-                if self.put_level_region_here(x, y, del, rtype, true, level)? {
+        for x in low_x..=high_x {
+            for y in low_y..=high_y {
+                if self.put_level_region_here(x, y, excluded, region_type, true, level)? {
                     return Ok(());
                 }
             }
@@ -818,20 +824,20 @@ impl Game {
         &mut self,
         x: i16,
         y: i16,
-        del: [i16; 4],
-        rtype: i16,
-        oneshot: bool,
+        excluded: [i16; 4],
+        region_type: i16,
+        one_shot: bool,
         level: Option<crate::dungeon::LevelAddress>,
     ) -> Result<bool, LevelGenerationError> {
-        if self.bad_location(x, y, del) || self.is_exclusion_zone(rtype, x, y) {
-            if !oneshot {
+        if self.bad_location(x, y, excluded) || self.is_exclusion_zone(region_type, x, y) {
+            if !one_shot {
                 return Ok(false);
             }
             // Make do with the only spot; a misplaced trap goes.
-            if let Some(t) = self.t_at(Coord { x, y }) {
-                let ttyp = i32::from(self.level.traps[t].kind);
-                if ttyp != crate::tables::ids::MAGIC_PORTAL
-                    && ttyp != crate::tables::ids::VIBRATING_SQUARE
+            if let Some(t) = self.trap_at(Coord { x, y }) {
+                let trap_type = i32::from(self.level.traps[t].kind);
+                if trap_type != crate::tables::ids::MAGIC_PORTAL
+                    && trap_type != crate::tables::ids::VIBRATING_SQUARE
                 {
                     if let Some(m) = self.level.monster_at[cell_index(x, y)] {
                         self.monsters.get_mut(m).trapped = false;
@@ -839,15 +845,15 @@ impl Game {
                     self.level.traps.remove(t);
                 }
             }
-            if self.bad_location(x, y, del) || self.is_exclusion_zone(rtype, x, y) {
+            if self.bad_location(x, y, excluded) || self.is_exclusion_zone(region_type, x, y) {
                 return Ok(false);
             }
         }
-        match rtype {
+        match region_type {
             LR_TELE | LR_UPTELE | LR_DOWNTELE => {
                 if let Some(monster) = self.monster_at_position(x, y) {
                     // Move the monster if no choice, or just try again.
-                    if !oneshot {
+                    if !one_shot {
                         return Ok(false);
                     }
                     self.relocate_monster(monster);
@@ -855,10 +861,10 @@ impl Game {
                 self.hero_on_new_position(x, y);
             }
             LR_PORTAL => self.make_portal(x, y, level.expect("a portal has a destination")),
-            LR_DOWNSTAIR | LR_UPSTAIR => self.place_stairs(x, y, rtype == LR_UPSTAIR, false),
+            LR_DOWNSTAIR | LR_UPSTAIR => self.place_stairs(x, y, region_type == LR_UPSTAIR, false),
             LR_BRANCH => {
-                let br = self.topology.is_branch_level(self.hero.level);
-                self.place_branch(br, x, y);
+                let branch = self.topology.is_branch_level(self.hero.level);
+                self.place_branch(branch, x, y);
             }
             _ => {}
         }
@@ -880,18 +886,18 @@ impl Game {
     pub(crate) fn medusa_statue(&mut self, object: crate::game::ObjectId) {
         use crate::tables::ids::{MM_NOCOUNTBIRTH, MM_NOMSG, STONE_RES};
         let mut was = None;
-        let mut wastyp = self.objects.get(object).corpse_species;
+        let mut old_species = self.objects.get(object).corpse_species;
         // Bounded in case makemon always fails.
         for i in 0..1000 {
             if i > 0 {
-                wastyp = self.random_monster_species();
+                old_species = self.random_monster_species();
             }
             // makemon without rndmonst() might make a group.
             if let Some(w) =
-                self.make_monster(Some(wastyp as i16), 0, 0, MM_NOCOUNTBIRTH | MM_NOMSG)
+                self.make_monster(Some(old_species as i16), 0, 0, MM_NOCOUNTBIRTH | MM_NOMSG)
             {
-                if !self.resists_element(w, STONE_RES) && !self.poly_when_stoned_now(wastyp) {
-                    self.propagate(wastyp as i16, true, false);
+                if !self.resists_element(w, STONE_RES) && !self.poly_when_stoned_now(old_species) {
+                    self.propagate(old_species as i16, true, false);
                     was = Some(w);
                     break;
                 }
@@ -899,14 +905,14 @@ impl Game {
             }
         }
         if let Some(w) = was {
-            self.set_corpse_species(object, wastyp);
+            self.set_corpse_species(object, old_species);
             while let Some(item) = self.monsters.get(w).inventory {
                 self.objects.get_mut(item).worn_mask = 0;
                 self.extract_object(item);
                 self.add_to_container(object, item);
             }
-            let owt = self.weight(object) as u32;
-            self.objects.get_mut(object).weight = owt;
+            let weight = self.weight(object) as u32;
+            self.objects.get_mut(object).weight = weight;
             self.remove_monster(w);
         }
     }
@@ -919,7 +925,7 @@ impl Game {
         // somex(croom), somey(croom) as arguments of one call. Upstream
         // bug UB-022: bug-compatible with C, which draws them in the lane's
         // argument order.
-        let somexy = |game: &mut Game| {
+        let random_position = |game: &mut Game| {
             let r = crate::level::RoomRef::Room(0);
             if crate::rng::C_ARGS_RIGHT_TO_LEFT {
                 let y = game.level.random_y(r, &mut game.rng);
@@ -939,11 +945,14 @@ impl Game {
             let y = self.level.random_y(r, &mut self.rng);
             if self.good_position(x, y, None, 0) {
                 let object = self.make_topten_object(STATUE, x, y);
-                let mut tryct2 = 0;
+                let mut more_tries = 0;
                 loop {
-                    tryct2 += 1;
-                    let pm = self.objects.get(object).corpse_species;
-                    if !(tryct2 < 100 && (self.poly_when_stoned_now(pm) || resists(self, pm))) {
+                    more_tries += 1;
+                    let statue_species = self.objects.get(object).corpse_species;
+                    if !(more_tries < 100
+                        && (self.poly_when_stoned_now(statue_species)
+                            || resists(self, statue_species)))
+                    {
                         break;
                     }
                     let n = self.random_monster_species();
@@ -952,18 +961,20 @@ impl Game {
             }
         }
         let object = if self.rng.below(2) != 0 {
-            let (x, y) = somexy(self);
+            let (x, y) = random_position(self);
             self.make_topten_object(STATUE, x, y)
         } else {
             // Medusa's statues don't contain books.
-            let (x, y) = somexy(self);
+            let (x, y) = random_position(self);
             self.make_corpse_or_statue(STATUE, None, x, y, crate::tables::ids::CORPSTAT_NONE)
         };
-        let mut tryct = 0;
+        let mut tries = 0;
         loop {
-            tryct += 1;
-            let pm = self.objects.get(object).corpse_species;
-            if !(tryct < 100 && (resists(self, pm) || self.poly_when_stoned_now(pm))) {
+            tries += 1;
+            let statue_species = self.objects.get(object).corpse_species;
+            if !(tries < 100
+                && (resists(self, statue_species) || self.poly_when_stoned_now(statue_species)))
+            {
                 break;
             }
             let n = self.random_monster_species();
@@ -977,17 +988,17 @@ impl Game {
     /// C: sp_lev.c:ensure_way_out()
     /// C macro: trap.h:undestroyable_trap()
     fn ensure_way_out(&mut self) {
-        let mut ov = Selection::default();
-        let uz = self.hero.level;
+        let mut overlay = Selection::default();
+        let hero_level = self.hero.level;
         let stairs: Vec<Coord> = self
             .level
             .stairs
             .iter()
-            .filter(|s| s.destination.dungeon == uz.dungeon)
+            .filter(|s| s.destination.dungeon == hero_level.dungeon)
             .map(|s| s.position)
             .collect();
         for Coord { x, y } in stairs {
-            ov.flood_fill(self, x, y, true, flood_fill_accessible);
+            overlay.flood_fill(self, x, y, true, flood_fill_accessible);
         }
         let traps: Vec<(Coord, i32)> = self
             .level
@@ -995,19 +1006,19 @@ impl Game {
             .iter()
             .map(|t| (t.position, i32::from(t.kind)))
             .collect();
-        for (Coord { x, y }, ttyp) in traps {
-            let undestroyable = ttyp == MAGIC_PORTAL || ttyp == VIBRATING_SQUARE;
-            if (undestroyable || crate::trap::is_hole(ttyp)) && !ov.get(x, y) {
-                ov.flood_fill(self, x, y, true, flood_fill_accessible);
+        for (Coord { x, y }, trap_type) in traps {
+            let undestroyable = trap_type == MAGIC_PORTAL || trap_type == VIBRATING_SQUARE;
+            if (undestroyable || crate::trap::is_hole(trap_type)) && !overlay.get(x, y) {
+                overlay.flood_fill(self, x, y, true, flood_fill_accessible);
             }
         }
         // One unconnected area at a time, until none is left.
         'again: loop {
             for x in 1..COLNO as i16 {
                 for y in 0..ROWNO as i16 {
-                    if self.level_terrain(x, y) >= Terrain::Door && !ov.get(x, y) {
-                        if self.generate_way_out_method(x, y, &ov) {
-                            ov.flood_fill(self, x, y, true, flood_fill_accessible);
+                    if self.level_terrain(x, y) >= Terrain::Door && !overlay.get(x, y) {
+                        if self.generate_way_out_method(x, y, &overlay) {
+                            overlay.flood_fill(self, x, y, true, flood_fill_accessible);
                         }
                         continue 'again;
                     }
@@ -1017,11 +1028,11 @@ impl Game {
         }
     }
 
-    /// Connects the area around (`nx`, `ny`), apart from `ov`, by a
+    /// Connects the area around (`new_x`, `new_y`), apart from `overlay`, by a
     /// secret door, a hole or trap door, or an escape item; false if
     /// none could be made.
     /// C: sp_lev.c:generate_way_out_method()
-    fn generate_way_out_method(&mut self, nx: i16, ny: i16, ov: &Selection) -> bool {
+    fn generate_way_out_method(&mut self, new_x: i16, new_y: i16, overlay: &Selection) -> bool {
         use crate::tables::ids::{
             DWARVISH_MATTOCK, PICK_AXE, RIN_TELEPORTATION, SCR_TELEPORTATION, WAN_DIGGING,
             WAN_TELEPORTATION,
@@ -1034,24 +1045,27 @@ impl Game {
             SCR_TELEPORTATION,
             RIN_TELEPORTATION,
         ];
-        let isok = crate::teleport::is_on_map;
-        let mut ov2 = Selection::default();
-        ov2.flood_fill(self, nx, ny, true, flood_fill_accessible);
-        let mut ov3 = ov2.clone();
+        let on_map = crate::teleport::is_on_map;
+        let mut second_overlay = Selection::default();
+        second_overlay.flood_fill(self, new_x, new_y, true, flood_fill_accessible);
+        let mut third_overlay = second_overlay.clone();
         // Try to make a secret door.
-        while let Some((x, y)) = ov3.random_coord(&mut self.rng, true) {
+        while let Some((x, y)) = third_overlay.random_coord(&mut self.rng, true) {
             for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
-                let (wx, wy) = (x + dx, y + dy);
-                let (bx, by) = (x + 2 * dx, y + 2 * dy);
-                if isok(wx, wy)
-                    && !ov.get(wx, wy)
-                    && self.level_terrain(wx, wy).is_wall()
-                    && isok(bx, by)
-                    && ov.get(bx, by)
-                    && self.level_terrain(bx, by) >= Terrain::Door
+                let (wall_x, wall_y) = (x + dx, y + dy);
+                let (beyond_x, beyond_y) = (x + 2 * dx, y + 2 * dy);
+                if on_map(wall_x, wall_y)
+                    && !overlay.get(wall_x, wall_y)
+                    && self.level_terrain(wall_x, wall_y).is_wall()
+                    && on_map(beyond_x, beyond_y)
+                    && overlay.get(beyond_x, beyond_y)
+                    && self.level_terrain(beyond_x, beyond_y) >= Terrain::Door
                 {
                     self.level
-                        .cell_mut(Coord { x: wx, y: wy })
+                        .cell_mut(Coord {
+                            x: wall_x,
+                            y: wall_y,
+                        })
                         .expect("isok")
                         .terrain = Terrain::SecretDoor;
                     return true;
@@ -1060,8 +1074,8 @@ impl Game {
         }
         // Try to make a hole or a trap door.
         if self.can_fall_through(self.hero.level) {
-            let mut ov3 = ov2.clone();
-            while let Some((x, y)) = ov3.random_coord(&mut self.rng, true) {
+            let mut third_overlay = second_overlay.clone();
+            while let Some((x, y)) = third_overlay.random_coord(&mut self.rng, true) {
                 let trap_type = if self.rng.below(2) != 0 {
                     HOLE
                 } else {
@@ -1073,7 +1087,7 @@ impl Game {
             }
         }
         // Make one of the escape items.
-        if let Some((x, y)) = ov2.random_coord(&mut self.rng, false) {
+        if let Some((x, y)) = second_overlay.random_coord(&mut self.rng, false) {
             let object_type = ESCAPEITEMS[self.rng.below(ESCAPEITEMS.len() as i32) as usize];
             self.make_object_at(object_type, x, y, true, false);
             return true;
@@ -1099,18 +1113,18 @@ impl Game {
         let (mut in_x1, mut in_y1) = (0, 0);
         // The x range of the part to wallify.
         let y = ROWNO as i16 / 2;
-        let mut lastx = 0;
+        let mut last_x = 0;
         let mut x = 0;
         while x < COLNO as i16 {
             if wall_info(self, x, y) & W_NONDIGGABLE != 0 {
-                if lastx == 0 {
+                if last_x == 0 {
                     in_x1 = x + 1;
                 }
-                lastx = x;
+                last_x = x;
             }
             x += 1;
         }
-        let in_x2 = if lastx > in_x1 { lastx } else { x } - 1;
+        let in_x2 = if last_x > in_x1 { last_x } else { x } - 1;
         // And its y range.
         let x = in_x1;
         let mut lasty = 0;
@@ -1127,8 +1141,8 @@ impl Game {
         let in_y2 = if lasty > in_y1 { lasty } else { y } - 1;
         self.level.kept_walls_area = Some([in_x1, in_y1, in_x2, in_y2]);
         // Two pools mark where fix-ups are needed after wallification.
-        let mut del1: Option<Coord> = None;
-        let mut del2: Option<Coord> = None;
+        let mut first_excluded: Option<Coord> = None;
+        let mut second_excluded: Option<Coord> = None;
         for x in in_x1..=in_x2 {
             for y in in_y1..=in_y2 {
                 let t = self.level.cell(Coord { x, y }).expect("on the map").terrain;
@@ -1137,10 +1151,10 @@ impl Game {
                         .cell_mut(Coord { x, y })
                         .expect("on the map")
                         .terrain = Terrain::HorizontalWall;
-                    if del1.is_none() {
-                        del1 = Some(Coord { x, y });
+                    if first_excluded.is_none() {
+                        first_excluded = Some(Coord { x, y });
                     } else {
-                        del2 = Some(Coord { x, y });
+                        second_excluded = Some(Coord { x, y });
                     }
                 } else if t == Terrain::IronBars {
                     // Digging is allowed in front of the eyes.
@@ -1177,7 +1191,7 @@ impl Game {
         // room area; separate them again.
         let terrain =
             |game: &Game, x: i16, y: i16| game.level.cell(Coord { x, y }).ok().map(|c| c.terrain);
-        if let Some(Coord { x, y }) = del1
+        if let Some(Coord { x, y }) = first_excluded
             && matches!(
                 terrain(self, x, y),
                 Some(Terrain::TLeftWall | Terrain::TRightWall)
@@ -1199,7 +1213,7 @@ impl Game {
                 self.relocate_monster(m);
             }
         }
-        if let Some(Coord { x, y }) = del2
+        if let Some(Coord { x, y }) = second_excluded
             && matches!(
                 terrain(self, x, y),
                 Some(Terrain::TLeftWall | Terrain::TRightWall)
@@ -1229,8 +1243,9 @@ impl Game {
     /// special levels need beyond their script.
     /// C: mkmaze.c:fixup_special()
     fn fixup_special(&mut self) -> Result<(), LevelGenerationError> {
-        let uz = self.hero.level;
-        if self.topology.is_named(uz, "water") || self.topology.is_named(uz, "air") {
+        let hero_level = self.hero.level;
+        if self.topology.is_named(hero_level, "water") || self.topology.is_named(hero_level, "air")
+        {
             self.level.hero_memory = false;
             // Set up before the level regions are placed.
             self.setup_water_level();
@@ -1251,7 +1266,7 @@ impl Game {
                         // "Chutes and ladders".
                         crate::dungeon::LevelAddress {
                             level: name.parse().unwrap_or(0),
-                            ..uz
+                            ..hero_level
                         }
                     } else {
                         self.topology
@@ -1267,7 +1282,7 @@ impl Game {
                 }
                 LR_TELE | LR_UPTELE | LR_DOWNTELE => {
                     // Saved for goto_level().
-                    let area = DestArea {
+                    let area = DestinationArea {
                         low_x: r.area[0],
                         low_y: r.area[1],
                         high_x: r.area[2],
@@ -1287,22 +1302,28 @@ impl Game {
                 _ => {}
             }
         }
-        if !added_branch && self.topology.is_branch_level(uz).is_some() {
+        if !added_branch && self.topology.is_branch_level(hero_level).is_some() {
             self.place_level_region([0; 4], [0; 4], LR_BRANCH, None)?;
         }
-        if self.topology.is_named(uz, "medusa") {
+        if self.topology.is_named(hero_level, "medusa") {
             self.fixup_medusa_statues();
-        } else if self.topology.in_quest(uz) && self.role.species == crate::tables::ids::PM_CLERIC {
+        } else if self.topology.in_quest(hero_level)
+            && self.role.species == crate::tables::ids::PM_CLERIC
+        {
             // Fewer undead corpses lured from lower morgues.
             self.level.graveyard = true;
-        } else if self.topology.is_named(uz, "castle") {
+        } else if self.topology.is_named(hero_level, "castle") {
             self.level.graveyard = true;
-        } else if self.topology.is_named(uz, "baalz") {
+        } else if self.topology.is_named(hero_level, "baalz") {
             self.baalzebub_fixup();
-        } else if uz.dungeon == self.topology.special_dungeons.mines && self.ransacked {
+        } else if hero_level.dungeon == self.topology.special_dungeons.mines && self.ransacked {
             self.stolen_booty();
         }
-        if self.topology.is_special(uz).is_some_and(|sp| sp.flags.town) {
+        if self
+            .topology
+            .is_special(hero_level)
+            .is_some_and(|special| special.flags.town)
+        {
             self.level.has_town = true;
         }
         Ok(())

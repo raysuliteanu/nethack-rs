@@ -87,12 +87,12 @@ impl Symbols {
     /// The default symbols, in every part of `shown_symbols`.
     /// C: symbols.c:init_showsyms()
     pub fn init_shown_symbols(&mut self) {
-        let mut syms = [0; SYM_MAX];
-        default_symbols(&mut syms);
+        let mut table = [0; SYM_MAX];
+        default_symbols(&mut table);
         for i in 0..MAXOTHER {
-            syms[i + SYM_OFF_X] = self.other_symbol(i, GraphicsSet::Primary);
+            table[i + SYM_OFF_X] = self.other_symbol(i, GraphicsSet::Primary);
         }
-        self.shown_symbols = syms;
+        self.shown_symbols = table;
     }
 
     /// C: symbols.c:init_ov_rogue_symbols()
@@ -108,20 +108,20 @@ impl Symbols {
     /// One of the other symbols (`SYM_NOTHING` ..) in set `which_set`,
     /// with its default if the set has none.
     /// C: symbols.c:get_othersym()
-    pub fn other_symbol(&self, idx: usize, which_set: GraphicsSet) -> u8 {
-        let oidx = idx + SYM_OFF_X;
+    pub fn other_symbol(&self, index: usize, which_set: GraphicsSet) -> u8 {
+        let other_index = index + SYM_OFF_X;
         let mut symbol = match which_set {
-            GraphicsSet::Rogue if self.override_rogue_symbols[oidx] != 0 => {
-                self.override_rogue_symbols[oidx]
+            GraphicsSet::Rogue if self.override_rogue_symbols[other_index] != 0 => {
+                self.override_rogue_symbols[other_index]
             }
-            GraphicsSet::Rogue => self.rogue_symbols[oidx],
-            GraphicsSet::Primary if self.override_primary_symbols[oidx] != 0 => {
-                self.override_primary_symbols[oidx]
+            GraphicsSet::Rogue => self.rogue_symbols[other_index],
+            GraphicsSet::Primary if self.override_primary_symbols[other_index] != 0 => {
+                self.override_primary_symbols[other_index]
             }
-            GraphicsSet::Primary => self.primary_symbols[oidx],
+            GraphicsSet::Primary => self.primary_symbols[other_index],
         };
         if symbol == 0 {
-            symbol = match idx {
+            symbol = match index {
                 SYM_NOTHING | SYM_UNEXPLORED => DEF_NOTHING,
                 SYM_BOULDER => DEF_OC_SYMS[ROCK_CLASS as usize].symbol as u8,
                 SYM_INVISIBLE => DEF_INVISIBLE,
@@ -170,29 +170,29 @@ impl Symbols {
 }
 
 /// The built-in symbols of the map, objects, monsters and warnings.
-fn default_symbols(syms: &mut [u8; SYM_MAX]) {
+fn default_symbols(table: &mut [u8; SYM_MAX]) {
     for (i, d) in DEFSYMS.iter().enumerate().take(MAXPCHARS as usize) {
-        syms[i + SYM_OFF_P] = d.symbol;
+        table[i + SYM_OFF_P] = d.symbol;
     }
     for (i, d) in DEF_OC_SYMS.iter().enumerate() {
-        syms[i + SYM_OFF_O] = d.symbol as u8;
+        table[i + SYM_OFF_O] = d.symbol as u8;
     }
     for (i, d) in DEF_MONSYMS.iter().enumerate() {
-        syms[i + SYM_OFF_M] = d.symbol as u8;
+        table[i + SYM_OFF_M] = d.symbol as u8;
     }
     for (i, d) in DEF_WARNSYMS.iter().enumerate() {
-        syms[i + SYM_OFF_W] = d.symbol;
+        table[i + SYM_OFF_W] = d.symbol;
     }
 }
 
 impl Game {
-    /// Switches the symbols shown to set `whichset`, as on entering and
+    /// Switches the symbols shown to set `set`, as on entering and
     /// leaving the Rogue level.
     /// C: symbols.c:assign_graphics()
-    pub fn assign_graphics(&mut self, whichset: GraphicsSet) {
+    pub fn assign_graphics(&mut self, set: GraphicsSet) {
         let s = &mut self.symbols;
         for i in 0..SYM_MAX {
-            s.shown_symbols[i] = match whichset {
+            s.shown_symbols[i] = match set {
                 GraphicsSet::Rogue if s.override_rogue_symbols[i] != 0 => {
                     s.override_rogue_symbols[i]
                 }
@@ -203,7 +203,7 @@ impl Game {
                 GraphicsSet::Primary => s.primary_symbols[i],
             };
         }
-        s.current_graphics = whichset;
-        self.reset_glyph_map(crate::display::GlyphmapTrigger::SymChange);
+        s.current_graphics = set;
+        self.reset_glyph_map(crate::display::GlyphMapTrigger::SymChange);
     }
 }

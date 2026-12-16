@@ -17,29 +17,29 @@ use crate::window::{TextAttribute, WindowKind};
 const QTEXT_FILE: &str = "quest.lua";
 
 impl Game {
-    /// Shows the common text `msgid` from `quest.lua`.
+    /// Shows the common text `message_id` from `quest.lua`.
     /// C: questpgr.c:com_pager()
-    pub fn show_quest_text(&mut self, data_dir: &Path, msgid: &str) -> Result<bool, LuaError> {
-        self.show_quest_text_core(data_dir, "common", msgid)
+    pub fn show_quest_text(&mut self, data_dir: &Path, message_id: &str) -> Result<bool, LuaError> {
+        self.show_quest_text_core(data_dir, "common", message_id)
     }
 
-    /// Shows the common text `msgid`, from the game's own data.
-    pub(crate) fn show_common_text(&mut self, msgid: &str) {
+    /// Shows the common text `message_id`, from the game's own data.
+    pub(crate) fn show_common_text(&mut self, message_id: &str) {
         let data_dir = self.data_dir.clone();
-        self.show_quest_text(&data_dir, msgid)
+        self.show_quest_text(&data_dir, message_id)
             .expect("the quest's texts load");
     }
 
-    /// Shows the text `msgid` of the hero's role, or else the common one.
+    /// Shows the text `message_id` of the hero's role, or else the common one.
     /// C: questpgr.c:qt_pager()
-    pub(crate) fn show_role_text(&mut self, msgid: &str) {
+    pub(crate) fn show_role_text(&mut self, message_id: &str) {
         let data_dir = self.data_dir.clone();
         let role = self.role.file_code.expect("a role");
         let shown = self
-            .show_quest_text_core(&data_dir, role, msgid)
+            .show_quest_text_core(&data_dir, role, message_id)
             .expect("the quest's texts load");
         if !shown {
-            self.show_common_text(msgid);
+            self.show_common_text(message_id);
         }
     }
 
@@ -65,7 +65,7 @@ impl Game {
     }
 
     /// Loads `quest.lua` in a new Lua state (whose `nhlib.lua` draws from
-    /// the RNG), finds `questtext[section][msgid]` and shows it, keeping
+    /// the RNG), finds `questtext[section][message_id]` and shows it, keeping
     /// its synopsis in the message history. C reports an error and shows
     /// nothing when the text is missing; false here.
     /// C: questpgr.c:com_pager_core()
@@ -74,13 +74,13 @@ impl Game {
         &mut self,
         data_dir: &Path,
         section: &str,
-        msgid: &str,
+        message_id: &str,
     ) -> Result<bool, LuaError> {
         let found = {
             let mut engine = LuaEngine::new(self)?;
             engine.load_nethack_library(data_dir)?;
             engine.load_file(&data_dir.join(QTEXT_FILE))?;
-            engine.quest_text(section, msgid)?
+            engine.quest_text(section, message_id)?
         };
         let Some(found) = found else {
             return Ok(false);
@@ -125,13 +125,14 @@ impl Game {
     /// Shows `msg` in a new window of kind `how`, then closes it.
     /// C: questpgr.c:deliver_by_window()
     fn deliver_by_window(&mut self, msg: &str, how: WindowKind) {
-        let datawin = self.window.create_window(how);
+        let text_window = self.window.create_window(how);
         for line in text_lines(msg) {
             let out = self.convert_line(line);
-            self.window.put_string(datawin, TextAttribute::NONE, &out);
+            self.window
+                .put_string(text_window, TextAttribute::NONE, &out);
         }
-        self.window.display_window(datawin, true);
-        self.window.destroy_window(datawin);
+        self.window.display_window(text_window, true);
+        self.window.destroy_window(text_window);
     }
 
     /// Expands the `%` escapes of one line of quest text.
@@ -264,16 +265,16 @@ impl Game {
     fn quest_text_pronoun(&self, who: u8, which: u8) -> String {
         assert!(who == b'd', "pronouns for quest figures are not ported yet");
         let gender = &GENDERS[usize::from(self.quest_status.god_gender)];
-        let lwhich = which.to_ascii_lowercase();
-        let pnoun = match lwhich {
+        let lower_which = which.to_ascii_lowercase();
+        let pronoun = match lower_which {
             b'h' => gender.he,
             b'i' => gender.him,
             b'j' => gender.his,
             _ => Some("?"),
         }
         .unwrap_or_default();
-        let mut buf = pnoun.as_bytes().to_vec();
-        if lwhich != which
+        let mut buf = pronoun.as_bytes().to_vec();
+        if lower_which != which
             && let Some(first) = buf.first_mut()
         {
             *first = crate::util::upper_char(*first);

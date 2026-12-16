@@ -11,22 +11,22 @@ use crate::tables::ids::*;
 
 const D_ISOPEN: u8 = 2;
 
-/// Steps along the line from `src` to `dest` until `check` says to stop:
+/// Steps along the line from `source` to `destination` until `check` says to stop:
 /// if it did, the spot before that.
 /// C: dothrow.c:walk_path()
 pub fn walk_path(
-    src: Coord,
-    dest: Coord,
+    source: Coord,
+    destination: Coord,
     mut check: impl FnMut(i16, i16) -> bool,
 ) -> Option<Coord> {
     // Bresenham's line algorithm, along the longer axis.
-    let (dx, dy) = (dest.x - src.x, dest.y - src.y);
+    let (dx, dy) = (destination.x - source.x, destination.y - source.y);
     let (x_change, y_change) = (if dx < 0 { -1 } else { 1 }, if dy < 0 { -1 } else { 1 });
     let (dx, dy) = (dx.abs(), dy.abs());
-    let (mut x, mut y) = (src.x, src.y);
+    let (mut x, mut y) = (source.x, source.y);
     let mut err = 0;
     for _ in 0..dx.max(dy) {
-        let prev = Coord { x, y };
+        let previous = Coord { x, y };
         if dx < dy {
             y += y_change;
             err += dx << 1;
@@ -43,7 +43,7 @@ pub fn walk_path(
             }
         }
         if !check(x, y) {
-            return Some(prev);
+            return Some(previous);
         }
     }
     None
@@ -65,31 +65,32 @@ impl Game {
         let stopping_short = jumping && *range < 2;
         let at = Coord { x, y };
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let ltyp = self.terrain_at(x, y);
+        let terrain = self.terrain_at(x, y);
         let diagonal = hero_x != x && hero_y != y;
         let you = self.hero.current_species;
         let squeezing = diagonal && self.bad_rock(you, hero_x, y) && self.bad_rock(you, x, hero_y);
         let passes = self.has_property(PASSES_WALLS);
         let may_pass = !passes || self.may_pass_wall(x, y);
         if !passes || !may_pass {
-            let doormask = self.level.cell(at).expect("on the map").door_flags;
-            let odoor_diag = ltyp == Terrain::Door && doormask & D_ISOPEN != 0 && diagonal;
+            let door_mask = self.level.cell(at).expect("on the map").door_flags;
+            let open_door_diagonal =
+                terrain == Terrain::Door && door_mask & D_ISOPEN != 0 && diagonal;
             let mut why = None;
-            if ltyp.is_obstructed() || self.closed_door(x, y) || odoor_diag {
-                why = Some(if ltyp == Terrain::Tree {
+            if terrain.is_obstructed() || self.closed_door(x, y) || open_door_diagonal {
+                why = Some(if terrain == Terrain::Tree {
                     "bumping into a tree"
-                } else if ltyp.is_obstructed() {
+                } else if terrain.is_obstructed() {
                     "bumping into a wall"
-                } else if odoor_diag {
+                } else if open_door_diagonal {
                     "bumping into a door frame"
                 } else {
                     "bumping into a closed door"
                 });
-                if odoor_diag {
+                if open_door_diagonal {
                     self.you("hit the door frame!");
                 }
                 self.print_message("Ouch!");
-            } else if ltyp == Terrain::IronBars {
+            } else if terrain == Terrain::IronBars {
                 why = Some("crashing into iron bars");
                 self.you("crash into some iron bars.  Ouch!");
             } else if self.object_kind_at(BOULDER, x, y) {
@@ -113,9 +114,9 @@ impl Game {
                 }
             }
             if let Some(why) = why {
-                let dmg = self.rng.roll(2 + *range);
-                let dmg = self.maybe_half_physical_damage(dmg);
-                self.lose_hit_points(dmg, crate::end_of_game::Killer::By(why));
+                let damage = self.rng.roll(2 + *range);
+                let damage = self.maybe_half_physical_damage(damage);
+                self.lose_hit_points(damage, crate::end_of_game::Killer::By(why));
                 self.wake_monsters_near(x, y, 10);
                 return false;
             }
@@ -133,7 +134,7 @@ impl Game {
         self.update_location(hero_x, hero_y);
         self.recalculate_vision(1);
         self.flush_screen(true);
-        if ltyp != self.terrain_at(hero_x, hero_y) {
+        if terrain != self.terrain_at(hero_x, hero_y) {
             self.switch_terrain();
         }
         self.check_special_room(false);
@@ -150,12 +151,15 @@ impl Game {
         } else if self.is_lava(x, y) && !stopping_short {
             self.message_no_repeat("You move over some lava.");
         }
-        if let Some(t) = self.t_at(at).filter(|_| !stopping_short) {
-            let ttyp = self.level.traps[t].kind;
-            let pit_or_hole =
-                crate::trap::is_pit(i32::from(ttyp)) || matches!(i32::from(ttyp), HOLE | TRAPDOOR);
+        if let Some(t) = self.trap_at(at).filter(|_| !stopping_short) {
+            let trap_type = self.level.traps[t].kind;
+            let pit_or_hole = crate::trap::is_pit(i32::from(trap_type))
+                || matches!(i32::from(trap_type), HOLE | TRAPDOOR);
             assert!(
-                !matches!(i32::from(ttyp), MAGIC_PORTAL | VIBRATING_SQUARE | FIRE_TRAP),
+                !matches!(
+                    i32::from(trap_type),
+                    MAGIC_PORTAL | VIBRATING_SQUARE | FIRE_TRAP
+                ),
                 "triggering a trap (dotrap()) is Phase 9.1"
             );
             if pit_or_hole && self.topology.in_sokoban(self.hero.level) {
@@ -164,7 +168,7 @@ impl Game {
                 return true;
             }
             if self.level.traps[t].seen {
-                let name = self.trap_name(ttyp, false);
+                let name = self.trap_name(trap_type, false);
                 self.you(&format!("pass right over {}.", an(&name)));
             }
         }
@@ -268,16 +272,18 @@ impl Game {
         }
         // Send the monster along the path.
         let m = self.monsters.get(monster);
-        let src = Coord { x: m.x, y: m.y };
-        let dest = Coord {
-            x: src.x + (dx * range) as i16,
-            y: src.y + (dy * range) as i16,
+        let source = Coord { x: m.x, y: m.y };
+        let destination = Coord {
+            x: source.x + (dx * range) as i16,
+            y: source.y + (dy * range) as i16,
         };
-        walk_path(src, dest, |x, y| self.monster_hurtle_step(monster, x, y));
+        walk_path(source, destination, |x, y| {
+            self.monster_hurtle_step(monster, x, y)
+        });
         let m = self.monsters.get(monster);
         if !m.is_dead() {
             let at = Coord { x: m.x, y: m.y };
-            if self.t_at(at).is_some() {
+            if self.trap_at(at).is_some() {
                 self.trigger_monster_trap(monster, crate::monster_trap::FORCEBUNGLE);
             } else {
                 self.monster_in_liquid(monster);
@@ -393,13 +399,15 @@ impl Game {
             let how = if range > 1 { "hurtle" } else { "float" };
             self.you(&format!("{how} in the opposite direction."));
         }
-        let src = self.hero.position;
-        let dest = Coord {
-            x: src.x + (dx * range) as i16,
-            y: src.y + (dy * range) as i16,
+        let source = self.hero.position;
+        let destination = Coord {
+            x: source.x + (dx * range) as i16,
+            y: source.y + (dy * range) as i16,
         };
         let mut range = range;
-        walk_path(src, dest, |x, y| self.hurtle_step(&mut range, x, y, false));
+        walk_path(source, destination, |x, y| {
+            self.hurtle_step(&mut range, x, y, false)
+        });
     }
 
     /// Wielded `weapon`, a polearm or grappling hook, hits or misses `monster`

@@ -148,7 +148,7 @@ impl Game {
 
     /// C: dig.c:pick_can_reach()
     fn pick_can_reach(&self, pick: ObjectId, x: i16, y: i16) -> bool {
-        let trap = self.t_at(Coord { x, y });
+        let trap = self.trap_at(Coord { x, y });
         // A pit only affects item positioning when it is known.
         let target_in_pit = trap.is_some_and(|t| {
             let t = &self.level.traps[t];
@@ -156,7 +156,7 @@ impl Game {
         });
         if self.hero_is_in_pit() {
             if target_in_pit {
-                return self.pits_are_joined(trap, self.t_at(self.hero.position));
+                return self.pits_are_joined(trap, self.trap_at(self.hero.position));
             }
             return self.bimanual(pick);
         }
@@ -248,14 +248,16 @@ impl Game {
     pub fn use_digging_tool(&mut self, tool: ObjectId) -> i32 {
         let hero = self.hero.position;
         let pick = self.is_pick(tool);
-        let verbing = if pick { "digging" } else { "chopping" };
+        let digging_verb = if pick { "digging" } else { "chopping" };
         if self.hero.swallowed
             && let Some(holder) = self.hero.stuck_to
             && self.hero_attacks(holder)
         {
             // Attacked the engulfer.
         } else if self.underwater() {
-            self.print_message(&format!("Turbulence torpedoes your {verbing} attempts."));
+            self.print_message(&format!(
+                "Turbulence torpedoes your {digging_verb} attempts."
+            ));
         } else if self.hero.dz < 0 {
             if self.levitation() {
                 self.you("don't have enough leverage.");
@@ -276,15 +278,15 @@ impl Game {
             self.lose_hit_points(damage, Killer::By(&format!("{his} own {name}")));
             self.display_state.update_status = true;
         } else if self.hero.dz == 0 {
-            self.dig_sideways(tool, verbing);
+            self.dig_sideways(tool, digging_verb);
         } else {
-            self.dig_downward(tool, verbing);
+            self.dig_downward(tool, digging_verb);
         }
         ECMD_TIME
     }
 
     /// C: dig.c:use_pick_axe2(), within the plane of the level
-    fn dig_sideways(&mut self, tool: ObjectId, verbing: &str) {
+    fn dig_sideways(&mut self, tool: ObjectId, digging_verb: &str) {
         self.confused_direction(false);
         let x = self.hero.position.x + self.hero.dx as i16;
         let y = self.hero.position.y + self.hero.dy as i16;
@@ -337,16 +339,16 @@ impl Game {
                 self.you(&format!("start {}.", target.action()));
             }
         }
-        self.set_occupation(OccupationAction::Dig, verbing, 0);
+        self.set_occupation(OccupationAction::Dig, digging_verb, 0);
     }
 
     /// There is nothing at (`x`, `y`) that `tool` can dig.
     /// C: dig.c:use_pick_axe2(), for DIGTYP_UNDIGGABLE
     fn dig_in_vain(&mut self, tool: ObjectId, x: i16, y: i16) {
-        let trap = self.t_at(Coord { x, y });
+        let trap = self.trap_at(Coord { x, y });
         let terrain = self.terrain_at(x, y);
         let boulder = self.object_kind_at(BOULDER, x, y);
-        let under_hero = self.t_at(self.hero.position);
+        let under_hero = self.trap_at(self.hero.position);
         if let Some(web) = trap.filter(|&t| i32::from(self.level.traps[t].kind) == WEB) {
             if !self.level.traps[web].seen {
                 self.see_trap(web);
@@ -409,10 +411,10 @@ impl Game {
     }
 
     /// C: dig.c:use_pick_axe2(), down
-    fn dig_downward(&mut self, tool: ObjectId, verbing: &str) {
+    fn dig_downward(&mut self, tool: ObjectId, digging_verb: &str) {
         let hero = self.hero.position;
         let here = self.hero.level;
-        let trap = self.t_at(hero);
+        let trap = self.trap_at(hero);
         let kind = trap.map(|t| i32::from(self.level.traps[t].kind));
         if self.topology.is_named(here, "air") || self.topology.is_named(here, "water") {
             let what = self.your_object_with_verb(tool, None);
@@ -444,7 +446,7 @@ impl Game {
         } else {
             let dig = &self.action_context.digging;
             if dig.position == hero && dig.level == here && dig.down {
-                self.you(&format!("continue {verbing} downward."));
+                self.you(&format!("continue {digging_verb} downward."));
             } else {
                 let dig = &mut self.action_context.digging;
                 dig.chew = false;
@@ -453,14 +455,14 @@ impl Game {
                 dig.position = hero;
                 dig.level = here;
                 dig.effort = 0;
-                self.you(&format!("start {verbing} downward."));
+                self.you(&format!("start {digging_verb} downward."));
                 if self.hero.shops[0] != 0 {
                     self.shopkeeper_sees_digging(false);
                     self.add_damage(hero.x, hero.y, SHOP_PIT_COST);
                 }
             }
             self.loop_state.did_dig_message = false;
-            self.set_occupation(OccupationAction::Dig, verbing, 0);
+            self.set_occupation(OccupationAction::Dig, digging_verb, 0);
         }
     }
 
@@ -470,7 +472,7 @@ impl Game {
         let here = self.hero.level;
         let cell = *self.level.cell(Coord { x, y }).expect("on the map");
         let trap = self
-            .t_at(Coord { x, y })
+            .trap_at(Coord { x, y })
             .map(|t| i32::from(self.level.traps[t].kind));
         if let Some(stairs) = self.stairway_at(x, y) {
             if self.level.stairs[stairs].is_ladder {
@@ -683,7 +685,7 @@ impl Game {
     /// C: dig.c:dig(), down
     fn dig_into_floor(&mut self, tool: ObjectId, check: DigCheck) -> bool {
         let hero = self.hero.position;
-        let trap = self.t_at(hero);
+        let trap = self.trap_at(hero);
         let kind = trap.map(|t| i32::from(self.level.traps[t].kind));
         let effort = self.action_context.digging.effort;
         if effort > 250 || kind == Some(HOLE) {
@@ -855,7 +857,7 @@ impl Game {
         let cell = self.level.cell_mut(at).expect("on the map");
         if cell.terrain == Terrain::Door && cell.door_flags & D_TRAPPED != 0 {
             cell.door_flags = D_NODOOR;
-            self.b_trapped("door", false);
+            self.body_part_trapped("door", false);
             self.recalculate_block_point(x, y);
             self.update_location(x, y);
         }
@@ -962,13 +964,13 @@ impl Game {
             return true;
         }
         if !digging.chew || digging.position != at || digging.level != self.hero.level {
-            let uz = self.hero.level;
+            let hero_level = self.hero.level;
             let digging = &mut self.action_context.digging;
             digging.down = false;
             digging.chew = true;
             digging.warned = false;
             digging.position = at;
-            digging.level = uz;
+            digging.level = hero_level;
             // Solid rock takes more work & time to dig through.
             digging.effort = if rock && !tree { 30 } else { 60 } + effort;
             let on = if boulder.is_some() || tree || bars {
@@ -1065,7 +1067,7 @@ impl Game {
         } else if terrain == Terrain::SecretDoor {
             if cell.door_flags & D_TRAPPED != 0 {
                 self.level.cell_mut(at).expect("on the map").door_flags = D_NODOOR;
-                self.b_trapped("secret door", false);
+                self.body_part_trapped("secret door", false);
             } else {
                 text = "chew through the secret door.";
                 self.level.cell_mut(at).expect("on the map").door_flags = D_BROKEN;
@@ -1078,7 +1080,7 @@ impl Game {
             }
             if cell.door_flags & D_TRAPPED != 0 {
                 self.level.cell_mut(at).expect("on the map").door_flags = D_NODOOR;
-                self.b_trapped("door", false);
+                self.body_part_trapped("door", false);
             } else {
                 text = "chew through the door.";
                 self.level.cell_mut(at).expect("on the map").door_flags = D_BROKEN;
@@ -1145,7 +1147,7 @@ impl Game {
     /// C: dig.c:dighole()
     pub fn dig_hole(&mut self, pit_only: bool, at: Coord) -> bool {
         let Coord { x, y } = at;
-        let trap = self.t_at(at);
+        let trap = self.trap_at(at);
         let kind = trap.map(|t| i32::from(self.level.traps[t].kind));
         let check = self.dig_check(x, y);
         let no_hole = matches!(check, DigCheck::CannotDig | DigCheck::TooHard);
@@ -1175,7 +1177,7 @@ impl Game {
                 crate::explosions::BlastLook::Magical,
                 false,
             );
-            if let Some(trap) = self.t_at(at) {
+            if let Some(trap) = self.trap_at(at) {
                 self.delete_trap(trap);
             }
             self.update_location(x, y);

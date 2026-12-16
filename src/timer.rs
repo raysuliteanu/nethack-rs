@@ -67,16 +67,22 @@ impl Game {
     /// C reports a duplicate with impossible() and panics on a bad kind or
     /// function.
     /// C: timeout.c:start_timer()
-    pub fn start_timer(&mut self, when: i64, kind: i16, func_index: i16, arg: TimerArg) -> bool {
+    pub fn start_timer(
+        &mut self,
+        when: i64,
+        kind: i16,
+        index_of_function: i16,
+        arg: TimerArg,
+    ) -> bool {
         assert!(
             (TIMER_LEVEL..=TIMER_MONSTER).contains(&kind)
-                && (0..NUM_TIME_FUNCS).contains(&func_index),
-            "start_timer ({kind}: {func_index})"
+                && (0..NUM_TIME_FUNCS).contains(&index_of_function),
+            "start_timer ({kind}: {index_of_function})"
         );
         if self
             .timers
             .iter()
-            .any(|t| t.kind == kind && t.function_index == func_index && t.argument == arg)
+            .any(|t| t.kind == kind && t.function_index == index_of_function && t.argument == arg)
         {
             return false;
         }
@@ -84,7 +90,7 @@ impl Game {
             timeout: self.moves + when,
             id: self.next_timer_id,
             kind,
-            function_index: func_index,
+            function_index: index_of_function,
             argument: arg,
             needs_fixup: false,
         };
@@ -108,19 +114,19 @@ impl Game {
 
     /// Removes the first timer `function_index` for `arg`.
     /// C: timeout.c:remove_timer()
-    fn remove_timer(&mut self, func_index: i16, arg: TimerArg) -> Option<Timer> {
+    fn remove_timer(&mut self, index_of_function: i16, arg: TimerArg) -> Option<Timer> {
         let at = self
             .timers
             .iter()
-            .position(|t| t.function_index == func_index && t.argument == arg)?;
+            .position(|t| t.function_index == index_of_function && t.argument == arg)?;
         Some(self.timers.remove(at))
     }
 
     /// Stops timer `function_index` for `arg`, returning the turns it had left,
     /// or 0 if there was none.
     /// C: timeout.c:stop_timer()
-    pub fn stop_timer(&mut self, func_index: i16, arg: TimerArg) -> i64 {
-        let Some(doomed) = self.remove_timer(func_index, arg) else {
+    pub fn stop_timer(&mut self, index_of_function: i16, arg: TimerArg) -> i64 {
+        let Some(doomed) = self.remove_timer(index_of_function, arg) else {
             return 0;
         };
         if let (TIMER_OBJECT, TimerArg::Object(object)) = (doomed.kind, arg) {
@@ -134,10 +140,10 @@ impl Game {
 
     /// The turn timer `function_index` for `arg` goes off, or 0 if none.
     /// C: timeout.c:peek_timer()
-    pub fn peek_timer(&self, func_index: i16, arg: TimerArg) -> i64 {
+    pub fn peek_timer(&self, index_of_function: i16, arg: TimerArg) -> i64 {
         self.timers
             .iter()
-            .find(|t| t.function_index == func_index && t.argument == arg)
+            .find(|t| t.function_index == index_of_function && t.argument == arg)
             .map_or(0, |t| t.timeout)
     }
 
@@ -180,13 +186,13 @@ impl Game {
         }
     }
 
-    /// Gives object `dest` a copy of each timer of object `src`.
+    /// Gives object `destination` a copy of each timer of object `source`.
     /// C: timeout.c:obj_split_timers()
-    pub fn object_split_timers(&mut self, src: ObjectId, dest: ObjectId) {
+    pub fn object_split_timers(&mut self, source: ObjectId, destination: ObjectId) {
         let copies: Vec<Timer> = self
             .timers
             .iter()
-            .filter(|t| t.kind == TIMER_OBJECT && t.argument == TimerArg::Object(src))
+            .filter(|t| t.kind == TIMER_OBJECT && t.argument == TimerArg::Object(source))
             .copied()
             .collect();
         for t in copies {
@@ -194,7 +200,7 @@ impl Game {
                 t.timeout - self.moves,
                 TIMER_OBJECT,
                 t.function_index,
-                TimerArg::Object(dest),
+                TimerArg::Object(destination),
             );
         }
     }
@@ -218,10 +224,10 @@ impl Game {
     /// Stops every level timer `function_index` at `(x, y)`. MELT_ICE_AWAY, the
     /// only level timer, has no cleanup function.
     /// C: timeout.c:spot_stop_timers()
-    pub fn spot_stop_timers(&mut self, x: i16, y: i16, func_index: i16) {
+    pub fn spot_stop_timers(&mut self, x: i16, y: i16, index_of_function: i16) {
         let arg = TimerArg::Location(Coord { x, y });
         self.timers.retain(|t| {
-            !(t.kind == TIMER_LEVEL && t.function_index == func_index && t.argument == arg)
+            !(t.kind == TIMER_LEVEL && t.function_index == index_of_function && t.argument == arg)
         });
     }
 }
@@ -233,12 +239,12 @@ impl Game {
     /// C: timeout.c:sleep_dialogue()
     pub fn process_timeouts(&mut self) {
         use crate::tables::ids::*;
-        let mut baseluck = i8::from(self.flags.moon_phase == 4);
+        let mut base_luck = i8::from(self.flags.moon_phase == 4);
         if self.flags.friday_13th {
-            baseluck -= 1;
+            base_luck -= 1;
         }
         if self.quest_status.killed_leader {
-            baseluck -= 4;
+            base_luck -= 4;
         }
         if self.role.species == PM_ARCHEOLOGIST
             && self
@@ -246,21 +252,21 @@ impl Game {
                 .helmet
                 .is_some_and(|h| self.objects.get(h).kind == FEDORA)
         {
-            baseluck += 1;
+            base_luck += 1;
         }
         let period = if self.hero.special_items.amulet || self.hero.god_anger != 0 {
             300
         } else {
             600
         };
-        if self.hero.luck != baseluck && self.moves % period == 0 {
+        if self.hero.luck != base_luck && self.moves % period == 0 {
             // Cursed luckstones stop bad luck from timing out, blessed
             // ones good luck, others both.
             let time_luck = self.stone_luck(false);
-            let nostone = self.carrying(LUCKSTONE).is_none() && self.stone_luck(true) == 0;
-            if self.hero.luck > baseluck && (nostone || time_luck < 0) {
+            let no_luckstone = self.carrying(LUCKSTONE).is_none() && self.stone_luck(true) == 0;
+            if self.hero.luck > base_luck && (no_luckstone || time_luck < 0) {
                 self.hero.luck -= 1;
-            } else if self.hero.luck < baseluck && (nostone || time_luck > 0) {
+            } else if self.hero.luck < base_luck && (no_luckstone || time_luck > 0) {
                 self.hero.luck += 1;
             }
         }
@@ -342,10 +348,10 @@ impl Game {
         }
         let was_flying = self.flying();
         for i in 0..self.hero.properties.0.len() {
-            let upp = &mut self.hero.properties.0[i];
-            if upp.intrinsic & TIMEOUT != 0 {
-                upp.intrinsic -= 1;
-                if upp.intrinsic & TIMEOUT == 0 {
+            let property = &mut self.hero.properties.0[i];
+            if property.intrinsic & TIMEOUT != 0 {
+                property.intrinsic -= 1;
+                if property.intrinsic & TIMEOUT == 0 {
                     self.prop_times_out(i as u8, was_flying);
                 }
             }
@@ -444,7 +450,7 @@ impl Game {
         // (potentially affecting bones). Temporarily ungenocide if necessary.
         let you = self.monster_types[self.hero.current_species as usize];
         if you.emits_light() != 0 {
-            self.del_light_source(crate::light::LS_MONSTER, crate::light::LightId::Hero);
+            self.delete_light_source(crate::light::LS_MONSTER, crate::light::LightId::Hero);
         }
         let slime = PM_GREEN_SLIME as usize;
         let flags = self.monster_vitals[slime].flags;
@@ -614,9 +620,9 @@ impl Game {
                     self.increment_intrinsic_timeout(SLEEPY, i64::from(n));
                 } else if self.has_property(SLEEPY) {
                     self.you("fall asleep.");
-                    let sleeptime = self.rng.roll(20);
-                    self.fall_asleep(-sleeptime, true);
-                    let n = sleeptime + self.rng.roll(100);
+                    let sleep_time = self.rng.roll(20);
+                    self.fall_asleep(-sleep_time, true);
+                    let n = sleep_time + self.rng.roll(100);
                     self.increment_intrinsic_timeout(SLEEPY, i64::from(n));
                 }
             }
@@ -718,24 +724,24 @@ impl Game {
         use crate::tables::ids::*;
         assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        let hallu = self.hallucination();
+        let hallucinating = self.hallucination();
         let object = self
             .visible_object_at(x, y)
             .filter(|_| self.hero.underwater || !self.is_pool(x, y));
         if let Some(object) = object {
             let o = self.objects.get(object);
             let one = o.quantity == 1;
-            let dknown = o.description_known;
+            let description_known = o.description_known;
             let what = if self.instance_flags.last_msg == crate::inventory::PLNMSG_ONE_ITEM_HERE {
                 if one {
                     "it"
-                } else if hallu {
+                } else if hallucinating {
                     "they"
                 } else {
                     "them"
                 }
                 .to_owned()
-            } else if dknown || !self.blind() {
+            } else if description_known || !self.blind() {
                 self.full_object_name(object)
             } else {
                 match self.object_kind_id_at(ROCK, x, y) {
@@ -745,8 +751,8 @@ impl Game {
                 }
                 .to_owned()
             };
-            if hallu {
-                let what = crate::object_names::upstart_string(what);
+            if hallucinating {
+                let what = crate::object_names::capitalized(what);
                 let s = if one { "s" } else { "" };
                 let foot = self.body_part(crate::object_names::FOOT);
                 self.print_message(&format!("Egads!  {what} bite{s} your {foot}!"));
@@ -796,14 +802,14 @@ impl Game {
         }
         match self.rng.below(4) {
             1 => {
-                let what = if hallu {
+                let what = if hallucinating {
                     "elbow".to_owned()
                 } else {
                     crate::item_actions::plural(self.body_part(crate::object_names::FOOT))
                 };
                 self.you(&format!("trip over your own {what}."));
             }
-            2 => self.you(if hallu {
+            2 => self.you(if hallucinating {
                 "slip on a banana peel."
             } else {
                 "slip and nearly fall."
@@ -817,15 +823,15 @@ impl Game {
     /// C: timeout.c:vomiting_dialogue()
     fn vomiting_dialogue(&mut self) {
         use crate::tables::ids::*;
-        let hallu = self.hallucination();
-        let cantvomit = self.monster_types[self.hero.current_species as usize].cant_vomit();
-        let mut txt = None;
+        let hallucinating = self.hallucination();
+        let cannot_vomit = self.monster_types[self.hero.current_species as usize].cant_vomit();
+        let mut text = None;
         // This turn's count is still to come.
         let v = self.intrinsic_timeout_of(VOMITING) - 1;
         match v {
-            14 => txt = Some("are feeling mildly nauseated."),
+            14 => text = Some("are feeling mildly nauseated."),
             11 => {
-                txt = Some(if self.has_property(CONFUSION) {
+                text = Some(if self.has_property(CONFUSION) {
                     "feel slightly more confused."
                 } else {
                     "feel slightly confused."
@@ -847,17 +853,17 @@ impl Game {
                 }
             }
             8 => {
-                txt = Some(if self.has_property(STUNNED) {
+                text = Some(if self.has_property(STUNNED) {
                     "can't think straight."
                 } else {
                     "can't seem to think straight."
                 });
             }
-            5 => txt = Some("feel incredibly sick."),
+            5 => text = Some("feel incredibly sick."),
             2 => {
-                txt = Some(if cantvomit {
+                text = Some(if cannot_vomit {
                     "gag uncontrollably."
-                } else if hallu {
+                } else if hallucinating {
                     "are about to hurl!"
                 } else {
                     "are about to vomit."
@@ -865,18 +871,22 @@ impl Game {
             }
             0 => {
                 self.stop_occupation();
-                if !cantvomit {
+                if !cannot_vomit {
                     self.more_hungry(20);
                     if self.hero.hunger_state < FAINTING {
-                        self.you(if hallu { "hurl chunks!" } else { "vomit!" });
+                        self.you(if hallucinating {
+                            "hurl chunks!"
+                        } else {
+                            "vomit!"
+                        });
                     }
                 }
                 self.vomit();
             }
             _ => {}
         }
-        if let Some(txt) = txt {
-            self.you(txt);
+        if let Some(text) = text {
+            self.you(text);
         }
         self.exercise(A_CON, false);
     }
@@ -1023,8 +1033,9 @@ impl Game {
         {
             return false;
         }
-        let pd = &self.monster_types[o.corpse_species as usize];
-        (prop == ACID_RES && pd.acidic()) || (prop == STONE_RES && pd.flesh_petrifies())
+        let monster_type = &self.monster_types[o.corpse_species as usize];
+        (prop == ACID_RES && monster_type.acidic())
+            || (prop == STONE_RES && monster_type.flesh_petrifies())
     }
 
     /// Glob `object` shrinks, or is gone; its timer should have gone off on
@@ -1171,21 +1182,21 @@ impl Game {
         while let Some(first) = self.timers.first()
             && first.timeout <= self.moves
         {
-            let curr = self.timers.remove(0);
-            if let TimerArg::Object(o) = curr.argument {
+            let current = self.timers.remove(0);
+            if let TimerArg::Object(o) = current.argument {
                 self.objects.get_mut(o).timer_count -= 1;
             }
-            match (curr.function_index, curr.argument) {
+            match (current.function_index, current.argument) {
                 (ROT_ORGANIC, TimerArg::Object(o)) => self.rot_organic(o),
                 (ROT_CORPSE, TimerArg::Object(o)) => self.rot_corpse(o),
-                (BURN_OBJECT, TimerArg::Object(o)) => self.burn_object(o, curr.timeout),
-                (FIG_TRANSFORM, TimerArg::Object(o)) => self.fig_transform(o, curr.timeout),
+                (BURN_OBJECT, TimerArg::Object(o)) => self.burn_object(o, current.timeout),
+                (FIG_TRANSFORM, TimerArg::Object(o)) => self.transform_figurine(o, current.timeout),
                 (REVIVE_MON, TimerArg::Object(o)) => self.corpse_timer_revives(o),
                 (ZOMBIFY_MON, TimerArg::Object(o)) => self.corpse_timer_zombifies(o),
-                (HATCH_EGG, TimerArg::Object(o)) => self.hatch_egg(o, curr.timeout),
-                (SHRINK_GLOB, TimerArg::Object(o)) => self.shrink_glob(o, curr.timeout),
+                (HATCH_EGG, TimerArg::Object(o)) => self.hatch_egg(o, current.timeout),
+                (SHRINK_GLOB, TimerArg::Object(o)) => self.shrink_glob(o, current.timeout),
                 (MELT_ICE_AWAY, TimerArg::Location(at)) => self.ice_melts_away(at.x, at.y),
-                (func, _) => panic!("timer function {func} going off is not ported yet"),
+                (function, _) => panic!("timer function {function} going off is not ported yet"),
             }
         }
     }
@@ -1194,7 +1205,7 @@ impl Game {
 impl Game {
     /// Figurine `object` comes to life.
     /// C: apply.c:fig_transform()
-    fn fig_transform(&mut self, object: ObjectId, timeout: i64) {
+    fn transform_figurine(&mut self, object: ObjectId, timeout: i64) {
         let o = self.objects.get(object);
         let (carried, species) = (
             matches!(
@@ -1484,7 +1495,7 @@ impl Game {
 
     /// Takes away lit object `object`'s light.
     fn darken(&mut self, object: ObjectId) {
-        self.del_light_source(
+        self.delete_light_source(
             crate::light::LS_OBJECT,
             crate::light::LightId::Object(object),
         );
@@ -1545,28 +1556,28 @@ impl Game {
             return;
         }
         let location = self.object_location(object);
-        let canseeit =
+        let can_see_it =
             location.is_some_and(|(x, y)| !self.blind() && self.vision.can_see_location(x, y));
         let held = matches!(where_, OBJ_INVENT | OBJ_MINVENT);
         // The heat of a lit lamp or candle is felt, but not a lantern's.
-        let bytouch = where_ == OBJ_INVENT && object_type != BRASS_LANTERN;
-        let mut need_newsym = false;
-        let mut need_invupdate = false;
+        let by_touch = where_ == OBJ_INVENT && object_type != BRASS_LANTERN;
+        let mut need_redraw = false;
+        let mut need_inventory_update = false;
         // "Your " or "The goblin's ".
         let age = o.age;
         let whose = if location.is_some() {
-            crate::object_names::upstart_string(self.shopkeeper_your(object))
+            crate::object_names::capitalized(self.shopkeeper_your(object))
         } else {
             String::new()
         };
         match object_type {
             POT_OIL => {
-                if canseeit && held {
-                    need_invupdate = true;
+                if can_see_it && held {
+                    need_inventory_update = true;
                     self.print_message(&format!("{whose}potion of oil has burnt away."));
-                } else if canseeit && where_ == OBJ_FLOOR {
+                } else if can_see_it && where_ == OBJ_FLOOR {
                     self.you_see("a burning potion of oil go out.");
-                    need_newsym = true;
+                    need_redraw = true;
                 }
                 self.end_burn(object, false);
                 self.burnt_up(object);
@@ -1574,7 +1585,7 @@ impl Game {
             BRASS_LANTERN | OIL_LAMP => {
                 let lantern = object_type == BRASS_LANTERN;
                 match age {
-                    150 | 100 | 50 | 25 if canseeit => {
+                    150 | 100 | 50 | 25 if can_see_it => {
                         if lantern {
                             if held {
                                 let whose = match self.objects.get(object).carrier {
@@ -1609,9 +1620,9 @@ impl Game {
                     }
                     0 => {
                         // Holding it, the hero knows even when blind.
-                        if canseeit || bytouch {
+                        if can_see_it || by_touch {
                             if held {
-                                need_invupdate = true;
+                                need_inventory_update = true;
                                 if lantern {
                                     self.print_message(&format!(
                                         "{whose}lantern has run out of power."
@@ -1647,7 +1658,7 @@ impl Game {
                     "a "
                 };
                 match age {
-                    75 if canseeit => {
+                    75 if can_see_it => {
                         if held {
                             let s = if many { "s are" } else { " is" };
                             self.print_message(&format!(
@@ -1658,7 +1669,7 @@ impl Game {
                             self.you_see(&format!("{floor}candle{s} getting short."));
                         }
                     }
-                    15 if canseeit => {
+                    15 if can_see_it => {
                         let poss = if many { "s'" } else { "'s" };
                         let s = if many { "s" } else { "" };
                         if held {
@@ -1671,10 +1682,10 @@ impl Game {
                         }
                     }
                     0 => {
-                        if canseeit || bytouch {
+                        if can_see_it || by_touch {
                             if menorah {
                                 if held {
-                                    need_invupdate = true;
+                                    need_inventory_update = true;
                                     let s = if many { "s die" } else { " dies" };
                                     self.print_message(&format!("{whose}candelabrum's flame{s}."));
                                 } else {
@@ -1694,7 +1705,7 @@ impl Game {
                                         an(&name)
                                     };
                                     self.you_see(&format!("{name} consumed!"));
-                                    need_newsym = true;
+                                    need_redraw = true;
                                 }
                                 let msg = match (self.hallucination(), self.blind(), many) {
                                     (true, _, true) => "They shriek!",
@@ -1710,7 +1721,7 @@ impl Game {
                         if menorah {
                             self.objects.get_mut(object).special = 0;
                             self.objects.get_mut(object).weight = self.weight(object) as u32;
-                            need_invupdate |= where_ == OBJ_INVENT;
+                            need_inventory_update |= where_ == OBJ_INVENT;
                         } else {
                             self.burnt_up(object);
                             gone = true;
@@ -1727,10 +1738,10 @@ impl Game {
                 self.impossible(&format!("burn_object: unexpected obj {name}"));
             }
         }
-        if need_newsym && let Some((x, y)) = location {
+        if need_redraw && let Some((x, y)) = location {
             self.update_location(x, y);
         }
-        if need_invupdate {
+        if need_inventory_update {
             self.update_inventory();
         }
     }

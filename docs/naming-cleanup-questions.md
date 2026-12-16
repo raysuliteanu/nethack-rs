@@ -170,3 +170,7 @@ parity" in `porting-plan.md`; delete this file once they are done.
     reviewed by hand if you want.
     ok let's review each situation
    **Done: doc comments that named a renamed parameter now use its new name (93 lines, plus a few by hand); references that are really to C read as C references (`o_id`, the `wizard`/`discover` globals, the `align` option).**
+ 5. The files ported up to Phase 8 still had other abbreviated C names for
+    locals, parameters and some functions and fields (`uwep`, `ltyp`,
+    `seenv`, `invlet`, `bot()`, `t_at()`, `gameover`, ...).
+   **Done: spelled out by what each holds (`weapon`, `terrain`, `seen_angles`, `inventory_letter`, `update_status_lines()`, `trap_at()`, `game_over`). Constants, `xx`/`yy`, `buf` and `tmp` stay, as decided above. `C:` markers were checked against the C source.**

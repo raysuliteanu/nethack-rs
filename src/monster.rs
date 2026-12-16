@@ -397,6 +397,17 @@ pub struct Monster {
 }
 
 impl Monster {
+    /// The monster was on a level the hero left `turns` ago, which keeps
+    /// what a pet remembers relative to the current turn.
+    /// C: restore.c:restmon()
+    pub(crate) fn shift_pet_times(&mut self, turns: i64) {
+        if let Some(pet) = self.extensions.as_mut().and_then(|x| x.pet.as_mut()) {
+            pet.drop_time += turns;
+            pet.hungry_time += turns;
+            pet.training = pet.training.max(1);
+        }
+    }
+
     /// The monster's id.
     pub fn id(&self) -> MonsterId {
         MonsterId(self.id)
@@ -565,13 +576,13 @@ impl crate::game::Game {
         if self.level.monsters == Some(id) {
             self.level.monsters = next;
         } else {
-            let prev = self
+            let previous = self
                 .monsters
                 .monster_chain(self.level.monsters)
                 .into_iter()
                 .find(|&m| self.monsters.get(m).next == Some(id))
                 .expect("relmon: mon not in list");
-            self.monsters.get_mut(prev).next = next;
+            self.monsters.get_mut(previous).next = next;
         }
         self.monsters.get_mut(id).next = None;
     }
@@ -583,71 +594,77 @@ impl crate::game::Game {
         self.migrating_monsters = Some(id);
     }
 
-    /// Sends monster `id` to level `tolev`, to arrive at a place of kind
-    /// `xyloc` (C `MIGR_*`). C also unleashes a leashed pet and flags
+    /// Sends monster `id` to level `to_level`, to arrive at a place of kind
+    /// `arrival_kind` (C `MIGR_*`). C also unleashes a leashed pet and flags
     /// a monster leaving from inside the Wizard's Tower, neither of
     /// which happens while a level is made.
     /// C: dog.c:migrate_to_level()
     pub(crate) fn migrate_to_level(
         &mut self,
         id: crate::game::MonsterId,
-        tolev: crate::dungeon::LevelAddress,
-        xyloc: i16,
+        to_level: crate::dungeon::LevelAddress,
+        arrival_kind: i16,
     ) {
-        self.migrate_to_place(id, tolev, xyloc, None);
+        self.migrate_to_place(id, to_level, arrival_kind, None);
     }
 
-    /// Sends monster `id` to arrive near `place` on level `tolev`.
+    /// Sends monster `id` to arrive near `place` on level `to_level`.
     /// C: dog.c:migrate_to_level(), with `cc`
     pub(crate) fn migrate_to_level_near(
         &mut self,
         id: crate::game::MonsterId,
-        tolev: crate::dungeon::LevelAddress,
+        to_level: crate::dungeon::LevelAddress,
         place: Coord,
     ) {
-        self.migrate_to_place(id, tolev, crate::monster_items::MIGR_APPROX_XY, Some(place));
+        self.migrate_to_place(
+            id,
+            to_level,
+            crate::monster_items::MIGR_APPROX_XY,
+            Some(place),
+        );
     }
 
     /// C: dog.c:migrate_to_level()
     fn migrate_to_place(
         &mut self,
         id: crate::game::MonsterId,
-        tolev: crate::dungeon::LevelAddress,
-        xyloc: i16,
+        to_level: crate::dungeon::LevelAddress,
+        arrival_kind: i16,
         place: Option<Coord>,
     ) {
         const MON_MIGRATING: i64 = 0x04;
-        let uz = self.hero.level;
+        let hero_level = self.hero.level;
         assert!(
             !["wizard1", "wizard2", "wizard3"]
                 .iter()
-                .any(|n| self.topology.is_named(uz, n)),
+                .any(|n| self.topology.is_named(hero_level, n)),
             "migrating from the Wizard's Tower is not ported yet"
         );
         let (monster_x, monster_y) = (self.monsters.get(id).x, self.monsters.get(id).y);
         let num_segs = self.monster_leave(id);
         self.release_monster_to_migrating(id);
         // Up or down; the destination is coded in mtrack[] and mux, muy.
-        let xyflags = i16::from(self.topology.depth(tolev) < self.topology.depth(uz));
+        let position_flags =
+            i16::from(self.topology.depth(to_level) < self.topology.depth(hero_level));
         let moves = self.moves;
         let m = self.monsters.get_mut(id);
         m.state |= MON_MIGRATING;
         m.worm_number = num_segs;
         m.last_move = moves;
         m.track[2] = crate::level::Coord {
-            x: uz.dungeon,
-            y: uz.level,
+            x: hero_level.dungeon,
+            y: hero_level.level,
         };
         m.track[1] = crate::level::Coord {
             x: place.map_or(monster_x, |p| p.x),
             y: place.map_or(monster_y, |p| p.y),
         };
         m.track[0] = crate::level::Coord {
-            x: xyloc,
-            y: xyflags,
+            x: arrival_kind,
+            y: position_flags,
         };
-        m.believed_hero_x = tolev.dungeon;
-        m.believed_hero_y = tolev.level;
+        m.believed_hero_x = to_level.dungeon;
+        m.believed_hero_y = to_level.level;
         // mx == 0 means migrating.
         (m.x, m.y) = (0, 0);
     }
@@ -684,15 +701,15 @@ mod tests {
     use crate::game::Game;
 
     #[test]
-    fn dmonsfree_unlinks_only_dead_monsters_other_than_guards() {
+    fn freeing_dead_monsters_spares_guards() {
         let mut game = Game::new(1, 1);
         // fmon: 5 (dead) -> 4 (alive) -> 3 (dead guard) -> 2 (dead)
         let mut next = None;
-        for (m_id, mhp, isgd) in [(2, 0, false), (3, -1, true), (4, 7, false), (5, 0, false)] {
+        for (m_id, points, guard) in [(2, 0, false), (3, -1, true), (4, 7, false), (5, 0, false)] {
             game.monsters.insert(Monster {
                 id: m_id,
-                hit_points: mhp,
-                is_guard: isgd,
+                hit_points: points,
+                is_guard: guard,
                 next,
                 ..Monster::default()
             });

@@ -8,7 +8,7 @@ use crate::dungeon_init::BranchType;
 use crate::end_of_game::Death;
 use crate::game::Game;
 use crate::level::{COLNO, Coord, ROOM_OFFSET, ROWNO, RoomKind, Terrain};
-use crate::object_names::{an, plural_suffix, upstart_string};
+use crate::object_names::{an, capitalized, plural_suffix};
 use crate::tables::SHTYPES;
 use crate::window::{WindowId, WindowKind};
 use crate::window_helpers::{MENU_BEHAVE_STANDARD, PICK_NONE};
@@ -461,7 +461,7 @@ impl Game {
                 }
             }
             // Capitalize afterwards.
-            let text = upstart_string(parts.join(", "));
+            let text = capitalized(parts.join(", "));
             self.add_menu_text(window, &format!("{PREFIX}{text}."));
         }
 

@@ -29,7 +29,7 @@ impl Game {
         };
         reseed(self);
         self.rng.trace_mark("begin mklev");
-        if self.getbones_from_empty_playground() {
+        if self.no_bones_in_empty_playground() {
             return Ok(());
         }
         self.making_level = true;
@@ -40,7 +40,7 @@ impl Game {
         Ok(())
     }
 
-    /// Leaves the current level for a new one at `newlevel` and makes it,
+    /// Leaves the current level for a new one at `new_level` and makes it,
     /// as `go_to_level()` does before the hero arrives. The level left is
     /// freed rather than saved, and C's checks on the way (the Amulet for
     /// the endgame, the quest leader's leave, the tutorial's start) and the
@@ -49,19 +49,19 @@ impl Game {
     pub fn goto_new_level(
         &mut self,
         data_dir: &Path,
-        newlevel: LevelAddress,
+        new_level: LevelAddress,
         strong_seed: Option<u64>,
     ) -> Result<(), LevelGenerationError> {
         // Entering the endgame or leaving the tutorial, there is no way
         // back: the other dungeons' themed rooms and migrations go.
-        let uz = self.hero.level;
+        let hero_level = self.hero.level;
         let tutorial = self.topology.special_dungeons.tutorial;
-        let newdungeon = uz.dungeon != newlevel.dungeon;
-        let leaving_tutorial = newdungeon
-            && !self.topology.in_endgame(newlevel)
-            && newlevel.dungeon != tutorial
-            && uz.dungeon == tutorial;
-        let cant_go_back = (newdungeon && self.topology.in_endgame(newlevel)) || leaving_tutorial;
+        let new_dungeon = hero_level.dungeon != new_level.dungeon;
+        let leaving_tutorial = new_dungeon
+            && !self.topology.in_endgame(new_level)
+            && new_level.dungeon != tutorial
+            && hero_level.dungeon == tutorial;
+        let cant_go_back = (new_dungeon && self.topology.in_endgame(new_level)) || leaving_tutorial;
         if cant_go_back {
             if leaving_tutorial {
                 self.free_lua_themes(None, true);
@@ -75,16 +75,16 @@ impl Game {
             // C also deletes the level files and forgets their overview.
             self.discard_migrations();
         }
-        self.hero.level = newlevel;
+        self.hero.level = new_level;
         // How deep the hero has been in this dungeon.
-        let builds_up = self.topology.builds_up(newlevel);
-        let reached = &mut self.topology.dungeons[newlevel.dungeon as usize].deepest_reached;
+        let builds_up = self.topology.builds_up(new_level);
+        let reached = &mut self.topology.dungeons[new_level.dungeon as usize].deepest_reached;
         if !builds_up {
-            if newlevel.level > *reached {
-                *reached = newlevel.level;
+            if new_level.level > *reached {
+                *reached = new_level.level;
             }
-        } else if *reached == 0 || newlevel.level < *reached {
-            *reached = newlevel.level;
+        } else if *reached == 0 || new_level.level < *reached {
+            *reached = new_level.level;
         }
         // The stairs went with the old level; the arrival areas reset.
         self.up_destination = Default::default();
@@ -140,14 +140,15 @@ impl Game {
             return;
         }
         let level = self.hero.properties[crate::tables::ids::LEVITATION];
-        let fly = self.hero.properties[crate::tables::ids::FLYING];
+        let flying_property = self.hero.properties[crate::tables::ids::FLYING];
         let levitating = (level.intrinsic != 0 || level.extrinsic != 0) && level.blocked == 0;
-        let flying = (fly.intrinsic != 0 || fly.extrinsic != 0) && fly.blocked == 0;
+        let flying = (flying_property.intrinsic != 0 || flying_property.extrinsic != 0)
+            && flying_property.blocked == 0;
         if levitating || flying {
             return;
         }
-        let pos = self.hero.position;
-        let terrain = self.level.cell(pos).expect("on the map").terrain;
+        let position = self.hero.position;
+        let terrain = self.level.cell(position).expect("on the map").terrain;
         if terrain != crate::level::Terrain::Corridor && terrain != crate::level::Terrain::Room {
             return;
         }
@@ -156,8 +157,8 @@ impl Game {
             .object_chain(self.level.buried_objects)
             .into_iter()
             .any(|o| {
-                let ob = self.objects.get(o);
-                ob.x == pos.x && ob.y == pos.y
+                let item = self.objects.get(o);
+                item.x == position.x && item.y == position.y
             });
         if buried_here {
             let feet = crate::item_actions::plural(self.body_part(crate::object_names::FOOT));

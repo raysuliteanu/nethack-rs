@@ -9,7 +9,7 @@ use crate::game::Game;
 use crate::item_actions::plural;
 use crate::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
 use crate::monster_traits::Creature;
-use crate::object_names::{an, plural_suffix, upstart_string};
+use crate::object_names::{an, capitalized, plural_suffix};
 use crate::quest_text::alignment_text;
 use crate::tables::ids::*;
 use crate::tables::{DEF_MONSYMS, GENDERS};
@@ -227,7 +227,7 @@ impl Game {
         if report.in_menu {
             self.window.start_menu(window, MENU_BEHAVE_STANDARD);
         }
-        let name = upstart_string(self.player_name.clone());
+        let name = capitalized(self.player_name.clone());
         let role = self.role_name();
         self.report_line(&report, &format!("{name} the {role}'s attributes:"));
         self.report_background(&report);
@@ -1128,7 +1128,7 @@ impl Game {
             return format!("hiding on the {}", self.ceiling(hero.x, hero.y));
         } else if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_PIT {
             let spiked = self
-                .t_at(hero)
+                .trap_at(hero)
                 .is_some_and(|t| i32::from(self.level.traps[t].kind) == SPIKED_PIT);
             let spiked = if spiked { "spiked " } else { "" };
             return format!("hiding in a {spiked}pit");
@@ -1154,7 +1154,7 @@ impl Game {
             }
             _ => {}
         }
-        match self.t_at(self.hero.position) {
+        match self.trap_at(self.hero.position) {
             Some(trap) => {
                 let kind = self.level.traps[trap].kind;
                 format!("trapped in {}", an(&self.trap_name(kind, false)))
@@ -1228,7 +1228,7 @@ impl Game {
             !self.hero.two_weapon,
             "skill with two weapons in enlightenment is not ported yet"
         );
-        let level = self.p_skill(skill);
+        let level = self.skill_level(skill);
         let has = !matches!(level, P_UNSKILLED | P_SKILLED);
         let how = if level == P_ISRESTRICTED {
             "no".to_owned() // Restricted.
@@ -1553,8 +1553,8 @@ impl Game {
         // Including this might bring attention to the fact that ceiling
         // clinging has inconsistencies...
         if self.creature_type(Creature::Hero).is_clinger() {
-            let uz = self.hero.level;
-            if !self.has_ceiling(uz) {
+            let hero_level = self.hero.level;
+            if !self.has_ceiling(hero_level) {
                 let why = " to the ceiling if there was one";
                 self.report_fact(report, "You ", "could cling", "could have clung", why);
             } else {
@@ -1807,8 +1807,8 @@ impl Game {
         let text = match report.when {
             LookedAt::Dead => {
                 if deaths > 1 {
-                    let th = crate::util::ordinal_suffix(deaths);
-                    format!("are dead ({deaths}{th} time!)")
+                    let ordinal = crate::util::ordinal_suffix(deaths);
+                    format!("are dead ({deaths}{ordinal} time!)")
                 } else {
                     "are dead".to_owned()
                 }
@@ -1922,8 +1922,8 @@ impl Game {
         if wishes == 0 {
             self.you_did(report, "used no wishes");
         } else {
-            let es = if wishes > 1 { "es" } else { "" };
-            let mut text = format!("used {wishes} wish{es}");
+            let plural_es = if wishes > 1 { "es" } else { "" };
+            let mut text = format!("used {wishes} wish{plural_es}");
             if artifacts != 0 {
                 // If wisharti == wishes: 1 wish (for an artifact), 2 wishes
                 // (both for artifacts), N wishes (all for artifacts).
@@ -2112,7 +2112,7 @@ impl Game {
         let name = |i: usize| species_name_neutral(&self.monster_types[i]).to_ascii_lowercase();
         let level = |i: usize| self.monster_types[i].level;
         species.sort_by(|&a, &b| {
-            let by = match order {
+            let believed_y = match order {
                 DIFFICULTY => self.monster_types[b]
                     .difficulty
                     .cmp(&self.monster_types[a].difficulty),
@@ -2144,7 +2144,7 @@ impl Game {
                 }
                 _ => level(b).cmp(&level(a)),
             };
-            by.then(a.cmp(&b))
+            believed_y.then(a.cmp(&b))
         });
     }
 
@@ -2157,7 +2157,7 @@ impl Game {
     /// The heading for the creatures of class `symbol`.
     fn class_heading(&self, symbol: i8) -> String {
         let text = DEF_MONSYMS[symbol as usize].explanation;
-        upstart_string(text.unwrap_or_default().to_owned())
+        capitalized(text.unwrap_or_default().to_owned())
     }
 
     /// The `#vanquished` command.
@@ -2181,7 +2181,7 @@ impl Game {
             .filter(|&i| self.monster_vitals[i].died != 0)
             .collect();
         if species.is_empty() {
-            if !self.program_state.gameover {
+            if !self.program_state.game_over {
                 self.print_message("No creatures have been vanquished.");
             }
             return false;
@@ -2197,7 +2197,7 @@ impl Game {
                 // 'a' in the choices is only offered for two or more.
                 let choices = if several { "ynaq" } else { "ynq\x1ba" };
                 let query = "Do you want an account of creatures vanquished?";
-                self.yn_function(query, choices, default, true)
+                self.ask_yes_no(query, choices, default, true)
             }
             None => b'y',
         };
@@ -2316,7 +2316,7 @@ impl Game {
     pub fn list_wiped_out(&mut self, answer: u8, ask: bool) -> bool {
         use sort_order::*;
         // Extinct species are only told of when the game is over.
-        let both = self.program_state.gameover || self.flags.explore;
+        let both = self.program_state.game_over || self.flags.explore;
         let genocided = self.count_wiped_out(G_GENOD);
         let extinct = if both {
             self.count_wiped_out(G_EXTINCT)
@@ -2330,7 +2330,7 @@ impl Game {
             })
             .collect();
         if species.is_empty() {
-            if !self.program_state.gameover {
+            if !self.program_state.game_over {
                 self.print_message("No creatures have been genocided.");
             }
             return false;
@@ -2349,7 +2349,7 @@ impl Game {
             };
             let query = format!("Do you want a list of {first}species{last}?");
             let choices = if several { "ynaq" } else { "ynq\x1ba" };
-            self.yn_function(&query, choices, answer, true)
+            self.ask_yes_no(&query, choices, answer, true)
         } else {
             answer
         };

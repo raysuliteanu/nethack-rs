@@ -650,7 +650,7 @@ impl Game {
                     hands = crate::item_actions::plural(&hands);
                 }
                 let are = self.object_tense(object, "are");
-                let what = crate::object_names::upstart_string(what);
+                let what = crate::object_names::capitalized(what);
                 self.print_message(&format!("{what} {are} pulled from your {hands}!"));
             }
             self.remove_from_inventory(object);

@@ -57,7 +57,7 @@ impl Game {
             engine.load_nethack_library(data_dir)?;
             match engine.load_file(&data_dir.join("nhcore.lua")) {
                 Ok(()) => Some(engine.into_themes().0),
-                // C: nhl_loadlua() failed, so there is no core state.
+                // The script could not be loaded, so there is no core state.
                 Err(_) => None,
             }
         };
@@ -74,14 +74,14 @@ impl Game {
         self.lua_core = None;
     }
 
-    /// Calls `nhcore[name]` for core callback `callidx`; one that is not a
+    /// Calls `nhcore[name]` for core callback `callback_index`; one that is not a
     /// function is not looked up again.
     ///
     /// Like C, this leaves the `nhcore` table and the result on the core
     /// state's stack.
     /// C: nhlua.c:l_nhcore_call()
-    pub fn core_call(&mut self, callidx: usize) {
-        if callidx >= NUM_NHCORE_CALLS || !self.core_callbacks_available[callidx] {
+    pub fn core_call(&mut self, callback_index: usize) {
+        if callback_index >= NUM_NHCORE_CALLS || !self.core_callbacks_available[callback_index] {
             return;
         }
         let Some(core) = &self.lua_core else {
@@ -102,20 +102,20 @@ impl Game {
                 (*game).lua_core = None;
                 return;
             }
-            ffi::lua_getfield(state, -1, NHCORE_CALL_NAMES[callidx].as_ptr());
+            ffi::lua_getfield(state, -1, NHCORE_CALL_NAMES[callback_index].as_ptr());
             if ffi::lua_type(state, -1) == LUA_TFUNCTION {
                 protected_call_or_panic(state, 0, 1, "l_nhcore_call");
             } else {
-                (*game).core_callbacks_available[callidx] = false;
+                (*game).core_callbacks_available[callback_index] = false;
             }
             (*cell).set(std::ptr::null_mut());
         }
     }
 
-    /// Runs the core's `nh_callback_run(name)` for event `cb`, if any
+    /// Runs the core's `nh_callback_run(name)` for event `callback`, if any
     /// callbacks are registered for it.
-    pub(crate) fn run_core_callbacks(&mut self, cb: usize, caller: &str) {
-        if self.core_callback_counts[cb] == 0 {
+    pub(crate) fn run_core_callbacks(&mut self, callback: usize, caller: &str) {
+        if self.core_callback_counts[callback] == 0 {
             return;
         }
         let Some(core) = &self.lua_core else {
@@ -124,7 +124,7 @@ impl Game {
         let state = core.0.pointer;
         let cell: *const super::GameCell = &*core.0.game;
         let game: *mut Game = self;
-        let name = std::ffi::CString::new(NHCB_NAME[cb]).expect("no NUL");
+        let name = std::ffi::CString::new(NHCB_NAME[callback]).expect("no NUL");
         // SAFETY: as in l_nhcore_call().
         unsafe {
             (*cell).set(game);
@@ -144,13 +144,13 @@ impl Game {
 /// `state` is a live Lua state with the function and its arguments pushed.
 unsafe fn protected_call_or_panic(
     state: *mut ffi::lua_State,
-    nargs: i32,
-    nresults: i32,
+    argument_count: i32,
+    result_count: i32,
     name: &str,
 ) {
     // SAFETY: as the caller promises.
     unsafe {
-        if protected_call(state, nargs, nresults) != LUA_OK {
+        if protected_call(state, argument_count, result_count) != LUA_OK {
             let mut length = 0;
             let text = ffi::lua_tolstring(state, -1, &mut length);
             let message = if text.is_null() {
@@ -203,13 +203,13 @@ unsafe fn to_cstring(state: *mut ffi::lua_State, index: i32) -> std::ffi::CStrin
 pub(super) unsafe extern "C" fn variable_callback(state: *mut ffi::lua_State) -> i32 {
     // SAFETY: Lua calls this with its game cell as the first upvalue.
     unsafe {
-        let argc = ffi::lua_gettop(state);
+        let argument_count = ffi::lua_gettop(state);
         let core = lua_core_of(state);
         ffi::lua_getglobal(core, c"nh_lua_variables".as_ptr());
         if ffi::lua_type(core, -1) != LUA_TTABLE {
             panic!("nh_lua_variables is not a lua table");
         }
-        if argc == 1 {
+        if argument_count == 1 {
             let key = ffi::luaL_checklstring(state, 1, std::ptr::null_mut());
             ffi::lua_getfield(core, -1, key);
             match ffi::lua_type(core, -1) {
@@ -233,7 +233,7 @@ pub(super) unsafe extern "C" fn variable_callback(state: *mut ffi::lua_State) ->
                 _ => return raise_error(state, "Cannot get variable of that type"),
             }
             1
-        } else if argc == 2 {
+        } else if argument_count == 2 {
             let key = ffi::luaL_checklstring(state, 1, std::ptr::null_mut());
             match ffi::lua_type(state, -1) {
                 LUA_TSTRING => {
@@ -275,17 +275,17 @@ pub(super) unsafe extern "C" fn variable_callback(state: *mut ffi::lua_State) ->
 }
 
 /// Registers (or with a true third argument removes) core function `fn`
-/// as a callback for event `cb`.
+/// as a callback for event `callback`.
 /// C: nhlua.c:nhl_callback()
 pub(super) unsafe extern "C" fn callback_callback(state: *mut ffi::lua_State) -> i32 {
     // SAFETY: Lua calls this with its game cell as the first upvalue.
     unsafe {
-        let argc = ffi::lua_gettop(state);
+        let argument_count = ffi::lua_gettop(state);
         let core = lua_core_of(state);
-        if argc != 2 && argc != 3 {
+        if argument_count != 2 && argument_count != 3 {
             return 0;
         }
-        let (rm, function, cb) = if argc == 2 {
+        let (rm, function, callback) = if argument_count == 2 {
             (
                 false,
                 ffi::luaL_checklstring(state, -1, std::ptr::null_mut()),
@@ -298,8 +298,8 @@ pub(super) unsafe extern "C" fn callback_callback(state: *mut ffi::lua_State) ->
                 ffi::luaL_checklstring(state, -3, std::ptr::null_mut()),
             )
         };
-        let cb_name = std::ffi::CStr::from_ptr(cb).to_bytes();
-        let Some(i) = NHCB_NAME.iter().position(|n| n.as_bytes() == cb_name) else {
+        let callback_name = std::ffi::CStr::from_ptr(callback).to_bytes();
+        let Some(i) = NHCB_NAME.iter().position(|n| n.as_bytes() == callback_name) else {
             return 0;
         };
         let game = upvalue_game(state);
@@ -318,7 +318,7 @@ pub(super) unsafe extern "C" fn callback_callback(state: *mut ffi::lua_State) ->
             c"nh_callback_set"
         };
         ffi::lua_getglobal(core, setter.as_ptr());
-        ffi::lua_pushstring(core, cb);
+        ffi::lua_pushstring(core, callback);
         ffi::lua_pushstring(core, function);
         protected_call_or_panic(core, 2, 0, "nhl_callback");
         0

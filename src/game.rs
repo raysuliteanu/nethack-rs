@@ -444,7 +444,7 @@ impl Default for GameWindows {
 pub struct ProgramState {
     /// The game has started its main loop.
     /// C: in_moveloop
-    pub in_moveloop: bool,
+    pub in_move_loop: bool,
     /// The screen is being redrawn.
     /// C: in_docrt
     pub redrawing: bool,
@@ -456,10 +456,10 @@ pub struct ProgramState {
     pub beyond_savefile_load: bool,
     /// The game has ended (Phase 10.6 sets it).
     /// C: gameover
-    pub gameover: bool,
+    pub game_over: bool,
     /// A line of text is being asked for.
     /// C: in_getlin
-    pub in_getlin: bool,
+    pub in_get_line: bool,
 }
 
 /// A callback run before each key is read (`Game::input_hook`).
@@ -723,9 +723,9 @@ pub struct Game {
     pub ransacked: bool,
     /// Where arrivals from below and above land on this level.
     /// C: svu.updest
-    pub up_destination: crate::special_level::DestArea,
+    pub up_destination: crate::special_level::DestinationArea,
     /// C: svd.dndest
-    pub down_destination: crate::special_level::DestArea,
+    pub down_destination: crate::special_level::DestinationArea,
     /// The names given to slime molds, newest first.
     /// C: gf.ffruit
     pub fruits: Vec<crate::object_names::Fruit>,
@@ -999,7 +999,7 @@ impl Game {
         self.init_artifacts();
         self.hero_init_misc();
         self.core_init(data_dir)?;
-        self.reset_glyph_map(crate::display::GlyphmapTrigger::NewGame);
+        self.reset_glyph_map(crate::display::GlyphMapTrigger::NewGame);
         self.make_level(data_dir, strong_seed)?;
         self.hero_on_up_stairs();
         self.vision_reset();
@@ -1034,9 +1034,9 @@ impl Game {
         self.flags.pantheon = -1; // role_init() sets it
         self.role_init();
 
-        let filecode = self.role.file_code.expect("role_init() chose a role");
+        let file_code = self.role.file_code.expect("role_init() chose a role");
         self.rng.trace_mark("begin init_dungeons");
-        let result = self.init_dungeons(data_dir, wizard, filecode);
+        let result = self.init_dungeons(data_dir, wizard, file_code);
         self.rng.trace_mark("end init_dungeons");
         result
     }
@@ -1048,7 +1048,7 @@ impl Game {
         &mut self,
         data_dir: &Path,
         wizard: bool,
-        role_filecode: &str,
+        role_file_code: &str,
     ) -> Result<(), DungeonError> {
         let topology = {
             let mut engine = LuaEngine::new(self)?;
@@ -1058,7 +1058,7 @@ impl Game {
                 let map = game.windows.map;
                 game.window.clear_window(map);
             }
-            DungeonTopology::from_lua(&mut engine, wizard, role_filecode)?
+            DungeonTopology::from_lua(&mut engine, wizard, role_file_code)?
         };
         self.topology = topology;
         Ok(())
@@ -1067,7 +1067,7 @@ impl Game {
     /// Checks for bones in an empty playground. Reading an existing bones
     /// file belongs to Phase 10.
     /// C: bones.c:getbones()
-    pub fn getbones_from_empty_playground(&mut self) -> bool {
+    pub fn no_bones_in_empty_playground(&mut self) -> bool {
         if !self.flags.bones {
             return false;
         }

@@ -288,7 +288,7 @@ impl Game {
             return false;
         }
         let in_pit = self
-            .t_at(hero)
+            .trap_at(hero)
             .is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].kind)));
         if in_pit && self.object_kind_at(BOULDER, hero.x, hero.y) {
             return false;

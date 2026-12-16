@@ -61,8 +61,8 @@ impl Game {
 
     /// Joins two points by a corridor with one bend in its middle.
     /// C: extralev.c:roguejoin()
-    fn rogue_join(&mut self, x1: i16, y1: i16, x2: i16, y2: i16, horiz: bool) {
-        if horiz {
+    fn rogue_join(&mut self, x1: i16, y1: i16, x2: i16, y2: i16, horizontal: bool) {
+        if horizontal {
             let middle = x1 + self.rng.below(i32::from(x2 - x1 + 1)) as i16;
             for x in x1.min(middle)..=x1.max(middle) {
                 self.make_corridor_square(x, y1);
@@ -88,11 +88,11 @@ impl Game {
     }
 
     /// A doorway in room `room_index`'s wall at `(x, y)`.
-    fn rogue_door(&mut self, x: i16, y: i16, nroom: usize) {
+    fn rogue_door(&mut self, x: i16, y: i16, room_count: usize) {
         // C reports a missing wall with impossible().
         let mut level = std::mem::take(&mut self.level);
         let mut rng = std::mem::replace(&mut self.rng, crate::rng::GameRng::new(0, 0));
-        level.add_door(nroom, Coord { x, y }, &mut rng, self);
+        level.add_door(room_count, Coord { x, y }, &mut rng, self);
         self.level = level;
         self.rng = rng;
         self.level
@@ -110,15 +110,15 @@ impl Game {
             return (s.floor_x + origin_x, s.floor_y + origin_y);
         }
         let (dx, dy) = wall;
-        let (fx, fy) = (dx + origin_x, dy + origin_y);
-        self.rogue_door(fx, fy, s.room_index);
-        (fx, fy)
+        let (from_x, from_y) = (dx + origin_x, dy + origin_y);
+        self.rogue_door(from_x, from_y, s.room_index);
+        (from_x, from_y)
     }
 
     /// Makes the corridor from section `(x, y)` down or right.
     /// C: extralev.c:roguecorr()
-    fn rogue_corridor(&mut self, r: &mut Sections, x: usize, y: usize, dir: u8) {
-        if dir == XL_DOWN {
+    fn rogue_corridor(&mut self, r: &mut Sections, x: usize, y: usize, direction: u8) {
+        if direction == XL_DOWN {
             r[x][y].corridor_directions &= !XL_DOWN;
             let (fromx, mut fromy);
             {
@@ -136,7 +136,7 @@ impl Game {
                     fromy += 1;
                 }
             }
-            // C: impossible() for a door from the bottom row.
+            // Should not happen: a door from the bottom row.
             if y >= 2 {
                 return;
             }
@@ -151,12 +151,12 @@ impl Game {
             } else {
                 (0, 0)
             };
-            let (tox, mut toy) = self.rogue_end(r, x, y, wall);
+            let (end_x, mut end_y) = self.rogue_end(r, x, y, wall);
             if s.real {
-                toy -= 1;
+                end_y -= 1;
             }
-            self.rogue_join(fromx, fromy, tox, toy, false);
-        } else if dir == XL_RIGHT {
+            self.rogue_join(fromx, fromy, end_x, end_y, false);
+        } else if direction == XL_RIGHT {
             r[x][y].corridor_directions &= !XL_RIGHT;
             let (mut fromx, fromy);
             {
@@ -174,7 +174,7 @@ impl Game {
                     fromx += 1;
                 }
             }
-            // C: impossible() for a door from the right column.
+            // Should not happen: a door from the right column.
             if x >= 2 {
                 return;
             }
@@ -189,11 +189,11 @@ impl Game {
             } else {
                 (0, 0)
             };
-            let (mut tox, toy) = self.rogue_end(r, x, y, wall);
+            let (mut end_x, end_y) = self.rogue_end(r, x, y, wall);
             if s.real {
-                tox -= 1;
+                end_x -= 1;
             }
-            self.rogue_join(fromx, fromy, tox, toy, true);
+            self.rogue_join(fromx, fromy, end_x, end_y, true);
         }
         // C reports any other direction with impossible().
     }
@@ -271,14 +271,14 @@ impl Game {
     #[allow(clippy::needless_range_loop)]
     pub(crate) fn make_rogue_rooms(&mut self) {
         let mut r: Sections = Default::default();
-        let mut nroom = 0;
+        let mut room_count = 0;
         for y in 0..3 {
             for x in 0..3 {
                 // At least one room: if the first eight are crossings, the
                 // last is a room.
                 let s = &mut r[x][y];
                 let last_row = y == 2;
-                if self.rng.below(5) == 0 && (nroom > 0 || (x < 2 && y < 2)) {
+                if self.rng.below(5) == 0 && (room_count > 0 || (x < 2 && y < 2)) {
                     s.real = false;
                     s.floor_x = self.rng.range(22, 2) as i16;
                     s.floor_y = self.rng.range(if last_row { 4 } else { 3 }, 2) as i16;
@@ -291,7 +291,7 @@ impl Game {
                         .rng
                         .roll(i32::from(if last_row { 5 } else { 4 } - s.height + 1))
                         as i16;
-                    nroom += 1;
+                    room_count += 1;
                 }
                 s.corridor_directions = 0;
             }
@@ -306,17 +306,17 @@ impl Game {
             (x, self.rng.below(3) as usize)
         };
         self.mini_walk(&mut r, x, y);
-        let mut nroom = 0;
+        let mut room_count = 0;
         for y in 0..3 {
             for x in 0..3 {
                 let s = r[x][y];
                 if !s.real {
                     continue;
                 }
-                r[x][y].room_index = nroom;
-                self.level.connected_room[nroom] = nroom;
-                let lowx = 1 + 26 * x as i16 + s.floor_x;
-                let lowy = 7 * y as i16 + s.floor_y;
+                r[x][y].room_index = room_count;
+                self.level.connected_room[room_count] = room_count;
+                let low_x = 1 + 26 * x as i16 + s.floor_x;
+                let low_y = 7 * y as i16 + s.floor_y;
                 // Lit only above level 10, strictly, but Rogue levels are
                 // always below it.
                 let lit = self.rng.below(7) == 0;
@@ -324,13 +324,13 @@ impl Game {
                 // with C, whose rooms here keep needfill 0, so nothing
                 // fills them.
                 self.level.add_generated_room(
-                    lowx,
-                    lowy,
-                    lowx + s.width - 1,
-                    lowy + s.height - 1,
+                    low_x,
+                    low_y,
+                    low_x + s.width - 1,
+                    low_y + s.height - 1,
                     lit,
                 );
-                nroom += 1;
+                room_count += 1;
             }
         }
         // The connecting corridors. C reports a section left unconnected
@@ -352,11 +352,11 @@ impl Game {
     /// C: extralev.c:makerogueghost()
     /// C: do_name.c:roguename()
     pub(crate) fn make_rogue_ghost(&mut self) {
-        let nroom = self.level.rooms.len();
-        if nroom == 0 {
+        let room_count = self.level.rooms.len();
+        if room_count == 0 {
             return;
         }
-        let room = crate::level::RoomRef::Room(self.rng.below(nroom as i32) as usize);
+        let room = crate::level::RoomRef::Room(self.rng.below(room_count as i32) as usize);
         let x = self.level.random_x(room, &mut self.rng);
         let y = self.level.random_y(room, &mut self.rng);
         let Some(ghost) = self.make_monster(Some(PM_GHOST), x, y, NO_MM_FLAGS) else {
@@ -378,8 +378,8 @@ impl Game {
 
         if self.rng.below(4) != 0 {
             let o = self.make_object_at(FOOD_RATION, x, y, false, false);
-            let quan = i64::from(self.rng.roll(7));
-            self.objects.get_mut(o).quantity = quan;
+            let quantity = i64::from(self.rng.roll(7));
+            self.objects.get_mut(o).quantity = quantity;
             self.reweigh(o);
         }
         let (weapon, spe_of) = if self.rng.below(2) != 0 {
@@ -388,12 +388,12 @@ impl Game {
             (TWO_HANDED_SWORD, 1)
         };
         let o = self.make_object_at(weapon, x, y, false, false);
-        let spe = if spe_of == 0 {
+        let special = if spe_of == 0 {
             self.rng.roll(3)
         } else {
             self.rng.roll(5) - 2
         };
-        self.objects.get_mut(o).special = spe as i8;
+        self.objects.get_mut(o).special = special as i8;
         self.maybe_curse(o);
 
         let o = self.make_object_at(BOW, x, y, false, false);
@@ -402,8 +402,8 @@ impl Game {
 
         let o = self.make_object_at(ARROW, x, y, false, false);
         self.objects.get_mut(o).special = 0;
-        let quan = i64::from(self.rng.range(10, 25));
-        self.objects.get_mut(o).quantity = quan;
+        let quantity = i64::from(self.rng.range(10, 25));
+        self.objects.get_mut(o).quantity = quantity;
         self.reweigh(o);
         self.maybe_curse(o);
 
@@ -413,14 +413,14 @@ impl Game {
             (PLATE_MAIL, false)
         };
         let o = self.make_object_at(armor, x, y, false, false);
-        let spe = if ring {
+        let special = if ring {
             self.rng.below(3)
         } else {
             self.rng.roll(5) - 2
         };
-        self.objects.get_mut(o).special = spe as i8;
+        self.objects.get_mut(o).special = special as i8;
         if self.rng.below(3) == 0 {
-            self.objects.get_mut(o).erodeproof = true;
+            self.objects.get_mut(o).erosion_proof = true;
         }
         self.maybe_curse(o);
 
@@ -431,8 +431,8 @@ impl Game {
     }
 
     fn reweigh(&mut self, o: crate::game::ObjectId) {
-        let owt = self.weight(o) as u32;
-        self.objects.get_mut(o).weight = owt;
+        let weight = self.weight(o) as u32;
+        self.objects.get_mut(o).weight = weight;
     }
 
     /// Curses `o` three times in four.

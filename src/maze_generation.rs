@@ -12,15 +12,15 @@ use crate::tables::ids::{
     SKELETON_KEY, SLIME_MOLD, STRANGE_OBJECT, TALLOW_CANDLE, TIN, TRIPE_RATION, WAX_CANDLE,
 };
 
-/// C `mz_move()`: one step in direction `dir` (0 north, 1 east, 2 south,
+/// C `mz_move()`: one step in direction `direction` (0 north, 1 east, 2 south,
 /// 3 west).
-fn maze_move(x: &mut i16, y: &mut i16, dir: usize) {
-    match dir {
+fn maze_move(x: &mut i16, y: &mut i16, direction: usize) {
+    match direction {
         0 => *y -= 1,
         1 => *x += 1,
         2 => *y += 1,
         3 => *x -= 1,
-        _ => panic!("mz_move: bad direction {dir}"),
+        _ => panic!("mz_move: bad direction {direction}"),
     }
 }
 
@@ -36,11 +36,11 @@ impl Game {
             .terrain = terrain;
     }
 
-    /// Whether the maze can grow two steps from (`x`, `y`) in `dir`.
+    /// Whether the maze can grow two steps from (`x`, `y`) in `direction`.
     /// C: mkmaze.c:okay()
-    fn maze_step_ok(&self, mut x: i16, mut y: i16, dir: usize) -> bool {
-        maze_move(&mut x, &mut y, dir);
-        maze_move(&mut x, &mut y, dir);
+    fn maze_step_ok(&self, mut x: i16, mut y: i16, direction: usize) -> bool {
+        maze_move(&mut x, &mut y, direction);
+        maze_move(&mut x, &mut y, direction);
         !(x < 3
             || y < 3
             || x > self.maze_max_x
@@ -75,66 +75,72 @@ impl Game {
                 if !(accessible(self.level_terrain_at(x, y)) && x % 2 != 0 && y % 2 != 0) {
                     continue;
                 }
-                let mut dirok = Vec::new();
-                let mut idx2 = 0;
-                for dir in 0..4 {
+                let mut open_directions = Vec::new();
+                let mut direction_count = 0;
+                for direction in 0..4 {
                     let (mut dx, mut dy) = (x, y);
-                    maze_move(&mut dx, &mut dy, dir);
+                    maze_move(&mut dx, &mut dy, direction);
                     if !self.maze_in_bounds(dx, dy) {
-                        idx2 += 1;
+                        direction_count += 1;
                         continue;
                     }
                     let (mut dx2, mut dy2) = (x, y);
-                    maze_move(&mut dx2, &mut dy2, dir);
-                    maze_move(&mut dx2, &mut dy2, dir);
+                    maze_move(&mut dx2, &mut dy2, direction);
+                    maze_move(&mut dx2, &mut dy2, direction);
                     if !self.maze_in_bounds(dx2, dy2) {
-                        idx2 += 1;
+                        direction_count += 1;
                         continue;
                     }
                     if !accessible(self.level_terrain_at(dx, dy))
                         && accessible(self.level_terrain_at(dx2, dy2))
                     {
-                        dirok.push(dir);
-                        idx2 += 1;
+                        open_directions.push(direction);
+                        direction_count += 1;
                     }
                 }
-                if idx2 >= 3 && !dirok.is_empty() {
-                    let dir = dirok[self.rng.below(dirok.len() as i32) as usize];
+                if direction_count >= 3 && !open_directions.is_empty() {
+                    let direction =
+                        open_directions[self.rng.below(open_directions.len() as i32) as usize];
                     let (mut dx, mut dy) = (x, y);
-                    maze_move(&mut dx, &mut dy, dir);
+                    maze_move(&mut dx, &mut dy, direction);
                     self.set_level_terrain(dx, dy, terrain);
                 }
             }
         }
     }
 
-    /// Makes a maze with corridors `corrwid` wide and walls `wallthick`
+    /// Makes a maze with corridors `corridor_width` wide and walls `wall_thickness`
     /// thick (-1 for random), optionally without dead ends.
     /// C: mkmaze.c:create_maze()
-    pub fn create_maze(&mut self, mut corrwid: i32, mut wallthick: i32, rmdeadends: bool) {
-        let tmp_xmax = self.maze_max_x;
-        let tmp_ymax = self.maze_max_y;
-        if corrwid == -1 {
-            corrwid = self.rng.roll(4);
+    pub fn create_maze(
+        &mut self,
+        mut corridor_width: i32,
+        mut wall_thickness: i32,
+        remove_dead_ends: bool,
+    ) {
+        let saved_max_x = self.maze_max_x;
+        let saved_max_y = self.maze_max_y;
+        if corridor_width == -1 {
+            corridor_width = self.rng.roll(4);
         }
-        if wallthick == -1 {
-            wallthick = self.rng.roll(4) - corrwid;
+        if wall_thickness == -1 {
+            wall_thickness = self.rng.roll(4) - corridor_width;
         }
-        wallthick = wallthick.clamp(1, 5);
-        corrwid = corrwid.clamp(1, 5);
-        let scale = corrwid + wallthick;
-        let rdx = i32::from(self.maze_max_x) / scale;
-        let rdy = i32::from(self.maze_max_y) / scale;
-        let (rdx2, rdy2) = ((rdx * 2) as i16, (rdy * 2) as i16);
+        wall_thickness = wall_thickness.clamp(1, 5);
+        corridor_width = corridor_width.clamp(1, 5);
+        let scale = corridor_width + wall_thickness;
+        let half_width = i32::from(self.maze_max_x) / scale;
+        let half_height = i32::from(self.maze_max_y) / scale;
+        let (width_step, height_step) = ((half_width * 2) as i16, (half_height * 2) as i16);
         if self.level.corridor_maze {
-            for x in 2..rdx2 {
-                for y in 2..rdy2 {
+            for x in 2..width_step {
+                for y in 2..height_step {
                     self.set_level_terrain(x, y, Terrain::Stone);
                 }
             }
         } else {
-            for x in 2..=rdx2 {
-                for y in 2..=rdy2 {
+            for x in 2..=width_step {
+                for y in 2..=height_step {
                     let terrain = if x % 2 != 0 && y % 2 != 0 {
                         Terrain::Stone
                     } else {
@@ -145,61 +151,61 @@ impl Game {
             }
         }
         // Bounds for maze0xy() and walkfrom().
-        self.maze_max_x = rdx2;
-        self.maze_max_y = rdy2;
-        let mm = self.maze_start_position();
-        self.walk_from(mm.x, mm.y, None);
-        if rmdeadends {
+        self.maze_max_x = width_step;
+        self.maze_max_y = height_step;
+        let start = self.maze_start_position();
+        self.walk_from(start.x, start.y, None);
+        if remove_dead_ends {
             self.maze_remove_dead_ends(if self.level.corridor_maze {
                 Terrain::Corridor
             } else {
                 Terrain::Room
             });
         }
-        self.maze_max_x = tmp_xmax;
-        self.maze_max_y = tmp_ymax;
+        self.maze_max_x = saved_max_x;
+        self.maze_max_y = saved_max_y;
         // Scale the maze up if needed.
         if scale > 2 {
-            let mut tmpmap = vec![vec![Terrain::Stone; crate::level::ROWNO]; crate::level::COLNO];
+            let mut open_map = vec![vec![Terrain::Stone; crate::level::ROWNO]; crate::level::COLNO];
             for x in 1..self.maze_max_x {
                 for y in 1..self.maze_max_y {
-                    tmpmap[x as usize][y as usize] = self.level_terrain_at(x, y);
+                    open_map[x as usize][y as usize] = self.level_terrain_at(x, y);
                 }
             }
-            let (mut rx, mut x) = (2, 2);
-            while rx < self.maze_max_x {
-                let mx = if x % 2 != 0 {
-                    corrwid
-                } else if x == 2 || x == rdx2 {
+            let (mut cell_x, mut x) = (2, 2);
+            while cell_x < self.maze_max_x {
+                let cell_width = if x % 2 != 0 {
+                    corridor_width
+                } else if x == 2 || x == width_step {
                     1
                 } else {
-                    wallthick
+                    wall_thickness
                 } as i16;
-                let (mut ry, mut y) = (2, 2);
-                while ry < self.maze_max_y {
-                    let my = if y % 2 != 0 {
-                        corrwid
-                    } else if y == 2 || y == rdy2 {
+                let (mut cell_y, mut y) = (2, 2);
+                while cell_y < self.maze_max_y {
+                    let cell_height = if y % 2 != 0 {
+                        corridor_width
+                    } else if y == 2 || y == height_step {
                         1
                     } else {
-                        wallthick
+                        wall_thickness
                     } as i16;
-                    for dx in 0..mx {
-                        for dy in 0..my {
-                            if rx + dx >= self.maze_max_x || ry + dy >= self.maze_max_y {
+                    for dx in 0..cell_width {
+                        for dy in 0..cell_height {
+                            if cell_x + dx >= self.maze_max_x || cell_y + dy >= self.maze_max_y {
                                 break;
                             }
                             self.set_level_terrain(
-                                rx + dx,
-                                ry + dy,
-                                tmpmap[x as usize][y as usize],
+                                cell_x + dx,
+                                cell_y + dy,
+                                open_map[x as usize][y as usize],
                             );
                         }
                     }
-                    ry += my;
+                    cell_y += cell_height;
                     y += 1;
                 }
-                rx += mx;
+                cell_x += cell_width;
                 x += 1;
             }
         }
@@ -226,10 +232,10 @@ impl Game {
             if dirs.is_empty() {
                 return;
             }
-            let dir = dirs[self.rng.below(dirs.len() as i32) as usize];
-            maze_move(&mut x, &mut y, dir);
+            let direction = dirs[self.rng.below(dirs.len() as i32) as usize];
+            maze_move(&mut x, &mut y, direction);
             self.set_level_terrain(x, y, terrain);
-            maze_move(&mut x, &mut y, dir);
+            maze_move(&mut x, &mut y, direction);
             self.walk_from(x, y, Some(terrain));
         }
     }
@@ -237,7 +243,7 @@ impl Game {
     /// A random spot in the maze's passages.
     /// C: mkmaze.c:mazexy()
     pub fn random_maze_position(&mut self) -> Coord {
-        let allowedtyp = if self.level.corridor_maze {
+        let allowed_terrain = if self.level.corridor_maze {
             Terrain::Corridor
         } else {
             Terrain::Room
@@ -245,14 +251,14 @@ impl Game {
         for _ in 0..100 {
             let x = self.rng.roll(i32::from(self.maze_max_x)) as i16;
             let y = self.rng.roll(i32::from(self.maze_max_y)) as i16;
-            if self.level_terrain_at(x, y) == allowedtyp {
+            if self.level_terrain_at(x, y) == allowed_terrain {
                 return Coord { x, y };
             }
         }
         // 100 random attempts failed; try every spot.
         for x in 1..=self.maze_max_x {
             for y in 1..=self.maze_max_y {
-                if self.level_terrain_at(x, y) == allowedtyp {
+                if self.level_terrain_at(x, y) == allowed_terrain {
                     return Coord { x, y };
                 }
             }
@@ -274,14 +280,14 @@ impl Game {
         let y_range = i32::from(self.maze_max_y) - Y_MAZE_MIN - 2 * INVPOS_Y_MARGIN - 1;
         // C reports a maze too small with debugpline.
         self.level.invocation_position = None;
-        let mut trycnt = 0;
+        let mut tries = 0;
         let (mut x, mut y);
         loop {
             x = self.rng.range(x_range, X_MAZE_MIN + INVPOS_X_MARGIN + 1) as i16;
             y = self.rng.range(y_range, Y_MAZE_MIN + INVPOS_Y_MARGIN + 1) as i16;
             // Not too near the stairs, nor on a spot in use.
-            trycnt += 1;
-            if trycnt > 1000 {
+            tries += 1;
+            if tries > 1000 {
                 break;
             }
             let Some(st) = self.level.stairs.iter().find(|s| s.up).map(|s| s.position) else {
@@ -298,9 +304,9 @@ impl Game {
                 break;
             }
         }
-        let pos = Coord { x, y };
-        self.level.invocation_position = Some(pos);
-        pos
+        let position = Coord { x, y };
+        self.level.invocation_position = Some(position);
+        position
     }
 
     /// Objects, boulders, minotaurs, monsters, gold and traps in a random
@@ -308,29 +314,29 @@ impl Game {
     /// C: mkmaze.c:populate_maze()
     fn populate_maze(&mut self) {
         for _ in 0..self.rng.range(8, 11) {
-            let mm = self.random_maze_position();
+            let start = self.random_maze_position();
             let class = if self.rng.below(2) != 0 {
                 GEM_CLASS
             } else {
                 crate::object_creation::RANDOM_CLASS
             };
-            self.make_random_object_at(class, mm.x, mm.y, true);
+            self.make_random_object_at(class, start.x, start.y, true);
         }
         for _ in 0..self.rng.range(10, 2) {
-            let mm = self.random_maze_position();
-            self.make_object_at(BOULDER, mm.x, mm.y, true, false);
+            let start = self.random_maze_position();
+            self.make_object_at(BOULDER, start.x, start.y, true, false);
         }
         for _ in 0..self.rng.below(3) {
-            let mm = self.random_maze_position();
-            self.make_monster(Some(PM_MINOTAUR), mm.x, mm.y, NO_MM_FLAGS);
+            let start = self.random_maze_position();
+            self.make_monster(Some(PM_MINOTAUR), start.x, start.y, NO_MM_FLAGS);
         }
         for _ in 0..self.rng.range(5, 7) {
-            let mm = self.random_maze_position();
-            self.make_monster(None, mm.x, mm.y, NO_MM_FLAGS);
+            let start = self.random_maze_position();
+            self.make_monster(None, start.x, start.y, NO_MM_FLAGS);
         }
         for _ in 0..self.rng.range(6, 7) {
-            let mm = self.random_maze_position();
-            self.make_gold(0, mm.x, mm.y);
+            let start = self.random_maze_position();
+            self.make_gold(0, start.x, start.y);
         }
         for _ in 0..self.rng.range(6, 7) {
             self.make_random_trap(0, crate::trap::MKTRAP_MAZEFLAG, None, None);
@@ -342,28 +348,28 @@ impl Game {
     /// always has a level file.
     /// C: mkmaze.c:makemaz()
     pub(crate) fn make_random_maze(&mut self) {
-        let uz = self.hero.level;
+        let level = self.hero.level;
         // C's Invocation_lev() is in Gehennom, whose levels have a file.
         assert!(
-            !self.topology.in_hell(uz),
+            !self.topology.in_hell(level),
             "the vibrating square (pick_vibrasquare_location()) is not ported yet"
         );
         self.level.is_maze = true;
         self.level.corridor_maze = self.rng.below(3) == 0;
         if self.rng.below(2) != 0 {
-            let rmdeadends = self.rng.below(5) == 0;
-            self.create_maze(-1, -1, rmdeadends);
+            let remove_dead_ends = self.rng.below(5) == 0;
+            self.create_maze(-1, -1, remove_dead_ends);
         } else {
             self.create_maze(1, 1, false);
         }
         if !self.level.corridor_maze {
             self.level.wallify(2, 2, self.maze_max_x, self.maze_max_y);
         }
-        let mm = self.random_maze_position();
-        self.place_stairs(mm.x, mm.y, true, false);
-        let mm = self.random_maze_position();
-        self.place_stairs(mm.x, mm.y, false, false);
-        let branch = self.topology.is_branch_level(uz);
+        let start = self.random_maze_position();
+        self.place_stairs(start.x, start.y, true, false);
+        let start = self.random_maze_position();
+        self.place_stairs(start.x, start.y, false, false);
+        let branch = self.topology.is_branch_level(level);
         self.place_branch(branch, 0, 0);
         self.populate_maze();
     }
@@ -383,16 +389,16 @@ impl Game {
         const SND: [&[u8]; 11] = [
             b"gor", b"gris", b"un", b"bane", b"ruk", b"oth", b"ul", b"z", b"thos", b"akh", b"hai",
         ];
-        let iend = self.rng.range(2, 3);
-        let mut vstart = self.rng.below(2);
+        let step_count = self.rng.range(2, 3);
+        let mut vertical_first = self.rng.below(2);
         let mut s = Vec::new();
-        for i in 0..iend {
-            vstart = 1 - vstart;
+        for i in 0..step_count {
+            vertical_first = 1 - vertical_first;
             // Upstream bug UB-022: bug-compatible with C, whose Sprintf()
             // arguments draw in the lane's order.
             let hyphen = |game: &mut Game| i > 0 && game.rng.below(30) == 0;
             let part = |game: &mut Game| {
-                if vstart != 0 {
+                if vertical_first != 0 {
                     V[game.rng.below(V.len() as i32) as usize]
                 } else {
                     SND[game.rng.below(SND.len() as i32) as usize]
@@ -417,37 +423,38 @@ impl Game {
     /// `other`.
     /// C: do_name.c:christen_orc()
     pub(crate) fn christen_orc(&mut self, monster: MonsterId, gang: Option<&[u8]>, other: &str) {
-        let mut orcname = self.random_orc_name();
-        crate::util::upstart(&mut orcname);
-        let orcname = String::from_utf8_lossy(&orcname).into_owned();
+        let mut orc_name = self.random_orc_name();
+        crate::util::capitalize_first(&mut orc_name);
+        let orc_name = String::from_utf8_lossy(&orc_name).into_owned();
         // C also gives up on a name too long for its buffer, which these
         // never are.
         let name = match gang {
             Some(gang) => {
                 let mut gang = gang.to_vec();
-                crate::util::upstart(&mut gang);
-                format!("{orcname} of {}", String::from_utf8_lossy(&gang))
+                crate::util::capitalize_first(&mut gang);
+                format!("{orc_name} of {}", String::from_utf8_lossy(&gang))
             }
-            None => format!("{orcname}{other}"),
+            None => format!("{orc_name}{other}"),
         };
         self.name_monster(monster, &name);
     }
 
     /// Gives orc `monster` some gold, a gem and a shiny ring, perhaps.
     /// C: mkmaze.c:shiny_orc_stuff()
+    /// C: objnam.c:shiny_obj()
     fn shiny_orc_stuff(&mut self, monster: MonsterId) {
         let is_captain = self.monsters.get(monster).species == PM_ORC_CAPTAIN;
-        let goldprob = if is_captain { 600 } else { 300 };
-        let gemprob = goldprob / 4;
-        if self.rng.below(1000) < goldprob {
+        let gold_percent = if is_captain { 600 } else { 300 };
+        let gem_percent = gold_percent / 4;
+        if self.rng.below(1000) < gold_percent {
             let object = self.make_object(GOLD_PIECE, true, false);
-            let quan = 1 + i64::from(self.rng.roll(goldprob));
-            self.objects.get_mut(object).quantity = quan;
-            let owt = self.weight(object) as u32;
-            self.objects.get_mut(object).weight = owt;
+            let quantity = 1 + i64::from(self.rng.roll(gold_percent));
+            self.objects.get_mut(object).quantity = quantity;
+            let weight = self.weight(object) as u32;
+            self.objects.get_mut(object).weight = weight;
             self.add_to_monster_inventory(monster, object);
         }
-        if self.rng.below(1000) < gemprob {
+        if self.rng.below(1000) < gem_percent {
             let object = self.make_random_object(GEM_CLASS, false);
             if self.objects.get(object).kind == ROCK {
                 self.free_object(object);
@@ -456,7 +463,6 @@ impl Game {
             }
         }
         if is_captain || self.rng.below(8) == 0 {
-            // C: objnam.c:shiny_obj()
             let object_type = self.random_type_by_name_or_description(b"shiny", RING_CLASS, 0);
             if object_type != STRANGE_OBJECT {
                 let object = self.make_object(object_type, true, false);
@@ -469,15 +475,15 @@ impl Game {
     /// bottom, to collect what is left of the loot.
     /// C: mkmaze.c:migrate_orc()
     /// C: dungeon.c:get_level()
-    fn migrate_orc(&mut self, monster: MonsterId, mflags: u64) {
+    fn migrate_orc(&mut self, monster: MonsterId, leader_flags: u64) {
         const MIGR_LEFTOVERS: i64 = 8192;
         const MIGR_RANDOM: i16 = 0;
-        let uz = self.hero.level;
-        let dungeon = &self.topology.dungeons[uz.dungeon as usize];
+        let here = self.hero.level;
+        let dungeon = &self.topology.dungeons[here.dungeon as usize];
         let depth_start = dungeon.depth_start.unwrap_or(0);
-        let cur_depth = self.topology.depth(uz);
+        let cur_depth = self.topology.depth(here);
         let max_depth = i32::from(dungeon.level_count) + depth_start - 1;
-        let nlev = if mflags == ORC_LEADER {
+        let new_level = if leader_flags == ORC_LEADER {
             self.monsters.get_mut(monster).migration_flags |= MIGR_LEFTOVERS;
             // Once in a blue moon, not at the very bottom.
             if self.rng.below(40) == 0 {
@@ -486,30 +492,31 @@ impl Game {
                 max_depth
             }
         } else {
-            let mut nlev = self.rng.below(max_depth - cur_depth + 1) + cur_depth;
-            if nlev == cur_depth {
-                nlev += 1;
+            let mut new_level = self.rng.below(max_depth - cur_depth + 1) + cur_depth;
+            if new_level == cur_depth {
+                new_level += 1;
             }
             self.monsters.get_mut(monster).migration_flags &= !MIGR_LEFTOVERS;
-            nlev.min(max_depth)
+            new_level.min(max_depth)
         };
         // Always within this dungeon here.
         assert!(
-            nlev >= depth_start,
+            new_level >= depth_start,
             "get_level() into a parent dungeon is not ported yet"
         );
-        let dest = crate::dungeon::LevelAddress {
-            dungeon: uz.dungeon,
-            level: (nlev - depth_start + 1) as i16,
+        let destination = crate::dungeon::LevelAddress {
+            dungeon: here.dungeon,
+            level: (new_level - depth_start + 1) as i16,
         };
-        self.migrate_to_level(monster, dest, MIGR_RANDOM);
+        self.migrate_to_level(monster, destination, MIGR_RANDOM);
     }
 
     /// Makes an object of the gang's loot, for orcs below to carry.
     /// C: mkmaze.c:migr_booty_item()
+    /// C: do_name.c:new_oname()
     fn migrate_booty_item(&mut self, object_type: i16, gang: &[u8]) {
         let object = self.make_object_migrating_to_species(object_type, M2_ORC, true, false);
-        // C: new_oname(), then the name copied in.
+        // As C's `new_oname()`, then the name copied in.
         self.objects
             .get_mut(object)
             .extensions
@@ -518,13 +525,13 @@ impl Game {
         if self.object_types.types[object_type as usize].class == FOOD_CLASS {
             if object_type == SLIME_MOLD {
                 let fruit = ORCFRUIT[self.rng.below(ORCFRUIT.len() as i32) as usize];
-                let fid = self.add_fruit(fruit);
-                self.objects.get_mut(object).special = fid as i8;
+                let fruit_id = self.add_fruit(fruit);
+                self.objects.get_mut(object).special = fruit_id as i8;
             }
             let more = i64::from(self.rng.below(3));
             self.objects.get_mut(object).quantity += more;
-            let owt = self.weight(object) as u32;
-            self.objects.get_mut(object).weight = owt;
+            let weight = self.weight(object) as u32;
+            self.objects.get_mut(object).weight = weight;
         }
     }
 
@@ -580,7 +587,7 @@ impl Game {
         };
         self.migrate_booty_item(object_type, &gang);
         // C's upstart() capitalizes the gang's name in place from here on.
-        crate::util::upstart(&mut gang);
+        crate::util::capitalize_first(&mut gang);
         // The gang's leader.
         if let Some(monster) = self.make_monster(Some(PM_ORC_CAPTAIN), 0, 0, MM_NONAME) {
             self.name_monster(monster, &String::from_utf8_lossy(&gang));
@@ -610,9 +617,9 @@ impl Game {
         // More of the gang along the way, who will carry the loot.
         let count = self.rng.below(10) + 5;
         for _ in 0..count {
-            let mtyp =
+            let kind =
                 (self.rng.below(i32::from(PM_ORC_SHAMAN - PM_ORC) + 1) + i32::from(PM_ORC)) as i16;
-            if let Some(monster) = self.make_monster(Some(mtyp), 0, 0, MM_NONAME) {
+            if let Some(monster) = self.make_monster(Some(kind), 0, 0, MM_NONAME) {
                 self.shiny_orc_stuff(monster);
                 self.migrate_orc(monster, 0);
             }
@@ -636,8 +643,8 @@ const BUBBLE_MASKS: [&[u8]; 7] = [
 impl Game {
     /// C `gbxmin`, `gbymin`, `gbxmax`, `gbymax`: where bubbles may be.
     fn bubble_bounds(&self) -> (i16, i16, i16, i16) {
-        let [xmin, ymin, xmax, ymax] = self.level.bubble_area;
-        (xmin + 1, ymin + 1, xmax - 1, ymax - 1)
+        let [min_x, min_y, max_x, max_y] = self.level.bubble_area;
+        (min_x + 1, min_y + 1, max_x - 1, max_y - 1)
     }
 
     /// Fills the Plane of Water or Air: the stone left by the level
@@ -651,9 +658,9 @@ impl Game {
             water || self.topology.is_named(self.hero.level, "air"),
             "setup_waterlevel(): neither 'Water' nor 'Air'"
         );
-        let xmax = 78.min(COLNO as i16 - 2);
-        let ymax = 20.min(ROWNO as i16 - 1);
-        self.level.bubble_area = [3, 1, xmax, ymax];
+        let max_x = 78.min(COLNO as i16 - 2);
+        let max_y = 20.min(ROWNO as i16 - 1);
+        self.level.bubble_area = [3, 1, max_x, max_y];
         let terrain = if water { Terrain::Water } else { Terrain::Air };
         for x in 1..COLNO as i16 {
             for y in 0..ROWNO as i16 {
@@ -663,7 +670,7 @@ impl Game {
                 }
             }
         }
-        let (xskip, yskip) = if water {
+        let (skip_x, skip_y) = if water {
             (10 + self.rng.below(10), 4 + self.rng.below(4))
         } else {
             (6 + self.rng.below(4), 3 + self.rng.below(3))
@@ -675,9 +682,9 @@ impl Game {
             while y <= bymax {
                 let n = self.rng.below(7) as usize;
                 self.make_bubble(x, y, n);
-                y += yskip as i16;
+                y += skip_y as i16;
             }
-            x += xskip as i16;
+            x += skip_x as i16;
         }
     }
 
@@ -698,14 +705,14 @@ impl Game {
         }
         let dx = (1 - self.rng.below(3)) as i8;
         let dy = (1 - self.rng.below(3)) as i8;
-        let mut bm = [0; crate::level::MAX_BMASK + 2];
-        bm[..mask.len()].copy_from_slice(mask);
+        let mut padded_mask = [0; crate::level::MAX_BMASK + 2];
+        padded_mask[..mask.len()].copy_from_slice(mask);
         self.level.bubbles.push(crate::level::Bubble {
             x,
             y,
             dx,
             dy,
-            bitmap: bm,
+            bitmap: padded_mask,
         });
         let index = self.level.bubbles.len() - 1;
         self.move_bubble(index, 0, 0, true);
@@ -715,10 +722,10 @@ impl Game {
     /// borders, and draws it. Bubbles carry nothing yet, and C's vision
     /// updates have no counterpart while a level is made.
     /// C: mkmaze.c:mv_bubble()
-    fn move_bubble(&mut self, index: usize, mut dx: i16, mut dy: i16, ini: bool) {
+    fn move_bubble(&mut self, index: usize, mut dx: i16, mut dy: i16, initial: bool) {
         let water = self.topology.is_named(self.hero.level, "water");
         let (bxmin, bymin, bxmax, bymax) = self.bubble_bounds();
-        let mut colli = 0;
+        let mut collisions = 0;
         // Clouds move slowly.
         if water || self.rng.below(6) == 0 {
             if !(-1..=1).contains(&dx) || !(-1..=1).contains(&dy) {
@@ -729,16 +736,16 @@ impl Game {
             let (w, h) = (i16::from(b.bitmap[0]), i16::from(b.bitmap[1]));
             // Colliding with the borders: 1 horizontal, 2 vertical.
             if b.x <= bxmin {
-                colli |= 2;
+                collisions |= 2;
             }
             if b.y <= bymin {
-                colli |= 1;
+                collisions |= 1;
             }
             if b.x + w > bxmax {
-                colli |= 2;
+                collisions |= 2;
             }
             if b.y + h > bymax {
-                colli |= 1;
+                collisions |= 1;
             }
             // C reports a bubble beyond the borders with pline().
             b.x = b.x.max(bxmin);
@@ -783,7 +790,7 @@ impl Game {
         }
         // Boing?
         let b = &mut self.level.bubbles[index];
-        match colli {
+        match collisions {
             1 => b.dy = -b.dy,
             3 => {
                 b.dy = -b.dy;
@@ -793,7 +800,7 @@ impl Game {
             // Now and then a new direction anyway, more often for still
             // bubbles.
             _ => {
-                if !ini {
+                if !initial {
                     let still = b.dx == 0 && b.dy == 0;
                     let change = if still {
                         self.rng.below(5) == 0

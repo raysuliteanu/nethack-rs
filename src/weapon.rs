@@ -54,7 +54,7 @@ const SKILL_NAMES: [&str; P_NUM_SKILLS as usize] = [
 impl Game {
     /// The hero's level of skill `skill`.
     /// C macro: skills.h:P_SKILL()
-    pub fn p_skill(&self, skill: i8) -> i8 {
+    pub fn skill_level(&self, skill: i8) -> i8 {
         self.hero.weapon_skills[skill as usize].skill as i8
     }
 
@@ -80,7 +80,7 @@ impl Game {
 
     /// C: weapon.c:skill_level_name()
     pub(crate) fn skill_level_name(&self, skill: i8) -> &'static str {
-        match self.p_skill(skill) {
+        match self.skill_level(skill) {
             P_UNSKILLED => "Unskilled",
             P_BASIC => "Basic",
             P_SKILLED => "Skilled",
@@ -144,7 +144,7 @@ impl Game {
             (P_DAGGER, P_UNICORN_HORN, "Weapon Skills"),
             (P_ATTACK_SPELL, P_MATTER_SPELL, "Spellcasting Skills"),
         ];
-        let restricted = |g: &Game, s| g.p_skill(s) == P_ISRESTRICTED;
+        let restricted = |g: &Game, s| g.skill_level(s) == P_ISRESTRICTED;
         let longest = (0..P_NUM_SKILLS)
             .filter(|&s| !restricted(self, s))
             .map(|s| self.skill_name(s).len())

@@ -218,19 +218,19 @@ pub fn charge_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
         return ObjectSuitability::Exclude;
     };
     let o = game.objects.get(object);
-    let ocl = &game.object_types.types[o.kind as usize];
-    let known = o.description_known && ocl.name_known;
-    if o.class == WAND_CLASS || (o.class == RING_CLASS && ocl.charged && known) {
+    let object_class = &game.object_types.types[o.kind as usize];
+    let known = o.description_known && object_class.name_known;
+    if o.class == WAND_CLASS || (o.class == RING_CLASS && object_class.charged && known) {
         ObjectSuitability::Suggest
     } else if game.is_weapon_tool(object) {
         ObjectSuitability::Exclude
     } else if o.class == TOOL_CLASS {
         if matches!(o.kind, BRASS_LANTERN | OIL_LAMP)
-            || (o.kind == MAGIC_LAMP && !ocl.name_known)
-            || (ocl.charged && known)
+            || (o.kind == MAGIC_LAMP && !object_class.name_known)
+            || (object_class.charged && known)
         {
             ObjectSuitability::Suggest
-        } else if ocl.charged {
+        } else if object_class.charged {
             ObjectSuitability::Downplay
         } else {
             ObjectSuitability::Exclude
@@ -315,9 +315,12 @@ impl Game {
     /// The design of Hawaiian shirt `object`.
     /// C: read.c:hawaiian_design()
     fn hawaiian_design(&self, object: ObjectId) -> String {
-        let bg = self.objects.get(object).id ^ !(self.birthday as u32);
-        let bg = an(HAWAIIAN_BGS[bg as usize % HAWAIIAN_BGS.len()]);
-        format!("{} on {bg} background", plural(self.hawaiian_motif(object)))
+        let background = self.objects.get(object).id ^ !(self.birthday as u32);
+        let background = an(HAWAIIAN_BGS[background as usize % HAWAIIAN_BGS.len()]);
+        format!(
+            "{} on {background} background",
+            plural(self.hawaiian_motif(object))
+        )
     }
 
     /// What is on candy bar `object`'s wrapper.
@@ -375,17 +378,17 @@ impl Game {
         self.objects.get_mut(scroll).in_use = true;
         if object_type != SCR_BLANK_PAPER {
             let silently = !self.can_chant(crate::monster_traits::Creature::Hero);
-            let nodisappear = object_type == SCR_FIRE
+            let no_disappearing = object_type == SCR_FIRE
                 || (object_type == SCR_REMOVE_CURSE && self.objects.get(scroll).cursed);
             if self.blind() {
                 let verb = if silently { "cogitate" } else { "pronounce" };
-                self.print_message(&if nodisappear {
+                self.print_message(&if no_disappearing {
                     format!("You {verb} the formula on the scroll.")
                 } else {
                     format!("As you {verb} the formula on it, the scroll disappears.")
                 });
             } else {
-                self.print_message(if nodisappear {
+                self.print_message(if no_disappearing {
                     "You read the scroll."
                 } else {
                     "As you read the scroll, it disappears."
@@ -460,19 +463,19 @@ impl Game {
                     return ECMD_TIME;
                 }
                 self.hero.conduct.literate += 1;
-                let mesg = if object_type == T_SHIRT {
+                let message = if object_type == T_SHIRT {
                     self.t_shirt_text(object)
                 } else {
                     self.apron_text(object)
                 };
-                let mut endpunct = "";
+                let mut end_punctuation = "";
                 if verbose {
-                    if !mesg.is_empty() && !mesg.ends_with(['.', '!', '?']) {
-                        endpunct = ".";
+                    if !message.is_empty() && !message.ends_with(['.', '!', '?']) {
+                        end_punctuation = ".";
                     }
                     self.print_message("It reads:");
                 }
-                self.print_message(&format!("\"{mesg}\"{endpunct}"));
+                self.print_message(&format!("\"{message}\"{end_punctuation}"));
             }
             DUNCE_CAP | CORNUTHAUM if self.role.species == PM_TOURIST => {
                 let name = self.simple_object_names(object);
@@ -619,11 +622,11 @@ impl Game {
         let (is_cursed, is_blessed) = (curse_bless < 0, curse_bless > 0);
         let o = self.objects.get(object);
         let (object_type, class) = (o.kind, o.class);
-        let ocl = self.object_types.types[object_type as usize];
+        let object_class = self.object_types.types[object_type as usize];
         if class == WAND_CLASS {
-            let lim = if object_type == WAN_WISHING {
+            let limit = if object_type == WAN_WISHING {
                 1
-            } else if ocl.direction != crate::object_types::NODIR {
+            } else if object_class.direction != crate::object_types::NODIR {
                 8
             } else {
                 15
@@ -633,18 +636,18 @@ impl Game {
             }
             let n = i32::from(self.objects.get(object).recharge_count);
             if n > 0 && (object_type == WAN_WISHING || n * n * n > self.rng.below(7 * 7 * 7)) {
-                let chg = self.rng.roll(lim);
-                self.wand_explode(object, chg);
+                let change = self.rng.roll(limit);
+                self.wand_explode(object, change);
                 return;
             }
             self.objects.get_mut(object).recharge_count = (n + 1) as u8;
             if is_cursed {
                 self.strip_charges(object);
             } else {
-                let mut n = if lim == 1 {
+                let mut n = if limit == 1 {
                     1
                 } else {
-                    self.rng.range(5, lim + 1 - 5)
+                    self.rng.range(5, limit + 1 - 5)
                 };
                 if !is_blessed {
                     n = self.rng.roll(n);
@@ -655,20 +658,20 @@ impl Game {
                 } else {
                     o.special += 1;
                 }
-                let spe = i32::from(o.special);
-                if object_type == WAN_WISHING && spe > 3 {
+                let special = i32::from(o.special);
+                if object_type == WAN_WISHING && special > 3 {
                     self.wand_explode(object, 1);
                     return;
                 }
-                if lim == 1 {
+                if limit == 1 {
                     self.glow_color_message(object, " feebly", "blue");
-                } else if spe >= lim {
+                } else if special >= limit {
                     self.glow_color_message(object, "", "blue");
                 } else {
                     self.glow_message(object);
                 }
             }
-        } else if class == RING_CLASS && ocl.charged {
+        } else if class == RING_CLASS && object_class.charged {
             let s = if is_blessed {
                 self.rng.roll(3)
             } else if is_cursed {
@@ -677,18 +680,18 @@ impl Game {
                 1
             };
             let is_on = self.worn.left_ring == Some(object) || self.worn.right_ring == Some(object);
-            let spe = i32::from(self.objects.get(object).special);
-            if spe > self.rng.below(7) || spe <= -5 {
+            let special = i32::from(self.objects.get(object).special);
+            if special > self.rng.below(7) || special <= -5 {
                 let name = self.your_object_with_verb_capitalized(object, Some("pulsate"));
                 let explode = self.object_tense(object, "explode");
                 self.print_message(&format!("{name} momentarily, then {explode}!"));
                 if is_on {
                     self.ring_off(object, true);
                 }
-                let dmg = self.rng.roll(3 * spe.abs());
+                let damage = self.rng.roll(3 * special.abs());
                 self.use_up(object);
-                let dmg = self.maybe_half_physical_damage(dmg);
-                self.lose_hit_points(dmg, "exploding ring");
+                let damage = self.maybe_half_physical_damage(damage);
+                self.lose_hit_points(damage, "exploding ring");
                 return;
             }
             let mask = self.objects.get(object).worn_mask & W_RING;
@@ -710,11 +713,11 @@ impl Game {
                 self.bill_higher_price(object);
             }
         } else if class == TOOL_CLASS {
-            let rechrg = self.objects.get(object).recharge_count;
-            if ocl.charged && rechrg < 7 {
+            let recharges = self.objects.get(object).recharge_count;
+            if object_class.charged && recharges < 7 {
                 self.objects.get_mut(object).recharge_count += 1;
             }
-            if !self.recharge_tool(object, rechrg, is_cursed, is_blessed) {
+            if !self.recharge_tool(object, recharges, is_cursed, is_blessed) {
                 self.you("have a feeling of loss.");
             }
         } else {
@@ -729,12 +732,12 @@ impl Game {
     fn recharge_tool(
         &mut self,
         object: ObjectId,
-        rechrg: u8,
+        recharges: u8,
         is_cursed: bool,
         is_blessed: bool,
     ) -> bool {
         let object_type = self.objects.get(object).kind;
-        let spe = i32::from(self.objects.get(object).special);
+        let special = i32::from(self.objects.get(object).special);
         let set = |g: &mut Game, n: i32| g.objects.get_mut(object).special = n as i8;
         match object_type {
             BELL_OF_OPENING => {
@@ -742,17 +745,17 @@ impl Game {
                     self.strip_charges(object);
                 } else {
                     let n = if is_blessed { self.rng.roll(3) } else { 1 };
-                    set(self, spe + n);
+                    set(self, special + n);
                 }
-                let spe = i32::from(self.objects.get(object).special);
-                set(self, spe.min(5));
+                let special = i32::from(self.objects.get(object).special);
+                set(self, special.min(5));
             }
             MAGIC_MARKER | TINNING_KIT | EXPENSIVE_CAMERA => {
                 if is_cursed {
                     self.strip_charges(object);
-                } else if rechrg != 0 && object_type == MAGIC_MARKER {
+                } else if recharges != 0 && object_type == MAGIC_MARKER {
                     self.objects.get_mut(object).recharge_count = 1;
-                    if spe < 3 {
+                    if special < 3 {
                         self.your("marker seems permanently dried out.");
                     } else {
                         self.print_message("Nothing happens.");
@@ -761,12 +764,12 @@ impl Game {
                     let n = self.rng.range(16, 15);
                     set(
                         self,
-                        if spe + n <= 50 {
+                        if special + n <= 50 {
                             50
-                        } else if spe + n <= 75 {
+                        } else if special + n <= 75 {
                             75
                         } else {
-                            (spe + n).min(127)
+                            (special + n).min(127)
                         },
                     );
                     self.glow_color_message(object, "", "blue");
@@ -774,10 +777,10 @@ impl Game {
                     let n = self.rng.range(11, 10);
                     set(
                         self,
-                        if spe + n <= 50 {
+                        if special + n <= 50 {
                             50
                         } else {
-                            (spe + n).min(SPE_LIM)
+                            (special + n).min(SPE_LIM)
                         },
                     );
                     self.glow_color_message(object, "", "white");
@@ -806,8 +809,8 @@ impl Game {
                 }
             }
             CRYSTAL_BALL => {
-                let spe = spe.max(0);
-                set(self, spe);
+                let special = special.max(0);
+                set(self, special);
                 let (cursed, blessed) = {
                     let o = self.objects.get(object);
                     (o.cursed, o.blessed)
@@ -820,7 +823,7 @@ impl Game {
                         self.glow_color_message(object, "", "black");
                         self.curse(object);
                     }
-                    if spe > 0 {
+                    if special > 0 {
                         self.pay_for_alteration(object, Alteration::Uncharge);
                     }
                     set(self, 0);
@@ -834,9 +837,9 @@ impl Game {
                     if !blessed {
                         self.bless(object);
                     }
-                } else if spe < 7 || cursed {
+                } else if special < 7 || cursed {
                     let n = self.rng.roll(2);
-                    set(self, (spe + n).min(7));
+                    set(self, (special + n).min(7));
                     if cursed {
                         self.glow_color_message(object, "", "amber");
                         self.uncurse(object);
@@ -851,12 +854,12 @@ impl Game {
                 if is_cursed {
                     self.strip_charges(object);
                 } else if is_blessed {
-                    let n = self.rng.range(if spe <= 10 { 10 } else { 5 }, 6);
-                    set(self, (spe + n).min(50));
+                    let n = self.rng.range(if special <= 10 { 10 } else { 5 }, 6);
+                    set(self, (special + n).min(50));
                     self.glow_color_message(object, "", "blue");
                 } else {
                     let n = self.rng.range(5, 2);
-                    set(self, (spe + n).min(50));
+                    set(self, (special + n).min(50));
                     self.glow_message(object);
                 }
             }
@@ -865,11 +868,11 @@ impl Game {
                     self.strip_charges(object);
                 } else if is_blessed {
                     let n = self.rng.dice(2, 4);
-                    set(self, (spe + n).min(20));
+                    set(self, (special + n).min(20));
                     self.glow_color_message(object, "", "blue");
                 } else {
                     let n = self.rng.roll(4);
-                    set(self, (spe + n).min(20));
+                    set(self, (special + n).min(20));
                     self.glow_message(object);
                 }
             }
@@ -878,18 +881,18 @@ impl Game {
         true
     }
 
-    /// Wand `object` explodes as it is charged by `chg`, or as it is used
+    /// Wand `object` explodes as it is charged by `change`, or as it is used
     /// (0).
     /// C: read.c:wand_explode()
-    pub fn wand_explode(&mut self, object: ObjectId, chg: i32) {
-        let expl = if chg == 0 {
+    pub fn wand_explode(&mut self, object: ObjectId, change: i32) {
+        let explosion = if change == 0 {
             "suddenly"
         } else {
             "vibrates violently and"
         };
-        let chg = if chg == 0 { 2 } else { chg };
+        let change = if change == 0 { 2 } else { change };
         let o = self.objects.get(object);
-        let n = (i32::from(o.special) + chg).max(2);
+        let n = (i32::from(o.special) + change).max(2);
         let k = match o.kind {
             WAN_WISHING => 12,
             WAN_CANCELLATION | WAN_DEATH | WAN_POLYMORPH | WAN_UNDEAD_TURNING => 10,
@@ -897,12 +900,12 @@ impl Game {
             WAN_NOTHING => 4,
             _ => 6,
         };
-        let dmg = self.rng.dice(n, k);
+        let damage = self.rng.dice(n, k);
         self.objects.get_mut(object).in_use = true;
         let name = self.your_object_name_capitalized(object);
-        self.print_message(&format!("{name} {expl} explodes!"));
-        let dmg = self.maybe_half_physical_damage(dmg);
-        self.lose_hit_points(dmg, "exploding wand");
+        self.print_message(&format!("{name} {explosion} explodes!"));
+        let damage = self.maybe_half_physical_damage(damage);
+        self.lose_hit_points(damage, "exploding wand");
         self.use_up(object);
         self.exercise(A_STR, false);
     }
@@ -954,10 +957,10 @@ impl Game {
             s.skill -= 1;
             let level = i32::from(s.skill);
             self.hero.skill_slots += self.slots_required(skill as i8);
-            let curradv = 20 * level * level;
-            let prevadv = 20 * (level - 1) * (level - 1);
-            if i32::from(self.hero.weapon_skills[skill].advance) >= curradv {
-                let advance = prevadv + self.rng.below(curradv - prevadv);
+            let current_advance = 20 * level * level;
+            let previous_advance = 20 * (level - 1) * (level - 1);
+            if i32::from(self.hero.weapon_skills[skill].advance) >= current_advance {
+                let advance = previous_advance + self.rng.below(current_advance - previous_advance);
                 self.hero.weapon_skills[skill].advance = advance as u16;
             }
         }
@@ -1073,12 +1076,12 @@ impl Game {
         if armors.is_empty() {
             return false;
         }
-        let mut ret = false;
+        let mut result = false;
         for _ in 0..hits {
             let object = armors[self.rng.below(armors.len() as i32) as usize];
             if !self.erosion_matters(object)
                 || !self.is_damageable(object)
-                || self.objects.get(object).erodeproof
+                || self.objects.get(object).erosion_proof
             {
                 continue;
             }
@@ -1097,15 +1100,15 @@ impl Game {
             };
             let name = self.object_name(object);
             let r = self.erode_object(object, Some(&name), kind, EF_PAY | EF_DESTROY);
-            ret |= r != ErosionOutcome::Nothing;
+            result |= r != ErosionOutcome::Nothing;
             if r == ErosionOutcome::Destroyed {
                 break;
             }
         }
-        if ret {
+        if result {
             self.stop_occupation();
         }
-        ret
+        result
     }
 
     /// What scroll (or spell) `object` does: whether that used it up.
@@ -1278,10 +1281,10 @@ impl Game {
         bad: &'static str,
         layer: &str,
     ) {
-        let was_proof = self.objects.get(object).erodeproof;
-        self.objects.get_mut(object).erodeproof = false;
+        let was_proof = self.objects.get(object).erosion_proof;
+        self.objects.get_mut(object).erosion_proof = false;
         if self.blind() {
-            self.objects.get_mut(object).erodeproof_known = false;
+            self.objects.get_mut(object).erosion_proof_known = false;
             if self.worn.weapon == Some(object) {
                 self.your("weapon feels warm for a moment.");
             } else {
@@ -1289,7 +1292,7 @@ impl Game {
                 self.print_message(&format!("{name} warm for a moment."));
             }
         } else {
-            self.objects.get_mut(object).erodeproof_known = true;
+            self.objects.get_mut(object).erosion_proof_known = true;
             // C evaluates the arguments, with their draws, in either
             // order; they use different generators' strings only.
             let color = self.hallucination_color(Some(if proof { "golden" } else { bad }));
@@ -1311,16 +1314,16 @@ impl Game {
         }
         if was_proof && !proof {
             // Restore it before shop charges.
-            self.objects.get_mut(object).erodeproof = true;
+            self.objects.get_mut(object).erosion_proof = true;
             self.pay_for_alteration(object, Alteration::Degrade);
         }
-        self.objects.get_mut(object).erodeproof = proof;
+        self.objects.get_mut(object).erosion_proof = proof;
     }
 
     /// C: read.c:seffect_enchant_armor()
-    fn scroll_effect_enchant_armor(&mut self, sobj: ObjectId) -> bool {
-        let (sblessed, scursed) = {
-            let s = self.objects.get(sobj);
+    fn scroll_effect_enchant_armor(&mut self, source_scroll: ObjectId) -> bool {
+        let (scroll_blessed, scroll_cursed) = {
+            let s = self.objects.get(source_scroll);
             (s.blessed, s.cursed)
         };
         let blind = self.blind();
@@ -1330,20 +1333,20 @@ impl Game {
             } else {
                 "Your skin glows then fades."
             };
-            self.strange_feeling(Some(sobj), Some(msg));
-            self.exercise(A_CON, !scursed);
-            self.exercise(A_STR, !scursed);
+            self.strange_feeling(Some(source_scroll), Some(msg));
+            self.exercise(A_CON, !scroll_cursed);
+            self.exercise(A_STR, !scroll_cursed);
             return true;
         };
         let object_type = self.objects.get(object).kind;
-        let ocl = self.object_types.types[object_type as usize];
+        let object_class = self.object_types.types[object_type as usize];
         if self.confusion() {
-            let layer = if ocl.subtype == ARM_SHIELD {
+            let layer = if object_class.subtype == ARM_SHIELD {
                 "layer"
             } else {
                 "shield"
             };
-            self.confused_enchanting(object, !scursed, "black", layer);
+            self.confused_enchanting(object, !scroll_cursed, "black", layer);
             return false;
         }
         let special_armor = matches!(
@@ -1351,7 +1354,7 @@ impl Game {
             ELVEN_LEATHER_HELM | ELVEN_MITHRIL_COAT | ELVEN_CLOAK | ELVEN_SHIELD | ELVEN_BOOTS
         ) || (self.role.species == PM_WIZARD && object_type == CORNUTHAUM);
         let same_color = !blind
-            && if scursed {
+            && if scroll_cursed {
                 matches!(object_type, BLACK_DRAGON_SCALE_MAIL | BLACK_DRAGON_SCALES)
             } else {
                 matches!(
@@ -1365,12 +1368,12 @@ impl Game {
             if blind || same_color {
                 String::new()
             } else {
-                let color = if scursed { "black" } else { "silver" };
+                let color = if scroll_cursed { "black" } else { "silver" };
                 format!(" {}", g.hallucination_color(Some(color)))
             }
         };
-        let spe = i32::from(self.objects.get(object).special);
-        let mut s = if scursed { -spe } else { spe };
+        let special = i32::from(self.objects.get(object).special);
+        let mut s = if scroll_cursed { -special } else { special };
         if s > limit && self.rng.below(s) != 0 {
             self.objects.get_mut(object).in_use = true;
             let color = color(self);
@@ -1385,14 +1388,14 @@ impl Game {
             return false;
         }
         s = (4 - s.max(-100)) / 2;
-        s += i32::from(special_armor) + i32::from(!ocl.magic) + i32::from(sblessed);
+        s += i32::from(special_armor) + i32::from(!object_class.magic) + i32::from(scroll_blessed);
         if s <= 0 {
-            s = i32::from(spe > 0 && self.rng.below(spe) == 0);
+            s = i32::from(special > 0 && self.rng.below(special) == 0);
         } else {
             s = self.rng.roll(s);
         }
         s = s.min(11);
-        if scursed {
+        if scroll_cursed {
             s = -s;
         }
         if s >= 0 && (GRAY_DRAGON_SCALES..=YELLOW_DRAGON_SCALES).contains(&object_type) {
@@ -1401,7 +1404,7 @@ impl Game {
             self.set_worn(None, W_ARM);
             self.objects.get_mut(object).kind += GRAY_DRAGON_SCALE_MAIL - GRAY_DRAGON_SCALES;
             assert!(!self.objects.get(object).lit, "lit artifacts are Phase 9.3");
-            if sblessed {
+            if scroll_blessed {
                 self.objects.get_mut(object).special += 1;
                 self.cap_enchantment(object);
                 if !self.objects.get(object).blessed {
@@ -1425,20 +1428,20 @@ impl Game {
             self.pay_for_alteration(object, Alteration::Disenchant);
         }
         let o = self.objects.get(object);
-        let (ocursed, oblessed) = (o.cursed, o.blessed);
-        if scursed && !ocursed {
+        let (object_cursed, object_blessed) = (o.cursed, o.blessed);
+        if scroll_cursed && !object_cursed {
             self.curse(object);
-        } else if sblessed && !oblessed {
+        } else if scroll_blessed && !object_blessed {
             self.bless(object);
-        } else if !scursed && ocursed {
+        } else if !scroll_cursed && object_cursed {
             self.uncurse(object);
         }
         if s != 0 {
-            let oldspe = self.objects.get(object).special;
-            self.objects.get_mut(object).special = (i32::from(oldspe) + s) as i8;
+            let old_special = self.objects.get(object).special;
+            self.objects.get_mut(object).special = (i32::from(old_special) + s) as i8;
             self.cap_enchantment(object);
             let o = self.objects.get(object);
-            let (delta, known) = (o.special - oldspe, o.known);
+            let (delta, known) = (o.special - old_special, o.known);
             if delta != 0 {
                 self.adjust_attribute_bonus(object, delta);
             }
@@ -1459,30 +1462,31 @@ impl Game {
 
     /// C: read.c:seffect_destroy_armor()
     /// C: read.c:disintegrate_cursed_armor()
-    fn scroll_effect_destroy_armor(&mut self, sobj: ObjectId) -> bool {
-        let (sblessed, scursed, sotyp) = {
-            let s = self.objects.get(sobj);
+    fn scroll_effect_destroy_armor(&mut self, source_scroll: ObjectId) -> bool {
+        let (scroll_blessed, scroll_cursed, scroll_type) = {
+            let s = self.objects.get(source_scroll);
             (s.blessed, s.cursed, s.kind)
         };
         let armor = self.some_armor();
         if self.confusion() {
             let Some(object) = armor else {
-                self.strange_feeling(Some(sobj), Some("Your bones itch."));
+                self.strange_feeling(Some(source_scroll), Some("Your bones itch."));
                 self.exercise(A_STR, false);
                 self.exercise(A_CON, false);
                 return true;
             };
-            let was_proof = std::mem::replace(&mut self.objects.get_mut(object).erodeproof, false);
+            let was_proof =
+                std::mem::replace(&mut self.objects.get_mut(object).erosion_proof, false);
             self.glow_color_message(object, "", "purple");
-            if was_proof && !scursed {
+            if was_proof && !scroll_cursed {
                 // Restore it before shop charges.
-                self.objects.get_mut(object).erodeproof = true;
+                self.objects.get_mut(object).erosion_proof = true;
                 self.pay_for_alteration(object, Alteration::Degrade);
             }
-            self.objects.get_mut(object).erodeproof = scursed;
+            self.objects.get_mut(object).erosion_proof = scroll_cursed;
             return false;
         }
-        if scursed {
+        if scroll_cursed {
             if let Some(object) = armor.filter(|&o| self.objects.get(o).cursed) {
                 let name = self.your_object_with_verb_capitalized(object, Some("vibrate"));
                 self.print_message(&format!("{name}."));
@@ -1507,9 +1511,9 @@ impl Game {
             w.boots,
             w.shirt,
         ];
-        if armor.is_some() && sblessed && worn.iter().flatten().count() > 1 {
-            if !self.object_types.types[sotyp as usize].name_known {
-                let name = an(&self.actual_object_name(sobj));
+        if armor.is_some() && scroll_blessed && worn.iter().flatten().count() > 1 {
+            if !self.object_types.types[scroll_type as usize].name_known {
+                let name = an(&self.actual_object_name(source_scroll));
                 self.print_message(&format!("This is {name}!"));
             }
             self.loop_state.effect_known = true;
@@ -1523,7 +1527,7 @@ impl Game {
             self.disintegrate_arm(armor);
             return false;
         }
-        if sblessed {
+        if scroll_blessed {
             let cursed: Vec<ObjectId> = worn
                 .into_iter()
                 .flatten()
@@ -1538,7 +1542,7 @@ impl Game {
             }
         }
         if !self.destroy_arm() {
-            self.strange_feeling(Some(sobj), Some("Your skin itches."));
+            self.strange_feeling(Some(source_scroll), Some("Your skin itches."));
             self.exercise(A_STR, false);
             self.exercise(A_CON, false);
             return true;
@@ -1548,22 +1552,23 @@ impl Game {
     }
 
     /// C: read.c:seffect_confuse_monster()
-    fn scroll_effect_confuse_monster(&mut self, sobj: ObjectId) {
-        let o = self.objects.get(sobj);
-        let (sblessed, scursed, scroll) = (o.blessed, o.cursed, o.class == SCROLL_CLASS);
+    fn scroll_effect_confuse_monster(&mut self, source_scroll: ObjectId) {
+        let o = self.objects.get(source_scroll);
+        let (scroll_blessed, scroll_cursed, scroll) =
+            (o.blessed, o.cursed, o.class == SCROLL_CLASS);
         // C `Invisible`: invisible even to the hero.
         let dull = self.blind() || (self.invisible() && !self.see_invisible());
         let hands = plural(self.body_part(HAND));
         let human = self.monster_types[self.hero.current_species as usize].symbol == S_HUMAN;
         let confusion = self.hero.properties[CONFUSION].intrinsic;
-        if !human || scursed {
+        if !human || scroll_cursed {
             if confusion == 0 {
                 self.you_feel("confused.");
             }
             let n = confusion + i64::from(self.rng.roll(100));
             self.make_confused(n, false);
         } else if self.confusion() {
-            if sblessed {
+            if scroll_blessed {
                 let head = self.body_part(HEAD);
                 let what = if dull {
                     "faint buzz".to_owned()
@@ -1583,25 +1588,25 @@ impl Game {
                 self.make_confused(n, false);
             }
         } else {
-            let umconf = self.hero.confusing_touch != 0;
-            let mut incr = if scroll { 3 } else { 0 };
-            if sblessed {
+            let confusing_touch = self.hero.confusing_touch != 0;
+            let mut increase = if scroll { 3 } else { 0 };
+            if scroll_blessed {
                 if dull {
-                    let how = if umconf { "even more" } else { "very" };
+                    let how = if confusing_touch { "even more" } else { "very" };
                     self.your(&format!("{hands} tingle {how} sharply."));
                 } else {
-                    let how = if umconf { "an even more" } else { "a" };
+                    let how = if confusing_touch { "an even more" } else { "a" };
                     let color = self.hallucination_color(Some("red"));
                     self.your(&format!("{hands} glow {how} brilliant {color}."));
                 }
-                incr += self.rng.range(8, 2);
+                increase += self.rng.range(8, 2);
             } else {
                 if dull {
-                    let more = if umconf { " even more" } else { "" };
+                    let more = if confusing_touch { " even more" } else { "" };
                     self.your(&format!("{hands} tingle{more}."));
                 } else {
                     let color = self.hallucination_color(Some("red"));
-                    if umconf {
+                    if confusing_touch {
                         self.print_message_the(&format!(
                             "{color} glow of your {hands} intensifies."
                         ));
@@ -1609,19 +1614,20 @@ impl Game {
                         self.your(&format!("{hands} begin to glow {color}."));
                     }
                 }
-                incr += self.rng.roll(2);
+                increase += self.rng.roll(2);
             }
             if self.hero.confusing_touch >= 40 {
-                incr = 1;
+                increase = 1;
             }
-            self.hero.confusing_touch += incr as u32;
+            self.hero.confusing_touch += increase as u32;
         }
     }
 
     /// C: read.c:seffect_remove_curse()
-    fn scroll_effect_remove_curse(&mut self, sobj: ObjectId) {
-        let o = self.objects.get(sobj);
-        let (object_type, sblessed, scursed, squan) = (o.kind, o.blessed, o.cursed, o.quantity);
+    fn scroll_effect_remove_curse(&mut self, source_scroll: ObjectId) {
+        let o = self.objects.get(source_scroll);
+        let (object_type, scroll_blessed, scroll_cursed, scroll_quantity) =
+            (o.kind, o.blessed, o.cursed, o.quantity);
         let confused = self.confusion();
         self.you_feel(match (self.hallucination(), confused) {
             (false, false) => "like someone is helping you.",
@@ -1629,24 +1635,24 @@ impl Game {
             (true, false) => "in touch with the Universal Oneness.",
             (true, true) => "the power of the Force against you!",
         });
-        if scursed {
+        if scroll_cursed {
             self.print_message_the("scroll disintegrates.");
         } else {
             let mut next = self.inventory;
             while let Some(object) = next {
                 let o = self.objects.get(object);
                 next = o.next;
-                let (class, owornmask, uotyp) = (o.class, o.worn_mask, o.kind);
-                if class == COIN_CLASS || (object == sobj && squan == 1) {
+                let (class, worn_mask, picked_type) = (o.class, o.worn_mask, o.kind);
+                if class == COIN_CLASS || (object == source_scroll && scroll_quantity == 1) {
                     continue;
                 }
-                let mut worn = owornmask & !(W_BALL | W_ART | W_ARTI) != 0;
-                if worn && !sblessed {
+                let mut worn = worn_mask & !(W_BALL | W_ART | W_ARTI) != 0;
+                if worn && !scroll_blessed {
                     if self.worn.swap_weapon == Some(object) {
                         worn = self.hero.two_weapon;
                     } else if self.worn.quiver == Some(object) {
                         worn = match class {
-                            WEAPON_CLASS => self.object_types.types[uotyp as usize].merge,
+                            WEAPON_CLASS => self.object_types.types[picked_type as usize].merge,
                             GEM_CLASS => self
                                 .worn
                                 .weapon
@@ -1655,12 +1661,12 @@ impl Game {
                         };
                     }
                 }
-                let leash = uotyp == LEASH && self.objects.get(object).corpse_species != 0;
-                if !(sblessed || worn || uotyp == LOADSTONE || leash) {
+                let leash = picked_type == LEASH && self.objects.get(object).corpse_species != 0;
+                if !(scroll_blessed || worn || picked_type == LOADSTONE || leash) {
                     continue;
                 }
                 // Water's price varies by curse/bless status.
-                let water = uotyp == POT_WATER;
+                let water = picked_type == POT_WATER;
                 if confused {
                     self.bless_or_curse(object, 2);
                     let o = self.objects.get_mut(object);
@@ -1688,37 +1694,41 @@ impl Game {
     }
 
     /// C: read.c:seffect_enchant_weapon()
-    fn scroll_effect_enchant_weapon(&mut self, sobj: ObjectId) -> bool {
-        let o = self.objects.get(sobj);
-        let (sblessed, scursed) = (o.blessed, o.cursed);
-        let uwep = self.worn.weapon;
+    fn scroll_effect_enchant_weapon(&mut self, source_scroll: ObjectId) -> bool {
+        let o = self.objects.get(source_scroll);
+        let (scroll_blessed, scroll_cursed) = (o.blessed, o.cursed);
+        let weapon = self.worn.weapon;
         if self.confusion()
-            && let Some(object) = uwep
+            && let Some(object) = weapon
             && self.erosion_matters(object)
             && self.objects.get(object).class != ARMOR_CLASS
         {
-            self.confused_enchanting(object, !scursed, "purple", "shield");
+            self.confused_enchanting(object, !scroll_cursed, "purple", "shield");
             return false;
         }
-        let spe = uwep.map(|w| i32::from(self.objects.get(w).special));
-        let s = match spe {
-            _ if scursed => -1,
+        let special = weapon.map(|w| i32::from(self.objects.get(w).special));
+        let s = match special {
+            _ if scroll_cursed => -1,
             None => 1,
-            Some(spe) if spe >= 9 => i32::from(self.rng.below(spe) == 0),
-            Some(spe) if sblessed => self.rng.roll(3 - spe / 3),
+            Some(special) if special >= 9 => i32::from(self.rng.below(special) == 0),
+            Some(special) if scroll_blessed => self.rng.roll(3 - special / 3),
             Some(_) => 1,
         };
-        let gone = !self.change_weapon_enchantment(Some(sobj), s);
+        let gone = !self.change_weapon_enchantment(Some(source_scroll), s);
         if let Some(w) = self.worn.weapon {
             self.cap_enchantment(w);
         }
         gone
     }
 
-    /// Enchants the hero's weapon by `amount` with scroll `sobj` (if
+    /// Enchants the hero's weapon by `amount` with scroll `source_scroll` (if
     /// any): false if nothing was enchanted, which uses the scroll up.
     /// C: wield.c:chwepon()
-    pub fn change_weapon_enchantment(&mut self, sobj: Option<ObjectId>, amount: i32) -> bool {
+    pub fn change_weapon_enchantment(
+        &mut self,
+        source_scroll: Option<ObjectId>,
+        amount: i32,
+    ) -> bool {
         let color = self.hallucination_color(Some(if amount < 0 { "black" } else { "blue" }));
         let weapon = self
             .worn
@@ -1748,20 +1758,21 @@ impl Game {
                     format!("Your {hands} {verb}.")
                 }
             };
-            self.strange_feeling(sobj, Some(&msg));
+            self.strange_feeling(source_scroll, Some(&msg));
             self.exercise(A_DEX, amount >= 0);
             return false;
         };
-        let scroll = sobj.filter(|&s| self.objects.get(s).class == SCROLL_CLASS);
+        let scroll = source_scroll.filter(|&s| self.objects.get(s).class == SCROLL_CLASS);
         let scroll = scroll.map(|s| {
             let s = self.objects.get(s);
             (s.kind, s.buc_known)
         });
         let o = self.objects.get(object);
-        let (object_type, quan, spe, oknown) = (o.kind, o.quantity, i32::from(o.special), o.known);
+        let (object_type, quantity, special, object_known) =
+            (o.kind, o.quantity, i32::from(o.special), o.known);
         let sharpens = object_type == WORM_TOOTH && amount >= 0;
         if sharpens || (object_type == CRYSKNIFE && amount < 0) {
-            let multiple = quan > 1;
+            let multiple = quantity > 1;
             let name = self.simple_object_names(object);
             let is = if multiple { "fuse, and become" } else { "is" };
             let how = if sharpens { "sharper" } else { "duller" };
@@ -1771,11 +1782,11 @@ impl Game {
             }
             let o = self.objects.get_mut(object);
             o.kind = if sharpens { CRYSKNIFE } else { WORM_TOOTH };
-            o.erodeproof = false;
+            o.erosion_proof = false;
             if multiple {
                 o.quantity = 1;
-                let wt = self.weight(object) as u32;
-                self.objects.get_mut(object).weight = wt;
+                let weight = self.weight(object) as u32;
+                self.objects.get_mut(object).weight = weight;
             }
             if sharpens {
                 if self.objects.get(object).cursed {
@@ -1783,10 +1794,10 @@ impl Game {
                 }
                 self.bill_higher_price(object);
             }
-            if let Some((sotyp, bknown)) = scroll
-                && (sharpens || bknown)
+            if let Some((scroll_type, buc_known)) = scroll
+                && (sharpens || buc_known)
             {
-                self.make_known(sotyp);
+                self.make_known(scroll_type);
             }
             if multiple {
                 self.encumbrance_message();
@@ -1803,7 +1814,8 @@ impl Game {
             }
             return true;
         }
-        if ((spe > 5 && amount >= 0) || (spe < -5 && amount < 0)) && self.rng.below(3) != 0 {
+        if ((special > 5 && amount >= 0) || (special < -5 && amount < 0)) && self.rng.below(3) != 0
+        {
             let msg = if blind {
                 format!(
                     "{}.",
@@ -1831,18 +1843,18 @@ impl Game {
             };
             let name = self.your_object_with_verb_capitalized(object, Some(verb));
             self.print_message(&format!("{name} {color} for a {time}."));
-            if let Some((sotyp, bknown)) = scroll
-                && oknown
-                && (amount > 0 || (amount < 0 && bknown))
+            if let Some((scroll_type, buc_known)) = scroll
+                && object_known
+                && (amount > 0 || (amount < 0 && buc_known))
             {
-                self.make_known(sotyp);
+                self.make_known(scroll_type);
             }
         }
         if amount < 0 {
             self.pay_for_alteration(object, Alteration::Disenchant);
         }
         let o = self.objects.get_mut(object);
-        o.special = (spe + amount) as i8;
+        o.special = (special + amount) as i8;
         if amount > 0 {
             if o.cursed {
                 self.uncurse(object);
@@ -1876,15 +1888,15 @@ impl Game {
     }
 
     /// C: read.c:seffect_light()
-    fn scroll_effect_light(&mut self, sobj: ObjectId) {
-        let o = self.objects.get(sobj);
-        let (sblessed, scursed) = (o.blessed, o.cursed);
+    fn scroll_effect_light(&mut self, source_scroll: ObjectId) {
+        let o = self.objects.get(source_scroll);
+        let (scroll_blessed, scroll_cursed) = (o.blessed, o.cursed);
         if !self.confusion() {
             if !self.blind() {
                 self.loop_state.effect_known = true;
             }
-            self.light_room(!scursed, Some(sobj));
-            if !scursed {
+            self.light_room(!scroll_cursed, Some(source_scroll));
+            if !scroll_cursed {
                 // This is never 0, so the scroll is known.
                 if self.light_hurts_gremlin_hero(true, 5) != 0 {
                     self.loop_state.effect_known = true;
@@ -1893,7 +1905,7 @@ impl Game {
             return;
         }
         const G_GONE: u8 = 0x03;
-        let species = if scursed {
+        let species = if scroll_cursed {
             PM_BLACK_LIGHT
         } else {
             PM_YELLOW_LIGHT
@@ -1902,11 +1914,11 @@ impl Game {
             self.print_message("Tiny lights sparkle in the air momentarily.");
             return;
         }
-        let numlights = self.rng.range(2, 3) + if sblessed { 2 } else { 0 };
+        let light_count = self.rng.range(2, 3) + if scroll_blessed { 2 } else { 0 };
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         // Surround with cancelled tame lights which won't explode.
         let mut any_seen = false;
-        for _ in 0..numlights {
+        for _ in 0..light_count {
             let Some(light) =
                 self.make_monster(Some(species), x, y, MM_EDOG | NO_MINVENT | MM_NOMSG)
             else {
@@ -1935,10 +1947,11 @@ impl Game {
             let o = self.objects.get(o);
             o.class == SCROLL_CLASS && o.blessed
         });
-        let uz = self.hero.level;
+        let hero_level = self.hero.level;
         let engulfer = self.hero.stuck_to.filter(|_| self.hero.swallowed);
         assert!(self.worn.ball.is_none(), "a ball and chain is Phase 9.1");
-        let no_op = engulfer.is_some() || self.underwater() || self.topology.is_named(uz, "water");
+        let no_effect =
+            engulfer.is_some() || self.underwater() || self.topology.is_named(hero_level, "water");
         let blind = self.blind();
         if !on {
             let mut still_lit = false;
@@ -1988,15 +2001,15 @@ impl Game {
                 };
                 self.print_message(&how);
             } else {
-                let briefly = if no_op { "briefly " } else { "" };
+                let briefly = if no_effect { "briefly " } else { "" };
                 self.print_message(&format!("A lit field {briefly}surrounds you!"));
             }
         }
-        if no_op {
+        if no_effect {
             return;
         }
         assert!(
-            !self.topology.is_named(uz, "rogue"),
+            !self.topology.is_named(hero_level, "rogue"),
             "lighting the Rogue level is Phase 10.5"
         );
         let (x, y) = (self.hero.position.x, self.hero.position.y);
@@ -2056,10 +2069,15 @@ impl Game {
     /// Puts out the light of an object at (`x`, `y`).
     /// C: light.c:snuff_light_source()
     pub fn snuff_light_source(&mut self, x: i16, y: i16) {
-        let found = self.lights.iter().find_map(|ls| match ls.id {
-            crate::light::LightId::Object(o) if (ls.x, ls.y) == (x, y) => Some(o),
-            _ => None,
-        });
+        let found = self
+            .lights
+            .iter()
+            .find_map(|light_source| match light_source.id {
+                crate::light::LightId::Object(o) if (light_source.x, light_source.y) == (x, y) => {
+                    Some(o)
+                }
+                _ => None,
+            });
         if let Some(object) = found
             && self.objects.get(object).lit
         {
@@ -2069,16 +2087,16 @@ impl Game {
     }
 
     /// C: read.c:seffect_charging()
-    fn scroll_effect_charging(&mut self, sobj: ObjectId) -> bool {
-        let o = self.objects.get(sobj);
-        let (sblessed, scursed, object_type) = (o.blessed, o.cursed, o.kind);
+    fn scroll_effect_charging(&mut self, source_scroll: ObjectId) -> bool {
+        let o = self.objects.get(source_scroll);
+        let (scroll_blessed, scroll_cursed, object_type) = (o.blessed, o.cursed, o.kind);
         if self.confusion() {
-            if scursed {
+            if scroll_cursed {
                 self.you_feel("discharged.");
                 self.hero.energy = 0;
             } else {
                 self.you_feel("charged up!");
-                self.hero.energy += self.rng.dice(if sblessed { 6 } else { 4 }, 4);
+                self.hero.energy += self.rng.dice(if scroll_blessed { 6 } else { 4 }, 4);
                 // One of them is the new maximum.
                 let max = self.hero.energy.max(self.hero.max_energy);
                 self.hero.energy = max;
@@ -2089,21 +2107,21 @@ impl Game {
         }
         if !self.object_types.types[object_type as usize].name_known {
             self.print_message("This is a charging scroll.");
-            self.learn_scroll(sobj);
+            self.learn_scroll(source_scroll);
         }
-        self.use_up(sobj);
+        self.use_up(source_scroll);
         if let Some(Chosen::Object(object)) = self.get_object("charge", charge_ok, true, true) {
-            self.recharge(object, i32::from(sblessed) - i32::from(scursed));
+            self.recharge(object, i32::from(scroll_blessed) - i32::from(scroll_cursed));
         }
         true
     }
 
     /// C: read.c:seffect_fire()
-    fn scroll_effect_fire(&mut self, sobj: ObjectId) -> bool {
+    fn scroll_effect_fire(&mut self, source_scroll: ObjectId) -> bool {
         let known = self.object_types.types[SCR_FIRE as usize].name_known;
-        let cval = self.blessing_sign(sobj);
-        let _dam = (2 * (self.rng.range(3, 3) + 2 * cval) + 1) / 3;
-        self.use_up(sobj);
+        let blessing = self.blessing_sign(source_scroll);
+        let _damage = (2 * (self.rng.range(3, 3) + 2 * blessing) + 1) / 3;
+        self.use_up(source_scroll);
         if !known {
             self.learn_scroll_type(SCR_FIRE);
         }
@@ -2127,39 +2145,40 @@ impl Game {
 
     /// C: read.c:seffect_earth()
     /// C: trap.c:sokoban_guilt()
-    fn scroll_effect_earth(&mut self, sobj: ObjectId) {
-        let o = self.objects.get(sobj);
-        let (sblessed, scursed) = (o.blessed, o.cursed);
+    fn scroll_effect_earth(&mut self, source_scroll: ObjectId) {
+        let o = self.objects.get(source_scroll);
+        let (scroll_blessed, scroll_cursed) = (o.blessed, o.cursed);
         let confused = self.confusion();
-        let uz = self.hero.level;
-        let endgame = self.topology.in_endgame(uz);
-        if self.topology.is_named(uz, "rogue") || (endgame && !self.topology.is_named(uz, "earth"))
+        let hero_level = self.hero.level;
+        let in_endgame = self.topology.in_endgame(hero_level);
+        if self.topology.is_named(hero_level, "rogue")
+            || (in_endgame && !self.topology.is_named(hero_level, "earth"))
         {
             return;
         }
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let place = if sblessed { "around" } else { "above" };
+        let place = if scroll_blessed { "around" } else { "above" };
         if self.hero.swallowed {
             self.you_hear("rumbling.");
-        } else if self.topology.in_quest(uz) {
-            let what = if sblessed {
+        } else if self.topology.in_quest(hero_level) {
+            let what = if scroll_blessed {
                 "Avalanches"
             } else {
                 "An avalanche"
             };
-            let s = if sblessed { "" } else { "s" };
+            let s = if scroll_blessed { "" } else { "s" };
             self.print_message(&format!("{what} of boulders materialize{s} {place} you!"));
         } else {
             let ceiling = self.ceiling(hero_x, hero_y);
             self.print_message_the(&format!("{ceiling} rumbles {place} you!"));
         }
         self.loop_state.effect_known = true;
-        if self.topology.in_sokoban(uz) {
+        if self.topology.in_sokoban(hero_level) {
             self.hero.conduct.sokoban_cheats += 1;
             self.change_luck(-1);
         }
         let mut dropped = false;
-        if !scursed {
+        if !scroll_cursed {
             for x in hero_x - 1..=hero_x + 1 {
                 for y in hero_y - 1..=hero_y + 1 {
                     if !crate::teleport::is_on_map(x, y) || (x, y) == (hero_x, hero_y) {
@@ -2172,8 +2191,8 @@ impl Game {
                 }
             }
         }
-        if !sblessed {
-            self.drop_boulder_on_player(confused, !scursed, false);
+        if !scroll_blessed {
+            self.drop_boulder_on_player(confused, !scroll_cursed, false);
         } else if !dropped {
             self.print_message("But nothing else happens.");
         }
@@ -2182,10 +2201,10 @@ impl Game {
     /// A boulder, or rocks, to fall.
     fn falling_rock(&mut self, confused: bool) -> ObjectId {
         let object = self.make_object(if confused { ROCK } else { BOULDER }, false, false);
-        let quan = if confused { self.rng.range(5, 2) } else { 1 };
-        self.objects.get_mut(object).quantity = i64::from(quan);
-        let wt = self.weight(object) as u32;
-        self.objects.get_mut(object).weight = wt;
+        let quantity = if confused { self.rng.range(5, 2) } else { 1 };
+        self.objects.get_mut(object).quantity = i64::from(quantity);
+        let weight = self.weight(object) as u32;
+        self.objects.get_mut(object).weight = weight;
         object
     }
 
@@ -2307,19 +2326,19 @@ impl Game {
             && !self.has_property(PASSES_WALLS)
             && !you.noncorporeal()
             && !you.unsolid();
-        let mut dmg = 0;
+        let mut damage = 0;
         if hits {
             let name = self.full_object_name(object);
             self.you(&format!("are hit by {name}!"));
             // As C's `dmgval()`, of a rock or boulder.
-            let quan = self.objects.get(object).quantity as i32;
+            let quantity = self.objects.get(object).quantity as i32;
             let die = if confused { 3 } else { 20 };
-            dmg = self.rng.roll(die) * quan;
+            damage = self.rng.roll(die) * quantity;
         }
         if let Some(helm) = self.worn.helmet.filter(|_| helmet_protects && hits) {
             if self.hard_helmet(Some(helm)) {
                 self.print_message("Fortunately, you are wearing a hard helmet.");
-                dmg = dmg.min(2);
+                damage = damage.min(2);
             } else if self.flags.verbose {
                 let name = self.your_object_name_capitalized(helm);
                 self.print_message(&format!("{name} does not protect you."));
@@ -2327,22 +2346,22 @@ impl Game {
         }
         self.wake_monsters_near(self.hero.position.x, self.hero.position.y, 4 * 4);
         self.land_falling_rock(object, self.hero.position.x, self.hero.position.y);
-        if dmg != 0 {
-            let dmg = self.maybe_half_physical_damage(dmg);
-            self.lose_hit_points(dmg, "scroll of earth");
+        if damage != 0 {
+            let damage = self.maybe_half_physical_damage(damage);
+            self.lose_hit_points(damage, "scroll of earth");
         }
     }
 
     /// C: read.c:seffect_identify()
-    fn scroll_effect_identify(&mut self, sobj: ObjectId) -> bool {
-        let o = self.objects.get(sobj);
-        let (sblessed, scursed) = (o.blessed, o.cursed);
+    fn scroll_effect_identify(&mut self, source_scroll: ObjectId) -> bool {
+        let o = self.objects.get(source_scroll);
+        let (scroll_blessed, scroll_cursed) = (o.blessed, o.cursed);
         let is_scroll = o.class == SCROLL_CLASS;
         let known = !is_scroll || self.object_types.types[o.kind as usize].name_known;
         let confused = self.confusion();
         if is_scroll {
-            self.use_up(sobj);
-            let only_itself = confused || (scursed && !known);
+            self.use_up(source_scroll);
+            let only_itself = confused || (scroll_cursed && !known);
             if only_itself {
                 self.you("identify this as an identify scroll.");
             } else if !known {
@@ -2356,14 +2375,14 @@ impl Game {
             }
         }
         if self.inventory.is_some() {
-            let mut cval = 1;
-            if sblessed || (!scursed && self.rng.below(5) == 0) {
-                cval = self.rng.below(5);
-                if cval == 1 && sblessed && self.luck() > 0 {
-                    cval += 1;
+            let mut blessing = 1;
+            if scroll_blessed || (!scroll_cursed && self.rng.below(5) == 0) {
+                blessing = self.rng.below(5);
+                if blessing == 1 && scroll_blessed && self.luck() > 0 {
+                    blessing += 1;
                 }
             }
-            self.identify_pack(cval, !known);
+            self.identify_pack(blessing, !known);
         } else {
             let other = if is_scroll { " else" } else { "" };
             self.print_message(&format!(
@@ -2424,26 +2443,26 @@ impl Game {
     fn menu_identify(&mut self, id_limit: i32) {
         let mut left = id_limit;
         let mut first = true;
-        let mut tryct = 5;
+        let mut tries = 5;
         while left > 0 {
             let which = if first { "first" } else { "next" };
             let prompt = format!("What would you like to identify {which}?");
-            let objs = self.unidentified();
-            if objs.is_empty() {
+            let objects = self.unidentified();
+            if objects.is_empty() {
                 self.print_message("That was all.");
                 break;
             }
             let flags = ObjectListFlags {
-                use_invlet: true,
-                invorder_sort: true,
+                use_inventory_letters: true,
+                in_inventory_order: true,
                 ..ObjectListFlags::default()
             };
-            let Some(picks) = self.query_object_list(&prompt, &objs, flags, PICK_ANY) else {
+            let Some(picks) = self.query_object_list(&prompt, &objects, flags, PICK_ANY) else {
                 break;
             };
             if picks.is_empty() {
-                tryct -= 1;
-                if tryct == 0 {
+                tries -= 1;
+                if tries == 0 {
                     self.print_message("That's enough tries!");
                     break;
                 }
@@ -2463,30 +2482,30 @@ impl Game {
 
     /// Fills a spot the player picks with poison gas.
     /// C: read.c:do_stinking_cloud()
-    pub fn do_stinking_cloud(&mut self, sobj: ObjectId, mention_stinking: bool) {
+    pub fn do_stinking_cloud(&mut self, source_scroll: ObjectId, mention_stinking: bool) {
         let stinking = if mention_stinking { "stinking " } else { "" };
         self.print_message(&format!("Where do you want to center the {stinking}cloud?"));
-        let mut cc = self.hero.position;
+        let mut spot = self.hero.position;
         self.set_position_highlight(
             Some(Game::display_stinking_cloud_positions),
             Some(Game::can_center_cloud),
         );
-        if self.get_position(&mut cc, true, Some("the desired position")) < 0 {
+        if self.get_position(&mut spot, true, Some("the desired position")) < 0 {
             self.print_message("Never mind.");
             return;
         }
-        if !self.can_center_cloud(cc.x, cc.y) {
+        if !self.can_center_cloud(spot.x, spot.y) {
             if self.hallucination() {
                 self.print_message("Ugh... someone cut the cheese.");
-            } else if self.objects.get(sobj).class == SCROLL_CLASS {
+            } else if self.objects.get(source_scroll).class == SCROLL_CLASS {
                 self.print_message("The scroll crumbles with a whiff of rotten eggs.");
             } else {
                 self.print_message("You smell a whiff of rotten eggs.");
             }
             return;
         }
-        let bc = self.blessing_sign(sobj);
-        self.create_gas_cloud(cc.x, cc.y, 15 + 10 * bc, 8 + 4 * bc);
+        let blessing = self.blessing_sign(source_scroll);
+        self.create_gas_cloud(spot.x, spot.y, 15 + 10 * blessing, 8 + 4 * blessing);
     }
 
     /// Whether gas can be at (`x`, `y`).

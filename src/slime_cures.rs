@@ -9,7 +9,7 @@ use crate::monster_death::{XKILL_NOCONDUCT, XKILL_NOMSG, possessive};
 use crate::monster_missiles::exclamation;
 use crate::monster_traits::Creature;
 use crate::monster_trap::FORCETRAP;
-use crate::object_names::{upstart_string, verb_tense};
+use crate::object_names::{capitalized, verb_tense};
 use crate::tables::ids::*;
 
 const CLR_GREEN: u8 = 2;
@@ -56,7 +56,7 @@ impl Game {
             return self.monster_burns_slime(monster, Cure::Object(cure), by_hero);
         }
         let fire_trap = |g: &Self, at: Coord| {
-            g.t_at(at)
+            g.trap_at(at)
                 .filter(|&t| i32::from(g.level.traps[t].kind) == FIRE_TRAP)
         };
         let mut trap = fire_trap(self, Coord { x, y });
@@ -279,7 +279,7 @@ impl Game {
                 self.observe_object(potion);
             }
             let who = if saw_lit {
-                upstart_string(self.monster_he(monster).to_owned())
+                capitalized(self.monster_he(monster).to_owned())
             } else {
                 self.monster_name_upper(monster)
             };

@@ -11,7 +11,7 @@ use crate::monster_fight::{ATTACK_AGGRESSOR_DIED, ATTACK_DEFENDER_DIED, ATTACK_H
 use crate::monster_positions::*;
 use crate::monster_traits::Creature;
 use crate::monster_type::NATTK;
-use crate::object_names::{ARM, HEAD, an, make_plural, upstart_string};
+use crate::object_names::{ARM, HEAD, an, capitalized, make_plural};
 use crate::priest::SpecialMove;
 use crate::tables::ids::*;
 use crate::teleport::{RLOC_MSG, is_on_map};
@@ -175,8 +175,8 @@ impl Game {
             if !self.deaf() && self.monster_distance_to_hero(monster) < 4 * 4 {
                 if self.can_spot_monster(monster) {
                     let m = self.monsters.get(monster);
-                    let (mx, my) = (m.x, m.y);
-                    self.set_message_location(mx, my);
+                    let (monster_x, monster_y) = (m.x, m.y);
+                    self.set_message_location(monster_x, monster_y);
                 }
                 let what = if self.monsters.get(monster).is_priest {
                     "a prayer"
@@ -299,7 +299,7 @@ impl Game {
         // notices the monster and stops the current activity.
         if self.loop_state.occupation.is_some() && !died {
             let m = self.monsters.get(monster);
-            let (nx, ny, can_move, peaceful) = (m.x, m.y, m.can_move, m.peaceful);
+            let (from_x, from_y, can_move, peaceful) = (m.x, m.y, m.can_move, m.peaceful);
             let threatening = self.hallucination()
                 || (!peaceful && !self.monster_type_of(monster).has_no_attacks());
             let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
@@ -310,7 +310,7 @@ impl Game {
                     || !self.vision.could_see(x, y)
                     || self.distance_to_hero(x, y) > NOTICE_LIMIT)
                 && self.can_spot_monster(monster)
-                && self.vision.could_see(nx, ny)
+                && self.vision.could_see(from_x, from_y)
                 && can_move
                 && !self.is_scary_square(hero_x, hero_y, monster)
             {
@@ -555,16 +555,16 @@ impl Game {
     fn check_distance_and_fear(&mut self, monster: MonsterId) -> (bool, bool, bool) {
         let brave_gremlin = self.rng.below(5) == 0;
         let m = self.monsters.get(monster);
-        let (bx, by) = (m.believed_hero_x, m.believed_hero_y);
-        let in_range = distance_squared(m.x, m.y, bx, by) <= BOLT_LIM * BOLT_LIM;
-        let nearby = in_range && self.is_near_monster(monster, bx, by);
+        let (believed_x, believed_y) = (m.believed_hero_x, m.believed_hero_y);
+        let in_range = distance_squared(m.x, m.y, believed_x, believed_y) <= BOLT_LIM * BOLT_LIM;
+        let nearby = in_range && self.is_near_monster(monster, believed_x, believed_y);
         // It may be near where it thinks the hero is, but cannot see the
         // sanctuary or engraving where the hero really is.
         let m = self.monsters.get(monster);
         let unseen =
             !m.can_see || (self.hero_invisible() && !self.monster_type_of(monster).perceives());
         let (x, y) = if unseen {
-            (bx, by)
+            (believed_x, believed_y)
         } else {
             (self.hero.position.x, self.hero.position.y)
         };
@@ -992,11 +992,11 @@ impl Game {
     /// C: monmove.c:dochug()
     fn demon_blackmails(&mut self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
-        let (bx, by) = (m.believed_hero_x, m.believed_hero_y);
-        if self.hero_at(bx, by) {
+        let (believed_x, believed_y) = (m.believed_hero_x, m.believed_hero_y);
+        if self.hero_at(believed_x, believed_y) {
             return self.demon_talks(monster);
         }
-        let who = if self.vision.can_see_location(bx, by) {
+        let who = if self.vision.can_see_location(believed_x, believed_y) {
             self.monster_name_upper(monster)
         } else {
             "It".to_owned()
@@ -1190,7 +1190,7 @@ impl Game {
             || self.monster_sees_hero(monster)
             || self.first_room_at(x, y, RoomKind::Shop) != 0
             || self.terrain_at(x, y) != Terrain::Room
-            || self.t_at(Coord { x, y }).is_some()
+            || self.trap_at(Coord { x, y }).is_some()
             || self.rng.below(4) == 0
         {
             return;
@@ -1199,7 +1199,7 @@ impl Game {
             return;
         };
         self.monster_drops(monster, gold, false);
-        if let Some(gold) = self.g_at(x, y) {
+        if let Some(gold) = self.gold_at(x, y) {
             self.bury_an_object(gold);
         }
     }
@@ -1276,7 +1276,7 @@ impl Game {
         if !self.monster_type_of(monster).webmaker()
             || m.is_helpless()
             || m.special_attack_timeout != 0
-            || self.t_at(Coord { x, y }).is_some()
+            || self.trap_at(Coord { x, y }).is_some()
             || !self.sokoban_allows_web(monster)
         {
             return;
@@ -1307,7 +1307,7 @@ impl Game {
             } else {
                 "something".to_owned()
             };
-            let name = upstart_string(name);
+            let name = capitalized(name);
             self.print_monster_message(Some(monster), &format!("{name} spins a web."));
             self.level.traps[trap].seen = true;
         }
@@ -1407,7 +1407,7 @@ impl Game {
                     if self.is_scary_square(x, y, monster) {
                         continue;
                     }
-                    if let Some(trap) = self.t_at(Coord { x, y }) {
+                    if let Some(trap) = self.trap_at(Coord { x, y }) {
                         let kind = i32::from(self.level.traps[trap].kind);
                         if m.monster_knows_traps(kind) {
                             if (goal.x, goal.y) == (x, y) {
@@ -2215,8 +2215,8 @@ impl Game {
     pub fn is_undesirable_displacement(&mut self, monster: MonsterId, x: i16, y: i16) -> bool {
         let m = self.monsters.get(monster);
         let is_pet = m.tameness != 0 && !m.is_minion;
-        let (mx, my) = (m.x, m.y);
-        let trap = self.t_at(Coord { x, y }).map(|t| {
+        let (monster_x, monster_y) = (m.x, m.y);
+        let trap = self.trap_at(Coord { x, y }).map(|t| {
             let t = &self.level.traps[t];
             (t.seen, i32::from(t.kind))
         });
@@ -2238,7 +2238,7 @@ impl Game {
         }
         // Oversimplification: creatures that can swim or fly are dealt with
         // by the caller.
-        !self.accessible(x, y) && !(self.is_pool(x, y) && self.is_pool(mx, my))
+        !self.accessible(x, y) && !(self.is_pool(x, y) && self.is_pool(monster_x, monster_y))
     }
 
     /// Whether `creature` can flow under a door.

@@ -23,7 +23,7 @@ impl Game {
     /// A rust monster can't stomach rustproof `object`.
     /// C: eat.c:doeat()
     pub(crate) fn spit_out_rustproof_object(&mut self, object: ObjectId) {
-        self.objects.get_mut(object).erodeproof_known = true;
+        self.objects.get_mut(object).erosion_proof_known = true;
         let mut object = object;
         let quantity = self.objects.get(object).quantity;
         if quantity > 1 {
@@ -36,7 +36,7 @@ impl Game {
         let name = self.object_name(object);
         self.print_message(&format!("Ulch - that {name} was rustproofed!"));
         // The regurgitated object's rustproofing is gone now.
-        self.objects.get_mut(object).erodeproof = false;
+        self.objects.get_mut(object).erosion_proof = false;
         let turns = self.intrinsic_timeout_of(STUNNED) + i64::from(self.rng.below(10));
         self.make_stunned(turns, true);
         let name = self.object_name(object);
@@ -318,7 +318,7 @@ impl Game {
             AMULET_OF_STRANGULATION => self.choke(Some(object)),
             AMULET_OF_RESTFUL_SLEEP => {
                 // Another bad idea!
-                let nap = i64::from(self.rng.roll(100));
+                let sleep_turns = i64::from(self.rng.roll(100));
                 let timeout = crate::attributes::TIMEOUT;
                 let old = self.hero.properties[SLEEPY].intrinsic & timeout;
                 if self.hero.properties[SLEEPY].intrinsic & FROMOUTSIDE == 0 {
@@ -327,8 +327,8 @@ impl Game {
                 let sleepy = &mut self.hero.properties[SLEEPY].intrinsic;
                 *sleepy |= FROMOUTSIDE;
                 // Might also be wearing one; use shorter of two timeouts.
-                if nap < old || old == 0 {
-                    *sleepy = (*sleepy & !timeout) | nap;
+                if sleep_turns < old || old == 0 {
+                    *sleepy = (*sleepy & !timeout) | sleep_turns;
                 }
             }
             RIN_SUSTAIN_ABILITY

@@ -347,7 +347,7 @@ impl Game {
     /// C: end.c:done()
     pub fn hero_dies(&mut self, how: Death, killer: Killer) {
         self.display_state.redraw_status = true; // Force full status update.
-        self.bot();
+        self.update_status_lines();
         self.hero.deaths += 1;
         if self.hero.hit_points != 0
             || (self.hero_polymorphed() && self.hero.polymorph_hit_points != 0)
@@ -449,7 +449,7 @@ impl Game {
     /// C macro: integer.h:nowrap_add()
     /// C: invent.c:free_pickinv_cache()
     fn end_game(&mut self, how: Death, killer: Killer) -> ! {
-        self.program_state.gameover = true;
+        self.program_state.game_over = true;
         self.program_state.something_worth_saving = false;
         self.vision.initialized = false; // Render it inoperative.
         self.place_objects_in_limbo();
@@ -652,7 +652,7 @@ impl Game {
         let when = LookedAt::Dead;
         // As C's `should_query_disclose_option()`, with the default options
         // (others are Phase 11.2).
-        let ask = |g: &mut Game, query: &str| g.yn_function(query, "ynq", b'n', true);
+        let ask = |g: &mut Game, query: &str| g.ask_yes_no(query, "ynq", b'n', true);
         if self.inventory.is_some() {
             let query = if taken {
                 "Do you want to see what you had when you died?"

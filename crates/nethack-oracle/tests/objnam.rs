@@ -279,7 +279,7 @@ fn object_names_match_c() {
                             o.known,
                             o.description_known,
                             o.buc_known,
-                            o.erodeproof_known,
+                            o.erosion_proof_known,
                             o.contents_known,
                             o.lock_known,
                         ) = (true, true, true, true, true, true);

@@ -8,7 +8,7 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster_death::possessive;
 use crate::monster_names::{Article, SUPPRESS_SADDLE};
 use crate::monster_traits::Creature;
-use crate::object_names::upstart_string;
+use crate::object_names::capitalized;
 use crate::tables::MonsterType;
 use crate::tables::ids::*;
 
@@ -98,14 +98,14 @@ impl Game {
         u16::from(self.monster_vitals[species as usize].flags) & G_GENOD != 0
     }
 
-    /// A random nasty monster type, below difficulty `difcap` if possible.
+    /// A random nasty monster type, below difficulty `difficulty_cap` if possible.
     /// C: wizard.c:pick_nasty()
-    pub fn pick_nasty(&mut self, difcap: i32) -> i16 {
-        let mut res = NASTIES[self.rng.below(NASTIES.len() as i32) as usize];
-        if self.rogue_level() && !monster_symbol_upper(&self.monster_types[res as usize]) {
-            res = NASTIES[self.rng.below(NASTIES.len() as i32) as usize];
+    pub fn pick_nasty(&mut self, difficulty_cap: i32) -> i16 {
+        let mut result = NASTIES[self.rng.below(NASTIES.len() as i32) as usize];
+        if self.rogue_level() && !monster_symbol_upper(&self.monster_types[result as usize]) {
+            result = NASTIES[self.rng.below(NASTIES.len() as i32) as usize];
         }
-        let m = &self.monster_types[res as usize];
+        let m = &self.monster_types[result as usize];
         let wrong_place = m.generation_flags
             & if self.hero_in_gehennom() {
                 G_NOHELL
@@ -113,22 +113,22 @@ impl Game {
                 G_HELL
             }
             != 0;
-        let alt = if self.genocided(res)
-            || (difcap > 0 && i32::from(m.difficulty) >= difcap)
+        let alt = if self.genocided(result)
+            || (difficulty_cap > 0 && i32::from(m.difficulty) >= difficulty_cap)
             || wrong_place
         {
-            crate::monster_type::big_to_little(i32::from(res)) as i16
+            crate::monster_type::big_to_little(i32::from(result)) as i16
         } else {
-            res
+            result
         };
-        if alt != res && !self.genocided(alt) {
+        if alt != result && !self.genocided(alt) {
             let name = self.monster_types[alt as usize].names[2].unwrap_or_default();
             let last = name.rsplit_once(' ').map(|(_, l)| l);
             if !name.starts_with("baby ") && !matches!(last, Some("hatchling" | "pup" | "cub")) {
-                res = alt;
+                result = alt;
             }
         }
-        res
+        result
     }
 
     /// A random animal type.
@@ -138,11 +138,11 @@ impl Game {
         let animals: Vec<i16> = (LOW_PM..SPECIAL_PM)
             .filter(|&i| self.monster_types[i as usize].is_animal())
             .collect();
-        let mut res = animals[self.rng.below(animals.len() as i32) as usize];
-        if self.rogue_level() && !monster_symbol_upper(&self.monster_types[res as usize]) {
-            res = animals[self.rng.below(animals.len() as i32) as usize];
+        let mut result = animals[self.rng.below(animals.len() as i32) as usize];
+        if self.rogue_level() && !monster_symbol_upper(&self.monster_types[result as usize]) {
+            result = animals[self.rng.below(animals.len() as i32) as usize];
         }
-        res
+        result
     }
 
     /// Whether monster `monster` carries an item of the endgame quest.
@@ -184,23 +184,23 @@ impl Game {
     /// C: mon.c:pickvampshape()
     fn pick_vampire_shape(&mut self, monster: MonsterId) -> i16 {
         let m = self.monsters.get(monster);
-        let cham = m.shapeshifter_species;
-        let in_own_form = m.species == cham;
+        let shifter_species = m.shapeshifter_species;
+        let in_own_form = m.species == shifter_species;
         let (monster_x, monster_y) = (m.x, m.y);
         let uppercase_only = self.rogue_level();
-        let mut wolfchance = 10;
-        let mut species = cham;
-        let mut stage = cham;
+        let mut wolf_chance = 10;
+        let mut species = shifter_species;
+        let mut stage = shifter_species;
         if stage == PM_VLAD_THE_IMPALER {
             if self.monster_has_special_item(monster) {
                 stage = NON_PM;
             } else {
-                wolfchance = 3;
+                wolf_chance = 3;
                 stage = PM_VAMPIRE_LEADER;
             }
         }
         if stage == PM_VAMPIRE_LEADER {
-            if self.rng.below(wolfchance) == 0
+            if self.rng.below(wolf_chance) == 0
                 && !uppercase_only
                 && !(self.is_pool(monster_x, monster_y) || self.is_lava(monster_x, monster_y))
             {
@@ -218,7 +218,7 @@ impl Game {
             };
         }
         if self.genocided(species) || (!in_own_form && self.rng.below(4) == 0) {
-            return cham;
+            return shifter_species;
         }
         species
     }
@@ -274,7 +274,7 @@ impl Game {
                         species = NON_PM;
                     }
                 } else {
-                    let mut tryct = 5;
+                    let mut tries = 5;
                     loop {
                         species = self
                             .rng
@@ -284,12 +284,12 @@ impl Game {
                         if m.humanoid() && m.can_polymorph_into() {
                             break;
                         }
-                        tryct -= 1;
-                        if tryct == 0 {
+                        tries -= 1;
+                        if tries == 0 {
                             break;
                         }
                     }
-                    if tryct == 0 {
+                    if tries == 0 {
                         species = NON_PM;
                     }
                 }
@@ -311,16 +311,16 @@ impl Game {
             _ => {}
         }
         if species == NON_PM {
-            let mut tryct = 50;
+            let mut tries = 50;
             loop {
                 species = self
                     .rng
                     .range(i32::from(SPECIAL_PM - LOW_PM), i32::from(LOW_PM))
                     as i16;
-                tryct -= 1;
-                let retry = tryct > 0
+                tries -= 1;
+                let retry = tries > 0
                     && !self.valid_special_monster(monster, species)
-                    && (tryct > 40
+                    && (tries > 40
                         && self.rogue_level()
                         && !monster_symbol_upper(&self.monster_types[species as usize]));
                 if !retry {
@@ -337,27 +337,33 @@ impl Game {
         if species == NON_PM || self.genocided(species) {
             return None;
         }
-        let mdat = &self.monster_types[species as usize];
-        if mdat.is_placeholder() {
+        let monster_kind = &self.monster_types[species as usize];
+        if monster_kind.is_placeholder() {
             return None;
         }
-        if mdat.is_player_monster() {
+        if monster_kind.is_player_monster() {
             return Some(species);
         }
-        let cham = self.monsters.get(monster).shapeshifter_species;
-        if mdat.is_shapeshifter() && (0..NUMMONS).contains(&cham) && cham == species {
+        let shifter_species = self.monsters.get(monster).shapeshifter_species;
+        if monster_kind.is_shapeshifter()
+            && (0..NUMMONS).contains(&shifter_species)
+            && shifter_species == species
+        {
             return Some(species);
         }
-        mdat.can_polymorph_into().then_some(species)
+        monster_kind.can_polymorph_into().then_some(species)
     }
 
-    /// Changes monster `monster`'s gender to suit form `mdat`, or sometimes at
+    /// Changes monster `monster`'s gender to suit form `monster_kind`, or sometimes at
     /// random.
     /// C: mon.c:mgender_from_permonst()
-    fn gender_from_species(&mut self, monster: MonsterId, mdat: i16) {
-        let monster_type = self.monster_types[mdat as usize];
-        let cham = self.monsters.get(monster).shapeshifter_species;
-        let vampshifter = matches!(cham, PM_VAMPIRE | PM_VAMPIRE_LEADER | PM_VLAD_THE_IMPALER);
+    fn gender_from_species(&mut self, monster: MonsterId, monster_kind: i16) {
+        let monster_type = self.monster_types[monster_kind as usize];
+        let shifter_species = self.monsters.get(monster).shapeshifter_species;
+        let vampshifter = matches!(
+            shifter_species,
+            PM_VAMPIRE | PM_VAMPIRE_LEADER | PM_VLAD_THE_IMPALER
+        );
         if monster_type.is_male() {
             self.monsters.get_mut(monster).female = false;
         } else if monster_type.is_female() {
@@ -415,7 +421,7 @@ impl Game {
                 Article::The
             };
             let name = self.monster_name_with(monster, article, None, SUPPRESS_SADDLE, false);
-            upstart_string(name)
+            capitalized(name)
         } else {
             String::new()
         };
@@ -451,10 +457,11 @@ impl Game {
         }
         // Same fraction of maximum hit points as before.
         let m = self.monsters.get(monster);
-        let (hpn, hpd) = (m.hit_points, m.max_hit_points);
+        let (numerator, denominator) = (m.hit_points, m.max_hit_points);
         self.new_monster_hit_points(monster, new_species);
         let m = self.monsters.get_mut(monster);
-        m.hit_points = (i64::from(hpn) * i64::from(m.hit_points) / i64::from(hpd)) as i32;
+        m.hit_points =
+            (i64::from(numerator) * i64::from(m.hit_points) / i64::from(denominator)) as i32;
         if m.hit_points < 0 || m.hit_points > m.max_hit_points {
             m.hit_points = m.max_hit_points;
         }
@@ -574,7 +581,7 @@ impl Game {
             return;
         }
         if old_light != 0 {
-            self.del_light_source(LS_MONSTER, LightId::Monster(monster));
+            self.delete_light_source(LS_MONSTER, LightId::Monster(monster));
         }
         if new_light != 0 {
             let m = self.monsters.get(monster);
@@ -659,7 +666,7 @@ impl Game {
                 Article::A
             };
             let name = self.monster_name_with(monster, article, None, 0, false);
-            format!("{} appears!", upstart_string(name))
+            format!("{} appears!", capitalized(name))
         };
         self.print_monster_message(Some(monster), &text);
     }

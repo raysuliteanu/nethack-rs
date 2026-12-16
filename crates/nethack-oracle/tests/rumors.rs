@@ -6,7 +6,7 @@ use std::path::Path;
 use nethack_oracle::{Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
 use nethack_rs::game::Game;
-use nethack_rs::rumors::{MD_PAD_RUMORS, rnd_access_file, rumors_file};
+use nethack_rs::rumors::{MD_PAD_RUMORS, random_access_file, rumors_file};
 
 /// The Rust build of a file matches what the C build's `makedefs` wrote.
 fn assert_same_file(name: &str) {
@@ -15,7 +15,7 @@ fn assert_same_file(name: &str) {
             .expect("source text");
     let built = std::fs::read(Path::new(c::DAT_DIR).join(name)).expect("C-built file");
     assert!(
-        rnd_access_file(name, &source, MD_PAD_RUMORS) == built,
+        random_access_file(name, &source, MD_PAD_RUMORS) == built,
         "{name}: Rust and makedefs builds differ"
     );
 }
@@ -64,7 +64,7 @@ fn get_rnd_text_matches_c() {
                 .into_owned();
             rust.rng = nethack_rs::rng::GameRng::new(seed, seed);
             rust.rng.start_trace();
-            let text = rust.get_rnd_text(name.to_str().expect("ascii"), MD_PAD_RUMORS, false);
+            let text = rust.random_text_line(name.to_str().expect("ascii"), MD_PAD_RUMORS, false);
             assert_same_draws(&c_draws, &rust.rng.take_trace(), &context);
             assert_eq!(c_text, text, "{context}");
         }

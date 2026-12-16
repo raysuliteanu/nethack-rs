@@ -97,7 +97,7 @@ impl Game {
         self.blow_up_mine(trap);
         self.update_location(hero.x, hero.y); // Update trap symbol.
         // Fall recursively into the pit...
-        if let Some(pit) = self.t_at(hero) {
+        if let Some(pit) = self.trap_at(hero) {
             self.trigger_trap(pit, crate::monster_trap::RECURSIVETRAP);
         }
         self.fill_pit(hero.x, hero.y);
@@ -190,7 +190,7 @@ impl Game {
             "a mine destroying a drawbridge (destroy_drawbridge()) is Phase 9.1"
         );
         // The trap could be gone if scattering blew up oil which melted ice.
-        if let Some(trap) = self.t_at(at) {
+        if let Some(trap) = self.trap_at(at) {
             let here = self.hero.level;
             if self.topology.is_named(here, "water") || self.topology.is_named(here, "air") {
                 self.delete_trap(trap); // No pits here.
@@ -262,7 +262,7 @@ impl Game {
         let at = self.level.traps[trap].position;
         if self.launch_boulder(trap, launch) {
             // The boulder may have set off other traps.
-            if in_sight && let Some(trap) = self.t_at(at) {
+            if in_sight && let Some(trap) = self.trap_at(at) {
                 self.level.traps[trap].seen = true;
             }
             killed = self.monsters.get(monster).is_dead();
@@ -464,7 +464,7 @@ impl Game {
             return Rolled::Gone;
         }
         let seen = self.vision.can_see_location(x, y);
-        if let Some(trap) = self.t_at(at) {
+        if let Some(trap) = self.trap_at(at) {
             let kind = i32::from(self.level.traps[trap].kind);
             match kind {
                 LANDMINE => {
@@ -709,7 +709,7 @@ impl Game {
             self.melt_ice(at.x, at.y, None);
         }
         killed |= self.monsters.get(monster).is_dead();
-        if sees && let Some(trap) = self.t_at(at) {
+        if sees && let Some(trap) = self.trap_at(at) {
             self.see_trap(trap);
         }
         self.trap_result(monster, killed)

@@ -500,7 +500,7 @@ impl Game {
         let (x, y) = self.creature_position(creature);
         trapped
             && self
-                .t_at(Coord { x, y })
+                .trap_at(Coord { x, y })
                 .is_some_and(|t| is_pit(i32::from(self.level.traps[t].kind)))
     }
 
@@ -1262,7 +1262,7 @@ impl Game {
             }
             // Aggressor moves to <dx,dy> and might encounter trouble there.
             if self.monster_in_liquid(aggressor)
-                || (self.t_at(Coord { x, y }).is_some()
+                || (self.trap_at(Coord { x, y }).is_some()
                     && self.trigger_monster_trap(aggressor, NO_TRAP_FLAGS) == TrapResult::Killed)
             {
                 status |= ATTACK_AGGRESSOR_DIED;

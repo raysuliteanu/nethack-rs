@@ -97,18 +97,18 @@ impl Game {
         i32::from(self.hero.luck) + i32::from(self.hero.luck_bonus)
     }
 
-    /// Searches the spots next to the hero; `aflag` is true for the
+    /// Searches the spots next to the hero; `automatic` is true for the
     /// automatic search of a hero with the searching intrinsic.
     /// C: detect.c:dosearch0()
-    pub fn search(&mut self, aflag: bool) -> i32 {
+    pub fn search(&mut self, automatic: bool) -> i32 {
         if self.hero.swallowed {
-            if !aflag {
+            if !automatic {
                 self.message_no_repeat("What are you looking for?  The exit?");
             }
             return 1;
         }
         // An artifact that helps searching does so by its enchantment.
-        let mut fund = self
+        let mut spot_found = self
             .worn
             .weapon
             .filter(|&w| {
@@ -122,7 +122,7 @@ impl Game {
             && !self.blind()
         {
             // Lenses help searching.
-            fund += 2;
+            spot_found += 2;
         }
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         for x in hero_x - 1..hero_x + 2 {
@@ -130,14 +130,14 @@ impl Game {
                 if !is_on_map(x, y) || self.hero_at(x, y) {
                     continue;
                 }
-                if !aflag && (self.blind() || self.visible_region_at(x, y).is_some()) {
+                if !automatic && (self.blind() || self.visible_region_at(x, y).is_some()) {
                     self.feel_location(x, y);
                 }
                 let at = Coord { x, y };
                 let terrain = self.level.cell(at).expect("on the map").terrain;
                 if terrain == Terrain::SecretDoor {
                     let luck = self.luck();
-                    if self.rng.luck_adjusted(7 - fund, luck) != 0 {
+                    if self.rng.luck_adjusted(7 - spot_found, luck) != 0 {
                         continue;
                     }
                     self.secret_door_to_door(at);
@@ -150,7 +150,7 @@ impl Game {
                     self.you("find a hidden door.");
                 } else if terrain == Terrain::SecretCorridor {
                     let luck = self.luck();
-                    if self.rng.luck_adjusted(7 - fund, luck) != 0 {
+                    if self.rng.luck_adjusted(7 - spot_found, luck) != 0 {
                         continue;
                     }
                     self.level.cell_mut(at).expect("on the map").terrain = Terrain::Corridor;
@@ -164,7 +164,7 @@ impl Game {
                     // Be careful not to find anything in a secret door or
                     // corridor.
                     let monster = self.monster_at_position(x, y);
-                    if let Some(monster) = monster.filter(|_| !aflag) {
+                    if let Some(monster) = monster.filter(|_| !automatic) {
                         match self.find_hidden_monster(monster, false) {
                             HiddenMonster::StillUnseen => continue,
                             HiddenMonster::Found => return 1,
@@ -173,10 +173,10 @@ impl Game {
                     }
                     // Whether an invisible monster has moved; blind,
                     // feel_location() did it.
-                    if !aflag && monster.is_none() && !self.blind() {
+                    if !automatic && monster.is_none() && !self.blind() {
                         self.unmap_invisible(x, y);
                     }
-                    if let Some(trap) = self.t_at(at)
+                    if let Some(trap) = self.trap_at(at)
                         && !self.level.traps[trap].seen
                     {
                         let luck = self.luck();
@@ -306,8 +306,8 @@ impl Game {
         self.exercise(A_WIS, true);
         let Coord { x, y } = self.level.traps[trap].position;
         self.feel_or_update_location(x, y);
-        let ttyp = self.level.traps[trap].kind;
-        let trap_glyph = self.map_symbol_glyph(S_arrow_trap + u32::from(ttyp) - 1);
+        let trap_type = self.level.traps[trap].kind;
+        let trap_glyph = self.map_symbol_glyph(S_arrow_trap + u32::from(trap_type) - 1);
         let mut cleared = false;
         if self.hallucination()
             || self.level.memory[crate::level::cell_index(x, y)].glyph != trap_glyph
@@ -319,7 +319,7 @@ impl Game {
             cleared = true;
         }
         self.set_message_location(x, y);
-        let name = self.trap_name(ttyp, false);
+        let name = self.trap_name(trap_type, false);
         self.you(&format!("find {}.", crate::object_names::an(&name)));
         if cleared {
             let map = self.windows.map;
@@ -331,8 +331,8 @@ impl Game {
     /// The name of trap type `kind`; `override_` ignores hallucination.
     /// C: trap.c:trapname()
     /// C macro: rm.h:trap_to_defsym()
-    pub fn trap_name(&mut self, ttyp: u8, override_: bool) -> String {
-        let mut ttyp = ttyp;
+    pub fn trap_name(&mut self, trap_type: u8, override_: bool) -> String {
+        let mut trap_type = trap_type;
         if self.hallucination() && !override_ {
             let real = TRAPNUM as usize;
             let total = real + HALU_TRAPNAMES.len();
@@ -354,10 +354,10 @@ impl Game {
                 return HALU_TRAPNAMES[i - real].to_owned();
             }
             if i != 0 {
-                ttyp = i as u8;
+                trap_type = i as u8;
             }
         }
-        let symbol = S_arrow_trap + u32::from(ttyp) - 1;
+        let symbol = S_arrow_trap + u32::from(trap_type) - 1;
         DEFSYMS[symbol as usize]
             .explanation
             .unwrap_or_default()
@@ -365,26 +365,26 @@ impl Game {
     }
 
     /// Whether to refuse a command that only passes time next to a
-    /// monster or in danger, with the `safe_wait` option; `flagcounter`
+    /// monster or in danger, with the `safe_wait` option; `found_count`
     /// counts the refusals.
     /// C: do.c:cmd_safety_prevention()
     pub fn command_safety_prevention(
         &mut self,
-        ucverb: &str,
-        cmddesc: &str,
+        capitalized_verb: &str,
+        command_description: &str,
         act: &str,
-        flagcounter: &mut i32,
+        found_count: &mut i32,
     ) -> bool {
         if self.flags.safe_wait && !self.instance_flags.menu_requested && self.multi_turn == 0 {
             let mut buf = String::new();
-            let first = *flagcounter == 0;
-            *flagcounter += 1;
+            let first = *found_count == 0;
+            *found_count += 1;
             if self.instance_flags.cmdassist || first {
                 let key = self
                     .key_bindings
                     .command_by_function(crate::command::command_function("reqmenu"));
                 buf = format!(
-                    "  Use '{}' prefix to force {cmddesc}.",
+                    "  Use '{}' prefix to force {command_description}.",
                     crate::command::visible_control(key)
                 );
             }
@@ -393,12 +393,12 @@ impl Game {
                 return true;
             } else if self.dangerous_properties() {
                 self.message_no_repeat(&format!(
-                    "{ucverb} doesn't feel like a good idea right now."
+                    "{capitalized_verb} doesn't feel like a good idea right now."
                 ));
                 return true;
             }
         }
-        *flagcounter = 0;
+        *found_count = 0;
         false
     }
 

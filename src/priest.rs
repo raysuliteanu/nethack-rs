@@ -138,7 +138,7 @@ impl Game {
             || reveal_high_priest
             || !self.topology.is_named(self.hero.level, "astral")
             || self.monster_next_to_hero(monster)
-            || self.program_state.gameover
+            || self.program_state.game_over
         {
             let alignment = self.monster_alignment_type(monster);
             name.push_str(" of ");
@@ -399,10 +399,10 @@ impl Game {
         const ACH_TMPL: i8 = 18;
         self.record_achievement(ACH_TMPL);
         let shrined = self.priest_has_shrine(priest);
-        let uz = self.hero.level;
-        let at_sanctum = self.topology.is_named(uz, "sanctum");
+        let hero_level = self.hero.level;
+        let at_sanctum = self.topology.is_named(hero_level, "sanctum");
         let sanctum = self.monsters.get(priest).species == PM_HIGH_CLERIC
-            && (at_sanctum || self.topology.in_endgame(uz));
+            && (at_sanctum || self.topology.in_endgame(hero_level));
         let can_speak = !self.monsters.get(priest).is_helpless();
         if can_speak && !self.deaf() && self.moves >= self.priest_info(priest).intone_time {
             let was_priest = self.monsters.get(priest).is_priest;

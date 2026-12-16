@@ -65,12 +65,12 @@ fn spell_letter(i: usize) -> u8 {
     }
 }
 
-/// The spell cast with letter `ilet`.
+/// The spell cast with letter `letter`.
 /// C: spell.c:spell_let_to_idx()
-fn spell_letter_to_index(ilet: u8) -> Option<usize> {
-    match ilet {
-        b'a'..=b'z' => Some(usize::from(ilet - b'a')),
-        b'A'..=b'Z' => Some(usize::from(ilet - b'A') + 26),
+fn spell_letter_to_index(letter: u8) -> Option<usize> {
+    match letter {
+        b'a'..=b'z' => Some(usize::from(letter - b'a')),
+        b'A'..=b'Z' => Some(usize::from(letter - b'A') + 26),
         _ => None,
     }
 }
@@ -127,14 +127,14 @@ impl Game {
                 // C evaluates these arguments in either order.
                 let (n, x) = if resists { (2, 1) } else { (4, 3) };
                 let sides = if resists { 6 } else { 10 };
-                let (loss, dmg) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
-                    let dmg = self.rng.roll(sides);
-                    (self.rng.range(n, x), dmg)
+                let (loss, damage) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
+                    let damage = self.rng.roll(sides);
+                    (self.rng.range(n, x), damage)
                 } else {
                     let loss = self.rng.range(n, x);
                     (loss, self.rng.roll(sides))
                 };
-                self.poison_strength_damage(loss, dmg, "contact-poisoned spellbook");
+                self.poison_strength_damage(loss, damage, "contact-poisoned spellbook");
                 self.objects.get_mut(book).in_use = was_in_use;
             }
             6 => {
@@ -146,9 +146,9 @@ impl Game {
                     self.print_message(&format!(
                         "As you read the book, it radiates explosive energy in your {face}!"
                     ));
-                    let dmg = 2 * self.rng.roll(10) + 5;
-                    let dmg = self.maybe_half_physical_damage(dmg);
-                    self.lose_hit_points(dmg, "exploding rune");
+                    let damage = 2 * self.rng.roll(10) + 5;
+                    let damage = self.maybe_half_physical_damage(damage);
+                    self.lose_hit_points(damage, "exploding rune");
                 }
                 return true;
             }
@@ -172,14 +172,14 @@ impl Game {
                 .filter(|&o| g.objects.get(o).class != COIN_CLASS)
                 .collect()
         };
-        let nobj = things(self).len() as i32;
-        let div = i32::from(antimagic) + i32::from(self.has_property(HALF_SPDAM)) + 1;
-        let count = self.rng.roll(6 / div);
-        if nobj != 0 {
+        let object_count = things(self).len() as i32;
+        let divisor = i32::from(antimagic) + i32::from(self.has_property(HALF_SPDAM)) + 1;
+        let count = self.rng.roll(6 / divisor);
+        if object_count != 0 {
             for _ in 0..count {
-                let onum = self.rng.roll(nobj) as usize;
+                let object_type = self.rng.roll(object_count) as usize;
                 // Cursing a second weapon may drop it.
-                let Some(&object) = things(self).get(onum - 1) else {
+                let Some(&object) = things(self).get(object_type - 1) else {
                     continue;
                 };
                 let o = self.objects.get(object);
@@ -203,8 +203,8 @@ impl Game {
         if self.rng.below(3) == 0 && self.objects.get(book).kind != SPE_BOOK_OF_THE_DEAD {
             self.objects.get_mut(book).in_use = true;
             self.print_message("Being confused you have difficulties in controlling your actions.");
-            let msgwin = self.windows.message;
-            self.window.display_window(msgwin, false);
+            let message_window = self.windows.message;
+            self.window.display_window(message_window, false);
             self.you("accidentally tear the spellbook to pieces.");
             self.try_call(book);
             self.use_up(book);
@@ -282,21 +282,21 @@ impl Game {
             return 1;
         }
         self.exercise(A_WIS, true);
-        let mut booktype = self.objects.get(book).kind;
+        let mut book_type = self.objects.get(book).kind;
         assert!(
-            booktype != SPE_BOOK_OF_THE_DEAD,
+            book_type != SPE_BOOK_OF_THE_DEAD,
             "the Book of the Dead is Phase 10.5"
         );
-        let name = self.spell_name(booktype);
-        let splname = if self.object_types.types[booktype as usize].name_known {
+        let name = self.spell_name(book_type);
+        let spell_name = if self.object_types.types[book_type as usize].name_known {
             format!("\"{name}\"")
         } else {
             format!("the \"{name}\" spell")
         };
         let i = (0..MAXSPELL)
-            .find(|&i| matches!(self.spellbook[i].id, id if id == booktype || id == NO_SPELL))
+            .find(|&i| matches!(self.spellbook[i].id, id if id == book_type || id == NO_SPELL))
             .expect("Too many spells memorized!");
-        let known = self.spellbook[i].id == booktype;
+        let known = self.spellbook[i].id == book_type;
         // C `spestudied`
         let studied = self.objects.get(book).use_count;
         let faded = if known {
@@ -310,8 +310,8 @@ impl Game {
             } else {
                 "This spellbook is too faint to read even once."
             });
-            booktype = SPE_BLANK_PAPER;
-            self.objects.get_mut(book).kind = booktype;
+            book_type = SPE_BLANK_PAPER;
+            self.objects.get_mut(book).kind = book_type;
             let n = self.rng.below(studied);
             self.objects.get_mut(book).use_count = n;
         } else if known {
@@ -320,27 +320,29 @@ impl Game {
             } else {
                 "restored"
             };
-            self.your(&format!("knowledge of {splname} is {how}."));
+            self.your(&format!("knowledge of {spell_name} is {how}."));
             self.spellbook[i].retention = KEEN + 1;
             self.objects.get_mut(book).use_count += 1;
             self.exercise(A_WIS, true);
         } else {
             self.spellbook[i] = Spell {
-                id: booktype,
-                level: self.object_types.types[booktype as usize]
+                id: book_type,
+                level: self.object_types.types[book_type as usize]
                     .spell_level()
                     .into(),
                 retention: KEEN + 1,
             };
             self.objects.get_mut(book).use_count += 1;
             if i == 0 {
-                self.you(&format!("learn {splname}."));
+                self.you(&format!("learn {spell_name}."));
             } else {
                 let letter = char::from(spell_letter(i));
-                self.you(&format!("add {splname} to your repertoire, as '{letter}'."));
+                self.you(&format!(
+                    "add {spell_name} to your repertoire, as '{letter}'."
+                ));
             }
         }
-        self.make_known(booktype);
+        self.make_known(book_type);
         if faded {
             self.update_inventory();
         }
@@ -356,55 +358,55 @@ impl Game {
     /// Reads spellbook `book`: whether that takes time.
     /// C: spell.c:study_book()
     pub fn study_book(&mut self, book: ObjectId) -> bool {
-        let booktype = self.objects.get(book).kind;
-        let ocl = self.object_types.types[booktype as usize];
-        let level = i32::from(ocl.spell_level());
+        let book_type = self.objects.get(book).kind;
+        let object_class = self.object_types.types[book_type as usize];
+        let level = i32::from(object_class.spell_level());
         let confused = self.confusion();
         let continuing = self.action_context.spellbook.delay != 0
             && self.action_context.spellbook.book == Some(book);
-        let dull = self.object_types.description(booktype as usize) == Some("dull");
+        let dull = self.object_types.description(book_type as usize) == Some("dull");
         if !confused && !self.has_property(SLEEP_RES) && dull {
-            let mut dullbook = self.rng.roll(25) - i32::from(self.current_attribute(A_WIS));
+            let mut dullness = self.rng.roll(25) - i32::from(self.current_attribute(A_WIS));
             if continuing {
-                dullbook -= self.rng.roll(level);
+                dullness -= self.rng.roll(level);
             }
-            if dullbook > 0 {
+            if dullness > 0 {
                 let eyes = crate::item_actions::plural(self.body_part(crate::object_names::EYE));
                 self.print_message(&format!(
                     "This book is so dull that you can't keep your {eyes} open."
                 ));
-                dullbook += self.rng.roll(2 * level);
-                self.fall_asleep(-dullbook, true);
+                dullness += self.rng.roll(2 * level);
+                self.fall_asleep(-dullness, true);
                 return true;
             }
         }
-        if continuing && !confused && booktype != SPE_BLANK_PAPER {
-            let what = if booktype == SPE_NOVEL {
+        if continuing && !confused && book_type != SPE_BLANK_PAPER {
+            let what = if book_type == SPE_NOVEL {
                 "read the novel"
             } else {
                 "memorize the spell"
             };
             self.you(&format!("continue your efforts to {what}."));
         } else {
-            if booktype == SPE_BLANK_PAPER {
+            if book_type == SPE_BLANK_PAPER {
                 self.print_message("This spellbook is all blank.");
-                self.make_known(booktype);
+                self.make_known(book_type);
                 return true;
             }
-            assert!(booktype != SPE_NOVEL, "reading novels is Phase 9.4");
-            let delay = i32::from(ocl.delay);
+            assert!(book_type != SPE_NOVEL, "reading novels is Phase 9.4");
+            let delay = i32::from(object_class.delay);
             self.action_context.spellbook.delay = match level {
                 1 | 2 => -delay,
                 3 | 4 => -(level - 1) * delay,
                 5 | 6 => -level * delay,
                 7 => -8 * delay,
-                _ => panic!("Unknown spellbook level {level}, book {booktype};"),
+                _ => panic!("Unknown spellbook level {level}, book {book_type};"),
             } as i8;
-            let known = self.spell_index(booktype);
+            let known = self.spell_index(book_type);
             if known.is_some_and(|i| self.spellbook[i].retention > KEEN / 10) {
-                let name = self.spell_name(booktype);
+                let name = self.spell_name(book_type);
                 self.you(&format!("know \"{name}\" quite well already."));
-                self.make_known(booktype);
+                self.make_known(book_type);
                 if self.y_n("Refresh your memory anyway?") == b'n' {
                     return false;
                 }
@@ -412,7 +414,7 @@ impl Game {
             self.objects.get_mut(book).in_use = true;
             let mut too_hard = false;
             let o = self.objects.get(book);
-            if !o.blessed && booktype != SPE_BOOK_OF_THE_DEAD {
+            if !o.blessed && book_type != SPE_BOOK_OF_THE_DEAD {
                 if o.cursed {
                     too_hard = true;
                 } else {
@@ -459,7 +461,7 @@ impl Game {
                 return true;
             }
             self.objects.get_mut(book).in_use = false;
-            let verb = if booktype == SPE_BOOK_OF_THE_DEAD {
+            let verb = if book_type == SPE_BOOK_OF_THE_DEAD {
                 "recite"
             } else {
                 "memorize"
@@ -477,20 +479,20 @@ impl Game {
     pub fn lose_spells(&mut self) {
         self.forget_book();
         let n = self.spell_count() as i32;
-        let mut nzap = self.rng.below(n + 1);
+        let mut bolt_index = self.rng.below(n + 1);
         if self.confusion() {
-            nzap = nzap.max(self.rng.below(n + 1));
+            bolt_index = bolt_index.max(self.rng.below(n + 1));
         }
         let luck = self.luck();
-        if nzap > 1 && self.rng.luck_adjusted(7, luck) == 0 {
-            nzap = self.rng.roll(nzap);
+        if bolt_index > 1 && self.rng.luck_adjusted(7, luck) == 0 {
+            bolt_index = self.rng.roll(bolt_index);
         }
         let mut i = 0;
-        while nzap > 0 {
-            if self.rng.below(n - i) < nzap {
+        while bolt_index > 0 {
+            if self.rng.below(n - i) < bolt_index {
                 self.spellbook[i as usize].retention = 0;
                 self.exercise(A_WIS, false);
-                nzap -= 1;
+                bolt_index -= 1;
             }
             i += 1;
         }
@@ -536,8 +538,8 @@ impl Game {
     /// The spell the player picks to cast.
     /// C: spell.c:getspell()
     fn get_spell(&mut self) -> Option<usize> {
-        let nspells = self.spell_count();
-        if nspells == 0 {
+        let spell_count = self.spell_count();
+        if spell_count == 0 {
             self.you("don't know any spells right now.");
             return None;
         }
@@ -546,7 +548,7 @@ impl Game {
         }
         match self.pop_queued_command() {
             Some(QueuedCommand::Key(key)) => {
-                return spell_letter_to_index(key).filter(|&i| i < nspells);
+                return spell_letter_to_index(key).filter(|&i| i < spell_count);
             }
             Some(_) => return None,
             None => {}
@@ -589,18 +591,18 @@ impl Game {
     /// The hero protects themselves.
     /// C: spell.c:cast_protection()
     fn cast_protection(&mut self) {
-        let uspellprot = i32::from(self.hero.spell_protection);
+        let spell_protection = i32::from(self.hero.spell_protection);
         // The level's bits.
-        let loglev = (u32::BITS - (self.hero.experience_level as u32).leading_zeros()) as i32;
-        let natac = (10 - (i32::from(self.hero.armor_class) + uspellprot)) / 10;
-        let gain = loglev - uspellprot / (4 - natac.min(3));
+        let log_level = (u32::BITS - (self.hero.experience_level as u32).leading_zeros()) as i32;
+        let natural_armor = (10 - (i32::from(self.hero.armor_class) + spell_protection)) / 10;
+        let gain = log_level - spell_protection / (4 - natural_armor.min(3));
         if gain <= 0 {
             self.your("skin feels warm for a moment.");
             return;
         }
         if !self.blind() {
             let golden = self.hallucination_color(Some("golden"));
-            if uspellprot != 0 {
+            if spell_protection != 0 {
                 self.print_message_the(&format!("{golden} haze around you becomes more dense."));
             } else {
                 use crate::level::Terrain;
@@ -636,7 +638,7 @@ impl Game {
                 ));
             }
         }
-        self.hero.spell_protection = (uspellprot + gain) as _;
+        self.hero.spell_protection = (spell_protection + gain) as _;
         let expert = self.spell_skill(SPE_PROTECTION) == i32::from(P_EXPERT);
         self.hero.spell_protection_period = if expert { 20 } else { 10 };
         if self.hero.spell_protection_timeout == 0 {
@@ -649,7 +651,7 @@ impl Game {
     /// C: spell.c:spell_backfire()
     fn spell_backfire(&mut self, spell: usize) {
         let duration = i64::from((self.spellbook[spell].level + 1) * 3);
-        let (stun, conf) = match self.rng.below(10) {
+        let (stun, confusion) = match self.rng.below(10) {
             0..=3 => (0, duration),
             4..=6 => (duration / 3, 2 * duration / 3),
             7 | 8 => (2 * duration / 3, duration / 3),
@@ -657,19 +659,19 @@ impl Game {
         };
         // C does the greater first.
         let confuse = |g: &mut Game| {
-            if conf != 0 {
-                let n = g.intrinsic_timeout_of(CONFUSION) + conf;
+            if confusion != 0 {
+                let n = g.intrinsic_timeout_of(CONFUSION) + confusion;
                 g.make_confused(n, false);
             }
         };
-        if conf >= stun {
+        if confusion >= stun {
             confuse(self);
         }
         if stun != 0 {
             let n = self.intrinsic_timeout_of(STUNNED) + stun;
             self.make_stunned(n, false);
         }
-        if conf < stun {
+        if confusion < stun {
             confuse(self);
         }
     }
@@ -685,10 +687,10 @@ impl Game {
         }
         let Spell {
             id: sp_id,
-            level: sp_lev,
+            level: spell_level,
             retention: sp_know,
         } = self.spellbook[spell];
-        let energy = i32::from(sp_lev) * 5;
+        let energy = i32::from(spell_level) * 5;
         if sp_know <= 0 {
             self.your("knowledge of this spell is twisted.");
             self.print_message("It invokes nightmarish images in your mind...");
@@ -734,19 +736,19 @@ impl Game {
             return Err(ECMD_OK);
         }
         if sp_id != SPE_DETECT_FOOD {
-            let intell = if self.role.species == PM_WIZARD {
+            let intelligence = if self.role.species == PM_WIZARD {
                 self.current_attribute(A_INT)
             } else {
                 10
             };
-            let hungr = match intell {
+            let hunger = match intelligence {
                 17..=25 => 0,
                 16 => energy * 2 / 4,
                 15 => energy * 2 / 2,
                 _ => energy * 2,
             };
             // Not quite into fainting.
-            self.more_hungry(hungr.min(self.hero.nutrition - 3));
+            self.more_hungry(hunger.min(self.hero.nutrition - 3));
         }
         let chance = self.percent_success(spell);
         if confused || self.rng.roll(100) > chance {
@@ -759,15 +761,15 @@ impl Game {
     }
 
     /// Casts spell type `object_type`, which the hero knows, at themselves if
-    /// `atme`.
+    /// `at_hero`.
     /// C: spell.c:spelleffects()
-    pub fn spell_effects(&mut self, object_type: i16, atme: bool) -> i32 {
+    pub fn spell_effects(&mut self, object_type: i16, at_hero: bool) -> i32 {
         let Some(spell) = self.spell_index(object_type) else {
             return ECMD_OK;
         };
         let energy = match self.spell_effects_check(spell) {
             Ok(energy) => energy,
-            Err(res) => return res,
+            Err(result) => return result,
         };
         self.hero.energy -= energy;
         self.display_state.update_status = true;
@@ -793,7 +795,7 @@ impl Game {
                 if skilled && matches!(object_type, SPE_HEALING | SPE_EXTRA_HEALING) {
                     self.objects.get_mut(pseudo).blessed = true;
                 }
-                self.zap_spell(pseudo, atme);
+                self.zap_spell(pseudo, at_hero);
                 self.update_inventory();
             }
             SPE_REMOVE_CURSE | SPE_CONFUSE_MONSTER | SPE_DETECT_FOOD | SPE_CAUSE_FEAR
@@ -926,13 +928,13 @@ impl Game {
         self.temporary_glyph_at(crate::display::DISP_BEAM, glyph as i16);
         let mut q = Vec::new();
         let Coord { x, y } = self.hero.position;
-        for dir in 0..8 {
+        for aim in 0..8 {
             let strength = 2;
             propagate(
                 self,
                 &mut q,
                 ChainLightningBolt {
-                    direction: dir,
+                    direction: aim,
                     x,
                     y,
                     strength,
@@ -962,12 +964,12 @@ impl Game {
                     self.hero.energy -= 1;
                 }
                 for turn in [7, 1] {
-                    let dir = (zap.direction + turn) % 8;
+                    let aim = (zap.direction + turn) % 8;
                     propagate(
                         self,
                         &mut q,
                         ChainLightningBolt {
-                            direction: dir,
+                            direction: aim,
                             ..zap
                         },
                     );
@@ -1037,12 +1039,12 @@ impl Game {
         // C's gs.spl_orderindx and gs.spl_sortmode, which only last as
         // long as this command.
         let mut order: Vec<usize> = (0..MAXSPELL).collect();
-        let mut sortmode = SORTBY_LETTER;
+        let mut sort_mode = SORTBY_LETTER;
         while let Some(pick) = self.spell_menu("Currently known spells", SpellMenu::View, &order) {
             match pick {
                 SpellPick::Sort => {
-                    if let Some(choice) = self.spell_sort_menu(sortmode) {
-                        sortmode = self.sort_spells(choice, &mut order);
+                    if let Some(choice) = self.spell_sort_menu(sort_mode) {
+                        sort_mode = self.sort_spells(choice, &mut order);
                     }
                 }
                 SpellPick::Spell(i) => {
@@ -1060,9 +1062,9 @@ impl Game {
         ECMD_OK
     }
 
-    /// Asks how to sort the spells, now in order `sortmode`.
+    /// Asks how to sort the spells, now in order `sort_mode`.
     /// C: spell.c:spellsortmenu()
-    fn spell_sort_menu(&mut self, sortmode: usize) -> Option<usize> {
+    fn spell_sort_menu(&mut self, sort_mode: usize) -> Option<usize> {
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         for (i, text) in SORT_CHOICES.iter().enumerate() {
@@ -1071,7 +1073,7 @@ impl Game {
                 let_ = b'z';
                 self.add_menu_text(win, "");
             }
-            let flags = if i == sortmode {
+            let flags = if i == sort_mode {
                 MENU_ITEMFLAGS_SELECTED
             } else {
                 MENU_ITEMFLAGS_NONE
@@ -1088,7 +1090,7 @@ impl Game {
             [] => None,
             [only] => Some(only),
             // The preselected choice stays picked beside a new one.
-            [first, second, ..] if first == sortmode => Some(second),
+            [first, second, ..] if first == sort_mode => Some(second),
             [first, ..] => Some(first),
         }
     }
@@ -1097,12 +1099,12 @@ impl Game {
     /// the sort mode after that.
     /// C: spell.c:sortspells()
     /// C: spell.c:spell_cmp()
-    fn sort_spells(&mut self, sortmode: usize, order: &mut [usize]) -> usize {
+    fn sort_spells(&mut self, sort_mode: usize, order: &mut [usize]) -> usize {
         let n = self.spell_count();
-        if sortmode == SORTBY_CURRENT || n < 2 {
-            return sortmode;
+        if sort_mode == SORTBY_CURRENT || n < 2 {
+            return sort_mode;
         }
-        if sortmode == SORTRETAINORDER {
+        if sort_mode == SORTRETAINORDER {
             // C leaves the mode alone if nothing was sorted yet.
             if order.iter().enumerate().all(|(i, &o)| i == o) {
                 return SORTRETAINORDER;
@@ -1116,10 +1118,13 @@ impl Game {
         }
         let key = |i: usize| {
             let object_type = self.spellbook[i].id;
-            let ocl = &self.object_types.types[object_type as usize];
-            let (level, skill) = (i32::from(ocl.spell_level()), i32::from(ocl.subtype));
+            let object_class = &self.object_types.types[object_type as usize];
+            let (level, skill) = (
+                i32::from(object_class.spell_level()),
+                i32::from(object_class.subtype),
+            );
             let name = self.spell_name(object_type).to_ascii_lowercase();
-            match sortmode {
+            match sort_mode {
                 SORTBY_LETTER => (i as i32, 0, String::new()),
                 SORTBY_ALPHA => (0, 0, name),
                 SORTBY_LVL_LO => (level, 0, name),
@@ -1131,7 +1136,7 @@ impl Game {
             }
         };
         order[..n].sort_by_key(|&i| key(i));
-        sortmode
+        sort_mode
     }
 
     /// Lists the hero's spells in `order`, for the player to pick one.
@@ -1149,11 +1154,11 @@ impl Game {
         for &i in &order[..n] {
             let Spell {
                 id: sp_id,
-                level: sp_lev,
+                level: spell_level,
                 ..
             } = self.spellbook[i];
             let line = format!(
-                "{:<20}  {sp_lev:2}   {:<12} {:3}% {:>9}",
+                "{:<20}  {spell_level:2}   {:<12} {:3}% {:>9}",
                 self.spell_name(sp_id),
                 Self::spell_type_mnemonic(self.spell_skill_type(sp_id)),
                 100 - self.percent_success(i),
@@ -1205,10 +1210,10 @@ impl Game {
         const UARMFBON: i32 = 2;
         let Spell {
             id: sp_id,
-            level: sp_lev,
+            level: spell_level,
             ..
         } = self.spellbook[spell];
-        let sp_lev = i32::from(sp_lev);
+        let spell_level = i32::from(spell_level);
         let role = &self.role;
         let w = &self.worn;
         let paladin_bonus =
@@ -1223,35 +1228,35 @@ impl Game {
             object.is_some_and(|o| self.objects.get(o).kind == object_type)
         };
         let special = sp_id == role.special_spell as i16;
-        let mut splcaster = role.spell_base;
+        let mut caster_penalty = role.spell_base;
         if metallic(w.body_armor) && !paladin_bonus {
-            splcaster += if is(w.cloak, ROBE) {
+            caster_penalty += if is(w.cloak, ROBE) {
                 role.spell_armor / 2
             } else {
                 role.spell_armor
             };
         } else if is(w.cloak, ROBE) {
-            splcaster -= role.spell_armor;
+            caster_penalty -= role.spell_armor;
         }
         if w.shield.is_some() {
-            splcaster += role.spell_shield;
+            caster_penalty += role.spell_shield;
         }
         if is(w.weapon, QUARTERSTAFF) {
-            splcaster -= 3;
+            caster_penalty -= 3;
         }
         if !paladin_bonus {
             if metallic(w.helmet) {
-                splcaster += UARMHBON;
+                caster_penalty += UARMHBON;
             }
             if metallic(w.gloves) {
-                splcaster += UARMGBON;
+                caster_penalty += UARMGBON;
             }
             if metallic(w.boots) {
-                splcaster += UARMFBON;
+                caster_penalty += UARMFBON;
             }
         }
         if special {
-            splcaster += role.special_spell_bonus;
+            caster_penalty += role.special_spell_bonus;
         }
         if matches!(
             sp_id,
@@ -1262,23 +1267,23 @@ impl Game {
                 | SPE_RESTORE_ABILITY
                 | SPE_REMOVE_CURSE
         ) {
-            splcaster += role.spell_heal;
+            caster_penalty += role.spell_heal;
         }
-        splcaster = splcaster.min(20);
+        caster_penalty = caster_penalty.min(20);
         let mut chance = 11 * i32::from(self.current_attribute(role.spell_stat as usize)) / 2;
         let skill = self.spell_skill(sp_id).max(i32::from(P_UNSKILLED)) - 1;
-        let difficulty = (sp_lev - 1) * 4 - (skill * 6 + self.hero.experience_level / 3 + 1);
+        let difficulty = (spell_level - 1) * 4 - (skill * 6 + self.hero.experience_level / 3 + 1);
         if difficulty > 0 {
             chance -= crate::util::integer_sqrt(900 * difficulty + 2000);
         } else {
-            chance += (15 * -difficulty / sp_lev).min(20);
+            chance += (15 * -difficulty / spell_level).min(20);
         }
         chance = chance.clamp(0, 120);
         let small = self.object_types.types[SMALL_SHIELD as usize].weight as i32;
         if w.shield.is_some_and(|s| self.weight(s) > small) {
             chance /= if special { 2 } else { 4 };
         }
-        chance = chance * (20 - splcaster) / 15 - splcaster;
+        chance = chance * (20 - caster_penalty) / 15 - caster_penalty;
         chance.clamp(0, 100)
     }
 

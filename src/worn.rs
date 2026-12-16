@@ -109,8 +109,8 @@ impl Game {
             -3 | -4 if m.permanent_speed == MFAST => m.permanent_speed = 0,
             _ => {}
         }
-        let minvent = m.inventory;
-        let boots = self.objects.object_chain(minvent).into_iter().any(|o| {
+        let inventory = m.inventory;
+        let boots = self.objects.object_chain(inventory).into_iter().any(|o| {
             let object = self.objects.get(o);
             object.worn_mask != 0 && self.object_types.types[object.kind as usize].property == FAST
         });
@@ -154,41 +154,41 @@ impl Game {
         }
     }
 
-    /// Whether monster `monster` resists element `propindx` (C `FIRE_RES` to
+    /// Whether monster `monster` resists element `property` (C `FIRE_RES` to
     /// `STONE_RES`): by nature, intrinsically, or by what it wields,
     /// wears or carries.
     /// C: mondata.c:Resists_Elem()
-    pub fn resists_element(&self, monster: MonsterId, propindx: u8) -> bool {
+    pub fn resists_element(&self, monster: MonsterId, property: u8) -> bool {
         use crate::tables::ids::{
             ACID_RES, ALCHEMY_SMOCK, POISON_RES, W_ACCESSORY, W_ARMC, W_ARMOR, W_WEP,
         };
         let m = self.monsters.get(monster);
-        let rsstmask = 1u16 << (propindx - 1);
+        let resistance_mask = 1u16 << (property - 1);
         // C mon_resistancebits()
         let bits =
             u16::from(self.monster_types[m.species as usize].resists) | m.extrinsics | m.intrinsics;
-        if bits & rsstmask != 0 {
+        if bits & resistance_mask != 0 {
             return true;
         }
         // C damage type AD_FIRE to AD_STON.
-        let damgtype = propindx + 1;
+        let damage_type = property + 1;
         // Resistance from a wielded artifact.
         if let Some(w) = m.weapon
             && self.objects.get(w).artifact != 0
-            && self.defends(damgtype, w)
+            && self.defends(damage_type, w)
         {
             return true;
         }
         // From what it wears or carries; monsters wield only weapons.
-        let slotmask = W_ARMOR | W_ACCESSORY | W_WEP;
+        let slot_mask = W_ARMOR | W_ACCESSORY | W_WEP;
         for id in self.objects.object_chain(m.inventory) {
             let o = self.objects.get(id);
-            if (o.worn_mask & slotmask != 0
-                && self.object_types.types[o.kind as usize].property == propindx)
+            if (o.worn_mask & slot_mask != 0
+                && self.object_types.types[o.kind as usize].property == property)
                 || (o.worn_mask & W_ARMC == W_ARMC
                     && o.kind == ALCHEMY_SMOCK
-                    && (propindx == POISON_RES || propindx == ACID_RES))
-                || (o.artifact != 0 && self.defends_when_carried(damgtype, id))
+                    && (property == POISON_RES || property == ACID_RES))
+                || (o.artifact != 0 && self.defends_when_carried(damage_type, id))
             {
                 return true;
             }
@@ -213,23 +213,23 @@ impl Game {
         let o = self.objects.get(object);
         // C reports an object not in a monster's inventory with impossible().
         assert_eq!(o.location, crate::object::OBJ_MINVENT);
-        let unwornmask = o.worn_mask;
-        if unwornmask & W_ARM != 0 && o.lit && self.artifact_light(object) {
+        let unworn_mask = o.worn_mask;
+        if unworn_mask & W_ARM != 0 && o.lit && self.artifact_light(object) {
             self.end_burn(object, false);
         }
         self.extract_object(object);
         self.objects.get_mut(object).worn_mask = 0;
-        if unwornmask != 0 {
+        if unworn_mask != 0 {
             if self.monsters.get(monster).hit_points >= 1 && do_extrinsics {
                 self.update_monster_extrinsics(monster, object, false, false);
             }
             let m = self.monsters.get_mut(monster);
-            m.worn_mask &= !unwornmask;
+            m.worn_mask &= !unworn_mask;
             // Wear other gear next move, without waiting for a pickup.
             m.worn_mask |= I_SPECIAL;
         }
         self.object_no_longer_held(object);
-        if unwornmask & W_WEP != 0 {
+        if unworn_mask & W_WEP != 0 {
             self.monster_stops_wielding(monster);
         }
     }
@@ -282,8 +282,8 @@ impl Game {
     /// the invocation items, Rider corpses and the hero's quest artifact.
     /// C: steal.c:mdrop_special_objs()
     pub fn monster_drop_special_objects(&mut self, monster: MonsterId) {
-        let minvent = self.monsters.get(monster).inventory;
-        for object in self.objects.object_chain(minvent) {
+        let inventory = self.monsters.get(monster).inventory;
+        for object in self.objects.object_chain(inventory) {
             let quest_artifact = {
                 let a = self.objects.get(object).artifact;
                 a != 0 && i16::from(a) == self.role.quest_artifact
@@ -309,14 +309,14 @@ impl Game {
     ) {
         let seen = self.can_see_monster(monster);
         let object_type = self.objects.get(object).kind;
-        let oprop = self.object_types.types[object_type as usize].property;
-        let altprop = if object_type == ALCHEMY_SMOCK {
-            POISON_RES + ACID_RES - oprop
+        let object_property = self.object_types.types[object_type as usize].property;
+        let alternative_property = if object_type == ALCHEMY_SMOCK {
+            POISON_RES + ACID_RES - object_property
         } else {
             0
         };
-        let mut which = oprop;
-        if which != 0 || altprop != 0 {
+        let mut which = object_property;
+        if which != 0 || alternative_property != 0 {
             loop {
                 if on {
                     match which {
@@ -340,18 +340,19 @@ impl Game {
                         }
                         FAST => self.monster_changes_speed(monster, 0, Some(object), silently),
                         FIRE_RES..=STONE_RES => {
-                            let minvent = self.monsters.get(monster).inventory;
-                            let still = self.objects.object_chain(minvent).into_iter().any(|o| {
+                            let inventory = self.monsters.get(monster).inventory;
+                            let still = self.objects.object_chain(inventory).into_iter().any(|o| {
                                 let other = self.objects.get(o);
-                                let oprop = self.object_types.types[other.kind as usize].property;
+                                let object_property =
+                                    self.object_types.types[other.kind as usize].property;
                                 let alt = if other.kind == ALCHEMY_SMOCK {
-                                    POISON_RES + ACID_RES - oprop
+                                    POISON_RES + ACID_RES - object_property
                                 } else {
                                     0
                                 };
                                 o != object
                                     && other.worn_mask != 0
-                                    && (oprop == which || alt == which)
+                                    && (object_property == which || alt == which)
                             });
                             if !still {
                                 self.monsters.get_mut(monster).extrinsics &=
@@ -361,8 +362,8 @@ impl Game {
                         _ => {}
                     }
                 }
-                if altprop != 0 && which != altprop {
-                    which = altprop;
+                if alternative_property != 0 && which != alternative_property {
+                    which = alternative_property;
                     continue;
                 }
                 break;
@@ -473,7 +474,7 @@ impl Game {
         monster: MonsterId,
         flag: i64,
         creation: bool,
-        racialexception: bool,
+        racial_exception: bool,
     ) {
         let m = self.monsters.get(monster).clone();
         if m.frozen_timeout != 0 {
@@ -499,7 +500,7 @@ impl Game {
         let mut best = old;
         for object in self.objects.object_chain(m.inventory) {
             let o = self.objects.get(object);
-            let armcat = self.armor_category(object);
+            let armor_category = self.armor_category(object);
             match flag {
                 W_AMUL => {
                     if o.class != AMULET_CLASS
@@ -519,12 +520,12 @@ impl Game {
                     continue;
                 }
                 W_ARMU => {
-                    if armcat != Some(ARM_SHIRT) {
+                    if armor_category != Some(ARM_SHIRT) {
                         continue;
                     }
                 }
                 W_ARMC => {
-                    if armcat != Some(ARM_CLOAK) {
+                    if armor_category != Some(ARM_CLOAK) {
                         continue;
                     }
                     if monster_type.size > MZ_HUMAN && o.kind != MUMMY_WRAPPING {
@@ -539,7 +540,7 @@ impl Game {
                     }
                 }
                 W_ARMH => {
-                    if armcat != Some(ARM_HELM) {
+                    if armor_category != Some(ARM_HELM) {
                         continue;
                     }
                     if o.kind == HELM_OF_OPPOSITE_ALIGNMENT && (m.is_priest || m.is_minion) {
@@ -552,25 +553,25 @@ impl Game {
                     }
                 }
                 W_ARMS => {
-                    if armcat != Some(ARM_SHIELD) {
+                    if armor_category != Some(ARM_SHIELD) {
                         continue;
                     }
                 }
                 W_ARMG => {
-                    if armcat != Some(ARM_GLOVES) {
+                    if armor_category != Some(ARM_GLOVES) {
                         continue;
                     }
                 }
                 W_ARMF => {
-                    if armcat != Some(ARM_BOOTS) {
+                    if armor_category != Some(ARM_BOOTS) {
                         continue;
                     }
                 }
                 W_ARM => {
-                    if armcat != Some(ARM_SUIT) {
+                    if armor_category != Some(ARM_SUIT) {
                         continue;
                     }
-                    if racialexception
+                    if racial_exception
                         && self.racial_exception(
                             crate::monster_traits::Creature::Monster(monster),
                             object,
@@ -597,7 +598,8 @@ impl Game {
             return;
         }
         let b = self.objects.get(best);
-        let autocurse = (b.kind == HELM_OF_OPPOSITE_ALIGNMENT || b.kind == DUNCE_CAP) && !b.cursed;
+        let always_cursed =
+            (b.kind == HELM_OF_OPPOSITE_ALIGNMENT || b.kind == DUNCE_CAP) && !b.cursed;
         let delay_of = |g: &Self, o: ObjectId| {
             i32::from(g.object_types.types[g.objects.get(o).kind as usize].delay)
         };
@@ -615,7 +617,7 @@ impl Game {
         }
         if !creation {
             if saw_monster {
-                self.report_dressing(monster, old, best, autocurse);
+                self.report_dressing(monster, old, best, always_cursed);
             }
             delay += delay_of(self, best);
             let m = self.monsters.get_mut(monster);
@@ -635,7 +637,7 @@ impl Game {
         }
         self.monsters.get_mut(monster).worn_mask |= flag;
         self.objects.get_mut(best).worn_mask |= flag;
-        if autocurse {
+        if always_cursed {
             self.curse(best);
         }
         if self.artifact_light(best) && !self.objects.get(best).lit {
@@ -682,7 +684,7 @@ impl Game {
         monster: MonsterId,
         old: Option<ObjectId>,
         new: ObjectId,
-        autocurse: bool,
+        always_cursed: bool,
     ) {
         let old_name = old.map(|old| self.distant_name(old, Game::full_object_name));
         let mut new_name = self.distant_name(new, Game::full_object_name);
@@ -705,7 +707,7 @@ impl Game {
             Some(monster),
             &format!("{name}{removes} puts on {new_name}."),
         );
-        if autocurse {
+        if always_cursed {
             let whose = crate::monster_death::possessive(&self.monster_name_upper(monster));
             let what = self.simple_object_names(new);
             let glow = self.object_tense(new, "glow");
@@ -717,7 +719,7 @@ impl Game {
     /// C macro: hack.h:ARM_BONUS()
     pub(crate) fn arm_bonus_of(&self, object: ObjectId) -> i32 {
         let o = self.objects.get(object);
-        let a_ac = i32::from(self.object_types.types[o.kind as usize].armor_class());
-        a_ac + i32::from(o.special) - i32::from(o.erosion.max(o.corrosion)).min(a_ac)
+        let armor_bonus = i32::from(self.object_types.types[o.kind as usize].armor_class());
+        armor_bonus + i32::from(o.special) - i32::from(o.erosion.max(o.corrosion)).min(armor_bonus)
     }
 }

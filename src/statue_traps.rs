@@ -5,7 +5,7 @@
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::Coord;
 use crate::object::OBJ_INVENT;
-use crate::object_names::upstart_string;
+use crate::object_names::capitalized;
 use crate::tables::ids::*;
 
 /// What brings a statue to life.
@@ -248,7 +248,7 @@ impl Game {
             } else {
                 "statue".to_owned()
             };
-            let line = upstart_string(format!("{your}{name}"));
+            let line = capitalized(format!("{your}{name}"));
             self.print_message(&format!("{line} {what}!"));
         } else if self.hallucination() {
             // They don't know it's a statue.

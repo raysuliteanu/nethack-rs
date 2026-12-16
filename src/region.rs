@@ -297,42 +297,42 @@ impl Game {
     }
 
     /// A gas cloud doing `damage` that spreads from (`x`, `y`) over about
-    /// `cloudsize` spots.
+    /// `cloud_size` spots.
     /// C: region.c:create_gas_cloud()
-    pub fn create_gas_cloud(&mut self, x: i16, y: i16, cloudsize: i32, damage: i32) {
+    pub fn create_gas_cloud(&mut self, x: i16, y: i16, cloud_size: i32, damage: i32) {
         const MAX_CLOUD_SIZE: i32 = 150;
         let mut inside_cloud = self.is_hero_inside_gas_cloud();
-        if !self.action_context.monster_moving && self.hero_at(x, y) && cloudsize == 1 {
+        if !self.action_context.monster_moving && self.hero_at(x, y) && cloud_size == 1 {
             let unharmed = self.poison_gas_effect(crate::monster_traits::Creature::Hero)
                 == crate::monster_positions::PoisonGasEffect::None;
             inside_cloud |= damage == 0 || unharmed;
         }
-        let cloudsize = cloudsize.min(MAX_CLOUD_SIZE) as usize;
+        let cloud_size = cloud_size.min(MAX_CLOUD_SIZE) as usize;
         let mut spots = vec![(x, y)];
-        let mut curr = 0;
-        while curr < spots.len() && spots.len() < cloudsize {
-            let (xx, yy) = spots[curr];
-            curr += 1;
+        let mut index = 0;
+        while index < spots.len() && spots.len() < cloud_size {
+            let (xx, yy) = spots[index];
+            index += 1;
             let mut dirs = [(0, -1), (0, 1), (-1, 0), (1, 0)];
             for i in (1..=4).rev() {
                 let swap = self.rng.below(i as i32) as usize;
                 dirs.swap(swap, i - 1);
             }
-            let mut nvalid = 0;
+            let mut valid_count = 0;
             for (dx, dy) in dirs {
                 let spot = (xx + dx, yy + dy);
                 if self.valid_cloud_position(spot.0, spot.1) {
-                    nvalid += 1;
+                    valid_count += 1;
                     let unpicked = !spots.contains(&spot);
                     // So that clouds in the open are not all diamonds.
-                    if nvalid == 4 && self.rng.below(2) == 0 {
+                    if valid_count == 4 && self.rng.below(2) == 0 {
                         continue;
                     }
                     if unpicked {
                         spots.push(spot);
                     }
                 }
-                if spots.len() >= cloudsize {
+                if spots.len() >= cloud_size {
                     break;
                 }
             }
@@ -346,8 +346,8 @@ impl Game {
                 high_y: y,
             });
         }
-        let ttl = i64::from(self.rng.range(3, 4));
-        cloud.time_to_live = ttl * cloudsize as i64 / spots.len() as i64;
+        let time_to_live = i64::from(self.rng.range(3, 4));
+        cloud.time_to_live = time_to_live * cloud_size as i64 / spots.len() as i64;
         self.make_gas_cloud(cloud, damage, inside_cloud);
     }
 
@@ -356,15 +356,15 @@ impl Game {
     /// C: region.c:create_gas_cloud_selection()
     pub fn create_gas_cloud_selection(
         &mut self,
-        sel: &crate::lua::selection::Selection,
+        cloud_selection: &crate::lua::selection::Selection,
         damage: i32,
     ) -> usize {
         let inside_cloud = self.is_hero_inside_gas_cloud();
-        let r = sel.clone().bounds_of();
+        let r = cloud_selection.clone().bounds_of();
         let mut cloud = Region::new();
         for x in r.low_x..=r.high_x {
             for y in r.low_y..=r.high_y {
-                if sel.get(x, y) {
+                if cloud_selection.get(x, y) {
                     cloud.add_rect(Rect {
                         low_x: x,
                         low_y: y,
@@ -443,11 +443,11 @@ impl Game {
         }
     }
 
-    /// Gas cloud `reg` runs out: a thick one thins and stays a while.
+    /// Gas cloud `cloud_region` runs out: a thick one thins and stays a while.
     /// True if it is gone.
     /// C: region.c:expire_gas_cloud()
-    fn expire_gas_cloud(&mut self, reg: usize, within: &mut bool, seen: &mut i32) -> bool {
-        let region = &mut self.level.regions[reg];
+    fn expire_gas_cloud(&mut self, cloud_region: usize, within: &mut bool, seen: &mut i32) -> bool {
+        let region = &mut self.level.regions[cloud_region];
         if region.argument >= 5 {
             region.argument /= 2;
             region.time_to_live = 2;
@@ -472,21 +472,21 @@ impl Game {
         true
     }
 
-    /// Takes region `reg` off the level.
+    /// Takes region `cloud_region` off the level.
     /// C: region.c:remove_region()
-    pub fn remove_region(&mut self, reg: usize) {
-        let region = self.level.regions.swap_remove(reg);
+    pub fn remove_region(&mut self, cloud_region: usize) {
+        let region = self.level.regions.swap_remove(cloud_region);
         if !region.visible {
             return;
         }
         let spots = region.spots();
-        let uinwater = std::mem::take(&mut self.hero.underwater);
+        let underwater = std::mem::take(&mut self.hero.underwater);
         for &(x, y) in &spots {
             if crate::teleport::is_on_map(x, y) && self.does_block(x, y) == 0 {
                 self.unblock_point(x, y);
             }
         }
-        self.hero.underwater = uinwater;
+        self.hero.underwater = underwater;
         if !self.blind() {
             for &(x, y) in &spots {
                 if crate::teleport::is_on_map(x, y) && self.vision.can_see_location(x, y) {
@@ -496,17 +496,21 @@ impl Game {
         }
     }
 
-    /// What being inside gas cloud `reg` does to monster `monster` each turn:
+    /// What being inside gas cloud `cloud_region` does to monster `monster` each turn:
     /// true if it dies.
     /// C: region.c:inside_gas_cloud(), for a monster
-    fn monster_inside_gas_cloud(&mut self, reg: usize, monster: crate::game::MonsterId) -> bool {
+    fn monster_inside_gas_cloud(
+        &mut self,
+        cloud_region: usize,
+        monster: crate::game::MonsterId,
+    ) -> bool {
         use crate::monster_positions::PoisonGasEffect;
         use crate::monster_traits::Creature;
         use crate::tables::ids::{AD_DRST, PM_FOG_CLOUD};
         let t = self.monster_type_of(monster);
         let m = self.monsters.get(monster);
         let (x, y, species) = (m.x, m.y, m.species);
-        let region = &mut self.level.regions[reg];
+        let region = &mut self.level.regions[cloud_region];
         // Fog clouds maintain gas clouds, even poisonous ones.
         if region.time_to_live < 20 && species == PM_FOG_CLOUD {
             region.time_to_live += 5;
@@ -548,18 +552,18 @@ impl Game {
         self.monsters.get(monster).is_dead() // Not lifesaved.
     }
 
-    /// What being inside gas cloud `reg` does to the hero each turn.
+    /// What being inside gas cloud `cloud_region` does to the hero each turn.
     /// C: region.c:inside_gas_cloud(), for the hero.
-    fn hero_inside_gas_cloud(&mut self, reg: usize) {
-        let region = &mut self.level.regions[reg];
+    fn hero_inside_gas_cloud(&mut self, cloud_region: usize) {
+        let region = &mut self.level.regions[cloud_region];
         // Fog clouds maintain gas clouds.
         if region.time_to_live < 20 && self.hero.current_species == crate::tables::ids::PM_FOG_CLOUD
         {
             region.time_to_live += 5;
         }
-        let dam = region.argument;
+        let damage = region.argument;
         let creature = crate::monster_traits::Creature::Hero;
-        if dam < 1
+        if damage < 1
             || self.poison_gas_effect(creature) == crate::monster_positions::PoisonGasEffect::None
         {
             return;
@@ -581,23 +585,23 @@ impl Game {
         self.you("cough and spit blood!");
         let hero = self.hero.position;
         self.wake_monsters_near(hero.x, hero.y, 2);
-        let dam = self.rng.roll(dam) + 5;
-        let mut dam = self.maybe_half_physical_damage(dam);
+        let damage = self.rng.roll(damage) + 5;
+        let mut damage = self.maybe_half_physical_damage(damage);
         let towel = self.worn.blindfold.is_some_and(|b| {
             let b = self.objects.get(b);
             b.kind == TOWEL && b.special > 0
         });
         if towel {
-            dam = (dam + 1) / 2;
+            damage = (damage + 1) / 2;
         }
-        self.lose_hit_points(dam, "gas cloud");
+        self.lose_hit_points(damage, "gas cloud");
         self.monsters_forget_resistance(crate::tables::ids::M_SEEN_POISON);
     }
 
-    /// The damage region `reg` does each turn.
+    /// The damage region `cloud_region` does each turn.
     /// C: region.c:reg_damg()
-    pub fn region_damage(&self, reg: usize) -> i32 {
-        let region = &self.level.regions[reg];
+    pub fn region_damage(&self, cloud_region: usize) -> i32 {
+        let region = &self.level.regions[cloud_region];
         if !region.visible || region.time_to_live == -2 {
             0
         } else {
@@ -605,9 +609,9 @@ impl Game {
         }
     }
 
-    /// What visible region `reg` is a cloud of.
-    pub(crate) fn cloud_kind(&self, reg: usize) -> &'static str {
-        if self.region_damage(reg) > 0 {
+    /// What visible region `cloud_region` is a cloud of.
+    pub(crate) fn cloud_kind(&self, cloud_region: usize) -> &'static str {
+        if self.region_damage(cloud_region) > 0 {
             "poison gas"
         } else {
             "vapor"

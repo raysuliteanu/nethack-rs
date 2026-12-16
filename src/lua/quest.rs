@@ -24,18 +24,18 @@ const HOWTOPUT: [(&str, i32); 5] = [
 ];
 
 impl LuaEngine<'_> {
-    /// `questtext[section][msgid]` (or its `msg_fallbacks` entry) from the
+    /// `questtext[section][message_id]` (or its `msg_fallbacks` entry) from the
     /// loaded `quest.lua`: its text, picking one of a list at random, its
     /// synopsis and how to show it. `None` where C reports an error.
     /// C: questpgr.c:com_pager_core()
     pub fn quest_text(
         &mut self,
         section: &str,
-        msgid: &str,
+        message_id: &str,
     ) -> Result<Option<QuestText>, LuaError> {
         let state = self.state.pointer;
         let section = super::c_string(section)?;
-        let msgid = super::c_string(msgid)?;
+        let message_id = super::c_string(message_id)?;
         // SAFETY: the state is live; strings are copied before the stack
         // entries holding them are popped.
         unsafe {
@@ -50,7 +50,7 @@ impl LuaEngine<'_> {
             }
             let mut fallback: Option<std::ffi::CString> = None;
             loop {
-                let key = fallback.as_deref().unwrap_or(&msgid);
+                let key = fallback.as_deref().unwrap_or(&message_id);
                 ffi::lua_getfield(state, -1, key.as_ptr());
                 if ffi::lua_type(state, -1) == LUA_TTABLE {
                     break;
@@ -62,7 +62,7 @@ impl LuaEngine<'_> {
                 if ffi::lua_type(state, -1) != LUA_TTABLE {
                     return Ok(None);
                 }
-                let found = table_string(state, &msgid)?;
+                let found = table_string(state, &message_id)?;
                 ffi::lua_settop(state, -3);
                 match found {
                     Some(name) => fallback = Some(super::c_string(&name)?),
@@ -85,11 +85,11 @@ impl LuaEngine<'_> {
             };
             ffi::lua_settop(state, -2);
             if text.is_none() {
-                let nelems = ffi::lua_rawlen(state, -1) as i32;
-                if nelems < 2 {
+                let element_count = ffi::lua_rawlen(state, -1) as i32;
+                if element_count < 2 {
                     return Ok(None);
                 }
-                let pick = self.game_mut().rng.below(nelems) + 1;
+                let pick = self.game_mut().rng.below(element_count) + 1;
                 ffi::lua_rawgeti(state, -1, i64::from(pick));
                 text = Some(to_string(state, -1));
                 ffi::lua_settop(state, -2);

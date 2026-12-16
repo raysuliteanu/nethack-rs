@@ -58,8 +58,12 @@ impl Game {
         };
 
         // The dungeon's themed-room state is made once and kept.
-        let dnum = self.hero.level.dungeon as usize;
-        let mut engine = match self.lua_themes.get_mut(dnum).and_then(Option::take) {
+        let dungeon_number = self.hero.level.dungeon as usize;
+        let mut engine = match self
+            .lua_themes
+            .get_mut(dungeon_number)
+            .and_then(Option::take)
+        {
             Some(themes) => LuaEngine::resume(themes, self),
             None => {
                 let mut engine = LuaEngine::new(self)?;
@@ -77,7 +81,7 @@ impl Game {
         engine.game_mut().making_themed_rooms = false;
 
         let mut tried_vault = false;
-        let mut themeroom_tries = 0;
+        let mut themed_room_tries = 0;
         loop {
             let game = engine.game_mut();
             if game.level.rooms.len() >= crate::level::MAX_ROOMS - 1
@@ -107,8 +111,8 @@ impl Game {
             let game = engine.game_mut();
             game.making_themed_rooms = false;
             if game.themed_room_failed {
-                let previous_tries = themeroom_tries;
-                themeroom_tries += 1;
+                let previous_tries = themed_room_tries;
+                themed_room_tries += 1;
                 if previous_tries > 10 || game.level.rooms.len() >= crate::level::MAX_ROOMS / 6 {
                     break;
                 }
@@ -122,16 +126,16 @@ impl Game {
         engine.call_global("post_themerooms_generate")?;
         engine.game_mut().making_themed_rooms = false;
         let themes = engine.into_themes();
-        self.store_lua_themes(dnum, themes);
+        self.store_lua_themes(dungeon_number, themes);
         Ok(())
     }
 
-    /// Keeps dungeon `dnum`'s themed-room state for its next level.
-    fn store_lua_themes(&mut self, dnum: usize, themes: crate::lua::LuaThemes) {
-        if self.lua_themes.len() <= dnum {
-            self.lua_themes.resize_with(dnum + 1, || None);
+    /// Keeps dungeon `dungeon_number`'s themed-room state for its next level.
+    fn store_lua_themes(&mut self, dungeon_number: usize, themes: crate::lua::LuaThemes) {
+        if self.lua_themes.len() <= dungeon_number {
+            self.lua_themes.resize_with(dungeon_number + 1, || None);
         }
-        self.lua_themes[dnum] = Some(themes);
+        self.lua_themes[dungeon_number] = Some(themes);
     }
 
     /// Closes the kept themed-room states of a group of dungeons:
@@ -150,10 +154,10 @@ impl Game {
     }
 
     /// C: mklev.c:join()
-    pub fn join(&mut self, a: usize, b: usize, nxcor: bool) -> bool {
+    pub fn join(&mut self, a: usize, b: usize, may_dead_end: bool) -> bool {
         let mut level = std::mem::take(&mut self.level);
         let mut rng = std::mem::replace(&mut self.rng, crate::rng::GameRng::new(0, 0));
-        let result = level.join_with(a, b, nxcor, &mut rng, self);
+        let result = level.join_with(a, b, may_dead_end, &mut rng, self);
         self.level = level;
         self.rng = rng;
         result
@@ -209,10 +213,10 @@ impl Game {
         self.init_level_objects();
         self.clear_level_structures();
         let rogue_level = self.topology.is_named(address, "rogue");
-        if let Some(slev) = self.topology.is_special(address)
+        if let Some(special) = self.topology.is_special(address)
             && !rogue_level
         {
-            let name = slev.definition.name.clone();
+            let name = special.definition.name.clone();
             return self.make_maze(data_dir, &name);
         }
         let definition = &self.topology.dungeons[address.dungeon as usize].definition;
@@ -223,10 +227,10 @@ impl Game {
             return self.make_maze(data_dir, &fill);
         }
         if self.topology.in_quest(address) {
-            let filecode = self.role.file_code.expect("role_init() chose a role");
+            let file_code = self.role.file_code.expect("role_init() chose a role");
             let loca = self.topology.named_levels["x-loca"];
             let half = if address.level < loca.level { "a" } else { "b" };
-            return self.make_maze(data_dir, &format!("{filecode}-fil{half}"));
+            return self.make_maze(data_dir, &format!("{file_code}-fil{half}"));
         }
         let medusa = self
             .topology
@@ -271,8 +275,8 @@ impl Game {
             &mut game.rng,
         )?;
         // A branch level needs one more room before it gets a special one.
-        let branchp = game.topology.is_branch_level(address);
-        let mut room_threshold = if branchp.is_some() { 4 } else { 3 };
+        let branch = game.topology.is_branch_level(address);
+        let mut room_threshold = if branch.is_some() { 4 } else { 3 };
         if !rogue_level {
             game.make_level_corridors();
             game.make_niches();
@@ -283,11 +287,12 @@ impl Game {
         }
 
         // skip0: the dungeon branch, if this level has one.
-        let prevstairs = game.level.stairs.len();
-        game.place_branch(branchp, 0, 0);
+        let previous_stairs = game.level.stairs.len();
+        game.place_branch(branch, 0, 0);
         // Level 1's up stairs are branch stairs; mark them traversed, as if
         // the hero had just come down them.
-        if address.dungeon == 0 && address.level == 1 && game.level.stairs.len() != prevstairs {
+        if address.dungeon == 0 && address.level == 1 && game.level.stairs.len() != previous_stairs
+        {
             game.level.stairs[0].traversed = true;
         }
         game.fill_rooms()
@@ -339,11 +344,11 @@ impl Game {
         let gone = |game: &Game, species: i16| {
             u16::from(game.monster_vitals[species as usize].flags) & G_GONE != 0
         };
-        let nroom = self.level.rooms.len() as i32;
+        let room_count = self.level.rooms.len() as i32;
         let kind = if (self.wizard_mode && std::env::var_os("SHOPTYPE").is_some())
             || (u_depth > 1
                 && u_depth < self.topology.depth(medusa)
-                && nroom >= room_threshold
+                && room_count >= room_threshold
                 && self.rng.below(u_depth) < 3)
         {
             Some(RoomKind::Shop)
@@ -405,9 +410,13 @@ impl Game {
 /// C: mklev.c:themerooms_post_level_generate()
 impl Game {
     fn themed_rooms_post_level_generate(&mut self) -> Result<(), LevelGenerationError> {
-        let dnum = self.hero.level.dungeon as usize;
+        let dungeon_number = self.hero.level.dungeon as usize;
         // Only once makerooms() has loaded the dungeon's state.
-        let Some(state) = self.lua_themes.get_mut(dnum).and_then(Option::take) else {
+        let Some(state) = self
+            .lua_themes
+            .get_mut(dungeon_number)
+            .and_then(Option::take)
+        else {
             return Ok(());
         };
         let mut themes = LuaEngine::resume(state, self);
@@ -427,7 +436,7 @@ impl Game {
         );
         themes.collect_garbage();
         let state = themes.into_themes();
-        self.store_lua_themes(dnum, state);
+        self.store_lua_themes(dungeon_number, state);
         Ok(())
     }
 }
@@ -566,12 +575,12 @@ impl Game {
     /// (`x`, `y`) in the vault.
     /// C: mklev.c:mk_knox_portal()
     fn make_knox_portal(&mut self, x: i16, y: i16) {
-        let uz = self.hero.level;
+        let address = self.hero.level;
         let index = self.topology.dungeon_branch("Fort Ludios");
         let br = self.topology.connections[index].clone();
-        let knox = self.topology.named_levels.get("knox").copied();
-        let source_is_end2 = knox == Some(br.end1);
-        if !source_is_end2 && self.topology.is_branch_level(uz).is_some() {
+        let fort_ludios = self.topology.named_levels.get("knox").copied();
+        let source_is_end2 = fort_ludios == Some(br.end1);
+        if !source_is_end2 && self.topology.is_branch_level(address).is_some() {
             // No Knox branch on a level that already has one.
             return;
         }
@@ -585,9 +594,9 @@ impl Game {
         let oracle = self.topology.named_levels["oracle"];
         let medusa = self.topology.named_levels["medusa"];
         let quest = &self.topology.connections[self.topology.dungeon_branch("The Quest")];
-        let u_depth = self.topology.depth(uz);
-        if !(uz.dungeon == oracle.dungeon
-            && quest.end1 != uz
+        let u_depth = self.topology.depth(address);
+        if !(address.dungeon == oracle.dungeon
+            && quest.end1 != address
             && u_depth > 10
             && u_depth < self.topology.depth(medusa))
         {
@@ -596,9 +605,9 @@ impl Game {
         // Make the current level the source and re-insert the branch.
         let mut br = self.topology.connections.remove(index);
         if source_is_end2 {
-            br.end2 = uz;
+            br.end2 = address;
         } else {
-            br.end1 = uz;
+            br.end1 = address;
         }
         let id = br.id;
         self.topology.insert_connection(br);
@@ -638,23 +647,23 @@ impl Game {
                 .expect("Can't place branch!");
             (x, y) = (m.x, m.y);
         }
-        let uz = self.hero.level;
+        let address = self.hero.level;
         let branch = self.topology.connections[br].clone();
-        let (make_stairs, dest) = if branch.end1 == uz {
+        let (make_stairs, destination) = if branch.end1 == address {
             (branch.kind != BranchType::NoEnd1, branch.end2)
         } else {
             (branch.kind != BranchType::NoEnd2, branch.end1)
         };
         if branch.kind == BranchType::Portal {
-            self.make_portal(x, y, dest);
+            self.make_portal(x, y, destination);
         } else if make_stairs {
-            let goes_up = if branch.end1 == uz {
+            let goes_up = if branch.end1 == address {
                 branch.end1_up
             } else {
                 !branch.end1_up
             };
             self.level
-                .stairway_add(Coord { x, y }, goes_up, false, dest);
+                .stairway_add(Coord { x, y }, goes_up, false, destination);
             self.set_terrain_if_allowed(x, y, crate::level::Terrain::Stairs as i8);
             self.level
                 .cell_mut(Coord { x, y })
@@ -670,12 +679,12 @@ impl Game {
         self.made_branch = true;
     }
 
-    /// A magic portal at (`x`, `y`) to `dest`.
+    /// A magic portal at (`x`, `y`) to `destination`.
     /// C: mkmaze.c:mkportal()
-    pub fn make_portal(&mut self, x: i16, y: i16, dest: crate::dungeon::LevelAddress) {
+    pub fn make_portal(&mut self, x: i16, y: i16, destination: crate::dungeon::LevelAddress) {
         // C reports a portal on a portal with impossible().
         if let Some(index) = self.make_trap(Coord { x, y }, crate::tables::ids::MAGIC_PORTAL) {
-            self.level.traps[index].destination = dest;
+            self.level.traps[index].destination = destination;
         }
     }
 }
@@ -686,12 +695,12 @@ impl Game {
     /// C: mklev.c:find_okay_roompos()
     fn find_ok_room_position(&mut self, room: crate::level::RoomRef) -> Option<Coord> {
         for _ in 0..200 {
-            let (found, crd) = self.level.random_room_free_spot(room, &mut self.rng);
+            let (found, coordinate) = self.level.random_room_free_spot(room, &mut self.rng);
             if !found {
                 return None;
             }
-            if !self.level.occupied(crd) && !self.level.next_to_door(crd) {
-                return Some(crd);
+            if !self.level.occupied(coordinate) && !self.level.next_to_door(coordinate) {
+                return Some(coordinate);
             }
         }
         None
@@ -736,36 +745,36 @@ impl Game {
             return;
         }
         // -1 chaotic, 0 neutral, 1 lawful (C Align2amask()).
-        let al = self.rng.below(3) - 1;
-        let amask: u8 = match al {
+        let alignment = self.rng.below(3) - 1;
+        let altar_mask: u8 = match alignment {
             -1 => 1,
             0 => 2,
             _ => 4,
         };
-        self.level.cell_mut(m).expect("in the room").door_flags = amask;
+        self.level.cell_mut(m).expect("in the room").door_flags = altar_mask;
     }
 
     /// A grave with an epitaph, perhaps with buried treasure and a bell.
     /// C: mklev.c:mkgrave()
     fn make_room_grave(&mut self, room: crate::level::RoomRef) {
         use crate::tables::ids::{BELL, GOLD_PIECE, RANDOM_CLASS};
-        let dobell = self.rng.below(10) == 0;
+        let make_bell = self.rng.below(10) == 0;
         if self.level.room(room).kind != crate::level::RoomKind::Ordinary {
             return;
         }
         let Some(m) = self.find_ok_room_position(room) else {
             return;
         };
-        self.make_grave(m.x, m.y, dobell.then_some("Saved by the bell!"));
+        self.make_grave(m.x, m.y, make_bell.then_some("Saved by the bell!"));
         // Possibly fill it with objects.
         if self.rng.below(3) == 0 {
             // A loose stack, easily buried, not mkgold()'s amount.
             let gold = self.make_object(GOLD_PIECE, true, false);
-            let quan = self.rng.roll(20) + self.level_difficulty() * self.rng.roll(5);
-            self.objects.get_mut(gold).quantity = i64::from(quan);
-            let owt = self.weight(gold) as u32;
+            let quantity = self.rng.roll(20) + self.level_difficulty() * self.rng.roll(5);
+            self.objects.get_mut(gold).quantity = i64::from(quantity);
+            let weight = self.weight(gold) as u32;
             let o = self.objects.get_mut(gold);
-            o.weight = owt;
+            o.weight = weight;
             (o.x, o.y) = (m.x, m.y);
             self.add_to_buried(gold);
         }
@@ -777,7 +786,7 @@ impl Game {
             self.add_to_buried(object);
         }
         // A bell, in case someone was buried alive.
-        if dobell {
+        if make_bell {
             self.make_object_at(BELL, m.x, m.y, true, false);
         }
     }
@@ -805,34 +814,34 @@ impl Game {
         }
         // A sleeping monster, which may be on the stairs.
         if self.hero.special_items.amulet || self.rng.below(3) == 0 {
-            let (found, pos) = self
+            let (found, spot) = self
                 .level
                 .random_room_free_spot(current_room, &mut self.rng);
             if found
-                && let Some(tmonst) = self.make_monster(None, pos.x, pos.y, MM_NOGRP)
-                && self.monsters.get(tmonst).species == PM_GIANT_SPIDER
-                && !self.level.occupied(pos)
+                && let Some(sleeper) = self.make_monster(None, spot.x, spot.y, MM_NOGRP)
+                && self.monsters.get(sleeper).species == PM_GIANT_SPIDER
+                && !self.level.occupied(spot)
             {
                 // Always put a web with a spider.
-                self.make_trap(pos, WEB);
+                self.make_trap(spot, WEB);
             }
         }
         // Traps and mimics.
         let x = (8 - self.level_difficulty() / 6).max(2);
-        let mut trycnt = 0;
+        let mut tries = 0;
         while self.rng.below(x) == 0 {
-            trycnt += 1;
-            if trycnt >= 1000 {
+            tries += 1;
+            if tries >= 1000 {
                 break;
             }
             self.make_random_trap(0, crate::trap::MKTRAP_NOFLAGS, Some(current_room), None);
         }
         if self.rng.below(3) == 0 {
-            let (found, pos) = self
+            let (found, spot) = self
                 .level
                 .random_room_free_spot(current_room, &mut self.rng);
             if found {
-                self.make_gold(0, pos.x, pos.y);
+                self.make_gold(0, spot.x, spot.y);
             }
         }
         let rogue = self.topology.is_named(self.hero.level, "rogue");
@@ -852,33 +861,33 @@ impl Game {
             }
             // Statues.
             if self.rng.below(20) == 0 {
-                let (found, pos) = self
+                let (found, spot) = self
                     .level
                     .random_room_free_spot(current_room, &mut self.rng);
                 if found {
                     self.make_corpse_or_statue(
                         STATUE,
                         None,
-                        pos.x,
-                        pos.y,
+                        spot.x,
+                        spot.y,
                         crate::tables::ids::CORPSTAT_INIT,
                     );
                 }
             }
             let mut skip_chests = false;
             if bonus_items {
-                let (found, pos) = self
+                let (found, spot) = self
                     .level
                     .random_room_free_spot(current_room, &mut self.rng);
                 if found {
-                    skip_chests = self.make_bonus_items(pos);
+                    skip_chests = self.make_bonus_items(spot);
                 }
             }
             // A box or chest: at least one in 40% of levels, two in 5 to
             // 7.5%, more almost never.
-            let nroom = self.level.rooms.len() as i32;
-            if !skip_chests && self.rng.below(nroom * 5 / 2) == 0 {
-                let (found, pos) = self
+            let room_count = self.level.rooms.len() as i32;
+            if !skip_chests && self.rng.below(room_count * 5 / 2) == 0 {
+                let (found, spot) = self
                     .level
                     .random_room_free_spot(current_room, &mut self.rng);
                 if found {
@@ -887,7 +896,7 @@ impl Game {
                     } else {
                         CHEST
                     };
-                    self.make_object_at(box_, pos.x, pos.y, true, false);
+                    self.make_object_at(box_, spot.x, spot.y, true, false);
                 }
             }
             // Maybe some graffiti.
@@ -896,25 +905,25 @@ impl Game {
                 .below(27 + 3 * self.topology.depth(self.hero.level).abs())
                 == 0
             {
-                let (mesg, pristine) = self.random_engraving();
-                if !mesg.is_empty() {
-                    let mut pos;
+                let (message, pristine) = self.random_engraving();
+                if !message.is_empty() {
+                    let mut spot;
                     loop {
-                        (_, pos) = self
+                        (_, spot) = self
                             .level
                             .random_room_free_spot(current_room, &mut self.rng);
-                        let terrain = self.level.cell(pos).expect("in the room").terrain;
+                        let terrain = self.level.cell(spot).expect("in the room").terrain;
                         if !(terrain != crate::level::Terrain::Room && self.rng.below(40) == 0) {
                             break;
                         }
                     }
-                    if self.level.cell(pos).expect("in the room").terrain
+                    if self.level.cell(spot).expect("in the room").terrain
                         == crate::level::Terrain::Room
                     {
                         self.make_engraving_at(
-                            pos.x,
-                            pos.y,
-                            &mesg,
+                            spot.x,
+                            spot.y,
+                            &message,
                             Some(&pristine),
                             0,
                             crate::engrave::MARK,
@@ -925,23 +934,23 @@ impl Game {
         }
         // skip_nonrogue:
         if self.rng.below(3) == 0 {
-            let (found, pos) = self
+            let (found, spot) = self
                 .level
                 .random_room_free_spot(current_room, &mut self.rng);
             if found {
-                self.make_random_object_at(RANDOM_CLASS, pos.x, pos.y, true);
-                let mut trycnt = 0;
+                self.make_random_object_at(RANDOM_CLASS, spot.x, spot.y, true);
+                let mut tries = 0;
                 while self.rng.below(5) == 0 {
-                    trycnt += 1;
-                    if trycnt > 100 {
+                    tries += 1;
+                    if tries > 100 {
                         // C reports this with impossible().
                         break;
                     }
-                    let (found, pos) = self
+                    let (found, spot) = self
                         .level
                         .random_room_free_spot(current_room, &mut self.rng);
                     if found {
-                        self.make_random_object_at(RANDOM_CLASS, pos.x, pos.y, true);
+                        self.make_random_object_at(RANDOM_CLASS, spot.x, spot.y, true);
                     }
                 }
             }
@@ -951,7 +960,7 @@ impl Game {
     /// The level's bonus items at `position`: food on the level with the Mines
     /// branch, or above the Oracle a supply chest; true for a chest.
     /// C: mklev.c:fill_ordinary_room()
-    fn make_bonus_items(&mut self, pos: Coord) -> bool {
+    fn make_bonus_items(&mut self, spot: Coord) -> bool {
         use crate::object_creation::SPBOOK_NO_NOVEL;
         use crate::tables::ids::{
             ARMOR_CLASS, CHEST, CRAM_RATION, FOOD_CLASS, FOOD_RATION, GEM_CLASS, LARGE_BOX,
@@ -959,15 +968,15 @@ impl Game {
             RING_CLASS, SCR_CONFUSE_MONSTER, SCR_ENCHANT_ARMOR, SCR_ENCHANT_WEAPON,
             SCR_SCARE_MONSTER, SCROLL_CLASS, SPE_HEALING, WAN_DIGGING, WEAPON_CLASS,
         };
-        let uz = self.hero.level;
+        let address = self.hero.level;
         let mines = self.topology.special_dungeons.mines;
         let oracle = self.topology.named_levels["oracle"];
-        let uz_branch = self
+        let branch_here = self
             .topology
-            .is_branch_level(uz)
+            .is_branch_level(address)
             .map(|i| &self.topology.connections[i]);
-        if let Some(branch) = uz_branch
-            && uz.dungeon != mines
+        if let Some(branch) = branch_here
+            && address.dungeon != mines
             && (branch.end1.dungeon == mines || branch.end2.dungeon == mines)
         {
             let object_type = if self.rng.below(5) < 3 {
@@ -977,10 +986,13 @@ impl Game {
             } else {
                 LEMBAS_WAFER
             };
-            self.make_object_at(object_type, pos.x, pos.y, true, false);
+            self.make_object_at(object_type, spot.x, spot.y, true, false);
             return false;
         }
-        if !(uz.dungeon == oracle.dungeon && uz.level < oracle.level && self.rng.below(3) != 0) {
+        if !(address.dungeon == oracle.dungeon
+            && address.level < oracle.level
+            && self.rng.below(3) != 0)
+        {
             return false;
         }
         // Twice as likely to be chests as large boxes, unlike other boxes.
@@ -989,7 +1001,7 @@ impl Game {
         } else {
             LARGE_BOX
         };
-        let supply_chest = self.make_object_at(box_, pos.x, pos.y, false, false);
+        let supply_chest = self.make_object_at(box_, spot.x, spot.y, false, false);
         let locked = self.rng.below(6) != 0;
         self.objects.get_mut(supply_chest).locked = locked;
         const SUPPLY_ITEMS: [i16; 9] = [
@@ -1003,7 +1015,7 @@ impl Game {
             WAN_DIGGING,
             SPE_HEALING,
         ];
-        let mut tryct = 0;
+        let mut tries = 0;
         loop {
             // Half the time a potion of healing.
             let object_type = if self.rng.below(2) != 0 {
@@ -1018,8 +1030,8 @@ impl Game {
             }
             let cursed = self.objects.get(object).cursed;
             self.add_to_container(supply_chest, object);
-            tryct += 1;
-            if tryct == 50 {
+            tries += 1;
+            if tries == 50 {
                 // C reports this with impossible().
                 break;
             }
@@ -1047,17 +1059,21 @@ impl Game {
             let mut object = self.make_random_object(class, false);
             if class == SPBOOK_NO_NOVEL {
                 // Keep the lower-level of several books.
-                let maxpass = if self.topology.depth(uz) > 2 { 2 } else { 3 };
-                for _ in 0..maxpass {
-                    let otmp2 = self.make_random_object(class, false);
+                let passes = if self.topology.depth(address) > 2 {
+                    2
+                } else {
+                    3
+                };
+                for _ in 0..passes {
+                    let second_object = self.make_random_object(class, false);
                     let level = |game: &Game, o| {
                         game.object_types.types[game.objects.get(o).kind as usize].spell_level()
                     };
-                    if level(self, object) <= level(self, otmp2) {
-                        self.free_object(otmp2);
+                    if level(self, object) <= level(self, second_object) {
+                        self.free_object(second_object);
                     } else {
                         self.free_object(object);
-                        object = otmp2;
+                        object = second_object;
                     }
                 }
             }
@@ -1123,46 +1139,47 @@ impl Game {
     /// maze when a level file fails to load; the port reports the error.
     /// C: mkmaze.c:makemaz()
     /// C: mkmaze.c:check_ransacked()
+    /// C: mklev.c:makelevel()
     fn make_maze(&mut self, data_dir: &Path, s: &str) -> Result<(), LevelGenerationError> {
-        let uz = self.hero.level;
-        let rndlevs = self
+        let address = self.hero.level;
+        let variant_count = self
             .topology
-            .is_special(uz)
-            .map_or(0, |sp| sp.definition.random_variants);
-        let protofile = if !s.is_empty() {
-            if rndlevs > 0 {
-                format!("{s}-{}", self.rng.roll(rndlevs))
+            .is_special(address)
+            .map_or(0, |special| special.definition.random_variants);
+        let level_file = if !s.is_empty() {
+            if variant_count > 0 {
+                format!("{s}-{}", self.rng.roll(variant_count))
             } else {
                 s.to_owned()
             }
         } else {
-            let dungeon = &self.topology.dungeons[uz.dungeon as usize];
+            let dungeon = &self.topology.dungeons[address.dungeon as usize];
             let proto = dungeon
                 .definition
                 .proto_file
                 .clone()
                 .expect("makemaz(\"\") is for proto-file dungeons");
             if dungeon.level_count > 1 {
-                if rndlevs > 0 {
-                    format!("{proto}{}-{}", uz.level, self.rng.roll(rndlevs))
+                if variant_count > 0 {
+                    format!("{proto}{}-{}", address.level, self.rng.roll(variant_count))
                 } else {
-                    format!("{proto}{}", uz.level)
+                    format!("{proto}{}", address.level)
                 }
-            } else if rndlevs > 0 {
-                format!("{proto}-{}", self.rng.roll(rndlevs))
+            } else if variant_count > 0 {
+                format!("{proto}-{}", self.rng.roll(variant_count))
             } else {
                 proto
             }
         };
         // This kludge only works as long as Orcish Town is minetn-1.
         self.ransacked = self.hero.level.dungeon == self.topology.special_dungeons.mines
-            && protofile == "minetn-1";
+            && level_file == "minetn-1";
         self.making_themed_rooms = false;
         self.making_level = true;
-        self.load_special(data_dir, &format!("{protofile}.lua"))?;
+        self.load_special(data_dir, &format!("{level_file}.lua"))?;
         // Some levels can end up with dead monsters.
         self.free_dead_monsters();
-        // C: mklev.c:makelevel(), after makemaz().
+        // As C's `makelevel()`, after makemaz().
         for index in 0..self.level.rooms.len() {
             self.fill_special_room(crate::level::RoomRef::Room(index))
                 .map_err(LevelGenerationError::Unsupported)?;
@@ -1184,17 +1201,18 @@ impl Game {
         }
         // C reports stairs on anything but floor, corridor or ice with
         // impossible().
-        let uz = self.hero.level;
-        let num_levels = self.topology.dungeons[uz.dungeon as usize].level_count;
+        let address = self.hero.level;
+        let num_levels = self.topology.dungeons[address.dungeon as usize].level_count;
         // No regular stairs off an end of the dungeon.
-        if uz.level == if up { 1 } else { num_levels } {
+        if address.level == if up { 1 } else { num_levels } {
             return;
         }
-        let dest = crate::dungeon::LevelAddress {
-            dungeon: uz.dungeon,
-            level: uz.level + if up { -1 } else { 1 },
+        let destination = crate::dungeon::LevelAddress {
+            dungeon: address.dungeon,
+            level: address.level + if up { -1 } else { 1 },
         };
-        self.level.stairway_add(Coord { x, y }, up, false, dest);
+        self.level
+            .stairway_add(Coord { x, y }, up, false, destination);
         self.set_terrain_if_allowed(x, y, Terrain::Stairs as i8);
         self.level
             .cell_mut(Coord { x, y })
@@ -1214,15 +1232,15 @@ impl Game {
         if self.topology.is_named(self.hero.level, "earth") {
             return; // everything diggable here
         }
-        let (xmin, ymin, xmax, ymax) = self.level.level_extents();
+        let (min_x, min_y, max_x, max_y) = self.level.level_extents();
         for x in 0..crate::level::COLNO as i16 {
             for y in 0..crate::level::ROWNO as i16 {
                 let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
                 if cell.terrain <= crate::level::Terrain::DrawbridgeWall {
-                    if y <= ymin || y >= ymax || x <= xmin || x >= xmax {
+                    if y <= min_y || y >= max_y || x <= min_x || x >= max_x {
                         cell.door_flags |= W_NONDIGGABLE;
                     }
-                    if y < ymin || y > ymax || x < xmin || x > xmax {
+                    if y < min_y || y > max_y || x < min_x || x > max_x {
                         cell.door_flags |= W_NONPASSWALL;
                     }
                 }
@@ -1237,20 +1255,20 @@ impl Game {
         &mut self,
         kelp_pool: i32,
         kelp_moat: i32,
-        goldprob: i32,
-        gemprob: i32,
-        skip_lvl_checks: bool,
+        gold_percent: i32,
+        gem_percent: i32,
+        skip_level_checks: bool,
     ) {
         use crate::level::Terrain;
         use crate::tables::ids::{GEM_CLASS, GOLD_PIECE, KELP_FROND, ROCK};
         let kelp_pool = if kelp_pool < 0 { 10 } else { kelp_pool };
         let kelp_moat = if kelp_moat < 0 { 30 } else { kelp_moat };
-        let uz = self.hero.level;
+        let address = self.hero.level;
         // Kelp, except on the Plane of Water.
-        if !skip_lvl_checks && self.topology.in_endgame(uz) {
+        if !skip_level_checks && self.topology.in_endgame(address) {
             return;
         }
-        let water_level = self.topology.is_named(uz, "water");
+        let water_level = self.topology.is_named(address, "water");
         let terrain = |game: &Game, x: i16, y: i16| {
             game.level.cell(Coord { x, y }).expect("on the map").terrain
         };
@@ -1267,34 +1285,41 @@ impl Game {
             }
         }
         // Almost all special levels are excluded.
-        if !skip_lvl_checks {
-            let special = self.topology.is_special(uz).map(|level| level.flags.town);
-            let excluded = self.topology.in_hell(uz)
-                || self.topology.in_v_tower(uz)
-                || self.topology.is_named(uz, "rogue")
+        if !skip_level_checks {
+            let special = self
+                .topology
+                .is_special(address)
+                .map(|level| level.flags.town);
+            let excluded = self.topology.in_hell(address)
+                || self.topology.in_v_tower(address)
+                || self.topology.is_named(address, "rogue")
                 || self.level.arboreal
                 || (special.is_some()
-                    && !self.topology.is_named(uz, "oracle")
-                    && (!self.topology.in_mines(uz) || special == Some(true)));
+                    && !self.topology.is_named(address, "oracle")
+                    && (!self.topology.in_mines(address) || special == Some(true)));
             if excluded {
                 return;
             }
         }
-        let depth = self.topology.depth(uz);
-        let mut goldprob = if goldprob < 0 {
+        let depth = self.topology.depth(address);
+        let mut gold_percent = if gold_percent < 0 {
             20 + depth / 3
         } else {
-            goldprob
+            gold_percent
         };
-        let mut gemprob = if gemprob < 0 { goldprob / 4 } else { gemprob };
+        let mut gem_percent = if gem_percent < 0 {
+            gold_percent / 4
+        } else {
+            gem_percent
+        };
         // The Mines have more goodies; otherwise why mine?
-        if !skip_lvl_checks {
-            if self.topology.in_mines(uz) {
-                goldprob *= 2;
-                gemprob *= 3;
-            } else if self.topology.in_quest(uz) {
-                goldprob /= 4;
-                gemprob /= 6;
+        if !skip_level_checks {
+            if self.topology.in_mines(address) {
+                gold_percent *= 2;
+                gem_percent *= 3;
+            } else if self.topology.in_quest(address) {
+                gold_percent /= 4;
+                gem_percent /= 6;
             }
         }
         // Seed rock with gold and gems.
@@ -1326,22 +1351,22 @@ impl Game {
                     .into_iter()
                     .all(|(x, y)| terrain(self, x, y) == Terrain::Stone)
                 {
-                    if self.rng.below(1000) < goldprob {
+                    if self.rng.below(1000) < gold_percent {
                         let object = self.make_object(GOLD_PIECE, false, false);
-                        let quan = 1 + self.rng.roll(goldprob * 3);
+                        let quantity = 1 + self.rng.roll(gold_percent * 3);
                         let o = self.objects.get_mut(object);
                         (o.x, o.y) = (x, y);
-                        o.quantity = i64::from(quan);
-                        let owt = self.weight(object) as u32;
-                        self.objects.get_mut(object).weight = owt;
+                        o.quantity = i64::from(quantity);
+                        let weight = self.weight(object) as u32;
+                        self.objects.get_mut(object).weight = weight;
                         if self.rng.below(3) == 0 {
                             self.add_to_buried(object);
                         } else {
                             self.place_object(object, x, y);
                         }
                     }
-                    if self.rng.below(1000) < gemprob {
-                        for _ in 0..self.rng.roll(2 + i32::from(uz.level) / 3) {
+                    if self.rng.below(1000) < gem_percent {
+                        for _ in 0..self.rng.roll(2 + i32::from(address.level) / 3) {
                             let object = self.make_random_object(GEM_CLASS, false);
                             if self.objects.get(object).kind == ROCK {
                                 // Discard it.
@@ -1374,7 +1399,8 @@ impl crate::corridor::CorridorHooks for Game {
 
     fn door_context(&self) -> crate::corridor::DoorContext {
         use crate::tables::ids::{G_GONE, PM_GIANT_MIMIC, PM_LARGE_MIMIC, PM_SMALL_MIMIC};
-        let gone = |pm: i16| u16::from(self.monster_vitals[pm as usize].flags) & G_GONE != 0;
+        let gone =
+            |species: i16| u16::from(self.monster_vitals[species as usize].flags) & G_GONE != 0;
         crate::corridor::DoorContext {
             depth: self.topology.depth(self.hero.level),
             difficulty: self.level_difficulty(),

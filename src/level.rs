@@ -376,12 +376,12 @@ pub struct Room {
 }
 
 impl Room {
-    pub fn ordinary(lx: Coordxy, hx: Coordxy, ly: Coordxy, hy: Coordxy) -> Self {
+    pub fn ordinary(low_x: Coordxy, high_x: Coordxy, low_y: Coordxy, high_y: Coordxy) -> Self {
         Self {
-            low_x: lx,
-            high_x: hx,
-            low_y: ly,
-            high_y: hy,
+            low_x,
+            high_x,
+            low_y,
+            high_y,
             kind: RoomKind::Ordinary,
             original_kind: RoomKind::Ordinary,
             fill: 0,
@@ -824,8 +824,8 @@ impl Level {
         self.memory[cell_index(position.x, position.y)].seen_angles
     }
 
-    pub fn set_seen_angles(&mut self, position: Coord, seenv: u8) {
-        self.memory[cell_index(position.x, position.y)].seen_angles = seenv;
+    pub fn set_seen_angles(&mut self, position: Coord, seen_angles: u8) {
+        self.memory[cell_index(position.x, position.y)].seen_angles = seen_angles;
     }
 
     /// C: levl[x][y].waslit
@@ -833,8 +833,8 @@ impl Level {
         self.memory[cell_index(position.x, position.y)].was_lit
     }
 
-    pub fn set_was_lit(&mut self, position: Coord, waslit: bool) {
-        self.memory[cell_index(position.x, position.y)].was_lit = waslit;
+    pub fn set_was_lit(&mut self, position: Coord, was_lit: bool) {
+        self.memory[cell_index(position.x, position.y)].was_lit = was_lit;
     }
 
     /// The level in the text format of the C oracle's level dump
@@ -878,9 +878,9 @@ impl Level {
             .enumerate()
             .map(|room| ("subroom", room));
         for (label, (index, room)) in rooms.chain(subrooms) {
-            let rtype = room.kind as u8;
+            let region_type = room.kind as u8;
             line(format_args!(
-                "{label} {index} lx={} ly={} hx={} hy={} rtype={rtype} rlit={} \
+                "{label} {index} lx={} ly={} hx={} hy={} rtype={region_type} rlit={} \
                  needjoining={} doorct={} fdoor={} irregular={} roomnoidx={} nsubrooms={}",
                 room.low_x,
                 room.low_y,
@@ -1237,11 +1237,11 @@ impl Level {
         if room.subrooms.is_empty() {
             return (true, self.random_room_position(room, rng));
         }
-        // C `while (try_cnt++ < 100)`, then `if (try_cnt >= 100) fail`: a
+        // C `while (tries++ < 100)`, then `if (tries >= 100) fail`: a
         // spot found on the hundredth try still fails.
-        let mut try_cnt = 0;
-        while try_cnt < 100 {
-            try_cnt += 1;
+        let mut tries = 0;
+        while tries < 100 {
+            tries += 1;
             position = self.random_room_position(room, rng);
             if self.cell(position).is_ok_and(|cell| cell.terrain.is_wall()) {
                 continue;
@@ -1254,7 +1254,7 @@ impl Level {
                 break;
             }
         }
-        (try_cnt < 100, position)
+        (tries < 100, position)
     }
 
     fn random_room_position(&self, room: &Room, rng: &mut GameRng) -> Coord {
@@ -1413,12 +1413,12 @@ impl Level {
                 for (i, column) in locale.iter_mut().enumerate() {
                     for (j, entry) in column.iter_mut().enumerate() {
                         if (i, j) != (1, 1) {
-                            let (lx, ly) = (x - 1 + i as i16, y - 1 + j as i16);
+                            let (low_x, low_y) = (x - 1 + i as i16, y - 1 + j as i16);
                             // The baalz insect's legs stand in stone.
                             *entry = if self.in_kept_walls_area(x, y) {
-                                self.is_wall_for_spine(lx, ly)
+                                self.is_wall_for_spine(low_x, low_y)
                             } else {
-                                self.is_wall_or_stone(lx, ly)
+                                self.is_wall_or_stone(low_x, low_y)
                             };
                         }
                     }
@@ -1463,48 +1463,61 @@ impl Level {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn flood_fill_room(
         &mut self,
-        mut sx: i16,
-        sy: i16,
+        mut start_x: i16,
+        start_y: i16,
         room_no: u8,
         lit: bool,
-        anyroom: bool,
+        any_room: bool,
         bounds: &mut crate::room_generation::Rect,
-        n_loc_filled: &mut i32,
+        filled_count: &mut i32,
     ) {
-        let fg_typ = self
-            .cell(Coord { x: sx, y: sy })
+        let foreground = self
+            .cell(Coord {
+                x: start_x,
+                y: start_y,
+            })
             .expect("flood seed")
             .terrain;
-        while sx > 0 {
-            let cell = self.cell(Coord { x: sx, y: sy }).expect("flood seed");
+        while start_x > 0 {
+            let cell = self
+                .cell(Coord {
+                    x: start_x,
+                    y: start_y,
+                })
+                .expect("flood seed");
             // C IS_ROOM()
-            let matches = if anyroom {
+            let matches = if any_room {
                 cell.terrain >= Terrain::Room
             } else {
-                cell.terrain == fg_typ
+                cell.terrain == foreground
             };
             if !matches || cell.room_no == room_no {
                 break;
             }
-            sx -= 1;
+            start_x -= 1;
         }
-        sx += 1;
-        bounds.low_x = bounds.low_x.min(sx);
-        bounds.low_y = bounds.low_y.min(sy);
+        start_x += 1;
+        bounds.low_x = bounds.low_x.min(start_x);
+        bounds.low_y = bounds.low_y.min(start_y);
 
-        let mut i = sx;
+        let mut i = start_x;
         while i <= COLNO as i16 - 2 {
-            let cell = self.cell(Coord { x: i, y: sy }).expect("flood row");
-            if cell.terrain != fg_typ {
+            let cell = self.cell(Coord { x: i, y: start_y }).expect("flood row");
+            if cell.terrain != foreground {
                 break;
             }
-            let cell = self.cell_mut(Coord { x: i, y: sy }).expect("flood row");
+            let cell = self
+                .cell_mut(Coord { x: i, y: start_y })
+                .expect("flood row");
             cell.room_no = room_no;
             cell.lit = lit;
-            if anyroom {
-                for ii in if i == sx { i - 1 } else { i }..=i + 1 {
-                    for jj in sy - 1..=sy + 1 {
-                        let Ok(cell) = self.cell_mut(Coord { x: ii, y: jj }) else {
+            if any_room {
+                for near_x in if i == start_x { i - 1 } else { i }..=i + 1 {
+                    for near_y in start_y - 1..=start_y + 1 {
+                        let Ok(cell) = self.cell_mut(Coord {
+                            x: near_x,
+                            y: near_y,
+                        }) else {
                             continue;
                         };
                         if cell.terrain.is_wall()
@@ -1523,21 +1536,21 @@ impl Level {
                     }
                 }
             }
-            *n_loc_filled += 1;
+            *filled_count += 1;
             i += 1;
         }
-        let nx = i;
+        let next_x = i;
 
-        for dy in [sy - 1, sy + 1] {
-            if self.cell(Coord { x: sx, y: dy }).is_err() {
+        for dy in [start_y - 1, start_y + 1] {
+            if self.cell(Coord { x: start_x, y: dy }).is_err() {
                 continue;
             }
-            for i in sx..nx {
+            for i in start_x..next_x {
                 if self
                     .cell(Coord { x: i, y: dy })
                     .expect("flood neighbor")
                     .terrain
-                    == fg_typ
+                    == foreground
                 {
                     if self
                         .cell(Coord { x: i, y: dy })
@@ -1545,15 +1558,15 @@ impl Level {
                         .room_no
                         != room_no
                     {
-                        self.flood_fill_room(i, dy, room_no, lit, anyroom, bounds, n_loc_filled);
+                        self.flood_fill_room(i, dy, room_no, lit, any_room, bounds, filled_count);
                     }
                 } else {
-                    if (i > sx || self.cell(Coord { x: i - 1, y: dy }).is_ok())
+                    if (i > start_x || self.cell(Coord { x: i - 1, y: dy }).is_ok())
                         && self
                             .cell(Coord { x: i - 1, y: dy })
                             .expect("flood neighbor")
                             .terrain
-                            == fg_typ
+                            == foreground
                         && self
                             .cell(Coord { x: i - 1, y: dy })
                             .expect("flood neighbor")
@@ -1565,17 +1578,17 @@ impl Level {
                             dy,
                             room_no,
                             lit,
-                            anyroom,
+                            any_room,
                             bounds,
-                            n_loc_filled,
+                            filled_count,
                         );
                     }
-                    if (i < nx - 1 || self.cell(Coord { x: i + 1, y: dy }).is_ok())
+                    if (i < next_x - 1 || self.cell(Coord { x: i + 1, y: dy }).is_ok())
                         && self
                             .cell(Coord { x: i + 1, y: dy })
                             .expect("flood neighbor")
                             .terrain
-                            == fg_typ
+                            == foreground
                         && self
                             .cell(Coord { x: i + 1, y: dy })
                             .expect("flood neighbor")
@@ -1587,16 +1600,16 @@ impl Level {
                             dy,
                             room_no,
                             lit,
-                            anyroom,
+                            any_room,
                             bounds,
-                            n_loc_filled,
+                            filled_count,
                         );
                     }
                 }
             }
         }
-        bounds.high_x = bounds.high_x.max(nx - 1);
-        bounds.high_y = bounds.high_y.max(sy);
+        bounds.high_x = bounds.high_x.max(next_x - 1);
+        bounds.high_y = bounds.high_y.max(start_y);
     }
 
     fn index(&self, position: Coord) -> Result<usize, LevelError> {
@@ -1783,8 +1796,8 @@ impl Level {
     }
 
     /// C: display.c:set_wall()
-    fn set_wall(&self, x: i16, y: i16, horiz: bool) -> u8 {
-        let (is_1, is_2) = if horiz {
+    fn set_wall(&self, x: i16, y: i16, horizontal: bool) -> u8 {
+        let (is_1, is_2) = if horizontal {
             (
                 self.check_position(x, y - 1, 1),
                 self.check_position(x, y + 1, 2),
@@ -1804,7 +1817,7 @@ impl Level {
 
     /// The mode of a corner; `p4` is the inner position.
     /// C: display.c:set_corn()
-    fn set_corn(&self, p1: (i16, i16), p2: (i16, i16), p3: (i16, i16), p4: (i16, i16)) -> u8 {
+    fn set_corner(&self, p1: (i16, i16), p2: (i16, i16), p3: (i16, i16), p4: (i16, i16)) -> u8 {
         const WM_C_OUTER: u8 = 1;
         const WM_C_INNER: u8 = 2;
         let is_1 = self.check_position(p1.0, p1.1, 1);
@@ -1827,8 +1840,8 @@ impl Level {
         let is_2 = self.check_position(x + 1, y - 1, 1);
         let is_3 = self.check_position(x + 1, y + 1, 1);
         let is_4 = self.check_position(x - 1, y + 1, 1);
-        let wmode = is_1 + is_2 + is_3 + is_4;
-        if wmode > 1 {
+        let wall_mode = is_1 + is_2 + is_3 + is_4;
+        if wall_mode > 1 {
             if is_1 != 0 && is_3 != 0 && is_2 + is_4 == 0 {
                 5 // WM_X_TLBR
             } else if is_2 != 0 && is_4 != 0 && is_1 + is_3 == 0 {
@@ -1854,7 +1867,7 @@ impl Level {
     /// C: display.c:xy_set_wall_state()
     pub(crate) fn set_wall_state_at(&mut self, x: i16, y: i16) {
         let cell = *self.cell(Coord { x, y }).expect("on the map");
-        let wmode = match cell.terrain {
+        let wall_mode = match cell.terrain {
             Terrain::SecretDoor => self.set_wall(x, y, cell.horizontal),
             Terrain::VerticalWall => self.set_wall(x, y, false),
             Terrain::HorizontalWall => self.set_wall(x, y, true),
@@ -1863,22 +1876,22 @@ impl Level {
             Terrain::TLeftWall => self.set_t_wall((x + 1, y), (x - 1, y - 1), (x - 1, y + 1)),
             Terrain::TRightWall => self.set_t_wall((x - 1, y), (x + 1, y + 1), (x + 1, y - 1)),
             Terrain::TopLeftCorner => {
-                self.set_corn((x - 1, y - 1), (x, y - 1), (x - 1, y), (x + 1, y + 1))
+                self.set_corner((x - 1, y - 1), (x, y - 1), (x - 1, y), (x + 1, y + 1))
             }
             Terrain::TopRightCorner => {
-                self.set_corn((x, y - 1), (x + 1, y - 1), (x + 1, y), (x - 1, y + 1))
+                self.set_corner((x, y - 1), (x + 1, y - 1), (x + 1, y), (x - 1, y + 1))
             }
             Terrain::BottomLeftCorner => {
-                self.set_corn((x, y + 1), (x - 1, y + 1), (x - 1, y), (x + 1, y - 1))
+                self.set_corner((x, y + 1), (x - 1, y + 1), (x - 1, y), (x + 1, y - 1))
             }
             Terrain::BottomRightCorner => {
-                self.set_corn((x + 1, y), (x + 1, y + 1), (x, y + 1), (x - 1, y - 1))
+                self.set_corner((x + 1, y), (x + 1, y + 1), (x, y + 1), (x - 1, y - 1))
             }
             Terrain::CrossWall => self.set_cross_wall(x, y),
             _ => return,
         };
         let cell = self.cell_mut(Coord { x, y }).expect("on the map");
-        cell.door_flags = (cell.door_flags & !0x07) | wmode;
+        cell.door_flags = (cell.door_flags & !0x07) | wall_mode;
     }
 
     /// C: display.c:set_wall_state()
@@ -1897,75 +1910,75 @@ impl Level {
             self.cell(Coord { x, y })
                 .map_or(Terrain::Stone, |cell| cell.terrain)
         };
-        let margin = |nonwall: bool| if nonwall || !self.is_maze { 2 } else { 1 };
+        let margin = |non_wall: bool| if non_wall || !self.is_maze { 2 } else { 1 };
         let scan_column = |x: i16| {
-            let (mut found, mut nonwall) = (false, false);
+            let (mut found, mut non_wall) = (false, false);
             for y in 0..ROWNO as i16 {
                 let t = terrain(x, y);
                 if t != Terrain::Stone {
                     found = true;
                     if !t.is_wall() {
-                        nonwall = true;
+                        non_wall = true;
                     }
                 }
             }
-            (found, nonwall)
+            (found, non_wall)
         };
-        let mut xmin = 0;
-        let mut nonwall;
+        let mut min_x = 0;
+        let mut non_wall;
         loop {
-            let (found, nw) = scan_column(xmin);
-            xmin += 1;
-            if found || xmin > COLNO as i16 {
-                nonwall = nw;
+            let (found, wall_count) = scan_column(min_x);
+            min_x += 1;
+            if found || min_x > COLNO as i16 {
+                non_wall = wall_count;
                 break;
             }
         }
-        let xmin = (xmin - margin(nonwall)).max(0);
-        let mut xmax = COLNO as i16 - 1;
+        let min_x = (min_x - margin(non_wall)).max(0);
+        let mut max_x = COLNO as i16 - 1;
         loop {
-            let (found, nw) = scan_column(xmax);
-            xmax -= 1;
-            if found || xmax < 0 {
-                nonwall = nw;
+            let (found, wall_count) = scan_column(max_x);
+            max_x -= 1;
+            if found || max_x < 0 {
+                non_wall = wall_count;
                 break;
             }
         }
-        let xmax = (xmax + margin(nonwall)).min(COLNO as i16 - 1);
+        let max_x = (max_x + margin(non_wall)).min(COLNO as i16 - 1);
         let scan_row = |y: i16| {
-            let (mut found, mut nonwall) = (false, false);
-            for x in xmin..=xmax {
+            let (mut found, mut non_wall) = (false, false);
+            for x in min_x..=max_x {
                 let t = terrain(x, y);
                 if t != Terrain::Stone {
                     found = true;
                     if !t.is_wall() {
-                        nonwall = true;
+                        non_wall = true;
                     }
                 }
             }
-            (found, nonwall)
+            (found, non_wall)
         };
-        let mut ymin = 0;
+        let mut min_y = 0;
         loop {
-            let (found, nw) = scan_row(ymin);
-            ymin += 1;
-            if found || ymin > ROWNO as i16 {
-                nonwall = nw;
+            let (found, wall_count) = scan_row(min_y);
+            min_y += 1;
+            if found || min_y > ROWNO as i16 {
+                non_wall = wall_count;
                 break;
             }
         }
-        let ymin = ymin - margin(nonwall);
-        let mut ymax = ROWNO as i16 - 1;
+        let min_y = min_y - margin(non_wall);
+        let mut max_y = ROWNO as i16 - 1;
         loop {
-            let (found, nw) = scan_row(ymax);
-            ymax -= 1;
-            if found || ymax < 0 {
-                nonwall = nw;
+            let (found, wall_count) = scan_row(max_y);
+            max_y -= 1;
+            if found || max_y < 0 {
+                non_wall = wall_count;
                 break;
             }
         }
-        let ymax = ymax + margin(nonwall);
-        (xmin, ymin, xmax, ymax)
+        let max_y = max_y + margin(non_wall);
+        (min_x, min_y, max_x, max_y)
     }
 }
 
@@ -1974,7 +1987,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn terrain_values_match_c_levl_typ_types() {
+    fn terrain_values_match_c() {
         // Values from `enum levl_typ_types` in the pinned rm.h.
         let expected = [
             (Terrain::Stone, 0),
@@ -2023,7 +2036,7 @@ mod tests {
     }
 
     #[test]
-    fn wall_predicates_match_c_rm_h() {
+    fn wall_predicates_match_c() {
         for wall in [
             Terrain::VerticalWall,
             Terrain::TopLeftCorner,
@@ -2076,16 +2089,16 @@ mod tests {
         /// somexy() and somexyspace() pick a spot inside the room.
         #[test]
         fn random_room_spots_are_inside_the_room(
-            lx in 1_i16..70,
-            ly in 1_i16..15,
+            low_x in 1_i16..70,
+            low_y in 1_i16..15,
             width in 0_i16..8,
             height in 0_i16..4,
             seed in proptest::prelude::any::<u64>(),
         ) {
             let mut level = Level::default();
-            level.add_room(Room::ordinary(lx, lx + width, ly, ly + height));
+            level.add_room(Room::ordinary(low_x, low_x + width, low_y, low_y + height));
             let inside = |p: Coord| {
-                (lx..=lx + width).contains(&p.x) && (ly..=ly + height).contains(&p.y)
+                (low_x..=low_x + width).contains(&p.x) && (low_y..=low_y + height).contains(&p.y)
             };
             let mut rng = GameRng::new(seed, 0);
             let spot = level.random_room_spot_by_index(0, &mut rng).expect("an ordinary room always has a spot");
@@ -2124,7 +2137,7 @@ mod tests {
     }
 
     #[test]
-    fn somexy_rejects_a_spot_found_on_the_hundredth_try() {
+    fn random_position_rejects_a_spot_found_on_the_hundredth_try() {
         // C somexy() tests `try_cnt >= 100` after its loop, so a spot found
         // on the 100th and last try still reports failure.
         const SEED: u64 = 1113;
@@ -2144,7 +2157,7 @@ mod tests {
     }
 
     #[test]
-    fn somexyspace_retries_101_times_like_c() {
+    fn random_free_position_retries_101_times_like_c() {
         // C loops `do { ... } while (trycnt++ < 100 && !okay)`, which is up
         // to 101 somexy() calls, and keeps going when somexy() fails. Each
         // failing somexy() here makes 100 tries of two RNG calls each.

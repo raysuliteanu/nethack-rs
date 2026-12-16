@@ -39,6 +39,7 @@ impl Game {
     /// the endgame's special ones (C `special`), with their names,
     /// fake Amulets, armor and riches.
     /// C: mplayer.c:mk_mplayer()
+    /// C macro: obj.h:is_spear()
     pub(crate) fn make_player_monster(
         &mut self,
         monster_type: i16,
@@ -53,11 +54,11 @@ impl Game {
             self.relocate_monster(m);
         }
         let monster = self.make_monster(Some(monster_type), x, y, NO_MM_FLAGS)?;
-        let m_lev = self.rng.roll(16);
-        let hp = self.rng.dice(m_lev, 10) + 30;
+        let level = self.rng.roll(16);
+        let hit_points = self.rng.dice(level, 10) + 30;
         let m = self.monsters.get_mut(monster);
-        m.level = m_lev as u8;
-        (m.hit_points, m.max_hit_points) = (hp, hp);
+        m.level = level as u8;
+        (m.hit_points, m.max_hit_points) = (hit_points, hit_points);
         m.peaceful = false;
         // Peaceful may have changed again.
         self.set_malign(monster);
@@ -200,12 +201,12 @@ impl Game {
         }
         if weapon != STRANGE_OBJECT {
             let object = self.make_object(weapon, true, false);
-            let spe = self.rng.below(4) as i8;
+            let special = self.rng.below(4) as i8;
             let o = self.objects.get_mut(object);
             (o.erosion, o.corrosion) = (0, 0);
-            o.special = spe;
+            o.special = special;
             if self.rng.below(3) == 0 {
-                self.objects.get_mut(object).erodeproof = true;
+                self.objects.get_mut(object).erosion_proof = true;
             } else if self.rng.below(2) == 0 {
                 self.objects.get_mut(object).greased = true;
             }
@@ -213,17 +214,16 @@ impl Game {
             let o = self.objects.get(object);
             let class = &self.object_types.types[o.kind as usize];
             if class.merge && o.artifact == 0 && RWEP.contains(&o.kind) {
-                // C: obj.h:is_spear()
                 let spear = o.class == WEAPON_CLASS && class.subtype == P_SPEAR;
                 let more = self.rng.below(if spear { 4 } else { 8 });
                 self.objects.get_mut(object).quantity += i64::from(more);
             }
-            let owt = self.weight(object) as u32;
-            self.objects.get_mut(object).weight = owt;
+            let weight = self.weight(object) as u32;
+            self.objects.get_mut(object).weight = weight;
             // Player monsters know better than to overenchant Magicbane.
             if self.objects.get(object).artifact == ART_MAGICBANE as i8 {
-                let spe = self.rng.roll(4) as i8;
-                self.objects.get_mut(object).special = spe;
+                let special = self.rng.roll(4) as i8;
+                self.objects.get_mut(object).special = special;
             }
             self.monster_pick_up(monster, object);
         }
@@ -232,8 +232,8 @@ impl Game {
             Game::random_defensive_item,
             Game::random_misc_item,
         ] {
-            let quan = self.rng.roll(3);
-            for _ in 0..quan {
+            let quantity = self.rng.roll(3);
+            for _ in 0..quantity {
                 let object_type = pick(self, monster);
                 self.give_monster_object(monster, object_type);
             }

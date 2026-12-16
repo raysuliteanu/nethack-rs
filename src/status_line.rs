@@ -220,22 +220,22 @@ pub fn rank_to_level(rank: i32) -> i32 {
     }
 }
 
-/// `val` as a percentage of `max`, never 0 for a nonzero `val`.
+/// `value` as a percentage of `max`, never 0 for a nonzero `value`.
 /// C: botl.c:percentage()
-pub fn percentage(val: i64, max: i64) -> i32 {
+pub fn percentage(value: i64, max: i64) -> i32 {
     if max == 0 {
         return 0;
     }
-    let result = ((100 * val) / max) as i32;
-    if result == 0 && val != 0 { 1 } else { result }
+    let result = ((100 * value) / max) as i32;
+    if result == 0 && value != 0 { 1 } else { result }
 }
 
 /// C: botl.c:xlev_to_rank()
-pub(crate) fn level_to_rank(xlev: i32) -> usize {
-    if xlev <= 2 {
+pub(crate) fn level_to_rank(experience_level: i32) -> usize {
+    if experience_level <= 2 {
         0
-    } else if xlev <= 30 {
-        ((xlev + 2) / 4) as usize
+    } else if experience_level <= 30 {
+        ((experience_level + 2) / 4) as usize
     } else {
         8
     }
@@ -287,17 +287,17 @@ impl Game {
     /// The strength as the status line shows it.
     /// C: botl.c:get_strength_str()
     fn strength_text(&self) -> String {
-        let st = i32::from(self.current_attribute(A_STR));
-        if st > 18 {
-            if st > crate::attributes::str18(100) {
-                format!("{:2}", st - 100)
-            } else if st < crate::attributes::str18(100) {
-                format!("18/{:02}", st - 18)
+        let strength = i32::from(self.current_attribute(A_STR));
+        if strength > 18 {
+            if strength > crate::attributes::str18(100) {
+                format!("{:2}", strength - 100)
+            } else if strength < crate::attributes::str18(100) {
+                format!("18/{:02}", strength - 18)
             } else {
                 "18/**".to_owned()
             }
         } else {
-            st.to_string()
+            strength.to_string()
         }
     }
 
@@ -305,19 +305,19 @@ impl Game {
     /// space (`dflgs` 1).
     /// C: botl.c:describe_level()
     pub fn describe_level(&self) -> String {
-        let uz = self.hero.level;
+        let hero_level = self.hero.level;
         assert!(
-            !self.topology.is_named(uz, "knox")
-                && !self.topology.in_quest(uz)
-                && !self.topology.in_endgame(uz),
+            !self.topology.is_named(hero_level, "knox")
+                && !self.topology.in_quest(hero_level)
+                && !self.topology.in_endgame(hero_level),
             "describe_level() for Ludios, the quest and the endgame is not ported yet"
         );
-        let name = if uz.dungeon == self.topology.special_dungeons.tutorial {
+        let name = if hero_level.dungeon == self.topology.special_dungeons.tutorial {
             "Tutorial"
         } else {
             "Dlvl"
         };
-        format!("{name}:{:<2} ", self.topology.depth(uz))
+        format!("{name}:{:<2} ", self.topology.depth(hero_level))
     }
 
     /// Sets up the status line and tells the window port.
@@ -346,7 +346,7 @@ impl Game {
 
     /// Updates the status lines, if they can be shown now.
     /// C: botl.c:bot()
-    pub fn bot(&mut self) {
+    pub fn update_status_lines(&mut self) {
         if self.status_lines.disabled {
             return;
         }
@@ -363,15 +363,15 @@ impl Game {
         assert!(self.status_lines.initialized, "bot before init.");
         let polymorphed = self.hero_polymorphed();
         let form = self.monster_types[self.hero.current_species as usize];
-        let idx = 1 - self.status_lines.current_index;
-        self.status_lines.current_index = idx;
+        let index = 1 - self.status_lines.current_index;
+        self.status_lines.current_index = index;
 
         let mut stats: [StatusField; MAXBLSTATS] = Default::default();
         let mut name = self.player_name.clone();
         if let Some(first) = name.get_mut(0..1) {
             first.make_ascii_uppercase();
         }
-        let titl = if polymorphed {
+        let title = if polymorphed {
             // Capitalize the monster's name.
             let mut start = true;
             crate::monster_names::species_name(&form, self.hero_own_form_is_female())
@@ -385,23 +385,23 @@ impl Game {
             self.rank_of(self.hero.experience_level, self.flags.female)
                 .to_string()
         };
-        let mut nb = name;
-        let len = nb.len() + " the ".len() + titl.len();
+        let mut padded_name = name;
+        let len = padded_name.len() + " the ".len() + title.len();
         if len > 30 {
-            let i = 30 - (" the ".len() + titl.len()) as i32;
-            nb.truncate(i.max(10) as usize); // C BOTL_NSIZ
+            let i = 30 - (" the ".len() + title.len()) as i32;
+            padded_name.truncate(i.max(10) as usize); // C BOTL_NSIZ
         }
-        stats[BL_TITLE].text = format!("{:<30}", format!("{nb} the {titl}"));
+        stats[BL_TITLE].text = format!("{:<30}", format!("{padded_name} the {title}"));
         stats[BL_STR].value = i64::from(self.current_attribute(A_STR));
         stats[BL_STR].text = self.strength_text();
-        for (fld, attr) in [
+        for (field, attribute) in [
             (BL_DX, A_DEX),
             (BL_CO, A_CON),
             (BL_IN, A_INT),
             (BL_WI, A_WIS),
             (BL_CH, A_CHA),
         ] {
-            stats[fld].value = i64::from(self.current_attribute(attr));
+            stats[field].value = i64::from(self.current_attribute(attribute));
         }
         stats[BL_ALIGN].text = match self.hero.alignment.kind {
             -1 => "Chaotic",
@@ -409,27 +409,27 @@ impl Game {
             _ => "Lawful",
         }
         .to_owned();
-        let hp = self.current_hit_points().max(0);
+        let hit_points = self.current_hit_points().max(0);
         let most = if polymorphed {
             self.hero.polymorph_max_hit_points
         } else {
             self.hero.max_hit_points
         };
-        stats[BL_HP].raw_value = i64::from(hp);
-        stats[BL_HP].value = i64::from(hp.min(9999));
+        stats[BL_HP].raw_value = i64::from(hit_points);
+        stats[BL_HP].value = i64::from(hit_points.min(9999));
         stats[BL_HPMAX].raw_value = i64::from(most);
         stats[BL_HPMAX].value = i64::from(most.min(9999));
         stats[BL_LEVELDESC].text = self.describe_level();
         let money = self.money_count().max(0);
         stats[BL_GOLD].raw_value = money;
         stats[BL_GOLD].value = money.min(999_999);
-        let goldsym = if self.instance_flags.in_dumplog || self.instance_flags.invisible_gold_symbol
-        {
-            "$".to_owned()
-        } else {
-            self.encode_glyph(GOLD_PIECE as i32 + GLYPH_OBJ_OFF)
-        };
-        stats[BL_GOLD].text = format!("{goldsym}:{}", stats[BL_GOLD].value);
+        let gold_symbol =
+            if self.instance_flags.in_dumplog || self.instance_flags.invisible_gold_symbol {
+                "$".to_owned()
+            } else {
+                self.encode_glyph(GOLD_PIECE as i32 + GLYPH_OBJ_OFF)
+            };
+        stats[BL_GOLD].text = format!("{gold_symbol}:{}", stats[BL_GOLD].value);
         stats[BL_ENE].raw_value = i64::from(self.hero.energy);
         stats[BL_ENE].value = i64::from(self.hero.energy.min(9999));
         stats[BL_ENEMAX].raw_value = i64::from(self.hero.max_energy);
@@ -455,8 +455,8 @@ impl Game {
         stats[BL_VERS].value = i64::from(self.flags.versinfo);
         stats[BL_TERRAIN].value = i64::from(crate::level::Terrain::Cloud as u8) + 1; // MAX_TYPE
         stats[BL_CONDITION].value = self.condition_mask() as i64;
-        self.status_lines.fields[idx] = stats;
-        self.evaluate_and_notify_status(idx);
+        self.status_lines.fields[index] = stats;
+        self.evaluate_and_notify_status(index);
     }
 
     /// The conditions the status line shows, as C's `BL_MASK_*` bits:
@@ -554,14 +554,14 @@ impl Game {
         if self.hero.experience_level >= 30 {
             return 0;
         }
-        let curlvlstart = crate::attributes::experience_for_level(self.hero.experience_level - 1);
-        let exp_val = self.hero.experience - curlvlstart;
-        let nxt_exp_val =
-            crate::attributes::experience_for_level(self.hero.experience_level) - curlvlstart;
-        if exp_val == nxt_exp_val - 1 {
+        let level_start = crate::attributes::experience_for_level(self.hero.experience_level - 1);
+        let experience_gained = self.hero.experience - level_start;
+        let next_level_experience =
+            crate::attributes::experience_for_level(self.hero.experience_level) - level_start;
+        if experience_gained == next_level_experience - 1 {
             100
         } else {
-            percentage(exp_val, nxt_exp_val)
+            percentage(experience_gained, next_level_experience)
         }
     }
 
@@ -609,9 +609,9 @@ impl Game {
     /// Reports the turn counter, then flushes the status window.
     /// C: botl.c:stat_update_time()
     fn status_update_time(&mut self) {
-        let idx = self.status_lines.current_index;
-        self.status_lines.fields[idx][BL_TIME].value = self.moves;
-        self.evaluate_status_field(BL_TIME, StatusValueKind::Long, idx);
+        let index = self.status_lines.current_index;
+        self.status_lines.fields[index][BL_TIME].value = self.moves;
+        self.evaluate_status_field(BL_TIME, StatusValueKind::Long, index);
         // The shim window port asks for flushes (C WC2_FLUSH_STATUS).
         self.window.status_update(BL_FLUSH, None, 0, 0, NO_COLOR);
     }
@@ -619,24 +619,24 @@ impl Game {
     /// Sends the fields that changed (all of them after a full redraw)
     /// to the window port, then a reset or flush.
     /// C: botl.c:evaluate_and_notify_windowport()
-    fn evaluate_and_notify_status(&mut self, idx: usize) {
+    fn evaluate_and_notify_status(&mut self, index: usize) {
         let mut updated = 0;
         let polymorphed = self.hero_polymorphed();
-        for (fld, anytype) in INITBLSTATS {
+        for (field, value_kind) in INITBLSTATS {
             let f = &self.flags;
-            let skip = (fld == BL_SCORE && !f.showscore)
-                || (fld == BL_EXP && !f.showexp)
-                || (fld == BL_TIME && !f.time)
-                || (fld == BL_HD && !polymorphed)
-                || (matches!(fld, BL_XP | BL_EXP) && polymorphed)
-                || (fld == BL_VERS && !f.showvers)
-                || (fld == BL_TERRAIN && !f.terrainstatus)
-                || (fld == BL_WEAPON && !f.weaponstatus)
-                || (fld == BL_ARMOR && !f.armorstatus);
+            let skip = (field == BL_SCORE && !f.showscore)
+                || (field == BL_EXP && !f.showexp)
+                || (field == BL_TIME && !f.time)
+                || (field == BL_HD && !polymorphed)
+                || (matches!(field, BL_XP | BL_EXP) && polymorphed)
+                || (field == BL_VERS && !f.showvers)
+                || (field == BL_TERRAIN && !f.terrainstatus)
+                || (field == BL_WEAPON && !f.weaponstatus)
+                || (field == BL_ARMOR && !f.armorstatus);
             if skip {
                 continue;
             }
-            if self.evaluate_status_field(fld, anytype, idx) {
+            if self.evaluate_status_field(field, value_kind, index) {
                 updated += 1;
             }
         }
@@ -652,26 +652,31 @@ impl Game {
         self.status_lines.update_all = false;
     }
 
-    /// Reports field `fld` if it changed or everything is being redrawn.
+    /// Reports field `field` if it changed or everything is being redrawn.
     /// With no highlighting rules the color is always `NO_COLOR` and the
     /// percentage 0.
     /// C: botl.c:eval_notify_windowport_field()
     /// C: botl.c:compare_blstats()
-    fn evaluate_status_field(&mut self, fld: usize, anytype: StatusValueKind, idx: usize) -> bool {
-        let curr = &self.status_lines.fields[idx][fld];
-        let prev = &self.status_lines.fields[1 - idx][fld];
-        let mut chg = if self.status_lines.update_all {
+    fn evaluate_status_field(
+        &mut self,
+        field: usize,
+        value_kind: StatusValueKind,
+        index: usize,
+    ) -> bool {
+        let current = &self.status_lines.fields[index][field];
+        let previous = &self.status_lines.fields[1 - index][field];
+        let mut change = if self.status_lines.update_all {
             0
         } else {
-            let raw = matches!(fld, BL_HP | BL_HPMAX | BL_ENE | BL_ENEMAX | BL_GOLD);
+            let raw = matches!(field, BL_HP | BL_HPMAX | BL_ENE | BL_ENEMAX | BL_GOLD);
             let (a1, a2) = if raw {
-                (prev.raw_value, curr.raw_value)
+                (previous.raw_value, current.raw_value)
             } else {
-                (prev.value, curr.value)
+                (previous.value, current.value)
             };
-            match anytype {
+            match value_kind {
                 StatusValueKind::Int | StatusValueKind::Long => (a2 - a1).signum() as i32,
-                StatusValueKind::Str => match prev.text.cmp(&curr.text) {
+                StatusValueKind::Str => match previous.text.cmp(&current.text) {
                     std::cmp::Ordering::Less => -1,
                     std::cmp::Ordering::Equal => 0,
                     std::cmp::Ordering::Greater => 1,
@@ -683,7 +688,7 @@ impl Game {
             !self.instance_flags.wc2_hitpointbar,
             "the hit point bar is not ported yet"
         );
-        if fld == BL_GOLD
+        if field == BL_GOLD
             && (self.action_context.random_encoding != self.status_lines.old_random_encoding
                 || self.status_lines.old_gold_symbol != self.gold_symbol())
         {
@@ -692,22 +697,22 @@ impl Game {
             self.status_lines.old_gold_symbol = self.gold_symbol();
         }
         if self.status_lines.update_all {
-            chg = 0;
+            change = 0;
         }
-        if self.status_lines.update_all || chg != 0 {
+        if self.status_lines.update_all || change != 0 {
             // For the fields whose text is not set yet.
-            let curr = &self.status_lines.fields[idx][fld];
-            let value = match anytype {
-                StatusValueKind::Mask32 => format!("{:x}", curr.value),
+            let current = &self.status_lines.fields[index][field];
+            let value = match value_kind {
+                StatusValueKind::Mask32 => format!("{:x}", current.value),
                 StatusValueKind::Int | StatusValueKind::Long
-                    if !matches!(fld, BL_STR | BL_GOLD | BL_HUNGER | BL_CAP) =>
+                    if !matches!(field, BL_STR | BL_GOLD | BL_HUNGER | BL_CAP) =>
                 {
-                    curr.value.to_string()
+                    current.value.to_string()
                 }
-                _ => curr.text.clone(),
+                _ => current.text.clone(),
             };
             self.window
-                .status_update(fld as i32, Some(&value), chg, 0, NO_COLOR);
+                .status_update(field as i32, Some(&value), change, 0, NO_COLOR);
             return true;
         }
         false

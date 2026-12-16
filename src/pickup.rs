@@ -25,13 +25,13 @@ pub const LOST_EXPLODING: u8 = 4;
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ObjectListFlags {
     /// `BY_NEXTHERE`: a pile on the floor, not a `next` list.
-    pub by_nexthere: bool,
+    pub by_next_here: bool,
     /// `AUTOSELECT_SINGLE`: take the only choice without asking.
     pub autoselect_single: bool,
     /// `USE_INVLET`: items keep their inventory letters.
-    pub use_invlet: bool,
+    pub use_inventory_letters: bool,
     /// `INVORDER_SORT`: group by class.
-    pub invorder_sort: bool,
+    pub in_inventory_order: bool,
     /// `INCLUDE_VENOM`.
     pub include_venom: bool,
     /// `INCLUDE_HERO`: also the hero, inside an engulfer.
@@ -44,7 +44,7 @@ pub struct ObjectListFlags {
 /// What `query_category()` offers besides the classes, from its flags.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct CategoryFlags {
-    pub by_nexthere: bool,
+    pub by_next_here: bool,
     /// `ALL_TYPES`.
     pub all_types: bool,
     /// `CHOOSE_ALL`.
@@ -103,8 +103,8 @@ fn load_prefix(load: i32) -> Option<&'static str> {
 
 impl Game {
     /// The objects of the list from `head`, by pile or by `next`.
-    fn object_list(&self, head: Option<ObjectId>, by_nexthere: bool) -> Vec<ObjectId> {
-        if by_nexthere {
+    fn object_list(&self, head: Option<ObjectId>, by_next_here: bool) -> Vec<ObjectId> {
+        if by_next_here {
             self.objects.next_here_chain(head)
         } else {
             self.objects.object_chain(head)
@@ -209,26 +209,26 @@ impl Game {
             }
             return false;
         }
-        let trap = self.t_at(Coord {
+        let trap = self.trap_at(Coord {
             x: hero_x,
             y: hero_y,
         });
-        let ttyp = trap.map(|t| i32::from(self.level.traps[t].kind));
-        if !self.can_reach_floor(ttyp.is_some_and(crate::trap::is_pit)) {
+        let trap_type = trap.map(|t| i32::from(self.level.traps[t].kind));
+        if !self.can_reach_floor(trap_type.is_some_and(crate::trap::is_pit)) {
             assert!(
-                !ttyp.is_some_and(crate::trap::is_pit),
+                !trap_type.is_some_and(crate::trap::is_pit),
                 "teetering at a pit is Phase 9.1"
             );
             assert!(self.hero.steed.is_none(), "riding is Phase 9.2");
             if self.blind() {
                 self.you("cannot reach anything here.");
             } else {
-                let surf = match ttyp {
+                let surface_name = match trap_type {
                     Some(HOLE) => "edge of the hole",
                     Some(TRAPDOOR) => "trap door",
                     _ => self.surface(hero_x, hero_y),
                 };
-                self.you(&format!("cannot reach the {surf}."));
+                self.you(&format!("cannot reach the {surface_name}."));
             }
             return false;
         }
@@ -252,24 +252,24 @@ impl Game {
         let terrain = self.surface_at(x, y);
         // C's iflags.prev_decor, always stone with the option off.
         if terrain != Terrain::Stone
-            && let Some(df) = self
+            && let Some(feature) = self
                 .feature_at(x, y)
                 .filter(|d| d != "open door" && d != "doorway" && !self.underwater())
         {
-            let df = if df == "pool of water" {
+            let feature = if feature == "pool of water" {
                 self.water_body_name(x, y)
             } else {
-                df
+                feature
             };
-            let df = if df == "swamp" || terrain == Terrain::Ice {
-                df
+            let feature = if feature == "swamp" || terrain == Terrain::Ice {
+                feature
             } else {
-                crate::object_names::an(&df)
+                crate::object_names::an(&feature)
             };
             self.print_message(&if self.flags.verbose {
-                format!("There is {df} here.")
+                format!("There is {feature} here.")
             } else {
-                format!("{}.", crate::object_names::upstart_string(df))
+                format!("{}.", crate::object_names::capitalized(feature))
             });
         }
         self.instance_flags.previous_decor = 0;
@@ -294,11 +294,11 @@ impl Game {
         }
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let index = crate::level::cell_index(hero_x, hero_y);
-        let obj_here = self.level.objects_at[index].is_some();
+        let object_here = self.level.objects_at[index].is_some();
         // No autopickup on a no-pick move, with nothing here, or in a pool.
         if autopickup
             && (self.action_context.no_pickup
-                || !obj_here
+                || !object_here
                 || (self.is_pool(hero_x, hero_y) && !self.underwater())
                 || self.is_lava(hero_x, hero_y))
         {
@@ -309,7 +309,7 @@ impl Game {
             self.read_engraving_at(hero_x, hero_y);
             return 0;
         }
-        let t = self.t_at(Coord {
+        let t = self.trap_at(Coord {
             x: hero_x,
             y: hero_y,
         });
@@ -325,19 +325,19 @@ impl Game {
             return 0;
         }
         // In the middle of some other action, or not picking up.
-        let notake = self.monster_types[self.hero.current_species as usize].cant_pick_up();
+        let cannot_take = self.monster_types[self.hero.current_species as usize].cant_pick_up();
         if (self.multi_turn != 0 && self.action_context.run_mode == 0)
             || (autopickup && !self.flags.autopickup)
-            || notake
+            || cannot_take
         {
             self.check_here(false);
-            if notake && obj_here && (autopickup || self.flags.autopickup) {
+            if cannot_take && object_here && (autopickup || self.flags.autopickup) {
                 self.you("are physically incapable of picking anything up.");
             }
             return 0;
         }
         // Anything here stops running.
-        if obj_here
+        if object_here
             && self.action_context.run_mode != 0
             && self.action_context.run_mode != 8
             && !self.action_context.no_pickup
@@ -368,9 +368,9 @@ impl Game {
                 "the menustyle:traditional option is Phase 11.2"
             );
             let flags = ObjectListFlags {
-                by_nexthere: on_floor,
+                by_next_here: on_floor,
                 autoselect_single: true,
-                invorder_sort: self.flags.sortpack,
+                in_inventory_order: self.flags.sortpack,
                 ..ObjectListFlags::default()
             };
             if count != 0 {
@@ -406,11 +406,11 @@ impl Game {
         }
         let mut n_picked = 0;
         for &(object, count) in &picks {
-            let res = self.pickup_object(object, count, false);
-            if res < 0 {
+            let result = self.pickup_object(object, count, false);
+            if result < 0 {
                 break;
             }
-            n_picked += res;
+            n_picked += result;
         }
         if !on_floor {
             self.loop_state.pickup_encumbrance = 0;
@@ -441,7 +441,7 @@ impl Game {
             "describe_decor() is not ported yet"
         );
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let ct = self
+        let count = self
             .object_list(
                 self.level.objects_at[crate::level::cell_index(hero_x, hero_y)],
                 true,
@@ -449,12 +449,12 @@ impl Game {
             .into_iter()
             .filter(|&o| Some(o) != self.worn.chain)
             .count() as i32;
-        if ct != 0 {
+        if count != 0 {
             if self.action_context.run_mode != 0 {
                 self.set_multi_turn(0);
             }
             self.flush_screen(true);
-            self.look_here(ct, u32::from(picked_some));
+            self.look_here(count, u32::from(picked_some));
         } else {
             self.read_engraving_at(hero_x, hero_y);
         }
@@ -507,23 +507,23 @@ impl Game {
     pub fn query_object_list(
         &mut self,
         prompt: &str,
-        objs: &[ObjectId],
+        objects: &[ObjectId],
         flags: ObjectListFlags,
         how: i32,
     ) -> Option<Vec<(ObjectId, i64)>> {
-        if objs.is_empty() && !flags.include_hero {
+        if objects.is_empty() && !flags.include_hero {
             return Some(Vec::new());
         }
         let worn_by_engulfer = |g: &Self, o: ObjectId| {
             let o = g.objects.get(o);
             g.hero.swallowed && o.location == crate::object::OBJ_MINVENT && o.worn_mask != 0
         };
-        if let ([only], true) = (objs, flags.autoselect_single)
+        if let ([only], true) = (objects, flags.autoselect_single)
             && !worn_by_engulfer(self, *only)
         {
             return Some(vec![(*only, self.objects.get(*only).quantity)]);
         }
-        let sorted = self.sort_loot_for_menu(objs, flags.use_invlet);
+        let sorted = self.sort_loot_for_menu(objects, flags.use_inventory_letters);
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         // The object each menu line picks.
@@ -533,12 +533,12 @@ impl Game {
             lines.push(None);
         }
         let mut first = true;
-        let passes = self.class_passes(flags.invorder_sort, flags.include_venom);
+        let passes = self.class_passes(flags.in_inventory_order, flags.include_venom);
         for class in passes {
             let mut printed_type_name = false;
             for &object in &sorted {
                 let o = self.objects.get(object);
-                let (object_class, invlet) = (o.class, o.inventory_letter as u8);
+                let (object_class, letter) = (o.class, o.inventory_letter as u8);
                 if class.is_some_and(|c| c != object_class) {
                     continue;
                 }
@@ -549,14 +549,14 @@ impl Game {
                         !self.instance_flags.menu_heading_object_symbol,
                         "the menu_objsyms option is Phase 11.2"
                     );
-                    let heading = self.let_to_name(c, false, false);
+                    let heading = self.class_heading_text(c, false, false);
                     self.add_menu_heading(win, &heading);
                     lines.push(None);
                     printed_type_name = true;
                 }
                 let glyph = self.object_to_glyph(object);
-                let ch = if flags.use_invlet {
-                    invlet
+                let ch = if flags.use_inventory_letters {
+                    letter
                 } else if first && object_class == COIN_CLASS {
                     b'$'
                 } else {
@@ -583,7 +583,7 @@ impl Game {
                 .hero
                 .stuck_to
                 .expect("a swallowed hero has an engulfer");
-            if flags.invorder_sort && !objs.is_empty() {
+            if flags.in_inventory_order && !objects.is_empty() {
                 let how = if self.monster_type_of(engulfer).digests() {
                     "Swallowed"
                 } else {
@@ -662,7 +662,7 @@ impl Game {
         flags: CategoryFlags,
         how: i32,
     ) -> Vec<(i32, i64)> {
-        let mut list = self.object_list(head, flags.by_nexthere);
+        let mut list = self.object_list(head, flags.by_next_here);
         if list.is_empty() {
             return Vec::new();
         }
@@ -671,7 +671,7 @@ impl Game {
             .iter()
             .any(|&o| self.objects.get(o).unpaid || self.count_unpaid_in(o) != 0);
         // Blessed, cursed, uncursed and unknown, by letter.
-        let mut bucx = Vec::new();
+        let mut buc_unknown = Vec::new();
         if flags.buc_types {
             if self.role.species == PM_CLERIC {
                 for &o in &list {
@@ -684,7 +684,7 @@ impl Game {
             }
             for c in *b"BCUX" {
                 if list.iter().any(|&o| self.curse_status_of(o) == c) {
-                    bucx.push(c);
+                    buc_unknown.push(c);
                 }
             }
         }
@@ -697,19 +697,19 @@ impl Game {
             Vec::new()
         };
         // C does not count venom, which is not in inv_order.
-        let ccount = self
+        let cursed_count = self
             .class_passes(true, false)
             .into_iter()
             .flatten()
             .filter(|&c| list.iter().any(|&o| self.objects.get(o).class == c))
             .count();
-        if ccount == 1 && !unpaid && bucx.len() <= 1 && !flags.billed {
+        if cursed_count == 1 && !unpaid && buc_unknown.len() <= 1 && !flags.billed {
             return vec![(i32::from(self.objects.get(list[0]).class), 0)];
         }
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         let mut lines: Vec<Option<i32>> = Vec::new();
-        let show_a = flags.all_types && ccount > 1;
+        let show_a = flags.all_types && cursed_count > 1;
         let item = |g: &mut Game, lines: &mut Vec<Option<i32>>, id, ch, group, text: &str, f| {
             g.add_menu(
                 win,
@@ -750,13 +750,13 @@ impl Game {
             self.add_menu_text(win, "");
             lines.push(None);
         }
-        let mut invlet = b'a';
+        let mut letter = b'a';
         if show_a {
             item(
                 self,
                 &mut lines,
                 ALL_TYPES_SELECTED,
-                invlet,
+                letter,
                 0,
                 if flags.worn {
                     "All worn and wielded types"
@@ -765,7 +765,7 @@ impl Game {
                 },
                 MENU_ITEMFLAGS_SKIPINVERT,
             );
-            invlet += 1;
+            letter += 1;
         }
         for class in self
             .class_passes(true, flags.include_venom)
@@ -773,21 +773,21 @@ impl Game {
             .flatten()
         {
             if list.iter().any(|&o| self.objects.get(o).class == class) {
-                let name = self.let_to_name(class, false, false);
+                let name = self.class_heading_text(class, false, false);
                 let symbol = DEF_OC_SYMS[class as usize].symbol as u8;
                 item(
                     self,
                     &mut lines,
                     i32::from(class),
-                    invlet,
+                    letter,
                     symbol,
                     &name,
                     MENU_ITEMFLAGS_NONE,
                 );
-                invlet += 1;
+                letter += 1;
             }
         }
-        if unpaid || flags.billed || !bucx.is_empty() || !just.is_empty() {
+        if unpaid || flags.billed || !buc_unknown.is_empty() || !just.is_empty() {
             self.add_menu_text(win, "");
             lines.push(None);
         }
@@ -813,7 +813,7 @@ impl Game {
                 MENU_ITEMFLAGS_SKIPINVERT,
             );
         }
-        for c in bucx {
+        for c in buc_unknown {
             let text = match c {
                 b'B' => "Items known to be Blessed",
                 b'C' => "Items known to be Cursed",
@@ -890,12 +890,12 @@ impl Game {
     /// C: pickup.c:allow_category()
     pub fn allow_category(&mut self, object: ObjectId) -> bool {
         let classes = self.loop_state.menu_classes.clone();
-        let bucx = b"BUCX".iter().any(|&c| classes.has(c));
+        let buc_unknown = b"BUCX".iter().any(|&c| classes.has(c));
         let picked = classes.has(b'P');
         let unpaid = classes.has(b'u');
         // Class numbers are below any letter.
         let class = classes.0.iter().any(|&c| c < i32::from(b' '));
-        if !class && !bucx && !picked && !unpaid {
+        if !class && !buc_unknown && !picked && !unpaid {
             return false;
         }
         let object_class = self.objects.get(object).class;
@@ -907,7 +907,7 @@ impl Game {
         }
         !(class && !classes.0.contains(&i32::from(object_class))
             || unpaid && !self.objects.get(object).unpaid && self.count_unpaid_in(object) == 0
-            || bucx && !classes.has(self.curse_status_of(object))
+            || buc_unknown && !classes.has(self.curse_status_of(object))
             || picked && !self.objects.get(object).previously_picked_up)
     }
 
@@ -943,24 +943,24 @@ impl Game {
             self.fatal_corpse_mistake(object);
             assert!(!rider, "a Rider's revival is Phase 9");
         } else if o.kind == SCR_SCARE_MONSTER {
-            let quan = o.quantity;
-            let want = if count != 0 { count } else { quan };
+            let quantity = o.quantity;
+            let want = if count != 0 { count } else { quantity };
             let (n, _, _) = self.carry_count(object, None, want, false);
             count = n;
             if count < 1 {
                 return -1;
             }
-            if count < quan {
+            if count < quantity {
                 object = self.split_object(object, count);
             }
             let o = self.objects.get_mut(object);
-            let quan = o.quantity;
+            let quantity = o.quantity;
             if o.blessed {
                 o.blessed = false;
             } else if o.special == 0 && !o.cursed {
                 o.special = 1;
             } else {
-                let s = if quan == 1 { "" } else { "s" };
+                let s = if quantity == 1 { "" } else { "s" };
                 let turn = self.object_tense(object, "turn");
                 let verb = if telekinesis { "raise" } else { "pick" };
                 let it = if self.objects.get(object).quantity == 1 {
@@ -970,13 +970,13 @@ impl Game {
                 };
                 self.print_message_the(&format!("scroll{s} {turn} to dust as you {verb} {it} up."));
                 self.try_call(object);
-                self.use_up_count(object, quan);
+                self.use_up_count(object, quantity);
                 return 1;
             }
         }
-        let res = self.lift_object(object, None, &mut count, telekinesis);
-        if res <= 0 {
-            return res;
+        let result = self.lift_object(object, None, &mut count, telekinesis);
+        if result <= 0 {
+            return result;
         }
         let o = self.objects.get(object);
         if o.class == COIN_CLASS {
@@ -996,10 +996,10 @@ impl Game {
     /// C: pickup.c:pick_obj()
     pub fn pick_object(&mut self, object: ObjectId) -> ObjectId {
         let o = self.objects.get(object);
-        let fromfloor = o.location == crate::object::OBJ_FLOOR;
+        let from_floor = o.location == crate::object::OBJ_FLOOR;
         let (object_x, object_y) = (o.x, o.y);
         self.extract_object(object);
-        if fromfloor {
+        if from_floor {
             self.update_location(object_x, object_y);
         }
         let mut robs_shop = Some(object) != self.worn.ball
@@ -1027,12 +1027,12 @@ impl Game {
     /// Says what was just picked up, with any trouble lifting it.
     /// C: pickup.c:pickup_prinv()
     pub(crate) fn pickup_print_inventory(&mut self, object: ObjectId, count: i64, verb: &str) {
-        let nearload = self.near_capacity();
-        let prefix = if nearload == self.loop_state.pickup_encumbrance {
+        let near_load = self.near_capacity();
+        let prefix = if near_load == self.loop_state.pickup_encumbrance {
             None
         } else {
-            self.loop_state.pickup_encumbrance = nearload;
-            load_prefix(nearload)
+            self.loop_state.pickup_encumbrance = near_load;
+            load_prefix(near_load)
         };
         let prefix = prefix.map_or(String::new(), |p| format!("{p} {verb}"));
         self.print_inventory_item(&prefix, object, count);
@@ -1073,7 +1073,7 @@ impl Game {
             ));
             return -1;
         }
-        let (n, old_wt, new_wt) = self.carry_count(object, container, *count, telekinesis);
+        let (n, old_weight, new_weight) = self.carry_count(object, container, *count, telekinesis);
         *count = n;
         let mut result;
         if n < 1 {
@@ -1097,21 +1097,21 @@ impl Game {
             result = -1;
         } else {
             result = 1;
-            let prev = self.near_capacity().max(self.flags.pickup_burden);
-            let next = self.calculate_capacity(new_wt - old_wt);
-            if next > prev {
+            let previous = self.near_capacity().max(self.flags.pickup_burden);
+            let next = self.calculate_capacity(new_weight - old_weight);
+            if next > previous {
                 if telekinesis {
                     result = 0;
                 } else {
-                    let savequan = self.objects.get(object).quantity;
+                    let saved_quantity = self.objects.get(object).quantity;
                     self.objects.get_mut(object).quantity = n;
-                    let pfx = load_prefix(next).expect("a heavier load");
+                    let prefix = load_prefix(next).expect("a heavier load");
                     let verb = if container.is_some() {
                         "removing"
                     } else {
                         "lifting"
                     };
-                    let rest = format!("{pfx} {verb} .  Continue?").len();
+                    let rest = format!("{prefix} {verb} .  Continue?").len();
                     let name = self
                         .fit_name(
                             object,
@@ -1120,9 +1120,9 @@ impl Game {
                             |g, o| g.a_simple_object_name(o),
                         )
                         .unwrap_or_else(|| "something".to_owned());
-                    let query = format!("{pfx} {verb} {name}.  Continue?");
-                    self.objects.get_mut(object).quantity = savequan;
-                    match self.yn_function(&query, "ynq", b'q', true) {
+                    let query = format!("{prefix} {verb} {name}.  Continue?");
+                    self.objects.get_mut(object).quantity = saved_quantity;
+                    match self.ask_yes_no(&query, "ynq", b'q', true) {
                         b'q' => result = -1,
                         b'n' => result = 0,
                         _ => {}
@@ -1152,83 +1152,85 @@ impl Game {
         let carried = container.filter(|&c| self.carried(c));
 
         // C GOLD_WT(), GOLD_CAPACITY()
-        let gold_wt = |n: i64| ((n + 50) / 100) as i32;
+        let gold_weight = |n: i64| ((n + 50) / 100) as i32;
         let is_gold = self.objects.get(object).class == COIN_CLASS;
-        let (savequan, saveowt) = (
+        let (saved_quantity, saved_weight) = (
             self.objects.get(object).quantity,
             self.objects.get(object).weight,
         );
-        let umoney = self.money_count();
-        let mut iw = self.inventory_weight() - 2 * self.weight_capacity;
-        let before = iw;
-        if count != savequan {
+        let hero_money = self.money_count();
+        let mut weight_over = self.inventory_weight() - 2 * self.weight_capacity;
+        let before = weight_over;
+        if count != saved_quantity {
             self.objects.get_mut(object).quantity = count;
             self.objects.get_mut(object).weight = self.weight(object) as u32;
         }
-        let mut wt = iw + self.objects.get(object).weight as i32;
+        let mut weight = weight_over + self.objects.get(object).weight as i32;
         if let Some(c) = carried {
-            wt -= self.weight_change(c, object);
+            weight -= self.weight_change(c, object);
         }
         if is_gold {
-            wt -= gold_wt(umoney) + gold_wt(count) - gold_wt(umoney + count);
+            weight -=
+                gold_weight(hero_money) + gold_weight(count) - gold_weight(hero_money + count);
         }
-        if count != savequan {
-            self.objects.get_mut(object).quantity = savequan;
-            self.objects.get_mut(object).weight = saveowt;
+        if count != saved_quantity {
+            self.objects.get_mut(object).quantity = saved_quantity;
+            self.objects.get_mut(object).weight = saved_weight;
         }
-        if wt < 0 {
-            return (count, before, wt);
+        if weight < 0 {
+            return (count, before, weight);
         }
-        let mut qq;
+        let mut gold_count;
         if is_gold {
-            iw -= gold_wt(umoney);
+            weight_over -= gold_weight(hero_money);
             if let Some(c) = carried {
-                let mut oow = 0;
-                qq = 50 - (umoney % 100) - 1;
-                if qq < 0 {
-                    qq += 100;
+                let mut old_gold_weight = 0;
+                gold_count = 50 - (hero_money % 100) - 1;
+                if gold_count < 0 {
+                    gold_count += 100;
                 }
-                while qq <= count {
+                while gold_count <= count {
                     let o = self.objects.get_mut(object);
-                    o.quantity = qq;
-                    o.weight = gold_wt(qq) as u32;
-                    let ow = gold_wt(umoney + qq) - self.weight_change(c, object);
-                    if iw + ow >= 0 {
+                    o.quantity = gold_count;
+                    o.weight = gold_weight(gold_count) as u32;
+                    let gold_weight_now =
+                        gold_weight(hero_money + gold_count) - self.weight_change(c, object);
+                    if weight_over + gold_weight_now >= 0 {
                         break;
                     }
-                    oow = ow;
-                    qq += 100;
+                    old_gold_weight = gold_weight_now;
+                    gold_count += 100;
                 }
-                iw -= oow;
-                qq -= 100;
-                self.objects.get_mut(object).quantity = savequan;
-                self.objects.get_mut(object).weight = saveowt;
+                weight_over -= old_gold_weight;
+                gold_count -= 100;
+                self.objects.get_mut(object).quantity = saved_quantity;
+                self.objects.get_mut(object).weight = saved_weight;
             } else {
                 // C GOLD_CAPACITY()
-                qq = i64::from(iw) * -100 - (umoney + 50) - 1;
+                gold_count = i64::from(weight_over) * -100 - (hero_money + 50) - 1;
             }
-            qq = qq.max(0).min(count);
-            wt = iw + gold_wt(umoney + qq);
-        } else if count > 1 || count < savequan {
-            qq = 1;
-            while qq <= count {
-                self.objects.get_mut(object).quantity = qq;
-                let mut ow = self.weight(object);
-                self.objects.get_mut(object).weight = ow as u32;
+            gold_count = gold_count.max(0).min(count);
+            weight = weight_over + gold_weight(hero_money + gold_count);
+        } else if count > 1 || count < saved_quantity {
+            gold_count = 1;
+            while gold_count <= count {
+                self.objects.get_mut(object).quantity = gold_count;
+                let mut gold_weight_now = self.weight(object);
+                self.objects.get_mut(object).weight = gold_weight_now as u32;
                 if let Some(c) = carried {
-                    ow -= self.weight_change(c, object);
+                    gold_weight_now -= self.weight_change(c, object);
                 }
-                if iw + ow >= 0 {
+                if weight_over + gold_weight_now >= 0 {
                     break;
                 }
-                wt = iw + ow;
-                qq += 1;
+                weight = weight_over + gold_weight_now;
+                gold_count += 1;
             }
-            qq -= 1;
-            self.objects.get_mut(object).quantity = savequan;
-            self.objects.get_mut(object).weight = saveowt;
+            gold_count -= 1;
+            self.objects.get_mut(object).quantity = saved_quantity;
+            self.objects.get_mut(object).weight = saved_weight;
         } else {
-            qq = 0;
+            gold_count = 0;
         }
         let verb = if container.is_some() {
             "carry"
@@ -1238,30 +1240,30 @@ impl Game {
             "lift"
         };
         let in_container = match container {
-            Some(c) if qq < count => {
+            Some(c) if gold_count < count => {
                 let name = self.object_name(c);
                 Some(format!("in {}", self.the(&name)))
             }
             _ => None,
         };
-        let name = if qq < count {
+        let name = if gold_count < count {
             self.full_object_name(object)
         } else {
             String::new()
         };
-        if qq > 0 {
-            if qq < count {
-                let some = if qq == 1 { "one" } else { "some" };
+        if gold_count > 0 {
+            if gold_count < count {
+                let some = if gold_count == 1 { "one" } else { "some" };
                 self.you(&format!(
                     "can only {verb} {some} of the {name} {}.",
                     in_container.as_deref().unwrap_or("lying here")
                 ));
             }
-            return (qq, before, wt);
+            return (gold_count, before, weight);
         }
         let are = self.object_tense(object, "are");
         let here = in_container.as_deref().unwrap_or("here");
-        if self.inventory.is_some() || umoney != 0 {
+        if self.inventory.is_some() || hero_money != 0 {
             self.there(&format!(
                 "{are} {name} {here}, but you cannot {verb} any more."
             ));
@@ -1275,7 +1277,7 @@ impl Game {
                 "{are} {name} {here}, but {it}is too heavy for you to {verb}."
             ));
         }
-        (0, before, wt)
+        (0, before, weight)
     }
 
     /// How much lighter `container` is without `object`.
@@ -1285,33 +1287,33 @@ impl Game {
         if c.kind != BAG_OF_HOLDING {
             return self.objects.get(object).weight as i32;
         }
-        let (owt, head) = (c.weight as i32, c.contents);
+        let (weight, head) = (c.weight as i32, c.contents);
         let next = self.objects.get(object).next;
-        let prev = self
+        let previous = self
             .objects
             .object_chain(head)
             .into_iter()
             .find(|&o| self.objects.get(o).next == Some(object));
         // Take it out for a moment.
-        match prev {
+        match previous {
             Some(p) => self.objects.get_mut(p).next = next,
             None => self.objects.get_mut(container).contents = next,
         }
-        let nwt = self.weight(container);
-        match prev {
+        let new_weight = self.weight(container);
+        match previous {
             Some(p) => self.objects.get_mut(p).next = Some(object),
             None => self.objects.get_mut(container).contents = Some(object),
         }
-        owt - nwt
+        weight - new_weight
     }
 
     /// How many things the hero carries.
     /// C: hack.c:inv_cnt()
-    pub fn inventory_count(&self, incl_gold: bool) -> usize {
+    pub fn inventory_count(&self, include_gold: bool) -> usize {
         self.objects
             .object_chain(self.inventory)
             .into_iter()
-            .filter(|&o| incl_gold || self.objects.get(o).inventory_letter as u8 != b'$')
+            .filter(|&o| include_gold || self.objects.get(o).inventory_letter as u8 != b'$')
             .count()
     }
 

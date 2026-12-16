@@ -46,7 +46,7 @@ impl Game {
     pub fn trigger_monster_trap(&mut self, monster: MonsterId, flags: u32) -> TrapResult {
         let m = self.monsters.get(monster);
         let (x, y, trapped) = (m.x, m.y, m.trapped);
-        let Some(trap) = self.t_at(Coord { x, y }) else {
+        let Some(trap) = self.trap_at(Coord { x, y }) else {
             // Perhaps teleported?
             self.monsters.get_mut(monster).trapped = false;
             return TrapResult::Finished;
@@ -185,7 +185,7 @@ impl Game {
             }
             let x = at.x + i16::from(crate::command::XDIR[direction]);
             let y = at.y + i16::from(crate::command::YDIR[direction]);
-            if let Some(other) = self.t_at(Coord { x, y })
+            if let Some(other) = self.trap_at(Coord { x, y })
                 && is_pit(i32::from(self.level.traps[other].kind))
             {
                 self.level.traps[other].launch_info[0] &= !(1 << ((direction + 4) % 8));

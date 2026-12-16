@@ -14,7 +14,7 @@ use crate::monster_fight::{ATTACK_DEFENDER_DIED, ATTACK_HIT};
 use crate::monster_missiles::exclamation;
 use crate::monster_movement::{MonsterMove, NO_TRAP_FLAGS};
 use crate::monster_traits::Creature;
-use crate::object_names::{HAND, an, make_plural, upstart_string, verb_tense};
+use crate::object_names::{HAND, an, capitalized, make_plural, verb_tense};
 use crate::tables::ids::*;
 use crate::tables::{Attack, MonsterType};
 use crate::util::sign_of;
@@ -121,7 +121,7 @@ impl Game {
                     let turns = self.rng.roll(6);
                     self.monster_flees(monster, turns, false, false);
                 }
-                let name = upstart_string(self.monster_name_your(monster));
+                let name = capitalized(self.monster_name_your(monster));
                 self.you(&format!("stop.  {name} is in the way!"));
                 self.end_running(true);
                 return true;
@@ -140,11 +140,14 @@ impl Game {
         // hitum or hmonas below.
         self.fight_state.bloodthirsty = false;
         let hero = self.hero.position;
-        let (tx, ty) = (hero.x + self.hero.dx as i16, hero.y + self.hero.dy as i16);
+        let (target_x, target_y) = (hero.x + self.hero.dx as i16, hero.y + self.hero.dy as i16);
         // Attack_checks() used to use <u.ux+u.dx,u.uy+u.dy> directly, now it
         // uses bhitpos instead.
-        self.projectile_position = Coord { x: tx, y: ty };
-        self.not_on_head = (tx, ty) != (x, y);
+        self.projectile_position = Coord {
+            x: target_x,
+            y: target_y,
+        };
+        self.not_on_head = (target_x, target_y) != (x, y);
         if self.attack_is_stopped(monster, self.worn.weapon) {
             return true;
         }
@@ -178,7 +181,8 @@ impl Game {
                 && m.can_see
                 && self.rng.below(7) == 0
                 && (self.move_monster(monster, false) == MonsterMove::Died
-                    || (self.monsters.get(monster).x, self.monsters.get(monster).y) != (tx, ty))
+                    || (self.monsters.get(monster).x, self.monsters.get(monster).y)
+                        != (target_x, target_y))
             {
                 self.you("miss wildly and stumble forwards.");
                 return false;
@@ -197,11 +201,11 @@ impl Game {
             && !self.monsters.get(monster).is_dead()
             && !self.can_spot_monster(monster)
             && !crate::display::glyph_is_invisible(
-                self.level.memory[crate::level::cell_index(tx, ty)].glyph,
+                self.level.memory[crate::level::cell_index(target_x, target_y)].glyph,
             )
             && !self.is_engulfing_hero(monster)
         {
-            self.map_invisible(tx, ty);
+            self.map_invisible(target_x, target_y);
         }
         true
     }
@@ -583,12 +587,14 @@ impl Game {
         let both =
             self.hero.two_weapon && (weapon == self.worn.weapon || weapon == self.worn.swap_weapon);
         if both {
-            let level = self.p_skill(P_TWO_WEAPON_COMBAT).min(self.p_skill(own));
+            let level = self
+                .skill_level(P_TWO_WEAPON_COMBAT)
+                .min(self.skill_level(own));
             (P_TWO_WEAPON_COMBAT, level)
         } else if own == P_NONE {
             (P_NONE, P_UNSKILLED)
         } else {
-            (own, self.p_skill(own))
+            (own, self.skill_level(own))
         }
     }
 
@@ -625,7 +631,7 @@ impl Game {
         };
         // KMH -- It's harder to hit while you are riding.
         if self.hero.steed.is_some() {
-            bonus -= match self.p_skill(P_RIDING) {
+            bonus -= match self.skill_level(P_RIDING) {
                 P_BASIC => 1,
                 P_SKILLED | P_EXPERT => 0,
                 _ => 2,
@@ -670,7 +676,7 @@ impl Game {
         };
         // KMH -- Riding gives some thrusting damage.
         if self.hero.steed.is_some() && skill != P_TWO_WEAPON_COMBAT {
-            bonus += match self.p_skill(P_RIDING) {
+            bonus += match self.skill_level(P_RIDING) {
                 P_SKILLED => 1,
                 P_EXPERT => 2,
                 _ => 0,
@@ -886,7 +892,7 @@ impl Game {
     /// C: uhitm.c:double_punch()
     fn punches_twice(&mut self) -> bool {
         // Note: P_BARE_HANDED_COMBAT and P_MARTIAL_ARTS are equivalent.
-        let skill = self.p_skill(P_BARE_HANDED_COMBAT);
+        let skill = self.skill_level(P_BARE_HANDED_COMBAT);
         self.worn.weapon.is_none()
             && self.worn.shield.is_none()
             && skill > P_BASIC
@@ -1509,7 +1515,7 @@ impl Game {
     /// C: uhitm.c:hmon_hitmon_weapon_melee()
     fn maybe_shatter_weapon(&mut self, monster: MonsterId, object: ObjectId, blow: &mut Blow) {
         let skill = self.wielded_weapon_skill_type();
-        if skill == P_NONE || self.p_skill(skill) < P_SKILLED {
+        if skill == P_NONE || self.skill_level(skill) < P_SKILLED {
             return;
         }
         let Some(weapon) = self.monsters.get(monster).weapon else {
@@ -1812,7 +1818,7 @@ impl Game {
                 let mut what = self.the_upper(&name);
                 if blow.kind == BlowKind::Melee && several {
                     let one = self.singular(object, Game::object_name);
-                    what = crate::object_names::upstart_string(an(&one));
+                    what = crate::object_names::capitalized(an(&one));
                 }
                 if blow.target.has_eyes() && blow.target.index as i16 != PM_FLOATING_EYE {
                     let face = self.monster_body_part(monster, crate::object_names::FACE);
@@ -1941,7 +1947,7 @@ impl Game {
     /// C: uhitm.c:hmon_hitmon_stagger()
     /// C: uhitm.c:mhurtle_to_doom()
     fn maybe_stagger(&mut self, monster: MonsterId, blow: &mut Blow) -> bool {
-        if self.rng.roll(100) < i32::from(self.p_skill(P_BARE_HANDED_COMBAT))
+        if self.rng.roll(100) < i32::from(self.skill_level(P_BARE_HANDED_COMBAT))
             && !blow.target.is_big()
             && !blow.target.thick_skinned()
         {
@@ -2061,7 +2067,7 @@ impl Game {
         let mut whom = self.monster_name(monster);
         let spotted = self.can_spot_monster(monster);
         if !spotted {
-            whom = upstart_string(whom); // "it" -> "It"
+            whom = capitalized(whom); // "it" -> "It"
         }
         // Note: s_suffix returns a modifiable buffer.
         if !blow.target.noncorporeal() && !blow.target.amorphous() {

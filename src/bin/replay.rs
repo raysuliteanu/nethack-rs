@@ -62,7 +62,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // C's Unix startup before newgame(), as far as it is ported.
     game.init_windows();
     game.init_sound_display_windows();
-    // C: role.c:player_selection(), through the window port; the oracle's
+    // C asks the player here, through the window port; the oracle's
     // options settle every choice.
     game.window.player_selection();
     let run = std::panic::AssertUnwindSafe(|| -> Result<(), Box<dyn std::error::Error>> {
@@ -73,7 +73,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Some(options.seed),
         )?;
         game.move_loop_preamble(false);
-        // C: allmain.c:moveloop(); the input hook ends the run.
+        // The input hook ends the run.
         loop {
             game.move_loop_core();
         }
@@ -241,9 +241,9 @@ fn shim_event(seq: usize, event: &WindowEvent) -> String {
             x,
             y,
             glyph,
-            ttychar,
+            tty_char,
         } => format!(
-            "\"shim_print_glyph\",\"id\":{},\"x\":{x},\"y\":{y},\"glyph\":{glyph},\"ttychar\":{ttychar}",
+            "\"shim_print_glyph\",\"id\":{},\"x\":{x},\"y\":{y},\"glyph\":{glyph},\"ttychar\":{tty_char}",
             id.as_raw()
         ),
         WindowEvent::PutString {

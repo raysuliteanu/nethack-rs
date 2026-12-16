@@ -10,7 +10,7 @@ use crate::game_loop::OccupationAction;
 use crate::level::{Coord, Terrain};
 use crate::monster_creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::object::OBJ_FLOOR;
-use crate::object_names::{FINGER, an, upstart_string};
+use crate::object_names::{FINGER, an, capitalized};
 use crate::shop_goods::Alteration;
 use crate::tables::ids::*;
 
@@ -50,7 +50,7 @@ impl Game {
     /// Asks `query`; `q` if the player answers with Escape.
     /// C macro: hack.h:ynq()
     fn ask_yes_no_quit(&mut self, query: &str) -> u8 {
-        self.yn_function(query, "ynq", b'q', true)
+        self.ask_yes_no(query, "ynq", b'q', true)
     }
 
     /// Whether the hero is picking the lock of the door at (`x`, `y`).
@@ -199,7 +199,7 @@ impl Game {
         if let Some(door) = work.door {
             let flags = door_flags(self);
             if flags & D_TRAPPED != 0 {
-                self.b_trapped("door", true);
+                self.body_part_trapped("door", true);
                 self.level.cell_mut(door).expect("on the map").door_flags = D_NODOOR;
                 self.unblock_point(door.x, door.y);
                 if self.shop_room_at(door.x, door.y) != 0 {
@@ -901,7 +901,7 @@ impl Game {
     /// Tries to open the door at `at`, or asks which.
     /// C: lock.c:doopen_indir()
     fn open_at(&mut self, at: Option<Coord>) -> i32 {
-        let mut res = ECMD_OK;
+        let mut result = ECMD_OK;
         if self.hero_has_no_hands() {
             self.you_cant("open anything -- you have no hands!");
             return ECMD_OK;
@@ -937,7 +937,7 @@ impl Game {
         // When choosing a direction is impaired, use a turn regardless of
         // whether a door is successfully targeted.
         if self.confusion() || self.stunned() {
-            res = ECMD_TIME;
+            result = ECMD_TIME;
         }
         self.assert_no_drawbridge(x, y);
         {
@@ -948,7 +948,7 @@ impl Game {
             self.update_location(x, y);
             let now = &self.level.memory[index];
             if now.glyph != glyph || now.last_seen_terrain != seen {
-                res = ECMD_TIME; // Learned something.
+                result = ECMD_TIME; // Learned something.
             }
         }
         let door = *self.level.cell(spot).expect("on the map");
@@ -960,7 +960,7 @@ impl Game {
                 let seems = if self.blind() { "Feels" } else { "Seems" };
                 self.print_message(&format!("{seems} like something lootable over there."));
             }
-            return res;
+            return result;
         }
         if door.door_flags & D_CLOSED == 0 {
             let (text, locked) = match door.door_flags {
@@ -981,11 +981,11 @@ impl Game {
                     };
                 }
             }
-            return res;
+            return result;
         }
         if self.monster_types[self.hero.current_species as usize].is_very_small() {
             self.print_message("You're too small to pull the door open.");
-            return res;
+            return result;
         }
         // Door is known to be CLOSED.
         let luck = self.luck();
@@ -993,7 +993,7 @@ impl Game {
             self.set_message_location(x, y);
             self.print_message_the("door opens.");
             if door.door_flags & D_TRAPPED != 0 {
-                self.b_trapped("door", true);
+                self.body_part_trapped("door", true);
                 self.level.cell_mut(spot).expect("on the map").door_flags = D_NODOOR;
                 if self.shop_room_at(x, y) != 0 {
                     self.add_damage(x, y, crate::digging::SHOP_DOOR_COST);
@@ -1067,7 +1067,7 @@ impl Game {
     /// Tries to close a door.
     /// C: lock.c:doclose()
     pub fn close_command(&mut self) -> i32 {
-        let mut res = ECMD_OK;
+        let mut result = ECMD_OK;
         if self.hero_has_no_hands() {
             self.you_cant("close anything -- you have no hands!");
             return ECMD_OK;
@@ -1088,7 +1088,7 @@ impl Game {
         let see = if self.blind() { "feel" } else { "see" };
         if !crate::teleport::is_on_map(x, y) {
             self.you(&format!("{see} no door there."));
-            return res;
+            return result;
         }
         if self.stumbles_on_door_mimic(x, y) {
             return ECMD_TIME;
@@ -1096,39 +1096,39 @@ impl Game {
         // When choosing a direction is impaired, use a turn regardless of
         // whether a door is successfully targeted.
         if self.confusion() || self.stunned() {
-            res = ECMD_TIME;
+            result = ECMD_TIME;
         }
         self.assert_no_drawbridge(x, y);
         if self.blind() && self.learns_by_feeling(x, y) {
-            res = ECMD_TIME; // Learned something.
+            result = ECMD_TIME; // Learned something.
         }
         let at = Coord { x, y };
         let door = *self.level.cell(at).expect("on the map");
         if door.terrain != Terrain::Door {
             self.you(&format!("{see} no door there."));
-            return res;
+            return result;
         }
         if door.door_flags == D_NODOOR {
             self.print_message("This doorway has no door.");
-            return res;
+            return result;
         }
         if self.doorway_is_obstructed(x, y, false) {
-            return res;
+            return result;
         }
         if door.door_flags == D_BROKEN {
             self.print_message("This door is broken.");
-            return res;
+            return result;
         }
         if door.door_flags & (D_CLOSED | D_LOCKED) != 0 {
             self.print_message("This door is already closed.");
-            return res;
+            return result;
         }
         if door.door_flags == D_ISOPEN {
             let small = self.monster_types[self.hero.current_species as usize].is_very_small();
             let riding = self.hero.steed.is_some();
             if small && !riding {
                 self.print_message("You're too small to push the door closed.");
-                return res;
+                return result;
             }
             if riding || self.rng.below(25) < self.door_handling() {
                 self.print_message_the("door closes.");
@@ -1214,7 +1214,7 @@ impl Game {
             WOOD => "splinters to fragments",
             _ => "is destroyed",
         };
-        let what = upstart_string(an(&thing));
+        let what = capitalized(an(&thing));
         self.print_message(&format!("{what} {how}!"));
     }
 
@@ -1326,7 +1326,7 @@ impl Game {
             }
             _ => self.chest_gas_stuns(container),
         }
-        self.bot(); // To get immediate botl re-display.
+        self.update_status_lines(); // To get immediate botl re-display.
         self.objects.get_mut(container).trap_known = true;
         false
     }

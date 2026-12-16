@@ -409,7 +409,7 @@ impl Game {
         let old_light = if old_light_counts { old_light } else { 0 };
         if old_light != new_light {
             if old_light != 0 {
-                self.del_light_source(LS_MONSTER, LightId::Hero);
+                self.delete_light_source(LS_MONSTER, LightId::Hero);
             }
             if new_light != 0 {
                 // A radius of 1 is undetectable.
@@ -1436,7 +1436,7 @@ impl Game {
         // Dying while being a shifted vampire reverts to human rather than to
         // vampire.
         if self.hero_type().emits_light() != 0 {
-            self.del_light_source(LS_MONSTER, LightId::Hero);
+            self.delete_light_source(LS_MONSTER, LightId::Hero);
         }
         let race = self.race.adjective.expect("a race adjective");
         self.become_person(&format!("You return to {race} form!"));

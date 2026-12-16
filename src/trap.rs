@@ -41,7 +41,7 @@ pub struct Trap {
 }
 
 impl Trap {
-    fn new(position: Coord, ttyp: u8) -> Self {
+    fn new(position: Coord, trap_type: u8) -> Self {
         Self {
             position,
             destination: LevelAddress {
@@ -49,7 +49,7 @@ impl Trap {
                 level: -1,
             },
             launch: Coord { x: -1, y: -1 },
-            kind: ttyp,
+            kind: trap_type,
             seen: false,
             once: false,
             made_by_hero: false,
@@ -99,19 +99,19 @@ pub const TT_INFLOOR: u32 = 5;
 pub const TT_BURIEDBALL: u32 = 6;
 
 /// C macro: trap.h:is_pit()
-pub(crate) fn is_pit(ttyp: i32) -> bool {
-    ttyp == PIT || ttyp == SPIKED_PIT
+pub(crate) fn is_pit(trap_type: i32) -> bool {
+    trap_type == PIT || trap_type == SPIKED_PIT
 }
 
 /// C macro: trap.h:is_hole()
-pub(crate) fn is_hole(ttyp: i32) -> bool {
-    ttyp == HOLE || ttyp == TRAPDOOR
+pub(crate) fn is_hole(trap_type: i32) -> bool {
+    trap_type == HOLE || trap_type == TRAPDOOR
 }
 
 impl Game {
     /// The trap at `position`, as an index into `Level::traps`.
     /// C: trap.c:t_at()
-    pub fn t_at(&self, position: Coord) -> Option<usize> {
+    pub fn trap_at(&self, position: Coord) -> Option<usize> {
         self.level
             .traps
             .iter()
@@ -152,29 +152,30 @@ impl Game {
             && crate::teleport::is_on_map(t.launch.x, t.launch.y)
     }
 
-    /// Makes a trap of type `num` (or a random type for 0) at `tm`, or at a
+    /// Makes a trap of type `count` (or a random type for 0) at `boulder_spot`, or at a
     /// random spot in `current_room` or the maze, then perhaps a victim on it.
     /// C: mklev.c:mktrap()
     pub fn make_random_trap(
         &mut self,
-        num: i32,
-        mktrapflags: u32,
+        count: i32,
+        flags: u32,
         current_room: Option<crate::level::RoomRef>,
-        tm: Option<Coord>,
+        boulder_spot: Option<Coord>,
     ) {
-        let lvl = self.level_difficulty();
-        if tm.is_none() && current_room.is_none() && mktrapflags & MKTRAP_MAZEFLAG == 0 {
+        let difficulty = self.level_difficulty();
+        if boulder_spot.is_none() && current_room.is_none() && flags & MKTRAP_MAZEFLAG == 0 {
             // C logs the invalid arguments with paniclog() once.
             return;
         }
         // No traps in pools.
-        if let Some(tm) = tm
-            && (self.is_pool(tm.x, tm.y) || self.is_lava(tm.x, tm.y))
+        if let Some(boulder_spot) = boulder_spot
+            && (self.is_pool(boulder_spot.x, boulder_spot.y)
+                || self.is_lava(boulder_spot.x, boulder_spot.y))
         {
             return;
         }
-        let kind = if num > NO_TRAP && num < TRAPNUM {
-            num
+        let kind = if count > NO_TRAP && count < TRAPNUM {
+            count
         } else if self.topology.is_named(self.hero.level, "rogue") {
             self.rogue_level_trap_type()
         } else if self.topology.in_hell(self.hero.level) && self.rng.below(5) == 0 {
@@ -182,7 +183,7 @@ impl Game {
             FIRE_TRAP
         } else {
             loop {
-                let kind = self.random_trap_kind(mktrapflags);
+                let kind = self.random_trap_kind(flags);
                 if kind != NO_TRAP {
                     break kind;
                 }
@@ -193,17 +194,17 @@ impl Game {
         } else {
             kind
         };
-        let m = match tm {
-            Some(tm) => tm,
+        let m = match boulder_spot {
+            Some(boulder_spot) => boulder_spot,
             None => {
                 let avoid_boulder = is_pit(kind) || is_hole(kind);
-                let mut tryct = 0;
+                let mut tries = 0;
                 loop {
-                    tryct += 1;
-                    if tryct > 200 {
+                    tries += 1;
+                    if tries > 200 {
                         return;
                     }
-                    let m = if mktrapflags & MKTRAP_MAZEFLAG != 0 {
+                    let m = if flags & MKTRAP_MAZEFLAG != 0 {
                         self.random_maze_position()
                     } else {
                         let room = current_room.expect("checked above");
@@ -224,21 +225,21 @@ impl Game {
 
         let trap = self.make_trap(m, kind);
         let kind = trap.map_or(NO_TRAP, |index| i32::from(self.level.traps[index].kind));
-        if kind == WEB && mktrapflags & MKTRAP_NOSPIDERONWEB == 0 {
+        if kind == WEB && flags & MKTRAP_NOSPIDERONWEB == 0 {
             self.make_monster(Some(PM_GIANT_SPIDER), m.x, m.y, NO_MM_FLAGS);
         }
         if let Some(index) = trap
-            && mktrapflags & MKTRAP_SEEN != 0
+            && flags & MKTRAP_SEEN != 0
         {
             self.level.traps[index].seen = true;
         }
         // The tutorial's portals lead back where the hero came from.
-        let ucamefrom = self.hero.came_from;
+        let came_from = self.hero.came_from;
         if kind == MAGIC_PORTAL
-            && (ucamefrom.dungeon != 0 || ucamefrom.level != 0)
+            && (came_from.dungeon != 0 || came_from.level != 0)
             && let Some(index) = trap
         {
-            self.level.traps[index].destination = ucamefrom;
+            self.level.traps[index].destination = came_from;
         }
 
         // On the shallowest levels a trap may already have killed someone;
@@ -246,8 +247,8 @@ impl Game {
         let trap = trap.map(|index| self.level.traps[index].clone());
         if self.making_level
             && kind != NO_TRAP
-            && mktrapflags & MKTRAP_NOVICTIM == 0
-            && lvl <= self.rng.roll(4)
+            && flags & MKTRAP_NOVICTIM == 0
+            && difficulty <= self.rng.roll(4)
             && kind != SQKY_BOARD
             && kind != RUST_TRAP
             && !(kind == ROLLING_BOULDER_TRAP
@@ -255,7 +256,7 @@ impl Game {
             && !is_pit(kind)
             && (kind < HOLE || kind == MAGIC_TRAP)
         {
-            let index = self.t_at(m).expect("trap made above");
+            let index = self.trap_at(m).expect("trap made above");
             if kind == LANDMINE {
                 // A victim killed by a land mine leaves an unconcealed pit.
                 self.level.traps[index].kind = PIT as u8;
@@ -275,10 +276,10 @@ impl Game {
             return None;
         }
         let level = *self.level.cell(position).expect("trap on the map");
-        let existing = self.t_at(position);
+        let existing = self.trap_at(position);
         if let Some(index) = existing {
-            let ttyp = i32::from(self.level.traps[index].kind);
-            if ttyp == MAGIC_PORTAL || ttyp == VIBRATING_SQUARE {
+            let trap_type = i32::from(self.level.traps[index].kind);
+            if trap_type == MAGIC_PORTAL || trap_type == VIBRATING_SQUARE {
                 return None;
             }
             let held = match self.hero.trap_type {
@@ -314,8 +315,8 @@ impl Game {
         trap.seen = terrain == HOLE;
         match terrain {
             SQKY_BOARD => {
-                let tnote = self.choose_trap_note(existing) as i16;
-                trap.launch_info[..2].copy_from_slice(&tnote.to_le_bytes());
+                let trap_note = self.choose_trap_note(existing) as i16;
+                trap.launch_info[..2].copy_from_slice(&trap_note.to_le_bytes());
             }
             STATUE_TRAP => self.make_trap_statue(position),
             ROLLING_BOULDER_TRAP => {
@@ -389,14 +390,14 @@ impl Game {
     }
 
     /// Whether `object` resists destruction: never for the invocation items
-    /// and Rider corpses, otherwise with `ochance` percent (`achance` for
+    /// and Rider corpses, otherwise with `other_chance` percent (`animal_chance` for
     /// an artifact).
     /// C: zap.c:obj_resists()
     pub fn object_resists(
         &mut self,
         object: crate::game::ObjectId,
-        ochance: i32,
-        achance: i32,
+        other_chance: i32,
+        animal_chance: i32,
     ) -> bool {
         let o = self.objects.get(object);
         if o.kind == AMULET_OF_YENDOR
@@ -407,7 +408,11 @@ impl Game {
         {
             return true;
         }
-        let chance = if o.artifact != 0 { achance } else { ochance };
+        let chance = if o.artifact != 0 {
+            animal_chance
+        } else {
+            other_chance
+        };
         self.rng.below(100) < chance
     }
 
@@ -466,17 +471,17 @@ impl Game {
             TRAPNUM, VIBRATING_SQUARE,
         };
         loop {
-            let rtrap = self.rng.roll(TRAPNUM - 1);
-            let uz = self.hero.level;
-            let ok = match rtrap {
+            let random_trap = self.rng.roll(TRAPNUM - 1);
+            let hero_level = self.hero.level;
+            let ok = match random_trap {
                 HOLE | VIBRATING_SQUARE | MAGIC_PORTAL => false,
-                TRAPDOOR => self.can_dig_down(uz),
+                TRAPDOOR => self.can_dig_down(hero_level),
                 LEVEL_TELEP | TELEP_TRAP => !self.level.no_teleport,
-                ROLLING_BOULDER_TRAP | ROCKTRAP => !self.topology.in_endgame(uz),
+                ROLLING_BOULDER_TRAP | ROCKTRAP => !self.topology.in_endgame(hero_level),
                 _ => true,
             };
             if ok {
-                return rtrap;
+                return random_trap;
             }
         }
     }
@@ -509,25 +514,25 @@ impl Game {
     /// have.
     /// C: mklev.c:traptype_rnd()
     /// C: dungeon.c:single_level_branch()
-    fn random_trap_kind(&mut self, mktrapflags: u32) -> i32 {
+    fn random_trap_kind(&mut self, flags: u32) -> i32 {
         use crate::tables::ids::{POLY_TRAP, SLP_GAS_TRAP};
-        let lvl = self.level_difficulty();
+        let difficulty = self.level_difficulty();
         let kind = self.rng.roll(TRAPNUM - 1);
         let ok = match kind {
             // Controlled by the feature or object they guard.
             TRAPPED_DOOR | TRAPPED_CHEST => false,
             // These can be placed at random but not chosen at random.
             MAGIC_PORTAL | VIBRATING_SQUARE => false,
-            ROLLING_BOULDER_TRAP | SLP_GAS_TRAP => lvl >= 2,
+            ROLLING_BOULDER_TRAP | SLP_GAS_TRAP => difficulty >= 2,
             LEVEL_TELEP => {
-                lvl >= 5
+                difficulty >= 5
                     && !self.level.no_teleport
                     && !self.topology.is_named(self.hero.level, "knox")
             }
-            SPIKED_PIT => lvl >= 5,
-            LANDMINE => lvl >= 6,
-            WEB => lvl >= 7 || mktrapflags & MKTRAP_NOSPIDERONWEB != 0,
-            STATUE_TRAP | POLY_TRAP => lvl >= 8,
+            SPIKED_PIT => difficulty >= 5,
+            LANDMINE => difficulty >= 6,
+            WEB => difficulty >= 7 || flags & MKTRAP_NOSPIDERONWEB != 0,
+            STATUE_TRAP | POLY_TRAP => difficulty >= 8,
             FIRE_TRAP => self.topology.in_hell(self.hero.level),
             TELEP_TRAP => !self.level.no_teleport,
             // Much less often than other traps.
@@ -558,9 +563,9 @@ impl Game {
     pub fn can_dig_down(&self, level: crate::dungeon::LevelAddress) -> bool {
         let topology = &self.topology;
         let num_levels = topology.dungeons[level.dungeon as usize].level_count;
-        let botlevel = level.level == num_levels;
+        let bottom_level = level.level == num_levels;
         let invocation = topology.in_hell(level) && level.level == num_levels - 1;
-        !self.level.hard_floor && !botlevel && !invocation
+        !self.level.hard_floor && !bottom_level && !invocation
     }
 
     /// Whether one can fall through level `level`.
@@ -573,52 +578,52 @@ impl Game {
     /// C: trap.c:hole_destination()
     /// C: trap.c:dng_bottom()
     pub fn hole_destination(&mut self) -> crate::dungeon::LevelAddress {
-        let uz = self.hero.level;
-        let dungeon = &self.topology.dungeons[uz.dungeon as usize];
+        let hero_level = self.hero.level;
+        let dungeon = &self.topology.dungeons[hero_level.dungeon as usize];
         let mut bottom = dungeon.level_count;
-        if self.topology.in_quest(uz) {
+        if self.topology.in_quest(hero_level) {
             // In the upper half of the quest, don't fall past the quest
             // locate level before the hero has been there.
-            let qlocate = self
+            let quest_locate = self
                 .topology
                 .named_levels
                 .get("x-loca")
                 .expect("init_dungeons() places the quest locate level")
                 .level;
-            if dungeon.deepest_reached < qlocate {
-                bottom = qlocate;
+            if dungeon.deepest_reached < quest_locate {
+                bottom = quest_locate;
             }
-        } else if self.topology.in_hell(uz) {
+        } else if self.topology.in_hell(hero_level) {
             // Until the invocation, the vibrating square level is the
             // bottom of Gehennom; C reads u.uevent.invoked, which cannot be
             // set yet.
             bottom -= 1;
         }
-        let mut dst = uz;
-        while dst.level < bottom {
-            dst.level += 1;
+        let mut destination = hero_level;
+        while destination.level < bottom {
+            destination.level += 1;
             if self.rng.below(4) != 0 {
                 break;
             }
         }
-        dst
+        destination
     }
 
     /// An unused squeaky-board note, or a random one if all are in use.
     /// C: trap.c:choose_trapnote()
     fn choose_trap_note(&mut self, this: Option<usize>) -> i32 {
-        let mut tavail = [false; 12];
+        let mut trap_available = [false; 12];
         for (index, trap) in self.level.traps.iter().enumerate() {
             if i32::from(trap.kind) == SQKY_BOARD && Some(index) != this {
-                let tnote = i16::from_le_bytes([trap.launch_info[0], trap.launch_info[1]]);
-                tavail[tnote as usize] = true;
+                let trap_note = i16::from_le_bytes([trap.launch_info[0], trap.launch_info[1]]);
+                trap_available[trap_note as usize] = true;
             }
         }
-        let tpick: Vec<i32> = (0..12).filter(|&k| !tavail[k as usize]).collect();
-        if tpick.is_empty() {
+        let available_traps: Vec<i32> = (0..12).filter(|&k| !trap_available[k as usize]).collect();
+        if available_traps.is_empty() {
             self.rng.below(12)
         } else {
-            tpick[self.rng.below(tpick.len() as i32) as usize]
+            available_traps[self.rng.below(available_traps.len() as i32) as usize]
         }
     }
 
@@ -634,17 +639,17 @@ impl Game {
         // A launch point the level script gave. C's linedup() needs line
         // of sight, which the port has no vision for; with no launch
         // point given it fails at once.
-        let bcc = Coord {
+        let boulder_at = Coord {
             x: position.x + self.launch_place.x,
             y: position.y + self.launch_place.y,
         };
         assert!(
-            !(crate::teleport::is_on_map(bcc.x, bcc.y) && bcc != position),
+            !(crate::teleport::is_on_map(boulder_at.x, boulder_at.y) && boulder_at != position),
             "rolling boulder launch points (linedup()) are not ported yet"
         );
         let mut distance = self.rng.range(5, 4);
         let mut direction = self.rng.below(8) as usize;
-        let mut trycount = 0;
+        let mut tries = 0;
         let mut launch = position;
         let mut success = false;
         while distance >= 2 {
@@ -672,8 +677,8 @@ impl Game {
                 break;
             }
             direction = (direction + 1) % 8;
-            trycount += 1;
-            if trycount % 8 == 0 {
+            tries += 1;
+            if tries % 8 == 0 {
                 distance -= 1;
             }
         }

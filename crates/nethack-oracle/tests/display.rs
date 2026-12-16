@@ -6,7 +6,7 @@ use std::path::Path;
 use nethack_oracle::Oracle;
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
-use nethack_rs::display::GlyphmapTrigger;
+use nethack_rs::display::GlyphMapTrigger;
 use nethack_rs::game::Game;
 use nethack_rs::startup::StartupOptions;
 use nethack_rs::symbols::{GraphicsSet, SYM_MAX};
@@ -69,8 +69,8 @@ fn glyphmap_matches_c() {
             c::reset_glyphmap(c::glyphmap_change_triggers_gm_levelchange);
             c::reset_glyphmap(c::glyphmap_change_triggers_gm_newgame);
         }
-        game.reset_glyph_map(GlyphmapTrigger::LevelChange);
-        game.reset_glyph_map(GlyphmapTrigger::NewGame);
+        game.reset_glyph_map(GlyphMapTrigger::LevelChange);
+        game.reset_glyph_map(GlyphMapTrigger::NewGame);
         assert_same_glyphmap(&game, &format!("{context}, level 1"));
 
         // The Rogue level: its symbols, and no color.
@@ -85,7 +85,7 @@ fn glyphmap_matches_c() {
             c::reset_glyphmap(c::glyphmap_change_triggers_gm_levelchange);
         }
         game.assign_graphics(GraphicsSet::Rogue);
-        game.reset_glyph_map(GlyphmapTrigger::LevelChange);
+        game.reset_glyph_map(GlyphMapTrigger::LevelChange);
         assert_same_glyphmap(&game, &format!("{context}, Rogue level"));
 
         // And back.
@@ -97,7 +97,7 @@ fn glyphmap_matches_c() {
             c::reset_glyphmap(c::glyphmap_change_triggers_gm_levelchange);
         }
         game.assign_graphics(GraphicsSet::Primary);
-        game.reset_glyph_map(GlyphmapTrigger::LevelChange);
+        game.reset_glyph_map(GlyphMapTrigger::LevelChange);
         assert_same_glyphmap(&game, &format!("{context}, back on level 1"));
     }
 }

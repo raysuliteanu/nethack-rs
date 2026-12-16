@@ -8,7 +8,7 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero_movement::RoomString;
 use crate::level::{Coord, ROOM_OFFSET, RoomKind, Terrain};
 use crate::monster_creation::{APPEARANCE_NOTHING, APPEARANCE_OBJECT};
-use crate::object_names::{an, upstart_string};
+use crate::object_names::{an, capitalized};
 use crate::priest::SpecialMove;
 use crate::tables::ids::*;
 use crate::teleport::{RLOC_ERR, RLOC_MSG, RLOC_NOMSG, is_on_map};
@@ -185,7 +185,7 @@ impl Game {
             self.set_vault_terrain(spot.position, spot.terrain, spot.flags);
             if spot.terrain == Terrain::Stone || spot.terrain.is_wall() {
                 // Destroy any trap here when the spot reverts to stone.
-                if let Some(trap) = self.t_at(spot.position) {
+                if let Some(trap) = self.trap_at(spot.position) {
                     self.delete_trap(trap);
                 }
                 // Undo magical light affecting this spot.
@@ -793,7 +793,7 @@ impl Game {
                     continue;
                 }
                 let intact = self.terrain_at(x, y).is_wall()
-                    && self.g_at(x, y).is_none()
+                    && self.gold_at(x, y).is_none()
                     && !self.object_kind_at(ROCK, x, y)
                     && !self.object_kind_at(BOULDER, x, y);
                 if intact || self.in_guard_corridor(guard, x, y) {
@@ -805,7 +805,7 @@ impl Game {
                     self.clear_monster_from_vault_spot(monster);
                 }
                 // Move gold at wall locations into the vault.
-                if let Some(gold) = self.g_at(x, y) {
+                if let Some(gold) = self.gold_at(x, y) {
                     self.move_gold_into_vault(gold, vault);
                     moved_gold = true;
                 }
@@ -817,7 +817,7 @@ impl Game {
                     }
                 }
                 let at = Coord { x, y };
-                if let Some(trap) = self.t_at(at) {
+                if let Some(trap) = self.trap_at(at) {
                     self.delete_trap(trap);
                 }
                 let terrain = match (x == low_x, x == high_x, y == low_y, y == high_y) {
@@ -896,7 +896,7 @@ impl Game {
         if under_hero {
             // Grab the gold from between the hero's feet. If the guard is two
             // or more steps away, bring him closer first.
-            let Some(gold) = self.g_at(at.x, at.y) else {
+            let Some(gold) = self.gold_at(at.x, at.y) else {
                 return; // Should not happen.
             };
             let distance = self.distance_to_hero(from.x, from.y);
@@ -1077,7 +1077,7 @@ impl Game {
         let gold = info.corridor[info.corridor_start..]
             .iter()
             .map(|spot| spot.position)
-            .find(|at| self.g_at(at.x, at.y).is_some());
+            .find(|at| self.gold_at(at.x, at.y).is_some());
         if let Some(at) = gold.filter(|_| !info.done) {
             self.guard_picks_corridor_gold(guard, at);
             if !self.monsters.get(guard).peaceful {
@@ -1127,7 +1127,7 @@ impl Game {
                 let line = if self.guard_info(guard).gold_demands != 0 || !carries_gold {
                     format!("I repeat, {what}")
                 } else {
-                    upstart_string(what)
+                    capitalized(what)
                 };
                 self.verbalize(&line);
                 if carries_gold {
@@ -1226,24 +1226,27 @@ impl Game {
         if !hero_in_vault {
             // Look around (horizontally and vertically only) for accessible
             // places.
-            for (nx, ny) in [(x - 1, y), (x, y - 1), (x, y + 1), (x + 1, y)] {
-                if !is_on_map(nx, ny) {
+            for (near_x, near_y) in [(x - 1, y), (x, y - 1), (x, y + 1), (x + 1, y)] {
+                if !is_on_map(near_x, near_y) {
                     continue;
                 }
-                let terrain = self.terrain_at(nx, ny);
+                let terrain = self.terrain_at(near_x, near_y);
                 if terrain == Terrain::Stone
                     || terrain.is_wall()
                     || terrain.is_pool_type()
-                    || self.in_guard_corridor(guard, nx, ny)
+                    || self.in_guard_corridor(guard, near_x, near_y)
                     || !self
                         .level
-                        .in_rooms(nx, ny, Some(RoomKind::Vault))
+                        .in_rooms(near_x, near_y, Some(RoomKind::Vault))
                         .is_empty()
                 {
                     continue;
                 }
                 // Seems we found a good place to leave the hero alone.
-                let to = Coord { x: nx, y: ny };
+                let to = Coord {
+                    x: near_x,
+                    y: near_y,
+                };
                 self.guard_info_mut(guard).done = true;
                 if terrain < Terrain::Door {
                     let now = if terrain == Terrain::SecretCorridor {
@@ -1252,10 +1255,10 @@ impl Game {
                         Terrain::Door
                     };
                     self.set_vault_terrain(to, now, 0);
-                    self.delete_engraving_at(nx, ny);
+                    self.delete_engraving_at(near_x, near_y);
                     self.guard_opens_spot(guard, to, terrain);
                 }
-                self.guard_clears_way(guard, nx, ny);
+                self.guard_clears_way(guard, near_x, near_y);
                 return self.guard_leaves(guard, false, false);
             }
         }
@@ -1280,7 +1283,7 @@ impl Game {
         self.guard_info_mut(guard).last_position = from;
         self.take_monster_off_map(x, y);
         self.place_monster(guard, to.x, to.y);
-        if self.g_at(to.x, to.y).is_some() {
+        if self.gold_at(to.x, to.y).is_some() {
             // Pick gold that is already here up now, so that the guard doesn't
             // later think that the hero dropped it.
             self.monster_picks_up_gold(guard);
@@ -1302,38 +1305,41 @@ impl Game {
         let Coord { x, y } = from;
         let dx = (goal.x - x).signum();
         let mut dy = (goal.y - y).signum();
-        let (mut nx, mut ny) = (x, y);
+        let (mut near_x, mut near_y) = (x, y);
         if (goal.x - x).abs() >= (goal.y - y).abs() {
-            nx += dx;
+            near_x += dx;
         } else {
-            ny += dy;
+            near_y += dy;
         }
         loop {
-            let terrain = self.terrain_at(nx, ny);
-            let to = Coord { x: nx, y: ny };
+            let terrain = self.terrain_at(near_x, near_y);
+            let to = Coord {
+                x: near_x,
+                y: near_y,
+            };
             if terrain == Terrain::Stone {
                 self.set_vault_terrain(to, Terrain::Corridor, 0);
                 return (to, terrain);
             }
-            let (ex, ey) = (nx + nx - x, ny + ny - y);
+            let (beyond_x, beyond_y) = (near_x + near_x - x, near_y + near_y - y);
             // It must be a wall here.
-            if is_on_map(ex, ey) && self.terrain_at(ex, ey).is_room() {
+            if is_on_map(beyond_x, beyond_y) && self.terrain_at(beyond_x, beyond_y).is_room() {
                 self.set_vault_terrain(to, Terrain::Door, D_NODOOR);
-                self.delete_engraving_at(ex, ey);
+                self.delete_engraving_at(beyond_x, beyond_y);
                 return (to, terrain);
             }
-            if dy != 0 && nx != x {
-                (nx, ny) = (x, y + dy);
+            if dy != 0 && near_x != x {
+                (near_x, near_y) = (x, y + dy);
                 continue;
             }
-            if dx != 0 && ny != y {
-                (nx, ny) = (x + dx, y);
+            if dx != 0 && near_y != y {
+                (near_x, near_y) = (x + dx, y);
                 dy = 0;
                 continue;
             }
             if terrain.is_room() {
                 self.set_vault_terrain(to, Terrain::Door, D_NODOOR);
-                self.delete_engraving_at(ex, ey);
+                self.delete_engraving_at(beyond_x, beyond_y);
             } else {
                 self.set_vault_terrain(to, Terrain::Corridor, 0);
             }

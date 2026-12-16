@@ -13,7 +13,7 @@ use crate::monster_fight::{ATTACK_DEFENDER_DIED, ATTACK_HIT, ATTACK_MISSED};
 use crate::monster_names::{Article, species_name};
 use crate::monster_traits::Creature;
 use crate::monster_type::NATTK;
-use crate::object_names::{LEG, STOMACH, an, make_plural, upstart_string, verb_tense};
+use crate::object_names::{LEG, STOMACH, an, capitalized, make_plural, verb_tense};
 use crate::tables::Attack;
 use crate::tables::ids::*;
 use crate::worn::MSLOW;
@@ -1365,7 +1365,7 @@ impl Game {
             let gender = self.monsters.get(monster).gender(&self.monster_types);
             let nymph = self.creature_type(Creature::Hero).symbol == S_NYMPH;
             if nymph && gender == i32::from(self.hero.own_female) {
-                let he = upstart_string(he.to_string());
+                let he = capitalized(he.to_string());
                 let most = if gold.is_some() { "most of " } else { "" };
                 self.you(&format!(
                     "charm {name}.  {he} gladly hands over {most}{his} possessions."

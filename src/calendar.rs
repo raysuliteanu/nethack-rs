@@ -117,13 +117,13 @@ pub fn yyyymmddhhmmss(time: &LocalTime) -> String {
 /// The phase of the moon, 0 to 7: 0 is new, 4 is full.
 /// C: calendar.c:phase_of_the_moon()
 pub fn phase_of_the_moon(now: &LocalTime) -> i32 {
-    let diy = now.year_day;
-    let goldn = (now.year % 19) + 1;
-    let mut epact = (11 * goldn + 18) % 30;
-    if (epact == 25 && goldn > 11) || epact == 24 {
-        epact += 1;
+    let day_of_year = now.year_day;
+    let golden_number = (now.year % 19) + 1;
+    let mut moon_age = (11 * golden_number + 18) % 30;
+    if (moon_age == 25 && golden_number > 11) || moon_age == 24 {
+        moon_age += 1;
     }
-    (((((diy + epact) * 6) + 11) % 177) / 22) & 7
+    (((((day_of_year + moon_age) * 6) + 11) % 177) / 22) & 7
 }
 
 /// C: calendar.c:friday_13th()

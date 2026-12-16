@@ -66,35 +66,35 @@ impl Game {
             self.action_context.starting_pet_species = i32::from(NON_PM);
             return None;
         }
-        let pettype = self.pet_type();
-        self.action_context.starting_pet_species = i32::from(pettype);
-        let mut petname = match pettype {
+        let pet_type = self.pet_type();
+        self.action_context.starting_pet_species = i32::from(pet_type);
+        let mut pet_name = match pet_type {
             PM_LITTLE_DOG => self.dog_name.clone(),
             PM_KITTEN => self.cat_name.clone(),
             PM_PONY => self.horse_name.clone(),
             _ => String::new(),
         };
-        if petname.is_empty() && pettype == PM_LITTLE_DOG {
+        if pet_name.is_empty() && pet_type == PM_LITTLE_DOG {
             let role = self.role.species;
             if role == PM_CAVE_DWELLER {
-                petname = "Slasher".to_owned();
+                pet_name = "Slasher".to_owned();
             }
             if role == PM_SAMURAI {
-                petname = "Hachi".to_owned();
+                pet_name = "Hachi".to_owned();
             }
             if role == PM_BARBARIAN {
-                petname = "Idefix".to_owned();
+                pet_name = "Idefix".to_owned();
             }
             if role == PM_RANGER {
-                petname = "Sirius".to_owned();
+                pet_name = "Sirius".to_owned();
             }
         }
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let monster = self.make_monster(Some(pettype), hero_x, hero_y, MM_EDOG | NO_MINVENT)?;
+        let monster = self.make_monster(Some(pet_type), hero_x, hero_y, MM_EDOG | NO_MINVENT)?;
 
         if self.action_context.starting_pet_id == 0 {
             self.action_context.starting_pet_id = self.monsters.get(monster).id;
-            if !self.hero.roleplay.pauper && pettype == PM_PONY {
+            if !self.hero.roleplay.pauper && pet_type == PM_PONY {
                 self.put_saddle_on_monster(None, monster);
             }
             let m = self.monsters.get(monster);
@@ -108,8 +108,8 @@ impl Game {
 
         let used = self.pet_name_used;
         self.pet_name_used += 1;
-        if used == 0 && !petname.is_empty() {
-            self.name_monster(monster, &petname);
+        if used == 0 && !pet_name.is_empty() {
+            self.name_monster(monster, &pet_name);
         }
         self.init_pet_memory(monster, true);
         Some(monster)
@@ -137,7 +137,7 @@ impl Game {
             return Some(self.pet_type());
         }
         let skill = self.spell_skill_type(SPE_CREATE_FAMILIAR);
-        let max = 3 * i32::from(self.p_skill(skill));
+        let max = 3 * i32::from(self.skill_level(skill));
         let species = self.random_species_adjusted(0, max);
         if species.is_none() && !quietly {
             self.print_message("There seems to be nothing available for a familiar.");
@@ -233,40 +233,40 @@ impl Game {
     /// has learned.
     /// C: dog.c:initedog()
     pub fn init_pet_memory(&mut self, monster: MonsterId, everything: bool) {
-        let minhungry = self.moves + 1000;
+        let min_hungry_time = self.moves + 1000;
         let domestic = self.monster_type_of(monster).is_domestic();
-        let minimumtame = if domestic { 10 } else { 5 };
+        let min_tameness = if domestic { 10 } else { 5 };
         let m = self.monsters.get_mut(monster);
-        m.tameness = m.tameness.max(minimumtame);
+        m.tameness = m.tameness.max(min_tameness);
         m.peaceful = true;
         m.deserves_retaliation = false;
         self.set_malign(monster);
-        let apport = i32::from(self.current_attribute(A_CHA));
+        let charisma = i32::from(self.current_attribute(A_CHA));
         let m = self.monsters.get_mut(monster);
         if everything {
             m.leashed = false;
             m.eating_timeout = 0;
         }
-        let edog = m
+        let pet_memory = m
             .extensions
             .as_mut()
             .and_then(|x| x.pet.as_mut())
             .expect("a pet has its extension");
         if everything {
-            edog.drop_time = 0;
-            edog.drop_distance = 10000;
-            edog.training = apport;
-            edog.whistle_time = 0;
-            edog.previous_goal = crate::level::Coord { x: -1, y: -1 };
-            edog.abuse = 0;
-            edog.revivals = 0;
-            edog.max_hit_points_penalty = 0;
-            edog.killed_by_hero = false;
-        } else if edog.training <= 0 {
-            edog.training = 1;
+            pet_memory.drop_time = 0;
+            pet_memory.drop_distance = 10000;
+            pet_memory.training = charisma;
+            pet_memory.whistle_time = 0;
+            pet_memory.previous_goal = crate::level::Coord { x: -1, y: -1 };
+            pet_memory.abuse = 0;
+            pet_memory.revivals = 0;
+            pet_memory.max_hit_points_penalty = 0;
+            pet_memory.killed_by_hero = false;
+        } else if pet_memory.training <= 0 {
+            pet_memory.training = 1;
         }
-        if edog.hungry_time < minhungry {
-            edog.hungry_time = minhungry;
+        if pet_memory.hungry_time < min_hungry_time {
+            pet_memory.hungry_time = min_hungry_time;
         }
         // C livelogs a first pet obtained in play; a starting pet is made
         // before the move loop, and the oracle keeps no livelog.

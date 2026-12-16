@@ -12,7 +12,7 @@ use crate::monster_names::Article;
 use crate::object::{
     OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_INVENT, OBJ_MINVENT, ObjectExtensions,
 };
-use crate::object_names::{CXN_NO_PFX, CXN_NORMAL, CXN_PFX_THE, CXN_SINGULAR, an, upstart_string};
+use crate::object_names::{CXN_NO_PFX, CXN_NORMAL, CXN_PFX_THE, CXN_SINGULAR, an, capitalized};
 use crate::tables::ids::*;
 use crate::teleport::RLOC_NOMSG;
 use crate::timer::{HATCH_EGG, REVIVE_MON, ROT_CORPSE, TIMER_OBJECT, TimerArg};
@@ -62,7 +62,7 @@ impl Game {
     /// Whether a zombie buried at (`x`, `y`) can dig itself out.
     /// C: zap.c:zombie_can_dig()
     fn zombie_can_dig(&self, x: i16, y: i16) -> bool {
-        if !crate::teleport::is_on_map(x, y) || self.t_at(Coord { x, y }).is_some() {
+        if !crate::teleport::is_on_map(x, y) || self.trap_at(Coord { x, y }).is_some() {
             return false;
         }
         matches!(
@@ -268,7 +268,7 @@ impl Game {
                 && !(Terrain::Pool..=Terrain::DrawbridgeUp).contains(&self.terrain_at(x, y)))
         {
             if self.vision.can_see_location(x, y) {
-                let name = upstart_string(self.corpse_name(corpse, None, CXN_PFX_THE));
+                let name = capitalized(self.corpse_name(corpse, None, CXN_PFX_THE));
                 self.print_message(&format!("{name} twitches feebly."));
             }
             return None;
@@ -409,7 +409,7 @@ impl Game {
                 self.objects.get_mut(corpse).quantity -= 1;
             }
             let one = if one_of { "one of " } else { "" };
-            let what = upstart_string(format!("{one}{whose}{name}"));
+            let what = capitalized(format!("{one}{whose}{name}"));
             self.print_message(&format!("{what} glows iridescently."));
             self.instance_flags.last_msg = PLNMSG_OBJ_GLOWS;
         } else if shopkeeper.is_some() {
@@ -527,7 +527,7 @@ impl Game {
                         let who = self.revived_monster_name(monster, chewed);
                         self.print_message(&format!("{who} rises from the dead{effect}!"));
                     } else {
-                        let the = upstart_string(self.the(&name));
+                        let the = capitalized(self.the(&name));
                         self.print_message(&format!("{the} disappears{effect}!"));
                     }
                 }
@@ -572,7 +572,7 @@ impl Game {
             OBJ_BURIED if zombie => {
                 self.make_trap(Coord { x, y }, PIT);
                 if self.vision.can_see_location(x, y) {
-                    if let Some(trap) = self.t_at(Coord { x, y }) {
+                    if let Some(trap) = self.trap_at(Coord { x, y }) {
                         self.level.traps[trap].seen = true;
                     }
                     let who = if self.can_spot_monster(monster) {
@@ -834,12 +834,12 @@ impl Game {
                 // Egg carrying monster might be invisible.
                 let carrier = self.objects.get(egg).carrier.expect("carried");
                 let c = self.monsters.get(carrier);
-                let (cx, cy, worm) = (c.x, c.y, c.worm_number != 0);
+                let (corpse_x, corpse_y, worm) = (c.x, c.y, c.worm_number != 0);
                 let m = self.monsters.get(monster);
                 let (x, y) = (m.x, m.y);
                 let mut knows = false;
                 let from = if self.can_see_monster(carrier)
-                    && (!worm || self.vision.can_see_location(cx, cy))
+                    && (!worm || self.vision.can_see_location(corpse_x, corpse_y))
                 {
                     knows = true;
                     let who = self.a_monster_name(carrier);
@@ -883,7 +883,7 @@ impl Game {
                 owner = if self.objects.get(object).quantity > 1 {
                     format!("One of {whose}")
                 } else {
-                    upstart_string(whose)
+                    capitalized(whose)
                 };
             }
             let o = self.objects.get_mut(object);
@@ -945,13 +945,13 @@ impl Game {
         if self.vision.can_see_location(x, y) {
             if self.can_spot_monster(monster) {
                 let who = self.monster_name_without_given(monster, Article::The);
-                self.print_message(&format!("{} is resurrected!", upstart_string(who)));
+                self.print_message(&format!("{} is resurrected!", capitalized(who)));
                 learn = by_hero || self.fight_state.zap_seen;
             } else {
                 let name = if t.type_is_proper_name() {
                     name
                 } else {
-                    upstart_string(self.the(&name))
+                    capitalized(self.the(&name))
                 };
                 self.print_message(&format!("{name} disappears."));
             }

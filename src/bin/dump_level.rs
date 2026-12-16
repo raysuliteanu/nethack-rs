@@ -36,7 +36,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     game.hero.level = address;
     game.hero.experience_level = 1;
     game.hero.alignment.kind = 1;
-    game.getbones_from_empty_playground();
+    game.no_bones_in_empty_playground();
     let result = game.generate_level(Path::new(nethack_rs::REFERENCE_DAT_DIR));
     if result.is_ok() {
         game.level_finalize_topology();

@@ -578,7 +578,7 @@ impl Game {
         }
 
         // Kludge to cut down on trap destruction (particularly portals).
-        let trap = self.t_at(Coord { x: m.x, y: m.y }).is_some_and(|t| {
+        let trap = self.trap_at(Coord { x: m.x, y: m.y }).is_some_and(|t| {
             let kind = i32::from(self.level.traps[t].kind);
             !(is_pit(kind) || kind == WEB || kind == BEAR_TRAP)
         });
@@ -741,7 +741,7 @@ impl Game {
                 continue;
             }
             // Skip if there's no trap or can't/won't move onto trap.
-            let Some(trap) = self.t_at(Coord { x: xx, y: yy }) else {
+            let Some(trap) = self.trap_at(Coord { x: xx, y: yy }) else {
                 continue;
             };
             if (!ignore_boulders && self.object_kind_at(BOULDER, xx, yy))
@@ -1093,7 +1093,7 @@ impl Game {
         seen_place: bool,
         hole: bool,
     ) {
-        let trap = self.t_at(spot).expect("the trap it found");
+        let trap = self.trap_at(spot).expect("the trap it found");
         let t = self.monster_type_of(monster);
         if seen_place {
             let name = self.monster_name_upper(monster);
@@ -1264,7 +1264,7 @@ impl Game {
         if !self.can_dig_down(self.hero.level) && !can_dig {
             // Can't dig further if there's already a pit (or other trap)
             // here, or if pit creation fails for some reason.
-            let pit = if self.t_at(Coord { x, y }).is_some() {
+            let pit = if self.trap_at(Coord { x, y }).is_some() {
                 None
             } else {
                 self.make_trap(Coord { x, y }, PIT)
@@ -1392,9 +1392,9 @@ impl Game {
         let dy = sign_of(i32::from(m.y - m.believed_hero_y)) as i16;
         let (x, y) = (m.believed_hero_x + dx, m.believed_hero_y + dy);
         // To the left and right, a quarter turn from the direction.
-        [(dy, -dx), (-dy, dx)]
-            .into_iter()
-            .all(|(sx, sy)| !is_on_map(x + sx, y + sy) || !self.accessible(x + sx, y + sy))
+        [(dy, -dx), (-dy, dx)].into_iter().all(|(step_x, step_y)| {
+            !is_on_map(x + step_x, y + step_y) || !self.accessible(x + step_x, y + step_y)
+        })
     }
 
     /// Whether hostile monster `monster` has another next to it.
@@ -1460,12 +1460,12 @@ impl Game {
         if !self.monster_lined_up(monster) {
             return None;
         }
-        let (bx, by) = (m.believed_hero_x, m.believed_hero_y);
+        let (from_x, from_y) = (m.believed_hero_x, m.believed_hero_y);
         let saw = |bit: u64| m.seen_resistances & bit != 0;
-        let no_rays = saw(M_SEEN_REFL) || self.is_near_monster(monster, bx, by);
+        let no_rays = saw(M_SEEN_REFL) || self.is_near_monster(monster, from_x, from_y);
         let helmet = self.which_armor(monster, W_ARMH);
         let hero = self.hero.position;
-        let adjacent = distance_squared(m.x, m.y, bx, by) <= 2;
+        let adjacent = distance_squared(m.x, m.y, from_x, from_y) <= 2;
         let mut found: Option<(i16, Offense, ObjectId)> = None;
         'items: for id in self.objects.object_chain(m.inventory) {
             let o = self.objects.get(id);
@@ -1622,19 +1622,19 @@ impl Game {
             || terrain == Terrain::LavaWall
     }
 
-    /// The offset from (`bx`, `by`) to (`ax`, `ay`) if they are in line and
+    /// The offset from (`from_x`, `from_y`) to (`target_x`, `target_y`) if they are in line and
     /// near enough for a missile. `boulders` says what boulders do: 0 block,
     /// 1 are ignored, 2 may block.
     /// C: mthrowu.c:linedup()
     pub fn line_to(
         &mut self,
-        ax: i16,
-        ay: i16,
-        bx: i16,
-        by: i16,
+        target_x: i16,
+        target_y: i16,
+        from_x: i16,
+        from_y: i16,
         boulders: i32,
     ) -> Option<(i16, i16)> {
-        let (dx, dy) = (ax - bx, ay - by);
+        let (dx, dy) = (target_x - from_x, target_y - from_y);
         // Sometimes displacement makes a monster think that you're at its own
         // location; prevent it from throwing and zapping in that case.
         if (dx, dy) == (0, 0)
@@ -1643,11 +1643,15 @@ impl Game {
         {
             return None;
         }
-        let clear = if self.hero_at(ax, ay) {
-            self.vision.could_see(bx, by)
+        let clear = if self.hero_at(target_x, target_y) {
+            self.vision.could_see(from_x, from_y)
         } else {
-            self.vision
-                .clear_path(i32::from(ax), i32::from(ay), i32::from(bx), i32::from(by))
+            self.vision.clear_path(
+                i32::from(target_x),
+                i32::from(target_y),
+                i32::from(from_x),
+                i32::from(from_y),
+            )
         };
         if clear {
             return Some((dx, dy));
@@ -1658,7 +1662,7 @@ impl Game {
             return None;
         }
         let (step_x, step_y) = (dx.signum(), dy.signum());
-        let (mut x, mut y, mut boulder_spots) = (bx, by, 0);
+        let (mut x, mut y, mut boulder_spots) = (from_x, from_y, 0);
         loop {
             // <bx,by> is guaranteed to eventually converge with <ax,ay>.
             x += step_x;
@@ -1667,7 +1671,7 @@ impl Game {
                 return None;
             }
             boulder_spots += i32::from(self.object_kind_at(BOULDER, x, y));
-            if (x, y) == (ax, ay) {
+            if (x, y) == (target_x, target_y) {
                 break;
             }
         }
@@ -1699,10 +1703,16 @@ impl Game {
             return None;
         }
         let m = self.monsters.get(monster);
-        let (tx, ty, x, y) = (m.believed_hero_x, m.believed_hero_y, m.x, m.y);
+        let (target_x, target_y, x, y) = (m.believed_hero_x, m.believed_hero_y, m.x, m.y);
         let ignore_boulders = self.monster_type_of(monster).throws_rocks()
             || self.monster_carries(monster, WAN_STRIKING).is_some();
-        self.line_to(tx, ty, x, y, if ignore_boulders { 1 } else { 2 })
+        self.line_to(
+            target_x,
+            target_y,
+            x,
+            y,
+            if ignore_boulders { 1 } else { 2 },
+        )
     }
 
     /// Whether monster `monster` wields a launcher and has what it shoots.
@@ -1881,7 +1891,7 @@ impl Game {
                     && !self.hero_at(xx, yy)
                     && (diagonals || xx == x || yy == y)
                     && ((xx, yy) == (x, y) || self.monster_at_position(xx, yy).is_none())
-                    && let Some(trap) = self.t_at(spot)
+                    && let Some(trap) = self.trap_at(spot)
                     && (ignore_boulders || !self.object_kind_at(BOULDER, xx, yy))
                     && !self.is_scary_square(xx, yy, monster)
                     && i32::from(self.level.traps[trap].kind) == POLY_TRAP
@@ -1909,7 +1919,7 @@ impl Game {
     fn monster_enters_polymorph_trap(&mut self, monster: MonsterId, at: Coord) {
         let m = self.monsters.get(monster);
         let (x, y) = (m.x, m.y);
-        let trap = self.t_at(at).expect("the trap it found");
+        let trap = self.trap_at(at).expect("the trap it found");
         let trap_visible = self.vision.can_see_location(at.x, at.y);
         let seen = self.can_see_monster(monster);
         if self.vision.can_see_location(x, y) || trap_visible {
@@ -2034,9 +2044,11 @@ impl Game {
     /// Cursed `potion` of gain level takes `monster` a level up, if it can.
     /// C: muse.c:use_misc()
     fn monster_rises_through_ceiling(&mut self, monster: MonsterId, potion: ObjectId, seen: bool) {
-        let uz = self.hero.level;
-        let above = self.topology.get_level(uz, self.topology.depth(uz) - 1);
-        if self.can_rise_up() && above != uz {
+        let hero_level = self.hero.level;
+        let above = self
+            .topology
+            .get_level(hero_level, self.topology.depth(hero_level) - 1);
+        if self.can_rise_up() && above != hero_level {
             if seen {
                 let name = self.monster_name_upper(monster);
                 let m = self.monsters.get(monster);
@@ -2228,7 +2240,7 @@ impl Game {
             // Was seen, now invisible.
             if self.can_spot_monster(monster) {
                 let whose =
-                    crate::object_names::upstart_string(crate::monster_death::possessive(&name));
+                    crate::object_names::capitalized(crate::monster_death::possessive(&name));
                 let how = if self.hallucination() {
                     "normal"
                 } else {
@@ -2362,7 +2374,7 @@ impl Game {
                     } else {
                         // Adjacent, additional items.
                         let what = self.full_object_name(object);
-                        let who = crate::object_names::upstart_string(pronoun.clone());
+                        let who = crate::object_names::capitalized(pronoun.clone());
                         self.print_message(&format!("{who} removes {what}."));
                     }
                 }
@@ -2492,7 +2504,10 @@ impl Game {
         let m = self.monsters.get(monster);
         if worn_kind(W_ARMS) == Some(SHIELD_OF_REFLECTION) {
             Some(("shield", Some(SHIELD_OF_REFLECTION)))
-        } else if m.weapon.is_some_and(|w| self.spec_ability(w, SPFX_REFLECT)) {
+        } else if m
+            .weapon
+            .is_some_and(|w| self.has_special_ability(w, SPFX_REFLECT))
+        {
             // Due to wielded artifact weapon.
             Some(("weapon", None))
         } else if worn_kind(W_AMUL) == Some(AMULET_OF_REFLECTION) {

@@ -446,7 +446,7 @@ fn redraw_matches(oracle: &mut Oracle, role: &str, seeds: std::ops::RangeInclusi
         game.rng.start_trace();
         game.hero_init_misc();
         game.core_init(data_dir).expect("Rust l_nhcore_init");
-        game.reset_glyph_map(nethack_rs::display::GlyphmapTrigger::NewGame);
+        game.reset_glyph_map(nethack_rs::display::GlyphMapTrigger::NewGame);
         game.make_level(data_dir, None).expect("Rust mklev");
         game.hero_on_up_stairs();
         game.vision_reset();

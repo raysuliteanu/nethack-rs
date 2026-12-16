@@ -160,7 +160,7 @@ impl Game {
     /// C: shknam.c:shkname()
     pub fn shopkeeper_name(&mut self, shopkeeper: MonsterId) -> String {
         let mut name = self.shop_of(shopkeeper).name.clone();
-        if self.hallucination() && !self.program_state.gameover {
+        if self.hallucination() && !self.program_state.game_over {
             // C first asks for the monster's name, which is random.
             self.random_monster_name();
             let kinds = SHTYPES.iter().filter(|s| s.probability != 0).count() as i32;
@@ -176,7 +176,7 @@ impl Game {
 
     /// C: shknam.c:Shknam()
     pub fn shopkeeper_name_upper(&mut self, shopkeeper: MonsterId) -> String {
-        crate::object_names::upstart_string(self.shopkeeper_name(shopkeeper))
+        crate::object_names::capitalized(self.shopkeeper_name(shopkeeper))
     }
 
     /// Whether `shopkeeper` is Izchak, of the Minetown lighting store.
@@ -450,8 +450,10 @@ impl Game {
             self.remove_monster(monster);
         }
         if seen != 0 && !silent {
-            let (s, es) = if seen == 1 { ("", "es") } else { ("s", "") };
-            self.print_message_the(&format!("Kop{s} (disappointed) vanish{es} into thin air."));
+            let (s, plural_es) = if seen == 1 { ("", "es") } else { ("s", "") };
+            self.print_message_the(&format!(
+                "Kop{s} (disappointed) vanish{plural_es} into thin air."
+            ));
         }
     }
 
@@ -696,7 +698,7 @@ impl Game {
             // Reset bill_p, need to re-calc player's occupancy too.
             self.shop_of_mut(shopkeeper).bill_state = BillState::Active;
             // Only do so if game is still ongoing.
-            if !self.program_state.gameover {
+            if !self.program_state.game_over {
                 self.check_special_room(false);
             }
         }
@@ -1280,7 +1282,7 @@ impl Game {
                 return false;
             }
         }
-        if self.t_at(damage.place).is_some()
+        if self.trap_at(damage.place).is_some()
             && (here || monster.is_some_and(|m| self.monsters.get(m).trapped))
         {
             return false;
@@ -1357,7 +1359,7 @@ impl Game {
         }
         let Coord { x, y } = damage.place;
         let sees = self.vision.can_see_location(x, y);
-        if let Some(trap) = self.t_at(damage.place) {
+        if let Some(trap) = self.trap_at(damage.place) {
             self.shopkeeper_removes_trap(shopkeeper, trap, catch_up);
             if sees {
                 self.update_location(x, y);
@@ -1530,7 +1532,7 @@ impl Game {
                 updated.push((spots[i].0, spots[i].1));
             }
         }
-        updated.sort_by_key(|&(px, py)| (py - y, px - x));
+        updated.sort_by_key(|&(place_x, place_y)| (place_y - y, place_x - x));
         updated
     }
 
@@ -1703,12 +1705,12 @@ impl Game {
         let (cad, quote) = if animal {
             (String::new(), "")
         } else {
-            let cad = crate::object_names::upstart_string(self.shopkeeper_insult().to_owned());
+            let cad = crate::object_names::capitalized(self.shopkeeper_insult().to_owned());
             (format!("\"{cad}!  "), "\"")
         };
         let zorkmids = self.currency(cost);
         let query = format!("{cad}You did {cost} {zorkmids} worth of damage!{quote}  Pay?");
-        if self.yn_function(&query, "yn", b'n', true) != b'n' {
+        if self.ask_yes_no(&query, "yn", b'n', true) != b'n' {
             let was_seen = self.can_see_monster(shopkeeper);
             let was_outside = !self.in_his_shop(shopkeeper);
             let m = self.monsters.get(shopkeeper);

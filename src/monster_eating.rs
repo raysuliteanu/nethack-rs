@@ -272,12 +272,12 @@ impl Game {
             {
                 continue;
             }
-            if rust_monster && self.objects.get(object).erodeproof {
+            if rust_monster && self.objects.get(object).erosion_proof {
                 if seen {
                     self.report_monster_eats(monster, object);
                 }
                 // The object's rustproofing is gone now.
-                self.objects.get_mut(object).erodeproof = false;
+                self.objects.get_mut(object).erosion_proof = false;
                 self.monsters.get_mut(monster).stunned = true;
                 if seen {
                     let what = self.distant_name(object, Game::full_object_name);
@@ -482,7 +482,7 @@ impl Game {
     pub fn monster_picks_up_gold(&mut self, monster: MonsterId) {
         let m = self.monsters.get(monster);
         let (x, y, is_guard) = (m.x, m.y, m.is_guard);
-        let Some(gold) = self.g_at(x, y) else {
+        let Some(gold) = self.gold_at(x, y) else {
             return;
         };
         let is_gold = self.material(gold) == GOLD;
