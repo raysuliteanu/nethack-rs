@@ -1858,9 +1858,10 @@ impl Game {
             if self.test_move(hero_x, hero_y, dx, dy, TEST_MOVE) {
                 let prompt = format!(
                     "{} into that {} cloud?",
-                    self.hero_locomotion("Step"),
+                    self.hero_locomotion("step"),
                     self.cloud_kind(new_region)
                 );
+                let prompt = crate::object_names::capitalized(prompt);
                 if !self.paranoid_query(&prompt) {
                     self.set_multi_turn(0);
                     self.action_context.hero_moved = false;

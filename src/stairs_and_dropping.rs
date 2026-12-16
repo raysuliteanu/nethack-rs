@@ -759,10 +759,11 @@ impl Game {
     /// own locomotion.
     /// C: hack.c:u_locomotion()
     pub fn hero_locomotion(&self, default: &'static str) -> String {
+        let capital = default.starts_with(|c: char| c.is_ascii_uppercase());
         if self.levitation() {
-            "float".to_owned()
+            if capital { "Float" } else { "float" }.to_owned()
         } else if self.flying() {
-            "fly".to_owned()
+            if capital { "Fly" } else { "fly" }.to_owned()
         } else {
             self.monster_types[self.hero.current_species as usize]
                 .locomotion(default)

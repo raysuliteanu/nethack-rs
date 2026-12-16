@@ -458,21 +458,26 @@ impl Game {
                     plural = kind == LENSES
                         || (t.class == ARMOR_CLASS && [ARM_BOOTS, ARM_GLOVES].contains(&t.subtype));
                     // A mimicked fruit has its own name.
-                    let (object, fake) = {
-                        let glyph = self.level.memory[crate::level::cell_index(x, y)].glyph;
-                        if kind == SLIME_MOLD && crate::pick_position::glyph_is_object(glyph) {
-                            let (object, fake) = self.object_from_map(at.0, at.1, glyph);
-                            (Some(object), fake)
-                        } else {
-                            (None, false)
-                        }
-                    };
-                    match object {
-                        Some(object) => {
-                            let what = self.simple_object_names(object);
-                            if fake {
-                                self.delete_shown_object(object);
-                            }
+                    let fruit = self
+                        .monsters
+                        .get(monster)
+                        .extensions
+                        .as_ref()
+                        .map(|x| x.corpse_species)
+                        .filter(|&f| kind == SLIME_MOLD && f != i32::from(NON_PM));
+                    match fruit {
+                        Some(fruit) => {
+                            // Made by hand: a real one would draw its id.
+                            let shown = self.objects.insert(crate::object::Object {
+                                id: u32::MAX,
+                                kind,
+                                class: FOOD_CLASS,
+                                quantity: 1,
+                                special: fruit as i8,
+                                ..Default::default()
+                            });
+                            let what = self.simple_object_names(shown);
+                            self.objects.remove(shown);
                             what
                         }
                         None => self.simple_type_name(kind),
