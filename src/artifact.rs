@@ -414,12 +414,18 @@ impl Game {
             self.artifact_exists(object, name, true, origin_flags);
         }
         if self.objects.get(object).artifact != 0 {
-            assert!(
-                Some(object) != self.worn.swap_weapon && Some(object) != self.worn.weapon,
-                "naming a wielded weapon into an artifact is Phase 9.3"
-            );
+            // Can't dual-wield with artifact as secondary weapon.
+            if Some(object) == self.worn.swap_weapon {
+                self.stop_two_weapon();
+            }
+            // Activate warning if you've just named your weapon "Sting".
+            if Some(object) == self.worn.weapon {
+                self.set_artifact_powers(object, true, crate::tables::ids::W_WEP);
+            }
             // If obj is owned by a shop, increase your bill.
-            self.alter_price(object, None);
+            if self.objects.get(object).unpaid {
+                self.alter_price(object, None);
+            }
             if origin_flags & ONAME_VIA_NAMING != 0 {
                 self.hero.conduct.literate += 1;
             }

@@ -13,8 +13,7 @@ use crate::rng::RngStream;
 impl Game {
     /// Makes a new level for the hero's level: C reseeds both RNG streams
     /// before and after, when it has a strong seed, given here as
-    /// `strong_seed`. C also starts the level's overview entry, which the
-    /// port does not keep yet.
+    /// `strong_seed`.
     /// C: mklev.c:mklev()
     pub fn make_level(
         &mut self,
@@ -92,18 +91,15 @@ impl Game {
         self.make_level(data_dir, strong_seed)
     }
 
-    /// Puts the hero on the up stairs, as on starting a game. C falls back
-    /// on special stairs or a random spot, which level 1 never needs.
+    /// Puts the hero on the up stairs, as on starting a game. Falls
+    /// back on special stairs or a random spot.
     /// C: stairs.c:u_on_upstairs()
     pub fn hero_on_up_stairs(&mut self) {
-        let stairs = self
-            .level
-            .stairs
-            .iter()
-            .find(|s| s.up)
-            .expect("u_on_sstairs() is not ported yet")
-            .position;
-        self.hero_on_new_position(stairs.x, stairs.y);
+        let stairs = self.level.stairs.iter().find(|s| s.up).map(|s| s.position);
+        match stairs {
+            Some(at) => self.hero_on_new_position(at.x, at.y),
+            None => self.hero_on_special_stairs(false),
+        }
     }
 
     /// Puts the hero at (`x`, `y`): on a new level the hero remembers the

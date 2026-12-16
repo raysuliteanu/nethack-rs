@@ -38,6 +38,14 @@ pub enum BlowKind {
     Dragged,
 }
 
+/// What comes of hitting a monster with a lance while riding.
+/// C: joust()'s result
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Joust {
+    Hits,
+    BreaksLance,
+}
+
 /// What C works out about a blow as it goes.
 /// C: struct _hitmon_data
 struct Blow {
@@ -64,6 +72,9 @@ struct Blow {
     /// C: dryit
     dries: bool,
     name: String,
+    /// How a riding hero hits with a lance, if with all its force.
+    /// C: jousting
+    joust: Option<Joust>,
     /// The attack is over, and the monster is alive or not.
     /// C: doreturn, retval
     outcome: Option<bool>,
@@ -1052,11 +1063,12 @@ impl Game {
             poisoned: false,
             dries: false,
             name: String::new(),
+            joust: None,
             outcome: None,
         };
         self.work_out_blow(monster, object, hand_to_hand, &mut blow);
         // It may have been used up.
-        let object = object.filter(|&o| self.objects.contains(o));
+        let mut object = object.filter(|&o| self.objects.contains(o));
         if let Some(alive) = blow.outcome {
             return alive;
         }
@@ -1089,7 +1101,18 @@ impl Game {
         }
         let mut may_knock_back = false;
         let mut already_killed = false;
-        if unarmed && blow.damage > 1 && melee && object.is_none() && !self.hero_polymorphed() {
+        if let Some(joust) = blow.joust {
+            let lance = object.expect("a lance to joust with");
+            already_killed = self.joust_hits(monster, lance, joust, &mut blow);
+            if joust == Joust::BreaksLance {
+                object = None;
+            }
+        } else if unarmed
+            && blow.damage > 1
+            && melee
+            && object.is_none()
+            && !self.hero_polymorphed()
+        {
             // VERY small chance of stunning opponent if unarmed.
             already_killed = self.maybe_stagger(monster, &mut blow);
         } else if !unarmed
@@ -1487,7 +1510,16 @@ impl Game {
         {
             blow.light = true;
         }
-        assert!(self.hero.steed.is_none(), "jousting (joust()) is Phase 9.4");
+        if self.hero.steed.is_some()
+            && blow.kind == BlowKind::Melee
+            && blow.damage > 0
+            && self.weapon_type(Some(object)) == P_LANCE
+            && Some(monster) != self.hero.stuck_to
+        {
+            blow.joust = self.jousts(monster, object);
+            // Exercise skill even for minimal damage hits.
+            blow.trains_skill |= blow.joust.is_some();
+        }
         if blow.kind == BlowKind::Thrown && (self.is_ammo(object) || self.is_missile(object)) {
             let launcher = self.worn.weapon;
             if self.ammo_and_launcher(object, launcher) {
@@ -1944,9 +1976,88 @@ impl Game {
         blow.damage = i32::from(blow.target.index != i32::from(PM_SHADE));
     }
 
+    /// Whether the hero, riding, hits `monster` with the full force of lance
+    /// `object`.
+    /// C: uhitm.c:joust()
+    fn jousts(&mut self, monster: MonsterId, object: ObjectId) -> Option<Joust> {
+        let wielded = Some(object) == self.worn.weapon
+            || (self.hero.two_weapon && Some(object) == self.worn.swap_weapon);
+        if self.fumbling() || self.stunned() || !wielded || self.hero.trap_turns != 0 {
+            return None;
+        }
+        // If using two weapons, use worse of lance and two-weapon skills.
+        let mut skill = self.skill_level(self.weapon_type(Some(object)));
+        if self.hero.two_weapon {
+            skill = skill.min(self.skill_level(P_TWO_WEAPON_COMBAT));
+        }
+        let skill = i32::from(skill.max(P_UNSKILLED));
+        // Odds to joust are expert: 80%, skilled: 60%, basic: 40%, unskilled:
+        // 20%.
+        let roll = self.rng.below(5);
+        if roll >= skill {
+            return None;
+        }
+        let luck = self.luck();
+        let breaks = roll == 0
+            && self.rng.luck_adjusted(50, luck) == 50 - 1
+            && !self.monster_type_of(monster).unsolid()
+            && !self.object_resists(object, 0, 100);
+        Some(if breaks {
+            Joust::BreaksLance
+        } else {
+            Joust::Hits
+        })
+    }
+
+    /// The hero jousts `monster` with `lance`: whether that kills it.
+    /// C: uhitm.c:hmon_hitmon_jousting()
+    fn joust_hits(
+        &mut self,
+        monster: MonsterId,
+        lance: ObjectId,
+        joust: Joust,
+        blow: &mut Blow,
+    ) -> bool {
+        let wielded = Some(lance) == self.worn.weapon;
+        blow.damage += self.rng.dice(2, if wielded { 10 } else { 2 });
+        let name = self.monster_name(monster);
+        let end = if self.can_see_monster(monster) {
+            crate::monster_missiles::exclamation(blow.damage)
+        } else {
+            "."
+        };
+        self.you(&format!("joust {name}{end}"));
+        if joust == Joust::BreaksLance {
+            // It must be either primary or secondary weapon to get here.
+            self.set_two_weapon(false); // Untwoweapon() is too verbose here.
+            if wielded {
+                self.weapon_slot_gone(W_WEP);
+            }
+            let name = self.your_object_name_capitalized(lance);
+            self.print_message(&format!("{name} shatters on impact!"));
+            self.use_up(lance);
+        }
+        blow.reported = true;
+        self.monster_hurtles_to_doom(monster, blow)
+    }
+
+    /// `monster` is sent flying, unless the blow will kill it anyway: whether
+    /// that kills it.
+    /// C: uhitm.c:mhurtle_to_doom()
+    fn monster_hurtles_to_doom(&mut self, monster: MonsterId, blow: &mut Blow) -> bool {
+        // Only hurtle if pending physical damage isn't going to kill it.
+        if blow.damage >= self.monsters.get(monster).hit_points {
+            return false;
+        }
+        let (dx, dy) = (self.hero.dx, self.hero.dy);
+        self.monster_hurtles(monster, dx, dy, 1);
+        // It might have been pushed into a polymorph trap.
+        blow.target = self.monster_type_of(monster);
+        self.monsters.get(monster).is_dead()
+    }
+
     /// An unarmed blow may send the monster staggering: whether that kills it.
     /// C: uhitm.c:hmon_hitmon_stagger()
-    /// C: uhitm.c:mhurtle_to_doom()
     fn maybe_stagger(&mut self, monster: MonsterId, blow: &mut Blow) -> bool {
         if self.rng.roll(100) < i32::from(self.skill_level(P_BARE_HANDED_COMBAT))
             && !blow.target.is_big()
@@ -1958,14 +2069,7 @@ impl Game {
                 self.print_message(&format!("{name} {staggers} from your powerful strike!"));
             }
             blow.reported = true;
-            // Only hurtle if pending physical damage isn't going to kill it.
-            if blow.damage < self.monsters.get(monster).hit_points {
-                let (dx, dy) = (self.hero.dx, self.hero.dy);
-                self.monster_hurtles(monster, dx, dy, 1);
-                // It might have been pushed into a polymorph trap.
-                blow.target = self.monster_type_of(monster);
-                return self.monsters.get(monster).is_dead();
-            }
+            return self.monster_hurtles_to_doom(monster, blow);
         }
         false
     }

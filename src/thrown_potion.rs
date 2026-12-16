@@ -24,6 +24,35 @@ pub enum PotionSource {
 }
 
 impl Game {
+    /// Potion `potion` breaks on the `saddle` of `monster`.
+    /// C: potion.c:potionhit()
+    fn potion_wets_saddle(&mut self, monster: MonsterId, potion: ObjectId, saddle: ObjectId) {
+        use crate::monster_names::{Article, SUPPRESS_IT, SUPPRESS_SADDLE};
+        let m = self.monsters.get(monster);
+        let sees = !self.blind()
+            && self.vision.can_see_location(m.x, m.y)
+            && self.can_see_monster(monster);
+        let name = self.monster_name_with(
+            monster,
+            Article::The,
+            None,
+            SUPPRESS_IT | SUPPRESS_SADDLE,
+            false,
+        );
+        let whose = crate::object_names::capitalized(crate::monster_death::possessive(&name));
+        let mut affected = false;
+        if self.objects.get(potion).kind == POT_WATER {
+            let glows = self.object_name_with_verb(saddle, Some("glow"));
+            let glows = format!("{whose} {glows}");
+            let glows = if sees { glows } else { String::new() };
+            affected = self.water_potion_dip(potion, saddle, &glows);
+        }
+        if sees && !affected {
+            let gets = self.object_name_with_verb(saddle, Some("get"));
+            self.print_message(&format!("{whose} {gets} wet."));
+        }
+    }
+
     /// Potion `potion` breaks against `target`, and is used up.
     /// C: potion.c:potionhit()
     pub fn potion_hits(&mut self, target: Creature, potion: ObjectId, source: PotionSource) {
@@ -70,10 +99,11 @@ impl Game {
         match target {
             Creature::Hero => self.potion_breaks_on_hero(potion),
             Creature::Monster(monster) => {
-                if hits_saddle.is_some() {
-                    panic!("wetting a saddle (H2Opotion_dip()) is Phase 9.4");
+                if let Some(saddle) = hits_saddle {
+                    self.potion_wets_saddle(monster, potion, saddle);
+                } else {
+                    self.potion_breaks_on_monster(monster, potion, source == PotionSource::Hero);
                 }
-                self.potion_breaks_on_monster(monster, potion, source == PotionSource::Hero);
             }
         }
         // The hero may breathe the vapors.

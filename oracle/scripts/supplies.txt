@@ -75,3 +75,28 @@ saddle;@pony;~level=14;3 apples;lance;@newt;^bear trap
 scroll of fire;blessed scroll of fire;cursed scroll of fire;scroll of fire;cockatrice corpse;potion of oil;oil lamp;potion of confusion
 spellbook of fireball;spellbook of cone of cold;~level=14;robe;@giant ant;@hill orc;potion of gain energy;potion of gain energy
 saddle;@pony;bullwhip;beartrap;land mine;leash;~level=5;3 apples;amulet of change
+>valley;~level=14;wand of digging;long sword;potion of full healing
+>sanctum;~level=16;wand of digging;pick-axe;scroll of teleportation
+>wizard1;~level=14;wand of digging;pick-axe;ring of levitation
+>wizard2;~level=16;cursed scroll of teleportation;cursed scroll of teleportation;wand of digging
+!Amulet of Yendor;>wizard3;~level=20;wand of digging;cursed scroll of teleportation
+>asmodeus;~level=16;wand of cold;ring of fire resistance;saddle
+>baalz;~level=16;wand of sleep;wand of digging
+>juiblex;~level=14;water walking boots;wand of cold;amulet of magical breathing
+>orcus;~level=16;pick-axe;wand of digging;tooled horn
+>knox;~level=14;wand of digging;wand of sleep;long sword
+>rogue;~level=10;food ration;pick-axe;wand of digging
+>medusa;~level=14;blindfold;ring of levitation;mirror
+>castle;~level=14;wooden flute;tooled horn;wand of striking;wand of opening
+>bigrm;~level=12;long sword;wand of digging
+>x-strt;~level=14;~record=20;potion of full healing
+>x-strt;~level=5;~record=3;cursed scroll of teleportation
+>x-loca;~level=16;wand of digging;pick-axe;long sword
+>x-goal;~level=18;wand of sleep;potion of full healing;long sword
+!Amulet of Yendor;>earth;~level=20;pick-axe;wand of digging;long sword
+!Amulet of Yendor;>air;~level=20;ring of levitation;long sword
+!Amulet of Yendor;>fire;~level=20;ring of fire resistance;wand of cold
+!Amulet of Yendor;>water;~level=20;amulet of magical breathing;ring of levitation;long sword
+!Amulet of Yendor;>astral;~level=25;~record=20;potion of full healing;long sword
+>minend;~level=10;pick-axe;wand of digging;lamp
+>soko1;~level=10;wand of striking;scroll of earth

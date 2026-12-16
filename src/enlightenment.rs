@@ -619,12 +619,16 @@ impl Game {
 
         // Where we are.
         let here = self.hero.level;
-        assert!(
-            !self.topology.in_endgame(here),
-            "enlightenment in the endgame is Phase 10.6"
-        );
         let dungeon = self.topology.dungeon(here).definition.name.clone();
-        let place = if self.topology.is_named(here, "knox") {
+        let place = if self.topology.in_endgame(here) {
+            let plane = crate::dungeon_overview::endgame_level_name(self.topology.depth(here));
+            let kind = if plane.starts_with("Plane") {
+                "Elemental "
+            } else {
+                ""
+            };
+            format!("in the endgame, on the {kind}{plane}")
+        } else if self.topology.is_named(here, "knox") {
             format!("on the {dungeon} level")
         } else {
             let dungeon = match dungeon.strip_prefix("The ") {
@@ -1376,10 +1380,6 @@ impl Game {
         if skill == P_NONE || ammunition {
             return;
         }
-        assert!(
-            !self.hero.two_weapon,
-            "skill with two weapons in enlightenment is not ported yet"
-        );
         let level = self.skill_level(skill);
         let has = !matches!(level, P_UNSKILLED | P_SKILLED);
         let how = if level == P_ISRESTRICTED {
@@ -1390,6 +1390,10 @@ impl Game {
         let with = if has { "skill with" } else { "in" };
         let name = self.skill_name(skill);
         let mut text = format!("{how} {with} {name}");
+        if self.hero.two_weapon {
+            self.report_two_weapon_skill(report, skill, &text);
+            return;
+        }
         if self.can_advance(skill) {
             let enhance = if over {
                 "could have enhanced"
@@ -1403,6 +1407,91 @@ impl Game {
         } else {
             self.you_were(report, &text);
         }
+    }
+
+    /// The skill with two weapons, the first needing `first`, in which the
+    /// hero is as `text` tells.
+    /// C: insight.c:weapon_insight()
+    fn report_two_weapon_skill(&mut self, report: &Report, first: i8, text: &str) {
+        let second = self.weapon_type(self.worn.swap_weapon);
+        let level_name = |g: &Self, skill: i8| g.skill_level_name(skill).to_lowercase();
+        let both = self.skill_level(P_TWO_WEAPON_COMBAT);
+        let (both, both_name) = if both == P_ISRESTRICTED {
+            (P_UNSKILLED, "restricted".to_owned())
+        } else {
+            (both, level_name(self, P_TWO_WEAPON_COMBAT))
+        };
+        // Which of the remarks so far the one about the second weapon adds to.
+        let (mut also_limited, mut also_limits, mut also_equal) = ("", "", false);
+        for skill in [first, second] {
+            let is_second = skill == second && first != second;
+            let level = self.skill_level(skill);
+            let has = level != P_UNSKILLED && level != P_SKILLED;
+            let name = self.skill_name(skill);
+            match both.cmp(&level) {
+                std::cmp::Ordering::Less => {
+                    let start = format!("Your skill in {name} ");
+                    let end =
+                        format!(" {also_limited}limited by being {both_name} with two weapons");
+                    self.report_fact(report, &start, "is", "was", &end);
+                    also_limited = "also ";
+                }
+                std::cmp::Ordering::Greater => {
+                    let how = if level > P_ISRESTRICTED {
+                        format!("being {}", level_name(self, skill))
+                    } else {
+                        "having no skill".to_owned()
+                    };
+                    let end = format!(" {also_limits}limited by {how} with {name}");
+                    self.report_fact(report, "Your two weapon skill ", "is", "was", &end);
+                    also_limits = "also ";
+                }
+                std::cmp::Ordering::Equal => {
+                    let with = if has { "skill with" } else { "in" };
+                    let what = if is_second {
+                        format!("{} {with} {name} and two weapons", level_name(self, skill))
+                    } else {
+                        format!("{text} and two weapons")
+                    };
+                    if also_equal {
+                        let (now, past) = if has {
+                            ("have", "had")
+                        } else {
+                            ("are", "were")
+                        };
+                        self.report_fact(report, "You also ", now, past, &format!(" {what}"));
+                    } else if has {
+                        self.you_had(report, &what);
+                    } else {
+                        self.you_were(report, &what);
+                    }
+                    also_equal = true;
+                }
+            }
+            if first == second {
+                break;
+            }
+        }
+        let mut advancing = Vec::new();
+        if self.can_advance(first) {
+            advancing.push(self.skill_name(first));
+        }
+        if second != first && self.can_advance(second) {
+            advancing.push(self.skill_name(second));
+        }
+        if self.can_advance(P_TWO_WEAPON_COMBAT) {
+            advancing.push("two weapons");
+        }
+        let which = match advancing[..] {
+            [] => return,
+            [one] => format!(" skill with {one}"),
+            [one, two] => format!(" skills with {one} and also with {two}"),
+            _ => format!(
+                " skills with {}, and two weapons",
+                advancing[..2].join(", ")
+            ),
+        };
+        self.report_fact(report, "You ", "can enhance", "could have enhanced", &which);
     }
 
     /// What protects the hero's things from damage of kind `damage_type`.
@@ -2268,9 +2357,39 @@ impl Game {
                 20 => (None, "read from a Discworld novel"),
                 21 => (None, "entered Sokoban"),
                 22 => (None, "entered the Big Room"),
-                // Blind, nude, the Amulet, ascending and the tune.
-                6 | 9 | 13 | 14 | 31 => {
-                    panic!("achievement {achievement} in the list is Phase 10.6")
+                31 => (
+                    None,
+                    "learned the tune to open and close the Castle's drawbridge",
+                ),
+                6 => {
+                    let now = if items.amulet {
+                        "have"
+                    } else {
+                        "have obtained"
+                    };
+                    let past = if self.hero.events.ascended {
+                        "delivered"
+                    } else if items.amulet {
+                        "had"
+                    } else {
+                        "had obtained"
+                    };
+                    self.report_fact(report, "You ", now, past, " the Amulet of Yendor");
+                    continue;
+                }
+                13 => {
+                    let without = " without being able to see";
+                    self.report_fact(report, "You ", "are exploring", "explored", without);
+                    continue;
+                }
+                14 => {
+                    self.report_fact(report, "You ", "have gone", "went", " without any armor");
+                    continue;
+                }
+                9 => {
+                    // The ultimate achievement...
+                    self.report_line(report, " You ascended!");
+                    continue;
                 }
                 rank => {
                     // The first rank achievement is 23.

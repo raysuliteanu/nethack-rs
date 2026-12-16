@@ -667,7 +667,7 @@ impl Game {
     }
 
     /// Locks or unlocks `box_` with wand or spell `object`: whether that
-    /// changed anything. C also gives up picking its lock (Phase 9.1).
+    /// changed anything.
     /// C: lock.c:boxlock()
     pub fn box_lock(&mut self, box_: ObjectId, object: ObjectId) -> bool {
         let lock = match self.objects.get(object).kind {
@@ -675,7 +675,11 @@ impl Game {
             WAN_OPENING | SPE_KNOCK => false,
             _ => return false,
         };
-        self.locks_box(box_, lock)
+        let changed = self.locks_box(box_, lock);
+        if changed {
+            self.abandon_lock_of(Some(box_));
+        }
+        changed
     }
 
     /// Locks or unlocks `box_` by magic; false if it was so already.
@@ -2029,7 +2033,6 @@ impl Game {
             for &o in &contents {
                 self.observe_object(o);
             }
-            assert!(!was_trapped, "naming trapped boxes is Phase 9.1");
             let name = self
                 .fit_name(
                     object,
@@ -2045,6 +2048,32 @@ impl Game {
             let prompt = format!("Contents of {name}:");
             self.query_object_list(&prompt, &contents, flags, crate::window_helpers::PICK_NONE);
             self.objects.get_mut(object).contents_known = true;
+        }
+    }
+
+    /// An egg that the hero laid turns into `new`, which becomes another.
+    /// C: zap.c:poly_obj()
+    fn lay_polymorphed_egg(&mut self, new: ObjectId) {
+        // First, turn into a generic egg.
+        if self.objects.get(new).kind == EGG {
+            self.kill_egg(new);
+        } else {
+            self.objects.get_mut(new).kind = EGG;
+            let weight = self.weight(new) as u32;
+            self.objects.get_mut(new).weight = weight;
+        }
+        let o = self.objects.get_mut(new);
+        o.corpse_species = NON_PM.into();
+        o.special = 0;
+        // Now change it into something laid by the hero.
+        for _ in 0..100 {
+            let species = self.rng.below(i32::from(NUMMONS));
+            let species = self.can_be_hatched(species);
+            if species != i32::from(NON_PM) && !self.dead_species(species, true) {
+                self.objects.get_mut(new).special = 1; // Laid by hero.
+                self.set_corpse_species(new, species); // Also sets hatch timer.
+                break;
+            }
         }
     }
 
@@ -2454,10 +2483,9 @@ impl Game {
             new
         };
         let carried = o.location == OBJ_INVENT;
-        assert!(
-            !(o.kind == EGG && o.special != 0),
-            "polymorphing the hero's eggs is Phase 9.3"
-        );
+        if o.kind == EGG && o.special != 0 {
+            self.lay_polymorphed_egg(new);
+        }
         let n = self.objects.get_mut(new);
         n.quantity = o.quantity;
         n.no_charge = o.no_charge;

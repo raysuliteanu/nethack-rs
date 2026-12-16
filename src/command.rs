@@ -312,6 +312,7 @@ pub const ECMD_FAIL: i32 = 0x04;
 
 /// Command flags.
 /// C: WIZMODECMD, GENERALCMD and the other flags of `func_tab.h`
+const IFBURIED: u32 = 0x0001;
 const WIZMODECMD: u32 = 0x0004;
 const CMD_M_PREFIX: u32 = 0x0080;
 const PREFIXCMD: u32 = 0x0200;
@@ -385,14 +386,16 @@ impl Game {
             self.print_message(&format!("Unavailable command '{}'.", command.name));
             return false;
         }
-        // C then refuses most commands to a buried hero, which nothing
-        // can make the hero yet, and some to the fuzzer.
+        // C also refuses some commands to its fuzzer.
+        if self.hero.buried && command.flags & IFBURIED == 0 {
+            self.you_cant("do that while you are buried!");
+            return false;
+        }
         true
     }
 
     /// Reads and runs one command, after any prefixes; `key` 0 reads it,
-    /// else `key` repeats the last command for a count. C's queue of
-    /// canned commands (do-again, autounlock) is not ported yet.
+    /// else `key` repeats the last command for a count.
     /// C: cmd.c:rhack()
     pub fn run_command(&mut self, key: u8) {
         let first_time = key == 0;
@@ -817,7 +820,11 @@ impl Game {
                 self.key_bindings.direction_keys[direction]
             }),
             Some(QueuedCommand::Key(key)) => Some(key),
-            Some(_) => panic!("getdir: command queue had no dir?"),
+            Some(_) => {
+                self.loop_state.canned_queue.clear();
+                self.impossible("getdir: command queue had no dir?");
+                Some(0)
+            }
             None => None,
         };
         loop {
@@ -1009,6 +1016,7 @@ impl Game {
             "vanquished" => self.vanquished_command(),
             "genocided" => self.genocided_command(),
             "overview" => self.overview_command(),
+            "annotate" => self.annotate_command(),
             "droptype" => self.multi_drop_command(),
             name => panic!("the {name} command is not ported yet"),
         }

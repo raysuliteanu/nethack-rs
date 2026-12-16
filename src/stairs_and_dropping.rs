@@ -39,6 +39,9 @@ pub const UTOTYPE_RMPORTAL: i32 = 0x10;
 pub const UTOTYPE_DEFERRED: i32 = 0x20;
 
 /// C: ACH_MINE, ACH_SOKO, ACH_BGRM
+const ACH_HELL: i8 = 2;
+const ACH_ENDG: i8 = 7;
+const ACH_ASTR: i8 = 8;
 const ACH_MINE: i8 = 15;
 const ACH_SOKO: i8 = 21;
 const ACH_BGRM: i8 = 22;
@@ -65,14 +68,11 @@ impl Game {
     /// Puts the hero on the down stairs, or the special equivalent.
     /// C: stairs.c:u_on_dnstairs()
     fn hero_on_down_stairs(&mut self) {
-        let stairs = self
-            .level
-            .stairs
-            .iter()
-            .find(|s| !s.up)
-            .expect("u_on_sstairs() is not ported yet")
-            .position;
-        self.hero_on_new_position(stairs.x, stairs.y);
+        let stairs = self.level.stairs.iter().find(|s| !s.up).map(|s| s.position);
+        match stairs {
+            Some(at) => self.hero_on_new_position(at.x, at.y),
+            None => self.hero_on_special_stairs(true),
+        }
     }
 
     /// Whether the hero is held or engulfed and so can't take the stairs.
@@ -149,7 +149,6 @@ impl Game {
                     "are floating in a bubble of air."
                 });
             } else {
-                assert!(self.hero.trap_turns == 0, "being trapped is Phase 9.1");
                 let what = if stairs_down {
                     "stairs"
                 } else if ladder_down {
@@ -157,7 +156,7 @@ impl Game {
                 } else {
                     surface
                 };
-                self.you(&format!("are floating high above the {what}."));
+                self.report_floating_above(what);
             }
             return ECMD_OK;
         }
@@ -377,10 +376,13 @@ impl Game {
                 change_flags & UTOTYPE_FALLING != 0,
                 change_flags & UTOTYPE_PORTAL != 0,
             );
-            assert!(
-                change_flags & UTOTYPE_RMPORTAL == 0,
-                "removing a portal is Phase 9.2"
-            );
+            if change_flags & UTOTYPE_RMPORTAL != 0
+                && let Some(portal) = self.trap_at(self.hero.position)
+            {
+                self.delete_trap(portal);
+                let at = self.hero.position;
+                self.update_location(at.x, at.y);
+            }
             if let Some(m) = self.loop_state.deferred_post_message.clone()
                 && self.hero.level != old_level
             {
@@ -426,6 +428,12 @@ impl Game {
     ) {
         let mut new_level = new_level;
         let hero_level = self.hero.level;
+        // The branch to Fort Ludios leads here until a vault connects to it; in
+        // C this is below ledger number 1.
+        assert!(
+            (new_level.dungeon as usize) < self.topology.dungeons.len(),
+            "escaping is Phase 10.6"
+        );
         let up = self.topology.depth(new_level) < self.topology.depth(hero_level);
         let fall_depth = self.topology.depth(new_level) - self.topology.depth(hero_level);
         let new_dungeon = hero_level.dungeon != new_level.dungeon;
@@ -434,20 +442,45 @@ impl Game {
         if new_level.level > level_count {
             new_level.level = level_count;
         }
+        if new_dungeon && self.topology.in_endgame(new_level) {
+            if !self.hero.special_items.amulet {
+                return;
+            }
+            if !self.wizard_mode {
+                new_level = self.topology.named_levels["earth"];
+            }
+        }
         assert!(
             !(new_dungeon
-                && (self.topology.in_endgame(new_level)
-                    || new_level.dungeon == self.topology.special_dungeons.tutorial
+                && (new_level.dungeon == self.topology.special_dungeons.tutorial
                     || hero_level.dungeon == self.topology.special_dungeons.tutorial)),
-            "the endgame and the tutorial are Phase 9"
+            "the tutorial is Phase 11.2"
         );
-        let new_ledger = self.topology.ledger_no(new_level);
+        let (mut at_stairs, was_in_tower) = (
+            at_stairs,
+            self.in_wizards_tower(self.hero.position.x, self.hero.position.y),
+        );
+        let mut new_ledger = self.topology.ledger_no(new_level);
         assert!(new_ledger > 0, "escaping is Phase 10.6");
-        // The mysterious force, for a hero with the Amulet.
-        assert!(
-            !self.hero.special_items.amulet,
-            "the mysterious force is Phase 9"
-        );
+        // If you have the amulet and are trying to go up, the mysterious force
+        // prevents you from doing so one time out of four, and may send you
+        // deeper. The chance of its happening decreases with each time.
+        if self.topology.in_hell(hero_level)
+            && up
+            && self.hero.special_items.amulet
+            && !new_dungeon
+            && !portal
+            && hero_level.level < self.topology.dungeon(hero_level).level_count - 3
+            && self.rng.below(4 + self.action_context.mysterious_force) == 0
+        {
+            match self.mysterious_force_moves_hero(was_in_tower) {
+                Some(elsewhere) => new_level = elsewhere,
+                None => return,
+            }
+            new_ledger = self.topology.ledger_no(new_level);
+            at_stairs = false;
+            self.loop_state.at_ladder = false;
+        }
         // Prevent the player from going past the first quest level unless they
         // have been given the go-ahead by the leader.
         if self.topology.is_named(hero_level, "x-strt") && !new_dungeon && !self.may_go_on_quest() {
@@ -495,12 +528,21 @@ impl Game {
         self.recalculate_vision(2);
         // Keep the level being left.
         self.note_last_moves();
-        self.save_level_and_keep();
-        assert!(
-            !(self.topology.is_named(new_level, "rogue")
-                || self.topology.is_named(hero_level, "rogue")),
-            "the Rogue level's symbols are not ported yet"
-        );
+        if new_dungeon && self.topology.in_endgame(new_level) {
+            self.leave_levels_for_good();
+        } else {
+            self.save_level_and_keep();
+        }
+        let rogue = self.topology.is_named(new_level, "rogue");
+        if rogue || self.topology.is_named(hero_level, "rogue") {
+            use crate::symbols::GraphicsSet;
+            self.symbols.assign_graphics(if rogue {
+                GraphicsSet::Rogue
+            } else {
+                GraphicsSet::Primary
+            });
+            self.reset_glyph_map(crate::display::GlyphMapTrigger::SymChange);
+        }
         // As C's `check_gold_symbol()`. Level teleports don't show the way.
         if at_stairs || falling || portal {
             self.note_branch(hero_level, new_level);
@@ -549,8 +591,28 @@ impl Game {
 
         let at_ladder = self.loop_state.at_ladder;
         let mut falls = false;
-        if portal {
-            panic!("arriving through a portal is Phase 9.2");
+        if portal && !self.topology.in_endgame(self.hero.level) {
+            // Find the portal on the new level.
+            let portal = self
+                .level
+                .traps
+                .iter()
+                .position(|t| i32::from(t.kind) == crate::tables::ids::MAGIC_PORTAL);
+            if let Some(portal) = portal {
+                self.see_trap(portal);
+                let at = self.level.traps[portal].position;
+                self.hero_on_new_position(at.x, at.y);
+            } else {
+                // The quest's is gone once the hero has been expelled.
+                let quest_start = |g: &Self, level| g.topology.is_named(level, "x-strt");
+                if !self.hero.events.quest_expelled
+                    || !(quest_start(self, self.hero.previous_level)
+                        || quest_start(self, self.hero.level))
+                {
+                    self.impossible("goto_level: no corresponding portal!");
+                }
+                self.hero_on_random_spot(false, false);
+            }
         } else if at_stairs && !self.topology.in_endgame(self.hero.level) {
             let previous_level = self.hero.previous_level;
             if let Some(s) = self.stairway_find_from(previous_level, at_ladder) {
@@ -558,7 +620,7 @@ impl Game {
                 self.hero_on_new_position(p.x, p.y);
                 self.level.stairs[s].traversed = true;
             } else if new_dungeon {
-                panic!("u_on_sstairs() is not ported yet");
+                self.hero_on_special_stairs(up);
             } else if up {
                 self.hero_on_down_stairs();
             } else {
@@ -632,7 +694,7 @@ impl Game {
                 });
             }
         } else {
-            self.hero_on_random_spot(up);
+            self.hero_on_random_spot(up, was_in_tower);
             if falling {
                 if self.worn.ball.is_some_and(|ball| !self.welded(ball)) {
                     self.ball_falls();
@@ -655,12 +717,8 @@ impl Game {
             self.hero_collides_with_monster(monster);
         }
         let hero_level = self.hero.level;
-        assert!(
-            !(self.topology.is_named(hero_level, "water")
-                || self.topology.is_named(hero_level, "air")),
-            "movebubbles() is Phase 9"
-        );
-        assert!(!self.level.fumaroles, "fumaroles() is Phase 9");
+        // Initial movement of bubbles just before vision_recalc().
+        self.drifting_things_move();
 
         // Reset the screen.
         self.vision_reset();
@@ -673,16 +731,43 @@ impl Game {
         if let Some(msg) = self.level_message.take() {
             self.deliver_by_message(&msg);
         }
-        assert!(
-            self.topology.in_hell(self.hero.previous_level) || !self.topology.in_hell(hero_level),
-            "entering Gehennom is Phase 9"
-        );
+        let in_hell = self.topology.in_hell(hero_level);
+        let in_valley = self.topology.is_named(hero_level, "valley");
+        if in_hell && !self.topology.in_hell(self.hero.previous_level) {
+            if in_valley {
+                self.you("arrive at the Valley of the Dead...");
+                self.print_message_the("odor of burnt flesh and decay pervades the air.");
+                self.you_hear("groans and moans everywhere.");
+            }
+            self.record_achievement(ACH_HELL);
+        }
+        // In case we've managed to bypass the Valley's stairway down.
+        if in_hell && !in_valley {
+            self.hero.events.gehennom_entered = true;
+        }
         if self.topology.in_endgame(hero_level) {
-            panic!("arriving in the endgame is Phase 10.5");
+            if new_dungeon {
+                self.record_achievement(ACH_ENDG);
+            }
+            if new && self.topology.is_named(hero_level, "astral") {
+                self.reach_final_level(); // Guardian angel, &c.
+                self.record_achievement(ACH_ASTR);
+            } else if new_dungeon && self.hero.special_items.amulet {
+                self.resurrect_wizard(); // Force confrontation with Wizard.
+            }
         } else if self.topology.in_quest(hero_level) {
             self.hero_arrives_on_quest();
         } else if self.topology.is_named(hero_level, "knox") {
-            panic!("Fort Ludios is Phase 9");
+            // Alarm stops working once Croesus has died.
+            if new || self.monster_vitals[crate::tables::ids::PM_CROESUS as usize].died == 0 {
+                self.you("have penetrated a high security area!");
+                self.print_message("An alarm sounds!");
+                for monster in self.monsters.monster_chain(self.level.monsters) {
+                    if !self.monsters.get(monster).is_dead() {
+                        self.monsters.get_mut(monster).sleeping = false;
+                    }
+                }
+            }
         } else if self.topology.in_mines(hero_level) {
             if new_dungeon {
                 self.record_achievement(ACH_MINE);
@@ -727,7 +812,7 @@ impl Game {
         }
         self.hero.previous_level = self.hero.level;
         self.save_current_state();
-        // No level can be annotated yet, or C would show the annotation here.
+        self.recall_annotation();
         self.check_special_room(false);
         self.deliver_objects(true);
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
@@ -748,15 +833,24 @@ impl Game {
     }
 
     /// Puts the hero at a random place on the level they come to, from below
-    /// if `up`.
+    /// if `up`; a hero from the Wizard's Tower stays `in_tower`.
     /// C: dungeon.c:u_on_rndspot()
-    fn hero_on_random_spot(&mut self, up: bool) {
-        let (area, kind) = if up {
+    pub(crate) fn hero_on_random_spot(&mut self, up: bool, in_tower: bool) {
+        let (mut area, kind) = if up && !(in_tower && self.is_wizards_tower_level()) {
             (self.up_destination, crate::special_level::LR_UPTELE)
         } else {
             (self.down_destination, crate::special_level::LR_DOWNTELE)
         };
-        // C keeps a hero from the Wizard's Tower in it (Phase 10.5).
+        if in_tower && self.is_wizards_tower_level() {
+            // Stay inside the Wizard's tower when feasible.
+            area = crate::special_level::DestinationArea {
+                low_x: area.excluded_low_x,
+                low_y: area.excluded_low_y,
+                high_x: area.excluded_high_x,
+                high_y: area.excluded_high_y,
+                ..Default::default()
+            };
+        }
         self.place_level_region(
             [area.low_x, area.low_y, area.high_x, area.high_y],
             [
@@ -773,6 +867,72 @@ impl Game {
         self.switch_terrain();
     }
 
+    /// Puts a hero who goes `up`, or down, on the stairs from another dungeon,
+    /// or else at a random place.
+    /// C: stairs.c:u_on_sstairs()
+    /// C: stairs.c:stairway_find_special_dir()
+    pub(crate) fn hero_on_special_stairs(&mut self, up: bool) {
+        let here = self.hero.level.dungeon;
+        let stairs = self
+            .level
+            .stairs
+            .iter()
+            .find(|s| s.destination.dungeon != here && s.up != up)
+            .map(|s| s.position);
+        match stairs {
+            Some(at) => self.hero_on_new_position(at.x, at.y),
+            None => self.hero_on_random_spot(up, false),
+        }
+    }
+
+    /// The mysterious force stops a hero who goes up in Gehennom: the level they
+    /// get to instead, unless it is the same.
+    /// C: do.c:goto_level()
+    /// C: dungeon.c:assign_rnd_level()
+    fn mysterious_force_moves_hero(&mut self, in_tower: bool) -> Option<LevelAddress> {
+        let here = self.hero.level;
+        let odds = 3 + i32::from(self.hero.alignment.kind); // 2..4
+        let mut deeper = if odds <= 1 { 0 } else { self.rng.below(odds) };
+        let mut to = here;
+        if deeper != 0 {
+            let last = self.topology.dungeon(here).level_count;
+            to.level = (here.level + self.rng.roll(deeper) as i16).min(last);
+            deeper = i32::from(to.level - here.level); // Actual descent.
+            // If inside the tower, stay inside.
+            let tower = ["wizard1", "wizard2", "wizard3"]
+                .iter()
+                .any(|name| self.topology.is_named(to, name));
+            if in_tower && !tower {
+                deeper = 0;
+            }
+        }
+        if deeper == 0 {
+            to = here;
+        }
+        self.print_message("A mysterious force momentarily surrounds you...");
+        // Each time it kicks in, the chance of doing so again may drop; that
+        // drops faster, on average, when it moves the hero further.
+        self.action_context.mysterious_force += self.rng.below(deeper + 2);
+        if to == here {
+            self.teleport_hero_safely(0);
+            self.leashed_pet_is_away();
+            return None;
+        }
+        Some(to)
+    }
+
+    /// The hero enters the endgame: the levels behind, and all that was on its
+    /// way to them, are gone.
+    /// C: do.c:goto_level(), with `cant_go_back`
+    fn leave_levels_for_good(&mut self) {
+        let astral = self.topology.named_levels["astral"].dungeon as usize;
+        self.free_lua_themes(Some(astral), false);
+        self.save_level_and_free();
+        self.saved_levels.clear();
+        self.forget_dungeons();
+        self.discard_migrations();
+    }
+
     /// Whether this level has the quest's entrance.
     /// C: dungeon.c:at_dgn_entrance("The Quest")
     pub(crate) fn at_quest_entrance(&self) -> bool {
@@ -783,12 +943,27 @@ impl Game {
             .any(|b| b.end1 == self.hero.level && b.end2.dungeon == quest)
     }
 
+    /// How hot or cold it is here.
+    /// C: do.c:hellish_smoke_mesg()
+    pub(crate) fn hellish_smoke_message(&mut self) {
+        let hot = self.level.temperature > 0;
+        if self.level.temperature != 0 {
+            let how = if hot { "hot" } else { "cold" };
+            self.print_message(&format!("It is {how} here."));
+        }
+        if hot && self.topology.in_hell(self.hero.level) {
+            let t = self.creature_type(crate::monster_traits::Creature::Hero);
+            let how = if t.olfaction() { "smell" } else { "sense" };
+            self.you(&format!("{how} smoke..."));
+        }
+    }
+
     /// Messages for a change in the level's temperature.
     /// C: do.c:temperature_change_msg()
     fn temperature_change_message(&mut self, prev_temperature: i8) {
         if prev_temperature != self.level.temperature {
             if self.level.temperature != 0 {
-                panic!("hellish_smoke_mesg() is Phase 9");
+                self.hellish_smoke_message();
             } else if prev_temperature > 0 {
                 let what = if self.topology.in_hell(self.hero.previous_level) {
                     "and smoke are"
@@ -1614,12 +1789,20 @@ impl Game {
                 self.wake_monsters_near(x, y, 40);
             }
             let hero = self.hero.position;
-            assert!(
-                !(fills && self.hero.underwater && hero == Coord { x, y }),
-                "a hero under water is Phase 9.1"
-            );
-            if lava && (x - hero.x).abs() <= 1 && (y - hero.y).abs() <= 1 {
-                panic!("being hit by molten lava is Phase 9.1");
+            if fills && self.hero.underwater && hero == (Coord { x, y }) {
+                self.hero.underwater = false;
+                self.redraw_screen();
+                self.vision.full_recalc = true;
+                self.you("find yourself on dry land again!");
+            } else if lava && (x - hero.x).abs() <= 1 && (y - hero.y).abs() <= 1 {
+                let resists = self.resists_fire(crate::monster_traits::Creature::Hero);
+                let lava = self.hallucination_liquid("lava");
+                let end = if resists { '.' } else { '!' };
+                self.you(&format!("are hit by molten {lava}{end}"));
+                self.burn_away_slime();
+                let damage = self.rng.dice(if resists { 1 } else { 3 }, 6);
+                let damage = self.maybe_half_physical_damage(damage);
+                self.lose_hit_points(damage, crate::end_of_game::Killer::By("molten lava"));
             } else if !fills && self.flags.verbose && seen {
                 self.print_message("It sinks without a trace!");
             }
@@ -1730,7 +1913,7 @@ impl Game {
 
     /// Globs `one` and `other` are about to merge.
     /// C: mkobj.c:pudding_merge_message()
-    fn report_globs_merging(&mut self, one: ObjectId, other: ObjectId) {
+    pub(crate) fn report_globs_merging(&mut self, one: ObjectId, other: ObjectId) {
         let hero = self.hero.position;
         let (a, b) = (self.objects.get(one), self.objects.get(other));
         let kind = a.kind;
@@ -1794,7 +1977,7 @@ impl Game {
 
     /// `stays` absorbs `goes`, which is gone.
     /// C: mkobj.c:obj_absorb()
-    fn absorb_glob(&mut self, stays: ObjectId, goes: ObjectId) {
+    pub(crate) fn absorb_glob(&mut self, stays: ObjectId, goes: ObjectId) {
         let moves = self.moves;
         let g = self.objects.get(goes).clone();
         let s = self.objects.get_mut(stays);

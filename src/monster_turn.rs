@@ -613,7 +613,7 @@ impl Game {
         p.intrinsic != 0 || p.extrinsic != 0
     }
 
-    /// Frees objects whose deletion was deferred; nothing defers one yet.
+    /// Frees objects whose deletion was deferred; the port defers none.
     /// C: mkobj.c:dobjsfree()
     pub fn free_dead_objects(&mut self) {}
 

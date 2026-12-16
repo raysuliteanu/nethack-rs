@@ -501,7 +501,7 @@ impl Game {
     /// `monster` wants to be paid, unless it is tame.
     /// C: mhitu.c:doseduce()
     fn seducer_charges_hero(&mut self, monster: MonsterId) {
-        const LARGEST_INT: i64 = i32::MAX as i64;
+        const LARGEST_INT: i64 = 32767;
         if self.monsters.get(monster).tameness != 0 {
             return;
         }

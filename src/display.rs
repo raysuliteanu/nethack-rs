@@ -2713,7 +2713,7 @@ impl Game {
         if let Some(s) = self.hero.stuck_to {
             self.monsters.get_mut(s).ever_seen = true;
         }
-        const MON_STILL_ARRIVING: i64 = 0x08;
+        const MON_STILL_ARRIVING: i64 = 0x100;
         let mut new_warned_objects = 0;
         let mut monster = self.level.monsters;
         while let Some(m) = monster {

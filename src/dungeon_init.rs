@@ -662,6 +662,30 @@ impl DungeonTopology {
         i32::from((dungeon.depth_start.unwrap_or(0) + i32::from(level.level) - 1) as i8)
     }
 
+    /// `level`, or the level that C takes it for if it lies beyond Fort Ludios
+    /// before a vault leads there: C's empty dungeon after the last one starts
+    /// at ledger number 0. Only wizard mode gets a hero there so soon.
+    /// C: dungeon.c:ledger_to_dnum()
+    /// C: dungeon.c:ledger_to_dlev()
+    pub(crate) fn existing_level(&self, level: LevelAddress) -> LevelAddress {
+        if (level.dungeon as usize) < self.dungeons.len() {
+            return level;
+        }
+        let ledger = i32::from(level.level);
+        let (number, dungeon) = self
+            .dungeons
+            .iter()
+            .enumerate()
+            .find(|(_, d)| {
+                d.ledger_start < ledger && ledger <= d.ledger_start + i32::from(d.level_count)
+            })
+            .expect("level number out of range");
+        LevelAddress {
+            dungeon: number as _,
+            level: (ledger - dungeon.ledger_start) as _,
+        }
+    }
+
     /// The level at depth `level_number`, for a hero on `hero_level`: in this dungeon or
     /// the ones above it.
     /// C: dungeon.c:get_level()

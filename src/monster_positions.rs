@@ -274,7 +274,7 @@ impl Game {
                             y: next_y,
                         })
                         .map_or(0, |c| c.door_flags);
-                    let can_dig = if terrain == Terrain::Tree {
+                    let can_dig = if self.level.is_tree(terrain) {
                         tree_ok
                     } else {
                         rock_ok

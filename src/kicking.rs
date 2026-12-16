@@ -1164,7 +1164,7 @@ impl Game {
         };
         match self.terrain_at(x, y) {
             Terrain::Door => "a door",
-            Terrain::Tree => "a tree",
+            terrain if self.level.is_tree(terrain) => "a tree",
             terrain if terrain <= Terrain::DrawbridgeWall => "a wall",
             Terrain::SecretDoor | Terrain::SecretCorridor => "a rock",
             Terrain::Throne => "a throne",
@@ -1334,7 +1334,7 @@ impl Game {
             }
             Terrain::Fountain => self.kick_fountain(x, y),
             Terrain::Grave => self.kick_grave(x, y),
-            Terrain::Tree => self.kick_tree(x, y),
+            terrain if self.level.is_tree(terrain) => self.kick_tree(x, y),
             Terrain::Sink => self.kick_sink(x, y),
             Terrain::Stairs | Terrain::Ladder if self.door_flags_at(x, y) == LA_DOWN => {
                 self.kick_empty_space(x, y);

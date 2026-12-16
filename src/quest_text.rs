@@ -150,8 +150,15 @@ impl Game {
                     i += 2;
                     let modifier = c.get(i).copied();
                     match modifier {
-                        Some(b'A' | b'a') => {
-                            panic!("an() for quest text is not ported yet")
+                        Some(m @ (b'A' | b'a')) => {
+                            let what = String::from_utf8_lossy(&buf).into_owned();
+                            let what = if m == b'A' {
+                                crate::object_names::an_upper(&what)
+                            } else {
+                                crate::object_names::an(&what)
+                            };
+                            buf = what.into_bytes();
+                            i += 1;
                         }
                         Some(b'C') => {
                             if let Some(first) = buf.first_mut() {
@@ -162,7 +169,8 @@ impl Game {
                         Some(m @ (b'h' | b'H' | b'i' | b'I' | b'j' | b'J'))
                             if b"dlno".contains(&arg.to_ascii_lowercase()) =>
                         {
-                            buf = self.quest_text_pronoun(arg, m).into_bytes();
+                            let what = String::from_utf8_lossy(&buf).into_owned();
+                            buf = self.quest_text_pronoun(arg, &what, m).into_bytes();
                             i += 1;
                         }
                         Some(m @ (b'P' | b'p')) => {
@@ -254,25 +262,39 @@ impl Game {
     /// What the quest's texts call its leader or nemesis, a `species`.
     /// C: questpgr.c:ldrname()
     /// C: questpgr.c:neminame()
-    fn quest_figure_name(&self, species: i16) -> String {
+    pub(crate) fn quest_figure_name(&self, species: i16) -> String {
         let t = &self.monster_types[species as usize];
         let article = if t.type_is_proper_name() { "" } else { "the " };
         format!("{article}{}", t.names[2].unwrap_or_default())
     }
 
-    /// The pronoun for the deity (or another quest figure) in its case.
+    /// The pronoun for `who`, the deity or another quest figure, or the
+    /// artifact called `name`, in the case that `which` asks for.
     /// C: questpgr.c:qtext_pronoun()
-    fn quest_text_pronoun(&self, who: u8, which: u8) -> String {
-        assert!(who == b'd', "pronouns for quest figures are not ported yet");
-        let gender = &GENDERS[usize::from(self.quest_status.god_gender)];
+    fn quest_text_pronoun(&self, who: u8, name: &str, which: u8) -> String {
+        let status = &self.quest_status;
+        let gender = match who {
+            b'd' => status.god_gender,
+            b'l' => status.leader_gender,
+            b'n' => status.nemesis_gender,
+            _ => 2, // Default to neuter.
+        };
+        let gender = &GENDERS[usize::from(gender)];
         let lower_which = which.to_ascii_lowercase();
+        // Eyes of the Overworld is the only plural artifact.
+        let plural = who == b'o'
+            && (name.to_ascii_lowercase().contains("eyes ")
+                || !crate::object_names::make_singular(name.as_bytes())
+                    .eq_ignore_ascii_case(name.as_bytes()));
         let pronoun = match lower_which {
-            b'h' => gender.he,
-            b'i' => gender.him,
-            b'j' => gender.his,
-            _ => Some("?"),
-        }
-        .unwrap_or_default();
+            b'h' if plural => "they",
+            b'i' if plural => "them",
+            b'j' if plural => "their",
+            b'h' => gender.he.unwrap_or_default(),
+            b'i' => gender.him.unwrap_or_default(),
+            b'j' => gender.his.unwrap_or_default(),
+            _ => "?",
+        };
         let mut buf = pronoun.as_bytes().to_vec();
         if lower_which != which
             && let Some(first) = buf.first_mut()

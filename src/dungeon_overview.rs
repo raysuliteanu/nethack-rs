@@ -11,7 +11,7 @@ use crate::level::{COLNO, Coord, ROOM_OFFSET, ROWNO, RoomKind, Terrain};
 use crate::object_names::{an, capitalized, plural_suffix};
 use crate::tables::SHTYPES;
 use crate::window::{WindowId, WindowKind};
-use crate::window_helpers::{MENU_BEHAVE_STANDARD, PICK_NONE};
+use crate::window_helpers::{MENU_BEHAVE_STANDARD, PICK_NONE, PICK_ONE};
 
 /// Features of a level, each counted up to 3 ("many").
 /// C: struct mapseen_feat
@@ -85,6 +85,13 @@ pub struct SeenLevel {
     fort: bool,
     quest_summons: bool,
     questing: bool,
+    /// The drawbridge that the castle's tune works.
+    /// C: castletune
+    has_drawbridge: bool,
+    vibrating_square: bool,
+    /// The hero cannot come back here.
+    /// C: notreachable
+    unreachable: bool,
     /// What the player calls it.
     /// C: custom
     pub annotation: Option<String>,
@@ -125,6 +132,19 @@ fn how_many(n: u8, what: &str) -> String {
     format!("{count} {what}{}", plural_suffix(i64::from(n)))
 }
 
+/// The name of the level of the endgame at `depth`, which is negative.
+/// C: dungeon.c:endgamelevelname()
+pub(crate) fn endgame_level_name(depth: i32) -> String {
+    match depth {
+        -5 => "Astral Plane".to_owned(),
+        -4 => "Plane of Water".to_owned(),
+        -3 => "Plane of Fire".to_owned(),
+        -2 => "Plane of Air".to_owned(),
+        -1 => "Plane of Earth".to_owned(),
+        _ => format!("unknown plane #{depth}"),
+    }
+}
+
 impl Game {
     fn seen_level(&mut self, level: LevelAddress) -> &mut SeenLevel {
         self.seen_levels
@@ -138,7 +158,14 @@ impl Game {
     pub fn note_level_features(&mut self) {
         let here = self.hero.level;
         let named = |g: &Game, name: &str| g.topology.is_named(here, name);
+        if std::mem::take(&mut self.seen_level(here).unreachable) && self.topology.in_quest(here) {
+            // Reached it; the Eye of the Aethiopica?
+            for (&(dungeon, _), seen) in &mut self.seen_levels {
+                seen.unreachable &= dungeon != here.dungeon;
+            }
+        }
         let mut seen = self.seen_level(here).clone();
+        seen.has_drawbridge = false;
         seen.sokoban_solved = self.topology.in_sokoban(here) && !self.sokoban_rules();
         // This way, a blind hero does not learn of it.
         if !self.blind() {
@@ -149,7 +176,10 @@ impl Game {
         let events = self.hero.events;
         seen.quest_summons = self.at_quest_entrance()
             && events.quest_called
-            && !(events.quest_completed || events.quest_expelled);
+            && !(events.quest_completed
+                || events.quest_expelled
+                || self.quest_status.leader_is_dead);
+        seen.questing = named(self, "x-strt") && self.quest_status.got_quest;
         // Track rooms the hero is in.
         let rooms = self.hero.rooms;
         for &room in crate::hero_movement::room_chars(&rooms) {
@@ -229,6 +259,7 @@ impl Game {
                     }
                     Terrain::DrawbridgeWall | Terrain::DrawbridgeDown => {
                         seen.castle |= named(self, "castle");
+                        seen.has_drawbridge |= named(self, "castle");
                     }
                     _ => {}
                 }
@@ -239,9 +270,32 @@ impl Game {
             seen.valley |= features.altars > 0;
         } else if named(self, "sanctum") {
             seen.sanctum |= features.altars > 0;
+            if seen.sanctum {
+                let mut above = here;
+                above.level -= 1;
+                if let Some(above) = self.seen_levels.get_mut(&(above.dungeon, above.level)) {
+                    above.vibrating_square = false;
+                }
+            }
+        } else if self.topology.is_invocation_level(here) {
+            let square = self
+                .level
+                .traps
+                .iter()
+                .find(|t| i32::from(t.kind) == crate::tables::ids::VIBRATING_SQUARE);
+            seen.vibrating_square = match square {
+                Some(square) => square.seen,
+                // No trap implies that invocation has been performed.
+                None => {
+                    let sanctum = self.topology.named_levels["sanctum"];
+                    !self
+                        .seen_levels
+                        .get(&(sanctum.dungeon, sanctum.level))
+                        .is_some_and(|s| s.sanctum)
+                }
+            };
         }
-        // C also tells of the vibrating square's level, and of bones found
-        // (Phases 9.1 and 10.5).
+        // C also tells of bones found (Phase 10.5).
         seen.features = features;
         *self.seen_level(here) = seen;
     }
@@ -293,20 +347,36 @@ impl Game {
     /// C: dungeon.c:interest_mapseen()
     fn level_is_interesting(&self, level: LevelAddress, seen: &SeenLevel) -> bool {
         let here = self.hero.level;
-        level == here
-            || seen.oracle
+        if level == here {
+            return true;
+        }
+        let tutorial = self.topology.special_dungeons.tutorial;
+        if seen.unreachable || (here.dungeon == tutorial) != (level.dungeon == tutorial) {
+            return false;
+        }
+        if here.dungeon == tutorial {
+            return true;
+        }
+        let automatic = seen.oracle
             || seen.big_room
             || seen.rogue_level
             || seen.castle
             || seen.valley
             || seen.sanctum
+            || seen.vibrating_square
             || seen.quest_summons
             || seen.questing
             // When in Sokoban, list all sokoban levels visited; when not in
             // it, list any visited Sokoban level which remains unsolved.
             || (self.topology.in_sokoban(level)
-                && (self.topology.in_sokoban(here) || !seen.sokoban_solved))
-            || seen.features.are_interesting()
+                && (self.topology.in_sokoban(here) || !seen.sokoban_solved));
+        if automatic {
+            return true;
+        }
+        if self.topology.in_endgame(here) {
+            return self.topology.in_endgame(level);
+        }
+        seen.features.are_interesting()
             || seen.annotation.is_some()
             || seen.branch.is_some()
             || level.level == self.topology.dungeon(level).deepest_reached
@@ -315,12 +385,72 @@ impl Game {
     /// The `#overview` command.
     /// C: dungeon.c:dooverview()
     pub fn overview_command(&mut self) -> i32 {
-        assert!(
-            !self.instance_flags.menu_requested,
-            "annotating levels from the overview (query_annotation()) is Phase 9.4"
-        );
-        self.show_overview(None);
+        let picks = std::mem::take(&mut self.instance_flags.menu_requested);
+        self.list_seen_levels(None, picks);
         crate::command::ECMD_OK
+    }
+
+    /// The `#annotate` command.
+    /// C: dungeon.c:donamelevel()
+    pub fn annotate_command(&mut self) -> i32 {
+        if self.instance_flags.menu_requested {
+            return self.overview_command();
+        }
+        self.ask_for_annotation(self.hero.level);
+        crate::command::ECMD_OK
+    }
+
+    /// Asks what to call `level`.
+    /// C: dungeon.c:query_annotation()
+    fn ask_for_annotation(&mut self, level: LevelAddress) {
+        let key = (level.dungeon, level.level);
+        let Some(seen) = self.seen_levels.get(&key) else {
+            return;
+        };
+        let query = if let Some(old) = &seen.annotation {
+            let more = if old.len() > 30 { "..." } else { "" };
+            let old: String = old.chars().take(30).collect();
+            format!("Replace annotation \"{old}{more}\" with?")
+        } else {
+            let what = if level == self.hero.level {
+                "this dungeon level".to_owned()
+            } else {
+                let branch = level.dungeon != self.hero.level.dungeon;
+                let what = self.level_description(level, branch);
+                what.replacen("Dlvl:", "level ", 1).trim().to_owned()
+            };
+            format!("What do you want to call {what}?")
+        };
+        let answer = self.ask_line(&query);
+        if answer.is_empty() || answer.starts_with('\x1b') {
+            return;
+        }
+        // Strip leading and trailing spaces, compress out consecutive spaces.
+        let name = crate::util::collapse_spaces(answer.as_ref());
+        let name = String::from_utf8_lossy(&name).into_owned();
+        self.seen_levels
+            .get_mut(&key)
+            .expect("looked up above")
+            .annotation = Some(name).filter(|name| !name.is_empty() && name != " ");
+    }
+
+    /// Reminds the player of what they call this level.
+    /// C: dungeon.c:print_level_annotation()
+    /// C: dungeon.c:get_annotation()
+    pub(crate) fn recall_annotation(&mut self) {
+        let here = self.hero.level;
+        let seen = self.seen_levels.get(&(here.dungeon, here.level));
+        if let Some(name) = seen.and_then(|seen| seen.annotation.clone()) {
+            self.you(&format!("remember this level as {name}."));
+        }
+    }
+
+    /// The hero cannot get back to any level that they have been on.
+    /// C: dungeon.c:remdun_mapseen()
+    pub(crate) fn forget_dungeons(&mut self) {
+        for seen in self.seen_levels.values_mut() {
+            seen.unreachable = true;
+        }
     }
 
     /// Lists the levels the hero has been on: all of them if the hero died,
@@ -328,32 +458,66 @@ impl Game {
     /// C: dungeon.c:show_overview()
     /// C: dungeon.c:traverse_mapseenchn()
     pub fn show_overview(&mut self, death: Option<(Death, &str)>) {
+        self.list_seen_levels(death, false);
+    }
+
+    /// Lists the levels the hero has been on; the player may pick one to
+    /// annotate if `picks`.
+    /// C: dungeon.c:show_overview()
+    /// C: dungeon.c:traverse_mapseenchn()
+    fn list_seen_levels(&mut self, death: Option<(Death, &str)>, picks: bool) {
         // Lazy intialization: the present level might have changed.
         self.note_level_features();
         let window = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(window, MENU_BEHAVE_STANDARD);
-        assert!(
-            !self.topology.in_endgame(self.hero.level),
-            "the overview of the endgame is Phase 10.6"
-        );
+        // The endgame comes first. If game is over or we're not in the endgame
+        // yet, show the dungeon.
+        let in_endgame = self.topology.in_endgame(self.hero.level);
+        let mut listed: Vec<(LevelAddress, SeenLevel)> = Vec::new();
+        for endgame in [true, false] {
+            if if endgame {
+                !in_endgame
+            } else {
+                in_endgame && death.is_none()
+            } {
+                continue;
+            }
+            for (&(dungeon, number), seen) in &self.seen_levels {
+                let level = LevelAddress {
+                    dungeon,
+                    level: number,
+                };
+                if self.topology.in_endgame(level) == endgame {
+                    listed.push((level, seen.clone()));
+                }
+            }
+        }
         let mut last_dungeon = None;
-        for ((dungeon, number), seen) in self.seen_levels.clone() {
-            let level = LevelAddress {
-                dungeon,
-                level: number,
-            };
+        // The level that each line picks.
+        let mut lines = Vec::new();
+        for (level, seen) in listed {
             // Only report interesting levels, unless the game is over.
             if death.is_none() && !self.level_is_interesting(level, &seen) {
                 continue;
             }
-            if last_dungeon != Some(dungeon) {
+            if last_dungeon != Some(level.dungeon) {
                 self.show_dungeon_heading(window, level);
-                last_dungeon = Some(dungeon);
+                last_dungeon = Some(level.dungeon);
+                lines.push(None);
             }
-            self.show_seen_level(window, level, &seen, death);
+            lines.push(Some(level));
+            let more = self.show_seen_level(window, level, &seen, death, picks);
+            lines.extend(std::iter::repeat_n(None, more));
         }
         self.window.end_menu(window, None);
-        self.select_menu(window, PICK_NONE);
+        let picked = self.select_menu(window, if picks { PICK_ONE } else { PICK_NONE });
+        if let Some(level) = picked
+            .unwrap_or_default()
+            .first()
+            .and_then(|pick| lines.get(pick.line).copied().flatten())
+        {
+            self.ask_for_annotation(level);
+        }
         self.window.destroy_window(window);
     }
 
@@ -376,7 +540,7 @@ impl Game {
             i32::from(dungeon.deepest_reached),
             i32::from(dungeon.entry_level),
         );
-        let text = if reached == entry {
+        let text = if reached == entry || self.topology.in_endgame(level) {
             // Suppress the negative numbers in the endgame.
             format!("{name}:")
         } else if self.topology.builds_up(level) {
@@ -393,22 +557,30 @@ impl Game {
 
     /// C: dungeon.c:print_mapseen()
     /// C: dungeon.c:shop_string()
+    /// C: dungeon.c:tunesuffix()
     fn show_seen_level(
         &mut self,
         window: WindowId,
         level: LevelAddress,
         seen: &SeenLevel,
         death: Option<(Death, &str)>,
-    ) {
+        picks: bool,
+    ) -> usize {
         const TAB: &str = "   ";
         const PREFIX: &str = "      ";
         let here = level == self.hero.level;
         // Calculate level number.
         let number = self.overview_depth_start(level) + i32::from(level.level) - 1;
-        let mut text = format!("{TAB}Level {number}:");
+        let tab = if picks { "" } else { TAB };
+        let mut text = if self.topology.in_endgame(level) {
+            format!("{tab}{}:", endgame_level_name(number))
+        } else {
+            format!("{tab}Level {number}:")
+        };
         if let Some(annotation) = &seen.annotation {
             text.push_str(&format!(" \"{annotation}\""));
         }
+        let mut extra_lines = 0;
         if here {
             let are = if death.is_some() { "were" } else { "are" };
             text.push_str(&format!(" <- You {are} here."));
@@ -463,10 +635,13 @@ impl Game {
             // Capitalize afterwards.
             let text = capitalized(parts.join(", "));
             self.add_menu_text(window, &format!("{PREFIX}{text}."));
+            extra_lines += 1;
         }
 
         // We assume that these are mutually exclusive.
-        let quest_home = self.topology.is_named(level, "qstart");
+        let quest_home = self.topology.is_named(level, "x-strt");
+        let leader = self.quest_figure_name(self.role.leader_species);
+        let castle;
         let special = if seen.oracle {
             "Oracle of Delphi."
         } else if self.topology.in_sokoban(level) {
@@ -480,21 +655,33 @@ impl Game {
         } else if seen.rogue_level {
             "A primitive area."
         } else if quest_home {
-            assert!(
-                !self.hero.events.quest_completed && !seen.questing,
-                "the quest in the overview is Phase 9.4"
-            );
-            "Home."
+            castle = if self.hero.events.quest_completed {
+                format!("Completed quest for {leader}.")
+            } else if seen.questing {
+                format!("Given quest by {leader}.")
+            } else if seen.unreachable {
+                "Home (no way back...).".to_owned()
+            } else {
+                "Home.".to_owned()
+            };
+            &castle
         } else if seen.fort {
             "Fort Ludios."
         } else if seen.castle {
-            assert!(
-                self.hero.events.heard_tune == 0,
-                "the castle's tune in the overview is Phase 9.4"
-            );
-            "The castle."
+            let tune = match self.hero.events.heard_tune {
+                2 => format!("notes \"{}\"", self.topology.castle_tune),
+                _ => "5-note tune".to_owned(),
+            };
+            castle = if seen.has_drawbridge && self.hero.events.heard_tune != 0 {
+                format!("The castle (play {tune} to open or close drawbridge).")
+            } else {
+                "The castle.".to_owned()
+            };
+            &castle
         } else if seen.valley {
             "Valley of the Dead."
+        } else if seen.vibrating_square {
+            "Gateway to Moloch's Sanctum."
         } else if seen.sanctum {
             "Moloch's Sanctum."
         } else {
@@ -502,13 +689,14 @@ impl Game {
         };
         if !special.is_empty() {
             self.add_menu_text(window, &format!("{PREFIX}{special}"));
+            extra_lines += 1;
         }
         // Quest entrance is not mutually-exclusive with bigroom or rogue
         // level.
-        assert!(
-            !seen.quest_summons,
-            "the quest's summons in the overview are Phase 9.4"
-        );
+        if seen.quest_summons {
+            self.add_menu_text(window, &format!("{PREFIX}Summoned by {leader}."));
+            extra_lines += 1;
+        }
         if let Some(branch) = seen.branch {
             // Print out branches.
             let b = &self.topology.connections[branch];
@@ -538,6 +726,7 @@ impl Game {
             };
             let text = format!("{PREFIX}{how} to {name}{to}.");
             self.add_menu_text(window, &text);
+            extra_lines += 1;
         }
         // Print out bones' heroes; none are known yet (Phase 10.5).
         if here && let Some((_, story)) = death {
@@ -552,7 +741,9 @@ impl Game {
                 .replacen(" her ", " your ", 1);
             let text = format!("{PREFIX}{TAB}you, {}.", story.trim_end());
             self.add_menu_text(window, &text);
+            extra_lines += 2;
         }
+        extra_lines
     }
 }
 

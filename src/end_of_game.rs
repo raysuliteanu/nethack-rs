@@ -766,12 +766,12 @@ impl Game {
             .or(name.male)
             .unwrap_or_default();
         let here = self.hero.level;
-        assert!(
-            !self.topology.in_endgame(here),
-            "dying in the endgame is Phase 10.6"
-        );
-        let place = self.topology.dungeon(here).definition.name.clone();
-        let depth = if self.topology.is_named(here, "knox") {
+        let place = if self.topology.is_named(here, "astral") {
+            "The Astral Plane".to_owned()
+        } else {
+            self.topology.dungeon(here).definition.name.clone()
+        };
+        let depth = if self.topology.in_endgame(here) || self.topology.is_named(here, "knox") {
             String::new()
         } else if self.topology.in_quest(here) {
             format!(" on dungeon level {}", here.level)

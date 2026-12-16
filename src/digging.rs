@@ -204,7 +204,7 @@ impl Game {
         if axe {
             return if self.closed_door(x, y) {
                 Some(DigTarget::Door)
-            } else if terrain == Terrain::Tree {
+            } else if self.level.is_tree(terrain) {
                 Some(DigTarget::Tree)
             } else {
                 None
@@ -216,7 +216,7 @@ impl Game {
             Some(DigTarget::Boulder)
         } else if self.closed_door(x, y) {
             Some(DigTarget::Door)
-        } else if terrain == Terrain::Tree {
+        } else if self.level.is_tree(terrain) {
             None // Pick vs tree.
         } else if terrain.is_obstructed() && (!self.level.arboreal || terrain.is_wall()) {
             Some(DigTarget::Rock)
@@ -399,7 +399,7 @@ impl Game {
         } else if terrain == Terrain::LavaWall {
             self.print_message("Splash!");
             self.fire_damage(tool, false, x, y);
-        } else if terrain == Terrain::Tree {
+        } else if self.level.is_tree(terrain) {
             self.you("need an axe to cut down a tree.");
         } else if terrain.is_obstructed() {
             self.you("need a pick to dig rock.");
@@ -634,7 +634,7 @@ impl Game {
         } else if !self.may_dig(x, y) {
             let terrain = self.terrain_at(x, y);
             let target = self.dig_target(tool, x, y);
-            if terrain == Terrain::Tree && target == Some(DigTarget::Tree) {
+            if self.level.is_tree(terrain) && target == Some(DigTarget::Tree) {
                 self.print_message("This tree seems to be petrified.");
                 return false;
             }
@@ -1055,7 +1055,7 @@ impl Game {
                 || terrain == Terrain::SecretDoor
                 || terrain.is_wall()
                 || terrain == Terrain::Fountain
-                || terrain == Terrain::Tree)
+                || self.level.is_tree(terrain))
         {
             return;
         }
@@ -1082,7 +1082,7 @@ impl Game {
         } else {
             let what = if terrain == Terrain::Door {
                 "door"
-            } else if terrain == Terrain::Tree {
+            } else if self.level.is_tree(terrain) {
                 "tree"
             } else if terrain.is_obstructed() {
                 "wall"
@@ -1111,7 +1111,7 @@ impl Game {
         let cell = *self.level.cell(at).expect("on the map");
         let terrain = cell.terrain;
         let bars = terrain == Terrain::IronBars;
-        let tree = terrain == Terrain::Tree;
+        let tree = self.level.is_tree(terrain);
         let rock = terrain.is_obstructed();
         let effort = i32::from(self.hero.damage_bonus);
         let digging = &self.action_context.digging;
@@ -1852,7 +1852,7 @@ impl Game {
         let message = match terrain {
             Terrain::SecretDoor => FOUNDATION,
             _ if terrain.is_wall() => FOUNDATION,
-            Terrain::Tree => "The tree's roots glow then fade.",
+            _ if self.level.is_tree(terrain) => "The tree's roots glow then fade.",
             Terrain::Stone | Terrain::SecretCorridor => return true,
             Terrain::IronBars => "The bars go much deeper than your pit.",
             Terrain::Sink => "A tangled mass of plumbing remains below the sink.",
@@ -2096,14 +2096,14 @@ impl Game {
             self.update_location(x, y);
             self.feel_draft(false);
             return false;
-        } else if !terrain.is_obstructed() && terrain != Terrain::Tree {
+        } else if !terrain.is_obstructed() && !self.level.is_tree(terrain) {
             return false; // No dig.
         }
         // Only rock, trees, and walls fall through to this point.
         if self.level.cell(at).expect("on the map").door_flags & W_NONDIGGABLE != 0 {
             let what = if terrain.is_wall() {
                 "wall"
-            } else if terrain == Terrain::Tree {
+            } else if self.level.is_tree(terrain) {
                 "tree"
             } else {
                 "stone"
@@ -2125,7 +2125,7 @@ impl Game {
             } else {
                 dug(self, Terrain::Door, D_NODOOR);
             }
-        } else if terrain == Terrain::Tree {
+        } else if self.level.is_tree(terrain) {
             dug(self, Terrain::Room, 0);
             if pile < 5 {
                 self.make_tree_fruit(x, y);

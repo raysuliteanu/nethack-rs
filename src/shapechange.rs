@@ -248,7 +248,7 @@ impl Game {
 
     /// The form shapechanger `monster` takes next, or `NON_PM`.
     ///
-    /// C lets a wizard-mode player choose the form; that is not ported.
+    /// C lets a wizard-mode player choose the form (`mon_polycontrol`).
     /// C: mon.c:select_newcham_form()
     pub fn select_new_form(&mut self, monster: MonsterId) -> i16 {
         let mut species = NON_PM;
@@ -303,10 +303,9 @@ impl Game {
                 species = self.pick_vampire_shape(monster);
             }
             NON_PM => {
-                assert!(
-                    self.which_armor(monster, W_ARM).is_none(),
-                    "dragon armor forms are not ported yet"
-                );
+                if let Some(armor) = self.which_armor(monster, W_ARM) {
+                    species = crate::polymorph::armor_to_dragon(self.objects.get(armor).kind);
+                }
             }
             _ => {}
         }
@@ -990,9 +989,24 @@ impl Game {
                 say(self, true, "saddle falls off.");
             }
         }
-        assert!(
-            self.hero.steed != Some(monster),
-            "a steed the hero can no longer ride is Phase 9.4"
-        );
+        if self.hero.steed == Some(monster)
+            && (!self.can_saddle(monster) || !self.can_ride(monster))
+        {
+            let name = self.monster_name(monster);
+            self.you(&format!("can no longer ride {name}."));
+            if self.monster_type_of(monster).touch_petrifies()
+                && !self.resists_stoning(crate::monster_traits::Creature::Hero)
+            {
+                let luck = self.luck();
+                if self.rng.luck_adjusted(3, luck) != 0 {
+                    let name = self.monster_name(monster);
+                    self.you(&format!("touch {name}."));
+                    let species = self.monster_species_name(monster);
+                    let cause = format!("falling off {}", crate::object_names::an(species));
+                    self.petrify_hero(&cause);
+                }
+            }
+            self.dismount(crate::monster_death::DismountReason::Fell);
+        }
     }
 }

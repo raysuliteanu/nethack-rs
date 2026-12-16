@@ -85,40 +85,42 @@ event_simple(const char *name)
     event_end();
 }
 
+/* The levels that nethack_rs::dungeon::DungeonTopology::named_levels has. */
+static const struct {
+    const char *name;
+    d_level *address;
+} named_levels[] = {
+    { "air", &air_level },
+    { "asmodeus", &asmodeus_level },
+    { "astral", &astral_level },
+    { "baalz", &baalzebub_level },
+    { "bigrm", &bigroom_level },
+    { "castle", &stronghold_level },
+    { "earth", &earth_level },
+    { "fakewiz1", &portal_level },
+    { "fire", &fire_level },
+    { "juiblex", &juiblex_level },
+    { "knox", &knox_level },
+    { "medusa", &medusa_level },
+    { "oracle", &oracle_level },
+    { "orcus", &orcus_level },
+    { "rogue", &rogue_level },
+    { "sanctum", &sanctum_level },
+    { "valley", &valley_level },
+    { "water", &water_level },
+    { "wizard1", &wiz1_level },
+    { "wizard2", &wiz2_level },
+    { "wizard3", &wiz3_level },
+    { "minend", &mineend_level },
+    { "soko1", &sokoend_level },
+    { "x-strt", &qstart_level },
+    { "x-loca", &qlocate_level },
+    { "x-goal", &nemesis_level },
+};
+
 static void
 dump_topology(void)
 {
-    static const struct {
-        const char *name;
-        d_level *address;
-    } names[] = {
-        { "air", &air_level },
-        { "asmodeus", &asmodeus_level },
-        { "astral", &astral_level },
-        { "baalz", &baalzebub_level },
-        { "bigrm", &bigroom_level },
-        { "castle", &stronghold_level },
-        { "earth", &earth_level },
-        { "fakewiz1", &portal_level },
-        { "fire", &fire_level },
-        { "juiblex", &juiblex_level },
-        { "knox", &knox_level },
-        { "medusa", &medusa_level },
-        { "oracle", &oracle_level },
-        { "orcus", &orcus_level },
-        { "rogue", &rogue_level },
-        { "sanctum", &sanctum_level },
-        { "valley", &valley_level },
-        { "water", &water_level },
-        { "wizard1", &wiz1_level },
-        { "wizard2", &wiz2_level },
-        { "wizard3", &wiz3_level },
-        { "minend", &mineend_level },
-        { "soko1", &sokoend_level },
-        { "x-strt", &qstart_level },
-        { "x-loca", &qlocate_level },
-        { "x-goal", &nemesis_level },
-    };
     FILE *output = fopen("topology.txt", "w");
     s_level *level;
     branch *connection;
@@ -151,10 +153,10 @@ dump_topology(void)
     fprintf(output, "T %s\n", svt.tune);
     fprintf(output, "Q %d %d %d %d %d\n", quest_dnum, sokoban_dnum,
             mines_dnum, tower_dnum, tutorial_dnum);
-    for (i = 0; i < SIZE(names); i++) {
-        if (Lassigned(names[i].address))
-            fprintf(output, "N %s %d %d\n", names[i].name,
-                    names[i].address->dnum, names[i].address->dlevel);
+    for (i = 0; i < SIZE(named_levels); i++) {
+        if (Lassigned(named_levels[i].address))
+            fprintf(output, "N %s %d %d\n", named_levels[i].name,
+                    named_levels[i].address->dnum, named_levels[i].address->dlevel);
     }
     fclose(output);
 }
@@ -325,6 +327,43 @@ supply_trap(const char *name)
                 (void) maketrap(cc.x, cc.y, kind);
 }
 
+/* Joins Fort Ludios to the hero's level, as a vault's portal would, with the
+   portal next to the hero. Keep in sync with connect_fort_ludios() in
+   nethack_rs's startup.rs. */
+static void
+connect_fort_ludios(void)
+{
+    branch *br = dungeon_branch("Fort Ludios");
+    d_level *source = on_level(&knox_level, &br->end1) ? &br->end2 : &br->end1;
+    struct trap *portal;
+    coord cc;
+
+    if (source->dnum < svn.n_dgns || !supply_spot(&cc))
+        return;
+    *source = u.uz;
+    insert_branch(br, TRUE);
+    portal = maketrap(cc.x, cc.y, MAGIC_PORTAL);
+    if (portal)
+        portal->dst = knox_level;
+}
+
+/* "!Amulet of Yendor": a thing of just this type, even if it can't be
+   wished for. */
+static void
+supply_exact_object(const char *name)
+{
+    struct obj *otmp;
+    int otyp;
+
+    for (otyp = 1; otyp < NUM_OBJECTS; otyp++)
+        if (OBJ_NAME(objects[otyp]) && !strcmp(OBJ_NAME(objects[otyp]), name)) {
+            otmp = mksobj(otyp, FALSE, FALSE);
+            (void) hold_another_object(otmp, "You drop %s.", doname(otmp),
+                                       (const char *) 0);
+            break;
+        }
+}
+
 /* "~luck=5": a number of the hero's. */
 static void
 supply_number(const char *name)
@@ -374,11 +413,18 @@ give_supplies(void)
         } else if (*name == '~') {
             supply_number(name + 1);
         } else if (*name == '>') {
-            s_level *slev = find_level(name + 1);
+            int i;
 
-            if (slev)
-                schedule_goto(&slev->dlevel, UTOTYPE_NONE, (char *) 0,
-                              (char *) 0);
+            for (i = 0; i < SIZE(named_levels); i++)
+                if (!strcmp(name + 1, named_levels[i].name)
+                    && Lassigned(named_levels[i].address)) {
+                    if (named_levels[i].address == &knox_level)
+                        connect_fort_ludios();
+                    schedule_goto(named_levels[i].address, UTOTYPE_NONE,
+                                  (char *) 0, (char *) 0);
+                }
+        } else if (*name == '!') {
+            supply_exact_object(name + 1);
         } else if (*name == '@') {
             int mndx = name_to_mon(name + 1, (int *) 0);
 

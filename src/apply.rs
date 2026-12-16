@@ -3189,7 +3189,7 @@ impl Game {
         }
         let terrain = self.terrain_at(x, y);
         if terrain.is_obstructed() && !(monster_type.passes_walls() && self.may_pass_wall(x, y)) {
-            return Some(if terrain == Terrain::Tree {
+            return Some(if self.level.is_tree(terrain) {
                 "cannot place a figurine in a tree!"
             } else {
                 "cannot place a figurine in solid rock!"

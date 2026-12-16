@@ -1152,7 +1152,7 @@ impl Game {
             // C asks for a tool that is both, which none is, so a monster
             // always looks for one; having the same one already costs nothing.
             (!pick || !axe).then_some(NEED_PICK_OR_AXE)
-        } else if terrain == Terrain::Tree {
+        } else if self.level.is_tree(terrain) {
             (!axe).then_some(NEED_AXE)
         } else if terrain == Terrain::Stone || terrain.is_wall() {
             (!pick).then_some(NEED_PICK_AXE)

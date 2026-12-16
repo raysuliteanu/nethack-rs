@@ -602,22 +602,45 @@ impl Game {
         {
             return;
         }
-        // Make the current level the source and re-insert the branch.
+        let index = self.source_branch_here(index, source_is_end2);
+        self.place_branch(Some(index), x, y);
+    }
+
+    /// Makes the hero's level the source of branch `index`, which may move it:
+    /// its new index.
+    /// C: mklev.c:mk_knox_portal()
+    fn source_branch_here(&mut self, index: usize, source_is_end2: bool) -> usize {
         let mut br = self.topology.connections.remove(index);
         if source_is_end2 {
-            br.end2 = address;
+            br.end2 = self.hero.level;
         } else {
-            br.end1 = address;
+            br.end1 = self.hero.level;
         }
         let id = br.id;
         self.topology.insert_connection(br);
-        let index = self
-            .topology
+        self.topology
             .connections
             .iter()
             .position(|branch| branch.id == id)
-            .expect("just inserted");
-        self.place_branch(Some(index), x, y);
+            .expect("just inserted")
+    }
+
+    /// Joins `fort_ludios` to the hero's level, as a vault's portal would, with
+    /// the portal at `portal`: for a game that starts there with `--supplies`.
+    pub(crate) fn connect_fort_ludios(
+        &mut self,
+        fort_ludios: crate::dungeon::LevelAddress,
+        portal: Coord,
+    ) {
+        let index = self.topology.dungeon_branch("Fort Ludios");
+        let br = &self.topology.connections[index];
+        let source_is_end2 = br.end1 == fort_ludios;
+        let source = if source_is_end2 { br.end2 } else { br.end1 };
+        if (source.dungeon as usize) < self.topology.dungeons.len() {
+            return;
+        }
+        self.source_branch_here(index, source_is_end2);
+        self.make_portal(portal.x, portal.y, fort_ludios);
     }
 
     /// Makes the stairs or portal of branch `br` (an index into the

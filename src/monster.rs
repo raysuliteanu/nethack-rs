@@ -634,18 +634,16 @@ impl crate::game::Game {
     ) {
         const MON_MIGRATING: i64 = 0x04;
         let hero_level = self.hero.level;
-        assert!(
-            !["wizard1", "wizard2", "wizard3"]
-                .iter()
-                .any(|n| self.topology.is_named(hero_level, n)),
-            "migrating from the Wizard's Tower is not ported yet"
-        );
+        let to_level = self.topology.existing_level(to_level);
         let (monster_x, monster_y) = (self.monsters.get(id).x, self.monsters.get(id).y);
         let num_segs = self.monster_leave(id);
         self.release_monster_to_migrating(id);
         // Up or down; the destination is coded in mtrack[] and mux, muy.
-        let position_flags =
+        let mut position_flags =
             i16::from(self.topology.depth(to_level) < self.topology.depth(hero_level));
+        if self.in_wizards_tower(monster_x, monster_y) {
+            position_flags |= 2;
+        }
         let moves = self.moves;
         let m = self.monsters.get_mut(id);
         m.state |= MON_MIGRATING;
@@ -671,11 +669,9 @@ impl crate::game::Game {
 
     /// Removes the dead monsters (other than vault guards, which C keeps
     /// until they leave) from the level's monster list and frees them.
-    ///
-    /// C reports a count that differs from `iflags.purge_monsters` with
-    /// impossible(), which the port does not have yet.
     /// C: mon.c:dmonsfree()
     pub fn free_dead_monsters(&mut self) {
+        let mut count = 0;
         let mut previous: Option<MonsterId> = None;
         let mut next = self.level.monsters;
         while let Some(id) = next {
@@ -687,9 +683,17 @@ impl crate::game::Game {
                     Some(previous) => self.monsters.get_mut(previous).next = next,
                 }
                 self.monsters.remove(id);
+                count += 1;
             } else {
                 previous = Some(id);
             }
+        }
+        let pending = self.instance_flags.monsters_to_purge;
+        if count != pending {
+            let place = self.level_description(self.hero.level, true);
+            self.impossible(&format!(
+                "dmonsfree: {count} removed doesn't match {pending} pending on {place}"
+            ));
         }
         self.instance_flags.monsters_to_purge = 0;
     }

@@ -395,10 +395,6 @@ impl Game {
 
     /// Whether (`x`, `y`) is a good place for monster `monster` (or, with
     /// `None`, for an object), with `GP_*` and `MM_*` flags.
-    ///
-    /// C checks a real monster's fears with `on_scary_square()`, and level regions
-    /// that forbid monster creation; the callers ported so far pass only
-    /// monsters not made yet, and levels have no such regions yet.
     /// C: teleport.c:goodpos()
     pub fn good_position(&mut self, x: i16, y: i16, monster: Option<&Monster>, flags: u32) -> bool {
         let ignore_water = flags & MM_IGNOREWATER != 0;
@@ -463,6 +459,10 @@ impl Game {
             return false;
         }
         if self.object_kind_at(BOULDER, x, y) && !monster_kind.is_some_and(|m| m.throws_rocks()) {
+            return false;
+        }
+        // Avoiding monsters means one is being created.
+        if avoid_monsters && self.is_exclusion_zone(crate::special_level::LR_MONGEN, x, y) {
             return false;
         }
         true
@@ -778,9 +778,22 @@ impl Game {
                     )))
     }
 
+    /// The stairs or ladder within this dungeon that the Wizard would go to.
+    /// C: teleport.c:stairway_find_forwiz()
+    fn stairway_for_wizard(&self, is_ladder: bool, up: bool) -> Option<Coord> {
+        self.level
+            .stairs
+            .iter()
+            .find(|s| {
+                s.is_ladder == is_ladder
+                    && s.up == up
+                    && s.destination.dungeon == self.hero.level.dungeon
+            })
+            .map(|s| s.position)
+    }
+
     /// Moves monster `monster` to a random good spot on the level; false if
-    /// there is none. While a level is made there is no message, steed,
-    /// Wizard of Yendor or wizard-mode control to handle.
+    /// there is none.
     /// C: teleport.c:rloc()
     pub(crate) fn relocate_monster(&mut self, monster: MonsterId) -> bool {
         self.relocate_monster_with(monster, RLOC_NONE)
@@ -796,10 +809,25 @@ impl Game {
         use crate::tables::ids::{
             CC_INCL_CENTER, CC_SKIP_INACCS, CC_SKIP_MONS, CC_UNSHUFFLED, NO_MM_FLAGS,
         };
-        assert!(
-            !(self.monsters.get(monster).is_wizard && self.monsters.get(monster).x != 0),
-            "the Wizard's rloc() is not ported yet"
-        );
+        if self.monsters.get(monster).is_wizard && self.monsters.get(monster).x != 0 {
+            // The Wizard, not just arriving. If he teleports away to heal, try
+            // the up staircase, to block the hero's escaping before he's healed.
+            let here = self.hero.position;
+            let stairs = if !self.in_wizards_tower(here.x, here.y) {
+                self.stairway_for_wizard(false, true)
+            } else if self.stairway_for_wizard(true, false).is_none() {
+                // Bottom of the tower.
+                self.stairway_for_wizard(true, true)
+            } else {
+                self.stairway_for_wizard(true, false)
+            };
+            let at = stairs.unwrap_or(Coord { x: 0, y: 0 });
+            let wizard = self.monsters.get(monster).clone();
+            if self.good_position(at.x, at.y, Some(&wizard), NO_MM_FLAGS) {
+                self.relocate_monster_to_with(monster, at.x, at.y, flags);
+                return true;
+            }
+        }
         for _ in 0..50 {
             let x = self.rng.roll(COLNO as i32 - 1) as i16;
             let y = self.rng.below(ROWNO as i32) as i16;

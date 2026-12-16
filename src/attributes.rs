@@ -1293,7 +1293,9 @@ impl Game {
         };
         let mut difference = experience_for_level(hero_level) - min_experience;
         let mut factor = 1;
-        while difference >= i64::from(i32::MAX) {
+        /// C: LARGEST_INT
+        const LARGEST_INT: i64 = 32767;
+        while difference >= LARGEST_INT {
             difference /= 2;
             factor *= 2;
         }

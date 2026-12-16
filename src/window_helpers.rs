@@ -235,6 +235,22 @@ impl Game {
     /// meanwhile.
     /// C: windows.c:getlin()
     pub fn ask_line(&mut self, query: &str) -> String {
+        // A queue of keys answers, up to a newline or something else; but any
+        // question takes a queued command out of the queue (UB-061,
+        // bug-compatible with C).
+        let mut queued: Option<Vec<u8>> = None;
+        while let Some(crate::command::QueuedCommand::Key(key)) = self.pop_queued_command() {
+            let line = queued.get_or_insert_default();
+            if key == b'\n' {
+                break;
+            }
+            line.push(key);
+        }
+        if let Some(line) = queued {
+            let line = String::from_utf8_lossy(&line).into_owned();
+            self.print_message(&format!("{query} {line}"));
+            return line;
+        }
         self.program_state.in_get_line = true;
         let old = self.status_lines.disabled;
         self.status_lines.disabled = true;

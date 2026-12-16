@@ -255,11 +255,18 @@ impl Game {
             MIGR_STAIRS_UP | MIGR_STAIRS_DOWN => stairs(self, Some(false)),
             MIGR_LADDER_UP | MIGR_LADDER_DOWN => stairs(self, Some(true)),
             MIGR_SSTAIRS => stairs(self, None),
+            MIGR_PORTAL if self.topology.in_endgame(self.hero.level) => {
+                // There is no arrival portal for endgame levels.
+                let area = self.up_destination;
+                let pick = |g: &mut Self, low: i16, high: i16| {
+                    g.rng.range(i32::from(high - low + 1), low.into()) as i16
+                };
+                Coord {
+                    x: pick(self, area.low_x, area.high_x),
+                    y: pick(self, area.low_y, area.high_y),
+                }
+            }
             MIGR_PORTAL => {
-                assert!(
-                    !self.topology.in_endgame(self.hero.level),
-                    "monsters arriving in the endgame are Phase 9.4"
-                );
                 // Find the arrival portal.
                 self.level
                     .traps
@@ -379,11 +386,11 @@ impl Game {
     /// There is no room for `monster` on the level.
     /// C: mon.c:deal_with_overcrowding()
     pub fn deal_with_overcrowding(&mut self, monster: MonsterId) {
-        assert!(
-            !self.topology.in_endgame(self.hero.level),
-            "crowds in the endgame (elemental_clog()) are Phase 9.4"
-        );
-        self.monster_into_limbo(monster);
+        if self.topology.in_endgame(self.hero.level) {
+            self.monster_crowds_out_another(monster);
+        } else {
+            self.monster_into_limbo(monster);
+        }
     }
 
     /// `monster` has spent `turns` away from the hero.

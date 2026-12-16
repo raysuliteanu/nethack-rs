@@ -346,7 +346,9 @@ impl Game {
             }
             b'f' => self.name_floor_object(),
             b'd' => panic!("naming from the discoveries is Phase 9.4"),
-            b'a' => panic!("annotating levels is Phase 9.4"),
+            b'a' => {
+                self.annotate_command();
+            }
             _ => {}
         }
         ECMD_OK

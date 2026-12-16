@@ -102,6 +102,9 @@ impl Game {
         if self.flags.insurance_checkpoint {
             // Writing the current level flushes output before writing.
             self.window.mark_synch();
+            if self.instance_flags.monsters_to_purge != 0 {
+                self.free_dead_monsters();
+            }
             for engraving in &mut self.level.engravings {
                 engraving.unskip_spaces();
             }
@@ -278,10 +281,14 @@ impl Game {
         // Once per input.
         self.action_context.object_split.parent_id = 0;
         self.action_context.object_split.child_id = 0;
-        assert!(
-            !(self.hero.special_items.amulet && !self.hero.events.amulet_wish),
-            "the Amulet's wish is not ported yet"
-        );
+        // The Amulet of Yendor gives a wish when initially picked up.
+        if self.hero.special_items.amulet && !self.hero.events.amulet_wish {
+            self.hero.events.amulet_wish = true;
+            let messages = self.windows.message;
+            self.window.display_window(messages, true);
+            self.urgent_message("The Amulet is bestowing a wish upon you!");
+            self.make_wish();
+        }
         self.find_armor_class();
         if !self.action_context.multi_turn_move || self.blind() {
             if self.hallucination() {
@@ -521,13 +528,7 @@ impl Game {
             }
         }
         // Vision is updated as bubbles move.
-        let hero_level = self.hero.level;
-        assert!(
-            !(self.topology.is_named(hero_level, "water")
-                || self.topology.is_named(hero_level, "air")),
-            "movebubbles() is Phase 9"
-        );
-        assert!(!self.level.fumaroles, "fumaroles() is Phase 9");
+        self.drifting_things_move();
 
         // When immobile, the count is in turns.
         if self.multi_turn < 0 {
@@ -996,6 +997,18 @@ pub struct LoopState {
     /// C: gp.polearm_range_min, gp.polearm_range_max
     pub polearm_range: (i32, i32),
     /// What the hero is zapping.
+    /// The hero was under water when they put on boots.
+    /// C: gw.wasinwater
+    pub was_in_water: bool,
+    /// The bubble of the Plane of Water that the hero is in.
+    /// C: hero_bubble
+    pub hero_bubble: Option<usize>,
+    /// Which way bubbles are gone through, which alternates.
+    /// C: mkmaze.c: static up of movebubbles()
+    pub bubbles_go_up: bool,
+    /// When the hero last felt besieged.
+    /// C: mon.c: static msgmv of elemental_clog()
+    pub besieged_at: i64,
     /// Describing what the hero is over is not put off until they trip.
     /// C: gd.decor_fumble_override
     pub decor_fumble_override: bool,

@@ -310,7 +310,6 @@ impl Game {
         if let Some(steed) = self.hero.steed {
             let steed_name = self.monster_name(steed);
             let name = self.monster_name_upper(monster);
-            // Most of these have no monster yet that can engulf so.
             let how = if t.is_animal() {
                 "lunges"
             } else if t.is_whirly() {

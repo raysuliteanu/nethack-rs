@@ -187,8 +187,8 @@ impl Game {
         ((status.got_quest || status.got_thanks) && self.quest_purity() > 0) || status.killed_leader
     }
 
-    /// The leader sends the hero back through the portal. C can also seal it,
-    /// when the hero kills the leader.
+    /// The leader sends the hero back through the portal. C could also seal it,
+    /// but never does.
     /// C: quest.c:expulsion()
     fn expel_from_quest(&mut self) {
         let branch = &self.topology.connections[self.topology.dungeon_branch("The Quest")];

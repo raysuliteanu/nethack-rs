@@ -2417,7 +2417,7 @@ fn create_monster(
         };
         game.make_roamer(species, alignment, x, y, m.peaceful != 0)
     } else if (PM_ARCHEOLOGIST..=PM_WIZARD).contains(&m.id) {
-        game.make_player_monster(m.id, x, y)
+        game.make_player_monster(m.id, x, y, false)
     } else {
         game.make_monster(species, x, y, m.creation_flags)
     };
@@ -2427,9 +2427,9 @@ fn create_monster(
     if let Some(name) = &m.name {
         game.name_monster(monster, name);
     }
-    // C also checks the hero's Protection_from_shape_changers, which the
-    // hero cannot have yet.
-    if let Some(appear_as) = &m.appearance {
+    if let Some(appear_as) = &m.appearance
+        && !game.protected_from_shape_changers()
+    {
         let target_monster = game.monsters.get(monster);
         let is_mimic = game.monster_types[target_monster.species as usize].symbol
             == crate::tables::ids::S_MIMIC;
@@ -2461,13 +2461,15 @@ fn create_monster(
                     }
                 }
                 APPEARANCE_MONSTER => {
-                    return Err(
-                        "monster appearances (Wizard clones, shapechangers) are not ported yet",
-                    );
+                    // C handles Wizard clones and shapechangers; no level
+                    // script asks for one.
+                    return Err("a monster appearance");
                 }
                 _ => {}
             }
-            // C also blocks vision at the mimic's spot; vision is not ported.
+            if game.does_block(x, y) != 0 {
+                game.block_point(x, y);
+            }
         }
     }
 

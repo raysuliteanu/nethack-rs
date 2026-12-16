@@ -328,7 +328,12 @@ impl Game {
             }
             ALCHEMY_SMOCK => self.hero.properties[ACID_RES].extrinsic |= W_ARMC,
             WATER_WALKING_BOOTS => {
-                assert!(!self.hero.underwater, "boots underwater are Phase 9.1");
+                if self.hero.underwater {
+                    self.spot_effects(true);
+                }
+                if std::mem::take(&mut self.loop_state.was_in_water) && !self.hero.underwater {
+                    self.make_known(WATER_WALKING_BOOTS);
+                }
             }
             SPEED_BOOTS => {
                 let fast = self.hero.properties[FAST].intrinsic;
@@ -524,11 +529,24 @@ impl Game {
                         self.you_feel(&format!("yourself slow down{bit}."));
                     }
                     WATER_WALKING_BOOTS => {
+                        // Check for lava since fireproofed boots make it
+                        // viable.
                         let (x, y) = (self.hero.position.x, self.hero.position.y);
-                        assert!(
-                            !self.is_pool(x, y) && !self.is_lava(x, y),
-                            "walking on water is Phase 9.1"
-                        );
+                        let clings = self
+                            .creature_type(crate::monster_traits::Creature::Hero)
+                            .is_clinger()
+                            && self.has_ceiling(self.hero.level);
+                        if (self.is_pool(x, y) || self.is_lava(x, y))
+                            && !self.levitation()
+                            && !self.flying()
+                            && !clings
+                            && !cancelled
+                            && self.instance_flags.in_lava_effects == 0
+                        {
+                            // Make boots known in case you survive the drowning.
+                            self.make_known(object_type);
+                            self.spot_effects(true);
+                        }
                     }
                     ELVEN_BOOTS => self.toggle_stealth(object, old_property, false),
                     FUMBLE_BOOTS => self.stop_fumbling(old_property),
@@ -773,7 +791,17 @@ impl Game {
         match object_type {
             AMULET_OF_ESP => self.see_monsters(),
             AMULET_OF_MAGICAL_BREATHING => {
-                assert!(!self.hero.underwater, "drowning is Phase 9.1");
+                if self.underwater()
+                    && !self
+                        .creature_type(crate::monster_traits::Creature::Hero)
+                        .cant_drown()
+                    && !self.swimming()
+                {
+                    let water = self.hallucination_liquid("water");
+                    self.you(&format!("suddenly inhale an unhealthy amount of {water}!"));
+                    learn_it = true; // In case of life-saving.
+                    self.hero_enters_water();
+                }
                 if self.region_danger() {
                     self.you("are breathing poison gas!");
                     learn_it = true;
@@ -1826,11 +1854,20 @@ impl Game {
                 return ECMD_OK;
             };
             mask = m;
-            assert!(
-                object_type != HELM_OF_OPPOSITE_ALIGNMENT
-                    || self.hero.level.dungeon != self.topology.special_dungeons.quest,
-                "changing sides in the Quest is Phase 9.4"
-            );
+            if object_type == HELM_OF_OPPOSITE_ALIGNMENT
+                && self.hero.level.dungeon == self.topology.special_dungeons.quest
+            {
+                let [current, original] = self.hero.base_alignments;
+                self.you(if current == original {
+                    "narrowly avoid losing all chance at your goal."
+                } else {
+                    "are suddenly overcome with shame and change your mind."
+                });
+                self.hero.divine_protection = 0; // Lose your god's protection.
+                self.make_known(object_type);
+                self.display_state.update_status = true;
+                return ECMD_TIME;
+            }
         } else if ring {
             match self.ring_finger() {
                 Ok(m) => mask = m,
@@ -1875,6 +1912,7 @@ impl Game {
             if worn & W_WEAPONS != 0 {
                 self.remove_worn_item(object);
             }
+            self.loop_state.was_in_water = self.hero.underwater;
             self.set_worn(Some(object), mask);
             let slot = ArmorSlot::ALL
                 .into_iter()

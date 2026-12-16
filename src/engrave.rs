@@ -448,7 +448,7 @@ impl Game {
 
     /// What the hero would call the ground at (`x`, `y`).
     /// C: dungeon.c:surface()
-    pub fn surface(&self, x: i16, y: i16) -> &'static str {
+    pub fn surface(&mut self, x: i16, y: i16) -> &'static str {
         use crate::level::Terrain;
         let terrain = self.surface_at(x, y);
         if let Some(engulfer) = self.hero.stuck_to
@@ -470,17 +470,15 @@ impl Game {
                 "air"
             }
         } else if self.is_pool(x, y) {
-            assert!(!self.hallucination(), "strange liquids are Phase 9.1");
             if self.underwater() && !self.topology.is_named(hero_level, "water") {
                 "bottom"
             } else {
-                "water"
+                self.hallucination_liquid("water")
             }
         } else if self.is_ice(x, y) {
             "ice"
         } else if self.is_lava(x, y) {
-            assert!(!self.hallucination(), "strange liquids are Phase 9.1");
-            "lava"
+            self.hallucination_liquid("lava")
         } else if self.terrain_at(x, y) == Terrain::DrawbridgeDown {
             "bridge"
         } else if terrain == Terrain::Altar {

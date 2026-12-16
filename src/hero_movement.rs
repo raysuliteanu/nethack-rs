@@ -959,6 +959,38 @@ const WT_SQUEEZABLE_INV: i32 = 850;
 const WT_TOOMUCH_DIAGONAL: i32 = 600;
 
 impl Game {
+    /// Under water, the hero is pushed aside, or is too heavy to get out:
+    /// whether they get nowhere.
+    /// C: hack.c:water_turbulence()
+    fn water_stops_hero(&mut self) -> bool {
+        if !self.hero.underwater {
+            return false;
+        }
+        self.water_turbulence();
+        if self.hero.dx == 0 && self.hero.dy == 0 {
+            self.set_multi_turn(0);
+            return true;
+        }
+        // Are we trying to move out of water while carrying too much?
+        let x = self.hero.position.x + self.hero.dx as i16;
+        let y = self.hero.position.y + self.hero.dy as i16;
+        let most = if self.swimming() {
+            MOD_ENCUMBER
+        } else {
+            SLT_ENCUMBER
+        };
+        if crate::teleport::is_on_map(x, y)
+            && !self.is_pool(x, y)
+            && !self.is_water_plane(self.hero.level)
+            && self.near_capacity() > most
+        {
+            self.you("are carrying too much to climb out of the water.");
+            self.set_multi_turn(0);
+            return true;
+        }
+        false
+    }
+
     /// Moves the hero one step in direction (`u.dx`, `u.dy`), or does
     /// what bumping into the spot there does.
     /// C: hack.c:domove()
@@ -970,10 +1002,7 @@ impl Game {
         if self.loop_state.move_succeeded & (DOMOVE_RUSH | DOMOVE_WALK) != 0 {
             let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
             self.maybe_smudge_engraving(from_x, from_y, hero_x, hero_y);
-            assert!(
-                !self.topology.is_named(self.hero.level, "water"),
-                "the Plane of Water's bubbles are Phase 9"
-            );
+            self.hero_pushes_bubble();
         }
         self.move_attempt = 0;
         self.loop_state.kicked_location = crate::level::Coord { x: 0, y: 0 };
@@ -1159,18 +1188,20 @@ impl Game {
             self.hero_on_new_position(x, y);
             return self.move_hero_to(x, y, Some(engulfer));
         }
-        assert!(
-            !self.topology.is_named(self.hero.level, "air"),
-            "the Plane of Air's turbulence is Phase 9"
-        );
+        if self.air_turbulence() {
+            return;
+        }
         self.slippery_ice_fumbling();
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         if self.impaired_movement() {
             return;
         }
+        // Turbulence might alter your actual destination.
+        if self.water_stops_hero() {
+            return;
+        }
         let x = hero_x + self.hero.dx as i16;
         let y = hero_y + self.hero.dy as i16;
-        assert!(!self.hero.underwater, "moving underwater is Phase 9.1");
         if self.move_out_of_bounds(x, y) {
             return;
         }
@@ -3632,14 +3663,19 @@ impl Game {
                     .into_iter()
                     .find(|&o| g.objects.get(o).kind == object_type)
             };
-            assert!(!self.underwater(), "fighting underwater is Phase 9.1");
-            boulder = at(self, BOULDER);
-            if crate::look::glyph_is_statue(glyph) {
-                boulder = at(self, STATUE);
+            let underwater = self.underwater();
+            if !underwater {
+                boulder = at(self, BOULDER);
+                if crate::look::glyph_is_statue(glyph)
+                    || (self.hallucination() && crate::display::glyph_is_monster(glyph))
+                {
+                    boulder = at(self, STATUE);
+                }
             }
             // Force fight at a boulder, statue, wall or door while wielding a
             // pick: start digging.
-            if self.action_context.force_fight
+            if !underwater
+                && self.action_context.force_fight
                 && let Some(tool) = self.worn.weapon
                 && self.can_dig_at(tool, x, y)
                 && !crate::display::glyph_is_invisible(glyph)
@@ -3657,6 +3693,12 @@ impl Game {
             let terrain = self.terrain_at(x, y);
             target = if let Some(b) = boulder {
                 self.a_simple_object_name(b)
+            } else if underwater && !self.is_pool(x, y) {
+                if self.is_water_plane(self.hero.level) && terrain == Terrain::Air {
+                    "an air bubble".to_owned()
+                } else {
+                    "nothing".to_owned()
+                }
             } else if solid {
                 if self.level.seen_angles_at(crate::level::Coord { x, y }) != 0
                     || terrain <= Terrain::DrawbridgeWall

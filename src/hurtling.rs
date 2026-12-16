@@ -76,7 +76,7 @@ impl Game {
                 terrain == Terrain::Door && door_mask & D_ISOPEN != 0 && diagonal;
             let mut why = None;
             if terrain.is_obstructed() || self.closed_door(x, y) || open_door_diagonal {
-                why = Some(if terrain == Terrain::Tree {
+                why = Some(if self.level.is_tree(terrain) {
                     "bumping into a tree"
                 } else if terrain.is_obstructed() {
                     "bumping into a wall"

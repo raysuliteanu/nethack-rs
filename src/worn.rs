@@ -296,9 +296,6 @@ impl Game {
 
     /// Updates monster `monster`'s properties for armor `object` put on (`on`) or
     /// taken off.
-    ///
-    /// C also redraws a monster whose visibility changed; display is not
-    /// ported yet.
     /// C: worn.c:update_mon_extrinsics()
     pub fn update_monster_extrinsics(
         &mut self,

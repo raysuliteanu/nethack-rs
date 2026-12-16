@@ -382,7 +382,7 @@ impl Game {
         }
         if buried {
             buf.push_str(" (buried)");
-        } else if terrain == Terrain::Tree {
+        } else if self.level.is_tree(terrain) {
             // "dangling": "hanging" could imply that it's growing on this tree.
             let how = if fruit { "dangling" } else { "stuck" };
             buf.push_str(&format!(" {how} in a tree"));

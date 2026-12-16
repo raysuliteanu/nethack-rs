@@ -973,9 +973,6 @@ impl Game {
     /// The object type named `name` in class `class` (any class if 0),
     /// chosen by probability among the matches; `extra_probability` is added to
     /// each one's chance. `STRANGE_OBJECT` if none.
-    ///
-    /// C also matches names the hero has called object types, which the
-    /// port does not keep yet.
     /// C: objnam.c:rnd_otyp_by_namedesc()
     pub fn random_type_by_name_or_description(
         &mut self,
@@ -1014,6 +1011,9 @@ impl Game {
                     && partial(type_name))
                 || description.is_some_and(|d| wish_match(name, d.as_bytes(), false))
                 || description.is_some_and(partial)
+                || self.object_types.called_names[i as usize]
+                    .as_ref()
+                    .is_some_and(|called| wish_match(name, called.as_bytes(), false))
             {
                 valid_objects.push(i16_);
                 max_probability +=
@@ -1037,7 +1037,7 @@ impl Game {
     }
 
     /// The object a player names, as when wishing; `None` text makes a
-    /// random object. Errors name C paths that are not ported yet.
+    /// random object.
     /// C: objnam.c:readobjnam()
     /// C: objnam.c:readobjnam_init()
     pub fn read_object_name(&mut self, text: Option<&[u8]>) -> Result<Wish, &'static str> {

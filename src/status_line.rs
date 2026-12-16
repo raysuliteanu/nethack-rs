@@ -305,19 +305,44 @@ impl Game {
     /// space (`dflgs` 1).
     /// C: botl.c:describe_level()
     pub fn describe_level(&self) -> String {
-        let hero_level = self.hero.level;
-        assert!(
-            !self.topology.is_named(hero_level, "knox")
-                && !self.topology.in_quest(hero_level)
-                && !self.topology.in_endgame(hero_level),
-            "describe_level() for Ludios, the quest and the endgame is not ported yet"
-        );
-        let name = if hero_level.dungeon == self.topology.special_dungeons.tutorial {
-            "Tutorial"
+        format!("{} ", self.level_description(self.hero.level, false))
+    }
+
+    /// What `level` is called, with the name of its dungeon if `with_branch`.
+    /// C: botl.c:describe_level()
+    pub(crate) fn level_description(
+        &self,
+        level: crate::dungeon::LevelAddress,
+        with_branch: bool,
+    ) -> String {
+        let depth = self.topology.depth(level);
+        let name = &self.topology.dungeon(level).definition.name;
+        if self.topology.is_named(level, "knox") {
+            return name.clone();
+        }
+        if self.topology.in_endgame(level) {
+            let plane = crate::dungeon_overview::endgame_level_name(depth);
+            // Just keep the element.
+            return if with_branch {
+                plane
+            } else {
+                plane.replacen("Plane of ", "", 1)
+            };
+        }
+        let text = if self.topology.in_quest(level) {
+            format!("Home {}", level.level)
+        } else if with_branch {
+            format!("level {depth}")
+        } else if level.dungeon == self.topology.special_dungeons.tutorial {
+            format!("Tutorial:{depth:<2}")
         } else {
-            "Dlvl"
+            format!("Dlvl:{depth:<2}")
         };
-        format!("{name}:{:<2} ", self.topology.depth(hero_level))
+        if with_branch {
+            format!("{text}, {}", name).replacen("The ", "the ", 1)
+        } else {
+            text
+        }
     }
 
     /// Sets up the status line and tells the window port.

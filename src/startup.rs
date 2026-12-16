@@ -244,6 +244,18 @@ fn supply_trap(game: &mut Game, name: &str) {
     }
 }
 
+/// "!Amulet of Yendor": a thing of just this type, even if it can't be wished
+/// for.
+fn supply_exact_object(game: &mut Game, name: &str) {
+    let kind = (1..game.object_types.types.len())
+        .find(|&kind| game.object_types.types[kind].name == Some(name));
+    if let Some(kind) = kind {
+        let object = game.make_object(kind as i16, false, false);
+        let what = game.full_object_name(object);
+        game.hold_another_object(object, Some(&format!("You drop {what}.")), None);
+    }
+}
+
 /// "~luck=5": a number of the hero's.
 fn supply_number(game: &mut Game, text: &str) {
     let Some((name, value)) = text.split_once('=') else {
@@ -277,9 +289,17 @@ pub(crate) fn give_supplies(game: &mut Game, supplies: &str) {
         } else if let Some(number) = name.strip_prefix('~') {
             supply_number(game, number);
         } else if let Some(level) = name.strip_prefix('>') {
+            let name = level;
             if let Some(&level) = game.topology.named_levels.get(level) {
+                if name == "knox"
+                    && let Some(at) = supply_spot(game)
+                {
+                    game.connect_fort_ludios(level, at);
+                }
                 game.schedule_level_change(level, 0, None, None);
             }
+        } else if let Some(kind) = name.strip_prefix('!') {
+            supply_exact_object(game, kind);
         } else if let Some(monster) = name.strip_prefix('@') {
             let species = crate::monster_type::name_to_monster(monster, None);
             if species != NON_PM {

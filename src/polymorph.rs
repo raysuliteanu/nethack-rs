@@ -66,7 +66,7 @@ fn rounded_division(x: i64, y: i32) -> i32 {
 
 /// The dragon that dragon armor of type `kind` is from.
 /// C: polyself.c:armor_to_dragon()
-fn armor_to_dragon(kind: i16) -> i16 {
+pub(crate) fn armor_to_dragon(kind: i16) -> i16 {
     match kind {
         GRAY_DRAGON_SCALE_MAIL | GRAY_DRAGON_SCALES => PM_GRAY_DRAGON,
         SILVER_DRAGON_SCALE_MAIL | SILVER_DRAGON_SCALES => PM_SILVER_DRAGON,

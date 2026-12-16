@@ -631,16 +631,87 @@ impl Game {
     /// Monster `monster` steals the Amulet or another special item.
     /// C: steal.c:stealamulet()
     pub fn monster_steals_special_item(&mut self, monster: MonsterId) {
-        let items = self.hero.special_items;
-        let quest = self
-            .objects
-            .object_chain(self.inventory)
-            .into_iter()
-            .any(|o| i16::from(self.objects.get(o).artifact) >= ART_ORB_OF_DETECTION);
-        if !quest && !items.amulet && !items.bell && !items.book && !items.menorah {
-            return; // You have nothing of special interest.
+        let Some(target) = self.special_item_to_steal(monster) else {
+            return;
+        };
+        let worn = self.worn;
+        let is = |o: Option<ObjectId>| o == Some(target);
+        let take_off = |g: &mut Self, o: Option<ObjectId>| {
+            if let Some(o) = o {
+                g.monster_takes_off(monster, o);
+            }
+        };
+        if is(worn.body_armor) || is(worn.shirt) {
+            take_off(self, worn.cloak);
         }
-        panic!("monster {monster:?} stealing the Amulet or a quest artifact is not ported yet");
+        if is(worn.shirt) {
+            take_off(self, worn.body_armor);
+        }
+        let ring = is(worn.right_ring) || is(worn.left_ring);
+        if is(worn.gloves) || (ring && worn.gloves.is_some()) {
+            // Gloves are about to be unworn; unwield weapon(s) first.
+            if worn.weapon.is_some() && self.hero.two_weapon {
+                take_off(self, worn.swap_weapon);
+            }
+            take_off(self, worn.weapon);
+        }
+        if ring {
+            take_off(self, worn.gloves);
+        }
+        // Finally, steal the target item.
+        if self.objects.get(target).worn_mask != 0 {
+            self.monster_takes_off(monster, target);
+        }
+        if self.objects.get(target).unpaid
+            && let Some(shopkeeper) = self.shopkeeper_of(self.hero.shops[0])
+        {
+            self.take_off_bill(target, shopkeeper);
+        }
+        self.remove_from_inventory(target);
+        let what = self.full_object_name(target);
+        self.monster_pick_up(monster, target);
+        let who = self.monster_name_or_someone_upper(monster);
+        self.print_message(&format!("{who} steals {what}!"));
+        if self.monster_type_of(monster).can_teleport() && !self.teleport_restricted(monster) {
+            self.relocate_monster_with(monster, crate::teleport::RLOC_MSG);
+        }
+        self.encumbrance_message();
+    }
+
+    /// The artifact or other special thing that `monster` steals from the hero.
+    /// C: steal.c:stealamulet()
+    fn special_item_to_steal(&mut self, monster: MonsterId) -> Option<ObjectId> {
+        // Any quest artifact, not just the hero's own.
+        let wanted = |g: &Self, wants: &dyn Fn(&crate::object::Object) -> bool| {
+            g.objects
+                .object_chain(g.inventory)
+                .into_iter()
+                .filter(|&o| wants(g.objects.get(o)))
+                .collect::<Vec<_>>()
+        };
+        let mut found = wanted(self, &|o| i16::from(o.artifact) >= ART_ORB_OF_DETECTION);
+        if found.is_empty() {
+            // If we didn't find any quest artifact, find another valuable item.
+            let items = self.hero.special_items;
+            let (real, fake) = if items.amulet {
+                (AMULET_OF_YENDOR, FAKE_AMULET_OF_YENDOR)
+            } else if items.bell {
+                (BELL_OF_OPENING, BELL)
+            } else if items.book {
+                (SPE_BOOK_OF_THE_DEAD, STRANGE_OBJECT)
+            } else if items.menorah {
+                (CANDELABRUM_OF_INVOCATION, STRANGE_OBJECT)
+            } else {
+                return None; // You have nothing of special interest.
+            };
+            let wizard = self.monsters.get(monster).is_wizard;
+            found = wanted(self, &|o| o.kind == real || (o.kind == fake && !wizard));
+        }
+        match found[..] {
+            [] => None,
+            [only] => Some(only),
+            _ => Some(found[self.rng.roll(found.len() as i32) as usize - 1]),
+        }
     }
 
     /// Monster `monster`, a mimic say, may absorb `object` the hero touched it

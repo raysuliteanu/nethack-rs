@@ -416,8 +416,7 @@ pub struct Stairway {
 pub const MAX_BMASK: usize = 4;
 
 /// A bubble of air in the Plane of Water, or a cloud in the Plane of Air.
-/// Bubbles hold nothing while a level is made, so C's `cons` has no
-/// counterpart yet.
+/// What C keeps in `cons` while it moves is `crate::elemental_planes::Cargo`.
 /// C: struct bubble
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Bubble {
@@ -1271,6 +1270,12 @@ impl Level {
             RoomRef::Subroom(index) => SUBROOM_BASE + index,
         };
         self.inside(self.room(reference), c_index, position)
+    }
+
+    /// Whether `terrain` is a tree; in a forest, what would be stone is too.
+    /// C macro: rm.h:IS_TREE()
+    pub fn is_tree(&self, terrain: Terrain) -> bool {
+        terrain == Terrain::Tree || (self.arboreal && terrain == Terrain::Stone)
     }
 
     /// Whether `position` is in the level's town: inside a room with

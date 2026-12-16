@@ -942,6 +942,22 @@ fix-up working.
 - **Fix:** leave the flags alone here; `dighole()` clears them.
 - **Port:** bug-compatible: `Game::can_dig_adjacent_pit()`.
 
+### UB-061: a question during queued commands swallows one of them
+
+- **Where:** `src/windows.c`, `getlin()`.
+- **Bug:** it answers from the queue of canned commands, but takes an entry out
+  of the queue before finding that it is no key. Any question that comes up
+  between two queued commands, such as naming a potion that a monster drank,
+  loses the next command and leaves the rest.
+- **Reproduction:** as a samurai wielding the short sword with the bow in the
+  pack, fire (`f`) while a monster that just became visible quaffs an unknown
+  potion, and answer "Call a dark potion:".
+- **Symptom:** "wield" is lost, its argument is taken as a key to run, and the
+  next command that needs a direction says "getdir: command queue had no dir?
+  Program in disorder!".
+- **Fix:** look with `cmdq_peek()` and take out only keys.
+- **Port:** bug-compatible: `Game::ask_line()`.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

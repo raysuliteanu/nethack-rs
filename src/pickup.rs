@@ -178,10 +178,30 @@ impl Game {
     /// C: hack.c:pickup_checks()
     fn pickup_checks(&mut self) -> bool {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        assert!(
-            !self.is_pool(hero_x, hero_y) && !self.is_lava(hero_x, hero_y),
-            "picking up in water is Phase 9.1"
-        );
+        let t = self.creature_type(crate::monster_traits::Creature::Hero);
+        let above = self.water_walking()
+            || t.is_floater()
+            || t.is_clinger()
+            || (self.flying() && !self.hero_breathless());
+        if self.is_pool(hero_x, hero_y) {
+            if above {
+                let water = self.hallucination_liquid("water");
+                self.you(&format!("cannot dive into the {water} to pick things up."));
+                return false;
+            } else if !self.underwater() {
+                self.you_cant("even see the bottom, let alone pick up something.");
+                return false;
+            }
+        }
+        if self.is_lava(hero_x, hero_y) {
+            if above {
+                self.you_cant("reach the bottom to pick things up.");
+                return false;
+            } else if !t.likes_lava() {
+                self.you("would burn to a crisp trying to pick things up.");
+                return false;
+            }
+        }
         if self.level.objects_at[crate::level::cell_index(hero_x, hero_y)].is_none() {
             let cell = *self
                 .level
@@ -1076,10 +1096,11 @@ impl Game {
     ) -> i32 {
         let o = self.objects.get(object);
         let (object_type, class) = (o.kind, o.class);
-        assert!(
-            !(object_type == BOULDER && self.topology.in_sokoban(self.hero.level)),
-            "Sokoban is Phase 9"
-        );
+        if object_type == BOULDER && self.sokoban_rules() {
+            let hand = self.body_part(crate::object_names::HAND);
+            self.you(&format!("cannot get your {hand} around this boulder."));
+            return -1;
+        }
         let room = self.inventory_count(false) < INVLET_BASIC;
         let giant = self.monster_types[self.hero.current_species as usize].throws_rocks();
         if object_type == LOADSTONE || (object_type == BOULDER && giant) {

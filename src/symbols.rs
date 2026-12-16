@@ -95,6 +95,23 @@ impl Symbols {
         self.shown_symbols = table;
     }
 
+    /// Shows symbol set `which_set`.
+    /// C: symbols.c:assign_graphics()
+    pub fn assign_graphics(&mut self, which_set: GraphicsSet) {
+        let (set, overrides) = match which_set {
+            GraphicsSet::Rogue => (&self.rogue_symbols, &self.override_rogue_symbols),
+            GraphicsSet::Primary => (&self.primary_symbols, &self.override_primary_symbols),
+        };
+        for (i, shown) in self.shown_symbols.iter_mut().enumerate() {
+            *shown = if overrides[i] != 0 {
+                overrides[i]
+            } else {
+                set[i]
+            };
+        }
+        self.current_graphics = which_set;
+    }
+
     /// C: symbols.c:init_ov_rogue_symbols()
     pub fn init_override_rogue_symbols(&mut self) {
         self.override_rogue_symbols = [0; SYM_MAX];

@@ -26,6 +26,7 @@ pub mod dungeon_init;
 pub mod dungeon_overview;
 pub mod eat;
 pub mod eat_non_food;
+pub mod elemental_planes;
 pub mod end_of_game;
 pub mod engrave;
 pub mod engulfing;

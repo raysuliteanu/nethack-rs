@@ -691,10 +691,21 @@ impl Game {
                 }
             }
             MAGIC_PORTAL => {
-                assert!(
-                    !self.topology.in_endgame(here),
-                    "portals in the endgame are Phase 9.4"
-                );
+                if self.topology.in_endgame(here)
+                    && (self.monster_has_amulet(monster)
+                        || self.is_home_elemental(&self.monster_type_of(monster))
+                        || self.rng.below(7) != 0)
+                {
+                    if in_sight && self.monster_type_of(monster).symbol != S_ELEMENTAL {
+                        let name = self.monster_name_upper(monster);
+                        self.print_monster_message(
+                            Some(monster),
+                            &format!("{name} seems to shimmer for a moment."),
+                        );
+                        self.see_trap(trap);
+                    }
+                    return TrapResult::Finished;
+                }
                 arrival = crate::monster_items::MIGR_PORTAL;
                 self.level.traps[trap].destination
             }

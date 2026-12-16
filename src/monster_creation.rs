@@ -2102,9 +2102,6 @@ impl Game {
 
     /// Makes mimic `monster` look like an object or furniture suiting its
     /// place.
-    ///
-    /// C also blocks vision at a spot the mimic now hides; vision is not
-    /// ported yet.
     /// C: makemon.c:set_mimic_sym()
     pub fn set_mimic_appearance(&mut self, monster: MonsterId) {
         if self.has_property(crate::tables::ids::PROT_FROM_SHAPE_CHANGERS) {
@@ -2570,12 +2567,6 @@ impl Game {
 
     /// Makes a monster of type `monster_type` (a random one for the level with
     /// `None`) at (`x`, `y`) (anywhere with (0, 0)), with `MM_*` flags.
-    ///
-    /// Not ported yet, and asserted: shapechangers, long worm tails, vault
-    /// guards, priests, shopkeepers and pets (their `MM_E*` extensions),
-    /// saddles, objects waiting to migrate to the monster, and making a
-    /// monster next to the hero outside level creation. Messages and
-    /// display updates come with the display.
     /// C: makemon.c:makemon()
     pub fn make_monster(
         &mut self,
@@ -2832,10 +2823,8 @@ impl Game {
             item_type = CANDELABRUM_OF_INVOCATION;
         }
         self.monster_mut(monster).shapeshifter_species = NON_PM;
-        // C also checks the hero's Protection_from_shape_changers; the
-        // hero's intrinsics are not ported yet, so the hero has none.
         let shapeshifter_species = crate::shapechange::shapeshifter_of(species_index);
-        if shapeshifter_species != NON_PM {
+        if shapeshifter_species != NON_PM && !self.protected_from_shape_changers() {
             self.monster_mut(monster).shapeshifter_species = shapeshifter_species;
             if species_index != PM_VLAD_THE_IMPALER
                 && self.change_shape(monster, None, false, false)

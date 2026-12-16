@@ -642,15 +642,14 @@ const BUBBLE_MASKS: [&[u8]; 7] = [
 
 impl Game {
     /// C `gbxmin`, `gbymin`, `gbxmax`, `gbymax`: where bubbles may be.
-    fn bubble_bounds(&self) -> (i16, i16, i16, i16) {
+    pub(crate) fn bubble_bounds(&self) -> (i16, i16, i16, i16) {
         let [min_x, min_y, max_x, max_y] = self.level.bubble_area;
         (min_x + 1, min_y + 1, max_x - 1, max_y - 1)
     }
 
     /// Fills the Plane of Water or Air: the stone left by the level
     /// script becomes water or air, with bubbles or clouds spread over
-    /// it. C also makes the whole level remembered as water or air,
-    /// which the port's missing display memory has no place for.
+    /// it.
     /// C: mkmaze.c:setup_waterlevel()
     pub(crate) fn setup_water_level(&mut self) {
         let water = self.topology.is_named(self.hero.level, "water");
@@ -662,8 +661,15 @@ impl Game {
         let max_y = 20.min(ROWNO as i16 - 1);
         self.level.bubble_area = [3, 1, max_x, max_y];
         let terrain = if water { Terrain::Water } else { Terrain::Air };
+        let glyph = self.map_symbol_glyph(if water {
+            crate::tables::ids::S_water
+        } else {
+            crate::tables::ids::S_air
+        });
         for x in 1..COLNO as i16 {
             for y in 0..ROWNO as i16 {
+                // The hero remembers the whole level as water or air.
+                self.level.memory[crate::level::cell_index(x, y)].glyph = glyph as _;
                 let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
                 if cell.terrain == Terrain::Stone {
                     cell.terrain = terrain;
@@ -715,14 +721,20 @@ impl Game {
             bitmap: padded_mask,
         });
         let index = self.level.bubbles.len() - 1;
-        self.move_bubble(index, 0, 0, true);
+        self.move_bubble(index, 0, 0, true, Vec::new());
     }
 
     /// Moves bubble `index` by (`dx`, `dy`), bouncing off the area's
-    /// borders, and draws it. Bubbles carry nothing yet, and C's vision
-    /// updates have no counterpart while a level is made.
+    /// borders, draws it, and puts down its `cargo`.
     /// C: mkmaze.c:mv_bubble()
-    fn move_bubble(&mut self, index: usize, mut dx: i16, mut dy: i16, initial: bool) {
+    pub(crate) fn move_bubble(
+        &mut self,
+        index: usize,
+        mut dx: i16,
+        mut dy: i16,
+        initial: bool,
+        cargo: Vec<crate::elemental_planes::Cargo>,
+    ) {
         let water = self.topology.is_named(self.hero.level, "water");
         let (bxmin, bymin, bxmax, bymax) = self.bubble_bounds();
         let mut collisions = 0;
@@ -785,9 +797,19 @@ impl Game {
                         .expect("bubbles stay on the map");
                     cell.terrain = if water { Terrain::Air } else { Terrain::Cloud };
                     cell.lit = true;
+                    // Vision starts over once a level is made.
+                    if self.making_level {
+                        continue;
+                    }
+                    if water {
+                        self.unblock_point(b.x + i, b.y + j);
+                    } else {
+                        self.block_point(b.x + i, b.y + j);
+                    }
                 }
             }
         }
+        self.unload_bubble(cargo, dx, dy);
         // Boing?
         let b = &mut self.level.bubbles[index];
         match collisions {

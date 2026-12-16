@@ -1448,18 +1448,11 @@ impl Game {
                 D_BROKEN => dungeon_feature = Some("broken door".to_owned()),
                 _ => map_symbol = Some(S_vcdoor),
             }
-            // As C's `is_drawbridge_wall()`, for a door.
-            let near_bridge = [(-1, 0), (1, 0), (0, -1), (0, 1)].iter().any(|(dx, dy)| {
-                self.level
-                    .cell(Coord {
-                        x: x + dx,
-                        y: y + dy,
-                    })
-                    .is_ok_and(|c| {
-                        matches!(c.terrain, Terrain::DrawbridgeUp | Terrain::DrawbridgeDown)
-                    })
-            });
-            assert!(!near_bridge, "drawbridge portcullises are not ported yet");
+            // Override door description for open drawbridge.
+            if self.is_drawbridge_wall(x, y) {
+                dungeon_feature = Some("open drawbridge portcullis".to_owned());
+                map_symbol = None;
+            }
         } else if terrain == Terrain::Fountain {
             map_symbol = Some(S_fountain);
         } else if terrain == Terrain::Throne {
@@ -1537,11 +1530,20 @@ impl Game {
             }
             out
         } else if self.hero.level.dungeon == 0 && self.hero.level.level == 1 && stairway.up {
-            assert!(
-                !self.hero.special_items.amulet,
-                "the Amulet's way up is not ported yet"
-            );
-            format!("{stairs} {up_or_down} out of the dungeon")
+            if self.hero.special_items.amulet {
+                // Minimize our expectations about what comes next.
+                let plane = ["earth", "air", "fire", "water"]
+                    .iter()
+                    .any(|name| self.topology.is_named(destination, name));
+                let to = if plane {
+                    "to the Elemental Planes"
+                } else {
+                    "to the end game"
+                };
+                format!("branch {stairs} {up_or_down} {to}")
+            } else {
+                format!("{stairs} {up_or_down} out of the dungeon")
+            }
         } else {
             let dungeon_name = &self.topology.dungeons[destination.dungeon as usize]
                 .definition

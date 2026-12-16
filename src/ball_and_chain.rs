@@ -325,7 +325,7 @@ impl Game {
     /// Before the hero moves: picks up the ball and chain, unless the hero is
     /// blind. `moved` says which of them will move (`BC_*`).
     /// C: ball.c:move_bc(), with `before`
-    fn pick_up_ball_and_chain(&mut self, moved: u8) {
+    pub(crate) fn pick_up_ball_and_chain(&mut self, moved: u8) {
         if self.blind() {
             return; // The blind hero's are moved afterwards.
         }
@@ -345,6 +345,17 @@ impl Game {
             self.maybe_unhide_at(at.x, at.y);
             self.update_location(at.x, at.y);
         }
+    }
+
+    /// Puts the ball and chain back where they were picked up.
+    /// C: ball.c:move_bc()
+    pub(crate) fn put_back_ball_and_chain(&mut self) {
+        self.settle_ball_and_chain(ChainDrag {
+            moved: 0,
+            ball: self.object_position(self.ball_object()),
+            chain: self.object_position(self.chain_object()),
+            delays: false,
+        });
     }
 
     /// After the hero moves: puts the ball and chain where `drag` says. The

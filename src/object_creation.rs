@@ -1496,9 +1496,6 @@ impl Game {
 
     /// Puts free object `object` on the floor at (`x`, `y`): on top of the
     /// pile, or under any boulders there.
-    ///
-    /// C also updates vision for a boulder and the object's shop and
-    /// ice timers, which are not ported yet.
     /// C: mkobj.c:place_object()
     pub fn place_object(&mut self, object: ObjectId, x: i16, y: i16) {
         assert_eq!(
@@ -2023,24 +2020,26 @@ impl Game {
 
     /// Merges free object `object` into stack `otmp` if they are mergable,
     /// freeing `object`, and returns the stack it became.
-    ///
-    /// C also merges globs, which have no source before Phase 9.1.
     /// C: invent.c:merged()
     pub fn merged(&mut self, object: ObjectId, item: ObjectId) -> Option<ObjectId> {
         if !self.mergeable(object, item) {
             return None;
         }
         let b = self.object(item).clone();
-        assert!(!b.globby, "merging globs is Phase 9.1");
+        let globs = b.globby;
         let a = self.object_mut(object);
-        if !b.lit {
+        if !b.lit && !globs {
             a.age = (a.age * a.quantity + b.age * b.quantity) / (a.quantity + b.quantity);
         }
-        a.quantity += b.quantity;
+        if !globs {
+            a.quantity += b.quantity;
+        }
         if a.class == COIN_CLASS {
             a.buc_known = false;
         }
-        self.object_mut(object).weight = self.weight(object) as u32;
+        if !globs {
+            self.object_mut(object).weight = self.weight(object) as u32;
+        }
         let artifact_name = self
             .object(object)
             .extensions
@@ -2083,6 +2082,12 @@ impl Game {
         if b.bypass {
             a.bypass = true;
         }
+        if globs {
+            self.report_globs_merging(object, item);
+            self.absorb_glob(object, item);
+            return Some(object);
+        }
+        let a = self.object_mut(object);
         let carried = a.location == OBJ_INVENT;
         let tell = discovered
             && a.location == OBJ_INVENT
@@ -2170,9 +2175,7 @@ impl Game {
     /// and returns it. A Lua script that still refers to it then sees no
     /// object, as C's `OBJ_LUAFREE` makes it.
     ///
-    /// C also forgets an object thrown, kicked, being eaten or just split;
-    /// none of those exist yet. C stages the memory on a deletion list,
-    /// which has no visible effect.
+    /// C stages the memory on a deletion list, which has no visible effect.
     /// C: mkobj.c:dealloc_obj()
     pub fn free_object(&mut self, object: ObjectId) -> Object {
         let o = self.object(object);
@@ -2193,6 +2196,13 @@ impl Game {
             self.object_mut(object).lit = false;
         }
         self.abandon_lock_of(Some(object));
+        for held in [
+            &mut self.loop_state.thrown_object,
+            &mut self.loop_state.kicked_object,
+            &mut self.action_context.tin.tin,
+        ] {
+            held.take_if(|o| *o == object);
+        }
         let o = self.object_mut(object);
         if o.kind == BOULDER {
             o.corpse_species = 0; // C `next_boulder`

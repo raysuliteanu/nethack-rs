@@ -1961,6 +1961,7 @@ impl Game {
             o.class == SCROLL_CLASS && o.blessed
         });
         let hero_level = self.hero.level;
+        let rogue = self.topology.is_named(hero_level, "rogue");
         let engulfer = self.hero.stuck_to.filter(|_| self.hero.swallowed);
         let no_effect =
             engulfer.is_some() || self.underwater() || self.topology.is_named(hero_level, "water");
@@ -1995,7 +1996,8 @@ impl Game {
                     }
                 }
             }
-            if blind {
+            let here = self.terrain_at(self.hero.position.x, self.hero.position.y);
+            if blind || (engulfer.is_none() && rogue && here == Terrain::Corridor) {
                 // No feedback.
             } else if let Some(engulfer) = engulfer {
                 let name = self.monster_name_upper(engulfer);
@@ -2020,16 +2022,13 @@ impl Game {
         if no_effect {
             return;
         }
-        assert!(
-            !self.topology.is_named(hero_level, "rogue"),
-            "lighting the Rogue level is Phase 10.5"
-        );
-        let (x, y) = (self.hero.position.x, self.hero.position.y);
-        let range = if blessed { 9 } else { 5 };
+        let moves_ball = self.worn.ball.is_some() && !on && !blind;
+        if moves_ball {
+            self.pick_up_ball_and_chain(0);
+        }
         let mut gremlins = Vec::new();
-        self.do_clear_area(x, y, range, false, |g, x, y| {
-            let cell = g.level.cell_mut(Coord { x, y }).expect("on the map");
-            cell.lit = on;
+        let mut light = |g: &mut Self, x, y| {
+            g.level.cell_mut(Coord { x, y }).expect("on the map").lit = on;
             if on {
                 gremlins.extend(
                     g.monster_at_position(x, y)
@@ -2038,9 +2037,32 @@ impl Game {
             } else {
                 g.snuff_light_source(x, y);
             }
-        });
+        };
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
+        if rogue {
+            // Lighting must light the entire room; hallways remain dark.
+            let room = self.level.cell(Coord { x, y }).expect("on the map").room_no;
+            if let Some(room) = usize::from(room).checked_sub(crate::cave_generation::ROOMOFFSET) {
+                let r = &mut self.level.rooms[room];
+                r.lit = on;
+                let (low_y, high_y) = (r.low_y - 1, r.high_y + 1);
+                for x in r.low_x - 1..=r.high_x + 1 {
+                    for y in low_y..=high_y {
+                        light(self, x, y);
+                    }
+                }
+            }
+        } else if object.is_some_and(|o| self.objects.get(o).artifact as i16 == ART_SUNSWORD) {
+            light(self, x, y);
+        } else {
+            let range = if blessed { 9 } else { 5 };
+            self.do_clear_area(x, y, range, false, light);
+        }
         if !blind {
             self.recalculate_vision(2);
+            if moves_ball {
+                self.put_back_ball_and_chain();
+            }
         }
         self.vision.full_recalc = true;
         if !gremlins.is_empty() {

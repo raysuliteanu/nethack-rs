@@ -946,8 +946,11 @@ impl Game {
         {
             return 1;
         }
-        // C also blocks moat for an underwater hero, who cannot be yet.
-        if terrain == Terrain::Cloud || terrain == Terrain::Water || terrain == Terrain::LavaWall {
+        if terrain == Terrain::Cloud
+            || terrain == Terrain::Water
+            || terrain == Terrain::LavaWall
+            || (self.underwater() && self.is_moat(x, y))
+        {
             return 1;
         }
         let mut object = self.level.objects_at[x as usize * ROWNO + y as usize];

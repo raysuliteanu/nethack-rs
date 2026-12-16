@@ -292,7 +292,8 @@ impl Game {
     /// Goes on studying, as an occupation: 1 if there is more.
     /// C: spell.c:learn()
     pub fn learn(&mut self) -> i32 {
-        let book = self.action_context.spellbook.book.expect("a book");
+        // The book may be gone; nobody notices until its end.
+        let book = self.action_context.spellbook.book;
         let lenses = self
             .worn
             .blindfold
@@ -301,7 +302,7 @@ impl Game {
             self.action_context.spellbook.delay += 1;
         }
         if self.confusion() {
-            self.confused_book(book);
+            self.confused_book(book.expect("a book to be confused by"));
             self.forget_book();
             self.lose_study_time();
             return 0;
@@ -311,6 +312,7 @@ impl Game {
             return 1;
         }
         self.exercise(A_WIS, true);
+        let book = book.expect("a book to learn from");
         let mut book_type = self.objects.get(book).kind;
         if book_type == SPE_BOOK_OF_THE_DEAD {
             self.read_book_of_the_dead(book);
@@ -707,7 +709,7 @@ impl Game {
                     self.hallucination_liquid("water")
                 } else if terrain == Terrain::Cloud {
                     "cloud"
-                } else if terrain == Terrain::Tree {
+                } else if self.level.is_tree(terrain) {
                     "vegetation"
                 } else if terrain <= Terrain::DrawbridgeWall {
                     "stone"

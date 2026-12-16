@@ -46,6 +46,8 @@ pub const LR_BRANCH: i16 = 3;
 pub const LR_TELE: i16 = 4;
 pub const LR_UPTELE: i16 = 5;
 pub const LR_DOWNTELE: i16 = 6;
+/// C: LR_MONGEN, where no monsters are created
+pub const LR_MONGEN: i16 = 7;
 
 /// An area of a special level where stairs, a branch, a portal or arrivals
 /// go, avoiding an inner area.
@@ -393,14 +395,11 @@ impl Game {
     }
 
     /// Maps the level for the hero, as on Sokoban levels.
-    ///
-    /// C also marks every location seen from all sides, lit before, and
-    /// remembered with its background and boulders; the port keeps no
-    /// map memory yet.
     /// C: detect.c:premap_detect()
     /// C: detect.c:skip_premap_detect()
     fn premap_detect(&mut self) {
         use crate::level::{W_NONDIGGABLE, W_NONPASSWALL};
+        use crate::tables::ids::BOULDER;
         for x in 1..COLNO as i16 {
             for y in 0..ROWNO as i16 {
                 let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
@@ -412,10 +411,18 @@ impl Game {
                 if cell.terrain == Terrain::SecretDoor {
                     cell.door_flags = 0;
                 }
+                let here = Coord { x, y };
+                self.level.set_seen_angles(here, crate::vision::SVALL);
+                self.level.set_was_lit(here, true);
+                self.map_background(x, y, true);
+                if let Some(boulder) = self.first_object_of_kind_at(BOULDER, x, y) {
+                    self.map_object(boulder, true);
+                }
             }
         }
-        for t in &mut self.level.traps {
-            t.seen = true;
+        for trap in 0..self.level.traps.len() {
+            self.level.traps[trap].seen = true;
+            self.map_trap(trap, true);
         }
     }
 
@@ -743,12 +750,12 @@ impl Game {
         }
         self.level
             .fix_wall_spines(1, 0, COLNO as i16 - 1, ROWNO as i16 - 1);
-        // C's vision_reset(): the port has no vision state yet.
+        // C resets vision here too; the port does on arrival.
     }
 
     /// Whether a level region of type `kind` may not go at (`x`, `y`).
     /// C: mkmaze.c:is_exclusion_zone()
-    fn is_exclusion_zone(&self, region_type: i16, x: i16, y: i16) -> bool {
+    pub(crate) fn is_exclusion_zone(&self, region_type: i16, x: i16, y: i16) -> bool {
         self.level.exclusion_zones.iter().any(|zone| {
             ((region_type == LR_DOWNTELE
                 && (zone.zone_type == LR_DOWNTELE || zone.zone_type == LR_TELE))
