@@ -1763,6 +1763,14 @@ impl Game {
         })
     }
 
+    /// Whether a whip could take a weapon out of the hero's hands.
+    /// C: muse.c:find_misc()
+    fn hero_could_lose_weapon(&mut self) -> bool {
+        let (weapon, other) = (self.worn.weapon, self.worn.swap_weapon);
+        weapon.is_some_and(|w| self.can_let_go(w, ""))
+            || (self.hero.two_weapon && other.is_some_and(|w| self.can_let_go(w, "")))
+    }
+
     /// What monster `monster` could do with its things for its own good.
     /// C: muse.c:find_misc()
     pub fn find_misc_item(&mut self, monster: MonsterId) -> Option<(MiscUse, Option<ObjectId>)> {
@@ -1834,6 +1842,7 @@ impl Game {
                 // Don't bother if it can't work (this doesn't prevent cursed
                 // weapons from being targeted).
                 && !self.hero.swallowed
+                && self.hero_could_lose_weapon()
             {
                 found = Some((MiscUse::Bullwhip, id));
             }

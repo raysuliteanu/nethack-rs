@@ -1084,6 +1084,58 @@ fix-up working.
 - **Fix:** use `doname()` and `ansimpleoname()`.
 - **Port:** bug-compatible: `Game::probed_container_name()`.
 
+### UB-073: the hero is asked about level teleporters that can't work
+
+- **Where:** `src/trap.c`, `immune_to_trap()`.
+- **Bug:** for the hero it calls `mon_has_amulet(&gy.youmonst)`, which looks in
+  `youmonst.minvent`; the hero's things are in `gi.invent`, so it never finds the
+  Amulet.
+- **Reproduction:** with the Amulet of Yendor and `paranoid_confirmation:trap`,
+  walk onto a known level teleporter or teleportation trap.
+- **Symptom:** "Really step into that level teleporter?", though it has no effect
+  on who carries the Amulet.
+- **Fix:** test `u.uhave.amulet` for the hero.
+- **Port:** bug-compatible: `Game::hero_is_clearly_immune_to_trap()`.
+
+### UB-074: a lone thing in use has no heading
+
+- **Where:** `src/invent.c`, `display_pickinv()` and `sortloot()`.
+- **Bug:** `sortloot()` classifies things when it compares them, so a list of
+  one thing is never classified; its `orderclass` stays 0, which
+  `display_pickinv()` takes for "same heading as before".
+- **Reproduction:** wield something, wear nothing, and use `*`.
+- **Symptom:** "Inventory in use" without "Wielded/Readied Weapons" below it.
+- **Fix:** classify the only element too.
+- **Port:** bug-compatible: `Game::add_in_use()`.
+
+### UB-075: "(null) was trapped" after a fatal riding accident
+
+- **Where:** `src/insight.c`, `status_enlightenment()`.
+- **Bug:** its local `Riding` is false when the hero died in a riding accident,
+  so `steedname` is null, but the line about being trapped tests `u.usteed` and
+  formats `steedname` with `%s`.
+- **Reproduction:** ride a steed into a bear trap, kick it until it throws the
+  hero, die of the fall, and look at the final attributes.
+- **Symptom:** "(null) was trapped in a bear trap."; undefined behaviour where
+  `printf()` does not accept a null string.
+- **Fix:** test `Riding`, as the lines around it do.
+- **Port:** bug-compatible: `Game::report_status()`.
+
+### UB-076: a potion breaking on the stairs can crash a punished hero's game
+
+- **Where:** `src/ball.c`, `set_bc()`, called by `make_blinded()`
+  (`src/potion.c`).
+- **Bug:** `goto_level()` calls `drag_down()` while the ball and chain are off the
+  map. `litter()` may then drop and break a potion whose vapours blind the hero,
+  and `set_bc(0)` takes the chain off a floor where it isn't.
+- **Reproduction:** while punished and not carrying the ball, take stairs down with
+  a potion of blindness until the ball drags the hero and the potion breaks (the
+  bot's game `Wiz`, seed 4641, with the supplies of that seed).
+- **Symptom:** "panic: remove_object: obj where=0, not on floor", and the game
+  ends.
+- **Fix:** skip `set_bc()` unless `uchain` is on the floor.
+- **Port:** the same: `Game::remove_object()` panics.
+
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.

@@ -235,9 +235,22 @@ impl Game {
     /// The hero, if blind, feels `object`.
     /// C: invent.c:feel_cockatrice()
     pub(crate) fn feel_cockatrice(&mut self, object: ObjectId) {
-        if !self.will_feel_cockatrice(object) {
-            return;
+        if self.will_feel_cockatrice(object) {
+            self.petrified_by_touching(object);
         }
+    }
+
+    /// The hero handles `object` and, if it petrifies their hand, turns to
+    /// stone.
+    /// C: invent.c:feel_cockatrice(), with `force_touch`
+    pub(crate) fn touch_cockatrice(&mut self, object: ObjectId) {
+        if self.hand_is_petrified_by(object) {
+            self.petrified_by_touching(object);
+        }
+    }
+
+    /// C: invent.c:feel_cockatrice()
+    fn petrified_by_touching(&mut self, object: ObjectId) {
         let what = self.corpse_name(object, None, CXN_PFX_THE);
         if self.becomes_golem_when_stoned(Creature::Hero) {
             let hands = crate::item_actions::plural(self.body_part(HAND));

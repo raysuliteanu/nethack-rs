@@ -1071,12 +1071,15 @@ impl Game {
             if self.wizard_mode {
                 predicament.push_str(&format!(" {{{}}}", self.hero.trap_turns));
             }
-            if let Some(name) = steed_name.as_ref().filter(|_| self.hero.steed.is_some()) {
+            if self.hero.steed.is_some() {
+                // Upstream bug UB-075 (docs/upstream-bugs.md): bug-compatible
+                // with C, which has no name for a steed that threw the hero.
+                let name = steed_name.as_deref().unwrap_or("(null)");
                 let anchored = self.hero.trap_type == crate::trap::TT_BURIEDBALL;
                 let (who, are, were) = if anchored {
                     (format!("You and {name} "), "are ", "were ")
                 } else {
-                    (format!("{} ", capitalized(name.clone())), "is ", "was ")
+                    (format!("{} ", capitalized(name.to_owned())), "is ", "was ")
                 };
                 self.report_fact(report, &who, are, were, &predicament);
             } else {
@@ -1831,8 +1834,10 @@ impl Game {
             );
         }
         // Actively flying handled earlier as a status condition.
-        let blocked = self.hero.properties[FLYING].blocked;
-        if blocked != 0 && has(self, FLYING) {
+        let blocked = std::mem::take(&mut self.hero.properties[FLYING].blocked);
+        let would_fly = blocked != 0 && self.flying();
+        self.hero.properties[FLYING].blocked = blocked;
+        if would_fly {
             // Wording quibble: for past tense, "hadn't been" would sound
             // better than "weren't".
             let why = if self.levitation() {

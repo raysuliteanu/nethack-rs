@@ -147,3 +147,5 @@ saddle;@pony;bullwhip;beartrap;land mine;leash;~level=5;3 apples;amulet of chang
 *black unicorn;~level=16;wand of digging;^teleportation trap;^magic trap;^anti-magic field;saddle
 *horse;~level=14;>valley;potion of levitation;ring of conflict;long sword
 *pony;~level=14;~record=20;>x-strt;cheap plastic imitation of the Amulet of Yendor;!Bell of Opening;!Candelabrum of Invocation
+@Baalzebub;@Asmodeus;@Yeenoghu;~level=20;5000 gold pieces;potion of full healing
+&balrog;@Orcus;@Dispater;@incubus;~level=20;5000 gold pieces

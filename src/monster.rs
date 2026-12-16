@@ -637,6 +637,10 @@ impl crate::game::Game {
         let hero_level = self.hero.level;
         let to_level = self.topology.existing_level(to_level);
         let (monster_x, monster_y) = (self.monsters.get(id).x, self.monsters.get(id).y);
+        if self.monsters.get(id).leashed {
+            self.monsters.get_mut(id).tameness -= 1;
+            self.unleash_monster(id, true);
+        }
         let num_segs = self.monster_leave(id);
         self.release_monster_to_migrating(id);
         // Up or down; the destination is coded in mtrack[] and mux, muy.
@@ -666,6 +670,9 @@ impl crate::game::Game {
         m.believed_hero_y = to_level.level;
         // mx == 0 means migrating.
         (m.x, m.y) = (0, 0);
+        if self.monster_type_of(id).emits_light() != 0 {
+            self.recalculate_vision(0);
+        }
     }
 
     /// Removes the dead monsters (other than vault guards, which C keeps

@@ -510,7 +510,9 @@ impl Game {
             }
         }
         if !self.blind()
-            || (Some(object) == self.worn.blindfold && self.hero.properties[BLINDED].intrinsic == 0)
+            || (Some(object) == self.worn.blindfold
+                && self.hero.properties[BLINDED].extrinsic != 0
+                && !self.eyes_blinded())
         {
             let (what, color) = self.in_call_order(
                 |g| match what {
@@ -738,7 +740,7 @@ impl Game {
     fn god_restores_senses(&mut self) {
         let mut message = String::new();
         let deaf = self.hero.properties[DEAF].intrinsic & TIMEOUT != 0;
-        if self.hero.properties[BLINDED].intrinsic != 0 {
+        if self.eyes_blinded() {
             let eye = self.body_part(EYE);
             let eyes = if self.creature_type(Creature::Hero).eye_count() == 1 {
                 eye.to_owned()
@@ -2162,7 +2164,7 @@ impl Game {
         }
         // Is this the right kind of corpse? Give feedback for touching one
         // that petrifies.
-        self.feel_cockatrice(offering);
+        self.touch_cockatrice(offering);
         if self.riders_corpse_revives(offering, false) {
             return;
         }

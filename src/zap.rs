@@ -1567,14 +1567,15 @@ impl Game {
     /// C: zap.c:bhit()
     fn beam_hit_wand(&mut self, dx: i32, dy: i32, range: i32, object: ObjectId) {
         let object_type = self.objects.get(object).kind;
-        let (mut x, mut y) = (self.hero.position.x, self.hero.position.y);
         let mut range = range;
         let mut broke_shop_door = false;
-        self.projectile_position = Coord { x, y };
+        self.projectile_position = self.hero.position;
         while range > 0 {
             range -= 1;
-            x += dx as i16;
-            y += dy as i16;
+            // What the beam did may have moved this elsewhere, such as the
+            // debris of a drawbridge; as in C, it goes on from there.
+            let from = self.projectile_position;
+            let (x, y) = (from.x + dx as i16, from.y + dy as i16);
             if !crate::teleport::is_on_map(x, y) {
                 break;
             }
@@ -1621,10 +1622,8 @@ impl Game {
                 }
             }
             if !zap_position(terrain) || self.closed_door(x, y) {
-                self.projectile_position = Coord {
-                    x: x - dx as i16,
-                    y: y - dy as i16,
-                };
+                self.projectile_position.x -= dx as i16;
+                self.projectile_position.y -= dy as i16;
                 break;
             }
         }
@@ -3929,6 +3928,9 @@ impl Game {
         let mut doomed: Vec<ObjectId> = Vec::new();
         let mut eligible = 0;
         for object in carried(self) {
+            // The zap that causes this won't hit what falls, nor the corpses
+            // it leaves.
+            self.bypass_object(object);
             let o = self.objects.get(object);
             if o.artifact != 0 || (o.in_use && o.quantity == 1) {
                 continue;
@@ -3983,6 +3985,9 @@ impl Game {
             if carried(self).contains(&object) {
                 hurt += self.maybe_destroy_item(carrier, object, damage_type);
             }
+        }
+        for object in carried(self) {
+            self.objects.get_mut(object).bypass = false;
         }
         hurt
     }

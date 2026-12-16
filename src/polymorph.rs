@@ -1823,6 +1823,9 @@ impl Game {
     /// golem then dies. This does not cure lycanthropy.
     /// C: zap.c:cancel_monst()
     pub(crate) fn cancel_hero_form(&mut self) {
+        if !self.hero_polymorphed() {
+            return;
+        }
         if self.hero.current_species == PM_CLAY_GOLEM {
             if self.blind() {
                 let how = if self.hallucination() {

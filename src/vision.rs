@@ -868,6 +868,13 @@ impl Game {
         (p.intrinsic != 0 || p.extrinsic != 0) && p.blocked == 0
     }
 
+    /// Whether the hero's eyes are blinded, not just covered.
+    /// C macro: youprop.h:Blinded
+    pub(crate) fn eyes_blinded(&self) -> bool {
+        let p = self.hero.properties[BLINDED];
+        p.intrinsic != 0 && p.blocked == 0
+    }
+
     /// C macro: youprop.h:Levitation
     pub fn levitation(&self) -> bool {
         let p = self.hero.properties[LEVITATION];

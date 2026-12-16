@@ -224,6 +224,13 @@ MESSAGES = {
     "greased": r"thick layer of grease|with grease|slips? from your",
     "no-corpse-to-tin": r"don't have anything to tin|can't tin that",
     "figurine-broke": r"writhes and then shatters",
+    "horn-of-plenty": r"What's this\?|from the horn|appears|spills? out",
+    "unicorn-horn-cured": r"feel less (?:confused|\w+) now",
+    "royal-jelly-rubbed": r"rub the royal jelly on",
+    "candelabrum-filled": r"candles? attached|You attach ",
+    "candelabrum-lit": r"candelabrum's .*burns?|candles? burns? brightly",
+    "trap-set": r"You finish (?:arming|setting)",
+    "corpse-tinned": r"- a tin of",
     "horn-spilled": r"spills? out\\.",
     "pied": r"immerse your face",
     "polearm": r"Where do you want to hit",
@@ -272,6 +279,12 @@ def moved_features(keys, states):
     return found
 
 
+def visited_branches(states):
+    """The branches of the dungeon the hero has been in."""
+    names = {1: "gehennom", 3: "quest", 6: "vlads-tower", 7: "endgame"}
+    return {names[s["uz"][0]] for s in states if s["uz"][0] in names}
+
+
 def run(path, options):
     feature, seed = path.stem.rsplit("-", 1)
     if "." in feature:
@@ -291,6 +304,7 @@ def run(path, options):
     states = [json.loads(line) for line in (playground / "state.jsonl").open()]
     found = {name for name, pattern in MESSAGES.items() if re.search(pattern, trace)}
     found |= moved_features(path.read_bytes(), states)
+    found |= visited_branches(states)
     shutil.rmtree(playground)
     return path, seed, found, ""
 
@@ -300,12 +314,14 @@ def main():
     parser.add_argument("--options", default="")
     parser.add_argument("--no-monsters", action="store_true")
     parser.add_argument("--prompts", action="store_true")
+    parser.add_argument("--wizard", action="store_true")
     parser.add_argument("--require", default="", help="comma-separated features")
     parser.add_argument("dir", type=pathlib.Path)
     args = parser.parse_args()
     options = (["--options", args.options] if args.options else []) + (
         ["--no-monsters"] if args.no_monsters else []) + (
-        ["--prompts"] if args.prompts else [])
+        ["--prompts"] if args.prompts else []) + (
+        ["--wizard"] if args.wizard else [])
     paths = sorted(args.dir.resolve().glob("*.keys"))
     if not paths:
         sys.exit(f"no scenarios in {args.dir}")

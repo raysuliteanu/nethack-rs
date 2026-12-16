@@ -27,7 +27,7 @@ check-asan: reference-lua
         cargo +{{nightly}} test --target {{host}} --lib
 
 # Everything CI runs: the checks, Miri, ASAN, then the C comparisons that pass.
-verify: check check-miri check-asan oracle-test dungeon-sweep level-sweep oracle-smoke replay-sweep look-sweep move-sweep item-sweep monster-sweep play-sweep port-coverage
+verify: check check-miri check-asan oracle-test dungeon-sweep level-sweep oracle-smoke replay-sweep look-sweep move-sweep item-sweep monster-sweep feature-sweep play-sweep port-coverage
 
 # Check names and `C:` markers in the Rust code against AGENTS.md and the
 # pinned C source. Words it should accept go in scripts/naming-exceptions.txt.
@@ -146,6 +146,18 @@ monster-sweep count="46":
         oracle/scripts/corpses
     ./scripts/replay-sweep.sh oracle/scripts/long-life.keys 1 2 3
     ./scripts/play-sweep.sh --supplies oracle/scripts/supplies.txt 800 $(seq 1 {{count}})
+
+# Replay what Phase 9 ported: scripts that use wished-for tools, scripts that
+# teleport in wizard mode to Gehennom, the Quest and the Planes, then games
+# of the bot that start with the lines of oracle/scripts/supplies.txt that
+# `monster-sweep` leaves out.
+feature-sweep count="149":
+    ./scripts/replay-scenarios.py --prompts \
+        --require grappled,horn-of-plenty,unicorn-horn-cured,royal-jelly-rubbed,candelabrum-filled,candelabrum-lit,trap-set,corpse-tinned \
+        oracle/scripts/wishes
+    ./scripts/replay-scenarios.py --prompts --wizard \
+        --require gehennom,vlads-tower,quest,endgame oracle/scripts/wishes-wizard
+    ./scripts/play-sweep.sh --supplies oracle/scripts/supplies.txt 500 $(seq 47 {{count}})
 
 # Replay the monster-free scripts that use items (Phases 7.2 to 7.5), on
 # seeds whose map or hero has what they use.

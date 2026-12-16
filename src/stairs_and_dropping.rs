@@ -110,7 +110,7 @@ impl Game {
             return ECMD_TIME;
         }
         if self.steed_is_stuck(true) {
-            return ECMD_TIME;
+            return ECMD_OK;
         }
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let (mut stairs_down, mut ladder_down) = (false, false);
@@ -255,7 +255,7 @@ impl Game {
             return ECMD_OK;
         }
         if self.steed_is_stuck(true) {
-            return ECMD_TIME;
+            return ECMD_OK;
         }
         if self.hero_stuck_cannot_go("up") {
             return ECMD_TIME;
@@ -2386,6 +2386,18 @@ impl Game {
             }
         }
         let impact = n != 0;
+        // Boulders never fall through trap doors, but they might knock other
+        // things down before plugging the hole.
+        if self.objects.get(object).kind == BOULDER
+            && self
+                .trap_at(Coord { x, y })
+                .is_some_and(|t| crate::trap::is_hole(i32::from(self.level.traps[t].kind)))
+        {
+            if impact {
+                self.impact_drop(Some(object), x, y, None);
+            }
+            return false; // The caller finishes the drop.
+        }
         if self.vision.can_see_location(x, y) {
             self.object_transit_message(object, no_drop, chain_there, n, fall.gate);
         }

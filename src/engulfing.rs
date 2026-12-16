@@ -309,7 +309,7 @@ impl Game {
         let t = self.monster_type_of(monster);
         if let Some(steed) = self.hero.steed {
             let steed_name = self.monster_name(steed);
-            let name = self.monster_name_upper(monster);
+            let name = self.monster_name_or_someone_upper(monster);
             let how = if t.is_animal() {
                 "lunges"
             } else if t.is_whirly() {
@@ -405,7 +405,7 @@ impl Game {
     /// A hero who could see again is blinded by what engulfs them; true if so.
     /// C: mhitu.c:gulp_blnd_check()
     pub(crate) fn engulfer_blinds_hero_again(&mut self) -> bool {
-        if self.hero.properties[BLINDED].intrinsic != 0 || !self.hero.swallowed {
+        if self.eyes_blinded() || !self.hero.swallowed {
             return false;
         }
         let engulfer = self.hero.stuck_to.expect("what swallowed the hero");
@@ -428,7 +428,7 @@ impl Game {
         if !self.can_blind(creature, Creature::Hero, attack.kind.into(), None) {
             return;
         }
-        let was_blinded = self.hero.properties[BLINDED].intrinsic != 0;
+        let was_blinded = self.eyes_blinded();
         if self.blind() {
             // Keep them blind until disgorged.
             self.increment_intrinsic_timeout(BLINDED, 1);

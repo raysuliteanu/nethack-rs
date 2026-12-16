@@ -1118,6 +1118,11 @@ impl Game {
         if let [(None, ..)] = used[..] {
             used.clear();
         }
+        // Upstream bug UB-074 (docs/upstream-bugs.md): bug-compatible with C,
+        // which does not classify, so gives no heading to, a lone thing.
+        if let [(_, _, heading)] = &mut used[..] {
+            *heading = 0;
+        }
         used.sort_by_key(|u| std::cmp::Reverse(u.1));
         let mut previous = 0;
         let mut first = true;
@@ -1152,9 +1157,11 @@ impl Game {
                     } else {
                         "bare"
                     };
+                    let hands =
+                        crate::item_actions::plural(self.body_part(crate::object_names::HAND));
                     (
                         crate::display::NO_GLYPH,
-                        format!("{bare} hands (no weapon)"),
+                        format!("{bare} {hands} (no weapon)"),
                     )
                 }
             };

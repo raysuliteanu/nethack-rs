@@ -687,14 +687,18 @@ impl Game {
                 let lines = if m.peaceful { PEACEFUL } else { FOE };
                 says(lines[self.rng.below(3) as usize])
             }
-            MS_CUSS if m.peaceful => {
+            MS_BRIBE if m.peaceful && m.tameness == 0 => {
+                self.demon_talks(monster);
+                Speech::Nothing
+            }
+            MS_BRIBE | MS_CUSS if m.peaceful => {
                 if self.is_lawful_minion(monster) {
                     says("It's not too late.")
                 } else {
                     says("We're all doomed.")
                 }
             }
-            MS_CUSS => {
+            MS_BRIBE | MS_CUSS => {
                 self.monster_cusses(monster);
                 Speech::Nothing
             }

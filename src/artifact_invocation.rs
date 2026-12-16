@@ -242,10 +242,9 @@ impl Game {
         let (sick, slimed) = (p[SICK].intrinsic != 0, p[SLIMED].intrinsic != 0);
         let ill = heals != 0 || sick || slimed;
         let blindness = p[BLINDED];
-        let blinded = blindness.intrinsic != 0 && blindness.blocked == 0;
         let cures_blindness = blindness.intrinsic & TIMEOUT > creamed;
         // The hero is told twice (UB-062, bug-compatible with C).
-        if ill || i64::from(blinded) > creamed {
+        if ill || i64::from(self.eyes_blinded()) > creamed {
             self.you_feel("better.");
         }
         if !ill && !cures_blindness {

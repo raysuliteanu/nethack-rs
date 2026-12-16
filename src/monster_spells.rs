@@ -207,7 +207,7 @@ impl Game {
             }
             Spell::CureSelf => m.hit_points == m.max_hit_points,
             // Blindness spell on blinded player.
-            Spell::BlindHero => self.intrinsic_timeout_of(BLINDED) != 0,
+            Spell::BlindHero => self.eyes_blinded(),
             _ => false,
         }
     }
@@ -607,9 +607,17 @@ impl Game {
                 hurts = true;
             }
             Spell::Insects => self.monster_summons_insects(monster),
+            Spell::BlindHero if self.eyes_blinded() => {
+                self.impossible("no reason for monster to cast blindness spell?");
+            }
             Spell::BlindHero => {
                 // Note: resists_blnd() doesn't apply here.
-                let eyes = crate::item_actions::plural(self.body_part(EYE));
+                let eye = self.body_part(EYE);
+                let eyes = if self.creature_type(Creature::Hero).eye_count() == 1 {
+                    eye.to_owned()
+                } else {
+                    crate::item_actions::plural(eye)
+                };
                 self.print_message(&format!("Scales cover your {eyes}!"));
                 let turns = if self.has_property(HALF_SPDAM) {
                     100

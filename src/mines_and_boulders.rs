@@ -81,10 +81,15 @@ impl Game {
             };
             self.print_message(&format!("KAABLAMM!!!  {how} {what} off!"));
         } else {
+            if self.loop_state.mine_exploding {
+                return; // It killed the steed, and the hero landed on it.
+            }
             self.feel_trap(trap);
             self.print_message(&format!("KAABLAMM!!!  You triggered {whose} land mine!"));
             let steed = self.hero.steed.map(|steed| self.monsters.get(steed).id);
+            self.loop_state.mine_exploding = true;
             self.trap_affects_steed(trap, None);
+            self.loop_state.mine_exploding = false;
             let saddle = self.object_kind_id_at(SADDLE, hero.x, hero.y);
             lost_steed = steed.zip(saddle);
             for side in [LEFT_SIDE, RIGHT_SIDE] {

@@ -1098,6 +1098,9 @@ pub struct LoopState {
     /// The number of who may put the lifted ball and chain down, or 0.
     /// C: bcrestriction
     pub ball_restriction: i32,
+    /// A land mine is going off under the hero's steed.
+    /// C: trap.c:trapeffect_landmine(), `recursive_mine`
+    pub mine_exploding: bool,
     /// The hero is getting off a steed.
     /// C: gi.in_steed_dismounting
     pub dismounting: bool,

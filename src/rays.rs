@@ -1273,19 +1273,17 @@ impl Game {
     pub(crate) fn monster_beam(&mut self, monster: MonsterId, range: i32, wand: ObjectId) {
         let kind = self.objects.get(wand).kind;
         let m = self.monsters.get(monster);
-        let (mut x, mut y) = (m.x, m.y);
+        self.projectile_position = Coord { x: m.x, y: m.y };
         let (dx, dy) = self.toward_believed_hero(monster);
         let (dx, dy) = (dx as i16, dy as i16);
         let mut range = range;
         while range > 0 {
             range -= 1;
-            x += dx;
-            y += dy;
+            // What the beam did may have moved this elsewhere, such as the
+            // debris of a drawbridge; as in C, it goes on from there.
+            let from = self.projectile_position;
+            let (x, y) = (from.x + dx, from.y + dy);
             if !crate::teleport::is_on_map(x, y) {
-                self.projectile_position = Coord {
-                    x: x - dx,
-                    y: y - dy,
-                };
                 break;
             }
             self.projectile_position = Coord { x, y };
@@ -1299,6 +1297,7 @@ impl Game {
                 self.monster_beam_hits(monster, Some(target), wand);
                 range -= 3;
             }
+            let Coord { x, y } = self.projectile_position;
             let mut hit = 0;
             let index = crate::level::cell_index(x, y);
             // Hitting an object can move it down the pile, to be hit again.
@@ -1335,11 +1334,12 @@ impl Game {
                     }
                 }
             }
-            if !zap_position(terrain) || self.closed_door(x, y) {
-                self.projectile_position = Coord {
-                    x: x - dx,
-                    y: y - dy,
-                };
+            let Coord { x, y } = self.projectile_position;
+            if !zap_position(terrain)
+                || (matches!(terrain, Terrain::Door) && self.closed_door(x, y))
+            {
+                self.projectile_position.x -= dx;
+                self.projectile_position.y -= dy;
                 break;
             }
         }

@@ -1376,9 +1376,9 @@ impl Game {
                     || self.flying()
             }
             SLP_GAS_TRAP => t.breathless(),
-            LEVEL_TELEP | TELEP_TRAP => {
-                self.topology.in_endgame(self.hero.level) || self.hero.special_items.amulet
-            }
+            // Upstream bug UB-073 (docs/upstream-bugs.md): bug-compatible with
+            // C, which does not find the Amulet when the hero has it.
+            LEVEL_TELEP | TELEP_TRAP => self.topology.in_endgame(self.hero.level),
             WEB => {
                 t.webmaker()
                     || insubstantial

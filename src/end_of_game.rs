@@ -584,6 +584,9 @@ impl Game {
             self.window.destroy_window(windows.status);
         }
         self.window.destroy_window(windows.message);
+        self.windows.map = WindowId::ERROR;
+        self.windows.status = WindowId::ERROR;
+        self.windows.message = WindowId::ERROR;
         let end = self.window.create_window(WindowKind::Text);
         if how != Death::Genocided {
             self.show_tombstone(end, &killer_story(how, killer), gold, &now);
@@ -621,6 +624,7 @@ impl Game {
             self.window.raw_print("");
             self.window.raw_print("");
         }
+        self.free_dead_monsters();
         // C exits the process; here the driver ends the run (ADR 0011).
         if let Some(hook) = self.end_hook.take() {
             hook(self);

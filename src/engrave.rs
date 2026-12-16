@@ -979,6 +979,10 @@ impl Game {
             Chosen::Object(object) => Some(object),
             Chosen::Hands => None,
         };
+        let writer = match object {
+            Some(o) => self.your_object_name(o),
+            None => format!("your {}", self.body_part(crate::object_names::FINGERTIP)),
+        };
         if !self.freehand()
             && object
                 .is_none_or(|o| Some(o) != self.worn.weapon && self.objects.get(o).worn_mask == 0)
@@ -990,10 +994,6 @@ impl Game {
         // Other engulfers have kept the hero from trying.
         if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
             let name = self.monster_name(engulfer);
-            let writer = match object {
-                Some(o) => self.your_object_name(o),
-                None => format!("your {}", self.body_part(crate::object_names::FINGERTIP)),
-            };
             self.you(&format!("tickle {name} with {writer}."));
             self.your("message dissolves...");
             return;
@@ -1013,10 +1013,6 @@ impl Game {
         let terrain = self.terrain_at(x, y);
         if terrain == Terrain::Altar {
             if !initial_msg_given {
-                let writer = match object {
-                    Some(o) => self.your_object_name(o),
-                    None => format!("your {}", self.body_part(crate::object_names::FINGERTIP)),
-                };
                 self.you(&format!("make a motion towards the altar with {writer}."));
             }
             self.altar_wrath(x, y);

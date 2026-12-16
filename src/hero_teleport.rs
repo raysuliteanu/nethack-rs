@@ -142,7 +142,7 @@ impl Game {
             return;
         }
         // Don't show trap if "Sorry...".
-        if self.hero.properties[BLINDED].intrinsic == 0 {
+        if !self.eyes_blinded() {
             self.make_blinded(0, false);
         }
         if (self.hero.special_items.amulet || self.is_wizards_tower_level())

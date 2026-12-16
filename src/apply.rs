@@ -3521,8 +3521,7 @@ impl Game {
             let n = i64::from(self.hero.creamed);
             self.increment_intrinsic_timeout(BLINDED, -n);
             self.hero.creamed = 0;
-            let p = self.hero.properties[BLINDED];
-            if p.intrinsic == 0 || p.blocked != 0 {
+            if !self.eyes_blinded() {
                 self.glop_off();
             } else {
                 self.your(&format!("{face} feels clean now."));
