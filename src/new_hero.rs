@@ -1642,7 +1642,7 @@ impl Game {
         assert!(o.location == OBJ_FREE, "addinv: obj not free");
         assert!(
             o.how_lost != LOST_EXPLODING,
-            "exploding objects are not ported yet"
+            "an exploding object can't be carried"
         );
         o.no_charge = false;
         if o.contents.is_some() {

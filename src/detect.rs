@@ -1,6 +1,6 @@
 //! Searching (`detect.c`): the `s` command and automatic searching, which
 //! find hidden doors, passages and traps next to the hero. The detection
-//! spells and objects are Phase 9.4.
+//! spells and objects are in `detection.rs`.
 //! C: detect.c
 //! C: do.c
 

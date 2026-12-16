@@ -1,7 +1,6 @@
 //! Quest and common texts (`questpgr.c`): fetching a message from
 //! `quest.lua`, expanding its `%` escapes, and showing it as messages or
-//! in a window. The quest's own texts (`qt_pager()`) and the escapes that
-//! name quest monsters, places and artifacts are Phase 9.4.
+//! in a window.
 //!
 //! C: questpgr.c
 

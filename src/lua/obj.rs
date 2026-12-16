@@ -433,8 +433,8 @@ pub(super) unsafe fn find_object_type(
     STRANGE_OBJECT
 }
 
-/// `obj.new({ id = ..., class = ... })`; a name string needs the wish
-/// parser, `read_object_name()`, which is not ported yet.
+/// `obj.new({ id = ..., class = ... })`; a name string goes to the
+/// wish parser, `read_object_name()`.
 /// C: nhlobj.c:l_obj_new_readobjnam()
 unsafe extern "C" fn obj_new_from_name(state: *mut ffi::lua_State) -> c_int {
     unsafe {

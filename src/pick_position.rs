@@ -305,7 +305,7 @@ impl Game {
                 TIP_UNTRAP_MONSTER => {
                     self.print_message("(Tip: perhaps #untrap would help?)");
                 }
-                _ => panic!("tip {tip} is not ported yet"),
+                _ => self.impossible(&format!("Unknown tip in handle_tip({tip})")),
             }
             return true;
         }
@@ -848,6 +848,15 @@ impl Game {
             self.window.set_cursor(win_map, cursor_x, cursor_y);
             self.flush_screen(false);
         }
+    }
+
+    /// Asks with a menu for one of the interesting spots in view.
+    /// C: cmd.c:dotravel()
+    pub(crate) fn pick_interesting_position(&mut self) -> Option<Coord> {
+        let filter = std::mem::replace(&mut self.instance_flags.location_filter, GFILTER_VIEW);
+        let picked = self.position_menu(GLOC_INTERESTING);
+        self.instance_flags.location_filter = filter;
+        picked
     }
 
     /// A menu of the spots of kind `location_kind` to jump to.

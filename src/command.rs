@@ -650,13 +650,18 @@ impl Game {
         }
         self.instance_flags.location_travel_mode = true;
         if self.instance_flags.menu_requested {
-            panic!("travel with a menu (getpos_menu()) is not ported yet");
-        }
-        self.print_message("Where do you want to travel to?");
-        if self.get_position(&mut destination, true, Some("the desired destination")) < 0 {
-            // ESC.
-            self.instance_flags.location_travel_mode = false;
-            return ECMD_CANCEL;
+            let Some(picked) = self.pick_interesting_position() else {
+                self.instance_flags.location_travel_mode = false;
+                return ECMD_OK;
+            };
+            destination = picked;
+        } else {
+            self.print_message("Where do you want to travel to?");
+            if self.get_position(&mut destination, true, Some("the desired destination")) < 0 {
+                // ESC.
+                self.instance_flags.location_travel_mode = false;
+                return ECMD_CANCEL;
+            }
         }
         self.instance_flags.travel_destination = destination;
         self.hero.travel_x = destination.x;

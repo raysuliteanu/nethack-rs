@@ -105,7 +105,7 @@ impl LuaEngine<'_> {
 }
 
 /// C `get_table_str_opt(L, name, NULL)` on the table at the top of the
-/// stack; function values are not ported yet.
+/// stack. C also runs function values, which `quest.lua` does not have.
 ///
 /// # Safety
 ///
@@ -120,7 +120,7 @@ unsafe fn table_string(
         let value = match ffi::lua_type(state, -1) {
             LUA_TNIL => None,
             LUA_TSTRING => Some(to_string(state, -1)),
-            LUA_TFUNCTION => panic!("function-valued quest text is not ported yet"),
+            LUA_TFUNCTION => panic!("quest.lua has no function values"),
             _ => {
                 ffi::lua_settop(state, -2);
                 return Err(LuaError::Runtime("get_table_str_opt: no string".to_owned()));

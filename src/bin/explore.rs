@@ -670,6 +670,9 @@ impl Player {
         if self.uses_things && self.below(16) == 0 {
             return self.look(game);
         }
+        if self.uses_things && self.below(40) == 0 {
+            return self.travel();
+        }
         if self.uses_things && self.below(20) == 0 {
             return self.use_power(game);
         }
@@ -721,6 +724,20 @@ impl Player {
             return self.whim(game);
         }
         self.walk(game)
+    }
+
+    /// Travels to a spot picked from the map or a menu.
+    fn travel(&mut self) -> Vec<u8> {
+        if self.below(3) == 0 {
+            return b"m_".to_vec(); // answer() picks from the menu.
+        }
+        let mut keys = vec![b'_'];
+        // Jumps to stairs, doors, things and so on.
+        for _ in 0..1 + self.below(3) {
+            keys.push(self.pick(b"<>_mMoOdDxXaAtTzZhjklHJKL@"));
+        }
+        keys.push(self.pick(b".,;:"));
+        keys
     }
 
     /// The next step of the invocation ritual, if the hero is on the right
