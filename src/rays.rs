@@ -235,39 +235,41 @@ impl Game {
                             }
                             RayMeets::Absorbed => break,
                         }
-                    } else if !ray.misses && self.zap_hit(i32::from(self.hero.armor_class), 0) {
-                        range -= 2;
-                        let what = self.flash_text(flash);
-                        let what = self.the_upper(&what);
-                        self.print_message(&format!("{what} hits you!"));
-                        if self.has_property(REFLECTING) {
-                            if self.blind() {
-                                self.print_message("For some reason you are not affected.");
+                    } else {
+                        if !ray.misses && self.zap_hit(i32::from(self.hero.armor_class), 0) {
+                            range -= 2;
+                            let what = self.flash_text(flash);
+                            let what = self.the_upper(&what);
+                            self.print_message(&format!("{what} hits you!"));
+                            if self.has_property(REFLECTING) {
+                                if self.blind() {
+                                    self.print_message("For some reason you are not affected.");
+                                } else {
+                                    self.hero_reflects("But it reflects from your", "!");
+                                }
+                                self.monsters_notice_resistance(M_SEEN_REFL);
+                                (dx, dy) = (-dx, -dy);
+                                self.shield_effect(x, y);
+                                gas_hit = false;
                             } else {
-                                self.hero_reflects("But it reflects from your", "!");
+                                self.ray_hits_hero(&ray, flash);
+                                self.monsters_forget_resistance(M_SEEN_REFL);
                             }
-                            self.monsters_notice_resistance(M_SEEN_REFL);
-                            (dx, dy) = (-dx, -dy);
-                            self.shield_effect(x, y);
-                            gas_hit = false;
-                        } else {
-                            self.ray_hits_hero(&ray, flash);
-                            self.monsters_forget_resistance(M_SEEN_REFL);
+                        } else if !self.blind() {
+                            let what = self.flash_text(flash);
+                            let what = self.the_upper(&what);
+                            self.print_message(&format!("{what} whizzes by you!"));
+                        } else if damage_type == ZT_LIGHTNING {
+                            let arm = self.body_part(ARM);
+                            self.your(&format!("{arm} tingles."));
                         }
-                    } else if !self.blind() {
-                        let what = self.flash_text(flash);
-                        let what = self.the_upper(&what);
-                        self.print_message(&format!("{what} whizzes by you!"));
-                    } else if damage_type == ZT_LIGHTNING {
-                        let arm = self.body_part(ARM);
-                        self.your(&format!("{arm} tingles."));
+                        if damage_type == ZT_LIGHTNING {
+                            let turns = self.rng.dice(ray.dice, 50);
+                            self.flash_burn(i64::from(turns), true);
+                        }
+                        self.stop_occupation();
+                        self.set_multi_turn(0);
                     }
-                    if damage_type == ZT_LIGHTNING {
-                        let turns = self.rng.dice(ray.dice, 50);
-                        self.flash_burn(i64::from(turns), true);
-                    }
-                    self.stop_occupation();
-                    self.set_multi_turn(0);
                 }
                 if gas_hit {
                     self.zap_over_floor(x, y, ray.kind, &mut shop_damage, true, None);
@@ -360,6 +362,7 @@ impl Game {
 
     /// `ray` comes to monster `monster`, at the end of its path.
     /// C: zap.c:dobuzz()
+    /// C: uhitm.c:disguised_as_non_mon()
     fn ray_meets_monster(&mut self, ray: &Ray, monster: MonsterId, flash: i32) -> RayMeets {
         let by_hero = ray.kind >= 0;
         let damage_type = flash % 10;

@@ -2485,6 +2485,7 @@ impl Game {
             let o = self.objects.get(object);
             let (object_type, quantity) = (o.kind, o.quantity);
             if (bypasses && o.bypass)
+                || [self.worn.ball, self.worn.chain].contains(&Some(object))
                 || self.object_resists(object, 0, 0)
                 || object_type == SCR_MAIL
             {

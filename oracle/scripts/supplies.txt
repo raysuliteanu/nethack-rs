@@ -135,3 +135,15 @@ saddle;@pony;bullwhip;beartrap;land mine;leash;~level=5;3 apples;amulet of chang
 ~level=14;&vampire leader;@newt;@hill orc
 ~level=14;saddle;@pony;potion of see invisible;scroll of identify;3 blessed scrolls of identify
 >air;~level=20;potion of levitation;blessed Heart of Ahriman
+!Candelabrum of Invocation;!Bell of Opening;!Book of the Dead;7 wax candles;ring of teleport control;ring of teleportation;~level=20;>invocation
+!Candelabrum of Invocation;!Bell of Opening;!Book of the Dead;7 wax candles;ring of teleport control;ring of teleportation;~level=25;~record=20;blessed scroll of remove curse;potion of full healing;>invocation
+!Amulet of Yendor;!Candelabrum of Invocation;!Bell of Opening;!Book of the Dead;7 wax candles;ring of teleport control;ring of teleportation;~level=25;spellbook of force bolt;>invocation
+*pony;~level=14;lance;^pit;^spiked pit;boulder;3 apples;@hill orc
+*warhorse;~level=20;lance;long sword;potion of hallucination;@newt;@giant ant;=pool
+*horse;~level=12;@gas spore;@gas spore;wand of fire;scroll of fire;2 potions of oil;stethoscope
+*red dragon;~level=20;wand of cold;cursed scroll of teleportation;^hole;=lava
+*ki-rin;~level=18;scroll of punishment;^bear trap;^web;^land mine;blessed scroll of remove curse
+*pony;~level=10;=fountain;=throne;=altar;=sink;potion of polymorph;amulet of change
+*black unicorn;~level=16;wand of digging;^teleportation trap;^magic trap;^anti-magic field;saddle
+*horse;~level=14;>valley;potion of levitation;ring of conflict;long sword
+*pony;~level=14;~record=20;>x-strt;cheap plastic imitation of the Amulet of Yendor;!Bell of Opening;!Candelabrum of Invocation

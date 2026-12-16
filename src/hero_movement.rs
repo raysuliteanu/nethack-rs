@@ -1959,7 +1959,7 @@ impl Game {
             self.worn
                 .boots
                 .is_some_and(|b| self.looks_like(b, "snow boots"))
-                || self.resists_cold(Creature::Hero)
+                || self.resists_cold(skater)
                 || self.flying()
                 || t.is_floater()
                 || t.is_clinger()

@@ -88,6 +88,7 @@ impl Game {
     /// `monster` is hit by the effect of the hero's wand or spell `zapped`;
     /// true if that stops the beam.
     /// C: zap.c:bhitm()
+    /// C: uhitm.c:disguised_as_mon()
     pub fn zap_hits_monster(&mut self, monster: MonsterId, zapped: ObjectId) -> bool {
         let at = self.projectile_position;
         let m = self.monsters.get(monster);

@@ -357,11 +357,28 @@ supply_exact_object(const char *name)
 
     for (otyp = 1; otyp < NUM_OBJECTS; otyp++)
         if (OBJ_NAME(objects[otyp]) && !strcmp(OBJ_NAME(objects[otyp]), name)) {
-            otmp = mksobj(otyp, FALSE, FALSE);
+            otmp = mksobj(otyp, TRUE, FALSE);
             (void) hold_another_object(otmp, "You drop %s.", doname(otmp),
                                        (const char *) 0);
             break;
         }
+}
+
+/* "*pony": a tame monster with a saddle, next to the hero. */
+static void
+supply_steed(const char *name)
+{
+    int mndx = name_to_mon(name, (int *) 0);
+    struct monst *mtmp;
+
+    if (mndx == NON_PM)
+        return;
+    mtmp = makemon(&mons[mndx], u.ux, u.uy, NO_MM_FLAGS);
+    if (mtmp) {
+        (void) tamedog(mtmp, (struct obj *) 0, FALSE);
+        if (can_saddle(mtmp) && !which_armor(mtmp, W_SADDLE))
+            put_saddle_on_mon((struct obj *) 0, mtmp);
+    }
 }
 
 /* "~luck=5": a number of the hero's. */
@@ -415,6 +432,13 @@ give_supplies(void)
         } else if (*name == '>') {
             int i;
 
+            if (!strcmp(name + 1, "invocation")) {
+                d_level above_sanctum = sanctum_level;
+
+                above_sanctum.dlevel--;
+                schedule_goto(&above_sanctum, UTOTYPE_NONE, (char *) 0,
+                              (char *) 0);
+            }
             for (i = 0; i < SIZE(named_levels); i++)
                 if (!strcmp(name + 1, named_levels[i].name)
                     && Lassigned(named_levels[i].address)) {
@@ -425,6 +449,8 @@ give_supplies(void)
                 }
         } else if (*name == '!') {
             supply_exact_object(name + 1);
+        } else if (*name == '*') {
+            supply_steed(name + 1);
         } else if (*name == '&') {
             int form = name_to_mon(name + 1, (int *) 0);
 

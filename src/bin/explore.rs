@@ -7,8 +7,9 @@ use nethack_rs::game::Game;
 use nethack_rs::level::{COLNO, Coord, ROWNO, Terrain};
 use nethack_rs::startup::StartupOptions;
 use nethack_rs::tables::ids::{
-    AMULET_CLASS, ARMOR_CLASS, COIN_CLASS, FOOD_CLASS, POTION_CLASS, RING_CLASS, SCROLL_CLASS,
-    SPBOOK_CLASS, TOOL_CLASS, WAND_CLASS, WEAPON_CLASS,
+    AMULET_CLASS, ARMOR_CLASS, BELL_OF_OPENING, CANDELABRUM_OF_INVOCATION, COIN_CLASS, FOOD_CLASS,
+    POTION_CLASS, RIN_TELEPORT_CONTROL, RIN_TELEPORTATION, RING_CLASS, SCROLL_CLASS, SPBOOK_CLASS,
+    SPE_BOOK_OF_THE_DEAD, TOOL_CLASS, W_SADDLE, WAND_CLASS, WAX_CANDLE, WEAPON_CLASS,
 };
 use nethack_rs::window::HeadlessWindowPort;
 
@@ -132,6 +133,16 @@ const STEPS: [(i16, i16); 8] = [
     (0, 1),
     (-1, 1),
 ];
+
+/// The keys that move the cursor from `from` to `to`.
+fn move_cursor(keys: &mut Vec<u8>, from: Coord, to: Coord) {
+    for (count, less, more) in [(to.x - from.x, b'h', b'l'), (to.y - from.y, b'k', b'j')] {
+        let key = if count < 0 { less } else { more };
+        let far = usize::from(count.unsigned_abs());
+        keys.extend(std::iter::repeat_n(key.to_ascii_uppercase(), far / 8));
+        keys.extend(std::iter::repeat_n(key, far % 8));
+    }
+}
 
 /// What the player is walking to.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -641,6 +652,18 @@ impl Player {
         if game.wizard_mode && self.below(8) == 0 {
             return self.use_wizardry(game);
         }
+        if self.uses_things
+            && self.below(3) != 0
+            && let Some(keys) = self.perform_ritual(game)
+        {
+            return keys;
+        }
+        if self.uses_things
+            && self.below(6) == 0
+            && let Some(keys) = self.mount(game)
+        {
+            return keys;
+        }
         if self.uses_things && self.below(24) == 0 {
             return self.use_body();
         }
@@ -700,6 +723,58 @@ impl Player {
         self.walk(game)
     }
 
+    /// The next step of the invocation ritual, if the hero is on the right
+    /// level and has what it needs.
+    fn perform_ritual(&mut self, game: &Game) -> Option<Vec<u8>> {
+        let spot = game.level.invocation_position?;
+        let find = |kind: i16| {
+            game.objects
+                .object_chain(game.inventory)
+                .into_iter()
+                .map(|o| game.objects.get(o))
+                .find(|o| o.kind == kind)
+        };
+        let letter = |kind: i16| find(kind).map(|o| o.inventory_letter as u8);
+        let candelabrum = find(CANDELABRUM_OF_INVOCATION)?;
+        let (bell, book) = (find(BELL_OF_OPENING)?, letter(SPE_BOOK_OF_THE_DEAD)?);
+        let hero = game.hero.position;
+        if hero != spot {
+            for ring in [RIN_TELEPORT_CONTROL, RIN_TELEPORTATION] {
+                if let Some(ring) = find(ring).filter(|r| r.worn_mask == 0) {
+                    return Some(vec![b'P', ring.inventory_letter as u8, b'l']);
+                }
+            }
+            let mut keys = vec![0x14];
+            move_cursor(&mut keys, hero, spot);
+            keys.push(b'.');
+            return Some(keys);
+        }
+        Some(if candelabrum.special < 7 {
+            vec![b'a', letter(WAX_CANDLE)?, b'y']
+        } else if !candelabrum.lit {
+            vec![b'a', candelabrum.inventory_letter as u8]
+        } else if bell.age == 0 || game.moves - bell.age >= 4 {
+            vec![b'a', bell.inventory_letter as u8]
+        } else {
+            vec![b'r', book]
+        })
+    }
+
+    /// Mounts a pet with a saddle next to the hero.
+    fn mount(&mut self, game: &Game) -> Option<Vec<u8>> {
+        if game.hero.steed.is_some() {
+            return None;
+        }
+        let hero = game.hero.position;
+        let direction = STEPS.iter().position(|&(dx, dy)| {
+            game.monster_at_position(hero.x + dx, hero.y + dy)
+                .is_some_and(|m| {
+                    game.monsters.get(m).tameness != 0 && game.which_armor(m, W_SADDLE).is_some()
+                })
+        })?;
+        Some(vec![meta(b'R'), DIRECTIONS[direction]])
+    }
+
     /// Looks at something, up close or on the map, and perhaps looks it up.
     fn look(&mut self, game: &Game) -> Vec<u8> {
         let hero = game.hero.position;
@@ -743,14 +818,7 @@ impl Player {
                 } else {
                     vec![b'/', b'/']
                 };
-                let mut step = |count: i16, less: u8, more: u8| {
-                    let key = if count < 0 { less } else { more };
-                    let far = usize::from(count.unsigned_abs());
-                    keys.extend(std::iter::repeat_n(key.to_ascii_uppercase(), far / 8));
-                    keys.extend(std::iter::repeat_n(key, far % 8));
-                };
-                step(at.x - hero.x, b'h', b'l');
-                step(at.y - hero.y, b'k', b'j');
+                move_cursor(&mut keys, hero, at);
                 keys.push(self.pick(b".,;:"));
                 if choice >= 9 {
                     keys.extend(b"y\x1b\x1b");

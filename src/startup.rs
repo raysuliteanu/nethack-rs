@@ -263,9 +263,28 @@ fn supply_exact_object(game: &mut Game, name: &str) {
     let kind = (1..game.object_types.types.len())
         .find(|&kind| game.object_types.types[kind].name == Some(name));
     if let Some(kind) = kind {
-        let object = game.make_object(kind as i16, false, false);
+        let object = game.make_object(kind as i16, true, false);
         let what = game.full_object_name(object);
         game.hold_another_object(object, Some(&format!("You drop {what}.")), None);
+    }
+}
+
+/// "*pony": a tame monster with a saddle, next to the hero.
+fn supply_steed(game: &mut Game, name: &str) {
+    let species = crate::monster_type::name_to_monster(name, None);
+    if species == NON_PM {
+        return;
+    }
+    let at = game.hero.position;
+    if let Some(steed) = game.make_monster(Some(species), at.x, at.y, NO_MM_FLAGS) {
+        game.tame_monster(steed, None, false);
+        if game.can_saddle(steed)
+            && game
+                .which_armor(steed, crate::tables::ids::W_SADDLE)
+                .is_none()
+        {
+            game.put_saddle_on_monster(None, steed);
+        }
     }
 }
 
@@ -303,7 +322,11 @@ pub(crate) fn give_supplies(game: &mut Game, supplies: &str) {
             supply_number(game, number);
         } else if let Some(level) = name.strip_prefix('>') {
             let name = level;
-            if let Some(&level) = game.topology.named_levels.get(level) {
+            if name == "invocation" {
+                let mut level = game.topology.named_levels["sanctum"];
+                level.level -= 1;
+                game.schedule_level_change(level, 0, None, None);
+            } else if let Some(&level) = game.topology.named_levels.get(level) {
                 if name == "knox"
                     && let Some(at) = supply_spot(game)
                 {
@@ -313,6 +336,8 @@ pub(crate) fn give_supplies(game: &mut Game, supplies: &str) {
             }
         } else if let Some(kind) = name.strip_prefix('!') {
             supply_exact_object(game, kind);
+        } else if let Some(steed) = name.strip_prefix('*') {
+            supply_steed(game, steed);
         } else if let Some(form) = name.strip_prefix('&') {
             let species = crate::monster_type::name_to_monster(form, None);
             if species != NON_PM {
