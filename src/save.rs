@@ -807,6 +807,7 @@ impl Game {
         writer.text(32, &self.player_fruit);
         self.save_fruits(writer);
         self.save_object_types(writer);
+        writer.start_part("message history");
         let mut init = true;
         while let Some(message) = self.window.get_message_history(init) {
             init = false;
@@ -817,6 +818,7 @@ impl Game {
             }
         }
         writer.end_of_list();
+        writer.start_part("chronicle");
         for &(flags, turn, ref text) in &self.message_state.game_log {
             writer.i32(text.len() as i32);
             writer.bytes(text.as_bytes());

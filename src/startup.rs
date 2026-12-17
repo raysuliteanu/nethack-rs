@@ -85,8 +85,9 @@ impl Default for StartupOptions {
 impl StartupOptions {
     /// Takes `--seed N`, `--role R`, `--race R`, `--gender G`,
     /// `--align A`, `--options O`, `--supplies S`, `--playground DIRECTORY`,
-    /// `--no-monsters`, `--wizard` and `--prompts` from the front of `args`, in any order; the rest are left
-    /// for the caller.
+    /// `--time T` (of the whole run, in seconds since the epoch),
+    /// `--no-monsters`, `--wizard` and `--prompts` from the front of `args`, in
+    /// any order; the rest are left for the caller.
     pub fn from_args(
         args: &mut std::iter::Peekable<impl Iterator<Item = String>>,
     ) -> Result<Self, String> {
@@ -117,6 +118,11 @@ impl StartupOptions {
                 "--align" => options.alignment = value,
                 "--supplies" => options.supplies = value,
                 "--playground" => options.playground = Some(value.into()),
+                "--time" => {
+                    options.birthday = value
+                        .parse()
+                        .map_err(|error| format!("--time {value}: {error}"))?;
+                }
                 "--options" => {
                     options.check_options(&value)?;
                     options.options = value;

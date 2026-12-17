@@ -444,8 +444,8 @@ libnh oracle the UUID is always empty: `oracle/libnh_services.c` provides
 `get_nhuuid()` but is compiled without libnh's `-DNHUUID`, so it does
 nothing. The tty reference build fills in a random UUID (Foundation on
 macOS, libuuid on Linux when the hints find it), which differs every game.
-Phase 10 save and bones comparisons must therefore mask the field or have
-the oracle set it to a fixed value.
+`just exchange-tty` therefore compares files that go back to the same file,
+and so have the same UUID.
 
 The Rust writer must therefore reproduce, per lane, the critical sizes,
 `feature_set` and `entity_count` of that lane's **tty reference build**,

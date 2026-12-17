@@ -35,13 +35,22 @@ git -C "$build_dir" submodule update --init --quiet --depth 1 submodules/lua
     GITSUBMODULES=1 USE_MANDOC=1 sh setup.sh "$hints"
 )
 
+# The game looks for sysconf only here, so tests must be able to write to it;
+# the default is in the user's home directory.
+readonly game_dir="$root/reference/tty-playground"
+mkdir -p "$game_dir"
+if [[ "$(cat "$build_dir/.game-dir" 2>/dev/null || true)" != "$game_dir" ]]; then
+    touch "$build_dir/include/config.h" # Make does not notice new flags.
+fi
+
 jobs="$(getconf _NPROCESSORS_ONLN)"
 readonly jobs
 # Build the game and runtime data without the optional Guidebook toolchain.
 make -C "$build_dir" -j"$jobs" GITSUBMODULES=1 USE_MANDOC=1 WANT_WIN_TTY=1 \
-    nethack recover bogusmon data engrave epitaph oracles options quest.lua \
+    HACKDIR="$game_dir" nethack recover bogusmon data engrave epitaph oracles options quest.lua \
     rumors spec_levs check-dlb
 
 test -x "$build_dir/src/nethack"
+printf '%s' "$game_dir" >"$build_dir/.game-dir"
 "$build_dir/src/nethack" --version
 printf 'Reference binary: %s\n' "$build_dir/src/nethack"

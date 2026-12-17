@@ -27,7 +27,7 @@ check-asan: reference-lua
         cargo +{{nightly}} test --target {{host}} --lib
 
 # Everything CI runs: the checks, Miri, ASAN, then the C comparisons that pass.
-verify: check check-miri check-asan oracle-test dungeon-sweep level-sweep oracle-smoke replay-sweep look-sweep move-sweep item-sweep monster-sweep feature-sweep play-sweep save-sweep port-coverage
+verify: check check-miri check-asan oracle-test dungeon-sweep level-sweep oracle-smoke replay-sweep look-sweep move-sweep item-sweep monster-sweep feature-sweep play-sweep save-sweep exchange-tty port-coverage
 
 # Check names and `C:` markers in the Rust code against AGENTS.md and the
 # pinned C source. Words it should accept go in scripts/naming-exceptions.txt.
@@ -154,6 +154,14 @@ save-sweep commands="250" first="1" last="10":
     ./scripts/replay-sessions.py --commands {{commands}} {{first}} {{last}}
     ./scripts/replay-sessions.py --supplies oracle/scripts/supplies.txt --commands 40 --sessions 6 {{first}} {{last}}
     ./scripts/replay-sessions.py --wizard --commands 300 --sessions 8 {{first}} {{last}}
+
+# Move games back and forth between Rust and the C game that players have, in a
+# terminal, with bones both ways. Both restore and save each file at once, and
+# the two new files must have the same meaning.
+exchange-tty first="1" last="12": reference-build
+    ./scripts/compare-replay.sh oracle/scripts/empty.keys 1
+    cargo build --bins
+    ./scripts/exchange-tty.py {{first}} {{last}}
 
 # Replay what monsters do to a hero and their things, and what eating one does
 # (Phase 8): a fixed script for each effect of a corpse, a long one that waits,

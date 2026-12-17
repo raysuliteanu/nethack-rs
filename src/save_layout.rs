@@ -346,7 +346,7 @@ pub enum Meaning {
 pub struct SaveDescription {
     /// Which bytes carry meaning.
     pub meaning: Vec<Meaning>,
-    /// Where each struct starts, and its type.
+    /// Where each struct starts, and its type; and the names of other parts.
     pub parts: Vec<(usize, &'static str)>,
 }
 
@@ -394,9 +394,14 @@ impl SaveWriter {
         self.i16(value.y);
     }
 
+    /// Names what follows, for the file's description.
+    pub fn start_part(&mut self, name: &'static str) {
+        self.parts.push((self.bytes.len(), name));
+    }
+
     pub fn structure<T: SavedLayout>(&mut self, value: &mut T) {
         let start = self.bytes.len();
-        self.parts.push((start, std::any::type_name::<T>()));
+        self.start_part(std::any::type_name::<T>());
         self.bytes.resize(start + T::SIZE, 0);
         self.meaning.resize(start + T::SIZE, Meaning::None);
         run(
