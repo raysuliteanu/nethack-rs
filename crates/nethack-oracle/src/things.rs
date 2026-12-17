@@ -139,7 +139,8 @@ pub fn c_monst(m: &c::monst) -> Monster {
         );
         Box::new(MonsterExtensions {
             given_name: c_text(x.mgivenname),
-            guard: None, // Asserted above.
+            guard: None,   // Asserted above.
+            remnant: None, // Asserted above.
             // SAFETY: as above.
             pet: (!x.edog.is_null()).then(|| {
                 let e = unsafe { &*x.edog };

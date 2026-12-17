@@ -1174,6 +1174,8 @@ impl Game {
             "clicklook" => self.look_at_click_command(),
             "retravel" => self.travel_target(),
             "exploremode" => self.explore_mode_command(),
+            "save" => self.save_command(),
+            "quit" => self.quit_command(),
             "redraw" => self.redraw_command(),
             "prevmsg" => self.previous_message_command(),
             name => panic!("the {name} command is not ported yet"),
@@ -1288,7 +1290,7 @@ impl Game {
         };
         if count_flags & GC_SAVEHIST != 0 || (count_flags & GC_CONDHIST != 0 && count != first) {
             let question = format!("Count: {count} {}", crate::window_helpers::key_text(key));
-            self.window.put_message_history(&question, false);
+            self.window.put_message_history(Some(&question), false);
         }
         (key, count)
     }

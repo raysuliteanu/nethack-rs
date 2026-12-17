@@ -165,7 +165,7 @@ impl Game {
                     source.truncate(end);
                     source.push_str(&format!("; passage #{number}]"));
                 }
-                self.window.put_message_history(&source, false);
+                self.window.put_message_history(Some(&source), false);
             }
             self.window.destroy_window(window);
             if source.is_some() {

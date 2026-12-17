@@ -107,7 +107,7 @@ impl Game {
         }
         if let Some(synopsis) = synopsis {
             let out = self.convert_line(&synopsis);
-            self.window.put_message_history(&out, false);
+            self.window.put_message_history(Some(&out), false);
         }
         Ok(true)
     }

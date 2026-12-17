@@ -871,7 +871,8 @@ impl Game {
         self.objects.get_mut(object).unpaid = false;
         if self.objects.get(object).location == OBJ_ONBILL {
             self.extract_object(object);
-            self.free_object_tree(object);
+            // Not `free_object_tree()`, which would put it on the bill again.
+            self.objects.remove(object);
         }
         let shop = self.shop_of_mut(shopkeeper);
         let last = shop.bill_count as usize - 1;
@@ -1186,11 +1187,12 @@ impl Game {
         let angry = self.is_angry(shopkeeper);
         let in_his_shop = self.in_his_shop(shopkeeper);
         let mut taken = false;
+        let quiet = self.program_state.output_stopped;
         'skip: {
             // The simplifying principle is that first-come already took
             // everything you had.
             if count > 1 {
-                if self.vision.can_see_location(x, y) && !quit {
+                if self.vision.can_see_location(x, y) && !quit && !quiet {
                     let mut shakes = String::new();
                     let t = self.monster_type_of(shopkeeper);
                     if t.has_head() && self.rng.below(2) == 0 {
@@ -1220,7 +1222,7 @@ impl Game {
                 && self.hero.rises_as < LOW_PM
             {
                 taken = self.inventory.is_some();
-                if taken {
+                if taken && !quiet {
                     let name = self.shopkeeper_name_upper(shopkeeper);
                     self.print_message(&format!(
                         "{name} gratefully inherits all your possessions."
@@ -1261,24 +1263,28 @@ impl Game {
                 if money > 0 {
                     self.pay_monster(shopkeeper, money);
                 }
-                let name = self.shopkeeper_name_upper(shopkeeper);
-                self.print_message(&format!("{name} {takes} all your possessions."));
+                if !quiet {
+                    let name = self.shopkeeper_name_upper(shopkeeper);
+                    self.print_message(&format!("{name} {takes} all your possessions."));
+                }
                 // Where to put player's invent (after disclosure).
                 taken = true;
             } else {
                 self.pay_monster(shopkeeper, loss);
-                let (name, (zorkmids, him)) = self.in_call_order(
-                    |g| g.shopkeeper_name_upper(shopkeeper),
-                    |g| g.in_call_order(|g| g.currency(loss), |g| g.shopkeeper_him(shopkeeper)),
-                );
-                let you = if self.shop_of(shopkeeper).customer == self.player_name {
-                    "you "
-                } else {
-                    ""
-                };
-                self.print_message(&format!(
-                    "{name} {takes} the {loss} {zorkmids} {you}owed {him}."
-                ));
+                if !quiet {
+                    let (name, (zorkmids, him)) = self.in_call_order(
+                        |g| g.shopkeeper_name_upper(shopkeeper),
+                        |g| g.in_call_order(|g| g.currency(loss), |g| g.shopkeeper_him(shopkeeper)),
+                    );
+                    let you = if self.shop_of(shopkeeper).customer == self.player_name {
+                        "you "
+                    } else {
+                        ""
+                    };
+                    self.print_message(&format!(
+                        "{name} {takes} the {loss} {zorkmids} {you}owed {him}."
+                    ));
+                }
                 // Shopkeeper has now been paid in full.
                 self.calm_shopkeeper(shopkeeper, false);
                 let shop = self.shop_of_mut(shopkeeper);

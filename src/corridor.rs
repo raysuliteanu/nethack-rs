@@ -3,6 +3,9 @@
 use crate::level::{COLNO, Coord, Level, ObjectKind, ROOM_OFFSET, ROWNO, Room, Terrain};
 use crate::rng::GameRng;
 
+/// How much C's room for doors grows at a time.
+/// C: DOORINC
+const DOOR_ROOM_INCREMENT: usize = 20;
 const D_NODOOR: u8 = 0;
 const D_ISOPEN: u8 = 2;
 const D_LOCKED: u8 = 8;
@@ -637,7 +640,11 @@ impl Level {
     }
 
     /// C: mklev.c:add_door()
+    /// C: mklev.c:alloc_doors()
     fn add_door_record(&mut self, reference: crate::level::RoomRef, position: Coord) {
+        if self.doors.len() >= self.door_room {
+            self.door_room += DOOR_ROOM_INCREMENT;
+        }
         let room = self.room(reference).clone();
         if (0..room.door_count).any(|index| self.doors[room.first_door + index] == position) {
             return;

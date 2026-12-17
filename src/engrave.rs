@@ -1245,8 +1245,9 @@ impl Game {
             attempt.refresh_display = true;
         }
         let engraving = &mut self.action_context.engraving;
-        engraving.text = [0; 256];
-        for (to, from) in engraving.text.iter_mut().zip(&text[..text.len().min(255)]) {
+        // What follows the end of the text stays there, also in save files.
+        let text = text[..text.len().min(255)].iter().chain(&[0]);
+        for (to, from) in engraving.text.iter_mut().zip(text) {
             *to = *from as i8;
         }
         engraving.next_char = Some(0);

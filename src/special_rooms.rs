@@ -535,11 +535,9 @@ impl Game {
         }
     }
 
-    /// A corpse or statue of a player character. C names it after a random
-    /// high-score entry; the port has no score file yet (Phase 10.6), like a
-    /// playground without one.
+    /// A corpse or statue of a player character, one with a high score if there
+    /// are any.
     /// C: mkobj.c:mk_tt_object()
-    /// C: topten.c:tt_oname()
     pub(crate) fn make_topten_object(
         &mut self,
         object_type: i16,
@@ -548,12 +546,13 @@ impl Game {
     ) -> crate::game::ObjectId {
         // Player statues never contain books.
         let object = self.make_object_at(object_type, x, y, object_type != STATUE, false);
-        self.impossible("Cannot open record file!");
-        let species = self.rng.range(
-            i32::from(PM_WIZARD - PM_ARCHEOLOGIST + 1),
-            i32::from(PM_ARCHEOLOGIST),
-        );
-        self.set_corpse_species(object, species);
+        if !self.name_after_score(object) {
+            let species = self.rng.range(
+                i32::from(PM_WIZARD - PM_ARCHEOLOGIST + 1),
+                i32::from(PM_ARCHEOLOGIST),
+            );
+            self.set_corpse_species(object, species);
+        }
         object
     }
 

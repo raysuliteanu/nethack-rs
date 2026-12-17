@@ -307,6 +307,7 @@ impl Game {
         }
         let position = Coord { x, y };
         self.level.invocation_position = Some(position);
+        self.invocation_position = position;
         position
     }
 
@@ -728,10 +729,12 @@ impl Game {
         cargo: Vec<crate::elemental_planes::Cargo>,
     ) {
         let water = self.topology.is_named(self.hero.level, "water");
+        // While a game is saved or restored, the level may be neither.
+        let air = self.topology.is_named(self.hero.level, "air");
         let (bxmin, bymin, bxmax, bymax) = self.bubble_bounds();
         let mut collisions = 0;
         // Clouds move slowly.
-        if water || self.rng.below(6) == 0 {
+        if !air || self.rng.below(6) == 0 {
             if !(-1..=1).contains(&dx) || !(-1..=1).contains(&dy) {
                 dx = dx.signum();
                 dy = dy.signum();
@@ -779,7 +782,7 @@ impl Game {
         let b = self.level.bubbles[index];
         for i in 0..i16::from(b.bitmap[0]) {
             for j in 0..i16::from(b.bitmap[1]) {
-                if b.bitmap[j as usize + 2] & (1 << i) != 0 {
+                if (water || air) && b.bitmap[j as usize + 2] & (1 << i) != 0 {
                     let cell = self
                         .level
                         .cell_mut(Coord {

@@ -1,0 +1,1402 @@
+//! Reading levels and games back from level files, bones and the save file.
+//! C: restore.c
+
+use crate::game::{Game, Hero, MonsterId, MonsterVitals, ObjectId, Restoring};
+use crate::level::{COLNO, Coord, ROWNO, Room, Stairway, Terrain, cell_index};
+use crate::light::{LS_OBJECT, LightId, LightSource};
+use crate::monster::{Monster, MonsterExtensions};
+use crate::object::{OBJ_CONTAINED, OBJ_FREE, OBJ_MINVENT, Object};
+use crate::object_names::Fruit;
+use crate::playground::MAX_LEVELS;
+use crate::save::{GAME_ID_SIZE, PLAYER_ID_SIZE};
+use crate::save_header::HeaderProblem;
+use crate::save_layout::{SaveError, SaveReader, SavedLayout};
+use crate::save_structs::{
+    DeadHero, FlagsOfLevel, NamedPlaces, SavedArgument, SavedEngraving, SavedKiller, SavedLogEntry,
+    SavedObjectType, SavedPlace,
+};
+use crate::tables::ids::*;
+use crate::timer::{TIMER_GLOBAL, Timer, TimerArg};
+
+/// `Monster::max_hit_points` of a monster from bones that this game has no
+/// more room for.
+/// C: DEFUNCT_MONSTER
+pub(crate) const DEFUNCT_MONSTER: i32 = -100;
+
+/// How a saved killer is told without an article.
+/// C: KILLED_BY
+const KILLED_BY: i32 = 1;
+
+/// What is being read.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum LevelSource {
+    /// This game's own level file or save file.
+    Game,
+    /// Another hero's bones: ids change, and times are shifted.
+    /// C: NHF_BONESFILE
+    Bones,
+}
+
+const NOWHERE: Coord = Coord { x: 0, y: 0 };
+
+impl SaveReader {
+    /// The end of a list, or that another entry of `size` bytes follows.
+    fn another(&mut self, size: usize) -> Result<bool, SaveError> {
+        match self.i32()? {
+            -1 => Ok(false),
+            found if usize::try_from(found) == Ok(size) => Ok(true),
+            _ => Err(SaveError::Invalid("size of a struct")),
+        }
+    }
+
+    /// A struct after its size, or none if that is 0.
+    fn sized<T: SavedLayout + Default>(&mut self) -> Result<Option<T>, SaveError> {
+        match self.count()? {
+            0 => Ok(None),
+            size if size == T::SIZE => self.structure(T::default()).map(Some),
+            _ => Err(SaveError::Invalid("size of a struct")),
+        }
+    }
+
+    fn sized_text(&mut self) -> Result<Option<String>, SaveError> {
+        match self.count()? {
+            0 => Ok(None),
+            size => self.text(size).map(Some),
+        }
+    }
+
+    /// A monster and what extends it, but not what it carries.
+    /// C: restore.c:restmon()
+    /// C: restore.c:relative_time_to_moves()
+    fn monster(&mut self, turn: i64) -> Result<Monster, SaveError> {
+        let mut monster = self.structure(Monster::default())?;
+        if monster.extensions.is_none() {
+            return Ok(monster);
+        }
+        let given_name = self.sized_text()?;
+        let guard = self.sized()?;
+        let priest = self.sized()?;
+        let shopkeeper = self.sized()?;
+        let minion = self.sized()?;
+        let mut pet: Option<crate::monster::PetMemory> = self.sized()?;
+        if let Some(pet) = &mut pet {
+            pet.drop_time += turn;
+            pet.hungry_time += turn;
+            pet.training = pet.training.max(1); // Prevents rn2(0).
+        }
+        let remnant = self.sized()?;
+        monster.extensions = Some(Box::new(MonsterExtensions {
+            given_name,
+            guard,
+            minion,
+            priest,
+            shopkeeper,
+            pet,
+            remnant,
+            corpse_species: self.i32()?,
+        }));
+        Ok(monster)
+    }
+
+    /// An object and what extends it, but not what it contains.
+    /// C: restore.c:restobj()
+    fn object(&mut self, turn: i64) -> Result<Object, SaveError> {
+        let mut object = self.structure(Object::default())?;
+        object.lua_reference_count = 0;
+        if let Some(extensions) = &mut object.extensions {
+            extensions.name = self.sized_text()?;
+            extensions.monster = match self.count()? {
+                0 => None,
+                Monster::SIZE => Some(Box::new(self.monster(turn)?)),
+                _ => return Err(SaveError::Invalid("size of a struct")),
+            };
+            extensions.mail_command = self.sized_text()?;
+            extensions.monster_id = self.u32()?;
+        }
+        Ok(object)
+    }
+
+    /// The heroes who left bones on a level.
+    /// C: restore.c:restcemetery()
+    pub(crate) fn dead_heroes(&mut self) -> Result<Vec<DeadHero>, SaveError> {
+        let mut heroes = Vec::new();
+        let mut another = self.i32()? == 0;
+        while another {
+            let hero = self.structure(DeadHero::default())?;
+            another = hero.another_follows;
+            heroes.push(hero);
+        }
+        Ok(heroes)
+    }
+
+    /// The names of slime molds, in the order of C's list.
+    /// C: restore.c:loadfruitchn()
+    pub(crate) fn fruits(&mut self) -> Result<Vec<Fruit>, SaveError> {
+        let mut fruits = Vec::new();
+        loop {
+            let fruit = self.structure(Fruit {
+                name: Vec::new(),
+                id: 0,
+            })?;
+            if fruit.id == 0 {
+                break;
+            }
+            fruits.insert(0, fruit);
+        }
+        Ok(fruits)
+    }
+}
+
+impl Game {
+    /// Reads a list of objects, with their contents, and returns the first.
+    /// `frozen` is for what is in an ice box, where time stands still.
+    /// C: restore.c:restobjchn()
+    /// C: restore.c:ghostfruit()
+    /// C: restore.c:add_id_mapping()
+    fn restore_objects(
+        &mut self,
+        reader: &mut SaveReader,
+        source: LevelSource,
+        frozen: bool,
+    ) -> Result<Option<ObjectId>, SaveError> {
+        let mut first = None;
+        let mut previous: Option<ObjectId> = None;
+        while reader.another(Object::SIZE)? {
+            let mut object = reader.object(self.moves)?;
+            let kind = object.kind;
+            if usize::try_from(kind).map_or(true, |k| k >= self.object_types.types.len()) {
+                return Err(SaveError::Invalid("object type"));
+            }
+            if source == LevelSource::Bones {
+                let id = self.next_id();
+                self.bones_ids.insert(object.id, id);
+                object.id = id;
+                if kind == SLIME_MOLD {
+                    let old = self.bones_fruits.iter();
+                    let old = old.clone().find(|f| f.id == i32::from(object.special));
+                    match old.map(|f| f.name.clone()) {
+                        Some(name) => object.special = self.add_fruit(&name) as i8,
+                        None => self.impossible("no old fruit?"),
+                    }
+                }
+                if !frozen && !Self::age_is_relative(kind) {
+                    object.age += self.moves - self.level_left_at;
+                }
+            }
+            object.bypass = false;
+            let has_contents = object.contents.take().is_some();
+            let id = object.id();
+            if self.objects.contains(id) {
+                return Err(SaveError::Invalid("repeated object"));
+            }
+            self.objects.insert(object);
+            match previous {
+                Some(previous) => self.objects.get_mut(previous).next = Some(id),
+                None => first = Some(id),
+            }
+            previous = Some(id);
+            if has_contents {
+                let contents = self.restore_objects(reader, source, kind == ICE_BOX)?;
+                self.objects.get_mut(id).contents = contents;
+                for content in self.objects.object_chain(contents) {
+                    let content = self.objects.get_mut(content);
+                    content.container = Some(id);
+                    content.location = OBJ_CONTAINED;
+                }
+            }
+            if source == LevelSource::Game {
+                let context = &mut self.action_context;
+                if id.0 == context.meal.piece_id {
+                    context.meal.piece = Some(id);
+                }
+                if id.0 == context.tin.tin_id {
+                    context.tin.tin = Some(id);
+                }
+                if id.0 == context.spellbook.book_id {
+                    context.spellbook.book = Some(id);
+                }
+            }
+        }
+        Ok(first)
+    }
+
+    /// Reads a list of monsters, with what they carry, and returns the first.
+    /// C: restore.c:restmonchn()
+    /// C: shk.c:restshk()
+    /// C: priest.c:restpriest()
+    fn restore_monsters(
+        &mut self,
+        reader: &mut SaveReader,
+        source: LevelSource,
+    ) -> Result<Option<MonsterId>, SaveError> {
+        let mut first = None;
+        let mut previous: Option<MonsterId> = None;
+        while reader.another(Monster::SIZE)? {
+            let mut monster = reader.monster(self.moves)?;
+            let species = monster.species_index;
+            if !(LOW_PM..NUMMONS).contains(&species) {
+                return Err(SaveError::Invalid("kind of monster"));
+            }
+            monster.species = species;
+            if source == LevelSource::Bones {
+                let id = self.next_id();
+                self.bones_ids.insert(monster.id, id);
+                monster.id = id;
+                let counted = if monster.shapeshifter_species == NON_PM {
+                    species
+                } else {
+                    monster.shapeshifter_species
+                };
+                if !self.propagate(counted, true, true) {
+                    monster.max_hit_points = DEFUNCT_MONSTER;
+                }
+            }
+            let has_inventory = monster.inventory.take().is_some();
+            let has_weapon = monster.weapon.take().is_some();
+            let id = monster.id();
+            if self.monsters.contains(id) {
+                return Err(SaveError::Invalid("repeated monster"));
+            }
+            let (is_shopkeeper, is_priest) = (monster.is_shopkeeper, monster.is_priest);
+            self.monsters.insert(monster);
+            match previous {
+                Some(previous) => self.monsters.get_mut(previous).next = Some(id),
+                None => first = Some(id),
+            }
+            previous = Some(id);
+            if has_inventory {
+                let inventory = self.restore_objects(reader, source, false)?;
+                self.monsters.get_mut(id).inventory = inventory;
+                let carried = self.objects.object_chain(inventory);
+                for &object in &carried {
+                    let object = self.objects.get_mut(object);
+                    object.carrier = Some(id);
+                    object.location = OBJ_MINVENT;
+                }
+                if has_weapon {
+                    let wielded = |&o: &ObjectId| self.objects.get(o).worn_mask & W_WEP != 0;
+                    let weapon = carried.iter().copied().find(wielded);
+                    self.monsters.get_mut(id).weapon = weapon;
+                }
+            }
+            if has_weapon && self.monsters.get(id).weapon.is_none() {
+                self.impossible("bad monster weapon restore");
+            }
+            let here = self.hero.level;
+            if here.level != 0 {
+                let extensions = self.monsters.get_mut(id).extensions.as_mut();
+                if is_shopkeeper {
+                    let Some(shop) = extensions.and_then(|x| x.shopkeeper.as_mut()) else {
+                        return Err(SaveError::Invalid("shopkeeper"));
+                    };
+                    if shop.bill_state != crate::monster::BillState::Away {
+                        shop.bill_state = crate::monster::BillState::Active;
+                    }
+                    if source == LevelSource::Bones {
+                        shop.shop_level = here;
+                        let same = shop.customer.eq_ignore_ascii_case(&self.player_name);
+                        if !self.monsters.get(id).peaceful && !same {
+                            self.calm_shopkeeper(id, true);
+                        }
+                    }
+                } else if is_priest && source == LevelSource::Bones {
+                    let Some(priest) = extensions.and_then(|x| x.priest.as_mut()) else {
+                        return Err(SaveError::Invalid("priest"));
+                    };
+                    priest.shrine_level = here;
+                }
+            }
+            if source == LevelSource::Game && id.0 == self.action_context.polearm.monster_id {
+                self.action_context.polearm.hit_monster = Some(id);
+            }
+        }
+        Ok(first)
+    }
+
+    /// The new id of the thing or monster that bones call `old`.
+    /// C: restore.c:lookup_id_mapping()
+    pub(crate) fn id_from_bones(&self, old: u32) -> Option<u32> {
+        self.bones_ids.get(&old).copied()
+    }
+
+    /// Reads timers; those of bones end `adjustment` turns later.
+    /// C: timeout.c:restore_timers()
+    /// C: timeout.c:relink_timers()
+    fn restore_timers(
+        &mut self,
+        reader: &mut SaveReader,
+        adjustment: i64,
+    ) -> Result<Vec<u64>, SaveError> {
+        let mut ids = Vec::new();
+        for _ in 0..reader.count()? {
+            let mut timer = reader.structure(Timer {
+                timeout: 0,
+                id: 0,
+                kind: TIMER_GLOBAL,
+                function_index: 0,
+                argument: TimerArg::Global(0),
+                needs_fixup: false,
+            })?;
+            timer.timeout += adjustment;
+            ids.push(timer.id);
+            self.insert_timer(timer);
+        }
+        Ok(ids)
+    }
+
+    /// C: light.c:restore_light_sources()
+    fn restore_lights(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
+        for _ in 0..reader.count()? {
+            let light = reader.structure(LightSource {
+                x: 0,
+                y: 0,
+                range: 0,
+                flags: 0,
+                kind: LS_OBJECT,
+                id: LightId::Flash,
+            })?;
+            self.lights.insert(0, light);
+        }
+        Ok(())
+    }
+
+    /// Gives the timers, lights and corpses of bones the new ids of what they
+    /// belong to, and checks that all of it is there.
+    /// C: timeout.c:relink_timers()
+    /// C: light.c:relink_light_sources()
+    /// C: light.c:find_mid()
+    /// C: light.c:whereis_mon()
+    /// C: restore.c:reset_oattached_mids()
+    fn relink(&mut self, source: LevelSource, timers: &[u64]) -> Result<(), SaveError> {
+        if source == LevelSource::Bones {
+            for index in 0..self.timers.len() {
+                if timers.contains(&self.timers[index].id)
+                    && let TimerArg::Object(old) = self.timers[index].argument
+                    && let Some(new) = self.id_from_bones(old.0)
+                {
+                    self.timers[index].argument = TimerArg::Object(ObjectId(new));
+                }
+            }
+            for index in 0..self.lights.len() {
+                let new = match self.lights[index].id {
+                    LightId::Object(ObjectId(old)) => self
+                        .id_from_bones(old)
+                        .map(|id| LightId::Object(ObjectId(id))),
+                    LightId::Monster(MonsterId(old)) => self
+                        .id_from_bones(old)
+                        .map(|id| LightId::Monster(MonsterId(id))),
+                    LightId::Hero | LightId::Flash => None,
+                };
+                if let Some(new) = new {
+                    self.lights[index].id = new;
+                }
+            }
+            for id in self.objects.object_chain(self.level.floor_objects) {
+                let bones_ids = &self.bones_ids;
+                let Some(extensions) = self.objects.get_mut(id).extensions.as_mut() else {
+                    continue;
+                };
+                if let Some(monster) = extensions.monster.as_mut() {
+                    monster.id = 0;
+                    monster.peaceful = false;
+                    monster.tameness = 0; // Pet's owner died!
+                }
+                let old = extensions.monster_id;
+                extensions.monster_id = bones_ids.get(&old).copied().unwrap_or(0);
+            }
+        }
+        let timers_found = self.timers.iter().all(|timer| match timer.argument {
+            TimerArg::Object(id) => self.objects.contains(id),
+            TimerArg::Monster(_) => false, // C has no monster timers.
+            _ => true,
+        });
+        let lights_found = self.lights.iter().all(|light| match light.id {
+            LightId::Object(id) => self.objects.contains(id),
+            LightId::Monster(id) => self.monsters.contains(id),
+            LightId::Hero | LightId::Flash => true,
+        });
+        if timers_found && lights_found {
+            Ok(())
+        } else {
+            Err(SaveError::Invalid("timer or light source"))
+        }
+    }
+
+    /// C: mkroom.c:rest_rooms()
+    /// C: mkroom.c:rest_room()
+    fn restore_rooms(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
+        /// Reads a room's subrooms into `subrooms`. C counts a subroom only
+        /// after reading it, so one that has subrooms itself is overwritten by
+        /// them: UB-080 (docs/upstream-bugs.md), bug-compatible with C.
+        fn read_room(
+            reader: &mut SaveReader,
+            subrooms: &mut Vec<Room>,
+            count: &mut usize,
+            at: Option<usize>,
+        ) -> Result<Room, SaveError> {
+            let mut room = reader.structure(Room::ordinary(0, 0, 0, 0))?;
+            if let Some(at) = at {
+                put(subrooms, at, room.clone());
+            }
+            let mut index = 0;
+            // The count is in the room that the subroom may overwrite.
+            while index < at.map_or(room.subrooms.len(), |at| subrooms[at].subrooms.len()) {
+                let place = *count;
+                match at {
+                    Some(at) => subrooms[at].subrooms[index] = place,
+                    None => room.subrooms[index] = place,
+                }
+                read_room(reader, subrooms, count, Some(place))?;
+                *count += 1;
+                index += 1;
+            }
+            Ok(room)
+        }
+        fn put(subrooms: &mut Vec<Room>, at: usize, room: Room) {
+            let empty = Room {
+                needs_joining: false,
+                ..Room::ordinary(0, 0, 0, 0)
+            };
+            if subrooms.len() <= at {
+                subrooms.resize(at + 1, empty);
+            }
+            subrooms[at] = room;
+        }
+        let rooms = reader.count()?;
+        if rooms > crate::level::MAX_ROOMS {
+            return Err(SaveError::Invalid("number of rooms"));
+        }
+        let (mut subrooms, mut count) = (Vec::new(), 0);
+        self.level.rooms = (0..rooms)
+            .map(|_| read_room(reader, &mut subrooms, &mut count, None))
+            .collect::<Result<_, _>>()?;
+        if count > subrooms.len() {
+            put(
+                &mut subrooms,
+                count - 1,
+                Room {
+                    needs_joining: false,
+                    ..Room::ordinary(0, 0, 0, 0)
+                },
+            );
+        }
+        if count > crate::level::MAX_ROOMS {
+            return Err(SaveError::Invalid("number of subrooms"));
+        }
+        self.level.subrooms = subrooms;
+        Ok(())
+    }
+
+    /// C: worm.c:rest_worm()
+    fn restore_worms(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
+        let worms = &mut self.level.worms;
+        for segments in &mut worms.segments[1..] {
+            let count = reader.count()?;
+            let places = (0..count).map(|_| reader.coord());
+            let places: Vec<Coord> = places.collect::<Result<_, _>>()?;
+            *segments = (count > 0).then_some(places);
+        }
+        for turn in &mut worms.grow_time {
+            *turn = reader.i64()?;
+        }
+        Ok(())
+    }
+
+    /// C: engrave.c:rest_engravings()
+    fn restore_engravings(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
+        self.level.engravings.clear();
+        while reader.i32()? != 0 {
+            let saved = reader.structure(SavedEngraving::default())?;
+            let size = saved.text_size as usize;
+            let mut engraving = saved.engraving;
+            engraving.actual = reader.text(size)?;
+            engraving.remembered = reader.text(size)?;
+            engraving.pristine = reader.text(size)?;
+            engraving.skip_spaces();
+            // Finished, as the hero must be to move again.
+            engraving.time = self.moves;
+            self.level.engravings.insert(0, engraving);
+        }
+        Ok(())
+    }
+
+    /// Reads the regions, which age by the time that the hero was away; those
+    /// that have expired are gone, without what they do at the end.
+    /// C: region.c:rest_regions()
+    /// C: region.c:reset_region_mids()
+    fn restore_regions(
+        &mut self,
+        reader: &mut SaveReader,
+        source: LevelSource,
+    ) -> Result<(), SaveError> {
+        let bones = source == LevelSource::Bones;
+        let saved_at = reader.i64()?;
+        let elapsed = if bones { 0 } else { self.moves - saved_at };
+        let blank = crate::room_generation::Rect {
+            low_x: 0,
+            low_y: 0,
+            high_x: 0,
+            high_y: 0,
+        };
+        let count = reader.count()?;
+        self.level.regions.clear();
+        for _ in 0..count {
+            let mut region = crate::region::Region::new();
+            region.bounding_box = reader.structure(blank)?;
+            for _ in 0..reader.i16()? {
+                region.rects.push(reader.structure(blank)?);
+            }
+            region.attached_to_hero = reader.bool()?;
+            region.attached_to_monster = reader.u32()?;
+            for _ in 0..2 {
+                // The messages, which no region has.
+                let length = reader.count()?;
+                reader.take(length)?;
+            }
+            region.time_to_live = reader.i64()?;
+            if region.time_to_live >= 0 {
+                region.time_to_live = (region.time_to_live - elapsed).max(0);
+            }
+            for callback in [
+                &mut region.expire_callback,
+                &mut region.can_enter_callback,
+                &mut region.enter_callback,
+                &mut region.can_leave_callback,
+                &mut region.leave_callback,
+                &mut region.inside_callback,
+            ] {
+                *callback = reader.i16()?;
+            }
+            region.player_flags = reader.u32()?;
+            if bones {
+                // They were about the old hero.
+                region.player_flags &= !crate::region::REG_HERO_INSIDE;
+                region.player_flags |= crate::region::REG_NOT_HEROS;
+            }
+            for _ in 0..reader.i16()? {
+                region.monsters.push(reader.u32()?);
+            }
+            region.monster_room = region.monsters.len();
+            region.visible = reader.bool()?;
+            region.glyph = reader.i32()?;
+            region.argument = reader.structure(SavedArgument::default())?.0;
+            self.level.regions.push(region);
+        }
+        self.level.region_room = count;
+        for index in (0..count).rev() {
+            if self.level.regions[index].time_to_live == 0 {
+                self.remove_region(index);
+            } else if bones {
+                let monsters = &mut self.level.regions[index].monsters;
+                let mut i = 0;
+                while i < monsters.len() {
+                    match self.bones_ids.get(&monsters[i]) {
+                        Some(&id) => {
+                            monsters[i] = id;
+                            i += 1;
+                        }
+                        // The order does not matter.
+                        None => drop(monsters.swap_remove(i)),
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// C: restore.c:rest_bubbles()
+    /// C: mkmaze.c:restore_waterlevel()
+    fn restore_bubbles(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
+        if reader.i8()? == 0 {
+            return Ok(());
+        }
+        let count = reader.count()?;
+        for bound in &mut self.level.bubble_area {
+            let wide = reader.i32()?;
+            *bound = i16::try_from(wide).map_err(|_| SaveError::Invalid("water level"))?;
+        }
+        for index in 0..count {
+            let bubble = reader.structure(crate::level::Bubble {
+                x: 0,
+                y: 0,
+                dx: 0,
+                dy: 0,
+                bitmap: [0; crate::level::MAX_BMASK + 2],
+            })?;
+            let (right, bottom) = (
+                bubble.x + i16::from(bubble.bitmap[0]),
+                bubble.y + i16::from(bubble.bitmap[1]),
+            );
+            if bubble.x < 0
+                || bubble.y < 0
+                || right > COLNO as i16
+                || bottom > ROWNO as i16
+                || usize::from(bubble.bitmap[1]) > crate::level::MAX_BMASK
+            {
+                return Err(SaveError::Invalid("bubble"));
+            }
+            self.level.bubbles.push(bubble);
+            self.move_bubble(index, 0, 0, true, Vec::new());
+        }
+        Ok(())
+    }
+
+    /// Reads a level and makes it the current one. `ledger` is its number, if
+    /// that is known. Reading reverses the lists that C builds from the front.
+    /// C: restore.c:getlev()
+    /// C: restore.c:rest_levl()
+    /// C: restore.c:rest_stairs()
+    /// C: restore.c:restdamage()
+    /// C: restore.c:find_lev_obj()
+    /// C: restore.c:rest_adjust_levelflags()
+    /// C: restore.c:clear_id_mapping()
+    /// C: dungeon.c:load_exclusions()
+    /// C: track.c:rest_track()
+    pub(crate) fn restore_level(
+        &mut self,
+        reader: &mut SaveReader,
+        ledger: Option<i32>,
+        source: LevelSource,
+    ) -> Result<(), SaveError> {
+        self.bones_ids.clear();
+        if source == LevelSource::Bones {
+            self.bones_fruits = reader.fruits()?;
+        }
+        let process_id = reader.i32()?;
+        let found = i32::from(reader.i8()?);
+        if let Some(ledger) = ledger {
+            let why = if self.program_state.restoring == Restoring::No
+                && !self.program_state.saving
+                && process_id != self.process_id
+            {
+                Some(format!(
+                    "PID ({process_id}) doesn't match saved PID ({})!",
+                    self.process_id
+                ))
+            } else if found != ledger {
+                Some(format!("This is level {found}, not {ledger}!"))
+            } else {
+                None
+            };
+            if let Some(why) = why {
+                if self.wizard_mode {
+                    self.print_message(&why);
+                }
+                self.report_trickery(&why);
+            }
+        }
+        self.level = crate::level::Level::default();
+        self.level.dead_heroes = reader.dead_heroes()?;
+        for x in 0..COLNO as i16 {
+            for y in 0..ROWNO as i16 {
+                let place = reader.structure(SavedPlace::default())?;
+                let index = cell_index(x, y);
+                self.level.cells[index] = place.cell;
+                self.level.memory[index] = place.memory;
+            }
+        }
+        for x in 0..COLNO as i16 {
+            for y in 0..ROWNO as i16 {
+                let terrain = Terrain::from_c(reader.u8()?);
+                self.level.memory[cell_index(x, y)].last_seen_terrain =
+                    terrain.ok_or(SaveError::Invalid("kind of terrain"))?;
+            }
+        }
+        self.level_left_at = reader.i64()?;
+        let elapsed = self.moves - self.level_left_at;
+        let here = self.hero.level;
+        let relative = self.program_state.restoring != Restoring::GameState;
+        while reader.another(Stairway::SIZE)? {
+            let mut stairway = reader.structure(Stairway {
+                position: NOWHERE,
+                destination: here,
+                up: false,
+                is_ladder: false,
+                traversed: false,
+            })?;
+            if relative && stairway.destination.dungeon == here.dungeon {
+                stairway.destination.level += here.level;
+            }
+            self.level.stairs.insert(0, stairway);
+        }
+        self.up_destination = reader.structure(Default::default())?;
+        self.down_destination = reader.structure(Default::default())?;
+        reader.structure(FlagsOfLevel(&mut self.level))?;
+        self.level.stasis_until += self.moves;
+        let door_room = reader.count()?;
+        let doors = (0..door_room).map(|_| reader.coord());
+        self.level.doors = doors.collect::<Result<_, _>>()?;
+        self.level.door_room = door_room;
+        self.restore_rooms(reader)?;
+        let used = self
+            .level
+            .rooms
+            .last()
+            .map_or(0, |r| r.first_door + r.door_count);
+        if used > door_room {
+            return Err(SaveError::Invalid("number of doors"));
+        }
+        self.level.spare_doors.clone_from(&self.level.doors);
+        self.level.doors.truncate(used);
+
+        let adjustment = if source == LevelSource::Bones {
+            elapsed
+        } else {
+            0
+        };
+        let restored = self.restore_timers(reader, adjustment)?;
+        self.restore_lights(reader)?;
+        self.level.monsters = self.restore_monsters(reader, source)?;
+        self.restore_worms(reader)?;
+        loop {
+            let mut trap = reader.structure(crate::trap::Trap {
+                position: NOWHERE,
+                destination: here,
+                launch: NOWHERE,
+                kind: 0,
+                seen: false,
+                once: false,
+                made_by_hero: false,
+                launch_info: [0; 4],
+            })?;
+            if trap.position.x == 0 {
+                break;
+            }
+            if relative && trap.destination.dungeon == here.dungeon {
+                trap.destination.level += here.level;
+            }
+            self.level.traps.insert(0, trap);
+        }
+        let floor = self.restore_objects(reader, source, false)?;
+        self.place_restored_objects(floor)?;
+        self.level.buried_objects = self.restore_objects(reader, source, false)?;
+        self.bill_objects = self.restore_objects(reader, source, false)?;
+        self.restore_engravings(reader)?;
+        self.restore_level_monsters(elapsed, source)?;
+        for _ in 0..reader.count()? {
+            let mut damage = reader.structure(crate::level::Damage {
+                when: 0,
+                cost: 0,
+                place: NOWHERE,
+                terrain: 0,
+                flags: 0,
+            })?;
+            damage.when += adjustment;
+            self.level.damage.insert(0, damage);
+        }
+        self.restore_regions(reader, source)?;
+        self.restore_bubbles(reader)?;
+        for _ in 0..reader.count()? {
+            let zone = crate::level::ExclusionZone {
+                zone_type: reader.i16()?,
+                low_x: reader.i16()?,
+                low_y: reader.i16()?,
+                high_x: reader.i16()?,
+                high_y: reader.i16()?,
+            };
+            self.level.exclusion_zones.insert(0, zone);
+        }
+        self.hero_track_count = reader.i32()?;
+        self.hero_track_index = reader.i32()?;
+        let places = 0..=self.hero_track.len() as i32;
+        if !places.contains(&self.hero_track_count) || !places.contains(&self.hero_track_index) {
+            return Err(SaveError::Invalid("trail of the hero"));
+        }
+        for index in 0..self.hero_track_count as usize {
+            self.hero_track[index] = reader.coord()?;
+        }
+        if source == LevelSource::Bones {
+            self.bones_fruits.clear();
+            self.fit_bones_into_dungeon(ledger.unwrap_or(0));
+        }
+        self.relink(source, &restored)?;
+        self.bones_ids.clear();
+        if self.hero.level.level != 0 && self.topology.is_invocation_level(self.hero.level) {
+            self.level.invocation_position = Some(self.invocation_position);
+        }
+        Ok(())
+    }
+
+    /// Places the floor's objects again, in an order that leaves the list and
+    /// the piles as they were.
+    /// C: restore.c:find_lev_obj()
+    fn place_restored_objects(&mut self, first: Option<ObjectId>) -> Result<(), SaveError> {
+        let objects = self.objects.object_chain(first);
+        for &id in &objects {
+            let object = self.objects.get_mut(id);
+            object.location = OBJ_FREE;
+            object.next = None;
+            if !crate::teleport::is_on_map(object.x, object.y) {
+                return Err(SaveError::Invalid("place of an object"));
+            }
+        }
+        for &id in objects.iter().rev() {
+            // C's shops have no shopkeeper yet, so the hero's goods there are
+            // no longer free: UB-047 (docs/upstream-bugs.md), bug-compatible
+            // with C.
+            self.objects.get_mut(id).no_charge = false;
+            let (x, y) = (self.objects.get(id).x, self.objects.get(id).y);
+            self.place_object(id, x, y);
+            if self.hero.level.level != 0 {
+                let mask = self.objects.get(id).worn_mask;
+                if mask & (W_BALL | W_CHAIN) != 0 {
+                    self.set_worn(Some(id), mask);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Joins a level from bones to this game's dungeon: stairs down where this
+    /// game needs them, and the way into another dungeon.
+    /// C: restore.c:getlev()
+    fn fit_bones_into_dungeon(&mut self, ledger: i32) {
+        let here = self.hero.level;
+        let ledger_of = |g: &Game, name: &str| {
+            g.topology
+                .named_levels
+                .get(name)
+                .map_or(0, |&level| g.topology.ledger_no(level))
+        };
+        let has_way_down = self
+            .level
+            .stairs
+            .iter()
+            .any(|s| !s.is_ladder && !s.up && s.destination.dungeon == here.dungeon);
+        if ledger > ledger_of(self, "medusa") && ledger < ledger_of(self, "castle") && !has_way_down
+        {
+            let mut below = here;
+            below.level += 1;
+            let at = self.random_maze_position();
+            self.level.stairway_add(at, false, false, below);
+            self.level.cell_mut(at).expect("on the map").terrain = Terrain::Stairs;
+        }
+        let portal = MAGIC_PORTAL;
+        match self.topology.is_branch_level(here) {
+            Some(index) if here.level == 1 => {
+                let branch = &self.topology.connections[index];
+                let other = if branch.end1 == here {
+                    branch.end2
+                } else {
+                    branch.end1
+                };
+                if branch.kind == crate::dungeon_init::BranchType::Portal {
+                    let traps = &mut self.level.traps;
+                    traps
+                        .iter_mut()
+                        .find(|t| i32::from(t.kind) == portal)
+                        .expect("getlev: need portal but none found")
+                        .destination = other;
+                } else if let Some(stairs) = self
+                    .level
+                    .stairs
+                    .iter_mut()
+                    .find(|s| s.destination.dungeon != here.dungeon)
+                {
+                    stairs.destination = other;
+                }
+            }
+            Some(_) => {}
+            None => {
+                // Remove any dangling portals.
+                while let Some(index) = self
+                    .level
+                    .traps
+                    .iter()
+                    .position(|t| i32::from(t.kind) == portal)
+                {
+                    self.delete_trap(index);
+                }
+            }
+        }
+    }
+
+    /// Makes `contents`, the file of level `ledger`, the current level.
+    pub(crate) fn load_level_file(&mut self, contents: Vec<u8>, ledger: i32) {
+        let mut reader = SaveReader::new(contents);
+        if let Err(error) = self.restore_level(&mut reader, Some(ledger), LevelSource::Game) {
+            self.print_message(&error.to_string());
+            let messages = self.windows.message;
+            self.window.display_window(messages, true);
+            panic!("Error reading level file.");
+        }
+    }
+
+    /// Returns to the level of ledger number `ledger`, which the hero left.
+    /// C: save.c:tricked_fileremoved()
+    pub fn return_to_level(&mut self, ledger: i32) {
+        match self.read_level_file(ledger) {
+            Ok(contents) => self.load_level_file(contents, ledger),
+            Err(why) => {
+                self.print_message(&why);
+                self.print_message("Probably someone removed it.");
+                self.end_by_trickery(&why);
+                panic!("Cannot continue this game.");
+            }
+        }
+    }
+
+    /// A file is not what it should be.
+    /// C: restore.c:trickery()
+    pub(crate) fn report_trickery(&mut self, why: &str) {
+        self.print_message("Strange, this map is not as I remember it.");
+        self.print_message("Somebody is trying some trickery here...");
+        self.print_message("This game is void.");
+        self.end_by_trickery(why);
+    }
+
+    /// Reads the state of the game besides its levels; false if it cannot go
+    /// on.
+    /// C: restore.c:restgamestate()
+    /// C: restore.c:restlevchn()
+    /// C: restore.c:restore_gamelog()
+    /// C: restore.c:restore_msghistory()
+    /// C: restore.c:freefruitchn()
+    /// C: end.c:restore_killers()
+    /// C: artifact.c:restore_artifacts()
+    /// C: rumors.c:restore_oracles()
+    /// C: nhlua.c:restore_luadata()
+    fn restore_game_state(&mut self, reader: &mut SaveReader) -> Result<bool, SaveError> {
+        let user = reader.u64()?;
+        self.game_id = reader.text(GAME_ID_SIZE)?;
+        self.moves = reader.i64()?;
+        if user != u64::from(crate::playground::user_id()) {
+            let converted = std::mem::take(&mut self.converted_save_loaded);
+            if !converted {
+                self.print_message("Saved game was not yours.");
+                if !self.wizard_mode {
+                    return Ok(false);
+                }
+            }
+        }
+        let new_context = self.action_context.clone();
+        self.action_context = reader.structure(self.action_context.clone())?;
+        self.action_context.seer_turn += self.moves;
+        self.action_context.digging.last_dig_time += self.moves;
+        let new_flags = self.flags.clone();
+        self.flags = reader.structure(self.flags.clone())?;
+        // The player can ask for another mode than the saved one.
+        self.instance_flags.deferred_x = new_flags.explore && !self.flags.explore;
+        if self.wizard_mode {
+            (self.flags.debug, self.flags.explore) = (true, false);
+            self.instance_flags.deferred_x = false;
+        } else if self.flags.debug {
+            self.wizard_mode = true;
+            self.player_name = "wizard".to_owned();
+        }
+        self.role_init();
+        self.reserved = (reader.i64()?, reader.i32()?);
+        self.hero = reader.structure(Hero::default())?;
+        self.hero.shapeshifter_species = self.hero.vampire_species;
+        self.birthday = read_time(reader, self.now)?;
+        self.play_time.total = reader.i64()?;
+        read_time(reader, self.now)?;
+        self.play_time.counted_until = self.now;
+        if !(LOW_PM..NUMMONS).contains(&self.hero.current_species) {
+            return Err(SaveError::Invalid("kind of monster"));
+        }
+        self.set_hero_as_monster();
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
+        self.window.clip_around(x, y);
+        if self.hero.hit_points <= 0
+            && (!self.hero_polymorphed() || self.hero.polymorph_hit_points <= 0)
+        {
+            self.hero.position = NOWHERE; // Affects messages.
+            self.you("were not healthy enough to survive restoration.");
+            self.hero = Hero {
+                level: crate::dungeon::LevelAddress {
+                    dungeon: 0,
+                    level: 1,
+                },
+                ..Hero::default()
+            };
+            self.instance_flags.deferred_x = false;
+            self.flags = new_flags;
+            self.action_context = new_context;
+            return Ok(false);
+        }
+        self.hero.previous_level = self.hero.level;
+
+        self.last_killer = reader.structure(SavedKiller::default())?;
+        self.loop_state.delayed_killers.clear();
+        let mut another = self.last_killer.another_follows;
+        while another {
+            let killer = reader.structure(SavedKiller::default())?;
+            another = killer.another_follows;
+            let delayed = crate::end_of_game::DelayedKiller {
+                property: killer.property as u8,
+                proper: killer.format == KILLED_BY,
+                name: killer.name,
+            };
+            self.loop_state.delayed_killers.insert(0, delayed);
+        }
+        self.next_timer_id = reader.u64()?;
+        self.restore_timers(reader, 0)?;
+        self.restore_lights(reader)?;
+        self.inventory = self.restore_objects(reader, LevelSource::Game, false)?;
+        // The ball and chain, if they are neither on the floor nor carried.
+        let loose = self.restore_objects(reader, LevelSource::Game, false)?;
+        for id in self.objects.object_chain(loose) {
+            self.objects.get_mut(id).next = None;
+            let mask = self.objects.get(id).worn_mask;
+            if mask != 0 {
+                self.set_worn(Some(id), mask);
+            }
+        }
+        self.migrating_objects = self.restore_objects(reader, LevelSource::Game, false)?;
+        self.migrating_monsters = self.restore_monsters(reader, LevelSource::Game)?;
+        for vitals in &mut self.monster_vitals {
+            *vitals = reader.structure(MonsterVitals::default())?;
+        }
+        // Some things from here on can show the map too early.
+        self.defer_see_monsters = true;
+        for id in self.objects.object_chain(self.inventory) {
+            let mask = self.objects.get(id).worn_mask;
+            if mask != 0 {
+                self.set_worn(Some(id), mask);
+            }
+        }
+        // The player gets a reminder about bashing in the next fight with
+        // bare hands or an unusual item.
+        let weapon = self.worn.weapon.take();
+        self.set_weapon(weapon);
+        let unusual = [Some(PICK_AXE), Some(GRAPPLING_HOOK), None];
+        if unusual.contains(&self.worn.weapon.map(|w| self.objects.get(w).kind)) {
+            self.wielding_non_weapon = true;
+        }
+        self.restore_dungeon(reader)?;
+        self.loop_state.hero_sequence = self.moves << 3;
+        self.quest_status = reader.structure(Default::default())?;
+        for spell in &mut self.spellbook {
+            *spell = reader.structure(Default::default())?;
+        }
+        for state in &mut self.artifacts.states {
+            *state = reader.structure(Default::default())?;
+        }
+        for artifact in &mut self.artifacts.discovered {
+            *artifact = reader.i16()?;
+        }
+        self.customize_artifacts();
+        let oracles = reader.count()?;
+        let offsets = (0..oracles).map(|_| reader.u64().map(|offset| offset as usize));
+        let offsets: Vec<usize> = offsets.collect::<Result<_, _>>()?;
+        self.oracle_offsets = (oracles > 0).then_some(offsets);
+        self.role_name = reader.text(32)?;
+        self.player_fruit = reader.text(32)?;
+        self.fruits = reader.fruits()?;
+        self.restore_object_types(reader)?;
+        self.restore_messages(reader)?;
+        let size = reader.count()?;
+        let mut variables = reader.take(size)?.to_vec();
+        variables.truncate(variables.iter().position(|&b| b == 0).unwrap_or(size));
+        self.restore_core_variables(&variables)?;
+        self.relink(LevelSource::Game, &[])?;
+        self.enrage_erinyes(self.hero.alignment.abuse);
+        Ok(true)
+    }
+
+    /// Reads the messages that the player can look back at, and the log of
+    /// major events.
+    fn restore_messages(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
+        let mut count = 0;
+        loop {
+            match reader.i32()? {
+                -1 => break,
+                size @ 0..256 => {
+                    let message = reader.text(size as usize)?;
+                    self.window.put_message_history(Some(&message), true);
+                    count += 1;
+                }
+                _ => return Err(SaveError::Invalid("message")),
+            }
+        }
+        if count > 0 {
+            self.window.put_message_history(None, true);
+        }
+        loop {
+            match reader.i32()? {
+                -1 => return Ok(()),
+                size @ 0..512 => {
+                    let text = reader.text(size as usize)?;
+                    let entry = reader.structure(SavedLogEntry::default())?;
+                    self.game_log_add(entry.flags, entry.turn, &text);
+                }
+                _ => return Err(SaveError::Invalid("logged event")),
+            }
+        }
+    }
+
+    /// C: o_init.c:restnames()
+    fn restore_object_types(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
+        for base in &mut self.object_types.bases {
+            *base = reader.i32()?;
+        }
+        let count = self.object_types.discoveries.len();
+        for discovery in &mut self.object_types.discoveries {
+            let object_type = reader.i16()?;
+            if !usize::try_from(object_type).is_ok_and(|t| t < count) {
+                return Err(SaveError::Invalid("object type"));
+            }
+            *discovery = object_type;
+        }
+        for index in 0..count {
+            reader.structure(SavedObjectType {
+                types: &mut self.object_types,
+                index,
+            })?;
+        }
+        for name in self.object_types.called_names[..count].iter_mut().flatten() {
+            let size = reader.count()?;
+            *name = reader.text(size)?;
+        }
+        Ok(())
+    }
+
+    /// C: dungeon.c:restore_dungeon()
+    fn restore_dungeon(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
+        use crate::dungeon::{Dungeon, DungeonDefinition, LevelDefinition, LevelFlags};
+        use crate::dungeon_init::{Branch, BranchType, PlacedLevel};
+
+        let nowhere = crate::dungeon::LevelAddress::default();
+        self.topology = Default::default();
+        for index in 0..reader.count()? {
+            let dungeon = reader.structure(Dungeon {
+                index: index as i16,
+                definition: DungeonDefinition {
+                    name: String::new(),
+                    bone_id: None,
+                    proto_file: None,
+                    fill_level: None,
+                    theme_rooms: None,
+                    base: 0,
+                    range: 0,
+                    entry: 0,
+                    chance: 0,
+                    flags: LevelFlags::default(),
+                },
+                entry_level: 0,
+                level_count: 0,
+                deepest_reached: 0,
+                ledger_start: 0,
+                depth_start: None,
+            })?;
+            self.topology.dungeons.push(dungeon);
+        }
+        reader.structure(NamedPlaces(&mut self.topology))?;
+        self.topology.castle_tune = reader.text(6)?;
+        for _ in 0..reader.count()? {
+            let branch = reader.structure(Branch {
+                id: 0,
+                kind: BranchType::Stair,
+                end1: nowhere,
+                end2: nowhere,
+                end1_up: false,
+            })?;
+            self.topology.connections.push(branch);
+        }
+        let count = reader.count()?;
+        if count >= MAX_LEVELS {
+            return Err(SaveError::Invalid("number of levels"));
+        }
+        self.level_info = reader.take(count)?.to_vec();
+        self.level_info.resize(MAX_LEVELS, 0);
+        self.invocation_position = reader.coord()?;
+        self.restore_seen_levels(reader)?;
+        for _ in 0..reader.count()? {
+            let level = reader.structure(PlacedLevel {
+                definition: LevelDefinition {
+                    dungeon: 0,
+                    name: String::new(),
+                    bone_id: None,
+                    chain_level: None,
+                    base: 0,
+                    range: 0,
+                    random_variants: 0,
+                    chance: 0,
+                    flags: LevelFlags::default(),
+                },
+                address: nowhere,
+                flags: LevelFlags::default(),
+            })?;
+            self.topology.special_levels.push(level);
+        }
+        Ok(())
+    }
+
+    /// Reads who the hero of a save file is; only the name matters. But C
+    /// copies it all over the name, and what does not fit over the role name
+    /// after it: UB-082 (docs/upstream-bugs.md), bug-compatible with C.
+    /// C: restore.c:get_plname_from_file()
+    fn restore_player_name(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
+        match reader.count()? {
+            PLAYER_ID_SIZE => {
+                const NAME_SIZE: usize = 32;
+                let mut id = SaveReader::new(reader.take(PLAYER_ID_SIZE)?.to_vec());
+                self.player_name = id.text(NAME_SIZE)?;
+                self.role_name = id.text(PLAYER_ID_SIZE - NAME_SIZE - 1)?;
+            }
+            _ => return Err(SaveError::Invalid("player")),
+        }
+        Ok(())
+    }
+
+    /// Looks for a saved game of this player and goes on with it; false if
+    /// there is none that can be used.
+    /// C: files.c:restore_saved_game()
+    /// C: files.c:problematic_savefile()
+    pub fn restore_saved_game(&mut self) -> bool {
+        let name = self.save_file_name();
+        self.playground.uncompress(&name);
+        let Ok(contents) = self.playground.read(&name) else {
+            return false;
+        };
+        let mut reader = SaveReader::new(contents);
+        match self.check_header(&mut reader, Some(&name)) {
+            Ok(Ok(())) => {}
+            Ok(Err(problem)) => {
+                let what = match problem {
+                    HeaderProblem::Outdated => "an outdated savefile",
+                    HeaderProblem::Sizes => "a generic savefile mismatch",
+                };
+                self.raw_print_message(&format!("\n{name} is {what}\n"));
+                return false;
+            }
+            Err(error) => {
+                self.print_message(&error.to_string());
+                return false;
+            }
+        }
+        self.playground.set_readable(&name, false); // Disallow parallel restores.
+        self.print_message("Restoring save file...");
+        self.window.mark_synch();
+        match self.restore_game(reader) {
+            Ok(true) => {}
+            Ok(false) => return false,
+            Err(error) => {
+                // C's error() ends the program here.
+                self.print_message(&error.to_string());
+                let messages = self.windows.message;
+                self.window.display_window(messages, true);
+                self.delete_save_file();
+                panic!("Error restoring old game.");
+            }
+        }
+        if self.flags.explore {
+            self.you("are in non-scoring explore/discovery mode.");
+        }
+        if self.flags.explore || self.wizard_mode {
+            if self.ask_yes_no("Do you want to keep the save file?", "yn", b'n', true) == b'n' {
+                self.delete_save_file();
+            } else {
+                self.playground.set_readable(&name, true);
+                self.playground.compress(&name);
+            }
+        }
+        true
+    }
+
+    /// Splits a save file into level files and goes on with the game.
+    /// C: restore.c:dorecover()
+    /// C: restore.c:restlevelfile()
+    /// C: restore.c:restlevelstate()
+    fn restore_game(&mut self, mut reader: SaveReader) -> Result<bool, SaveError> {
+        self.program_state.restoring = Restoring::GameState;
+        self.restore_player_name(&mut reader)?;
+        self.restore_level(&mut reader, None, LevelSource::Game)?;
+        if !self.restore_game_state(&mut reader)? {
+            let messages = self.windows.message;
+            self.window.display_window(messages, true);
+            self.save_level_and_free();
+            self.delete_save_file();
+            (self.hero.saved_steed, self.hero.saved_stuck_to) = (None, None);
+            self.program_state.restoring = Restoring::No;
+            return Ok(false);
+        }
+        // After the object classes are known.
+        self.object_types.init_class_probabilities();
+        if self.flags.insurance_checkpoint {
+            self.save_state_for_recovery();
+        }
+        let here = self.topology.ledger_no(self.hero.level);
+        self.put_restored_level(here);
+        self.program_state.restoring = Restoring::Levels;
+        (self.hero.stuck_to, self.hero.steed) = (None, None);
+        while !reader.at_end() {
+            let ledger = i32::from(reader.i8()?);
+            self.restore_level(&mut reader, Some(ledger), LevelSource::Game)?;
+            self.put_restored_level(ledger);
+        }
+        reader.rewind();
+        let _ = self.check_header(&mut reader, None)?;
+        self.restore_player_name(&mut reader)?;
+        self.program_state.restoring = Restoring::CurrentLevel;
+        self.restore_level(&mut reader, None, LevelSource::Game)?;
+        self.program_state.something_worth_saving = true;
+        if !self.wizard_mode && !self.flags.explore {
+            self.delete_save_file();
+        }
+        if self.topology.is_named(self.hero.level, "rogue") {
+            self.symbols
+                .assign_graphics(crate::symbols::GraphicsSet::Rogue);
+        }
+        self.reset_glyph_map(crate::display::GlyphMapTrigger::LevelChange);
+        self.max_rank_title_length();
+        if self.worn.ball.is_some() != self.worn.chain.is_some() {
+            self.impossible("restgamestate: lost ball & chain");
+            self.set_worn(None, W_CHAIN);
+            self.set_worn(None, W_BALL);
+        }
+        self.finish_objects_in_use(false);
+        self.reglyph_dark_room();
+        self.vision_reset();
+        self.vision.full_recalc = true;
+        self.run_timers(); // Expire all timers that have gone off while away.
+        self.program_state.restoring = Restoring::No;
+        if self.message_state.early_raw_messages != 0 && !self.program_state.beyond_savefile_load {
+            // Give the player a chance to see them.
+            self.message_state.early_raw_messages = 0;
+            self.window.wait_synch();
+        }
+        (self.hero.saved_steed, self.hero.saved_stuck_to) = (None, None);
+        self.program_state.beyond_savefile_load = true;
+        self.redraw_screen();
+        let messages = self.windows.message;
+        self.window.clear_window(messages);
+        self.welcome(false);
+        self.check_special_room(false);
+        Ok(true)
+    }
+
+    /// Puts the current level in its file.
+    /// C: restore.c:restlevelfile()
+    fn put_restored_level(&mut self, ledger: i32) {
+        let mut writer = crate::save_layout::SaveWriter::default();
+        self.save_level(&mut writer, ledger, true);
+        if let Err(why) = self.write_level_file(ledger, &writer.finish().0) {
+            // Don't attempt to make a panic save.
+            self.program_state.something_worth_saving = false;
+            panic!("restlevelfile: {why}");
+        }
+    }
+
+    /// Things that were being used up when the game was saved are gone.
+    /// C: restore.c:inven_inuse()
+    pub(crate) fn finish_objects_in_use(&mut self, quietly: bool) {
+        for id in self.objects.object_chain(self.inventory) {
+            if self.objects.get(id).in_use {
+                if !quietly {
+                    let name = self.object_name(id);
+                    self.print_message(&format!("Finishing off {name}..."));
+                }
+                self.use_up(id);
+            }
+        }
+    }
+}
+
+/// A date and time as 14 digits.
+/// C: calendar.c:time_from_yyyymmddhhmmss()
+fn read_time(reader: &mut SaveReader, now: i64) -> Result<i64, SaveError> {
+    let digits = reader.text(14)?;
+    crate::calendar::time_from_digits(&digits, now).ok_or(SaveError::Invalid("date"))
+}

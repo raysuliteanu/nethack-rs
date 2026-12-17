@@ -1648,11 +1648,12 @@ impl Game {
         )
     }
 
-    /// No map output while a level is made
-    /// (C also suppresses it while saving and restoring, Phase 10).
+    /// No map output while a level is made or a game is saved or restored.
     /// C: display.c:suppress_map_output()
     pub fn suppress_map_output(&self) -> bool {
         self.making_level
+            || self.program_state.saving
+            || self.program_state.restoring != crate::game::Restoring::No
     }
 
     /// Remembers terrain the hero cannot see as magic mapping shows it:

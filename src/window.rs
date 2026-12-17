@@ -167,7 +167,7 @@ pub enum WindowEvent {
         color: i32,
     },
     PutMsgHistory {
-        text: String,
+        text: Option<String>,
         restoring: bool,
     },
     MarkSynch,
@@ -182,6 +182,7 @@ pub enum WindowEvent {
     GetNhEvent,
     RawPrint {
         text: String,
+        bold: bool,
     },
 }
 
@@ -282,7 +283,7 @@ pub trait WindowPort {
     );
 
     /// C: win_putmsghistory
-    fn put_message_history(&mut self, text: &str, restoring: bool);
+    fn put_message_history(&mut self, text: Option<&str>, restoring: bool);
 
     /// Shows the only choice `let_` of a menu as a message, and returns it
     /// if picked, else 0.
@@ -323,6 +324,10 @@ pub trait WindowPort {
     /// Text shown outside the windows.
     /// C: win_raw_print
     fn raw_print(&mut self, text: &str);
+
+    /// Text in bold outside the windows.
+    /// C: win_raw_print_bold
+    fn raw_print_bold(&mut self, text: &str);
 
     /// Pauses so an animation shows.
     /// C macro: winprocs.h:nh_delay_output()
@@ -681,9 +686,9 @@ impl WindowPort for HeadlessWindowPort {
         });
     }
 
-    fn put_message_history(&mut self, text: &str, restoring: bool) {
+    fn put_message_history(&mut self, text: Option<&str>, restoring: bool) {
         self.record(WindowEvent::PutMsgHistory {
-            text: text.to_owned(),
+            text: text.map(str::to_owned),
             restoring,
         });
     }
@@ -737,6 +742,14 @@ impl WindowPort for HeadlessWindowPort {
     fn raw_print(&mut self, text: &str) {
         self.record(WindowEvent::RawPrint {
             text: text.to_owned(),
+            bold: false,
+        });
+    }
+
+    fn raw_print_bold(&mut self, text: &str) {
+        self.record(WindowEvent::RawPrint {
+            text: text.to_owned(),
+            bold: true,
         });
     }
 

@@ -1,0 +1,227 @@
+//! The start of every save and bones file: the format, the sizes of C's types
+//! and the version of the game that wrote it.
+//! C: version.c
+
+use crate::artifact::ArtifactState;
+use crate::game::Game;
+use crate::save_layout::{LayoutFields, SaveError, SaveReader, SaveWriter, SavedLayout};
+use crate::tables::ids::{NROFARTIFACTS, NUM_OBJECTS, NUMMONS};
+
+/// C's struct-level format, called "historical".
+const FORMAT: u8 = b'h';
+
+/// The sizes of the C types and structs in the files, each cut to a byte, on
+/// all three lanes. The oracle test `save_header` checks them.
+/// C: critical_sizes[]
+pub const CRITICAL_SIZES: [u8; 80] = [
+    0, 2, 4, 8, 8, 8, 1, 1, 2, 2, 4, 8, 1, 8, 1, 2, 4, 8, 8, 4, 2, 2, 1, 4, 8, 32, 40, 184, 192, 4,
+    32, 16, 114, 92, 4, 28, 64, 128, 8, 64, 56, 96, 48, 208, 48, 32, 16, 16, 32, 1, 4, 4, 4, 64,
+    224, 192, 4, 112, 72, 32, 8, 8, 8, 24, 40, 32, 24, 8, 200, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+];
+
+/// C: nomakedefs.version_number
+const VERSION: u64 = 5 << 24;
+/// `MAIL_STRUCTURES`, colour and `INSURANCE`.
+/// C: nomakedefs.version_features
+const FEATURES: u64 = 1 << 6 | 1 << 17 | 1 << 18;
+/// `SCORE_ON_BOTL`, which does not matter.
+/// C: nomakedefs.ignored_features
+const IGNORED_FEATURES: u64 = 1 << 19;
+/// The file was converted by C's `sfctool`.
+/// C: SFCTOOL_BIT
+const CONVERTED: u64 = 1 << 30;
+
+/// How many kinds of artifacts, objects and monsters there are.
+/// C: nomakedefs.version_sanity1
+const ENTITY_COUNT: u64 =
+    (NROFARTIFACTS as u64) << 24 | (NUM_OBJECTS as u64) << 12 | NUMMONS as u64;
+
+/// C: struct version_info
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct VersionInfo {
+    /// C: incarnation
+    pub version: u64,
+    /// C: feature_set
+    pub features: u64,
+    pub entity_count: u64,
+}
+
+impl SavedLayout for VersionInfo {
+    const SIZE: usize = 24;
+    fn fields(&mut self, f: &mut LayoutFields<'_>) {
+        f.u64(&mut self.version);
+        f.u64(&mut self.features);
+        f.u64(&mut self.entity_count);
+    }
+}
+
+/// What is wrong with a file's header.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum HeaderProblem {
+    /// From another version or configuration of the game.
+    /// C: SF_OUTDATED
+    Outdated,
+    /// The sizes differ: their number, or the first one that does.
+    /// C: SF_CRITICAL_BYTE_COUNT_MISMATCH, SF_DM_MISMATCH
+    Sizes,
+}
+
+impl SaveWriter {
+    /// C: version.c:store_version()
+    /// C: version.c:store_critical_bytes()
+    pub(crate) fn header(&mut self) {
+        self.bytes(&[FORMAT, CRITICAL_SIZES.len() as u8]);
+        self.bytes(&CRITICAL_SIZES);
+        self.structure(&mut VersionInfo {
+            version: VERSION,
+            features: FEATURES,
+            entity_count: ENTITY_COUNT,
+        });
+    }
+}
+
+impl Game {
+    /// Reads the header of a save or bones file and checks that this game can
+    /// use the file; `name` is what to call it in complaints, if any.
+    /// C: version.c:validate()
+    /// C: version.c:uptodate()
+    /// C: version.c:compare_critical_bytes()
+    /// C: version.c:check_version()
+    pub(crate) fn check_header(
+        &mut self,
+        reader: &mut SaveReader,
+        name: Option<&str>,
+    ) -> Result<Result<(), HeaderProblem>, SaveError> {
+        reader.u8()?; // C does not look at the format either.
+        let count = usize::from(reader.u8()?);
+        let mut problem = None;
+        if count > CRITICAL_SIZES.len() {
+            self.raw_print_message(&format!(
+                "critical byte counts do not match, file:{count}, critical_sizes:{}.",
+                CRITICAL_SIZES.len()
+            ));
+            problem = Some(HeaderProblem::Sizes);
+        } else {
+            // Those that a file lacks count as zero.
+            let mut sizes = reader.take(count)?.to_vec();
+            sizes.resize(CRITICAL_SIZES.len(), 0);
+            let differs = (1..sizes.len()).find(|&i| sizes[i] != CRITICAL_SIZES[i]);
+            if let Some(index) = differs {
+                self.raw_print_message(&format!(
+                    "comparison of critical bytes mismatched at {} ({}).",
+                    CRITICAL_SIZES[index], SIZE_NAMES[index]
+                ));
+                problem = Some(HeaderProblem::Sizes);
+            }
+        }
+        let mut info: VersionInfo = reader.structure(VersionInfo::default())?;
+        if info.features & CONVERTED != 0 {
+            self.converted_save_loaded = true;
+            info.features &= !CONVERTED;
+        }
+        let complaint = if info.version != VERSION {
+            "Version mismatch"
+        } else if (info.features ^ FEATURES) & !IGNORED_FEATURES != 0
+            || info.entity_count != ENTITY_COUNT
+        {
+            "Configuration incompatibility"
+        } else {
+            return Ok(problem.map_or(Ok(()), Err));
+        };
+        if let Some(name) = name {
+            self.print_message(&format!("{complaint} for file \"{name}\"."));
+            let messages = self.windows.message;
+            if messages != crate::window::WindowId::ERROR {
+                self.window.display_window(messages, true);
+            }
+            self.window.wait_synch();
+        }
+        Ok(Err(HeaderProblem::Outdated))
+    }
+}
+
+/// The names of the sizes, for complaints.
+/// C: critical_sizes[]
+const SIZE_NAMES: [&str; 80] = {
+    let mut names = [""; 80];
+    let known = [
+        "unused",
+        "short",
+        "int",
+        "long",
+        "long long",
+        "genericptr_t",
+        "aligntyp",
+        "boolean",
+        "coordxy",
+        "int16",
+        "int32",
+        "int64",
+        "schar",
+        "size_t",
+        "uchar",
+        "uint16",
+        "uint32",
+        "uint64",
+        "ulong",
+        "unsigned",
+        "ushort",
+        "xint16",
+        "xint8",
+        "struct arti_info",
+        "struct nhrect",
+        "struct branch",
+        "struct bubble",
+        "struct cemetery",
+        "struct context_info",
+        "struct nhcoord",
+        "struct damage",
+        "struct dest_area",
+        "struct dgn_topology",
+        "struct dungeon",
+        "struct d_level",
+        "struct ebones",
+        "struct edog",
+        "struct egd",
+        "struct emin",
+        "struct engr",
+        "struct epri",
+        "struct eshk",
+        "struct fe",
+        "struct flag",
+        "struct fruit",
+        "struct gamelog_line",
+        "struct kinfo",
+        "struct levelflags",
+        "struct ls_t",
+        "struct linfo",
+        "struct mapseen_feat",
+        "struct mapseen_flags",
+        "struct mapseen_rooms",
+        "struct mextra",
+        "struct mkroom",
+        "struct monst",
+        "struct mvitals",
+        "struct obj",
+        "struct objclass",
+        "struct oextra",
+        "struct q_score",
+        "struct rm",
+        "struct spell",
+        "struct stairway",
+        "struct s_level",
+        "struct trap",
+        "struct version_info",
+        "anything",
+        "you_LO",
+        "you_HI",
+    ];
+    let mut index = 0;
+    while index < known.len() {
+        names[index] = known[index];
+        index += 1;
+    }
+    names
+};
+
+const _: () = assert!(ArtifactState::SIZE == CRITICAL_SIZES[23] as usize);

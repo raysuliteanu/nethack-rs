@@ -1078,7 +1078,7 @@ impl Game {
 
     /// The longest rank title of the role, for the status line.
     /// C: botl.c:max_rank_sz()
-    fn max_rank_title_length(&mut self) {
+    pub(crate) fn max_rank_title_length(&mut self) {
         let mut max_roll = 0;
         for rank in &self.role.rank {
             for title in [rank.male, rank.female].into_iter().flatten() {
@@ -1242,10 +1242,13 @@ impl Game {
         self.display_state.update_status = true;
     }
 
-    /// Riding blocks stealth unless hero and steed fly.
+    /// Riding blocks stealth unless hero and steed fly. While a game is
+    /// restored C goes by a stale pointer to the steed, which counts as riding:
+    /// UB-083 (docs/upstream-bugs.md), bug-compatible with C.
     /// C: polyself.c:steed_vs_stealth()
     pub(crate) fn steed_vs_stealth(&mut self) {
-        if self.hero.steed.is_some() && !self.flying() && !self.levitation() {
+        let rides = self.hero.steed.is_some() || self.hero.saved_steed.is_some();
+        if rides && !self.flying() && !self.levitation() {
             self.hero.properties[STEALTH].blocked |= FROMOUTSIDE;
         } else {
             self.hero.properties[STEALTH].blocked &= !FROMOUTSIDE;

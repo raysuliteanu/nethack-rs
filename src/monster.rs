@@ -206,8 +206,31 @@ pub struct PetMemory {
     pub killed_by_hero: bool,
 }
 
-/// A monster's extensions. The bones extension (`ebones`) comes with the
-/// code that creates it.
+/// What the remnant of a dead hero (a ghost, or the undead they became) keeps
+/// of them.
+/// C: struct ebones
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct RemnantInfo {
+    /// C: parentmid
+    pub owner_id: u32,
+    /// An index into `ROLES`.
+    pub role: u8,
+    /// An index into `RACES`.
+    pub race: u8,
+    /// C: oldalign
+    pub alignment: crate::game::HeroAlignment,
+    /// C: deathlevel
+    pub death_level: u8,
+    pub luck: i8,
+    /// The role's monster type.
+    /// C: mnum
+    pub species: i16,
+    pub female: bool,
+    pub demigod: bool,
+    pub crowned: bool,
+}
+
+/// A monster's extensions.
 /// C: struct mextra
 #[derive(Clone, Debug, PartialEq)]
 pub struct MonsterExtensions {
@@ -223,6 +246,8 @@ pub struct MonsterExtensions {
     pub shopkeeper: Option<ShopkeeperInfo>,
     /// C: edog
     pub pet: Option<PetMemory>,
+    /// C: ebones
+    pub remnant: Option<RemnantInfo>,
     /// What a mimic poses as (`NON_PM` when unset).
     /// C: mcorpsenm
     pub corpse_species: i32,
@@ -238,6 +263,7 @@ impl Default for MonsterExtensions {
             priest: None,
             shopkeeper: None,
             pet: None,
+            remnant: None,
             corpse_species: -1,
         }
     }
@@ -398,17 +424,6 @@ pub struct Monster {
 }
 
 impl Monster {
-    /// The monster was on a level the hero left `turns` ago, which keeps
-    /// what a pet remembers relative to the current turn.
-    /// C: restore.c:restmon()
-    pub(crate) fn shift_pet_times(&mut self, turns: i64) {
-        if let Some(pet) = self.extensions.as_mut().and_then(|x| x.pet.as_mut()) {
-            pet.drop_time += turns;
-            pet.hungry_time += turns;
-            pet.training = pet.training.max(1);
-        }
-    }
-
     /// The monster's id.
     pub fn id(&self) -> MonsterId {
         MonsterId(self.id)

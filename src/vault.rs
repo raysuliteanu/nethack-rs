@@ -18,7 +18,7 @@ use crate::teleport::{RLOC_ERR, RLOC_MSG, RLOC_NOMSG, is_on_map};
 const GUARD_TIME: i32 = 30;
 /// The longest corridor.
 /// C: FCSIZ
-const MAX_CORRIDOR: usize = 21 + 80;
+pub const MAX_CORRIDOR: usize = 21 + 80;
 /// C: D_NODOOR
 const D_NODOOR: u8 = 0;
 
@@ -47,6 +47,8 @@ pub enum GoldCrime {
 /// C: struct egd
 #[derive(Clone, Debug, PartialEq)]
 pub struct GuardInfo {
+    /// C: parentmid
+    pub owner_id: u32,
     /// The first spot of `corridor` that is still there.
     /// C: fcbeg
     pub corridor_start: usize,
@@ -94,6 +96,7 @@ impl Default for GuardInfo {
     fn default() -> Self {
         let nowhere = Coord { x: 0, y: 0 };
         Self {
+            owner_id: 0,
             corridor_start: 0,
             corridor: Vec::new(),
             vault_room: 0,
@@ -1394,11 +1397,14 @@ impl Game {
         let Some(guard) = guard.filter(|_| money != 0) else {
             return;
         };
+        let quiet = self.program_state.output_stopped;
         let to = if self.hero.vault_turns != 0 {
-            let currency = self.currency(money);
-            self.your(&format!(
-                "{money} {currency} goes into the Magic Memory Vault."
-            ));
+            if !quiet {
+                let currency = self.currency(money);
+                self.your(&format!(
+                    "{money} {currency} goes into the Magic Memory Vault."
+                ));
+            }
             self.hero.position
         } else {
             // A peaceful guard has no "right" to the hero's gold.
@@ -1407,8 +1413,10 @@ impl Game {
                 return;
             }
             self.move_monster_next_to_with(guard, RLOC_NOMSG);
-            let name = self.monster_name_upper(guard);
-            self.print_message(&format!("{name} remits your gold to the vault."));
+            if !quiet {
+                let name = self.monster_name_upper(guard);
+                self.print_message(&format!("{name} remits your gold to the vault."));
+            }
             let vault = self.guard_info(guard).vault_room;
             let to = self.random_vault_spot(vault);
             let t = self.monster_types[self.hero.original_species as usize];

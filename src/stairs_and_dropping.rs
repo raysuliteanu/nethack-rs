@@ -283,7 +283,6 @@ impl Game {
             {
                 return ECMD_OK;
             }
-            panic!("leaving the dungeon is Phase 10.6");
         }
         if self.leashed_pet_is_away() {
             self.you("are held back by your pet!");
@@ -328,12 +327,9 @@ impl Game {
             && self.level.stairs[s].destination.dungeon != hero_level.dungeon
         {
             // An up dungeon branch.
-            assert!(
-                !(hero_level.dungeon == 0
-                    && hero_level.level == 1
-                    && !self.hero.special_items.amulet),
-                "escaping the dungeon is Phase 10.6"
-            );
+            if hero_level.dungeon == 0 && hero_level.level == 1 && !self.hero.special_items.amulet {
+                self.end_game_alive(crate::end_of_game::Death::Escaped);
+            }
             let new_level = self.level.stairs[s].destination;
             self.go_to_level(new_level, at_stairs, false, false);
         } else {
@@ -452,10 +448,9 @@ impl Game {
         let hero_level = self.hero.level;
         // The branch to Fort Ludios leads here until a vault connects to it; in
         // C this is below ledger number 1.
-        assert!(
-            (new_level.dungeon as usize) < self.topology.dungeons.len(),
-            "escaping is Phase 10.6"
-        );
+        if new_level.dungeon as usize >= self.topology.dungeons.len() {
+            self.end_game_alive(crate::end_of_game::Death::Escaped);
+        }
         let up = self.topology.depth(new_level) < self.topology.depth(hero_level);
         let fall_depth = self.topology.depth(new_level) - self.topology.depth(hero_level);
         let new_dungeon = hero_level.dungeon != new_level.dungeon;
@@ -483,7 +478,9 @@ impl Game {
             self.in_wizards_tower(self.hero.position.x, self.hero.position.y),
         );
         let mut new_ledger = self.topology.ledger_no(new_level);
-        assert!(new_ledger > 0, "escaping is Phase 10.6");
+        if new_ledger <= 0 {
+            self.end_game_alive(crate::end_of_game::Death::Escaped);
+        }
         // If you have the amulet and are trying to go up, the mysterious force
         // prevents you from doing so one time out of four, and may send you
         // deeper. The chance of its happening decreases with each time.
@@ -552,7 +549,8 @@ impl Game {
         if new_dungeon && self.topology.in_endgame(new_level) {
             self.leave_levels_for_good();
         } else {
-            self.save_level_and_keep();
+            self.save_level_and_keep()
+                .unwrap_or_else(|why| panic!("{why}"));
         }
         let rogue = self.topology.is_named(new_level, "rogue");
         if rogue || self.topology.is_named(hero_level, "rogue") {
@@ -585,7 +583,7 @@ impl Game {
         self.up_destination = Default::default();
         self.down_destination = Default::default();
 
-        let new = !self.saved_levels.contains_key(&new_ledger);
+        let new = self.level_info[new_ledger as usize] & crate::playground::HAS_FILE == 0;
         if new {
             let data_dir = self.data_dir.clone();
             let strong_seed = self.strong_seed;
@@ -600,7 +598,7 @@ impl Game {
                 self.rng
                     .reseed_random(crate::rng::RngStream::Display, true, || seed);
             }
-            self.load_saved_level(new_ledger);
+            self.return_to_level(new_ledger);
             self.init_level_objects();
         }
         self.reglyph_dark_room();
@@ -958,7 +956,10 @@ impl Game {
         let astral = self.topology.named_levels["astral"].dungeon as usize;
         self.free_lua_themes(Some(astral), false);
         self.save_level_and_free();
-        self.saved_levels.clear();
+        // Discard unreachable levels, but keep number 0.
+        for ledger in (1..=self.topology.max_ledger_number()).rev() {
+            self.delete_level_file(ledger);
+        }
         self.forget_dungeons();
         self.discard_migrations();
     }

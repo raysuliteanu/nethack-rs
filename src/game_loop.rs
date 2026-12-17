@@ -6,11 +6,11 @@ use std::path::Path;
 
 use crate::calendar::{LocalTime, friday_13th, phase_of_the_moon};
 use crate::game::{Game, NewGameError};
-use crate::lua::core_state::NHCORE_START_NEW_GAME;
+use crate::lua::core_state::{NHCORE_RESTORE_OLD_GAME, NHCORE_START_NEW_GAME};
 
 /// C: FULL_MOON, NEW_MOON
 const NEW_MOON: i32 = 0;
-const FULL_MOON: i32 = 4;
+pub(crate) const FULL_MOON: i32 = 4;
 
 /// Movement points per turn at speed 12.
 /// C: NORMAL_SPEED
@@ -93,53 +93,47 @@ impl Game {
         Ok(())
     }
 
-    /// The crash-recovery checkpoint: C writes the level and the game state
-    /// to the lock file. Writing them is Phase 10; what it asks of the
-    /// window port on the way is here.
-    /// C: do.c:save_currentstate()
-    /// C: do.c:currentlevel_rewrite()
-    /// C: save.c:savestateinlock()
-    /// C: save.c:save_msghistory()
-    /// C macro: config.h:INSURANCE
-    pub(crate) fn save_current_state(&mut self) {
-        if self.flags.insurance_checkpoint {
-            // Writing the current level flushes output before writing.
-            self.window.mark_synch();
-            if self.instance_flags.monsters_to_purge != 0 {
-                self.free_dead_monsters();
-            }
-            for engraving in &mut self.level.engravings {
-                engraving.unskip_spaces();
-            }
-        }
-        if self.flags.insurance_checkpoint {
-            // savegamestate()'s save_msghistory() asks for each saved
-            // message.
-            let mut init = true;
-            while self.window.get_message_history(init).is_some() {
-                init = false;
-            }
-        }
-    }
-
-    /// Greets the hero, after the core Lua state's `start_new_game` hook.
+    /// Greets the hero of a new or a restored game, after the core Lua state's
+    /// hook for it. A returning hero is described by their innate form, with
+    /// the alignment and sex only if they have changed.
     /// C: allmain.c:welcome()
     pub fn welcome(&mut self, new_game: bool) {
-        assert!(new_game, "restoring a game is Phase 10");
-        self.core_call(NHCORE_START_NEW_GAME);
+        self.core_call(if new_game {
+            NHCORE_START_NEW_GAME
+        } else {
+            NHCORE_RESTORE_OLD_GAME
+        });
+        if !new_game && self.hero_polymorphed() && self.hero_is_genocided() {
+            // Death via self-genocide is pending.
+            let dead = self.dead_inside();
+            self.print_message(&format!("You're back, but you still feel {dead} inside."));
+            return;
+        }
         if self.hallucination() {
             self.print_message("NetHack is filmed in front of an undead studio audience.");
         }
-        let female = self.flags.female;
-        let mut buf = format!(
-            " {}",
-            crate::quest_text::alignment_text(self.hero.base_alignments[0])
-        );
+        let female = if self.hero_polymorphed() {
+            self.hero.own_female
+        } else {
+            self.flags.female
+        };
+        let [current, original] = self.hero.base_alignments;
+        let adrift = self.hero.alignment.kind != current;
+        let mut buf = String::new();
+        if adrift {
+            let alignment = crate::quest_text::alignment_text(self.hero.alignment.kind);
+            buf = format!(" adrift {alignment}");
+        } else if new_game || original != current {
+            buf = format!(" {}", crate::quest_text::alignment_text(current));
+        }
         const ROLE_MALE: i16 = 0x1000;
         const ROLE_FEMALE: i16 = 0x2000;
-        if self.role.name.female.is_none()
-            && self.role.allow & crate::role::ROLE_GENDMASK == (ROLE_MALE | ROLE_FEMALE)
-        {
+        let tells_gender = if new_game {
+            self.role.allow & crate::role::ROLE_GENDMASK == (ROLE_MALE | ROLE_FEMALE)
+        } else {
+            i32::from(female) != self.flags.initial_gender
+        };
+        if self.role.name.female.is_none() && tells_gender {
             let adjective = crate::tables::GENDERS[usize::from(female)].adjective;
             buf.push_str(&format!(" {}", adjective.unwrap_or_default()));
         }
@@ -153,22 +147,32 @@ impl Game {
             role_name
         ));
         let hello = self.hello(None);
-        let msg = format!(
-            "{hello} {}, welcome to NetHack!  You are a{buf}.",
-            self.player_name
-        );
+        let name = &self.player_name;
+        let msg = if new_game {
+            format!("{hello} {name}, welcome to NetHack!  You are a{buf}.")
+        } else {
+            format!("{hello} {name}, the{buf}, welcome back to NetHack!")
+        };
         self.print_message(&msg);
+        if !new_game {
+            // In Gehennom, as when first entering it.
+            self.hellish_smoke_message();
+            self.recall_annotation();
+            return;
+        }
         // So that there is always a major event.
         let text = format!("{} the{buf} entered the dungeon", self.player_name);
         self.live_log(crate::chronicle::LOG_ACHIEVEMENT, &text);
     }
 
-    /// Starts the move loop for a new game: the moon and Friday the 13th,
-    /// the game's random encoding, the starting gear's effects, autopickup
-    /// where the hero stands, and the hero's first movement points.
+    /// Starts the move loop: the moon and Friday the 13th and, for a new game,
+    /// its random encoding, the starting gear's effects, autopickup where the
+    /// hero stands, and the hero's first movement points.
     /// C: allmain.c:moveloop_preamble()
     pub fn move_loop_preamble(&mut self, resuming: bool) {
-        assert!(!resuming, "restoring a game is Phase 10");
+        if resuming && self.instance_flags.deferred_x {
+            self.explore_mode_command();
+        }
         // C starts `hero_sequence` at this too, for turn 1.
         self.loop_state.hero_sequence = self.moves << 3;
         let now = LocalTime::from_epoch(self.now);
@@ -187,20 +191,27 @@ impl Game {
             self.change_luck(-1);
         }
 
-        self.program_state.beyond_savefile_load = true;
-        self.action_context.random_encoding = self.rng.roll(9000);
-        self.set_wear_all();
-        // Nothing carried counts as just picked up any more.
-        let mut object = self.inventory;
-        while let Some(o) = object {
-            self.objects.get_mut(o).previously_picked_up = false;
-            object = self.objects.get(o).next;
+        if !resuming {
+            self.program_state.beyond_savefile_load = true;
+            self.action_context.random_encoding = self.rng.roll(9000);
+            self.set_wear_all();
+            // Nothing carried counts as just picked up any more.
+            let mut object = self.inventory;
+            while let Some(o) = object {
+                self.objects.get_mut(o).previously_picked_up = false;
+                object = self.objects.get(o).next;
+            }
+            self.pickup(1);
+            self.action_context.seer_turn = i64::from(self.rng.roll(30));
+            self.hero.movement = NORMAL_SPEED as i16;
+            self.init_hero_track();
         }
-        self.pickup(1);
-        self.action_context.seer_turn = i64::from(self.rng.roll(30));
-        self.hero.movement = NORMAL_SPEED as i16;
-        self.init_hero_track();
         self.display_state.redraw_status = true;
+        if resuming {
+            let crate::level::Coord { x, y } = self.hero.position;
+            self.read_engraving_at(x, y); // Subset of pickup().
+            self.catch_up_shop_repairs();
+        }
         self.encumbrance_message();
         if std::mem::take(&mut self.defer_see_monsters) {
             self.see_monsters();
@@ -423,7 +434,12 @@ impl Game {
 
         self.moves += 1;
         // Never let 'moves' wrap.
-        assert!(self.moves < 1_000_000_000, "the dungeon capitulates");
+        if self.moves >= 1_000_000_000 {
+            let messages = self.windows.message;
+            self.window.display_window(messages, true);
+            self.urgent_message("The dungeon capitulates.");
+            self.end_game_alive(crate::end_of_game::Death::Escaped);
+        }
         self.loop_state.hero_sequence = self.moves << 3;
         if self.flags.time && self.action_context.run_mode == 0 {
             self.display_state.update_status_time = true;

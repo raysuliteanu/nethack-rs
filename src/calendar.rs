@@ -3,8 +3,7 @@
 //! C reads the clock inside each function (`getnow()`, `getlt()`). Here the
 //! caller passes the local time instead, so the calendar is injectable and
 //! tests are deterministic; reading the system clock and converting it to
-//! local time is part of startup (Phase 11), as is
-//! `time_from_yyyymmddhhmmss()`, which needs the C library's `mktime()`.
+//! local time is part of startup (Phase 11).
 
 /// A broken-down local time: the fields of C `struct tm` that the game
 /// reads.
@@ -49,6 +48,7 @@ struct Tm {
 
 unsafe extern "C" {
     fn localtime_r(clock: *const i64, result: *mut Tm) -> *mut Tm;
+    fn mktime(time: *mut Tm) -> i64;
 }
 
 impl LocalTime {
@@ -78,6 +78,33 @@ impl LocalTime {
     fn full_year(&self) -> i64 {
         i64::from(self.year) + if self.year < 70 { 2000 } else { 1900 }
     }
+}
+
+/// The time, in seconds since the epoch, of a local date and time of the form
+/// "yyyymmddhhmmss". C looks up whether it is summer time now and takes that
+/// for the date's, so a time from the other half of the year is an hour off:
+/// UB-081 (docs/upstream-bugs.md), bug-compatible with C.
+/// C: calendar.c:time_from_yyyymmddhhmmss()
+pub fn time_from_digits(digits: &str, now: i64) -> Option<i64> {
+    if digits.len() != 14 || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let number = |range: std::ops::Range<usize>| digits[range].parse::<i32>().ok();
+    // SAFETY: Tm is plain data; localtime_r() fills it or fails.
+    let mut tm: Tm = unsafe { std::mem::zeroed() };
+    // SAFETY: both pointers are valid for the call.
+    if unsafe { localtime_r(&now, &mut tm) }.is_null() {
+        return None;
+    }
+    tm.tm_year = number(0..4)? - 1900;
+    tm.tm_mon = number(4..6)? - 1;
+    tm.tm_mday = number(6..8)?;
+    tm.tm_hour = number(8..10)?;
+    tm.tm_min = number(10..12)?;
+    tm.tm_sec = number(12..14)?;
+    // SAFETY: the pointer is valid for the call.
+    let time = unsafe { mktime(&mut tm) };
+    Some(if time == -1 { 0 } else { time })
 }
 
 /// C: calendar.c:getyear()

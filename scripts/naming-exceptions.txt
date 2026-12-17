@@ -16,7 +16,7 @@ reassessment renegade resident resurrect retry revivals robbed scramble
 semantics shatter solidify spillage stale starving stylus surcharge tactics
 tag telekinesis temperature tethered tinned tipping tome trapdoor truncate
 unconscious underfoot variant verb verbs victual wail wetness wimpy wipeout
-worsen yummy poll chasm counterclockwise levitate tumblers
+worsen yummy adrift poll chasm counterclockwise levitate tumblers
 
 # Words of the game
 anthole antimagic baalzebub bigroom coaligned glib gnostic infravisible
@@ -24,7 +24,7 @@ infravision lifelist lifelists ogresmasher popeye propellor slimeproof slithy
 tinnable webmaker zappable zombify
 
 # Common programming terms and abbreviations
-abs args binary bitmap bitmask buf byte callback callbacks delta err exec
+abs args compress binary bitmap bitmask buf byte callback callbacks delta err exec
 filepath fn func goto id init iter len locale misc rng runtime savefile tmp
 
 # The oracle's and the RNG trace's vocabulary
@@ -38,7 +38,7 @@ attr bgcolors biff customcolors customsymbols idlecheckpoint iflags invlet
 menuinvertmode nap wc wizmgender
 
 # Names of the Lua C API, of libc, and of the Lua tables that scripts call
-alloc ar ci ctx currentline errfunc hhmmss loadstring localtime nparams nsize
+getuid mktime alloc ar ci ctx currentline errfunc hhmmss loadstring localtime nparams nsize
 osize param ptr qsort realloc sb src sys ud yyyymmdd tm_mon
 check_obj obj_add_to_container obj_at_location obj_bury obj_container
 obj_contents obj_gc obj_is_null obj_new_from_name obj_next

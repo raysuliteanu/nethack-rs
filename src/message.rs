@@ -276,9 +276,8 @@ impl Game {
     }
 
     /// Reports a should-not-happen condition to the player and goes on.
-    /// C also appends it to the paniclog file (Phase 10.3, `files.c`) and
-    /// may offer a crash report, which the oracle's sysconf does not set
-    /// up.
+    /// C may also offer a crash report, which the oracle's sysconf does not
+    /// set up.
     /// C: pline.c:impossible()
     pub fn impossible(&mut self, s: &str) {
         assert!(
@@ -289,6 +288,7 @@ impl Game {
         let mut b = s.as_bytes().to_vec();
         b.truncate(BUFSZ - 1);
         let text = String::from_utf8_lossy(&b).into_owned();
+        self.log_trouble("impossible", &text);
         self.urgent_message(&text);
         let mut explanation = "Program in disorder!".to_owned();
         if self.program_state.something_worth_saving {
@@ -319,15 +319,14 @@ impl Game {
             .push((log_flags, log_time, s.to_owned()));
     }
 
-    /// Records a major event in the chronicle and the live log. The live
-    /// log file (C `livelog_add()`) is written only when sysconf's
-    /// LIVELOG asks for the event's type, which the oracle's does not.
+    /// Records a major event in the chronicle and the live log.
     /// C: pline.c:livelog_printf()
     pub fn live_log(&mut self, ll_type: i64, line: &str) {
         let mut b = line.as_bytes().to_vec();
         b.truncate(BUFSZ * 2 - 1);
         let text = String::from_utf8_lossy(&b).into_owned();
         self.game_log_add(ll_type, self.moves, &text);
+        self.write_live_log(ll_type, &text);
     }
 
     /// Runs sysconf's MSGHANDLER program on each message; the oracle's

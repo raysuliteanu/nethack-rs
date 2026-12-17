@@ -23,16 +23,21 @@ use nethack_rs::window::HeadlessWindowPort;
 /// With `--wizard`, it also uses the commands of wizard mode.
 /// With `--supplies`, it also uses the things it has, as often as it walks.
 ///
+/// With a SESSION number, the script saves the game at the end. The next session
+/// in the same playground goes on with it, and plays in another way.
+///
 /// If the port panics at code that is not ported yet, the script ends there,
 /// so that the rest of the game can still be compared.
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     const USAGE: &str = "usage: explore [--seed N] [--role R] [--race R] [--gender G] \
-                         [--align A] [--supplies S] [--wizard] COMMANDS SCRIPT";
+                         [--align A] [--supplies S] [--wizard] [--playground DIR] COMMANDS \
+                         SCRIPT [SESSION]";
     let mut args = std::env::args().skip(1).peekable();
     let mut options = StartupOptions::from_args(&mut args)?;
     options.prompts = true;
     let commands: usize = args.next().ok_or(USAGE)?.parse()?;
     let script = PathBuf::from(args.next().ok_or(USAGE)?);
+    let session: Option<u64> = args.next().map(|s| s.parse()).transpose()?;
 
     let mut port = HeadlessWindowPort::new();
     port.scripted_prompts = true;
@@ -41,12 +46,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         used: port.consumed(),
         given: Vec::new(),
     }));
-    let player = Player::new(options.seed, !options.supplies.is_empty());
+    let bot_seed = options.seed + 1_000_003 * session.unwrap_or(0);
+    let player = Player::new(bot_seed, !options.supplies.is_empty());
     let player = Rc::new(RefCell::new(player));
     let mut game = options.game();
     game.window = Box::new(port);
 
     let mut left = commands;
+    let mut saving = false;
     let (hook_keys, hook_script) = (keys.clone(), script.clone());
     game.input_hook = Some(Box::new(move |game: &mut Game| {
         if game.prompt_waits {
@@ -71,6 +78,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             return; // The last command still has keys to give.
         }
         if left == 0 {
+            if session.is_some() && !saving {
+                saving = true;
+                return keys.give(b"Sy");
+            }
             finish(&keys, &hook_script);
         }
         left -= 1;
@@ -85,16 +96,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         finish(&end_keys.borrow(), &end_script);
     }));
 
-    game.init_windows();
-    game.init_sound_display_windows();
-    game.window.player_selection();
     let run = std::panic::AssertUnwindSafe(|| -> Result<(), Box<dyn std::error::Error>> {
-        game.new_game(
-            Path::new(nethack_rs::REFERENCE_DAT_DIR),
-            options.wizard,
-            Some(options.seed),
-        )?;
-        game.move_loop_preamble(false);
+        options.start(&mut game)?;
         loop {
             game.move_loop_core();
         }

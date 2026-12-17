@@ -711,7 +711,7 @@ impl Game {
 
     /// The more the hero has abused their alignment, the fiercer erinyes are.
     /// C: mon.c:adj_erinys()
-    fn enrage_erinyes(&mut self, abuse: u32) {
+    pub(crate) fn enrage_erinyes(&mut self, abuse: u32) {
         let t = &mut self.monster_types[PM_ERINYS as usize];
         for (limit, flag) in [
             (5, M1_SEE_INVIS),

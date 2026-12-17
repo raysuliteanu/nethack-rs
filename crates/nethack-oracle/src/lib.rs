@@ -421,6 +421,8 @@ impl Oracle {
         // SAFETY: the oracle owns the C globals.
         let u = unsafe { &*(&raw const g::u) };
         Hero {
+            saved_steed: None,
+            saved_stuck_to: None,
             level: nethack_rs::dungeon::LevelAddress {
                 dungeon: u.uz.dnum,
                 level: u.uz.dlevel,

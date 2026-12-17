@@ -142,6 +142,15 @@ play-sweep commands="1500" first="1" last="5":
 supplied-sweep commands="800" first="1" last="5":
     ./scripts/play-sweep.sh --supplies oracle/scripts/supplies.txt {{commands}} $(seq {{first}} {{last}})
 
+# Let the bot play games in four sessions of `commands` commands with a save
+# between them, for every role, with the supplies of `supplied-sweep`. Replay
+# them in C, in Rust, and with C and Rust taking turns on one save file, and
+# compare the traces, save files and score files after each session.
+save-sweep commands="250" first="1" last="5":
+    ./scripts/compare-replay.sh oracle/scripts/empty.keys 1
+    cargo build --bins
+    ./scripts/replay-sessions.py --supplies oracle/scripts/supplies.txt --commands {{commands}} {{first}} {{last}}
+
 # Replay what monsters do to a hero and their things, and what eating one does
 # (Phase 8): a fixed script for each effect of a corpse, a long one that waits,
 # runs and fights for up to 3,000 turns, then games of the bot that start

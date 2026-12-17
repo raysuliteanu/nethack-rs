@@ -16,7 +16,7 @@ use nethack_rs::window::{HeadlessWindowPort, WindowEvent};
 /// that they can still be compared.
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     const USAGE: &str = "usage: replay [--seed N] [--role R] [--race R] [--gender G] [--align A] \
-         [--supplies S] SCRIPT OUTPUT_DIR";
+         [--supplies S] [--playground DIR] SCRIPT OUTPUT_DIR";
     let mut args = std::env::args().skip(1).peekable();
     // The same seed and role options as the C oracle's.
     let options = StartupOptions::from_args(&mut args)?;
@@ -59,20 +59,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         finish(game, &output, &trace, &states.borrow());
     }));
 
-    // C's Unix startup before newgame(), as far as it is ported.
-    game.init_windows();
-    game.init_sound_display_windows();
-    // C asks the player here, through the window port; the oracle's
-    // options settle every choice.
-    game.window.player_selection();
     let run = std::panic::AssertUnwindSafe(|| -> Result<(), Box<dyn std::error::Error>> {
-        // The oracle's fixed seed is C's strong seed: mklev() reseeds from it.
-        game.new_game(
-            std::path::Path::new(nethack_rs::REFERENCE_DAT_DIR),
-            options.wizard,
-            Some(options.seed),
-        )?;
-        game.move_loop_preamble(false);
+        options.start(&mut game)?;
         // The input hook ends the run.
         loop {
             game.move_loop_core();
@@ -93,7 +81,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 fn finish(game: &mut Game, output: &Path, trace: &str, states: &str) -> ! {
     let result = std::fs::write(output.join("trace.jsonl"), trace)
         .and_then(|()| std::fs::write(output.join("rng.txt"), game.rng.take_trace_text()))
-        .and_then(|()| std::fs::write(output.join("state.jsonl"), states));
+        .and_then(|()| std::fs::write(output.join("state.jsonl"), states))
+        .and_then(|()| {
+            // Which bytes of the save file, if any, to compare, and their names.
+            let saved = &game.saved_description;
+            let meaning: Vec<u8> = saved.meaning.iter().map(|&m| u8::from(m)).collect();
+            std::fs::write(output.join("saved-meaning"), meaning)?;
+            let parts = saved.parts.iter();
+            let parts: String = parts.map(|(at, name)| format!("{at} {name}\n")).collect();
+            std::fs::write(output.join("saved-parts"), parts)
+        });
     if let Err(error) = result {
         eprintln!("replay: writing the traces: {error}");
         std::process::exit(1);
@@ -186,7 +183,7 @@ fn shim_event(seq: usize, event: &WindowEvent) -> String {
         WindowEvent::Cliparound { x, y } => format!("\"shim_cliparound\",\"x\":{x},\"y\":{y}"),
         WindowEvent::PutMsgHistory { text, restoring } => format!(
             "\"shim_putmsghistory\",\"text\":{},\"restoring\":{}",
-            json_string(text),
+            text.as_deref().map_or("null".to_owned(), json_string),
             u8::from(*restoring)
         ),
         WindowEvent::MarkSynch => "\"shim_mark_synch\"".to_owned(),
@@ -222,8 +219,13 @@ fn shim_event(seq: usize, event: &WindowEvent) -> String {
         WindowEvent::ExitNhWindows => "\"shim_exit_nhwindows\"".to_owned(),
         WindowEvent::PlayerSelection => "\"shim_player_selection\"".to_owned(),
         WindowEvent::GetNhEvent => "\"shim_get_nh_event\"".to_owned(),
-        WindowEvent::RawPrint { text } => {
-            format!("\"shim_raw_print\",\"text\":{}", json_string(text))
+        WindowEvent::RawPrint { text, bold } => {
+            let name = if *bold {
+                "shim_raw_print_bold"
+            } else {
+                "shim_raw_print"
+            };
+            format!("\"{name}\",\"text\":{}", json_string(text))
         }
         WindowEvent::GetMsgHistory { .. } => "\"shim_getmsghistory\"".to_owned(),
         WindowEvent::StatusUpdate {

@@ -852,7 +852,7 @@ impl Game {
     }
 
     /// C macro: obj.h:age_is_relative()
-    fn age_is_relative(object_type: i16) -> bool {
+    pub(crate) fn age_is_relative(object_type: i16) -> bool {
         matches!(
             object_type,
             BRASS_LANTERN
@@ -864,14 +864,18 @@ impl Game {
         )
     }
 
-    /// Finds out whether the cat in `box_` is alive.
+    /// Finds out whether the cat in `box_` is alive. Unless it `acts`, nothing
+    /// is said and a living cat stays in the box.
     /// C: pickup.c:observe_quantum_cat()
-    fn observe_quantum_cat(&mut self, box_: ObjectId) {
+    pub(crate) fn observe_quantum_cat(&mut self, box_: ObjectId, acts: bool) {
         let is_alive = self.rng.below(2) == 0;
         if let Some((x, y)) = self.object_location(box_) {
             let o = self.objects.get_mut(box_);
             o.x = x;
             o.y = y;
+        }
+        if is_alive && !acts {
+            return;
         }
         if is_alive {
             let o = self.objects.get(box_);
@@ -906,12 +910,14 @@ impl Game {
             return;
         }
         self.objects.get_mut(box_).special = 0;
-        let cat = if self.hallucination() {
-            self.random_monster_name()
-        } else {
-            "housecat".to_owned()
-        };
-        self.print_message_the(&format!("{cat} inside the box is dead!"));
+        if acts {
+            let cat = if self.hallucination() {
+                self.random_monster_name()
+            } else {
+                "housecat".to_owned()
+            };
+            self.print_message_the(&format!("{cat} inside the box is dead!"));
+        }
         if let Some(cat) = self.objects.get(box_).contents {
             self.objects.get_mut(cat).age = self.moves;
             self.set_corpse_species(cat, i32::from(PM_HOUSECAT));
@@ -972,7 +978,7 @@ impl Game {
         self.loop_state.current_container = Some(item);
         let quantum_cat = self.is_schroedingers_box(item);
         if quantum_cat {
-            self.observe_quantum_cat(item);
+            self.observe_quantum_cat(item, true);
             used = ECMD_TIME;
         }
         let o = self.objects.get(item);
@@ -1888,7 +1894,7 @@ impl Game {
             }
             TipCheck::No
         } else if self.is_schroedingers_box(box_) {
-            self.observe_quantum_cat(box_);
+            self.observe_quantum_cat(box_, true);
             let has_corpse = self.objects.get(box_).contents.is_some();
             if !has_corpse {
                 // Evidently a live cat came out.

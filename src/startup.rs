@@ -53,6 +53,8 @@ pub struct StartupOptions {
     /// The oracle's `NETHACK_ORACLE_WIZARD`: `-D`.
     /// C macro: flag.h:wizard
     pub wizard: bool,
+    /// The directory for the game's files; in memory if there is none.
+    pub playground: Option<std::path::PathBuf>,
 }
 
 /// The oracle's fixed clock, in seconds since the epoch (2024-03-01 12:00
@@ -75,14 +77,15 @@ impl Default for StartupOptions {
             supplies: String::new(),
             prompts: false,
             wizard: false,
+            playground: None,
         }
     }
 }
 
 impl StartupOptions {
     /// Takes `--seed N`, `--role R`, `--race R`, `--gender G`,
-    /// `--align A`, `--options O`, `--supplies S`, `--no-monsters`,
-    /// `--wizard` and `--prompts` from the front of `args`, in any order; the rest are left
+    /// `--align A`, `--options O`, `--supplies S`, `--playground DIRECTORY`,
+    /// `--no-monsters`, `--wizard` and `--prompts` from the front of `args`, in any order; the rest are left
     /// for the caller.
     pub fn from_args(
         args: &mut std::iter::Peekable<impl Iterator<Item = String>>,
@@ -113,6 +116,7 @@ impl StartupOptions {
                 "--gender" => options.gender = value,
                 "--align" => options.alignment = value,
                 "--supplies" => options.supplies = value,
+                "--playground" => options.playground = Some(value.into()),
                 "--options" => {
                     options.check_options(&value)?;
                     options.options = value;
@@ -187,9 +191,37 @@ impl StartupOptions {
                 game.preferred_pet = b'n';
             }
         }
+        game.flags.tutorial = false; // The oracle's `!tutorial`.
         game.instance_flags.debug_mongen = self.no_monsters;
         game.supplies.clone_from(&self.supplies);
+        if let Some(directory) = &self.playground {
+            game.playground = crate::playground::Playground::Directory(directory.clone());
+        }
         game
+    }
+
+    /// Goes from startup to the move loop: with the saved game of this player
+    /// if there is one, or else with a new game.
+    pub fn start(&self, game: &mut Game) -> Result<(), crate::game::NewGameError> {
+        game.init_windows();
+        game.init_sound_display_windows();
+        game.start_level_files();
+        let resuming = game.restore_saved_game();
+        if !resuming {
+            // C asks the player here, through the window port; the oracle's
+            // options settle every choice.
+            game.window.player_selection();
+            // The oracle's fixed seed is C's strong seed: mklev() reseeds from
+            // it.
+            game.new_game(
+                std::path::Path::new(crate::REFERENCE_DAT_DIR),
+                self.wizard,
+                Some(self.seed),
+            )?;
+        }
+        game.strong_seed = Some(self.seed);
+        game.move_loop_preamble(resuming);
+        Ok(())
     }
 }
 

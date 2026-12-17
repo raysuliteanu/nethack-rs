@@ -1,62 +1,23 @@
-//! Leaving a level. Writing it to a level file comes with saving games in
-//! Phase 10; until then a level that is left is freed.
+//! Writing levels and games: level files, the save file and the checkpoint
+//! that `recover` can make a save file from.
 //! C: save.c
-//! C: restore.c
 
-use crate::game::{Game, MonsterId, ObjectId};
-use crate::object::{OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_MINVENT};
+use crate::calendar::{LocalTime, yyyymmddhhmmss};
+use crate::game::{Game, MonsterId, ObjectId, Restoring};
+use crate::level::{COLNO, Coord, ROWNO, Room, cell_index};
+use crate::light::{LightId, LightSource};
+use crate::monster::Monster;
+use crate::object::{OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_MINVENT, Object};
+use crate::playground::VISITED;
+use crate::save_layout::{SaveWriter, SavedLayout};
+use crate::save_structs::{
+    DeadHero, FlagsOfLevel, NamedPlaces, SavedArgument, SavedEngraving, SavedKiller, SavedLogEntry,
+    SavedObjectType, SavedPlace,
+};
+use crate::tables::ids::{W_BALL, W_CHAIN};
 use crate::timer::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, TimerArg};
 
 impl Game {
-    /// Frees the current level as C `savelev()` does in `FREEING` mode,
-    /// without writing it: the timers and light sources of things on the
-    /// level, its monsters with their inventories, its floor and buried
-    /// objects, then the level itself. Migrating monsters and objects stay.
-    /// C: save.c:savelev(), in FREEING mode.
-    /// C: timeout.c:save_timers(), releasing RANGE_LEVEL.
-    /// C: light.c:save_light_sources(), releasing RANGE_LEVEL.
-    pub fn save_level_and_free(&mut self) {
-        let timers = std::mem::take(&mut self.timers);
-        self.timers = timers
-            .into_iter()
-            .filter(|t| !self.timer_is_local(t))
-            .collect();
-        let lights = std::mem::take(&mut self.lights);
-        self.lights = lights
-            .into_iter()
-            .filter(|l| match l.id {
-                crate::light::LightId::Flash | crate::light::LightId::Hero => true,
-                crate::light::LightId::Object(o) => !self.object_is_local(o),
-                crate::light::LightId::Monster(m) => !self.monster_is_local(m),
-            })
-            .collect();
-        for monster in self.monsters.monster_chain(self.level.monsters) {
-            for object in self
-                .objects
-                .object_chain(self.monsters.get(monster).inventory)
-            {
-                self.free_saved_object_tree(object);
-            }
-            self.monsters.remove(monster);
-        }
-        for head in [self.level.floor_objects, self.level.buried_objects] {
-            for object in self.objects.object_chain(head) {
-                self.free_saved_object_tree(object);
-            }
-        }
-        // C then clears the level structures and zeroes the rooms
-        // (UB-020); the port's next level starts from a new `Level`.
-        self.level = crate::level::Level::default();
-    }
-
-    /// Frees object `object` and its contents.
-    fn free_saved_object_tree(&mut self, object: ObjectId) {
-        for content in self.objects.object_chain(self.objects.get(object).contents) {
-            self.free_saved_object_tree(content);
-        }
-        self.objects.remove(object);
-    }
-
     /// Whether timer `timer` belongs to the current level.
     /// C: timeout.c:timer_is_local()
     pub(crate) fn timer_is_local(&self, timer: &crate::timer::Timer) -> bool {
@@ -154,159 +115,889 @@ impl Game {
     }
 }
 
-/// A level the hero has left, kept as C keeps it in its level file: the
-/// level, its timers and light sources, the turn it was left on, the
-/// hero's trail on it, and its arrival areas.
-#[derive(Clone, Debug)]
-pub struct SavedLevel {
-    pub level: crate::level::Level,
-    pub timers: Vec<crate::timer::Timer>,
-    pub lights: Vec<crate::light::LightSource>,
-    /// The turn when it was saved.
-    /// C: omoves
-    pub saved_at_turn: i64,
-    /// C: utrack
-    pub hero_track: Vec<crate::level::Coord>,
-    /// C: utcnt
-    pub hero_track_count: i32,
-    /// C: utpnt
-    pub hero_track_index: i32,
-    /// C: updest
-    pub up_destination: crate::special_level::DestinationArea,
-    /// C: dndest
-    pub down_destination: crate::special_level::DestinationArea,
-    /// C: billobjs
-    pub bill_objects: Option<ObjectId>,
+/// How long a game has been played, in seconds.
+/// C: struct u_realtime
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct PlayTime {
+    /// C: realtime
+    pub total: i64,
+    /// Since when `total` does not count.
+    /// C: start_timing
+    pub counted_until: i64,
+}
+
+/// The size of the hero's name with their role, race, gender, alignment and
+/// the mode of play.
+/// C: PL_NSIZ_PLUS
+pub(crate) const PLAYER_ID_SIZE: usize = 49;
+/// The size of the name of a save file.
+/// C: SAVESIZE
+pub(crate) const SAVE_NAME_SIZE: usize = 54;
+/// C: NHUUIDSZ
+pub(crate) const GAME_ID_SIZE: usize = 37;
+
+impl SaveWriter {
+    /// The end of a list whose entries start with their size.
+    fn end_of_list(&mut self) {
+        self.i32(-1);
+    }
+
+    /// A struct after its size, or 0 if there is none.
+    fn sized<T: SavedLayout>(&mut self, value: Option<&mut T>) {
+        match value {
+            Some(value) => {
+                self.i32(T::SIZE as i32);
+                self.structure(value);
+            }
+            None => self.i32(0),
+        }
+    }
+
+    /// A text after its size, with its NUL; 0 if there is none.
+    fn sized_text(&mut self, text: Option<&str>) {
+        match text {
+            Some(text) => {
+                self.i32(text.len() as i32 + 1);
+                self.bytes(text.as_bytes());
+                self.bytes(&[0]);
+            }
+            None => self.i32(0),
+        }
+    }
+
+    /// A monster and what extends it, but not what it carries.
+    /// C: save.c:savemon()
+    /// C: restore.c:moves_to_relative_time()
+    fn monster(&mut self, mut monster: Monster, turn: i64) {
+        self.i32(Monster::SIZE as i32);
+        self.structure(&mut monster);
+        let Some(mut extensions) = monster.extensions else {
+            return;
+        };
+        self.sized_text(extensions.given_name.as_deref());
+        self.sized(extensions.guard.as_mut());
+        self.sized(extensions.priest.as_mut());
+        self.sized(extensions.shopkeeper.as_mut());
+        self.sized(extensions.minion.as_mut());
+        if let Some(pet) = &mut extensions.pet {
+            // Only relative times are kept.
+            pet.drop_time -= turn;
+            pet.hungry_time -= turn;
+        }
+        self.sized(extensions.pet.as_mut());
+        self.sized(extensions.remnant.as_mut());
+        self.i32(extensions.corpse_species);
+    }
+
+    /// An object and what extends it, but not what it contains.
+    /// C: save.c:saveobj()
+    fn object(&mut self, mut object: Object, turn: i64) {
+        self.i32(Object::SIZE as i32);
+        self.structure(&mut object);
+        let Some(extensions) = object.extensions else {
+            return;
+        };
+        self.sized_text(extensions.name.as_deref());
+        match extensions.monster {
+            Some(monster) => self.monster(*monster, turn),
+            None => self.i32(0),
+        }
+        self.sized_text(extensions.mail_command.as_deref());
+        self.u32(extensions.monster_id);
+    }
+
+    /// The heroes who left bones on a level.
+    /// C: save.c:savecemetery()
+    pub(crate) fn dead_heroes(&mut self, heroes: &[DeadHero]) {
+        self.i32(if heroes.is_empty() { -1 } else { 0 });
+        for (index, hero) in heroes.iter().enumerate() {
+            let mut hero = hero.clone();
+            hero.another_follows = index + 1 < heroes.len();
+            self.structure(&mut hero);
+        }
+    }
 }
 
 impl Game {
-    /// Keeps the current level as C `savelev()` writes it and then frees
-    /// it (`WRITING | FREEING`), so that `load_saved_level()` can bring it back.
-    /// The objects and monsters stay in their stores.
+    /// Writes the objects of the chain from `head`, each with its contents,
+    /// and frees them if `free`.
+    /// C: save.c:saveobjchn()
+    fn save_objects(&mut self, writer: &mut SaveWriter, head: Option<ObjectId>, free: bool) {
+        for id in self.objects.object_chain(head) {
+            writer.object(self.objects.get(id).clone(), self.moves);
+            let contents = self.objects.get(id).contents;
+            if contents.is_some() {
+                self.save_objects(writer, contents, free);
+            }
+            if free {
+                self.drop_saved_object(id);
+            }
+        }
+        writer.end_of_list();
+    }
+
+    /// Frees the objects of the chain from `head` with their contents.
+    fn drop_saved_objects(&mut self, head: Option<ObjectId>) {
+        for id in self.objects.object_chain(head) {
+            self.drop_saved_objects(self.objects.get(id).contents);
+            self.drop_saved_object(id);
+        }
+    }
+
+    /// An object leaves memory with its level or game. What refers to it goes
+    /// on by its id.
+    /// C: save.c:saveobjchn(), with release_data()
+    fn drop_saved_object(&mut self, id: ObjectId) {
+        let context = &mut self.action_context;
+        for (object, saved_id) in [
+            (&mut context.meal.piece, &mut context.meal.piece_id),
+            (&mut context.tin.tin, &mut context.tin.tin_id),
+            (&mut context.spellbook.book, &mut context.spellbook.book_id),
+        ] {
+            if *object == Some(id) {
+                *object = None;
+                *saved_id = id.0;
+            }
+        }
+        let object = self.objects.remove(id);
+        let mask = object.worn_mask & (W_BALL | W_CHAIN);
+        if mask & W_BALL != 0 {
+            self.worn.ball = None;
+        }
+        if mask & W_CHAIN != 0 {
+            self.worn.chain = None;
+        }
+        // The game's state, which comes after the level, has them unworn.
+        let property = self.object_types.types[object.kind as usize].property;
+        self.hero.properties[property].extrinsic &= !mask;
+    }
+
+    /// Writes the monsters of the chain from `head` with what they carry, and
+    /// frees them if `free`.
+    /// C: save.c:savemonchn()
+    fn save_monsters(&mut self, writer: &mut SaveWriter, head: Option<MonsterId>, free: bool) {
+        for id in self.monsters.monster_chain(head) {
+            let monster = self.monsters.get_mut(id);
+            monster.species_index = monster.species;
+            monster.temporarily_lit = false;
+            if monster.is_priest {
+                self.forget_temple_entry(id);
+            }
+            writer.monster(self.monsters.get(id).clone(), self.moves);
+            let carried = self.monsters.get(id).inventory;
+            if carried.is_some() {
+                self.save_objects(writer, carried, free);
+            }
+            if free {
+                self.drop_saved_monster(id);
+            }
+        }
+        writer.end_of_list();
+    }
+
+    /// A monster leaves memory with its level or game.
+    /// C: save.c:savemonchn(), with release_data()
+    fn drop_saved_monster(&mut self, id: MonsterId) {
+        let polearm = &mut self.action_context.polearm;
+        if polearm.hit_monster == Some(id) {
+            polearm.hit_monster = None;
+            polearm.monster_id = id.0;
+        }
+        if self.hero.stuck_to == Some(id) {
+            self.hero.saved_stuck_to = Some(id);
+        }
+        if self.hero.steed == Some(id) {
+            self.hero.saved_steed = Some(id);
+        }
+        self.monsters.remove(id);
+    }
+
+    /// Whether light source `light` belongs to the current level. So does the
+    /// hero's own light, which stays behind: UB-079 (docs/upstream-bugs.md),
+    /// bug-compatible with C.
+    /// C: light.c:maybe_write_ls()
+    fn light_is_local(&self, light: &LightSource) -> bool {
+        match light.id {
+            LightId::Flash | LightId::Hero => true,
+            LightId::Object(object) => self.object_is_local(object),
+            LightId::Monster(monster) => self.monster_is_local(monster),
+        }
+    }
+
+    /// Writes the timers of the current level, or all others, and frees them if
+    /// `free`.
+    /// C: timeout.c:save_timers()
+    /// C: timeout.c:maybe_write_timer()
+    /// C: timeout.c:write_timer()
+    fn save_timers(&mut self, writer: &mut SaveWriter, of_level: bool, free: bool) {
+        if !of_level {
+            writer.u64(self.next_timer_id);
+        }
+        let (mut saved, rest): (Vec<_>, Vec<_>) = self
+            .timers
+            .iter()
+            .cloned()
+            .partition(|timer| self.timer_is_local(timer) == of_level);
+        writer.i32(saved.len() as i32);
+        for timer in &mut saved {
+            writer.structure(timer);
+        }
+        if free {
+            self.timers = rest;
+        }
+    }
+
+    /// Writes the light sources of the current level, or all others, and frees
+    /// them if `free`.
+    /// C: light.c:save_light_sources()
+    /// C: light.c:maybe_write_ls()
+    /// C: light.c:write_ls()
+    /// C: light.c:discard_flashes()
+    fn save_lights(&mut self, writer: &mut SaveWriter, of_level: bool, free: bool) {
+        self.lights.retain(|light| light.id != LightId::Flash);
+        self.vision.full_recalc = false;
+        let (mut saved, rest): (Vec<_>, Vec<_>) = self
+            .lights
+            .iter()
+            .copied()
+            .partition(|light| self.light_is_local(light) == of_level);
+        writer.i32(saved.len() as i32);
+        for light in &mut saved {
+            writer.structure(light);
+        }
+        if free {
+            self.lights = rest;
+        }
+    }
+
+    /// Writes the current level, which is number `ledger`, and frees it if
+    /// `free`.
     /// C: save.c:savelev()
     /// C: save.c:savelev_core()
-    /// C: track.c:save_track()
+    /// C: save.c:savelevl()
+    /// C: save.c:save_stairs()
     /// C: save.c:save_adjust_levelflags()
-    pub fn save_level_and_keep(&mut self) {
-        let ledger = self.topology.ledger_no(self.hero.level);
-        // C purges dead monsters and deleted objects first.
+    /// C: save.c:savedamage()
+    /// C: save.c:savetrapchn()
+    /// C: track.c:save_track()
+    /// C: dungeon.c:save_exclusions()
+    pub(crate) fn save_level(&mut self, writer: &mut SaveWriter, ledger: i32, free: bool) {
+        // Purge any dead monsters and deleted objects.
         if self.instance_flags.monsters_to_purge != 0 {
             self.free_dead_monsters();
         }
-        self.level.stasis_until -= self.moves;
-        // Timers and light sources local to the level, in list order.
-        let timers = std::mem::take(&mut self.timers);
-        let (local, global): (Vec<_>, Vec<_>) =
-            timers.into_iter().partition(|t| self.timer_is_local(t));
-        self.timers = global;
-        let lights = std::mem::take(&mut self.lights);
-        let (local_lights, global_lights): (Vec<_>, Vec<_>) =
-            lights.into_iter().partition(|l| match l.id {
-                crate::light::LightId::Flash | crate::light::LightId::Hero => false,
-                crate::light::LightId::Object(o) => self.object_is_local(o),
-                crate::light::LightId::Monster(m) => self.monster_is_local(m),
-            });
-        self.lights = global_lights;
-        let track_count = self.hero_track_count;
-        let saved = SavedLevel {
-            level: std::mem::take(&mut self.level),
-            timers: local,
-            lights: local_lights,
-            saved_at_turn: self.moves,
-            hero_track: self.hero_track[..track_count as usize].to_vec(),
-            hero_track_count: track_count,
-            hero_track_index: self.hero_track_index,
-            up_destination: std::mem::take(&mut self.up_destination),
-            down_destination: std::mem::take(&mut self.down_destination),
-            bill_objects: self.bill_objects.take(),
-        };
-        self.saved_levels.insert(ledger, saved);
-        self.init_hero_track();
+        self.free_dead_objects();
+        if let Some(info) = usize::try_from(ledger)
+            .ok()
+            .and_then(|l| self.level_info.get_mut(l))
+        {
+            *info |= VISITED;
+        }
+        writer.i32(self.process_id);
+        writer.ignore_last(4); // It differs for each game.
+        writer.i8(ledger as i8);
+        writer.dead_heroes(&self.level.dead_heroes);
+        for x in 0..COLNO as i16 {
+            for y in 0..ROWNO as i16 {
+                let index = cell_index(x, y);
+                writer.structure(&mut SavedPlace {
+                    cell: self.level.cells[index],
+                    memory: self.level.memory[index],
+                });
+            }
+        }
+        for x in 0..COLNO as i16 {
+            for y in 0..ROWNO as i16 {
+                writer.i8(self.level.memory[cell_index(x, y)].last_seen_terrain as i8);
+            }
+        }
+        let turn = self.moves;
+        writer.i64(turn);
+        // Levels of the same dungeon are kept relative to this one, as it may
+        // come back in another game's dungeon.
+        let here = self.hero.level;
+        let relative = self.program_state.restoring != Restoring::GameState;
+        for stairway in &self.level.stairs {
+            let mut stairway = stairway.clone();
+            if relative && stairway.destination.dungeon == here.dungeon {
+                stairway.destination.level -= here.level;
+            }
+            writer.sized(Some(&mut stairway));
+        }
+        writer.end_of_list();
+        writer.structure(&mut self.up_destination);
+        writer.structure(&mut self.down_destination);
+        self.level.stasis_until -= turn;
+        writer.structure(&mut FlagsOfLevel(&mut self.level));
+        self.level.stasis_until += turn;
+        let doors = self.level.door_room.max(self.level.doors.len());
+        writer.i32(doors as i32);
+        for index in 0..doors {
+            let level = &self.level;
+            let door = level.doors.get(index).or(level.spare_doors.get(index));
+            writer.coord(door.copied().unwrap_or(Coord { x: 0, y: 0 }));
+        }
+        self.save_rooms(writer);
+        // Timers and lights must be saved before monsters and objects.
+        self.save_timers(writer, true, free);
+        self.save_lights(writer, true, free);
+        self.save_monsters(writer, self.level.monsters, free);
+        self.save_worms(writer);
+        for trap in &self.level.traps {
+            let mut trap = trap.clone();
+            if relative && trap.destination.dungeon == here.dungeon {
+                trap.destination.level -= here.level;
+            }
+            writer.structure(&mut trap);
+        }
+        writer.bytes(&[0; crate::trap::TRAP_C_SIZE]);
+        self.save_objects(writer, self.level.floor_objects, free);
+        self.save_objects(writer, self.level.buried_objects, free);
+        self.save_objects(writer, self.bill_objects, free);
+        self.save_engravings(writer);
+        writer.i32(self.level.damage.len() as i32);
+        for damage in &mut self.level.damage {
+            writer.structure(damage);
+        }
+        self.save_regions(writer);
+        self.save_bubbles(writer, ledger);
+        writer.i32(self.level.exclusion_zones.len() as i32);
+        for zone in &self.level.exclusion_zones {
+            for number in [
+                zone.zone_type,
+                zone.low_x,
+                zone.low_y,
+                zone.high_x,
+                zone.high_y,
+            ] {
+                writer.i16(number);
+            }
+        }
+        writer.i32(self.hero_track_count);
+        writer.i32(self.hero_track_index);
+        for &place in &self.hero_track[..self.hero_track_count as usize] {
+            writer.coord(place);
+        }
+        if free {
+            self.init_hero_track();
+            self.bill_objects = None;
+            // C then clears the level structures and zeroes the rooms
+            // (UB-020); the port's next level starts from a new `Level`.
+            self.level = crate::level::Level::default();
+        }
     }
 
-    /// Brings back the level at ledger `ledger` as C `getlev()` reads its
-    /// level file. Reading reverses the lists C rebuilds by prepending:
-    /// the stairs, traps, engravings, shop damage and light sources; and
-    /// each spot's pile is rebuilt from the floor list.
-    /// C: restore.c:getlev()
-    /// C: restore.c:find_lev_obj()
-    /// C: track.c:rest_track()
-    /// C: engrave.c:rest_engravings()
-    /// C: restore.c:rest_adjust_levelflags()
-    pub fn load_saved_level(&mut self, ledger: i32) {
-        let saved = self
-            .saved_levels
-            .remove(&ledger)
-            .expect("goto_level: returning to a level not kept");
-        self.level = saved.level;
-        let elapsed = self.moves - saved.saved_at_turn;
-        self.level.stairs.reverse();
-        self.up_destination = saved.up_destination;
-        self.down_destination = saved.down_destination;
-        // Each timer is inserted in saved order.
-        for timer in saved.timers {
-            self.insert_timer(timer);
+    /// Frees the current level without writing it: the timers and light
+    /// sources of things on it, its monsters with their inventories, its
+    /// objects, then the level itself. Migrating monsters and objects stay.
+    /// C: save.c:savelev()
+    pub fn save_level_and_free(&mut self) {
+        self.lights.retain(|light| light.id != LightId::Flash);
+        self.vision.full_recalc = false;
+        let timers = std::mem::take(&mut self.timers);
+        let is_kept = |timer: &_| !self.timer_is_local(timer);
+        self.timers = timers.into_iter().filter(is_kept).collect();
+        let lights = std::mem::take(&mut self.lights);
+        let is_kept = |light: &_| !self.light_is_local(light);
+        self.lights = lights.into_iter().filter(is_kept).collect();
+        for monster in self.monsters.monster_chain(self.level.monsters) {
+            self.drop_saved_objects(self.monsters.get(monster).inventory);
+            self.drop_saved_monster(monster);
         }
-        for light in saved.lights {
-            self.lights.insert(0, light);
+        let bill = self.bill_objects.take();
+        for head in [self.level.floor_objects, self.level.buried_objects, bill] {
+            self.drop_saved_objects(head);
         }
-        self.level.traps.reverse();
-        // The floor objects are placed again in list order.
-        let objects = self.objects.object_chain(self.level.floor_objects);
-        self.level.objects_at.iter_mut().for_each(|o| *o = None);
-        self.level.floor_objects = None;
-        for &o in objects.iter().rev() {
-            self.objects.get_mut(o).location = crate::object::OBJ_FREE;
-            self.objects.get_mut(o).next = None;
+        self.init_hero_track();
+        // See `save_level()`.
+        self.level = crate::level::Level::default();
+    }
+
+    /// Writes the rooms, each followed by its subrooms.
+    /// C: mkroom.c:save_rooms()
+    /// C: mkroom.c:save_room()
+    fn save_rooms(&self, writer: &mut SaveWriter) {
+        fn save_room(game: &Game, writer: &mut SaveWriter, room: &Room) {
+            writer.structure(&mut room.clone());
+            for &subroom in &room.subrooms {
+                save_room(game, writer, &game.level.subrooms[subroom]);
+            }
         }
-        // C reverses the chain, then places each object from the old
-        // tail end, which puts them back in order.
-        for &o in objects.iter().rev() {
-            // C's shops have no shopkeeper yet, so the hero's goods there are
-            // no longer free: UB-047 (docs/upstream-bugs.md), bug-compatible
-            // with C.
-            self.objects.get_mut(o).no_charge = false;
-            let (x, y) = (self.objects.get(o).x, self.objects.get(o).y);
-            self.place_object(o, x, y);
+        writer.i32(self.level.rooms.len() as i32);
+        for room in &self.level.rooms {
+            save_room(self, writer, room);
         }
-        self.bill_objects = saved.bill_objects;
-        self.level.engravings.reverse();
-        let moves = self.moves;
+    }
+
+    /// C: worm.c:save_worm()
+    fn save_worms(&self, writer: &mut SaveWriter) {
+        let worms = &self.level.worms;
+        for segments in &worms.segments[1..] {
+            let segments = segments.as_deref().unwrap_or_default();
+            writer.i32(segments.len() as i32);
+            for &segment in segments {
+                writer.coord(segment);
+            }
+        }
+        for &turn in &worms.grow_time {
+            writer.i64(turn);
+        }
+    }
+
+    /// C: engrave.c:save_engravings()
+    fn save_engravings(&mut self, writer: &mut SaveWriter) {
         for engraving in &mut self.level.engravings {
+            if engraving.actual.is_empty() {
+                continue; // It has worn away.
+            }
             engraving.unskip_spaces();
-            engraving.skip_spaces();
-            engraving.time = moves;
-        }
-        self.shift_pet_times(elapsed);
-        self.restore_level_monsters(elapsed);
-        self.level.stasis_until += self.moves;
-        self.level.damage.reverse();
-        // C makes just enough room for the regions and their monsters.
-        self.level.region_room = self.level.regions.len();
-        for region in &mut self.level.regions {
-            region.monster_room = region.monsters.len();
-        }
-        // The regions age by the time away.
-        for region in &mut self.level.regions {
-            if region.time_to_live >= 0 {
-                region.time_to_live = if region.time_to_live > elapsed {
-                    region.time_to_live - elapsed
-                } else {
-                    0
-                };
+            let texts = [
+                &engraving.actual,
+                &engraving.remembered,
+                &engraving.pristine,
+            ];
+            let size = texts.map(String::len).into_iter().max().unwrap_or(0) + 1;
+            let mut saved = SavedEngraving {
+                engraving: engraving.clone(),
+                text_size: size as u32,
+            };
+            writer.u32(3 * size as u32);
+            writer.structure(&mut saved);
+            for text in texts {
+                writer.text(size, text);
             }
         }
-        // Those that have expired are gone, without what they do at the end.
-        for region in (0..self.level.regions.len()).rev() {
-            if self.level.regions[region].time_to_live == 0 {
-                self.remove_region(region);
+        writer.u32(0);
+    }
+
+    /// C: region.c:save_regions()
+    fn save_regions(&mut self, writer: &mut SaveWriter) {
+        writer.i64(self.moves);
+        writer.i32(self.level.regions.len() as i32);
+        for region in &mut self.level.regions {
+            writer.structure(&mut region.bounding_box);
+            writer.i16(region.rects.len() as i16);
+            for rect in &mut region.rects {
+                writer.structure(rect);
+            }
+            writer.bool(region.attached_to_hero);
+            writer.u32(region.attached_to_monster);
+            // No region has messages for entering and leaving it.
+            writer.u32(0);
+            writer.u32(0);
+            writer.i64(region.time_to_live);
+            for callback in [
+                region.expire_callback,
+                region.can_enter_callback,
+                region.enter_callback,
+                region.can_leave_callback,
+                region.leave_callback,
+                region.inside_callback,
+            ] {
+                writer.i16(callback);
+            }
+            writer.u32(region.player_flags);
+            writer.i16(region.monsters.len() as i16);
+            for &monster in &region.monsters {
+                writer.u32(monster);
+            }
+            writer.bool(region.visible);
+            writer.i32(region.glyph);
+            writer.structure(&mut SavedArgument(region.argument));
+        }
+    }
+
+    /// Writes the bubbles of the Plane of Water or the clouds of the Plane of
+    /// Air.
+    /// C: save.c:save_bubbles()
+    /// C: mkmaze.c:save_waterlevel()
+    fn save_bubbles(&mut self, writer: &mut SaveWriter, ledger: i32) {
+        let has_bubbles = ["water", "air"].iter().any(|&name| {
+            let level = self.topology.named_levels.get(name);
+            level.is_some_and(|&level| self.topology.ledger_no(level) == ledger)
+        });
+        writer.i8(if has_bubbles { ledger as i8 } else { 0 });
+        if !has_bubbles || self.level.bubbles.is_empty() {
+            return;
+        }
+        writer.i32(self.level.bubbles.len() as i32);
+        for bound in self.level.bubble_area {
+            writer.i32(bound.into());
+        }
+        for bubble in &mut self.level.bubbles {
+            writer.structure(bubble);
+        }
+    }
+
+    /// Leaves the current level for its file, from which `return_to_level()`
+    /// brings it back; or says why that can't be.
+    /// C: do.c:goto_level(), up to savelev()
+    pub fn save_level_and_keep(&mut self) -> Result<(), String> {
+        let ledger = self.topology.ledger_no(self.hero.level);
+        let mut writer = SaveWriter::default();
+        self.save_level(&mut writer, ledger, true);
+        self.write_level_file(ledger, &writer.finish().0)
+    }
+
+    /// Writes the crash-recovery checkpoint: the level just reached and the
+    /// state of the game, for C's `recover`.
+    /// C: do.c:save_currentstate()
+    /// C: do.c:currentlevel_rewrite()
+    /// C: save.c:savestateinlock()
+    /// C: files.c:save_savefile_name()
+    /// C macro: config.h:INSURANCE
+    pub(crate) fn save_current_state(&mut self) {
+        if !self.flags.insurance_checkpoint {
+            return;
+        }
+        // Writing the current level flushes output before writing.
+        self.window.mark_synch();
+        let ledger = self.topology.ledger_no(self.hero.level);
+        let mut writer = SaveWriter::default();
+        self.save_level(&mut writer, ledger, false);
+        if let Err(why) = self.write_level_file(ledger, &writer.finish().0) {
+            return self.print_message(&why);
+        }
+        self.save_state_for_recovery();
+    }
+
+    /// C: save.c:savestateinlock()
+    pub(crate) fn save_state_for_recovery(&mut self) {
+        let was_saving = std::mem::replace(&mut self.program_state.saving, true);
+        let mut writer = SaveWriter::default();
+        writer.i32(self.process_id);
+        writer.i32(self.topology.ledger_no(self.hero.level));
+        writer.text(SAVE_NAME_SIZE, &self.save_file_name());
+        writer.header();
+        self.save_player_id(&mut writer);
+        self.save_game_state(&mut writer, false);
+        self.program_state.saving = was_saving;
+        if let Err(why) = self.write_level_file(0, &writer.finish().0) {
+            self.print_message(&why);
+        }
+    }
+
+    /// Writes who the hero is, so that a save file can be told from others.
+    /// C: save.c:store_plname_in_file()
+    fn save_player_id(&self, writer: &mut SaveWriter) {
+        let mut id = self.player_id().into_bytes();
+        id[self.player_name.len()] = 0; // Hides all but the name.
+        id.resize(PLAYER_ID_SIZE, 0);
+        id[PLAYER_ID_SIZE - 1] = self.play_mode_letter() as u8;
+        writer.i32(PLAYER_ID_SIZE as i32);
+        writer.bytes(&id);
+    }
+
+    /// The hero's name, role, race, gender and alignment, as they are now.
+    pub(crate) fn player_id(&self) -> String {
+        let alignment = match self.hero.alignment.kind {
+            1.. => "Law",
+            0 => "Neu",
+            _ => "Cha",
+        };
+        format!(
+            "{}-{}-{}-{}-{alignment}",
+            self.player_name,
+            self.role.file_code.unwrap_or_default(),
+            self.race.file_code.unwrap_or_default(),
+            if self.flags.female { "Fem" } else { "Mal" },
+        )
+    }
+
+    /// Writes all of the game but its levels, and frees what it carries if
+    /// `free`.
+    /// C: save.c:savegamestate()
+    /// C: save.c:save_bc()
+    /// C: save.c:savelevchn()
+    /// C: save.c:savefruitchn()
+    /// C: save.c:save_msghistory()
+    /// C: save.c:save_gamelog()
+    /// C: end.c:save_killers()
+    /// C: artifact.c:save_artifacts()
+    /// C: rumors.c:save_oracles()
+    /// C: nhlua.c:save_luadata()
+    /// C: allmain.c:timet_delta()
+    /// C: allmain.c:timet_to_seconds()
+    /// C: worn.c:allunworn()
+    pub(crate) fn save_game_state(&mut self, writer: &mut SaveWriter, free: bool) {
+        writer.u64(crate::playground::user_id().into());
+        writer.text(GAME_ID_SIZE, &self.game_id);
+        writer.i64(self.moves);
+        let turn = self.moves;
+        let mut context = self.action_context.clone();
+        context.seer_turn -= turn;
+        context.digging.last_dig_time -= turn;
+        writer.structure(&mut context);
+        self.flags.debug = self.wizard_mode;
+        writer.structure(&mut self.flags);
+        let started = self.play_time.counted_until;
+        self.play_time.total += self.now - started;
+        writer.i64(self.reserved.0);
+        writer.i32(self.reserved.1);
+        writer.structure(&mut self.hero);
+        let digits = |time| yyyymmddhhmmss(&LocalTime::from_epoch(time));
+        writer.bytes(digits(self.birthday).as_bytes());
+        writer.i64(self.play_time.total);
+        writer.bytes(digits(started).as_bytes());
+        self.play_time.counted_until = self.now;
+
+        // The killer, then those that a property will bring, newest first.
+        let delayed = self.loop_state.delayed_killers.iter().rev();
+        let mut killers = vec![self.last_killer.clone()];
+        killers.extend(delayed.map(|killer| SavedKiller {
+            another_follows: false,
+            property: killer.property.into(),
+            format: i32::from(killer.proper),
+            name: killer.name.clone(),
+        }));
+        let last = killers.len() - 1;
+        for (index, mut killer) in killers.into_iter().enumerate() {
+            killer.another_follows = index < last;
+            writer.structure(&mut killer);
+        }
+
+        self.save_timers(writer, false, free);
+        self.save_lights(writer, false, free);
+        // The ball and chain, if they are neither on the floor nor carried.
+        let in_limbo = |id: Option<ObjectId>| {
+            id.filter(|&id| self.objects.get(id).location == crate::object::OBJ_FREE)
+        };
+        let (ball, chain) = (in_limbo(self.worn.ball), in_limbo(self.worn.chain));
+        self.save_objects(writer, self.inventory, free);
+        for object in [ball, chain].into_iter().flatten() {
+            writer.object(self.objects.get(object).clone(), turn);
+            if free {
+                self.drop_saved_object(object);
             }
         }
-        self.hero_track_count = saved.hero_track_count;
-        self.hero_track_index = saved.hero_track_index;
-        for (i, c) in saved.hero_track.into_iter().enumerate() {
-            self.hero_track[i] = c;
+        writer.end_of_list();
+        self.save_objects(writer, self.migrating_objects, free);
+        self.save_monsters(writer, self.migrating_monsters, free);
+        if free {
+            (self.inventory, self.migrating_objects) = (None, None);
+            self.migrating_monsters = None;
+            self.worn = Default::default();
         }
+        for vitals in &mut self.monster_vitals {
+            writer.structure(vitals);
+        }
+        self.save_dungeon(writer);
+        writer.i32(self.topology.special_levels.len() as i32);
+        for level in &mut self.topology.special_levels {
+            writer.structure(level);
+        }
+        writer.structure(&mut self.quest_status);
+        for spell in &mut self.spellbook {
+            writer.structure(spell);
+        }
+        for state in &mut self.artifacts.states {
+            writer.structure(state);
+        }
+        for &artifact in &self.artifacts.discovered {
+            writer.i16(artifact);
+        }
+        let oracles = self.oracle_offsets.as_deref().unwrap_or_default();
+        writer.i32(oracles.len() as i32);
+        for &offset in oracles {
+            writer.u64(offset as u64);
+        }
+        writer.text(32, &self.role_name);
+        writer.text(32, &self.player_fruit);
+        self.save_fruits(writer);
+        self.save_object_types(writer);
+        let mut init = true;
+        while let Some(message) = self.window.get_message_history(init) {
+            init = false;
+            let message = &message.as_bytes()[..message.len().min(crate::util::BUFSZ - 1)];
+            if !message.is_empty() {
+                writer.i32(message.len() as i32);
+                writer.bytes(message);
+            }
+        }
+        writer.end_of_list();
+        for &(flags, turn, ref text) in &self.message_state.game_log {
+            writer.i32(text.len() as i32);
+            writer.bytes(text.as_bytes());
+            writer.structure(&mut SavedLogEntry { turn, flags });
+        }
+        writer.end_of_list();
+        let variables = self.core_variables();
+        writer.i32(variables.len() as i32 + 1);
+        writer.bytes(&variables);
+        writer.bytes(&[0]);
+    }
+
+    /// Writes the names of slime molds that are in use.
+    /// C: save.c:savefruitchn()
+    pub(crate) fn save_fruits(&mut self, writer: &mut SaveWriter) {
+        for fruit in self.fruits.iter_mut().filter(|fruit| fruit.id >= 0) {
+            writer.structure(fruit);
+        }
+        writer.bytes(&[0; <crate::object_names::Fruit as SavedLayout>::SIZE]);
+    }
+
+    /// C: o_init.c:savenames()
+    fn save_object_types(&mut self, writer: &mut SaveWriter) {
+        for &base in &self.object_types.bases {
+            writer.i32(base);
+        }
+        for &object_type in &self.object_types.discoveries {
+            writer.i16(object_type);
+        }
+        let count = self.object_types.discoveries.len();
+        for index in 0..count {
+            writer.structure(&mut SavedObjectType {
+                types: &mut self.object_types,
+                index,
+            });
+        }
+        for name in self.object_types.called_names[..count].iter().flatten() {
+            writer.sized_text(Some(name));
+        }
+    }
+
+    /// C: dungeon.c:save_dungeon()
+    fn save_dungeon(&mut self, writer: &mut SaveWriter) {
+        writer.i32(self.topology.dungeons.len() as i32);
+        for dungeon in &mut self.topology.dungeons {
+            writer.structure(dungeon);
+        }
+        writer.structure(&mut NamedPlaces(&mut self.topology));
+        writer.text(6, &self.topology.castle_tune);
+        writer.i32(self.topology.connections.len() as i32);
+        for branch in &mut self.topology.connections {
+            writer.structure(branch);
+        }
+        let count = self.topology.max_ledger_number();
+        writer.i32(count);
+        writer.bytes(&self.level_info[..count as usize]);
+        writer.coord(self.invocation_position);
+        self.save_seen_levels(writer);
+    }
+
+    /// The `#save` command.
+    /// C: save.c:dosave()
+    pub fn save_command(&mut self) -> i32 {
+        let messages = self.windows.message;
+        self.window.clear_window(messages);
+        if self.ask_yes_no("Really save?", "yn", b'n', true) == b'n' {
+            self.window.clear_window(messages);
+            if self.multi_turn > 0 {
+                self.set_multi_turn(0);
+            }
+            return crate::command::ECMD_OK;
+        }
+        self.window.clear_window(messages);
+        self.print_message("Saving...");
+        if self.save_game() {
+            self.hero.hit_points = -1; // Universal game's over indicator.
+            // Make sure they see the Saving message.
+            self.window.display_window(messages, true);
+            self.window.exit_windows();
+            self.leave_program();
+        }
+        self.redraw_screen();
+        crate::command::ECMD_OK
+    }
+
+    /// Writes the save file, which takes the place of the level files, and
+    /// tells whether that worked. The game is gone from memory then.
+    /// C: save.c:dosave0()
+    /// C: files.c:create_savefile()
+    /// C: files.c:open_savefile()
+    pub(crate) fn save_game(&mut self) -> bool {
+        self.program_state.saving = true;
+        let saved = self.write_save_file();
+        self.program_state.saving = false;
+        saved
+    }
+
+    fn write_save_file(&mut self) -> bool {
+        self.hero.invulnerable = false;
+        self.hero.swallowed |= std::mem::take(&mut self.instance_flags.saved_swallowed);
+        self.hero.underwater |= std::mem::take(&mut self.instance_flags.saved_underwater);
+        self.hero.buried |= std::mem::take(&mut self.instance_flags.saved_buried);
+        self.place_objects_in_limbo();
+        if !self.program_state.something_worth_saving {
+            return false;
+        }
+        let name = self.save_file_name();
+        let messages = self.windows.message;
+        if self.instance_flags.window_initialized {
+            self.playground.uncompress(&name);
+            if self.playground.read(&name).is_ok() {
+                self.window.clear_window(messages);
+                self.print_message("There seems to be an old save file.");
+                if self.ask_yes_no("Overwrite the old file?", "yn", b'n', true) == b'n' {
+                    self.playground.compress(&name);
+                    return false;
+                }
+            }
+        }
+        self.window.mark_synch(); // Flush any buffered screen output.
+        if self.playground.write(&name, &[]).is_err() {
+            self.print_message("Cannot open save file.");
+            self.delete_save_file();
+            return false;
+        }
+        self.recalculate_vision(2);
+        // Undo date-dependent luck adjustments made at startup time.
+        if self.flags.moon_phase == crate::game_loop::FULL_MOON as u32 {
+            self.change_luck(-1);
+        }
+        if self.flags.friday_13th {
+            self.change_luck(1);
+        }
+        if self.instance_flags.window_initialized {
+            self.window.clear_window(messages);
+        }
+        let mut writer = SaveWriter::default();
+        writer.header();
+        self.save_player_id(&mut writer);
+        let here = self.hero.level;
+        let here_ledger = self.topology.ledger_no(here);
+        self.save_level(&mut writer, here_ledger, true);
+        self.save_game_state(&mut writer, true);
+        // While copying the other level files, the hero is on none.
+        self.hero.level = Default::default();
+        self.hero.stuck_to = None;
+        self.hero.swallowed = false;
+        self.hero.steed = None;
+        for ledger in 1..=self.topology.max_ledger_number() {
+            if ledger == here_ledger
+                || self.level_info[ledger as usize] & crate::playground::HAS_FILE == 0
+            {
+                continue;
+            }
+            let level = match self.read_level_file(ledger) {
+                Ok(level) => level,
+                Err(why) => {
+                    self.print_message(&why);
+                    self.delete_save_file();
+                    self.end_by_trickery(&why);
+                    return false;
+                }
+            };
+            self.load_level_file(level, ledger);
+            writer.i8(ledger as i8);
+            self.save_level(&mut writer, ledger, true);
+            self.delete_level_file(ledger);
+        }
+        let (contents, description) = writer.finish();
+        self.saved_description = description;
+        self.hero.level = here;
+        if let Err(error) = self.playground.write(&name, &contents) {
+            panic!(
+                "cannot write {} bytes to file {name}: {error}",
+                contents.len()
+            );
+        }
+        // Get rid of current level.
+        self.delete_level_file(here_ledger);
+        self.delete_level_file(0);
+        self.playground.compress(&name);
+        self.program_state.something_worth_saving = false;
+        true
     }
 
     /// The monsters of the level are becoming inactive.
@@ -315,28 +1006,6 @@ impl Game {
     pub(crate) fn note_last_moves(&mut self) {
         for monster in self.monsters.monster_chain(self.level.monsters) {
             self.monsters.get_mut(monster).last_move = self.moves;
-        }
-    }
-
-    /// The pets of the level the hero returns to after `turns`, and those
-    /// its corpses remember, keep their times relative to the current turn.
-    /// C: restore.c:relative_time_to_moves()
-    fn shift_pet_times(&mut self, turns: i64) {
-        let mut heads = vec![self.level.floor_objects, self.level.buried_objects];
-        for monster in self.monsters.monster_chain(self.level.monsters) {
-            let m = self.monsters.get_mut(monster);
-            m.shift_pet_times(turns);
-            heads.push(m.inventory);
-        }
-        heads.push(self.bill_objects);
-        while let Some(head) = heads.pop() {
-            for object in self.objects.object_chain(head) {
-                let o = self.objects.get_mut(object);
-                heads.push(o.contents);
-                if let Some(m) = o.extensions.as_mut().and_then(|x| x.monster.as_mut()) {
-                    m.shift_pet_times(turns);
-                }
-            }
         }
     }
 }

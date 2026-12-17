@@ -3,15 +3,15 @@
 //!
 //! C: end.c
 //! C: rip.c
-//! C: topten.c
 
 use crate::calendar::LocalTime;
-use crate::game::{Game, MonsterId};
+use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster_creation::APPEARANCE_MONSTER;
 use crate::monster_names::species_name;
 use crate::monster_traits::Creature;
 use crate::object_names::an;
 use crate::tables::ids::*;
+use crate::util::BUFSZ;
 use crate::window::{TextAttribute, WindowId, WindowKind};
 
 /// What killed the hero, and how the story tells it.
@@ -52,6 +52,15 @@ impl DelayedKiller {
 }
 
 impl<'a> Killer<'a> {
+    /// The same way to tell of `name`.
+    fn with_name(self, name: &str) -> Killer<'_> {
+        match self {
+            Killer::An(_) => Killer::An(name),
+            Killer::By(_) => Killer::By(name),
+            Killer::Plain(_) => Killer::Plain(name),
+        }
+    }
+
     /// What it is, without how it is told.
     pub fn name(self) -> &'a str {
         match self {
@@ -76,9 +85,10 @@ impl<'a> From<&'a String> for Killer<'a> {
 /// C: PLNMSG_OK_DONT_DIE
 pub(crate) const PLNMSG_OK_DONT_DIE: i32 = 7;
 
-/// How the hero died; C has more ways (`enum game_end_types`), which come with
-/// the code that causes them.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// How the game ended; the hero lives in the cases after `Genocided`. A panic
+/// (C `PANICKED`) ends the program in its own way.
+/// C: enum game_end_types
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum Death {
     /// C: DIED
     Died,
@@ -103,6 +113,15 @@ pub enum Death {
     Slimed,
     /// C: GENOCIDED
     Genocided,
+    /// The game's files were tampered with.
+    /// C: TRICKED
+    Tricked,
+    /// C: QUIT
+    Quit,
+    /// C: ESCAPED
+    Escaped,
+    /// C: ASCENDED
+    Ascended,
 }
 
 impl Death {
@@ -120,7 +139,12 @@ impl Death {
             Death::Petrified => "petrified by ",
             Death::Slimed => "turned to slime by ",
             Death::Genocided => "killed by ",
+            Death::Tricked | Death::Quit | Death::Escaped | Death::Ascended => "",
         }
+    }
+
+    pub(crate) fn hero_died(self) -> bool {
+        self <= Death::Genocided
     }
 
     /// "when you ..."
@@ -138,6 +162,10 @@ impl Death {
             Death::Petrified => "turned to stone",
             Death::Slimed => "turned into slime",
             Death::Genocided => "were genocided",
+            Death::Tricked => "were tricked",
+            Death::Quit => "quit",
+            Death::Escaped => "escaped",
+            Death::Ascended => "ascended",
         }
     }
 }
@@ -393,7 +421,7 @@ impl Game {
             self.adjust_attribute(A_CON, -1, 1);
             self.save_life(how);
             if how != Death::Genocided {
-                let story = killer_story(how, killer);
+                let story = self.story_of_death(how, killer, false, BUFSZ - 1);
                 let text = format!("averted death ({story})");
                 self.live_log(crate::chronicle::LOG_LIFE_SAVING, &text);
                 return;
@@ -409,6 +437,58 @@ impl Game {
             return;
         }
         self.end_game(how, killer);
+    }
+
+    /// The game ends with the hero alive, unless it is too late for them to
+    /// quit.
+    /// C: end.c:done()
+    pub(crate) fn end_game_alive(&mut self, how: Death) -> ! {
+        if how == Death::Quit && self.program_state.output_stopped {
+            self.display_state.update_status = false;
+            self.display_state.redraw_status = false;
+            self.display_state.update_status_time = false;
+        } else {
+            self.display_state.redraw_status = true; // Force full status update.
+            self.update_status_lines();
+        }
+        let killer = match how {
+            Death::Tricked => Killer::An("trickery"),
+            Death::Quit => Killer::Plain("quit"),
+            Death::Escaped => Killer::Plain("escaped"),
+            Death::Ascended => Killer::Plain("ascended"),
+            _ => unreachable!("{how:?} has a killer"),
+        };
+        self.end_game(how, killer)
+    }
+
+    /// The `#quit` command. Leaving the tutorial this way is Phase 11.2.
+    /// C: end.c:done2()
+    pub(crate) fn quit_command(&mut self) -> i32 {
+        if !self.paranoid_query("Really quit without saving?") {
+            let messages = self.windows.message;
+            self.window.clear_window(messages);
+            self.cursor_on_hero();
+            self.window.wait_synch();
+            if self.multi_turn > 0 {
+                self.set_multi_turn(0);
+            }
+            if self.multi_turn == 0 {
+                self.hero.invulnerable = false;
+                self.hero.fell_asleep_at = 0;
+            }
+            return crate::command::ECMD_OK;
+        }
+        if self.wizard_mode {
+            match self.ask_yes_no("Dump core?", "ynq", b'q', true) {
+                b'y' => {
+                    self.window.exit_windows();
+                    std::process::abort();
+                }
+                b'q' => self.program_state.output_stopped = true,
+                _ => {}
+            }
+        }
+        self.end_game_alive(Death::Quit)
     }
 
     /// The hero lives on after dying.
@@ -476,19 +556,36 @@ impl Game {
     /// C: end.c:fixup_death()
     /// C macro: integer.h:nowrap_add()
     /// C: invent.c:free_pickinv_cache()
-    fn end_game(&mut self, how: Death, killer: Killer) -> ! {
+    fn end_game(&mut self, mut how: Death, mut killer: Killer) -> ! {
+        const ACH_UWIN: i8 = 9;
+        const ACH_BLND: i8 = 13;
+        const ACH_NUDE: i8 = 14;
         self.program_state.game_over = true;
         self.program_state.something_worth_saving = false;
         self.vision.initialized = false; // Render it inoperative.
         self.place_objects_in_limbo();
-        let now = LocalTime::from_epoch(self.now);
+        self.play_time.total += self.now - self.play_time.counted_until;
+        self.play_time.counted_until = self.now;
+        // Only show blind and nudist if some tangible progress has been made;
+        // always show ascension last.
+        if self.hero.achievements[0] != 0 || !self.flags.beginner {
+            if self.hero.roleplay.blind {
+                self.record_achievement(ACH_BLND);
+            }
+            if self.hero.roleplay.nudist {
+                self.record_achievement(ACH_NUDE);
+            }
+        }
+        if how == Death::Ascended {
+            self.record_achievement(ACH_UWIN);
+        }
         // Sometimes you die on the first move. Life's not fair.
-        if self.moves <= 1 {
+        if self.moves <= 1 && how.hero_died() {
             let zorkmids = self.currency(200);
             self.print_message(&format!("Do not pass Go.  Do not collect 200 {zorkmids}."));
         }
         self.window.wait_synch(); // Flush screen output.
-        let leaves_bones = how != Death::Genocided && self.can_leave_bones();
+        let leaves_bones = how < Death::Genocided && self.can_leave_bones();
         if leaves_bones {
             self.place_rolling_boulder();
         }
@@ -500,6 +597,11 @@ impl Game {
             && u16::from(self.monster_vitals[PM_GREEN_SLIME as usize].flags) & G_GENOD == 0
         {
             self.hero.rises_as = PM_GREEN_SLIME;
+        }
+        if how == Death::Quit && self.hero.hit_points < 1 {
+            how = Death::Died;
+            self.hero.deaths += 1;
+            killer = Killer::Plain("quit while already on Charon's boat");
         }
         if how == Death::Starved
             && self.loop_state.multi_reason.as_deref() == Some("fainted from lack of food")
@@ -513,30 +615,42 @@ impl Game {
             self.multi_turn = 0;
         }
         // These affect score and/or bones.
-        let taken = self.settle_debts_at_death(false, false);
+        let taken = self.settle_debts_at_death(how == Death::Escaped, how == Death::Quit);
         self.pay_vault_guard();
         self.dismiss_foreign_priests();
+        self.delete_level_files();
         let messages = self.windows.message;
         self.window.display_window(messages, false);
         // This is needed for both inventory disclosure and the dump log, so it
         // is done whether or not the player wants to see.
+        let mut has_cat = false;
         for object in self.objects.object_chain(self.inventory) {
             let kind = self.objects.get(object).kind;
             self.discover_object(kind, true, true, false);
             self.mark_as_identified(object);
-            assert!(
-                !self.is_schroedingers_box(object),
-                "Schroedinger's cat at the end of the game is Phase 10.6"
-            );
+            if self.is_schroedingers_box(object) {
+                if has_cat {
+                    self.objects.get_mut(object).special = 0; // The cat is dead.
+                } else {
+                    // A living cat stays in its box.
+                    self.observe_quantum_cat(object, false);
+                    has_cat = self.is_schroedingers_box(object);
+                }
+            }
         }
-        let stopped = self.disclose_ending(how, killer, taken);
+        self.disclose_ending(how, killer, taken);
+        let story = self.story_of_death(how, killer, true, BUFSZ - 1);
+        self.live_log(crate::chronicle::LOG_DUMP, &story);
+        let alive = matches!(how, Death::Escaped | Death::Ascended);
+        if alive {
+            self.gather_followers(true); // Pets count for the score.
+        }
         if leaves_bones && taken {
             self.finish_settling_debts();
         }
         // Grave creation should be after disclosure so it doesn't have this
         // grave in the current level's features for #overview.
         let corpse = if leaves_bones {
-            let story = self.helpless_story(killer_story(how, killer));
             self.bury_hero(&story)
         } else {
             None
@@ -546,15 +660,28 @@ impl Game {
         let deepest = i64::from(self.topology.deepest_level_reached(false));
         let gold = self.money_count() + self.hidden_gold(true);
         let mut gain = (gold - self.hero.starting_gold).max(0);
-        gain -= gain / 10;
+        if how.hero_died() {
+            gain -= gain / 10;
+        }
         gain += 50 * (deepest - 1);
         if deepest > 20 {
             gain += 1000 * if deepest > 30 { 10 } else { deepest - 20 };
         }
-        self.hero.score_experience = self.hero.score_experience.saturating_add(gain);
+        self.add_to_score(gain);
+        let [current, original] = self.hero.base_alignments;
+        if how == Death::Ascended && self.hero.alignment.kind == original {
+            // Less for those who converted and wear a helm of opposite
+            // alignment.
+            let score = self.hero.score_experience;
+            self.add_to_score(if current == original {
+                score
+            } else {
+                score / 2
+            });
+        }
 
         let rises_as = self.hero.rises_as;
-        if (LOW_PM..NUMMONS).contains(&rises_as) && !stopped {
+        if (LOW_PM..NUMMONS).contains(&rises_as) && !self.program_state.output_stopped {
             // Give this feedback even if bones aren't going to be created.
             let t = self.monster_types[rises_as as usize];
             let what = an(species_name(&t, self.hero_own_form_is_female()));
@@ -587,54 +714,79 @@ impl Game {
         self.windows.map = WindowId::ERROR;
         self.windows.status = WindowId::ERROR;
         self.windows.message = WindowId::ERROR;
-        let end = self.window.create_window(WindowKind::Text);
-        if how != Death::Genocided {
-            self.show_tombstone(end, &killer_story(how, killer), gold, &now);
+        let stopped = self.program_state.output_stopped;
+        let end = if !stopped || self.flags.tombstone {
+            Some(self.window.create_window(WindowKind::Text))
+        } else {
+            None
+        };
+        if let Some(end) = end
+            && how < Death::Genocided
+            && self.flags.tombstone
+        {
+            let story = self.story_of_death(how, killer, false, BUFSZ - 1);
+            let now = LocalTime::from_epoch(self.now);
+            self.show_tombstone(end, &story, gold, &now);
         }
-        if !stopped {
-            self.show_epitaph(end, how, gold);
-            self.window.display_window(end, true);
+        let mut name = killer.name().to_owned();
+        if self.hero.special_items.amulet {
+            name.push_str(" (with the Amulet)");
+        } else if how == Death::Escaped {
+            if self.topology.is_named(self.hero.level, "astral") {
+                // Offered the Amulet to the wrong god.
+                name.push_str(" (in celestial disgrace)");
+            } else if self.carrying(FAKE_AMULET_OF_YENDOR).is_some() {
+                name.push_str(" (with a fake Amulet)");
+            }
         }
-        self.window.destroy_window(end);
+        let killer = killer.with_name(&name);
+        self.show_epitaph(end, how, gold, has_cat);
+        if let Some(end) = end {
+            if !stopped {
+                self.window.display_window(end, true);
+            }
+            self.window.destroy_window(end);
+        }
         self.window.exit_windows();
-        // C's topten() tells of each score file it cannot open; the port has
-        // none yet (Phase 10.6), like a playground without them.
-        let mode = if self.wizard_mode {
-            Some("wizard")
-        } else {
-            self.flags.explore.then_some("discover")
-        };
-        let files = if mode.is_some() {
-            &["logfile", "xlogfile"][..]
-        } else {
-            &["logfile", "xlogfile", "record"]
-        };
-        for file in files {
-            self.window.raw_print(&format!(
-                "Cannot open file {file}.  Is NetHack installed correctly?"
-            ));
-        }
-        if let Some(mode) = mode {
-            self.window.raw_print("");
-            self.window.raw_print(&format!(
-                "Since you were in {mode} mode, the score list will not be checked."
-            ));
-        }
+        self.record_score(how, killer, stopped);
         if stopped {
             self.window.raw_print("");
             self.window.raw_print("");
         }
         self.free_dead_monsters();
-        // C exits the process; here the driver ends the run (ADR 0011).
+        self.leave_program();
+    }
+
+    /// The program ends, once the game is over or saved. C exits the process;
+    /// here the driver ends the run (ADR 0011).
+    /// C: end.c:nh_terminate()
+    pub(crate) fn leave_program(&mut self) -> ! {
+        self.program_state.in_move_loop = false;
+        self.core_call(crate::lua::core_state::NHCORE_GAME_EXIT);
+        self.core_done();
         if let Some(hook) = self.end_hook.take() {
             hook(self);
         }
         panic!("the game is over");
     }
 
+    /// A file of the game is not what it should be. Returns only in wizard
+    /// mode.
+    /// C: end.c:done(), with TRICKED
+    pub(crate) fn end_by_trickery(&mut self, why: &str) {
+        if !why.is_empty() {
+            self.log_trouble("trickery", why);
+        }
+        if self.wizard_mode {
+            self.you("are a very tricky wizard, it seems.");
+            return;
+        }
+        self.end_game_alive(Death::Tricked);
+    }
+
     /// Things in flight or being used up when the hero dies are settled.
     /// C: end.c:done_object_cleanup()
-    fn place_objects_in_limbo(&mut self) {
+    pub(crate) fn place_objects_in_limbo(&mut self) {
         for object in self.objects.object_chain(self.inventory) {
             if self.objects.get(object).in_use {
                 self.use_up(object);
@@ -702,18 +854,32 @@ impl Game {
             && !self.flags.explore
     }
 
-    /// What the player wants to see of the game that ended; true if they want
-    /// no more output.
+    /// What the player wants to see of the game that ended, until they want no
+    /// more output.
     /// C: end.c:disclose()
     /// C: end.c:should_query_disclose_option()
-    fn disclose_ending(&mut self, how: Death, killer: Killer, taken: bool) -> bool {
+    fn disclose_ending(&mut self, how: Death, killer: Killer, taken: bool) {
+        if !self.program_state.output_stopped {
+            self.program_state.output_stopped = self.show_disclosures(how, killer, taken);
+        }
+    }
+
+    /// Asks for each thing to show; true if the player wants no more output.
+    /// C: end.c:disclose()
+    fn show_disclosures(&mut self, how: Death, killer: Killer, taken: bool) -> bool {
         use crate::enlightenment::LookedAt;
-        let when = LookedAt::Dead;
+        let when = if how.hero_died() {
+            LookedAt::Dead
+        } else {
+            LookedAt::Alive
+        };
         // As C's `should_query_disclose_option()`, with the default options
         // (others are Phase 11.2).
         let ask = |g: &mut Game, query: &str| g.ask_yes_no(query, "ynq", b'n', true);
         if self.inventory.is_some() {
-            let query = if taken {
+            let query = if taken && how == Death::Quit {
+                "Do you want to see what you had when you quit?"
+            } else if taken {
                 "Do you want to see what you had when you died?"
             } else {
                 "Do you want your possessions identified?"
@@ -749,7 +915,7 @@ impl Game {
         }
         match ask(self, "Do you want to see the dungeon overview?") {
             b'y' => {
-                let story = self.helpless_story(killer_story(how, killer));
+                let story = self.story_of_death(how, killer, true, BUFSZ - 1);
                 self.show_overview(Some((how, &story)));
                 false
             }
@@ -757,16 +923,28 @@ impl Game {
         }
     }
 
-    /// `story` of the hero's death, and what they could not help doing then.
+    /// The story of how the hero died of `killer`, in up to `room` characters;
+    /// with `helpless`, also what they could not help doing then, if it fits.
     /// C: topten.c:formatkiller()
-    fn helpless_story(&self, story: String) -> String {
-        if self.multi_turn >= 0 {
-            return story;
+    pub(crate) fn story_of_death(
+        &self,
+        how: Death,
+        killer: Killer,
+        helpless: bool,
+        room: usize,
+    ) -> String {
+        let mut story: String = killer_story(how, killer).chars().take(room).collect();
+        if helpless && self.multi_turn < 0 {
+            let left = room - story.chars().count();
+            let reason = self.loop_state.multi_reason.as_ref();
+            let full = reason.map(|reason| format!(", while {reason}"));
+            let full = full.filter(|text| text.len() < left);
+            let brief = || Some(", while helpless".to_owned());
+            if let Some(text) = full.or_else(brief).filter(|text| text.len() < left) {
+                story.push_str(&text);
+            }
         }
-        match &self.loop_state.multi_reason {
-            Some(reason) => format!("{story}, while {reason}"),
-            None => format!("{story}, while helpless"),
-        }
+        story
     }
 
     /// Draws the tombstone in window `window`.
@@ -794,10 +972,24 @@ impl Game {
         self.window.put_string(window, TextAttribute::NONE, "");
     }
 
+    /// C macro: integer.h:nowrap_add()
+    fn add_to_score(&mut self, points: i64) {
+        self.hero.score_experience = self.hero.score_experience.saturating_add(points);
+    }
+
+    /// Writes `line` in window `window`, unless the player wants no more
+    /// output.
+    /// C: windows.c:dump_forward_putstr()
+    fn write_ending(&mut self, window: Option<WindowId>, line: &str) {
+        if let Some(window) = window.filter(|_| !self.program_state.output_stopped) {
+            self.window.put_string(window, TextAttribute::NONE, line);
+        }
+    }
+
     /// Writes how the game went in window `window`.
     /// C: end.c:really_done()
     /// C: role.c:Goodbye()
-    fn show_epitaph(&mut self, window: WindowId, how: Death, gold: i64) {
+    fn show_epitaph(&mut self, window: Option<WindowId>, how: Death, gold: i64, has_cat: bool) {
         let goodbye = match self.role.species {
             PM_KNIGHT => "Fare thee well",
             PM_SAMURAI => "Sayonara",
@@ -806,43 +998,53 @@ impl Game {
             _ => "Goodbye",
         };
         let name = &self.role.name;
-        let role = name
-            .female
-            .filter(|_| self.flags.female)
-            .or(name.male)
-            .unwrap_or_default();
-        let here = self.hero.level;
-        let place = if self.topology.is_named(here, "astral") {
-            "The Astral Plane".to_owned()
-        } else {
-            self.topology.dungeon(here).definition.name.clone()
+        let title = match (how == Death::Ascended, self.flags.female) {
+            (true, true) => "Demigoddess",
+            (true, false) => "Demigod",
+            (false, female) => name
+                .female
+                .filter(|_| female)
+                .or(name.male)
+                .unwrap_or_default(),
         };
-        let depth = if self.topology.in_endgame(here) || self.topology.is_named(here, "knox") {
-            String::new()
-        } else if self.topology.in_quest(here) {
-            format!(" on dungeon level {}", here.level)
-        } else {
-            format!(" on dungeon level {}", self.topology.depth(here))
-        };
+        let line = format!("{goodbye} {} the {title}...", self.player_name);
+        self.write_ending(window, &line);
+        self.write_ending(window, "");
         let verb = how.verb();
-        let end = if here.dungeon == 0 && here.level <= 0 {
-            // Level teleported out of the dungeon.
-            let what = if here.level < 0 { "passed away" } else { verb };
-            format!("You {what} beyond the confines of the dungeon")
+        if matches!(how, Death::Escaped | Death::Ascended) {
+            self.show_escape(window, how, has_cat);
         } else {
-            format!("You {verb} in {place}{depth}")
-        };
-        let score = self.hero.score_experience;
+            let here = self.hero.level;
+            let end = if here.dungeon == 0 && here.level <= 0 {
+                // Level teleported out of the dungeon.
+                let what = if here.level < 0 { "passed away" } else { verb };
+                format!("You {what} beyond the confines of the dungeon")
+            } else {
+                let place = if self.topology.is_named(here, "astral") {
+                    "The Astral Plane".to_owned()
+                } else {
+                    self.topology.dungeon(here).definition.name.clone()
+                };
+                let one_level = self.topology.is_named(here, "knox");
+                let depth = if self.topology.in_endgame(here) || one_level {
+                    String::new()
+                } else if self.topology.in_quest(here) {
+                    format!(" on dungeon level {}", here.level)
+                } else {
+                    format!(" on dungeon level {}", self.topology.depth(here))
+                };
+                format!("You {verb} in {place}{depth}")
+            };
+            let score = self.hero.score_experience;
+            let line = format!("{end} with {score} point{},", plural_ending(score));
+            self.write_ending(window, &line);
+        }
         let (moves, level, most) = (
             self.moves,
             self.hero.experience_level,
             self.hero.max_hit_points,
         );
-        let player = &self.player_name;
         let lines = [
-            format!("{goodbye} {player} the {role}..."),
-            String::new(),
-            format!("{end} with {score} point{},", plural_ending(score)),
             format!(
                 "and {gold} piece{} of gold, after {moves} move{}.",
                 plural_ending(gold),
@@ -855,9 +1057,169 @@ impl Game {
             String::new(),
         ];
         for line in lines {
-            self.window.put_string(window, TextAttribute::NONE, &line);
+            self.write_ending(window, &line);
         }
     }
+
+    /// Tells who left the dungeon with the hero, and lists the valuables they
+    /// took, which all add to the score.
+    /// C: end.c:really_done()
+    fn show_escape(&mut self, window: Option<WindowId>, how: Death, has_cat: bool) {
+        let mut valuables = Valuables::default();
+        self.count_valuables(self.inventory, &mut valuables);
+        for &(kind, count) in valuables.gems.iter().chain(&valuables.amulets) {
+            let cost = i64::from(self.object_types.types[kind as usize].cost);
+            self.add_to_score(count * cost);
+        }
+        let artifacts = self.carried_artifacts(self.inventory);
+        for &artifact in &artifacts {
+            let value = self.artifact_value(artifact);
+            self.add_to_score(value * 5 / 2);
+        }
+
+        // Pets that came along are at (0, 0), and must be seen to be named.
+        let seen = self.vision.vision_array(0, 0) | crate::vision::IN_SIGHT;
+        self.vision.set_vision_array(0, 0, seen);
+        let pets = self.monsters.monster_chain(self.following_pets);
+        let mut who = "You".to_owned();
+        for &pet in &pets {
+            let name = self.monster_name(pet);
+            who.push_str(&format!(" and {name}"));
+            let m = self.monsters.get(pet);
+            if m.tameness != 0 {
+                self.add_to_score(m.hit_points.into());
+            }
+        }
+        if has_cat {
+            let cat = self.monster_types[PM_HOUSECAT as usize];
+            let level = self.adjusted_level(&cat);
+            let hit_points = self.rng.dice(level, 8);
+            self.add_to_score(hit_points.into());
+            who.push_str(" and Schroedinger's cat");
+        }
+        if pets.is_empty() && !has_cat {
+            who.push(' ');
+        } else {
+            self.write_ending(window, &who);
+            who.clear();
+        }
+        let fate = if how == Death::Ascended {
+            "went to your reward"
+        } else {
+            "escaped from the dungeon"
+        };
+        let score = self.hero.score_experience;
+        let line = format!("{who}{fate} with {score} point{},", plural_ending(score));
+        self.write_ending(window, &line);
+        if self.program_state.output_stopped {
+            return;
+        }
+
+        for artifact in artifacts {
+            let value = self.artifact_value(artifact);
+            let kind = self.objects.get(artifact).kind;
+            self.discover_object(kind, true, true, false);
+            self.mark_as_identified(artifact);
+            let the = if self.the_unique_object(artifact) {
+                "The "
+            } else {
+                ""
+            };
+            let number = self.objects.get(artifact).artifact;
+            let name = if number != 0 {
+                crate::artifact::artifact_name(&crate::tables::ARTIFACTS, number.into())
+            } else {
+                self.object_types.types[kind as usize]
+                    .name
+                    .unwrap_or_default()
+            };
+            let zorkmids = self.currency(value);
+            let points = value * 5 / 2;
+            let line = format!("{the}{name} (worth {value} {zorkmids} and {points} points)");
+            self.write_ending(window, &line);
+        }
+
+        // The most first.
+        valuables.gems.sort_by_key(|&(_, count)| -count);
+        valuables.amulets.sort_by_key(|&(_, count)| -count);
+        for (kind, count) in valuables.gems.into_iter().chain(valuables.amulets) {
+            let t = self.object_types.types[kind as usize];
+            let line = if t.class != GEM_CLASS || kind <= LAST_REAL_GEM {
+                let object = self.make_object(kind, false, false);
+                self.discover_object(kind, true, true, false);
+                let o = self.objects.get_mut(object);
+                o.description_known = true;
+                o.known = true; // For fake amulets.
+                if let Some(x) = o.extensions.as_mut() {
+                    x.name = None;
+                }
+                o.quantity = count;
+                let value = count * i64::from(t.cost);
+                let (name, zorkmids) =
+                    self.in_call_order(|g| g.object_name(object), |g| g.currency(2));
+                self.free_object_tree(object);
+                format!("{count:8} {name} (worth {value} {zorkmids}),")
+            } else {
+                let ending = plural_ending(count);
+                format!("{count:8} worthless piece{ending} of colored glass,")
+            };
+            self.write_ending(window, &line);
+        }
+    }
+
+    /// Counts amulets and gems among `first` and what follows it.
+    /// C: end.c:get_valuables()
+    fn count_valuables(&self, first: Option<ObjectId>, valuables: &mut Valuables) {
+        for object in self.objects.object_chain(first) {
+            let o = self.objects.get(object);
+            let (list, kind) = if o.contents.is_some() {
+                self.count_valuables(o.contents, valuables);
+                continue;
+            } else if o.artifact != 0 {
+                continue;
+            } else if o.class == AMULET_CLASS {
+                (&mut valuables.amulets, o.kind)
+            } else if o.class == GEM_CLASS && o.kind <= LAST_GLASS_GEM {
+                // All glass counts as one kind.
+                (&mut valuables.gems, o.kind.min(LAST_REAL_GEM + 1))
+            } else {
+                continue;
+            };
+            match list.binary_search_by_key(&kind, |&(kind, _)| kind) {
+                Ok(at) => list[at].1 += o.quantity,
+                Err(at) => list.insert(at, (kind, o.quantity)),
+            }
+        }
+    }
+
+    /// The artifacts, and tools of the invocation, among `first`, what follows
+    /// it and what they hold.
+    /// C: end.c:artifact_score()
+    fn carried_artifacts(&self, first: Option<ObjectId>) -> Vec<ObjectId> {
+        let mut found = Vec::new();
+        for object in self.objects.object_chain(first) {
+            let o = self.objects.get(object);
+            if o.artifact != 0
+                || matches!(
+                    o.kind,
+                    BELL_OF_OPENING | SPE_BOOK_OF_THE_DEAD | CANDELABRUM_OF_INVOCATION
+                )
+            {
+                found.push(object);
+            }
+            found.extend(self.carried_artifacts(o.contents));
+        }
+        found
+    }
+}
+
+/// Amulets and gems that the hero carries out of the dungeon: how many of each
+/// type.
+/// C: struct val_list
+#[derive(Default)]
+struct Valuables {
+    gems: Vec<(i16, i64)>,
+    amulets: Vec<(i16, i64)>,
 }
 
 /// The story of how the hero died of `killer`.

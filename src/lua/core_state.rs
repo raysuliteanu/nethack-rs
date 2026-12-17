@@ -112,6 +112,56 @@ impl Game {
         }
     }
 
+    /// The variables that scripts keep in the core state, as a script that sets
+    /// them again.
+    /// C: nhlua.c:get_nh_lua_variables()
+    pub(crate) fn core_variables(&mut self) -> Vec<u8> {
+        let core = self.lua_core.as_ref().expect("nh luacore not inited");
+        let state = core.0.pointer;
+        let cell: *const super::GameCell = &*core.0.game;
+        let game: *mut Game = self;
+        // SAFETY: as in `core_call()`.
+        unsafe {
+            (*cell).set(game);
+            ffi::lua_getglobal(state, c"get_variables_string".as_ptr());
+            let mut variables = Vec::new();
+            if ffi::lua_type(state, -1) == LUA_TFUNCTION {
+                protected_call_or_panic(state, 0, 1, "get_nh_lua_variables");
+                variables = to_cstring(state, -1).into_bytes();
+            }
+            ffi::lua_settop(state, -2);
+            (*cell).set(std::ptr::null_mut());
+            variables
+        }
+    }
+
+    /// Runs the script of [`Game::core_variables`] from a saved game, in a new
+    /// core state if there is none.
+    /// C: nhlua.c:restore_luadata()
+    pub(crate) fn restore_core_variables(
+        &mut self,
+        script: &[u8],
+    ) -> Result<(), crate::save_layout::SaveError> {
+        let invalid = crate::save_layout::SaveError::Invalid("script of variables");
+        if self.lua_core.is_none() {
+            let data_dir = self.data_dir.clone();
+            self.core_init(&data_dir).map_err(|_| invalid.clone())?;
+        }
+        let script = std::ffi::CString::new(script).map_err(|_| invalid)?;
+        let core = self.lua_core.as_ref().expect("nh luacore not inited");
+        let state = core.0.pointer;
+        let cell: *const super::GameCell = &*core.0.game;
+        let game: *mut Game = self;
+        // SAFETY: as in `core_call()`.
+        unsafe {
+            (*cell).set(game);
+            ffi::luaL_loadstring(state, script.as_ptr());
+            protected_call_or_panic(state, 0, 0, "restore_luadata");
+            (*cell).set(std::ptr::null_mut());
+        }
+        Ok(())
+    }
+
     /// Runs the core's `nh_callback_run(name)` for event `callback`, if any
     /// callbacks are registered for it.
     pub(crate) fn run_core_callbacks(&mut self, callback: usize, caller: &str) {

@@ -312,16 +312,28 @@ impl Game {
         value * factor
     }
 
+    /// What `object` is worth, with more for an artifact.
+    /// C: artifact.c:arti_cost()
+    pub(crate) fn artifact_value(&self, object: ObjectId) -> i64 {
+        let o = self.objects.get(object);
+        let base = i64::from(self.object_types.types[o.kind as usize].cost);
+        if o.artifact == 0 {
+            return base;
+        }
+        match crate::tables::ARTIFACTS[o.artifact as usize].cost {
+            0 => 100 * base,
+            cost => cost,
+        }
+    }
+
     /// The base price of `object`, before haggling.
     /// C: shk.c:getprice()
-    /// C: artifact.c:arti_cost()
     fn base_price(&self, object: ObjectId, buying: bool) -> i64 {
         let o = self.objects.get(object);
         let base = i64::from(self.object_types.types[o.kind as usize].cost);
         let mut price = base;
         if o.artifact != 0 {
-            let cost = crate::tables::ARTIFACTS[o.artifact as usize].cost;
-            price = if cost != 0 { cost } else { 100 * base };
+            price = self.artifact_value(object);
             if buying {
                 price /= 4;
             }

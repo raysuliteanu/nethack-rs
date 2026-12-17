@@ -9,6 +9,7 @@ use crate::end_of_game::Death;
 use crate::game::Game;
 use crate::level::{COLNO, Coord, ROOM_OFFSET, ROWNO, RoomKind, Terrain};
 use crate::object_names::{an, capitalized, plural_suffix};
+use crate::save_layout::{LayoutFields, SaveError, SaveReader, SaveWriter, SavedLayout};
 use crate::tables::SHTYPES;
 use crate::window::{WindowId, WindowKind};
 use crate::window_helpers::{MENU_BEHAVE_STANDARD, PICK_NONE, PICK_ONE};
@@ -92,6 +93,12 @@ pub struct SeenLevel {
     /// The hero cannot come back here.
     /// C: notreachable
     unreachable: bool,
+    /// The hero knows where one of `dead_heroes` died.
+    /// C: knownbones
+    known_bones: bool,
+    /// Those who died here and left bones, the last one first.
+    /// C: final_resting_place
+    pub(crate) dead_heroes: Vec<crate::save_structs::DeadHero>,
     /// What the player calls it.
     /// C: custom
     pub annotation: Option<String>,
@@ -307,7 +314,19 @@ impl Game {
                 }
             };
         }
-        // C also tells of bones found (Phase 10.5).
+        if seen.dead_heroes.is_empty() {
+            seen.dead_heroes.clone_from(&self.level.dead_heroes);
+        }
+        // Past heroes are known by the map where each died: there is no
+        // guarantee of either a grave or a ghost.
+        seen.known_bones = false;
+        for dead in &mut seen.dead_heroes {
+            let at = crate::level::cell_index(dead.position.x, dead.position.y);
+            if self.level.memory[at].last_seen_terrain != Terrain::Stone {
+                dead.known = true;
+                seen.known_bones = true;
+            }
+        }
         seen.features = features;
         *self.seen_level(here) = seen;
     }
@@ -389,6 +408,7 @@ impl Game {
             return self.topology.in_endgame(level);
         }
         seen.features.are_interesting()
+            || (!seen.dead_heroes.is_empty() && (seen.known_bones || self.wizard_mode))
             || seen.annotation.is_some()
             || seen.branch.is_some()
             || level.level == self.topology.dungeon(level).deepest_reached
@@ -602,7 +622,11 @@ impl Game {
         }
         let mut extra_lines = 0;
         if here {
-            let are = if death.is_some() { "were" } else { "are" };
+            let are = match death {
+                None | Some((Death::Ascended, _)) => "are",
+                Some((Death::Escaped, _)) => "left from",
+                Some(_) => "were",
+            };
             text.push_str(&format!(" <- You {are} here."));
         }
         self.add_menu_text(window, &text);
@@ -748,9 +772,19 @@ impl Game {
             self.add_menu_text(window, &text);
             extra_lines += 1;
         }
-        // Print out bones' heroes; none are known yet (Phase 10.5).
-        if here && let Some((_, story)) = death {
+        // Print out bones details.
+        let dead: Vec<_> = seen
+            .dead_heroes
+            .iter()
+            .filter(|dead| dead.known || self.wizard_mode || death.is_some())
+            .map(|dead| format!("{}, {}", dead.who, dead.how))
+            .collect();
+        let died_here = death.filter(|(how, _)| here && how.hero_died());
+        if died_here.is_some() || !dead.is_empty() {
             self.add_menu_text(window, &format!("{PREFIX}Final resting place for"));
+            extra_lines += 1;
+        }
+        if let Some((_, story)) = died_here {
             // Disclosure occurs before bones creation, so the hero's own
             // grave is not there yet.
             let story = format!("{story} ");
@@ -759,11 +793,181 @@ impl Game {
                 .replacen(" herself", " yourself", 1)
                 .replacen(" his ", " your ", 1)
                 .replacen(" her ", " your ", 1);
-            let text = format!("{PREFIX}{TAB}you, {}.", story.trim_end());
+            let end = if dead.is_empty() { '.' } else { ',' };
+            let text = format!("{PREFIX}{TAB}you, {}{end}", story.trim_end());
             self.add_menu_text(window, &text);
-            extra_lines += 2;
+            extra_lines += 1;
+        }
+        for (index, text) in dead.iter().enumerate() {
+            let end = if index + 1 == dead.len() { '.' } else { ',' };
+            self.add_menu_text(window, &format!("{PREFIX}{TAB}{text}{end}"));
+            extra_lines += 1;
         }
         extra_lines
+    }
+}
+
+/// How many rooms and subrooms C remembers for a level.
+/// C: SIZE(mapseen.msrooms)
+const SEEN_ROOMS: usize = 82;
+
+impl SavedLayout for Features {
+    const SIZE: usize = 4;
+    fn fields(&mut self, f: &mut LayoutFields<'_>) {
+        for count in [
+            &mut self.fountains,
+            &mut self.sinks,
+            &mut self.altars,
+            &mut self.thrones,
+            &mut self.graves,
+            &mut self.trees,
+        ] {
+            f.small_bits(2, count);
+        }
+        f.unused_bits(6); // water, lava, ice
+        f.small_bits(2, &mut self.shops);
+        f.small_bits(2, &mut self.temples);
+        // 0 is for none and for several.
+        let mut alignment = match self.altar_alignment {
+            Some(-1) => 1,
+            Some(0) => 2,
+            Some(1) => 3,
+            _ => 0,
+        };
+        f.bits(2, &mut alignment);
+        self.altar_alignment = match alignment {
+            1..=3 => Some(alignment as i8 - 2),
+            _ => None,
+        };
+        let shop_base = RoomKind::Shop as u32;
+        let mut shop = match self.shop {
+            None | Some(ShopSeen::Several) => 0,
+            Some(ShopSeen::Untended) => shop_base - 1,
+            Some(ShopSeen::Kind(kind)) => shop_base + kind as u32,
+        };
+        f.bits(5, &mut shop);
+        self.shop = match shop {
+            0 if self.shops == 0 => None,
+            0 => Some(ShopSeen::Several),
+            kind if kind >= shop_base && ((kind - shop_base) as usize) < SHTYPES.len() => {
+                Some(ShopSeen::Kind((kind - shop_base) as usize))
+            }
+            _ => Some(ShopSeen::Untended),
+        };
+    }
+}
+
+/// What C keeps as `struct mapseen_flags`.
+struct SeenFlags<'a>(&'a mut SeenLevel);
+
+impl SavedLayout for SeenFlags<'_> {
+    const SIZE: usize = 4;
+    fn fields(&mut self, f: &mut LayoutFields<'_>) {
+        let seen = &mut *self.0;
+        f.bit(&mut seen.unreachable);
+        f.unused_bits(1); // forgot
+        for flag in [
+            &mut seen.known_bones,
+            &mut seen.oracle,
+            &mut seen.sokoban_solved,
+            &mut seen.big_room,
+            &mut seen.castle,
+            &mut seen.has_drawbridge,
+            &mut seen.valley,
+            &mut seen.sanctum,
+            &mut seen.fort,
+            &mut seen.rogue_level,
+            &mut seen.quest_summons,
+            &mut seen.questing,
+            &mut seen.vibrating_square,
+        ] {
+            f.bit(flag);
+        }
+    }
+}
+
+/// C: struct mapseen_rooms
+#[derive(Default)]
+struct SavedRoom {
+    seen: bool,
+    untended: bool,
+}
+
+impl SavedLayout for SavedRoom {
+    const SIZE: usize = 4;
+    fn fields(&mut self, f: &mut LayoutFields<'_>) {
+        f.bit(&mut self.seen);
+        f.bit(&mut self.untended);
+    }
+}
+
+/// Checks the sizes of the parts of C `struct mapseen` that files have, for the
+/// tests that know C's.
+pub fn check_saved_sizes(features: usize, flags: usize, rooms: usize) {
+    crate::save_layout::field_offsets(&mut Features::default());
+    crate::save_layout::field_offsets(&mut SeenFlags(&mut SeenLevel::default()));
+    crate::save_layout::field_offsets(&mut SavedRoom::default());
+    assert_eq!(
+        [Features::SIZE, SeenFlags::SIZE, SavedRoom::SIZE],
+        [features, flags, rooms]
+    );
+}
+
+impl Game {
+    /// Writes what the hero knows of each level.
+    /// C: dungeon.c:save_mapseen()
+    pub(crate) fn save_seen_levels(&mut self, writer: &mut SaveWriter) {
+        let no_branch = self.topology.connections.len();
+        writer.i32(self.seen_levels.len() as i32);
+        for (&(dungeon, level), seen) in &mut self.seen_levels {
+            writer.i32(seen.branch.unwrap_or(no_branch) as i32);
+            writer.structure(&mut LevelAddress { dungeon, level });
+            writer.structure(&mut seen.features);
+            writer.structure(&mut SeenFlags(seen));
+            let name = seen.annotation.as_deref().unwrap_or_default();
+            writer.i32(name.len() as i32);
+            writer.bytes(name.as_bytes());
+            for index in 0..SEEN_ROOMS {
+                let known = seen.rooms.iter().find(|room| room.index == index);
+                writer.structure(&mut SavedRoom {
+                    seen: known.is_some(),
+                    untended: known.is_some_and(|room| room.untended),
+                });
+            }
+            writer.dead_heroes(&seen.dead_heroes);
+        }
+    }
+
+    /// C: dungeon.c:load_mapseen()
+    pub(crate) fn restore_seen_levels(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
+        self.seen_levels.clear();
+        for _ in 0..reader.count()? {
+            let branch = reader.count()?;
+            let address = reader.structure(LevelAddress::default())?;
+            let mut seen = SeenLevel {
+                branch: (branch < self.topology.connections.len()).then_some(branch),
+                features: reader.structure(Features::default())?,
+                ..SeenLevel::default()
+            };
+            reader.structure(SeenFlags(&mut seen))?;
+            let length = reader.count()?;
+            if length > 0 {
+                seen.annotation = Some(reader.text(length)?);
+            }
+            for index in 0..SEEN_ROOMS {
+                let room = reader.structure(SavedRoom::default())?;
+                if room.seen {
+                    seen.rooms.push(SeenRoom {
+                        index,
+                        untended: room.untended,
+                    });
+                }
+            }
+            seen.dead_heroes = reader.dead_heroes()?;
+            self.seen_levels
+                .insert((address.dungeon, address.level), seen);
+        }
+        Ok(())
     }
 }
 

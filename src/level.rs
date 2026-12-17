@@ -559,6 +559,18 @@ pub struct Level {
     pub has_barracks: bool,
     pub has_temple: bool,
     pub has_swamp: bool,
+    /// The level is, or comes from, bones left in wizard mode.
+    /// C: svl.level.flags.wizard_bones
+    pub wizard_bones: bool,
+    /// The heroes who left bones here, the last one first.
+    /// C: svl.level.bonesinfo
+    pub dead_heroes: Vec<crate::save_structs::DeadHero>,
+    /// How many doors C has room for, which it saves too.
+    /// C: svd.doors_alloc
+    pub door_room: usize,
+    /// What C's room for doors holds beyond `doors` in a level read from a
+    /// file: some of it are doors of subrooms that C forgets there.
+    pub spare_doors: Vec<Coord>,
     /// The bubbles of the Plane of Water, or the clouds of the Plane of
     /// Air, in list order.
     /// C: svb.bbubbles, ge.ebubbles
@@ -671,6 +683,10 @@ impl Default for Level {
             has_barracks: false,
             has_temple: false,
             has_swamp: false,
+            wizard_bones: false,
+            dead_heroes: Vec::new(),
+            door_room: 0,
+            spare_doors: Vec::new(),
             bubbles: Vec::new(),
             bubble_area: [0; 4],
             damage: Vec::new(),

@@ -332,9 +332,30 @@ impl Game {
     /// How long the game has been played.
     /// C: insight.c:fmt_elapsed_time()
     fn elapsed_time_text(&self) -> String {
-        // The clock of the game stands still until the port has a real one
-        // (Phase 11): nothing has elapsed.
-        " none".to_owned()
+        let mut elapsed = self.play_time.total;
+        if !self.program_state.game_over {
+            elapsed += self.now - self.play_time.counted_until;
+        }
+        let parts = [
+            (elapsed / 86_400, "day"),
+            (elapsed / 3_600 % 24, "hour"),
+            (elapsed / 60 % 60, "minute"),
+            (elapsed % 60, "second"),
+        ];
+        let parts: Vec<String> = parts
+            .into_iter()
+            .filter(|&(count, _)| count != 0)
+            .map(|(count, unit)| {
+                let ending = crate::object_names::plural_suffix(count);
+                format!("{count} {unit}{ending}")
+            })
+            .collect();
+        match parts.split_last() {
+            None => " none".to_owned(),
+            Some((last, [])) => format!(" {last}"),
+            Some((last, [first])) => format!(" {first} and {last}"),
+            Some((last, rest)) => format!(" {}, and {last}", rest.join(", ")),
+        }
     }
 
     /// Whether the hero is female when in their own form, which is what names
@@ -929,9 +950,7 @@ impl Game {
         }
         // Other movement situations that hero should always know.
         if self.levitation() {
-            let at_will = self.hero.properties[LEVITATION].intrinsic & I_SPECIAL != 0
-                || self.hero.properties[LEVITATION].extrinsic & W_ARTI != 0;
-            if at_will && magic {
+            if self.levitates_at_will() && magic {
                 self.you_were(report, "levitating, at will");
             } else {
                 let how = format!("levitating{}", self.source_of_property(LEVITATION));

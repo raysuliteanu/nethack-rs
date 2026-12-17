@@ -291,7 +291,7 @@ impl Game {
         self.instance_flags.last_msg = crate::message::PLNMSG_UNKNOWN;
         let index = self.message_state.saved_message_index;
         let query = if query.len() >= QBUFSZ {
-            // C also records it in the paniclog (Phase 10.3).
+            self.log_trouble("Query truncated: ", query);
             format!("{}...", &query[..QBUFSZ - 1 - 3])
         } else {
             query.to_owned()

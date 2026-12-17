@@ -352,14 +352,17 @@ impl Game {
             return false;
         }
         // Add the pet extension.
-        let extensions = self
-            .monsters
-            .get_mut(monster)
+        let m = self.monsters.get_mut(monster);
+        let owner_id = m.id;
+        let extensions = m
             .extensions
             .get_or_insert_with(|| Box::new(MonsterExtensions::default()));
         let is_new = extensions.pet.is_none();
         if is_new {
-            extensions.pet = Some(PetMemory::default());
+            extensions.pet = Some(PetMemory {
+                owner_id,
+                ..Default::default()
+            });
         }
         self.init_pet_memory(monster, is_new);
 

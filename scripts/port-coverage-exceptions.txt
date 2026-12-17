@@ -48,7 +48,6 @@ hacklib.c: c_eos copy_bytes nh_snprintf
 invent.c: free_invbuf unsortloot
 makemon.c: newmextra
 minion.c: free_emin newemin
-mklev.c: alloc_doors
 mkobj.c: dealloc_obj_real dealloc_oextra free_omailcmd init_dummyobj init_oextra newoextra newomid newomonst new_omailcmd
 mon.c: alloc_itermonarr copy_mextra dealloc_mextra dealloc_monst get_iter_mons_xy
 nhlsel.c: l_selection_check l_selection_push_new
@@ -72,25 +71,11 @@ zap.c: wish_history_flush
 rumors.c: couldnt_open_file
 
 # Phase 10: saving, restoring and bones
-allmain.c: timet_delta timet_to_seconds
-artifact.c: restore_artifacts save_artifacts
 attrib.c: restore_attrib
-calendar.c: time_from_yyyymmddhhmmss
 do.c: familiar_level_msg
-dungeon.c: load_exclusions load_mapseen restore_dungeon save_dungeon save_exclusions save_mapseen
 engrave.c: forget_engravings sanitize_engravings
-light.c: find_mid maybe_write_ls relink_light_sources restore_light_sources whereis_mon write_ls
-mkmaze.c: restore_waterlevel save_waterlevel unsetup_waterlevel
-mkroom.c: rest_room rest_rooms save_room save_rooms
-o_init.c: restnames savenames
-priest.c: restpriest
-region.c: reset_region_mids rest_regions save_regions
-rumors.c: restore_oracles save_oracles
-shk.c: restshk
-timeout.c: maybe_write_timer relink_timers restore_timers write_timer
+mkmaze.c: unsetup_waterlevel
 trap.c: launch_drop_spot
-worm.c: rest_worm save_worm
-worn.c: allunworn
 
 # Phase 10: the dumplog
 detect.c: dump_map

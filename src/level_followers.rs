@@ -567,11 +567,39 @@ impl Game {
     /// The monsters of a level the hero returns to after `turns` take their
     /// places again.
     /// C: restore.c:getlev()
-    pub fn restore_level_monsters(&mut self, turns: i64) {
+    pub(crate) fn restore_level_monsters(
+        &mut self,
+        turns: i64,
+        source: crate::restore::LevelSource,
+    ) -> Result<(), crate::save_layout::SaveError> {
+        use crate::restore::LevelSource;
+
+        let bones = source == LevelSource::Bones;
+        let passing_through = self.hero.level.level == 0
+            || self.program_state.restoring == crate::game::Restoring::Levels;
         self.level.monster_at.iter_mut().for_each(|m| *m = None);
         for monster in self.monsters.monster_chain(self.level.monsters) {
+            if Some(monster) == self.hero.saved_steed {
+                // The steed is on the level's list but off the map.
+                self.hero.steed = self.hero.saved_steed.take();
+                if !passing_through {
+                    self.settle_restored_monster(monster, turns, bones);
+                }
+                continue;
+            }
+            if Some(monster) == self.hero.saved_stuck_to {
+                let stuck_to = self.hero.saved_stuck_to.take();
+                self.set_hero_stuck_to(stuck_to);
+            }
             let m = self.monsters.get(monster);
             let (x, y, undetected) = (m.x, m.y, m.undetected);
+            // A guard who is away waits in the map's unused corner.
+            if x < 0
+                || x >= crate::level::COLNO as i16
+                || !(0..crate::level::ROWNO as i16).contains(&y)
+            {
+                return Err(crate::save_layout::SaveError::Invalid("place of a monster"));
+            }
             self.place_monster(monster, x, y);
             if self.monsters.get(monster).worm_number != 0 {
                 self.place_worm_segments(monster);
@@ -579,15 +607,35 @@ impl Game {
             if undetected && self.monster_type_of(monster).hides_under() {
                 self.hide_under(monster);
             }
+            if !passing_through {
+                self.settle_restored_monster(monster, turns, bones);
+            }
+        }
+        Ok(())
+    }
+
+    /// What happened to `monster` while the hero was away for `turns`, or what
+    /// it makes of a new hero if it comes from `bones`.
+    /// C: restore.c:getlev()
+    fn settle_restored_monster(&mut self, monster: MonsterId, turns: i64, bones: bool) {
+        if bones {
+            // Its attitude is to the new character; shopkeepers will reset
+            // based on name.
+            if !self.monsters.get(monster).is_shopkeeper {
+                let t = self.monster_type_of(monster);
+                let same_alignment = self.hero.alignment.kind.signum() == t.alignment.signum();
+                let peaceful = (t.is_unicorn() && same_alignment) || self.peace_minded(&t);
+                self.monsters.get_mut(monster).peaceful = peaceful;
+            }
+            self.set_malign(monster);
+        } else if turns > 0 {
             // Regenerate monsters while on another level.
-            if turns > 0 {
-                self.monster_catches_up(monster, turns);
-            }
-            self.restore_shapeshifter(monster);
-            // Give hiders a chance to hide before their next move.
-            if turns > 0 && turns > i64::from(self.rng.roll(10)) {
-                self.hide_monster(monster);
-            }
+            self.monster_catches_up(monster, turns);
+        }
+        self.restore_shapeshifter(monster);
+        // Give hiders a chance to hide before their next move.
+        if bones || (turns > 0 && turns > i64::from(self.rng.roll(10))) {
+            self.hide_monster(monster);
         }
     }
 

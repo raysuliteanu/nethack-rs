@@ -1173,3 +1173,67 @@ fix-up working.
 ## Reported
 
 None yet. Move an entry here with a link to its report once it is filed.
+
+### UB-079: a polymorphed hero's light stays behind on the level
+
+- **Where:** `src/timeout.c`, `mon_is_local()`, called by `maybe_write_ls()`
+  (`src/light.c`).
+- **Bug:** a light source belongs to the level unless its monster migrates or
+  comes along. `gy.youmonst` does neither, so the light of a hero who shines
+  (as a yellow light, say) is saved with the level that they leave.
+- **Reproduction:** found by reading. Polymorph into a yellow light and take the
+  stairs.
+- **Symptom:** the hero no longer gives light on the new level.
+- **Fix:** `mon_is_local()` should be false for `&gy.youmonst`.
+- **Port:** bug-compatible: `Game::light_is_local()`.
+
+### UB-080: subrooms of subrooms are lost when a level is reloaded
+
+- **Where:** `src/mkroom.c`, `rest_room()`.
+- **Bug:** it reads a subroom into `gs.subrooms[gn.nsubroom]` and counts it
+  only afterwards, so the subrooms of that subroom are read over it.
+- **Reproduction:** found by reading: no level of the game has a room in a room
+  in a room, but a level file in Lua can.
+- **Symptom:** rooms with each other's data after a save or a level change.
+- **Fix:** count the subroom before reading its own.
+- **Port:** bug-compatible: `Game::restore_rooms()`.
+
+### UB-081: the time a game began shifts by an hour
+
+- **Where:** `src/calendar.c`, `time_from_yyyymmddhhmmss()`.
+- **Bug:** it fills in today's `struct tm`, so `tm_isdst` says whether it is
+  summer time now and not on the date that it converts.
+- **Reproduction:** save a game in winter and restore it in summer, where the
+  clocks change.
+- **Symptom:** `ubirthday`, and so `starttime` in `xlogfile`, is an hour off.
+- **Fix:** set `tm_isdst` to -1.
+- **Port:** bug-compatible: `time_from_digits()`.
+
+### UB-082: restoring a game overwrites the role's name
+
+- **Where:** `src/restore.c`, `get_plname_from_file()`, as `dorecover()` calls
+  it.
+- **Bug:** it copies `PL_NSIZ_PLUS` bytes, the name with room for role, race,
+  gender, alignment and the mode, to `svp.plname`, which has `PL_NSIZ`. The rest
+  goes over `svp.pl_character`, which follows it.
+- **Reproduction:** save a game, restore it, save again, and look for the role's
+  name in the two files.
+- **Symptom:** `svp.pl_character` is empty in the second file. Nothing uses it
+  by then.
+- **Fix:** read into a local buffer and copy the name.
+- **Port:** bug-compatible: `Game::restore_player_name()`.
+
+### UB-083: restoring a game saved while riding uses a stale pointer
+
+- **Where:** `src/restore.c`, `restgamestate()`.
+- **Bug:** it calls `set_uasmon()`, which calls `steed_vs_stealth()`, while
+  `u.usteed` still has its value from the process that saved. That is not null,
+  so `Flying` reads `u.usteed->data` through it.
+- **Reproduction:** save while riding and restore (the bot's game `Bar`, seed
+  146, of `just save-sweep` with supplies).
+- **Symptom:** undefined behaviour; a crash where the old address is not mapped.
+  Otherwise the steed counts as one that does not fly.
+- **Fix:** clear `u.usteed` after reading `u`, and call `steed_vs_stealth()` once
+  the steed is found again.
+- **Port:** the steed counts as one that does not fly until it is found:
+  `Game::steed_vs_stealth()`.

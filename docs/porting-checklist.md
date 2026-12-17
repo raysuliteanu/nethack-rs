@@ -175,14 +175,14 @@ the linked phase before starting an item.
 ## [Phase 10: Persistence and end of game](porting-plan.md#phase-10-persistence-and-end-of-game)
 
 - [x] 10.1 ADR 0009: codec design
-- [ ] 10.2 Save file header and version checks
-- [ ] 10.3 Save and restore
+- [ ] 10.2 Save file header and version checks (in progress: qzrlxlnt)
+- [ ] 10.3 Save and restore (in progress: qzrlxlnt)
   - [ ] 10.3.1 `sfstruct.c`, `sfbase.c`
   - [ ] 10.3.2 `save.c`, `restore.c`
   - [ ] 10.3.3 `files.c`
 - [ ] 10.4 Bones
 - [ ] 10.5 Save and bones fixtures, all four directions
-- [ ] 10.6 End of game: `end.c`, `rip.c`, `topten.c`, livelog, dumplog
+- [ ] 10.6 End of game: `end.c`, `rip.c`, `topten.c`, livelog, dumplog (in progress: qzrlxlnt)
 - [ ] 10.exit All fixture directions pass; C/Rust alternating replay matches
 
 ## [Phase 11: The drop-in binary](porting-plan.md#phase-11-the-drop-in-binary)

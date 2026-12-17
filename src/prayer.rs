@@ -2017,7 +2017,7 @@ impl Game {
             // Declined to die in wizard or explore mode.
             let color = self.hallucination_color(Some("black"));
             self.print_message(&format!("A cloud of {color} smoke surrounds you..."));
-            panic!("escaping in celestial disgrace is Phase 10.6");
+            self.end_game_alive(Death::Escaped);
         } else if self.hero.alignment.kind != alignment {
             // And the opposing team picks you up and carries you off on their
             // shoulders.
@@ -2029,7 +2029,7 @@ impl Game {
             self.print_message(&format!("Fortunately, {altar_god} permits you to live..."));
             let color = self.hallucination_color(Some("orange"));
             self.print_message(&format!("A cloud of {color} smoke surrounds you..."));
-            panic!("escaping in celestial disgrace is Phase 10.6");
+            self.end_game_alive(Death::Escaped);
         } else {
             // You've won the game! Feedback-wise, it's a bit of a let down.
             self.hero.events.ascended = true;
@@ -2040,7 +2040,7 @@ impl Game {
             self.verbalize("In return for thy service, I grant thee the gift of Immortality!");
             let dess = if self.flags.female { "dess" } else { "" };
             self.you(&format!("ascend to the status of Demigod{dess}..."));
-            panic!("ascending is Phase 10.6");
+            self.end_game_alive(Death::Ascended);
         }
     }
 

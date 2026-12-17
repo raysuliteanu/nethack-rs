@@ -80,7 +80,7 @@ impl Game {
     /// quest artifact take the hero's alignment, and Excalibur is for
     /// anyone lawful unless the hero is a Knight.
     /// C: artifact.c:hack_artifacts()
-    fn customize_artifacts(&mut self) {
+    pub(crate) fn customize_artifacts(&mut self) {
         let alignment = ALIGNS[self.flags.initial_alignment as usize].value;
         let role = self.role.species;
         let list = &mut self.artifacts.list;

@@ -163,22 +163,6 @@ impl Game {
             })
     }
 
-    /// A doppelganger's role form: a random player-monster type. C takes
-    /// one from the high-score list 12 times in 13; that file is not
-    /// ported yet, so the list is empty, as for C without a record file.
-    /// C: topten.c:tt_doppel()
-    fn doppelganger_topten_form(&mut self) -> i16 {
-        if self.rng.below(13) != 0 {
-            // A name from the score file: the port has no score files
-            // yet (Phase 10.6), like a playground without them.
-            self.impossible("Cannot open record file!");
-        }
-        self.rng.range(
-            i32::from(PM_WIZARD - PM_ARCHEOLOGIST) + 1,
-            i32::from(PM_ARCHEOLOGIST),
-        ) as i16
-    }
-
     /// A vampire's next shape: a bat, a fog cloud, a wolf (for lords and
     /// Vlad), or its own.
     /// C: mon.c:pickvampshape()
@@ -264,7 +248,7 @@ impl Game {
                     let cap = i32::from(self.monster_types[PM_JABBERWOCK as usize].difficulty) - 1;
                     species = self.pick_nasty(cap);
                 } else if self.rng.below(3) != 0 {
-                    species = self.doppelganger_topten_form();
+                    species = self.doppelganger_form(monster);
                 } else if self.rng.below(3) == 0 {
                     species = self.rng.range(
                         i32::from(PM_APPRENTICE - PM_STUDENT) + 1,

@@ -375,7 +375,10 @@ impl Game {
         if self.status_lines.disabled {
             return;
         }
-        if self.hero.hit_points != -1 && self.instance_flags.status_updates && !self.making_level {
+        if self.hero.hit_points != -1
+            && self.instance_flags.status_updates
+            && !self.suppress_map_output()
+        {
             self.update_status_via_window_port();
         }
         self.display_state.update_status = false;

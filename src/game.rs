@@ -229,6 +229,11 @@ pub struct Hero {
     /// The monster the hero rides.
     /// C: u.usteed
     pub steed: Option<MonsterId>,
+    /// The ids of both while their level is being saved or restored.
+    /// C: u.ustuck_mid
+    pub saved_stuck_to: Option<MonsterId>,
+    /// C: u.usteed_mid
+    pub saved_steed: Option<MonsterId>,
     /// The hero is under water, buried, or hiding.
     /// C: u.uinwater
     pub underwater: bool,
@@ -468,12 +473,36 @@ pub struct ProgramState {
     /// A new game is past where a restore would have loaded its save file.
     /// C: beyond_savefile_load
     pub beyond_savefile_load: bool,
-    /// The game has ended (Phase 10.6 sets it).
+    /// The game has ended.
     /// C: gameover
     pub game_over: bool,
+    /// The player wants no more output now that the game has ended.
+    /// C: stopprint
+    pub output_stopped: bool,
     /// A line of text is being asked for.
     /// C: in_getlin
     pub in_get_line: bool,
+    /// Which part of a saved game is being read, if any.
+    /// C: restoring
+    pub restoring: Restoring,
+    /// The game is being saved, so the screen is left alone.
+    /// C: saving
+    pub saving: bool,
+}
+
+/// The steps of restoring a saved game.
+/// C: enum restore_stages
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Restoring {
+    #[default]
+    No,
+    /// C: REST_GSTATE
+    GameState,
+    /// The other levels go to their files.
+    /// C: REST_LEVELS
+    Levels,
+    /// C: REST_CURRENT_LEVEL
+    CurrentLevel,
 }
 
 /// A callback run before each key is read (`Game::input_hook`).
@@ -754,6 +783,10 @@ pub struct Game {
     /// When the game started, in seconds since the epoch.
     /// C: ubirthday
     pub birthday: i64,
+    /// The types of events that the live log takes; none until sysconf's
+    /// LIVELOG is read (Phase 11.2).
+    /// C: sysopt.livelog
+    pub live_log_kinds: i64,
     /// Where the game's data files (`dat/`) are.
     pub data_dir: std::path::PathBuf,
     /// Data files built from `data_dir` as C's `makedefs` builds them, by
@@ -822,9 +855,51 @@ pub struct Game {
     pub position_picker: crate::pick_position::PositionPickerState,
     /// The move loop's state outside `struct you` and the context.
     pub loop_state: crate::game_loop::LoopState,
-    /// The levels the hero has left, by ledger number; C writes them to
-    /// level files (Phase 10 writes the same data).
-    pub saved_levels: std::collections::HashMap<i32, crate::save::SavedLevel>,
+    /// The files of the game and those it shares with others.
+    pub playground: crate::playground::Playground,
+    /// Whether the hero has been on each level, and whether it has a file
+    /// (`playground::VISITED`, `playground::HAS_FILE`), by ledger number.
+    /// C: svl.level_info[]
+    pub level_info: Vec<u8>,
+    /// In level files, so that a game uses only its own.
+    /// C: svh.hackpid
+    pub process_id: i32,
+    /// This game's id, which its bones name as their ancestor. Empty in the
+    /// oracle.
+    /// C: svn.nhuuid
+    pub game_id: String,
+    /// How long the game has been played, and since when this session is.
+    /// C: urealtime
+    pub play_time: crate::save::PlayTime,
+    /// Numbers that C saves but does not use.
+    /// C: svw.wreserve, svw.wtreserved
+    pub reserved: (i64, i32),
+    /// The player's own fruit.
+    /// C: svp.pl_fruit
+    pub player_fruit: String,
+    /// The number of pools that bones are kept in.
+    /// C: sysopt.bones_pools
+    pub bones_pools: i64,
+    /// What killed the hero last, if their life was saved, or will have.
+    /// C: svk.killer
+    pub last_killer: crate::save_structs::SavedKiller,
+    /// What the save file written last consists of, for comparisons with C's.
+    pub saved_description: crate::save_layout::SaveDescription,
+    /// Where the vibrating square is.
+    /// C: svi.inv_pos
+    pub invocation_position: crate::level::Coord,
+    /// The save file was converted by C's `sfctool`.
+    /// C: gc.converted_savefile_loaded
+    pub converted_save_loaded: bool,
+    /// The turn when the level read last was left.
+    /// C: svo.omoves
+    pub level_left_at: i64,
+    /// The names of slime molds in bones being read.
+    /// C: go.oldfruit
+    pub bones_fruits: Vec<crate::object_names::Fruit>,
+    /// New ids of the things and monsters of bones being read.
+    /// C: gi.id_map
+    pub bones_ids: std::collections::HashMap<u32, u32>,
     /// The game's seed when C has a strong one, which it reseeds from on
     /// each level change.
     pub strong_seed: Option<u64>,
@@ -946,6 +1021,7 @@ impl Game {
             map_width: 0,
             map_height: 0,
             birthday: 0,
+            live_log_kinds: 0,
             data_dir: std::path::PathBuf::from(crate::REFERENCE_DAT_DIR),
             data_files: std::collections::HashMap::new(),
             made_branch: false,
@@ -974,7 +1050,21 @@ impl Game {
             capitalized_monsters: None,
             position_picker: Default::default(),
             loop_state: Default::default(),
-            saved_levels: std::collections::HashMap::new(),
+            playground: Default::default(),
+            level_info: vec![0; crate::playground::MAX_LEVELS],
+            process_id: std::process::id() as i32,
+            game_id: String::new(),
+            play_time: Default::default(),
+            reserved: (0, 100),
+            player_fruit: "slime mold".to_owned(),
+            bones_pools: 0,
+            last_killer: Default::default(),
+            saved_description: Default::default(),
+            invocation_position: crate::level::Coord { x: 0, y: 0 },
+            converted_save_loaded: false,
+            level_left_at: 0,
+            bones_fruits: Vec::new(),
+            bones_ids: Default::default(),
             strong_seed: None,
         }
     }
@@ -1010,6 +1100,10 @@ impl Game {
         strong_seed: Option<u64>,
     ) -> Result<(), NewGameError> {
         self.strong_seed = strong_seed;
+        self.play_time = crate::save::PlayTime {
+            total: 0,
+            counted_until: self.now,
+        };
         self.new_game_prelude(data_dir, wizard)?;
         self.init_artifacts();
         self.hero_init_misc();
