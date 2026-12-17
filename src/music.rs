@@ -633,14 +633,18 @@ impl Game {
     /// C: music.c:do_improvisation(), for a leather drum
     fn beat_drum(&mut self, mundane: bool, familiar: bool) {
         if mundane {
-            let verb = if self.rng.below(2) != 0 {
-                "butcher"
-            } else if self.rng.below(2) != 0 {
-                "manage"
-            } else {
-                "pull off"
-            };
-            let riff = DRUM_RIFFS[self.rng.below(DRUM_RIFFS.len() as i32) as usize];
+            let (verb, riff) = self.in_call_order(
+                |g| {
+                    if g.rng.below(2) != 0 {
+                        "butcher"
+                    } else if g.rng.below(2) != 0 {
+                        "manage"
+                    } else {
+                        "pull off"
+                    }
+                },
+                |g| DRUM_RIFFS[g.rng.below(DRUM_RIFFS.len() as i32) as usize],
+            );
             self.you(&format!("{verb} {}.", an(riff)));
         } else {
             if self.deaf() {

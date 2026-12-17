@@ -1176,15 +1176,18 @@ impl Game {
         if picks == 0 && mattocks == 0 {
             if let Some(steed) = self.hero.steed {
                 let upset = self.shop_of(shopkeeper).surcharge;
-                let name = self.monster_name_your(steed);
                 if self.hears_shopkeeper(shopkeeper) {
+                    let name = self.monster_name_your(steed);
                     self.verbalize(&if upset {
                         format!("Leave {name} outside.")
                     } else {
                         format!("Will you please leave {name} outside?")
                     });
                 } else {
-                    let shopkeeper = self.shopkeeper_name_upper(shopkeeper);
+                    let (shopkeeper, name) = self.in_call_order(
+                        |g| g.shopkeeper_name_upper(shopkeeper),
+                        |g| g.monster_name_your(steed),
+                    );
                     let how = if upset { "refuses" } else { "doesn't want" };
                     self.print_message(&format!(
                         "{shopkeeper} {how} to let you in while you're riding {name}."

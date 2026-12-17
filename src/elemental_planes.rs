@@ -66,8 +66,8 @@ impl Game {
             let x = self.rng.range(COLNO as i32 - 4, 3) as i16;
             let y = self.rng.range(ROWNO as i32 - 4, 3) as i16;
             if self.terrain_at(x, y) == Terrain::LavaPool {
-                let size = self.rng.range(10, least_size);
-                let damage = self.rng.range(10, 5);
+                let (size, damage) =
+                    self.in_call_order(|g| g.rng.range(10, least_size), |g| g.rng.range(10, 5));
                 self.create_gas_cloud(x, y, size, damage);
                 if let Some(cloud) = self.level.regions.last_mut() {
                     cloud.player_flags |= crate::region::REG_NOT_HEROS;

@@ -363,10 +363,14 @@ impl Game {
         if m.trapped {
             let trap = self.trap_at(at).expect("a trapped monster is in a trap");
             let kind = self.level.traps[trap].kind;
-            let what = an(&self.trap_name(kind, false));
-            let (name, he) = self.in_call_order(
+            let (name, (he, what)) = self.in_call_order(
                 |g| g.monster_name(monster),
-                |g| g.monster_he(monster).to_owned(),
+                |g| {
+                    g.in_call_order(
+                        |g| g.monster_he(monster).to_owned(),
+                        |g| an(&g.trap_name(kind, false)),
+                    )
+                },
             );
             self.you_cant(&format!("mount {name} while {he}'s trapped in {what}."));
             return false;
@@ -835,8 +839,10 @@ impl Game {
             }
             t.cant_drown()
         } else if self.is_lava(hero.x, hero.y) {
-            let name = self.monster_name_upper(steed);
-            let lava = self.hallucination_liquid("lava");
+            let (name, lava) = self.in_call_order(
+                |g| g.monster_name_upper(steed),
+                |g| g.hallucination_liquid("lava"),
+            );
             self.print_message(&format!("{name} is pulled into the {lava}!"));
             t.likes_lava()
         } else {

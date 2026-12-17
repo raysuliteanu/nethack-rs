@@ -400,7 +400,12 @@ fix-up working.
   `container_impact_dmg()` and `impact_drop()` (a shopkeeper's name and the
   currency, to a hallucinating hero), `uhitm.c` `steal_it()` (two pronouns), `eat.c` `doeat_nonfood()` (its
   `poison_strdmg()` call), `wizard.c` `cuss()`, `vault.c`
-  `invault()` (a deaf, hallucinating hero's message), and, not yet ported, `mkmaze.c` `fumaroles()`.
+  `invault()` (a deaf, hallucinating hero's message), `mkmaze.c`
+  `fumaroles()` (a gas cloud's size and damage), `music.c`
+  `do_improvisation()` (what beating a drum is called), `fountain.c`
+  `dowaterdemon()` (two pronouns) and `drinkfountain()` (contaminated water),
+  `sit.c` `throne_sit_effect()` (a cursed throne) and `dbridge.c`
+  `destroy_drawbridge()` (its debris).
   To a hallucinating hero, also every message that names two monsters, or a
   monster and a trap, color or liquid, or that has two of a shopkeeper's
   name, a pronoun and a random verb in it: `mhitm.c` `missmm()`,
@@ -410,7 +415,8 @@ fix-up working.
   `precheck()`, `use_defensive()`, `use_misc()` and `muse_unslime()`,
   `artifact.c` `artifact_hit()`, `dothrow.c` `mhurtle_step()`, `mon.c`
   `minliquid_core()`, `mthrowu.c` `ohitmon()`, `trap.c` `mintrap()`,
-  `worn.c` `m_dowear_type()`, and the rest of `shk.c`.
+  `steed.c` `mount_steed()` and `dismount_steed()`, `worn.c`
+  `m_dowear_type()`, and the rest of `shk.c`.
 - **Bug:** C leaves the order in which a call's arguments are evaluated
   unspecified. GCC on x86-64 evaluates these right to left, and the arm64
   compilers (clang on macOS, GCC on Linux) left to right, so the same
