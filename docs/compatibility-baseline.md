@@ -126,11 +126,16 @@ directory names per platform.
   `just linux <recipe>`. `check`, `dungeon-compare`, `oracle-smoke` and
   `reference-build` all pass. The dungeon RNG trace and topology match the
   Rust port, and the shim startup trace is byte-identical to the macOS lane's.
-- **x86-64** runs only in GitHub Actions
+- **x86-64** runs in full only in GitHub Actions
   (`.github/workflows/linux-x86-64.yml`), natively on an x86-64 runner, with
-  `verify` and `reference-build`. It is not
-  run locally: under Docker Desktop's QEMU emulation on Apple silicon the
-  pinned `rustc` segfaults ([ADR 0005](adr/0005-platform-lanes.md)).
+  `verify` and `reference-build`: under Docker Desktop's QEMU emulation on
+  Apple silicon the pinned `rustc` segfaults
+  ([ADR 0005](adr/0005-platform-lanes.md)). `just linux-x86 <recipe>` runs the
+  recipes that replay games (`play-sweep`, `supplied-sweep`, `feature-sweep`
+  and the like) on the development host, to find differences before a push. It
+  builds C and plays under emulation, with Rust programs cross-compiled in the
+  arm64 image. It does not replace CI: recipes that need `cargo` for more,
+  such as `check` and `oracle-test`, fail there.
 
 ## Quality tooling and `just verify`
 

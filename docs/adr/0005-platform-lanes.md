@@ -47,7 +47,7 @@ The lanes are:
 |------|---------------|
 | macOS arm64 | Natively on the development host |
 | Linux arm64 | Pinned Docker image on the development host (`just linux`) |
-| Linux x86-64 | The same pinned image, natively on a GitHub Actions x86-64 runner (`.github/workflows/linux-x86-64.yml`); not run locally |
+| Linux x86-64 | The same pinned image, natively on a GitHub Actions x86-64 runner (`.github/workflows/linux-x86-64.yml`) |
 
 A phase of the [porting plan](../porting-plan.md) is done only when every
 lane passes.
@@ -85,5 +85,9 @@ lane passes.
 - Rust code that ports arithmetic on a C plain `char` uses
   `std::ffi::c_char`, whose signedness follows the target as C's does, so
   each lane matches its own C build.
+- Since 2026-12-16, `just linux-x86` replays games for x86-64 on the
+  development host, with Rust programs cross-compiled in the arm64 image and
+  run under emulation. It finds most divergences before a push, which option A
+  alone could not. CI still decides whether the lane passes.
 - Everything 0003 records about codecs, fixtures and later tty or curses
   requirements still applies.

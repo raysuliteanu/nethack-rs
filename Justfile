@@ -193,10 +193,15 @@ item-sweep:
         --require exercised,abused,exercise-told,gas-breathed,hunger \
         oracle/scripts/state
 
-# The x86-64 lane runs only in CI (.github/workflows/linux-x86-64.yml).
 # Run a recipe in the pinned Linux arm64 lane (Docker), e.g. `just linux check`.
 linux +recipe:
     ./scripts/linux-lane.sh arm64 {{recipe}}
+
+# Under emulation, on an arm64 host; the whole x86-64 lane runs only in CI
+# (.github/workflows/linux-x86-64.yml). Try it before a push.
+# Run a recipe that replays games for Linux x86-64, e.g. `just linux-x86 play-sweep`.
+linux-x86 +recipe:
+    ./scripts/linux-x86-games.sh {{recipe}}
 
 # Count C engine functions with a Rust counterpart and validate the markers.
 port-coverage:

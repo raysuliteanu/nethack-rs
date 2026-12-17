@@ -75,8 +75,8 @@ must run unchanged.
 - **New architecturally significant choices get an ADR.** Those expected are
   listed in the phase that needs them.
 - **Every lane stays green.** Run the phase's comparisons natively and with
-  `just linux`, and add them to the x86-64 CI workflow, before marking a phase
-  done.
+  `just linux`, try them with `just linux-x86` before pushing, and add them to
+  the x86-64 CI workflow, before marking a phase done.
 
 ## Phase 0: Verification infrastructure
 
