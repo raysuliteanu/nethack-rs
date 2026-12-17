@@ -55,7 +55,7 @@ pub struct MessageState {
     /// C `gs.saved_plines[]` and `gs.saved_pline_index`: the last
     /// messages, for the dumplog, in a ring.
     /// C: saved_plines
-    pub saved_messages: Vec<String>,
+    pub saved_messages: Vec<Option<String>>,
     /// C: gs.saved_pline_index
     pub saved_message_index: usize,
     /// Where the next message happens, for the
@@ -103,9 +103,9 @@ impl Game {
         let p = &mut self.message_state;
         let message_index = p.saved_message_index;
         if p.saved_messages.len() <= message_index {
-            p.saved_messages.resize(DUMPLOG_MSG_COUNT, String::new());
+            p.saved_messages.resize(DUMPLOG_MSG_COUNT, None);
         }
-        p.saved_messages[message_index] = line.to_owned();
+        p.saved_messages[message_index] = Some(line.to_owned());
         p.saved_message_index = (message_index + 1) % DUMPLOG_MSG_COUNT;
     }
 
@@ -503,7 +503,10 @@ mod tests {
         assert_eq!(game.message_state.flags, 0);
         // The dumplog skips suppressed messages.
         assert_eq!(game.message_state.saved_message_index, 3);
-        assert_eq!(game.message_state.saved_messages[2], "\"Hello!\"");
+        assert_eq!(
+            game.message_state.saved_messages[2].as_deref(),
+            Some("\"Hello!\"")
+        );
     }
 
     #[test]

@@ -57,7 +57,7 @@ fn missing() -> std::io::Error {
 
 impl Playground {
     /// The path of `name`, if the files are in a directory.
-    fn path(&self, name: &str) -> Option<PathBuf> {
+    pub(crate) fn path(&self, name: &str) -> Option<PathBuf> {
         match self {
             Self::Memory(_) => None,
             Self::Directory(directory) => Some(directory.join(name)),
@@ -245,8 +245,8 @@ pub const HAS_FILE: u8 = 0x04;
 /// The most bones pools.
 const MAX_BONES_POOLS: i64 = 10;
 
-/// The version that the paniclog names.
-const VERSION: &str = "5.0.0";
+/// The version that the paniclog and the dumplog name.
+pub(crate) const VERSION: &str = "5.0.0";
 
 impl Game {
     /// The start of this game's level file names.

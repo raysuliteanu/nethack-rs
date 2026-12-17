@@ -27,8 +27,8 @@ Related documents:
 
 ## Where the port stands
 
-Phases 0 to 9 are complete. Phase 10 lacks only the dumplog and
-its final test on Linux x86-64; Phase 11 is next.
+Phases 0 to 9 are complete. Phase 10 is complete on macOS arm64 and Linux
+arm64, and awaits x86-64 CI; Phase 11 is next.
 
 | Area | State |
 | --- | --- |
@@ -680,12 +680,19 @@ game's random numbers cannot be fixed, so the long replays use the oracle, and
 the exchanges with the tty game compare what each program saves right after it
 has restored the same file.
 
-The dumplog is still to do. `linux.500` defines `DUMPLOG` and `macos.500` does
-not, so C writes one on the Linux lanes, when `sysconf` sets `DUMPLOGFILE`.
-The sweeps never set it, so they do not cover this.
+C writes a dumplog only when `sysconf` sets `DUMPLOGFILE`, and only on the Linux
+lanes: `linux.500` defines `DUMPLOG` and `macos.500` does not. There,
+`just endings` and the save sweeps make both programs write one for each game
+that ends, and compare them. When 11.2 reads `sysconf`, it must ignore
+`DUMPLOGFILE` on macOS, and 11.1 must add the build date to the dumplog's first
+line, which the comparison leaves out.
 
-What Phase 10 leaves to later items: the live log is written, but nothing
-turns it on, and nothing has compared it, until `sysconf` is read (11.2);
+Both programs also write the live log in those sweeps, on every lane. C has it
+everywhere, since `NHL_SANDBOX` turns it on, for what `LIVELOG` in `sysconf`
+names.
+
+What Phase 10 leaves to later items: reading `DUMPLOGFILE` and `LIVELOG` from
+`sysconf` (11.2; until then `--dumplog` and `--livelog` set them);
 `nethack -s`, choosing among saved games, recovering a game after a panic
 (`recover_savefile()`) and the version commands (11.1); and saving when the
 terminal hangs up (11.4).

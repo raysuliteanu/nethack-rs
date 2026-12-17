@@ -10,6 +10,9 @@
 extern int nhmain(int, char **);
 /* oracle patch 0005: the clock getnow() and u_init() use when nonzero. */
 extern time_t nhrs_fixed_now;
+/* Of mondata_macros.c. */
+extern void nhrs_set_dumplogfile(const char *);
+extern void nhrs_set_livelog(long);
 /* Keep in sync with nethack_rs::startup::DEFAULT_BIRTHDAY. */
 #define NHRS_DEFAULT_TIME "1709294400"
 extern void shim_graphics_set_callback(
@@ -673,6 +676,11 @@ window_callback(const char *name, void *ret_ptr, const char *fmt, ...)
 
     if (!strcmp(name, "shim_init_nhwindows")) {
         iflags.window_inited = TRUE;
+        /* sysconf has been read by now. */
+        if (getenv("NETHACK_ORACLE_DUMPLOG"))
+            nhrs_set_dumplogfile(getenv("NETHACK_ORACLE_DUMPLOG"));
+        if (getenv("NETHACK_ORACLE_LIVELOG"))
+            nhrs_set_livelog(atol(getenv("NETHACK_ORACLE_LIVELOG")));
         event_simple(name);
     } else if (!strcmp(name, "shim_create_nhwindow")) {
         int type = va_arg(args, int);

@@ -551,12 +551,13 @@ impl Game {
             want_reply || identifies || !lets.is_empty(),
             "the permanent inventory window is not ported yet"
         );
-        if self.cached_pick_inventory_window == WindowId::ERROR {
+        let dumping = self.instance_flags.in_dumplog;
+        if self.cached_pick_inventory_window == WindowId::ERROR && !dumping {
             self.cached_pick_inventory_window =
                 self.window.create_window(crate::window::WindowKind::Menu);
         }
         let win = self.cached_pick_inventory_window;
-        let in_use = self.flags.sortloot == b'i' as i8;
+        let in_use = self.flags.sortloot == b'i' as i8 && !dumping;
 
         let mut n = if lets.is_empty() {
             self.objects.object_chain(self.inventory).len().min(2)

@@ -442,7 +442,10 @@ mod tests {
         game.window = Box::new(crate::window::HeadlessWindowPort::new());
         game.instance_flags.window_initialized = true;
         assert_eq!(game.ask_yes_no("Really quit?", "yn", b'n', false), b'n');
-        assert_eq!(game.message_state.saved_messages[0], "Really quit? n");
+        assert_eq!(
+            game.message_state.saved_messages[0].as_deref(),
+            Some("Really quit? n")
+        );
         // An answer outside the choices falls back to the default.
         assert_eq!(game.ask_yes_no("Pick?", "ab", b'z', false), b'z');
         assert!(game.ask_line("Call it:").is_empty());

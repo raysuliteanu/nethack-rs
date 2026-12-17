@@ -1,0 +1,444 @@
+//! The dumplog: a text file that tells all about a game that has ended, where
+//! `sysconf` (C `DUMPLOGFILE`) says to write one. What the game shows at its
+//! end goes to the file through a window port that stands in for the real one.
+//!
+//! C: windows.c
+//! C: end.c
+
+use std::cell::Cell;
+use std::fs::File;
+use std::io::Write as _;
+use std::rc::Rc;
+
+use crate::calendar::{LocalTime, yyyymmddhhmmss};
+use crate::display::NO_GLYPH;
+use crate::end_of_game::Death;
+use crate::enlightenment::LookedAt;
+use crate::game::Game;
+use crate::tables::{ALIGNS, GENDERS};
+use crate::util::BUFSZ;
+use crate::window::{
+    HeadlessWindowPort, InputEnded, MenuPick, TextAttribute, WindowId, WindowKind, WindowPort,
+};
+
+/// The dumplog being written.
+/// C: dumplog_file
+pub(crate) struct DumpLog {
+    file: Rc<File>,
+    /// What goes to the windows goes to the file instead.
+    redirected: Rc<Cell<bool>>,
+}
+
+/// Writes `line` to the dumplog. Like C, goes on with the end of the game if
+/// that fails.
+fn write_line(mut file: &File, line: &str) {
+    let _ = file.write_all(format!("{line}\n").as_bytes());
+}
+
+/// The game's window port while there is a dumplog: what is shown in windows
+/// and menus goes to the file while the output is redirected.
+struct DumpLogWindows {
+    port: Box<dyn WindowPort>,
+    file: Rc<File>,
+    redirected: Rc<Cell<bool>>,
+}
+
+/// Functions that C does not redirect.
+macro_rules! forward {
+    ($($name:ident($($argument:ident: $type:ty),*) $(-> $result:ty)?;)*) => {
+        $(fn $name(&mut self, $($argument: $type),*) $(-> $result)? {
+            self.port.$name($($argument),*)
+        })*
+    };
+}
+
+impl WindowPort for DumpLogWindows {
+    /// C: windows.c:dump_create_nhwindow()
+    fn create_window(&mut self, kind: WindowKind) -> WindowId {
+        if self.redirected.get() {
+            return WindowId::ERROR;
+        }
+        self.port.create_window(kind)
+    }
+
+    /// C: windows.c:dump_clear_nhwindow()
+    fn clear_window(&mut self, id: WindowId) {
+        if !self.redirected.get() {
+            self.port.clear_window(id);
+        }
+    }
+
+    /// C: windows.c:dump_display_nhwindow()
+    fn display_window(&mut self, id: WindowId, blocking: bool) {
+        if !self.redirected.get() {
+            self.port.display_window(id, blocking);
+        }
+    }
+
+    /// C: windows.c:dump_destroy_nhwindow()
+    fn destroy_window(&mut self, id: WindowId) {
+        if !self.redirected.get() {
+            self.port.destroy_window(id);
+        }
+    }
+
+    /// C: windows.c:dump_putstr()
+    fn put_string(&mut self, id: WindowId, attribute: TextAttribute, text: &str) {
+        if self.redirected.get() {
+            write_line(&self.file, text);
+        } else {
+            self.port.put_string(id, attribute, text);
+        }
+    }
+
+    /// C: windows.c:dump_start_menu()
+    fn start_menu(&mut self, id: WindowId, behavior: u64) {
+        if !self.redirected.get() {
+            self.port.start_menu(id, behavior);
+        }
+    }
+
+    /// C: windows.c:dump_add_menu()
+    fn add_menu(
+        &mut self,
+        id: WindowId,
+        glyph: i32,
+        accelerator: u8,
+        group: u8,
+        attribute: i32,
+        color: i32,
+        text: &str,
+        item_flags: u32,
+        selectable: bool,
+    ) {
+        if !self.redirected.get() {
+            self.port.add_menu(
+                id,
+                glyph,
+                accelerator,
+                group,
+                attribute,
+                color,
+                text,
+                item_flags,
+                selectable,
+            );
+        } else if glyph == NO_GLYPH {
+            write_line(&self.file, &format!(" {text}"));
+        } else {
+            let letter = char::from(accelerator);
+            write_line(&self.file, &format!("  {letter} - {text}"));
+        }
+    }
+
+    /// C: windows.c:dump_end_menu()
+    fn end_menu(&mut self, id: WindowId, prompt: Option<&str>) {
+        if self.redirected.get() {
+            write_line(&self.file, prompt.unwrap_or_default());
+        } else {
+            self.port.end_menu(id, prompt);
+        }
+    }
+
+    /// C: windows.c:dump_select_menu()
+    fn select_menu(&mut self, id: WindowId, how: i32) -> Result<Option<Vec<MenuPick>>, InputEnded> {
+        if self.redirected.get() {
+            return Ok(Some(Vec::new()));
+        }
+        self.port.select_menu(id, how)
+    }
+
+    forward! {
+        read_char() -> Option<u8>;
+        set_cursor(id: WindowId, x: i16, y: i16);
+        print_glyph(id: WindowId, x: i16, y: i16, glyph: i32, tty_char: u8);
+        status_init();
+        ctrl_window(id: WindowId);
+        clip_around(x: i16, y: i16);
+        status_update(field: i32, value: Option<&str>, changed: i32, percent: i32, color: i32);
+        put_message_history(text: Option<&str>, restoring: bool);
+        message_menu(let_: u8, how: i32, message: &str) -> u8;
+        mark_synch();
+        wait_synch();
+        get_message_history(init: bool) -> Option<String>;
+        init_window_port();
+        exit_windows();
+        get_event();
+        poll_key() -> u8;
+        player_selection();
+        raw_print(text: &str);
+        raw_print_bold(text: &str);
+        delay_output();
+        update_inventory();
+        ring_bell();
+        show_previous_message();
+        show_file(name: &str);
+        ask_yes_no(query: &str, choices: &str, default_answer: u8) -> Result<u8, InputEnded>;
+        get_line(query: &str) -> Result<String, InputEnded>;
+        get_extended_command() -> Result<Option<String>, InputEnded>;
+    }
+}
+
+/// The text "yyyy-mm-dd hh:mm:ss" for `time`.
+fn date_and_time(time: i64) -> String {
+    let text = yyyymmddhhmmss(&LocalTime::from_epoch(time));
+    let part = |range| text.get(range).unwrap_or_default();
+    format!(
+        "{}-{}-{} {}:{}:{}",
+        part(0..4),
+        part(4..6),
+        part(6..8),
+        part(8..10),
+        part(10..12),
+        part(12..14)
+    )
+}
+
+impl Game {
+    /// The file name that `format` stands for, for a game that ends now: after
+    /// each "%", a letter says what goes there.
+    /// C: windows.c:dump_fmtstr(), with full substitution
+    pub(crate) fn dump_log_name(&self, format: &str) -> String {
+        let date = |time| yyyymmddhhmmss(&LocalTime::from_epoch(time));
+        let mut name = String::new();
+        let mut rest = format.chars();
+        while let Some(c) = rest.next() {
+            if name.len() >= BUFSZ - 1 {
+                break;
+            }
+            if c != '%' {
+                name.push(c);
+                continue;
+            }
+            let field = match rest.next() {
+                None | Some('%') => "%".to_owned(),
+                Some('t') => self.birthday.to_string(),
+                Some('T') => self.now.to_string(),
+                Some('d') => date(self.birthday),
+                Some('D') => date(self.now),
+                Some('v') => crate::playground::VERSION.to_owned(),
+                Some('u') => crate::playground::user_id().to_string(),
+                Some('n') if self.player_name.is_empty() => "unknown".to_owned(),
+                Some('n') => self.player_name.clone(),
+                Some('N') => self.player_name.chars().next().unwrap_or('u').to_string(),
+                Some(_) => break,
+            };
+            if name.len() + field.len() >= BUFSZ - 1 {
+                break;
+            }
+            // Characters that could make trouble in a file name.
+            name.push_str(&field.replace([' ', '/', '\\'], "_"));
+        }
+        name
+    }
+
+    /// Starts the dumplog, if there is to be one and its file can be written.
+    /// C: windows.c:dump_open_log()
+    pub(crate) fn open_dump_log(&mut self) {
+        let Some(format) = &self.dump_log_format else {
+            return;
+        };
+        // C runs in the playground, so that is where a relative name leads.
+        let path = self.playground.path(&self.dump_log_name(format));
+        let Some(file) = path.and_then(|path| File::create(path).ok()) else {
+            return;
+        };
+        let file = Rc::new(file);
+        let redirected = Rc::new(Cell::new(false));
+        let port = std::mem::replace(&mut self.window, Box::new(HeadlessWindowPort::new()));
+        self.window = Box::new(DumpLogWindows {
+            port,
+            file: file.clone(),
+            redirected: redirected.clone(),
+        });
+        self.dump_log = Some(DumpLog { file, redirected });
+    }
+
+    /// C: windows.c:dump_close_log()
+    pub(crate) fn close_dump_log(&mut self) {
+        self.dump_log = None;
+    }
+
+    /// Makes `show` write to the dumplog, if there is one, what it would show in
+    /// windows.
+    /// C: windows.c:dump_redirect()
+    pub(crate) fn with_dump_log(&mut self, show: impl FnOnce(&mut Game)) {
+        let Some(log) = &self.dump_log else {
+            return;
+        };
+        let redirected = log.redirected.clone();
+        redirected.set(true);
+        self.instance_flags.in_dumplog = true;
+        show(self);
+        redirected.set(false);
+        self.instance_flags.in_dumplog = false;
+    }
+
+    /// Writes `line` to the dumplog, if there is one.
+    /// C: windows.c:dump_forward_putstr()
+    pub(crate) fn write_to_dump_log(&self, line: &str) {
+        if let Some(log) = &self.dump_log {
+            write_line(&log.file, line);
+        }
+    }
+
+    /// Writes `line` where output is redirected to the dumplog.
+    pub(crate) fn dump_line(&mut self, line: &str) {
+        self.window
+            .put_string(WindowId::ERROR, TextAttribute::NONE, line);
+    }
+
+    /// The hero's name, alignment, gender, race and role.
+    /// C: end.c:dump_everything()
+    fn character_summary(&self) -> String {
+        let female = self.flags.female;
+        let alignment = &ALIGNS[(1 - self.hero.alignment.kind) as usize];
+        let role = &self.role.name;
+        format!(
+            "{}, {} {} {} {}",
+            self.player_name,
+            alignment.adjective.unwrap_or_default(),
+            GENDERS[usize::from(female)].adjective.unwrap_or_default(),
+            self.race.adjective.unwrap_or_default(),
+            role.female
+                .filter(|_| female)
+                .or(role.male)
+                .unwrap_or_default()
+        )
+    }
+
+    /// Writes all about the game that ended `how`, as `story` tells, to the
+    /// dumplog.
+    /// C: end.c:dump_everything()
+    pub(crate) fn dump_everything(&mut self, how: Death, story: &str) {
+        self.with_dump_log(|game| game.write_dump(how, story));
+    }
+
+    /// C: end.c:dump_everything()
+    fn write_dump(&mut self, how: Death, story: &str) {
+        self.symbols.init_symbols(); // Revert to the default symbol set.
+        // C's line also has the date that it was built, as `#version` has
+        // (Phase 11.1).
+        self.dump_line(&format!(
+            "Unix NetHack Version {}.",
+            crate::playground::VERSION
+        ));
+        self.dump_line("");
+        let (began, ended) = (date_and_time(self.birthday), date_and_time(self.now));
+        self.dump_line(&format!("Game began {began}, ended {ended}."));
+        self.dump_line("");
+        let character = self.character_summary();
+        self.dump_line(&character);
+        self.dump_line("");
+
+        // Info about current game state.
+        self.dump_map();
+        let status = self.first_status_line();
+        self.dump_line(&status);
+        let status = self.second_status_line();
+        self.dump_line(&status);
+        self.dump_line("");
+        self.dump_last_messages();
+        self.dump_line("");
+        self.dump_line("Inventory:");
+        self.display_inventory(&[], true);
+        let carried = self.objects.object_chain(self.inventory);
+        self.show_contents(&carried, true);
+        let when = if how.hero_died() {
+            LookedAt::Dead
+        } else {
+            LookedAt::Alive
+        };
+        self.show_enlightenment(true, true, when);
+        self.dump_line("");
+
+        // Overview of the game up to this point.
+        self.show_game_log(true);
+        self.dump_line("");
+        self.dump_spells(); // Ends with a blank line.
+        self.dump_skills(); // Ends with a blank line.
+        self.show_conduct(when);
+        self.dump_line("");
+        self.show_overview(Some((how, story)));
+        self.dump_line("");
+        self.list_vanquished(None);
+        self.dump_line("");
+        self.list_wiped_out(b'y', false);
+        self.dump_line("");
+    }
+
+    /// C: end.c:dump_plines()
+    fn dump_last_messages(&mut self) {
+        self.dump_line("Latest messages:");
+        let state = &self.message_state;
+        let (recent, oldest) = state
+            .saved_messages
+            .split_at(state.saved_message_index.min(state.saved_messages.len()));
+        let lines: Vec<String> = oldest
+            .iter()
+            .chain(recent)
+            .flatten()
+            .map(|line| {
+                let line = line.split('\n').next().unwrap_or_default();
+                let end = line.floor_char_boundary(BUFSZ - 2);
+                format!(" {}", &line[..end])
+            })
+            .collect();
+        for line in lines {
+            self.dump_line(&line);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_is_filled_in_as_in_c() {
+        let mut game = Game::new(1, 1);
+        game.player_name = "A b/c".to_owned();
+        game.birthday = 1_709_294_400;
+        game.now = game.birthday + 60;
+        let name = |format: &str| game.dump_log_name(format);
+        assert_eq!(name("/tmp/a b.%n.%N.%v"), "/tmp/a b.A_b_c.A.5.0.0");
+        assert_eq!(name("%t-%T"), "1709294400-1709294460");
+        assert_eq!(name("%%-%"), "%-%");
+        // An unknown field ends the name.
+        assert_eq!(name("a%xb"), "a");
+        // A field that does not fit does too.
+        let long = "x".repeat(250);
+        assert_eq!(name(&format!("{long}%t")), long);
+        game.player_name.clear();
+        assert_eq!(game.dump_log_name("%n%N"), "unknownu");
+    }
+
+    #[test]
+    fn output_goes_to_the_dumplog_only_while_redirected() {
+        let port = HeadlessWindowPort::new();
+        let events = port.event_log();
+        let path = std::env::temp_dir().join(format!("nethack-rs-dump-{}", std::process::id()));
+        let file = Rc::new(File::create(&path).expect("a temporary file"));
+        let redirected = Rc::new(Cell::new(true));
+        let mut windows = DumpLogWindows {
+            port: Box::new(port),
+            file,
+            redirected: redirected.clone(),
+        };
+        let menu = windows.create_window(WindowKind::Menu);
+        assert_eq!(menu, WindowId::ERROR);
+        windows.start_menu(menu, 0);
+        windows.add_menu(menu, NO_GLYPH, 0, 0, 0, 0, "Weapons", 0, false);
+        windows.add_menu(menu, 1, b'a', 0, 0, 0, "a dagger", 0, true);
+        windows.end_menu(menu, None);
+        assert_eq!(windows.select_menu(menu, 0), Ok(Some(Vec::new())));
+        windows.put_string(menu, TextAttribute::NONE, "text");
+        assert!(events.borrow().is_empty());
+        redirected.set(false);
+        windows.put_string(menu, TextAttribute::NONE, "shown");
+        assert_eq!(events.borrow().len(), 1);
+        let text = std::fs::read_to_string(&path).expect("the dumplog");
+        std::fs::remove_file(&path).expect("the file was made here");
+        assert_eq!(text, " Weapons\n  a - a dagger\n\ntext\n");
+    }
+}

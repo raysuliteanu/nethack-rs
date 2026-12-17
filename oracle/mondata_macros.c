@@ -1,8 +1,31 @@
 /* nethack-rs oracle: the mondata.h macros as functions, so the oracle tests
    can compare the port's monster-type predicates with C's. The oracle build
-   adds this object to libnh.a. */
+   adds this object to libnh.a, which is compiled as libnh is, so it also has
+   what else needs libnh's struct layouts. */
 
 #include "hack.h"
+
+/* Does what DUMPLOGFILE in sysconf does, in builds that have dumplogs. */
+void nhrs_set_dumplogfile(const char *);
+
+void
+nhrs_set_dumplogfile(const char *format)
+{
+#ifdef DUMPLOG
+    sysopt.dumplogfile = dupstr(format);
+#else
+    nhUse(format);
+#endif
+}
+
+/* Does what LIVELOG in sysconf does. */
+void nhrs_set_livelog(long);
+
+void
+nhrs_set_livelog(long kinds)
+{
+    sysopt.livelog = kinds;
+}
 
 #define NHRS_MACRO(name) \
     int nhrs_##name(int); \

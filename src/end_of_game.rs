@@ -14,6 +14,11 @@ use crate::tables::ids::*;
 use crate::util::BUFSZ;
 use crate::window::{TextAttribute, WindowId, WindowKind};
 
+/// C: ACH_AMUL
+pub(crate) const ACHIEVEMENT_AMULET: i8 = 6;
+/// C: ACH_UWIN
+pub(crate) const ACHIEVEMENT_ASCENDED: i8 = 9;
+
 /// What killed the hero, and how the story tells it.
 /// C: struct kinfo
 #[derive(Clone, Copy, Debug)]
@@ -560,8 +565,6 @@ impl Game {
     /// C macro: integer.h:nowrap_add()
     /// C: invent.c:free_pickinv_cache()
     fn end_game(&mut self, mut how: Death, mut killer: Killer) -> ! {
-        /// C: ACH_UWIN
-        const ACHIEVEMENT_ASCENDED: i8 = 9;
         /// C: ACH_BLND
         const ACHIEVEMENT_BLIND: i8 = 13;
         /// C: ACH_NUDE
@@ -585,6 +588,7 @@ impl Game {
         if how == Death::Ascended {
             self.record_achievement(ACHIEVEMENT_ASCENDED);
         }
+        self.open_dump_log();
         // Sometimes you die on the first move. Life's not fair.
         if self.moves <= 1 && how.hero_died() {
             let zorkmids = self.currency(200);
@@ -647,6 +651,7 @@ impl Game {
         self.disclose_ending(how, killer, taken);
         let story = self.story_of_death(how, killer, true, BUFSZ - 1);
         self.live_log(crate::chronicle::LOG_DUMP, &story);
+        self.dump_everything(how, &story);
         let alive = matches!(how, Death::Escaped | Death::Ascended);
         if alive {
             self.gather_followers(true); // Pets count for the score.
@@ -730,9 +735,10 @@ impl Game {
             && how < Death::Genocided
             && self.flags.tombstone
         {
-            let story = self.story_of_death(how, killer, false, BUFSZ - 1);
-            let now = LocalTime::from_epoch(self.now);
-            self.show_tombstone(end, &story, gold, &now);
+            self.show_tombstone(end, how, killer, gold);
+        }
+        if how.hero_died() {
+            self.with_dump_log(|g| g.show_tombstone(WindowId::ERROR, how, killer, gold));
         }
         let mut name = killer.name().to_owned();
         if self.hero.special_items.amulet {
@@ -753,6 +759,7 @@ impl Game {
             }
             self.window.destroy_window(end);
         }
+        self.close_dump_log();
         self.window.exit_windows();
         self.record_score(how, killer, stopped);
         if stopped {
@@ -960,7 +967,10 @@ impl Game {
 
     /// Draws the tombstone in window `window`.
     /// C: rip.c:genl_outrip()
-    fn show_tombstone(&mut self, window: WindowId, story: &str, gold: i64, now: &LocalTime) {
+    fn show_tombstone(&mut self, window: WindowId, how: Death, killer: Killer, gold: i64) {
+        let story = self.story_of_death(how, killer, false, BUFSZ - 1);
+        let now = LocalTime::from_epoch(self.now);
+        let dumping = self.instance_flags.in_dumplog;
         let mut stone: Vec<Vec<char>> = TOMBSTONE
             .iter()
             .map(|line| line.chars().collect())
@@ -969,18 +979,21 @@ impl Game {
         engrave_stone(&mut stone, NAME_LINE, &name);
         let gold = gold.clamp(0, 999_999_999);
         engrave_stone(&mut stone, GOLD_LINE, &format!("{gold} Au"));
-        for (i, line) in story_lines(story).iter().enumerate() {
+        for (i, line) in story_lines(&story).iter().enumerate() {
             engrave_stone(&mut stone, DEATH_LINE + i, line);
         }
-        let year = crate::calendar::yyyymmdd(now) / 10_000 % 10_000;
+        let year = crate::calendar::yyyymmdd(&now) / 10_000 % 10_000;
         engrave_stone(&mut stone, YEAR_LINE, &format!("{year:4}"));
-        self.window.put_string(window, TextAttribute::NONE, "");
+        let heading = if dumping { "Game over:" } else { "" };
+        self.window.put_string(window, TextAttribute::NONE, heading);
         for line in stone {
             let line: String = line.into_iter().collect();
             self.window.put_string(window, TextAttribute::NONE, &line);
         }
         self.window.put_string(window, TextAttribute::NONE, "");
-        self.window.put_string(window, TextAttribute::NONE, "");
+        if !dumping {
+            self.window.put_string(window, TextAttribute::NONE, "");
+        }
     }
 
     /// C macro: integer.h:nowrap_add()
@@ -988,10 +1001,11 @@ impl Game {
         self.hero.score_experience = self.hero.score_experience.saturating_add(points);
     }
 
-    /// Writes `line` in window `window`, unless the player wants no more
-    /// output.
+    /// Writes `line` in the dumplog and, unless the player wants no more
+    /// output, in window `window`.
     /// C: windows.c:dump_forward_putstr()
     fn write_ending(&mut self, window: Option<WindowId>, line: &str) {
+        self.write_to_dump_log(line);
         if let Some(window) = window.filter(|_| !self.program_state.output_stopped) {
             self.window.put_string(window, TextAttribute::NONE, line);
         }
@@ -1123,32 +1137,13 @@ impl Game {
         let score = self.hero.score_experience;
         let line = format!("{who}{fate} with {score} point{},", plural_ending(score));
         self.write_ending(window, &line);
-        if self.program_state.output_stopped {
-            return;
+        let window = window.filter(|_| !self.program_state.output_stopped);
+        if let Some(window) = window {
+            self.list_artifacts(window, &artifacts);
         }
-
-        for artifact in artifacts {
-            let value = self.artifact_value(artifact);
-            let kind = self.objects.get(artifact).kind;
-            self.discover_object(kind, true, true, false);
-            self.mark_as_identified(artifact);
-            let the = if self.the_unique_object(artifact) {
-                "The "
-            } else {
-                ""
-            };
-            let number = self.objects.get(artifact).artifact;
-            let name = if number != 0 {
-                crate::artifact::artifact_name(&crate::tables::ARTIFACTS, number.into())
-            } else {
-                self.object_types.types[kind as usize]
-                    .name
-                    .unwrap_or_default()
-            };
-            let zorkmids = self.currency(value);
-            let points = value * 5 / 2;
-            let line = format!("{the}{name} (worth {value} {zorkmids} and {points} points)");
-            self.write_ending(window, &line);
+        self.with_dump_log(|game| game.list_artifacts(WindowId::ERROR, &artifacts));
+        if window.is_none() {
+            return;
         }
 
         // The most first.
@@ -1176,6 +1171,34 @@ impl Game {
                 format!("{count:8} worthless piece{ending} of colored glass,")
             };
             self.write_ending(window, &line);
+        }
+    }
+
+    /// Lists `artifacts`, with what they are worth, in window `window`.
+    /// C: end.c:artifact_score()
+    fn list_artifacts(&mut self, window: WindowId, artifacts: &[ObjectId]) {
+        for &artifact in artifacts {
+            let value = self.artifact_value(artifact);
+            let kind = self.objects.get(artifact).kind;
+            self.discover_object(kind, true, true, false);
+            self.mark_as_identified(artifact);
+            let the = if self.the_unique_object(artifact) {
+                "The "
+            } else {
+                ""
+            };
+            let number = self.objects.get(artifact).artifact;
+            let name = if number != 0 {
+                crate::artifact::artifact_name(&crate::tables::ARTIFACTS, number.into())
+            } else {
+                self.object_types.types[kind as usize]
+                    .name
+                    .unwrap_or_default()
+            };
+            let zorkmids = self.currency(value);
+            let points = value * 5 / 2;
+            let line = format!("{the}{name} (worth {value} {zorkmids} and {points} points)");
+            self.window.put_string(window, TextAttribute::NONE, &line);
         }
     }
 

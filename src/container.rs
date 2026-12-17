@@ -1455,7 +1455,10 @@ impl Game {
             let name = self.the_object_name(box_);
             let title = format!("Contents of {name}:");
             self.window.put_string(win, TextAttribute::NONE, &title);
-            self.window.put_string(win, TextAttribute::NONE, "");
+            let dumping = self.instance_flags.in_dumplog;
+            if !dumping {
+                self.window.put_string(win, TextAttribute::NONE, "");
+            }
             if cat {
                 self.window
                     .put_string(win, TextAttribute::NONE, "  Schroedinger's cat!");
@@ -1475,6 +1478,9 @@ impl Game {
                     let line = format!("  {}", self.full_object_name_with_price(object));
                     self.window.put_string(win, TextAttribute::NONE, &line);
                 }
+            }
+            if dumping {
+                self.dump_line("");
             }
             self.window.display_window(win, true);
             self.window.destroy_window(win);

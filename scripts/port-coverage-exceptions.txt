@@ -77,15 +77,6 @@ save.c: free_dungeons freedynamicdata
 # The port's data files are always there
 rumors.c: couldnt_open_file
 
-# Phase 10.6, to do: the dumplog, which C writes on Linux (linux.500 defines
-# DUMPLOG) when sysconf sets DUMPLOGFILE
-botl.c: do_statusline1 do_statusline2
-detect.c: dump_map
-spell.c: show_spells
-weapon.c: show_skills
-windows.c: dump_add_menu dump_clear_nhwindow dump_close_log dump_create_nhwindow dump_destroy_nhwindow dump_display_nhwindow dump_end_menu dump_fmtstr dump_open_log dump_putstr dump_redirect dump_select_menu dump_start_menu
-end.c: dump_everything dump_plines
-
 # `Playground`, `SaveWriter` and `SaveReader` do this for files, without C's
 # descriptors and buffers
 files.c: close_nhfile free_nhfile get_freeing_nhfile init_nhfile make_compressed_name make_lockname new_nhfile nhclose viable_nhfile

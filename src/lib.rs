@@ -26,6 +26,7 @@ pub mod digging;
 pub mod discoveries;
 pub mod display;
 pub mod drawbridge;
+pub mod dump_log;
 pub mod dungeon;
 pub mod dungeon_init;
 pub mod dungeon_overview;

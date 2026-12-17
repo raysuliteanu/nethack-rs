@@ -55,6 +55,10 @@ pub struct StartupOptions {
     pub wizard: bool,
     /// The directory for the game's files; in memory if there is none.
     pub playground: Option<std::path::PathBuf>,
+    /// See [`Game::dump_log_format`].
+    pub dump_log_format: Option<String>,
+    /// See [`Game::live_log_kinds`].
+    pub live_log_kinds: i64,
 }
 
 /// The oracle's fixed clock, in seconds since the epoch (2024-03-01 12:00
@@ -78,6 +82,8 @@ impl Default for StartupOptions {
             prompts: false,
             wizard: false,
             playground: None,
+            dump_log_format: None,
+            live_log_kinds: 0,
         }
     }
 }
@@ -86,6 +92,8 @@ impl StartupOptions {
     /// Takes `--seed N`, `--role R`, `--race R`, `--gender G`,
     /// `--align A`, `--options O`, `--supplies S`, `--playground DIRECTORY`,
     /// `--time T` (of the whole run, in seconds since the epoch),
+    /// `--dumplog FORMAT` and `--livelog KINDS` (C's `DUMPLOGFILE` and `LIVELOG`,
+    /// until Phase 11.2 reads `sysconf`),
     /// `--no-monsters`, `--wizard` and `--prompts` from the front of `args`, in
     /// any order; the rest are left for the caller.
     pub fn from_args(
@@ -118,6 +126,12 @@ impl StartupOptions {
                 "--align" => options.alignment = value,
                 "--supplies" => options.supplies = value,
                 "--playground" => options.playground = Some(value.into()),
+                "--livelog" => {
+                    options.live_log_kinds = value
+                        .parse()
+                        .map_err(|error| format!("--livelog {value}: {error}"))?;
+                }
+                "--dumplog" => options.dump_log_format = Some(value),
                 "--time" => {
                     options.birthday = value
                         .parse()
@@ -200,6 +214,8 @@ impl StartupOptions {
         game.flags.tutorial = false; // The oracle's `!tutorial`.
         game.instance_flags.debug_mongen = self.no_monsters;
         game.supplies.clone_from(&self.supplies);
+        game.dump_log_format.clone_from(&self.dump_log_format);
+        game.live_log_kinds = self.live_log_kinds;
         if let Some(directory) = &self.playground {
             crate::playground::share_files_with_group();
             game.playground = crate::playground::Playground::Directory(directory.clone());

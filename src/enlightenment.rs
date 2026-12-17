@@ -5,6 +5,7 @@
 //!
 //! C: insight.c
 
+use crate::end_of_game::{ACHIEVEMENT_AMULET, ACHIEVEMENT_ASCENDED};
 use crate::game::Game;
 use crate::item_actions::plural;
 use crate::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
@@ -2349,6 +2350,17 @@ impl Game {
         // Unfortunately we can't show the achievements (at least not all of
         // them) while the game is in progress because it would give away the
         // ID of Mines' End and Sokoban prizes.
+        if !(report.when.is_over() || self.wizard_mode) {
+            return;
+        }
+        // Ascending comes last and the Amulet, which was delivered then, next to
+        // last.
+        if self.remove_achievement(ACHIEVEMENT_ASCENDED) {
+            if self.remove_achievement(ACHIEVEMENT_AMULET) {
+                self.record_achievement(ACHIEVEMENT_AMULET);
+            }
+            self.record_achievement(ACHIEVEMENT_ASCENDED);
+        }
         let achieved: Vec<i8> = self
             .hero
             .achievements
@@ -2356,10 +2368,13 @@ impl Game {
             .copied()
             .take_while(|&a| a != 0)
             .collect();
-        if !(report.when.is_over() || self.wizard_mode) || achieved.is_empty() {
+        if achieved.is_empty() {
             return;
         }
-        self.report_line(report, ""); // Separator.
+        // C takes a dumplog's window for none, so leaves this out.
+        if report.window != WindowId::ERROR {
+            self.report_line(report, ""); // Separator.
+        }
         let s = plural_suffix(achieved.len() as i64);
         self.report_line(report, &format!("Achievement{s}:"));
         let items = self.hero.special_items;
@@ -2589,6 +2604,8 @@ impl Game {
         if species.is_empty() {
             if !self.program_state.game_over {
                 self.print_message("No creatures have been vanquished.");
+            } else if self.instance_flags.in_dumplog {
+                self.dump_line("No creatures were vanquished.");
             }
             return false;
         }
@@ -2622,8 +2639,11 @@ impl Game {
         let put = |g: &mut Game, text: &str| {
             g.window.put_string(window, TextAttribute::NONE, text);
         };
+        let dumping = self.instance_flags.in_dumplog;
         put(self, "Vanquished creatures:");
-        put(self, "");
+        if !dumping {
+            put(self, "");
+        }
         self.sort_creatures(&mut species, order);
         let heading = if ask.is_some() {
             TextAttribute::NONE
@@ -2683,7 +2703,9 @@ impl Game {
             put(self, &format!("{}{text}", " ".repeat(indent)));
         }
         if several {
-            put(self, "");
+            if !dumping {
+                put(self, "");
+            }
             put(self, &format!("{total} creatures vanquished."));
         }
         self.window.display_window(window, true);
@@ -2742,6 +2764,8 @@ impl Game {
             if !self.program_state.game_over {
                 let yet = if genociding { " yet" } else { "" };
                 self.print_message(&format!("No creatures have been genocided{yet}."));
+            } else if self.instance_flags.in_dumplog {
+                self.dump_line("No species were genocided or became extinct.");
             }
             return false;
         }
@@ -2790,8 +2814,11 @@ impl Game {
             (true, false) => "Genocided species:",
             _ => "Extinct species:",
         };
+        let dumping = self.instance_flags.in_dumplog;
         put(self, title);
-        put(self, "");
+        if !dumping {
+            put(self, "");
+        }
         let heading = if ask {
             TextAttribute::NONE
         } else {
@@ -2811,7 +2838,9 @@ impl Game {
             let how = if gone == G_EXTINCT { " (extinct)" } else { "" };
             put(self, &format!(" {name}{how}"));
         }
-        put(self, "");
+        if !dumping {
+            put(self, "");
+        }
         if genocided > 0 {
             put(self, &format!("{genocided} species genocided."));
         }

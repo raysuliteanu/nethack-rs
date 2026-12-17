@@ -386,6 +386,129 @@ impl Game {
         self.display_state.update_status_time = false;
     }
 
+    /// The hero's rank, or what they have turned into.
+    /// C: botl.c:do_statusline1()
+    fn status_title(&self) -> String {
+        if !self.hero_polymorphed() {
+            return self
+                .rank_of(self.hero.experience_level, self.flags.female)
+                .to_owned();
+        }
+        let form = self.monster_types[self.hero.current_species as usize];
+        // Capitalize the monster's name.
+        let mut start = true;
+        crate::monster_names::species_name(&form, self.hero_own_form_is_female())
+            .chars()
+            .map(|c| {
+                let first = std::mem::replace(&mut start, c == ' ');
+                if first { c.to_ascii_uppercase() } else { c }
+            })
+            .collect()
+    }
+
+    /// The first status line as one text, which only the dumplog has here: the
+    /// window ports ported take each field by itself.
+    /// C: botl.c:do_statusline1()
+    pub(crate) fn first_status_line(&self) -> String {
+        let mut name = self.player_name.clone();
+        if let Some(first) = name.get_mut(0..1) {
+            first.make_ascii_uppercase();
+        }
+        name.truncate(name.floor_char_boundary(10)); // C BOTL_NSIZ
+        let title = self.status_title();
+        let width = (self.max_rank_title_length + 15) as usize;
+        let named = format!("{name} the {title}  ");
+        let at = |attribute| self.current_attribute(attribute);
+        let alignment = match self.hero.alignment.kind {
+            -1 => "Chaotic",
+            0 => "Neutral",
+            _ => "Lawful",
+        };
+        format!(
+            "{named:<width$}St:{} Dx:{} Co:{} In:{} Wi:{} Ch:{}  {alignment}",
+            self.strength_text(),
+            at(A_DEX),
+            at(A_CON),
+            at(A_INT),
+            at(A_WIS),
+            at(A_CHA)
+        )
+    }
+
+    /// The second status line as one text, for the dumplog. The options that
+    /// add to it (`showexp`, `time` and `showvers`) are Phase 11.2.
+    /// C: botl.c:do_statusline2()
+    pub(crate) fn second_status_line(&mut self) -> String {
+        use crate::eat::{SICK_NONVOMITABLE, SICK_VOMITABLE};
+        use crate::level::COLNO;
+        let polymorphed = self.hero_polymorphed();
+        let place = format!(
+            "{}$:{:<2}",
+            self.describe_level(),
+            self.money_count().clamp(0, 999_999)
+        );
+        let most = if polymorphed {
+            self.hero.polymorph_max_hit_points
+        } else {
+            self.hero.max_hit_points
+        };
+        let health = format!(
+            "HP:{}({}) Pw:{}({}) AC:{:<2}",
+            self.current_hit_points().clamp(0, 9999),
+            most.min(9999),
+            self.hero.energy.min(9999),
+            self.hero.max_energy.min(9999),
+            self.hero.armor_class
+        );
+        let experience = if polymorphed {
+            let form = self.monster_types[self.hero.current_species as usize];
+            format!("HD:{}", form.level)
+        } else {
+            format!("Xp:{}", self.hero.experience_level)
+        };
+        let burden = self.near_capacity();
+        // What is worn does not count for these.
+        let has = |property: u8| self.hero.properties[property].intrinsic != 0;
+        let sick = |kind| has(SICK) && self.hero.sickness_type & kind != 0;
+        let hunger = self.hero.hunger_state;
+        // The worst ones first.
+        let conditions: String = [
+            (has(STONED), "Stone"),
+            (has(SLIMED), "Slime"),
+            (has(STRANGLED), "Strngl"),
+            (sick(SICK_VOMITABLE), "FoodPois"),
+            (sick(SICK_NONVOMITABLE), "TermIll"),
+            (hunger != NOT_HUNGRY, HU_STAT[hunger as usize]),
+            (burden > 0, ENC_STAT[burden as usize]),
+            (self.blind(), "Blind"),
+            (self.deaf(), "Deaf"),
+            (self.stunned(), "Stun"),
+            (self.confusion(), "Conf"),
+            (self.hallucination(), "Hallu"),
+            (self.levitation(), "Lev"),
+            (self.flying(), "Fly"),
+            (self.hero.steed.is_some(), "Ride"),
+        ]
+        .into_iter()
+        .filter(|&(applies, _)| applies)
+        .map(|(_, name)| format!(" {name}"))
+        .collect();
+        // If they do not all fit, the least important parts go to the end.
+        // The turn counter would go before the conditions.
+        let width = place.len() + health.len() + conditions.len() + 3;
+        let line = if width + experience.len() < COLNO {
+            return format!("{place} {health} {experience}  {conditions}");
+        } else if width + experience.len() <= COLNO {
+            format!("{place} {health} {experience} {conditions} ")
+        } else if width - 1 <= COLNO {
+            format!("{place} {health} {conditions} {experience} ")
+        } else {
+            format!("{health} {conditions} {place} {experience} ")
+        };
+        let line = crate::util::collapse_spaces(line.as_bytes());
+        String::from_utf8_lossy(&line).into_owned()
+    }
+
     /// C: botl.c:bot_via_windowport()
     fn update_status_via_window_port(&mut self) {
         assert!(self.status_lines.initialized, "bot before init.");
@@ -399,20 +522,7 @@ impl Game {
         if let Some(first) = name.get_mut(0..1) {
             first.make_ascii_uppercase();
         }
-        let title = if polymorphed {
-            // Capitalize the monster's name.
-            let mut start = true;
-            crate::monster_names::species_name(&form, self.hero_own_form_is_female())
-                .chars()
-                .map(|c| {
-                    let first = std::mem::replace(&mut start, c == ' ');
-                    if first { c.to_ascii_uppercase() } else { c }
-                })
-                .collect()
-        } else {
-            self.rank_of(self.hero.experience_level, self.flags.female)
-                .to_string()
-        };
+        let title = self.status_title();
         let mut padded_name = name;
         let len = padded_name.len() + " the ".len() + title.len();
         if len > 30 {

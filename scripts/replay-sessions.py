@@ -36,6 +36,10 @@ ROLES = "Arc Bar Cav Hea Kni Mon Pri Rog Ran Sam Tou Val Wiz".split()
 TIMEOUT = 600
 # What compresses save files with each ending.
 PROGRAMS = {".Z": "/usr/bin/compress", ".gz": "/bin/gzip"}
+# The dumplog's name, with all that can be in it; macOS's C has no dumplogs.
+DUMPLOG = None if LANE == "macos" else "dumplog.%n.%N.%v.%u.%t.%T.%d.%D.%%"
+# The live log has events of every kind.
+LIVELOG = str(0xFFFF)
 # Which engine plays each session; the first is the reference.
 RUNS = {"c": "C", "rust": "R", "c-first": "CR", "rust-first": "RC"}
 
@@ -82,7 +86,7 @@ def new_playground(path):
         shutil.copy(BUILD / "dat" / name, path)
     shutil.copy(ORACLE / "sysconf", path)
     (path / "save").mkdir()
-    for name in ("perm", "record", "logfile", "xlogfile"):
+    for name in ("perm", "record", "logfile", "xlogfile", "livelog"):
         (path / name).touch()
     return path
 
@@ -101,9 +105,11 @@ def play_once(engine, game, seed, playground, keys, output, supplies):
         command = [ROOT / "target/debug/replay", "--seed", str(seed)]
         command += ["--role", game.role, "--race", "", "--gender", "", "--align", ""]
         command += ["--wizard"] if game.wizard else []
-        command += ["--prompts", "--playground", playground]
+        command += ["--prompts", "--playground", playground, "--livelog", LIVELOG]
         if supplies:
             command += ["--supplies", supplies]
+        if DUMPLOG:
+            command += ["--dumplog", DUMPLOG]
         run([*command, keys, output], output / "log")
         return
     env = {
@@ -112,6 +118,7 @@ def play_once(engine, game, seed, playground, keys, output, supplies):
         "NETHACK_ORACLE_GENDER": "",
         "NETHACK_ORACLE_ALIGN": "",
         "NETHACK_ORACLE_PROMPTS": "1",
+        "NETHACK_ORACLE_LIVELOG": LIVELOG,
         "NETHACK_ORACLE_SEED": str(seed),
         "NETHACK_ORACLE_RNG_TRACE": str(output / "rng.txt"),
     }
@@ -119,6 +126,8 @@ def play_once(engine, game, seed, playground, keys, output, supplies):
         env["NETHACK_ORACLE_WIZARD"] = "1"
     if supplies:
         env["NETHACK_ORACLE_SUPPLIES"] = supplies
+    if DUMPLOG:
+        env["NETHACK_ORACLE_DUMPLOG"] = DUMPLOG
     run([BUILD / "oracle/shim-oracle", playground, keys], output / "log", env)
     shutil.move(playground / "startup.jsonl", output / "trace.jsonl")
     shutil.move(playground / "state.jsonl", output / "state.jsonl")
@@ -221,9 +230,17 @@ def compare_session(reference, found, what):
 
 def compare_files(reference, found, what):
     """Compares the files of two playgrounds that tell of games."""
-    for name in ("record", "logfile", "xlogfile", "livelog", "paniclog"):
+    dumplogs = {f.name for path in (reference, found) for f in path.glob("dumplog.*")}
+    if not (reference / "livelog").stat().st_size:
+        raise Difference(f"{what}: C wrote no live log")
+    if DUMPLOG and (reference / "xlogfile").stat().st_size and not list(reference.glob("dumplog.*")):
+        raise Difference(f"{what}: C wrote no dumplog")
+    for name in ("record", "logfile", "xlogfile", "livelog", "paniclog", *sorted(dumplogs)):
         files = [path / name for path in (reference, found)]
         lines = [f.read_text(errors="replace").splitlines() if f.exists() else [] for f in files]
+        if name in dumplogs:
+            # C tells when it was built, as #version does (Phase 11.1).
+            lines = [[re.sub(r" - last build.*", ".", t[0]), *t[1:]] if t else [] for t in lines]
         if lines[0] != lines[1]:
             a, b = next(
                 pair for pair in itertools.zip_longest(*lines) if pair[0] != pair[1]
@@ -257,6 +274,7 @@ def try_game(game):
             command += ["--role", game.role, "--race", "", "--gender", "", "--align", ""]
             command += ["--wizard"] if game.wizard else []
             command += ["--playground", bot]
+            command += ["--dumplog", DUMPLOG] if DUMPLOG else []
             supplies = "" if alive else game.supplies
             if game.supplies:
                 # The bot also uses them when it comes back to the game.

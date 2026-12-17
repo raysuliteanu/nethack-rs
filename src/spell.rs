@@ -25,6 +25,8 @@ enum SpellMenu {
     View,
     /// Picking a spell to swap with this one.
     Swap(usize),
+    /// Listing them in the dumplog.
+    Dump,
 }
 
 /// What was picked from the spell menu.
@@ -1384,6 +1386,19 @@ impl Game {
         sort_mode
     }
 
+    /// Writes the hero's spells to the dumplog.
+    /// C: spell.c:show_spells()
+    pub(crate) fn dump_spells(&mut self) {
+        if self.spell_count() == 0 {
+            self.print_message("You didn't know any spells.");
+            self.print_message_even_if_blank("");
+            return;
+        }
+        self.print_message("Spells:");
+        let order: Vec<usize> = (0..MAXSPELL).collect();
+        self.spell_menu("", SpellMenu::Dump, &order);
+    }
+
     /// Lists the hero's spells in `order`, for the player to pick one.
     /// C: spell.c:dospellmenu()
     fn spell_menu(&mut self, prompt: &str, what: SpellMenu, order: &[usize]) -> Option<SpellPick> {
@@ -1393,7 +1408,12 @@ impl Game {
             !self.instance_flags.menu_tab_sep,
             "the menu_tab_sep option is Phase 11.2"
         );
-        let mut heading = format!("    {:<20} Level {:<12} Fail Retention", "Name", "Category");
+        // Where a letter would go.
+        let indent = if what == SpellMenu::Dump { "" } else { "    " };
+        let mut heading = format!(
+            "{indent}{:<20} Level {:<12} Fail Retention",
+            "Name", "Category"
+        );
         if self.wizard_mode {
             heading.push_str("  turns");
         }

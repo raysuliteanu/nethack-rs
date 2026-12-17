@@ -196,6 +196,18 @@ impl Game {
         lines
     }
 
+    /// Writes the hero's skills to the dumplog.
+    /// C: weapon.c:show_skills()
+    pub(crate) fn dump_skills(&mut self) {
+        self.print_message("Skills:");
+        let win = self.window.create_window(WindowKind::Menu);
+        self.window.start_menu(win, MENU_BEHAVE_STANDARD);
+        self.add_skills_to_menu(win, false, false);
+        self.window.end_menu(win, Some(""));
+        self.select_menu(win, PICK_NONE);
+        self.window.destroy_window(win);
+    }
+
     /// The `#enhance` command.
     /// C: weapon.c:enhance_weapon_skill()
     pub fn enhance_weapon_skill(&mut self) -> i32 {

@@ -54,11 +54,13 @@ CASES = {
     "cease to exist": (True, "", b"\x160\nyy" + NO, "You cease to exist."),
     "reach heaven": (True, "", b"\x16-5\nyy" + NO, "You plummet"),
 }
-# On a high altar the Amulet can be offered; None: see `offering()`. The roles have
+# On a high altar the Amulet can be offered; None: see `offering()`, which takes
+# the answers from the end of the case. The roles have
 # different gods, so that each altar but Moloch's is a win for one of them.
 for god in ("lawful", "neutral", "chaotic", "unaligned"):
     SUPPLIES = f"={god} high altar;!Amulet of Yendor;~level=14;3 diamonds;magic lamp;*pony"
-    CASES[f"offer to a {god} god"] = (True, SUPPLIES, None, "points")
+    CASES[f"offer to a {god} god"] = (True, SUPPLIES, None, "points", NO)
+    CASES[f"offer to a {god} god and look"] = (True, SUPPLIES, None, "points", YES)
 
 
 def play_case(engine, case, role, keys, playground):
@@ -89,7 +91,7 @@ def offering(case, role, directory):
         keys = wish + step + b"#offer\n"
         trace = play_case("R", case, role, keys, directory / f"step-{step.decode()}")
         if "are not on an altar" not in trace:
-            return keys + letter + NO  # Nor does the hero want to die.
+            return keys + letter + case[4]  # With NO, the hero does not die either.
     raise sessions.Difference("there is no altar next to the hero")
 
 

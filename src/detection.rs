@@ -1548,6 +1548,39 @@ impl Game {
         self.redisplay_map();
     }
 
+    /// Writes the known map to the dumplog, without the empty rows at its top
+    /// and with at most one at its bottom.
+    /// C: detect.c:dump_map()
+    pub(crate) fn dump_map(&mut self) {
+        let shown = TER_MAP | TER_TRP | TER_OBJ | TER_MON;
+        let empty = self.map_symbol_glyph(if self.level.arboreal { S_tree } else { S_stone });
+        let swallowed = self.hero.swallowed;
+        let mut at_top = true;
+        let mut skipped = 0;
+        for y in 0..ROWNO as i16 {
+            let row: String = (1..COLNO as i16)
+                .map(|x| {
+                    let glyph = self.revealed_glyph(x, y, swallowed, empty, shown);
+                    char::from(self.glyph_info(x, y, glyph, 0).tty_char)
+                })
+                .collect();
+            let row = row.trim_end_matches(' ');
+            if row.is_empty() {
+                skipped += 1;
+                continue;
+            }
+            for _ in 0..if at_top { 0 } else { skipped } {
+                self.dump_line("");
+            }
+            at_top = false;
+            skipped = 0;
+            self.dump_line(row);
+        }
+        if skipped > 0 {
+            self.dump_line("");
+        }
+    }
+
     /// The glyph at (`x`, `y`) when only `shown` of the map is.
     /// C: detect.c:reveal_terrain_getglyph()
     pub(crate) fn revealed_glyph(

@@ -44,6 +44,17 @@ pub const LOG_DUMP: i64 = 0x4000;
 /// C: LL_DEBUG
 pub const LOG_DEBUG: i64 = 0x8000;
 
+/// What the record of a finished game tells.
+/// C macro: insight.c:majorevent()
+const MAJOR_EVENTS: i64 = LOG_WISH
+    | LOG_ACHIEVEMENT
+    | LOG_UNIQUE_MONSTER
+    | LOG_DIVINE_GIFT
+    | LOG_LIFE_SAVING
+    | LOG_ARTIFACT
+    | LOG_GENOCIDE
+    | LOG_DUMP;
+
 const MINOR_DUMPED: i64 = LOG_MINOR_ACHIEVEMENT | LOG_DUMP;
 
 /// How each achievement, from 1, is logged; none for those the log leaves out.
@@ -101,25 +112,35 @@ impl Game {
         if self.message_state.game_log.is_empty() {
             self.print_message("No chronicled events.");
         } else {
-            self.show_game_log();
+            self.show_game_log(false);
         }
         ECMD_OK
     }
 
-    /// Lists the events so far. C also lists the major ones in the record of a
-    /// finished game, which the oracle does not write.
+    /// Lists the events so far, or just the major ones if the game is over.
     /// C: insight.c:show_gamelog()
-    fn show_game_log(&mut self) {
+    pub(crate) fn show_game_log(&mut self, game_over: bool) {
         let events: Vec<String> = self
             .message_state
             .game_log
             .iter()
-            .filter(|(flags, _, _)| self.wizard_mode || flags & LOG_SPOILER == 0)
+            .filter(|(flags, _, _)| {
+                if game_over {
+                    flags & MAJOR_EVENTS != 0
+                } else {
+                    self.wizard_mode || flags & LOG_SPOILER == 0
+                }
+            })
             .map(|(_, turn, text)| format!("{turn:5}: {text}"))
             .collect();
         let window = self.window.create_window(WindowKind::Text);
+        let title = if game_over {
+            "Major events:"
+        } else {
+            "Logged events:"
+        };
         let heading = if events.is_empty() { " none" } else { " Turn" };
-        for line in ["Logged events:", heading]
+        for line in [title, heading]
             .into_iter()
             .chain(events.iter().map(String::as_str))
         {

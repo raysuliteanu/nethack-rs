@@ -658,6 +658,12 @@ pub struct Game {
     /// Called when the game is over, after the last of its output; the driver
     /// ends the run there, as C exits the process (ADR 0011).
     pub end_hook: Option<EndHook>,
+    /// The name of the dumplog, with "%" and a letter for what differs from
+    /// game to game; none if there is to be no dumplog.
+    /// C: sysopt.dumplogfile
+    pub dump_log_format: Option<String>,
+    /// The dumplog being written, once the game has ended.
+    pub(crate) dump_log: Option<crate::dump_log::DumpLog>,
     /// The message state (`pline.c`).
     pub message_state: crate::message::MessageState,
     /// The status lines' state (`botl.c`).
@@ -976,6 +982,8 @@ impl Game {
             seen_levels: Default::default(),
             prompt_waits: false,
             end_hook: None,
+            dump_log_format: None,
+            dump_log: None,
             message_state: Default::default(),
             status_lines: Box::default(),
             glyph_buffer: Box::default(),
