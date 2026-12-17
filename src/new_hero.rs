@@ -1201,7 +1201,11 @@ impl Game {
                 p.intrinsic &= !FROMFORM;
             }
         }
-        self.float_vs_flight();
+        // Whether the hero flies depends on their steed, which is not known yet
+        // in a game that is being restored; what it blocks is saved.
+        if self.program_state.restoring == crate::game::Restoring::No {
+            self.float_vs_flight();
+        }
         self.polymorph_senses();
         if self.status_lines.initialized {
             self.status_initialize(true);
@@ -1242,13 +1246,10 @@ impl Game {
         self.display_state.update_status = true;
     }
 
-    /// Riding blocks stealth unless hero and steed fly. While a game is
-    /// restored C goes by a stale pointer to the steed, which counts as riding:
-    /// UB-083 (docs/upstream-bugs.md), bug-compatible with C.
+    /// Riding blocks stealth unless hero and steed fly.
     /// C: polyself.c:steed_vs_stealth()
     pub(crate) fn steed_vs_stealth(&mut self) {
-        let rides = self.hero.steed.is_some() || self.hero.saved_steed.is_some();
-        if rides && !self.flying() && !self.levitation() {
+        if self.hero.steed.is_some() && !self.flying() && !self.levitation() {
             self.hero.properties[STEALTH].blocked |= FROMOUTSIDE;
         } else {
             self.hero.properties[STEALTH].blocked &= !FROMOUTSIDE;
@@ -2286,6 +2287,7 @@ impl Game {
                         || self.is_missile(o)
                         || ((skill == P_POLEARMS || skill == P_LANCE)
                             && self.hero.steed.is_none()
+                            && self.hero.saved_steed.is_none()
                             && i16::from(item.artifact) != ART_SNICKERSNEE)
                 } else {
                     !self.is_weapon_tool(o) && !(item.kind == TOWEL && item.special > 0)

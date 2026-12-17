@@ -31,12 +31,24 @@ BUILD = ROOT / f"reference/build/{LANE}-libnh-5.0.0"
 ORACLE = ROOT / "reference/oracle"
 ROLES = "Arc Bar Cav Hea Kni Mon Pri Rog Ran Sam Tou Val Wiz".split()
 TIMEOUT = 600
+# What compresses save files with each ending.
+PROGRAMS = {".Z": "/usr/bin/compress", ".gz": "/bin/gzip"}
 # Which engine plays each session; the first is the reference.
 RUNS = {"c": "C", "rust": "R", "c-first": "CR", "rust-first": "RC"}
 
 
+# What the replay driver writes for each byte of a save file: whether it has a
+# meaning, and if so which (src/save_layout.rs).
+VALUE, POINTER = 1, 2
+
+
 class Difference(Exception):
     """A session that C and Rust play differently."""
+
+
+class ProgramFailed(Exception):
+    """The program that uncompresses save files failed, which macOS's rarely
+    does under load, whoever starts it."""
 
 
 def run(command, log, env=None):
@@ -74,6 +86,13 @@ def new_playground(path):
 
 def play(engine, game, playground, keys, output, supplies):
     """Plays one session and puts its traces in `output`."""
+    play_once(engine, game, playground, keys, output, supplies)
+    if "Unable to uncompress" in (output / "trace.jsonl").read_text(errors="replace"):
+        raise ProgramFailed
+
+
+def play_once(engine, game, playground, keys, output, supplies):
+    """Plays one session, without a look at what it printed."""
     output.mkdir()
     if engine == "R":
         command = [ROOT / "target/debug/replay", "--seed", str(game.seed)]
@@ -113,10 +132,12 @@ def save_file(playground):
         return None
     assert len(files) == 1, files
     contents = files[0].read_bytes()
-    if files[0].suffix == ".Z":
-        contents = subprocess.run(
-            ["/usr/bin/compress", "-d"], input=contents, capture_output=True, check=True
-        ).stdout
+    if files[0].suffix in PROGRAMS:
+        command = [PROGRAMS[files[0].suffix], "-d"]
+        result = subprocess.run(command, input=contents, capture_output=True, check=False)
+        if result.returncode != 0:
+            raise ProgramFailed
+        contents = result.stdout
     return contents
 
 
@@ -142,7 +163,7 @@ def compare_saves(reference, found, meaning, parts, what):
         return
     if len(reference) != len(found):
         first = next(
-            (i for i, m in enumerate(meaning) if m and i < len(reference) and reference[i] != found[i]),
+            (i for i, m in enumerate(meaning) if m == VALUE and i < len(reference) and reference[i] != found[i]),
             None,
         )
         raise Difference(
@@ -151,7 +172,13 @@ def compare_saves(reference, found, meaning, parts, what):
         )
     if len(meaning) != len(reference):
         raise Difference(f"{what}: {len(meaning)} bytes are described, of {len(reference)}")
-    different = [i for i, m in enumerate(meaning) if m and reference[i] != found[i]]
+    different = [i for i, m in enumerate(meaning) if m == VALUE and reference[i] != found[i]]
+    # Pointers have 8 bytes; only whether they are null counts.
+    pointers = [i for i, m in enumerate(meaning) if m == POINTER]
+    for i in pointers[::8]:
+        if any(reference[i : i + 8]) != any(found[i : i + 8]):
+            different.append(i)
+    different.sort()
     if different:
         raise Difference(
             f"{what}: {len(different)} bytes of the save files differ: {describe(different, parts)}"
@@ -190,7 +217,19 @@ def compare_files(reference, found, what):
 
 
 def play_game(game):
-    """Plays one game in all ways; returns why it failed, or None."""
+    """As `try_game()`, with the number of times it had to start again because
+    the program that uncompresses save files failed."""
+    for retries in range(3):
+        try:
+            return *try_game(game), retries
+        except ProgramFailed:
+            pass
+    return f"{game.role} {game.seed}: save files do not uncompress", 0, retries
+
+
+def try_game(game):
+    """Plays one game in all ways; returns why it failed, or None, and how often
+    it was saved and restored."""
     directory = Path(tempfile.mkdtemp(prefix=f"sessions-{game.role}-{game.seed}.", dir=ORACLE))
     try:
         bot = new_playground(directory / "bot")
@@ -229,9 +268,9 @@ def play_game(game):
                     parts = [(int(at), part) for at, part in (line.split(" ", 1) for line in lines)]
                 compare_saves(save_file(runs["c"]), save_file(runs[name]), meaning, parts, what)
     except (Difference, subprocess.TimeoutExpired) as why:
-        return f"{game.role} {game.seed}: {why}\n  in {directory}"
+        return f"{game.role} {game.seed}: {why}\n  in {directory}", 0
     shutil.rmtree(directory)
-    return None
+    return None, len(scripts) - 1
 
 
 def main():
@@ -257,10 +296,14 @@ def main():
         for role in options.roles.split(",")
     ]
     with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
-        failures = [why for why in pool.map(play_game, games) if why]
+        results = list(pool.map(play_game, games))
+    failures = [why for why, _, _ in results if why]
     for why in failures:
         print(why)
-    print(json.dumps({"games": len(games), "identical": len(games) - len(failures)}))
+    restores = sum(count for _, count, _ in results)
+    counts = {"games": len(games), "identical": len(games) - len(failures), "restores": restores}
+    counts["retries"] = sum(retries for _, _, retries in results)
+    print(json.dumps(counts))
     sys.exit(bool(failures))
 
 

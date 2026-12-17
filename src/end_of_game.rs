@@ -764,6 +764,11 @@ impl Game {
         self.program_state.in_move_loop = false;
         self.core_call(crate::lua::core_state::NHCORE_GAME_EXIT);
         self.core_done();
+        self.end_program();
+    }
+
+    /// Hands over to the driver, which ends the run.
+    pub(crate) fn end_program(&mut self) -> ! {
         if let Some(hook) = self.end_hook.take() {
             hook(self);
         }

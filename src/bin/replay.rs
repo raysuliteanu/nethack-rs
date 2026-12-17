@@ -85,7 +85,7 @@ fn finish(game: &mut Game, output: &Path, trace: &str, states: &str) -> ! {
         .and_then(|()| {
             // Which bytes of the save file, if any, to compare, and their names.
             let saved = &game.saved_description;
-            let meaning: Vec<u8> = saved.meaning.iter().map(|&m| u8::from(m)).collect();
+            let meaning: Vec<u8> = saved.meaning.iter().map(|&m| m as u8).collect();
             std::fs::write(output.join("saved-meaning"), meaning)?;
             let parts = saved.parts.iter();
             let parts: String = parts.map(|(at, name)| format!("{at} {name}\n")).collect();

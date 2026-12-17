@@ -18,9 +18,9 @@ pub enum Playground {
 }
 
 impl Default for Playground {
-    /// An empty one in memory.
+    /// One in memory, with only the file that games lock when they start.
     fn default() -> Self {
-        Self::Memory(BTreeMap::new())
+        Self::Memory(BTreeMap::from([("perm".to_owned(), Vec::new())]))
     }
 }
 
@@ -29,11 +29,26 @@ impl Default for Playground {
 #[cfg(unix)]
 const FILE_MODE: u32 = 0o660;
 
-/// The program that compresses save and bones files.
-/// C: COMPRESS
-const COMPRESS: &str = "/usr/bin/compress";
-/// C: COMPRESS_EXTENSION
-const COMPRESS_EXTENSION: &str = ".Z";
+/// The program that compresses save and bones files, and the end of their
+/// names, as C's hints file for the system sets them.
+/// C: COMPRESS, COMPRESS_EXTENSION
+#[cfg(target_os = "linux")]
+const COMPRESS: (&str, &str) = ("/bin/gzip", ".gz");
+#[cfg(not(target_os = "linux"))]
+const COMPRESS: (&str, &str) = ("/usr/bin/compress", ".Z");
+
+/// Gives the files that this process makes from now on C's permissions: only
+/// the user and their group can use them.
+pub(crate) fn share_files_with_group() {
+    #[cfg(unix)]
+    {
+        unsafe extern "C" {
+            // `mode_t` is 16 bits wide on macOS; either way this passes the same.
+            safe fn umask(mask: u32) -> u32;
+        }
+        umask(0o777 & !FILE_MODE);
+    }
+}
 
 fn missing() -> std::io::Error {
     std::io::Error::from(std::io::ErrorKind::NotFound)
@@ -126,18 +141,22 @@ impl Playground {
         }
     }
 
-    /// Undoes [`Playground::compress`].
+    /// Undoes [`Playground::compress`]; false if it fails.
     /// C: files.c:nh_uncompress()
-    pub fn uncompress(&self, name: &str) {
+    #[must_use]
+    fn uncompress(&self, name: &str) -> bool {
         let Some(path) = self.path(name) else {
-            return;
+            return true;
         };
         let compressed = compressed_path(&path);
-        if compressed.exists()
-            && let Some(contents) = run_compression(&compressed, true)
-        {
-            replace(&compressed, &path, &contents);
+        if !compressed.exists() {
+            return true;
         }
+        let Some(contents) = run_compression(&compressed, true) else {
+            return false;
+        };
+        replace(&compressed, &path, &contents);
+        true
     }
 
     /// Keeps other games from reading file `name`, or lets them again.
@@ -154,13 +173,13 @@ impl Playground {
 
 fn compressed_path(path: &Path) -> PathBuf {
     let mut name = path.as_os_str().to_owned();
-    name.push(COMPRESS_EXTENSION);
+    name.push(COMPRESS.1);
     name.into()
 }
 
 /// What the compression program makes of file `path`, unless it fails.
 fn run_compression(path: &Path, undo: bool) -> Option<Vec<u8>> {
-    let mut command = std::process::Command::new(COMPRESS);
+    let mut command = std::process::Command::new(COMPRESS.0);
     if undo {
         command.arg("-d");
     }
@@ -170,6 +189,20 @@ fn run_compression(path: &Path, undo: bool) -> Option<Vec<u8>> {
         .output()
         .ok()?;
     (output.status.success() && !output.stdout.is_empty()).then_some(output.stdout)
+}
+
+/// Whether the file at `path`, which marks that a game runs, is older than
+/// three days. The game may run on another machine, so its process id does not
+/// tell.
+/// C: veryold(), of sys/unix/unixunix.c
+fn is_very_old(path: &Path) -> bool {
+    const THREE_DAYS: std::time::Duration = std::time::Duration::from_secs(3 * 24 * 60 * 60);
+    let Ok(about) = std::fs::metadata(path) else {
+        return false;
+    };
+    let age = about.modified().ok().and_then(|at| at.elapsed().ok());
+    // A file of another size is not such a file.
+    about.len() == size_of::<i32>() as u64 && age.is_some_and(|age| age >= THREE_DAYS)
 }
 
 /// Puts `contents` in file `to`, which takes the place of `from`.
@@ -223,13 +256,59 @@ impl Game {
         format!("{}.{ledger}", self.lock_name())
     }
 
-    /// Makes the file that marks the game as being played.
+    /// Makes the file that marks the game as being played. If there is one
+    /// already, the player decides about that game, unless it is very old. Without
+    /// sysconf's MAXPLAYERS, which limits the number of games (Phase 11.1).
     /// C: getlock(), of sys/unix/unixunix.c
     pub fn start_level_files(&mut self) {
+        // No other game may look for such a file meanwhile.
+        let Some(lock) = self.lock_file("perm", 10) else {
+            self.window.wait_synch();
+            self.fail_to_start("");
+        };
+        let name = self.level_file_name(0);
+        if let Some(path) = self.playground.path(&name)
+            && path.exists()
+            && !(is_very_old(&path) && self.erase_old_game())
+        {
+            drop(lock); // Others can play while the player decides.
+            let query = "There is already a game in progress under your name.  \
+                         Destroy old game?";
+            if self.ask_yes_no(query, "yn", b'n', true) != b'y' {
+                self.fail_to_start("");
+            }
+            if !self.erase_old_game() {
+                self.fail_to_start("Couldn't destroy old game.");
+            }
+        }
         let process_id = self.process_id.to_le_bytes();
         if let Err(why) = self.write_level_file(0, &process_id) {
             panic!("{why}");
         }
+    }
+
+    /// Deletes the level files of an old game under this name; false if the
+    /// file that marks it is still there.
+    /// C: eraseoldlocks(), of sys/unix/unixunix.c
+    fn erase_old_game(&mut self) -> bool {
+        for ledger in (1..MAX_LEVELS as i32).chain([0]) {
+            let name = self.level_file_name(ledger);
+            let removed = self.playground.remove(&name);
+            if ledger == 0 {
+                return removed.is_ok();
+            }
+        }
+        unreachable!("the last file is that of ledger 0")
+    }
+
+    /// Ends the program before the game has begun, and says why.
+    /// C: error(), of sys/unix/unixunix.c
+    fn fail_to_start(&mut self, why: &str) -> ! {
+        self.window.exit_windows();
+        if !why.is_empty() {
+            self.window.raw_print(why);
+        }
+        self.end_program();
     }
 
     /// Writes the file of level `ledger`, or says why it can't.
@@ -288,6 +367,16 @@ impl Game {
     pub(crate) fn delete_save_file(&mut self) {
         let name = self.save_file_name();
         let _ = self.playground.remove(&name);
+    }
+
+    /// Makes file `name` readable if it is compressed, or says that it can't.
+    /// C: files.c:nh_uncompress()
+    /// C: files.c:docompress_file()
+    pub(crate) fn uncompress_file(&mut self, name: &str) {
+        if !self.playground.uncompress(name) {
+            self.window
+                .raw_print(&format!("Unable to uncompress {name}"));
+        }
     }
 
     /// Adds a line about trouble of kind `kind` to the paniclog.

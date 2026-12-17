@@ -1246,7 +1246,7 @@ impl Game {
     /// C: files.c:problematic_savefile()
     pub fn restore_saved_game(&mut self) -> bool {
         let name = self.save_file_name();
-        self.playground.uncompress(&name);
+        self.uncompress_file(&name);
         let Ok(contents) = self.playground.read(&name) else {
             return false;
         };

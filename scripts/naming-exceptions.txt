@@ -38,7 +38,7 @@ attr bgcolors biff customcolors customsymbols idlecheckpoint iflags invlet
 menuinvertmode nap wc wizmgender
 
 # Names of the Lua C API, of libc, and of the Lua tables that scripts call
-getuid mktime alloc ar ci ctx currentline errfunc hhmmss loadstring localtime nparams nsize
+getuid mktime umask alloc ar ci ctx currentline errfunc hhmmss loadstring localtime nparams nsize
 osize param ptr qsort realloc sb src sys ud yyyymmdd tm_mon
 check_obj obj_add_to_container obj_at_location obj_bury obj_container
 obj_contents obj_gc obj_is_null obj_new_from_name obj_next

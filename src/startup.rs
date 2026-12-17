@@ -195,6 +195,7 @@ impl StartupOptions {
         game.instance_flags.debug_mongen = self.no_monsters;
         game.supplies.clone_from(&self.supplies);
         if let Some(directory) = &self.playground {
+            crate::playground::share_files_with_group();
             game.playground = crate::playground::Playground::Directory(directory.clone());
         }
         game

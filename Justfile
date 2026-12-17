@@ -27,7 +27,7 @@ check-asan: reference-lua
         cargo +{{nightly}} test --target {{host}} --lib
 
 # Everything CI runs: the checks, Miri, ASAN, then the C comparisons that pass.
-verify: check check-miri check-asan oracle-test dungeon-sweep level-sweep oracle-smoke replay-sweep look-sweep move-sweep item-sweep monster-sweep feature-sweep play-sweep port-coverage
+verify: check check-miri check-asan oracle-test dungeon-sweep level-sweep oracle-smoke replay-sweep look-sweep move-sweep item-sweep monster-sweep feature-sweep play-sweep save-sweep port-coverage
 
 # Check names and `C:` markers in the Rust code against AGENTS.md and the
 # pinned C source. Words it should accept go in scripts/naming-exceptions.txt.
@@ -143,13 +143,15 @@ supplied-sweep commands="800" first="1" last="5":
     ./scripts/play-sweep.sh --supplies oracle/scripts/supplies.txt {{commands}} $(seq {{first}} {{last}})
 
 # Let the bot play games in four sessions of `commands` commands with a save
-# between them, for every role, with the supplies of `supplied-sweep`. Replay
-# them in C, in Rust, and with C and Rust taking turns on one save file, and
-# compare the traces, save files and score files after each session.
-save-sweep commands="250" first="1" last="5":
+# between them, for every role, then shorter ones with the supplies of
+# `supplied-sweep`, whose heroes die soon. Replay them in C, in Rust, and with
+# C and Rust taking turns on one save file, and compare the traces, save files
+# and score files after each session.
+save-sweep commands="250" first="1" last="10":
     ./scripts/compare-replay.sh oracle/scripts/empty.keys 1
     cargo build --bins
-    ./scripts/replay-sessions.py --supplies oracle/scripts/supplies.txt --commands {{commands}} {{first}} {{last}}
+    ./scripts/replay-sessions.py --commands {{commands}} {{first}} {{last}}
+    ./scripts/replay-sessions.py --supplies oracle/scripts/supplies.txt --commands 40 --sessions 6 {{first}} {{last}}
 
 # Replay what monsters do to a hero and their things, and what eating one does
 # (Phase 8): a fixed script for each effect of a corpse, a long one that waits,

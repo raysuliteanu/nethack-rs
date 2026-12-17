@@ -27,7 +27,7 @@ pub trait SavedLayout {
 
 enum Direction<'a> {
     /// The struct's bytes, and which of them carry meaning.
-    Write(&'a mut [u8], &'a mut [bool]),
+    Write(&'a mut [u8], &'a mut [Meaning]),
     Read(&'a [u8]),
 }
 
@@ -80,7 +80,7 @@ impl LayoutFields<'_> {
         match &mut self.direction {
             Direction::Write(out, meaning) => {
                 out[range.clone()].copy_from_slice(bytes);
-                meaning[range].fill(true);
+                meaning[range].fill(Meaning::Value);
             }
             Direction::Read(input) => bytes.copy_from_slice(&input[range]),
         }
@@ -119,7 +119,7 @@ impl LayoutFields<'_> {
         let start = self.position.div_ceil(8).next_multiple_of(8);
         self.u64(&mut value);
         *set = value != 0;
-        self.forget(start, 8);
+        self.mark(start, 8, Meaning::Pointer);
     }
 
     /// A pointer that can hold a number that means something, which is
@@ -145,8 +145,13 @@ impl LayoutFields<'_> {
 
     /// The bytes written last carry no meaning in C files.
     fn forget(&mut self, start: usize, size: usize) {
+        self.mark(start, size, Meaning::None);
+    }
+
+    /// Says what the bytes written last mean.
+    fn mark(&mut self, start: usize, size: usize, mark: Meaning) {
         if let Direction::Write(_, meaning) = &mut self.direction {
-            meaning[start..start + size].fill(false);
+            meaning[start..start + size].fill(mark);
         }
     }
 
@@ -166,7 +171,7 @@ impl LayoutFields<'_> {
                     if *value >> bit & 1 != 0 {
                         out[byte] |= mask;
                     }
-                    meaning[byte] = true;
+                    meaning[byte] = Meaning::Value;
                 }
                 Direction::Read(input) => {
                     if input[byte] & mask != 0 {
@@ -310,7 +315,7 @@ fn run<T: SavedLayout>(value: &mut T, direction: Direction<'_>) -> Result<Vec<us
 /// The offset of each field of `value`, with those of the structs and arrays
 /// in it, for checks against the C headers.
 pub fn field_offsets<T: SavedLayout>(value: &mut T) -> Vec<usize> {
-    let (mut bytes, mut meaning) = (vec![0; T::SIZE], vec![false; T::SIZE]);
+    let (mut bytes, mut meaning) = (vec![0; T::SIZE], vec![Meaning::None; T::SIZE]);
     run(value, Direction::Write(&mut bytes, &mut meaning)).expect("the value is valid")
 }
 
@@ -321,15 +326,26 @@ pub struct SaveWriter {
     bytes: Vec<u8>,
     /// Which bytes carry meaning: not padding, pointers or what follows a
     /// text's end.
-    meaning: Vec<bool>,
+    meaning: Vec<Meaning>,
     parts: Vec<(usize, &'static str)>,
+}
+
+/// What a byte of a save file means.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
+pub enum Meaning {
+    /// It is padding, a pointer that readers ignore, or what follows a text.
+    None,
+    Value,
+    /// It is part of a pointer; readers look whether that is null.
+    Pointer,
 }
 
 /// What comparisons with C's save files need to know about the port's.
 #[derive(Clone, Debug, Default)]
 pub struct SaveDescription {
     /// Which bytes carry meaning.
-    pub meaning: Vec<bool>,
+    pub meaning: Vec<Meaning>,
     /// Where each struct starts, and its type.
     pub parts: Vec<(usize, &'static str)>,
 }
@@ -355,13 +371,13 @@ impl SaveWriter {
 
     pub fn bytes(&mut self, bytes: &[u8]) {
         self.bytes.extend_from_slice(bytes);
-        self.meaning.resize(self.bytes.len(), true);
+        self.meaning.resize(self.bytes.len(), Meaning::Value);
     }
 
     /// The last `size` bytes say nothing about the game.
     pub(crate) fn ignore_last(&mut self, size: usize) {
         let end = self.meaning.len();
-        self.meaning[end - size..].fill(false);
+        self.meaning[end - size..].fill(Meaning::None);
     }
 
     /// A `char` array of `size` bytes, as [`LayoutFields::text`].
@@ -370,7 +386,7 @@ impl SaveWriter {
         let length = text.len().min(size - 1);
         self.bytes(&text.as_bytes()[..length]);
         self.bytes(&vec![0; size - length]);
-        self.meaning[start + length + 1..].fill(false);
+        self.meaning[start + length + 1..].fill(Meaning::None);
     }
 
     pub fn coord(&mut self, value: Coord) {
@@ -382,7 +398,7 @@ impl SaveWriter {
         let start = self.bytes.len();
         self.parts.push((start, std::any::type_name::<T>()));
         self.bytes.resize(start + T::SIZE, 0);
-        self.meaning.resize(start + T::SIZE, false);
+        self.meaning.resize(start + T::SIZE, Meaning::None);
         run(
             value,
             Direction::Write(&mut self.bytes[start..], &mut self.meaning[start..]),
@@ -530,12 +546,10 @@ mod tests {
         ]
         .concat();
         assert_eq!(&bytes[..expected.len()], expected);
-        // Padding, the pointer and what follows the name mean nothing.
-        let unused: Vec<usize> = (0..24).filter(|&i| !meaning[i]).collect();
-        assert_eq!(
-            unused,
-            [2, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 19, 20, 21, 22, 23]
-        );
+        // Padding and what follows the name mean nothing.
+        let unused: Vec<usize> = (0..24).filter(|&i| meaning[i] == Meaning::None).collect();
+        assert_eq!(unused, [2, 3, 7, 19, 20, 21, 22, 23]);
+        assert!(meaning[8..16].iter().all(|&m| m == Meaning::Pointer));
         let read = SaveReader::new(bytes).structure(Mixed::default());
         assert_eq!(read, Ok(value));
     }

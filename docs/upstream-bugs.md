@@ -1222,18 +1222,3 @@ None yet. Move an entry here with a link to its report once it is filed.
   by then.
 - **Fix:** read into a local buffer and copy the name.
 - **Port:** bug-compatible: `Game::restore_player_name()`.
-
-### UB-083: restoring a game saved while riding uses a stale pointer
-
-- **Where:** `src/restore.c`, `restgamestate()`.
-- **Bug:** it calls `set_uasmon()`, which calls `steed_vs_stealth()`, while
-  `u.usteed` still has its value from the process that saved. That is not null,
-  so `Flying` reads `u.usteed->data` through it.
-- **Reproduction:** save while riding and restore (the bot's game `Bar`, seed
-  146, of `just save-sweep` with supplies).
-- **Symptom:** undefined behaviour; a crash where the old address is not mapped.
-  Otherwise the steed counts as one that does not fly.
-- **Fix:** clear `u.usteed` after reading `u`, and call `steed_vs_stealth()` once
-  the steed is found again.
-- **Port:** the steed counts as one that does not fly until it is found:
-  `Game::steed_vs_stealth()`.

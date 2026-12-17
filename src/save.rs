@@ -924,7 +924,7 @@ impl Game {
         let name = self.save_file_name();
         let messages = self.windows.message;
         if self.instance_flags.window_initialized {
-            self.playground.uncompress(&name);
+            self.uncompress_file(&name);
             if self.playground.read(&name).is_ok() {
                 self.window.clear_window(messages);
                 self.print_message("There seems to be an old save file.");

@@ -976,9 +976,10 @@ impl SavedLayout for Hero {
             i64: experience, score_experience, cleansed_at, fell_asleep_at;
             i32: vault_turns;
         );
-        // The pointers are found again by the ids after them.
-        f.unused_pointer();
-        f.unused_pointer();
+        // The monsters are found again by the ids after the pointers, but until
+        // then C takes a hero with a steed pointer for a rider.
+        f.pointer(&mut self.saved_stuck_to.is_some());
+        f.pointer(&mut self.saved_steed.is_some());
         for id in [&mut self.saved_stuck_to, &mut self.saved_steed] {
             let mut number = id.map_or(0, |m| m.0);
             f.u32(&mut number);

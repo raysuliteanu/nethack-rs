@@ -11,7 +11,7 @@ use crate::tables::ids::{NROFARTIFACTS, NUM_OBJECTS, NUMMONS};
 const FORMAT: u8 = b'h';
 
 /// The sizes of the C types and structs in the files, each cut to a byte, on
-/// all three lanes. The oracle test `save_header` checks them.
+/// all three lanes. `just save-sweep` compares them with those in C's files.
 /// C: critical_sizes[]
 pub const CRITICAL_SIZES: [u8; 80] = [
     0, 2, 4, 8, 8, 8, 1, 1, 2, 2, 4, 8, 1, 8, 1, 2, 4, 8, 8, 4, 2, 2, 1, 4, 8, 32, 40, 184, 192, 4,
@@ -225,3 +225,60 @@ const SIZE_NAMES: [&str; 80] = {
 };
 
 const _: () = assert!(ArtifactState::SIZE == CRITICAL_SIZES[23] as usize);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What the game makes of a header after `change` to it.
+    fn check(change: impl FnOnce(&mut Vec<u8>)) -> (Result<(), HeaderProblem>, Game) {
+        let mut writer = SaveWriter::default();
+        writer.header();
+        let (mut bytes, _) = writer.finish();
+        change(&mut bytes);
+        let mut game = crate::startup::StartupOptions::default().game();
+        let result = game.check_header(&mut SaveReader::new(bytes), None);
+        (result.expect("a whole header"), game)
+    }
+
+    /// Where the version's struct starts.
+    const INFO: usize = 2 + CRITICAL_SIZES.len();
+
+    #[test]
+    fn only_this_version_and_configuration_are_up_to_date() {
+        assert_eq!(check(|_| ()).0, Ok(()));
+        let outdated = Err(HeaderProblem::Outdated);
+        let version = INFO + std::mem::offset_of!(CVersionInfo, version);
+        assert_eq!(check(|b| b[version] ^= 1).0, outdated);
+        let count = INFO + std::mem::offset_of!(CVersionInfo, entity_count);
+        assert_eq!(check(|b| b[count] ^= 1).0, outdated);
+        assert_eq!(check(|b| b[10] ^= 1).0, Err(HeaderProblem::Sizes));
+        // After a count that is too high, nothing is where it should be.
+        assert_eq!(check(|b| b[1] += 1).0, outdated);
+    }
+
+    #[test]
+    fn some_features_do_not_matter() {
+        let features = INFO + std::mem::offset_of!(CVersionInfo, features);
+        let flip = |mask: u64| {
+            check(move |b| {
+                let field: &mut [u8] = &mut b[features..features + 8];
+                let value = u64::from_le_bytes(field.try_into().expect("8 bytes"));
+                field.copy_from_slice(&(value ^ mask).to_le_bytes());
+            })
+        };
+        // SCORE_ON_BOTL, and the mark of a converted file.
+        assert_eq!(flip(IGNORED_FEATURES).0, Ok(()));
+        let (result, game) = flip(CONVERTED);
+        assert_eq!((result, game.converted_save_loaded), (Ok(()), true));
+        assert_eq!(flip(1 << 5).0, Err(HeaderProblem::Outdated));
+    }
+
+    /// C: struct version_info
+    #[repr(C)]
+    struct CVersionInfo {
+        version: u64,
+        features: u64,
+        entity_count: u64,
+    }
+}
