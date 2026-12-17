@@ -60,3 +60,18 @@ jobs:
           persist-credentials: false
       - name: supplied-sweep
         run: ./scripts/linux-lane.sh amd64 supplied-sweep 800 ${{ matrix.seeds }}
+
+  # Phase 10's exit: long games that C and Rust take turns to play, and games
+  # and bones moved to and from the C tty game. Started by hand like the above.
+  save-sweep:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: long-save-sweep
+        run: ./scripts/linux-lane.sh amd64 long-save-sweep 1 12
+      - name: exchange-tty
+        run: ./scripts/linux-lane.sh amd64 exchange-tty 1 60

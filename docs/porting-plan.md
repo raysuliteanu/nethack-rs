@@ -27,7 +27,8 @@ Related documents:
 
 ## Where the port stands
 
-Phases 0 to 9 are complete; Phase 10 is next.
+Phases 0 to 9 are complete. Phase 10 is complete on macOS arm64 and Linux
+arm64, and awaits x86-64 CI; Phase 11 is next.
 
 | Area | State |
 | --- | --- |
@@ -43,9 +44,10 @@ Phases 0 to 9 are complete; Phase 10 is next.
 | Monsters and combat | Done; monster turns, combat both ways and between monsters, missiles, item use, spells, theft, pets, shops, priests, vault guards, worms, shapechangers and random generation match C in 5,000-command games of a bot for 200 seeds × 13 roles, and in fixed scripts (`just play-sweep`, `just monster-sweep`); what is left to later phases is listed under Phase 8 |
 | The hero's actions | Done; the move loop, movement, travel and stairs, timers, inventory and containers, and wearing, eating, drinking, reading, casting, zapping and using tools match C in scripted replays (`just move-sweep`, `just item-sweep`); what each milestone left to later phases is listed under Phase 7 |
 | Everything else in the game | Done; traps, digging, liquids, kicking, throwing, riding, punishment, prayer, offerings, artifacts, instruments, detection, lookups, enlightenment, the quest, the endgame and wizard mode match C in games of a bot that start in unusual states, for 200 seeds × 13 roles, and in fixed scripts that visit Gehennom, the Quest and the endgame (`just supplied-sweep`, `just feature-sweep`); what is left to later phases is listed under Phase 9 |
+| Persistence and end of game | Done; saves, bones, level files and score files in C's formats (ADR 0009), compressed with each lane's program; games and bones move both ways between Rust and the C tty game (`just exchange-tty`), long games that C and Rust take turns to play match C's (`just save-sweep`, `just long-save-sweep`), and so do the ways to end a game (`just endings`); what is left to later phases is listed under Phase 10 |
 | Window port | `WindowPort` with menus, `yn_function` and `getlin`, plus a headless capture that ends the run when its input does (ADR 0011) |
 | Oracle | In-process oracle (`crates/nethack-oracle`, one process per test), process-level shim oracle for replays, level and replay comparison, `just verify` on macOS arm64, Linux arm64 and Linux x86-64 (CI) |
-| Coverage | 3,903 of 5,177 C functions have markers, and 299 need none or wait for a later phase (`just port-coverage`) |
+| Coverage | 4,065 of 5,177 C functions have markers, and 352 need none or wait for a later phase (`just port-coverage`) |
 
 About 250,000 lines of C in `src/` remain, plus about 9,500 lines of Unix
 and tty code in `sys/unix` and `win/tty`, and 131 Lua scripts in `dat/` that
@@ -672,6 +674,20 @@ build in both directions (ADR 0005).
 Exit: all four fixture directions pass on every lane, and a game moved
 back and forth between the C and Rust binaries every few hundred turns
 during a long replay still matches the C-only replay.
+
+That exit is `just long-save-sweep 1 12` and `just exchange-tty 1 60`. The tty
+game's random numbers cannot be fixed, so the long replays use the oracle, and
+the exchanges with the tty game compare what each program saves right after it
+has restored the same file.
+
+There is no dumplog: the reference build does not define `DUMPLOG`, so C
+writes none either, and what only it needs is excepted from the coverage.
+
+What Phase 10 leaves to later items: the live log is written, but nothing
+turns it on, and nothing has compared it, until `sysconf` is read (11.2);
+`nethack -s`, choosing among saved games, recovering a game after a panic
+(`recover_savefile()`) and the version commands (11.1); and saving when the
+terminal hangs up (11.4).
 
 ## Phase 11: The drop-in binary
 

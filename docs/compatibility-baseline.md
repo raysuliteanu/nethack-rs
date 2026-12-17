@@ -106,6 +106,8 @@ Run `just reference-build`. It creates a separate worktree under
 `reference/build/<lane>-NetHack-5.0.0/`, leaving the pinned source checkout
 pristine, and builds the game, recovery tool, and runtime data. `USE_MANDOC=1`
 uses the host's existing `mandoc`; the optional Guidebook target is not built.
+The game's `HACKDIR` is `reference/tty-playground/`, so that it reads its
+`sysconf` from there and not from the user's home directory.
 
 The verified macOS binary is `reference/build/macos-NetHack-5.0.0/src/nethack`.
 It reports NetHack 5.0.0 at the pinned commit and the `I32LP64` data model,

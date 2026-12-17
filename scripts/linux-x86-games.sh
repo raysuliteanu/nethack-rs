@@ -43,14 +43,17 @@ run_in linux/arm64 nethack-rs-linux-cross bash -euc '
     find target/x86_64-unknown-linux-gnu/debug -maxdepth 1 -type f -perm -u+x \
         -exec cp {} target/debug/ \;'
 
-# The recipes build with cargo. This stand-in accepts only a build of a
-# program made above, so a recipe that needs more of cargo fails.
+# The recipes build with cargo. This stand-in accepts only a build of
+# programs made above, so a recipe that needs more of cargo fails.
 # shellcheck disable=SC2016
 run_in linux/amd64 nethack-rs-linux-amd64 bash -euc '
     mkdir /tmp/bin
     cat >/tmp/bin/cargo <<"EOF"
 #!/bin/sh
 if [ $# -eq 4 ] && [ "$1 $2 $3" = "build --quiet --bin" ] && [ -x "/work/target/debug/$4" ]; then
+    exit 0
+fi
+if [ "$*" = "build --bins" ]; then
     exit 0
 fi
 echo "error: cargo $* cannot run under x86-64 emulation; only CI can run this" >&2

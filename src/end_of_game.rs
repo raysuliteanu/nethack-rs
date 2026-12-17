@@ -560,9 +560,12 @@ impl Game {
     /// C macro: integer.h:nowrap_add()
     /// C: invent.c:free_pickinv_cache()
     fn end_game(&mut self, mut how: Death, mut killer: Killer) -> ! {
-        const ACH_UWIN: i8 = 9;
-        const ACH_BLND: i8 = 13;
-        const ACH_NUDE: i8 = 14;
+        /// C: ACH_UWIN
+        const ACHIEVEMENT_ASCENDED: i8 = 9;
+        /// C: ACH_BLND
+        const ACHIEVEMENT_BLIND: i8 = 13;
+        /// C: ACH_NUDE
+        const ACHIEVEMENT_NUDIST: i8 = 14;
         self.program_state.game_over = true;
         self.program_state.something_worth_saving = false;
         self.vision.initialized = false; // Render it inoperative.
@@ -573,14 +576,14 @@ impl Game {
         // always show ascension last.
         if self.hero.achievements[0] != 0 || !self.flags.beginner {
             if self.hero.roleplay.blind {
-                self.record_achievement(ACH_BLND);
+                self.record_achievement(ACHIEVEMENT_BLIND);
             }
             if self.hero.roleplay.nudist {
-                self.record_achievement(ACH_NUDE);
+                self.record_achievement(ACHIEVEMENT_NUDIST);
             }
         }
         if how == Death::Ascended {
-            self.record_achievement(ACH_UWIN);
+            self.record_achievement(ACHIEVEMENT_ASCENDED);
         }
         // Sometimes you die on the first move. Life's not fair.
         if self.moves <= 1 && how.hero_died() {

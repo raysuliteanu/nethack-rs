@@ -15,8 +15,9 @@ nightly := "nightly-2026-11-15"
 host := `rustc -vV | sed -n 's/^host: //p'`
 
 # Run the library tests under Miri; tests that call into Lua are compiled out.
+# Without isolation: the paniclog's entries have the local time.
 check-miri:
-    cargo +{{nightly}} miri test --lib
+    MIRIFLAGS="-Zmiri-disable-isolation" cargo +{{nightly}} miri test --lib
 
 # Run the library tests, including the Lua FFI ones, under AddressSanitizer.
 # Without -Zbuild-std: with it, every binary (even hello world) segfaults at
@@ -154,6 +155,14 @@ save-sweep commands="250" first="1" last="10":
     ./scripts/replay-sessions.py --commands {{commands}} {{first}} {{last}}
     ./scripts/replay-sessions.py --supplies oracle/scripts/supplies.txt --commands 40 --sessions 6 {{first}} {{last}}
     ./scripts/replay-sessions.py --wizard --commands 300 --sessions 8 {{first}} {{last}}
+
+# Phase 10's exit: each game is saved every 400 commands, and C and Rust take
+# turns to play it; the result must be the same as when C plays it alone.
+# Compare long games that move between C and Rust with games of C alone.
+long-save-sweep first="1" last="12":
+    ./scripts/compare-replay.sh oracle/scripts/empty.keys 1
+    cargo build --bins
+    ./scripts/replay-sessions.py --commands 400 --sessions 15 {{first}} {{last}}
 
 # Move games back and forth between Rust and the C game that players have, in a
 # terminal, with bones both ways. Both restore and save each file at once, and
