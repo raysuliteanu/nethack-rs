@@ -10,7 +10,7 @@
 | [0006](0006-static-tables.md) | Static tables generated from the compiled C tables | accepted |
 | [0007](0007-libc-qsort-order.md) | Sort with the platform's own qsort() where C does | accepted |
 | [0008](0008-kept-lua-states.md) | Lua states kept in the game reach it through a cell they own | proposed |
-| [0009](0009-save-codec.md) | Saved structs go through one field list that follows C's layout rules | proposed |
+| [0009](0009-save-codec.md) | Saved structs go through one field list that follows C's layout rules | accepted |
 | [0010]() | placeholder - terminal library | proposed |
 | [0011](0011-blocking-input.md) | Input blocks in the window port; the replay driver exits at the end of its script | accepted |
 | [0012](0012-gate-oracle-instrumentation.md) | Gate C-oracle instrumentation behind an opt-in feature | superseded by 0013 |

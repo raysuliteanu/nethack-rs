@@ -1,6 +1,6 @@
 # 0009. Saved structs go through one field list that follows C's layout rules
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-16
 - Deciders: project maintainer
 - Supersedes: none
