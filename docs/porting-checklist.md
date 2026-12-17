@@ -174,7 +174,7 @@ the linked phase before starting an item.
 
 ## [Phase 10: Persistence and end of game](porting-plan.md#phase-10-persistence-and-end-of-game)
 
-- [ ] 10.1 ADR 0009: codec design
+- [x] 10.1 ADR 0009: codec design
 - [ ] 10.2 Save file header and version checks
 - [ ] 10.3 Save and restore
   - [ ] 10.3.1 `sfstruct.c`, `sfbase.c`
