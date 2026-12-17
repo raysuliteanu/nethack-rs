@@ -270,7 +270,8 @@ supply_spot(coord *cc)
     return FALSE;
 }
 
-/* "=fountain": a feature of the map next to the hero. */
+/* "=fountain": a feature of the map next to the hero. A "high altar" takes
+   the Amulet, as those on the Astral Plane do. */
 static void
 supply_terrain(const char *name)
 {
@@ -282,6 +283,7 @@ supply_terrain(const char *name)
         { "altar", ALTAR },       { "grave", GRAVE },   { "pool", POOL },
         { "moat", MOAT },         { "lava", LAVAPOOL }, { "ice", ICE },
         { "tree", TREE },         { "bars", IRONBARS },
+        { "high altar", ALTAR },
     };
     static const char *const gods[] = { "chaotic ", "neutral ", "lawful " };
     const char *p = name;
@@ -307,7 +309,9 @@ supply_terrain(const char *name)
             } else {
                 (void) set_levltyp(cc.x, cc.y, kinds[i].typ);
                 if (kinds[i].typ == ALTAR)
-                    levl[cc.x][cc.y].altarmask = Align2amask(al);
+                    levl[cc.x][cc.y].altarmask =
+                        Align2amask(al)
+                        | (!strncmp(p, "high ", 5) ? AM_SANCTUM : 0);
             }
             recalc_block_point(cc.x, cc.y);
             newsym(cc.x, cc.y);
@@ -352,9 +356,21 @@ connect_fort_ludios(void)
 static void
 supply_exact_object(const char *name)
 {
-    struct obj *otmp;
+    struct obj *otmp, *cat;
     int otyp;
 
+    if (!strcmp(name, "Schroedinger's Box")) { /* as m_initinv() makes it */
+        otmp = mksobj(LARGE_BOX, FALSE, FALSE);
+        cat = mksobj(CORPSE, TRUE, FALSE);
+        otmp->spe = 1;
+        set_corpsenm(cat, PM_HOUSECAT);
+        (void) stop_timer(ROT_CORPSE, obj_to_any(cat));
+        (void) add_to_container(otmp, cat);
+        otmp->owt = weight(otmp);
+        (void) hold_another_object(otmp, "You drop %s.", doname(otmp),
+                                   (const char *) 0);
+        return;
+    }
     for (otyp = 1; otyp < NUM_OBJECTS; otyp++)
         if (OBJ_NAME(objects[otyp]) && !strcmp(OBJ_NAME(objects[otyp]), name)) {
             otmp = mksobj(otyp, TRUE, FALSE);

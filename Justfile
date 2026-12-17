@@ -27,7 +27,7 @@ check-asan: reference-lua
         cargo +{{nightly}} test --target {{host}} --lib
 
 # Everything CI runs: the checks, Miri, ASAN, then the C comparisons that pass.
-verify: check check-miri check-asan oracle-test dungeon-sweep level-sweep oracle-smoke replay-sweep look-sweep move-sweep item-sweep monster-sweep feature-sweep play-sweep save-sweep exchange-tty port-coverage
+verify: check check-miri check-asan oracle-test dungeon-sweep level-sweep oracle-smoke replay-sweep look-sweep move-sweep item-sweep monster-sweep feature-sweep play-sweep save-sweep exchange-tty endings port-coverage
 
 # Check names and `C:` markers in the Rust code against AGENTS.md and the
 # pinned C source. Words it should accept go in scripts/naming-exceptions.txt.
@@ -162,6 +162,13 @@ exchange-tty first="1" last="12": reference-build
     ./scripts/compare-replay.sh oracle/scripts/empty.keys 1
     cargo build --bins
     ./scripts/exchange-tty.py {{first}} {{last}}
+
+# Compare the ways to end a game, score files included: quitting, escaping,
+# ascending and a few odd deaths.
+endings:
+    ./scripts/compare-replay.sh oracle/scripts/empty.keys 1
+    cargo build --bins
+    ./scripts/compare-endings.py
 
 # Replay what monsters do to a hero and their things, and what eating one does
 # (Phase 8): a fixed script for each effect of a corpse, a long one that waits,

@@ -1072,6 +1072,7 @@ impl Game {
     /// Tells who left the dungeon with the hero, and lists the valuables they
     /// took, which all add to the score.
     /// C: end.c:really_done()
+    /// C: end.c:sort_valuables()
     fn show_escape(&mut self, window: Option<WindowId>, how: Death, has_cat: bool) {
         let mut valuables = Valuables::default();
         self.count_valuables(self.inventory, &mut valuables);

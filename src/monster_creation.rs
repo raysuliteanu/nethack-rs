@@ -1782,6 +1782,22 @@ impl Game {
         armor_bonus + i32::from(o.special) - i32::from(o.erosion.max(o.corrosion)).min(armor_bonus)
     }
 
+    /// A box with a cat that may be alive.
+    /// C: makemon.c:m_initinv()
+    pub(crate) fn make_schroedingers_box(&mut self) -> crate::game::ObjectId {
+        let object = self.make_object(LARGE_BOX, false, false);
+        let cat_corpse = self.make_object(CORPSE, true, false);
+        self.objects.get_mut(object).special = 1;
+        self.set_corpse_species(cat_corpse, i32::from(PM_HOUSECAT));
+        self.stop_timer(
+            crate::timer::ROT_CORPSE,
+            crate::timer::TimerArg::Object(cat_corpse),
+        );
+        self.add_to_container(object, cat_corpse);
+        self.objects.get_mut(object).weight = self.weight(object) as u32;
+        object
+    }
+
     /// Gives a new monster its other starting items.
     /// C: makemon.c:m_initinv()
     fn give_monster_inventory(&mut self, monster: MonsterId) {
@@ -1981,16 +1997,7 @@ impl Game {
             }
             S_QUANTMECH => {
                 if self.rng.below(20) == 0 && species == PM_QUANTUM_MECHANIC {
-                    let object = self.make_object(LARGE_BOX, false, false);
-                    let cat_corpse = self.make_object(CORPSE, true, false);
-                    self.objects.get_mut(object).special = 1;
-                    self.set_corpse_species(cat_corpse, i32::from(PM_HOUSECAT));
-                    self.stop_timer(
-                        crate::timer::ROT_CORPSE,
-                        crate::timer::TimerArg::Object(cat_corpse),
-                    );
-                    self.add_to_container(object, cat_corpse);
-                    self.objects.get_mut(object).weight = self.weight(object) as u32;
+                    let object = self.make_schroedingers_box();
                     self.monster_pick_up(monster, object);
                 }
             }

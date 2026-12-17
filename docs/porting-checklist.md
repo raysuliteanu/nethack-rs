@@ -182,7 +182,7 @@ the linked phase before starting an item.
   - [x] 10.3.3 `files.c`
 - [x] 10.4 Bones
 - [x] 10.5 Save and bones fixtures, all four directions
-- [ ] 10.6 End of game: `end.c`, `rip.c`, `topten.c`, livelog, dumplog (in progress: sosxyzzx)
+- [x] 10.6 End of game: `end.c`, `rip.c`, `topten.c`, livelog, dumplog
 - [ ] 10.exit All fixture directions pass; C/Rust alternating replay matches
 
 ## [Phase 11: The drop-in binary](porting-plan.md#phase-11-the-drop-in-binary)

@@ -39,7 +39,7 @@ pub struct StartupOptions {
     /// first command, separated by semicolons: things by the names that wishes
     /// use, or by what it starts with
     ///
-    /// - `!`: one object of exactly that name;
+    /// - `!`: one object of exactly that name, or `Schroedinger's Box`;
     /// - `@`: a monster next to the hero;
     /// - `*`: a tame one with a saddle;
     /// - `&`: the form that the hero takes;
@@ -250,7 +250,8 @@ fn supply_spot(game: &Game) -> Option<Coord> {
         })
 }
 
-/// "=fountain": a feature of the map next to the hero.
+/// "=fountain": a feature of the map next to the hero. A "high altar" takes the
+/// Amulet, as those on the Astral Plane do.
 fn supply_terrain(game: &mut Game, name: &str) {
     let Some(at) = supply_spot(game) else {
         return;
@@ -272,7 +273,7 @@ fn supply_terrain(game: &mut Game, name: &str) {
         "fountain" => Terrain::Fountain,
         "sink" => Terrain::Sink,
         "throne" => Terrain::Throne,
-        "altar" => Terrain::Altar,
+        "altar" | "high altar" => Terrain::Altar,
         "grave" => Terrain::Grave,
         "pool" => Terrain::Pool,
         "moat" => Terrain::Moat,
@@ -288,7 +289,12 @@ fn supply_terrain(game: &mut Game, name: &str) {
         game.set_terrain_if_allowed(at.x, at.y, terrain as i8);
         if terrain == Terrain::Altar {
             game.level.cell_mut(at).expect("on the map").door_flags =
-                crate::lua::des::alignment_to_mask(alignment) as u8;
+                crate::lua::des::alignment_to_mask(alignment) as u8
+                    | if what == "high altar" {
+                        crate::display::AM_SANCTUM
+                    } else {
+                        0
+                    };
         }
     }
     game.recalculate_block_point(at.x, at.y);
@@ -307,6 +313,12 @@ fn supply_trap(game: &mut Game, name: &str) {
 /// "!Amulet of Yendor": a thing of just this type, even if it can't be wished
 /// for.
 fn supply_exact_object(game: &mut Game, name: &str) {
+    if name == "Schroedinger's Box" {
+        let object = game.make_schroedingers_box();
+        let what = game.full_object_name(object);
+        game.hold_another_object(object, Some(&format!("You drop {what}.")), None);
+        return;
+    }
     let kind = (1..game.object_types.types.len())
         .find(|&kind| game.object_types.types[kind].name == Some(name));
     if let Some(kind) = kind {

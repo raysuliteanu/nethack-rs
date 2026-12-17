@@ -17,6 +17,7 @@ shk.c: sasc_bug
 spell.c: book_substitution
 timeout.c: obj_move_timers
 worn.c: wornmask_to_armcat
+bones.c: free_ebones
 
 # Only after a condition that is never true: UB-017; and dodown() goes down every
 # known hole before it would come to the Castle's, as does each wizard command
@@ -30,6 +31,10 @@ allmain.c: do_positionbar
 display.c: error4 type_to_name
 dungeon.c: dumpit indent
 objnam.c: reorder_fruit
+end.c: VA_DECL
+files.c: debugcore testinglog
+topten.c: nsb_mung_line nsb_unmung_line
+sfstruct.c: logging_finish
 
 # No script in dat/ calls the Lua functions that need them
 nhlobj.c: nhl_obj_u_giveobj
@@ -67,14 +72,30 @@ strutil.c: Strlen_ strbuf_append strbuf_empty strbuf_init strbuf_nl_to_crlf strb
 vault.c: free_egd newegd
 wizcmds.c: mon_chain
 zap.c: wish_history_flush
+save.c: free_dungeons freedynamicdata
 
 # The port's data files are always there
 rumors.c: couldnt_open_file
 
-# Phase 10: the dumplog
+# Only for the dumplog: DUMPLOG is not defined in the reference build, so C
+# writes none
+botl.c: do_statusline1 do_statusline2
 detect.c: dump_map
 spell.c: show_spells
 weapon.c: show_skills
+windows.c: dump_add_menu dump_clear_nhwindow dump_close_log dump_create_nhwindow dump_destroy_nhwindow dump_display_nhwindow dump_end_menu dump_fmtstr dump_open_log dump_putstr dump_redirect dump_select_menu dump_start_menu
+end.c: dump_everything dump_plines
+
+# `Playground`, `SaveWriter` and `SaveReader` do this for files, without C's
+# descriptors and buffers
+files.c: close_nhfile free_nhfile get_freeing_nhfile init_nhfile make_compressed_name make_lockname new_nhfile nhclose viable_nhfile
+sfstruct.c: bclose bflush bufoff bufon close_check getidx historical_sfi_char historical_sfi_genericptr_t historical_sfo_char historical_sfo_genericptr_t sfstruct_read_error
+
+# Save files in other formats, which only C's sfctool makes
+files.c: contains_directory delete_convertedfile doconvert_file free_convert_filenames make_converted_name nh_basename nh_sfconvert nh_sfunconvert
+
+# Rust's panics and `std::process::abort()` end the program
+end.c: NH_abort
 
 # Phase 11.1: startup, the command line and choosing a character
 allmain.c: early_init moveloop
@@ -82,6 +103,11 @@ hack.c: cmp_weights dump_weights
 makemon.c: check_mongen_order dump_mongen
 role.c: build_plselection_prompt clearrolefilter genl_player_selection genl_player_setup gotrolefilter maybe_skip_seps plsel_startmenu promptsep race_alignmentcount reset_role_filtering role_gendercount role_menu_extra role_selection_prolog rolefilterstring root_plselection_prompt setrolefilter setup_algnmenu setup_gendmenu setup_racemenu setup_rolemenu
 wizcmds.c: wiz_show_nhuuid
+end.c: bel_copy1 build_english_list wordcount
+files.c: check_panic_save check_recordfile do_deferred_showpaths fname_decode fname_encode fopen_sym_file fopen_wizkit_file fqname free_saved_games get_saved_games plname_from_file proc_wizkit_line read_sym_file read_wizkit recover_savefile reveal_paths set_error_savefile strcmp_wrap validate_prefix_locations wizkit_addinv
+restore.c: restore_menu
+topten.c: prscore score_wanted
+version.c: comp_times copyright_banner_line doextversion doversion dump_version_info early_version_info get_critical_size_count get_current_feature_ver get_feature_notice_ver getversionstring insert_rtoption status_version version_string
 
 # Phase 11.2: the menustyle, lootabc, sortloot and fixinv options
 invent.c: askchain ckunpaid ckvalidcat ggetobj reassign safeq_shortxprname safeq_xprname taking_off worn_wield_only
@@ -122,6 +148,7 @@ worn.c: check_wornmask_slots
 cmd.c: dosh_core dosuspend_core hangup pgetchar readchar_poskey
 invent.c: doperminv perm_invent_toggled prepare_perminvent repopulate_perminvent sync_perminvent
 o_init.c: shuffle_tiles
+end.c: done1 done_hangup done_intr
 
 # Phase 11.4: sound libraries
 music.c: obj_to_instr
@@ -132,3 +159,4 @@ read.c: seffect_mail
 
 # Phase 12: the fuzzer
 cmd.c: random_response randomkey rnd_extcmd_idx
+end.c: fuzzer_savelife
