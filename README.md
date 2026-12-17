@@ -24,8 +24,7 @@ engine; see [docs/adr/0001-porting-strategy.md](docs/adr/0001-porting-strategy.m
 
 ## Porting status
 
-The port is not yet playable. Phases 0 through 9 of 12 are complete
-(Phase 9 awaits its final test on Linux x86-64):
+The port is not yet playable. Phases 0 through 9 of 12 are complete:
 
 - verification infrastructure: an in-process C oracle, level and replay
   comparison, and `just verify` in CI
@@ -60,7 +59,7 @@ The port is not yet playable. Phases 0 through 9 of 12 are complete
   riding, punishment, prayer, artifacts, instruments, detection, lookups, the
   quest, the endgame and wizard mode. Games that a bot plays from unusual
   states (in another form, riding, under water, deep in Gehennom) match C for
-  every role on 200 seeds
+  every role on 200 seeds, on macOS arm64, Linux arm64 and Linux x86-64
 
 Next is Phase 10, saved games, bones and the end of the game. As of December
 2026, 3,903 of the 5,177 C functions are ported; run `just port-coverage` for
