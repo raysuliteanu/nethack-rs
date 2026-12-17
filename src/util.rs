@@ -5,8 +5,8 @@
 //! buffer in place. Functions that only manage C memory have no port,
 //! because Rust's slices and `Vec` do their work: `end_of_string()`, `c_eos()`,
 //! `nh_snprintf()` and, in `strutil.c`, `Strlen_()` and the `strbuf_*()`
-//! functions. `copy_bytes()` copies between file descriptors and belongs
-//! with the file code (Phase 10).
+//! functions. `copy_bytes()` copies between file descriptors, for which
+//! Rust has `std::io::copy()`.
 //!
 //! C writes several results into fixed `BUFSZ` buffers. Where C bounds the
 //! copy, the port truncates at the same length; where C overflows the

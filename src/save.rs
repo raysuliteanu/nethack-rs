@@ -312,15 +312,16 @@ impl Game {
         self.monsters.remove(id);
     }
 
-    /// Whether light source `light` belongs to the current level. So does the
-    /// hero's own light, which stays behind: UB-079 (docs/upstream-bugs.md),
-    /// bug-compatible with C.
+    /// Whether light source `light` belongs to the current level, and not to one
+    /// who leaves it.
     /// C: light.c:maybe_write_ls()
     fn light_is_local(&self, light: &LightSource) -> bool {
         match light.id {
-            LightId::Flash | LightId::Hero => true,
+            LightId::Flash => true,
+            LightId::Hero => false,
             LightId::Object(object) => self.object_is_local(object),
-            LightId::Monster(monster) => self.monster_is_local(monster),
+            // Those who are on their way to another level are at (0, 0).
+            LightId::Monster(monster) => self.monsters.get(monster).x > 0,
         }
     }
 
@@ -611,6 +612,7 @@ impl Game {
     /// Air.
     /// C: save.c:save_bubbles()
     /// C: mkmaze.c:save_waterlevel()
+    /// C: mkmaze.c:unsetup_waterlevel()
     fn save_bubbles(&mut self, writer: &mut SaveWriter, ledger: i32) {
         let has_bubbles = ["water", "air"].iter().any(|&name| {
             let level = self.topology.named_levels.get(name);

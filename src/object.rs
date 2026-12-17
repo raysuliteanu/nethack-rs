@@ -13,7 +13,7 @@ use crate::game::{MonsterId, ObjectId};
 use crate::monster::Monster;
 
 /// C `sizeof(struct obj)` on the 64-bit lanes; the oracle tests record
-/// every field's offset for the save codecs (Phase 10).
+/// every field's offset for the save codec.
 pub const OBJ_C_SIZE: usize = 112;
 
 /// C `obj->where`: which list the object is on.

@@ -1174,31 +1174,18 @@ fix-up working.
 
 None yet. Move an entry here with a link to its report once it is filed.
 
-### UB-079: a polymorphed hero's light stays behind on the level
-
-- **Where:** `src/timeout.c`, `mon_is_local()`, called by `maybe_write_ls()`
-  (`src/light.c`).
-- **Bug:** a light source belongs to the level unless its monster migrates or
-  comes along. `gy.youmonst` does neither, so the light of a hero who shines
-  (as a yellow light, say) is saved with the level that they leave.
-- **Reproduction:** found by reading. Polymorph into a yellow light and take the
-  stairs.
-- **Symptom:** the hero no longer gives light on the new level.
-- **Fix:** `mon_is_local()` should be false for `&gy.youmonst`.
-- **Port:** bug-compatible: `Game::light_is_local()`.
-
-### UB-080: subrooms of subrooms are lost when a level is reloaded
+### UB-079: subrooms of subrooms are lost when a level is reloaded
 
 - **Where:** `src/mkroom.c`, `rest_room()`.
 - **Bug:** it reads a subroom into `gs.subrooms[gn.nsubroom]` and counts it
   only afterwards, so the subrooms of that subroom are read over it.
-- **Reproduction:** found by reading: no level of the game has a room in a room
-  in a room, but a level file in Lua can.
+- **Reproduction:** leave a level with the themed room "Nesting rooms", which has
+  a room in a room in a room, and come back (`just save-sweep` does).
 - **Symptom:** rooms with each other's data after a save or a level change.
 - **Fix:** count the subroom before reading its own.
 - **Port:** bug-compatible: `Game::restore_rooms()`.
 
-### UB-081: the time a game began shifts by an hour
+### UB-080: the time a game began shifts by an hour
 
 - **Where:** `src/calendar.c`, `time_from_yyyymmddhhmmss()`.
 - **Bug:** it fills in today's `struct tm`, so `tm_isdst` says whether it is
@@ -1209,7 +1196,7 @@ None yet. Move an entry here with a link to its report once it is filed.
 - **Fix:** set `tm_isdst` to -1.
 - **Port:** bug-compatible: `time_from_digits()`.
 
-### UB-082: restoring a game overwrites the role's name
+### UB-081: restoring a game overwrites the role's name
 
 - **Where:** `src/restore.c`, `get_plname_from_file()`, as `dorecover()` calls
   it.
@@ -1222,3 +1209,15 @@ None yet. Move an entry here with a link to its report once it is filed.
   by then.
 - **Fix:** read into a local buffer and copy the name.
 - **Port:** bug-compatible: `Game::restore_player_name()`.
+
+### UB-082: flipping a level leaves the innermost rooms where they were
+
+- **Where:** `src/sp_lev.c`, `flip_level()`.
+- **Bug:** it flips each room and the subrooms of each room, but not the subrooms
+  of subrooms, as the themed room "Nesting rooms" has them.
+- **Reproduction:** use `#wizfliplevel` on a level with that themed room, and look
+  at the room's place in the save file (the bot's wizard-mode game `Bar`, seed 42,
+  of `just save-sweep`).
+- **Symptom:** the map is flipped, but the innermost room's bounds are not.
+- **Fix:** flip subrooms recursively.
+- **Port:** bug-compatible: `Game::flip_level()`.

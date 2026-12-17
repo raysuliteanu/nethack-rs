@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
+use crate::dungeon::LevelAddress;
 use crate::game::Game;
 
 /// Where a game keeps its files.
@@ -241,6 +242,9 @@ pub const VISITED: u8 = 0x01;
 /// C: LFILE_EXISTS
 pub const HAS_FILE: u8 = 0x04;
 
+/// The most bones pools.
+const MAX_BONES_POOLS: i64 = 10;
+
 /// The version that the paniclog names.
 const VERSION: &str = "5.0.0";
 
@@ -367,6 +371,41 @@ impl Game {
     pub(crate) fn delete_save_file(&mut self) {
         let name = self.save_file_name();
         let _ = self.playground.remove(&name);
+    }
+
+    /// The file for bones on `level`, and the part of its name that the file
+    /// repeats: the dungeon's letter, the role's code in the Quest, and the
+    /// level's number or letter.
+    /// C: files.c:set_bonesfile_name()
+    pub(crate) fn bones_file_name(&self, level: LevelAddress) -> (String, String) {
+        let pool = if self.bones_pools > 1 {
+            (self.birthday as u32 as i64 % self.bones_pools.min(MAX_BONES_POOLS)).to_string()
+        } else {
+            String::new()
+        };
+        let dungeon = &self.topology.dungeon(level).definition;
+        let letter = dungeon.bone_id.unwrap_or('\0');
+        let role = if self.topology.in_quest(level) {
+            self.role.file_code.unwrap_or_default()
+        } else {
+            "0"
+        };
+        let special = self.topology.special_levels.iter();
+        let place = match special.clone().find(|s| s.address == level) {
+            Some(special) => special
+                .definition
+                .bone_id
+                .map_or(String::new(), String::from),
+            None => level.level.to_string(),
+        };
+        let id = format!("{letter}{role}.{place}");
+        (format!("bon{pool}{id}"), id)
+    }
+
+    /// The name bones have until they are complete.
+    /// C: files.c:set_bonestemp_name()
+    pub(crate) fn bones_draft_name(&self) -> String {
+        format!("{}.bn", self.lock_name())
     }
 
     /// Makes file `name` readable if it is compressed, or says that it can't.

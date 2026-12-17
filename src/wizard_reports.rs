@@ -110,6 +110,8 @@ mod c_size {
     pub const PRIEST: i64 = 56;
     pub const SHOPKEEPER: i64 = 4960;
     pub const MINION: i64 = 8;
+    pub const REMNANT: i64 = 28;
+    pub const DEAD_HERO: i64 = 184;
     pub const PET: i64 = 64;
     pub const WORM_SEGMENT: i64 = 16;
     pub const TRAP: i64 = 32;
@@ -862,6 +864,7 @@ impl Game {
         lines.push(String::new());
         lines.push("  Overview".to_owned());
         let (mut levels, mut annotations) = (Tally::default(), Tally::default());
+        let mut dead_heroes = Tally::default();
         // C notes the level that the hero is on before they leave it.
         let here = self.hero.level;
         if !self.seen_levels.contains_key(&(here.dungeon, here.level)) {
@@ -869,16 +872,23 @@ impl Game {
         }
         for seen in self.seen_levels.values() {
             levels.add(c_size::SEEN_LEVEL);
+            for _ in &seen.dead_heroes {
+                dead_heroes.add(c_size::DEAD_HERO);
+            }
             if let Some(annotation) = &seen.annotation {
                 annotations.add(annotation.len() as i64 + 1);
             }
         }
         let what = format!("general, size {}", c_size::SEEN_LEVEL);
         lines.push(levels.line(&what));
+        if dead_heroes.count != 0 {
+            lines.push(dead_heroes.line(&format!("cemetery, size {}", c_size::DEAD_HERO)));
+        }
         if annotations.count != 0 {
             lines.push(annotations.line("annotations, text"));
         }
         total += levels;
+        total += dead_heroes;
         total += annotations;
         finish(&mut lines, "  Over total", &mut total, &mut grand_total);
 
@@ -925,6 +935,7 @@ impl Game {
                 (x.shopkeeper.is_some(), c_size::SHOPKEEPER),
                 (x.minion.is_some(), c_size::MINION),
                 (x.pet.is_some(), c_size::PET),
+                (x.remnant.is_some(), c_size::REMNANT),
             ] {
                 size += if has { bytes } else { 0 };
             }
@@ -1045,6 +1056,11 @@ impl Game {
                 c_size::DELAYED_KILLER
             ),
             each(killers, c_size::DELAYED_KILLER),
+            false,
+        );
+        list(
+            format!("bones history, size {}", c_size::DEAD_HERO),
+            each(level.dead_heroes.len(), c_size::DEAD_HERO),
             false,
         );
         let mut names = Tally::default();

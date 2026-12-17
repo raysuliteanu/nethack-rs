@@ -144,14 +144,16 @@ supplied-sweep commands="800" first="1" last="5":
 
 # Let the bot play games in four sessions of `commands` commands with a save
 # between them, for every role, then shorter ones with the supplies of
-# `supplied-sweep`, whose heroes die soon. Replay them in C, in Rust, and with
-# C and Rust taking turns on one save file, and compare the traces, save files
-# and score files after each session.
+# `supplied-sweep`, whose heroes die soon, then games in wizard mode, where
+# heroes always find the bones of earlier ones. Replay them in C, in Rust, and
+# with C and Rust taking turns on one save file, and compare the traces, save
+# files, bones files and score files after each session.
 save-sweep commands="250" first="1" last="10":
     ./scripts/compare-replay.sh oracle/scripts/empty.keys 1
     cargo build --bins
     ./scripts/replay-sessions.py --commands {{commands}} {{first}} {{last}}
     ./scripts/replay-sessions.py --supplies oracle/scripts/supplies.txt --commands 40 --sessions 6 {{first}} {{last}}
+    ./scripts/replay-sessions.py --wizard --commands 300 --sessions 8 {{first}} {{last}}
 
 # Replay what monsters do to a hero and their things, and what eating one does
 # (Phase 8): a fixed script for each effect of a corpse, a long one that waits,

@@ -1016,8 +1016,6 @@ pub struct LoopState {
     pub in_use_label: Option<&'static str>,
     /// The stylus of `context.engraving` is C's `&hands_obj`.
     pub engraving_by_hand: bool,
-    /// C: svc.context.takeoff.disrobing
-    pub disrobing: &'static str,
     /// C: gi.item_action_in_progress
     pub item_action_in_progress: bool,
     /// When the hero last heard they were dying.

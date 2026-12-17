@@ -6,6 +6,7 @@
 
 # Never called, or only by functions that are never called
 artifact.c: arti_immune
+attrib.c: restore_attrib
 display.c: glyphinfo_at
 eat.c: food_substitution
 isaac64.c: isaac64_next_uint
@@ -69,13 +70,6 @@ zap.c: wish_history_flush
 
 # The port's data files are always there
 rumors.c: couldnt_open_file
-
-# Phase 10: saving, restoring and bones
-attrib.c: restore_attrib
-do.c: familiar_level_msg
-engrave.c: forget_engravings sanitize_engravings
-mkmaze.c: unsetup_waterlevel
-trap.c: launch_drop_spot
 
 # Phase 10: the dumplog
 detect.c: dump_map

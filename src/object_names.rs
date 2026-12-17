@@ -2472,6 +2472,14 @@ fn sanitize_name(name: &mut [u8]) {
     }
 }
 
+/// `name` from bones, without what could disturb the display.
+/// C: bones.c:sanitize_name()
+pub(crate) fn sanitized(name: &str) -> String {
+    let mut bytes = name.as_bytes().to_vec();
+    sanitize_name(&mut bytes);
+    String::from_utf8_lossy(&bytes).into_owned()
+}
+
 impl Game {
     /// The index in `fruits` of the fruit named `name`, or by its prefix
     /// unless `exact`; otherwise the highest fruit id.

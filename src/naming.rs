@@ -139,7 +139,12 @@ impl Game {
                 let own = self.shopkeeper_name(monster);
                 self.verbalize(&format!("I'm {own}, not {given}."));
             }
-        } else if m.is_priest || m.is_minion || m.is_shopkeeper || m.species == PM_GHOST {
+        } else if m.is_priest
+            || m.is_minion
+            || m.is_shopkeeper
+            || m.species == PM_GHOST
+            || m.extensions.as_ref().is_some_and(|x| x.remnant.is_some())
+        {
             if !self.is_already_named(monster, &name, &given) {
                 self.print_message(&format!("{title} will not accept the name {given}."));
             }

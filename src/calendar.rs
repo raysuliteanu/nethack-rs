@@ -83,7 +83,7 @@ impl LocalTime {
 /// The time, in seconds since the epoch, of a local date and time of the form
 /// "yyyymmddhhmmss". C looks up whether it is summer time now and takes that
 /// for the date's, so a time from the other half of the year is an hour off:
-/// UB-081 (docs/upstream-bugs.md), bug-compatible with C.
+/// UB-080 (docs/upstream-bugs.md), bug-compatible with C.
 /// C: calendar.c:time_from_yyyymmddhhmmss()
 pub fn time_from_digits(digits: &str, now: i64) -> Option<i64> {
     if digits.len() != 14 || !digits.bytes().all(|b| b.is_ascii_digit()) {

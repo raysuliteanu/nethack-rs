@@ -395,6 +395,23 @@ impl Game {
         self.loop_state.deferred_post_message = None;
     }
 
+    /// The player has been on this level in an earlier game.
+    /// C: do.c:familiar_level_msg()
+    fn feel_deja_vu(&mut self) {
+        let which = self.rng.below(4);
+        let seems = if self.blind() { "seems" } else { "looks" };
+        let text = match (which, self.hallucination()) {
+            (0, false) => "You have a sense of deja vu.".to_owned(),
+            (1, false) => "You feel like you've been here before.".to_owned(),
+            (2, false) => format!("This place {seems} familiar..."),
+            (0, true) => format!("Whoa!  Everything {seems} different."),
+            (1, true) => "You are surrounded by twisty little passages, all alike.".to_owned(),
+            (2, true) => format!("Gee, this {seems} like uncle Conan's place..."),
+            _ => return,
+        };
+        self.print_message(&text);
+    }
+
     /// Records achievement `achievement` (C `ACH_*`), once.
     /// C: insight.c:record_achievement()
     pub fn record_achievement(&mut self, achievement: i8) {
@@ -584,11 +601,13 @@ impl Game {
         self.down_destination = Default::default();
 
         let new = self.level_info[new_ledger as usize] & crate::playground::HAS_FILE == 0;
+        let mut familiar = false;
         if new {
             let data_dir = self.data_dir.clone();
             let strong_seed = self.strong_seed;
             self.make_level(&data_dir, strong_seed)
                 .unwrap_or_else(|e| panic!("mklev: {e:?}"));
+            familiar = self.died_here_before();
         } else {
             // Returning to a level: C reseeds from a strong seed, then
             // reloads it.
@@ -763,6 +782,9 @@ impl Game {
         // In case we've managed to bypass the Valley's stairway down.
         if in_hell && !in_valley {
             self.hero.events.gehennom_entered = true;
+        }
+        if familiar {
+            self.feel_deja_vu();
         }
         if self.topology.in_endgame(hero_level) {
             if new_dungeon {
@@ -1791,8 +1813,6 @@ impl Game {
         } else {
             chance != 0
         };
-        let what = self.object_name(boulder);
-        let what = self.the(&what);
         if fills {
             let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
             if terrain == Terrain::DrawbridgeUp {
@@ -1816,6 +1836,8 @@ impl Game {
             self.bury_objects(x, y);
             self.update_location(x, y);
             if pushed {
+                let what = self.object_name(boulder);
+                let what = self.the(&what);
                 if let Some(steed) = self.hero.steed {
                     let name = self.monster_name_your_upper(steed);
                     self.print_message(&format!("{name} pushes {what} into the {place}."));
@@ -1835,6 +1857,9 @@ impl Game {
             };
             if !self.hero.underwater {
                 if seen {
+                    // Only now, as naming the boulder is to have seen it.
+                    let what = self.object_name(boulder);
+                    let what = self.the(&what);
                     let how = if fills { "fills" } else { "falls into" };
                     self.print_message(&format!(
                         "There is a large splash as {what} {how} the {place}."

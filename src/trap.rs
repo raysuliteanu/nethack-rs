@@ -16,10 +16,9 @@ use crate::tables::ids::{
     WAX_CANDLE, WEAPON_CLASS, WEB,
 };
 
-/// The size of `struct trap` on the 64-bit lanes. The C layout is recorded
-/// for Phase 10: ntrap 0, tx 8, ty 10, dst 12, launch 16, flags 20, one
-/// byte of padding at 21, vl 22..26, then six bytes of trailing padding to
-/// 32.
+/// The size of `struct trap` on the 64-bit lanes: ntrap 0, tx 8, ty 10, dst 12,
+/// launch 16, flags 20, one byte of padding at 21, vl 22..26, then six bytes of
+/// trailing padding to 32.
 pub const TRAP_C_SIZE: usize = 32;
 
 /// A map trap. `Level::traps` holds the intrusive `ntrap` chain in
@@ -35,7 +34,7 @@ pub struct Trap {
     pub seen: bool,
     pub once: bool,
     pub made_by_hero: bool,
-    /// Kept as its four bytes for the Phase 10 codec.
+    /// Kept as its four bytes for the save codec.
     /// C: union vlaunchinfo
     pub launch_info: [u8; 4],
 }

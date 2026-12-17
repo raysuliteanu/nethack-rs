@@ -304,7 +304,8 @@ impl Game {
 
     /// A boulder rolls from `first` to `second`, or the other way if it is
     /// there: false if there is none.
-    /// C: trap.c:launch_obj(), of a boulder that rolls
+    /// C: trap.c:launch_obj()
+    /// C: trap.c:launch_drop_spot()
     pub(crate) fn roll_boulder(&mut self, first: Coord, second: Coord, launch: Launch) -> bool {
         // Try the other side too.
         let (from, mut to, boulder) =

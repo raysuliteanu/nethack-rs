@@ -427,7 +427,7 @@ impl Game {
     fn restore_rooms(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
         /// Reads a room's subrooms into `subrooms`. C counts a subroom only
         /// after reading it, so one that has subrooms itself is overwritten by
-        /// them: UB-080 (docs/upstream-bugs.md), bug-compatible with C.
+        /// them: UB-079 (docs/upstream-bugs.md), bug-compatible with C.
         fn read_room(
             reader: &mut SaveReader,
             subrooms: &mut Vec<Room>,
@@ -836,7 +836,11 @@ impl Game {
             // with C.
             self.objects.get_mut(id).no_charge = false;
             let (x, y) = (self.objects.get(id).x, self.objects.get(id).y);
+            // C's timers do not know their objects again yet, so that ice does
+            // not change how fast a corpse rots.
+            let timers = std::mem::take(&mut self.timers);
             self.place_object(id, x, y);
+            self.timers = timers;
             if self.hero.level.level != 0 {
                 let mask = self.objects.get(id).worn_mask;
                 if mask & (W_BALL | W_CHAIN) != 0 {
@@ -1225,7 +1229,7 @@ impl Game {
 
     /// Reads who the hero of a save file is; only the name matters. But C
     /// copies it all over the name, and what does not fit over the role name
-    /// after it: UB-082 (docs/upstream-bugs.md), bug-compatible with C.
+    /// after it: UB-081 (docs/upstream-bugs.md), bug-compatible with C.
     /// C: restore.c:get_plname_from_file()
     fn restore_player_name(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
         match reader.count()? {

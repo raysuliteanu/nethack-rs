@@ -116,6 +116,14 @@ pub struct TakeoffInfo {
     pub disrobing: [i8; 31],
 }
 
+impl TakeoffInfo {
+    /// What the hero is doing: "disrobing" or "disarming".
+    pub fn activity(&self) -> String {
+        let letters = self.disrobing.iter().take_while(|&&c| c != 0);
+        letters.map(|&c| char::from(c as u8)).collect()
+    }
+}
+
 /// The original C type is `victual_info`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MealInfo {

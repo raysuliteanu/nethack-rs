@@ -466,7 +466,7 @@ pub enum ObjectKind {
 /// for a separate per-level memory grid beside `Level::cells` and
 /// neglected adding the fields to `Cell`, to keep terrain and presentation
 /// apart (upstream-architecture §13.10), accepting that the save codec
-/// (Phase 10) must merge the two back into C's `struct rm` layout.
+/// must merge the two back into C's `struct rm` layout.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct MapMemory {
     /// What the hero remembers seeing there.

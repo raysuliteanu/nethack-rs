@@ -1173,19 +1173,6 @@ impl Game {
         Ok(())
     }
 
-    /// Checks for bones in an empty playground. Reading an existing bones
-    /// file belongs to Phase 10.
-    /// C: bones.c:getbones()
-    pub fn no_bones_in_empty_playground(&mut self) -> bool {
-        if self.flags.explore || !self.flags.bones {
-            return false;
-        }
-        if self.rng.below(3) != 0 && !self.wizard_mode {
-            return false;
-        }
-        false
-    }
-
     /// Makes `level` level 1 of the Dungeons of Doom, generates its stairs and
     /// puts the hero on the up stairs, continuing the game RNG stream as
     /// C `newgame()` does after `make_level()` has made the rooms.

@@ -29,7 +29,7 @@ impl Game {
         reseed(self);
         self.rng.trace_mark("begin mklev");
         self.seen_level(self.hero.level);
-        if self.no_bones_in_empty_playground() {
+        if self.find_bones() {
             return Ok(());
         }
         self.making_level = true;

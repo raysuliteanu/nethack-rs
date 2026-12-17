@@ -2,7 +2,9 @@
 """Plays games that are saved and restored, in C and Rust, and compares them.
 
 The bot (src/bin/explore.rs) plays each game in sessions: it saves after some
-commands, and the next session restores the save file and goes on. Its keys are
+commands, and the next session restores the save file and goes on. After a hero
+has died, the next session is a new game in the same playground, whose hero may
+find the bones of the others. Its keys are
 then replayed with every session in C (the reference), with every session in
 Rust, and with C and Rust taking turns, starting with either. Each session must
 have the same RNG trace, window trace and state lines as C's, and leave a save
@@ -14,6 +16,7 @@ It needs what compare-replay.sh builds; run that first, or `just save-sweep`.
 
 import argparse
 import bisect
+import collections
 import concurrent.futures
 import itertools
 import json
@@ -84,19 +87,20 @@ def new_playground(path):
     return path
 
 
-def play(engine, game, playground, keys, output, supplies):
+def play(engine, game, seed, playground, keys, output, supplies):
     """Plays one session and puts its traces in `output`."""
-    play_once(engine, game, playground, keys, output, supplies)
+    play_once(engine, game, seed, playground, keys, output, supplies)
     if "Unable to uncompress" in (output / "trace.jsonl").read_text(errors="replace"):
         raise ProgramFailed
 
 
-def play_once(engine, game, playground, keys, output, supplies):
+def play_once(engine, game, seed, playground, keys, output, supplies):
     """Plays one session, without a look at what it printed."""
     output.mkdir()
     if engine == "R":
-        command = [ROOT / "target/debug/replay", "--seed", str(game.seed)]
+        command = [ROOT / "target/debug/replay", "--seed", str(seed)]
         command += ["--role", game.role, "--race", "", "--gender", "", "--align", ""]
+        command += ["--wizard"] if game.wizard else []
         command += ["--prompts", "--playground", playground]
         if supplies:
             command += ["--supplies", supplies]
@@ -108,9 +112,11 @@ def play_once(engine, game, playground, keys, output, supplies):
         "NETHACK_ORACLE_GENDER": "",
         "NETHACK_ORACLE_ALIGN": "",
         "NETHACK_ORACLE_PROMPTS": "1",
-        "NETHACK_ORACLE_SEED": str(game.seed),
+        "NETHACK_ORACLE_SEED": str(seed),
         "NETHACK_ORACLE_RNG_TRACE": str(output / "rng.txt"),
     }
+    if game.wizard:
+        env["NETHACK_ORACLE_WIZARD"] = "1"
     if supplies:
         env["NETHACK_ORACLE_SUPPLIES"] = supplies
     run([BUILD / "oracle/shim-oracle", playground, keys], output / "log", env)
@@ -128,12 +134,21 @@ def normal_trace(path):
 def save_file(playground):
     """The contents of the playground's save file, or None."""
     files = list((playground / "save").iterdir())
-    if not files:
-        return None
-    assert len(files) == 1, files
-    contents = files[0].read_bytes()
-    if files[0].suffix in PROGRAMS:
-        command = [PROGRAMS[files[0].suffix], "-d"]
+    assert len(files) <= 1, files
+    return uncompressed(files[0]) if files else None
+
+
+def bones_files(playground):
+    """The contents of the playground's bones files, by name."""
+    return {path.name.removesuffix(path.suffix) if path.suffix in PROGRAMS else path.name:
+            uncompressed(path) for path in playground.glob("bon*")}
+
+
+def uncompressed(path):
+    """The contents of a file that may be compressed."""
+    contents = path.read_bytes()
+    if path.suffix in PROGRAMS:
+        command = [PROGRAMS[path.suffix], "-d"]
         result = subprocess.run(command, input=contents, capture_output=True, check=False)
         if result.returncode != 0:
             raise ProgramFailed
@@ -224,39 +239,47 @@ def play_game(game):
             return *try_game(game), retries
         except ProgramFailed:
             pass
-    return f"{game.role} {game.seed}: save files do not uncompress", 0, retries
+    return f"{game.role} {game.seed}: save files do not uncompress", collections.Counter(), retries
 
 
 def try_game(game):
-    """Plays one game in all ways; returns why it failed, or None, and how often
-    it was saved and restored."""
+    """Plays one game in all ways; returns why it failed, or None, and what
+    happened in it."""
+    counts = collections.Counter()
     directory = Path(tempfile.mkdtemp(prefix=f"sessions-{game.role}-{game.seed}.", dir=ORACLE))
     try:
         bot = new_playground(directory / "bot")
-        scripts = []
+        sessions = []
+        seed, alive = game.seed, False
         for session in range(1, game.sessions + 1):
             script = directory / f"{session}.keys"
-            command = [ROOT / "target/debug/explore", "--seed", str(game.seed)]
+            command = [ROOT / "target/debug/explore", "--seed", str(seed)]
             command += ["--role", game.role, "--race", "", "--gender", "", "--align", ""]
+            command += ["--wizard"] if game.wizard else []
             command += ["--playground", bot]
+            supplies = "" if alive else game.supplies
             if game.supplies:
                 # The bot also uses them when it comes back to the game.
-                command += ["--supplies", game.supplies if session == 1 else ";"]
+                command += ["--supplies", supplies or ";"]
             run(
                 [*command, str(game.commands), script, str(session)],
                 directory / f"bot-{session}.log",
             )
-            scripts.append(script)
-            if save_file(bot) is None:
-                break  # The hero has died.
+            sessions.append((seed, script, supplies))
+            counts["restores"] += alive
+            alive = save_file(bot) is not None
+            if list(bot.glob("[0-9]*.0")):
+                break  # The keys ran out before the hero could save or die.
+            if not alive:
+                seed += 1000
         runs = {name: new_playground(directory / name) for name in RUNS}
-        for number, script in enumerate(scripts):
-            supplies = game.supplies if number == 0 else ""
+        old_bones, old_save = {}, None
+        for number, (seed, script, supplies) in enumerate(sessions):
             meaning = parts = None
             for name, engines in RUNS.items():
                 engine = engines[number % len(engines)]
                 output = runs[name] / f"session-{number + 1}"
-                play(engine, game, runs[name], script, output, supplies)
+                play(engine, game, seed, runs[name], script, output, supplies)
                 if name == "c":
                     continue
                 what = f"session {number + 1}, {name}"
@@ -266,11 +289,26 @@ def try_game(game):
                     meaning = (output / "saved-meaning").read_bytes()
                     lines = (output / "saved-parts").read_text().splitlines()
                     parts = [(int(at), part) for at, part in (line.split(" ", 1) for line in lines)]
-                compare_saves(save_file(runs["c"]), save_file(runs[name]), meaning, parts, what)
+                saves = [save_file(runs[run]) for run in ("c", name)]
+                if saves[0] != old_save:  # Else the player kept the last one.
+                    compare_saves(*saves, meaning, parts, what)
+                elif saves[1] is None and saves[0] is not None:
+                    raise Difference(f"{what}: only C kept the save file")
+                bones = [bones_files(runs[run]) for run in ("c", name)]
+                if bones[0].keys() != bones[1].keys():
+                    raise Difference(f"{what}: bones {[sorted(files) for files in bones]}")
+                for file, contents in bones[0].items():
+                    if old_bones.get(file) != contents:
+                        compare_saves(contents, bones[1][file], meaning, parts, f"{what}, {file}")
+            bones = bones_files(runs["c"])
+            counts["bones left"] += sum(old_bones.get(f) != c for f, c in bones.items())
+            counts["bones found"] += sum(f not in bones for f in old_bones)
+            old_bones = bones
+            old_save = save_file(runs["c"])
     except (Difference, subprocess.TimeoutExpired) as why:
-        return f"{game.role} {game.seed}: {why}\n  in {directory}", 0
+        return f"{game.role} {game.seed}: {why}\n  in {directory}", counts
     shutil.rmtree(directory)
-    return None, len(scripts) - 1
+    return None, counts
 
 
 def main():
@@ -278,6 +316,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n", maxsplit=1)[0])
     parser.add_argument("--commands", type=int, default=300, help="commands in each session")
     parser.add_argument("--sessions", type=int, default=4)
+    parser.add_argument("--wizard", action="store_true", help="play in wizard mode")
     parser.add_argument("--supplies", help="a file with a line of things for each game's start")
     parser.add_argument("--roles", default=",".join(ROLES))
     parser.add_argument("first", type=int, help="the first seed")
@@ -291,6 +330,7 @@ def main():
             commands=options.commands,
             sessions=options.sessions,
             supplies=lines[seed % len(lines)],
+            wizard=options.wizard,
         )
         for seed in range(options.first, options.last + 1)
         for role in options.roles.split(",")
@@ -300,8 +340,8 @@ def main():
     failures = [why for why, _, _ in results if why]
     for why in failures:
         print(why)
-    restores = sum(count for _, count, _ in results)
-    counts = {"games": len(games), "identical": len(games) - len(failures), "restores": restores}
+    counts = {"games": len(games), "identical": len(games) - len(failures)}
+    counts |= sum((count for _, count, _ in results), collections.Counter())
     counts["retries"] = sum(retries for _, _, retries in results)
     print(json.dumps(counts))
     sys.exit(bool(failures))

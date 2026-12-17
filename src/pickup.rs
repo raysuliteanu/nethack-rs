@@ -1041,6 +1041,7 @@ impl Game {
         let object = self.pick_object(object);
         self.loop_state.merging_into_wielded = self.worn.weapon == Some(object);
         self.pickup_print_inventory(object, count, "lifting");
+        self.adjust_ghostly_object(object);
         self.loop_state.merging_into_wielded = false;
         1
     }

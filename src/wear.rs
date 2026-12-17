@@ -2339,7 +2339,7 @@ impl Game {
             self.action_context.takeoff.what = next;
         }
         let what = self.action_context.takeoff.what;
-        let disrobing = self.loop_state.disrobing;
+        let disrobing = self.action_context.takeoff.activity();
         if what == 0 {
             self.action_context.takeoff.delay = 0;
             self.you(&format!("finish {disrobing}."));
@@ -2368,7 +2368,7 @@ impl Game {
             delay -= 1;
         }
         self.action_context.takeoff.delay = delay;
-        self.set_occupation(OccupationAction::TakeOff, disrobing, 0);
+        self.set_occupation(OccupationAction::TakeOff, &disrobing, 0);
         1
     }
 
@@ -2377,7 +2377,7 @@ impl Game {
     pub fn reset_take_off(&mut self) {
         self.action_context.takeoff.what = 0;
         self.action_context.takeoff.mask = 0;
-        self.loop_state.disrobing = "";
+        self.action_context.takeoff.disrobing[0] = 0;
     }
 
     /// The `A` command: takes off several things.
@@ -2385,9 +2385,9 @@ impl Game {
     /// C: invent.c:wearing_armor()
     pub fn multi_take_off_command(&mut self) -> i32 {
         if self.action_context.takeoff.what != 0 || self.action_context.takeoff.mask != 0 {
-            let disrobing = self.loop_state.disrobing;
+            let disrobing = self.action_context.takeoff.activity();
             self.you(&format!("continue {disrobing}."));
-            self.set_occupation(OccupationAction::TakeOff, disrobing, 0);
+            self.set_occupation(OccupationAction::TakeOff, &disrobing, 0);
             return ECMD_OK;
         }
         let w = self.worn;
@@ -2413,11 +2413,15 @@ impl Game {
         self.menu_take_off_armor();
         let mask = self.action_context.takeoff.mask;
         if mask != 0 {
-            self.loop_state.disrobing = if mask & !W_WEAPONS != 0 {
-                "disrobing"
+            let activity: &[u8] = if mask & !W_WEAPONS != 0 {
+                b"disrobing"
             } else {
-                "disarming"
+                b"disarming"
             };
+            let disrobing = &mut self.action_context.takeoff.disrobing;
+            for (to, &from) in disrobing.iter_mut().zip(activity) {
+                *to = from as i8;
+            }
             self.take_off();
         }
         ECMD_OK

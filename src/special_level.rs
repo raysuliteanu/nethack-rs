@@ -722,18 +722,20 @@ impl Game {
                 }
             }
         }
-        // Rooms and subrooms.
-        for room in self
-            .level
-            .rooms
-            .iter_mut()
-            .chain(self.level.subrooms.iter_mut())
-        {
+        // Rooms and their subrooms, but not the subrooms of those: UB-082
+        // (docs/upstream-bugs.md), bug-compatible with C.
+        let flip_room = |room: &mut crate::level::Room| {
             if flips_y {
                 flip_pair(&mut room.low_y, &mut room.high_y, &flip_y);
             }
             if flips_x {
                 flip_pair(&mut room.low_x, &mut room.high_x, &flip_x);
+            }
+        };
+        for room in &mut self.level.rooms {
+            flip_room(room);
+            for &subroom in &room.subrooms {
+                flip_room(&mut self.level.subrooms[subroom]);
             }
         }
         // Doors.

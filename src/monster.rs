@@ -11,7 +11,7 @@ use crate::game::{MonsterId, ObjectId};
 use crate::level::Coord;
 
 /// The size of `struct monst` on the 64-bit lanes; the oracle tests record
-/// every field's offset for the save codecs (Phase 10).
+/// every field's offset for the save codec.
 pub const MONST_C_SIZE: usize = 192;
 
 /// The length of a monster's track.
@@ -39,8 +39,8 @@ pub struct MinionInfo {
     pub renegade: bool,
 }
 
-/// The size of `struct epri` on the 64-bit lanes. The C layout is recorded
-/// for Phase 10: parentmid 0, shralign 4, shroom 5, shrpos 6, shrlevel 10,
+/// The size of `struct epri` on the 64-bit lanes. The C layout:
+/// parentmid 0, shralign 4, shroom 5, shrpos 6, shrlevel 10,
 /// cheapskate_count 16, then four longs from 24 (14..16 and 20..24 are
 /// padding).
 pub const EPRI_C_SIZE: usize = 56;
@@ -74,8 +74,8 @@ pub const BILLSZ: usize = 200;
 /// Bo_id 0, useup 4, price 8, bquan 16.
 /// C: sizeof(struct bill_x)
 pub const BILL_X_C_SIZE: usize = 24;
-/// The size of `struct eshk` on the 64-bit lanes. The C layout is recorded
-/// for Phase 10: parentmid 0, robbed 8, credit 16, debit 24, loan 32,
+/// The size of `struct eshk` on the 64-bit lanes. The C layout:
+/// parentmid 0, robbed 8, credit 16, debit 24, loan 32,
 /// shoptype 40, shoproom 44, unused 45, following 46, surcharge 47,
 /// dismiss_kops 48, shk 50, shd 54, shoplevel 58, billct 64, bill 72,
 /// bill_p 4872, break_seq 4880, seq_peaceful 4888, visitct 4892, customer

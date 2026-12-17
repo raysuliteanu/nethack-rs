@@ -323,7 +323,10 @@ impl Game {
         } else {
             name.push_str(species_name(&t, m.female));
             if let Some(given) = given {
-                name.push_str(&format!(" called {given}"));
+                let x = self.monsters.get(monster).extensions.as_ref();
+                let remnant = x.is_some_and(|x| x.remnant.is_some());
+                let called = if remnant { "of" } else { "called" };
+                name.push_str(&format!(" {called} {given}"));
             }
         }
         (name, unique)
@@ -695,7 +698,7 @@ impl Game {
         }
 
         if leaves_bones && (!self.wizard_mode || self.paranoid_query("Save bones?")) {
-            self.leave_bones(corpse);
+            self.leave_bones(how, killer, corpse);
         }
         // Clean up unneeded windows.
         self.window.wait_synch();
@@ -820,7 +823,7 @@ impl Game {
     }
 
     /// C: bones.c:no_bones_level()
-    fn no_bones_on_level(&self, level: crate::dungeon::LevelAddress) -> bool {
+    pub(crate) fn no_bones_on_level(&self, level: crate::dungeon::LevelAddress) -> bool {
         let t = &self.topology;
         let dungeon = t.dungeon(level);
         t.is_special(level)

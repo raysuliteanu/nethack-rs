@@ -1,13 +1,20 @@
-//! What the hero leaves on the level they died on: their things, perhaps a
-//! ghost, and a grave. Writing the bones file itself is Phase 10.5, and with
-//! it C's changes to the level that only the file shows.
+//! Bones: the level a hero died on, with their things, perhaps a ghost, and a
+//! grave, kept in a file for a later hero to find.
 //!
 //! C: bones.c
 //! C: end.c
 
+use crate::calendar::{LocalTime, yyyymmddhhmmss};
+use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{Coord, ROOM_OFFSET, RoomKind, Terrain};
+use crate::monster::RemnantInfo;
+use crate::restore::{DEFUNCT_MONSTER, LevelSource};
+use crate::save::GAME_ID_SIZE;
+use crate::save_layout::{SaveError, SaveReader, SaveWriter};
+use crate::save_structs::DeadHero;
 use crate::tables::ids::*;
+use crate::tables::{ALIGNS, GENDERS, RACES, ROLES};
 
 /// `Hero::rises_as` when the body is gone, so that there is no corpse.
 /// C: NON_PM - 2
@@ -16,6 +23,9 @@ pub const LEAVES_NO_CORPSE: i16 = NON_PM - 2;
 /// `Hero::rises_as` when the body is a statue.
 /// C: LEAVESTATUE
 pub const LEAVES_STATUE: i16 = NON_PM - 1;
+
+/// Where the hero is when they are not on the map.
+const NOWHERE: Coord = Coord { x: 0, y: 0 };
 
 impl Game {
     /// Puts down a boulder that was rolling when the hero died.
@@ -130,10 +140,12 @@ impl Game {
             if monster.is_none_or(|m| self.monster_type_of(m).is_undead()) {
                 self.object_no_longer_held(object);
             }
-            if self.artifact_light(object) && self.objects.get(object).lit {
+            let smothers = container.is_some() || self.artifact_light(object);
+            if smothers && self.objects.get(object).lit {
                 self.end_burn(object, true); // Smother in statue.
             }
             self.objects.get_mut(object).worn_mask = 0;
+            self.keep_fruit(object);
             if self.rng.below(5) != 0 {
                 self.curse(object);
             }
@@ -146,6 +158,10 @@ impl Game {
             } else {
                 self.place_object(object, x, y);
             }
+        }
+        if let Some(container) = container {
+            let weight = self.weight(container) as u32;
+            self.objects.get_mut(container).weight = weight;
         }
     }
 
@@ -199,20 +215,27 @@ impl Game {
         };
         let delphi = RoomKind::Delphi;
         let current = room_of(self);
-        if current.is_some_and(|r| self.level.rooms.get(r).is_some_and(|r| r.kind == delphi)) {
+        if current.is_some_and(|r| {
+            self.level
+                .room_by_c_index(r)
+                .is_some_and(|r| r.kind == delphi)
+        }) {
             return true; // No fixup needed.
         }
         // The Oracle isn't in DELPHI room. Either hero entered her chamber and
         // got the one-time welcome message, converting it into an ordinary
         // room, or she got teleported out, or both. Try to put her back inside
         // her room, if necessary, and restore its type.
-        let Some(home) =
-            (0..self.level.rooms.len()).find(|&r| self.level.rooms[r].original_kind == delphi)
-        else {
+        let rooms = 0..crate::level::SUBROOM_BASE + self.level.subrooms.len();
+        let was_delphi = |&r: &usize| {
+            let room = self.level.room_by_c_index(r);
+            room.is_some_and(|r| r.original_kind == delphi)
+        };
+        let Some(home) = rooms.into_iter().find(was_delphi) else {
             return true;
         };
         if current != Some(home) {
-            let room = &self.level.rooms[home];
+            let room = self.level.room_by_c_index(home).expect("just found");
             let (x, y) = (
                 (room.low_x + room.high_x) / 2,
                 (room.low_y + room.high_y) / 2,
@@ -223,19 +246,48 @@ impl Game {
             }
         }
         if room_of(self) == Some(home) {
-            self.level.rooms[home].kind = delphi;
+            self.level.room_by_c_index_mut(home).kind = delphi;
         }
         true
     }
 
-    /// Leaves the level as the dead hero's bones, `corpse` and all.
+    /// Leaves the level as the dead hero's bones, `corpse` and all, unless there
+    /// are bones for this level already.
+    /// C: bones.c:savebones()
+    /// C: files.c:open_bonesfile()
+    /// C: files.c:delete_bonesfile()
+    /// C: files.c:compress_bonesfile()
+    pub(crate) fn leave_bones(&mut self, how: Death, killer: Killer, corpse: Option<ObjectId>) {
+        self.clear_bypasses();
+        let (file, _) = self.bones_file_name(self.hero.level);
+        self.uncompress_file(&file);
+        if self.playground.read(&file).is_ok() {
+            let query = "Bones file already exists.  Replace it?";
+            let mut replaces = false;
+            if self.wizard_mode && self.ask_yes_no(query, "yn", b'n', true) == b'y' {
+                replaces = self.playground.remove(&file).is_ok();
+                if !replaces {
+                    self.print_message("Cannot unlink old bones.");
+                }
+            }
+            if !replaces {
+                self.playground.compress(&file);
+                return;
+            }
+        }
+        if self.lay_out_bones(corpse) {
+            self.make_level_anonymous();
+            self.write_bones(how, killer);
+        }
+    }
+
+    /// Gives the dead hero's things to who or what is left of them; false if
+    /// that fails.
     /// C: bones.c:savebones()
     /// C: bones.c:remove_mon_from_bones()
     /// C: mkobj.c:obj_attach_mid()
-    pub(crate) fn leave_bones(&mut self, corpse: Option<ObjectId>) {
-        self.clear_bypasses();
-        // C goes no further if there are bones for this level; the port has no
-        // bones files yet, like an empty playground.
+    /// C: engrave.c:forget_engravings()
+    fn lay_out_bones(&mut self, corpse: Option<ObjectId>) -> bool {
         self.unleash_all();
         if self.worn.ball.is_some() {
             self.unpunish();
@@ -262,6 +314,14 @@ impl Game {
             }
         }
         self.free_dead_monsters();
+        for engraving in &mut self.level.engravings {
+            (engraving.read, engraving.revealed) = (false, false);
+        }
+        // Those that turn up on the level are kept.
+        for fruit in &mut self.fruits {
+            fruit.id = -fruit.id;
+        }
+        self.mark_ghostly(self.inventory);
         let Coord { x, y } = self.hero.position;
         let name = self.player_name.clone();
         let rises_as = self.hero.rises_as;
@@ -274,7 +334,7 @@ impl Game {
                 // Arise-type might have been genocided.
                 self.drop_upon_death(None, None, x, y);
                 self.hero.rises_as = NON_PM; // In case caller cares.
-                return;
+                return false;
             };
             self.give_hero_resistances(monster);
             self.name_monster(monster, &name);
@@ -295,7 +355,7 @@ impl Game {
             let statue = self.make_corpse_or_statue(STATUE, Some(species), x, y, 0);
             let statue = self.name_object(statue, &name, 0);
             self.drop_upon_death(None, Some(statue), x, y);
-            return;
+            return true;
         } else {
             // Drop everything.
             self.drop_upon_death(None, None, x, y);
@@ -303,7 +363,9 @@ impl Game {
             self.making_level = true;
             let ghost = self.make_monster(Some(PM_GHOST), x, y, MM_NONAME);
             self.making_level = false;
-            let Some(ghost) = ghost else { return };
+            let Some(ghost) = ghost else {
+                return false;
+            };
             self.name_monster(ghost, &name);
             if let Some(corpse) = corpse {
                 let id = self.monsters.get(ghost).id;
@@ -321,17 +383,335 @@ impl Game {
         m.max_hit_points = self.hero.max_hit_points;
         m.female = self.flags.female;
         m.sleeping = true;
+        self.remember_hero(monster);
+        true
+    }
+
+    /// Notes in `monster`, what is left of the hero, who that was.
+    /// C: bones.c:savebones()
+    /// C: bones.c:newebones()
+    fn remember_hero(&mut self, monster: MonsterId) {
+        let hero = &self.hero;
+        let role = ROLES.iter();
+        let role = role.take_while(|r| r.name.male != self.role.name.male);
+        let race = RACES.iter().take_while(|r| r.noun != self.race.noun);
+        let mut remnant = RemnantInfo {
+            owner_id: 0,
+            role: role.count() as u8,
+            race: race.count() as u8,
+            alignment: hero.alignment,
+            death_level: hero.experience_level as u8,
+            luck: hero.luck,
+            species: self.role.species,
+            female: self.flags.female,
+            demigod: hero.events.demigod,
+            // C keeps one bit of a number up to 3.
+            crowned: hero.events.hand_of_elbereth & 1 != 0,
+        };
+        let m = self.monsters.get_mut(monster);
+        remnant.owner_id = m.id;
+        m.extensions.get_or_insert_default().remnant = Some(remnant);
+    }
+
+    /// Makes the level one that the next hero has not seen, with nothing that
+    /// belongs to this one.
+    /// C: bones.c:savebones()
+    fn make_level_anonymous(&mut self) {
         for monster in self.monsters.monster_chain(self.level.monsters) {
             let carried = self.monsters.get(monster).inventory;
+            self.mark_ghostly(carried);
             self.forget_objects(carried);
+            let m = self.monsters.get_mut(monster);
+            m.last_move = 0;
+            if m.tameness != 0 {
+                (m.tameness, m.peaceful) = (0, false);
+            }
+            // Observations about the current hero won't apply to future game.
+            m.seen_resistances = 0;
         }
-        self.forget_objects(self.level.floor_objects);
-        self.forget_objects(self.level.buried_objects);
+        for trap in &mut self.level.traps {
+            trap.made_by_hero = false;
+            trap.seen = i32::from(trap.kind) == HOLE;
+        }
+        for head in [self.level.floor_objects, self.level.buried_objects] {
+            self.mark_ghostly(head);
+            self.forget_objects(head);
+        }
+        // Hero is no longer on the map.
+        let died_at = std::mem::replace(&mut self.hero.position, NOWHERE);
+        (self.hero.previous_x, self.hero.previous_y) = (died_at.x, died_at.y);
+        for x in 1..crate::level::COLNO as i16 {
+            for y in 0..crate::level::ROWNO as i16 {
+                self.level.memory[crate::level::cell_index(x, y)] = Default::default();
+            }
+        }
+    }
+
+    /// Writes the level to the bones file. If that fails, only the paniclog
+    /// tells.
+    /// C: bones.c:savebones()
+    /// C: files.c:create_bonesfile()
+    /// C: files.c:commit_bonesfile()
+    fn write_bones(&mut self, how: Death, killer: Killer) {
+        const HOW_LENGTH: usize = 100;
+        let code = |code: Option<&str>| code.unwrap_or_default().chars().take(3).collect();
+        let codes: [String; 4] = [
+            code(self.role.file_code),
+            code(self.race.file_code),
+            code(GENDERS[usize::from(self.flags.female)].file_code),
+            code(ALIGNS[(1 - self.hero.alignment.kind) as usize].file_code),
+        ];
+        let dead = DeadHero {
+            another_follows: !self.level.dead_heroes.is_empty(),
+            who: format!("{}-{}", self.player_name, codes.join("-")),
+            how: self.story_of_death(how, killer, true, HOW_LENGTH),
+            when: yyyymmddhhmmss(&LocalTime::from_epoch(self.now)),
+            position: Coord {
+                x: self.hero.previous_x,
+                y: self.hero.previous_y,
+            },
+            known: false,
+        };
+        // The most recent comes first.
+        self.level.dead_heroes.insert(0, dead);
+        self.level.wizard_bones |= self.wizard_mode;
+
+        let here = self.hero.level;
+        let (file, id) = self.bones_file_name(here);
+        let mut writer = SaveWriter::default();
+        writer.header();
+        writer.text(GAME_ID_SIZE, &self.game_id);
+        writer.i8(id.len() as i8 + 1);
+        writer.bytes(id.as_bytes());
+        writer.bytes(&[0]);
+        self.save_fruits(&mut writer);
+        self.note_last_moves();
+        self.save_level(&mut writer, self.topology.ledger_no(here), false);
+        let (contents, description) = writer.finish();
+        // Under this name until it is complete, so that no game finds it.
+        let draft = self.bones_draft_name();
+        if let Err(error) = self.playground.write(&draft, &contents) {
+            let number = error.raw_os_error().unwrap_or(0);
+            let why = format!("Cannot create bones \"{draft}\", id {id} (errno {number}).");
+            if self.wizard_mode {
+                self.print_message(&why);
+            }
+            self.log_trouble("savebones", &why);
+            return;
+        }
+        self.saved_description = description;
+        if self.playground.rename(&draft, &file).is_err() && self.wizard_mode {
+            self.print_message(&format!("couldn't rename {draft} to {file}."));
+        }
+        self.playground.compress(&file);
+    }
+
+    /// Looks for bones that the hero finds instead of a new level; true if this
+    /// is the level now. Bones are found only once.
+    /// C: bones.c:getbones()
+    /// C: engrave.c:sanitize_engravings()
+    pub fn find_bones(&mut self) -> bool {
+        const LONGEST_ID: usize = 40;
+        if self.flags.explore || !self.flags.bones {
+            return false;
+        }
+        // Only once in three times do we find bones.
+        if self.rng.below(3) != 0 && !self.wizard_mode {
+            return false;
+        }
+        let here = self.hero.level;
+        if self.no_bones_on_level(here) {
+            return false;
+        }
+        let (file, id) = self.bones_file_name(here);
+        self.uncompress_file(&file);
+        let Ok(contents) = self.playground.read(&file) else {
+            return false;
+        };
+        let mut reader = SaveReader::new(contents);
+        let mut usable = matches!(self.check_header(&mut reader, Some(&file)), Ok(Ok(())));
+        if !usable {
+            if !self.wizard_mode {
+                self.print_message("Discarding unusable bones; no need to panic...");
+            }
+        } else {
+            if self.wizard_mode && self.ask_yes_no("Get bones?", "yn", b'n', true) == b'n' {
+                self.playground.compress(&file);
+                return false;
+            }
+            let found = reader.text(GAME_ID_SIZE).and_then(|_| {
+                let length = usize::from(reader.u8()?);
+                let fits = (1..=LONGEST_ID).contains(&length);
+                fits.then(|| reader.text(length)).transpose()
+            });
+            match found {
+                Ok(Some(found)) if found == id => {
+                    usable = self.move_into_bones(&mut reader);
+                }
+                Ok(Some(found)) => {
+                    let why = format!("This is bones level '{found}', not '{id}'!");
+                    if self.wizard_mode {
+                        self.print_message(&why);
+                        usable = false; // Won't die of trickery.
+                    }
+                    self.report_trickery(&why);
+                }
+                _ => {
+                    self.playground.compress(&file);
+                    return false;
+                }
+            }
+        }
+        for engraving in &mut self.level.engravings {
+            engraving.actual = crate::object_names::sanitized(&engraving.actual);
+        }
+        self.hero.roleplay.bones_count += 1;
+        if self.wizard_mode && self.ask_yes_no("Unlink bones?", "yn", b'n', true) == b'n' {
+            self.playground.compress(&file);
+            return usable;
+        }
+        // If it fails, another game has found them too: make a new level.
+        self.playground.remove(&file).is_ok() && usable
+    }
+
+    /// Makes the level in bones file `reader` the current one. A damaged file,
+    /// which makes C go on with whatever it has read, changes nothing.
+    /// C: bones.c:getbones()
+    fn move_into_bones(&mut self, reader: &mut SaveReader) -> bool {
+        let objects = self.objects.clone();
+        let monsters = self.monsters.clone();
+        let (timers, lights) = (self.timers.clone(), self.lights.clone());
+        let restored: Result<(), SaveError> = self.restore_level(reader, None, LevelSource::Bones);
+        if restored.is_err() {
+            (self.objects, self.monsters) = (objects, monsters);
+            (self.timers, self.lights) = (timers, lights);
+            self.level = Default::default();
+            self.print_message("Discarding unusable bones; no need to panic...");
+            return false;
+        }
+        for monster in self.monsters.monster_chain(self.level.monsters) {
+            let m = self.monsters.get_mut(monster);
+            if let Some(name) = m.extensions.as_mut().and_then(|x| x.given_name.as_mut()) {
+                *name = crate::object_names::sanitized(name);
+            }
+            if m.max_hit_points == DEFUNCT_MONSTER {
+                self.remove_monster(monster);
+            } else {
+                // To correctly reset named artifacts on the level.
+                let carried = m.inventory;
+                self.adopt_objects(carried);
+            }
+        }
+        self.adopt_objects(self.level.floor_objects);
+        self.adopt_objects(self.level.buried_objects);
+        self.catch_up_shop_repairs();
+        true
+    }
+
+    /// Fits the things of the chain from `head`, found in bones, into this game:
+    /// there can be no second artifact.
+    /// C: bones.c:resetobjs()
+    fn adopt_objects(&mut self, head: Option<ObjectId>) {
+        for object in self.objects.object_chain(head) {
+            self.adopt_objects(self.objects.get(object).contents);
+            let o = self.objects.get(object);
+            if o.in_use {
+                self.extract_object(object);
+                self.objects.remove(object);
+                continue;
+            }
+            let name = o.given_name().unwrap_or_default().to_owned();
+            if o.artifact != 0 {
+                if self.exist_artifact(o.kind, &name) || self.is_quest_artifact(object) {
+                    // Prevent duplicate--revert to ordinary object.
+                    let o = self.objects.get_mut(object);
+                    o.artifact = 0;
+                    if let Some(x) = o.extensions.as_mut() {
+                        x.name = None;
+                    }
+                } else {
+                    self.artifact_exists(object, &name, true, ONAME_BONES);
+                }
+            } else if let Some(x) = self.objects.get_mut(object).extensions.as_mut()
+                && let Some(name) = x.name.as_mut()
+            {
+                *name = crate::object_names::sanitized(name);
+            }
+            let o = self.objects.get(object);
+            if o.class == FOOD_CLASS && o.nutrition_left != 0 {
+                let free = self.lies_in_tended_shop(object);
+                self.objects.get_mut(object).no_charge = free;
+            }
+        }
+    }
+
+    /// Whether `object`, or what holds it, lies in a shop with a shopkeeper in
+    /// it.
+    /// C: bones.c:resetobjs()
+    fn lies_in_tended_shop(&self, object: ObjectId) -> bool {
+        let mut top = object;
+        while let Some(container) = self.objects.get(top).container {
+            top = container;
+        }
+        if self.objects.get(top).location != crate::object::OBJ_FLOOR {
+            return false;
+        }
+        let o = self.objects.get(top);
+        self.inside_shop(o.x, o.y)
+            && self
+                .shop_resident(self.shop_room_at(o.x, o.y))
+                .is_some_and(|shopkeeper| self.in_his_shop(shopkeeper))
+    }
+
+    /// Whether a hero of this player's name left bones on the level.
+    /// C: bones.c:bones_include_name()
+    pub(crate) fn died_here_before(&self) -> bool {
+        let start = format!("{}-", self.player_name);
+        let heroes = &self.level.dead_heroes;
+        heroes.iter().any(|dead| dead.who.starts_with(&start))
+    }
+
+    /// `object` from bones is picked up: those who had it may have used their
+    /// other hand.
+    /// C: bones.c:fix_ghostly_obj()
+    pub(crate) fn adjust_ghostly_object(&mut self, object: ObjectId) {
+        let o = self.objects.get_mut(object);
+        if !std::mem::take(&mut o.ghostly) {
+            return;
+        }
+        if matches!(o.kind, BOW | ELVEN_BOW | ORCISH_BOW | YUMI | BOOMERANG) {
+            let name = self.the_object_name(object);
+            let right = self.hero.handedness == crate::new_hero::RIGHT_HANDED;
+            let hand = if right { "right" } else { "left" };
+            self.you(&format!(
+                "make adjustments to {name} to suit your {hand} hand."
+            ));
+        }
+    }
+
+    /// Marks the things of the chain from `head` as ones from bones.
+    /// C: bones.c:set_ghostly_objlist()
+    fn mark_ghostly(&mut self, head: Option<ObjectId>) {
+        for object in self.objects.object_chain(head) {
+            self.objects.get_mut(object).ghostly = true;
+        }
+    }
+
+    /// If `object` is a slime mold, the bones need the name of its fruit.
+    /// C: bones.c:goodfruit()
+    fn keep_fruit(&mut self, object: ObjectId) {
+        let o = self.objects.get(object);
+        let id = i32::from(o.special);
+        if o.kind == SLIME_MOLD
+            && let Some(fruit) = self.fruits.iter_mut().find(|fruit| fruit.id == -id)
+        {
+            fruit.id = id;
+        }
     }
 
     /// Makes the things of the chain from `head` new to the next hero, and
     /// those that must be unique ordinary.
-    /// C: bones.c:resetobjs(), as when saving
+    /// C: bones.c:resetobjs()
     fn forget_objects(&mut self, head: Option<ObjectId>) {
         for object in self.objects.object_chain(head) {
             self.forget_objects(self.objects.get(object).contents);
@@ -352,6 +732,7 @@ impl Game {
             (o.erosion_proof_known, o.lock_known) = (false, false);
             (o.contents_known, o.trap_known) = (false, false);
             (o.inventory_letter, o.no_charge) = (0, false);
+            o.how_lost = 0;
             // Strip names that the hero gave.
             let keeps_name = o.artifact != 0
                 || matches!(o.kind, STATUE | SPE_NOVEL)
@@ -363,11 +744,15 @@ impl Game {
         }
     }
 
-    /// C: bones.c:resetobjs(), as when saving
+    /// C: bones.c:resetobjs()
     fn make_ordinary(&mut self, object: ObjectId) {
+        self.keep_fruit(object);
+        let prizes = &self.action_context.achievements;
+        let is_prize = [prizes.mines_prize_id, prizes.sokoban_prize_id].contains(&object.0);
         let o = self.objects.get_mut(object);
         match o.kind {
-            EGG => o.special = 0, // Not "laid by you" in next game.
+            SCR_MAIL if o.special == 0 => o.special = 1, // No longer just delivered.
+            EGG => o.special = 0,                        // Not "laid by you" in next game.
             TIN => {
                 // Make tins of unique monster's meat be empty.
                 let species = o.corpse_species;
@@ -393,6 +778,8 @@ impl Game {
                     }
                 }
             }
+            // In case the prize was moved off its original level.
+            _ if is_prize => o.no_merge = false,
             AMULET_OF_YENDOR => {
                 o.kind = FAKE_AMULET_OF_YENDOR;
                 self.curse(object);
