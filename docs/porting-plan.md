@@ -27,8 +27,7 @@ Related documents:
 
 ## Where the port stands
 
-Phases 0 to 9 are complete. Phase 10 is complete on macOS arm64 and Linux
-arm64, and awaits x86-64 CI; Phase 11 is next.
+Phases 0 to 10 are complete; Phase 11 is next.
 
 | Area | State |
 | --- | --- |
