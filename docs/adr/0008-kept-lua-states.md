@@ -1,6 +1,6 @@
 # 0008. Lua states kept in the game reach it through a cell they own
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-04
 - Deciders: project maintainer
 - Supersedes: none
@@ -31,10 +31,10 @@ to the game, and callbacks read the game through it.
 `LuaEngine<'g>` still borrows the game for the length of one use. When the
 use ends, `LuaEngine::into_themes()` clears the cell and returns the state
 as a `LuaThemes`, which holds no borrow and which `Game` stores
-(`Game::luathemes`, one per dungeon). `LuaEngine::resume(state, &mut game)`
+(`Game::lua_themes`, one per dungeon). `LuaEngine::resume(state, &mut game)`
 sets the cell to the game again and starts the next use.
 
-The core state (`Game::luacore`, C `gl.luacore`, `lua/nhcore.rs`) uses the
+The core state (`Game::lua_core`, C `gl.luacore`, `lua/core_state.rs`) uses the
 same cell but is not taken out of the game for a call. `nh.variable()` and
 `nh.callback()` reach the core state through the game from any state,
 including from the core state's own functions (the tutorial's
@@ -81,14 +81,14 @@ outlive the state, which `LuaState` guarantees by owning it.
 - A `Game` must not move while an engine borrows it, as before. A kept
   state may outlive moves of the game, since it is resumed with the game's
   current address.
-- `free_luathemes()` drops kept states as C frees them; dropping a
+- `free_lua_themes()` drops kept states as C frees them; dropping a
   `LuaThemes` closes its state.
 - The core state's calls must not hold a Rust reference into the game,
   and the core state must not be dropped while one of its calls runs; C
   drops it only between calls (an `nhcore` global that is not a table,
   or the end of the game).
 - Verified by `just level-sweep` (every level of a whole dungeon built in
-  one game, 200 seeds, on macOS arm64 and Linux arm64), by the
+  one game, 200 seeds, on every lane), by the
   in-process level sweeps, and for the core state by the `nhcore` oracle
   test.
 
