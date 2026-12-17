@@ -77,8 +77,8 @@ save.c: free_dungeons freedynamicdata
 # The port's data files are always there
 rumors.c: couldnt_open_file
 
-# Only for the dumplog: DUMPLOG is not defined in the reference build, so C
-# writes none
+# Phase 10.6, to do: the dumplog, which C writes on Linux (linux.500 defines
+# DUMPLOG) when sysconf sets DUMPLOGFILE
 botl.c: do_statusline1 do_statusline2
 detect.c: dump_map
 spell.c: show_spells

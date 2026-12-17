@@ -27,8 +27,8 @@ Related documents:
 
 ## Where the port stands
 
-Phases 0 to 9 are complete. Phase 10 is complete on macOS arm64 and Linux
-arm64, and awaits x86-64 CI; Phase 11 is next.
+Phases 0 to 9 are complete. Phase 10 lacks only the dumplog and
+its final test on Linux x86-64; Phase 11 is next.
 
 | Area | State |
 | --- | --- |
@@ -680,8 +680,9 @@ game's random numbers cannot be fixed, so the long replays use the oracle, and
 the exchanges with the tty game compare what each program saves right after it
 has restored the same file.
 
-There is no dumplog: the reference build does not define `DUMPLOG`, so C
-writes none either, and what only it needs is excepted from the coverage.
+The dumplog is still to do. `linux.500` defines `DUMPLOG` and `macos.500` does
+not, so C writes one on the Linux lanes, when `sysconf` sets `DUMPLOGFILE`.
+The sweeps never set it, so they do not cover this.
 
 What Phase 10 leaves to later items: the live log is written, but nothing
 turns it on, and nothing has compared it, until `sysconf` is read (11.2);

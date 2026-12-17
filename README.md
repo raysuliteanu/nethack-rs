@@ -25,7 +25,7 @@ engine; see [docs/adr/0001-porting-strategy.md](docs/adr/0001-porting-strategy.m
 ## Porting status
 
 The port is not yet playable. Phases 0 through 10 of 12 are complete
-(Phase 10 awaits its final test on Linux x86-64):
+(Phase 10 still lacks the dumplog and its final test on Linux x86-64):
 
 - verification infrastructure: an in-process C oracle, level and replay
   comparison, and `just verify` in CI
