@@ -383,9 +383,23 @@ impl TerminalWindowPort {
                 self.extra_key = 0;
             }
             _ => {
-                let mut messages = self.all_messages();
-                messages.push(self.top_text.clone());
-                messages.reverse();
+                // The newest first, back to the slot after the oldest: C leaves
+                // that slot, the oldest message, out, and keeps empty ones.
+                let mut messages = vec![self.top_text.clone()];
+                let window = self.window(id);
+                let rows = window.lines.len();
+                let oldest = window.used_rows as usize;
+                let before = |at: usize| if at == 0 { rows - 1 } else { at - 1 };
+                let mut at = before(oldest);
+                loop {
+                    if let Some((_, text)) = &window.lines[at] {
+                        messages.push(text.clone());
+                    }
+                    at = before(at);
+                    if window.lines[at].is_none() || at == oldest {
+                        break;
+                    }
+                }
                 self.closing_key = 0;
                 self.show_message_list(messages);
                 let window = self.window(id);
