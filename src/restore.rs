@@ -1410,6 +1410,10 @@ impl Game {
         if self.flags.insurance_checkpoint {
             self.save_state_for_recovery();
         }
+        let dungeons = self.topology.dungeons.len();
+        if !usize::try_from(self.hero.level.dungeon).is_ok_and(|d| d < dungeons) {
+            return Err(SaveError::Invalid("dungeon"));
+        }
         let here = self.topology.ledger_no(self.hero.level);
         // C indexes its levels with these; a game's are in range.
         let is_level = |ledger: i32| (1..MAX_LEVELS as i32).contains(&ledger);
