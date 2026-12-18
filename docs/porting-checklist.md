@@ -192,7 +192,7 @@ the linked phase before starting an item.
 - [x] 11.3 DLB data files and `HACKDIR`
 - [x] 11.4 tty window port (ADR 0010 first)
 - [x] 11.5 Mail: record the `NOMAIL` decision
-- [ ] 11.6 `just install`
+- [x] 11.6 `just install`
 - [ ] 11.exit Rust binary runs in a C 5.0.0 playground with no visible difference
 
 ## [Phase 12: Hardening and release](porting-plan.md#phase-12-hardening-and-release)

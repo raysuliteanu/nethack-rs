@@ -202,6 +202,17 @@ feature-sweep count="151":
         --require gehennom,vlads-tower,quest,endgame oracle/scripts/wishes-wizard
     ./scripts/play-sweep.sh --supplies oracle/scripts/supplies.txt 500 $(seq 47 {{count}})
 
+# Play the C tty game and the port side by side on a terminal under the same
+# seeds, and compare the screens; see scripts/compare-tty.py. Needs Python's
+# pyte.
+compare-tty *args: reference-build
+    ./scripts/install.sh --name nethack-rs reference/tty-playground
+    ./scripts/compare-tty.py {{args}}
+
+# Install the game in PLAYGROUND, a C game's directory; see docs/install.md.
+install playground *flags:
+    ./scripts/install.sh {{flags}} {{playground}}
+
 # Let the bot play games with the options of oracle/scripts/options.txt, a
 # line of them for each seed, and with the options file next to it.
 option-sweep last="22":
