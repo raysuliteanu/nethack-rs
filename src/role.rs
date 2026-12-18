@@ -680,14 +680,36 @@ impl Game {
     /// Takes `-role-race-gender-alignment` suffixes off the player name and
     /// applies the ones that match, then turns commas into spaces.
     ///
-    /// C first drops names listed in `sysopt.genericusers` and prompts for
-    /// an empty name; the port has no system configuration or name prompt
-    /// yet, so the name must already be set. C's `gp.plnamelen` (a dash
-    /// offset for system user names) is 0 for such a name.
+    /// The names of `GENERICUSERS` in sysconf don't count, and the player is
+    /// asked for a name if there is none. `user_name_length` is the length of a
+    /// user's name that has a hyphen in it, or 0.
     /// C: role.c:plnamesuffix()
-    pub fn player_name_suffix(&mut self) {
-        let mut tokens = self.player_name.split('-');
-        let name = tokens.next().unwrap_or_default().to_owned();
+    pub fn player_name_suffix_after(&mut self, user_name_length: usize) {
+        let mut length = user_name_length;
+        if let Some(generic) = self.system_options.generic_users.clone() {
+            let name = &self.player_name;
+            let end = name[length..]
+                .find('-')
+                .map_or(name.len(), |at| at + length);
+            if generic.starts_with('*')
+                || generic
+                    .split_ascii_whitespace()
+                    .any(|it| it == &name[..end])
+            {
+                self.player_name.clear();
+                length = 0;
+            }
+        }
+        while self.player_name.is_empty() {
+            self.ask_hero_name();
+            if self.instance_flags.defer_player_name {
+                break;
+            }
+            length = 0;
+        }
+        let (kept, rest) = self.player_name.split_at(length);
+        let mut tokens = rest.split('-');
+        let name = format!("{kept}{}", tokens.next().unwrap_or_default());
         for token in tokens {
             let flags = &mut self.flags;
             let mut i = role_from_name(token);
@@ -711,6 +733,12 @@ impl Game {
             }
         }
         self.player_name = name.replace(',', " ");
+    }
+
+    /// As [`Game::player_name_suffix_after`], for a name that is not a user's.
+    /// C: role.c:plnamesuffix()
+    pub fn player_name_suffix(&mut self) {
+        self.player_name_suffix_after(0);
     }
 
     /// Settles the hero's role, race, gender and alignment for a new game,

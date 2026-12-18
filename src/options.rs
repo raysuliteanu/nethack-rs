@@ -1554,6 +1554,27 @@ impl Game {
         picks.iter().map(|&line| texts[line].0).collect()
     }
 
+    /// Switches to wizard mode or explore mode, if the options ask for it and
+    /// the system lets this user.
+    /// C: options.c:set_playmode()
+    pub(crate) fn set_play_mode(&mut self) {
+        if self.flags.debug {
+            if self.may_use_wizard_mode() {
+                self.player_name = "wizard".to_owned();
+            } else {
+                self.flags.debug = false;
+            }
+            // Try explore mode instead.
+            self.flags.explore = !self.flags.debug;
+            self.instance_flags.deferred_x = false;
+        }
+        if self.flags.explore && !self.may_use_explore_mode() {
+            self.flags.explore = false;
+            self.instance_flags.deferred_x = false;
+        }
+        self.wizard_mode = self.flags.debug;
+    }
+
     /// Asks whether to play the tutorial, unless the player has set the
     /// option.
     /// C: options.c:ask_do_tutorial()

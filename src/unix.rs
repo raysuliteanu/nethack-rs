@@ -3,12 +3,74 @@
 //! C: unixmain.c
 //! C: unixunix.c
 //! C: ioctl.c
+//! C: unixtty.c
 
 use std::ffi::{CStr, CString};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::command::ECMD_OK;
 use crate::game::Game;
 use crate::options::environment_variable;
+
+/// The terminal is a Linux virtual console, which draws the game's lines with
+/// another character set.
+/// C: linux_flag_console
+static LINUX_CONSOLE: AtomicBool = AtomicBool::new(false);
+
+/// Notes whether the terminal is a Linux virtual console.
+/// C: unixtty.c:check_linux_console()
+pub(crate) fn check_linux_console() {
+    #[cfg(target_os = "linux")]
+    {
+        /// C: VT_GETMODE
+        const VIRTUAL_TERMINAL_MODE: libc::c_ulong = 0x5601;
+        // C's struct vt_mode: two chars and three shorts.
+        let mut mode = [0u8; 8];
+        // SAFETY: the call fills at most `mode`, which is as big as C's struct.
+        let is_console = unsafe {
+            libc::isatty(0) != 0 && libc::ioctl(0, VIRTUAL_TERMINAL_MODE, mode.as_mut_ptr()) >= 0
+        };
+        LINUX_CONSOLE.store(is_console, Ordering::Relaxed);
+    }
+}
+
+/// Gives a Linux console its usual character set back.
+/// C: unixtty.c:linux_mapon()
+pub(crate) fn linux_console_map_on() {
+    if LINUX_CONSOLE.load(Ordering::Relaxed) {
+        // SAFETY: writes three bytes that live as long as the program.
+        unsafe { libc::write(1, b"\x1b(B".as_ptr().cast(), 3) };
+    }
+}
+
+/// Gives a Linux console the character set that the game draws with.
+/// C: unixtty.c:linux_mapoff()
+pub(crate) fn linux_console_map_off() {
+    if LINUX_CONSOLE.load(Ordering::Relaxed) {
+        // SAFETY: as in `linux_console_map_on()`.
+        unsafe { libc::write(1, b"\x1b(U".as_ptr().cast(), 3) };
+    }
+}
+
+extern "C" fn linux_console_map_on_at_exit() {
+    linux_console_map_on();
+}
+
+impl Game {
+    /// Sets a Linux console up for the game: its character set, and colors
+    /// if it has them.
+    /// C: unixtty.c:init_linux_cons()
+    pub(crate) fn start_linux_console(&mut self) {
+        if LINUX_CONSOLE.load(Ordering::Relaxed) {
+            // SAFETY: registers a function that only writes to the terminal.
+            unsafe { libc::atexit(linux_console_map_on_at_exit) };
+            linux_console_map_off();
+            if crate::terminal::capabilities::has_colors() {
+                self.instance_flags.wc_color = true;
+            }
+        }
+    }
+}
 
 /// The text at `text`, or `None` for a null pointer.
 ///
@@ -79,6 +141,16 @@ pub(crate) fn give_up_privileges(command: &mut std::process::Command) {
             libc::setuid(libc::getuid());
             Ok(())
         });
+    }
+}
+
+/// Gives the program's rights up for good.
+/// C: unixmain.c:chdirx()
+pub(crate) fn give_up_own_privileges() {
+    // SAFETY: plain system calls. The group goes first, while the user may.
+    unsafe {
+        libc::setgid(libc::getgid());
+        libc::setuid(libc::getuid());
     }
 }
 
@@ -157,6 +229,13 @@ impl Game {
         })
     }
 
+    /// C: unixmain.c:authorize_wizard_mode()
+    pub(crate) fn may_use_wizard_mode(&mut self) -> bool {
+        let allowed = self.is_user_in(self.system_options.wizards.as_deref());
+        self.instance_flags.wiz_error_flag |= !allowed;
+        allowed
+    }
+
     /// C: unixmain.c:authorize_explore_mode()
     pub(crate) fn may_use_explore_mode(&mut self) -> bool {
         let allowed = self.is_user_in(self.system_options.explorers.as_deref());
@@ -218,6 +297,7 @@ impl Game {
         failure: &str,
     ) {
         self.window.suspend();
+        linux_console_map_on();
         if let Some(home) = std::env::var_os("HOME") {
             command.current_dir(home);
         }
@@ -243,6 +323,7 @@ impl Game {
             // SAFETY: this puts back what was there.
             unsafe { libc::signal(signal, old) };
         }
+        linux_console_map_off();
         if result.is_err() && !failure.is_empty() {
             self.window.raw_print(failure);
         }
@@ -269,12 +350,14 @@ impl Game {
         // SAFETY: neither handler runs code of ours.
         if unsafe { libc::signal(libc::SIGTSTP, libc::SIG_IGN) } == libc::SIG_DFL {
             self.window.suspend();
+            linux_console_map_on();
             // SAFETY: stops this process group, as C does, until the shell
             // continues it.
             unsafe {
                 libc::signal(libc::SIGTSTP, libc::SIG_DFL);
                 libc::kill(0, libc::SIGTSTP);
             }
+            linux_console_map_off();
             self.window.resume();
         } else {
             self.print_message("I don't think your shell has job control.");
@@ -292,5 +375,19 @@ mod tests {
         assert_eq!(alternatives("ann"), "ann");
         assert_eq!(alternatives(" ann  bob "), "ann or bob");
         assert_eq!(alternatives("ann bob cal"), "ann, bob, or cal");
+    }
+
+    #[test]
+    fn only_listed_users_may_use_wizard_mode() {
+        let mut game = Game::new(1, 1);
+        game.system_options.checks_player_name = true;
+        game.player_name = "bob".to_owned();
+        assert!(!game.may_use_wizard_mode());
+        game.system_options.wizards = Some("ann bobby".to_owned());
+        assert!(!game.may_use_wizard_mode());
+        game.system_options.wizards = Some("ann bob".to_owned());
+        assert!(game.may_use_wizard_mode());
+        game.system_options.wizards = Some("*".to_owned());
+        assert!(game.may_use_wizard_mode());
     }
 }

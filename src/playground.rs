@@ -237,6 +237,15 @@ fn regularize(name: &str) -> String {
     name.replace(['.', '/', ' '], "_")
 }
 
+/// The end of the names of compressed files.
+/// C: COMPRESS_EXTENSION
+pub(crate) const COMPRESSED_END: &str = COMPRESS.1;
+
+/// `name` without the end that compressed files have.
+pub(crate) fn without_compression(name: &str) -> String {
+    name.strip_suffix(COMPRESS.1).unwrap_or(name).to_owned()
+}
+
 /// The id of the user that runs the game.
 pub fn user_id() -> u32 {
     unsafe extern "C" {

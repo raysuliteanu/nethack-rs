@@ -187,7 +187,7 @@ the linked phase before starting an item.
 
 ## [Phase 11: The drop-in binary](porting-plan.md#phase-11-the-drop-in-binary)
 
-- [ ] 11.1 Unix startup sequence
+- [x] 11.1 Unix startup sequence
 - [ ] 11.2 Configuration: `options.c`, `cfgfiles.c`, `sys.c`
 - [x] 11.3 DLB data files and `HACKDIR`
 - [x] 11.4 tty window port (ADR 0010 first)

@@ -24,6 +24,8 @@ unsafe extern "C" {
     fn tgoto(capability: *const c_char, column: c_int, row: c_int) -> *mut c_char;
     fn tparm(capability: *const c_char, ...) -> *mut c_char;
     fn tputs(text: *const c_char, lines: c_int, put: extern "C" fn(c_int) -> c_int) -> c_int;
+    #[link_name = "has_colors"]
+    fn terminal_has_colors() -> bool;
 }
 
 /// Tells the terminal library how fast the terminal is, which padding depends
@@ -57,6 +59,12 @@ pub(crate) fn set_output_speed(speed: libc::speed_t) {
 pub(crate) fn output_speed() -> i32 {
     // SAFETY: as in `set_output_speed()`.
     i32::from(unsafe { ospeed })
+}
+
+/// Whether the terminal that `tgetent()` looked up shows colors.
+pub(crate) fn has_colors() -> bool {
+    // SAFETY: only reads what the terminal database said.
+    unsafe { terminal_has_colors() }
 }
 
 thread_local! {

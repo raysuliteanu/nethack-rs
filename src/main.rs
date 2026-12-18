@@ -1,3 +1,5 @@
+//! NetHack on a text terminal.
+
 fn main() {
-    println!("nethack-rs: NetHack 5.0.0 compatibility target");
+    nethack_rs::program_start::run(std::env::args().collect());
 }

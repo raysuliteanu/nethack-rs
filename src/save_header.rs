@@ -36,6 +36,12 @@ const CONVERTED: u64 = 1 << 30;
 const ENTITY_COUNT: u64 =
     (NROFARTIFACTS as u64) << 24 | (NUM_OBJECTS as u64) << 12 | NUMMONS as u64;
 
+/// The version, the features and the counts that save files must match.
+/// C: version.c:dump_version_info()
+pub(crate) fn version_numbers() -> (u64, u64, u64) {
+    (VERSION, FEATURES & !IGNORED_FEATURES, ENTITY_COUNT)
+}
+
 /// C: struct version_info
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct VersionInfo {

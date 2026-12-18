@@ -1244,6 +1244,59 @@ impl Game {
         Ok(())
     }
 
+    /// The saved games of this user: the name of each hero with their role, race,
+    /// gender and alignment, and how the game is played.
+    /// C: files.c:get_saved_games()
+    /// C: files.c:plname_from_file()
+    /// C: files.c:strcmp_wrap()
+    pub(crate) fn saved_games(&mut self) -> Vec<(String, char)> {
+        let Some(directory) = self.playground.path("save") else {
+            return Vec::new();
+        };
+        let Ok(entries) = std::fs::read_dir(directory) else {
+            return Vec::new();
+        };
+        let user = crate::playground::user_id().to_string();
+        let mut games = Vec::new();
+        for entry in entries.flatten() {
+            let file = entry.file_name().to_string_lossy().into_owned();
+            // C reads the number of whatever starts with one.
+            let digits = file.bytes().take_while(u8::is_ascii_digit).count();
+            if digits == 0
+                || file[..digits].parse::<u32>().ok() != user.parse().ok()
+                || digits == file.len()
+            {
+                continue;
+            }
+            let name = format!("save/{file}");
+            let name = crate::playground::without_compression(&name);
+            self.uncompress_file(&name);
+            let id = self.playground.read(&name).ok().and_then(|contents| {
+                let mut reader = SaveReader::new(contents);
+                let checked = self.check_header(&mut reader, Some(&name));
+                checked.ok()?.ok()?;
+                if reader.count().ok()? != PLAYER_ID_SIZE {
+                    return None;
+                }
+                let id = reader.take(PLAYER_ID_SIZE).ok()?.to_vec();
+                let mode = char::from(id[PLAYER_ID_SIZE - 1]);
+                // The role and the rest come after the name.
+                let shown = &id[..PLAYER_ID_SIZE - 2];
+                let end = shown.iter().position(|&c| c == 0).unwrap_or(shown.len());
+                let mut text = shown.to_vec();
+                if end < text.len() {
+                    text[end] = b'-';
+                }
+                let end = text.iter().position(|&c| c == 0).unwrap_or(text.len());
+                Some((String::from_utf8_lossy(&text[..end]).into_owned(), mode))
+            });
+            self.compress_file(&name);
+            games.extend(id);
+        }
+        games.sort();
+        games
+    }
+
     /// Looks for a saved game of this player and goes on with it; false if
     /// there is none that can be used.
     /// C: files.c:restore_saved_game()

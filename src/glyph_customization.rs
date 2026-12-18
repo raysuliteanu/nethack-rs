@@ -491,6 +491,14 @@ impl Game {
     }
 }
 
+/// The names of all glyphs, each with its number, for `--dumpglyphids`.
+/// C: glyphs.c:dump_all_glyphids()
+pub(crate) fn all_glyph_names() -> String {
+    (0..MAX_GLYPH)
+        .filter_map(|glyph| glyph_name(glyph).map(|name| format!("({glyph:04}) {name}\n")))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
