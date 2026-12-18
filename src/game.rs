@@ -911,6 +911,8 @@ pub struct Game {
     /// that start no role.
     /// C: gp.plnamelen
     pub user_name_length: usize,
+    /// The player's mailbox.
+    pub mail: crate::mail::MailState,
     /// This game's id, which its bones name as their ancestor. Empty in the
     /// oracle.
     /// C: svn.nhuuid
@@ -1135,6 +1137,7 @@ impl Game {
             level_info: vec![0; crate::playground::MAX_LEVELS],
             process_id: std::process::id() as i32,
             user_name_length: 0,
+            mail: Default::default(),
             game_id: String::new(),
             play_time: Default::default(),
             reserved: (0, 100),

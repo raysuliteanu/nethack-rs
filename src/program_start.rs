@@ -779,6 +779,9 @@ pub fn run(mut arguments: Vec<String>) -> ! {
     }
     game.command_line_options(&arguments);
     game.init_windows();
+    if cfg!(target_os = "linux") {
+        game.get_mail_status();
+    }
     game.set_play_mode();
     let length = game.user_name_length;
     game.player_name_suffix_after(length);

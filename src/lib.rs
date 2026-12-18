@@ -74,6 +74,7 @@ pub mod look;
 pub mod look_lists;
 pub mod lua;
 pub mod lycanthropy;
+pub mod mail;
 pub mod maze_generation;
 mod menu_styles;
 pub mod message;

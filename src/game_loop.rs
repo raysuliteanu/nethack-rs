@@ -511,7 +511,9 @@ impl Game {
                 self.run_command(key);
             }
         } else if self.multi_turn == 0 {
-            // C's ckmailstatus() does nothing without MAIL.
+            if cfg!(target_os = "linux") {
+                self.check_mail_status();
+            }
             self.run_command(0);
         }
         if self.hero.level_change_flags != 0 {

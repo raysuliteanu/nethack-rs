@@ -1369,6 +1369,12 @@ impl Level {
             .is_none_or(|cell| cell.terrain <= Terrain::DrawbridgeWall)
     }
 
+    /// Whether (`x`, `y`), on the map, is stone or any wall.
+    /// C macro: rm.h:IS_STWALL()
+    pub(crate) fn is_stone_or_wall(&self, x: i16, y: i16) -> bool {
+        self.is_solid(x, y)
+    }
+
     /// Whether (`x`, `y`) is in the area whose walls wallification keeps.
     /// C macro: dungeon.h:within_bounded_area(), of `gb.bughack.inarea`
     fn in_kept_walls_area(&self, x: i16, y: i16) -> bool {

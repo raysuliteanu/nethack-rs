@@ -191,7 +191,7 @@ the linked phase before starting an item.
 - [ ] 11.2 Configuration: `options.c`, `cfgfiles.c`, `sys.c`
 - [x] 11.3 DLB data files and `HACKDIR`
 - [x] 11.4 tty window port (ADR 0010 first)
-- [ ] 11.5 Mail: record the `NOMAIL` decision
+- [x] 11.5 Mail: record the `NOMAIL` decision
 - [ ] 11.6 `just install`
 - [ ] 11.exit Rust binary runs in a C 5.0.0 playground with no visible difference
 

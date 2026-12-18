@@ -361,7 +361,13 @@ impl Game {
                 return ECMD_OK;
             }
         }
-        assert!(object_type != SCR_MAIL, "reading mail is Phase 11.4");
+        if object_type == SCR_MAIL
+            && self.hero.conduct.literate == 0
+            && self.objects.get(scroll).special == 0
+            && self.y_n("Reading mail will violate \"illiterate\" conduct.  Read anyway?") != b'y'
+        {
+            return ECMD_OK;
+        }
         if !matches!(
             object_type,
             SPE_BOOK_OF_THE_DEAD | SPE_NOVEL | SPE_BLANK_PAPER | SCR_BLANK_PAPER
@@ -379,7 +385,7 @@ impl Game {
                 ECMD_OK
             };
         }
-        let confused = self.confusion();
+        let confused = self.confusion() && object_type != SCR_MAIL;
         self.objects.get_mut(scroll).in_use = true;
         if object_type != SCR_BLANK_PAPER {
             let silently = !self.can_chant(crate::monster_traits::Creature::Hero);
@@ -1138,6 +1144,36 @@ impl Game {
         result
     }
 
+    /// What a scroll of mail says.
+    /// C: read.c:seffect_mail()
+    fn scroll_effect_mail(&mut self, object: ObjectId) {
+        let o = self.objects.get(object);
+        let odd = o.id % 2 == 1;
+        self.loop_state.effect_known = true;
+        match o.special {
+            // A "stamped scroll" that a magic marker wrote, without a stamp.
+            2 => self.print_message(&format!(
+                "This scroll is marked \"{}\".",
+                if odd {
+                    "Postage Due"
+                } else {
+                    "Return to Sender"
+                }
+            )),
+            // From bones or a wish.
+            1 => self.print_message(&format!(
+                "This seems to be {}.",
+                if odd {
+                    "a chain letter threatening your luck"
+                } else {
+                    "junk mail addressed to the finder of the Eye of Larn"
+                }
+            )),
+            _ if cfg!(target_os = "linux") => self.read_mail(),
+            _ => self.print_message("That was a scroll of mail?"),
+        }
+    }
+
     /// What scroll (or spell) `object` does: whether that used it up.
     /// C: read.c:seffects()
     /// C: read.c:seffect_blank_paper()
@@ -1156,6 +1192,10 @@ impl Game {
         }
         let confused = self.confusion();
         let gone = match object_type {
+            SCR_MAIL => {
+                self.scroll_effect_mail(object);
+                false
+            }
             SCR_ENCHANT_ARMOR => self.scroll_effect_enchant_armor(object),
             SCR_DESTROY_ARMOR => self.scroll_effect_destroy_armor(object),
             SCR_CONFUSE_MONSTER | SPE_CONFUSE_MONSTER => {

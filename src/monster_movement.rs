@@ -2056,7 +2056,13 @@ impl Game {
                 return Some(self.after_monster_move(monster, old_x, old_y, moved, seen, skills));
             }
         }
-        // C then handles the mail daemon, which needs MAIL (Phase 11.4).
+        if m.species == crate::tables::ids::PM_MAIL_DAEMON {
+            if !self.deaf() && self.can_see_monster(monster) {
+                self.verbalize("I'm late!");
+            }
+            self.remove_monster(monster);
+            return Some(MonsterMove::Died);
+        }
         // Teleport if that lies in our nature.
         if m.species == PM_TENGU
             && self.rng.below(5) == 0

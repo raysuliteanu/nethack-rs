@@ -9,14 +9,16 @@ random seed. After each key, the screens must be the same: the text, the colors
 and attributes, and the cursor.
 
 usage: compare-tty.py [--keys N] [--options-file FILE] [--restore] [--keep]
-                      SESSION...
+                      [--mail] SESSION...
 
 Each SESSION is a number, which chooses the seed and the keys. A difference
 leaves both programs' output and screens in reference/tty-compare/SESSION.
 With --options-file, both read FILE as the player's options file. With
 --restore, each game ends by saving, and then C and the port each go on with
-the game that C saved, for as many keys again. With --keep, the screens of
-sessions that match stay too.
+the game that C saved, for as many keys again. With --mail, mail comes to the
+player's mailbox when the game starts, and the hero waits for the daemon, which
+only C's Linux build has. With --keep, the screens of sessions that match stay
+too.
 """
 
 import argparse
@@ -128,7 +130,9 @@ def play(
         "LANG": "C",
         preload: str(SEEDING),
         "NETHACK_SEED_FILE": str(home / "seed"),
+        "MAIL": str(home / "mailbox"),
     }
+    (home / "mailbox").write_bytes(b"")
     pid, terminal = pty.fork()
     if pid == 0:
         os.execve(str(program), [str(program), f"-u{name}"], environment)
@@ -161,6 +165,13 @@ def play(
     for key in keys:
         if not alive:
             break
+        if key == MAIL:
+            # A second later, so that the mailbox's time has changed.
+            time.sleep(1.1)
+            with open(home / "mailbox", "ab") as mailbox:
+                mailbox.write(b"From someone\nSubject: hello\n\nhello\n")
+            screens.append(render(screen))
+            continue
         try:
             os.write(terminal, key)
         except OSError:
@@ -183,14 +194,20 @@ def play(
 SHARED = ("record", "logfile", "xlogfile", "livelog", "paniclog")
 # How saved games end, as each system's hints compress them.
 COMPRESSED = ".Z" if sys.platform == "darwin" else ".gz"
+# Instead of a key: the mail comes.
+MAIL = b"<mail>"
 # What saves a game, after leaving any prompt or menu.
 SAVE = [b"\x1b", b"\x1b", b"\x1b", b"S", b"y"]
 
 
 def compare(
-    session: int, count: int, options: str, restore: bool, keep: bool
+    session: int, count: int, options: str, restore: bool, mail: bool, keep: bool
 ) -> str:
     keys = keys_for(session, count)
+    if mail:
+        # Searches, which monsters may cut short, until well past 50 turns:
+        # the daemon comes when the hero next acts.
+        keys[4:4] = [MAIL] + [b"\x1b", b"\x1b", b"2", b"0", b"s"] * 8
     place = OUTPUT / str(session)
     before = {name: (PLAYGROUND / name).read_bytes() for name in SHARED if (PLAYGROUND / name).exists()}
 
@@ -266,6 +283,7 @@ def main() -> None:
     parser.add_argument("--keys", type=int, default=300)
     parser.add_argument("--options-file", type=Path)
     parser.add_argument("--restore", action="store_true")
+    parser.add_argument("--mail", action="store_true")
     parser.add_argument("--keep", action="store_true", help="keep the screens of sessions that match")
     parser.add_argument("sessions", type=int, nargs="+")
     args = parser.parse_args()
@@ -279,7 +297,7 @@ def main() -> None:
     # One at a time: the C game knows one playground, and waits for others there.
     failed = 0
     for session in args.sessions:
-        result = compare(session, args.keys, options, args.restore, args.keep)
+        result = compare(session, args.keys, options, args.restore, args.mail, args.keep)
         print(result, flush=True)
         failed += not result.startswith("same")
     print(f"Same screens in {len(args.sessions) - failed} of {len(args.sessions)} sessions")

@@ -109,6 +109,27 @@ uses the host's existing `mandoc`; the optional Guidebook target is not built.
 The game's `HACKDIR` is `reference/tty-playground/`, so that it reads its
 `sysconf` from there and not from the user's home directory.
 
+What the hints turn on or off decides what the drop-in game must do, lane by
+lane:
+
+- **Mail** (`MAIL`, `mail.c`): `macOS.500` sets `NOMAIL`, and `linux.500`
+  leaves mail on. The port does the same: on Linux the mail daemon brings a
+  scroll of mail when the player's mailbox (`$MAIL`, or
+  `/var/spool/mail/<user>`) gets new mail, and reading it runs `$MAILREADER`
+  or `/bin/mail`. On macOS no daemon comes, so a scroll of mail comes only
+  from bones or a wish. `SIMPLE_MAIL` and `SERVER_ADMIN_MSG` are off in both.
+- **Dumplog** (`DUMPLOG`): on in `linux.500` only, so only the Linux game
+  writes the `DUMPLOGFILE` that `sysconf` names.
+- **Game UUID** (`NHUUID`): on in both. Each new game gets a random UUID,
+  which macOS writes in capitals and Linux does not.
+- Off in both: `TTY_PERM_INVENT` (no permanent inventory on tty),
+  `CHANGE_COLOR`, `SCORE_ON_BOTL`, `USER_SOUNDS` and every sound library but
+  `nosound`. `CRASHREPORT` and `PANICTRACE` are on; the port gives its own
+  backtrace and sends no crash reports.
+- The terminal library: macOS links Homebrew's or MacPorts' ncurses when
+  there is one, Linux the system's; the port links the same
+  ([ADR 0010](adr/0010-terminal-library.md)).
+
 The verified macOS binary is `reference/build/macos-NetHack-5.0.0/src/nethack`.
 It reports NetHack 5.0.0 at the pinned commit and the `I32LP64` data model,
 color, data-file compression, and the data librarian (DLB).

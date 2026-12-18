@@ -116,6 +116,12 @@ pub fn account_name() -> Option<String> {
         })
 }
 
+/// The name of the account that the program runs as.
+pub(crate) fn real_account_name() -> Option<String> {
+    // SAFETY: as in `own_account()`.
+    unsafe { text_at(libc::getpwuid(libc::getuid()).as_ref()?.pw_name) }
+}
+
 /// `text` as a list with commas and "or".
 /// C: end.c:build_english_list()
 /// C: end.c:bel_copy1()
