@@ -36,6 +36,17 @@ The playground holds:
 The port reads `nhdat`, `sysconf` and the symbol files from C's installation
 as they are; it has none of its own.
 
+## Saved games and scores in another directory
+
+A C game can be built with `VAR_PLAYGROUND=<dir>`, as Homebrew builds it: the
+game, `nhdat` and `sysconf` stay in `HACKDIR`, and the files that games change
+(saved games, level files, bones, scores and logs, locks, `paniclog`) go in
+`<dir>`. `--showpaths` then lists the directory of each kind of file. The port
+does the same when it is built with `NETHACK_VAR_PLAYGROUND=<dir>`, which
+`just install PLAYGROUND --var <dir>` sets; `<dir>` gets the score and log
+files and `save/` if it lacks them. As in C, this holds only when the game runs
+from its own `HACKDIR`.
+
 ## `just install`
 
 ```sh

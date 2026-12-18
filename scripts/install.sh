@@ -20,6 +20,10 @@ set -euo pipefail
 #
 # With --name NAME, the game goes in as NAME next to the files already there,
 # such as a C game to compare it with, without asking.
+# With --var DIR, the game keeps the files that games change (scores, logs,
+# saves, bones, level files, locks, the paniclog) in DIR, apart from PLAYGROUND,
+# as a C game built with VAR_PLAYGROUND, such as Homebrew's, does; DIR gets those
+# files if it lacks them.
 # On a terminal it prints a dot every 5 seconds while it builds; -q (--quiet)
 # leaves them out.
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -29,12 +33,17 @@ source "$root/scripts/lane.sh"
 readonly build_dir="$root/reference/build/${lane}-NetHack-5.0.0"
 
 name=nethack
+variable=""
 quiet=""
 force=""
 while [[ ${1:-} == -* ]]; do
     case "$1" in
     --name)
         name="${2:?--name needs a name}"
+        shift 2
+        ;;
+    --var)
+        variable="${2:?--var needs a directory}"
         shift 2
         ;;
     -f | --force)
@@ -52,7 +61,7 @@ while [[ ${1:-} == -* ]]; do
     esac
 done
 if [[ $# -ne 1 ]]; then
-    printf 'usage: %s [--name NAME] [-f] [-q] PLAYGROUND\n' "$0" >&2
+    printf 'usage: %s [--name NAME] [--var DIR] [-f] [-q] PLAYGROUND\n' "$0" >&2
     exit 2
 fi
 mkdir -p "$1"
@@ -132,10 +141,22 @@ if [[ ! -f $playground/nhdat ]]; then
             fi
         fi
     fi
+    if [[ -z $variable ]]; then
+        for file in perm record logfile xlogfile livelog; do
+            touch "$playground/$file"
+        done
+        mkdir -p "$playground/save"
+    fi
+fi
+if [[ -n $variable ]]; then
+    mkdir -p "$variable/save"
+    variable="$(cd -- "$variable" && pwd)"
     for file in perm record logfile xlogfile livelog; do
-        touch "$playground/$file"
+        [[ -e $variable/$file ]] || touch "$variable/$file"
     done
-    mkdir -p "$playground/save"
+    export NETHACK_VAR_PLAYGROUND="$variable"
+else
+    unset NETHACK_VAR_PLAYGROUND
 fi
 
 # The release build takes a minute or so, with cargo's own output hidden.

@@ -298,7 +298,7 @@ impl Game {
             return;
         };
         // C runs in the playground, so that is where a relative name leads.
-        let path = self.playground.path(&self.dump_log_name(format));
+        let path = self.playground.path_in_root(&self.dump_log_name(format));
         let Some(file) = path.and_then(|path| File::create(path).ok()) else {
             return;
         };

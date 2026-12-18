@@ -137,13 +137,14 @@ pub fn copyright_lines() -> [String; 4] {
     ]
 }
 
-/// What the game was built with, a line at a time.
+/// What the game was built with, a line at a time, from `text`, the data
+/// file that says so.
 /// C: version.c:doextversion()
 /// C: version.c:insert_rtoption()
-pub fn build_option_lines() -> Vec<String> {
+pub fn build_option_lines(text: &str) -> Vec<String> {
     let mut lines = Vec::new();
     let mut is_prolog = true;
-    for line in BUILD_OPTIONS.lines() {
+    for line in text.lines() {
         if !line.is_empty() && !line.starts_with(' ') {
             // A heading.
             lines.push(String::new());
@@ -187,7 +188,14 @@ impl Game {
         {
             lines = vec![start.to_owned(), format!(" ({origin}")];
         }
-        lines.extend(build_option_lines());
+        // C reads the file that its build made, as each installation has it
+        // (Homebrew's, built with VAR_PLAYGROUND, lists a "variable
+        // playground"); the port's own copy is that of the C reference build.
+        let installed = crate::data_library::read(&self.data_dir, "options").ok();
+        let text = installed.map_or(BUILD_OPTIONS.into(), |bytes| {
+            String::from_utf8_lossy(&bytes).into_owned()
+        });
+        lines.extend(build_option_lines(&text));
         for line in lines {
             self.window.put_string(window, TextAttribute::NONE, &line);
         }
@@ -257,7 +265,7 @@ mod tests {
 
     #[test]
     fn marks_in_the_options_are_replaced() {
-        let text = build_option_lines().join("\n");
+        let text = build_option_lines(BUILD_OPTIONS).join("\n");
         assert!(text.contains("posixregex,"));
         assert!(text.contains("Lua 5.4.8  Copyright"));
         assert!(text.starts_with("\nOptions compiled into this edition:"));

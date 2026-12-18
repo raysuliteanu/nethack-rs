@@ -29,7 +29,9 @@ fi
 if [[ "$(uname -s)" == "Darwin" ]]; then
     make -C "$build_dir" a MYCFLAGS='-DLUA_USE_MACOSX'
 else
-    make -C "$build_dir" a MYCFLAGS='-DLUA_USE_LINUX -DLUA_USE_DLOPEN'
+    # -fPIC: the game links as a position-independent executable, which not
+    # every distribution's compiler makes code for by default (Fedora's does not).
+    make -C "$build_dir" a MYCFLAGS='-DLUA_USE_LINUX -DLUA_USE_DLOPEN -fPIC'
 fi
 
 test -f "$build_dir/liblua.a"

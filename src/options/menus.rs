@@ -297,6 +297,19 @@ impl Game {
             }
         }
 
+        if crate::playground::PREFIXES_IN_USE {
+            lines.push((String::new(), None, false));
+            lines.push(("Variable playground locations:".to_owned(), None, true));
+            let prefixes = self.playground.prefixes();
+            for kind in crate::playground::FileKind::ALL {
+                let value = prefixes.get(kind).unwrap_or("unknown");
+                lines.push((
+                    self.option_line(kind.name(), value, width, true),
+                    None,
+                    false,
+                ));
+            }
+        }
         let mut choices = Vec::new();
         if !skip_help {
             choices.extend([

@@ -216,7 +216,7 @@ impl StartupOptions {
         game.live_log_kinds = self.live_log_kinds;
         if let Some(directory) = &self.playground {
             crate::playground::share_files_with_group();
-            game.playground = crate::playground::Playground::Directory(directory.clone());
+            game.playground = crate::playground::Playground::directory(directory.clone());
         }
         game
     }

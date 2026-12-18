@@ -7,7 +7,16 @@ readonly root
 # shellcheck source=scripts/lane.sh
 source "$root/scripts/lane.sh"
 readonly source_dir="$root/reference/NetHack-5.0.0"
-readonly build_dir="$root/reference/build/${lane}-NetHack-5.0.0"
+# With NETHACK_VAR_PLAYGROUND=DIR, C is built as Homebrew builds it, with
+# VAR_PLAYGROUND: the files that games change go in DIR, apart from the game
+# in reference/tty-playground-var. It has a build of its own.
+variable="${NETHACK_VAR_PLAYGROUND:-}"
+variant=""
+if [[ -n $variable ]]; then
+    variant="-var"
+    export NHCFLAGS="-DVAR_PLAYGROUND=\\\"$variable\\\""
+fi
+readonly build_dir="$root/reference/build/${lane}-NetHack-5.0.0$variant"
 
 "$root/scripts/prepare-reference.sh"
 
@@ -37,7 +46,7 @@ git -C "$build_dir" submodule update --init --quiet --depth 1 submodules/lua
 
 # The game looks for sysconf only here, so tests must be able to write to it;
 # the default is in the user's home directory.
-readonly game_dir="$root/reference/tty-playground"
+readonly game_dir="$root/reference/tty-playground$variant"
 mkdir -p "$game_dir"
 if [[ "$(cat "$build_dir/.game-dir" 2>/dev/null || true)" != "$game_dir" ]]; then
     touch "$build_dir/include/config.h" # Make does not notice new flags.

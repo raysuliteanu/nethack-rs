@@ -391,18 +391,41 @@ impl Game {
             eprintln!("{directory}: {error}");
             self.fail_early(&format!("Cannot chdir to {directory}."));
         }
-        self.playground = crate::playground::Playground::Directory(PathBuf::from("."));
+        let mut playground = crate::playground::Playground::directory(".");
+        // The game's own playground keeps the files that games change apart, if
+        // it was built so.
+        if directory == PLAYGROUND
+            && let Some(variable) = crate::playground::VARIABLE_PLAYGROUND
+        {
+            use crate::playground::FileKind;
+            let prefixes = playground.prefixes_mut().expect("a directory");
+            prefixes.set(FileKind::Score, variable);
+            if writes {
+                for kind in [
+                    FileKind::Level,
+                    FileKind::Save,
+                    FileKind::Bones,
+                    FileKind::Lock,
+                    FileKind::Trouble,
+                ] {
+                    prefixes.set(kind, variable);
+                }
+            }
+        }
+        self.playground = playground;
         self.data_dir = PathBuf::from(".");
         self.system_config_file = Some(PathBuf::from(SYSTEM_CONFIG));
         if writes {
+            let record = self.playground.path("record").expect("a directory");
             let opened = std::fs::OpenOptions::new()
                 .read(true)
                 .write(true)
                 .create(true)
                 .truncate(false)
-                .open("record");
+                .open(record);
             if opened.is_err() {
-                println!("Warning: cannot write scoreboard file 'record'");
+                let name = self.playground.qualified_name("record");
+                println!("Warning: cannot write scoreboard file '{name}'");
                 self.window.wait_synch();
             }
         }
@@ -422,8 +445,27 @@ impl Game {
             &self.program_name
         };
         let possessive = crate::monster_death::possessive(name);
-        println!("{possessive} system configuration file:");
-        println!("    \"{SYSTEM_CONFIG}\"");
+        let prefixes_in_use = crate::playground::PREFIXES_IN_USE;
+        // " (in sysconfdir)" and the like, where the build has prefixes.
+        let place = |kind: crate::playground::FileKind| {
+            if prefixes_in_use {
+                format!(" (in {})", kind.name())
+            } else {
+                String::new()
+            }
+        };
+        if prefixes_in_use {
+            println!("Variable playground locations:");
+            let prefixes = self.playground.prefixes();
+            for kind in crate::playground::FileKind::ALL {
+                let value = prefixes.get(kind).unwrap_or("not set");
+                println!("    [{:<10}]=\"{value}\"", kind.name());
+            }
+        }
+        let in_system_config = place(crate::playground::FileKind::SystemConfig);
+        println!("{possessive} system configuration file{in_system_config}:");
+        // SYSCF_FILE, which the hints file gives in full.
+        println!("    \"{PLAYGROUND}/{SYSTEM_CONFIG}\"");
         let is_missing = !Path::new(SYSTEM_CONFIG).exists();
         if is_missing {
             println!("NOTE: The system configuration file above is missing or inaccessible!");
@@ -432,9 +474,12 @@ impl Game {
             println!("The loadable symbols file:");
             println!("    \"{}/symbols\"", here.display());
         }
-        println!("Basic data files are collected inside:");
+        let in_data = place(crate::playground::FileKind::Data);
+        println!("Basic data files{in_data} are collected inside:");
         println!("    \"nhdat\"");
         match self.dump_log_format.clone() {
+            // macOS's hints file leaves DUMPLOG out, and with it this part.
+            _ if !cfg!(target_os = "linux") => {}
             Some(format) if !format.is_empty() && !is_missing => {
                 println!("Your end-of-game disclosure file:");
                 println!("    \"{}\"", self.dump_log_name(&format));
@@ -442,15 +487,14 @@ impl Game {
             _ => {
                 let why = if is_missing {
                     "system configuration file is missing; no DUMPLOGFILE setting"
-                } else if cfg!(target_os = "linux") {
-                    "DUMPLOGFILE is not set in system configuration file"
                 } else {
-                    "disabled"
+                    "DUMPLOGFILE is not set in system configuration file"
                 };
                 println!("No end-of-game disclosure file ({why}).");
             }
         }
-        println!("Your personal configuration file:");
+        let in_config = place(crate::playground::FileKind::Config);
+        println!("Your personal configuration file{in_config}:");
         let home = crate::options::environment_variable("HOME");
         let mut file = home
             .as_ref()

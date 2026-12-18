@@ -45,10 +45,12 @@ just install "$P" --force                # puts the game in, keeps the files abo
 "$P/nethack"
 ```
 
-Don't install the port over Homebrew's game. Homebrew keeps saved games and
-scores apart from the game, in `$(brew --prefix)/share/nethack`, and the port
-expects them in its playground until
-[Phase 12, item 8](docs/porting-plan.md#phase-12-hardening-and-release).
+Homebrew builds C with `VAR_PLAYGROUND`: it keeps saved games and scores
+apart from the game, in `$(brew --prefix)/share/nethack`. The port can do the
+same, so that it shares them with Homebrew's game instead of copies:
+`just install "$P" --var "$(brew --prefix)/share/nethack"`. Then the port
+restores Homebrew's saved games where they are, and deletes each one as it
+restores it, as C does.
 
 These steps only read Homebrew's files. When the port restores a game, it
 deletes the copy in `$P/save`, not the original. Still, back up these two

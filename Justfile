@@ -256,6 +256,14 @@ compare-tty *args: reference-build
     ./scripts/install.sh --name nethack-rs reference/tty-playground
     ./scripts/compare-tty.py {{args}}
 
+# As compare-tty, with C built as Homebrew builds it (VAR_PLAYGROUND) and the
+# port installed alike, with the files that games change in reference/tty-var.
+compare-tty-var *args:
+    mkdir -p reference/tty-var
+    NETHACK_VAR_PLAYGROUND="$PWD/reference/tty-var" ./scripts/build-reference.sh
+    ./scripts/install.sh --name nethack-rs --var reference/tty-var reference/tty-playground-var
+    ./scripts/compare-tty.py --var {{args}}
+
 # Install the game in PLAYGROUND, a C game's directory; see docs/install.md.
 install playground *flags:
     ./scripts/install.sh {{flags}} {{playground}}

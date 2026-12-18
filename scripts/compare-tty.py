@@ -9,7 +9,8 @@ random seed. After each key, the screens must be the same: the text, the colors
 and attributes, and the cursor.
 
 usage: compare-tty.py [--keys N] [--options-file FILE] [--restore] [--keep]
-                      [--mail] [--bytes] SESSION...
+                      [--mail] [--bytes] [--end] [--var]
+                      [--installed C_GAME PORT_GAME PLAYGROUND FILES] SESSION...
 
 Each SESSION is a number, which chooses the seed and the keys. A difference
 leaves both programs' output and screens in reference/tty-compare/SESSION.
@@ -18,9 +19,13 @@ With --options-file, both read FILE as the player's options file. With
 the game that C saved, for as many keys again. With --mail, mail comes to the
 player's mailbox when the game starts, and the hero waits for the daemon, which
 only C's Linux build has. With --keep, the screens of sessions that match stay
-too. With --bytes, the bytes that each program writes to the terminal must be
+too. With --installed, the games are those given, as installed, such as a
+distribution's package and the port beside it. With --var, C is the VAR_PLAYGROUND build of `just reference-build-var`
+and the port is installed as Homebrew installs C, with the files that games
+change in reference/tty-var. With --bytes, the bytes that each program writes to the terminal must be
 the same as well, not just the screens they make (ADR 0005's tty byte stream),
-but for the build's date and commit.
+but for the build's date and commit. With --end, each game ends by quitting,
+through the questions of the end to the list of scores (not with --restore).
 """
 
 import argparse
@@ -46,6 +51,9 @@ LANE = "macos" if sys.platform == "darwin" else "linux"
 C_GAME = ROOT / f"reference/build/{LANE}-NetHack-5.0.0/src/nethack"
 PLAYGROUND = ROOT / "reference/tty-playground"
 PORT_GAME = PLAYGROUND / "nethack-rs"
+# Where games keep the files that they change: the playground, or with --var,
+# the directory of C's VAR_PLAYGROUND.
+FILES = PLAYGROUND
 OUTPUT = ROOT / "reference/tty-compare"
 SEEDING = OUTPUT / ("fixed-seed.dylib" if sys.platform == "darwin" else "fixed-seed.so")
 OPTIONS = "OPTIONS=!tutorial,!splash_screen,!legacy,!autopickup,suppress_alert:5.0.0\n"
@@ -71,7 +79,10 @@ def keys_for(session: int, count: int) -> list[bytes]:
 
 
 # The build date and the commit, which differ between any two builds.
-BUILD = re.compile(rb"[A-Z][a-z]{2} [ 0-9]\d \d{4} \d\d:\d\d:\d\d|\([0-9a-f]{40}\)")
+# A menu may cover the end of the date.
+BUILD = re.compile(
+    rb"[A-Z][a-z]{2} [ 0-9]\d \d{4} \d\d:\d\d:\d\d|\([0-9a-f]{40}\)|(?<=built )[A-Z][a-z]{0,2}( [ 0-9]?\d?)?"
+)
 
 
 def render(screen) -> str:
@@ -98,8 +109,8 @@ def player_files(session: int) -> list[Path]:
     """The files of a session's player in the playground: level files, the
     lock and saved games."""
     prefix = f"{os.getuid()}tty{session}"
-    files = [path for path in PLAYGROUND.iterdir() if path.name.startswith(prefix)]
-    return files + list((PLAYGROUND / "save").glob(f"{prefix}*"))
+    files = [path for path in FILES.iterdir() if path.name.startswith(prefix)]
+    return files + list((FILES / "save").glob(f"{prefix}*"))
 
 
 def play(
@@ -122,7 +133,7 @@ def play(
     for leftover in player_files(session):
         leftover.unlink()
     if save is not None:
-        (PLAYGROUND / "save" / f"{os.getuid()}{name}{COMPRESSED}").write_bytes(save)
+        (FILES / "save" / f"{os.getuid()}{name}{COMPRESSED}").write_bytes(save)
     preload = "DYLD_INSERT_LIBRARIES" if sys.platform == "darwin" else "LD_PRELOAD"
     environment = {
         "TERM": "xterm-256color",
@@ -200,6 +211,9 @@ COMPRESSED = ".Z" if sys.platform == "darwin" else ".gz"
 MAIL = b"<mail>"
 # What saves a game, after leaving any prompt or menu.
 SAVE = [b"\x1b", b"\x1b", b"\x1b", b"S", b"y"]
+# What ends it, then goes through the questions and screens of the end, down
+# to the list of scores.
+END = [b"\x1b", b"\x1b", b"\x1b", b"#", b"q", b"u", b"i", b"t", b"\r", b"y", b"q"] + [b" "] * 8
 
 
 def first_difference(c_output: bytes, port_output: bytes) -> str:
@@ -224,6 +238,7 @@ def compare(
     mail: bool,
     keep: bool,
     as_bytes: bool = False,
+    end: bool = False,
 ) -> str:
     keys = keys_for(session, count)
     if mail:
@@ -231,21 +246,23 @@ def compare(
         # the daemon comes when the hero next acts.
         keys[4:4] = [MAIL] + [b"\x1b", b"\x1b", b"2", b"0", b"s"] * 8
     place = OUTPUT / str(session)
-    before = {name: (PLAYGROUND / name).read_bytes() for name in SHARED if (PLAYGROUND / name).exists()}
+    before = {name: (FILES / name).read_bytes() for name in SHARED if (FILES / name).exists()}
 
     def put_back() -> None:
         for name in SHARED:
             if name in before:
-                (PLAYGROUND / name).write_bytes(before[name])
+                (FILES / name).write_bytes(before[name])
             else:
-                (PLAYGROUND / name).unlink(missing_ok=True)
+                (FILES / name).unlink(missing_ok=True)
 
     if restore:
         keys += SAVE
+    elif end:
+        keys += END
     # One home for both, since messages can name it.
     home = place / "home"
     c_screens, c_output = play(C_GAME, session, keys, home, options)
-    saved = PLAYGROUND / "save" / f"{os.getuid()}tty{session}{COMPRESSED}"
+    saved = FILES / "save" / f"{os.getuid()}tty{session}{COMPRESSED}"
     c_save = saved.read_bytes() if saved.exists() else None
     put_back()
     port_screens, port_output = play(PORT_GAME, session, keys, home, options)
@@ -269,6 +286,10 @@ def compare(
                 port_output += restored_output
     for leftover in player_files(session):
         leftover.unlink()
+    if FILES != PLAYGROUND:
+        stray = [p.name for p in PLAYGROUND.rglob("*") if p.name.startswith(f"{os.getuid()}tty")]
+        if stray:
+            return f"differs {session}: files in the game's own directory: {stray}"
     for at, (c_screen, port_screen) in enumerate(zip(c_screens, port_screens)):
         if c_screen != port_screen:
             break
@@ -287,6 +308,7 @@ def compare(
             if keep:
                 (place / "c").mkdir(parents=True, exist_ok=True)
                 (place / "c" / "screens").write_text("\n\n".join(c_screens))
+                (place / "c" / "output").write_bytes(c_output)
             else:
                 shutil.rmtree(place, ignore_errors=True)
             what = " and bytes" if as_bytes else ""
@@ -312,6 +334,7 @@ def compare(
 
 
 def main() -> None:
+    global C_GAME, PLAYGROUND, PORT_GAME, FILES
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--keys", type=int, default=300)
     parser.add_argument("--options-file", type=Path)
@@ -319,8 +342,30 @@ def main() -> None:
     parser.add_argument("--mail", action="store_true")
     parser.add_argument("--keep", action="store_true", help="keep the screens of sessions that match")
     parser.add_argument("--bytes", action="store_true", help="compare the bytes written too")
+    parser.add_argument(
+        "--end", action="store_true", help="end each game by quitting, down to the scores"
+    )
+    parser.add_argument(
+        "--var",
+        action="store_true",
+        help="play C's VAR_PLAYGROUND build and the port installed with --var",
+    )
     parser.add_argument("sessions", type=int, nargs="+")
+    parser.add_argument(
+        "--installed",
+        nargs=4,
+        metavar=("C_GAME", "PORT_GAME", "PLAYGROUND", "FILES"),
+        help="compare an installed C game and the port installed beside it, with"
+        " their playground and the directory of the files that games change",
+    )
     args = parser.parse_args()
+    if args.installed:
+        C_GAME, PORT_GAME, PLAYGROUND, FILES = (Path(p) for p in args.installed)
+    if args.var:
+        C_GAME = ROOT / f"reference/build/{LANE}-NetHack-5.0.0-var/src/nethack"
+        PLAYGROUND = ROOT / "reference/tty-playground-var"
+        PORT_GAME = PLAYGROUND / "nethack-rs"
+        FILES = ROOT / "reference/tty-var"
     options = args.options_file.read_text() if args.options_file else OPTIONS
     OUTPUT.mkdir(parents=True, exist_ok=True)
     subprocess.run(
@@ -332,7 +377,14 @@ def main() -> None:
     failed = 0
     for session in args.sessions:
         result = compare(
-            session, args.keys, options, args.restore, args.mail, args.keep, args.bytes
+            session,
+            args.keys,
+            options,
+            args.restore,
+            args.mail,
+            args.keep,
+            args.bytes,
+            args.end,
         )
         print(result, flush=True)
         failed += not result.startswith("same")

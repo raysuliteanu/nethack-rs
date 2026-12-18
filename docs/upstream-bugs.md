@@ -1454,3 +1454,19 @@ None yet. Move an entry here with a link to its report once it is filed.
 - **Port:** bug-compatible (`Selection::random_line()`). Only the game's own
   level scripts reach it, and none gives such ends; the `lua` fuzz target runs
   with a time limit per input so that it goes on past such scripts.
+
+### UB-103: the saved-games menu misses compressed saves under `VAR_PLAYGROUND`
+
+- **Where:** `src/files.c`, `plname_from_file()`, as `get_saved_games()` calls
+  it on Unix.
+- **Bug:** it uncompresses and compresses `gs.SAVEF`, a name relative to the
+  game's directory, without `fqname(..., SAVEPREFIX, ...)`, but opens it with
+  the prefix. When the saved games are in another directory, as with
+  `VAR_PLAYGROUND`, it uncompresses nothing, and the compressed file cannot be
+  opened.
+- **Reproduction:** build with `VAR_PLAYGROUND` and the hints' `COMPRESS`, save
+  a game, and start the game without `-u`, so that it offers the saved games.
+- **Symptom:** the saved game is not offered.
+- **Fix:** NetHack PR 1629 (commit `4a04a897`), which Homebrew applies.
+- **Port:** fixed, as Homebrew's build is: `Game::saved_games()` finds each file
+  by its kind's directory, like every other file.

@@ -15,8 +15,115 @@ use crate::game::Game;
 pub enum Playground {
     /// The files by name, which are gone when the game ends.
     Memory(BTreeMap<String, Vec<u8>>),
-    Directory(PathBuf),
+    /// The files in directory `root`, but for the kinds that `prefixes` puts
+    /// elsewhere.
+    Directory {
+        root: PathBuf,
+        prefixes: FilePrefixes,
+    },
 }
+
+/// The kinds of file that can each have a directory of their own, in C's
+/// order.
+/// C: HACKPREFIX, LEVELPREFIX, ..., TROUBLEPREFIX
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FileKind {
+    Hack,
+    Level,
+    Save,
+    Bones,
+    Data,
+    Score,
+    Lock,
+    SystemConfig,
+    Config,
+    Trouble,
+}
+
+impl FileKind {
+    pub const ALL: [Self; 10] = [
+        Self::Hack,
+        Self::Level,
+        Self::Save,
+        Self::Bones,
+        Self::Data,
+        Self::Score,
+        Self::Lock,
+        Self::SystemConfig,
+        Self::Config,
+        Self::Trouble,
+    ];
+
+    /// The name that `--showpaths`, the options and the configuration use.
+    /// C: fqn_prefix_names[]
+    pub fn name(self) -> &'static str {
+        [
+            "hackdir",
+            "leveldir",
+            "savedir",
+            "bonesdir",
+            "datadir",
+            "scoredir",
+            "lockdir",
+            "sysconfdir",
+            "configdir",
+            "troubledir",
+        ][self as usize]
+    }
+
+    /// The kind of the playground's file `name`, by the names that the game
+    /// gives its files; `None` for those that stay in the playground itself.
+    fn of(name: &str) -> Option<Self> {
+        let is_level = name
+            .rsplit_once('.')
+            .is_some_and(|(_, end)| !end.is_empty() && end.bytes().all(|b| b.is_ascii_digit()));
+        match name {
+            "record" | "logfile" | "xlogfile" | "livelog" => Some(Self::Score),
+            "perm" => Some(Self::Lock),
+            "paniclog" => Some(Self::Trouble),
+            _ if name.starts_with("save/") => Some(Self::Save),
+            _ if name.starts_with("bon") || name.ends_with(".bn") => Some(Self::Bones),
+            _ if is_level => Some(Self::Level),
+            _ => None,
+        }
+    }
+}
+
+/// The directory of each kind of file, ending with a slash, if it has one.
+/// C: gf.fqn_prefix[]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct FilePrefixes(pub Box<[Option<String>; 10]>);
+
+impl FilePrefixes {
+    pub fn get(&self, kind: FileKind) -> Option<&str> {
+        self.0[kind as usize].as_deref()
+    }
+
+    pub fn set(&mut self, kind: FileKind, directory: &str) {
+        let mut prefix = directory.to_owned();
+        if !prefix.ends_with('/') {
+            prefix.push('/');
+        }
+        self.0[kind as usize] = Some(prefix);
+    }
+
+    /// Whether any kind has a directory of its own.
+    /// C: PREFIXES_IN_USE
+    pub fn in_use(&self) -> bool {
+        self.0.iter().any(Option::is_some)
+    }
+}
+
+/// The directory that C's `VAR_PLAYGROUND` names, given at build time as
+/// `NETHACK_VAR_PLAYGROUND`: where the files that games change go, apart from
+/// the game and its data.
+/// C: VAR_PLAYGROUND
+pub const VARIABLE_PLAYGROUND: Option<&str> = option_env!("NETHACK_VAR_PLAYGROUND");
+
+/// Whether the game was built to put kinds of file in directories of their
+/// own, which shows in `--showpaths`, the options and the build's features.
+/// C: PREFIXES_IN_USE
+pub const PREFIXES_IN_USE: bool = VARIABLE_PLAYGROUND.is_some();
 
 impl Default for Playground {
     /// One in memory, with only the file that games lock when they start.
@@ -56,18 +163,67 @@ fn missing() -> std::io::Error {
 }
 
 impl Playground {
+    /// The files in `root`, with no kind put elsewhere.
+    pub fn directory(root: impl Into<PathBuf>) -> Self {
+        Self::Directory {
+            root: root.into(),
+            prefixes: FilePrefixes::default(),
+        }
+    }
+
+    /// The directories of the kinds of file, if the files are in directories.
+    pub(crate) fn prefixes_mut(&mut self) -> Option<&mut FilePrefixes> {
+        match self {
+            Self::Memory(_) => None,
+            Self::Directory { prefixes, .. } => Some(prefixes),
+        }
+    }
+
+    /// The directories of the kinds of file; none for files in memory.
+    pub(crate) fn prefixes(&self) -> FilePrefixes {
+        match self {
+            Self::Memory(_) => FilePrefixes::default(),
+            Self::Directory { prefixes, .. } => prefixes.clone(),
+        }
+    }
+
     /// The path of `name`, if the files are in a directory.
+    /// C: files.c:fqname()
     pub(crate) fn path(&self, name: &str) -> Option<PathBuf> {
         match self {
             Self::Memory(_) => None,
-            Self::Directory(directory) => Some(directory.join(name)),
+            Self::Directory { root, prefixes } => Some(
+                match FileKind::of(name).and_then(|kind| prefixes.get(kind)) {
+                    Some(prefix) => PathBuf::from(format!("{prefix}{name}")),
+                    None => root.join(name),
+                },
+            ),
+        }
+    }
+
+    /// The path of `name` in the playground itself, whatever its kind.
+    pub(crate) fn path_in_root(&self, name: &str) -> Option<PathBuf> {
+        match self {
+            Self::Memory(_) => None,
+            Self::Directory { root, .. } => Some(root.join(name)),
+        }
+    }
+
+    /// `name` as messages show it: with the directory of its kind, if that
+    /// has one.
+    /// C: files.c:fqname()
+    pub(crate) fn qualified_name(&self, name: &str) -> String {
+        let prefixes = self.prefixes();
+        match FileKind::of(name).and_then(|kind| prefixes.get(kind)) {
+            Some(prefix) => format!("{prefix}{name}"),
+            None => name.to_owned(),
         }
     }
 
     pub fn read(&self, name: &str) -> std::io::Result<Vec<u8>> {
         match self {
             Self::Memory(files) => files.get(name).cloned().ok_or_else(missing),
-            Self::Directory(directory) => std::fs::read(directory.join(name)),
+            Self::Directory { .. } => std::fs::read(self.path(name).expect("a directory")),
         }
     }
 
@@ -78,12 +234,13 @@ impl Playground {
                 files.insert(name.to_owned(), contents.to_vec());
                 Ok(())
             }
-            Self::Directory(directory) => {
+            Self::Directory { .. } => {
                 let mut options = std::fs::OpenOptions::new();
                 options.write(true).create(true).truncate(true);
                 #[cfg(unix)]
                 std::os::unix::fs::OpenOptionsExt::mode(&mut options, FILE_MODE);
-                options.open(directory.join(name))?.write_all(contents)
+                let path = self.path(name).expect("a directory");
+                options.open(path)?.write_all(contents)
             }
         }
     }
@@ -98,10 +255,10 @@ impl Playground {
                 files.entry(name.to_owned()).or_default().extend(text);
                 Ok(())
             }
-            Self::Directory(directory) => std::fs::OpenOptions::new()
+            Self::Directory { .. } => std::fs::OpenOptions::new()
                 .append(true)
                 .create(create)
-                .open(directory.join(name))?
+                .open(self.path(name).expect("a directory"))?
                 .write_all(text),
         }
     }
@@ -109,7 +266,7 @@ impl Playground {
     pub fn remove(&mut self, name: &str) -> std::io::Result<()> {
         match self {
             Self::Memory(files) => files.remove(name).map(drop).ok_or_else(missing),
-            Self::Directory(directory) => std::fs::remove_file(directory.join(name)),
+            Self::Directory { .. } => std::fs::remove_file(self.path(name).expect("a directory")),
         }
     }
 
@@ -120,7 +277,10 @@ impl Playground {
                 files.insert(to.to_owned(), contents);
                 Ok(())
             }
-            Self::Directory(directory) => std::fs::rename(directory.join(from), directory.join(to)),
+            Self::Directory { .. } => std::fs::rename(
+                self.path(from).expect("a directory"),
+                self.path(to).expect("a directory"),
+            ),
         }
     }
 

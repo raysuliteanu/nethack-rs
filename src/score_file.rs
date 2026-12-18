@@ -905,15 +905,16 @@ impl Game {
                 }
                 None
             }
-            Playground::Directory(directory) => Some(directory.join(name)),
+            Playground::Directory { .. } => self.playground.path(name),
         };
+        let shown = self.playground.qualified_name(name);
         let file = directory.and_then(|path| {
             let mut options = std::fs::OpenOptions::new();
             options.read(true).write(true).open(path).ok()
         });
         let Some(file) = file else {
             self.window.raw_print(&format!(
-                "Cannot open file {name}.  Is NetHack installed correctly?"
+                "Cannot open file {shown}.  Is NetHack installed correctly?"
             ));
             return None;
         };
@@ -922,7 +923,7 @@ impl Game {
                 return Some(FileLock { _file: Some(file) });
             }
             self.window.raw_print(&format!(
-                "Waiting for release of fcntl lock on {name}.  ({left} retries left.)"
+                "Waiting for release of fcntl lock on {shown}.  ({left} retries left.)"
             ));
             std::thread::sleep(std::time::Duration::from_secs(1));
         }
@@ -931,7 +932,7 @@ impl Game {
         }
         self.window.raw_print("I give up.  Sorry.");
         self.window.raw_print(&format!(
-            "Some other process has an unnatural grip on {name}."
+            "Some other process has an unnatural grip on {shown}."
         ));
         None
     }
