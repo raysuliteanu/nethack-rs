@@ -1247,6 +1247,19 @@ impl Game {
             })?;
             self.topology.special_levels.push(level);
         }
+        // C indexes its dungeons with these; a game's are all in them. (Not so
+        // the ends of the branches: until a vault gets the portal to Fort
+        // Ludios, C keeps its end past the last dungeon.)
+        let topology = &self.topology;
+        let count = topology.dungeons.len();
+        let addresses = (topology.named_levels.values().copied())
+            .chain(topology.special_levels.iter().map(|level| level.address));
+        if !addresses
+            .into_iter()
+            .all(|address| usize::try_from(address.dungeon).is_ok_and(|d| d < count))
+        {
+            return Err(SaveError::Invalid("dungeon"));
+        }
         Ok(())
     }
 
