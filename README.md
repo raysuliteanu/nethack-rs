@@ -47,7 +47,8 @@ just install "$P"
 
 Don't install the port over Homebrew's game. Homebrew keeps saved games and
 scores apart from the game, in `$(brew --prefix)/share/nethack`, and the port
-expects them in its playground.
+expects them in its playground until
+[Phase 12, item 8](docs/porting-plan.md#phase-12-hardening-and-release).
 
 These steps only read Homebrew's files. When the port restores a game, it
 deletes the copy in `$P/save`, not the original. Still, back up these two

@@ -753,7 +753,31 @@ under the same seed shows the same screens.
    the Lua FFI. Confirm that `check-miri` and `check-asan` cover every
    module with `unsafe` code.
 7. **Release**: tag a version, write release notes listing any known
-   divergence as a bug, and update the README.
+   divergence as a bug, and update the README. Do it after items 8 and 9.
+8. **A separate playground for variable files** (C's `VAR_PLAYGROUND`):
+   packagers such as Homebrew build C with `-DVAR_PLAYGROUND=<dir>`, which
+   keeps the game, `nhdat` and `sysconf` in `HACKDIR` and puts saved games,
+   level files, bones, scores, locks and `paniclog` in `<dir>`
+   (`sys/unix/unixmain.c:chdirx()`; only when the game runs from its own
+   `HACKDIR` and writes to it). The port takes the directory at build time,
+   as it takes `NETHACK_HACKDIR`, and `just install` gains a way to give it.
+   Homebrew also patches C's compression of save files when the two
+   directories differ (NetHack PR 1629, commit `4a04a897`). Find out whether
+   the pinned 5.0.0 gets that wrong, record it in `upstream-bugs.md` if so,
+   and decide which behaviour the port follows. Verification: a C reference
+   build with the same `VAR_PLAYGROUND`, and the save, endings and
+   `compare-tty` checks on that layout. The port restores and goes on with a
+   game that Homebrew's C saved in place.
+9. **Directories in the configuration** (C's `NOCWD_ASSUMPTIONS`): a C build
+   with it reads `HACKDIR`, `LEVELDIR`, `SAVEDIR`, `BONESDIR`, `DATADIR`,
+   `SCOREDIR`, `LOCKDIR`, `CONFIGDIR` and `TROUBLEDIR` from `sysconf` and the
+   options file (`cfgfiles.c:adjust_prefix()`). It checks at start-up that
+   each directory it writes can be written (`files.c:validate_prefix_locations()`).
+   The Unix hints leave it off, so the port ignores those lines today
+   (`configuration.rs`). The port turns it on with a build setting. Verification:
+   a C reference build with `NOCWD_ASSUMPTIONS`, and the options, save and
+   endings checks with each directory moved, including the errors for a
+   directory that cannot be written.
 
 ## After parity
 

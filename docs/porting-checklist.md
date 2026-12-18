@@ -204,3 +204,5 @@ the linked phase before starting an item.
 - [ ] 12.5 Documentation
 - [ ] 12.6 Unsafe audit
 - [ ] 12.7 Release
+- [ ] 12.8 A separate playground for variable files (`VAR_PLAYGROUND`)
+- [ ] 12.9 Directories in the configuration (`NOCWD_ASSUMPTIONS`)
