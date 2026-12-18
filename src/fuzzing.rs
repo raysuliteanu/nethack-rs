@@ -11,15 +11,26 @@ use crate::lua::LuaEngine;
 use crate::startup::StartupOptions;
 use crate::window::HeadlessWindowPort;
 
-/// Panics that end the game where C ends it too, with C's message: C's
-/// `error()` when a save file can't be read, C's `panic()` when a script runs
-/// too long, and the headless window port running out of answers, which only a
-/// prompt that the input asks for again and again can do.
-const EXPECTED_FAILURES: [&str; 3] = [
+/// Panics that end the game where C ends it too, with C's message, by its
+/// start: C's `error()` when a save file can't be read, C's `panic()` for a
+/// script that runs too long or fails where C gives up on it, or a map position
+/// far off the map, and the
+/// headless window port running out of answers, which only a prompt that the
+/// input asks for again and again can do.
+const EXPECTED_FAILURES: [&str; 5] = [
     "Error restoring old game.",
+    "Lua error",
     "Lua time exceeded",
+    "newsym: attempting screen update for <",
     "the headless window port ran out of input",
 ];
+
+/// Whether a panic that said `text` is one of [`EXPECTED_FAILURES`].
+fn is_expected(text: &str) -> bool {
+    EXPECTED_FAILURES
+        .iter()
+        .any(|start| text.starts_with(start))
+}
 
 thread_local! {
     /// The panics of the running input, with where they happened.
@@ -47,7 +58,7 @@ pub fn run(in_lua: bool, body: impl FnOnce()) {
     PANICS.with_borrow_mut(Vec::clear);
     let finished = std::panic::catch_unwind(std::panic::AssertUnwindSafe(body)).is_ok();
     let panics = PANICS.take();
-    let unexpected = |(text, _): &&(String, String)| !EXPECTED_FAILURES.contains(&text.as_str());
+    let unexpected = |(text, _): &&(String, String)| !is_expected(text);
     let failure = if in_lua {
         // `guard()` caught the others; only one that ended the run counts.
         panics.last().filter(|_| !finished).filter(unexpected)
@@ -256,11 +267,7 @@ mod tests {
                 let input = std::fs::read(&path).expect("readable");
                 if let Err(failure) = std::panic::catch_unwind(|| check(&input)) {
                     let text = text_of(&*failure);
-                    assert!(
-                        EXPECTED_FAILURES.contains(&text.as_str()),
-                        "{}: {text}",
-                        path.display()
-                    );
+                    assert!(is_expected(&text), "{}: {text}", path.display());
                 }
             }
         }

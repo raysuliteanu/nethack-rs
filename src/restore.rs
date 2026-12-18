@@ -80,8 +80,9 @@ impl SaveReader {
         let minion = self.sized()?;
         let mut pet: Option<crate::monster::PetMemory> = self.sized()?;
         if let Some(pet) = &mut pet {
-            pet.drop_time += turn;
-            pet.hungry_time += turn;
+            // C's longs wrap, for a file with impossible turns.
+            pet.drop_time = pet.drop_time.wrapping_add(turn);
+            pet.hungry_time = pet.hungry_time.wrapping_add(turn);
             pet.training = pet.training.max(1); // Prevents rn2(0).
         }
         let remnant = self.sized()?;
@@ -180,7 +181,8 @@ impl Game {
                     }
                 }
                 if !frozen && !Self::age_is_relative(kind) {
-                    object.age += self.moves - self.level_left_at;
+                    let away = self.moves.wrapping_sub(self.level_left_at);
+                    object.age = object.age.wrapping_add(away);
                 }
             }
             object.bypass = false;
@@ -337,7 +339,7 @@ impl Game {
                 argument: TimerArg::Global(0),
                 needs_fixup: false,
             })?;
-            timer.timeout += adjustment;
+            timer.timeout = timer.timeout.wrapping_add(adjustment);
             ids.push(timer.id);
             self.insert_timer(timer);
         }
@@ -531,7 +533,11 @@ impl Game {
     ) -> Result<(), SaveError> {
         let bones = source == LevelSource::Bones;
         let saved_at = reader.i64()?;
-        let elapsed = if bones { 0 } else { self.moves - saved_at };
+        let elapsed = if bones {
+            0
+        } else {
+            self.moves.wrapping_sub(saved_at)
+        };
         let blank = crate::room_generation::Rect {
             low_x: 0,
             low_y: 0,
@@ -555,7 +561,7 @@ impl Game {
             }
             region.time_to_live = reader.i64()?;
             if region.time_to_live >= 0 {
-                region.time_to_live = (region.time_to_live - elapsed).max(0);
+                region.time_to_live = region.time_to_live.wrapping_sub(elapsed).max(0);
             }
             for callback in [
                 &mut region.expire_callback,
@@ -703,7 +709,7 @@ impl Game {
             }
         }
         self.level_left_at = reader.i64()?;
-        let elapsed = self.moves - self.level_left_at;
+        let elapsed = self.moves.wrapping_sub(self.level_left_at);
         let here = self.hero.level;
         let relative = self.program_state.restoring != Restoring::GameState;
         while reader.another(Stairway::SIZE)? {
@@ -722,7 +728,7 @@ impl Game {
         self.up_destination = reader.structure(Default::default())?;
         self.down_destination = reader.structure(Default::default())?;
         reader.structure(FlagsOfLevel(&mut self.level))?;
-        self.level.stasis_until += self.moves;
+        self.level.stasis_until = self.level.stasis_until.wrapping_add(self.moves);
         let door_room = reader.count()?;
         let doors = (0..door_room).map(|_| reader.coord());
         self.level.doors = doors.collect::<Result<_, _>>()?;
@@ -998,6 +1004,15 @@ impl Game {
         self.play_time.total = reader.i64()?;
         read_time(reader, self.now)?;
         self.play_time.counted_until = self.now;
+        // C indexes the monster types with these.
+        let species = LOW_PM..NUMMONS;
+        let hero = &self.hero;
+        let shifter = hero.vampire_species;
+        if !species.contains(&hero.original_species)
+            || !(shifter == crate::tables::ids::NON_PM || species.contains(&shifter))
+        {
+            return Err(SaveError::Invalid("kind of monster"));
+        }
         if !(LOW_PM..NUMMONS).contains(&self.hero.current_species) {
             return Err(SaveError::Invalid("kind of monster"));
         }
@@ -1136,6 +1151,12 @@ impl Game {
     fn restore_object_types(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
         for base in &mut self.object_types.bases {
             *base = reader.i32()?;
+        }
+        // C indexes the object types with these; a game's are in order.
+        let bases = &self.object_types.bases;
+        let in_range = bases.iter().all(|&b| (0..=NUM_OBJECTS as i32).contains(&b));
+        if !in_range || !bases.is_sorted() {
+            return Err(SaveError::Invalid("first object of a class"));
         }
         let count = self.object_types.discoveries.len();
         for discovery in &mut self.object_types.discoveries {
