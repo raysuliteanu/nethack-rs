@@ -738,10 +738,10 @@ impl Game {
             .level
             .rooms
             .last()
-            .map_or(0, |r| r.first_door + r.door_count);
-        if used > door_room {
+            .map_or(Some(0), |r| r.first_door.checked_add(r.door_count));
+        let Some(used) = used.filter(|&used| used <= door_room) else {
             return Err(SaveError::Invalid("number of doors"));
-        }
+        };
         self.level.spare_doors.clone_from(&self.level.doors);
         self.level.doors.truncate(used);
 
