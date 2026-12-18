@@ -178,6 +178,12 @@ move-sweep:
 play-sweep commands="1500" first="1" last="5":
     ./scripts/play-sweep.sh {{commands}} $(seq {{first}} {{last}})
 
+# The nightly soak: bot games for every role on `count` new seeds a night, from
+# the usual start, from unusual states and in wizard mode, replayed in C and
+# Rust; see scripts/soak.sh. `first` replays a night's seeds.
+soak count="10" first="":
+    ./scripts/soak.sh {{count}} {{first}}
+
 # As `play-sweep`, but each game starts with the monsters, things and places
 # of one line of oracle/scripts/supplies.txt. Phase 9's exit is
 # `just supplied-sweep 800 6801 7000`, which CI runs in parts beside `verify`.

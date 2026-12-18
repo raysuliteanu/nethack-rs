@@ -198,7 +198,7 @@ the linked phase before starting an item.
 ## [Phase 12: Hardening and release](porting-plan.md#phase-12-hardening-and-release)
 
 - [ ] 12.1 Fuzzing (in progress: the save target still finds failures)
-- [ ] 12.2 Long-run differential soak
+- [x] 12.2 Long-run differential soak
 - [ ] 12.3 Benchmarks against C
 - [ ] 12.4 tty byte stream comparison
 - [ ] 12.5 Documentation

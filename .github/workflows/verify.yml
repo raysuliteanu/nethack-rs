@@ -82,6 +82,25 @@ jobs:
           PARTS: ${{ matrix.parts }}
         run: for part in $PARTS; do just "verify-$part"; done
 
+  # Phase 12's soak: each night, bot games for every role on seeds that no
+  # fixed sweep uses (scripts/soak.sh), on both Linux lanes. A game that
+  # differs prints its first RNG difference; `just soak 10 FIRST` replays it.
+  soak:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    name: soak-linux-${{ matrix.arch }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: soak
+        run: ./scripts/linux-lane.sh ${{ matrix.arch }} soak
+
   # Phase 8's exit: long games of the bot for 200 seeds and every role. Too
   # long for every push: start it by hand with `gh workflow run verify`.
   play-sweep:
