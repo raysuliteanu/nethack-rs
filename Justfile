@@ -28,7 +28,22 @@ check-asan: reference-lua
         cargo +{{nightly}} test --target {{host}} --lib
 
 # Everything CI runs: the checks, Miri, ASAN, then the C comparisons that pass.
-verify: check check-miri check-asan oracle-test dungeon-sweep level-sweep oracle-smoke replay-sweep look-sweep move-sweep item-sweep monster-sweep feature-sweep play-sweep save-sweep exchange-tty endings port-coverage
+# CI runs each part below in a job of its own, at the same time.
+verify: verify-checks verify-miri verify-oracle verify-levels verify-replays verify-games verify-saves
+
+verify-checks: check check-asan oracle-smoke port-coverage
+
+verify-miri: check-miri
+
+verify-oracle: oracle-test
+
+verify-levels: dungeon-sweep level-sweep
+
+verify-replays: replay-sweep look-sweep move-sweep
+
+verify-games: item-sweep monster-sweep feature-sweep play-sweep
+
+verify-saves: save-sweep exchange-tty endings
 
 # Check names and `C:` markers in the Rust code against AGENTS.md and the
 # pinned C source. Words it should accept go in scripts/naming-exceptions.txt.

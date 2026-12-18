@@ -181,8 +181,9 @@ components, so `rust-toolchain.toml` keeps pinning stable:
 
 `just verify` runs `check`, `check-miri`, `check-asan`, `oracle-test`,
 `dungeon-sweep`, `oracle-smoke` and `port-coverage`: everything that
-passes today. The x86-64 CI workflow runs it, and a phase is marked done
-only after `just verify` and `just linux verify` pass. `level-sweep` and
+passes today. The x86-64 CI workflow runs it in parts, a job each
+(`verify-checks`, `verify-miri` and the rest in the Justfile), and a phase
+is marked done only after `just verify` and `just linux verify` pass. `level-sweep` and
 `replay-compare` join it once the port can pass them.
 
 ## Shim oracle smoke scenario

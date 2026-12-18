@@ -16,17 +16,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  lane:
+  # `just verify`, in parts that run at the same time (see the Justfile).
+  verify:
+    name: verify (${{ matrix.part }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [checks, miri, oracle, levels, replays, games, saves]
+    env:
+      LANE_IMAGE_BUILT: 1
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-      - name: verify
-        run: ./scripts/linux-lane.sh amd64 verify
-      - name: reference-build
-        run: ./scripts/linux-lane.sh amd64 reference-build
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # The lane image, its layers kept in the Actions cache.
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: scripts/linux-lane.Dockerfile
+          platforms: linux/amd64
+          tags: nethack-rs-linux-amd64
+          load: true
+          cache-from: type=gha,scope=linux-lane-amd64
+          cache-to: type=gha,scope=linux-lane-amd64,mode=max
+      - name: verify-${{ matrix.part }}
+        run: ./scripts/linux-lane.sh amd64 verify-${{ matrix.part }}
 
   # Phase 8's exit: long games of the bot for 200 seeds and every role. Too
   # long for every push: start it by hand with `gh workflow run linux-x86-64`.
