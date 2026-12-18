@@ -1004,6 +1004,13 @@ impl Game {
         self.play_time.total = reader.i64()?;
         read_time(reader, self.now)?;
         self.play_time.counted_until = self.now;
+        // C indexes its table of circles with these; -1 is no X-ray vision.
+        let radius = 0..crate::vision::CIRCLE_START.len() as i32;
+        if !radius.contains(&self.hero.night_vision_range)
+            || !(self.hero.xray_range == -1 || radius.contains(&self.hero.xray_range))
+        {
+            return Err(SaveError::Invalid("range of sight"));
+        }
         // C indexes the monster types with these.
         let species = LOW_PM..NUMMONS;
         let hero = &self.hero;
