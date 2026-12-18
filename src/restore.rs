@@ -975,8 +975,10 @@ impl Game {
         }
         let new_context = self.action_context.clone();
         self.action_context = reader.structure(self.action_context.clone())?;
-        self.action_context.seer_turn += self.moves;
-        self.action_context.digging.last_dig_time += self.moves;
+        // C's longs wrap, for a file with impossible turns.
+        let context = &mut self.action_context;
+        context.seer_turn = context.seer_turn.wrapping_add(self.moves);
+        context.digging.last_dig_time = context.digging.last_dig_time.wrapping_add(self.moves);
         let new_flags = self.flags.clone();
         self.flags = reader.structure(self.flags.clone())?;
         // The player can ask for another mode than the saved one.

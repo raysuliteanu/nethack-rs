@@ -809,6 +809,11 @@ impl SavedLayout for SavedObjectType<'_> {
             u32: weight; i16: cost; i8: small_damage, large_damage, extra1, extra2;
             u16: nutrition;
         );
+        // C indexes the hero's properties and the class tables with these.
+        let classes = 0..crate::tables::ids::MAXOCLASSES;
+        if t.property > crate::tables::ids::LAST_PROP || !classes.contains(&t.class) {
+            f.fail("object type");
+        }
         let QuotedPrices { to_buy, to_sell } = &mut self.types.quoted_prices[index];
         prices(f, to_sell);
         prices(f, to_buy);

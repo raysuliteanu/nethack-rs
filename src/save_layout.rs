@@ -257,6 +257,9 @@ impl LayoutFields<'_> {
         let start = self.align(alignment);
         let outer = std::mem::replace(&mut self.alignment, 1);
         value.fields(self);
+        if self.error.is_some() {
+            return;
+        }
         assert_eq!(self.alignment, alignment, "the nested struct's alignment");
         assert_eq!(
             self.align(alignment) - start,
@@ -303,13 +306,14 @@ fn run<T: SavedLayout>(value: &mut T, direction: Direction<'_>) -> Result<Vec<us
         offsets: Vec::new(),
     };
     value.fields(&mut fields);
+    // Fields that meet an impossible value in a file stop there.
+    if let Some(error) = fields.error {
+        return Err(error);
+    }
     let alignment = fields.alignment;
     let size = fields.align(alignment);
     assert_eq!(size, T::SIZE, "{}", std::any::type_name::<T>());
-    match fields.error {
-        Some(error) => Err(error),
-        None => Ok(fields.offsets),
-    }
+    Ok(fields.offsets)
 }
 
 /// The offset of each field of `value`, with those of the structs and arrays
@@ -571,5 +575,27 @@ mod tests {
         );
         let endless = SaveReader::new(vec![b'x'; Mixed::SIZE]).structure(Mixed::default());
         assert_eq!(endless, Err(SaveError::Invalid("text without an end")));
+    }
+
+    /// A struct whose fields stop at an impossible value, as `Hero`'s do at a
+    /// bad ball and chain order.
+    #[derive(Debug, Default, PartialEq)]
+    struct StopsEarly(i32, i32);
+
+    impl SavedLayout for StopsEarly {
+        const SIZE: usize = 8;
+        fn fields(&mut self, f: &mut LayoutFields<'_>) {
+            f.i32(&mut self.0);
+            if self.0 > 1 {
+                return f.fail("first field");
+            }
+            f.i32(&mut self.1);
+        }
+    }
+
+    #[test]
+    fn a_record_that_stops_early_is_an_error() {
+        let read = SaveReader::new(vec![2; 8]).structure(StopsEarly::default());
+        assert_eq!(read, Err(SaveError::Invalid("first field")));
     }
 }

@@ -44,6 +44,7 @@ pub mod erosion;
 pub mod explosions;
 pub mod flags;
 pub mod fountain;
+pub mod fuzzing;
 pub mod game;
 pub mod game_loop;
 pub mod genocide;

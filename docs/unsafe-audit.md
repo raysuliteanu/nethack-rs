@@ -96,7 +96,9 @@ none of `lua/core_state.rs` or `lua/quest.rs`. The test
 level of a dungeon, runs `nhcore.lua` and shows a quest text, so the same
 measure gives 79% of `lua/des.rs`, 66% of `lua/selection.rs`, 64% of
 `lua/quest.rs`, 40% of `lua/obj.rs`, 21% of `lua/core_state.rs` and 78% of
-`lua.rs`.
+`lua.rs`. The `lua` fuzz target (`just fuzz lua`, Phase 12 item 1) runs
+hostile scripts through the same callbacks under ASAN, with LeakSanitizer off
+for the leaks above.
 
 | Module | Under `check-asan` |
 | --- | --- |

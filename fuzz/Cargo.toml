@@ -1,0 +1,45 @@
+[package]
+name = "nethack-rs-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4.13"
+nethack-rs = { path = ".." }
+
+# Not a member of the root workspace: cargo-fuzz builds it with the nightly
+# and sanitizer flags, which `just check` must not see.
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "options"
+path = "fuzz_targets/options.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "save"
+path = "fuzz_targets/save.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "bones"
+path = "fuzz_targets/bones.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "lua"
+path = "fuzz_targets/lua.rs"
+test = false
+doc = false
+bench = false

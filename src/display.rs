@@ -294,6 +294,82 @@ fn glyph_is_generic_object(glyph: i32) -> bool {
         || (glyph > GLYPH_OBJ_PILETOP_OFF && glyph < GLYPH_OBJ_PILETOP_OFF + first - 1)
 }
 
+/// What kind of glyph `glyph` is, and its place among those of its kind, for
+/// `show_glyph()`'s complaint about a bad position.
+/// C: display.c:show_glyph()
+fn glyph_kind(glyph: i32) -> (&'static str, i32) {
+    if !(0..MAX_GLYPH).contains(&glyph) {
+        return ("invalid", -1);
+    }
+    let first_object = i32::from(FIRST_OBJECT);
+    let kinds: [(i32, &str); 39] = [
+        (GLYPH_NOTHING_OFF, "nothing"),
+        (GLYPH_UNEXPLORED_OFF, "unexplored"),
+        (
+            GLYPH_STATUE_FEM_PILETOP_OFF,
+            "statue of a female monster at top of a pile",
+        ),
+        (
+            GLYPH_STATUE_MALE_PILETOP_OFF,
+            "statue of a male monster at top of a pile",
+        ),
+        (GLYPH_BODY_PILETOP_OFF, "body at top of a pile"),
+        (
+            GLYPH_OBJ_PILETOP_OFF,
+            if glyph > GLYPH_OBJ_PILETOP_OFF && glyph < GLYPH_OBJ_PILETOP_OFF + first_object - 1 {
+                "generic object at top of a pile"
+            } else {
+                "object at top of a pile"
+            },
+        ),
+        (GLYPH_STATUE_FEM_OFF, "statue of female monster"),
+        (GLYPH_STATUE_MALE_OFF, "statue of male monster"),
+        (GLYPH_WARNING_OFF, "warning explosion"),
+        (GLYPH_EXPLODE_FROSTY_OFF, "frosty explosion"),
+        (GLYPH_EXPLODE_FIERY_OFF, "fiery explosion"),
+        (GLYPH_EXPLODE_MAGICAL_OFF, "magical explosion"),
+        (GLYPH_EXPLODE_WET_OFF, "wet explosion"),
+        (GLYPH_EXPLODE_MUDDY_OFF, "muddy explosion"),
+        (GLYPH_EXPLODE_NOXIOUS_OFF, "noxious explosion"),
+        (GLYPH_EXPLODE_DARK_OFF, "dark explosion"),
+        (GLYPH_SWALLOW_OFF, "swallow"),
+        (GLYPH_CMAP_C_OFF, "cmap C"),
+        (GLYPH_ZAP_OFF, "zap"),
+        (GLYPH_CMAP_B_OFF, "cmap B"),
+        (GLYPH_ALTAR_OFF, "altar"),
+        (GLYPH_CMAP_A_OFF, "cmap A"),
+        (GLYPH_CMAP_SOKO_OFF, "sokoban dungeon walls"),
+        (GLYPH_CMAP_KNOX_OFF, "knox dungeon walls"),
+        (GLYPH_CMAP_GEH_OFF, "gehennom dungeon walls"),
+        (GLYPH_CMAP_MINES_OFF, "gnomish mines dungeon walls"),
+        (GLYPH_CMAP_MAIN_OFF, "main dungeon walls"),
+        (GLYPH_CMAP_STONE_OFF, "stone"),
+        (
+            GLYPH_OBJ_OFF,
+            if glyph > GLYPH_OBJ_OFF && glyph < GLYPH_OBJ_OFF + first_object - 1 {
+                "generic object"
+            } else {
+                "object"
+            },
+        ),
+        (GLYPH_RIDDEN_FEM_OFF, "ridden female monster"),
+        (GLYPH_RIDDEN_MALE_OFF, "ridden male monster"),
+        (GLYPH_BODY_OFF, "body"),
+        (GLYPH_DETECT_FEM_OFF, "detected female monster"),
+        (GLYPH_DETECT_MALE_OFF, "detected male monster"),
+        (GLYPH_INVIS_OFF, "invisible monster"),
+        (GLYPH_PET_FEM_OFF, "female pet"),
+        (GLYPH_PET_MALE_OFF, "male pet"),
+        (GLYPH_MON_FEM_OFF, "female monster"),
+        (GLYPH_MON_MALE_OFF, "male monster"),
+    ];
+    let &(first, text) = kinds
+        .iter()
+        .find(|(first, _)| glyph >= *first)
+        .expect("the last kind starts at glyph 0");
+    (text, glyph - first)
+}
+
 /// C macro: display.h:monnum_to_glyph()
 /// C macro: display.h:petnum_to_glyph()
 fn monster_glyph(species: i16, female: bool) -> i32 {
@@ -864,13 +940,21 @@ impl Game {
             return;
         }
         if !crate::teleport::is_on_map(x, y) {
-            assert!(x == 0, "show_glyph: bad pos <{x},{y}> with glyph {glyph}");
+            // Column 0 is invalid, but it's often used as a flag.
+            if x != 0 {
+                let (text, offset) = glyph_kind(glyph);
+                self.impossible(&format!(
+                    "show_glyph:  bad pos <{x},{y}> with glyph {glyph} [{text} {offset}]."
+                ));
+            }
             return;
         }
-        assert!(
-            (0..MAX_GLYPH).contains(&glyph),
-            "show_glyph: bad glyph {glyph} at <{x},{y}>"
-        );
+        if !(0..MAX_GLYPH).contains(&glyph) {
+            self.impossible(&format!(
+                "show_glyph:  bad glyph {glyph} [max {MAX_GLYPH}] at <{x},{y}>."
+            ));
+            return;
+        }
         let info = self.glyph_info(x, y, glyph, 0);
         let tells = self.tells_glyph_change(x, y, glyph);
         let mut buffer = self.glyph_buffer.borrow_mut();
@@ -3383,4 +3467,24 @@ pub fn map_symbol_terrain(symbol: u32) -> Terrain {
 /// C macro: display.h:glyph_is_swallow()
 pub fn glyph_is_swallow(glyph: i32) -> bool {
     (GLYPH_SWALLOW_OFF..GLYPH_EXPLODE_OFF).contains(&glyph)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// C complains with `impossible()` and goes on; a damaged save file can
+    /// bring either about.
+    #[test]
+    fn a_bad_glyph_or_place_is_not_fatal() {
+        let mut game = Game::new(1, 1);
+        game.show_glyph(5, 5, MAX_GLYPH);
+        game.show_glyph(COLNO as i16, 5, GLYPH_CMAP_MAIN_OFF + 2);
+        assert_eq!(
+            glyph_kind(GLYPH_CMAP_MAIN_OFF + 2),
+            ("main dungeon walls", 2)
+        );
+        assert_eq!(glyph_kind(GLYPH_OBJ_OFF + 1), ("generic object", 1));
+        assert_eq!(glyph_kind(MAX_GLYPH), ("invalid", -1));
+    }
 }

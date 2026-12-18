@@ -220,6 +220,7 @@ impl Selection {
         let (mid_x, mid_y) = if rough < 2 {
             ((x1 + x2) / 2, (y1 + y2) / 2)
         } else {
+            // Ends far off the map loop forever: UB-102, bug-compatible with C.
             loop {
                 let dx = rng.below(rough) - rough / 2;
                 let dy = rng.below(rough) - rough / 2;
@@ -760,11 +761,9 @@ unsafe extern "C" fn selection_random_line(state: *mut ffi::lua_State) -> c_int 
             let game = game(state);
             let (mut s, c, roughness) = if argument_count == 6 {
                 let slot = check(state, 1);
-                (
-                    selection_at(game, slot).clone(),
-                    [int(2), int(3), int(4), int(5)],
-                    int(6),
-                )
+                // Copied after the checks that can raise (docs/unsafe-audit.md).
+                let (c, roughness) = ([int(2), int(3), int(4), int(5)], int(6));
+                (selection_at(game, slot).clone(), c, roughness)
             } else if argument_count == 5 && ffi::lua_type(state, 1) == LUA_TNUMBER {
                 (
                     Selection::default(),

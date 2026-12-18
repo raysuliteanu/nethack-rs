@@ -1,0 +1,279 @@
+//! Entry points for the fuzz targets in `fuzz/` (Phase 12, item 1). Each
+//! gives untrusted input to one of the game's readers, as the program would,
+//! and [`run`] tells the failures that C has too from the port's own.
+
+use std::cell::RefCell;
+use std::path::Path;
+
+use crate::dungeon::LevelAddress;
+use crate::game::Game;
+use crate::lua::LuaEngine;
+use crate::startup::StartupOptions;
+use crate::window::HeadlessWindowPort;
+
+/// Panics that end the game where C ends it too, with C's message: C's
+/// `error()` when a save file can't be read, C's `panic()` when a script runs
+/// too long, and the headless window port running out of answers, which only a
+/// prompt that the input asks for again and again can do.
+const EXPECTED_FAILURES: [&str; 3] = [
+    "Error restoring old game.",
+    "Lua time exceeded",
+    "the headless window port ran out of input",
+];
+
+thread_local! {
+    /// The panics of the running input, with where they happened.
+    static PANICS: RefCell<Vec<(String, String)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Runs `body` on one input. A panic that C does not have aborts the process,
+/// which the fuzzer reports, after printing what it said and where.
+///
+/// With `in_lua`, panics in native Lua functions are expected: `lua::guard()`
+/// turns them into Lua errors, which a hostile script provokes on purpose. The
+/// target then looks for memory errors, which AddressSanitizer reports.
+pub fn run(in_lua: bool, body: impl FnOnce()) {
+    static HOOK: std::sync::Once = std::sync::Once::new();
+    HOOK.call_once(|| {
+        std::panic::set_hook(Box::new(|failure| {
+            let text = text_of(failure.payload());
+            let place = failure
+                .location()
+                .map(ToString::to_string)
+                .unwrap_or_default();
+            PANICS.with_borrow_mut(|panics| panics.push((text, place)));
+        }));
+    });
+    PANICS.with_borrow_mut(Vec::clear);
+    let finished = std::panic::catch_unwind(std::panic::AssertUnwindSafe(body)).is_ok();
+    let panics = PANICS.take();
+    let unexpected = |(text, _): &&(String, String)| !EXPECTED_FAILURES.contains(&text.as_str());
+    let failure = if in_lua {
+        // `guard()` caught the others; only one that ended the run counts.
+        panics.last().filter(|_| !finished).filter(unexpected)
+    } else {
+        panics.iter().find(unexpected)
+    };
+    if let Some((text, place)) = failure {
+        eprintln!("unexpected panic at {place}: {text}");
+        std::process::abort();
+    }
+}
+
+/// What a panic said.
+fn text_of(payload: &(dyn std::any::Any + Send)) -> String {
+    payload
+        .downcast_ref::<&str>()
+        .map(|text| (*text).to_owned())
+        .or_else(|| payload.downcast_ref::<String>().cloned())
+        .unwrap_or_default()
+}
+
+/// A game as `StartupOptions` makes one for the oracle, with input for its
+/// prompts.
+fn game(options: StartupOptions, keys: &[u8]) -> Game {
+    let mut window = HeadlessWindowPort::new();
+    window.scripted_prompts = true;
+    window.push_input(keys);
+    let mut game = options.game_with_window(Box::new(window));
+    game.init_windows();
+    game.init_sound_display_windows();
+    game
+}
+
+/// `input` as the player's options file and `NETHACKOPTIONS`: the bytes
+/// before the first NUL are the variable, the rest the file.
+/// C: options.c:initoptions()
+pub fn options(input: &[u8]) {
+    let (variable, file) = match input.iter().position(|&byte| byte == 0) {
+        Some(end) => (&input[..end], &input[end + 1..]),
+        None => (&[][..], input),
+    };
+    let options = StartupOptions {
+        options: String::from_utf8_lossy(variable).into_owned(),
+        options_file: Some(file.to_vec()),
+        ..StartupOptions::default()
+    };
+    let _ = game(options, &[]);
+}
+
+/// Restores `input` as the player's saved game; true if it could.
+/// C: restore.c:dorecover()
+pub fn saved_game(input: &[u8]) -> bool {
+    let options = StartupOptions {
+        seed: 1,
+        player_name: "fuzzer".to_owned(),
+        role: "Val".to_owned(),
+        ..StartupOptions::default()
+    };
+    // Answers "n" to keeping the save file of an explore-mode game.
+    let mut game = game(options, b"n");
+    let name = game.save_file_name();
+    game.playground
+        .write(&name, input)
+        .expect("a playground in memory takes any file");
+    game.restore_saved_game()
+}
+
+/// Goes down to [`bones_level`], where `input` is the bones file, in wizard
+/// mode so that the bones are always looked for. True if the level is made
+/// from them.
+/// C: bones.c:getbones()
+pub fn bones(input: &[u8]) -> bool {
+    let options = StartupOptions {
+        seed: 1,
+        role: "Val".to_owned(),
+        wizard: true,
+        ..StartupOptions::default()
+    };
+    // "y" to "Get bones?", then escapes for anything the bones bring up.
+    let mut game = game(options, &[b'y', 0x1b, 0x1b, 0x1b, 0x1b]);
+    let data_dir = Path::new(crate::REFERENCE_DAT_DIR);
+    game.new_game(data_dir, true, Some(1))
+        .expect("seed 1 makes a game");
+    let level = bones_level(&game);
+    let (name, _) = game.bones_file_name(level);
+    game.playground
+        .write(&name, input)
+        .expect("a playground in memory takes any file");
+    // As `goto_new_level()` does up to `make_level()`, which looks for bones
+    // first.
+    game.save_level_and_free();
+    game.hero.level = level;
+    game.find_bones()
+}
+
+/// The first level below the first of the Dungeons of Doom that can have
+/// bones.
+fn bones_level(game: &Game) -> LevelAddress {
+    (2..)
+        .map(|level| LevelAddress { dungeon: 0, level })
+        .find(|&level| !game.no_bones_on_level(level))
+        .expect("the Dungeons of Doom have levels for bones")
+}
+
+/// Runs `source` as a level script, with `nhlib.lua` loaded, on a new game's
+/// first level, as `load_special()` runs one. Binary chunks are refused: C
+/// loads them too, but only from the game's own data, and Lua does not check
+/// them. So are scripts that use `selection.randline()`, which C has no limit
+/// for.
+/// C: sp_lev.c:load_special()
+pub fn level_script(source: &[u8]) {
+    if source.starts_with(b"\x1bLua") {
+        return;
+    }
+    // `selection.randline()` can loop forever in C too (UB-102).
+    if source.windows(8).any(|word| word == b"randline") {
+        return;
+    }
+    let options = StartupOptions {
+        seed: 1,
+        role: "Val".to_owned(),
+        ..StartupOptions::default()
+    };
+    let mut game = game(options, &[]);
+    let data_dir = Path::new(crate::REFERENCE_DAT_DIR);
+    game.new_game(data_dir, false, Some(1))
+        .expect("seed 1 makes a game");
+    game.des_coder();
+    let mut engine = LuaEngine::new(&mut game).expect("Lua starts");
+    engine
+        .load_nethack_library(data_dir)
+        .expect("nhlib.lua loads");
+    let _ = engine.execute("fuzz", &String::from_utf8_lossy(source));
+}
+
+/// A saved game to start the `save` target's corpus from: a new game, saved
+/// at once.
+pub fn sample_saved_game() -> Vec<u8> {
+    let options = StartupOptions {
+        seed: 1,
+        player_name: "fuzzer".to_owned(),
+        role: "Val".to_owned(),
+        ..StartupOptions::default()
+    };
+    let mut game = game(options, &[]);
+    let data_dir = Path::new(crate::REFERENCE_DAT_DIR);
+    game.new_game(data_dir, false, Some(1))
+        .expect("seed 1 makes a game");
+    assert!(game.save_game(), "a new game saves");
+    let name = game.save_file_name();
+    game.playground.read(&name).expect("the game was saved")
+}
+
+/// Bones to start the `bones` target's corpus from: those of a hero who
+/// died on [`bones_level`] as soon as they got there.
+pub fn sample_bones() -> Vec<u8> {
+    let options = StartupOptions {
+        seed: 1,
+        role: "Val".to_owned(),
+        wizard: true,
+        ..StartupOptions::default()
+    };
+    let mut game = game(options, b"y");
+    let data_dir = Path::new(crate::REFERENCE_DAT_DIR);
+    game.new_game(data_dir, true, Some(1))
+        .expect("seed 1 makes a game");
+    let level = bones_level(&game);
+    game.goto_new_level(data_dir, level, Some(1))
+        .expect("seed 1 makes level 2");
+    game.hero_on_up_stairs();
+    game.leave_bones(
+        crate::end_of_game::Death::Died,
+        crate::end_of_game::Killer::An("fuzzer"),
+        None,
+    );
+    let (name, _) = game.bones_file_name(level);
+    game.playground.read(&name).expect("the bones were left")
+}
+
+// These tests call into Lua (C), which Miri cannot run.
+#[cfg(all(test, not(miri)))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_samples_are_read_back() {
+        assert!(saved_game(&sample_saved_game()));
+        assert!(bones(&sample_bones()));
+    }
+
+    /// The inputs that the fuzz targets have failed on, kept in
+    /// `fuzz/regressions/TARGET/`, now fail as C does, or not at all.
+    #[test]
+    fn earlier_failures_are_fixed() {
+        let regressions = Path::new(env!("CARGO_MANIFEST_DIR")).join("fuzz/regressions");
+        type Target = (&'static str, fn(&[u8]));
+        let targets: [Target; 2] = [
+            ("save", |input| {
+                saved_game(input);
+            }),
+            ("lua", level_script),
+        ];
+        for (target, check) in targets {
+            for entry in std::fs::read_dir(regressions.join(target)).expect("a directory") {
+                let path = entry.expect("a file").path();
+                let input = std::fs::read(&path).expect("readable");
+                if let Err(failure) = std::panic::catch_unwind(|| check(&input)) {
+                    let text = text_of(&*failure);
+                    assert!(
+                        EXPECTED_FAILURES.contains(&text.as_str()),
+                        "{}: {text}",
+                        path.display()
+                    );
+                }
+            }
+        }
+    }
+
+    /// Cut short, a saved game fails as in C; bones are discarded.
+    #[test]
+    fn short_files_fail_cleanly() {
+        let save = sample_saved_game();
+        let failure = std::panic::catch_unwind(|| saved_game(&save[..save.len() / 2]))
+            .expect_err("C's error() ends the game");
+        assert_eq!(text_of(&*failure), EXPECTED_FAILURES[0]);
+        let bones_file = sample_bones();
+        assert!(!bones(&bones_file[..bones_file.len() / 2]));
+    }
+}

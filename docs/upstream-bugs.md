@@ -1440,3 +1440,17 @@ None yet. Move an entry here with a link to its report once it is filed.
 - **Port:** fixed, since this is no part of the game's play: the child is not
   run (`unix::give_up_privileges()`, so the command reports its failure) and the
   program stops (`unix::give_up_own_privileges()`).
+
+### UB-102: `selection.randline()` off the map never ends
+
+- **Where:** `src/selvar.c`, `selection_do_randline()`.
+- **Bug:** it picks the midpoint of the line at random near the middle of its
+  ends, and tries again until the point is on the map. When both ends are far
+  enough off the map, no try can land on it.
+- **Reproduction:** a level script with
+  `selection.randline(0, 0, 3000, 3000, 7)`.
+- **Symptom:** the game hangs while it makes the level.
+- **Fix:** clip the ends to the map first, or give up after some tries.
+- **Port:** bug-compatible (`Selection::random_line()`). Only the game's own
+  level scripts reach it, and none gives such ends; the `lua` fuzz target runs
+  with a time limit per input so that it goes on past such scripts.

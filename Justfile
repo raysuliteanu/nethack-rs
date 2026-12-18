@@ -45,6 +45,32 @@ verify-games: item-sweep monster-sweep feature-sweep play-sweep
 
 verify-saves: save-sweep exchange-tty endings
 
+# Fuzz `target` (options, save, bones or lua; see src/fuzzing.rs) for
+# `seconds`, under AddressSanitizer. The corpus in fuzz/corpus/ starts from a
+# save and bones that the port makes, the oracle's options file and the
+# game's level scripts, and grows from run to run; failures go in
+# fuzz/artifacts/. Needs cargo-fuzz (`cargo install cargo-fuzz`). The Lua
+# target leaves leak checks off, as a script error may leak
+# (docs/unsafe-audit.md), and fails a script that runs over 10 seconds.
+fuzz target seconds="300": reference-lua
+    #!/usr/bin/env bash
+    set -euo pipefail
+    corpus="fuzz/corpus/{{target}}"
+    if [[ ! -d $corpus ]]; then
+        mkdir -p "$corpus"
+        case "{{target}}" in
+            save|bones) cargo run --quiet --bin fuzz_seeds fuzz/corpus ;;
+            options) cp oracle/scripts/options.nethackrc "$corpus/" ;;
+            lua) cp reference/NetHack-5.0.0/dat/*.lua "$corpus/" ;;
+        esac
+    fi
+    flags=(-max_total_time={{seconds}})
+    if [[ "{{target}}" == lua ]]; then
+        flags+=(-detect_leaks=0 -timeout=10)
+    fi
+    cd fuzz
+    cargo +{{nightly}} fuzz run "{{target}}" "corpus/{{target}}" -- "${flags[@]}"
+
 # Check names and `C:` markers in the Rust code against AGENTS.md and the
 # pinned C source. Words it should accept go in scripts/naming-exceptions.txt.
 naming-check: reference
