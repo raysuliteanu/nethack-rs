@@ -538,7 +538,6 @@ impl Game {
     /// C: botl.c:do_statusline2()
     pub(crate) fn second_status_line(&mut self) -> String {
         use crate::eat::{SICK_NONVOMITABLE, SICK_VOMITABLE};
-        use crate::level::COLNO;
         let polymorphed = self.hero_polymorphed();
         let place = format!(
             "{}$:{:<2}",
@@ -606,19 +605,7 @@ impl Game {
         .filter(|&(applies, _)| applies)
         .map(|(_, name)| format!(" {name}"))
         .collect();
-        // If they do not all fit, the least important parts go to the end.
-        let width = place.len() + health.len() + conditions.len() + 3;
-        let line = if width + experience.len() + time.len() + version.len() < COLNO {
-            return format!("{place} {health} {experience} {time}{conditions}{version}");
-        } else if width + experience.len() <= COLNO {
-            format!("{place} {health} {experience} {conditions} {time}{version}")
-        } else if width - 1 <= COLNO {
-            format!("{place} {health} {conditions} {experience} {time}{version}")
-        } else {
-            format!("{health} {conditions} {place} {experience} {time}{version}")
-        };
-        let line = crate::util::collapse_spaces(line.as_bytes());
-        String::from_utf8_lossy(&line).into_owned()
+        second_status_layout([&place, &health, &experience, &time, &conditions, &version])
     }
 
     /// C: botl.c:bot_via_windowport()
@@ -1079,5 +1066,53 @@ fn same_rule(first: Option<&Rc<HighlightRule>>, second: Option<&Rc<HighlightRule
         (Some(first), Some(second)) => Rc::ptr_eq(first, second),
         (None, None) => true,
         _ => false,
+    }
+}
+
+/// The second status line from its parts: the place, health, experience,
+/// time, conditions (each with a space before it) and version. If they do not
+/// all fit across the map, the least important parts go to the end. Every
+/// field keeps its separating space when it is empty, as in C.
+/// C: botl.c:do_statusline2()
+fn second_status_layout(parts: [&str; 6]) -> String {
+    use crate::level::COLNO;
+    let [place, health, experience, time, conditions, version] = parts;
+    let width = place.len() + health.len() + conditions.len() + 3;
+    let line = if width + experience.len() + time.len() + version.len() < COLNO {
+        return format!("{place} {health} {experience} {time} {conditions}{version}");
+    } else if width + experience.len() <= COLNO {
+        format!("{place} {health} {experience} {conditions} {time}{version}")
+    } else if width - 1 <= COLNO {
+        format!("{place} {health} {conditions} {experience} {time}{version}")
+    } else {
+        format!("{health} {conditions} {place} {experience} {time}{version}")
+    };
+    let line = crate::util::collapse_spaces(line.as_bytes());
+    String::from_utf8_lossy(&line).into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::second_status_layout;
+
+    #[test]
+    fn second_status_line_keeps_a_space_for_each_missing_field() {
+        let parts = ["Dlvl:1 $:0 ", "HP:1(1) Pw:1(1) AC:8 ", "Xp:14", "", "", ""];
+        assert_eq!(
+            second_status_layout(parts),
+            "Dlvl:1 $:0  HP:1(1) Pw:1(1) AC:8  Xp:14  "
+        );
+        let parts = [
+            "Dlvl:1 $:0 ",
+            "HP:1(1) Pw:1(1) AC:8 ",
+            "Xp:1",
+            "T:5",
+            " Blind",
+            "",
+        ];
+        assert_eq!(
+            second_status_layout(parts),
+            "Dlvl:1 $:0  HP:1(1) Pw:1(1) AC:8  Xp:1 T:5  Blind"
+        );
     }
 }
