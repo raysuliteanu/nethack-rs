@@ -15,7 +15,9 @@ nightly := "nightly-2026-11-15"
 host := `rustc -vV | sed -n 's/^host: //p'`
 
 # Run the library tests under Miri; tests that call into Lua are compiled out.
-# Without isolation: the paniclog's entries have the local time.
+# Without isolation: the paniclog's entries have the local time. Run by hand,
+# not in verify: Miri cannot run C, so it leaves out the tests of nearly all
+# the unsafe code (the Lua FFI), which check-asan runs.
 check-miri: reference-lua
     MIRIFLAGS="-Zmiri-disable-isolation" cargo +{{nightly}} miri test --lib
 
@@ -27,13 +29,11 @@ check-asan: reference-lua
     RUSTFLAGS="-Zsanitizer=address" RUSTDOCFLAGS="-Zsanitizer=address" \
         cargo +{{nightly}} test --target {{host}} --lib
 
-# Everything CI runs: the checks, Miri, ASAN, then the C comparisons that pass.
+# Everything CI runs: the checks, ASAN, then the C comparisons that pass.
 # CI runs each part below in a job of its own, at the same time.
-verify: verify-checks verify-miri verify-oracle verify-levels verify-replays verify-games verify-saves
+verify: verify-checks verify-oracle verify-levels verify-replays verify-games verify-saves
 
 verify-checks: check check-asan oracle-smoke port-coverage
-
-verify-miri: check-miri
 
 verify-oracle: oracle-test
 

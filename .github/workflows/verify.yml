@@ -31,7 +31,7 @@ jobs:
       fail-fast: false
       matrix:
         arch: [amd64, arm64]
-        part: [checks, miri, oracle, levels, replays, games, saves]
+        part: [checks, oracle, levels, replays, games, saves]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -47,7 +47,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parts: ["miri checks", "oracle saves", "levels replays games"]
+        parts: ["checks", "oracle saves", "levels replays games"]
     env:
       HOMEBREW_NO_AUTO_UPDATE: 1
       NEXTEST_VERSION: 0.9.133
@@ -59,12 +59,12 @@ jobs:
       # or later, and macOS has 3.2.
       - name: tools
         run: brew install --quiet bash just mandoc ripgrep shellcheck universal-ctags
-      # The pinned nightly, for Miri and ASAN.
+      # The pinned nightly, for ASAN.
       - name: nightly
-        if: contains(matrix.parts, 'checks') || contains(matrix.parts, 'miri')
+        if: contains(matrix.parts, 'checks')
         run: |
           rustup toolchain install "$(just --evaluate nightly)" --profile minimal \
-            --component miri,rust-src
+            --component rust-src
       # cargo-nextest, the release scripts/linux-lane.Dockerfile pins, checked
       # against the digest GitHub publishes for it.
       - name: nextest

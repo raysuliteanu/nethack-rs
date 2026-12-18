@@ -750,8 +750,8 @@ under the same seed shows the same screens.
 5. **Documentation**: an architecture guide for the Rust
    crate, a build and install guide, and the oracle workflow guide.
 6. **Unsafe audit**: review every `unsafe` block, which should all be in
-   the Lua FFI. Confirm that `check-miri` and `check-asan` cover every
-   module with `unsafe` code.
+   the Lua FFI. Confirm that `check-asan` covers every module with `unsafe`
+   code; `check-miri`, run by hand, cannot run the FFI tests.
 7. **Release**: tag a version, write release notes listing any known
    divergence as a bug, and update the README. Do it after items 8 and 9.
 8. **A separate playground for variable files** (C's `VAR_PLAYGROUND`):

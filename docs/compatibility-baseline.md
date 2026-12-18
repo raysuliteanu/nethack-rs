@@ -177,7 +177,9 @@ components, so `rust-toolchain.toml` keeps pinning stable:
 
 - `just check-miri` runs the library tests under Miri. Test modules that
   call into Lua are compiled out under `cfg(miri)`, because Miri cannot run
-  C, and proptest runs two cases instead of 256.
+  C, and proptest runs two cases instead of 256. It runs only by hand, not in
+  `just verify` or CI: it leaves out the tests of nearly all the `unsafe`
+  code, the Lua FFI, and took 12 to 22 minutes a run, the longest CI job.
 - `just check-asan` runs the library tests, including the Lua FFI ones,
   with `-Zsanitizer=address`. It does not use `-Zbuild-std`: with this
   nightly, any `-Zbuild-std` ASAN binary segfaults at startup on aarch64
@@ -185,10 +187,10 @@ components, so `rust-toolchain.toml` keeps pinning stable:
   inside a sandbox that blocks `atos`, an ASAN report hangs while
   symbolizing.
 
-`just verify` runs `check`, `check-miri`, `check-asan`, `oracle-test`,
+`just verify` runs `check`, `check-asan`, `oracle-test`,
 `dungeon-sweep`, `oracle-smoke` and `port-coverage`: everything that
 passes today. The x86-64 CI workflow runs it in parts, a job each
-(`verify-checks`, `verify-miri` and the rest in the Justfile), and a phase
+(`verify-checks`, `verify-oracle` and the rest in the Justfile), and a phase
 is marked done only after `just verify` and `just linux verify` pass. `level-sweep` and
 `replay-compare` join it once the port can pass them.
 
