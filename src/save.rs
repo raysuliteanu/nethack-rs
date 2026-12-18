@@ -909,7 +909,7 @@ impl Game {
     /// C: save.c:dosave0()
     /// C: files.c:create_savefile()
     /// C: files.c:open_savefile()
-    pub(crate) fn save_game(&mut self) -> bool {
+    pub fn save_game(&mut self) -> bool {
         self.program_state.saving = true;
         self.accessibility.notices_blocked += 1;
         let saved = self.write_save_file();

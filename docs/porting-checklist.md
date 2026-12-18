@@ -199,7 +199,7 @@ the linked phase before starting an item.
 
 - [ ] 12.1 Fuzzing (in progress: the save target still finds failures)
 - [x] 12.2 Long-run differential soak
-- [ ] 12.3 Benchmarks against C
+- [x] 12.3 Benchmarks against C
 - [x] 12.4 tty byte stream comparison
 - [ ] 12.5 Documentation
 - [x] 12.6 Unsafe audit

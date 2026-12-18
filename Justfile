@@ -256,6 +256,12 @@ compare-tty *args: reference-build
     ./scripts/install.sh --name nethack-rs reference/tty-playground
     ./scripts/compare-tty.py {{args}}
 
+# Time the port against the C build: level generation, a bot game of
+# `commands` commands, and restoring and saving it (needs hyperfine); see
+# scripts/bench-compare.sh. `cargo bench` times the same work in the port alone.
+bench-compare commands="1000" seed="1":
+    ./scripts/bench-compare.sh {{commands}} {{seed}}
+
 # As compare-tty, with C built as Homebrew builds it (VAR_PLAYGROUND) and the
 # port installed alike, with the files that games change in reference/tty-var.
 compare-tty-var *args:

@@ -18,9 +18,14 @@ libc = "0.2.191"
 thiserror = "2.0.21"
 
 [dev-dependencies]
+criterion = "0.8.2"
 proptest = "1.12.0"
 
 # The root package stays the default member, so `just check` and the shipped
 # binary never build the test-only oracle crate.
 [workspace]
 members = ["crates/nethack-oracle", "crates/nethack-oracle-sys"]
+
+[[bench]]
+name = "game"
+harness = false
