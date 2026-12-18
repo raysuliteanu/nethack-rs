@@ -1011,6 +1011,10 @@ impl Game {
         {
             return Err(SaveError::Invalid("range of sight"));
         }
+        // C indexes its names of hunger with this.
+        if self.hero.hunger_state as usize >= crate::status_line::HU_STAT.len() {
+            return Err(SaveError::Invalid("hunger"));
+        }
         // C indexes the monster types with these.
         let species = LOW_PM..NUMMONS;
         let hero = &self.hero;

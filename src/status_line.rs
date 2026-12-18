@@ -213,7 +213,7 @@ const ENC_STAT: [&str; 6] = [
     "Overtaxed",
     "Overloaded",
 ];
-const HU_STAT: [&str; 7] = [
+pub(crate) const HU_STAT: [&str; 7] = [
     "Satiated", "        ", "Hungry  ", "Weak    ", "Fainting", "Fainted ", "Starved ",
 ];
 
