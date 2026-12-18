@@ -2757,7 +2757,7 @@ impl Game {
                     self.multi_turn = -2;
                 } else {
                     self.action_context.meal.full_warning = true;
-                    if ask && !self.paranoid_query("Continue eating?") {
+                    if ask && !self.ask_if(crate::flags::PARANOID_EATING, "Continue eating?") {
                         self.reset_eat();
                         self.loop_state.can_move_message = None;
                     }

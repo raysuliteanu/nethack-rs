@@ -342,7 +342,7 @@ impl Game {
         } else {
             dungeons.last().copied()
         };
-        self.window.destroy_window(window);
+        self.destroy_window(window);
         let Some(chosen) = chosen else {
             self.report_wasted_power(object);
             return;

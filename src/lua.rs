@@ -440,6 +440,7 @@ impl LuaState {
     fn execute(&mut self, name: &str, source: &str) -> Result<(), LuaError> {
         self.execute_bytes(name, source.as_bytes())
     }
+
     fn execute_bytes(&mut self, name: &str, source: &[u8]) -> Result<(), LuaError> {
         let name_c = c_string(name)?;
         self.reset();
@@ -854,9 +855,11 @@ impl LuaState {
         let start_timer_at = c_string("start_timer_at")?;
         unsafe {
             ffi::lua_createtable(self.pointer, 0, 5);
-            let callbacks: [(*const std::ffi::c_char, ffi::lua_CFunction); 12] = [
+            let callbacks: [(*const std::ffi::c_char, ffi::lua_CFunction); 14] = [
                 (c"variable".as_ptr(), Some(core_state::variable_callback)),
                 (c"callback".as_ptr(), Some(core_state::callback_callback)),
+                (c"gamestate".as_ptr(), Some(core_state::game_state_callback)),
+                (c"pline".as_ptr(), Some(print_message_callback)),
                 (c"is_genocided".as_ptr(), Some(is_genocided_callback)),
                 (rn2.as_ptr(), Some(rn2_callback)),
                 (random.as_ptr(), Some(random_callback)),
@@ -940,6 +943,18 @@ pub struct LuaEngine<'g> {
     state: LuaState,
     game: NonNull<Game>,
     _game: PhantomData<&'g mut Game>,
+}
+
+impl Game {
+    /// Starts Lua once for nothing but its version, as C does: the library that
+    /// it loads uses random numbers.
+    /// C: nhlua.c:get_lua_version()
+    pub(crate) fn start_lua_for_version(&mut self) {
+        let data_dir = self.data_dir.clone();
+        if let Ok(mut engine) = LuaEngine::new(self) {
+            let _ = engine.load_nethack_library(&data_dir);
+        }
+    }
 }
 
 impl<'g> LuaEngine<'g> {
@@ -1211,26 +1226,53 @@ unsafe extern "C" fn random_callback(state: *mut ffi::lua_State) -> i32 {
     }
 }
 
-/// The fields of the `u` table, read from the game. C also has fields
-/// for state the port does not keep yet; reading one is an error.
+/// The fields of the `u` table, read from the game. C reads some of them
+/// through a narrower type than they have, which this does too.
 /// C: nhlua.c:nhl_meta_u_index()
+/// C: nhlua.c:nhl_push_anything()
 unsafe extern "C" fn hero_index_callback(state: *mut ffi::lua_State) -> i32 {
     unsafe {
         let key = std::ffi::CStr::from_ptr(ffi::luaL_checklstring(state, 2, std::ptr::null_mut()))
             .to_bytes();
-        let game = &*game_from_upvalue(state);
-        let level = game.hero.level;
+        let game = &mut *game_from_upvalue(state);
+        let hero = &game.hero;
+        let level = hero.level;
+        // C's ANY_UCHAR and ANY_SCHAR read the first byte.
+        let unsigned = |value: i64| i64::from(value as u8);
+        let signed = |value: i64| i64::from(value as i8);
         let value = match key {
-            b"ux" => i64::from(game.hero.position.x),
-            b"uy" => i64::from(game.hero.position.y),
-            b"ulevel" => i64::from(game.hero.experience_level),
-            b"umonster" => i64::from(game.hero.original_species),
-            b"uenmax" => i64::from(game.hero.max_energy),
-            b"dlevel" => i64::from(level.level),
-            b"dnum" => i64::from(level.dungeon),
+            b"ux" => unsigned(hero.position.x.into()),
+            b"uy" => unsigned(hero.position.y.into()),
+            b"dx" => signed(hero.dx.into()),
+            b"dy" => signed(hero.dy.into()),
+            b"dz" => signed(hero.dz.into()),
+            b"tx" => unsigned(hero.travel_x.into()),
+            b"ty" => unsigned(hero.travel_y.into()),
+            b"ulevel" => i64::from(hero.experience_level),
+            b"ulevelmax" => i64::from(hero.max_experience_level),
+            b"uhunger" => i64::from(hero.nutrition),
+            b"nv_range" => i64::from(hero.night_vision_range),
+            b"xray_range" => i64::from(hero.xray_range),
+            b"umonster" => i64::from(hero.original_species),
+            b"umonnum" => i64::from(hero.current_species),
+            b"mh" => i64::from(hero.polymorph_hit_points),
+            b"mhmax" => i64::from(hero.polymorph_max_hit_points),
+            b"mtimedone" => i64::from(hero.polymorph_turns_left),
+            b"dlevel" => signed(level.level.into()),
+            b"dnum" => signed(level.dungeon.into()),
+            b"uluck" => i64::from(hero.luck),
+            b"uhp" => i64::from(hero.hit_points),
+            b"uhpmax" => i64::from(hero.max_hit_points),
+            b"uen" => i64::from(hero.energy),
+            b"uenmax" => i64::from(hero.max_energy),
             b"moves" => game.moves,
-            b"uhave_amulet" => i64::from(game.hero.special_items.amulet),
+            b"uhave_amulet" => i64::from(hero.special_items.amulet),
             b"depth" => i64::from(game.topology.depth(level)),
+            b"inventory" => {
+                let inventory = game.inventory;
+                obj::push_obj(state, game, inventory);
+                return 1;
+            }
             b"role" => {
                 let name = std::ffi::CString::new(game.role.name.male.unwrap_or_default())
                     .expect("no NUL");
@@ -1243,10 +1285,7 @@ unsafe extern "C" fn hero_index_callback(state: *mut ffi::lua_State) -> i32 {
                 ffi::lua_pushboolean(state, invocation.into());
                 return 1;
             }
-            _ => {
-                let message = format!("u.{} is not ported yet", String::from_utf8_lossy(key));
-                return raise_error(state, &message);
-            }
+            _ => return raise_error(state, "Unknown u table index"),
         };
         ffi::lua_pushinteger(state, value);
     }
@@ -1328,6 +1367,29 @@ unsafe extern "C" fn extended_command_key_callback(state: *mut ffi::lua_State) -
     1
 }
 
+/// Shows a message; with a true second argument, waits until the player has
+/// seen it.
+/// C: nhlua.c:nhl_pline()
+unsafe extern "C" fn print_message_callback(state: *mut ffi::lua_State) -> i32 {
+    unsafe {
+        let count = ffi::lua_gettop(state);
+        if count == 1 || count == 2 {
+            let text = ffi::luaL_checklstring(state, 1, std::ptr::null_mut());
+            let text = std::ffi::CStr::from_ptr(text)
+                .to_string_lossy()
+                .into_owned();
+            let waits = count == 2 && ffi::lua_toboolean(state, 2) != 0;
+            let game = &mut *game_from_upvalue(state);
+            game.print_message(&text);
+            if waits {
+                let messages = game.windows.message;
+                game.window.display_window(messages, true); // --more--
+            }
+        }
+    }
+    0
+}
+
 /// Shows its string arguments in a menu window, wrapped at 76 columns.
 /// C: nhlua.c:nhl_text()
 unsafe extern "C" fn text_callback(state: *mut ffi::lua_State) -> i32 {
@@ -1352,7 +1414,7 @@ unsafe extern "C" fn text_callback(state: *mut ffi::lua_State) -> i32 {
             }
             game.window.end_menu(text_window, None);
             game.select_menu(text_window, crate::window_helpers::PICK_NONE);
-            game.window.destroy_window(text_window);
+            game.destroy_window(text_window);
         }
     }
     0
@@ -1400,9 +1462,7 @@ unsafe extern "C" fn parse_config_callback(state: *mut ffi::lua_State) -> i32 {
             .to_string_lossy()
             .into_owned();
         let game = &mut *game_from_upvalue(state);
-        if let Err(what) = game.parse_config(&text) {
-            return raise_error(state, &what);
-        }
+        game.parse_config(&text);
     }
     0
 }

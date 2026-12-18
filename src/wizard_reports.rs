@@ -17,6 +17,7 @@ use crate::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::light::{LS_MONSTER, LS_OBJECT, LightId};
 use crate::monster_type::NEUTRAL;
 use crate::object_names::plural_suffix;
+use crate::symbols::GraphicsSet;
 use crate::tables::ids::*;
 use crate::timer::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, TimerArg};
 use crate::vision::{COULD_SEE, IN_SIGHT, TEMP_LIT};
@@ -179,7 +180,7 @@ impl Game {
             self.window.put_string(window, TextAttribute::NONE, line);
         }
         self.window.display_window(window, blocking);
-        self.window.destroy_window(window);
+        self.destroy_window(window);
     }
 
     /// The `#wizseenv` command: from which angles the hero has seen the map.
@@ -384,8 +385,10 @@ impl Game {
     }
 
     /// The `#wizcustom` command: the glyphs with symbols of the player's own.
-    /// There are none until the port reads them (Phase 11.2).
     /// C: wizcmds.c:wiz_custom()
+    /// C: wizcmds.c:wizcustom_callback()
+    /// C: glyphs.c:wizcustom_glyphids()
+    /// C: glyphs.c:find_glyphid_in_cache_by_glyphnum()
     pub(crate) fn show_custom_glyphs_command(&mut self) -> i32 {
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
@@ -395,12 +398,41 @@ impl Game {
              sym   clr customcolor unicode utf8",
         );
         let colors = self.instance_flags.color_count;
-        self.window.end_menu(
-            win,
-            Some(&format!("#wizcustom: colorcount={colors} default")),
+        let set = &self.symbols.sets[GraphicsSet::Primary as usize];
+        let mut title = format!(
+            "#wizcustom: colorcount={colors} {}",
+            set.name.as_deref().unwrap_or("default")
         );
+        if self.symbols.current_graphics == GraphicsSet::Primary && set.name.is_some() {
+            title.push_str(", active");
+        }
+        if let Some(handler) = set.handling.name() {
+            title.push_str(&format!(", handler={handler}"));
+        }
+        for glyph in 0..MAX_GLYPH {
+            let map = self.glyph_map[glyph as usize];
+            if map.character.is_none() && map.custom_color == 0 {
+                continue;
+            }
+            let Some(name) = crate::glyph_customization::glyph_name(glyph) else {
+                continue;
+            };
+            let symbol = self.symbols.shown_symbols[map.symbol_index as usize];
+            let mut text = format!(
+                "[{glyph:04}] {name:<44} '\\{symbol:03}' {:02} {:011x} ",
+                map.color, map.custom_color
+            );
+            if let Some(character) = map.character {
+                text.push_str(&format!("U+{:04x}", u32::from(character)));
+                for byte in character.encode_utf8(&mut [0; 4]).bytes() {
+                    text.push_str(&format!(" <{byte}>"));
+                }
+            }
+            self.add_choice(win, 0, &text, MENU_ITEMFLAGS_NONE);
+        }
+        self.window.end_menu(win, Some(&title));
         self.select_menu(win, PICK_NONE);
-        self.window.destroy_window(win);
+        self.destroy_window(win);
         self.redraw_screen();
         crate::command::ECMD_OK
     }
@@ -507,8 +539,13 @@ impl Game {
                 "vapor".to_owned()
             };
             let b = &region.bounding_box;
+            let separator = if self.instance_flags.menu_tab_sep {
+                "\t"
+            } else {
+                "  "
+            };
             lines.push(format!(
-                "{:5}  {what:<16}  @[{},{}..{},{}]",
+                "{:5}{separator}{what:<16}{separator}@[{},{}..{},{}]",
                 region.time_to_live + 1,
                 b.low_x,
                 b.low_y,
@@ -607,7 +644,7 @@ impl Game {
             self.window.put_string(win, TextAttribute::NONE, line);
         }
         self.window.display_window(win, true);
-        self.window.destroy_window(win);
+        self.destroy_window(win);
         crate::command::ECMD_OK
     }
 
@@ -621,7 +658,7 @@ impl Game {
         self.list_dungeon(win, Some(&mut menu));
         self.window.end_menu(win, Some("Level teleport to where:"));
         let picks = self.select_menu(win, PICK_ONE);
-        self.window.destroy_window(win);
+        self.destroy_window(win);
         menu.lines[picks?.first()?.line]
     }
 

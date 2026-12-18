@@ -1,8 +1,6 @@
 //! What the hero is like: attributes, conduct, achievements, and the creatures
 //! they vanquished or wiped out.
 //!
-//! The extra details that C gives in wizard mode are Phase 11.2.
-//!
 //! C: insight.c
 
 use crate::end_of_game::{ACHIEVEMENT_AMULET, ACHIEVEMENT_ASCENDED};
@@ -64,7 +62,7 @@ mod sort_order {
 
 /// The key and the description of each order.
 /// C: vanqorders[][]
-const SORT_ORDERS: [(u8, &str); 8] = [
+pub(crate) const SORT_ORDERS: [(u8, &str); 8] = [
     (
         b't',
         "traditional: by monster level, by internal monster index",
@@ -327,7 +325,7 @@ impl Game {
         } else {
             self.window.display_window(window, true);
         }
-        self.window.destroy_window(window);
+        self.destroy_window(window);
     }
 
     /// How long the game has been played.
@@ -834,11 +832,19 @@ impl Game {
             // Being in a shop inhibits autopickup, even 'pickup_thrown'.
             "on, but temporarily disabled while inside the shop"
         } else {
-            assert!(
-                self.flags.pickup_types[0] == 0,
-                "the pickup_types option is Phase 11.2"
-            );
-            "on for all types"
+            let types = crate::options::class_symbols(&self.flags.pickup_types);
+            let mut text = if types.is_empty() {
+                "on for all types".to_owned()
+            } else {
+                format!("on for '{types}'")
+            };
+            if self.flags.pickup_thrown && !types.is_empty() {
+                text.push_str(" plus thrown");
+            }
+            if !self.options.autopickup_exceptions.is_empty() {
+                text.push_str(", with exceptions");
+            }
+            &text.clone()
         };
         self.report_fact(report, "Autopickup ", "is ", "was ", text);
     }
@@ -2342,7 +2348,7 @@ impl Game {
         }
         self.report_achievements(report);
         self.window.display_window(window, true);
-        self.window.destroy_window(window);
+        self.destroy_window(window);
     }
 
     /// C: insight.c:show_achievements()
@@ -2457,7 +2463,7 @@ impl Game {
     /// Asks how to sort a list of creatures; `vanquished`, or wiped out. False
     /// if the player gives up.
     /// C: insight.c:set_vanq_order()
-    fn choose_creature_order(&mut self, vanquished: bool) -> bool {
+    pub(crate) fn choose_creature_order(&mut self, vanquished: bool) -> bool {
         use sort_order::*;
         let window = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(window, MENU_BEHAVE_STANDARD);
@@ -2503,7 +2509,7 @@ impl Game {
         self.window
             .end_menu(window, Some(&format!("Sort order for {what}")));
         let picks = self.select_menu(window, PICK_ONE);
-        self.window.destroy_window(window);
+        self.destroy_window(window);
         let Some(picks) = picks else {
             return false;
         };
@@ -2588,14 +2594,14 @@ impl Game {
         if sorts {
             self.choose_creature_order(true);
         }
-        self.list_vanquished(None);
+        self.list_vanquished(b'y', false);
         crate::command::ECMD_OK
     }
 
-    /// Lists the creatures that died, if the player wants to, with question
-    /// `ask` first (its default): true if they want to see nothing more.
+    /// Lists the creatures that died, if the player wants to, asking
+    /// first if `ask`; the answer is `default` unless they give another: true if they want to see nothing more.
     /// C: insight.c:list_vanquished()
-    pub fn list_vanquished(&mut self, ask: Option<u8>) -> bool {
+    pub fn list_vanquished(&mut self, default: u8, ask: bool) -> bool {
         use sort_order::*;
         // Get totals first.
         let mut species: Vec<usize> = (0..NUMMONS as usize)
@@ -2615,14 +2621,18 @@ impl Game {
             .sum();
         let several = species.len() > 1;
         // 'A' menu_requested is handled by the caller.
-        let answer = match ask {
-            Some(default) => {
-                // 'a' in the choices is only offered for two or more.
-                let choices = if several { "ynaq" } else { "ynq\x1ba" };
-                let query = "Do you want an account of creatures vanquished?";
-                self.ask_yes_no(query, choices, default, true)
-            }
-            None => b'y',
+        let answer = if ask {
+            // 'a' in the choices is only offered for two or more.
+            let choices = if several { "ynaq" } else { "ynq\x1ba" };
+            let query = "Do you want an account of creatures vanquished?";
+            let default = if default == b'a' && !several {
+                b'y'
+            } else {
+                default
+            };
+            self.ask_yes_no_without_menu(query, choices, default)
+        } else {
+            default
         };
         if answer == b'q' {
             return true;
@@ -2645,7 +2655,7 @@ impl Game {
             put(self, "");
         }
         self.sort_creatures(&mut species, order);
-        let heading = if ask.is_some() {
+        let heading = if ask {
             TextAttribute::NONE
         } else {
             TextAttribute(self.instance_flags.menu_headings.attribute)
@@ -2709,7 +2719,7 @@ impl Game {
             put(self, &format!("{total} creatures vanquished."));
         }
         self.window.display_window(window, true);
-        self.window.destroy_window(window);
+        self.destroy_window(window);
         false
     }
 
@@ -2783,7 +2793,7 @@ impl Game {
             };
             let query = format!("Do you want a list of {first}species{last}?");
             let choices = if several { "ynaq" } else { "ynq\x1ba" };
-            self.ask_yes_no(&query, choices, answer, true)
+            self.ask_yes_no_without_menu(&query, choices, answer)
         } else {
             answer
         };
@@ -2848,7 +2858,7 @@ impl Game {
             put(self, &format!("{extinct} species extinct."));
         }
         self.window.display_window(window, true);
-        self.window.destroy_window(window);
+        self.destroy_window(window);
         false
     }
 }

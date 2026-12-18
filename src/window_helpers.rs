@@ -3,9 +3,11 @@
 //!
 //! C: windows.c
 
-use crate::display::NO_GLYPH;
+use crate::display::{GlyphInfo, NO_GLYPH};
 use crate::game::Game;
-use crate::window::{TextAttribute, WindowId};
+use crate::message::{OVERRIDE_MSGTYPE, SUPPRESS_HISTORY};
+use crate::symbols::SymbolHandling;
+use crate::window::{PortSettings, Redraw, TextAttribute, WindowId, WindowKind};
 
 /// C: PICK_NONE, PICK_ONE
 pub const PICK_NONE: i32 = 0;
@@ -24,6 +26,53 @@ const MENU_ITEMFLAGS_SKIPMENUCOLORS: u32 = 4;
 /// Each hex digit in both cases.
 /// C: hexdd[]
 const HEXDD: &[u8] = b"00112233445566778899aAbBcCdDeEfF";
+
+/// A line of a menu that asks for a choice.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct MenuChoice<'a> {
+    /// The key that picks it, or 0 for one that the window port gives it.
+    pub key: u8,
+    pub group: u8,
+    pub text: &'a str,
+    pub attribute: i32,
+    /// Picked already.
+    pub selected: bool,
+    pub selectable: bool,
+    pub heading: bool,
+    /// More `MENU_ITEMFLAGS_*`.
+    pub flags: u32,
+}
+
+impl<'a> MenuChoice<'a> {
+    /// A line that the player can pick.
+    pub(crate) fn new(key: u8, text: &'a str) -> Self {
+        Self {
+            key,
+            group: 0,
+            text,
+            attribute: TextAttribute::NONE.0,
+            selected: false,
+            selectable: true,
+            heading: false,
+            flags: MENU_ITEMFLAGS_NONE,
+        }
+    }
+
+    /// A line that only says something.
+    pub(crate) fn text(text: &'a str) -> Self {
+        Self {
+            selectable: false,
+            ..Self::new(0, text)
+        }
+    }
+
+    pub(crate) fn heading(text: &'a str) -> Self {
+        Self {
+            heading: true,
+            ..Self::text(text)
+        }
+    }
+}
 
 impl Game {
     /// Text that stands for `glyph` in a message, for [`Game::put_mixed`].
@@ -68,6 +117,14 @@ impl Game {
     /// symbol set's).
     /// C: windows.c:decode_mixed()
     pub fn decode_mixed(&self, s: &str) -> String {
+        String::from_utf8_lossy(&self.decode_symbols(s)).into_owned()
+    }
+
+    /// As `decode_mixed()`, with the symbols as the bytes that the map shows.
+    /// C: windows.c:decode_mixed()
+    fn decode_symbols(&self, s: &str) -> Vec<u8> {
+        let set = self.symbols.current_graphics;
+        let is_utf8 = self.symbols.sets[set as usize].handling == SymbolHandling::Utf8;
         let s = s.as_bytes();
         let mut out = Vec::with_capacity(s.len());
         let mut i = 0;
@@ -81,9 +138,15 @@ impl Game {
                         if digit_count != 0 {
                             i += digit_count + 1;
                             let info = self.glyph_info(0, 0, glyph_value, 0);
-                            out.push(
-                                self.symbols.shown_symbols[info.glyph_map.symbol_index as usize],
-                            );
+                            match info.glyph_map.character {
+                                Some(character) if is_utf8 => {
+                                    out.extend(character.encode_utf8(&mut [0; 4]).bytes());
+                                }
+                                _ => out.push(
+                                    self.symbols.shown_symbols
+                                        [info.glyph_map.symbol_index as usize],
+                                ),
+                            }
                             continue;
                         }
                         // A possible forgery: leave it as it is.
@@ -97,14 +160,140 @@ impl Game {
             out.push(s[i]);
             i += 1;
         }
-        String::from_utf8_lossy(&out).into_owned()
+        out
     }
 
     /// Shows text that may hold encoded glyphs in window `win`.
     /// C: windows.c:genl_putmixed()
+    /// C: utf8map.c:mixed_to_utf8()
     pub fn put_mixed(&mut self, win: WindowId, attribute: TextAttribute, s: &str) {
-        let text = self.decode_mixed(s);
-        self.window.put_string(win, attribute, &text);
+        let text = self.decode_symbols(s);
+        self.window.put_symbols(win, attribute, &text);
+    }
+
+    /// Tells a port that asks its own questions what it has to know now.
+    pub(crate) fn tell_port_settings(&mut self) {
+        if !self.window.asks_itself() {
+            return;
+        }
+        let set = self.symbols.current_graphics;
+        let flags = &self.flags;
+        let session = &self.instance_flags;
+        let settings = PortSettings {
+            standout: flags.standout,
+            cbreak: true,
+            silent: flags.silent,
+            naps: flags.nap,
+            pads: flags.null,
+            message_history: session.message_history as i32,
+            message_history_style: session.previous_message_window as u8,
+            status_lines: session.wc2_statuslines,
+            menu_overlay: session.menu_overlay,
+            menu_object_symbols: session.menu_object_symbols,
+            use_menu_glyphs: session.use_menu_glyphs,
+            menu_invert_mode: session.menuinvertmode,
+            use_color: session.wc_color,
+            use_inverse: session.wc_inverse,
+            dark_gray: session.wc2_darkgray,
+            highlights_pets: session.wc_hilite_pet,
+            pet_attribute: session.wc2_petattr,
+            highlights_piles: session.hilite_pile,
+            marks_females: self.wizard_mode && session.wizmgender,
+            eight_bit: session.wc_eight_bit_input,
+            handling: self.symbols.sets[set as usize].handling,
+            num_pad: self.key_bindings.num_pad,
+            highlights_status: session.highlight_delta != 0,
+            shows_hit_point_bar: session.wc2_hitpointbar,
+            is_hero_dying: self.hit_points_are_critical(true),
+            gold_symbol: self.glyph_tty_char(
+                crate::tables::ids::GLYPH_OBJ_OFF + crate::tables::ids::GOLD_PIECE as i32,
+            ),
+            in_role_selection: self.program_state.in_role_selection,
+            command_prompt: key_text(
+                self.key_bindings
+                    .command_by_function(crate::command::command_function("#")),
+            ),
+            data_directory: self.data_dir.clone(),
+        };
+        self.window.update_settings(&settings);
+    }
+
+    /// Draws again what the window port asks for.
+    pub(crate) fn redraw_for_port(&mut self) {
+        match self.window.take_redraw() {
+            Redraw::None => {}
+            Redraw::StatusLater => self.display_state.redraw_status = true,
+            Redraw::Status => {
+                self.display_state.redraw_status = true;
+                // C's bot() waits for the hero too.
+                if self.status_lines.initialized && self.hero.position.x != 0 {
+                    self.update_status_lines();
+                }
+            }
+            Redraw::Map => self.redraw_map(true),
+            Redraw::Screen => {
+                self.redraw_screen();
+                self.flush_screen(true);
+                // Clearing the screen asked for the status lines, which came with
+                // this.
+                self.window.take_redraw();
+            }
+        }
+    }
+
+    /// C macro: winprocs.h:destroy_nhwindow()
+    pub fn destroy_window(&mut self, id: WindowId) {
+        self.window.destroy_window(id);
+        self.redraw_for_port();
+    }
+
+    /// C macro: winprocs.h:clear_nhwindow()
+    pub fn clear_window(&mut self, id: WindowId) {
+        self.window.clear_window(id);
+        self.redraw_for_port();
+    }
+
+    /// Keeps (`x`, `y`) of the map in view.
+    /// C macro: winprocs.h:cliparound()
+    pub fn clip_around(&mut self, x: i16, y: i16) {
+        self.window.clip_around(x, y);
+        self.redraw_for_port();
+    }
+
+    /// Shows the game's text file `name`.
+    /// C macro: winprocs.h:display_file()
+    pub(crate) fn show_file(&mut self, name: &str) {
+        self.tell_port_settings();
+        self.window.show_file(name);
+        self.redraw_for_port();
+    }
+
+    /// Shows a question on the message line, for a port that reads the answer
+    /// there.
+    fn show_prompt(&mut self, prompt: &str) {
+        if self.window.asks_itself() {
+            self.tell_port_settings();
+            self.window.begin_prompt();
+            self.custom_message(OVERRIDE_MSGTYPE | SUPPRESS_HISTORY, prompt);
+        }
+    }
+
+    /// Reads the name of an extended command.
+    /// C macro: winprocs.h:get_ext_cmd()
+    /// C: cmd.c:extcmd_initiator()
+    pub(crate) fn ask_extended_command(&mut self) -> Option<String> {
+        if self.window.asks_itself() && self.instance_flags.extmenu {
+            return self.extended_command_menu();
+        }
+        if self.window.asks_itself() {
+            let commands = self.known_extended_commands();
+            self.window.set_extended_commands(commands);
+            let key = self
+                .key_bindings
+                .command_by_function(crate::command::command_function("#"));
+            self.show_prompt(&format!("{} ", key_text(key)));
+        }
+        self.ask_window(|window| window.get_extended_command())
     }
 
     /// Adds a heading line to menu `win`.
@@ -131,6 +320,77 @@ impl Game {
         );
     }
 
+    /// Makes a menu of `choices`, with `prompt` at its end.
+    pub(crate) fn build_choice_menu(
+        &mut self,
+        choices: &[MenuChoice<'_>],
+        prompt: &str,
+    ) -> WindowId {
+        let window = self.window.create_window(WindowKind::Menu);
+        self.fill_choice_menu(window, choices, Some(prompt));
+        window
+    }
+
+    /// Puts `choices` in menu `window`.
+    pub(crate) fn fill_choice_menu(
+        &mut self,
+        window: WindowId,
+        choices: &[MenuChoice<'_>],
+        prompt: Option<&str>,
+    ) {
+        self.window.start_menu(window, MENU_BEHAVE_STANDARD);
+        for choice in choices {
+            if choice.heading {
+                self.add_menu_heading(window, choice.text);
+                continue;
+            }
+            let selected = if choice.selected {
+                MENU_ITEMFLAGS_SELECTED
+            } else {
+                MENU_ITEMFLAGS_NONE
+            };
+            self.add_menu(
+                window,
+                NO_GLYPH,
+                choice.key,
+                choice.group,
+                choice.attribute,
+                NO_COLOR,
+                choice.text,
+                choice.flags | selected,
+                choice.selectable,
+            );
+        }
+        self.window.end_menu(window, prompt);
+    }
+
+    /// Asks which of `choices` the player picks: their places, or `None` if
+    /// the player gives up. The menu stays until the caller destroys it.
+    pub(crate) fn open_choice_menu(
+        &mut self,
+        choices: &[MenuChoice<'_>],
+        prompt: &str,
+        how: i32,
+    ) -> (WindowId, Option<Vec<usize>>) {
+        let window = self.build_choice_menu(choices, prompt);
+        let picks = self.select_menu(window, how);
+        let places = picks.map(|picks| picks.iter().map(|pick| pick.line).collect());
+        (window, places)
+    }
+
+    /// Asks which of `choices` the player picks: their places, or `None` if
+    /// the player gives up.
+    pub(crate) fn choose_from_menu(
+        &mut self,
+        choices: &[MenuChoice<'_>],
+        prompt: &str,
+        how: i32,
+    ) -> Option<Vec<usize>> {
+        let (window, picks) = self.open_choice_menu(choices, prompt, how);
+        self.window.destroy_window(window);
+        picks
+    }
+
     /// Adds a line of text to menu `win`.
     /// C: windows.c:add_menu_str()
     pub fn add_menu_text(&mut self, win: WindowId, text: &str) {
@@ -148,8 +408,8 @@ impl Game {
     }
 
     /// Adds an item to menu `win`, which the player can pick if it is
-    /// `selectable` (C gives it a nonzero identifier). The `menucolors` option's patterns
-    /// are not ported, and it is off by default.
+    /// `selectable` (C gives it a nonzero identifier). The player's patterns
+    /// for menu colors can change how it looks.
     /// C: windows.c:add_menu()
     #[allow(clippy::too_many_arguments)]
     pub fn add_menu(
@@ -158,20 +418,31 @@ impl Game {
         glyph: i32,
         accelerator: u8,
         group: u8,
-        attribute: i32,
-        color: i32,
+        mut attribute: i32,
+        mut color: i32,
         text: &str,
         item_flags: u32,
         selectable: bool,
     ) {
-        assert!(
-            !self.instance_flags.use_menu_color,
-            "the menucolors option is not ported yet"
-        );
+        if self.instance_flags.use_menu_color
+            && item_flags & MENU_ITEMFLAGS_SKIPMENUCOLORS == 0
+            && let Some(style) = self.menu_line_style(text)
+        {
+            (attribute, color) = (style.attribute, style.color);
+        }
         let item_flags = item_flags & !MENU_ITEMFLAGS_SKIPMENUCOLORS;
+        let glyph = if glyph == NO_GLYPH {
+            GlyphInfo {
+                glyph,
+                tty_char: b' ',
+                glyph_map: Default::default(),
+            }
+        } else {
+            self.glyph_info(0, 0, glyph, 0)
+        };
         self.window.add_menu(
             win,
-            glyph,
+            &glyph,
             accelerator,
             group,
             attribute,
@@ -230,9 +501,47 @@ impl Game {
         panic!("the input ended inside a prompt");
     }
 
-    /// Asks `query` for a line of text. C first takes queued keys (for
-    /// Lua, Phase 11); the status line is not redrawn
-    /// meanwhile.
+    /// Asks a question with a few known answers with a menu, if option
+    /// `query_menu` is on.
+    /// C: cmd.c:yn_function_menu()
+    /// C: cmd.c:yn_func_menu_opt()
+    /// C: cmd.c:yn_menuable_resp()
+    fn ask_with_menu(&mut self, query: &str, choices: &str, default: u8) -> Option<u8> {
+        if !self.instance_flags.query_menu || !self.instance_flags.window_initialized {
+            return None;
+        }
+        let answers: &[(u8, &str)] = match choices {
+            "yn" => &[(b'y', "Yes"), (b'n', "No")],
+            "ynq" => &[(b'y', "Yes"), (b'n', "No"), (b'q', "Quit")],
+            "ynaq" => &[(b'y', "Yes"), (b'n', "No"), (b'a', "All"), (b'q', "Quit")],
+            "rl" => &[(b'r', "Right"), (b'l', "Left")],
+            "hsq" => &[(b'h', "Hide"), (b's', "Spin a web"), (b'q', "Quit")],
+            _ => return None,
+        };
+        let window = self.window.create_window(WindowKind::Menu);
+        self.window.start_menu(window, MENU_BEHAVE_STANDARD);
+        for &(key, text) in answers {
+            let flags = if key == default {
+                MENU_ITEMFLAGS_SELECTED
+            } else {
+                MENU_ITEMFLAGS_NONE
+            };
+            self.add_choice(window, key, text, flags);
+        }
+        self.window.end_menu(window, Some(query));
+        let picks = self.select_menu(window, PICK_ONE).unwrap_or_default();
+        self.window.destroy_window(window);
+        // The default may come along with what the player picked.
+        let mut keys = picks.iter().map(|pick| answers[pick.line].0);
+        let answer = keys.find(|&key| key != default).unwrap_or(default);
+        self.print_message(&format!("{query} {}", key_text(answer)));
+        let messages = self.windows.message;
+        self.window.clear_window(messages);
+        Some(answer)
+    }
+
+    /// Asks `query` for a line of text, or takes it from queued keys; the
+    /// status line is not redrawn meanwhile.
     /// C: windows.c:getlin()
     pub fn ask_line(&mut self, query: &str) -> String {
         // A queue of keys answers, up to a newline or something else; but any
@@ -254,6 +563,7 @@ impl Game {
         self.program_state.in_get_line = true;
         let old = self.status_lines.disabled;
         self.status_lines.disabled = true;
+        self.show_prompt(&format!("{query} "));
         let s = self.ask_window(|window| window.get_line(query));
         self.status_lines.disabled = old;
         self.program_state.in_get_line = false;
@@ -271,7 +581,10 @@ impl Game {
     ) -> Option<Vec<crate::window::MenuPick>> {
         let old = self.status_lines.disabled;
         self.status_lines.disabled = true;
+        self.tell_port_settings();
         let n = self.ask_window(|port| port.select_menu(window, how));
+        // As in C, the status lines wait while the screen is drawn again.
+        self.redraw_for_port();
         self.status_lines.disabled = old;
         n
     }
@@ -288,6 +601,31 @@ impl Game {
         fallback: u8,
         queue_answer: bool,
     ) -> u8 {
+        self.ask_for_key(query, choices, fallback, queue_answer, true)
+    }
+
+    /// As [`Self::ask_yes_no`], but without a menu even if option `query_menu`
+    /// is on: C offers one only for its own copies of the usual choices, and
+    /// some callers use others.
+    /// C: cmd.c:yn_function()
+    pub(crate) fn ask_yes_no_without_menu(
+        &mut self,
+        query: &str,
+        choices: &str,
+        fallback: u8,
+    ) -> u8 {
+        self.ask_for_key(query, choices, fallback, true, false)
+    }
+
+    /// C: cmd.c:yn_function()
+    fn ask_for_key(
+        &mut self,
+        query: &str,
+        choices: &str,
+        fallback: u8,
+        queue_answer: bool,
+        may_use_menu: bool,
+    ) -> u8 {
         self.instance_flags.last_msg = crate::message::PLNMSG_UNKNOWN;
         let index = self.message_state.saved_message_index;
         let query = if query.len() >= QBUFSZ {
@@ -296,10 +634,6 @@ impl Game {
         } else {
             query.to_owned()
         };
-        assert!(
-            !self.instance_flags.query_menu,
-            "the query_menu option is not ported yet"
-        );
         let queued = if queue_answer {
             self.pop_queued_command()
         } else {
@@ -308,7 +642,16 @@ impl Game {
         let mut result = match queued {
             Some(crate::command::QueuedCommand::Key(key)) => key,
             None | Some(crate::command::QueuedCommand::UserInput) => {
-                let result = self.ask_window(|window| window.ask_yes_no(&query, choices, fallback));
+                let menu = may_use_menu
+                    .then(|| self.ask_with_menu(&query, choices, fallback))
+                    .flatten();
+                let result = match menu {
+                    Some(result) => result,
+                    None => {
+                        self.show_prompt(&prompt_text(&query, choices, fallback));
+                        self.ask_window(|window| window.ask_yes_no(&query, choices, fallback))
+                    }
+                };
                 if queue_answer {
                     self.loop_state
                         .repeat_queue
@@ -432,9 +775,32 @@ pub fn has_color(use_color: bool, color: i32) -> bool {
     use_color && (0..16).contains(&color)
 }
 
+/// A question with the answers that it allows, except those after ESC, and the
+/// default.
+/// C: topl.c:tty_yn_function()
+pub(crate) fn prompt_text(query: &str, choices: &str, default: u8) -> String {
+    if choices.is_empty() {
+        return format!("{query} ");
+    }
+    let shown = choices.split('\x1b').next().unwrap_or_default();
+    let query = &query[..query.floor_char_boundary(QBUFSZ - 1)];
+    let mut text = format!("{query} [{shown}] ");
+    if default != 0 {
+        text.push_str(&format!("({}) ", char::from(default)));
+    }
+    text
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hidden_answers_are_not_in_the_prompt() {
+        assert_eq!(prompt_text("Really?", "yn", b'n'), "Really? [yn] (n) ");
+        assert_eq!(prompt_text("See?", "ynq\x1ba", b'n'), "See? [ynq] (n) ");
+        assert_eq!(prompt_text("What?", "", 0), "What? ");
+    }
 
     #[test]
     fn ask_yes_no_takes_the_ports_answer_and_logs_it() {

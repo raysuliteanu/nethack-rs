@@ -684,7 +684,13 @@ impl Game {
         let species = self.monsters.get(monster).species;
         match self.nearby_position(hero.x, hero.y, species) {
             Some(c) if is_on_map(c.x, c.y) => {
-                self.relocate_monster_to_with(monster, c.x, c.y, flags);
+                let mut to = c;
+                if self.instance_flags.monster_teleport_control
+                    && let Some(chosen) = self.ask_monster_destination(monster, c, Some(flags))
+                {
+                    to = chosen;
+                }
+                self.relocate_monster_to_with(monster, to.x, to.y, flags);
             }
             _ => self.deal_with_overcrowding(monster),
         }

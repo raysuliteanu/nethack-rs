@@ -1001,7 +1001,7 @@ impl Game {
         }
         self.set_hero_as_monster();
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        self.window.clip_around(x, y);
+        self.clip_around(x, y);
         if self.hero.hit_points <= 0
             && (!self.hero_polymorphed() || self.hero.polymorph_hit_points <= 0)
         {
@@ -1293,7 +1293,7 @@ impl Game {
                 self.delete_save_file();
             } else {
                 self.playground.set_readable(&name, true);
-                self.playground.compress(&name);
+                self.compress_file(&name);
             }
         }
         true
@@ -1365,7 +1365,7 @@ impl Game {
         self.program_state.beyond_savefile_load = true;
         self.redraw_screen();
         let messages = self.windows.message;
-        self.window.clear_window(messages);
+        self.clear_window(messages);
         self.welcome(false);
         self.check_special_room(false);
         Ok(true)

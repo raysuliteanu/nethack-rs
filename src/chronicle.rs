@@ -147,7 +147,7 @@ impl Game {
             self.window.put_string(window, TextAttribute::NONE, line);
         }
         self.window.display_window(window, true);
-        self.window.destroy_window(window);
+        self.destroy_window(window);
     }
 
     /// Logs `achievement`, which the hero has just attained.

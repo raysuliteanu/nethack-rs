@@ -59,12 +59,12 @@ impl Game {
             put("(Suppress this assistance with !cmdassist in your config file.)");
         }
         self.window.display_window(window, true);
-        self.window.destroy_window(window);
+        self.destroy_window(window);
     }
 
     /// A wizard-mode player can repeat wish `text` later.
     /// C: zap.c:wish_history_add()
-    fn remember_wish(&mut self, text: &str) {
+    pub(crate) fn remember_wish(&mut self, text: &str) {
         if !self.wizard_mode {
             return;
         }
@@ -105,7 +105,7 @@ impl Game {
         }
         self.window.end_menu(window, Some("Wish what?"));
         let picks = self.select_menu(window, PICK_ONE);
-        self.window.destroy_window(window);
+        self.destroy_window(window);
         let pick = picks?.first()?.line;
         history.iter().rev().nth(pick).cloned()
     }

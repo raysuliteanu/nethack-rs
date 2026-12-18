@@ -254,7 +254,7 @@ impl Game {
         self.window
             .end_menu(win, Some("Which way do you want to teleport?"));
         let picks = self.select_menu(win, PICK_ONE);
-        self.window.destroy_window(win);
+        self.destroy_window(win);
         let picks = picks?;
         // If there are two, take the one which wasn't preselected; if none, the
         // preselected one was chosen and so toggled off.
@@ -840,6 +840,18 @@ impl Game {
             return;
         }
         let to = self.level.traps[trap].destination;
+        let tutorial = self.topology.special_dungeons.tutorial;
+        if self.hero.level.dungeon == tutorial && to.dungeon != tutorial {
+            // Back to regular play, by the stairs.
+            let text = Some("Resuming regular play.");
+            self.schedule_level_change(
+                to,
+                crate::stairs_and_dropping::UTOTYPE_ATSTAIRS,
+                text,
+                None,
+            );
+            return;
+        }
         let dizzy = if self.stunned() {
             "You feel dizzier."
         } else {

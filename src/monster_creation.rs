@@ -3,6 +3,7 @@
 //!
 //! C: makemon.c
 
+use std::fmt::Write as _;
 use std::sync::Arc;
 
 use crate::game::{Game, MonsterId};
@@ -79,6 +80,45 @@ impl MonsterGenerationOrder {
             class_max_frequency: max_frequencies,
         }
     }
+}
+
+/// The order that monsters are made in, as C code for developers.
+/// C: makemon.c:dump_mongen()
+pub fn monster_order_text(monsters: &[MonsterType]) -> String {
+    let order = MonsterGenerationOrder::new(monsters);
+    let mut text = String::from("int mongen_order[] = {\n");
+    let mut previous = None;
+    let names = &crate::tables::ENUM_NAMES[0].entries;
+    for sequence in 0..SPECIAL_PM as usize {
+        let index = order.order[sequence] as usize;
+        let monster = &monsters[index];
+        let symbol = crate::tables::DEF_MONSYMS[monster.symbol as usize].symbol as u8 as char;
+        if previous.is_some_and(|previous| previous != symbol) {
+            text.push('\n');
+        }
+        previous = Some(symbol);
+        let comma = if sequence == SPECIAL_PM as usize - 1 {
+            ""
+        } else {
+            ","
+        };
+        let name = format!("{}{comma}", names[index].0);
+        let special = match monster.generation_flags & (G_NOGEN | G_UNIQ) {
+            flags if flags == G_NOGEN | G_UNIQ => "(G_NOGEN | G_UNIQ)",
+            G_NOGEN => "(G_NOGEN)",
+            G_UNIQ => "(G_UNIQ)",
+            _ => "",
+        };
+        let moved = if sequence == index { ' ' } else { '.' };
+        let _ = writeln!(
+            text,
+            "    {name:<27} /* {moved} seq={sequence:3}, idx={index:3}, sym='{symbol}', diff={:2}, freq={:2}[{}] {special} */",
+            monster.difficulty,
+            monster.generation_flags & G_FREQ,
+            order.class_max_frequency[monster.symbol as usize],
+        );
+    }
+    text + "};\n\n"
 }
 
 impl MonsterType {

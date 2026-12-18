@@ -121,7 +121,8 @@ fn assert_same_vision(game: &Game, context: &str) {
                     "{context}: lastseentyp at ({x}, {y})"
                 );
                 assert_eq!(
-                    gg.gbuf[y][x].glyphinfo.glyph, game.glyph_buffer.rows[y][x].glyph,
+                    gg.gbuf[y][x].glyphinfo.glyph,
+                    game.glyph_buffer.borrow().rows[y][x].glyph,
                     "{context}: glyph buffer at ({x}, {y})"
                 );
             }

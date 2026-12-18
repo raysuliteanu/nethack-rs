@@ -13,6 +13,8 @@ set -euo pipefail
 # line of FILE (see compare-replay.sh), chosen by the seed, and the bot uses
 # them. Such games reach code of later phases soon, so there one that stops is
 # counted but is not a failure; only a difference is.
+# With --options FILE, each game has the options of one line of FILE, chosen
+# the same way. With --options-file FILE, FILE is the player's .nethackrc.
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly root
 readonly games="$root/reference/oracle/play"
@@ -24,6 +26,13 @@ if [[ ${1:-} == --one ]]; then
     if [[ -n ${PLAY_SUPPLIES:-} ]]; then
         count="$(grep -c . "$PLAY_SUPPLIES")"
         supplies=(--supplies "$(sed -n "$((seed % count + 1))p" "$PLAY_SUPPLIES")")
+    fi
+    if [[ -n ${PLAY_OPTIONS:-} ]]; then
+        count="$(grep -c . "$PLAY_OPTIONS")"
+        supplies+=(--options "$(sed -n "$((seed % count + 1))p" "$PLAY_OPTIONS")")
+    fi
+    if [[ -n ${PLAY_OPTIONS_FILE:-} ]]; then
+        supplies+=(--options-file "$PLAY_OPTIONS_FILE")
     fi
     if [[ -n ${PLAY_WIZARD:-} ]]; then
         supplies+=(--wizard)
@@ -58,8 +67,18 @@ if [[ ${1:-} == --supplies ]]; then
     export PLAY_SUPPLIES
     shift 2
 fi
+if [[ ${1:-} == --options ]]; then
+    PLAY_OPTIONS="$(realpath "${2:?--options needs a file}")"
+    export PLAY_OPTIONS
+    shift 2
+fi
+if [[ ${1:-} == --options-file ]]; then
+    PLAY_OPTIONS_FILE="$(realpath "${2:?--options-file needs a file}")"
+    export PLAY_OPTIONS_FILE
+    shift 2
+fi
 if [[ $# -lt 2 ]]; then
-    printf 'usage: %s [--wizard] [--supplies FILE] COMMANDS SEED...\n' "$0" >&2
+    printf 'usage: %s [--wizard] [--supplies FILE] [--options FILE] [--options-file FILE] COMMANDS SEED...\n' "$0" >&2
     exit 2
 fi
 commands="$1"

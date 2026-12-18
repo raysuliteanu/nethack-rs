@@ -6,6 +6,7 @@ use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
 use crate::hero_movement::{EXT_ENCUMBER, HVY_ENCUMBER, MOD_ENCUMBER, SLT_ENCUMBER};
 use crate::level::{Coord, Terrain};
+use crate::menu_styles::{ChosenClasses, ClassAnswer};
 use crate::tables::DEF_OC_SYMS;
 use crate::tables::ids::*;
 use crate::window::{MenuPick, TextAttribute, WindowKind};
@@ -78,6 +79,17 @@ pub const ALL_TYPES_SELECTED: i32 = -2;
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct MenuClasses(Vec<i32>);
 
+/// What came of picking things up without a menu.
+enum ByClass {
+    Cancelled,
+    Picked {
+        tried: bool,
+        picked: i32,
+    },
+    /// The player asked for a menu, and picked these.
+    Menu(Vec<(ObjectId, i64)>),
+}
+
 impl MenuClasses {
     /// C: pickup.c:add_valid_menu_class()
     pub fn add(&mut self, c: i32) {
@@ -88,7 +100,14 @@ impl MenuClasses {
         }
     }
 
-    fn has(&self, c: u8) -> bool {
+    /// Whether it is limited to what has a certain curse state, is unpaid for
+    /// or was just picked up.
+    pub(crate) fn has_category(&self) -> bool {
+        b"uBUCXP".iter().any(|&c| self.has(c))
+    }
+
+    /// C: pickup.c:menu_class_present()
+    pub(crate) fn has(&self, c: u8) -> bool {
         self.0.contains(&i32::from(c))
     }
 }
@@ -110,7 +129,7 @@ fn load_prefix(load: i32) -> Option<&'static str> {
 
 impl Game {
     /// The objects of the list from `head`, by pile or by `next`.
-    fn object_list(&self, head: Option<ObjectId>, by_next_here: bool) -> Vec<ObjectId> {
+    pub(crate) fn object_list(&self, head: Option<ObjectId>, by_next_here: bool) -> Vec<ObjectId> {
         if by_next_here {
             self.objects.next_here_chain(head)
         } else {
@@ -140,6 +159,7 @@ impl Game {
     /// The `@` command: turns autopickup on or off.
     /// C: options.c:dotogglepickup()
     /// C: options.c:oc_to_str()
+    /// C: options.c:count_apes()
     pub fn toggle_autopickup_command(&mut self) -> i32 {
         self.flags.autopickup = !self.flags.autopickup;
         if self.flags.autopickup {
@@ -151,8 +171,12 @@ impl Game {
                 .map(|&c| char::from(DEF_OC_SYMS[c as usize].symbol as u8))
                 .collect();
             let types = if types.is_empty() { "all" } else { &types };
-            // C adds that there are exceptions, set by options (11.2).
-            let line = format!("Autopickup: ON, for {types} objects.");
+            let exceptions = match self.options.autopickup_exceptions.len() {
+                0 => "",
+                1 => ", with one exception",
+                _ => ", with some exceptions",
+            };
+            let line = format!("Autopickup: ON, for {types} objects{exceptions}.");
             self.print_message(&line);
         } else {
             self.print_message("Autopickup: OFF.");
@@ -261,29 +285,45 @@ impl Game {
         true
     }
 
-    /// Says what the hero is over, when out of reach of it. C also does
-    /// so for every step with the mention_decor option (Phase 11.2).
-    /// C: pickup.c:describe_decor()
-    pub(crate) fn describe_decor(&mut self) {
-        let (x, y) = (self.hero.position.x, self.hero.position.y);
-        assert!(
-            !self.flags.mention_decor,
-            "the mention_decor option is Phase 11.2"
-        );
-        if self.hero.properties[FUMBLING].intrinsic & crate::attributes::TIMEOUT == 1
-            && !self.loop_state.decor_fumble_override
-        {
-            // C defers this until the hero trips, for an option that is
-            // off.
+    /// Waits with saying what the hero is over, or does it after all.
+    /// C: pickup.c:deferred_decor()
+    pub(crate) fn defer_decor(&mut self, defers: bool) {
+        if defers {
+            self.instance_flags.defer_decor = self.flags.mention_decor;
             return;
         }
-        let terrain = self.surface_at(x, y);
-        // C's iflags.prev_decor, always stone with the option off.
-        if terrain != Terrain::Stone
-            && let Some(feature) = self
-                .feature_at(x, y)
-                .filter(|d| d != "open door" && d != "doorway" && !self.underwater())
+        if self.flags.mention_decor {
+            self.describe_decor();
+        }
+        self.instance_flags.defer_decor = false;
+    }
+
+    /// Says what the hero is over, when out of reach of it or, with option
+    /// `mention_decor`, when that changed. False if it did not.
+    /// C: pickup.c:describe_decor()
+    pub(crate) fn describe_decor(&mut self) -> bool {
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
+        if self.hero.properties[FUMBLING].intrinsic & crate::attributes::TIMEOUT == 1
+            && !self.instance_flags.defer_decor
+            && !self.loop_state.decor_fumble_override
         {
+            // The hero is about to trip; that comes first.
+            self.defer_decor(true);
+            return false;
+        }
+        let terrain = self.surface_at(x, y);
+        let previous = Terrain::from_c(self.instance_flags.previous_decor as u8);
+        let previous = previous.unwrap_or(Terrain::Stone);
+        let feature = self.feature_at(x, y).filter(|feature| {
+            feature != "open door"
+                && feature != "doorway"
+                && !self.underwater()
+                && !(terrain == Terrain::Ice && previous.is_pool_type())
+        });
+        let mut changed = true;
+        if terrain == previous && !terrain.is_furniture() {
+            changed = false;
+        } else if let Some(feature) = feature {
             let feature = if feature == "pool of water" {
                 self.water_body_name(x, y)
             } else {
@@ -294,13 +334,31 @@ impl Game {
             } else {
                 crate::object_names::an(&feature)
             };
-            self.print_message(&if self.flags.verbose {
+            let text = if self.flags.verbose {
                 format!("There is {feature} here.")
             } else {
                 format!("{}.", crate::object_names::capitalized(feature))
-            });
+            };
+            if terrain == Terrain::Ice && self.flags.mention_decor {
+                self.message_no_repeat(&text);
+            } else {
+                self.print_message(&text);
+            }
+        } else if !self.underwater()
+            && (previous.is_pool_type()
+                || matches!(previous, Terrain::LavaPool | Terrain::LavaWall)
+                || previous == Terrain::Ice)
+            && self.instance_flags.last_msg != crate::message::PLNMSG_BACK_ON_GROUND
+        {
+            self.back_on_ground(false);
         }
-        self.instance_flags.previous_decor = 0;
+        let seen = if self.flags.mention_decor {
+            terrain
+        } else {
+            Terrain::Stone
+        };
+        self.instance_flags.previous_decor = seen as i8;
+        changed
     }
 
     /// Says what the hero is over in any case, if `via_probing` even when they
@@ -345,10 +403,9 @@ impl Game {
                 || (self.is_pool(hero_x, hero_y) && !self.underwater())
                 || self.is_lava(hero_x, hero_y))
         {
-            assert!(
-                !self.flags.mention_decor,
-                "the mention_decor option is Phase 11.2"
-            );
+            if self.flags.mention_decor {
+                self.describe_decor();
+            }
             self.read_engraving_at(hero_x, hero_y);
             return 0;
         }
@@ -394,6 +451,8 @@ impl Game {
     /// Picks up some of the objects at `head`, on the floor or else inside the
     /// monster that has engulfed the hero: `count` of one thing, if not 0.
     /// C: pickup.c:pickup()
+    /// C: pickup.c:n_or_more()
+    /// C: pickup.c:all_but_uchain()
     fn pick_up_from(
         &mut self,
         head: Option<ObjectId>,
@@ -401,15 +460,27 @@ impl Game {
         autopickup: bool,
         count: i64,
     ) -> i32 {
-        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let picks: Vec<(ObjectId, i64)> = if autopickup {
+        let traditional = self.flags.menu_style == crate::flags::MENU_TRADITIONAL
+            && !self.instance_flags.menu_requested;
+        let mut chosen_by_class = None;
+        if traditional && !autopickup {
+            match self.pick_up_by_class(head, on_floor, count) {
+                ByClass::Cancelled => {
+                    self.loop_state.pickup_encumbrance = 0;
+                    self.loop_state.menu_classes.add(0);
+                    return 0;
+                }
+                ByClass::Picked { tried, picked } => {
+                    return self.finish_pickup(on_floor, false, tried, picked);
+                }
+                ByClass::Menu(picks) => chosen_by_class = Some(picks),
+            }
+        }
+        let picks: Vec<(ObjectId, i64)> = if let Some(picks) = chosen_by_class {
+            picks
+        } else if autopickup {
             self.autopickup_objects(head, on_floor)
         } else {
-            const MENU_TRADITIONAL: i8 = 0;
-            assert!(
-                self.flags.menu_style != MENU_TRADITIONAL || self.instance_flags.menu_requested,
-                "the menustyle:traditional option is Phase 11.2"
-            );
             let flags = ObjectListFlags {
                 by_next_here: on_floor,
                 autoselect_single: true,
@@ -455,10 +526,116 @@ impl Game {
             }
             n_picked += result;
         }
+        self.finish_pickup(on_floor, autopickup, !picks.is_empty(), n_picked)
+    }
+
+    /// Picks up objects of the classes the player types, asking about each.
+    /// C: pickup.c:pickup()
+    fn pick_up_by_class(&mut self, head: Option<ObjectId>, on_floor: bool, count: i64) -> ByClass {
+        let objects = self.object_list(head, on_floor);
+        let (mut tried, mut picked) = (false, 0);
+        if let [only] = objects[..]
+            && count != 0
+        {
+            let count = count.min(self.objects.get(only).quantity);
+            self.reset_just_picked();
+            let picked = i32::from(self.pickup_object(only, count, false) > 0);
+            return ByClass::Picked {
+                tried: true,
+                picked,
+            };
+        }
+        let mut chosen = ChosenClasses {
+            everything: true,
+            ..ChosenClasses::default()
+        };
+        if objects.len() >= 2 {
+            let many = if objects.len() <= 10 {
+                "several"
+            } else {
+                "many"
+            };
+            self.there(&format!("are {many} objects here."));
+            match self.ask_for_classes("pick up", &objects) {
+                ClassAnswer::Cancelled => return ByClass::Cancelled,
+                ClassAnswer::Classes(classes) => chosen = classes,
+                ClassAnswer::Menu { everything } => {
+                    let mut allowed = objects;
+                    allowed.retain(|&object| everything || self.allow_category(object));
+                    // C sorts them if 'A' was typed too.
+                    let flags = ObjectListFlags {
+                        by_next_here: on_floor,
+                        in_inventory_order: false,
+                        ..ObjectListFlags::default()
+                    };
+                    let picks = self.query_object_list("Pick up what?", &allowed, flags, PICK_ANY);
+                    return ByClass::Menu(picks.unwrap_or_default());
+                }
+            }
+        }
+        let classes = &self.loop_state.menu_classes;
+        let by_curse_state = b"BUCX".iter().any(|&letter| classes.has(letter));
+        for object in objects {
+            let class = self.objects.get(object).class;
+            let is_chosen = if by_curse_state {
+                self.allow_category(object)
+            } else {
+                chosen.one_at_a_time || chosen.classes.is_empty() || chosen.classes.contains(&class)
+            };
+            if !is_chosen {
+                continue;
+            }
+            let quantity = self.objects.get(object).quantity;
+            let mut count = quantity;
+            if !chosen.everything {
+                let query = self.query_about(object, "Pick up ", "?", "something");
+                let choices = if quantity < 2 { "ynaq" } else { "yn#aq" };
+                match self.ask_yes_no(&query, choices, b'y', true) {
+                    b'q' => break,
+                    b'n' => continue,
+                    b'a' => {
+                        chosen.everything = true;
+                        if chosen.one_at_a_time {
+                            chosen.one_at_a_time = false;
+                            chosen.classes = vec![class];
+                        }
+                    }
+                    b'#' => {
+                        count = self.window.typed_number().min(quantity);
+                        if count == 0 {
+                            continue;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            if !tried {
+                self.reset_just_picked();
+            }
+            tried = true;
+            let result = self.pickup_object(object, count, false);
+            if result < 0 {
+                break;
+            }
+            picked += result;
+        }
+        ByClass::Picked { tried, picked }
+    }
+
+    /// What follows picking up `n_picked` objects; whether any was `tried`.
+    /// C: pickup.c:pickup()
+    fn finish_pickup(
+        &mut self,
+        on_floor: bool,
+        autopickup: bool,
+        tried: bool,
+        n_picked: i32,
+    ) -> i32 {
+        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         if !on_floor {
             self.loop_state.pickup_encumbrance = 0;
             self.loop_state.menu_classes.add(0);
-            return i32::from(!picks.is_empty());
+            return i32::from(tried);
         }
         if self.monster_types[self.hero.current_species as usize].hides_under() {
             self.hero_hide_under();
@@ -473,16 +650,13 @@ impl Game {
         }
         self.loop_state.pickup_encumbrance = 0;
         self.loop_state.menu_classes.add(0);
-        i32::from(!picks.is_empty())
+        i32::from(tried)
     }
 
     /// Looks at the objects here after arriving.
     /// C: pickup.c:check_here()
     fn check_here(&mut self, picked_some: bool) {
-        assert!(
-            !self.flags.mention_decor,
-            "the mention_decor option is Phase 11.2"
-        );
+        let described = self.flags.mention_decor && self.describe_decor();
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let count = self
             .object_list(
@@ -497,7 +671,11 @@ impl Game {
                 self.set_multi_turn(0);
             }
             self.flush_screen(true);
-            self.look_here(count, u32::from(picked_some));
+            let mut look_flags = u32::from(picked_some);
+            if described {
+                look_flags |= crate::inventory::LOOK_HERE_SKIPS_FEATURE;
+            }
+            self.look_here(count, look_flags);
         } else {
             self.read_engraving_at(hero_x, hero_y);
         }
@@ -513,8 +691,7 @@ impl Game {
 
     /// Whether autopickup takes floor object `object`.
     /// C: pickup.c:autopick_testobj()
-    pub(crate) fn autopickup_test_object(&self, object: ObjectId) -> bool {
-        // C also checks autopickup exceptions, which options set (11.2).
+    pub(crate) fn autopickup_test_object(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         // First check: reject if an unpaid item in a shop.
         if o.location == crate::object::OBJ_FLOOR && !o.no_charge && self.is_costly_spot(o.x, o.y) {
@@ -531,17 +708,37 @@ impl Game {
             return false;
         }
         let types = &self.flags.pickup_types;
-        types[0] == 0 || types.iter().take_while(|&&c| c != 0).any(|&c| c == o.class)
+        let picks_up =
+            types[0] == 0 || types.iter().take_while(|&&c| c != 0).any(|&c| c == o.class);
+        self.autopickup_exception(object).unwrap_or(picks_up)
+    }
+
+    /// What the first of the player's exceptions that matches `object` says:
+    /// whether to pick it up.
+    /// C: pickup.c:check_autopickup_exceptions()
+    fn autopickup_exception(&mut self, object: ObjectId) -> Option<bool> {
+        if self.options.autopickup_exceptions.is_empty() {
+            return None;
+        }
+        let name = self.full_object_name(object);
+        let name = crate::object_names::make_singular(name.as_bytes());
+        let name = String::from_utf8_lossy(&name);
+        let mut exceptions = self.options.autopickup_exceptions.iter();
+        let matching = exceptions.find(|exception| exception.pattern.matches(&name))?;
+        Some(matching.pick_up)
     }
 
     /// What autopickup takes from the pile at `head`.
     /// C: pickup.c:autopick()
-    fn autopickup_objects(&self, head: Option<ObjectId>, on_floor: bool) -> Vec<(ObjectId, i64)> {
-        self.object_list(head, on_floor)
-            .into_iter()
-            .filter(|&o| self.autopickup_test_object(o))
-            .map(|o| (o, self.objects.get(o).quantity))
-            .collect()
+    fn autopickup_objects(
+        &mut self,
+        head: Option<ObjectId>,
+        on_floor: bool,
+    ) -> Vec<(ObjectId, i64)> {
+        let mut objects = self.object_list(head, on_floor);
+        objects.retain(|&object| self.autopickup_test_object(object));
+        let quantity = |&object: &ObjectId| (object, self.objects.get(object).quantity);
+        objects.iter().map(quantity).collect()
     }
 
     /// Asks with a menu which of `objects` (those a callback allows) to act
@@ -586,7 +783,7 @@ impl Game {
                     continue;
                 }
                 if flags.feels_corpses && self.will_feel_cockatrice(object) {
-                    self.window.destroy_window(win); // Stop the menu and revert.
+                    self.destroy_window(win); // Stop the menu and revert.
                     self.look_here(0, 0);
                     return Some(Vec::new());
                 }
@@ -596,11 +793,9 @@ impl Game {
                 if let Some(c) = class
                     && !printed_type_name
                 {
-                    assert!(
-                        !self.instance_flags.menu_heading_object_symbol,
-                        "the menu_objsyms option is Phase 11.2"
-                    );
-                    let heading = self.class_heading_text(c, false, false);
+                    let shows_symbol = how != crate::window_helpers::PICK_NONE
+                        && self.instance_flags.menu_heading_object_symbol;
+                    let heading = self.class_heading_text(c, false, shows_symbol);
                     self.add_menu_heading(win, &heading);
                     lines.push(None);
                     printed_type_name = true;
@@ -665,7 +860,7 @@ impl Game {
         self.window
             .end_menu(win, (!prompt.is_empty()).then_some(prompt));
         let picks = self.select_menu(win, how);
-        self.window.destroy_window(win);
+        self.destroy_window(win);
         let picks = picks?;
         let mut chosen = Vec::new();
         for MenuPick { line, count } in picks {
@@ -777,12 +972,9 @@ impl Game {
             );
             lines.push(Some(id));
         };
+        let confirms_all =
+            flags.choose_all && how == PICK_ANY && self.is_careful(crate::flags::PARANOID_AUTO_ALL);
         if flags.choose_all {
-            const PARANOID_AUTOALL: u32 = 0x1000;
-            assert!(
-                self.flags.paranoia_bits & PARANOID_AUTOALL == 0,
-                "paranoid_confirm:Autoall is Phase 11.2"
-            );
             item(
                 self,
                 &mut lines,
@@ -792,12 +984,28 @@ impl Game {
                 "Auto-select every relevant item",
                 MENU_ITEMFLAGS_SKIPINVERT,
             );
-            self.loop_state.a_command_first_hint += 1;
-            if self.loop_state.a_command_first_hint == 1 || self.instance_flags.cmdassist {
-                self.add_menu_text(
-                    win,
-                    "    (ignored unless some other choices are also picked)",
-                );
+            let hint = if !confirms_all {
+                self.loop_state.a_command_first_hint += 1;
+                (self.loop_state.a_command_first_hint == 1)
+                    .then_some("    (ignored unless some other choices are also picked)")
+            } else if show_a {
+                self.loop_state.a_command_second_hint += 1;
+                (self.loop_state.a_command_second_hint == 1)
+                    .then_some("    (if no other choices are picked, 'a' is implied)")
+            } else {
+                None
+            };
+            let hint = hint.or(if !self.instance_flags.cmdassist {
+                None
+            } else if !confirms_all {
+                Some("    (ignored unless some other choices are also picked)")
+            } else if show_a {
+                Some("    (if no other choices are picked, 'a' is implied)")
+            } else {
+                None
+            });
+            if let Some(hint) = hint {
+                self.add_menu_text(win, hint);
                 lines.push(None);
             }
             self.add_menu_text(win, "");
@@ -826,7 +1034,9 @@ impl Game {
             .flatten()
         {
             if list.iter().any(|&o| self.objects.get(o).class == class) {
-                let name = self.class_heading_text(class, false, false);
+                let shows_symbol = how != crate::window_helpers::PICK_NONE
+                    && self.instance_flags.menu_heading_object_symbol;
+                let name = self.class_heading_text(class, false, shows_symbol);
                 let symbol = DEF_OC_SYMS[class as usize].symbol as u8;
                 item(
                     self,
@@ -906,14 +1116,27 @@ impl Game {
             .into_iter()
             .filter_map(|p| lines[p.line].map(|id| (id, p.count)))
             .collect();
-        if let [(id, _)] = picks[..]
+        let all = picks.iter().position(|&(id, _)| id == i32::from(b'A'));
+        if let Some(at) = all.filter(|_| confirms_all) {
+            let careful = self.is_careful(crate::flags::PARANOID_CONFIRM);
+            match self.ask_or_quit(careful, "Really autoselect All?", true) {
+                b'y' => {}
+                b'n' if picks.len() > 1 => {
+                    picks.remove(at);
+                }
+                // Then the next menu offers all.
+                b'n' if flags.all_types => picks[0].0 = ALL_TYPES_SELECTED,
+                _ => picks.clear(),
+            }
+        } else if !confirms_all
+            && let [(id, _)] = picks[..]
             && id == i32::from(b'A')
         {
             // Not by itself without paranoid_confirm:Autoall.
             picks.clear();
             self.print_message("No relevant items selected.");
         }
-        self.window.destroy_window(win);
+        self.destroy_window(win);
         picks
     }
 
@@ -948,7 +1171,8 @@ impl Game {
         let unpaid = classes.has(b'u');
         // Class numbers are below any letter.
         let class = classes.0.iter().any(|&c| c < i32::from(b' '));
-        if !class && !buc_unknown && !picked && !unpaid {
+        let has_none = !class && !buc_unknown && !picked && !unpaid;
+        if has_none && !self.is_careful(crate::flags::PARANOID_AUTO_ALL) {
             return false;
         }
         let object_class = self.objects.get(object).class;
@@ -1184,7 +1408,7 @@ impl Game {
                         _ => {}
                     }
                     let win = self.windows.message;
-                    self.window.clear_window(win);
+                    self.clear_window(win);
                 }
             }
         }

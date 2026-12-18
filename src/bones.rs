@@ -271,7 +271,7 @@ impl Game {
                 }
             }
             if !replaces {
-                self.playground.compress(&file);
+                self.compress_file(&file);
                 return;
             }
         }
@@ -503,7 +503,7 @@ impl Game {
         if self.playground.rename(&draft, &file).is_err() && self.wizard_mode {
             self.print_message(&format!("couldn't rename {draft} to {file}."));
         }
-        self.playground.compress(&file);
+        self.compress_file(&file);
     }
 
     /// Looks for bones that the hero finds instead of a new level; true if this
@@ -536,7 +536,7 @@ impl Game {
             }
         } else {
             if self.wizard_mode && self.ask_yes_no("Get bones?", "yn", b'n', true) == b'n' {
-                self.playground.compress(&file);
+                self.compress_file(&file);
                 return false;
             }
             let found = reader.text(GAME_ID_SIZE).and_then(|_| {
@@ -557,7 +557,7 @@ impl Game {
                     self.report_trickery(&why);
                 }
                 _ => {
-                    self.playground.compress(&file);
+                    self.compress_file(&file);
                     return false;
                 }
             }
@@ -567,7 +567,7 @@ impl Game {
         }
         self.hero.roleplay.bones_count += 1;
         if self.wizard_mode && self.ask_yes_no("Unlink bones?", "yn", b'n', true) == b'n' {
-            self.playground.compress(&file);
+            self.compress_file(&file);
             return usable;
         }
         // If it fails, another game has found them too: make a new level.

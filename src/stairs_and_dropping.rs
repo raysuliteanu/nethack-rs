@@ -6,9 +6,11 @@
 
 use crate::command::{ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::LevelAddress;
+use crate::flags::{MENU_COMBINATION, MENU_FULL, MENU_PARTIAL, MENU_TRADITIONAL};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::level::{Coord, Terrain};
+use crate::menu_styles::{ClassChoice, Task};
 use crate::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
 use crate::shop_dealings::SellMode;
 use crate::tables::ids::*;
@@ -484,12 +486,13 @@ impl Game {
                 new_level = self.topology.named_levels["earth"];
             }
         }
-        assert!(
-            !(new_dungeon
-                && (new_level.dungeon == self.topology.special_dungeons.tutorial
-                    || hero_level.dungeon == self.topology.special_dungeons.tutorial)),
-            "the tutorial is Phase 11.2"
-        );
+        let tutorial = self.topology.special_dungeons.tutorial;
+        let enters_tutorial = new_dungeon && new_level.dungeon == tutorial;
+        let leaves_tutorial = new_dungeon && hero_level.dungeon == tutorial && !enters_tutorial;
+        let up = up && !leaves_tutorial; // Arrive as if the game started.
+        if enters_tutorial || leaves_tutorial {
+            self.tell_of_tutorial(enters_tutorial);
+        }
         let (mut at_stairs, was_in_tower) = (
             at_stairs,
             self.in_wizards_tower(self.hero.position.x, self.hero.position.y),
@@ -526,10 +529,7 @@ impl Game {
         if new_level == hero_level {
             return;
         }
-        assert!(
-            self.core_callback_counts[crate::lua::core_state::NHCB_LVL_LEAVE] == 0,
-            "the tutorial's level callbacks are not ported yet"
-        );
+        self.run_core_callbacks(crate::lua::core_state::NHCB_LVL_LEAVE, "goto_level");
         // Tethered movement makes level change while trapped feasible.
         if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_BURIEDBALL {
             self.buried_ball_to_punishment(); // Before we leave the old level.
@@ -557,14 +557,16 @@ impl Game {
         self.set_hero_stuck_to(None);
         self.hero.underwater = false;
         self.hero.undetected = false;
-        self.gather_followers(false);
+        if !self.instance_flags.no_followers {
+            self.gather_followers(false);
+        }
         self.note_level_features();
         // The hero sees nothing on the level any more.
         self.recalculate_vision(2);
         // Keep the level being left.
         self.note_last_moves();
-        if new_dungeon && self.topology.in_endgame(new_level) {
-            self.leave_levels_for_good();
+        if leaves_tutorial || (new_dungeon && self.topology.in_endgame(new_level)) {
+            self.leave_levels_for_good(leaves_tutorial);
         } else {
             self.save_level_and_keep()
                 .unwrap_or_else(|why| panic!("{why}"));
@@ -761,6 +763,7 @@ impl Game {
         // Reset the screen.
         self.vision_reset();
         self.reset_glyph_map(crate::display::GlyphMapTrigger::LevelChange);
+        self.accessibility.notices_blocked += 1; // Not yet!
         self.redraw_screen();
         self.flush_screen_postpone();
 
@@ -862,6 +865,8 @@ impl Game {
         }
         self.hero.previous_level = self.hero.level;
         self.save_current_state();
+        self.accessibility.notices_blocked -= 1;
+        self.notice_all_monsters(true);
         self.recall_annotation();
         self.check_special_room(false);
         self.deliver_objects(true);
@@ -971,18 +976,31 @@ impl Game {
         Some(to)
     }
 
-    /// The hero enters the endgame: the levels behind, and all that was on its
-    /// way to them, are gone.
+    /// The hero enters the endgame, or leaves the tutorial: the levels behind
+    /// (those of the `tutorial_only`), and all that was on its way to them,
+    /// are gone.
     /// C: do.c:goto_level(), with `cant_go_back`
-    fn leave_levels_for_good(&mut self) {
+    fn leave_levels_for_good(&mut self, tutorial_only: bool) {
+        let tutorial = self.topology.special_dungeons.tutorial;
         let astral = self.topology.named_levels["astral"].dungeon as usize;
-        self.free_lua_themes(Some(astral), false);
+        self.free_lua_themes((!tutorial_only).then_some(astral), tutorial_only);
+        let tutorial_ledgers: Vec<i32> = (1..=self.topology.dungeons[tutorial as usize]
+            .level_count)
+            .map(|level| LevelAddress {
+                dungeon: tutorial,
+                level,
+            })
+            .map(|level| self.topology.ledger_no(level))
+            .collect();
+        let is_in_tutorial = |ledger: i32| tutorial_ledgers.contains(&ledger);
         self.save_level_and_free();
         // Discard unreachable levels, but keep number 0.
         for ledger in (1..=self.topology.max_ledger_number()).rev() {
-            self.delete_level_file(ledger);
+            if !tutorial_only || is_in_tutorial(ledger) {
+                self.delete_level_file(ledger);
+            }
         }
-        self.forget_dungeons();
+        self.forget_dungeons(tutorial_only.then_some(tutorial));
         self.discard_migrations();
     }
 
@@ -1054,9 +1072,9 @@ const MIGR_RANDOM: i64 = 0;
 const MIGR_STAIRS_UP: i64 = 3;
 const MIGR_LADDER_UP: i64 = 5;
 const MIGR_SSTAIRS: i64 = 7;
-const MIGR_WITH_HERO: i64 = 9;
-const MIGR_NOBREAK: i64 = 1024;
-const MIGR_NOSCATTER: i64 = 2048;
+pub(crate) const MIGR_WITH_HERO: i64 = 9;
+pub(crate) const MIGR_NOBREAK: i64 = 1024;
+pub(crate) const MIGR_NOSCATTER: i64 = 2048;
 const MIGR_TO_SPECIES: i64 = 4096;
 
 /// Where a thing dropped on a spot falls to; C's `down_gate()` and
@@ -1173,7 +1191,7 @@ impl Game {
             let name = self.object_monster_name(object);
             let hand = self.body_part(crate::object_names::HAND);
             let query = format!("Drop the {name} corpse without {hand} protection on?");
-            if !self.ask_for_yes(&query) {
+            if !self.ask_carefully(true, &query) {
                 return ECMD_FAIL;
             }
         }
@@ -2183,7 +2201,25 @@ impl Game {
         if self.hero.shops[0] != 0 {
             self.set_sell_mode(SellMode::Deliberate);
         }
-        let result = self.menu_drop();
+        let choice = if self.flags.menu_style == MENU_TRADITIONAL {
+            match self.act_on_classes(Task::Drop, 0, false) {
+                ClassChoice::Menu { everything } => Some(everything),
+                // Upstream bug UB-097 (docs/upstream-bugs.md): bug-compatible
+                // with C, which takes the number of objects for flags, so that
+                // dropping an even number takes no time.
+                ClassChoice::Done(count) | ClassChoice::Finished(count) => {
+                    return self.finish_multi_drop(count);
+                }
+            }
+        } else {
+            None
+        };
+        let result = self.menu_drop(choice);
+        self.finish_multi_drop(result)
+    }
+
+    /// C: do.c:doddrop()
+    fn finish_multi_drop(&mut self, result: i32) -> i32 {
         if self.hero.shops[0] != 0 {
             self.set_sell_mode(SellMode::Normal);
         }
@@ -2209,16 +2245,25 @@ impl Game {
         self.drop_object(object)
     }
 
-    /// Drops things chosen with menus.
+    /// Drops things chosen with menus: for an `earlier` choice of everything or
+    /// of classes, or else one asked for here.
     /// C: do.c:menu_drop()
+    /// C: pickup.c:allow_all()
     /// C: pickup.c:count_justpicked()
     /// C: pickup.c:find_justpicked()
-    fn menu_drop(&mut self) -> i32 {
-        const MENU_FULL: i8 = 2;
-        assert!(
-            self.flags.menu_style == MENU_FULL,
-            "the menustyle option is Phase 11.2"
-        );
+    fn menu_drop(&mut self, earlier: Option<bool>) -> i32 {
+        let mut all_categories = earlier.unwrap_or(self.flags.menu_style == MENU_PARTIAL);
+        let mut picks = Vec::new();
+        if earlier.is_none() && self.flags.menu_style == MENU_COMBINATION {
+            match self.act_on_classes(Task::Drop, 0, true) {
+                ClassChoice::Menu { everything } => all_categories = everything,
+                ClassChoice::Finished(count) => {
+                    return if count != 0 { ECMD_TIME } else { ECMD_OK };
+                }
+                ClassChoice::Done(_) => {}
+            }
+        }
+        let asks_for_classes = earlier.is_none() && self.flags.menu_style == MENU_FULL;
         let flags = CategoryFlags {
             all_types: true,
             choose_all: true,
@@ -2227,12 +2272,13 @@ impl Game {
             include_venom: true,
             ..CategoryFlags::default()
         };
-        let picks =
-            self.query_category("Drop what type of items?", self.inventory, flags, PICK_ANY);
-        if picks.is_empty() {
-            return ECMD_OK;
+        if asks_for_classes {
+            picks =
+                self.query_category("Drop what type of items?", self.inventory, flags, PICK_ANY);
+            if picks.is_empty() {
+                return ECMD_OK;
+            }
         }
-        let mut all_categories = false;
         let mut drop_everything = false;
         let mut auto_pick = false;
         let mut picked_before = None;

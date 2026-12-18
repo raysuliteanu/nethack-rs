@@ -11,14 +11,17 @@ use std::io::Write as _;
 use std::rc::Rc;
 
 use crate::calendar::{LocalTime, yyyymmddhhmmss};
-use crate::display::NO_GLYPH;
+use crate::display::{GlyphInfo, NO_GLYPH};
 use crate::end_of_game::Death;
 use crate::enlightenment::LookedAt;
+use crate::flags::ColorAttr;
 use crate::game::Game;
+use crate::status_line::ConditionStyles;
 use crate::tables::{ALIGNS, GENDERS};
 use crate::util::BUFSZ;
 use crate::window::{
-    HeadlessWindowPort, InputEnded, MenuPick, TextAttribute, WindowId, WindowKind, WindowPort,
+    HeadlessWindowPort, Input, InputEnded, MenuPick, PortSettings, Redraw, Signal, TextAttribute,
+    WindowId, WindowKind, WindowPort,
 };
 
 /// The dumplog being written.
@@ -53,6 +56,22 @@ macro_rules! forward {
 }
 
 impl WindowPort for DumpLogWindows {
+    fn name(&self) -> &'static str {
+        self.port.name()
+    }
+
+    fn typed_number(&self) -> i64 {
+        self.port.typed_number()
+    }
+
+    fn can_suspend(&self) -> bool {
+        self.port.can_suspend()
+    }
+
+    fn capabilities(&self) -> (u64, u64) {
+        self.port.capabilities()
+    }
+
     /// C: windows.c:dump_create_nhwindow()
     fn create_window(&mut self, kind: WindowKind) -> WindowId {
         if self.redirected.get() {
@@ -91,6 +110,15 @@ impl WindowPort for DumpLogWindows {
         }
     }
 
+    /// C: windows.c:dump_putstr()
+    fn put_symbols(&mut self, id: WindowId, attribute: TextAttribute, text: &[u8]) {
+        if self.redirected.get() {
+            write_line(&self.file, &String::from_utf8_lossy(text));
+        } else {
+            self.port.put_symbols(id, attribute, text);
+        }
+    }
+
     /// C: windows.c:dump_start_menu()
     fn start_menu(&mut self, id: WindowId, behavior: u64) {
         if !self.redirected.get() {
@@ -102,7 +130,7 @@ impl WindowPort for DumpLogWindows {
     fn add_menu(
         &mut self,
         id: WindowId,
-        glyph: i32,
+        glyph: &GlyphInfo,
         accelerator: u8,
         group: u8,
         attribute: i32,
@@ -123,7 +151,7 @@ impl WindowPort for DumpLogWindows {
                 item_flags,
                 selectable,
             );
-        } else if glyph == NO_GLYPH {
+        } else if glyph.glyph == NO_GLYPH {
             write_line(&self.file, &format!(" {text}"));
         } else {
             let letter = char::from(accelerator);
@@ -148,23 +176,54 @@ impl WindowPort for DumpLogWindows {
         self.port.select_menu(id, how)
     }
 
+    fn color_count(&self) -> i32 {
+        self.port.color_count()
+    }
+
+    fn rows(&self) -> i32 {
+        self.port.rows()
+    }
+
+    fn base_window(&self) -> Option<WindowId> {
+        self.port.base_window()
+    }
+
+    fn asks_itself(&self) -> bool {
+        self.port.asks_itself()
+    }
+
     forward! {
+        update_settings(settings: &PortSettings);
+        take_redraw() -> Redraw;
+        take_signal() -> Option<Signal>;
+        begin_prompt();
+        ask_name() -> Option<String>;
+        set_extended_commands(commands: Vec<(&'static str, bool)>);
         read_char() -> Option<u8>;
         set_cursor(id: WindowId, x: i16, y: i16);
-        print_glyph(id: WindowId, x: i16, y: i16, glyph: i32, tty_char: u8);
+        print_glyph(id: WindowId, x: i16, y: i16, glyph: &GlyphInfo, background: &GlyphInfo,
+            frame_color: u8);
+        preference_changed(option: &str);
+        set_prompt_style(style: &ColorAttr);
+        suspend();
+        resume();
+        use_number_pad(mode: i32);
+        set_menu_keys(keys: &[(u8, u8)]);
+        enable_status_field(field: usize, name: &str, format: &str, enabled: bool);
         status_init();
         ctrl_window(id: WindowId);
         clip_around(x: i16, y: i16);
-        status_update(field: i32, value: Option<&str>, changed: i32, percent: i32, color: i32);
+        status_update(field: i32, value: Option<&str>, changed: i32, percent: i32, color: i32,
+            condition_styles: Option<&ConditionStyles>);
         put_message_history(text: Option<&str>, restoring: bool);
         message_menu(let_: u8, how: i32, message: &str) -> u8;
         mark_synch();
         wait_synch();
         get_message_history(init: bool) -> Option<String>;
         init_window_port();
-        exit_windows();
+        exit_windows(farewell: Option<&str>);
         get_event();
-        poll_key() -> u8;
+        poll_key() -> Input;
         player_selection();
         raw_print(text: &str);
         raw_print_bold(text: &str);
@@ -317,12 +376,7 @@ impl Game {
     /// C: end.c:dump_everything()
     fn write_dump(&mut self, how: Death, story: &str) {
         self.symbols.init_symbols(); // Revert to the default symbol set.
-        // C's line also has the date that it was built, as `#version` has
-        // (Phase 11.1).
-        self.dump_line(&format!(
-            "Unix NetHack Version {}.",
-            crate::playground::VERSION
-        ));
+        self.dump_line(&crate::version::full_version());
         self.dump_line("");
         let (began, ended) = (date_and_time(self.birthday), date_and_time(self.now));
         self.dump_line(&format!("Game began {began}, ended {ended}."));
@@ -361,7 +415,7 @@ impl Game {
         self.dump_line("");
         self.show_overview(Some((how, story)));
         self.dump_line("");
-        self.list_vanquished(None);
+        self.list_vanquished(b'y', false);
         self.dump_line("");
         self.list_wiped_out(b'y', false);
         self.dump_line("");
@@ -428,8 +482,14 @@ mod tests {
         let menu = windows.create_window(WindowKind::Menu);
         assert_eq!(menu, WindowId::ERROR);
         windows.start_menu(menu, 0);
-        windows.add_menu(menu, NO_GLYPH, 0, 0, 0, 0, "Weapons", 0, false);
-        windows.add_menu(menu, 1, b'a', 0, 0, 0, "a dagger", 0, true);
+        let blank = GlyphInfo {
+            glyph: NO_GLYPH,
+            tty_char: b' ',
+            glyph_map: Default::default(),
+        };
+        windows.add_menu(menu, &blank, 0, 0, 0, 0, "Weapons", 0, false);
+        let dagger = GlyphInfo { glyph: 1, ..blank };
+        windows.add_menu(menu, &dagger, b'a', 0, 0, 0, "a dagger", 0, true);
         windows.end_menu(menu, None);
         assert_eq!(windows.select_menu(menu, 0), Ok(Some(Vec::new())));
         windows.put_string(menu, TextAttribute::NONE, "text");

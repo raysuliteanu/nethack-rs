@@ -4,8 +4,7 @@
 //! `polyself.c` that starting a game reaches.
 //!
 //! Options that change the start (`pauper`, `nudist`, `blind`, `reroll`
-//! and explore mode) are read in Phase 11; until then they are always off,
-//! as they are in the oracle, and the paths that only they reach panic.
+//! and explore mode) come from the player's options, as in C.
 //!
 //! C: u_init.c
 
@@ -1566,10 +1565,10 @@ impl Game {
     /// C: u_init.c:u_init_inventory_attrs()
     pub fn hero_init_inventory_attributes(&mut self) {
         self.last_inventory_letter = 51;
-        assert!(
-            self.inventory.is_none(),
-            "rerolling the starting inventory (useupall()) is not ported yet"
-        );
+        // What an earlier roll gave.
+        while let Some(object) = self.inventory {
+            self.use_up_all(object);
+        }
         self.hero.starting_gold = 0;
         self.hero_init_role();
         self.hero_init_race();
@@ -1585,6 +1584,91 @@ impl Game {
         self.hero_init_carry_attribute_boost();
     }
 
+    /// Takes the skills that a pauper should not have, for two to choose, and
+    /// has them know one thing that matters to their role.
+    /// C: u_init.c:pauper_reinit()
+    fn reset_pauper(&mut self) {
+        if !self.hero.roleplay.pauper {
+            return;
+        }
+        for skill in &mut self.hero.weapon_skills.0 {
+            if skill.skill > P_UNSKILLED.into() {
+                skill.skill = P_UNSKILLED.into();
+                skill.advance = 0;
+            }
+        }
+        self.hero.skill_slots = 2;
+        let known = match self.role.species {
+            PM_HEALER => SPE_HEALING,
+            PM_CLERIC | PM_KNIGHT | PM_MONK => SPE_PROTECTION,
+            PM_WIZARD => SPE_FORCE_BOLT,
+            PM_ARCHEOLOGIST => TOUCHSTONE,
+            PM_CAVE_DWELLER => FLINT,
+            PM_ROGUE | PM_TOURIST => SACK,
+            // Not worth much, but it has another name for them.
+            PM_SAMURAI => FOOD_RATION,
+            _ => return,
+        };
+        self.knows_object(known, true);
+    }
+
+    /// Shows the hero's attributes and inventory, and asks if the player wants
+    /// others.
+    /// C: invent.c:reroll_menu()
+    pub(crate) fn asks_for_reroll(&mut self) -> bool {
+        use crate::display::NO_GLYPH;
+        use crate::window::{TextAttribute, WindowKind};
+        use crate::window_helpers::{
+            MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE,
+        };
+        let window = self.window.create_window(WindowKind::Menu);
+        self.window.start_menu(window, MENU_BEHAVE_STANDARD);
+        let add = |game: &mut Self, key, glyph, text: &str, selectable| {
+            game.add_menu(
+                window,
+                glyph,
+                key,
+                0,
+                TextAttribute::NONE.0,
+                NO_COLOR,
+                text,
+                MENU_ITEMFLAGS_NONE,
+                selectable,
+            );
+        };
+        let (play, reroll) = if self.flags.lootabc {
+            (0, 0)
+        } else {
+            (b'p', b'r')
+        };
+        let no = NO_GLYPH;
+        add(self, play, no, "start the game with this character", true);
+        add(self, reroll, no, "reroll another character", true);
+        add(self, 0, no, "", false);
+        // Identify what there is, without discovering it.
+        self.instance_flags.override_id += 1;
+        for object in self.objects.object_chain(self.inventory) {
+            let glyph = self.object_to_glyph(object);
+            let name = self.distant_name(object, Self::full_object_name);
+            add(self, 0, glyph, &name, false);
+        }
+        self.instance_flags.override_id -= 1;
+        add(self, 0, no, "", false);
+        let attributes = self.attribute_summary();
+        add(self, 0, no, &attributes, false);
+        self.window.end_menu(window, Some("Reroll this character?"));
+        let picks = self.select_menu(window, PICK_ONE);
+        let rerolls = match picks.as_deref().and_then(<[_]>::first) {
+            Some(pick) => pick.line == 1,
+            None => self.y_n("Reroll this character?") == b'y',
+        };
+        self.destroy_window(window);
+        if rerolls {
+            self.hero.roleplay.reroll_count += 1;
+        }
+        rerolls
+    }
+
     /// Uses the starting inventory, then sets up skills, spell energy and
     /// armor class.
     /// C: u_init.c:u_init_skills_discoveries()
@@ -1595,10 +1679,7 @@ impl Game {
             object = self.objects.get(item).next;
         }
         self.skill_init(self.skills_for_role());
-        assert!(
-            !self.hero.roleplay.pauper,
-            "pauper_reinit() is not ported yet"
-        );
+        self.reset_pauper();
         if self.spell_count() != 0 && self.hero.max_energy < 5 {
             let energy = 5; // C SPELL_LEV_PW(1)
             self.hero.energy = energy;

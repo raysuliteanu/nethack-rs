@@ -112,7 +112,7 @@ impl Game {
             "u_on_newpos: trying to place hero off map <{x},{y}>"
         );
         self.hero.position = crate::level::Coord { x, y };
-        self.window.clip_around(x, y);
+        self.clip_around(x, y);
         self.hero.undetected = false;
         self.steed_shares_position();
         if self.hero.level != self.hero.previous_level {

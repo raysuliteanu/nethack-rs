@@ -1,0 +1,513 @@
+//! Colors and Unicode characters that symbol sets and players give to single
+//! glyphs, and the names of glyphs (`G_...`).
+//! C: glyphs.c
+//! C: utf8map.c
+
+use std::collections::HashMap;
+
+use crate::display::{glyph_is_monster, glyph_map_symbol, glyph_species};
+use crate::game::Game;
+use crate::pick_position::glyph_is_object;
+use crate::symbols::{GraphicsSet, SYM_MON, SYM_OC, SYM_PCHAR, SymbolHandling};
+use crate::tables::ids::*;
+use crate::tables::{LOADSYMS, OBJECTS};
+
+/// The customizations of one symbol set.
+/// C: struct symset_customization
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Customizations {
+    /// Glyphs and their colors, and the symbol set they came with.
+    /// C: custom_nhcolor
+    colors: (String, Vec<(i32, u32)>),
+    /// Glyphs and their characters.
+    /// C: custom_ureps
+    characters: (String, Vec<(i32, u32)>),
+}
+
+/// What a name names.
+/// C: struct find_struct
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum NamedGlyphs {
+    One(i32),
+    /// Every glyph of a map symbol, of a class of monsters or of an object.
+    MapSymbol(u32),
+    MonsterClass(i8),
+    Object(i32),
+}
+
+/// Remembers `value` for `glyph` in the list that came with set `name`.
+/// C: glyphs.c:add_custom_nhcolor_entry()
+/// C: glyphs.c:find_matching_customization()
+/// C: utf8map.c:add_custom_urep_entry()
+fn remember(list: &mut (String, Vec<(i32, u32)>), name: &str, glyph: i32, value: u32) {
+    if list.1.is_empty() {
+        name.clone_into(&mut list.0);
+    }
+    let known = (list.0 == name)
+        .then(|| list.1.iter_mut().find(|(known, _)| *known == glyph))
+        .flatten();
+    match known {
+        Some((_, old)) => *old = value,
+        None => list.1.push((glyph, value)),
+    }
+}
+
+/// The code point that `text` gives as `U+` and up to eight hexadecimal
+/// digits, or 0.
+/// C: utf8map.c:unicode_val()
+fn code_point(text: &str) -> u32 {
+    let Some(digits) = text
+        .strip_prefix(['U', 'u'])
+        .and_then(|t| t.strip_prefix('+'))
+    else {
+        return 0;
+    };
+    let end = digits
+        .bytes()
+        .take(8)
+        .take_while(u8::is_ascii_hexdigit)
+        .count();
+    u32::from_str_radix(&digits[..end], 16).unwrap_or(0)
+}
+
+/// `text` as part of a glyph's name: in lower case, with "_" for what is
+/// neither letter nor digit.
+/// C: glyphs.c:fix_glyphname()
+fn as_glyph_name(text: &str) -> String {
+    text.bytes()
+        .map(|c| match c {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' => char::from(c.to_ascii_lowercase()),
+            _ => '_',
+        })
+        .collect()
+}
+
+/// The name of object type `kind` in glyph names; `None` for types that have
+/// none.
+fn object_glyph_name(kind: i32) -> Option<String> {
+    let kind = kind as i16;
+    if (kind > SCR_STINKING_CLOUD && kind < SCR_MAIL) || (kind > WAN_LIGHTNING && kind < GOLD_PIECE)
+    {
+        return None;
+    }
+    let prefix = match kind {
+        WAN_LIGHT..=WAN_LIGHTNING => "wand of ",
+        SPE_BLANK_PAPER => "",
+        SPE_DIG.. if kind < SPE_BLANK_PAPER => "spellbook of ",
+        SCR_ENCHANT_ARMOR..=SCR_STINKING_CLOUD => "scroll of ",
+        // Like C, "flask of nwater" (UB-088).
+        POT_WATER => "flask of n",
+        POT_GAIN_ABILITY.. if kind < POT_WATER => "potion of ",
+        RIN_ADORNMENT..=RIN_PROTECTION_FROM_SHAPE_CHAN => "ring of ",
+        LAND_MINE => "unset ",
+        _ => "",
+    };
+    let name = match kind {
+        SCR_BLANK_PAPER => "blank scroll",
+        SPE_BLANK_PAPER => "blank spellbook",
+        SLIME_MOLD => "slime mold",
+        _ => {
+            let object = &OBJECTS[kind as usize];
+            object.name.or(object.description).unwrap_or_default()
+        }
+    };
+    Some(format!("{prefix}{name}"))
+}
+
+/// The name of map symbol `symbol`, without its "S_".
+fn map_symbol_name(symbol: u32) -> &'static str {
+    LOADSYMS
+        .iter()
+        .filter(|known| known.range == SYM_PCHAR)
+        .nth(symbol as usize)
+        .and_then(|known| known.name)
+        .map_or("", |name| &name[2..])
+}
+
+/// The name of `glyph`, which starts with "G_"; `None` for a glyph that has
+/// none.
+/// C: glyphs.c:parse_id()
+pub(crate) fn glyph_name(glyph: i32) -> Option<String> {
+    let monster = |offset: i32| crate::tables::monster_identifier(offset as usize);
+    // Each range of glyphs for monsters, the highest first.
+    let of_monsters = [
+        (GLYPH_STATUE_FEM_PILETOP_OFF, "piletop_statue_of_female_"),
+        (GLYPH_STATUE_MALE_PILETOP_OFF, "piletop_statue_of_male_"),
+        (GLYPH_BODY_PILETOP_OFF, "piletop_body_"),
+        (GLYPH_OBJ_PILETOP_OFF, ""),
+        (GLYPH_STATUE_FEM_OFF, "statue_of_female_"),
+        (GLYPH_STATUE_MALE_OFF, "statue_of_male_"),
+        (GLYPH_WARNING_OFF, ""),
+        (GLYPH_OBJ_OFF, ""),
+        (GLYPH_RIDDEN_FEM_OFF, "ridden_female_"),
+        (GLYPH_RIDDEN_MALE_OFF, "ridden_male_"),
+        (GLYPH_BODY_OFF, "body_"),
+        (GLYPH_DETECT_FEM_OFF, "detected_female_"),
+        (GLYPH_DETECT_MALE_OFF, "detected_male_"),
+        (GLYPH_INVIS_OFF, ""),
+        (GLYPH_PET_FEM_OFF, "pet_female_"),
+        (GLYPH_PET_MALE_OFF, "pet_male_"),
+        (GLYPH_MON_FEM_OFF, "female_"),
+        (GLYPH_MON_MALE_OFF, "male_"),
+    ];
+    let text = if glyph >= GLYPH_NOTHING_OFF {
+        "nothing".to_owned()
+    } else if glyph >= GLYPH_UNEXPLORED_OFF {
+        "unexplored".to_owned()
+    } else if (GLYPH_CMAP_STONE_OFF..GLYPH_WARNING_OFF).contains(&glyph) {
+        map_glyph_name(glyph)
+    } else {
+        let &(start, prefix) = of_monsters
+            .iter()
+            .find(|&&(start, _)| glyph >= start)
+            .expect("the last range starts with 0");
+        let offset = glyph - start;
+        let generic = i32::from(crate::tables::ids::FIRST_OBJECT) - 1;
+        match start {
+            // C's ranges leave the generic objects on top of piles out of the
+            // piles, and the last of them out of the objects (UB-099,
+            // bug-compatible with C).
+            GLYPH_OBJ_PILETOP_OFF if (1..generic).contains(&offset) => object_glyph_name(offset)?,
+            GLYPH_OBJ_PILETOP_OFF if offset == generic => return Some(String::new()),
+            GLYPH_OBJ_PILETOP_OFF => format!("piletop_{}", object_glyph_name(offset)?),
+            GLYPH_OBJ_OFF => object_glyph_name(offset)?,
+            GLYPH_WARNING_OFF => format!("warning{offset}"),
+            GLYPH_INVIS_OFF => "invisible".to_owned(),
+            _ => format!("{prefix}{}", monster(offset)),
+        }
+    };
+    Some(format!("G_{}", as_glyph_name(&text)))
+}
+
+/// The name of a glyph of the map, an effect, a swallowing monster or an
+/// explosion.
+/// C: glyphs.c:parse_id()
+fn map_glyph_name(glyph: i32) -> String {
+    const ALTARS: [&str; 4] = ["unaligned", "chaotic", "neutral", "lawful"];
+    const ZAPS: [&str; 8] = [
+        "missile",
+        "fire",
+        "frost",
+        "sleep",
+        "death",
+        "lightning",
+        "poison gas",
+        "acid",
+    ];
+    const SWALLOW_SIDES: [&str; 8] = [
+        "top left",
+        "top center",
+        "top right",
+        "middle left",
+        "middle right",
+        "bottom left",
+        "bottom center",
+        "bottom right",
+    ];
+    const EXPLOSIONS: [&str; 7] = [
+        "dark", "noxious", "muddy", "wet", "magical", "fiery", "frosty",
+    ];
+    const EXPLOSION_SIDES: [&str; 9] = ["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"];
+    let symbol = glyph_map_symbol(glyph);
+    let name = map_symbol_name(symbol);
+    if glyph >= GLYPH_EXPLODE_OFF {
+        let offset = (glyph - GLYPH_EXPLODE_OFF) as usize;
+        return format!(
+            "{} expl_{}",
+            EXPLOSIONS[offset / 9],
+            EXPLOSION_SIDES[offset % 9]
+        );
+    }
+    if glyph >= GLYPH_SWALLOW_OFF {
+        let offset = (glyph - GLYPH_SWALLOW_OFF) as usize;
+        let monster = crate::tables::monster_identifier(offset / 8);
+        return format!("swallow {monster} {}", SWALLOW_SIDES[offset % 8]);
+    }
+    if glyph >= GLYPH_CMAP_C_OFF {
+        return name.to_owned();
+    }
+    if glyph >= GLYPH_ZAP_OFF {
+        let offset = (glyph - GLYPH_ZAP_OFF) as usize;
+        return format!("{} zap {name}", ZAPS[offset / 4]);
+    }
+    if glyph >= GLYPH_CMAP_B_OFF {
+        return name.to_owned();
+    }
+    if glyph >= GLYPH_ALTAR_OFF {
+        let offset = (glyph - GLYPH_ALTAR_OFF) as usize;
+        return match ALTARS.get(offset) {
+            Some(god) => format!("{god}_{name}"),
+            None => "altar other".to_owned(),
+        };
+    }
+    if glyph >= GLYPH_CMAP_A_OFF {
+        return name.to_owned();
+    }
+    if glyph >= GLYPH_CMAP_MAIN_OFF {
+        const BRANCHES: [&str; 5] = ["main", "mines", "gehennom", "knox", "sokoban"];
+        let offset = (glyph - GLYPH_CMAP_MAIN_OFF) as usize;
+        return format!("{name}_{}", BRANCHES[offset / 11]);
+    }
+    "stone substrate".to_owned()
+}
+
+/// The object type that `glyph` shows: an object, a body or a statue.
+/// C macro: display.h:glyph_to_obj()
+fn object_kind_of(glyph: i32) -> Option<i32> {
+    match glyph {
+        GLYPH_OBJ_OFF..GLYPH_CMAP_OFF => Some(glyph - GLYPH_OBJ_OFF),
+        GLYPH_OBJ_PILETOP_OFF..GLYPH_BODY_PILETOP_OFF => Some(glyph - GLYPH_OBJ_PILETOP_OFF),
+        GLYPH_BODY_OFF..GLYPH_RIDDEN_OFF
+        | GLYPH_BODY_PILETOP_OFF..GLYPH_STATUE_MALE_PILETOP_OFF => Some(i32::from(CORPSE)),
+        GLYPH_STATUE_OFF..GLYPH_PILETOP_OFF
+        | GLYPH_STATUE_MALE_PILETOP_OFF..GLYPH_UNEXPLORED_OFF => Some(i32::from(STATUE)),
+        _ => None,
+    }
+}
+
+impl Game {
+    /// The glyphs that `id` names, a glyph's own name or a symbol's.
+    /// C: glyphs.c:parse_id()
+    /// C: glyphs.c:find_glyph_in_cache()
+    /// C: glyphs.c:fill_glyphid_cache()
+    /// C: glyphs.c:init_glyph_cache()
+    /// C: glyphs.c:add_glyph_to_cache()
+    /// C: glyphs.c:glyph_hash()
+    fn named_glyphs(&mut self, id: &str) -> Option<NamedGlyphs> {
+        if id.starts_with("G_") {
+            let names = self.glyph_names.get_or_insert_with(|| {
+                let mut names = HashMap::new();
+                for glyph in 0..MAX_GLYPH {
+                    if let Some(name) = glyph_name(glyph) {
+                        names.entry(name.to_ascii_lowercase()).or_insert(glyph);
+                    }
+                }
+                names
+            });
+            return names
+                .get(&id.to_ascii_lowercase())
+                .map(|&glyph| NamedGlyphs::One(glyph));
+        }
+        let name = id.strip_prefix("S_")?;
+        let position = |range: i32| {
+            LOADSYMS
+                .iter()
+                .filter(|known| known.range == range)
+                .position(|known| {
+                    known
+                        .name
+                        .is_some_and(|known| known[2..].eq_ignore_ascii_case(name))
+                })
+        };
+        if let Some(symbol) = position(SYM_PCHAR) {
+            return Some(NamedGlyphs::MapSymbol(symbol as u32));
+        }
+        if let Some(class) = position(SYM_OC) {
+            // C compares the class's number with those of objects, so that a
+            // class names one object (UB-089, bug-compatible with C).
+            return Some(NamedGlyphs::Object(class as i32));
+        }
+        position(SYM_MON).map(|class| NamedGlyphs::MonsterClass(class as i8 + 1))
+    }
+
+    /// As `add_glyph_customization_to()`, for the set whose file was read last.
+    pub(crate) fn add_glyph_customization(&mut self, text: &str) -> bool {
+        // C keeps the number of the last set read, which is the primary one
+        // unless the Rogue level's was read since.
+        let set = self.last_symbol_set_read;
+        self.add_glyph_customization_to(text, set)
+    }
+
+    /// Reads a customization, `name:U+code/color`, with either part, for the
+    /// glyphs that have the name. False if there are none.
+    /// C: glyphs.c:glyphrep_to_custom_map_entries()
+    /// C: glyphs.c:glyph_find_core()
+    /// C: glyphs.c:to_custom_symset_entry_callback()
+    /// C: glyphs.c:match_glyph()
+    /// C: glyphs.c:glyphrep()
+    pub(crate) fn add_glyph_customization_to(&mut self, text: &str, set: GraphicsSet) -> bool {
+        let mut name = text;
+        let mut character = None;
+        let mut color_text = None;
+        // The last of each counts, as in C.
+        let mut rest = text;
+        let mut first = true;
+        let mut separator = ' ';
+        while !rest.is_empty() || separator != ' ' {
+            let end = rest.find([':', '/']);
+            let part = &rest[..end.unwrap_or(rest.len())];
+            if first {
+                name = part;
+                first = false;
+            } else if separator == ':' {
+                character = Some(part);
+            } else {
+                color_text = Some(part);
+            }
+            let Some(end) = end else { break };
+            separator = char::from(rest.as_bytes()[end]);
+            rest = &rest[end + 1..];
+        }
+        let name = name.strip_prefix(' ').unwrap_or(name);
+        let code = character.map_or(0, |text| code_point(text.trim_start_matches(' ')));
+        // Black is marked, to tell it from no color.
+        let color = color_text
+            .map(|text| text.strip_prefix(' ').unwrap_or(text))
+            .and_then(crate::colors::color_from_text)
+            .map_or(0, |color| {
+                if color == 0 {
+                    crate::colors::BASIC_COLOR
+                } else {
+                    color
+                }
+            });
+        let Some(named) = self.named_glyphs(name) else {
+            return false;
+        };
+        let glyphs: Vec<i32> = match named {
+            NamedGlyphs::One(glyph) => vec![glyph],
+            _ => (0..MAX_GLYPH)
+                .filter(|&glyph| match named {
+                    NamedGlyphs::MapSymbol(symbol) => glyph_map_symbol(glyph) == symbol,
+                    NamedGlyphs::MonsterClass(class) => {
+                        glyph_is_monster(glyph)
+                            && glyph_species(glyph).is_some_and(|species| {
+                                self.monster_types[species as usize].symbol == class
+                            })
+                    }
+                    NamedGlyphs::Object(object) => {
+                        glyph_is_object(glyph) && object_kind_of(glyph) == Some(object)
+                    }
+                    NamedGlyphs::One(_) => false,
+                })
+                .collect(),
+        };
+        let is_character = code != 0 && crate::util::unicode_to_utf8(code as i32).is_some();
+        let set_name = self.symbols.sets[set as usize].name.clone();
+        for glyph in glyphs {
+            if !is_character && color == 0 {
+                continue;
+            }
+            let Some(set_name) = &set_name else {
+                // C says so once for characters and once for colors.
+                for (bit, given) in [(1, is_character), (2, color != 0)] {
+                    if given && self.customization_complaints & bit == 0 {
+                        self.customization_complaints |= bit;
+                        self.config_error("Unimplemented customization feature, ignoring for now");
+                    }
+                }
+                continue;
+            };
+            let customizations = &mut self.symbols.customizations[set as usize];
+            if is_character {
+                remember(&mut customizations.characters, set_name, glyph, code);
+            }
+            if color != 0 {
+                remember(&mut customizations.colors, set_name, glyph, color);
+            }
+        }
+        true
+    }
+
+    /// Puts the customizations of set `set` into the glyph map.
+    /// C: glyphs.c:apply_customizations()
+    /// C: utf8map.c:set_map_u()
+    /// C: coloratt.c:set_map_customcolor()
+    pub(crate) fn apply_customizations(
+        &mut self,
+        set: GraphicsSet,
+        characters: bool,
+        colors: bool,
+    ) {
+        let customizations = &self.symbols.customizations[set as usize];
+        let is_unicode = self.symbols.sets[set as usize].handling == SymbolHandling::Utf8;
+        if self.instance_flags.customsymbols && characters && is_unicode {
+            for &(glyph, code) in &customizations.characters.1 {
+                self.glyph_map[glyph as usize].character = char::from_u32(code);
+            }
+        }
+        if self.instance_flags.customcolors && colors {
+            for &(glyph, color) in &customizations.colors.1 {
+                let entry = &mut self.glyph_map[glyph as usize];
+                entry.custom_color = color;
+                entry.terminal_color = crate::colors::closest_terminal_color(color);
+            }
+        }
+        self.instance_flags.pending_customizations =
+            !customizations.characters.1.is_empty() || !customizations.colors.1.is_empty();
+    }
+
+    /// Once the appearances of objects are shuffled, gives each object the
+    /// customization of what it looks like.
+    /// C: glyphs.c:maybe_shuffle_customizations()
+    /// C: glyphs.c:shuffle_customizations()
+    pub(crate) fn shuffle_customizations(&mut self) {
+        if !std::mem::take(&mut self.instance_flags.pending_customizations) {
+            return;
+        }
+        let appearances: Vec<usize> = (self.object_types.description_index.iter())
+            .map(|&at| at as usize)
+            .collect();
+        for start in [GLYPH_OBJ_OFF, GLYPH_OBJ_PILETOP_OFF] {
+            let start = start as usize;
+            let before = self.glyph_map[start..start + appearances.len()].to_vec();
+            for (kind, &appearance) in appearances.iter().enumerate() {
+                let entry = &mut self.glyph_map[start + kind];
+                entry.character = before[appearance].character;
+                entry.custom_color = before[appearance].custom_color;
+                entry.terminal_color = before[appearance].terminal_color;
+            }
+        }
+    }
+
+    /// C: glyphs.c:clear_all_glyphmap_colors()
+    pub(crate) fn clear_custom_colors(&mut self) {
+        for entry in &mut self.glyph_map {
+            entry.custom_color = 0;
+            entry.terminal_color = 0;
+        }
+    }
+
+    /// C: utf8map.c:free_all_glyphmap_u()
+    pub(crate) fn clear_custom_characters(&mut self) {
+        for entry in &mut self.glyph_map {
+            entry.character = None;
+        }
+        for entry in self.glyph_buffer.borrow_mut().rows.iter_mut().flatten() {
+            entry.glyph_map.character = None;
+        }
+    }
+
+    /// C: glyphs.c:reset_customcolors()
+    pub(crate) fn reset_custom_colors(&mut self) {
+        self.clear_custom_colors();
+        self.apply_customizations(self.symbols.current_graphics, false, true);
+    }
+
+    /// C: utf8map.c:reset_customsymbols()
+    pub(crate) fn reset_custom_symbols(&mut self) {
+        self.clear_custom_characters();
+        self.apply_customizations(self.symbols.current_graphics, true, false);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn glyphs_have_names() {
+        let name = |glyph| glyph_name(glyph).expect("a name");
+        assert_eq!(name(GLYPH_MON_MALE_OFF), "G_male_giant_ant");
+        assert_eq!(name(GLYPH_CMAP_STONE_OFF), "G_stone_substrate");
+        assert_eq!(name(GLYPH_NOTHING_OFF), "G_nothing");
+        assert_eq!(name(GLYPH_WARNING_OFF + 3), "G_warning3");
+    }
+
+    #[test]
+    fn codes_are_hexadecimal() {
+        assert_eq!(code_point("U+2591"), 0x2591);
+        assert_eq!(code_point("u+41 "), 0x41);
+        assert_eq!(code_point("2591"), 0);
+    }
+}

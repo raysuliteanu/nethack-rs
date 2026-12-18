@@ -324,7 +324,7 @@ impl Game {
             }
             CAN_OF_GREASE => self.use_grease(object),
             LOCK_PICK | CREDIT_CARD | SKELETON_KEY => {
-                if self.pick_lock(object, None, None) {
+                if self.pick_lock(Some(object), None, None) {
                     ECMD_TIME
                 } else {
                     ECMD_OK
@@ -560,7 +560,7 @@ impl Game {
                 Game::your_simple_name,
             )
             .unwrap_or_else(|| "the wand".to_owned());
-        if !self.paranoid_query(&format!("{ASK}{name}?")) {
+        if !self.ask_if(crate::flags::PARANOID_BREAK_WAND, &format!("{ASK}{name}?")) {
             return ECMD_OK;
         }
         let name = self.your_object_name(object);
@@ -1358,7 +1358,7 @@ impl Game {
                     to_hit = pick.line as i32 + 1;
                 }
             }
-            self.window.destroy_window(win);
+            self.destroy_window(win);
         }
         if to_hit == 2 || self.rng.below(2) == 0 {
             let n = self.rng.roll(2);

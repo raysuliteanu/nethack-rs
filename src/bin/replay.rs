@@ -19,7 +19,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
          [--supplies S] [--playground DIR] SCRIPT OUTPUT_DIR";
     let mut args = std::env::args().skip(1).peekable();
     // The same seed and role options as the C oracle's.
-    let options = StartupOptions::from_args(&mut args)?;
+    let mut options = StartupOptions::from_args(&mut args)?;
+    // The choice of a section of the options file is random.
+    options.traces_rng = true;
     let script = std::fs::read(args.next().ok_or(USAGE)?)?;
     let output = PathBuf::from(args.next().ok_or(USAGE)?);
 
@@ -29,9 +31,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let consumed = port.consumed();
     let events = port.event_log();
     let partial = (events.clone(), output.clone());
-    let mut game = options.game();
-    game.window = Box::new(port);
-    game.rng.start_trace();
+    let mut game = options.game_with_window(Box::new(port));
 
     // Like the shim's next_input(): a state line each time a key is asked
     // for, and when the script is used up, the traces and the end of the
@@ -209,6 +209,7 @@ fn shim_event(seq: usize, event: &WindowEvent) -> String {
         ),
         WindowEvent::GetExtCmd => "\"shim_get_ext_cmd\"".to_owned(),
         WindowEvent::DelayOutput => "\"shim_delay_output\"".to_owned(),
+        WindowEvent::NumberPad => "\"shim_number_pad\"".to_owned(),
         WindowEvent::UpdateInventory => "\"shim_update_inventory\"".to_owned(),
         WindowEvent::Bell => "\"shim_nhbell\"".to_owned(),
         WindowEvent::PreviousMessage => "\"shim_doprev_message\"".to_owned(),

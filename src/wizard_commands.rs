@@ -113,7 +113,7 @@ impl Game {
             self.window.put_string(window, TextAttribute::NONE, line);
         }
         self.window.display_window(window, blocking);
-        self.window.destroy_window(window);
+        self.destroy_window(window);
     }
 
     /// Shows the kind of terrain everywhere on the level, as codes.
@@ -280,7 +280,9 @@ impl Game {
         for engraving in 0..self.level.engravings.len() {
             self.map_engraving(engraving, true);
         }
+        self.accessibility.notices_blocked += 1;
         self.map_level();
+        self.accessibility.notices_blocked -= 1;
         self.hero.properties[CONFUSION].intrinsic = confusion;
         self.hero.properties[HALLUC].intrinsic = hallucination;
         ECMD_OK
@@ -322,7 +324,7 @@ impl Game {
     /// The `#panic` command.
     /// C: wizcmds.c:wiz_panic()
     pub(crate) fn panic_command(&mut self) -> i32 {
-        if self.ask_for_yes("Do you want to call panic() and end your game?") {
+        if self.ask_carefully(true, "Do you want to call panic() and end your game?") {
             panic!("Crash test (#panic).");
         }
         ECMD_OK
@@ -333,7 +335,7 @@ impl Game {
     pub(crate) fn fuzzer_command(&mut self) -> i32 {
         self.print_message("The fuzz tester will make NetHack execute random keypresses.");
         self.there("is no conventional way out of this mode.");
-        if self.ask_for_yes("Do you want to start fuzz testing?") {
+        if self.ask_carefully(true, "Do you want to start fuzz testing?") {
             panic!("fuzz testing is Phase 12.1");
         }
         ECMD_OK
@@ -432,7 +434,7 @@ impl Game {
         }
         self.window.end_menu(win, Some("Cast which spell?"));
         let picks = self.select_menu(win, PICK_ONE);
-        self.window.destroy_window(win);
+        self.destroy_window(win);
         let Some(pick) = picks.as_ref().and_then(|p| p.first()) else {
             return ECMD_OK;
         };
@@ -592,7 +594,7 @@ impl Game {
         } else {
             "Commit suicide?"
         };
-        if self.ask_for_yes(question) {
+        if self.ask_carefully(true, question) {
             let his = if self.flags.female { "her" } else { "his" };
             self.hero_dies(Death::Died, Killer::By(&format!("{his} own player")));
         }
@@ -671,7 +673,7 @@ impl Game {
         }
         self.window.end_menu(win, Some("Which intrinsics?"));
         let picks = self.select_menu(win, PICK_ANY);
-        self.window.destroy_window(win);
+        self.destroy_window(win);
         for pick in picks.unwrap_or_default() {
             let turns = if pick.count == -1 {
                 DEFAULT_TIMEOUT_INCREASE

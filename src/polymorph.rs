@@ -712,7 +712,7 @@ impl Game {
 
     /// A random type of class `class` to become.
     /// C: makemon.c:mkclass_poly()
-    fn random_form_of_class(&mut self, class: i8) -> i16 {
+    pub(crate) fn random_form_of_class(&mut self, class: i8) -> i16 {
         let types = &self.monster_types;
         let Some(first) = (LOW_PM..SPECIAL_PM).find(|&s| types[s as usize].symbol == class) else {
             return NON_PM;
@@ -1537,7 +1537,10 @@ impl Game {
             let name = self.monster_types[lycanthropy as usize].names[2].expect("a name");
             // Skip "were" prefix to get name of beast.
             let beast = an(name.strip_prefix("were").unwrap_or(name));
-            if !self.paranoid_query(&format!("Do you want to change into {beast}?")) {
+            if !self.ask_if(
+                crate::flags::PARANOID_WERE_CHANGE,
+                &format!("Do you want to change into {beast}?"),
+            ) {
                 return;
             }
         } else if self.monster_nearby() {
@@ -1560,7 +1563,8 @@ impl Game {
         }
         if !self.unchanging()
             && !self.monster_nearby()
-            && (!controllable || !self.paranoid_query("Remain in beast form?"))
+            && (!controllable
+                || !self.ask_if(crate::flags::PARANOID_WERE_CHANGE, "Remain in beast form?"))
         {
             self.return_to_own_form();
         } else if self.hero.polymorph_turns_left == 0 {

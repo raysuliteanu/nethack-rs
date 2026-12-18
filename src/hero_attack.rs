@@ -381,12 +381,8 @@ impl Game {
             }
             if self.can_spot_monster(monster) {
                 let name = self.monster_name(monster);
-                const PARANOID_HIT: u32 = 0x0010;
-                assert!(
-                    self.flags.paranoia_bits & PARANOID_HIT == 0,
-                    "paranoid_confirm:attack is Phase 11.2"
-                );
-                if !self.paranoid_query(&format!("Really attack {name}?")) {
+                let question = format!("Really attack {name}?");
+                if !self.ask_if(crate::flags::PARANOID_HIT, &question) {
                     self.action_context.hero_moved = false;
                     return true;
                 }

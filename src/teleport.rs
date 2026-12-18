@@ -125,6 +125,7 @@ impl Game {
         self.see_monsters();
         self.vision.full_recalc = true;
         self.set_multi_turn(0);
+        self.accessibility.notices_blocked += 1;
         self.recalculate_vision(0);
         if how & MOVE_TELEPORT != 0 && self.flags.verbose {
             let what = if (new_x, new_y) == (x0, y0) {
@@ -150,6 +151,8 @@ impl Game {
         }
         self.spot_effects(true);
         self.invocation_message();
+        self.accessibility.notices_blocked -= 1;
+        self.notice_all_monsters(true);
     }
 
     pub(crate) fn terrain(&self, x: i16, y: i16) -> Terrain {
@@ -803,6 +806,52 @@ impl Game {
         self.relocate_monster_with(monster, RLOC_NONE)
     }
 
+    /// Asks the player where `monster` goes, for wizard mode's option
+    /// `montelecontrol`, offering `start`. With `position_flags`, the spot has
+    /// to be good in that way, else as for a random one.
+    /// C: teleport.c:control_mon_tele()
+    pub(crate) fn ask_monster_destination(
+        &mut self,
+        monster: MonsterId,
+        start: Coord,
+        position_flags: Option<u32>,
+    ) -> Option<Coord> {
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        let mut spot = start;
+        if !is_on_map(spot.x, spot.y) {
+            spot = Coord { x, y };
+            if !is_on_map(x, y) {
+                spot = self.hero.position;
+            }
+        }
+        if !self.wizard_mode {
+            return None;
+        }
+        let name = self.monster_name_never_it(monster);
+        self.print_message(&format!("Teleport {name} @ <{x},{y}> where?"));
+        let goal = format!("where to teleport {name}");
+        if self.get_position(&mut spot, false, Some(&goal)) >= 0 && !self.hero_at(spot.x, spot.y) {
+            let is_good = match position_flags {
+                None => self.relocate_position_ok(spot.x, spot.y, monster),
+                Some(flags) => {
+                    let it = self.monsters.get(monster).clone();
+                    self.good_position(spot.x, spot.y, Some(&it), flags)
+                }
+            };
+            let query = format!("<{x},{y}> is not considered viable; force anyway?");
+            if is_good || self.y_n(&query) == b'y' {
+                return Some(spot);
+            }
+        }
+        let how = match position_flags {
+            None => "Picking random",
+            Some(_) => "Using derived",
+        };
+        self.print_message(&format!("{how} destination."));
+        None
+    }
+
     /// Moves monster `monster` to a random good spot, saying so as `flags`
     /// (`RLOC_*`) ask; false if there is none.
     pub(crate) fn relocate_monster_with(&mut self, monster: MonsterId, flags: u32) -> bool {
@@ -831,6 +880,15 @@ impl Game {
                 self.relocate_monster_to_with(monster, at.x, at.y, flags);
                 return true;
             }
+        }
+        let m = self.monsters.get(monster);
+        let here = Coord { x: m.x, y: m.y };
+        if self.instance_flags.monster_teleport_control
+            && here.x != 0
+            && let Some(to) = self.ask_monster_destination(monster, here, None)
+        {
+            self.relocate_monster_to_with(monster, to.x, to.y, flags);
+            return true;
         }
         for _ in 0..50 {
             let x = self.rng.roll(COLNO as i32 - 1) as i16;

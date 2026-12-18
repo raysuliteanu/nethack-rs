@@ -1,6 +1,6 @@
 //! The option flags: C `flags` (saved with the game) and `instance_flags` (this
-//! session only). Their defaults are what `initoptions_init()` sets; option
-//! parsing comes in Phase 11.
+//! session only). Their defaults are what `initoptions_init()` sets; the
+//! options module sets them from the player's options.
 
 use crate::game::ObjectId;
 use crate::level::Coord;
@@ -344,50 +344,32 @@ pub struct DebugFlags {
     pub test: bool,
 }
 
-impl crate::game::Game {
-    /// Applies configuration text, a statement per line, as a level script
-    /// asks with `nh.parse_config()`. Only `OPTIONS=` statements of the
-    /// boolean options the port has are handled so far; anything else is
-    /// an error naming what is not ported (Phase 11 brings the rest).
-    /// C: cfgfiles.c:parse_conf_str()
-    /// C: cfgfiles.c:parse_config_line()
-    pub fn parse_config(&mut self, text: &str) -> Result<(), String> {
-        for line in text.split_inclusive('\n') {
-            // C condenses spaces, and skips blank lines and comments.
-            let line = line.split_whitespace().collect::<Vec<_>>().join(" ");
-            if line.is_empty() || line.starts_with('#') {
-                continue;
-            }
-            let Some((name, value)) = line.split_once(['=', ':']) else {
-                return Err(format!("config line {line:?} is not ported yet"));
-            };
-            if !name.trim().eq_ignore_ascii_case("OPTIONS") {
-                return Err(format!("config statement {name:?} is not ported yet"));
-            }
-            for option in value.trim().split(',') {
-                self.set_boolean_option(option.trim())?;
-            }
-        }
-        Ok(())
-    }
+/// The bits of option `autounlock`: what to try on a lock without being told.
+/// C: AUTOUNLOCK_UNTRAP, AUTOUNLOCK_APPLY_KEY, AUTOUNLOCK_KICK, AUTOUNLOCK_FORCE
+pub const AUTOUNLOCK_UNTRAP: u32 = 1;
+pub const AUTOUNLOCK_APPLY_KEY: u32 = 2;
+pub const AUTOUNLOCK_KICK: u32 = 4;
+pub const AUTOUNLOCK_FORCE: u32 = 8;
 
-    /// Sets a boolean option, `!name` or `noname` to turn it off.
-    /// C: options.c:parseoptions(), for boolean options.
-    fn set_boolean_option(&mut self, option: &str) -> Result<(), String> {
-        let (name, on) = match option.strip_prefix('!') {
-            Some(name) => (name, false),
-            None => match option.strip_prefix("no") {
-                Some(name) if !name.is_empty() => (name, false),
-                _ => (option, true),
-            },
-        };
-        let flag = match name.to_ascii_lowercase().as_str() {
-            "lit_corridor" => &mut self.flags.lit_corridor,
-            "mention_decor" => &mut self.flags.mention_decor,
-            "mention_walls" => &mut self.flags.mention_walls,
-            _ => return Err(format!("option {option:?} is not ported yet")),
-        };
-        *flag = on;
-        Ok(())
-    }
-}
+/// The values of option `menustyle`.
+/// C: MENU_TRADITIONAL, MENU_COMBINATION, MENU_FULL, MENU_PARTIAL
+pub const MENU_TRADITIONAL: i8 = 0;
+pub const MENU_COMBINATION: i8 = 1;
+pub const MENU_FULL: i8 = 2;
+pub const MENU_PARTIAL: i8 = 3;
+
+/// The answers that `paranoid_confirmation` wants in full, or asks for at all.
+/// C: PARANOID_*
+pub const PARANOID_CONFIRM: u32 = 0x1;
+pub const PARANOID_QUIT: u32 = 0x2;
+pub const PARANOID_DIE: u32 = 0x4;
+pub const PARANOID_BONES: u32 = 0x8;
+pub const PARANOID_HIT: u32 = 0x10;
+pub const PARANOID_PRAY: u32 = 0x20;
+pub const PARANOID_REMOVE: u32 = 0x40;
+pub const PARANOID_BREAK_WAND: u32 = 0x80;
+pub const PARANOID_WERE_CHANGE: u32 = 0x100;
+pub const PARANOID_EATING: u32 = 0x200;
+pub const PARANOID_SWIM: u32 = 0x400;
+pub const PARANOID_TRAP: u32 = 0x800;
+pub const PARANOID_AUTO_ALL: u32 = 0x1000;

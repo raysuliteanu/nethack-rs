@@ -1764,7 +1764,9 @@ impl Game {
         if spoiled {
             self.hero.properties[CONFUSION].intrinsic = 1; // To screw up map.
         }
+        self.accessibility.notices_blocked += 1;
         self.map_level();
+        self.accessibility.notices_blocked -= 1;
         if spoiled {
             self.hero.properties[CONFUSION].intrinsic = 0; // Restore.
             self.print_message("Unfortunately, you can't grasp the details.");

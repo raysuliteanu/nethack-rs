@@ -8,19 +8,10 @@ use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::COLNO;
 use crate::playground::{Playground, user_id};
+use crate::role::{race_from_name, role_from_name};
 use crate::tables::ids::*;
 use crate::tables::{ALIGNS, GENDERS, ROLES};
 
-/// The most entries one player can have in the list for each role.
-/// C: sysopt.persmax
-const ENTRIES_PER_PLAYER: i32 = 3;
-/// C: sysopt.pointsmin
-const LEAST_POINTS: i64 = 1;
-/// C: sysopt.entrymax
-const MOST_ENTRIES: usize = 100;
-/// Names for statues and the like come from the top of the list.
-/// C: sysopt.tt_oname_maxrank
-const RANKS_FOR_NAMES: i32 = 10;
 /// The lengths of the fields.
 /// C: NAMSZ, DTHSZ, ROLESZ
 const NAME_LENGTH: usize = 10;
@@ -174,12 +165,13 @@ impl Score {
     }
 }
 
-/// The scores of `record` up to the one that ends the list.
-fn read_scores(contents: &[u8]) -> Vec<Score> {
+/// The scores of `record` up to the one that ends the list, which has fewer
+/// points than `least_points`.
+fn read_scores(contents: &[u8], least_points: i64) -> Vec<Score> {
     String::from_utf8_lossy(contents)
         .lines()
         .map_while(Score::from_line)
-        .take_while(|score| score.points >= LEAST_POINTS)
+        .take_while(|score| score.points >= least_points.max(1))
         .collect()
 }
 
@@ -252,10 +244,11 @@ impl Game {
             return;
         };
         self.window.raw_print("");
-        if score.points < LEAST_POINTS {
+        let least_points = i64::from(self.system_options.least_points);
+        if score.points < least_points {
             score.points = 0;
         }
-        let ranking = self.rank_score(&score, read_scores(&contents));
+        let ranking = self.rank_score(&score, read_scores(&contents, least_points));
         if ranking.changed {
             let lines: String = ranking.scores.iter().map(Score::to_line).collect();
             if self.playground.write("record", lines.as_bytes()).is_err() {
@@ -267,8 +260,9 @@ impl Game {
                     "You made the top ten list!".to_owned()
                 } else {
                     format!(
-                        "You reached the {rank}{} place on the top {MOST_ENTRIES} list.",
-                        crate::util::ordinal_suffix(rank as i32)
+                        "You reached the {rank}{} place on the top {} list.",
+                        crate::util::ordinal_suffix(rank as i32),
+                        self.system_options.most_entries
                     )
                 };
                 self.window.raw_print(&place);
@@ -283,7 +277,8 @@ impl Game {
     /// the best few for a role.
     /// C: topten.c:topten()
     fn rank_score(&mut self, score: &Score, old: Vec<Score>) -> Ranking {
-        let mut left = ENTRIES_PER_PLAYER;
+        let most_entries = self.system_options.most_entries as usize;
+        let mut left = self.system_options.entries_per_player;
         let mut ranking = Ranking {
             scores: Vec::new(),
             reached: None,
@@ -303,7 +298,7 @@ impl Game {
                 ranking.changed = true;
             }
             let Some(next) = next else { break };
-            if next.user == score.user && next.role == score.role {
+            if self.is_same_player(&next, score) && next.role == score.role {
                 left -= 1;
                 if left <= 0 && !known {
                     known = true;
@@ -320,14 +315,23 @@ impl Game {
                 }
             }
             // The list is full once it has an entry after the last rank.
-            if ranking.scores.len() >= MOST_ENTRIES {
+            if ranking.scores.len() >= most_entries {
                 break;
             }
             ranking.scores.push(next);
         }
-        ranking.scores.truncate(MOST_ENTRIES);
+        ranking.scores.truncate(most_entries);
         ranking.scores.retain(|s| s.points > 0);
         ranking
+    }
+
+    /// Whether two scores are of one player, told by user id or else by name.
+    fn is_same_player(&self, one: &Score, other: &Score) -> bool {
+        if self.system_options.player_is_user {
+            one.user == other.user
+        } else {
+            one.name == other.name
+        }
     }
 
     /// Shows the part of the list that the player wants to see.
@@ -342,12 +346,11 @@ impl Game {
         let count = ranking.scores.len() as i32;
         let reached = ranking.reached.or(ranking.beaten_by);
         let reached = reached.map_or(count + 1, |rank| rank as i32);
-        let header = pad(" No  Points     Name", COLNO - 9) + "Hp [max]";
-        self.window.raw_print(&header);
+        self.show_score_header();
         for (index, entry) in ranking.scores.iter().enumerate() {
             let rank = index as i32 + 1;
             let near = (reached - around..=reached + around).contains(&rank);
-            if rank <= top || near || (own && entry.user == score.user) {
+            if rank <= top || near || (own && self.is_same_player(entry, score)) {
                 if rank == reached - around && reached > top + around + 1 && !own {
                     self.window.raw_print("");
                 }
@@ -360,6 +363,122 @@ impl Game {
         if reached > count {
             self.show_score(0, score, true);
         }
+    }
+
+    /// C: topten.c:outheader()
+    fn show_score_header(&mut self) {
+        let header = pad(" No  Points     Name", COLNO - 9) + "Hp [max]";
+        self.window.raw_print(&header);
+    }
+
+    /// Lists the scores that `arguments` of option `-s` ask for; `program` is the
+    /// name that the game was started by.
+    /// C: topten.c:prscore()
+    pub fn list_scores(&mut self, program: &str, arguments: &[String]) {
+        let Ok(contents) = self.playground.read("record") else {
+            self.window.raw_print("Cannot open record file!");
+            return;
+        };
+        let mut arguments = arguments;
+        // Without "-v", only entries of this version.
+        let only_current = arguments.first().is_none_or(|first| first != "-v");
+        if !only_current {
+            arguments = &arguments[1..];
+        }
+        let mut wanted = arguments.to_vec();
+        if wanted.is_empty() && !self.system_options.player_is_user {
+            wanted.push(if self.player_name.is_empty() {
+                "all".to_owned()
+            } else {
+                self.player_name.clone()
+            });
+        }
+        self.window.raw_print("");
+        let scores = read_scores(&contents, 1);
+        let entries: Vec<(i32, Score)> = (1..).zip(scores).collect();
+        let is_wanted = |entry: &&(i32, Score)| {
+            (!only_current || entry.1.version == VERSION)
+                && self.score_is_wanted(entry.0, &entry.1, &wanted)
+        };
+        let shown: Vec<&(i32, Score)> = entries.iter().filter(is_wanted).collect();
+        if !shown.is_empty() {
+            self.show_score_header();
+            for (rank, score) in shown {
+                self.show_score(*rank, score, false);
+            }
+            return;
+        }
+        let version = if only_current { "current " } else { "" };
+        let mut text = format!("Cannot find any {version}entries for ");
+        if wanted.is_empty() {
+            text.push_str("you");
+        } else if wanted.len() > 1 {
+            text.push_str("any of ");
+        }
+        for (index, argument) in wanted.iter().enumerate() {
+            let name = argument.strip_prefix("-u").unwrap_or(argument);
+            if name.is_empty() {
+                continue;
+            }
+            if text.len() + name.len() + 2 >= crate::message::BUFSZ {
+                text.truncate(crate::message::BUFSZ - 5);
+                text.push_str("...");
+                break;
+            }
+            text.push_str(name);
+            if index + 1 < wanted.len() {
+                text.push(if matches!(name, "-p" | "-r") {
+                    ' '
+                } else {
+                    ':'
+                });
+            }
+        }
+        if text.len() < crate::message::BUFSZ - 1 {
+            text.push('.');
+        }
+        self.window.raw_print(&text);
+        self.window.raw_print(&format!(
+            "Usage: {program} -s [-v] <playertypes> [maxrank] [playernames]"
+        ));
+        self.window
+            .raw_print("Player types are: [-p role] [-r race]");
+    }
+
+    /// Whether one of the `wanted` names, roles, races or highest ranks fits a
+    /// score; without any, whether it is the user's.
+    /// C: topten.c:score_wanted()
+    fn score_is_wanted(&self, rank: i32, score: &Score, wanted: &[String]) -> bool {
+        if wanted.is_empty() {
+            return self.system_options.player_is_user && score.user == user_id() as i32;
+        }
+        let is_name = |name: &str| name == "all" || cut(name, NAME_LENGTH) == score.name;
+        let mut wanted = wanted.iter().map(String::as_str).peekable();
+        while let Some(argument) = wanted.next() {
+            let argument = match argument.strip_prefix("-u") {
+                Some(name) if !name.is_empty() => name,
+                _ => argument,
+            };
+            let fits = if matches!(argument, "-p" | "-r" | "-u") && wanted.peek().is_some() {
+                let value = wanted.next().unwrap_or_default();
+                match argument {
+                    "-p" => role_from_name(value) == role_from_name(&score.role),
+                    "-r" => race_from_name(value) == race_from_name(&score.race),
+                    _ => is_name(value),
+                }
+            } else {
+                let leading_digits = argument.chars().take_while(char::is_ascii_digit);
+                let highest = leading_digits.collect::<String>().parse::<i32>();
+                let letter = argument.strip_prefix('-').filter(|rest| rest.len() == 1);
+                is_name(argument)
+                    || letter.is_some_and(|letter| score.role.starts_with(letter))
+                    || highest.is_ok_and(|highest| rank <= highest)
+            };
+            if fits {
+                return true;
+            }
+        }
+        false
     }
 
     /// Shows one score, in bold if it is this game's.
@@ -697,8 +816,9 @@ impl Game {
             self.impossible("Cannot open record file!");
             return None;
         };
-        let rank = self.rng.roll(RANKS_FOR_NAMES) as usize;
-        let mut scores = read_scores(&contents);
+        let rank = self.rng.roll(self.system_options.ranks_for_names) as usize;
+        // Here, C does not care how few points an entry has.
+        let mut scores = read_scores(&contents, 1);
         if scores.is_empty() {
             return None;
         }
@@ -900,8 +1020,8 @@ mod tests {
     #[test]
     fn a_line_that_makes_no_sense_ends_the_list() {
         let text = format!("{LINE}nonsense\n{LINE}");
-        assert_eq!(read_scores(text.as_bytes()).len(), 1);
-        assert!(read_scores(b"").is_empty());
+        assert_eq!(read_scores(text.as_bytes(), 1).len(), 1);
+        assert!(read_scores(b"", 1).is_empty());
     }
 
     #[test]

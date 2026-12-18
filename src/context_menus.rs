@@ -74,7 +74,7 @@ type Choices = Vec<(SpotAction, String)>;
 impl Game {
     /// Queues the direction (`dx`, `dy`, `dz`) as the next answer.
     /// C: cmd.c:cmdq_add_dir()
-    fn queue_direction(&mut self, dx: i16, dy: i16, dz: i8) {
+    pub(crate) fn queue_direction(&mut self, dx: i16, dy: i16, dz: i8) {
         self.loop_state
             .canned_queue
             .push_back(QueuedCommand::Dir(dx as i8, dy as i8, dz));
@@ -182,7 +182,7 @@ impl Game {
                 chosen = picks.and_then(|p| p.first().map(|p| choices[p.line].0));
             }
         }
-        self.window.destroy_window(window);
+        self.destroy_window(window);
         if let Some(action) = chosen {
             self.queue_action(action, dx, dy);
         }
@@ -613,26 +613,28 @@ impl Game {
         } else {
             "normal game"
         };
-        // Whether the system configuration lets the player into explore mode
-        // is Phase 11.2; the oracle's lets nobody.
-        self.instance_flags.explore_error_flag = true;
-        if !self.wizard_mode {
-            self.you("cannot access explore mode.");
-            return ECMD_OK;
+        if !self.may_use_explore_mode() {
+            if !self.wizard_mode {
+                self.you("cannot access explore mode.");
+                return ECMD_OK;
+            }
+            self.print_message("Note: normally you wouldn't be allowed into explore mode.");
         }
-        self.print_message("Note: normally you wouldn't be allowed into explore mode.");
         self.print_message(&format!(
             "Beware!  From explore mode there will be no return to {old_mode},"
         ));
-        let enter = self.paranoid_query("Do you want to enter explore mode?");
+        let enter = self.ask_if(
+            crate::flags::PARANOID_QUIT,
+            "Do you want to enter explore mode?",
+        );
         let window = self.windows.message;
         if enter {
             self.flags.explore = true;
             self.wizard_mode = false;
-            self.window.clear_window(window);
+            self.clear_window(window);
             self.you("are now in non-scoring explore mode.");
         } else {
-            self.window.clear_window(window);
+            self.clear_window(window);
             self.print_message(&format!("Continuing with {old_mode}."));
         }
         ECMD_OK

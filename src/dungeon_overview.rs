@@ -477,11 +477,14 @@ impl Game {
         }
     }
 
-    /// The hero cannot get back to any level that they have been on.
+    /// The hero cannot get back to any level that they have been on, or to none
+    /// of dungeon `only`.
     /// C: dungeon.c:remdun_mapseen()
-    pub(crate) fn forget_dungeons(&mut self) {
-        for seen in self.seen_levels.values_mut() {
-            seen.unreachable = true;
+    pub(crate) fn forget_dungeons(&mut self, only: Option<i16>) {
+        for (&(dungeon, _), seen) in &mut self.seen_levels {
+            if only.is_none_or(|only| only == dungeon) {
+                seen.unreachable = true;
+            }
         }
     }
 
@@ -550,7 +553,7 @@ impl Game {
         {
             self.ask_for_annotation(level);
         }
-        self.window.destroy_window(window);
+        self.destroy_window(window);
     }
 
     /// The depth at which the overview starts to count `level`'s dungeon.

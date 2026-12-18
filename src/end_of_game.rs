@@ -5,6 +5,7 @@
 //! C: rip.c
 
 use crate::calendar::LocalTime;
+use crate::flags::PARANOID_QUIT;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster_creation::APPEARANCE_MONSTER;
 use crate::monster_names::species_name;
@@ -437,7 +438,9 @@ impl Game {
             self.print_message("Unfortunately you are still genocided...");
         }
         // Explore and wizard modes offer the player to keep playing.
-        if (self.wizard_mode || self.flags.explore) && !self.paranoid_query("Die?") {
+        if (self.wizard_mode || self.flags.explore)
+            && !self.ask_if(crate::flags::PARANOID_DIE, "Die?")
+        {
             let how_not = if how == Death::Choked { "choke" } else { "die" };
             self.print_message(&format!("OK, so you don't {how_not}."));
             self.instance_flags.last_msg = PLNMSG_OK_DONT_DIE;
@@ -469,12 +472,14 @@ impl Game {
         self.end_game(how, killer)
     }
 
-    /// The `#quit` command. Leaving the tutorial this way is Phase 11.2.
+    /// The `#quit` command, which can also be a way out of the tutorial.
     /// C: end.c:done2()
     pub(crate) fn quit_command(&mut self) -> i32 {
-        if !self.paranoid_query("Really quit without saving?") {
+        let resumes_play = self.hero.level.dungeon == self.topology.special_dungeons.tutorial
+            && self.y_n("Switch from the tutorial back to regular play?") == b'y';
+        if resumes_play || !self.ask_if(PARANOID_QUIT, "Really quit without saving?") {
             let messages = self.windows.message;
-            self.window.clear_window(messages);
+            self.clear_window(messages);
             self.cursor_on_hero();
             self.window.wait_synch();
             if self.multi_turn > 0 {
@@ -484,12 +489,17 @@ impl Game {
                 self.hero.invulnerable = false;
                 self.hero.fell_asleep_at = 0;
             }
+            if resumes_play {
+                let text = Some("Resuming regular play.");
+                let arrival = crate::stairs_and_dropping::UTOTYPE_ATSTAIRS;
+                self.schedule_level_change(self.hero.came_from, arrival, text, None);
+            }
             return crate::command::ECMD_OK;
         }
         if self.wizard_mode {
             match self.ask_yes_no("Dump core?", "ynq", b'q', true) {
                 b'y' => {
-                    self.window.exit_windows();
+                    self.window.exit_windows(None);
                     std::process::abort();
                 }
                 b'q' => self.program_state.output_stopped = true,
@@ -595,6 +605,8 @@ impl Game {
             self.print_message(&format!("Do not pass Go.  Do not collect 200 {zorkmids}."));
         }
         self.window.wait_synch(); // Flush screen output.
+        // From here an interrupt stops the report, and a hangup ends it.
+        self.program_state.ending = true;
         let leaves_bones = how < Death::Genocided && self.can_leave_bones();
         if leaves_bones {
             self.place_rolling_boulder();
@@ -705,7 +717,9 @@ impl Game {
             self.window.display_window(messages, false);
         }
 
-        if leaves_bones && (!self.wizard_mode || self.paranoid_query("Save bones?")) {
+        if leaves_bones
+            && (!self.wizard_mode || self.ask_if(crate::flags::PARANOID_BONES, "Save bones?"))
+        {
             self.leave_bones(how, killer, corpse);
         }
         // Clean up unneeded windows.
@@ -713,15 +727,15 @@ impl Game {
         let windows = self.windows;
         for cached in [self.cached_pick_inventory_window, windows.inventory] {
             if cached != WindowId::ERROR {
-                self.window.destroy_window(cached);
+                self.destroy_window(cached);
             }
         }
         self.window.display_window(messages, true);
-        self.window.destroy_window(windows.map);
+        self.destroy_window(windows.map);
         if windows.status != WindowId::ERROR {
-            self.window.destroy_window(windows.status);
+            self.destroy_window(windows.status);
         }
-        self.window.destroy_window(windows.message);
+        self.destroy_window(windows.message);
         self.windows.map = WindowId::ERROR;
         self.windows.status = WindowId::ERROR;
         self.windows.message = WindowId::ERROR;
@@ -757,10 +771,10 @@ impl Game {
             if !stopped {
                 self.window.display_window(end, true);
             }
-            self.window.destroy_window(end);
+            self.destroy_window(end);
         }
         self.close_dump_log();
-        self.window.exit_windows();
+        self.window.exit_windows(None);
         self.record_score(how, killer, stopped);
         if stopped {
             self.window.raw_print("");
@@ -777,6 +791,12 @@ impl Game {
         self.program_state.in_move_loop = false;
         self.core_call(crate::lua::core_state::NHCORE_GAME_EXIT);
         self.core_done();
+        self.end_program();
+    }
+
+    /// As `end_program()`, with exit status `status`.
+    pub(crate) fn end_program_with(&mut self, status: i32) -> ! {
+        self.exit_status = status;
         self.end_program();
     }
 
@@ -829,6 +849,19 @@ impl Game {
         }
         if self.chain_is_free() {
             self.place_ball_and_chain_for(None);
+        }
+        // Disclosure uses an ordinary window.
+        if std::mem::take(&mut self.instance_flags.perm_invent) {
+            self.close_permanent_inventory();
+        }
+    }
+
+    /// Takes the permanent inventory window away.
+    /// C: invent.c:perm_invent_toggled()
+    fn close_permanent_inventory(&mut self) {
+        let window = std::mem::replace(&mut self.windows.inventory, WindowId::ERROR);
+        if window != WindowId::ERROR {
+            self.destroy_window(window);
         }
     }
 
@@ -891,9 +924,7 @@ impl Game {
         } else {
             LookedAt::Alive
         };
-        // As C's `should_query_disclose_option()`, with the default options
-        // (others are Phase 11.2).
-        let ask = |g: &mut Game, query: &str| g.ask_yes_no(query, "ynq", b'n', true);
+        let (ask, default) = self.disclosure('i');
         if self.inventory.is_some() {
             let query = if taken && how == Death::Quit {
                 "Do you want to see what you had when you quit?"
@@ -902,8 +933,9 @@ impl Game {
             } else {
                 "Do you want your possessions identified?"
             };
-            match ask(self, query) {
+            match self.ask_to_disclose(ask, query, default) {
                 b'y' => {
+                    self.instance_flags.force_invmenu = false;
                     self.display_inventory(&[], true);
                     let carried = self.objects.object_chain(self.inventory);
                     self.show_contents(&carried, true);
@@ -912,12 +944,18 @@ impl Game {
                 _ => {}
             }
         }
-        match ask(self, "Do you want to see your attributes?") {
+        let (ask, default) = self.disclosure('a');
+        match self.ask_to_disclose(ask, "Do you want to see your attributes?", default) {
             b'y' => self.show_enlightenment(true, true, when),
             b'q' => return true,
             _ => {}
         }
-        if self.list_vanquished(Some(b'n')) || self.list_wiped_out(b'n', true) {
+        let (ask, default) = self.disclosure('v');
+        if self.list_vanquished(default, ask) {
+            return true;
+        }
+        let (ask, default) = self.disclosure('g');
+        if self.list_wiped_out(default, ask) {
             return true;
         }
         let achieved = self.hero.achievements.iter().any(|&a| a != 0);
@@ -926,18 +964,47 @@ impl Game {
         } else {
             "Do you want to see your conduct?"
         };
-        match ask(self, query) {
+        let (ask, default) = self.disclosure('c');
+        match self.ask_to_disclose(ask, query, default) {
             b'y' => self.show_conduct(when),
             b'q' => return true,
             _ => {}
         }
-        match ask(self, "Do you want to see the dungeon overview?") {
+        let (ask, default) = self.disclosure('o');
+        match self.ask_to_disclose(ask, "Do you want to see the dungeon overview?", default) {
             b'y' => {
                 let story = self.story_of_death(how, killer, true, BUFSZ - 1);
                 self.show_overview(Some((how, &story)));
                 false
             }
             answer => answer == b'q',
+        }
+    }
+
+    /// Asks `query` if `ask`, else answers `default` at once.
+    fn ask_to_disclose(&mut self, ask: bool, query: &str, default: u8) -> u8 {
+        if ask {
+            self.ask_yes_no(query, "ynq", default, true)
+        } else {
+            default
+        }
+    }
+
+    /// Whether to ask before showing what `category` stands for, and the
+    /// answer, or what it is by default; option `disclose` says.
+    /// C: end.c:should_query_disclose_option()
+    fn disclosure(&self, category: char) -> (bool, u8) {
+        let at = crate::options::DISCLOSURES
+            .iter()
+            .position(|&known| char::from(known) == category)
+            .expect("a known category");
+        match self.flags.end_disclose[at] as u8 {
+            b'+' => (false, b'y'),
+            b'#' => (false, b'a'),
+            b'-' => (false, b'n'),
+            b'y' => (true, b'y'),
+            b'?' => (true, b'a'),
+            _ => (true, b'n'),
         }
     }
 

@@ -2,8 +2,8 @@
 //!
 //! C reads the clock inside each function (`getnow()`, `getlt()`). Here the
 //! caller passes the local time instead, so the calendar is injectable and
-//! tests are deterministic; reading the system clock and converting it to
-//! local time is part of startup (Phase 11).
+//! tests are deterministic; the program reads the system clock
+//! ([`current_time()`]) when it starts and whenever it waits for a key.
 
 /// A broken-down local time: the fields of C `struct tm` that the game
 /// reads.
@@ -78,6 +78,13 @@ impl LocalTime {
     fn full_year(&self) -> i64 {
         i64::from(self.year) + if self.year < 70 { 2000 } else { 1900 }
     }
+}
+
+/// The time now, in seconds since the epoch.
+/// C: calendar.c:getnow()
+pub fn current_time() -> i64 {
+    let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    since.map_or(0, |time| time.as_secs() as i64)
 }
 
 /// The time, in seconds since the epoch, of a local date and time of the form

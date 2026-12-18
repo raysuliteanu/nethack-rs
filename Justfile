@@ -202,6 +202,12 @@ feature-sweep count="151":
         --require gehennom,vlads-tower,quest,endgame oracle/scripts/wishes-wizard
     ./scripts/play-sweep.sh --supplies oracle/scripts/supplies.txt 500 $(seq 47 {{count}})
 
+# Let the bot play games with the options of oracle/scripts/options.txt, a
+# line of them for each seed, and with the options file next to it.
+option-sweep last="22":
+    ./scripts/play-sweep.sh --options oracle/scripts/options.txt 500 $(seq 1 {{last}})
+    ./scripts/play-sweep.sh --options-file oracle/scripts/options.nethackrc 500 1 2 3 4 5
+
 # Replay the monster-free scripts that use items (Phases 7.2 to 7.5), on
 # seeds whose map or hero has what they use.
 item-sweep:

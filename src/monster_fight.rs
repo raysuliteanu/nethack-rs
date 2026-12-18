@@ -102,6 +102,28 @@ pub struct ChosenAttack {
     pub table_index: Option<usize>,
 }
 
+/// The attacks of incubi and succubi if sysconf's SEDUCE is off.
+/// C: c_sa_no[]
+const ATTACKS_INSTEAD_OF_SEDUCTION: [Attack; NATTK] = {
+    const fn attack(kind: i32, damage_type: i32, dice_count: u8, dice_sides: u8) -> Attack {
+        Attack {
+            kind: kind as u8,
+            damage_type: damage_type as u8,
+            dice_count,
+            dice_sides,
+        }
+    }
+    let none = attack(0, 0, 0, 0);
+    [
+        attack(AT_CLAW, AD_PHYS, 1, 3),
+        attack(AT_CLAW, AD_PHYS, 1, 3),
+        attack(AT_BITE, AD_DRLI, 2, 6),
+        none,
+        none,
+        none,
+    ]
+};
+
 impl Game {
     /// A fight the hero does not see is heard.
     /// C: mhitm.c:noises()
@@ -396,8 +418,18 @@ impl Game {
         previous: i32,
     ) -> ChosenAttack {
         let t = self.creature_type(aggressor);
-        let original = t.attacks[index];
-        let mut a = original;
+        let mut a = t.attacks[index];
+        let mut substituted = false;
+        if !self.system_options.seduce {
+            // All attacks of an incubus change, but of others only that one.
+            if i32::from(t.attacks[0].damage_type) == AD_SSEX {
+                a = ATTACKS_INSTEAD_OF_SEDUCTION[index];
+                substituted = true;
+            } else if i32::from(a.damage_type) == AD_SSEX {
+                a.damage_type = AD_DRLI as u8;
+                substituted = true;
+            }
+        }
         let kind = i32::from(a.kind);
         let damage_type = i32::from(a.damage_type);
         let defends_hero = defender.is_hero();
@@ -483,7 +515,7 @@ impl Game {
         }
         ChosenAttack {
             attack: a,
-            table_index: (!changed).then_some(index),
+            table_index: (!changed && !substituted).then_some(index),
         }
     }
 
@@ -1863,12 +1895,16 @@ impl Game {
                 self.monsters.get(d).gender(&self.monster_types),
             ),
         };
-        // The oracle's sysconf leaves C's SYSOPT_SEDUCE on.
         let damage_type = match attack {
             Some(attack) => i32::from(attack.damage_type),
             None if t.has_damage_type(AD_SSEX) => AD_SSEX,
             None if t.has_damage_type(AD_SEDU) => AD_SEDU,
             None => AD_PHYS,
+        };
+        let damage_type = if damage_type == AD_SSEX && !self.system_options.seduce {
+            AD_SEDU
+        } else {
+            damage_type
         };
         if invisible && !perceives && damage_type == AD_SEDU {
             return 0;

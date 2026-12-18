@@ -3670,12 +3670,18 @@ impl Game {
             }
         }
 
-        assert!(
-            !((o.kind == STATUE || o.kind == CORPSE || o.kind == FIGURINE)
-                && self.wizard_mode
-                && self.instance_flags.wizmgender),
-            "the wizmgender option is not ported yet"
-        );
+        if matches!(o.kind, STATUE | CORPSE | FIGURINE)
+            && self.wizard_mode
+            && self.instance_flags.wizmgender
+        {
+            let gender = match o.special & CORPSTAT_GENDER {
+                0 => "unspecified gender",
+                CORPSTAT_MALE => "male",
+                CORPSTAT_FEMALE => "female",
+                _ => "neuter",
+            };
+            base.push_str(&format!(" ({gender})"));
+        }
 
         if o.worn_mask & W_WEP != 0 && !self.loop_state.merging_into_wielded {
             let two_weapon_primary = Some(object) == self.worn.weapon && self.hero.two_weapon;
@@ -3784,10 +3790,14 @@ impl Game {
             let article = just_an(if rest.is_empty() { &base } else { &rest });
             prefix = format!("{article}{rest}");
         }
-        assert!(
-            !(self.wizard_mode && self.instance_flags.wizweight),
-            "the wizweight option is not ported yet"
-        );
+        if self.wizard_mode && self.instance_flags.wizweight {
+            // C means arbitrary units of measure.
+            let weight = o.weight;
+            match base.strip_suffix(')').filter(|_| with_price) {
+                Some(start) => base = format!("{start}, {weight} aum)"),
+                None => base.push_str(&format!(" ({weight} aum)")),
+            }
+        }
         let mut out = prefix + &base;
         out.truncate(crate::message::BUFSZ - 1);
         out

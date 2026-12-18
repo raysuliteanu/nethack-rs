@@ -6,8 +6,8 @@
 //! symbols in use), and the redraw (`redraw_screen()`) and flush
 //! (`flush_screen()`) that send glyphs to the window port.
 //!
-//! The rest of `glyphs.c` customizes glyphs from options and symbol set
-//! files, which come with the options (Phase 11.2).
+//! The rest of `glyphs.c`, which customizes glyphs from options and symbol
+//! set files, is in `glyph_customization.rs`.
 //! C: display.c
 //! C: glyphs.c
 
@@ -15,6 +15,10 @@ use crate::drawbridge::{DB_ICE, DB_LAVA, DB_MOAT, DB_UNDER};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::object::OBJ_FLOOR;
+use crate::symbols::{
+    GraphicsSet, SYM_BOULDER, SYM_HERO_OVERRIDE, SYM_INVISIBLE, SYM_MAX, SYM_NOTHING, SYM_OFF_M,
+    SYM_OFF_O, SYM_OFF_P, SYM_OFF_W, SYM_OFF_X, SYM_PET_OVERRIDE, SYM_UNEXPLORED, SymbolHandling,
+};
 use crate::tables::DEFSYMS;
 use crate::tables::ids::*;
 use crate::vision::{SV0, SV1, SV2, SV3, SV4, SV5, SV6, SV7};
@@ -114,6 +118,15 @@ pub struct GlyphMap {
     /// C: symidx
     pub symbol_index: u16,
     pub color: u8,
+    /// A color that the symbol set or the player gave it, or 0.
+    /// C: customcolor
+    pub custom_color: u32,
+    /// The closest of a terminal's 256 colors to that, or 0.
+    /// C: color256idx
+    pub terminal_color: u16,
+    /// A character that the symbol set or the player gave it.
+    /// C: u
+    pub character: Option<char>,
 }
 
 /// A glyph with how it is drawn at one position.
@@ -242,6 +255,9 @@ const NUL_GBUF: GlyphBufferEntry = GlyphBufferEntry {
         glyph_flags: MG_UNEXPL,
         symbol_index: 0,
         color: NO_COLOR,
+        custom_color: 0,
+        terminal_color: 0,
+        character: None,
     },
     changed: false,
 };
@@ -536,16 +552,28 @@ impl Game {
                 || glyph != self.hero_glyph()
             {
                 // No color tweak.
+            } else if self.has_rogue_colors() {
+                mapping.color = CLR_YELLOW;
             } else if self.flags.showrace {
-                // C first gives the Rogue level's IBM graphics their
-                // yellow hero; those symbol sets are Phase 11.2.
                 mapping.color = HI_DOMESTIC;
             }
-            // C's accessibility hero symbol override (sysopt.accessibility)
-            // is off in the oracle's sysconf.
+            // A symbol for the hero that screen readers know.
+            if self.system_options.accessibility && glyph_flags & MG_FLAG_NOOVERRIDE == 0 {
+                let symbol = SYM_HERO_OVERRIDE + SYM_OFF_X;
+                if self.level_symbol_overrides()[symbol] != 0 {
+                    mapping.symbol_index = symbol as u16;
+                }
+            }
             mapping.glyph_flags |= MG_HERO;
         }
-        let _ = glyph_flags;
+        if self.system_options.accessibility
+            && glyph_flags & MG_FLAG_NOOVERRIDE != 0
+            && (GLYPH_PET_OFF..GLYPH_INVIS_OFF).contains(&glyph)
+            && let Some(species) = glyph_species(glyph)
+        {
+            let class = self.monster_types[species as usize].symbol;
+            mapping.symbol_index = (class as usize + SYM_OFF_M) as u16;
+        }
         GlyphInfo {
             glyph,
             tty_char: self.symbols.shown_symbols[mapping.symbol_index as usize],
@@ -553,17 +581,28 @@ impl Game {
         }
     }
 
+    /// Whether the Rogue level shows as on an IBM PC, in its colors.
+    /// C macro: display.c:HAS_ROGUE_IBM_GRAPHICS()
+    fn has_rogue_colors(&self) -> bool {
+        self.symbols.current_graphics == GraphicsSet::Rogue
+            && self.symbols.current_handling() == SymbolHandling::Ibm
+            && !self.symbols.sets[GraphicsSet::Rogue as usize].no_color
+    }
+
+    /// The player's own symbols for the hero's level.
+    fn level_symbol_overrides(&self) -> &[u8; SYM_MAX] {
+        if self.glyph_map_level_flags & GMAP_ROGUELEVEL != 0 {
+            &self.symbols.override_rogue_symbols
+        } else {
+            &self.symbols.override_primary_symbols
+        }
+    }
+
     /// Recomputes how every glyph is drawn, after a level change or a
     /// change of symbols or options.
     /// C: display.c:reset_glyphmap()
     pub fn reset_glyph_map(&mut self, trigger: GlyphMapTrigger) {
-        use crate::symbols::{
-            SYM_BOULDER, SYM_INVISIBLE, SYM_NOTHING, SYM_OFF_M, SYM_OFF_O, SYM_OFF_P, SYM_OFF_W,
-            SYM_OFF_X, SYM_UNEXPLORED,
-        };
-        // C `HAS_ROGUE_IBM_GRAPHICS`: the IBM-graphics Rogue symbol set,
-        // which only a symbol set file can select (Phase 11.2).
-        let has_rogue_color = false;
+        let has_rogue_color = self.has_rogue_colors();
         if trigger == GlyphMapTrigger::LevelChange {
             self.glyph_map_level_flags = 0;
         }
@@ -577,11 +616,17 @@ impl Game {
         let shown_symbols = self.symbols.shown_symbols;
         let monster = |i: i32| &self.monster_types[i as usize];
         let object_color = |i: i32| self.object_types.types[i as usize].color;
-        let mut map = vec![GlyphMap::default(); MAX_GLYPH as usize];
+        // What screen readers know pets by. C looks up the symbol's value as if
+        // it were a place in the table (UB-094, bug-compatible with C).
+        let pet_override = self.level_symbol_overrides()[SYM_PET_OVERRIDE + SYM_OFF_X];
+        let overrides_pets =
+            self.system_options.accessibility && shown_symbols[pet_override as usize] != b' ';
+        let mut map = std::mem::take(&mut self.glyph_map);
+        map.resize(MAX_GLYPH as usize, GlyphMap::default());
         for glyph in 0..MAX_GLYPH {
             let mut flags = 0;
-            let symbol_position;
-            let color;
+            let mut symbol_position;
+            let mut color;
             if glyph >= GLYPH_NOTHING_OFF {
                 symbol_position = SYM_NOTHING + SYM_OFF_X;
                 color = NO_COLOR;
@@ -740,7 +785,12 @@ impl Game {
                 color = monster(glyph).color;
                 flags |= MG_MALE;
             }
-            // C's accessibility pet override is off (sysopt.accessibility).
+            if overrides_pets && flags & MG_PET != 0 {
+                symbol_position = SYM_PET_OVERRIDE + SYM_OFF_X;
+            }
+            if has_rogue_color && let Some(rogue_color) = self.rogue_glyph_color(glyph) {
+                color = rogue_color;
+            }
             // No color on the Rogue level without its IBM graphics, or
             // without color; every ported window port has all 16 colors
             // (C has_color()).
@@ -756,9 +806,54 @@ impl Game {
                 glyph_flags: flags,
                 symbol_index: symbol_position as u16,
                 color,
+                // These stay.
+                ..map[glyph as usize]
             };
         }
         self.glyph_map = map;
+    }
+
+    /// The color of `glyph` in the Rogue level's IBM colors; `None` if it is
+    /// as elsewhere.
+    /// C: display.c:reset_glyphmap()
+    fn rogue_glyph_color(&self, glyph: i32) -> Option<u8> {
+        let is_monster_remains = (GLYPH_BODY_OFF..GLYPH_RIDDEN_OFF).contains(&glyph)
+            || (GLYPH_STATUE_OFF..GLYPH_OBJ_PILETOP_OFF).contains(&glyph)
+            || (GLYPH_BODY_PILETOP_OFF..GLYPH_UNEXPLORED_OFF).contains(&glyph);
+        if is_monster_remains {
+            return Some(CLR_RED);
+        }
+        let object = if (GLYPH_OBJ_OFF..GLYPH_CMAP_OFF).contains(&glyph) {
+            Some(glyph - GLYPH_OBJ_OFF)
+        } else if (GLYPH_OBJ_PILETOP_OFF..GLYPH_BODY_PILETOP_OFF).contains(&glyph) {
+            Some(glyph - GLYPH_OBJ_PILETOP_OFF)
+        } else {
+            None
+        };
+        if let Some(object) = object {
+            return Some(match self.object_types.types[object as usize].class {
+                COIN_CLASS => CLR_YELLOW,
+                FOOD_CLASS => CLR_RED,
+                _ => CLR_BRIGHT_BLUE,
+            });
+        }
+        match glyph {
+            GLYPH_MON_MALE_OFF..GLYPH_MON_FEM_OFF => Some(CLR_YELLOW),
+            // The other monsters and the "I" of an unseen one.
+            GLYPH_MON_FEM_OFF..GLYPH_OBJ_OFF => Some(NO_COLOR),
+            // Beams and the insides of engulfers.
+            GLYPH_ZAP_OFF..GLYPH_CMAP_C_OFF | GLYPH_SWALLOW_OFF..GLYPH_EXPLODE_OFF => {
+                Some(NO_COLOR)
+            }
+            GLYPH_WARNING_OFF..GLYPH_STATUE_OFF => Some(NO_COLOR),
+            GLYPH_CMAP_MAIN_OFF..GLYPH_CMAP_MINES_OFF
+            | GLYPH_CMAP_A_OFF..GLYPH_ZAP_OFF
+            | GLYPH_CMAP_C_OFF..GLYPH_SWALLOW_OFF => {
+                let no_color = self.symbols.sets[GraphicsSet::Rogue as usize].no_color;
+                Some(map_symbol_rogue_color(glyph_map_symbol(glyph), no_color))
+            }
+            _ => None,
+        }
     }
 
     /// Puts `glyph` in the glyph buffer at (`x`, `y`), marking it changed
@@ -776,11 +871,13 @@ impl Game {
             (0..MAX_GLYPH).contains(&glyph),
             "show_glyph: bad glyph {glyph} at <{x},{y}>"
         );
-        // C's accessibility option glyph_updates is off by default.
         let info = self.glyph_info(x, y, glyph, 0);
-        let entry = &mut self.glyph_buffer.rows[y as usize][x as usize];
+        let tells = self.tells_glyph_change(x, y, glyph);
+        let mut buffer = self.glyph_buffer.borrow_mut();
+        let entry = &mut buffer.rows[y as usize][x as usize];
         if entry.glyph != glyph
             || entry.tty_char != info.tty_char
+            || entry.glyph_map.custom_color != info.glyph_map.custom_color
             || entry.glyph_map.glyph_flags != info.glyph_map.glyph_flags
             || entry.glyph_map.color != info.glyph_map.color
             || self.instance_flags.use_background_glyph
@@ -791,7 +888,7 @@ impl Game {
                 glyph_map: info.glyph_map,
                 changed: true,
             };
-            let g = &mut self.glyph_buffer;
+            let g = &mut *buffer;
             if g.start[y as usize] > x {
                 g.start[y as usize] = x;
             }
@@ -799,6 +896,43 @@ impl Game {
                 g.stop[y as usize] = x;
             }
         }
+        drop(buffer);
+        if tells {
+            let old_locations = std::mem::replace(&mut self.message_state.tells_locations, true);
+            let (.., what, _) = self.do_screen_description(Coord { x, y }, true, 0);
+            self.print_message_at(x, y, &format!("{what}."));
+            self.message_state.tells_locations = old_locations;
+        }
+    }
+
+    /// Whether option `mention_map` tells of `glyph` appearing at (`x`, `y`).
+    /// C: display.c:show_glyph()
+    fn tells_glyph_change(&self, x: i16, y: i16, glyph: i32) -> bool {
+        let state = &self.program_state;
+        if !self.accessibility.map_changes
+            || self.accessibility.notices_blocked != 0
+            || state.redrawing
+            || state.game_over
+            || state.output_stopped
+            || self.suppress_map_output()
+        {
+            return false;
+        }
+        let old = self.glyph_buffer.borrow().rows[y as usize][x as usize];
+        if old.glyph == glyph && !old.changed {
+            return false;
+        }
+        let symbol = glyph_map_symbol(glyph);
+        let was_plain = old.glyph == GLYPH_NOTHING_OFF
+            || old.glyph == GLYPH_UNEXPLORED
+            || (S_upstair..=S_fountain).contains(&symbol);
+        let is_plain =
+            (S_stone..=S_trwall).contains(&symbol) || (S_room..=S_darkroom).contains(&symbol);
+        was_plain
+            && !is_plain
+            && !(self.accessibility.monster_notices && glyph_is_monster(glyph))
+            && !glyph_is_monster(old.glyph)
+            && !self.hero_at(x, y)
     }
 
     /// The hero's steed, or the hero as themselves, or what they mimic.
@@ -968,7 +1102,7 @@ impl Game {
     /// held something else.
     /// C: display.c:clear_glyph_buffer()
     pub fn clear_glyph_buffer(&mut self) {
-        let corner = self.glyph_buffer.rows[0][0];
+        let corner = self.glyph_buffer.borrow().rows[0][0];
         let has_changed = corner.tty_char != NUL_GBUF.tty_char
             || corner.glyph_map.color != NUL_GBUF.glyph_map.color
             || corner.glyph_map.glyph_flags != NUL_GBUF.glyph_map.glyph_flags;
@@ -976,7 +1110,7 @@ impl Game {
             changed: has_changed,
             ..NUL_GBUF
         };
-        let g = &mut self.glyph_buffer;
+        let mut g = self.glyph_buffer.borrow_mut();
         g.rows = [[entry; COLNO]; ROWNO];
         g.start = [1; ROWNO];
         g.stop = [COLNO as i16 - 1; ROWNO];
@@ -2846,7 +2980,7 @@ impl Game {
     pub fn see_traps(&mut self) {
         for i in 0..self.level.traps.len() {
             let p = self.level.traps[i].position;
-            if glyph_is_trap(self.glyph_buffer.rows[p.y as usize][p.x as usize].glyph) {
+            if glyph_is_trap(self.glyph_buffer.borrow().rows[p.y as usize][p.x as usize].glyph) {
                 self.update_location(p.x, p.y);
             }
         }
@@ -2918,12 +3052,10 @@ impl Game {
         {
             return;
         }
-        let win_map = self.windows.map;
         for y in 0..ROWNO as i16 {
             for x in 1..COLNO as i16 {
-                let e = self.glyph_buffer.rows[y as usize][x as usize];
-                let _background = self.background_glyph_and_frame_color(x, y);
-                self.window.print_glyph(win_map, x, y, e.glyph, e.tty_char);
+                let (background, frame_color) = self.background_glyph_and_frame_color(x, y);
+                self.print_buffered_glyph(x, y, background, frame_color);
             }
         }
         self.flush_screen(cursor_on_u);
@@ -2986,8 +3118,8 @@ impl Game {
     /// C: display.c:newsym_force()
     pub fn update_location_forced(&mut self, x: i16, y: i16) {
         self.update_location(x, y);
-        self.glyph_buffer.rows[y as usize][x as usize].changed = true;
-        let g = &mut self.glyph_buffer;
+        let mut g = self.glyph_buffer.borrow_mut();
+        g.rows[y as usize][x as usize].changed = true;
         if g.start[y as usize] > x {
             g.start[y as usize] = x;
         }
@@ -3000,18 +3132,32 @@ impl Game {
     /// the window port, for a port that erased them.
     /// C: display.c:row_refresh()
     pub fn row_refresh(&mut self, start: i16, stop: i16, y: i16) {
-        let corner = self.glyph_buffer.rows[0][0];
+        let corner = self.glyph_buffer.borrow().rows[0][0];
         let force = corner.tty_char != NUL_GBUF.tty_char
             || corner.glyph_map.color != NUL_GBUF.glyph_map.color
             || corner.glyph_map.glyph_flags != NUL_GBUF.glyph_map.glyph_flags;
-        let win_map = self.windows.map;
         for x in start..=stop {
-            let e = self.glyph_buffer.rows[y as usize][x as usize];
-            let (_background_glyph, frame_color) = self.background_glyph_and_frame_color(x, y);
-            if force || e.glyph != GLYPH_UNEXPLORED || frame_color != NO_COLOR {
-                self.window.print_glyph(win_map, x, y, e.glyph, e.tty_char);
+            let glyph = self.glyph_buffer.borrow().rows[y as usize][x as usize].glyph;
+            let (background, frame_color) = self.background_glyph_and_frame_color(x, y);
+            if force || glyph != GLYPH_UNEXPLORED || frame_color != NO_COLOR {
+                self.print_buffered_glyph(x, y, background, frame_color);
             }
         }
+    }
+
+    /// Sends what the glyph buffer has at (`x`, `y`) to the map window.
+    /// C macro: display.c:Glyphinfo_at()
+    fn print_buffered_glyph(&mut self, x: i16, y: i16, background: i32, frame_color: u8) {
+        let entry = self.glyph_buffer.borrow().rows[y as usize][x as usize];
+        let glyph = GlyphInfo {
+            glyph: entry.glyph,
+            tty_char: entry.tty_char,
+            glyph_map: entry.glyph_map,
+        };
+        let background = self.glyph_info(x, y, background, 0);
+        let window = self.windows.map;
+        self.window
+            .print_glyph(window, x, y, &glyph, &background, frame_color);
     }
 
     /// Clears the screen and the glyph buffer.
@@ -3041,6 +3187,7 @@ impl Game {
             return;
         }
         self.flushing = true;
+        self.tell_port_settings();
         if self.display_state.update_status || self.display_state.redraw_status {
             self.update_status_lines();
         } else if self.display_state.update_status_time {
@@ -3048,25 +3195,25 @@ impl Game {
         }
         let win_map = self.windows.map;
         for y in 0..ROWNO {
-            let (start, stop) = (self.glyph_buffer.start[y], self.glyph_buffer.stop[y]);
+            let (start, stop) = {
+                let buffer = self.glyph_buffer.borrow();
+                (buffer.start[y], buffer.stop[y])
+            };
             let mut x = start;
             while x <= stop {
-                let (_background_glyph, _frame_color) =
-                    self.background_glyph_and_frame_color(x, y as i16);
-                // C also redraws spots with a frame color, which only a
-                // window port's map frame setting gives.
-                let entry = &mut self.glyph_buffer.rows[y][x as usize];
-                if entry.changed {
-                    let (glyph, tty_char) = (entry.glyph, entry.tty_char);
-                    entry.changed = false;
-                    self.window
-                        .print_glyph(win_map, x, y as i16, glyph, tty_char);
+                let (background, frame_color) = self.background_glyph_and_frame_color(x, y as i16);
+                let changed = self.glyph_buffer.borrow().rows[y][x as usize].changed;
+                if changed || frame_color != NO_COLOR {
+                    self.print_buffered_glyph(x, y as i16, background, frame_color);
+                    self.glyph_buffer.borrow_mut().rows[y][x as usize].changed = false;
                 }
                 x += 1;
             }
         }
-        self.glyph_buffer.start = [COLNO as i16 - 1; ROWNO];
-        self.glyph_buffer.stop = [0; ROWNO];
+        let mut buffer = self.glyph_buffer.borrow_mut();
+        buffer.start = [COLNO as i16 - 1; ROWNO];
+        buffer.stop = [0; ROWNO];
+        drop(buffer);
         if cursor_on_u {
             let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
             self.window.set_cursor(win_map, hero_x, hero_y);
@@ -3099,7 +3246,7 @@ impl Game {
         if x < 0 || y < 0 || x >= COLNO as i16 || y >= ROWNO as i16 {
             return self.map_symbol_glyph(S_room);
         }
-        self.glyph_buffer.rows[y as usize][x as usize].glyph
+        self.glyph_buffer.borrow().rows[y as usize][x as usize].glyph
     }
 
     /// The background glyph a graphical port may draw under (`x`, `y`)
@@ -3110,7 +3257,7 @@ impl Game {
         let position = Coord { x, y };
         if self.instance_flags.use_background_glyph
             && self.level.seen_angles_at(position) != 0
-            && self.glyph_buffer.rows[y as usize][x as usize].glyph != GLYPH_UNEXPLORED
+            && self.glyph_buffer.borrow().rows[y as usize][x as usize].glyph != GLYPH_UNEXPLORED
         {
             let terrain = self.level.cell(position).expect("on the map").terrain;
             let was_lit = self.level.was_lit_at(position);
@@ -3154,8 +3301,11 @@ impl Game {
                 temporary_background = self.map_symbol_glyph(index);
             }
         }
-        // No ported window port sets a map frame color.
-        (temporary_background, NO_COLOR)
+        let frame_color = self
+            .position_picker
+            .map_frame_color
+            .filter(|_| self.instance_flags.bgcolors && self.map_position_valid(x, y));
+        (temporary_background, frame_color.unwrap_or(NO_COLOR))
     }
 
     /// Forgets seeing (`x1`, `y1`) from (`x0`, `y0`), as when a vault

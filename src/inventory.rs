@@ -5,6 +5,7 @@
 //! C: invent.c
 
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK};
+use crate::flags::{MENU_FULL, MENU_PARTIAL};
 use crate::game::{Game, ObjectId};
 use crate::level::{Coord, Terrain};
 use crate::object_names::{an, verb_tense};
@@ -41,7 +42,7 @@ const CLASS_NAMES: [&str; 18] = [
 
 /// C: SORTLOOT_*
 const SORTLOOT_PACK: u32 = 0x01;
-const SORTLOOT_INVLET: u32 = 0x02;
+pub(crate) const SORTLOOT_INVLET: u32 = 0x02;
 const SORTLOOT_LOOT: u32 = 0x04;
 
 /// The size of `struct sortloot_item` on the 64-bit lanes: two pointers, an
@@ -85,6 +86,56 @@ fn adjust_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
 }
 
 impl Game {
+    /// Gives the inventory new letters in its order, with gold first.
+    /// C: invent.c:reassign()
+    pub(crate) fn reassign_inventory_letters(&mut self) {
+        let items = self.object_list(self.inventory, false);
+        let is_gold = |&item: &ObjectId| self.objects.get(item).class == COIN_CLASS;
+        let gold = items.iter().copied().find(is_gold);
+        let mut previous = gold;
+        let mut count = 0;
+        self.inventory = gold.or(items.first().copied());
+        for item in items.into_iter().filter(|&item| Some(item) != gold) {
+            if let Some(previous) = previous {
+                self.objects.get_mut(previous).next = Some(item);
+            }
+            let object = self.objects.get_mut(item);
+            object.next = None;
+            object.inventory_letter = match count {
+                0..26 => b'a' as i8 + count as i8,
+                26..52 => b'A' as i8 + (count - 26) as i8,
+                _ => NOINVSYM as i8,
+            };
+            previous = Some(item);
+            count += 1;
+        }
+        if let Some(gold) = gold {
+            self.objects.get_mut(gold).inventory_letter = b'$' as i8;
+        }
+        self.last_inventory_letter = count.min(51);
+    }
+
+    /// The `#perminv` command.
+    /// C: invent.c:doperminv()
+    pub(crate) fn permanent_inventory_command(&mut self) -> i32 {
+        let (capabilities, _) = self.window.capabilities();
+        if capabilities & crate::options::capabilities::PERMANENT_INVENTORY == 0 {
+            let name = self.window.name();
+            self.print_message(&format!(
+                "Persistent inventory display is not supported by '{name}'."
+            ));
+        } else if !self.instance_flags.perm_invent {
+            self.print_message(
+                "Persistent inventory ('perm_invent' option) is not presently enabled.",
+            );
+        } else if self.inventory.is_none() {
+            self.print_message("Persistent inventory display is empty.");
+        } else {
+            self.window.update_inventory();
+        }
+        ECMD_OK
+    }
+
     /// What `object` sorts by: class, subclass and discovery state.
     /// C: o_init.c:sortloot_descr()
     pub(crate) fn loot_sort_key(&mut self, object: ObjectId) -> (i16, i16, i16) {
@@ -347,7 +398,7 @@ impl Game {
     /// Objects `objects`, in sorted order.
     /// C: invent.c:sortloot()
     /// C: invent.c:sortloot_cmp()
-    fn sort_loot(&mut self, objects: &[ObjectId], mode: u32) -> Vec<ObjectId> {
+    pub(crate) fn sort_loot(&mut self, objects: &[ObjectId], mode: u32) -> Vec<ObjectId> {
         let mut items: Vec<SortLootItem> = objects
             .iter()
             .enumerate()
@@ -467,10 +518,10 @@ impl Game {
     /// C: invent.c:xprname()
     /// C: invent.c:obj_to_let()
     pub fn inventory_line(&mut self, object: ObjectId, dot: bool, quantity: i64) -> String {
-        assert!(
-            self.flags.invlet_constant,
-            "reassigning inventory letters is Phase 11.2"
-        );
+        if !self.flags.invlet_constant {
+            self.objects.get_mut(object).inventory_letter = NOINVSYM as i8;
+            self.reassign_inventory_letters();
+        }
         let saved_quantity = self.objects.get(object).quantity;
         if quantity != 0 {
             self.objects.get_mut(object).quantity = quantity;
@@ -521,21 +572,23 @@ impl Game {
     /// The inventory heading for object class `let_`.
     /// C: invent.c:let_to_name()
     pub(crate) fn class_heading_text(&self, let_: i8, unpaid: bool, show_symbol: bool) -> String {
-        assert!(!show_symbol, "class symbols in headings are not ported yet");
         let class_name = CLASS_NAMES[let_ as usize];
-        if unpaid {
-            format!("Unpaid {class_name}")
-        } else {
-            class_name.to_owned()
+        let unpaid = if unpaid { "Unpaid " } else { "" };
+        if !show_symbol {
+            return format!("{unpaid}{class_name}");
         }
+        // C pads to eight, but leaves room for one more.
+        let padding = 7usize.saturating_sub(class_name.len());
+        let symbol = char::from(crate::tables::DEF_OC_SYMS[let_ as usize].symbol as u8);
+        format!("{unpaid}{class_name}{:padding$}  ('{symbol}')", "")
     }
 
     /// Shows the inventory, or only `lets` of it (and `extra_choice`, for
     /// bare hands, if `allow_extra`), as a menu to pick from. Returns the
     /// letter picked, 0 for none or ESC when dismissed, and the count
     /// typed or -1. With wizard mode's `override_id`, what the player picks is
-    /// identified instead. The in-use inventory and the permanent inventory
-    /// window are Phase 11.2.
+    /// identified instead. C's tty game has no permanent inventory window, which
+    /// this would fill as well.
     /// C: invent.c:display_pickinv()
     fn display_pick_inventory(
         &mut self,
@@ -571,10 +624,9 @@ impl Game {
             self.print_message("Not carrying anything.");
             return (0, -1);
         }
-        assert!(
-            self.flags.invlet_constant,
-            "reassigning inventory letters is not ported yet"
-        );
+        if !self.flags.invlet_constant {
+            self.reassign_inventory_letters();
+        }
 
         if n == 1 && !self.instance_flags.force_invmenu && !self.instance_flags.menu_requested {
             // A single choice is a message, which the port may let the
@@ -666,7 +718,9 @@ impl Game {
                     continue;
                 }
                 if self.flags.sortpack && class_count == 0 {
-                    let header = self.class_heading_text(class.expect("sortpack"), false, false);
+                    let shows_symbol = want_reply && self.instance_flags.menu_heading_object_symbol;
+                    let class = class.expect("sortpack");
+                    let header = self.class_heading_text(class, false, shows_symbol);
                     self.add_menu_heading(win, &header);
                     lines.push(0);
                     things.push(None);
@@ -694,10 +748,33 @@ impl Game {
                 things.push(Some(object));
             }
         }
-        assert!(
-            !(self.instance_flags.force_invmenu && want_reply),
-            "the force_invmenu choices are not ported yet"
-        );
+        if self.instance_flags.force_invmenu && want_reply {
+            let is_partial = (allow_extra && extra_choice.is_none())
+                || (!lets.is_empty() && lets.len() < self.inventory_count(true));
+            let choice = if is_partial {
+                Some((b'*', "(list everything)"))
+            } else if lets.is_empty() {
+                Some((b'?', "(list likely candidates)"))
+            } else {
+                None
+            };
+            if let Some((key, text)) = choice {
+                self.add_menu_heading(win, "Special");
+                self.add_menu(
+                    win,
+                    crate::display::NO_GLYPH,
+                    key,
+                    0,
+                    TextAttribute::NONE.0,
+                    NO_COLOR,
+                    text,
+                    MENU_ITEMFLAGS_NONE,
+                    true,
+                );
+                lines.extend([0, key]);
+                things.extend([None, None]);
+            }
+        }
         self.window.end_menu(win, query);
         if identifies {
             return (self.identify_choices(win, &things), -1);
@@ -1181,6 +1258,98 @@ impl Game {
         }
     }
 
+    /// Asks for the symbol of a class, or the letter of another kind, of which
+    /// to list what the hero carries: the number of the class or the letter.
+    /// None if there is nothing like that.
+    /// C: invent.c:dotypeinv()
+    fn ask_inventory_type(&mut self, query: &str, billed: bool) -> Option<i32> {
+        let carried = self.objects.object_chain(self.inventory);
+        let unpaid = [
+            self.inventory,
+            self.level.floor_objects,
+            self.level.buried_objects,
+        ]
+        .into_iter()
+        .any(|head| self.count_unpaid(head) != 0);
+        let curse_states = self.curse_letters_of(&carried);
+        let just_picked = self.is_any_just_picked(&carried);
+        let kinds = [
+            (b'u', unpaid),
+            (b'x', billed),
+            (b'B', curse_states.contains(&b'B')),
+            (b'U', curse_states.contains(&b'U')),
+            (b'C', curse_states.contains(&b'C')),
+            (b'X', curse_states.contains(&b'X')),
+            (b'P', just_picked),
+        ];
+        let mut choices = self.class_symbols_of(&carried);
+        let present = |is_present: bool| {
+            let kinds = kinds.iter().filter(move |kind| kind.1 == is_present);
+            kinds.map(|kind| kind.0)
+        };
+        if present(true).next().is_some() {
+            choices.push(b' ');
+        }
+        choices.extend(present(true));
+        let shown = choices.len();
+        // What the player is not told of, but may ask for.
+        choices.push(0x1b);
+        choices.extend(present(false));
+        for class in crate::tables::DEF_OC_SYMS.iter() {
+            let symbol = class.symbol as u8;
+            if symbol != 0 && !choices.contains(&symbol) {
+                choices.push(symbol);
+            }
+        }
+        let key = if shown > 1 {
+            let choices: String = choices.iter().copied().map(char::from).collect();
+            let key = self.ask_yes_no(query, &choices, 0, true);
+            if key == 0 {
+                let messages = self.windows.message;
+                self.clear_window(messages);
+                return None;
+            }
+            key
+        } else if unpaid {
+            b'u'
+        } else if billed {
+            b'x'
+        } else {
+            choices[0]
+        };
+        if key == b'x' || (key == b'X' && billed && !curse_states.contains(&b'X')) {
+            if !billed {
+                let on_bill = if unpaid { " on your shopping bill" } else { "" };
+                self.print_message(&format!("No used-up objects{on_bill}."));
+                return None;
+            }
+            return Some(i32::from(b'x'));
+        }
+        if key == b'u' || (key == b'U' && unpaid && !curse_states.contains(&b'U')) {
+            if !unpaid {
+                self.you("are not carrying any unpaid objects.");
+                return None;
+            }
+            return Some(i32::from(b'u'));
+        }
+        if choices[shown..].contains(&key) {
+            self.you(match key {
+                b'B' => "have no known to be blessed objects.",
+                b'U' => "have no known to be uncursed objects.",
+                b'C' => "have no known to be cursed objects.",
+                b'X' => "have no objects whose blessed/uncursed/cursed status is unknown.",
+                b'P' => "have no objects that were just picked up.",
+                _ => "have no such objects.",
+            });
+            return None;
+        }
+        Some(if b"BUCXP".contains(&key) {
+            i32::from(key)
+        } else {
+            i32::from(crate::lua::obj::object_class_from_char(key as i8))
+        })
+    }
+
     /// The `I` command: the inventory of one kind.
     /// C: invent.c:dotypeinv()
     /// C: invent.c:this_type_only()
@@ -1191,25 +1360,25 @@ impl Game {
             self.you("aren't carrying anything.");
             return ECMD_OK;
         }
-        assert!(
-            self.flags.menu_style == 2,
-            "the menustyle option is Phase 11.2"
-        );
-        let flags = crate::pickup::CategoryFlags {
-            buc_types: true,
-            just_picked: true,
-            billed,
-            include_venom: true,
-            ..Default::default()
-        };
-        let picks = self.query_category(
-            "What type of object do you want an inventory of?",
-            self.inventory,
-            flags,
-            PICK_ONE,
-        );
-        let Some(&(kind, _)) = picks.first() else {
-            return ECMD_OK;
+        let query = "What type of object do you want an inventory of?";
+        let kind = if matches!(self.flags.menu_style, MENU_FULL | MENU_PARTIAL) {
+            let flags = crate::pickup::CategoryFlags {
+                buc_types: true,
+                just_picked: true,
+                billed,
+                include_venom: true,
+                ..Default::default()
+            };
+            let picks = self.query_category(query, self.inventory, flags, PICK_ONE);
+            let Some(&(kind, _)) = picks.first() else {
+                return ECMD_OK;
+            };
+            kind
+        } else {
+            match self.ask_inventory_type(query, billed) {
+                Some(kind) => kind,
+                None => return ECMD_OK,
+            }
         };
         if kind == i32::from(b'x') {
             self.show_used_up_bill();
@@ -1262,6 +1431,9 @@ impl Game {
             let what = if only_gold { "adjustable" } else { "to adjust" };
             self.you(&format!("aren't carrying anything {what}."));
             return ECMD_OK;
+        }
+        if !self.flags.invlet_constant {
+            self.reassign_inventory_letters();
         }
         // C checks that gold is in its slot, or it can be adjusted.
         match self.get_object("adjust", adjust_ok, true, true) {
@@ -1329,6 +1501,11 @@ impl Game {
             });
         // The letters free, or of stacks it would merge with.
         let mut free: Vec<u8> = (b'a'..=b'z').chain(b'A'..=b'Z').collect();
+        if !self.flags.invlet_constant {
+            // Only up to the first open slot.
+            let used = self.inventory_count(false);
+            free.truncate(used + usize::from(splitting.is_none()));
+        }
         for object in self.objects.object_chain(self.inventory) {
             if object != item && !self.mergeable(object, item) {
                 let let_ = self.objects.get(object).inventory_letter as u8;
@@ -1524,7 +1701,7 @@ impl Game {
         }
         self.window.end_menu(win, Some("Inventory letters used:"));
         let picks = self.select_menu(win, PICK_ONE);
-        self.window.destroy_window(win);
+        self.destroy_window(win);
         match picks {
             None => 0x1b,
             Some(p) => p.first().map_or(0, |p| lines[p.line]),
@@ -1664,11 +1841,10 @@ impl Game {
     /// C: invent.c:look_here()
     pub fn look_here(&mut self, object_count: i32, flags: u32) -> i32 {
         const LOOKHERE_PICKED_SOME: u32 = 1;
-        const LOOKHERE_SKIP_DFEATURE: u32 = 2;
         let blind = self.blind();
         let verb = if blind { "feel" } else { "see" };
         let picked_some = flags & LOOKHERE_PICKED_SOME != 0;
-        let skip_feature = flags & LOOKHERE_SKIP_DFEATURE != 0;
+        let skip_feature = flags & LOOK_HERE_SKIPS_FEATURE != 0;
         let skip_objects = self.flags.pile_limit > 0 && object_count >= self.flags.pile_limit;
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
@@ -1713,7 +1889,11 @@ impl Game {
             } else if self.is_ice(hero_x, hero_y) {
                 // Using describe_decor() to handle ice is simpler than
                 // replicating it in the conditional message construction.
-                self.force_decor(false);
+                let is_told = self.flags.mention_decor
+                    && self.instance_flags.previous_decor != Terrain::Ice as i8;
+                if !is_told {
+                    self.force_decor(false);
+                }
                 self.you("try to feel what is on it.");
                 skip_feature = true; // Ice already described.
             } else {
@@ -1873,7 +2053,7 @@ impl Game {
                 o = self.objects.get(item).next_here;
             }
             self.window.display_window(text_window, true);
-            self.window.destroy_window(text_window);
+            self.destroy_window(text_window);
             if let Some(felt) = felt {
                 self.feel_cockatrice(felt);
             }
@@ -1952,11 +2132,19 @@ impl Game {
     /// The `:` command.
     /// C: invent.c:dolook()
     pub fn look_here_command(&mut self) -> i32 {
-        // C hides MSGTYPE=norep and noshow around this; no patterns can be
-        // set yet.
-        self.look_here(0, 0)
+        // The player asked, so show even what rules for messages hide.
+        use crate::message::{MSGTYP_NOREP, MSGTYP_NOSHOW};
+        const HIDING: u32 = 1 << MSGTYP_NOREP | 1 << MSGTYP_NOSHOW;
+        self.suspend_message_rules(true, HIDING);
+        let result = self.look_here(0, 0);
+        self.suspend_message_rules(false, HIDING);
+        result
     }
 }
+
+/// Of `look_here()`: what is on the floor itself has been told.
+/// C: LOOKHERE_SKIP_DFEATURE
+pub(crate) const LOOK_HERE_SKIPS_FEATURE: u32 = 2;
 
 /// C: PLNMSG_ONE_ITEM_HERE
 pub const PLNMSG_ONE_ITEM_HERE: i32 = 1;
@@ -2075,6 +2263,9 @@ impl Game {
             }
             ObjectSuitability::Exclude => {}
         }
+        if !self.flags.invlet_constant {
+            self.reassign_inventory_letters();
+        }
         let mut lets = Vec::new();
         // Choices only offered when nothing better is.
         let mut other_letters = Vec::new();
@@ -2107,19 +2298,31 @@ impl Game {
             lets.clone()
         });
         let shown = String::from_utf8_lossy(&buf).into_owned();
-        let (chosen, count) = loop {
+        // With option `force_invmenu`, the menu opens at once.
+        let mut letter = 0;
+        let mut forced = false;
+        let (chosen, count) = 'ask: loop {
             let mut count = None;
             let ask = if shown.is_empty() {
                 format!("What do you want to {word}? [*]")
             } else {
                 format!("What do you want to {word}? [{shown} or ?*]")
             };
-            assert!(
-                !self.instance_flags.force_invmenu,
-                "the force_invmenu option is Phase 11.2"
-            );
-            let mut letter = if self.loop_state.repeating_command {
+            letter = if self.loop_state.repeating_command {
                 self.read_command_char()
+            } else if self.instance_flags.force_invmenu {
+                if forced {
+                    letter
+                } else {
+                    forced = true;
+                    let query = format!("What do you want to {word}?");
+                    self.window.put_message_history(Some(&query), false);
+                    if lets.is_empty() && other_letters.is_empty() {
+                        b'*'
+                    } else {
+                        b'?'
+                    }
+                }
             } else {
                 self.ask_yes_no(&ask, "", 0, false)
             };
@@ -2152,7 +2355,7 @@ impl Game {
                 }
                 return allow_none.then_some(Chosen::Hands);
             }
-            if letter == b'?' || letter == b'*' {
+            while letter == b'?' || letter == b'*' {
                 let allowed: &[u8] = match letter {
                     b'?' if lets.is_empty() => &other_letters,
                     b'?' => &lets,
@@ -2162,11 +2365,21 @@ impl Game {
                     || buf.first() == Some(&b'-'))
                 .then(|| self.get_object_hands_text(word));
                 let allowed = allowed.to_vec();
-                let (picked, n) =
-                    self.display_pick_inventory(&allowed, hands.as_deref(), None, allow_none, true);
+                let query = self
+                    .instance_flags
+                    .force_invmenu
+                    .then(|| format!("What do you want to {word}?"));
+                let (picked, n) = self.display_pick_inventory(
+                    &allowed,
+                    hands.as_deref(),
+                    query.as_deref(),
+                    allow_none,
+                    true,
+                );
                 letter = picked;
                 match letter {
-                    0 => continue,
+                    0 if forced => return None,
+                    0 => continue 'ask,
                     b'-' => return Some(Chosen::Hands),
                     0x1b => {
                         if self.flags.verbose {
@@ -2176,7 +2389,7 @@ impl Game {
                     }
                     _ => {}
                 }
-                if allow_count && n >= 0 {
+                if allow_count && n >= 0 && !matches!(letter, b'?' | b'*') {
                     count = Some(n);
                 }
             }
@@ -2470,10 +2683,16 @@ impl Game {
                 }
                 drop = true;
             } else {
-                assert!(
-                    !self.flags.autoquiver,
-                    "the autoquiver option is Phase 11.2"
-                );
+                let worn = self.worn;
+                if self.flags.autoquiver
+                    && worn.quiver.is_none()
+                    && self.objects.get(object).worn_mask == 0
+                    && (self.is_missile(object)
+                        || self.ammo_and_launcher(object, worn.weapon)
+                        || self.ammo_and_launcher(object, worn.swap_weapon))
+                {
+                    self.set_quiver(Some(object));
+                }
                 if hold_msg.is_some() || drop_msg.is_some() {
                     self.print_inventory_item(hold_msg.unwrap_or(""), object, old_quantity);
                 }

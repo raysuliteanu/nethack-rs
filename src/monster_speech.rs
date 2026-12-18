@@ -610,13 +610,16 @@ impl Game {
             },
             MS_BOAST | MS_HUMANOID => self.humanoid_talk(monster),
             MS_SEDUCE => {
-                if t.symbol != S_NYMPH
+                let seduces = self.system_options.seduce;
+                if seduces
+                    && t.symbol != S_NYMPH
                     && self.could_seduce(Creature::Monster(monster), Creature::Hero, None) == 1
                 {
                     self.monster_seduces_hero(monster);
                     return Speech::Nothing;
                 }
-                let mood = if self.hero_form_gender() != i32::from(m.female) {
+                let own_gender = if seduces { i32::from(m.female) } else { 0 };
+                let mood = if (self.hero_form_gender() != own_gender) == seduces {
                     self.rng.below(3)
                 } else {
                     0

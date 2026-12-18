@@ -129,10 +129,13 @@ impl Playground {
     /// C: files.c:nh_compress()
     /// C: files.c:docompress_file()
     /// C: files.c:redirect()
-    pub fn compress(&self, name: &str) {
+    pub fn compress(&self, name: &str, says_line: bool) {
         let Some(path) = self.path(name) else {
             return;
         };
+        if says_line {
+            say_empty_line();
+        }
         let compressed = self.read(name).ok().and_then(|contents| {
             (!contents.is_empty()).then_some(())?;
             run_compression(&path, false)
@@ -145,13 +148,16 @@ impl Playground {
     /// Undoes [`Playground::compress`]; false if it fails.
     /// C: files.c:nh_uncompress()
     #[must_use]
-    fn uncompress(&self, name: &str) -> bool {
+    fn uncompress(&self, name: &str, says_line: bool) -> bool {
         let Some(path) = self.path(name) else {
             return true;
         };
         let compressed = compressed_path(&path);
         if !compressed.exists() {
             return true;
+        }
+        if says_line {
+            say_empty_line();
         }
         let Some(contents) = run_compression(&compressed, true) else {
             return false;
@@ -170,6 +176,14 @@ impl Playground {
             let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode));
         }
     }
+}
+
+/// What C's compression child prints on a terminal before it runs the
+/// program, so that complaints of the program come after the first line.
+fn say_empty_line() {
+    let mut out = std::io::stdout();
+    let _ = out.write_all(b"\n");
+    let _ = out.flush();
 }
 
 fn compressed_path(path: &Path) -> PathBuf {
@@ -195,7 +209,7 @@ fn run_compression(path: &Path, undo: bool) -> Option<Vec<u8>> {
 /// Whether the file at `path`, which marks that a game runs, is older than
 /// three days. The game may run on another machine, so its process id does not
 /// tell.
-/// C: veryold(), of sys/unix/unixunix.c
+/// C: unixunix.c:veryold()
 fn is_very_old(path: &Path) -> bool {
     const THREE_DAYS: std::time::Duration = std::time::Duration::from_secs(3 * 24 * 60 * 60);
     let Ok(about) = std::fs::metadata(path) else {
@@ -218,7 +232,7 @@ fn replace(from: &Path, to: &Path, contents: &[u8]) {
 }
 
 /// Replaces what would make trouble in a file's name.
-/// C: regularize(), of sys/unix/unixunix.c
+/// C: unixunix.c:regularize()
 fn regularize(name: &str) -> String {
     name.replace(['.', '/', ' '], "_")
 }
@@ -252,6 +266,14 @@ impl Game {
     /// The start of this game's level file names.
     /// C: gl.lock
     fn lock_name(&self) -> String {
+        match &self.numbered_lock {
+            Some(name) => name.clone(),
+            None => self.player_file_name(),
+        }
+    }
+
+    /// What files of the player are named after.
+    fn player_file_name(&self) -> String {
         regularize(&format!("{}{}", user_id(), self.player_name))
     }
 
@@ -261,15 +283,31 @@ impl Game {
     }
 
     /// Makes the file that marks the game as being played. If there is one
-    /// already, the player decides about that game, unless it is very old. Without
-    /// sysconf's MAXPLAYERS, which limits the number of games (Phase 11.1).
-    /// C: getlock(), of sys/unix/unixunix.c
+    /// already, the player decides about that game, unless it is very old.
+    /// With sysconf's MAXPLAYERS, the files have names by number, and there is no
+    /// game if all are taken.
+    /// C: unixunix.c:getlock()
     pub fn start_level_files(&mut self) {
         // No other game may look for such a file meanwhile.
         let Some(lock) = self.lock_file("perm", 10) else {
             self.window.wait_synch();
             self.fail_to_start("");
         };
+        let most = self.system_options.max_players.clamp(0, 25) as u8;
+        if most != 0 {
+            let is_free = |letter| {
+                self.numbered_lock = Some(format!("{}lock", char::from(letter)));
+                let name = self.level_file_name(0);
+                self.playground.path(&name).is_none_or(|path| {
+                    !path.exists() || (is_very_old(&path) && self.erase_old_game())
+                })
+            };
+            if !(b'a'..b'a' + most).any(is_free) {
+                drop(lock);
+                self.fail_to_start("Too many hacks running now.");
+            }
+            return self.mark_game_as_running();
+        }
         let name = self.level_file_name(0);
         if let Some(path) = self.playground.path(&name)
             && path.exists()
@@ -285,6 +323,12 @@ impl Game {
                 self.fail_to_start("Couldn't destroy old game.");
             }
         }
+        self.mark_game_as_running();
+    }
+
+    /// Writes the level file that says which process plays the game.
+    /// C: unixunix.c:getlock()
+    fn mark_game_as_running(&mut self) {
         let process_id = self.process_id.to_le_bytes();
         if let Err(why) = self.write_level_file(0, &process_id) {
             panic!("{why}");
@@ -293,7 +337,7 @@ impl Game {
 
     /// Deletes the level files of an old game under this name; false if the
     /// file that marks it is still there.
-    /// C: eraseoldlocks(), of sys/unix/unixunix.c
+    /// C: unixunix.c:eraseoldlocks()
     fn erase_old_game(&mut self) -> bool {
         for ledger in (1..MAX_LEVELS as i32).chain([0]) {
             let name = self.level_file_name(ledger);
@@ -308,7 +352,7 @@ impl Game {
     /// Ends the program before the game has begun, and says why.
     /// C: error(), of sys/unix/unixunix.c
     fn fail_to_start(&mut self, why: &str) -> ! {
-        self.window.exit_windows();
+        self.window.exit_windows(None);
         if !why.is_empty() {
             self.window.raw_print(why);
         }
@@ -356,15 +400,28 @@ impl Game {
     /// Deletes all level files, once the game is over.
     /// C: files.c:clearlocks()
     pub(crate) fn delete_level_files(&mut self) {
-        for ledger in (0..=self.topology.max_ledger_number()).rev() {
+        // Before there is a dungeon, there is only the file of ledger 0.
+        let last = if self.topology.dungeons.is_empty() {
+            0
+        } else {
+            self.topology.max_ledger_number()
+        };
+        for ledger in (0..=last).rev() {
             self.delete_level_file(ledger);
         }
     }
 
-    /// Names the save file after the player.
+    /// Names the save file after the player, with `.e` if the program
+    /// failed.
     /// C: files.c:set_savefile_name()
+    /// C: files.c:set_error_savefile()
     pub fn save_file_name(&self) -> String {
-        format!("save/{}", self.lock_name())
+        let error = if self.program_state.error_save {
+            ".e"
+        } else {
+            ""
+        };
+        format!("save/{}{error}", self.player_file_name())
     }
 
     /// C: files.c:delete_savefile()
@@ -408,11 +465,30 @@ impl Game {
         format!("{}.bn", self.lock_name())
     }
 
+    /// Compresses file `name`.
+    /// C: files.c:nh_compress()
+    pub(crate) fn compress_file(&mut self, name: &str) {
+        let says_line = self.before_compression();
+        self.playground.compress(name, says_line);
+    }
+
+    /// Gets the screen ready for the compression program: whether, as in C's
+    /// tty game, an empty line comes first.
+    /// C: files.c:docompress_file()
+    fn before_compression(&mut self) -> bool {
+        let is_terminal = self.window.name() == "tty";
+        if is_terminal {
+            self.window.mark_synch();
+        }
+        is_terminal
+    }
+
     /// Makes file `name` readable if it is compressed, or says that it can't.
     /// C: files.c:nh_uncompress()
     /// C: files.c:docompress_file()
     pub(crate) fn uncompress_file(&mut self, name: &str) {
-        if !self.playground.uncompress(name) {
+        let says_line = self.before_compression();
+        if !self.playground.uncompress(name, says_line) {
             self.window
                 .raw_print(&format!("Unable to uncompress {name}"));
         }
@@ -420,6 +496,7 @@ impl Game {
 
     /// Adds a line about trouble of kind `kind` to the paniclog.
     /// C: files.c:paniclog()
+    /// C: version.c:version_string()
     pub(crate) fn log_trouble(&mut self, kind: &str, reason: &str) {
         let now = crate::calendar::LocalTime::from_epoch(self.now);
         let mode = self.play_mode_letter();

@@ -1711,9 +1711,9 @@ impl Game {
     /// The `#pray` command.
     /// C: pray.c:dopray()
     pub fn pray_command(&mut self) -> i32 {
-        const PARANOID_PRAY: u32 = 0x0020;
-        let confirms = self.flags.paranoia_bits & PARANOID_PRAY != 0;
-        if confirms && !self.paranoid_query("Are you sure you want to pray?") {
+        use crate::flags::{PARANOID_CONFIRM, PARANOID_PRAY};
+        let confirms = self.is_careful(PARANOID_PRAY);
+        if confirms && !self.ask_if(PARANOID_CONFIRM, "Are you sure you want to pray?") {
             return ECMD_OK;
         }
         self.turns_to_gods("rejected atheism with a prayer");

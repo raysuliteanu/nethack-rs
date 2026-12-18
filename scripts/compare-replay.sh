@@ -22,6 +22,7 @@ readonly build_dir="$root/reference/build/${lane}-libnh-5.0.0"
 # window trace. With --map, they are compared with the map the window trace
 # draws (its print_glyph events in order), not the rest of it. With
 # --options O, both sides also take options O (NETHACKOPTIONS syntax); with
+# --options-file F, F is the player's .nethackrc; with
 # --no-monsters, no monster is made from the start of newgame() (C's
 # debug_mongen), for Phase 7's monster-free scenarios. With --prompts, the
 # script answers prompts and menus, which otherwise take their defaults.
@@ -34,6 +35,7 @@ gender=""
 align=""
 role_options=()
 c_role_env=()
+options_file=""
 rng_through=""
 no_window=""
 map_only=""
@@ -59,6 +61,10 @@ while [[ ${1:-} == --* ]]; do
     --options)
         game_options+=(--options "${2:?--options needs options}")
         c_game_env+=(NETHACK_ORACLE_OPTIONS="$2")
+        ;;
+    --options-file)
+        options_file="${2:?--options-file needs a file}"
+        game_options+=(--options-file "$2")
         ;;
     --supplies)
         game_options+=(--supplies "${2:?--supplies needs a list}")
@@ -110,7 +116,7 @@ fi
 hero="$(printf '%s ' "$role" "$race" "$gender" "$align" | xargs)"
 readonly hero
 if [[ $# -lt 1 ]]; then
-    printf 'usage: %s [--role R [--race R] [--gender G] [--align A]] [--rng-through STEP]\n       [--options O] [--supplies S] [--no-monsters] [--prompts] [--wizard] [--no-window | --map] SCRIPT [SEED...]\n' \
+    printf 'usage: %s [--role R [--race R] [--gender G] [--align A]] [--rng-through STEP]\n       [--options O] [--options-file F] [--supplies S] [--no-monsters] [--prompts] [--wizard] [--no-window | --map] SCRIPT [SEED...]\n' \
         "$0" >&2
     exit 2
 fi
@@ -154,6 +160,9 @@ for seed in "${seeds[@]}"; do
         "$root/reference/oracle/sysconf" "$playground/"
     : >"$playground/perm"
     mkdir "$playground/rust"
+    if [[ -n $options_file ]]; then
+        cp "$options_file" "$playground/.nethackrc"
+    fi
 
     env "${c_role_env[@]}" "${c_game_env[@]}" NETHACK_ORACLE_SEED="$seed" \
         NETHACK_ORACLE_RNG_TRACE="$playground/c-rng.txt" \
@@ -165,6 +174,8 @@ for seed in "${seeds[@]}"; do
         "$script" "$playground/rust"
     # So does the timer list, for objects and monsters.
     perl -pi -e 's/((?:object|monster) +\w+)\(0x[0-9a-f]+\)/$1(0x0)/g' \
+        "$playground/startup.jsonl" "$playground/rust/trace.jsonl"
+    "$root/scripts/normalize-version.py" \
         "$playground/startup.jsonl" "$playground/rust/trace.jsonl"
 
     if [[ -n $rng_through ]]; then

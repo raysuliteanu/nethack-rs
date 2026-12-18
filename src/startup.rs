@@ -1,13 +1,13 @@
 //! The process startup before `new_game()`, as far as the oracle drivers
 //! need it: the RNG seed and the player name and role options that the C
 //! oracle (`oracle/shim_oracle.c`) passes on its command line and in
-//! `NETHACKOPTIONS`. Option parsing proper is ported in Phase 11.
+//! `NETHACKOPTIONS`, which go through the game's own option parser.
 
 use crate::game::Game;
 use crate::level::{Coord, Terrain};
 use crate::object_names::Wish;
 use crate::rng::RngStream;
-use crate::role::{alignment_from_name, gender_from_name, race_from_name, role_from_name};
+use crate::role::{race_from_name, role_from_name};
 use crate::tables::ids::{NO_MM_FLAGS, NON_PM, TRAPNUM};
 
 /// The C oracle's game options. An empty role, race, gender or alignment
@@ -30,8 +30,12 @@ pub struct StartupOptions {
     /// C: ubirthday
     pub birthday: i64,
     /// More `NETHACKOPTIONS` (the oracle's `NETHACK_ORACLE_OPTIONS`),
-    /// comma-separated. Only the options the replays use are taken.
+    /// comma-separated.
     pub options: String,
+    /// The contents of the player's `.nethackrc`, if there is one.
+    pub options_file: Option<Vec<u8>>,
+    /// Whether to keep a trace of the random numbers.
+    pub traces_rng: bool,
     /// The oracle's `NETHACK_ORACLE_NO_MONSTERS`: `debug_mongen` from
     /// before `new_game()`, so that no monster is made.
     pub no_monsters: bool,
@@ -77,6 +81,8 @@ impl Default for StartupOptions {
             alignment: "lawful".to_owned(),
             birthday: DEFAULT_BIRTHDAY,
             options: String::new(),
+            options_file: None,
+            traces_rng: false,
             no_monsters: false,
             supplies: String::new(),
             prompts: false,
@@ -90,10 +96,10 @@ impl Default for StartupOptions {
 
 impl StartupOptions {
     /// Takes `--seed N`, `--role R`, `--race R`, `--gender G`,
-    /// `--align A`, `--options O`, `--supplies S`, `--playground DIRECTORY`,
+    /// `--align A`, `--options O`, `--options-file F`, `--supplies S`, `--playground DIRECTORY`,
     /// `--time T` (of the whole run, in seconds since the epoch),
     /// `--dumplog FORMAT` and `--livelog KINDS` (C's `DUMPLOGFILE` and `LIVELOG`,
-    /// until Phase 11.2 reads `sysconf`),
+    /// which the replays give in place of `sysconf`),
     /// `--no-monsters`, `--wizard` and `--prompts` from the front of `args`, in
     /// any order; the rest are left for the caller.
     pub fn from_args(
@@ -137,9 +143,11 @@ impl StartupOptions {
                         .parse()
                         .map_err(|error| format!("--time {value}: {error}"))?;
                 }
-                "--options" => {
-                    options.check_options(&value)?;
-                    options.options = value;
+                "--options" => options.options = value,
+                "--options-file" => {
+                    let bytes = std::fs::read(&value);
+                    options.options_file =
+                        Some(bytes.map_err(|error| format!("--options-file {value}: {error}"))?);
                 }
                 _ => return Err(format!("unknown option {flag}")),
             }
@@ -147,40 +155,45 @@ impl StartupOptions {
         Ok(options)
     }
 
-    /// Checks that every option in `options` is one `game()` applies.
-    fn check_options(&self, options: &str) -> Result<(), String> {
-        for option in options.split(',').filter(|o| !o.is_empty()) {
-            match option.split_once(':') {
-                Some(("pettype", "none")) => {}
-                _ => return Err(format!("option {option} is not supported")),
-            }
-        }
-        Ok(())
-    }
-
     /// The game state when C calls `new_game()`: both RNG streams seeded
     /// from the seed and the options applied as C's command line and option
     /// parsing set them.
     /// C: rnd.c:init_random()
-    /// C: options.c:optfn_pettype()
     /// C: options.c:set_playmode()
     pub fn game(&self) -> Game {
+        self.game_with_window(Box::<crate::window::HeadlessWindowPort>::default())
+    }
+
+    /// As [`Self::game`], with the window port that also shows mistakes in the
+    /// options. As in the oracle, the player's own configuration file is not
+    /// read.
+    pub fn game_with_window(&self, window: Box<dyn crate::window::WindowPort>) -> Game {
         let mut game = Game::new(0, 0);
-        // C's initoptions_init() sets up the commands first.
-        game.reset_initial_commands();
+        game.window = window;
         game.rng.init_random(RngStream::Core, || self.seed);
         game.rng.init_random(RngStream::Display, || self.seed);
-        // C's initoptions_finish() adds the player's fruit, "slime mold"
-        // until the port reads the fruit option, which becomes the current
-        // fruit. Its check against food names does nothing then (UB-015).
-        game.fruits = vec![crate::object_names::Fruit {
-            name: b"slime mold".to_vec(),
-            id: 1,
-        }];
-        game.action_context.current_fruit = 1;
-        // Then it renames the slime mold, so that wishing for "fruit" gives
-        // the player's fruit.
-        game.object_types.types[crate::tables::ids::SLIME_MOLD as usize].name = Some("fruit");
+        if self.traces_rng {
+            game.rng.start_trace();
+        }
+        game.init_options();
+        game.set_config_file_name(".nethackrc");
+        if let Some(bytes) = &self.options_file {
+            game.read_default_config(bytes);
+        }
+        // As shim_oracle.c puts them together.
+        let mut options = String::new();
+        if !self.gender.is_empty() {
+            options += &format!("gender:{},", self.gender);
+        }
+        if !self.alignment.is_empty() {
+            options += &format!("align:{},", self.alignment);
+        }
+        options += "!tutorial";
+        if !self.options.is_empty() {
+            options += &format!(",{}", self.options);
+        }
+        game.read_environment_options("NETHACKOPTIONS", &options);
+        game.settle_options();
         game.player_name = if self.wizard {
             "wizard".to_owned()
         } else {
@@ -197,21 +210,6 @@ impl StartupOptions {
         if race >= 0 {
             game.flags.initial_race = race;
         }
-        // The `gender` and `align` options take any match; `gender` also
-        // sets `female`.
-        if !self.gender.is_empty() {
-            game.flags.initial_gender = gender_from_name(&self.gender);
-            game.flags.female = game.flags.initial_gender != 0;
-        }
-        if !self.alignment.is_empty() {
-            game.flags.initial_alignment = alignment_from_name(&self.alignment);
-        }
-        for option in self.options.split(',') {
-            if option == "pettype:none" {
-                game.preferred_pet = b'n';
-            }
-        }
-        game.flags.tutorial = false; // The oracle's `!tutorial`.
         game.instance_flags.debug_mongen = self.no_monsters;
         game.supplies.clone_from(&self.supplies);
         game.dump_log_format.clone_from(&self.dump_log_format);
@@ -461,7 +459,7 @@ mod tests {
         assert!(options.no_monsters);
         assert_eq!(options.game().preferred_pet, b'n');
         assert_eq!(rest, ["x"]);
-        assert!(parse(&["--options", "pettype:cat"]).is_err());
+        assert!(parse(&["--options"]).is_err());
     }
 
     #[test]
@@ -483,6 +481,9 @@ mod tests {
         assert_eq!(game.player_name, "Oracle");
         assert_eq!(game.flags.initial_race, race_from_name("human"));
         assert_eq!((game.flags.initial_gender, game.flags.female), (0, false));
-        assert_eq!(game.flags.initial_alignment, alignment_from_name("lawful"));
+        assert_eq!(
+            game.flags.initial_alignment,
+            crate::role::alignment_from_name("lawful")
+        );
     }
 }

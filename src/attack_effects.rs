@@ -2362,10 +2362,9 @@ impl Game {
         attack: &Attack,
         result: &mut AttackResult,
     ) {
-        if !defender.is_hero() {
+        if !defender.is_hero() || !self.system_options.seduce {
             return self.attack_steals(aggressor, defender, attack, result);
         }
-        // The oracle's sysconf leaves C's SYSOPT_SEDUCE on.
         if self.could_seduce(Creature::Monster(aggressor), defender, Some(attack)) == 1
             && !self.monsters.get(aggressor).cancelled
             && self.monster_seduces_hero(aggressor)

@@ -49,8 +49,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let bot_seed = options.seed + 1_000_003 * session.unwrap_or(0);
     let player = Player::new(bot_seed, !options.supplies.is_empty());
     let player = Rc::new(RefCell::new(player));
-    let mut game = options.game();
-    game.window = Box::new(port);
+    let mut game = options.game_with_window(Box::new(port));
 
     let mut left = commands;
     let mut saving = false;

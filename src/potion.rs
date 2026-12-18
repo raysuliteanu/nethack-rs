@@ -1112,6 +1112,8 @@ impl Game {
             hero.polymorph_hit_points -= n;
             hero.polymorph_max_hit_points =
                 hero.polymorph_max_hit_points.max(hero.polymorph_hit_points);
+            self.show_damage(n);
+            let hero = &mut self.hero;
             if hero.polymorph_hit_points < 1 {
                 self.return_to_own_form();
             } else if n > 0
@@ -1123,10 +1125,7 @@ impl Game {
             return;
         }
         self.hero.hit_points -= n;
-        assert!(
-            !self.instance_flags.showdamage,
-            "the showdamage option is Phase 11.2"
-        );
+        self.show_damage(n);
         self.hero.max_hit_points = self.hero.max_hit_points.max(self.hero.hit_points);
         if self.hero.hit_points < 1 {
             self.urgent_message("You die...");

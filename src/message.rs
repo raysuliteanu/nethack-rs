@@ -4,9 +4,6 @@
 //! variants that add a prefix (`You()`, `There()`, ...) add it to the
 //! formatted text, which gives the same message.
 //!
-//! The `MSGTYPE` option's patterns are not ported (no option sets them),
-//! so `message_type()` only tells `Norep()` from other messages.
-//!
 //! C: pline.c
 
 use crate::game::Game;
@@ -27,10 +24,10 @@ pub const PLINE_VERBALIZE: u32 = 16;
 pub const NO_CURS_ON_U: u32 = 64;
 
 /// C `MSGTYP_*`.
-const MSGTYP_NORMAL: i32 = 0;
-const MSGTYP_NOREP: i32 = 1;
-const MSGTYP_NOSHOW: i32 = 2;
-const MSGTYP_STOP: i32 = 3;
+pub(crate) const MSGTYP_NORMAL: i32 = 0;
+pub(crate) const MSGTYP_NOREP: i32 = 1;
+pub(crate) const MSGTYP_NOSHOW: i32 = 2;
+pub(crate) const MSGTYP_STOP: i32 = 3;
 
 /// C `PLNMSG_UNKNOWN`: no particular message was the last one.
 pub const PLNMSG_UNKNOWN: i32 = 0;
@@ -124,17 +121,6 @@ impl Game {
         }
         let win = self.windows.message;
         self.window.put_string(win, TextAttribute(attribute), line);
-    }
-
-    /// The `MSGTYPE` handling for `msg`: with no patterns set, a
-    /// `Norep()` message is not repeated and others are normal.
-    /// C: options.c:msgtype_type()
-    fn message_type(&self, _msg: &str, no_repeat: bool) -> i32 {
-        if no_repeat {
-            MSGTYP_NOREP
-        } else {
-            MSGTYP_NORMAL
-        }
     }
 
     /// Shows message `line`.
@@ -296,8 +282,10 @@ impl Game {
         }
         self.print_message(&explanation);
         self.print_message("Please report these messages to devteam@nethack.org.");
-        // C then names sysopt.support, which the oracle's sysconf leaves
-        // unset.
+        if let Some(support) = self.system_options.support.clone() {
+            let text = format!("Alternatively, contact local support: {support}");
+            self.print_message(&text);
+        }
         self.message_state.in_impossible = false;
     }
 
@@ -329,10 +317,18 @@ impl Game {
         self.write_live_log(ll_type, &text);
     }
 
-    /// Runs sysconf's MSGHANDLER program on each message; the oracle's
-    /// empty sysconf names none, so there is nothing to run.
+    /// Runs the program that the system configuration names with the message.
     /// C: pline.c:execplinehandler()
-    fn exec_message_handler(&self, _line: &str) {}
+    fn exec_message_handler(&self, line: &str) {
+        let Some(handler) = &self.system_options.message_handler else {
+            return;
+        };
+        let mut command = std::process::Command::new(handler);
+        crate::unix::give_up_privileges(&mut command);
+        if let Err(error) = command.arg(line).status() {
+            eprintln!("{error}\nExec to message handler {handler} failed.");
+        }
+    }
 
     /// Forgets the dumplog's messages.
     /// C: pline.c:dumplogfreemessages()
@@ -437,7 +433,15 @@ impl Game {
     /// `windowprocs`, and each port (tty, the oracle's shim) sets
     /// `iflags.window_inited` itself; here the core does it for every port.
     pub fn init_windows(&mut self) {
+        self.tell_port_settings();
         self.window.init_window_port();
+        self.instance_flags.color_count = self.window.color_count() as u32;
+        // The tty game lets the status lines change in the game.
+        let (_, more) = self.window.capabilities();
+        if self.window.asks_itself() && more & crate::options::capabilities::STATUS_LINES != 0 {
+            let changed_by = crate::options::ChangedBy::InGame;
+            self.set_option_changed_by("statuslines", changed_by);
+        }
         self.instance_flags.window_initialized = true;
     }
 }

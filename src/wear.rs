@@ -4,10 +4,12 @@
 //! C: do_wear.c
 
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME, QueuedCommand};
+use crate::flags::{MENU_COMBINATION, MENU_FULL, MENU_PARTIAL, MENU_TRADITIONAL};
 use crate::game::{Game, ObjectId};
 use crate::game_loop::{AfterMove, OccupationAction};
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::item_actions::plural;
+use crate::menu_styles::{ClassChoice, Task};
 use crate::object_names::{FINGER, HAND, an};
 use crate::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
 use crate::tables::ids::*;
@@ -1566,7 +1568,10 @@ impl Game {
             self.print_message("Not wearing any armor or accessories.");
             return ECMD_OK;
         }
-        let object = if armor != 1 || self.loop_state.item_action_in_progress {
+        let object = if armor != 1
+            || self.is_careful(crate::flags::PARANOID_REMOVE)
+            || self.loop_state.item_action_in_progress
+        {
             match self.get_object("take off", take_off_ok, false, false) {
                 Some(Chosen::Object(object)) => object,
                 _ => return ECMD_CANCEL,
@@ -1594,7 +1599,10 @@ impl Game {
             self.print_message("Not wearing any accessories or armor.");
             return ECMD_OK;
         }
-        let object = if accessories != 1 || !self.loop_state.canned_queue.is_empty() {
+        let object = if accessories != 1
+            || self.is_careful(crate::flags::PARANOID_REMOVE)
+            || !self.loop_state.canned_queue.is_empty()
+        {
             match self.get_object("remove", remove_ok, false, false) {
                 Some(Chosen::Object(object)) => object,
                 _ => return ECMD_CANCEL,
@@ -2100,7 +2108,7 @@ impl Game {
     /// C: do_wear.c:select_off()
     /// C: do_wear.c:better_not_take_that_off()
     /// C: invent.c:carrying_stoning_corpse()
-    fn select_off(&mut self, object: ObjectId) {
+    pub(crate) fn select_off(&mut self, object: ObjectId) {
         let w = self.worn;
         let is = |slot: Option<ObjectId>| slot == Some(object);
         if is(w.right_ring) || is(w.left_ring) {
@@ -2170,7 +2178,7 @@ impl Game {
                 let gloves = self.armor_simple_name(object);
                 let dead = self.object_monster_name(corpse);
                 let query = format!("Take off your {gloves} despite carrying a dead {dead}?");
-                if !self.ask_for_yes(&query) {
+                if !self.ask_carefully(true, &query) {
                     return;
                 }
             }
@@ -2380,9 +2388,14 @@ impl Game {
         self.action_context.takeoff.disrobing[0] = 0;
     }
 
+    /// C: invent.c:wearing_armor()
+    pub(crate) fn wears_armor(&self) -> bool {
+        let mut slots = ArmorSlot::ALL.into_iter();
+        slots.any(|slot| self.armor_in(slot).is_some())
+    }
+
     /// The `A` command: takes off several things.
     /// C: do_wear.c:doddoremarm()
-    /// C: invent.c:wearing_armor()
     pub fn multi_take_off_command(&mut self) -> i32 {
         if self.action_context.takeoff.what != 0 || self.action_context.takeoff.mask != 0 {
             let disrobing = self.action_context.takeoff.activity();
@@ -2402,15 +2415,19 @@ impl Game {
         ]
         .iter()
         .all(Option::is_none)
-            && ArmorSlot::ALL
-                .into_iter()
-                .all(|s| self.armor_in(s).is_none());
+            && !self.wears_armor();
         if nothing {
             self.you("are not wearing anything.");
             return ECMD_OK;
         }
         self.loop_state.menu_classes.add(0);
-        self.menu_take_off_armor();
+        if self.flags.menu_style == MENU_TRADITIONAL {
+            if let ClassChoice::Menu { everything } = self.act_on_classes(Task::TakeOff, 0, false) {
+                self.menu_take_off_armor(Some(everything));
+            }
+        } else {
+            self.menu_take_off_armor(None);
+        }
         let mask = self.action_context.takeoff.mask;
         if mask != 0 {
             let activity: &[u8] = if mask & !W_WEAPONS != 0 {
@@ -2445,40 +2462,46 @@ impl Game {
         }
     }
 
-    /// Asks with menus what the `A` command is to take off.
+    /// Asks with menus what the `A` command is to take off, for an `earlier`
+    /// choice of everything or of classes, or else one asked for here.
     /// C: do_wear.c:menu_remarm()
     /// C: pickup.c:is_worn_by_type()
-    fn menu_take_off_armor(&mut self) {
-        assert!(
-            self.flags.menu_style == 2,
-            "the menustyle option is Phase 11.2"
-        );
+    fn menu_take_off_armor(&mut self, earlier: Option<bool>) {
+        let style = self.flags.menu_style;
+        let mut all = earlier.unwrap_or(style == MENU_PARTIAL);
+        if earlier.is_none() && style == MENU_COMBINATION {
+            match self.act_on_classes(Task::TakeOff, 0, true) {
+                ClassChoice::Finished(_) => return,
+                ClassChoice::Menu { everything } => all = everything,
+                ClassChoice::Done(_) => {}
+            }
+        }
         let flags = CategoryFlags {
             all_types: true,
             buc_types: true,
             worn: true,
             ..CategoryFlags::default()
         };
-        let picks = self.query_category(
-            "What type of things do you want to take off?",
-            self.inventory,
-            flags,
-            PICK_ANY,
-        );
-        if picks.is_empty() {
-            return;
-        }
-        let mut all = false;
-        let mut limited = false;
-        for (id, _) in picks {
-            if id == ALL_TYPES_SELECTED {
-                all = true;
-            } else {
-                limited |= b"uBUCX".iter().any(|&c| i32::from(c) == id);
-                self.loop_state.menu_classes.add(id);
+        if earlier.is_none() && style == MENU_FULL {
+            let picks = self.query_category(
+                "What type of things do you want to take off?",
+                self.inventory,
+                flags,
+                PICK_ANY,
+            );
+            if picks.is_empty() {
+                return;
+            }
+            for (id, _) in picks {
+                if id == ALL_TYPES_SELECTED {
+                    all = true;
+                } else {
+                    self.loop_state.menu_classes.add(id);
+                }
             }
         }
-        all &= !limited;
+        let classes = &self.loop_state.menu_classes;
+        all &= !b"uBUCX".iter().any(|&letter| classes.has(letter));
         let mut worn = Vec::new();
         for object in self.objects.object_chain(self.inventory) {
             if self.is_worn(object) && (all || self.allow_category(object)) {
@@ -2486,7 +2509,9 @@ impl Game {
             }
         }
         if worn.is_empty() {
-            self.there("is nothing else you can remove or unwield.");
+            if style != MENU_COMBINATION {
+                self.there("is nothing else you can remove or unwield.");
+            }
             return;
         }
         let flags = ObjectListFlags {

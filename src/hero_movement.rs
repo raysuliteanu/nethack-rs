@@ -44,6 +44,118 @@ enum BoulderInTrap {
 }
 
 impl Game {
+    /// Tells that the hero notices `monster`, once, if option `mon_notices` is
+    /// on.
+    /// C: hack.c:notice_mon()
+    pub(crate) fn notice_monster(&mut self, monster: MonsterId) {
+        use crate::monster_creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
+        use crate::monster_names::{Article, SUPPRESS_SADDLE};
+        let state = self.accessibility;
+        if !state.monster_notices || state.notices_blocked != 0 {
+            return;
+        }
+        let spots = self.can_spot_monster(monster);
+        let m = self.monsters.get(monster);
+        let species = self.monster_types[m.species as usize];
+        let is_disguised = species.is_hider()
+            && (m.undetected
+                || matches!(
+                    m.appearance_kind(),
+                    APPEARANCE_FURNITURE | APPEARANCE_OBJECT
+                ));
+        if !spots || is_disguised {
+            self.monsters.get_mut(monster).spotted = false;
+            return;
+        }
+        if m.spotted || m.is_dead() {
+            return;
+        }
+        let (x, y) = (m.x, m.y);
+        let has_name = self.monster_has_given_name(monster);
+        let is_tame = m.tameness != 0;
+        let is_peaceful = m.peaceful && !is_tame;
+        let article = if is_tame {
+            Article::Your
+        } else if !has_name && !species.type_is_proper_name() {
+            Article::A
+        } else {
+            Article::None
+        };
+        self.monsters.get_mut(monster).spotted = true;
+        self.set_message_location(x, y);
+        let verb = if self.can_see_monster(monster) {
+            "see"
+        } else {
+            "notice"
+        };
+        let adjective = is_peaceful.then_some("peaceful");
+        let suppress = if has_name { SUPPRESS_SADDLE } else { 0 };
+        let name = self.monster_name_with(monster, article, adjective, suppress, false);
+        self.you(&format!("{verb} {name}."));
+    }
+
+    /// Tells of all monsters that the hero newly notices, the nearest first, and
+    /// with `resets` forgets those out of sight.
+    /// C: hack.c:notice_all_mons()
+    /// C: hack.c:notice_mons_cmp()
+    pub(crate) fn notice_all_monsters(&mut self, resets: bool) {
+        let state = self.accessibility;
+        if !state.monster_notices || state.notices_blocked != 0 {
+            return;
+        }
+        let mut monsters = self.monsters.monster_chain(self.level.monsters);
+        monsters.retain(|&monster| !self.monsters.get(monster).is_dead());
+        let (mut spotted, unseen): (Vec<_>, Vec<_>) = monsters
+            .into_iter()
+            .partition(|&monster| self.can_spot_monster(monster));
+        if resets || !spotted.is_empty() {
+            for monster in unseen {
+                self.monsters.get_mut(monster).spotted = false;
+            }
+        }
+        crate::c_qsort::c_qsort(&mut spotted, size_of::<usize>(), |&one, &other| {
+            let distance = |monster| {
+                let m = self.monsters.get(monster);
+                self.distance_to_hero(m.x, m.y)
+            };
+            distance(one) - distance(other)
+        });
+        for monster in spotted {
+            self.notice_monster(monster);
+        }
+    }
+
+    /// Tells that `monster`, which the hero has noticed, moved from (`old_x`,
+    /// `old_y`), if option `mon_movement` is on.
+    /// C: monmove.c:msg_mon_movement()
+    pub(crate) fn report_monster_movement(&mut self, monster: MonsterId, old_x: i16, old_y: i16) {
+        use crate::tables::ids::BOLT_LIM;
+        if !self.accessibility.monster_movement
+            || !self.can_spot_monster(monster)
+            || !self.monsters.get(monster).spotted
+        {
+            return;
+        }
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        let distance = self.distance_to_hero(x, y);
+        let is_closer = distance <= self.distance_to_hero(old_x, old_y);
+        let how = if distance < 3 {
+            " next to you"
+        } else if distance > BOLT_LIM * BOLT_LIM {
+            " in the distance"
+        } else if is_closer {
+            " closer"
+        } else {
+            " further away"
+        };
+        let verb = self.monster_types[m.species as usize].locomotion("move");
+        let verb = crate::object_names::verb_tense(None, verb);
+        let name = self.monster_name_upper(monster);
+        self.set_message_location(x, y);
+        self.print_message(&format!("{name} {verb}{how}."));
+    }
+
     /// Records which rooms and shops the hero is in, has just entered and
     /// has just left; `new_level` clears them for a new level.
     /// C: hack.c:move_update()
@@ -436,10 +548,11 @@ impl Game {
             if self.flags.time {
                 self.display_state.update_status_time = true;
             }
-            assert!(
-                !self.flags.terrainstatus,
-                "the terrainstatus option (classify_terrain()) is Phase 11.2"
-            );
+            if self.flags.terrainstatus {
+                // Changes while running did not update the status line.
+                self.instance_flags.terrain_type = crate::status_line::UNKNOWN_TERRAIN;
+                self.classify_terrain();
+            }
         }
         if and_travel {
             self.action_context.travel = false;
@@ -741,8 +854,13 @@ impl Game {
                             && !self.stunned()
                             && !self.fumbling()
                         {
-                            self.open_door_in_direction(x, y);
-                            self.action_context.door_opened = !self.closed_door(x, y);
+                            let result = self.open_door_in_direction(x, y);
+                            // Option `autounlock` may have queued a kick at the
+                            // door. That is the next command if the door counts
+                            // as opened.
+                            let will_kick =
+                                result == crate::command::ECMD_OK && self.is_command_queued("kick");
+                            self.action_context.door_opened = will_kick || !self.closed_door(x, y);
                             self.action_context.hero_moved =
                                 hero_x != self.hero.position.x || hero_y != self.hero.position.y;
                         } else if x == hero_x || y == hero_y {
@@ -1241,7 +1359,7 @@ impl Game {
     /// The hero steps to (`x`, `y`), where `monster` is, if any; inside an
     /// engulfer, that is where they are.
     /// C: hack.c:domove_core()
-    fn move_hero_to(&mut self, x: i16, y: i16, monster: Option<crate::game::MonsterId>) {
+    fn move_hero_to(&mut self, x: i16, y: i16, monster: Option<MonsterId>) {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         self.hero.previous_x = hero_x;
         self.hero.previous_y = hero_y;
@@ -1370,7 +1488,7 @@ impl Game {
 
     /// Whether mimic `monster` poses as a closed door.
     /// C macro: monst.h:is_door_mappear()
-    fn looks_like_door(&self, monster: crate::game::MonsterId) -> bool {
+    fn looks_like_door(&self, monster: MonsterId) -> bool {
         use crate::tables::ids::{S_hcdoor, S_vcdoor};
         let m = self.monsters.get(monster);
         m.appearance_kind() == crate::monster_creation::APPEARANCE_FURNITURE
@@ -1425,7 +1543,7 @@ impl Game {
 
     /// With the `m` prefix, the hero only bumps into `monster`.
     /// C: hack.c:domove_bump_mon()
-    fn bumps_into_monster(&mut self, monster: crate::game::MonsterId, glyph: i32) -> bool {
+    fn bumps_into_monster(&mut self, monster: MonsterId, glyph: i32) -> bool {
         if !self.action_context.no_pickup
             || self.action_context.travel
             || !(self.can_spot_monster(monster)
@@ -1480,7 +1598,7 @@ impl Game {
         if self.hero_is_rooted() {
             return false;
         }
-        if self.flags.paranoia_bits & PARANOID_TRAP != 0 && self.avoid_trap_or_region(x, y) {
+        if self.is_careful(crate::flags::PARANOID_TRAP) && self.avoid_trap_or_region(x, y) {
             return false;
         }
         if self.hero.trap_turns != 0 {
@@ -1661,7 +1779,7 @@ impl Game {
     /// Displacer beast `monster`, which the hero walks into, decides to swap
     /// places.
     /// C: hack.c:domove_attackmon_at()
-    fn monster_displaces_hero(&mut self, monster: crate::game::MonsterId, x: i16, y: i16) -> bool {
+    fn monster_displaces_hero(&mut self, monster: MonsterId, x: i16, y: i16) -> bool {
         if !self.sees_target_ahead(monster) {
             return false;
         }
@@ -1689,7 +1807,7 @@ impl Game {
 
     /// `monster` takes the place that the hero has just left for its own.
     /// C: hack.c:domove_core()
-    fn monster_swaps_with_hero(&mut self, monster: crate::game::MonsterId, glyph: i32) {
+    fn monster_swaps_with_hero(&mut self, monster: MonsterId, glyph: i32) {
         let noticed = self.can_spot_monster(monster)
             || crate::display::glyph_is_invisible(glyph)
             || crate::pick_position::glyph_is_warning(glyph);
@@ -1723,7 +1841,7 @@ impl Game {
 
     /// Whether the hero would attack `monster`, which is in the way.
     /// C: hack.c:domove_attackmon_at()
-    fn sees_target_ahead(&self, monster: crate::game::MonsterId) -> bool {
+    fn sees_target_ahead(&self, monster: MonsterId) -> bool {
         // Only attack if we know it's there or if we used the 'F' command to
         // fight blindly or if it hides_under, in which case we call
         // do_attack() to print the Wait! message.
@@ -1738,14 +1856,14 @@ impl Game {
     /// The hero attacks `monster`, which is in the way; false if they go on
     /// into its place.
     /// C: hack.c:domove_attackmon_at()
-    fn attacks_monster_ahead(&mut self, monster: crate::game::MonsterId) -> bool {
+    fn attacks_monster_ahead(&mut self, monster: MonsterId) -> bool {
         self.sees_target_ahead(monster) && self.hero_attacks(monster)
     }
 
     /// The hero, who has tentatively moved to (`x`, `y`), swaps places with the
     /// pet or peaceful `monster` there; false if they cannot.
     /// C: hack.c:domove_swap_with_pet()
-    fn swaps_with_pet(&mut self, monster: crate::game::MonsterId, x: i16, y: i16) -> bool {
+    fn swaps_with_pet(&mut self, monster: MonsterId, x: i16, y: i16) -> bool {
         use crate::monster_movement::{NO_TRAP_FLAGS, TrapResult};
         use crate::monster_names::{Article, SUPPRESS_SADDLE};
         use crate::tables::ids::BOULDER;
@@ -1923,7 +2041,7 @@ impl Game {
                     self.cloud_kind(new_region)
                 );
                 let prompt = crate::object_names::capitalized(prompt);
-                if !self.paranoid_query(&prompt) {
+                if !self.ask_if(crate::flags::PARANOID_CONFIRM, &prompt) {
                     self.set_multi_turn(0);
                     self.action_context.hero_moved = false;
                     return true;
@@ -2070,7 +2188,7 @@ impl Game {
                 // Moving with the m prefix.
                 self.action_context.tips |= 1 << crate::pick_position::TIP_SWIM;
                 return false;
-            } else if self.flags.paranoia_bits & PARANOID_SWIM != 0 || liquid_wall {
+            } else if self.is_careful(crate::flags::PARANOID_SWIM) || liquid_wall {
                 let step = self.hero_locomotion("step");
                 let step = crate::util::ing_suffix(step.as_bytes());
                 let step = String::from_utf8_lossy(&step).into_owned();
@@ -2472,10 +2590,63 @@ impl Game {
         if self.levitation() != was_levitating || self.flying() != was_flying {
             self.display_state.update_status = true;
         }
-        assert!(
-            !self.flags.terrainstatus,
-            "the terrainstatus option (classify_terrain()) is Phase 11.2"
-        );
+        if self.flags.terrainstatus {
+            self.classify_terrain();
+        }
+    }
+
+    /// Finds out what terrain the status line names, and has it shown if that
+    /// changed and the hero is not running.
+    /// C: hack.c:classify_terrain()
+    pub(crate) fn classify_terrain(&mut self) {
+        // After the types of terrain: what the status line tells apart.
+        const FLOOR: i32 = 39;
+        const GROUND: i32 = 40;
+        const OPEN_DOOR: i32 = 41;
+        const SHUT_DOOR: i32 = 42;
+        const SWAMP: i32 = 43;
+        const SUBMERGED: i32 = 44;
+        const SEA: i32 = 45;
+        const WATER_WALL: i32 = 46;
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
+        let is_at = |name| self.topology.is_named(self.hero.level, name);
+        let at = crate::level::cell_index(x, y);
+        let seen = self.level.memory[at].last_seen_terrain;
+        let kind = if self.underwater() {
+            SUBMERGED
+        } else {
+            match seen {
+                Terrain::Stone if self.level.arboreal => Terrain::Tree as i32,
+                Terrain::Corridor | Terrain::Room if is_at("earth") => GROUND,
+                Terrain::Corridor | Terrain::Room => FLOOR,
+                Terrain::Door => {
+                    let door = self.cell_flags(x, y);
+                    const SHUT: u8 =
+                        crate::lock::D_CLOSED | crate::lock::D_LOCKED | crate::lock::D_TRAPPED;
+                    if door & crate::lock::D_ISOPEN != 0 {
+                        OPEN_DOOR
+                    } else if door & SHUT != 0 {
+                        SHUT_DOOR
+                    } else {
+                        seen as i32
+                    }
+                }
+                Terrain::DrawbridgeUp => match self.surface_at(x, y) {
+                    Terrain::Stone | Terrain::Room => GROUND,
+                    under => under as i32,
+                },
+                Terrain::Moat if is_at("medusa") => SEA,
+                Terrain::Moat if is_at("juiblex") => SWAMP,
+                Terrain::Water if !is_at("water") => WATER_WALL,
+                _ => seen as i32,
+            }
+        };
+        if kind != self.instance_flags.terrain_type {
+            self.instance_flags.terrain_type = kind;
+            if self.flags.terrainstatus && self.action_context.run_mode == 0 {
+                self.display_state.update_status = true;
+            }
+        }
     }
 
     /// Looks around while running: stops for interesting things, and
@@ -2670,9 +2841,6 @@ impl Game {
     }
 }
 
-/// C: PARANOID_TRAP, PARANOID_SWIM
-const PARANOID_TRAP: u32 = 0x0800;
-const PARANOID_SWIM: u32 = 0x0400;
 /// C: WT_ELF
 const WT_ELF: i32 = 800;
 /// No terrain type.
@@ -2858,7 +3026,7 @@ impl Game {
 
     /// Whether `monster` is in the way of a boulder pushed onto trap `trap`.
     /// C: hack.c:moverock_core()
-    fn monster_blocks_boulder(&self, monster: crate::game::MonsterId, trap: Option<usize>) -> bool {
+    fn monster_blocks_boulder(&self, monster: MonsterId, trap: Option<usize>) -> bool {
         let in_pit = self.monsters.get(monster).trapped
             && trap.is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].kind)));
         !self.monster_type_of(monster).noncorporeal() && !in_pit
@@ -2867,7 +3035,7 @@ impl Game {
     /// C: hack.c:moverock_core()
     fn report_monster_behind_boulder(
         &mut self,
-        monster: crate::game::MonsterId,
+        monster: MonsterId,
         boulder: crate::game::ObjectId,
         boulder_x: i16,
         boulder_y: i16,
@@ -3266,7 +3434,7 @@ impl Game {
     }
 
     /// `monster` goes from (`x`, `y`) to a place near it.
-    fn move_monster_aside(&mut self, monster: crate::game::MonsterId, x: i16, y: i16) {
+    fn move_monster_aside(&mut self, monster: MonsterId, x: i16, y: i16) {
         let species = self.monsters.get(monster).species;
         if let Some(at) = self.nearby_position(x, y, species) {
             self.relocate_monster_to(monster, at.x, at.y);
@@ -3631,29 +3799,73 @@ impl Game {
 }
 
 impl Game {
-    /// Asks a question that `paranoid_confirm:confirm` (off by default)
-    /// makes the player answer in full.
+    /// Whether option `paranoid_confirmation` has `bit`, one of `PARANOID_*`.
+    pub(crate) fn is_careful(&self, bit: u32) -> bool {
+        self.flags.paranoia_bits & bit != 0
+    }
+
+    /// Asks a question, which the player has to answer in full if option
+    /// `paranoid_confirmation` has `bit`.
     /// C: cmd.c:paranoid_query()
+    pub(crate) fn ask_if(&mut self, bit: u32, question: &str) -> bool {
+        self.ask_carefully(self.is_careful(bit), question)
+    }
+
+    /// Asks a question, which the player has to answer in full if `careful`.
+    /// C: cmd.c:paranoid_query()
+    pub(crate) fn ask_carefully(&mut self, careful: bool, question: &str) -> bool {
+        self.ask_or_quit(careful, question, false) == b'y'
+    }
+
+    /// Asks a question, which the player has to answer in full if `careful`:
+    /// `y`, `n` or, with `can_quit`, `q`.
     /// C: cmd.c:paranoid_ynq()
-    pub fn paranoid_query(&mut self, prompt: &str) -> bool {
-        const PARANOID_CONFIRM: u32 = 0x0001;
-        assert!(
-            self.flags.paranoia_bits & PARANOID_CONFIRM == 0,
-            "paranoid_confirm:confirm is Phase 11.2"
-        );
-        self.ask_yes_no(prompt, "yn", b'n', false) == b'y'
+    pub(crate) fn ask_or_quit(&mut self, careful: bool, question: &str, can_quit: bool) -> u8 {
+        use crate::window_helpers::QBUFSZ;
+        if !careful {
+            let choices = if can_quit { "ynq" } else { "yn" };
+            let answer = self.ask_yes_no(question, choices, b'n', false);
+            return if answer == b'y' || (answer == b'q' && can_quit) {
+                answer
+            } else {
+                b'n'
+            };
+        }
+        // Then "no" has to be in full as well.
+        let insists = self.is_careful(crate::flags::PARANOID_CONFIRM);
+        let answers = match (insists, can_quit) {
+            (true, true) => "[yes|no|quit]",
+            (true, false) => "[yes|no]",
+            (false, true) => "[yes|n|q] (n)",
+            (false, false) => "[yes|n] (n)",
+        };
+        let mut question = question.to_owned();
+        let mut start = "";
+        for _ in 0..6 {
+            let used = start.len() + 1 + answers.len();
+            if question.len() + used > QBUFSZ - 1 {
+                let end = question.floor_char_boundary(QBUFSZ - 1 - used - 4);
+                question.truncate(end);
+                question.push_str("...?");
+            }
+            let answer = self.ask_line(&format!("{start}{question} {answers}"));
+            let answer = crate::util::collapse_spaces(answer.as_ref());
+            if answer.eq_ignore_ascii_case(b"yes") {
+                return b'y';
+            }
+            if answer.eq_ignore_ascii_case(b"quit") || answer.first() == Some(&0x1b) {
+                return if can_quit { b'q' } else { b'n' };
+            }
+            if !insists || answer.eq_ignore_ascii_case(b"no") {
+                break;
+            }
+            start = "\"Yes\" or \"No\": ";
+        }
+        b'n'
     }
 }
 
 impl Game {
-    /// Whether the player types "yes" when asked `query`.
-    /// C: cmd.c:paranoid_ynq(), being paranoid
-    pub(crate) fn ask_for_yes(&mut self, query: &str) -> bool {
-        let answer = self.ask_line(&format!("{query} [yes|n] (n)"));
-        let answer = crate::util::collapse_spaces(answer.as_ref());
-        answer.eq_ignore_ascii_case(b"yes")
-    }
-
     /// Attacks (`x`, `y`) where no monster is: with the `F` prefix, or
     /// moving onto a remembered unseen monster. False if neither applies.
     /// C: hack.c:domove_fight_empty()

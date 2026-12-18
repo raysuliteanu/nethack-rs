@@ -175,13 +175,20 @@ impl Game {
                 };
                 let name = self.skill_name(skill);
                 let level = self.skill_level_name(skill);
+                let tabs = self.instance_flags.menu_tab_sep;
                 let text = if self.wizard_mode {
                     let s = &self.hero.weapon_skills[skill as usize];
                     let needed = 20 * i32::from(s.skill) * i32::from(s.skill);
-                    format!(
-                        " {prefix}{name:longest$} {level:<12} {:5}({needed:4})",
-                        s.advance
-                    )
+                    if tabs {
+                        format!(" {prefix}{name}\t{level}\t{:5}({needed:4})", s.advance)
+                    } else {
+                        format!(
+                            " {prefix}{name:longest$} {level:<12} {:5}({needed:4})",
+                            s.advance
+                        )
+                    }
+                } else if tabs {
+                    format!(" {prefix}{name}\t[{level}]")
                 } else {
                     format!(" {prefix} {name:longest$} [{level}]")
                 };
@@ -205,7 +212,7 @@ impl Game {
         self.add_skills_to_menu(win, false, false);
         self.window.end_menu(win, Some(""));
         self.select_menu(win, PICK_NONE);
-        self.window.destroy_window(win);
+        self.destroy_window(win);
     }
 
     /// The `#enhance` command.
@@ -276,7 +283,7 @@ impl Game {
         }
         self.window.end_menu(win, Some(&title));
         let picks = self.select_menu(win, how);
-        self.window.destroy_window(win);
+        self.destroy_window(win);
         let Some(pick) = picks.as_ref().and_then(|p| p.first()) else {
             return false;
         };

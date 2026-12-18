@@ -713,7 +713,7 @@ impl Game {
     ) -> (i32, String, String, Option<i16>) {
         use crate::detection::{TER_DETECT, TER_MAP, TER_MON, TER_OBJ};
         let (glyph, symbol, prefix) = if looked {
-            let glyph = self.glyph_buffer.rows[at.y as usize][at.x as usize].glyph;
+            let glyph = self.glyph_buffer.borrow().rows[at.y as usize][at.x as usize].glyph;
             (
                 glyph,
                 self.glyph_info(at.x, at.y, glyph, 0).tty_char,
@@ -1312,7 +1312,7 @@ impl Game {
         self.window
             .end_menu(window, Some("What do you want to look at:"));
         let picks = self.select_menu(window, PICK_ONE);
-        self.window.destroy_window(window);
+        self.destroy_window(window);
         Some(choices[picks?.first()?.line].0)
     }
 
@@ -1504,7 +1504,7 @@ impl Game {
             self.window.put_string(window, TextAttribute::NONE, &line);
         }
         self.window.display_window(window, false);
-        self.window.destroy_window(window);
+        self.destroy_window(window);
     }
 
     fn ask_for_more_info(&mut self, what: &str) -> bool {
@@ -1705,7 +1705,7 @@ impl Game {
                 self.window.put_string(window, TextAttribute::NONE, &text);
             }
             self.window.display_window(window, false);
-            self.window.destroy_window(window);
+            self.destroy_window(window);
         }
     }
 

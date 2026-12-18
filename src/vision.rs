@@ -1334,8 +1334,7 @@ impl Game {
         self.vision.column_bump[hero_x as usize] = 0;
         self.vision.column_bump[hero_x as usize + 1] = 0;
         self.update_location(hero_x, hero_y);
-        // C can announce the monsters here, which does nothing unless the
-        // accessibility option `mon_notices` is on.
+        self.notice_all_monsters(true);
     }
 
     /// Rogue-level vision, like the old rogue game: the whole room the

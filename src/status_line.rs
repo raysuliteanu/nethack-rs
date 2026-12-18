@@ -1,14 +1,21 @@
 //! The status lines through the window port (`botl.c`): the values of each
 //! status field, which of them changed since the last update, and the
-//! `status_update` calls that report them. Status highlighting rules, the
-//! hit point bar and the optional fields (score, time, experience points,
-//! version, weapon, armor, terrain) are Phase 6.4; they stay off here, as
-//! in the oracle's options.
+//! `status_update` calls that report them.
 //!
 //! C: botl.c
 
+pub(crate) mod conditions;
+mod highlight_menus;
+mod highlights;
+
+use std::rc::Rc;
+
 use crate::game::Game;
 use crate::tables::ids::*;
+use conditions::ConditionState;
+pub use conditions::{CONDITION_COUNT, CONDITIONS, conditions_by_rank};
+use highlights::HighlightRule;
+pub use highlights::{CONDITION_STYLE_COUNT, ConditionStyles};
 
 /// C: enum statusfields
 pub const BL_RESET: i32 = -2;
@@ -55,38 +62,137 @@ enum StatusValueKind {
     Mask32,
 }
 
-/// Each field and its type, in C's order (which is the order fields are
-/// reported in).
+/// What is fixed about a status field.
+/// C: struct istat_s
+struct StatusFieldInfo {
+    /// C: fld
+    field: usize,
+    /// C: fldname
+    name: &'static str,
+    /// How the window port shows it, with `%s` for the value.
+    /// C: fldfmt
+    format: &'static str,
+    /// C: anytype
+    kind: StatusValueKind,
+    /// The field that it is a part of, for percentages.
+    /// C: idxmax
+    whole: Option<usize>,
+}
+
+const fn info(
+    field: usize,
+    name: &'static str,
+    format: &'static str,
+    kind: StatusValueKind,
+    whole: Option<usize>,
+) -> StatusFieldInfo {
+    StatusFieldInfo {
+        field,
+        name,
+        format,
+        kind,
+        whole,
+    }
+}
+
+/// The fields, in the order that they are reported in. Like C, the last four
+/// are not at their own numbers, but most code looks them up by number: a
+/// highlight rule for the weapon is listed as one for the version (UB-091,
+/// bug-compatible with C).
 /// C: initblstats[]
-const INITBLSTATS: [(usize, StatusValueKind); MAXBLSTATS] = [
-    (BL_TITLE, StatusValueKind::Str),
-    (BL_STR, StatusValueKind::Int),
-    (BL_DX, StatusValueKind::Int),
-    (BL_CO, StatusValueKind::Int),
-    (BL_IN, StatusValueKind::Int),
-    (BL_WI, StatusValueKind::Int),
-    (BL_CH, StatusValueKind::Int),
-    (BL_ALIGN, StatusValueKind::Str),
-    (BL_SCORE, StatusValueKind::Long),
-    (BL_CAP, StatusValueKind::Int),
-    (BL_GOLD, StatusValueKind::Long),
-    (BL_ENE, StatusValueKind::Int),
-    (BL_ENEMAX, StatusValueKind::Int),
-    (BL_XP, StatusValueKind::Int),
-    (BL_AC, StatusValueKind::Int),
-    (BL_HD, StatusValueKind::Int),
-    (BL_TIME, StatusValueKind::Long),
-    (BL_HUNGER, StatusValueKind::Int),
-    (BL_HP, StatusValueKind::Int),
-    (BL_HPMAX, StatusValueKind::Int),
-    (BL_LEVELDESC, StatusValueKind::Str),
-    (BL_EXP, StatusValueKind::Long),
-    (BL_CONDITION, StatusValueKind::Mask32),
-    (BL_VERS, StatusValueKind::Str),
-    (BL_WEAPON, StatusValueKind::Str),
-    (BL_ARMOR, StatusValueKind::Str),
-    (BL_TERRAIN, StatusValueKind::Str),
+const STATUS_FIELDS: [StatusFieldInfo; MAXBLSTATS] = {
+    use StatusValueKind::{Int, Long, Mask32, Str};
+    [
+        info(BL_TITLE, "title", "%s", Str, None),
+        info(BL_STR, "strength", " St:%s", Int, None),
+        info(BL_DX, "dexterity", " Dx:%s", Int, None),
+        info(BL_CO, "constitution", " Co:%s", Int, None),
+        info(BL_IN, "intelligence", " In:%s", Int, None),
+        info(BL_WI, "wisdom", " Wi:%s", Int, None),
+        info(BL_CH, "charisma", " Ch:%s", Int, None),
+        info(BL_ALIGN, "alignment", " %s", Str, None),
+        info(BL_SCORE, "score", " S:%s", Long, None),
+        info(BL_CAP, "carrying-capacity", " %s", Int, None),
+        info(BL_GOLD, "gold", " %s", Long, None),
+        info(BL_ENE, "power", " Pw:%s", Int, Some(BL_ENEMAX)),
+        info(BL_ENEMAX, "power-max", "(%s)", Int, None),
+        info(BL_XP, "experience-level", " Xp:%s", Int, Some(BL_EXP)),
+        info(BL_AC, "armor-class", " AC:%s", Int, None),
+        info(BL_HD, "HD", " HD:%s", Int, None),
+        info(BL_TIME, "time", " T:%s", Long, None),
+        info(BL_HUNGER, "hunger", " %s", Int, None),
+        info(BL_HP, "hitpoints", " HP:%s", Int, Some(BL_HPMAX)),
+        info(BL_HPMAX, "hitpoints-max", "(%s)", Int, None),
+        info(BL_LEVELDESC, "dungeon-level", "%s", Str, None),
+        info(BL_EXP, "experience", "/%s", Long, Some(BL_EXP)),
+        info(BL_CONDITION, "condition", "%s", Mask32, None),
+        info(BL_VERS, "version", " %s", Str, None),
+        info(BL_WEAPON, "weapon", " %s", Str, None),
+        info(BL_ARMOR, "armor", " %s", Str, None),
+        info(BL_TERRAIN, "terrain", " %s", Str, None),
+    ]
+};
+
+/// What the terrain under the hero is called, by terrain type; then those
+/// that `classify_terrain()` tells apart.
+/// C: terrain_descr[]
+const TERRAIN_NAMES: [&str; 47] = [
+    "Stone",
+    "Wall",
+    "Wall",
+    "Wall",
+    "Wall",
+    "Wall",
+    "Wall",
+    "Wall",
+    "Wall",
+    "Wall",
+    "Wall",
+    "Wall",
+    "Portcullis",
+    "Tree",
+    "Wall",
+    "Stone",
+    "Pool",
+    "Moat",
+    "Water",
+    "(gap)",
+    "Lava",
+    "LavaWall",
+    "Bars",
+    "Doorway",
+    "Corridor",
+    "Room",
+    "Stairs",
+    "Ladder",
+    "Fountain",
+    "Throne",
+    "Sink",
+    "Grave",
+    "Altar",
+    "Ice",
+    "Bridge",
+    "Air",
+    "Cloud",
+    "",
+    "Wall",
+    "Floor",
+    "Ground",
+    "Open-door",
+    "Shut-door",
+    "Swamp",
+    "Submerged",
+    "Sea",
+    "WaterWall",
 ];
+
+/// The size of a field's longest text, with C's NUL.
+/// C: MAXVALWIDTH
+const MAXVALWIDTH: usize = 80;
+
+/// The most bytes of the name that a too long title keeps.
+/// C: BOTL_NSIZ
+const NAME_LENGTH: usize = 16;
 
 /// What hunger state `state` is called, padded to the same width.
 pub fn hunger_text(state: u32) -> &'static str {
@@ -111,65 +217,7 @@ const HU_STAT: [&str; 7] = [
     "Satiated", "        ", "Hungry  ", "Weak    ", "Fainting", "Fainted ", "Starved ",
 ];
 
-/// Each condition's index, which is also its bit in the condition mask.
-/// C: enum blconditions
-const BL_BAREH: usize = 0;
-const BL_BLIND: usize = 1;
-const BL_CONF: usize = 3;
-const BL_DEAF: usize = 4;
-const BL_FLY: usize = 6;
-const BL_FOODPOIS: usize = 7;
-const BL_GLOWHANDS: usize = 8;
-const BL_GRAB: usize = 9;
-const BL_HALLU: usize = 10;
-const BL_HELD: usize = 11;
-const BL_INLAVA: usize = 13;
-const BL_LEV: usize = 14;
-const BL_RIDE: usize = 16;
-const BL_SLIME: usize = 18;
-const BL_STONE: usize = 20;
-const BL_STRNGL: usize = 21;
-const BL_STUN: usize = 22;
-const BL_SUBMERGED: usize = 23;
-const BL_TERMILL: usize = 24;
-const BL_TETHERED: usize = 25;
-const BL_TRAPPED: usize = 26;
-const BL_HOLDING: usize = 29;
-const CONDITION_COUNT: usize = 30;
-
-/// Whether each condition is shown, at the defaults: the opt-out
-/// conditions.
-/// C: condtests[].enabled
-const CONDTEST_ENABLED: [bool; CONDITION_COUNT] = {
-    let mut e = [false; CONDITION_COUNT];
-    let opt_out = [
-        BL_BLIND,
-        BL_CONF,
-        BL_DEAF,
-        5, /* elf_iron */
-        BL_FLY,
-        BL_FOODPOIS,
-        BL_GRAB,
-        BL_HALLU,
-        BL_INLAVA,
-        BL_LEV,
-        BL_RIDE,
-        BL_SLIME,
-        BL_STONE,
-        BL_STRNGL,
-        BL_STUN,
-        BL_TERMILL,
-    ];
-    let mut i = 0;
-    while i < opt_out.len() {
-        e[opt_out[i]] = true;
-        i += 1;
-    }
-    e
-};
-const _: () = assert!(BL_BAREH == 0 && !CONDTEST_ENABLED[BL_BAREH]);
-
-/// One status field's value, without what highlighting needs.
+/// One status field's value.
 /// C: struct istat_s
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 struct StatusField {
@@ -182,6 +230,8 @@ struct StatusField {
     /// The text.
     /// C: val
     text: String,
+    /// C: percent_value
+    percent: i32,
 }
 
 /// The status line's state: C `gb.blstats[2][]`, `gn.now_or_before_idx`,
@@ -200,6 +250,22 @@ pub struct StatusLines {
     old_random_encoding: i32,
     /// C: oldgoldsym
     old_gold_symbol: u8,
+    /// Each field's highlight rules, and the one that applies now.
+    /// C: thresholds, hilite_rule
+    rules: [Vec<Rc<HighlightRule>>; MAXBLSTATS],
+    applied_rules: [Option<Rc<HighlightRule>>; MAXBLSTATS],
+    /// The turn when each field's temporary highlight ends, or 0.
+    /// C: time
+    highlight_ends: [i64; MAXBLSTATS],
+    /// The field was reported since `end_highlights()` last looked.
+    /// C: chg
+    reported: [bool; MAXBLSTATS],
+    /// C: gb.bl_hilite_moves
+    highlight_turn: i64,
+    /// The conditions that each color and attribute is for.
+    /// C: gc.cond_hilites[]
+    condition_styles: ConditionStyles,
+    pub(crate) conditions: ConditionState,
     /// No status updates while a prompt or menu is
     /// up.
     /// C: gb.bot_disabled
@@ -363,10 +429,38 @@ impl Game {
                 "status 'reassess' before init"
             );
         }
-        // C then enables each field (status_enablefield()), which the
-        // shim window port does not report.
+        let polymorphed = self.hero_polymorphed();
+        for info in &STATUS_FIELDS {
+            let format = if info.field == BL_TITLE && self.instance_flags.wc2_hitpointbar {
+                "%-30.30s"
+            } else {
+                info.format
+            };
+            let enabled = self.shows_status_field(info.field, polymorphed);
+            self.window
+                .enable_status_field(info.field, info.name, format, enabled);
+        }
         self.status_lines.update_all = true;
         self.display_state.redraw_status = true;
+    }
+
+    /// Whether the options and the hero's form call for `field`.
+    /// C: botl.c:status_initialize()
+    /// C: botl.c:evaluate_and_notify_windowport()
+    fn shows_status_field(&self, field: usize, polymorphed: bool) -> bool {
+        let flags = &self.flags;
+        match field {
+            BL_SCORE => flags.showscore,
+            BL_TIME => flags.time,
+            BL_EXP => flags.showexp && !polymorphed,
+            BL_XP => !polymorphed,
+            BL_HD => polymorphed,
+            BL_VERS => flags.showvers,
+            BL_WEAPON => flags.weaponstatus,
+            BL_ARMOR => flags.armorstatus,
+            BL_TERRAIN => flags.terrainstatus,
+            _ => true,
+        }
     }
 
     /// Updates the status lines, if they can be shown now.
@@ -414,18 +508,23 @@ impl Game {
         if let Some(first) = name.get_mut(0..1) {
             first.make_ascii_uppercase();
         }
-        name.truncate(name.floor_char_boundary(10)); // C BOTL_NSIZ
+        name.truncate(name.floor_char_boundary(NAME_LENGTH));
         let title = self.status_title();
         let width = (self.max_rank_title_length + 15) as usize;
         let named = format!("{name} the {title}  ");
-        let at = |attribute| self.current_attribute(attribute);
         let alignment = match self.hero.alignment.kind {
             -1 => "Chaotic",
             0 => "Neutral",
             _ => "Lawful",
         };
+        format!("{named:<width$}{}  {alignment}", self.attribute_summary())
+    }
+
+    /// The hero's six attributes in one text.
+    pub(crate) fn attribute_summary(&self) -> String {
+        let at = |attribute| self.current_attribute(attribute);
         format!(
-            "{named:<width$}St:{} Dx:{} Co:{} In:{} Wi:{} Ch:{}  {alignment}",
+            "St:{} Dx:{} Co:{} In:{} Wi:{} Ch:{}",
             self.strength_text(),
             at(A_DEX),
             at(A_CON),
@@ -435,8 +534,7 @@ impl Game {
         )
     }
 
-    /// The second status line as one text, for the dumplog. The options that
-    /// add to it (`showexp`, `time` and `showvers`) are Phase 11.2.
+    /// The second status line as one text, for the dumplog.
     /// C: botl.c:do_statusline2()
     pub(crate) fn second_status_line(&mut self) -> String {
         use crate::eat::{SICK_NONVOMITABLE, SICK_VOMITABLE};
@@ -464,7 +562,22 @@ impl Game {
             let form = self.monster_types[self.hero.current_species as usize];
             format!("HD:{}", form.level)
         } else {
-            format!("Xp:{}", self.hero.experience_level)
+            let level = self.hero.experience_level;
+            if self.flags.showexp {
+                format!("Xp:{level}/{}", self.hero.experience)
+            } else {
+                format!("Xp:{level}")
+            }
+        };
+        let time = if self.flags.time {
+            format!("T:{}", self.moves)
+        } else {
+            String::new()
+        };
+        let version = if self.flags.showvers {
+            self.status_version(true)
+        } else {
+            String::new()
         };
         let burden = self.near_capacity();
         // What is worn does not count for these.
@@ -494,16 +607,15 @@ impl Game {
         .map(|(_, name)| format!(" {name}"))
         .collect();
         // If they do not all fit, the least important parts go to the end.
-        // The turn counter would go before the conditions.
         let width = place.len() + health.len() + conditions.len() + 3;
-        let line = if width + experience.len() < COLNO {
-            return format!("{place} {health} {experience}  {conditions}");
+        let line = if width + experience.len() + time.len() + version.len() < COLNO {
+            return format!("{place} {health} {experience} {time}{conditions}{version}");
         } else if width + experience.len() <= COLNO {
-            format!("{place} {health} {experience} {conditions} ")
+            format!("{place} {health} {experience} {conditions} {time}{version}")
         } else if width - 1 <= COLNO {
-            format!("{place} {health} {conditions} {experience} ")
+            format!("{place} {health} {conditions} {experience} {time}{version}")
         } else {
-            format!("{health} {conditions} {place} {experience} ")
+            format!("{health} {conditions} {place} {experience} {time}{version}")
         };
         let line = crate::util::collapse_spaces(line.as_bytes());
         String::from_utf8_lossy(&line).into_owned()
@@ -512,12 +624,20 @@ impl Game {
     /// C: botl.c:bot_via_windowport()
     fn update_status_via_window_port(&mut self) {
         assert!(self.status_lines.initialized, "bot before init.");
+        // The port lays the fields out by options, such as hitpointbar,
+        // that may have changed since it last heard.
+        self.tell_port_settings();
         let polymorphed = self.hero_polymorphed();
         let form = self.monster_types[self.hero.current_species as usize];
         let index = 1 - self.status_lines.current_index;
         self.status_lines.current_index = index;
 
-        let mut stats: [StatusField; MAXBLSTATS] = Default::default();
+        let old = std::mem::take(&mut self.status_lines.fields[index]);
+        // What each field's percentage was when it was last worked out.
+        let mut stats: [StatusField; MAXBLSTATS] = std::array::from_fn(|field| StatusField {
+            percent: old[field].percent,
+            ..StatusField::default()
+        });
         let mut name = self.player_name.clone();
         if let Some(first) = name.get_mut(0..1) {
             first.make_ascii_uppercase();
@@ -526,8 +646,9 @@ impl Game {
         let mut padded_name = name;
         let len = padded_name.len() + " the ".len() + title.len();
         if len > 30 {
-            let i = 30 - (" the ".len() + title.len()) as i32;
-            padded_name.truncate(i.max(10) as usize); // C BOTL_NSIZ
+            let i = 30usize.saturating_sub(" the ".len() + title.len());
+            let most = i.max(NAME_LENGTH);
+            padded_name.truncate(padded_name.floor_char_boundary(most));
         }
         stats[BL_TITLE].text = format!("{:<30}", format!("{padded_name} the {title}"));
         stats[BL_STR].value = i64::from(self.current_attribute(A_STR));
@@ -591,78 +712,128 @@ impl Game {
         stats[BL_CAP].value = i64::from(cap);
         stats[BL_CAP].text = ENC_STAT[cap as usize].to_owned();
         stats[BL_VERS].value = i64::from(self.flags.versinfo);
-        stats[BL_TERRAIN].value = i64::from(crate::level::Terrain::Cloud as u8) + 1; // MAX_TYPE
+        // C has room for this much, which is the size of another field.
+        let mut version = self.status_version(false);
+        version.truncate(version.floor_char_boundary(19));
+        stats[BL_VERS].text = version;
         stats[BL_CONDITION].value = self.condition_mask() as i64;
+        if self.flags.weaponstatus {
+            stats[BL_WEAPON].text = self.weapon_status();
+        }
+        if self.flags.armorstatus {
+            stats[BL_ARMOR].text = self.armor_status();
+        }
+        stats[BL_TERRAIN].value = i64::from(UNKNOWN_TERRAIN);
+        if self.flags.terrainstatus {
+            if self.instance_flags.terrain_type == UNKNOWN_TERRAIN {
+                self.classify_terrain();
+            }
+            let terrain = self.instance_flags.terrain_type;
+            stats[BL_TERRAIN].value = i64::from(terrain);
+            stats[BL_TERRAIN].text = TERRAIN_NAMES[terrain as usize].to_owned();
+        }
         self.status_lines.fields[index] = stats;
         self.evaluate_and_notify_status(index);
     }
 
-    /// The conditions the status line shows, as C's `BL_MASK_*` bits:
-    /// those that apply and are enabled (C `condtests[].enabled`, at the
-    /// defaults; the options that change them are Phase 11.2).
-    /// C: botl.c:bot_via_windowport()
-    fn condition_mask(&self) -> u64 {
-        // What is worn does not count for these.
-        let prop = |p: u8| self.hero.properties[p].intrinsic != 0;
-        let mut tests = [false; CONDITION_COUNT];
-        if self.hero.trap_turns != 0 {
-            let enabled = |c: usize| CONDTEST_ENABLED[c];
-            if enabled(BL_INLAVA) {
-                tests[BL_INLAVA] = self.hero.trap_type == crate::trap::TT_LAVA;
-            }
-            if enabled(BL_TETHERED) {
-                tests[BL_TETHERED] = self.hero.trap_type == crate::trap::TT_BURIEDBALL;
-            }
-            if enabled(BL_TRAPPED) {
-                tests[BL_TRAPPED] = !tests[BL_INLAVA] && !tests[BL_TETHERED];
-            }
-        }
-        if let Some(stuck) = self.hero.stuck_to {
-            if self.hero.swallowed {
-                tests[BL_HELD] = CONDTEST_ENABLED[BL_HELD];
-            } else if self.hero_polymorphed()
-                && self.monster_types[self.hero.current_species as usize].sticks()
-            {
-                tests[BL_HOLDING] = CONDTEST_ENABLED[BL_HOLDING];
+    /// What the hero wields, in a word.
+    /// C: botl.c:weapon_status()
+    fn weapon_status(&self) -> String {
+        let Some(weapon) = self.worn.weapon else {
+            let form = &self.monster_types[self.hero.current_species as usize];
+            return if self.worn.gloves.is_some() {
+                "Empty-hnd"
+            } else if form.humanoid() {
+                "Bare-hnds"
             } else {
-                let eel =
-                    self.monster_types[self.monsters.get(stuck).species as usize].symbol == S_EEL;
-                if CONDTEST_ENABLED[BL_GRAB] {
-                    tests[BL_GRAB] = eel;
-                }
-                if CONDTEST_ENABLED[BL_HELD] {
-                    tests[BL_HELD] = !tests[BL_GRAB];
+                "No-weapon"
+            }
+            .to_owned();
+        };
+        let mounted = self.hero.steed.is_some();
+        let skill = self.weapon_type(Some(weapon));
+        if self.hero.two_weapon {
+            let jousts =
+                mounted && (skill == P_LANCE || self.weapon_type(self.worn.swap_weapon) == P_LANCE);
+            return if jousts { "Dual+joust" } else { "Dual-weps" }.to_owned();
+        }
+        let kind = self.objects.get(weapon).kind;
+        let what = if mounted && skill == P_LANCE {
+            "joust".to_owned()
+        } else if kind == AKLYS {
+            "aklys".to_owned()
+        } else if self.is_sword(weapon) {
+            "sword".to_owned()
+        } else {
+            match skill {
+                P_QUARTERSTAFF => "staff".to_owned(),
+                P_MORNING_STAR => "mrng-star".to_owned(),
+                P_POLEARMS => "pole".to_owned(),
+                P_UNICORN_HORN => "unihorn".to_owned(),
+                _ => {
+                    let description = self.weapon_description(weapon);
+                    if description.eq_ignore_ascii_case("food") && kind == CREAM_PIE {
+                        "pie".to_owned()
+                    } else {
+                        description
+                    }
                 }
             }
-        }
-        if prop(SICK) {
-            use crate::eat::{SICK_NONVOMITABLE, SICK_VOMITABLE};
-            tests[BL_FOODPOIS] = self.hero.sickness_type & SICK_VOMITABLE != 0;
-            tests[BL_TERMILL] = self.hero.sickness_type & SICK_NONVOMITABLE != 0;
-        }
-        tests[BL_BLIND] = self.blind();
-        tests[BL_CONF] = prop(CONFUSION);
-        tests[BL_DEAF] = self.deaf();
-        tests[BL_FLY] = self.flying();
-        tests[BL_GLOWHANDS] = self.hero.confusing_touch != 0;
-        tests[BL_HALLU] = self.hallucination();
-        tests[BL_LEV] = self.levitation();
-        tests[BL_RIDE] = self.hero.steed.is_some();
-        tests[BL_SLIME] = prop(SLIMED);
-        tests[BL_STONE] = prop(STONED);
-        tests[BL_STRNGL] = prop(STRANGLED);
-        tests[BL_STUN] = prop(STUNNED);
-        tests[BL_SUBMERGED] = self.underwater();
-        // The opt-in tests (barehanded, icy, slippery, wounded legs, and
-        // how the hero is helpless) and the always-false iron test are
-        // off.
-        let mut mask = 0;
-        for (i, &test) in tests.iter().enumerate() {
-            if CONDTEST_ENABLED[i] && test {
-                mask |= 1u64 << i;
+        };
+        let is_weapon =
+            self.objects.get(weapon).class == WEAPON_CLASS || self.is_weapon_tool(weapon);
+        let needs_prefix = is_weapon
+            && self.bimanual(weapon)
+            && !what.starts_with('2')
+            && !what
+                .get(..3)
+                .is_some_and(|start| start.eq_ignore_ascii_case("two"));
+        let prefix = if needs_prefix { "2H-" } else { "" };
+        format!("{prefix}{}", crate::object_names::capitalized(what)).replace(' ', "-")
+    }
+
+    /// What the hero wears: a word for one piece, a letter for each of more.
+    /// C: botl.c:armor_status()
+    fn armor_status(&mut self) -> String {
+        let worn = self.worn;
+        let pieces = [
+            (worn.gloves, 'G', "Gloves"),
+            (worn.cloak, 'C', "Cloak"),
+            (worn.body_armor, 'A', "Suit"),
+            (worn.shirt, 'U', "Shirt"),
+            (worn.helmet, 'H', "Helm"),
+            (worn.boots, 'B', "Boots"),
+            (worn.shield, 'S', "Shield"),
+        ];
+        let on: Vec<_> = pieces
+            .iter()
+            .filter(|(piece, ..)| piece.is_some())
+            .collect();
+        let mut text = match on[..] {
+            [] => "Naked".to_owned(),
+            [&(Some(helmet), 'H', _)] => {
+                crate::object_names::capitalized(self.armor_simple_name(helmet))
             }
+            [&(_, _, name)] => name.to_owned(),
+            _ => on.iter().map(|&&(_, letter, _)| letter).collect(),
+        };
+        // A hint that the armor protects better from magic.
+        let is_kind = |piece: Option<crate::game::ObjectId>, kind| {
+            piece.is_some_and(|piece| self.objects.get(piece).kind == kind)
+        };
+        let is_artifact = |piece: Option<crate::game::ObjectId>, artifact: i16| {
+            piece.is_some_and(|piece| i16::from(self.objects.get(piece).artifact) == artifact)
+        };
+        if is_kind(worn.right_ring, RIN_PROTECTION)
+            || is_kind(worn.left_ring, RIN_PROTECTION)
+            || is_kind(worn.amulet, AMULET_OF_GUARDING)
+            || is_kind(worn.cloak, CLOAK_OF_PROTECTION)
+            || is_artifact(worn.helmet, ART_MITRE_OF_HOLINESS)
+            || is_artifact(worn.weapon, ART_TSURUGI_OF_MURAMASA)
+        {
+            text.push('+');
         }
-        mask
+        text
     }
 
     /// The symbol shown for gold.
@@ -702,10 +873,20 @@ impl Game {
     }
 
     /// Whether the experience percentage changed enough to pick another
-    /// highlight rule; with no highlight rules, never.
+    /// highlight rule.
     /// C: botl.c:exp_percent_changing()
     pub fn experience_percent_changing(&self) -> bool {
-        false
+        let lines = &self.status_lines;
+        let percent = self.experience_percentage();
+        if self.display_state.update_status
+            || lines.rules[BL_XP].is_empty()
+            || percent == lines.fields[lines.current_index][BL_XP].percent
+        {
+            return false;
+        }
+        let level = i64::from(self.hero.experience_level);
+        let rule = self.highlight_rule(lines.current_index, BL_XP, level, 0, percent);
+        !same_rule(rule.as_ref(), lines.applied_rules[BL_XP].as_ref())
     }
 
     /// The encumbrance the status line shows.
@@ -726,6 +907,7 @@ impl Game {
     /// C: botl.c:status_finish()
     pub fn status_finish(&mut self) {
         self.status_lines.fields = Default::default();
+        self.clear_status_highlights();
     }
 
     /// Updates only the turn counter on the status line, when only time
@@ -748,8 +930,9 @@ impl Game {
         let index = self.status_lines.current_index;
         self.status_lines.fields[index][BL_TIME].value = self.moves;
         self.evaluate_status_field(BL_TIME, StatusValueKind::Long, index);
-        // The shim window port asks for flushes (C WC2_FLUSH_STATUS).
-        self.window.status_update(BL_FLUSH, None, 0, 0, NO_COLOR);
+        // Every window port here asks for flushes (C WC2_FLUSH_STATUS).
+        self.window
+            .status_update(BL_FLUSH, None, 0, 0, NO_COLOR, None);
     }
 
     /// Sends the fields that changed (all of them after a full redraw)
@@ -758,29 +941,20 @@ impl Game {
     fn evaluate_and_notify_status(&mut self, index: usize) {
         let mut updated = 0;
         let polymorphed = self.hero_polymorphed();
-        for (field, value_kind) in INITBLSTATS {
-            let f = &self.flags;
-            let skip = (field == BL_SCORE && !f.showscore)
-                || (field == BL_EXP && !f.showexp)
-                || (field == BL_TIME && !f.time)
-                || (field == BL_HD && !polymorphed)
-                || (matches!(field, BL_XP | BL_EXP) && polymorphed)
-                || (field == BL_VERS && !f.showvers)
-                || (field == BL_TERRAIN && !f.terrainstatus)
-                || (field == BL_WEAPON && !f.weaponstatus)
-                || (field == BL_ARMOR && !f.armorstatus);
-            if skip {
-                continue;
-            }
-            if self.evaluate_status_field(field, value_kind, index) {
+        for info in &STATUS_FIELDS {
+            if self.shows_status_field(info.field, polymorphed)
+                && self.evaluate_status_field(info.field, info.kind, index)
+            {
                 updated += 1;
             }
         }
-        // The shim window port asks for both resets and flushes.
+        // Every window port here asks for both resets and flushes.
         if self.display_state.redraw_status {
-            self.window.status_update(BL_RESET, None, 0, 0, NO_COLOR);
+            self.window
+                .status_update(BL_RESET, None, 0, 0, NO_COLOR, None);
         } else if updated != 0 {
-            self.window.status_update(BL_FLUSH, None, 0, 0, NO_COLOR);
+            self.window
+                .status_update(BL_FLUSH, None, 0, 0, NO_COLOR, None);
         }
         self.display_state.update_status = false;
         self.display_state.redraw_status = false;
@@ -788,42 +962,61 @@ impl Game {
         self.status_lines.update_all = false;
     }
 
-    /// Reports field `field` if it changed or everything is being redrawn.
-    /// With no highlighting rules the color is always `NO_COLOR` and the
-    /// percentage 0.
-    /// C: botl.c:eval_notify_windowport_field()
+    /// How field `field` changed since the last update: up, down or not (0).
     /// C: botl.c:compare_blstats()
+    fn status_change(&self, field: usize, value_kind: StatusValueKind, index: usize) -> i32 {
+        let current = &self.status_lines.fields[index][field];
+        let previous = &self.status_lines.fields[1 - index][field];
+        let raw = matches!(field, BL_HP | BL_HPMAX | BL_ENE | BL_ENEMAX | BL_GOLD);
+        let (before, now) = if raw {
+            (previous.raw_value, current.raw_value)
+        } else {
+            (previous.value, current.value)
+        };
+        match value_kind {
+            // C means to compare terrain by its number, but finds the version
+            // at that place.
+            _ if field == BL_VERS => (now - before).signum() as i32,
+            StatusValueKind::Int | StatusValueKind::Long => (now - before).signum() as i32,
+            StatusValueKind::Str => previous.text.cmp(&current.text) as i32,
+            StatusValueKind::Mask32 => i32::from(before != now),
+        }
+    }
+
+    /// Reports field `field` if it changed, its temporary highlight ended or
+    /// everything is being redrawn.
+    /// C: botl.c:eval_notify_windowport_field()
+    /// C: botl.c:anything_to_s()
     fn evaluate_status_field(
         &mut self,
         field: usize,
         value_kind: StatusValueKind,
         index: usize,
     ) -> bool {
-        let current = &self.status_lines.fields[index][field];
-        let previous = &self.status_lines.fields[1 - index][field];
         let mut change = if self.status_lines.update_all {
             0
         } else {
-            let raw = matches!(field, BL_HP | BL_HPMAX | BL_ENE | BL_ENEMAX | BL_GOLD);
-            let (a1, a2) = if raw {
-                (previous.raw_value, current.raw_value)
-            } else {
-                (previous.value, current.value)
-            };
-            match value_kind {
-                StatusValueKind::Int | StatusValueKind::Long => (a2 - a1).signum() as i32,
-                StatusValueKind::Str => match previous.text.cmp(&current.text) {
-                    std::cmp::Ordering::Less => -1,
-                    std::cmp::Ordering::Equal => 0,
-                    std::cmp::Ordering::Greater => 1,
-                },
-                StatusValueKind::Mask32 => i32::from(a1 != a2),
-            }
+            self.status_change(field, value_kind, index)
         };
-        assert!(
-            !self.instance_flags.wc2_hitpointbar,
-            "the hit point bar is not ported yet"
-        );
+        let lines = &self.status_lines;
+        let whole = STATUS_FIELDS[field].whole;
+        let mut percent = 0;
+        if ((change != 0 || lines.update_all || field == BL_XP)
+            && whole.is_some()
+            && !lines.rules[field].is_empty())
+            || (field == BL_HP && self.instance_flags.wc2_hitpointbar)
+        {
+            let fields = &lines.fields[index];
+            percent = match whole {
+                Some(BL_EXP) | None => self.experience_percentage(),
+                Some(whole) => percentage(fields[field].raw_value, fields[whole].raw_value),
+            };
+            let before = lines.fields[1 - index][field].percent;
+            if percent != before {
+                change = if percent < before { -1 } else { 1 };
+            }
+            self.status_lines.fields[index][field].percent = percent;
+        }
         if field == BL_GOLD
             && (self.action_context.random_encoding != self.status_lines.old_random_encoding
                 || self.status_lines.old_gold_symbol != self.gold_symbol())
@@ -832,25 +1025,59 @@ impl Game {
             self.status_lines.old_random_encoding = self.action_context.random_encoding;
             self.status_lines.old_gold_symbol = self.gold_symbol();
         }
+        let mut highlight_ended = false;
         if self.status_lines.update_all {
             change = 0;
+            self.status_lines.highlight_ends[field] = 0;
+        } else if change == 0 && self.status_lines.highlight_ends[field] != 0 {
+            highlight_ended = self.highlight_ends_by(field, self.status_lines.highlight_turn);
+            if highlight_ended {
+                self.status_lines.highlight_ends[field] = 0;
+            }
         }
-        if self.status_lines.update_all || change != 0 {
-            // For the fields whose text is not set yet.
-            let current = &self.status_lines.fields[index][field];
-            let value = match value_kind {
-                StatusValueKind::Mask32 => format!("{:x}", current.value),
-                StatusValueKind::Int | StatusValueKind::Long
-                    if !matches!(field, BL_STR | BL_GOLD | BL_HUNGER | BL_CAP) =>
-                {
-                    current.value.to_string()
-                }
-                _ => current.text.clone(),
-            };
-            self.window
-                .status_update(field as i32, Some(&value), change, 0, NO_COLOR);
-            return true;
+        if !(self.status_lines.update_all || change != 0 || highlight_ended) {
+            return false;
         }
-        false
+        // For the fields whose text is not set yet.
+        let current = &self.status_lines.fields[index][field];
+        let number = current.value;
+        let value = match value_kind {
+            StatusValueKind::Mask32 => format!("{number:x}"),
+            StatusValueKind::Int | StatusValueKind::Long
+                if !matches!(field, BL_STR | BL_GOLD | BL_HUNGER | BL_CAP) =>
+            {
+                number.to_string()
+            }
+            _ => current.text.clone(),
+        };
+        let mut color = NO_COLOR;
+        let mut styles = None;
+        if value_kind == StatusValueKind::Mask32 {
+            styles = Some(&self.status_lines.condition_styles);
+        } else if change != 0 || !value.is_empty() {
+            // The percentage may have changed, but not the level.
+            if change == 1 && field == BL_XP {
+                change = self.status_change(field, value_kind, index);
+            }
+            let rule = self.highlight_rule(index, field, number, change, percent);
+            color = rule.as_ref().map_or(NO_COLOR, |rule| rule.style);
+            self.status_lines.applied_rules[field] = rule;
+        }
+        self.window
+            .status_update(field as i32, Some(&value), change, percent, color, styles);
+        self.status_lines.reported[field] = true;
+        true
+    }
+}
+
+/// C: iflags.terrain_typ when it is not known, MAX_TYPE
+pub(crate) const UNKNOWN_TERRAIN: i32 = 37;
+
+/// Whether these are the same rule, not only equal ones.
+fn same_rule(first: Option<&Rc<HighlightRule>>, second: Option<&Rc<HighlightRule>>) -> bool {
+    match (first, second) {
+        (Some(first), Some(second)) => Rc::ptr_eq(first, second),
+        (None, None) => true,
+        _ => false,
     }
 }

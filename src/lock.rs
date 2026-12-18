@@ -5,6 +5,7 @@
 //! C: trap.c
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::flags::{AUTOUNLOCK_APPLY_KEY, AUTOUNLOCK_KICK, AUTOUNLOCK_UNTRAP};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::level::{Coord, Terrain};
@@ -22,10 +23,6 @@ pub(crate) const D_ISOPEN: u8 = 2;
 pub(crate) const D_CLOSED: u8 = 4;
 pub(crate) const D_LOCKED: u8 = 8;
 pub(crate) const D_TRAPPED: u8 = 16;
-
-/// The kind of `autounlock` that uses a key, the default.
-/// C: AUTOUNLOCK_APPLY_KEY
-const AUTOUNLOCK_APPLY_KEY: u32 = 2;
 
 /// The lock that the hero is picking or forcing.
 /// C: struct xlock_s
@@ -442,11 +439,13 @@ impl Game {
     /// C: lock.c:pick_lock()
     pub fn pick_lock(
         &mut self,
-        tool: ObjectId,
+        tool: Option<ObjectId>,
         at: Option<Coord>,
         container: Option<ObjectId>,
     ) -> bool {
-        let kind = self.objects.get(tool).kind;
+        // Without a tool, a trap is looked for.
+        let kind = tool.map_or(STRANGE_OBJECT, |tool| self.objects.get(tool).kind);
+        let finds_traps = |game: &Self| tool.is_some_and(|tool| game.is_magic_key(tool));
         // Check whether we're resuming an interrupted previous attempt.
         let work = self.loop_state.lock_work;
         if work.used_time != 0 && kind == work.tool {
@@ -467,12 +466,13 @@ impl Game {
             }
             let action = self.lock_action();
             self.you(&format!("resume your attempt at {action}."));
-            self.loop_state.lock_work.finds_traps = self.is_magic_key(tool);
+            self.loop_state.lock_work.finds_traps = finds_traps(self);
             self.set_occupation(OccupationAction::PickLock, action, 0);
             return true;
         }
         if self.hero_has_no_hands() {
-            let name = self.full_object_name(tool);
+            // Only a hero with hands gets here without a tool.
+            let name = tool.map_or_else(String::new, |tool| self.full_object_name(tool));
             self.you_cant(&format!("hold {name} -- you have no hands!"));
             return false;
         }
@@ -496,13 +496,14 @@ impl Game {
                 Err(learned) => return learned,
             }
         } else {
+            let tool = tool.expect("only containers are tried without a tool");
             match self.pick_door_lock(tool, spot, automatic) {
                 Ok(chance) => chance,
                 Err(learned) => return learned,
             }
         };
         self.action_context.hero_moved = false;
-        let finds_traps = self.is_magic_key(tool);
+        let finds_traps = finds_traps(self);
         let work = &mut self.loop_state.lock_work;
         work.chance = chance;
         work.tool = kind;
@@ -518,12 +519,12 @@ impl Game {
     /// C: lock.c:pick_lock()
     fn pick_container_lock(
         &mut self,
-        tool: ObjectId,
+        tool: Option<ObjectId>,
         automatic: bool,
         wanted: Option<ObjectId>,
     ) -> Result<i32, bool> {
         let Coord { x, y } = self.hero.position;
-        let kind = self.objects.get(tool).kind;
+        let kind = tool.map_or(STRANGE_OBJECT, |tool| self.objects.get(tool).kind);
         // Pick lock on a container.
         if self.hero.dz < 0 && !automatic {
             // Beware stale u.dz value.
@@ -531,7 +532,7 @@ impl Game {
             self.there(&format!("isn't any sort of lock up {there}."));
             return Err(true);
         } else if self.is_lava(x, y) {
-            let name = self.your_object_name(tool);
+            let name = tool.map_or_else(String::new, |tool| self.your_object_name(tool));
             self.print_message(&format!("Doing that would probably melt {name}."));
             return Err(true);
         } else if self.is_pool(x, y) && !self.underwater() {
@@ -555,7 +556,40 @@ impl Game {
                 self.you_cant(&format!("reach {the} from up here."));
                 return Err(true);
             }
-            if automatic {
+            if automatic
+                && self.flags.autounlock & AUTOUNLOCK_UNTRAP != 0
+                && self.could_untrap(false, true)
+            {
+                let o = self.objects.get(object);
+                let answer = if !o.trap_known {
+                    let name = self.fit_name(
+                        object,
+                        "Check  for a trap?".len(),
+                        Game::your_object_name,
+                        Game::your_simple_name,
+                    );
+                    let name = name.as_deref().unwrap_or("this");
+                    self.ask_yes_no_quit(&format!("Check {name} for a trap?"))
+                } else if o.trapped {
+                    b'y'
+                } else {
+                    b'n'
+                };
+                match answer {
+                    b'n' => {}
+                    b'q' => return Err(false),
+                    _ => {
+                        let sure = self.hero_has_magic_key();
+                        let confused = self.has_property(CONFUSION) || self.hallucination();
+                        self.untrap_box(object, sure, confused);
+                        return Err(true); // Even if no trap found.
+                    }
+                }
+            }
+            if automatic && self.flags.autounlock & AUTOUNLOCK_APPLY_KEY != 0 {
+                let Some(tool) = tool else {
+                    return Err(false);
+                };
                 let name = self.your_object_name(tool);
                 if self.ask_yes_no_quit(&format!("Unlock it with {name}?")) != b'y' {
                     return Err(false);
@@ -580,7 +614,7 @@ impl Game {
                 }
             }
             if broken {
-                let name = self.a_simple_object_name(tool);
+                let name = tool.map_or_else(String::new, |tool| self.a_simple_object_name(tool));
                 self.you_cant(&format!("fix its broken lock with {name}."));
                 return Err(true);
             }
@@ -591,7 +625,9 @@ impl Game {
                 return Err(true);
             }
             if automatic
-                && self.hero_touches_artifact(tool) == crate::artifact::ArtifactTouch::Evaded
+                && tool.is_some_and(|tool| {
+                    self.hero_touches_artifact(tool) == crate::artifact::ArtifactTouch::Evaded
+                })
             {
                 return Err(true);
             }
@@ -600,7 +636,8 @@ impl Game {
             let mut chance = match kind {
                 CREDIT_CARD => dexterity + 20 * rogue,
                 LOCK_PICK => 4 * dexterity + 25 * rogue,
-                _ => 75 + dexterity,
+                SKELETON_KEY => 75 + dexterity,
+                _ => 0,
             };
             if self.objects.get(object).cursed {
                 chance /= 2;
@@ -668,6 +705,18 @@ impl Game {
         if let Some(text) = problem {
             self.print_message(text);
             return Err(true);
+        }
+        if self.flags.autounlock & AUTOUNLOCK_UNTRAP != 0 && self.could_untrap(false, false) {
+            match self.ask_yes_no_quit("Check this door for a trap?") {
+                b'n' => {}
+                b'q' => return Err(false),
+                _ => {
+                    let sure = self.hero_has_magic_key();
+                    let confused = self.has_property(CONFUSION) || self.hallucination();
+                    self.untrap_door(at, sure, confused);
+                    return Err(true); // Even if no trap found.
+                }
+            }
         }
         // Credit cards are only good for unlocking.
         let locked = flags & D_LOCKED != 0;
@@ -755,7 +804,7 @@ impl Game {
 
     /// Whether the hero can pry or bash a lock with what they wield.
     /// C: lock.c:u_have_forceable_weapon()
-    fn has_forcing_weapon(&self) -> bool {
+    pub(crate) fn has_forcing_weapon(&self) -> bool {
         let Some(weapon) = self.worn.weapon else {
             return false;
         };
@@ -980,14 +1029,30 @@ impl Game {
             };
             self.set_message_location(x, y);
             self.print_message(&format!("This door{text}."));
-            if locked && self.auto_unlocks() {
+            if locked && self.flags.autounlock != 0 {
                 self.hero.dz = 0; // Should already be 0 since hero moved toward door.
-                if let Some(tool) = self.lock_tool(true) {
+                let unlocks = |how| self.flags.autounlock & how != 0;
+                let tool = unlocks(AUTOUNLOCK_APPLY_KEY)
+                    .then(|| self.lock_tool(true))
+                    .flatten();
+                if tool.is_some() {
                     return if self.pick_lock(tool, Some(spot), None) {
                         ECMD_TIME
                     } else {
                         ECMD_OK
                     };
+                }
+                // Kicking is different when mounted.
+                if unlocks(AUTOUNLOCK_KICK)
+                    && self.hero.steed.is_none()
+                    && self.ask_yes_no_quit("Kick it?") == b'y'
+                {
+                    self.queue_extended_command("kick");
+                    let hero = self.hero.position;
+                    let direction = ((x - hero.x).signum(), (y - hero.y).signum(), 0);
+                    self.queue_direction(direction.0, direction.1, direction.2);
+                    // Time passes when the kick takes place.
+                    return ECMD_OK;
                 }
             }
             return result;
@@ -1027,16 +1092,6 @@ impl Game {
             + i32::from(self.current_attribute(A_DEX))
             + i32::from(self.current_attribute(A_CON)))
             / 3
-    }
-
-    /// Whether locks in the hero's way are tried with a key without being
-    /// told to. The other kinds of `autounlock` are Phase 11.2.
-    pub fn auto_unlocks(&self) -> bool {
-        assert!(
-            self.flags.autounlock & !AUTOUNLOCK_APPLY_KEY == 0,
-            "the autounlock option is Phase 11.2"
-        );
-        self.flags.autounlock != 0
     }
 
     /// Whether something stands or lies in the doorway at (`x`, `y`), which is

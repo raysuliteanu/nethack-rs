@@ -293,6 +293,9 @@ impl Game {
             }
             _ => {}
         }
+        if self.wizard_mode && self.instance_flags.monster_polymorph_control {
+            species = self.ask_new_form(monster);
+        }
         if species == NON_PM {
             let mut tries = 50;
             loop {
@@ -310,6 +313,108 @@ impl Game {
                     break;
                 }
             }
+        }
+        species
+    }
+
+    /// The form closest to `species`, or else to `class`, that shapechanger
+    /// `monster` can take: of a vampire, only a few.
+    /// C: mon.c:validvamp()
+    pub(crate) fn allowed_form(
+        &self,
+        monster: MonsterId,
+        species: i16,
+        class: Option<i8>,
+    ) -> Option<i16> {
+        let m = self.monsters.get(monster);
+        let own = m.shapeshifter_species;
+        if !m.is_vampire_shapeshifter() {
+            return self
+                .valid_special_monster(monster, species)
+                .then_some(species);
+        }
+        if own == PM_VLAD_THE_IMPALER && self.monster_has_special_item(monster) {
+            return Some(own);
+        }
+        if species >= LOW_PM && self.monster_types[species as usize].is_shapeshifter() {
+            return Some(own);
+        }
+        match species {
+            PM_WOLF => return (own != PM_VAMPIRE).then_some(species),
+            PM_FOG_CLOUD | PM_VAMPIRE_BAT => return Some(species),
+            _ => {}
+        }
+        match class {
+            Some(S_VAMPIRE) => Some(own),
+            Some(S_BAT) => Some(PM_VAMPIRE_BAT),
+            Some(S_VORTEX) => Some(PM_FOG_CLOUD),
+            Some(S_DOG) if own != PM_VAMPIRE => Some(PM_WOLF),
+            _ => None,
+        }
+    }
+
+    /// Asks the player for the form that `monster` takes, for wizard mode's
+    /// option `monpolycontrol`; `NON_PM` for any.
+    /// C: mon.c:wiz_force_cham_form()
+    fn ask_new_form(&mut self, monster: MonsterId) -> i16 {
+        use crate::pick_position::{GPCOORDS_MAP, GPCOORDS_NONE};
+        use crate::window_helpers::QBUFSZ;
+        const TRIES: usize = 5;
+        let name = self.monster_name_never_it(monster);
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        let mode = match self.instance_flags.position_coordinates as u8 {
+            GPCOORDS_NONE => GPCOORDS_MAP,
+            mode => mode,
+        };
+        let place = self.coordinate_description(x, y, mode);
+        let end = format!(" @ {place} into what?");
+        let mut query = format!("Change {name}");
+        query.truncate(QBUFSZ - 1 - end.len());
+        query.push_str(&end);
+        let (mut species, mut class) = (NON_PM, None);
+        for attempt in 0..TRIES {
+            if attempt == 1 && query.len() + " kind of monster".len() < QBUFSZ {
+                query.truncate(query.len() - 1);
+                query.push_str(" kind of monster?");
+            }
+            class = None;
+            let answer = self.ask_line(&query);
+            let answer = crate::util::collapse_spaces(answer.as_bytes());
+            let answer = String::from_utf8_lossy(&answer).into_owned();
+            if answer.starts_with('\x1b') {
+                break;
+            }
+            if answer == "*" || answer.eq_ignore_ascii_case("random") {
+                species = NON_PM;
+                break;
+            }
+            species = crate::monster_type::name_to_monster(&answer, None);
+            if species == NON_PM {
+                (class, species) = self.name_to_monster_class(&answer);
+                if let Some(class) = class
+                    && species == NON_PM
+                {
+                    species = self.random_form_of_class(class);
+                }
+            }
+            if species != NON_PM {
+                if let Some(allowed) = self.allowed_form(monster, species, class) {
+                    species = allowed;
+                    break;
+                }
+                species = NON_PM;
+            }
+            self.print_message("It can't become that.");
+            if attempt + 1 == TRIES {
+                self.print_message("That's enough tries!");
+            }
+        }
+        if self.monsters.get(monster).is_vampire_shapeshifter() {
+            return match self.allowed_form(monster, species, class) {
+                Some(allowed) => allowed,
+                None => self.pick_vampire_shape(monster),
+            };
         }
         species
     }

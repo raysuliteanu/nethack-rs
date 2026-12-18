@@ -131,7 +131,7 @@ impl Game {
                 .put_string(text_window, TextAttribute::NONE, &out);
         }
         self.window.display_window(text_window, true);
-        self.window.destroy_window(text_window);
+        self.destroy_window(text_window);
     }
 
     /// Expands the `%` escapes of one line of quest text.

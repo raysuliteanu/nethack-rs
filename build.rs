@@ -19,7 +19,56 @@ fn main() {
     println!("cargo:rustc-link-search=native={}", lua_dir.display());
     println!("cargo:rustc-link-lib=static=lua");
     println!("cargo:rustc-link-lib=m");
+    println!("cargo:rustc-env=NETHACK_BUILD_DATE={}", build_date());
+    println!("cargo:rerun-if-changed=src");
+    println!("cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH");
+    for name in ["SHA", "BRANCH", "PREFIX"] {
+        println!("cargo:rerun-if-env-changed=NETHACK_GIT_{name}");
+    }
+    for (name, argument) in [("SHA", "--verify"), ("BRANCH", "--abbrev-ref")] {
+        let variable = format!("NETHACK_GIT_{name}");
+        if std::env::var_os(&variable).is_none()
+            && let Some(head) = describe_head(argument)
+        {
+            println!("cargo:rustc-env={variable}={head}");
+        }
+    }
     if std::env::consts::OS == "linux" {
         println!("cargo:rustc-link-lib=dl");
     }
+}
+
+/// What `git rev-parse` says of the commit that is being built, if this is a Git
+/// repository.
+fn describe_head(argument: &str) -> Option<String> {
+    let mut git = std::process::Command::new("git");
+    let output = git
+        .args(["rev-parse", argument, "HEAD"])
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .output()
+        .ok()?;
+    let head = String::from_utf8(output.stdout).ok()?;
+    output.status.success().then(|| head.trim_end().to_owned())
+}
+
+/// Now, or the time in `SOURCE_DATE_EPOCH`, as C's `__DATE__ __TIME__` has it.
+fn build_date() -> String {
+    let mut date = std::process::Command::new("date");
+    if let Ok(time) = std::env::var("SOURCE_DATE_EPOCH") {
+        date.arg("-u");
+        if std::env::consts::OS == "macos" {
+            date.args(["-r", &time]);
+        } else {
+            date.arg(format!("-d@{time}"));
+        }
+    }
+    let output = date
+        .env("LC_ALL", "C")
+        .arg("+%b %e %Y %H:%M:%S")
+        .output()
+        .expect("`date` runs");
+    String::from_utf8(output.stdout)
+        .expect("`date` prints ASCII")
+        .trim_end()
+        .to_owned()
 }

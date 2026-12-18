@@ -36,6 +36,15 @@ impl Game {
             .push_back(QueuedCommand::Command(command));
     }
 
+    /// Whether the next queued command is the one called `name`.
+    /// C: cmd.c:cmdq_peek()
+    pub(crate) fn is_command_queued(&self, name: &str) -> bool {
+        matches!(
+            self.loop_state.canned_queue.front(),
+            Some(&QueuedCommand::Command(command)) if EXTCMDLIST[command].name == name
+        )
+    }
+
     /// Queues `key` as the next answer.
     /// C: cmd.c:cmdq_add_key()
     pub fn queue_key(&mut self, key: u8) {
@@ -623,7 +632,7 @@ impl Game {
                 self.queue_key(key);
             }
         }
-        self.window.destroy_window(win);
+        self.destroy_window(win);
         ECMD_OK
     }
 }

@@ -10,11 +10,12 @@ use crate::command::{
 };
 use crate::display::{glyph_is_map_symbol, glyph_map_symbol};
 use crate::game::Game;
+use crate::key_bindings::SpecialKey;
 use crate::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::message::{NO_CURS_ON_U, OVERRIDE_MSGTYPE, SUPPRESS_HISTORY};
 use crate::tables::DEFSYMS;
 use crate::tables::ids::*;
-use crate::window::{TextAttribute, WindowId, WindowKind};
+use crate::window::{Input, TextAttribute, WindowId, WindowKind};
 use crate::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE};
 
 /// How a position was picked.
@@ -56,35 +57,6 @@ pub(crate) const GPCOORDS_MAP: u8 = b'm';
 pub(crate) const GPCOORDS_COMPASS: u8 = b'c';
 pub(crate) const GPCOORDS_COMFULL: u8 = b'f';
 pub(crate) const GPCOORDS_SCREEN: u8 = b's';
-
-/// The default keys of C's getpos `NHKF_*` special keys; the options that
-/// rebind them are Phase 11.2.
-mod keys {
-    pub const ESC: u8 = 0x1b;
-    pub const PICK: u8 = b'.';
-    pub const PICK_Q: u8 = b',';
-    pub const PICK_O: u8 = b';';
-    pub const PICK_V: u8 = b':';
-    pub const SELF: u8 = b'@';
-    pub const MON_NEXT: u8 = b'm';
-    pub const MON_PREV: u8 = b'M';
-    pub const OBJ_NEXT: u8 = b'o';
-    pub const OBJ_PREV: u8 = b'O';
-    pub const DOOR_NEXT: u8 = b'd';
-    pub const DOOR_PREV: u8 = b'D';
-    pub const UNEX_NEXT: u8 = b'x';
-    pub const UNEX_PREV: u8 = b'X';
-    pub const INTERESTING_NEXT: u8 = b'a';
-    pub const INTERESTING_PREV: u8 = b'A';
-    pub const VALID_NEXT: u8 = b'z';
-    pub const VALID_PREV: u8 = b'Z';
-    pub const HELP: u8 = b'?';
-    pub const MENU: u8 = b'!';
-    pub const LIMITVIEW: u8 = b'"';
-    pub const MOVESKIP: u8 = b'*';
-    pub const AUTODESC: u8 = b'#';
-    pub const SHOWVALID: u8 = b'$';
-}
 
 /// C: gloc_descr[][]
 const GLOC_DESCR: [[&str; 4]; NUM_GLOCS] = [
@@ -275,6 +247,15 @@ pub fn distance_description(dx: i16, dy: i16, full_direction: bool) -> String {
         ));
     }
     buf
+}
+
+fn special_key(game: &Game, key: SpecialKey) -> u8 {
+    game.key_bindings.special_key(key)
+}
+
+/// How the key for `key` is shown.
+fn special_key_text(game: &Game, key: SpecialKey) -> String {
+    visible_control(special_key(game, key))
 }
 
 impl Game {
@@ -476,45 +457,65 @@ impl Game {
         put(self, "Or enter a background symbol (ex. '<').");
         let s = format!(
             "Use '{}' to move the cursor on yourself.",
-            visible_control(keys::SELF)
+            special_key_text(self, SpecialKey::PositionSelf)
         );
         put(self, &s);
         let mode = self.instance_flags.terrain_mode;
         if mode == 0 || mode & TER_MON != 0 {
-            self.position_key_help(window, keys::MON_NEXT, keys::MON_PREV, GLOC_MONS);
+            self.position_key_help(
+                window,
+                special_key(self, SpecialKey::NextMonster),
+                special_key(self, SpecialKey::PreviousMonster),
+                GLOC_MONS,
+            );
         }
         // C compares the goal pointer with what_is_a_location.
         let doing_what_is = goal == crate::look::WHAT_IS_A_LOCATION;
         let not_monster = goal != "a monster";
         if not_monster {
             if mode == 0 || mode & TER_OBJ != 0 {
-                self.position_key_help(window, keys::OBJ_NEXT, keys::OBJ_PREV, GLOC_OBJS);
-            }
-            if mode == 0 || mode & TER_MAP != 0 {
-                self.position_key_help(window, keys::DOOR_NEXT, keys::DOOR_PREV, GLOC_DOOR);
-                self.position_key_help(window, keys::UNEX_NEXT, keys::UNEX_PREV, GLOC_EXPLORE);
                 self.position_key_help(
                     window,
-                    keys::INTERESTING_NEXT,
-                    keys::INTERESTING_PREV,
+                    special_key(self, SpecialKey::NextObject),
+                    special_key(self, SpecialKey::PreviousObject),
+                    GLOC_OBJS,
+                );
+            }
+            if mode == 0 || mode & TER_MAP != 0 {
+                self.position_key_help(
+                    window,
+                    special_key(self, SpecialKey::NextDoor),
+                    special_key(self, SpecialKey::PreviousDoor),
+                    GLOC_DOOR,
+                );
+                self.position_key_help(
+                    window,
+                    special_key(self, SpecialKey::NextUnexplored),
+                    special_key(self, SpecialKey::PreviousUnexplored),
+                    GLOC_EXPLORE,
+                );
+                self.position_key_help(
+                    window,
+                    special_key(self, SpecialKey::NextInteresting),
+                    special_key(self, SpecialKey::PreviousInteresting),
                     GLOC_INTERESTING,
                 );
             }
             let s = format!(
                 "Use '{}' to change fast-move mode to {}.",
-                visible_control(keys::MOVESKIP),
+                special_key_text(self, SpecialKey::ToggleSkipping),
                 FASTMOVEMODE[usize::from(!self.instance_flags.location_move_skip)]
             );
             put(self, &s);
             if mode == 0 || mode & TER_DETECT == 0 {
                 let s = format!(
                     "Use '{}' to toggle menu listing for possible targets.",
-                    visible_control(keys::MENU)
+                    special_key_text(self, SpecialKey::ToggleMenu)
                 );
                 put(self, &s);
                 let s = format!(
                     "Use '{}' to change the mode of limiting possible targets.",
-                    visible_control(keys::LIMITVIEW)
+                    special_key_text(self, SpecialKey::ToggleFilter)
                 );
                 put(self, &s);
             }
@@ -524,21 +525,21 @@ impl Game {
                 if self.position_picker.valid_position_test.is_some() {
                     let s = format!(
                         "Use '{}' or '{}' to move to valid locations.",
-                        visible_control(keys::VALID_NEXT),
-                        visible_control(keys::VALID_PREV)
+                        special_key_text(self, SpecialKey::NextValid),
+                        special_key_text(self, SpecialKey::PreviousValid)
                     );
                     put(self, &s);
                 }
                 if self.position_picker.highlight_valid_positions.is_some() {
                     let s = format!(
                         "Use '{}' to toggle marking of valid locations.",
-                        visible_control(keys::SHOWVALID)
+                        special_key_text(self, SpecialKey::ShowValid)
                     );
                     put(self, &s);
                 }
                 let s = format!(
                     "Use '{}' to toggle automatic description.",
-                    visible_control(keys::AUTODESC)
+                    special_key_text(self, SpecialKey::ToggleDescription)
                 );
                 put(self, &s);
                 // C formats a whatis_coord reminder here under cmdassist
@@ -547,13 +548,13 @@ impl Game {
             let key_text = if doing_what_is {
                 format!(
                     "'{}' or '{}' or '{}' or '{}'",
-                    visible_control(keys::PICK),
-                    visible_control(keys::PICK_Q),
-                    visible_control(keys::PICK_O),
-                    visible_control(keys::PICK_V)
+                    special_key_text(self, SpecialKey::Pick),
+                    special_key_text(self, SpecialKey::PickQuickly),
+                    special_key_text(self, SpecialKey::PickOnce),
+                    special_key_text(self, SpecialKey::PickVerbosely)
                 )
             } else {
-                format!("'{}'", visible_control(keys::PICK))
+                format!("'{}'", special_key_text(self, SpecialKey::Pick))
             };
             put(
                 self,
@@ -562,12 +563,12 @@ impl Game {
             if doing_what_is {
                 let s = format!(
                     "  '{}' describe current spot, show 'more info', move to another spot.",
-                    visible_control(keys::PICK_V)
+                    special_key_text(self, SpecialKey::PickVerbosely)
                 );
                 put(self, &s);
                 let s = format!(
                     "  '{}' describe current spot,{} move to another spot;",
-                    visible_control(keys::PICK),
+                    special_key_text(self, SpecialKey::Pick),
                     if self.flags.help && !force {
                         " prompt if 'more info',"
                     } else {
@@ -577,12 +578,12 @@ impl Game {
                 put(self, &s);
                 let s = format!(
                     "  '{}' describe current spot, move to another spot;",
-                    visible_control(keys::PICK_Q)
+                    special_key_text(self, SpecialKey::PickQuickly)
                 );
                 put(self, &s);
                 let s = format!(
                     "  '{}' describe current spot, stop looking at things;",
-                    visible_control(keys::PICK_O)
+                    special_key_text(self, SpecialKey::PickOnce)
                 );
                 put(self, &s);
             }
@@ -592,7 +593,7 @@ impl Game {
         }
         put(self, "");
         self.window.display_window(window, true);
-        self.window.destroy_window(window);
+        self.destroy_window(window);
     }
 
     /// The kind of terrain glyph `glyph` shows, for the area filter:
@@ -913,7 +914,7 @@ impl Game {
         );
         self.window.end_menu(window, Some(&prompt));
         let picked = self.select_menu(window, PICK_ONE);
-        self.window.destroy_window(window);
+        self.destroy_window(window);
         picked.and_then(|p| p.first().map(|p| spots[p.line]))
     }
 
@@ -1007,7 +1008,7 @@ impl Game {
                         *cursor_y = map_y;
                         if *msg_given {
                             let win = self.windows.message;
-                            self.window.clear_window(win);
+                            self.clear_window(win);
                             *msg_given = false;
                         }
                         return Some(true);
@@ -1025,6 +1026,7 @@ impl Game {
     /// insists on a pick. Returns how it was picked (C `LOOK_*`), or -1
     /// if the player escaped.
     /// C: getpos.c:getpos()
+    /// C: cmd.c:lock_mouse_buttons()
     pub fn get_position(&mut self, cursor: &mut Coord, force: bool, goal: Option<&str>) -> i32 {
         // A queued direction is the spot next to the hero.
         if !self.loop_state.repeating_command
@@ -1038,26 +1040,28 @@ impl Game {
             self.loop_state.canned_queue.clear();
             return -1;
         }
-        const PICK_CHARS: [(u8, i32); 4] = [
-            (keys::PICK, LOOK_TRADITIONAL),
-            (keys::PICK_Q, LOOK_QUICK),
-            (keys::PICK_O, LOOK_ONCE),
-            (keys::PICK_V, LOOK_VERBOSE),
+        let special = |key| self.key_bindings.special_key(key);
+        let pick_keys = [
+            (special(SpecialKey::Pick), LOOK_TRADITIONAL),
+            (special(SpecialKey::PickQuickly), LOOK_QUICK),
+            (special(SpecialKey::PickOnce), LOOK_ONCE),
+            (special(SpecialKey::PickVerbosely), LOOK_VERBOSE),
         ];
-        const M_MO_OD_DX_X: [u8; 12] = [
-            keys::MON_NEXT,
-            keys::MON_PREV,
-            keys::OBJ_NEXT,
-            keys::OBJ_PREV,
-            keys::DOOR_NEXT,
-            keys::DOOR_PREV,
-            keys::UNEX_NEXT,
-            keys::UNEX_PREV,
-            keys::INTERESTING_NEXT,
-            keys::INTERESTING_PREV,
-            keys::VALID_NEXT,
-            keys::VALID_PREV,
-        ];
+        let jump_keys = [
+            SpecialKey::NextMonster,
+            SpecialKey::PreviousMonster,
+            SpecialKey::NextObject,
+            SpecialKey::PreviousObject,
+            SpecialKey::NextDoor,
+            SpecialKey::PreviousDoor,
+            SpecialKey::NextUnexplored,
+            SpecialKey::PreviousUnexplored,
+            SpecialKey::NextInteresting,
+            SpecialKey::PreviousInteresting,
+            SpecialKey::NextValid,
+            SpecialKey::PreviousValid,
+        ]
+        .map(special);
         /// C: quitchars[]
         const QUITCHARS: &[u8] = b" \r\n\x1b";
         let result;
@@ -1072,17 +1076,19 @@ impl Game {
         if self.flags.verbose {
             self.print_message(&format!(
                 "(For instructions type a '{}')",
-                visible_control(keys::HELP)
+                special_key_text(self, SpecialKey::PositionHelp)
             ));
             msg_given = true;
         }
         let (mut cursor_x, mut cursor_y) = (cursor.x, cursor.y);
         self.position_picker.x = cursor_x;
         self.position_picker.y = cursor_y;
-        self.window.clip_around(cursor_x, cursor_y);
+        self.clip_around(cursor_x, cursor_y);
         let win_map = self.windows.map;
         self.window.set_cursor(win_map, cursor_x, cursor_y);
         self.flush_screen(false);
+        // Clicks pick a position here instead of running commands.
+        let mouse_buttons = std::mem::take(&mut self.key_bindings.mouse_buttons);
         let run_key = self
             .key_bindings
             .command_by_function(command_function("run"));
@@ -1099,11 +1105,33 @@ impl Game {
                 self.auto_describe(cursor_x, cursor_y);
             }
             let mut rush_or_run = false;
-            let mut c = self.read_command_char();
+            let mut clicked = None;
+            let mut c = match self.pop_queued_command() {
+                Some(crate::command::QueuedCommand::Key(key)) => key,
+                Some(_) => {
+                    self.loop_state.canned_queue.clear();
+                    result = -1;
+                    break;
+                }
+                None => {
+                    let key = match self.read_position_input() {
+                        Input::Key(key) => key,
+                        Input::Click { x, y, .. } => {
+                            clicked = Some((x, y));
+                            0
+                        }
+                    };
+                    if self.instance_flags.remember_getpos && !self.loop_state.repeating_command {
+                        let key = crate::command::QueuedCommand::Key(key);
+                        self.loop_state.repeat_queue.push_back(key);
+                    }
+                    key
+                }
+            };
             if self.instance_flags.autodescribe {
                 msg_given = false;
             }
-            if c == keys::ESC {
+            if c == special_key(self, SpecialKey::Escape) {
                 cursor_x = -10;
                 cursor_y = -10;
                 msg_given = true;
@@ -1111,10 +1139,25 @@ impl Game {
                 break;
             }
             if c == run_key || c == rush_key {
-                c = self.read_command_char();
+                match self.read_position_input() {
+                    Input::Key(key) => c = key,
+                    Input::Click { x, y, .. } => {
+                        clicked = Some((x, y));
+                        c = 0;
+                    }
+                }
                 rush_or_run = true;
             }
-            if let Some(&(_, outcome)) = PICK_CHARS.iter().find(|(k, _)| *k == c) {
+            if c == 0 {
+                let (x, y) = clicked.unwrap_or((-1, -1));
+                if !crate::teleport::is_on_map(x, y) {
+                    continue;
+                }
+                (cursor_x, cursor_y) = (x, y);
+                result = 0;
+                break;
+            }
+            if let Some(&(_, outcome)) = pick_keys.iter().find(|(k, _)| *k == c) {
                 result = outcome;
                 break;
             }
@@ -1147,21 +1190,21 @@ impl Game {
                     (8 * saved_dx, 8 * saved_dy)
                 };
                 truncate_to_map(&mut cursor_x, &mut cursor_y, dx, dy);
-            } else if c == keys::HELP || c == 0x12 {
+            } else if c == special_key(self, SpecialKey::PositionHelp) || c == 0x12 {
                 // '?' or ^R (C redraw_cmd()); both redraw.
-                if c == keys::HELP {
+                if c == special_key(self, SpecialKey::PositionHelp) {
                     self.position_help(force, goal);
                 }
                 self.position_refresh();
                 self.window.set_cursor(win_map, cursor_x, cursor_y);
                 show_goal_msg = true;
-            } else if c == keys::SHOWVALID {
+            } else if c == special_key(self, SpecialKey::ShowValid) {
                 if self.position_picker.highlight_valid_positions.is_some() {
                     self.toggle_position_highlight();
                     self.window.set_cursor(win_map, cursor_x, cursor_y);
                 }
                 show_goal_msg = true;
-            } else if c == keys::AUTODESC {
+            } else if c == special_key(self, SpecialKey::ToggleDescription) {
                 self.instance_flags.autodescribe = !self.instance_flags.autodescribe;
                 self.print_message(&format!(
                     "Automatic description {}is {}.",
@@ -1180,7 +1223,7 @@ impl Game {
                     show_goal_msg = true;
                 }
                 msg_given = true;
-            } else if c == keys::LIMITVIEW {
+            } else if c == special_key(self, SpecialKey::ToggleFilter) {
                 const VIEW_FILTERS: [&str; 3] = [
                     "Not limiting targets",
                     "Limiting targets to those in sight",
@@ -1195,7 +1238,7 @@ impl Game {
                     VIEW_FILTERS[self.instance_flags.location_filter as usize]
                 ));
                 msg_given = true;
-            } else if c == keys::MENU {
+            } else if c == special_key(self, SpecialKey::ToggleMenu) {
                 self.instance_flags.location_use_menu = !self.instance_flags.location_use_menu;
                 self.print_message(&format!(
                     "{} a menu to show possible targets{}.",
@@ -1211,11 +1254,11 @@ impl Game {
                     }
                 ));
                 msg_given = true;
-            } else if c == keys::SELF {
+            } else if c == special_key(self, SpecialKey::PositionSelf) {
                 cursor_index = [0; NUM_GLOCS];
                 cursor_x = self.hero.position.x;
                 cursor_y = self.hero.position.y;
-            } else if c == keys::MOVESKIP {
+            } else if c == special_key(self, SpecialKey::ToggleSkipping) {
                 self.instance_flags.location_move_skip = !self.instance_flags.location_move_skip;
                 self.print_message(&format!(
                     "{}kipping over similar terrain when fastmoving the cursor.",
@@ -1226,7 +1269,7 @@ impl Game {
                     }
                 ));
                 msg_given = true;
-            } else if let Some(key_index) = M_MO_OD_DX_X.iter().position(|&k| k == c) {
+            } else if let Some(key_index) = jump_keys.iter().position(|&k| k == c) {
                 let location_kind = key_index >> 1;
                 if self.instance_flags.location_use_menu {
                     if let Some(picked_spot) = self.position_menu(location_kind) {
@@ -1271,7 +1314,7 @@ impl Game {
                                     key(self, "movesouth"),
                                     key(self, "movenorth"),
                                     key(self, "moveeast"),
-                                    visible_control(keys::PICK)
+                                    special_key_text(self, SpecialKey::Pick)
                                 )
                             };
                             self.print_message(&format!(
@@ -1293,19 +1336,20 @@ impl Game {
             }
             self.position_picker.x = cursor_x;
             self.position_picker.y = cursor_y;
-            self.window.clip_around(cursor_x, cursor_y);
+            self.clip_around(cursor_x, cursor_y);
             self.window.set_cursor(win_map, cursor_x, cursor_y);
             self.flush_screen(false);
         }
         if msg_given {
             let win = self.windows.message;
-            self.window.clear_window(win);
+            self.clear_window(win);
         }
         cursor.x = cursor_x;
         cursor.y = cursor_y;
         self.position_picker.x = 0;
         self.position_picker.y = 0;
         self.set_position_highlight(None, None);
+        self.key_bindings.mouse_buttons = mouse_buttons;
         self.hero.dx = hero_dx;
         self.hero.dy = hero_dy;
         self.hero.dz = hero_dz;

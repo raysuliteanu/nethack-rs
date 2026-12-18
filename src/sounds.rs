@@ -2,6 +2,10 @@
 //! level's fountains, sinks and special rooms.
 //! C: sounds.c
 
+/// The sound library, which is none.
+/// C: soundprocs
+pub(crate) const SOUND_LIBRARY: &str = "nosound";
+
 use crate::game::{Game, MonsterId};
 use crate::level::{Coord, ROOM_OFFSET, RoomKind, Terrain};
 use crate::object_names::{HAIR, HEAD, NECK, verb_tense};

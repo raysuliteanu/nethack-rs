@@ -1221,3 +1221,188 @@ None yet. Move an entry here with a link to its report once it is filed.
 - **Symptom:** the map is flipped, but the innermost room's bounds are not.
 - **Fix:** flip subrooms recursively.
 - **Port:** bug-compatible: `Game::flip_level()`.
+
+### UB-083: DECgraphics is never turned on for a terminal that has it
+
+- **Where:** `src/options.c`, `initoptions_init()`.
+- **Bug:** on a `vt*` terminal it looks at what the terminal does to switch to
+  line-drawing characters (`AS`), but options are read before the terminal is
+  set up, so `AS` is always null.
+- **Reproduction:** start with `TERM=vt100` and no options.
+- **Symptom:** walls are `|` and `-`.
+- **Fix:** look after `term_startup()`.
+- **Port:** bug-compatible: `Game::use_terminal_symbols()`.
+
+### UB-084: a bad `pickup_types` is reported without the bad part
+
+- **Where:** `src/options.c`, `optfn_pickup_types()`.
+- **Bug:** the message shows what is left of the value, but by then all of it has
+  been read.
+- **Reproduction:** `OPTIONS=pickup_types:$x`.
+- **Symptom:** the message names the option, then shows an empty value.
+- **Fix:** keep the start of the value.
+- **Port:** bug-compatible: `Game::set_option()`'s part for that option.
+
+### UB-085: `#saveoptions` reverses some lists
+
+- **Where:** `src/options.c`, `all_options_strbuf()`.
+- **Bug:** message types and autopickup exceptions are written newest first, but
+  reading them puts each in front of the last. Menu colors are written in the
+  right order.
+- **Reproduction:** two `MSGTYPE` lines that match one message; `#saveoptions`
+  and restart.
+- **Symptom:** the other line now applies.
+- **Fix:** write them oldest first, like the menu colors.
+- **Port:** bug-compatible: `Game::options_file()`.
+
+### UB-086: a symbol line can read past its comma
+
+- **Where:** `src/symbols.c`, `parsesymbols()`.
+- **Bug:** it looks for the first colon in all of the text, not in the part before
+  the comma.
+- **Reproduction:** `SYMBOLS=S_pool=~,S_fountain:{`.
+- **Symptom:** both symbols become `{`.
+- **Fix:** look for the colon before the comma only.
+- **Port:** bug-compatible: `Game::parse_symbols()`.
+
+### UB-087: a saved `roguesymset` can't be read back
+
+- **Where:** `src/options.c`, `optfn_roguesymset()`.
+- **Bug:** it adds ", active" to the name even for the configuration file.
+- **Reproduction:** set `roguesymset`, and use `#saveoptions` on the Rogue level.
+- **Symptom:** the next start complains of the unknown option `active`.
+- **Fix:** add it for the menu only, as `optfn_symset()` does.
+- **Port:** bug-compatible: `Game::symbol_set_text()`.
+
+### UB-088: the glyph of water is called "flask of nwater"
+
+- **Where:** `src/glyphs.c`, where it names the glyphs of objects.
+- **Bug:** the prefix for a potion of water is `flask of n`.
+- **Reproduction:** run `nethack --dumpglyphids`.
+- **Symptom:** `G_flask_of_nwater` is the only name that works in a `SYMBOLS` line.
+- **Fix:** drop the `n`.
+- **Port:** bug-compatible: `object_glyph_name()`.
+
+### UB-089: a class of objects customizes one object
+
+- **Where:** `src/glyphs.c`, which finds what a customization names.
+- **Bug:** for an `S_` name of an object class, it compares the class's number
+  with the numbers of objects.
+- **Reproduction:** customize `S_weapon` and drop weapons.
+- **Symptom:** one unrelated type of object changes.
+- **Fix:** compare with the object's class.
+- **Port:** bug-compatible: `Game::named_glyphs()`.
+
+### UB-090: files for macOS are looked for on every Unix
+
+- **Where:** `src/cfgfiles.c`, `fopen_config_file()`.
+- **Bug:** without a `.nethackrc`, it tries `~/Library/Preferences/NetHack
+  Defaults` whatever the system.
+- **Symptom:** on Linux, a file of that name is taken for the options.
+- **Fix:** look on macOS only.
+- **Port:** bug-compatible: `Game::open_player_config()`.
+
+### UB-091: status highlights of the last fields get mixed up
+
+- **Where:** `src/botl.c`, `initblstats[]`.
+- **Bug:** the last four fields are not at the places that their numbers say,
+  while most code looks them up by number.
+- **Reproduction:** `OPTIONS=hilite_status:weapon/always/red`, then look at the
+  list of highlights.
+- **Symptom:** the rule is listed for the version.
+- **Fix:** put the array in the order of the numbers.
+- **Port:** bug-compatible: `STATUS_FIELDS`.
+
+### UB-092: `>-1%` and `<101%` are refused
+
+- **Where:** `src/botl.c`, `parse_status_hl2()`.
+- **Bug:** it means to allow these two thresholds, but compares the number where
+  it means the relation.
+- **Reproduction:** `OPTIONS=hilite_status:hitpoints/<101%/red`.
+- **Symptom:** the rule is refused as out of range.
+- **Fix:** test the relation.
+- **Port:** bug-compatible: `Game::read_highlight_condition()`.
+
+### UB-093: the menu gives some highlights the wrong attributes
+
+- **Where:** `src/botl.c`, `status_hilite_menu_add()`.
+- **Bug:** where only one attribute can be chosen, its `ATR_` number is used as if
+  it were a set of `HL_` bits.
+- **Reproduction:** add a highlight for critically low hit points with the menu
+  and choose blink.
+- **Symptom:** the highlight has other attributes than the one chosen.
+- **Fix:** convert the number.
+- **Port:** bug-compatible: `Game::ask_highlight_attributes()`.
+
+### UB-094: the symbol for pets is looked up twice
+
+- **Where:** `src/display.c`, `reset_glyphmap()`.
+- **Bug:** with `ACCESSIBILITY=1`, it uses the symbol that the player chose for
+  pets as a place in the table of symbols.
+- **Reproduction:** set `S_pet_override`, with a value whose place in the table
+  holds a blank.
+- **Symptom:** pets keep their own symbols.
+- **Fix:** test the value itself.
+- **Port:** bug-compatible: `Game::reset_glyph_map()`.
+
+### UB-095: `number_pad` loses the commands of meta keys
+
+- **Where:** `src/cmd.c`, `reset_commands()`.
+- **Bug:** with `number_pad`, two of the ways to move use the same meta key. The
+  command that the key had is remembered twice, the second time as none.
+- **Reproduction:** turn `number_pad` on and off again.
+- **Symptom:** the meta keys of the digits have lost their commands.
+- **Fix:** remember each key once.
+- **Port:** bug-compatible: `Game::reset_commands()`.
+
+### UB-096: changing a key says nothing, or garbage
+
+- **Where:** `src/cmd.c`, `handler_rebind_keys_add()`.
+- **Bug:** it adds the command's name to a buffer that it did not clear. And it
+  compares the old command with the new one after the binding has changed in
+  place, so they are always equal.
+- **Reproduction:** change a key's command with the menu of option `bind`.
+- **Symptom:** "Changed key" appears only when the key loses its command.
+- **Fix:** clear the buffer, and copy the old command first.
+- **Port:** bug-compatible, but with an empty buffer:
+  `Game::add_key_binding()`.
+
+### UB-097: dropping an even number of things takes no time
+
+- **Where:** `src/do.c`, `doddrop()`.
+- **Bug:** with `menustyle:traditional`, it returns the number of
+  things dropped, which the caller takes for `ECMD_` flags. The flag for time is
+  the lowest bit.
+- **Reproduction:** `OPTIONS=menustyle:traditional`; drop two things with `D`.
+- **Symptom:** no turn passes. Dropping one or three takes a turn.
+- **Fix:** return `ECMD_TIME` if anything was dropped.
+- **Port:** bug-compatible: `Game::multi_drop_command()`.
+
+### UB-098: `#saveoptions` can overwrite the game's own files
+
+- **Where:** `src/cfgfiles.c`, `do_write_config_file()`.
+- **Bug:** it opens the file that the player named with the rights of the game.
+  Before it reads the file, `fopen_config_file()` checks with `access()` that the
+  player may; nothing does so before it writes.
+- **Reproduction:** on a game that is installed setgid, start it with
+  `NETHACKOPTIONS=@` and the path of the playground's `record`, which everyone can
+  read, and use `#saveoptions`.
+- **Symptom:** the score file holds options.
+- **Fix:** give the rights up while opening the file.
+- **Port:** fixed, since this is no part of the game's play: the port opens the
+  file with the player's rights (`unix::with_player_rights()`).
+
+### UB-099: generic objects on top of piles have the wrong glyph names
+
+- **Where:** `include/display.h`, `glyph_is_normal_piletop_obj()` and
+  `glyph_is_piletop_generic_obj()`, as `src/glyphs.c`, `parse_id()`, uses them.
+- **Bug:** the first macro starts the objects of a pile one past the last
+  generic object, and the second ends the generic objects one before it. So the
+  generic objects on piles are named without `piletop_`, and the last of them
+  (`generic_venom`) is no object at all.
+- **Reproduction:** `nethack --dumpglyphids`.
+- **Symptom:** glyphs 7993 to 8008 have the names of glyphs 3449 to 3464, so a
+  `G_` customization reaches only the latter; glyph 8009 has an empty name.
+- **Fix:** make both ranges include `GLYPH_OBJ_PILETOP_OFF + FIRST_OBJECT - 1`
+  and name the generic piletop glyphs `G_piletop_generic_...`.
+- **Port:** bug-compatible: `glyph_customization::glyph_name()`.

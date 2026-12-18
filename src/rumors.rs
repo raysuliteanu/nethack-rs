@@ -347,7 +347,7 @@ impl Game {
             put(self, &String::from_utf8_lossy(&xor_crypt(line)));
         }
         self.window.display_window(window, true);
-        self.window.destroy_window(window);
+        self.destroy_window(window);
     }
 
     /// The hero consults the Oracle.
@@ -442,6 +442,12 @@ impl Game {
         };
         self.print_message(&format!("True to her word, the Oracle {how}says: "));
         self.verbalize(&rumor);
+    }
+
+    /// The text of data file `name` as it is, or `None` if it is not there.
+    pub(crate) fn read_data_text(&self, name: &str) -> Option<String> {
+        let bytes = crate::data_library::read(&self.data_dir, name).ok()?;
+        Some(crate::configuration::decode_text(&bytes))
     }
 
     /// A data file built from `dat/` as `makedefs` builds it, read once and

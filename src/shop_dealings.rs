@@ -381,7 +381,7 @@ impl Game {
         }
         self.window.end_menu(window, Some("Pay for which items?"));
         let picks = self.select_menu(window, crate::window_helpers::PICK_ANY);
-        self.window.destroy_window(window);
+        self.destroy_window(window);
         let picks = picks.unwrap_or_default();
         for pick in &picks {
             if let Some(i) = rows[pick.line] {
@@ -775,8 +775,9 @@ impl Game {
             }
             return true;
         }
-        // The menustyle option is not traditional.
-        let mut via_menu = !self.instance_flags.menu_requested;
+        // The prefix for a menu asks for the other way.
+        let traditional = self.flags.menu_style == crate::flags::MENU_TRADITIONAL;
+        let mut via_menu = traditional == self.instance_flags.menu_requested;
         let mut chosen = false;
         let mut itemize = false;
         loop {
@@ -1761,7 +1762,11 @@ impl Game {
     /// C: invent.c:xprname(), with a cost
     pub fn bill_line(&mut self, letter: char, text: &str, cost: i64) -> String {
         let zorkmids = self.currency(cost);
-        format!("{letter} - {text:<45} {cost:>6} {zorkmids}")
+        if self.instance_flags.menu_tab_sep {
+            format!("{letter} - {text}\t{cost:>6} {zorkmids}")
+        } else {
+            format!("{letter} - {text:<45} {cost:>6} {zorkmids}")
+        }
     }
 
     /// The `Ix` command: what the hero used up and still owes for.
@@ -1782,7 +1787,7 @@ impl Game {
             let entry = self.shop_of(shopkeeper).bill[i];
             let Some(object) = self.billed_object(entry.object_id) else {
                 self.impossible("Bad shopkeeper administration.");
-                self.window.destroy_window(window);
+                self.destroy_window(window);
                 return;
             };
             let own = self.objects.get(object).quantity;
@@ -1818,7 +1823,7 @@ impl Game {
         put(self, "");
         put(self, &line);
         self.window.display_window(window, false);
-        self.window.destroy_window(window);
+        self.destroy_window(window);
     }
 
     /// The objects from `head` on that are not paid for, and those in them.
@@ -1877,6 +1882,9 @@ impl Game {
         let put = |g: &mut Game, line: &str| {
             g.window.put_string(window, TextAttribute::NONE, line);
         };
+        if !self.flags.invlet_constant {
+            self.reassign_inventory_letters();
+        }
         let inventory = self.objects.object_chain(self.inventory);
         let mut total = 0;
         let mut listed = 0;
@@ -1965,7 +1973,7 @@ impl Game {
         if !carried.is_empty() {
             self.window.display_window(window, false);
         }
-        self.window.destroy_window(window);
+        self.destroy_window(window);
     }
 
     /// The first thing for sale at (`x`, `y`), if the shopkeeper would tell its
@@ -2075,7 +2083,7 @@ impl Game {
                 self.verbalize(&format!("{name}, price {cost} {zorkmids}{each}{end}"));
             }
         }
-        self.window.destroy_window(window);
+        self.destroy_window(window);
     }
 
     /// A shopkeeper's praise for `object`.

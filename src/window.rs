@@ -10,6 +10,10 @@ use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::Rc;
 
+use crate::display::GlyphInfo;
+use crate::flags::ColorAttr;
+use crate::status_line::ConditionStyles;
+
 /// A window identifier.
 /// C: winid
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -137,6 +141,8 @@ pub enum WindowEvent {
     /// `delay_output()` and `update_inventory()`, recorded by name only.
     DelayOutput,
     UpdateInventory,
+    /// `use_number_pad()`, recorded by name only.
+    NumberPad,
     /// `ring_bell()`, recorded by name only.
     Bell,
     /// `show_previous_message()`, recorded by name only.
@@ -186,6 +192,108 @@ pub enum WindowEvent {
     },
 }
 
+/// What the player does at a prompt for a key.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Input {
+    Key(u8),
+    /// On the map, with mouse button 1 or 2.
+    Click {
+        x: i16,
+        y: i16,
+        button: usize,
+    },
+}
+
+/// What happened to the terminal instead of a key.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Signal {
+    /// The player pressed `^C`.
+    Interrupt,
+    /// There will be no more input.
+    HangUp,
+}
+
+/// What the game has to draw again after it called a port, which can't call the
+/// game. Each includes those before it.
+#[derive(Clone, Copy, Debug, Default, Eq, Ord, PartialEq, PartialOrd)]
+pub enum Redraw {
+    #[default]
+    None,
+    /// The status lines, when the game next updates them.
+    /// C: disp.botlx
+    StatusLater,
+    /// The status lines, now.
+    Status,
+    /// The map as it is, because another part of it is in view.
+    Map,
+    /// The whole screen.
+    Screen,
+}
+
+/// What a port on a terminal has to know of the options and of the game.
+#[derive(Clone, Debug, Default)]
+pub struct PortSettings {
+    /// C: flags.standout
+    pub standout: bool,
+    /// Keys come at once, without return.
+    /// C: iflags.cbreak
+    pub cbreak: bool,
+    /// C: flags.silent
+    pub silent: bool,
+    /// How animations are slowed down: by sleeping, or with padding.
+    /// C: flags.nap, flags.null
+    pub naps: bool,
+    pub pads: bool,
+    /// How many messages are remembered, and how `^P` shows them.
+    /// C: iflags.msg_history, iflags.prevmsg_window
+    pub message_history: i32,
+    pub message_history_style: u8,
+    /// C: iflags.wc2_statuslines
+    pub status_lines: i32,
+    /// C: iflags.menu_overlay
+    pub menu_overlay: bool,
+    /// C: iflags.menuobjsyms, iflags.use_menu_glyphs
+    pub menu_object_symbols: i32,
+    pub use_menu_glyphs: bool,
+    /// C: iflags.menuinvertmode
+    pub menu_invert_mode: i32,
+    /// C: iflags.wc_color, iflags.wc_inverse, iflags.wc2_darkgray
+    pub use_color: bool,
+    pub use_inverse: bool,
+    pub dark_gray: bool,
+    /// C: iflags.hilite_pet, iflags.wc2_petattr, iflags.hilite_pile
+    pub highlights_pets: bool,
+    pub pet_attribute: i32,
+    pub highlights_piles: bool,
+    /// C: iflags.wizmgender, in wizard mode
+    pub marks_females: bool,
+    /// C: iflags.wc_eight_bit_input
+    pub eight_bit: bool,
+    /// What the symbols of the map are for.
+    pub handling: crate::symbols::SymbolHandling,
+    /// C: gc.Cmd.num_pad
+    pub num_pad: bool,
+    /// C: iflags.hilite_delta, iflags.wc2_hitpointbar
+    pub highlights_status: bool,
+    pub shows_hit_point_bar: bool,
+    /// The hero has few hit points left.
+    pub is_hero_dying: bool,
+    /// The map's symbol for gold.
+    pub gold_symbol: u8,
+    /// C: program_state.in_role_selection
+    pub in_role_selection: bool,
+    /// The key for extended commands, as it is shown.
+    pub command_prompt: String,
+    pub data_directory: std::path::PathBuf,
+}
+
+impl PortSettings {
+    /// C macro: wintty.c:StatusRows()
+    pub fn status_rows(&self) -> i32 {
+        if self.status_lines <= 2 { 2 } else { 3 }
+    }
+}
+
 /// The port's input ended in the middle of a prompt, so the run is over
 /// (ADR 0011).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -203,6 +311,79 @@ pub struct MenuPick {
 
 /// Initial engine-facing subset of C `struct window_procs`.
 pub trait WindowPort {
+    /// C: name
+    fn name(&self) -> &'static str;
+
+    /// What the port can do: C's `WC_*` and `WC2_*` bits.
+    /// C: wincap, wincap2
+    fn capabilities(&self) -> (u64, u64);
+
+    /// Option `option` has changed.
+    /// C: win_preference_update
+    fn preference_changed(&mut self, option: &str);
+
+    /// Whether the digits of the keypad come as digits.
+    /// C: win_number_pad
+    fn use_number_pad(&mut self, mode: i32);
+
+    /// Which keys `keys` stand for which commands in menus.
+    /// C: gm.mapped_menu_cmds, gm.mapped_menu_op
+    fn set_menu_keys(&mut self, keys: &[(u8, u8)]);
+
+    /// Tells a port that asks its own questions what it has to know.
+    fn update_settings(&mut self, _settings: &PortSettings) {}
+
+    /// What the game has to draw again now.
+    fn take_redraw(&mut self) -> Redraw {
+        Redraw::None
+    }
+
+    /// What the last `poll_key()` returned for, if that was no key.
+    fn take_signal(&mut self) -> Option<Signal> {
+        None
+    }
+
+    /// How many rows the screen has, if the port knows.
+    fn rows(&self) -> i32 {
+        0
+    }
+
+    /// The window that covers the whole screen, if the port has one.
+    fn base_window(&self) -> Option<WindowId> {
+        None
+    }
+
+    /// Asks for the hero's name; `None` if the player keeps giving none.
+    /// C: win_askname
+    fn ask_name(&mut self) -> Option<String> {
+        None
+    }
+
+    /// How many colors the terminal has.
+    /// C: iflags.colorcount
+    fn color_count(&self) -> i32 {
+        0
+    }
+
+    /// Whether the player answers questions on the message line, so that the
+    /// game shows them there, after `begin_prompt()`.
+    fn asks_itself(&self) -> bool {
+        false
+    }
+
+    /// A question follows.
+    fn begin_prompt(&mut self) {}
+
+    /// The extended commands that the player can give, and whether each
+    /// completes.
+    fn set_extended_commands(&mut self, _commands: Vec<(&'static str, bool)>) {}
+
+    /// As `put_string()`, for text that can have symbols of the map, as bytes.
+    /// C: win_putmixed
+    fn put_symbols(&mut self, id: WindowId, attribute: TextAttribute, text: &[u8]) {
+        self.put_string(id, attribute, &String::from_utf8_lossy(text));
+    }
+
     /// C: win_create_nhwindow
     fn create_window(&mut self, kind: WindowKind) -> WindowId;
 
@@ -225,10 +406,18 @@ pub trait WindowPort {
     /// C: win_curs
     fn set_cursor(&mut self, id: WindowId, x: i16, y: i16);
 
-    /// Draws `glyph`, shown as `tty_char` on a terminal, at (`x`, `y`) of
-    /// map window `id`.
+    /// Draws `glyph` at (`x`, `y`) of map window `id`, over `background`, with
+    /// `frame_color` (or `NO_COLOR`) behind it.
     /// C: win_print_glyph
-    fn print_glyph(&mut self, id: WindowId, x: i16, y: i16, glyph: i32, tty_char: u8);
+    fn print_glyph(
+        &mut self,
+        id: WindowId,
+        x: i16,
+        y: i16,
+        glyph: &GlyphInfo,
+        background: &GlyphInfo,
+        frame_color: u8,
+    );
 
     /// C: win_status_init
     fn status_init(&mut self);
@@ -245,7 +434,7 @@ pub trait WindowPort {
     fn add_menu(
         &mut self,
         id: WindowId,
-        glyph: i32,
+        glyph: &GlyphInfo,
         accelerator: u8,
         group: u8,
         attribute: i32,
@@ -270,8 +459,14 @@ pub trait WindowPort {
     /// C: win_cliparound
     fn clip_around(&mut self, x: i16, y: i16);
 
+    /// Whether status field `field` is shown, and how: `format` has `%s` for
+    /// the value. Only ports that lay the status lines out care.
+    /// C: win_status_enablefield
+    fn enable_status_field(&mut self, field: usize, name: &str, format: &str, enabled: bool);
+
     /// `value` is the field's text (for the conditions, their mask in hex),
-    /// `None` for a reset or flush.
+    /// `None` for a reset or flush. `condition_styles` comes with the
+    /// conditions only.
     /// C: win_status_update
     fn status_update(
         &mut self,
@@ -280,6 +475,7 @@ pub trait WindowPort {
         changed: i32,
         percent: i32,
         color: i32,
+        condition_styles: Option<&ConditionStyles>,
     );
 
     /// C: win_putmsghistory
@@ -303,18 +499,19 @@ pub trait WindowPort {
     /// C: win_init_nhwindows
     fn init_window_port(&mut self);
 
-    /// The windows are no longer needed.
+    /// The windows are no longer needed. The port says `farewell` after
+    /// putting the screen away, or else an empty line.
     /// C: win_exit_nhwindows
-    fn exit_windows(&mut self);
+    fn exit_windows(&mut self, farewell: Option<&str>);
 
     /// Lets the port handle pending events.
     /// C: win_get_nh_event
     fn get_event(&mut self);
 
-    /// The next key, waiting for it. A port whose input ends finishes the
+    /// The next key or click, waiting for it. A port whose input ends finishes the
     /// run itself (ADR 0011).
     /// C: win_nh_poskey
-    fn poll_key(&mut self) -> u8;
+    fn poll_key(&mut self) -> Input;
 
     /// The hero's role, race, gender and alignment are already settled by
     /// the options here.
@@ -334,6 +531,22 @@ pub trait WindowPort {
     /// C: win_delay_output
     fn delay_output(&mut self);
 
+    /// The style of the prompts of menus from now on.
+    /// C: win_ctrl_nhwindow, with set_menu_promptstyle
+    fn set_prompt_style(&mut self, style: &ColorAttr);
+
+    /// Whether the player can suspend the program.
+    /// C: win_can_suspend
+    fn can_suspend(&self) -> bool;
+
+    /// Gives the terminal back for a while.
+    /// C: win_suspend_nhwindows
+    fn suspend(&mut self);
+
+    /// Takes the terminal again.
+    /// C: win_resume_nhwindows
+    fn resume(&mut self);
+
     /// Refreshes a permanent inventory window.
     /// C: win_update_inventory
     fn update_inventory(&mut self);
@@ -348,6 +561,12 @@ pub trait WindowPort {
     /// Shows the text file `name`.
     /// C: win_display_file
     fn show_file(&mut self, name: &str);
+
+    /// The number typed as the last answer of `ask_yes_no()`, if that is '#'.
+    /// C: yn_number
+    fn typed_number(&self) -> i64 {
+        0
+    }
 
     /// Asks `query`, allowing the answers in `choices`, with default `default_answer`.
     /// C: win_yn_function
@@ -551,6 +770,46 @@ impl HeadlessWindowPort {
 }
 
 impl WindowPort for HeadlessWindowPort {
+    fn name(&self) -> &'static str {
+        "shim"
+    }
+
+    /// Like the shim oracle's. The options that depend on them are not there.
+    fn capabilities(&self) -> (u64, u64) {
+        use crate::options::capabilities::*;
+        (
+            ASCII_MAP | MOUSE_SUPPORT | COLOR | HILITE_PET | INVERSE | EIGHT_BIT_INPUT,
+            SELECT_SAVED
+                | HILITE_STATUS
+                | HIT_POINT_BAR
+                | FLUSH_STATUS
+                | RESET_STATUS
+                | DARK_GRAY
+                | SUPPRESS_HISTORY
+                | STATUS_LINES,
+        )
+    }
+
+    fn preference_changed(&mut self, _option: &str) {}
+
+    fn set_prompt_style(&mut self, _style: &ColorAttr) {}
+
+    fn can_suspend(&self) -> bool {
+        false
+    }
+
+    fn suspend(&mut self) {}
+
+    fn resume(&mut self) {}
+
+    fn use_number_pad(&mut self, _mode: i32) {
+        self.record(WindowEvent::NumberPad);
+    }
+
+    fn set_menu_keys(&mut self, _keys: &[(u8, u8)]) {}
+
+    fn enable_status_field(&mut self, _field: usize, _name: &str, _format: &str, _enabled: bool) {}
+
     fn create_window(&mut self, kind: WindowKind) -> WindowId {
         let id = WindowId(self.next_id);
         self.next_id += 1;
@@ -586,7 +845,18 @@ impl WindowPort for HeadlessWindowPort {
         self.record(WindowEvent::Curs { id, x, y });
     }
 
-    fn print_glyph(&mut self, id: WindowId, x: i16, y: i16, glyph: i32, tty_char: u8) {
+    fn print_glyph(
+        &mut self,
+        id: WindowId,
+        x: i16,
+        y: i16,
+        glyph: &GlyphInfo,
+        _background: &GlyphInfo,
+        _frame_color: u8,
+    ) {
+        let GlyphInfo {
+            glyph, tty_char, ..
+        } = *glyph;
         self.record(WindowEvent::PrintGlyph {
             id,
             x,
@@ -608,7 +878,7 @@ impl WindowPort for HeadlessWindowPort {
     fn add_menu(
         &mut self,
         id: WindowId,
-        glyph: i32,
+        glyph: &GlyphInfo,
         accelerator: u8,
         group: u8,
         attribute: i32,
@@ -626,7 +896,7 @@ impl WindowPort for HeadlessWindowPort {
         });
         self.record(WindowEvent::AddMenu {
             id,
-            glyph,
+            glyph: glyph.glyph,
             accelerator,
             group,
             attribute,
@@ -676,6 +946,7 @@ impl WindowPort for HeadlessWindowPort {
         changed: i32,
         percent: i32,
         color: i32,
+        _condition_styles: Option<&ConditionStyles>,
     ) {
         self.record(WindowEvent::StatusUpdate {
             field,
@@ -717,7 +988,7 @@ impl WindowPort for HeadlessWindowPort {
         self.record(WindowEvent::InitNhWindows);
     }
 
-    fn exit_windows(&mut self) {
+    fn exit_windows(&mut self, _farewell: Option<&str>) {
         self.record(WindowEvent::ExitNhWindows);
     }
 
@@ -731,12 +1002,12 @@ impl WindowPort for HeadlessWindowPort {
 
     /// The next queued key; running out is a bug in the caller's script
     /// (ADR 0011).
-    fn poll_key(&mut self) -> u8 {
+    fn poll_key(&mut self) -> Input {
         let value = self
             .next_key()
             .expect("the headless window port ran out of input");
         self.record(WindowEvent::NhPoskey { value });
-        value
+        Input::Key(value)
     }
 
     fn raw_print(&mut self, text: &str) {

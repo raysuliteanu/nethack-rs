@@ -765,7 +765,9 @@ impl Game {
                     let n = self.rng.roll(20);
                     self.increment_intrinsic_timeout(FUMBLING, i64::from(n));
                 }
-                // C mentions the decor here if that option is on.
+                if self.instance_flags.defer_decor {
+                    self.defer_decor(false);
+                }
             }
             DETECT_MONSTERS => self.see_monsters(),
             GLIB => self.make_glib(0),

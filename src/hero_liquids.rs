@@ -148,7 +148,7 @@ impl Game {
     /// Tells where the hero is after leaving water or lava, or being
     /// `rescued` from it.
     /// C: trap.c:back_on_ground()
-    fn back_on_ground(&mut self, rescued: bool) {
+    pub(crate) fn back_on_ground(&mut self, rescued: bool) {
         let hero = self.hero.position;
         let mut preposition = if self.levitation() || self.flying() {
             "over"

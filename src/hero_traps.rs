@@ -1310,7 +1310,7 @@ impl Game {
             self.your(&format!("{leg} gets stuck in a crevice."));
             let messages = self.windows.message;
             self.window.display_window(messages, false);
-            self.window.clear_window(messages);
+            self.clear_window(messages);
             self.you(&format!("free your {leg}."));
             return;
         } else if (self.flying() || t.is_clinger()) && !sokoban {
@@ -1420,7 +1420,10 @@ impl Game {
         let how = if enters_into(kind) { "into" } else { "onto" };
         let step = self.hero_locomotion("step");
         let what = self.trap_name(kind as u8, true);
-        if self.paranoid_query(&format!("Really {step} {how} that {what}?")) {
+        if self.ask_if(
+            crate::flags::PARANOID_CONFIRM,
+            &format!("Really {step} {how} that {what}?"),
+        ) {
             return false;
         }
         self.set_multi_turn(0);

@@ -1,0 +1,37 @@
+# A player's options file, with every kind of line.
+OPTIONS=!autopickup,pickup_types:$"=/!?+,pickup_burden:stressed
+OPTIONS=menustyle:full,menu_headings:bold,sortloot:loot,\
+  !legacy,time,showexp
+OPTIONS=number_pad:0,runmode:teleport,msg_window:reversed
+OPTIONS=disclose:yi ya nv -g +c no
+OPTIONS=boulder:0,fruit:mango,packorder:$"=/)[%!?+(*`0_
+OPTIONS=autounlock:untrap apply-key
+OPTIONS=hilite_status:hitpoints/<30%/red&bold/<60%/yellow
+OPTIONS=hilite_status:gold/up/yellow/down/brown
+OPTIONS=hilite_status:condition/hallu+conf/magenta
+OPTIONS=statushilites:8
+OPTIONS=paranoid_confirmation:quit attack pray Remove
+AUTOPICKUP_EXCEPTION="<.*dagger"
+AUTOPICKUP_EXCEPTION=">.*corpse"
+MSGTYPE=hide "You swap places with .*"
+MSGTYPE=stop "You feel hungry."
+MENUCOLOR=" blessed "=green
+MENUCOLOR=" cursed "=red&bold
+MENUCOLOR=" (being worn)"=cyan&underline
+BIND=v:versionshort
+BIND=^x:attributes,\:look
+BIND='^s':seetrap
+SYMBOLS=S_pool:~,S_fountain:{
+CHOOSE=careful,careful
+[careful]
+OPTIONS=confirm,mention_walls
+[bold]
+OPTIONS=!confirm
+[]
+OPTIONS=dogname:Rex,catname:Tom
+# Mistakes
+OPTIONS=nosuchoption
+OPTIONS=menustyle:sideways
+MENUCOLOR=oops
+NOSUCHLINE=1
+AUTOPICKUP_EXCEPTION="<*scroll of mail"

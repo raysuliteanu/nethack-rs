@@ -9,7 +9,8 @@ use super::{
     LUA_OK, LUA_TBOOLEAN, LUA_TFUNCTION, LUA_TNIL, LUA_TNUMBER, LUA_TSTRING, LUA_TTABLE, LuaEngine,
     LuaError, LuaState, ffi, protected_call, raise_error, upvalue_game,
 };
-use crate::game::Game;
+use crate::game::{Game, Hero, MonsterVitals, ObjectId};
+use crate::new_hero::Spell;
 
 /// C `nhcore_call_names[]`, by `NHCORE_*` index.
 const NHCORE_CALL_NAMES: [&std::ffi::CStr; NUM_NHCORE_CALLS] = [
@@ -42,6 +43,19 @@ pub const NHCB_LVL_ENTER: usize = 1;
 pub const NHCB_LVL_LEAVE: usize = 2;
 pub const NHCB_END_TURN: usize = 3;
 pub const NUM_NHCB: usize = 4;
+
+/// What the hero was like before the tutorial, which starts over with nothing.
+/// It is not saved with the game, so the tutorial allows no saving.
+/// C: gg.gmst_*
+pub struct StoredGame {
+    moves: i64,
+    /// What the hero carried, the last first, and where it was worn.
+    inventory: Vec<(ObjectId, i64)>,
+    hero: Hero,
+    discoveries: Vec<i16>,
+    monster_vitals: Vec<MonsterVitals>,
+    spellbook: Vec<Spell>,
+}
 
 /// The core Lua state the game keeps (C `gl.luacore`). Like a kept
 /// themed-room state, its callbacks act on no game between uses.
@@ -162,6 +176,99 @@ impl Game {
         Ok(())
     }
 
+    /// Tells the core Lua state that the hero enters or leaves the tutorial.
+    /// Having left, they can't go back.
+    /// C: nhlua.c:tutorial()
+    pub(crate) fn tell_of_tutorial(&mut self, entering: bool) {
+        if entering {
+            self.core_call(NHCORE_ENTER_TUTORIAL);
+        } else {
+            self.core_call(NHCORE_LEAVE_TUTORIAL);
+            self.core_callbacks_available[NHCORE_ENTER_TUTORIAL] = false;
+            self.core_callbacks_available[NHCORE_LEAVE_TUTORIAL] = false;
+        }
+    }
+
+    /// Puts away what the hero has and knows, for the tutorial.
+    /// C: nhlua.c:nhl_gamestate()
+    fn store_game(&mut self) {
+        let mut inventory = Vec::new();
+        while let Some(object) = self.inventory {
+            let worn = self.objects.get(object).worn_mask;
+            self.set_not_worn(Some(object));
+            self.remove_from_inventory(object);
+            inventory.push((object, worn));
+        }
+        self.last_inventory_letter = 51; // The next is 'a'.
+        self.stored_game = Some(Box::new(StoredGame {
+            moves: self.moves,
+            inventory,
+            hero: self.hero,
+            discoveries: self.object_types.discoveries.clone(),
+            monster_vitals: self.monster_vitals.clone(),
+            spellbook: self.spellbook.clone(),
+        }));
+        self.spellbook.fill(Spell::default());
+    }
+
+    /// Gives the hero back what [`Game::store_game`] put away.
+    /// C: nhlua.c:nhl_gamestate()
+    /// C: nhlua.c:free_tutorial()
+    fn restore_stored_game(&mut self, stored: StoredGame) {
+        self.moves = stored.moves;
+        self.print_message(&format!("Resetting time to move #{}.", self.moves));
+        self.last_inventory_letter = 51;
+        while let Some(object) = self.inventory {
+            self.use_up_all(object);
+        }
+        for (object, worn) in stored.inventory.into_iter().rev() {
+            let no_merge = std::mem::replace(&mut self.objects.get_mut(object).no_merge, true);
+            self.add_to_inventory(object);
+            self.objects.get_mut(object).no_merge = no_merge;
+            if worn != 0 {
+                self.set_worn(Some(object), worn);
+            }
+        }
+        // The level change in progress goes on.
+        let (level, previous_level) = (self.hero.level, self.hero.previous_level);
+        self.hero = stored.hero;
+        self.hero.level = level;
+        self.hero.previous_level = previous_level;
+        self.object_types.discoveries = stored.discoveries;
+        self.monster_vitals = stored.monster_vitals;
+        self.object_types.called_names.fill(None);
+        self.init_hero_hunger();
+        self.spellbook = stored.spellbook;
+    }
+
+    /// Whether the core Lua state allows the command named `command`.
+    /// C: cmd.c:can_do_extcmd()
+    pub(crate) fn core_allows_command(&mut self, command: &str) -> bool {
+        if self.core_callback_counts[NHCB_CMD_BEFORE] == 0 {
+            return true;
+        }
+        let Some(core) = &self.lua_core else {
+            return true;
+        };
+        let state = core.0.pointer;
+        let cell: *const super::GameCell = &*core.0.game;
+        let game: *mut Game = self;
+        let name = std::ffi::CString::new(NHCB_NAME[NHCB_CMD_BEFORE]).expect("no NUL");
+        let command = std::ffi::CString::new(command).expect("no NUL");
+        // SAFETY: as in `core_call()`.
+        unsafe {
+            (*cell).set(game);
+            ffi::lua_getglobal(state, c"nh_callback_run".as_ptr());
+            ffi::lua_pushstring(state, name.as_ptr());
+            ffi::lua_pushstring(state, command.as_ptr());
+            protected_call_or_panic(state, 2, 1, "can_do_extcmd");
+            let allows = ffi::lua_toboolean(state, -1) != 0;
+            ffi::lua_settop(state, 0);
+            (*cell).set(std::ptr::null_mut());
+            allows
+        }
+    }
+
     /// Runs the core's `nh_callback_run(name)` for event `callback`, if any
     /// callbacks are registered for it.
     pub(crate) fn run_core_callbacks(&mut self, callback: usize, caller: &str) {
@@ -184,6 +291,33 @@ impl Game {
             ffi::lua_settop(state, 0);
             (*cell).set(std::ptr::null_mut());
         }
+    }
+}
+
+/// Puts the hero's game away, or with a true argument restores it.
+/// C: nhlua.c:nhl_gamestate()
+pub(super) unsafe extern "C" fn game_state_callback(state: *mut ffi::lua_State) -> i32 {
+    // SAFETY: Lua calls this with its game cell as the first upvalue.
+    unsafe {
+        let restores = ffi::lua_gettop(state) > 0 && ffi::lua_toboolean(state, -1) != 0;
+        let game = &mut *upvalue_game(state);
+        match game.stored_game.take() {
+            Some(stored) if restores => game.restore_stored_game(*stored),
+            None if !restores => game.store_game(),
+            stored => {
+                let (what, how) = if restores {
+                    ("restore", "not stored")
+                } else {
+                    ("save", "already stored")
+                };
+                game.stored_game = stored;
+                game.impossible(&format!(
+                    "nhl_gamestate: inconsistent state ({what} vs {how})"
+                ));
+            }
+        }
+        game.update_inventory();
+        0
     }
 }
 

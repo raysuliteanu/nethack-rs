@@ -5,12 +5,12 @@
 //! C: options.c
 
 use crate::command::{
-    AUTOCOMPLETE, CMD_M_PREFIX, CMD_NOT_AVAILABLE, ECMD_OK, ESC, GENERALCMD, INTERNALCMD,
-    MOVE_CMDS, MOVEMENTCMD, MV_RUN, MV_RUSH, MV_WALK, WIZMODECMD, command_function,
-    visible_control,
+    CMD_M_PREFIX, CMD_NOT_AVAILABLE, ECMD_OK, ESC, GENERALCMD, INTERNALCMD, MOVE_CMDS, MOVEMENTCMD,
+    MV_RUN, MV_RUSH, MV_WALK, WIZMODECMD, command_function, visible_control,
 };
 use crate::display::NO_GLYPH;
 use crate::game::Game;
+use crate::key_bindings::{SpecialKey, command_info};
 use crate::string_util::pattern_match_ignore_case;
 use crate::tables::{Command, EXTCMDLIST};
 use crate::util::find_substring_ignore_case;
@@ -61,7 +61,7 @@ const HELP_MENU: [(HelpTopic, &str); 16] = [
     (HelpTopic::ExtendedCommands, "List of extended commands."),
     (HelpTopic::MenuControls, "List menu control keys."),
     (
-        HelpTopic::File("usagehlp"),
+        HelpTopic::File(USAGE_HELP),
         "Description of NetHack's command line.",
     ),
     (HelpTopic::File("license"), "The NetHack license."),
@@ -75,6 +75,10 @@ const HELP_MENU: [(HelpTopic, &str); 16] = [
 /// The file that explains the options menu.
 /// C: OPTMENUHELP
 const OPTION_MENU_HELP: &str = "optmenu";
+
+/// The file about the command line.
+/// C: USAGEHELP
+const USAGE_HELP: &str = "usagehlp";
 
 /// The file that lists the wizard-mode commands.
 /// C: DEBUGHELP
@@ -110,6 +114,10 @@ const FIXED_MENU_KEYS: [(&str, &str); 5] = [
 /// C: misc_keys
 const ESCAPE_HELP: &str = "cancel current prompt or pending prefix";
 
+/// What the key that starts a count does.
+/// C: misc_keys
+const COUNT_HELP: &str = "Prefix: for digits when preceding a command with a count";
+
 /// `^C`, which interrupts the game.
 const INTERRUPT_KEY: u8 = 0x03;
 
@@ -135,6 +143,7 @@ impl Game {
         for (topic, text) in HELP_MENU {
             let text = match topic {
                 HelpTopic::File(WIZARD_HELP) if !self.wizard_mode => continue,
+                HelpTopic::File(USAGE_HELP) if self.system_options.hides_usage => continue,
                 HelpTopic::File(OPTION_MENU_HELP) => text.replace("%s", &self.option_keys()),
                 _ => text.to_owned(),
             };
@@ -143,14 +152,16 @@ impl Game {
         }
         self.window.end_menu(window, Some("Select one item:"));
         let picks = self.select_menu(window, PICK_ONE);
-        self.window.destroy_window(window);
+        self.destroy_window(window);
         let Some(pick) = picks.and_then(|p| p.first().copied()) else {
             return ECMD_OK;
         };
         match topics[pick.line] {
-            HelpTopic::Version => panic!("the version information is Phase 11.1"),
-            HelpTopic::OptionList => panic!("the list of options is Phase 11.2"),
-            HelpTopic::File(name) => self.window.show_file(name),
+            HelpTopic::Version => {
+                self.build_options_command();
+            }
+            HelpTopic::OptionList => self.show_option_list(),
+            HelpTopic::File(name) => self.show_file(name),
             HelpTopic::WhatIs => {
                 self.what_is_command();
             }
@@ -165,7 +176,7 @@ impl Game {
                 let window = self.window.create_window(WindowKind::Text);
                 self.put_menu_controls(window, false);
                 self.window.display_window(window, false);
-                self.window.destroy_window(window);
+                self.destroy_window(window);
             }
             HelpTopic::Contact => self.show_contact(),
         }
@@ -175,7 +186,7 @@ impl Game {
     /// The `#history` command.
     /// C: pager.c:dohistory()
     pub fn history_command(&mut self) -> i32 {
-        self.window.show_file("history");
+        self.show_file("history");
         ECMD_OK
     }
 
@@ -201,11 +212,22 @@ impl Game {
         }
     }
 
-    /// Whom to ask for support. C first names the local support, if the
-    /// system configuration has any (Phase 11.2).
+    /// Whom to ask for support: first the local one, if the system configuration
+    /// has any.
     /// C: pager.c:docontact()
     fn show_contact(&mut self) {
         let window = self.window.create_window(WindowKind::Text);
+        let system = &self.system_options;
+        let local = match (&system.support, system.formatted_wizards.clone()) {
+            (Some(support), _) => Some(support.clone()),
+            (None, Some(wizards)) => Some(format!("contact {wizards}.")),
+            (None, None) => None,
+        };
+        if let Some(local) = local {
+            let line = format!("To contact local support, {local}");
+            self.window.put_string(window, TextAttribute::NONE, &line);
+            self.window.put_string(window, TextAttribute::NONE, "");
+        }
         for line in [
             "To contact the NetHack development team directly,",
             "see the 'Contact' form on our website or email <devteam@nethack.org>.",
@@ -216,7 +238,7 @@ impl Game {
             self.window.put_string(window, TextAttribute::NONE, line);
         }
         self.window.display_window(window, false);
-        self.window.destroy_window(window);
+        self.destroy_window(window);
     }
 
     /// Lists the keys that menus take: as `list`, for the list of all keys,
@@ -224,12 +246,13 @@ impl Game {
     /// C: options.c:show_menu_controls()
     /// C: pager.c:domenucontrols()
     fn put_menu_controls(&mut self, window: WindowId, list: bool) {
+        let key_of = |key| visible_control(self.menu_key_for(key));
         let mut lines = vec!["Menu control keys:".to_owned()];
         if list {
             lines.extend(
                 MENU_KEYS
                     .iter()
-                    .map(|&(key, text)| format!("{:<7} {text}", visible_control(key))),
+                    .map(|&(key, text)| format!("{:<7} {text}", key_of(key))),
             );
             lines.extend(
                 FIXED_MENU_KEYS
@@ -249,7 +272,7 @@ impl Game {
                 invert_page,
                 no_page,
                 search,
-            ] = MENU_KEYS.map(|(key, _)| visible_control(key));
+            ] = MENU_KEYS.map(|(key, _)| key_of(key));
             let row = |what: &str, key: &str, text: &str| format!("{what:>8}     {key:<6} {text}");
             let heading = |menu: &str, page: &str| format!("{:>9}  {menu:<6} {page}", "");
             lines.extend([
@@ -347,9 +370,10 @@ impl Game {
     /// Shows the file that explains how keys are written.
     /// C: pager.c:whatdoes_help()
     fn explain_keys(&mut self) {
-        let path = self.data_dir.join("keyhelp");
-        let text = std::fs::read_to_string(&path)
-            .unwrap_or_else(|error| panic!("cannot read {}: {error}", path.display()));
+        let Some(text) = self.read_data_text("keyhelp") else {
+            self.print_message("Cannot open \"keyhelp\" data file!");
+            return;
+        };
         let window = self.window.create_window(WindowKind::Text);
         for line in text.split_inclusive('\n') {
             if !line.starts_with('#') {
@@ -358,7 +382,7 @@ impl Game {
             }
         }
         self.window.display_window(window, true);
-        self.window.destroy_window(window);
+        self.destroy_window(window);
     }
 
     /// Key `key` and what it does, if anything.
@@ -377,14 +401,31 @@ impl Game {
                 break;
             }
         }
-        if key.is_ascii_digit() {
-            return Some("start of, or continuation of, a count".to_owned());
+        if !self.key_bindings.num_pad {
+            if key.is_ascii_digit() {
+                return Some("start of, or continuation of, a count".to_owned());
+            }
+        } else {
+            let is_meta = key & 0x80 != 0;
+            let compatible = self.key_bindings.hack_compatible;
+            match key & 0x7f {
+                b'5' => {
+                    let how = if compatible != is_meta { "run" } else { "rush" };
+                    return Some(format!("{how} prefix"));
+                }
+                b'0' if !is_meta || compatible => return Some("synonym for 'i'".to_owned()),
+                _ => {}
+            }
         }
-        if key == ESC {
-            return Some(ESCAPE_HELP.to_owned());
+        let special = self.miscellaneous_keys();
+        if let Some((_, what)) = special
+            .iter()
+            .find(|(it, _)| self.key_bindings.special_key(*it) == key)
+        {
+            return Some((*what).to_owned());
         }
         let bound = self.key_bindings.get(key)?;
-        let command = &EXTCMDLIST[self.key_bindings.bindings[bound].command?];
+        let command = command_info(self.key_bindings.bindings[bound].command?);
         let mut text = command.description.unwrap_or("(null)").to_owned();
         if command.name == "reqmenu" {
             text = text.replacen(
@@ -401,37 +442,63 @@ impl Game {
         Some(text)
     }
 
+    /// The keys that are no commands, and what they do. The number pad needs one
+    /// that starts a count.
+    /// C: misc_keys[]
+    fn miscellaneous_keys(&self) -> Vec<(SpecialKey, &'static str)> {
+        let mut keys = vec![(SpecialKey::Escape, ESCAPE_HELP)];
+        if self.instance_flags.num_pad {
+            keys.push((SpecialKey::Count, COUNT_HELP));
+        }
+        keys
+    }
+
     /// Lists every key and what it does, then the commands without keys.
     /// C: cmd.c:dokeylist()
     fn list_keys(&mut self) {
         let mut used = [false; 256];
         used[usize::from(INTERRUPT_KEY)] = true;
-        used[usize::from(ESC)] = true;
+        // Two of the keys may be the same, or not be set.
+        let (mut shown, mut missing) = (Vec::new(), Vec::new());
+        for (special, text) in self.miscellaneous_keys() {
+            let key = self.key_bindings.special_key(special);
+            if key != 0 && !used[usize::from(key)] {
+                used[usize::from(key)] = true;
+                shown.push((key, text));
+            } else {
+                missing.push((special, text));
+            }
+        }
         let window = self.window.create_window(WindowKind::Text);
         let put = |g: &mut Game, text: &str| g.window.put_string(window, TextAttribute::NONE, text);
         let indented = |text: &str| format!("{:7} {text}", "");
         put(self, "");
         put(self, &indented("    Full Current Key Bindings List"));
-        if (0..EXTCMDLIST.len()).any(|c| !self.command_has_key(c, &used)) {
+        if !missing.is_empty() || (0..EXTCMDLIST.len()).any(|c| !self.command_has_key(c, &used)) {
             put(self, &indented("(also commands with no key assignment)"));
         }
         put(self, "");
         put(self, "Directional keys:");
         self.put_direction_keys(window, '.', false);
         put(self, "");
-        put(
-            self,
-            "Ctrl+<direction> will run in specified direction until something very",
-        );
-        put(self, &indented("interesting is seen."));
-        put(
-            self,
-            "Shift+<direction> will run in specified direction until you encounter",
-        );
+        let shift = if self.instance_flags.num_pad {
+            "Meta"
+        } else {
+            put(
+                self,
+                "Ctrl+<direction> will run in specified direction until something very",
+            );
+            put(self, &indented("interesting is seen."));
+            "Shift"
+        };
+        let text = "+<direction> will run in specified direction until you encounter";
+        put(self, &format!("{shift}{text}"));
         put(self, &indented("an obstacle."));
         put(self, "");
         put(self, "Miscellaneous keys:");
-        put(self, &format!("{:<7} {ESCAPE_HELP}", key_text(ESC)));
+        for (key, text) in shown {
+            put(self, &format!("{:<7} {text}", key_text(key)));
+        }
         put(
             self,
             &format!(
@@ -439,6 +506,10 @@ impl Game {
                 key_text(INTERRUPT_KEY)
             ),
         );
+        for (special, text) in missing {
+            let name = format!("[{}]", special.name());
+            put(self, &format!("{name:<21} {text}"));
+        }
         put(self, "");
         self.put_menu_controls(window, true);
         let ignored = WIZMODECMD | INTERNALCMD | MOVEMENTCMD;
@@ -460,7 +531,7 @@ impl Game {
             }
         }
         self.window.display_window(window, false);
-        self.window.destroy_window(window);
+        self.destroy_window(window);
     }
 
     /// A line for each key in order whose command has one of the flags
@@ -481,7 +552,7 @@ impl Game {
                 .key_bindings
                 .get(key)
                 .and_then(|b| self.key_bindings.bindings[b].command);
-            let Some(command) = bound.map(|c| &EXTCMDLIST[c]).filter(|c| listed(c)) else {
+            let Some(command) = bound.map(command_info).filter(|c| listed(c)) else {
                 continue;
             };
             lines.push(format!(
@@ -585,10 +656,11 @@ impl Game {
                     break;
                 }
                 let mut headed = false;
-                for command in &EXTCMDLIST {
+                for (at, command) in EXTCMDLIST.iter().enumerate() {
+                    let completes = self.key_bindings.completes(at);
                     let for_wizards = command.flags & WIZMODECMD != 0;
                     if command.flags & (CMD_NOT_AVAILABLE | INTERNALCMD) != 0
-                        || (only_autocompleted && command.flags & AUTOCOMPLETE == 0)
+                        || (only_autocompleted && !completes)
                         || (for_wizards && !self.wizard_mode)
                         || (!one_list && debugging != for_wizards)
                     {
@@ -613,10 +685,7 @@ impl Game {
                         self.add_menu_heading(window, heading);
                         headed = true;
                     }
-                    let flags = match (
-                        command.flags & CMD_M_PREFIX != 0,
-                        command.flags & AUTOCOMPLETE != 0,
-                    ) {
+                    let flags = match (command.flags & CMD_M_PREFIX != 0, completes) {
                         (true, true) => "[mA]",
                         (true, false) => "[m]",
                         (false, true) => "[A]",
@@ -660,7 +729,7 @@ impl Game {
                 None => break,
             }
         }
-        self.window.destroy_window(window);
+        self.destroy_window(window);
         ECMD_OK
     }
 }

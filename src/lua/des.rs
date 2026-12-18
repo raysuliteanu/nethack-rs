@@ -2315,7 +2315,7 @@ unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int {
 }
 
 /// C: drawing.c:def_char_to_monclass()
-fn monster_class_from_char(ch: u8) -> i8 {
+pub(crate) fn monster_class_from_char(ch: u8) -> i8 {
     (1..crate::tables::ids::MAXMCLASSES)
         .find(|&i| crate::tables::DEF_MONSYMS[i as usize].symbol as u8 == ch)
         .unwrap_or(crate::tables::ids::MAXMCLASSES)

@@ -5,6 +5,7 @@
 
 mod artifacts;
 mod commands;
+mod enum_names;
 mod glyphs;
 /// The C enum and `#define` constants the port names (`PM_*`, object
 /// types, `M1_*`, ...), with C's names.
@@ -18,6 +19,7 @@ mod symbols;
 
 pub use artifacts::ARTIFACTS;
 pub use commands::EXTCMDLIST;
+pub use enum_names::ENUM_NAMES;
 pub use glyphs::GLYPH_TTYCHAR;
 pub use monsters::MONSTERS;
 pub use objects::OBJECTS;
@@ -462,6 +464,23 @@ pub struct Command {
     pub function: u16,
     /// C `flags` (`IFBURIED`, `INTERNALCMD`, ...).
     pub flags: u32,
+}
+
+/// The names and values of a C enumeration, as `--dumpenums` lists them.
+/// C: struct de_params
+pub struct EnumNames {
+    pub title: &'static str,
+    /// The values are characters.
+    /// C: dumpflgs
+    pub as_characters: bool,
+    /// C: struct enum_dump
+    pub entries: &'static [(&'static str, i32)],
+}
+
+/// The name of each monster type in glyph names: `giant_ant`, in capitals.
+pub fn monster_identifier(species: usize) -> &'static str {
+    let (name, _) = ENUM_NAMES[0].entries[species];
+    name.strip_prefix("PM_").unwrap_or(name)
 }
 
 /// A shop type; the original C type is `struct shclass`.

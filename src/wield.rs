@@ -84,6 +84,20 @@ impl Game {
     /// Wields `new_weapon`, or nothing.
     /// C: wield.c:ready_weapon()
     fn ready_weapon(&mut self, new_weapon: Option<ObjectId>) -> i32 {
+        let had_weapon = self.worn.weapon.is_some();
+        let result = self.ready_weapon_in_hand(new_weapon);
+        let bare_handed = crate::status_line::conditions::BARE_HANDED;
+        if had_weapon != self.worn.weapon.is_some()
+            && self.status_lines.conditions.enabled[bare_handed]
+        {
+            self.display_state.redraw_status = true;
+        }
+        result
+    }
+
+    /// Wields `new_weapon`, or nothing.
+    /// C: wield.c:ready_weapon()
+    fn ready_weapon_in_hand(&mut self, new_weapon: Option<ObjectId>) -> i32 {
         let was_two_weapon = self.hero.two_weapon;
         let Some(new_weapon) = new_weapon else {
             let how = self.empty_handed();
@@ -166,7 +180,6 @@ impl Game {
                 self.print_message(&format!("{name} says \"You be careful with my {what}!\""));
             }
         }
-        // C then updates the opt-in "barehanded" condition (11.2).
         ECMD_TIME
     }
 

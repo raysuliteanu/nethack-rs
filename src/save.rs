@@ -883,21 +883,21 @@ impl Game {
     /// C: save.c:dosave()
     pub fn save_command(&mut self) -> i32 {
         let messages = self.windows.message;
-        self.window.clear_window(messages);
+        self.clear_window(messages);
         if self.ask_yes_no("Really save?", "yn", b'n', true) == b'n' {
-            self.window.clear_window(messages);
+            self.clear_window(messages);
             if self.multi_turn > 0 {
                 self.set_multi_turn(0);
             }
             return crate::command::ECMD_OK;
         }
-        self.window.clear_window(messages);
+        self.clear_window(messages);
         self.print_message("Saving...");
         if self.save_game() {
             self.hero.hit_points = -1; // Universal game's over indicator.
             // Make sure they see the Saving message.
             self.window.display_window(messages, true);
-            self.window.exit_windows();
+            self.window.exit_windows(Some("Be seeing you..."));
             self.leave_program();
         }
         self.redraw_screen();
@@ -911,7 +911,9 @@ impl Game {
     /// C: files.c:open_savefile()
     pub(crate) fn save_game(&mut self) -> bool {
         self.program_state.saving = true;
+        self.accessibility.notices_blocked += 1;
         let saved = self.write_save_file();
+        self.accessibility.notices_blocked -= 1;
         self.program_state.saving = false;
         saved
     }
@@ -927,13 +929,13 @@ impl Game {
         }
         let name = self.save_file_name();
         let messages = self.windows.message;
-        if self.instance_flags.window_initialized {
+        if self.instance_flags.window_initialized && !self.program_state.hung_up {
             self.uncompress_file(&name);
             if self.playground.read(&name).is_ok() {
-                self.window.clear_window(messages);
+                self.clear_window(messages);
                 self.print_message("There seems to be an old save file.");
                 if self.ask_yes_no("Overwrite the old file?", "yn", b'n', true) == b'n' {
-                    self.playground.compress(&name);
+                    self.compress_file(&name);
                     return false;
                 }
             }
@@ -953,7 +955,7 @@ impl Game {
             self.change_luck(1);
         }
         if self.instance_flags.window_initialized {
-            self.window.clear_window(messages);
+            self.clear_window(messages);
         }
         let mut writer = SaveWriter::default();
         writer.header();
@@ -999,7 +1001,7 @@ impl Game {
         // Get rid of current level.
         self.delete_level_file(here_ledger);
         self.delete_level_file(0);
-        self.playground.compress(&name);
+        self.compress_file(&name);
         self.program_state.something_worth_saving = false;
         true
     }

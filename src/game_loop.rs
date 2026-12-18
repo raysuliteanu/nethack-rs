@@ -5,8 +5,10 @@
 use std::path::Path;
 
 use crate::calendar::{LocalTime, friday_13th, phase_of_the_moon};
-use crate::game::{Game, NewGameError};
+use crate::game::{Game, NewGameError, ObjectId};
 use crate::lua::core_state::{NHCORE_RESTORE_OLD_GAME, NHCORE_START_NEW_GAME};
+use crate::object_names::Wish;
+use crate::tables::ids::{COIN_CLASS, PM_CLERIC};
 
 /// C: FULL_MOON, NEW_MOON
 const NEW_MOON: i32 = 0;
@@ -48,7 +50,7 @@ impl Game {
         self.status_initialize(false);
         self.windows.map = self.window.create_window(WindowKind::Map);
         self.windows.inventory = self.window.create_window(WindowKind::Menu);
-        self.window.ctrl_window(self.windows.inventory);
+        self.adjust_menu_prompt_style();
         self.window.start_menu(self.windows.inventory, 0);
         self.window.end_menu(self.windows.inventory, None);
         self.window.display_window(self.windows.message, false);
@@ -66,17 +68,18 @@ impl Game {
     /// C has no `reroll` or wizard-mode kit here unless the options ask.
     /// C: allmain.c:newgame()
     pub(crate) fn new_game_after_pet(&mut self, data_dir: &Path) -> Result<(), NewGameError> {
-        self.hero_init_inventory_attributes();
-        self.redraw_screen();
-        self.flush_screen(true);
-        self.update_status_lines();
-        assert!(
-            !self.hero.roleplay.reroll,
-            "reroll_menu() is not ported yet"
-        );
+        loop {
+            self.hero_init_inventory_attributes();
+            self.redraw_screen();
+            self.flush_screen(true);
+            self.update_status_lines();
+            if !self.hero.roleplay.reroll || !self.asks_for_reroll() {
+                break;
+            }
+        }
         self.hero_init_skills_discoveries();
         if self.wizard_mode {
-            // Reading the WIZKIT file that the player may name is Phase 11.2.
+            self.read_wizard_kit();
             self.deliver_objects(false);
         }
         if self.flags.legacy {
@@ -90,7 +93,111 @@ impl Game {
         self.save_current_state();
         self.program_state.something_worth_saving = true;
         self.welcome(true);
+        self.accessibility.notices_blocked -= 1; // Now monsters can be noticed.
+        if self.accessibility.map_changes {
+            self.look_around_command();
+        } else {
+            self.notice_all_monsters(true);
+        }
         Ok(())
+    }
+
+    /// Gives the hero the things that the file named by `WIZKIT` wishes for, one on
+    /// a line.
+    /// C: files.c:read_wizkit()
+    /// C: files.c:fopen_wizkit_file()
+    /// C: files.c:proc_wizkit_line()
+    fn read_wizard_kit(&mut self) {
+        let Some(text) = self.wizard_kit_text() else {
+            return;
+        };
+        self.begin_config_errors(true, "WIZKIT", false);
+        self.parse_config_text(&text, |game, line| {
+            match game.read_object_name(Some(line.as_bytes())) {
+                Ok(Wish::Object(object)) => {
+                    game.remember_wish(line);
+                    game.add_kit_object(object);
+                    true
+                }
+                Ok(Wish::NoWish | Wish::Denied) => true,
+                Ok(Wish::Nothing) | Err(_) => {
+                    let start: String = line.chars().take(60).collect();
+                    game.config_error(&format!("Bad wizkit item: \"{start}\""));
+                    false
+                }
+            }
+        });
+        self.end_config_errors();
+    }
+
+    /// What is in the file that `WIZKIT` names, there or in the home directory.
+    /// C: files.c:fopen_wizkit_file()
+    fn wizard_kit_text(&mut self) -> Option<String> {
+        let wanted = crate::options::environment_variable("WIZKIT");
+        if let Some(name) = wanted.filter(|name| !name.is_empty()) {
+            self.options.wizard_kit = name;
+        }
+        let name = self.options.wizard_kit.clone();
+        if name.is_empty() {
+            return None;
+        }
+        let code = |error: &std::io::Error| error.raw_os_error().unwrap_or(0);
+        // The player names the file, so it is read only if the player may.
+        if !crate::unix::is_readable_by_player(&name) {
+            let error = std::io::Error::last_os_error();
+            let text = format!("Access to {name} denied ({}).", code(&error));
+            self.window.raw_print(&text);
+            self.window.wait_synch();
+        } else {
+            match std::fs::read(&name) {
+                Ok(text) => return Some(String::from_utf8_lossy(&text).into_owned()),
+                Err(error) => {
+                    let text = format!(
+                        "Couldn't open requested wizkit file {name} ({}).",
+                        code(&error)
+                    );
+                    self.window.raw_print(&text);
+                    self.window.wait_synch();
+                }
+            }
+        }
+        let home = crate::options::environment_variable("HOME");
+        let path = home.map_or(name.clone(), |home| format!("{home}/{name}"));
+        match std::fs::read(&path) {
+            Ok(text) => Some(String::from_utf8_lossy(&text).into_owned()),
+            Err(error) => {
+                if error.kind() != std::io::ErrorKind::NotFound {
+                    let text = format!(
+                        "Couldn't open default gw.wizkit file {path} ({}).",
+                        code(&error)
+                    );
+                    self.window.raw_print(&text);
+                    self.window.wait_synch();
+                }
+                None
+            }
+        }
+    }
+
+    /// Puts `object` in the inventory, or if that is full has it arrive with the
+    /// hero.
+    /// C: files.c:wizkit_addinv()
+    fn add_kit_object(&mut self, object: ObjectId) {
+        self.observe_object(object);
+        if self.role.species == PM_CLERIC {
+            self.objects.get_mut(object).buc_known = true;
+        }
+        let is_gold = self.objects.get(object).class == COIN_CLASS;
+        if !is_gold && self.inventory_count(false) >= 52 && self.merge_choice(object).is_none() {
+            self.add_to_migration(object);
+            let o = self.objects.get_mut(object);
+            (o.x, o.y) = (0, 1); // The first level.
+            o.worn_mask = crate::stairs_and_dropping::MIGR_WITH_HERO
+                | crate::stairs_and_dropping::MIGR_NOBREAK
+                | crate::stairs_and_dropping::MIGR_NOSCATTER;
+        } else {
+            self.add_to_inventory(object);
+        }
     }
 
     /// Greets the hero of a new or a restored game, after the core Lua state's
@@ -219,6 +326,32 @@ impl Game {
         self.hero.previous_level.level = self.hero.level.level;
         self.action_context.hero_moved = false;
         self.program_state.in_move_loop = true;
+        if self.instance_flags.perm_invent {
+            self.update_inventory();
+        }
+    }
+
+    /// Takes the hero of a new game to the tutorial, if the player wants that.
+    /// C: allmain.c:maybe_do_tutorial()
+    pub fn offer_tutorial(&mut self) {
+        let tutorial = self
+            .topology
+            .special_levels
+            .iter()
+            .find(|level| level.definition.name.eq_ignore_ascii_case("tut-1"));
+        let Some(tutorial) = tutorial.map(|level| level.address) else {
+            return;
+        };
+        if self.ask_for_tutorial() {
+            self.hero.came_from = self.hero.level;
+            self.instance_flags.no_followers = true;
+            let text = Some("Entering the tutorial.");
+            self.schedule_level_change(tutorial, 0, text, None);
+            self.do_deferred_level_change();
+            self.recalculate_vision(0);
+            self.redraw_screen();
+            self.instance_flags.no_followers = false;
+        }
     }
 
     /// One pass of the move loop: if the hero's last command took time,
@@ -229,10 +362,7 @@ impl Game {
     /// C: mkobj.c:clear_splitobjs()
     pub fn move_loop_core(&mut self) {
         self.window.get_event();
-        assert!(
-            !self.instance_flags.pending_customizations,
-            "symbol customizations are not ported yet"
-        );
+        self.shuffle_customizations();
         self.free_dead_objects();
         if self.action_context.bypasses {
             self.clear_bypasses();
@@ -275,7 +405,9 @@ impl Game {
             // Once per action that took the hero time.
             self.loop_state.hero_sequence += 1;
             self.encumbrance_message();
-            // C also ends temporary status highlights here, which are off.
+            if self.instance_flags.highlight_delta != 0 {
+                self.end_highlights();
+            }
             if self.moves >= self.action_context.seer_turn {
                 if (self.hero.special_items.amulet || self.clairvoyant())
                     && !self.topology.in_endgame(self.hero.level)
@@ -390,7 +522,7 @@ impl Game {
             self.recalculate_vision(0);
         }
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        self.window.clip_around(x, y);
+        self.clip_around(x, y);
         // When running in non-tport mode, domove() does this.
         if (self.action_context.run_mode == 0 || self.flags.runmode == RUN_TPORT)
             && self.multi_turn != 0
@@ -406,10 +538,7 @@ impl Game {
             let map = self.windows.map;
             self.window.display_window(map, false);
         }
-        assert!(
-            self.core_callback_counts[crate::lua::core_state::NHCB_END_TURN] == 0,
-            "the tutorial's end-of-turn callbacks are not ported yet"
-        );
+        self.run_core_callbacks(crate::lua::core_state::NHCB_END_TURN, "moveloop_core");
     }
 
     /// The part of the move loop when both the hero and the monsters are
@@ -892,6 +1021,9 @@ pub struct LoopState {
     /// nowhere.
     /// C: gc.clicklook_cc
     pub click_position: crate::level::Coord,
+    /// The parameter that the key typed last gives its command.
+    /// C: gc.cmd_bind->param
+    pub command_parameter: Option<String>,
     /// `#whatdoes` has said how to get more help.
     /// C: once, a static of dowhatdoes()
     pub explained_key_help: bool,
@@ -1003,6 +1135,9 @@ pub struct LoopState {
     /// C: gm.mrg_to_wielded
     pub merging_into_wielded: bool,
     /// The classes that a menu of objects shows, and its filters.
+    /// Lua has told its version.
+    /// C: gl.lua_ver
+    pub knows_lua_version: bool,
     /// C: gv.valid_menu_classes
     pub menu_classes: crate::pickup::MenuClasses,
     /// The container being used.
@@ -1083,6 +1218,8 @@ pub struct LoopState {
     pub delayed_killers: Vec<crate::end_of_game::DelayedKiller>,
     /// C: ga.A_first_hint
     pub a_command_first_hint: i32,
+    /// C: ga.A_second_hint
+    pub a_command_second_hint: i32,
     /// The spots travel has passed this time.
     /// C: gt.travelmap
     pub travel_map: Option<Vec<bool>>,

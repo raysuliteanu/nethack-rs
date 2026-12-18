@@ -1,57 +1,16 @@
-//! Commands and their key bindings: the default bindings, and reading and
-//! running commands. The binding options are Phase 11.2.
+//! Reading and running commands.
 //!
 //! C: cmd.c
 
 use crate::game::Game;
-use crate::tables::{Command, EXTCMDLIST};
+pub use crate::key_bindings::{KeyBinding, KeyBindings};
+use crate::key_bindings::{SpecialKey, command_info};
+use crate::tables::EXTCMDLIST;
+use crate::window::{Input, Signal};
 
 /// A command no key may be bound to.
 /// C: INTERNALCMD
 pub(crate) const INTERNALCMD: u32 = 0x0040;
-
-/// The control key for `c`.
-/// C macro: global.h:C()
-const fn ctrl(c: u8) -> u8 {
-    0x1f & c
-}
-
-/// The meta key for `c`.
-/// C macro: amiconf.h:M()
-const fn meta(c: u8) -> u8 {
-    0x80 | c
-}
-
-/// One key's binding. C also keeps a parameter for commands that take one
-/// and whether the player bound it, which only binding options set.
-/// C: struct Cmd_bind
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct KeyBinding {
-    pub key: u8,
-    /// The command's index in `EXTCMDLIST`; `None` for a key bound to no
-    /// command, as space is while `rest_on_space` is off.
-    /// C: cmd
-    pub command: Option<usize>,
-}
-
-/// The key bindings. C's other fields (special keys, `number_pad` variants,
-/// the extended command key) come with the options and commands that use
-/// them.
-/// C: struct cmd
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub struct KeyBindings {
-    /// Newest first.
-    /// C: gc.Cmd.cmdbinds
-    pub bindings: Vec<KeyBinding>,
-    /// C: num_pad
-    pub num_pad: bool,
-    /// The keys for the ten directions.
-    /// C: dirchars
-    pub direction_keys: &'static [u8],
-    /// Space's command while `rest_on_space` is off.
-    /// C: unrestonspace, a static of update_rest_on_space()
-    space_command_without_rest: Option<usize>,
-}
 
 /// The commands for moving in each direction, by walking, running and
 /// rushing; up and down have only one.
@@ -78,132 +37,6 @@ pub(crate) fn command_function(name: &str) -> u16 {
         .function
 }
 
-impl KeyBindings {
-    /// C: cmd.c:cmdbind_get()
-    pub(crate) fn get(&self, key: u8) -> Option<usize> {
-        if key == 0 {
-            return None;
-        }
-        self.bindings.iter().position(|b| b.key == key)
-    }
-
-    /// Binds `key` to command `extended_command`, in place if it is bound already.
-    /// C: cmd.c:cmdbind_add()
-    fn add(&mut self, key: u8, extended_command: Option<usize>) {
-        if key == 0 {
-            return;
-        }
-        let bind = self.get(key);
-        match (extended_command, bind) {
-            (None, Some(_)) => self.remove(key),
-            (_, Some(i)) => self.bindings[i].command = extended_command,
-            (_, None) => self.bindings.insert(
-                0,
-                KeyBinding {
-                    key,
-                    command: extended_command,
-                },
-            ),
-        }
-    }
-
-    /// C: cmd.c:cmdbind_remove()
-    fn remove(&mut self, key: u8) {
-        if let Some(i) = self.bindings.iter().position(|b| b.key == key) {
-            self.bindings.remove(i);
-        }
-    }
-
-    /// Binds `key` to the command named `command`. C also takes "nothing"
-    /// to unbind a key, and a parameter in parentheses, which only
-    /// binding options use.
-    /// C: cmd.c:bind_key()
-    fn bind_key(&mut self, key: u8, command: &str) -> bool {
-        let found = EXTCMDLIST
-            .iter()
-            .position(|e| e.name.eq_ignore_ascii_case(command) && e.flags & INTERNALCMD == 0);
-        if let Some(i) = found {
-            self.add(key, Some(i));
-        }
-        found.is_some()
-    }
-
-    /// Binds `key` to the first command with function `c_function`.
-    /// C: cmd.c:bind_key_fn()
-    fn bind_key_fn(&mut self, key: u8, c_function: u16) -> bool {
-        let found = EXTCMDLIST
-            .iter()
-            .position(|e| e.function == c_function && e.flags & INTERNALCMD == 0);
-        if let Some(i) = found {
-            self.add(key, Some(i));
-        }
-        found.is_some()
-    }
-
-    /// The default bindings. C also binds the mouse buttons, which are
-    /// kept apart from the keys.
-    /// C: cmd.c:commands_init()
-    fn init_commands(&mut self) {
-        for (i, command) in EXTCMDLIST.iter().enumerate() {
-            if command.key != 0 {
-                self.add(command.key, Some(i));
-            }
-        }
-        // For number_pad.
-        self.bind_key(ctrl(b'l'), "redraw");
-        self.bind_key(b'h', "help");
-        self.bind_key(b'j', "jump");
-        self.bind_key(b'k', "kick");
-        self.bind_key(b'l', "loot");
-        self.bind_key(ctrl(b'n'), "annotate");
-        self.bind_key(b'N', "name");
-        self.bind_key(b'u', "untrap");
-        self.bind_key(b'5', "run");
-        self.bind_key(meta(b'5'), "rush");
-        self.bind_key(b'-', "fight");
-        // Alt keys.
-        self.bind_key(meta(b'O'), "overview");
-        self.bind_key(meta(b'2'), "twoweapon");
-        self.bind_key(meta(b'N'), "name");
-    }
-
-    /// The key for function `c_function`: a printable one if there is any,
-    /// space only as a last resort, or 0.
-    /// C: cmd.c:cmd_from_func()
-    pub(crate) fn command_by_function(&self, c_function: u16) -> u8 {
-        let fight = command_function("fight");
-        let mut result = 0;
-        for bind in &self.bindings {
-            let i = bind.key;
-            // Space comes last; digits (and '-' for fighting) only with
-            // number_pad.
-            if i == b' ' {
-                continue;
-            }
-            if (i.is_ascii_digit() || (i == b'-' && c_function == fight)) && !self.num_pad {
-                continue;
-            }
-            if bind
-                .command
-                .is_some_and(|c| EXTCMDLIST[c].function == c_function)
-            {
-                if (b' '..=b'~').contains(&i) {
-                    return i;
-                }
-                result = i;
-            }
-        }
-        if let Some(b) = self.get(b' ')
-            && self.bindings[b]
-                .command
-                .is_some_and(|c| EXTCMDLIST[c].function == c_function)
-        {
-            return b' ';
-        }
-        result
-    }
-}
-
 /// How key `c` is shown: `^X` for a control key, `M-x` for a meta key.
 /// C: hacklib.c:visctrl()
 pub fn visible_control(c: u8) -> String {
@@ -222,72 +55,6 @@ pub fn visible_control(c: u8) -> String {
         s.push(c as char);
     }
     s
-}
-
-impl Game {
-    /// Sets up the key bindings as C does at startup: the defaults, then
-    /// the movement keys without number_pad. C also redoes them when the
-    /// number_pad options change, which nothing can do yet.
-    /// C: cmd.c:reset_commands()
-    pub fn reset_initial_commands(&mut self) {
-        let command = &mut self.key_bindings;
-        command.num_pad = false;
-        command.init_commands();
-        // C `sdir`: without number_pad or swap_yz.
-        command.direction_keys = b"hykulnjb><";
-        // Movement keys replace whatever the defaults bound them to.
-        for direction in 0..N_DIRS {
-            for mode in 0..3 {
-                let mut door_index = command.direction_keys[direction];
-                if mode == 1 {
-                    door_index = crate::util::upper_char(door_index);
-                } else if mode == 2 {
-                    door_index = ctrl(door_index);
-                }
-                command.remove(door_index);
-            }
-        }
-        for (i, funcs) in MOVE_CMDS.iter().enumerate().take(N_DIRS) {
-            let d = command.direction_keys[i];
-            command.bind_key_fn(d, command_function(funcs[0]));
-            command.bind_key_fn(crate::util::upper_char(d), command_function(funcs[1]));
-            command.bind_key_fn(ctrl(d), command_function(funcs[2]));
-        }
-        self.update_rest_on_space();
-    }
-
-    /// Binds space to waiting if `rest_on_space` is on, else to what it
-    /// was before.
-    /// C: cmd.c:update_rest_on_space()
-    fn update_rest_on_space(&mut self) {
-        assert!(
-            !self.flags.rest_on_space,
-            "the rest_on_space option is not ported yet"
-        );
-        let command = &mut self.key_bindings;
-        if let Some(b) = command.get(b' ') {
-            command.space_command_without_rest = command.bindings[b].command;
-        }
-        let space = command.space_command_without_rest;
-        command.add(b' ', space);
-    }
-
-    /// The key for the command named `command_name`, as shown to the player,
-    /// or `#command_name` if no key runs it; empty if there is no such
-    /// command.
-    /// C: cmd.c:cmd_from_ecname()
-    pub fn command_by_name(&self, command_name: &str) -> String {
-        let Some(command) = EXTCMDLIST
-            .iter()
-            .find(|e: &&Command| e.name == command_name)
-        else {
-            return String::new();
-        };
-        match self.key_bindings.command_by_function(command.function) {
-            0 => format!("#{command_name}"),
-            key => visible_control(key),
-        }
-    }
 }
 
 /// One entry of a command queue.
@@ -312,7 +79,7 @@ pub const ECMD_FAIL: i32 = 0x04;
 
 /// Command flags.
 /// C: WIZMODECMD, GENERALCMD and the other flags of `func_tab.h`
-const IFBURIED: u32 = 0x0001;
+pub(crate) const IFBURIED: u32 = 0x0001;
 pub(crate) const AUTOCOMPLETE: u32 = 0x0002;
 pub(crate) const WIZMODECMD: u32 = 0x0004;
 pub(crate) const GENERALCMD: u32 = 0x0008;
@@ -329,7 +96,7 @@ use crate::hero_movement::{DOMOVE_RUSH, DOMOVE_WALK};
 /// one.
 /// C: f_text
 fn occupation_text(command: usize) -> Option<&'static str> {
-    match EXTCMDLIST[command].name {
+    match command_info(command).name {
         "search" => Some("searching"),
         "wait" => Some("waiting"),
         _ => None,
@@ -338,7 +105,7 @@ fn occupation_text(command: usize) -> Option<&'static str> {
 
 /// The occupation function of a command with occupation text.
 fn occupation_fn(command: usize) -> crate::game_loop::OccupationAction {
-    match EXTCMDLIST[command].name {
+    match command_info(command).name {
         "search" => crate::game_loop::OccupationAction::Search,
         _ => crate::game_loop::OccupationAction::Wait,
     }
@@ -380,11 +147,10 @@ impl Game {
     /// Whether the hero may use command `extended_command` now, saying why not.
     /// C: cmd.c:can_do_extcmd()
     fn can_do_extended_command(&mut self, extended_command: usize) -> bool {
-        assert!(
-            self.core_callback_counts[crate::lua::core_state::NHCB_CMD_BEFORE] == 0,
-            "the tutorial's command callbacks are not ported yet"
-        );
-        let command = &EXTCMDLIST[extended_command];
+        let command = command_info(extended_command);
+        if !self.core_allows_command(command.name) {
+            return false;
+        }
         if !self.wizard_mode && command.flags & WIZMODECMD != 0 {
             self.print_message(&format!("Unavailable command '{}'.", command.name));
             return false;
@@ -418,10 +184,15 @@ impl Game {
                 }
             } else if first_time {
                 key = self.parse();
+                // A click gives a command, not a key.
+                if key == 0 && !self.loop_state.canned_queue.is_empty() {
+                    continue;
+                }
             }
             // Nothing to do but reset.
-            if queued_command.is_none() && (key == 0 || key == 0xff || key == ESC) {
-                if key == ESC {
+            let escape = self.key_bindings.special_key(SpecialKey::Escape);
+            if queued_command.is_none() && (key == 0 || key == 0xff || key == escape) {
+                if key == escape {
                     self.instance_flags.sanity_no_check = self.instance_flags.sanity_check;
                 } else {
                     self.window.ring_bell();
@@ -435,9 +206,11 @@ impl Game {
                 self.action_context.travel_first_step = false;
             }
             let bound = queued_command.or_else(|| {
-                self.key_bindings
-                    .get(key)
-                    .and_then(|b| self.key_bindings.bindings[b].command)
+                let binding = self.key_bindings.get(key);
+                let binding = binding.map(|at| &self.key_bindings.bindings[at]);
+                self.loop_state.command_parameter =
+                    binding.and_then(|binding| binding.parameter.clone());
+                binding.and_then(|binding| binding.command)
             });
             let Some(mut prefix_text) = bound else {
                 self.custom_message(
@@ -451,7 +224,7 @@ impl Game {
                 self.multi_turn = 0;
                 return;
             };
-            let mut flags = EXTCMDLIST[prefix_text].flags;
+            let mut flags = command_info(prefix_text).flags;
             let result;
             if !self.can_do_extended_command(prefix_text) {
                 self.reset_command_state(true);
@@ -469,25 +242,25 @@ impl Game {
                 // A prefix before a command that takes none.
                 let prefix_index = self
                     .key_bindings
-                    .command_by_function(EXTCMDLIST[prefix].function);
+                    .command_by_function(command_info(prefix).function);
                 let which = if prefix_index != 0 {
                     visible_control(prefix_index)
-                } else if EXTCMDLIST[prefix].function == command_function("reqmenu") {
+                } else if command_info(prefix).function == command_function("reqmenu") {
                     "move-no-pickup or request-menu".to_owned()
                 } else {
-                    EXTCMDLIST[prefix].name.to_owned()
+                    command_info(prefix).name.to_owned()
                 };
                 if was_m_prefix {
                     self.custom_message(
                         crate::message::SUPPRESS_HISTORY,
                         &format!(
                             "The {} command does not accept '{which}' prefix.",
-                            EXTCMDLIST[prefix_text].name
+                            command_info(prefix_text).name
                         ),
                     );
                 } else {
-                    let ch = EXTCMDLIST[prefix_text].key;
-                    let c_function = EXTCMDLIST[prefix_text].function;
+                    let ch = command_info(prefix_text).key;
+                    let c_function = command_info(prefix_text).function;
                     let up = ch == b'<' || c_function == command_function("up");
                     let down = ch == b'>' || c_function == command_function("down");
                     self.print_message(&format!(
@@ -507,7 +280,7 @@ impl Game {
                 {
                     self.set_occupation(occupation_fn(prefix_text), text, self.multi_turn);
                 }
-                let name = EXTCMDLIST[prefix_text].name;
+                let name = command_info(prefix_text).name;
                 if !self.loop_state.repeating_command && name != "repeat" && name != "#" {
                     if prefix_seen.is_none() {
                         self.loop_state.repeat_queue.clear();
@@ -527,7 +300,7 @@ impl Game {
                     // '#' says which command it ran, which goes first in
                     // what ^A repeats.
                     prefix_text = extended;
-                    flags = EXTCMDLIST[prefix_text].flags;
+                    flags = command_info(prefix_text).flags;
                     self.loop_state
                         .repeat_queue
                         .push_front(QueuedCommand::Command(prefix_text));
@@ -540,7 +313,7 @@ impl Game {
                         return;
                     }
                     prefix_seen = Some(prefix_text);
-                    if EXTCMDLIST[prefix_text].function == command_function("reqmenu") {
+                    if command_info(prefix_text).function == command_function("reqmenu") {
                         was_m_prefix = true;
                     }
                     continue;
@@ -585,7 +358,7 @@ impl Game {
             // reset_cmd_vars() clears context.move.
             if result & ECMD_TIME != 0 {
                 self.action_context.hero_moved = true;
-                if EXTCMDLIST[prefix_text].name != "kick" {
+                if command_info(prefix_text).name != "kick" {
                     // So pets need not avoid the kicked spot.
                     self.loop_state.kicked_location = crate::level::Coord { x: 0, y: 0 };
                 }
@@ -753,14 +526,23 @@ impl Game {
     fn extended_command(&mut self) -> i32 {
         // Keep asking after the list of commands (#?).
         loop {
-            let name = self.ask_window(|window| window.get_extended_command());
-            let Some(index) = name.and_then(|n| EXTCMDLIST.iter().position(|e| e.name == n)) else {
+            let name = self.ask_extended_command();
+            let found = (name.as_ref())
+                .and_then(|name| EXTCMDLIST.iter().position(|command| command.name == name));
+            let Some(index) = found else {
+                if let Some(name) = name.filter(|_| self.window.asks_itself()) {
+                    let key = visible_control(
+                        self.key_bindings.command_by_function(command_function("#")),
+                    );
+                    let name = &name[..name.floor_char_boundary(60)];
+                    self.print_message(&format!("{key}{name}: unknown extended command."));
+                }
                 return ECMD_OK;
             };
             if !self.can_do_extended_command(index) {
                 return ECMD_OK;
             }
-            let flags = EXTCMDLIST[index].flags;
+            let flags = command_info(index).flags;
             if self.instance_flags.menu_requested && flags & CMD_M_PREFIX == 0 {
                 let key = visible_control(
                     self.key_bindings
@@ -768,13 +550,13 @@ impl Game {
                 );
                 self.print_message(&format!(
                     "'{key}' prefix has no effect for the {} command.",
-                    EXTCMDLIST[index].name
+                    command_info(index).name
                 ));
                 self.instance_flags.menu_requested = false;
             }
             self.loop_state.extended_command = Some(index);
             let result = self.run_extended_command(index);
-            if EXTCMDLIST[index].name != "?" {
+            if command_info(index).name != "?" {
                 return result;
             }
         }
@@ -854,7 +636,7 @@ impl Game {
                         .unwrap_or("In what direction?");
                     let symbol = self.ask_yes_no(query, "", 0, false);
                     let win = self.windows.message;
-                    self.window.clear_window(win);
+                    self.clear_window(win);
                     const REDRAW: u8 = 0x12;
                     if symbol == REDRAW {
                         self.redraw_screen_with_flags(crate::display::DOCRT_REFRESH);
@@ -868,13 +650,15 @@ impl Game {
                     symbol
                 }
             };
+            let is = |key| symbol == self.key_bindings.special_key(key);
+            let is_help = is(SpecialKey::DirectionHelp);
             match symbol {
-                b'.' | b's' => {
+                _ if is(SpecialKey::DirectionSelf) || is(SpecialKey::DirectionSelfToo) => {
                     self.hero.dx = 0;
                     self.hero.dy = 0;
                     self.hero.dz = 0;
                 }
-                b'_' => return self.direction_by_position(),
+                _ if is(SpecialKey::DirectionMouse) => return self.direction_by_position(),
                 _ => {
                     let moves = self.movement_command(symbol, MV_ANY);
                     if moves && !self.direction_allows_move() {
@@ -885,7 +669,7 @@ impl Game {
                         if matches!(symbol, 0 | b' ' | b'\r' | b'\n' | 0x1b) {
                             return false;
                         }
-                        let help = symbol == b'?';
+                        let help = is_help;
                         if help || self.instance_flags.cmdassist {
                             let typed = prompt.filter(|p| p.starts_with('^')).map(|_| symbol);
                             let error = (!help).then_some("Invalid direction key!");
@@ -989,7 +773,13 @@ impl Game {
         put(self, "");
         put(self, "          <  up");
         put(self, "          >  down");
-        put(self, "          .  direct at yourself");
+        let hero_key = if self.key_bindings.num_pad {
+            SpecialKey::DirectionSelfToo
+        } else {
+            SpecialKey::DirectionSelf
+        };
+        let hero_key = visible_control(self.key_bindings.special_key(hero_key));
+        put(self, &format!("       {hero_key:>4}  direct at yourself"));
         if msg.is_some() {
             put(self, "");
             put(
@@ -998,13 +788,14 @@ impl Game {
             );
         }
         self.window.display_window(win, false);
-        self.window.destroy_window(win);
+        self.destroy_window(win);
     }
 
     /// The `^P` command: shows an earlier message again.
     /// C: cmd.c:doprev_message()
     fn previous_message_command(&mut self) -> i32 {
         self.window.show_previous_message();
+        self.redraw_for_port();
         ECMD_OK
     }
 
@@ -1035,7 +826,7 @@ impl Game {
     /// C: cmd.c:do_rush_southwest()
     /// C: cmd.c:do_rush_west()
     fn run_extended_command(&mut self, command: usize) -> i32 {
-        let name = EXTCMDLIST[command].name;
+        let name = command_info(command).name;
         // The movement commands: C do_move_west() and the rest.
         for (direction, funcs) in MOVE_CMDS.iter().enumerate().take(N_DIRS) {
             if let Some(mode) = funcs.iter().position(|&f| f == name) {
@@ -1178,7 +969,19 @@ impl Game {
             "quit" => self.quit_command(),
             "redraw" => self.redraw_command(),
             "prevmsg" => self.previous_message_command(),
-            name => panic!("the {name} command is not ported yet"),
+            "options" => self.options_command(),
+            "optionsfull" => self.all_options_command(),
+            "saveoptions" => self.save_options_command(),
+            "toggle" => self.toggle_option_command(),
+            "mouseaction" => self.mouse_command(),
+            "perminv" => self.permanent_inventory_command(),
+            "version" => self.build_options_command(),
+            "versionshort" => self.version_command(),
+            "wizshownhuuid" => self.show_game_id_command(),
+            "bugreport" => self.report_bug_command(),
+            "shell" => self.shell_command(),
+            "suspend" => self.suspend_command(),
+            name => unreachable!("there is no command {name}"),
         }
     }
 
@@ -1190,19 +993,27 @@ impl Game {
         // Assume the next command takes game time.
         self.action_context.hero_moved = true;
         self.flush_screen(true);
-        assert!(!self.key_bindings.num_pad, "number_pad is not ported yet");
-        let (key, count) = self.get_count(None, 0, LARGEST_INT, 0);
-        self.command_count = count;
+        // ESC can start a meta key here, with option `altmeta`.
+        self.program_state.input_state = InputState::Command;
+        let mut key = 0;
+        // With number_pad, only a key of its own starts a count.
+        let counts = !self.key_bindings.num_pad || {
+            key = self.read_command_char();
+            key == self.key_bindings.special_key(SpecialKey::Count)
+        };
+        if counts {
+            self.program_state.input_state = InputState::Command;
+            (key, self.command_count) = self.get_count(None, 0, LARGEST_INT, 0);
+        }
         self.last_command_count = self.command_count;
         let repeatish = self
             .key_bindings
-            .get(key)
-            .and_then(|b| self.key_bindings.bindings[b].command)
-            .is_some_and(|c| matches!(EXTCMDLIST[c].name, "repeat" | "prevmsg" | "#"));
-        if key == ESC {
+            .command_of(key)
+            .is_some_and(|c| matches!(command_info(c).name, "repeat" | "prevmsg" | "#"));
+        if key == self.key_bindings.special_key(SpecialKey::Escape) {
             // ESC cancels the count.
             let win = self.windows.message;
-            self.window.clear_window(win);
+            self.clear_window(win);
             self.command_count = 0;
             self.last_command_count = 0;
         } else if self.loop_state.repeating_command || (key != 0 && repeatish) {
@@ -1214,7 +1025,7 @@ impl Game {
         }
         self.command_key = key;
         let win = self.windows.message;
-        self.window.clear_window(win);
+        self.clear_window(win);
         self.instance_flags.in_parse = false;
         self.command_key
     }
@@ -1269,7 +1080,7 @@ impl Game {
                 show_zero = false;
                 number /= 10;
                 backspaced = true;
-            } else if key == ESC {
+            } else if key == self.key_bindings.special_key(SpecialKey::Escape) {
                 break key;
             } else if allowed_keys.is_none_or(|a| a.contains(&key)) {
                 count = number as i32;
@@ -1277,7 +1088,7 @@ impl Game {
             }
             if number > 9 || backspaced || echo_always {
                 let win = self.windows.message;
-                self.window.clear_window(win);
+                self.clear_window(win);
                 let question = if backspaced && number == 0 && !show_zero {
                     "Count: ".to_owned()
                 } else {
@@ -1295,11 +1106,195 @@ impl Game {
         (key, count)
     }
 
-    /// Reads a key from the window port. C's `altmeta` handling and
-    /// mouse clicks are not ported.
+    /// Reads a key, or 0 for a click, which puts the command that the mouse
+    /// button runs in the queue.
     /// C: cmd.c:readchar()
-    /// C: cmd.c:readchar_core()
     pub fn read_command_char(&mut self) -> u8 {
+        match self.read_input() {
+            Input::Key(key) => key,
+            Input::Click { x, y, button } => {
+                self.click_to_command(x, y, button);
+                0
+            }
+        }
+    }
+
+    /// Reads a key or a click while the player picks a position. Like C, the
+    /// click also runs its command, but later.
+    /// C: cmd.c:readchar_poskey()
+    pub(crate) fn read_position_input(&mut self) -> Input {
+        self.program_state.input_state = InputState::Position;
+        let input = self.read_input();
+        if let Input::Click { x, y, button } = input {
+            self.click_to_command(x, y, button);
+        }
+        input
+    }
+
+    /// The next key or click, after dealing with what else comes from the
+    /// terminal.
+    /// C: end.c:done1()
+    fn poll_key(&mut self) -> Input {
+        loop {
+            let input = self.window.poll_key();
+            match self.window.take_signal() {
+                Some(signal) if self.program_state.ending => {
+                    self.stop_report(signal);
+                    return input;
+                }
+                Some(Signal::Interrupt) if self.flags.ignintr => {
+                    let messages = self.windows.message;
+                    self.clear_window(messages);
+                    self.cursor_on_hero();
+                    self.window.wait_synch();
+                    if self.multi_turn > 0 {
+                        self.set_multi_turn(0);
+                    }
+                }
+                Some(Signal::Interrupt) => {
+                    self.quit_command();
+                }
+                Some(Signal::HangUp) => self.end_of_input(),
+                None => return input,
+            }
+        }
+    }
+
+    /// Stops the report of a game that has ended, because of `signal`.
+    /// C: end.c:done_intr()
+    /// C: end.c:done_hangup()
+    fn stop_report(&mut self, signal: Signal) {
+        if signal == Signal::HangUp {
+            self.program_state.hung_up = true;
+        }
+        self.program_state.output_stopped = true;
+    }
+
+    /// The terminal is gone: saves the game and ends the program.
+    /// C: cmd.c:end_of_input()
+    fn end_of_input(&mut self) -> ! {
+        self.program_state.hung_up = true;
+        if self.hero.level.dungeon == self.topology.special_dungeons.tutorial {
+            self.program_state.something_worth_saving = false;
+        }
+        if self.program_state.something_worth_saving {
+            self.save_game();
+        }
+        self.window.exit_windows(None);
+        self.delete_level_files();
+        self.end_program();
+    }
+
+    /// The extended commands that this player has, and whether each completes.
+    /// C: cmd.c:extcmds_match()
+    pub(crate) fn known_extended_commands(&self) -> Vec<(&'static str, bool)> {
+        let commands = EXTCMDLIST.iter().enumerate().filter(|(_, command)| {
+            command.flags & (CMD_NOT_AVAILABLE | INTERNALCMD) == 0
+                && (self.wizard_mode || command.flags & WIZMODECMD == 0)
+        });
+        commands
+            .map(|(at, command)| (command.name, self.key_bindings.completes(at)))
+            .collect()
+    }
+
+    /// Asks for an extended command with menus, one letter of its name at a
+    /// time (the `extmenu` option): its name, or nothing.
+    /// C: cmd.c:extcmd_via_menu()
+    pub(crate) fn extended_command_menu(&mut self) -> Option<String> {
+        use crate::window::WindowKind;
+        let mut typed = String::new();
+        loop {
+            let choices: Vec<&'static crate::tables::Command> = EXTCMDLIST
+                .iter()
+                .enumerate()
+                .filter(|&(at, command)| {
+                    command.flags & (CMD_NOT_AVAILABLE | INTERNALCMD) == 0
+                        && self.key_bindings.completes(at)
+                        && (self.wizard_mode || command.flags & WIZMODECMD == 0)
+                        && command.name.starts_with(&typed)
+                })
+                .map(|(_, command)| command)
+                .collect();
+            if choices.len() <= 1 {
+                return choices.first().map(|command| command.name.to_owned());
+            }
+            let description = |command: &crate::tables::Command| command.description.unwrap_or("");
+            let widest = choices
+                .iter()
+                .map(|c| description(c).len())
+                .max()
+                .unwrap_or(0);
+            let window = self.window.create_window(WindowKind::Menu);
+            self.window
+                .start_menu(window, crate::window_helpers::MENU_BEHAVE_STANDARD);
+            // Two lines of heading and one of prompt.
+            let one_per_line = choices.len() < crate::level::ROWNO - 3;
+            let mut letters = Vec::new();
+            let mut line = String::new();
+            let mut previous = 0;
+            let mut on_line = 0;
+            let mut too_long = false;
+            let mut flush = |game: &mut Self, line: &str, letter: u8| {
+                let text = format!("{line:<width$}", width = widest + 15);
+                game.add_menu(
+                    window,
+                    crate::display::NO_GLYPH,
+                    letter,
+                    0,
+                    crate::window::TextAttribute::NONE.0,
+                    crate::window_helpers::NO_COLOR,
+                    &text,
+                    crate::window_helpers::MENU_ITEMFLAGS_NONE,
+                    true,
+                );
+                letters.push(letter);
+            };
+            for (at, command) in choices.iter().enumerate() {
+                let letter = command.name.as_bytes()[typed.len()];
+                let new_letter = letter != previous || one_per_line;
+                if new_letter {
+                    too_long = false;
+                }
+                // One space, "x - " and one space take 6 of the 80 columns
+                // (C's buffer of 128 is wider).
+                let full = on_line >= 2 && line.len() + 4 + command.name.len() >= 80 - 6;
+                if (new_letter || full) && on_line != 0 {
+                    flush(self, &line, previous);
+                    on_line = 0;
+                    if !new_letter {
+                        too_long = true;
+                    }
+                }
+                previous = letter;
+                let or = if too_long { "or " } else { "" };
+                if on_line == 0 || one_per_line {
+                    line = format!("{or}{} [{}]", command.name, description(command));
+                } else if on_line == 1 {
+                    line = format!("{or}{} or {}", choices[at - 1].name, command.name);
+                } else {
+                    line.push_str(" or ");
+                    line.push_str(command.name);
+                }
+                on_line += 1;
+            }
+            if on_line != 0 {
+                flush(self, &line, previous);
+            }
+            let prompt = format!("Extended Command: {typed}");
+            self.window.end_menu(window, Some(&prompt));
+            let picks = self.select_menu(window, crate::window_helpers::PICK_ONE);
+            self.destroy_window(window);
+            match picks.as_deref() {
+                Some([pick]) => typed.push(letters[pick.line] as char),
+                _ if !typed.is_empty() => typed.clear(),
+                _ => return None,
+            }
+        }
+    }
+
+    /// Reads a key or a click from the window port.
+    /// C: cmd.c:readchar_core()
+    fn read_input(&mut self) -> Input {
         if let Some(mut hook) = self.input_hook.take() {
             hook(self);
             self.input_hook = Some(hook);
@@ -1308,10 +1303,158 @@ impl Game {
             let supplies = std::mem::take(&mut self.supplies);
             crate::startup::give_supplies(self, &supplies);
         }
-        let symbol = self.window.poll_key();
-        assert!(symbol != 0, "mouse clicks are not ported yet");
-        symbol
+        let mut input = if self.loop_state.repeating_command {
+            Input::Key(self.read_raw_key())
+        } else {
+            self.poll_key()
+        };
+        let state = std::mem::take(&mut self.program_state.input_state);
+        if input == Input::Key(ESC) && self.instance_flags.altmeta && state != InputState::Other {
+            // "ESC c" means M-c.
+            input = match self.read_raw_key() {
+                0 | ESC => Input::Key(ESC),
+                key => Input::Key(key | 0x80),
+            };
+        }
+        if let Input::Click { .. } = input {
+            self.loop_state.click_position = crate::level::Coord { x: -1, y: -1 };
+        }
+        input
     }
+
+    /// Reads a key without regard to what it might start.
+    /// C: cmd.c:pgetchar()
+    pub(crate) fn read_raw_key(&mut self) -> u8 {
+        self.window.read_char().unwrap_or(ESC)
+    }
+
+    /// Puts the command that mouse button `button` runs in the queue.
+    /// C: cmd.c:click_to_cmd()
+    fn click_to_command(&mut self, x: i16, y: i16, button: usize) {
+        self.loop_state.click_position = crate::level::Coord { x, y };
+        if let Some(command) = self.key_bindings.mouse_buttons[button - 1] {
+            self.queue_command(command_info(command).name);
+        }
+    }
+
+    /// Puts the command named `name` in the queue.
+    fn queue_command(&mut self, name: &str) {
+        let index = EXTCMDLIST.iter().position(|command| command.name == name);
+        let command = QueuedCommand::Command(index.expect("the command is in the table"));
+        self.loop_state.canned_queue.push_back(command);
+    }
+
+    /// The `#mouseaction` command: does what seems right where the player
+    /// clicked.
+    /// C: cmd.c:domouseaction()
+    /// C: stairs.c:On_stairs_up()
+    /// C: stairs.c:On_stairs_dn()
+    fn mouse_command(&mut self) -> i32 {
+        use crate::level::Terrain;
+        let click = self.loop_state.click_position;
+        let hero = self.hero.position;
+        let (mut x, mut y) = (i32::from(click.x - hero.x), i32::from(click.y - hero.y));
+        if !self.flags.travel_command {
+            // Sloppy clicks are fine.
+            (x, y) = if x > 2 * y.abs() {
+                (1, 0)
+            } else if y > 2 * x.abs() {
+                (0, 1)
+            } else if x < -2 * y.abs() {
+                (-1, 0)
+            } else if y < -2 * x.abs() {
+                (0, -1)
+            } else {
+                (x.signum(), y.signum())
+            };
+            let name = match direction_from_delta(x, y) {
+                Some(direction) => MOVE_CMDS[direction][MV_WALK],
+                None => "wait",
+            };
+            self.queue_command(name);
+            return ECMD_OK;
+        }
+        if x.abs() > 1 || y.abs() > 1 {
+            self.instance_flags.travel_destination = click;
+            (self.hero.travel_x, self.hero.travel_y) = (click.x, click.y);
+            self.queue_command("retravel");
+            return ECMD_OK;
+        }
+        let Some(direction) = direction_from_delta(x, y) else {
+            let terrain = self.terrain_at(hero.x, hero.y);
+            let stairs = self.stairway_at(hero.x, hero.y);
+            let stairs = stairs.map(|at| self.level.stairs[at].up);
+            let name = if matches!(terrain, Terrain::Fountain | Terrain::Sink) {
+                "quaff"
+            } else if terrain == Terrain::Throne {
+                "sit"
+            } else if stairs == Some(true) {
+                "up"
+            } else if stairs == Some(false) {
+                "down"
+            } else if let Some(object) = self.visible_object_at(hero.x, hero.y) {
+                if Self::is_container(self.objects.get(object).kind) {
+                    "loot"
+                } else {
+                    "pickup"
+                }
+            } else {
+                "wait"
+            };
+            self.queue_command(name);
+            return ECMD_OK;
+        };
+        let mut name = MOVE_CMDS[direction][MV_WALK];
+        if self.level.monster_at[crate::level::cell_index(click.x, click.y)].is_none()
+            && !self.test_move(
+                hero.x,
+                hero.y,
+                x as i16,
+                y as i16,
+                crate::hero_movement::TEST_MOVE,
+            )
+        {
+            let terrain = self.terrain_at(click.x, click.y);
+            let door = if terrain == Terrain::Door || terrain == Terrain::SecretDoor {
+                self.cell_flags(click.x, click.y)
+            } else {
+                0
+            };
+            if terrain == Terrain::Door && door & crate::lock::D_LOCKED != 0 {
+                name = "kick";
+            } else if terrain == Terrain::Door && door & crate::lock::D_CLOSED != 0 {
+                name = "open";
+            } else if terrain <= Terrain::SecretCorridor {
+                name = "search";
+            }
+        }
+        self.queue_command(name);
+        ECMD_OK
+    }
+
+    /// The `#toggle` command, which a key has to be bound to with the name of
+    /// an option.
+    /// C: cmd.c:dotoggleoption()
+    fn toggle_option_command(&mut self) -> i32 {
+        match self.loop_state.command_parameter.clone() {
+            Some(name) => self.toggle_option(&name),
+            None => {
+                self.print_message("Use #optionsfull to set any option instead.");
+                ECMD_OK
+            }
+        }
+    }
+}
+
+/// What the next key is read for, which says if ESC can start a meta key.
+/// C: enum InputState
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum InputState {
+    #[default]
+    Other,
+    Command,
+    Position,
+    Direction,
 }
 
 /// Each direction's step.
@@ -1369,9 +1512,8 @@ impl Game {
     pub fn movement_command(&mut self, symbol: u8, mode: usize) -> bool {
         let c_function = self
             .key_bindings
-            .get(symbol)
-            .and_then(|b| self.key_bindings.bindings[b].command)
-            .map(|c| EXTCMDLIST[c].function);
+            .command_of(symbol)
+            .map(|c| command_info(c).function);
         let d = c_function.and_then(|function| {
             (0..MOVE_CMDS.len()).rev().find(|&d| {
                 let modes: &[usize] = if mode == MV_ANY {

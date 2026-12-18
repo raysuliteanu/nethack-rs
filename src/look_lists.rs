@@ -141,7 +141,7 @@ impl Game {
             let place = if nearby { "nearby" } else { "on the map" };
             self.print_message(&format!("No {what} are currently shown {place}."));
         }
-        self.window.destroy_window(window);
+        self.destroy_window(window);
     }
 
     /// The title of a list of `what` the hero has seen.
@@ -190,7 +190,7 @@ impl Game {
             let place = if nearby { " nearby" } else { "" };
             self.print_message(&format!("No traps seen or remembered{place}."));
         }
-        self.window.destroy_window(window);
+        self.destroy_window(window);
     }
 
     /// Lists the engravings and headstones that the hero knows of, or only
@@ -248,7 +248,7 @@ impl Game {
             let place = if nearby { " nearby" } else { "" };
             self.print_message(&format!("No engravings seen or remembered{place}."));
         }
-        self.window.destroy_window(window);
+        self.destroy_window(window);
     }
 
     /// The `^` command.
@@ -346,7 +346,7 @@ impl Game {
         }
         self.window.end_menu(window, Some("View which?"));
         let picks = self.select_menu(window, PICK_ONE);
-        self.window.destroy_window(window);
+        self.destroy_window(window);
         let Some(picks) = picks else {
             return ECMD_OK;
         };

@@ -3,6 +3,7 @@
 //! C: o_init.c
 
 use crate::command::ECMD_OK;
+use crate::flags::{MENU_COMBINATION, MENU_PARTIAL, MENU_TRADITIONAL};
 use crate::game::Game;
 use crate::tables::ids::*;
 use crate::window::{TextAttribute, WindowId, WindowKind};
@@ -56,10 +57,21 @@ impl Game {
         }
     }
 
+    /// What option `sortdiscoveries` says.
+    /// C: o_init.c:get_sortdisco()
+    pub(crate) fn discoveries_order_text(&mut self, for_file: bool) -> String {
+        let order = self.discoveries_order();
+        if for_file {
+            return char::from(order).to_string();
+        }
+        let known = ORDERS.iter().find(|&&(letter, _)| letter == order);
+        known.map_or_else(String::new, |(_, text)| (*text).to_owned())
+    }
+
     /// Asks how to list discoveries, all or of one class: false if the player
     /// gives up.
     /// C: o_init.c:choose_disco_sort()
-    fn choose_discoveries_order(&mut self, one_class: bool) -> bool {
+    pub(crate) fn choose_discoveries_order(&mut self, one_class: bool) -> bool {
         let current = self.flags.discoveries_sort as u8;
         let window = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(window, MENU_BEHAVE_STANDARD);
@@ -85,7 +97,7 @@ impl Game {
         self.window
             .end_menu(window, Some("Ordering of discoveries"));
         let picks = self.select_menu(window, PICK_ONE);
-        self.window.destroy_window(window);
+        self.destroy_window(window);
         let Some(picks) = picks else {
             return false;
         };
@@ -359,7 +371,7 @@ impl Game {
             }
             self.window.display_window(window, true);
         }
-        self.window.destroy_window(window);
+        self.destroy_window(window);
         ECMD_OK
     }
 
@@ -367,8 +379,6 @@ impl Game {
     /// C: o_init.c:doclassdisco()
     /// C: o_init.c:oclass_to_name()
     fn choose_discoveries(&mut self) -> Option<Choice> {
-        let window = self.window.create_window(WindowKind::Menu);
-        self.window.start_menu(window, MENU_BEHAVE_STANDARD);
         let mut choices = Vec::new();
         if !self.discovered_unique_items().is_empty() {
             choices.push((Choice::Unique, b'r', "unique items or relics".to_owned()));
@@ -385,17 +395,68 @@ impl Game {
         }
         if choices.is_empty() {
             self.you("haven't discovered any items yet.");
-            self.window.destroy_window(window);
             return None;
         }
+        let query = "View discoveries for which sort of objects?";
+        match self.flags.menu_style {
+            MENU_TRADITIONAL | MENU_COMBINATION => {
+                return self.ask_discovery_class(query, &choices);
+            }
+            // Jumps past choosing among one.
+            MENU_PARTIAL if choices.len() == 1 => return Some(choices[0].0),
+            _ => {}
+        }
+        let window = self.window.create_window(WindowKind::Menu);
+        self.window.start_menu(window, MENU_BEHAVE_STANDARD);
         for (letter, (_, group, text)) in (b'a'..).zip(&choices) {
             self.add_discovery_choice(window, letter, *group, text, MENU_ITEMFLAGS_NONE);
         }
-        self.window
-            .end_menu(window, Some("View discoveries for which sort of objects?"));
+        self.window.end_menu(window, Some(query));
         let picks = self.select_menu(window, PICK_ONE);
-        self.window.destroy_window(window);
+        self.destroy_window(window);
         picks.and_then(|picks| picks.first().map(|pick| choices[pick.line].0))
+    }
+
+    /// Asks for a sort of discoveries by its symbol. The player may also type
+    /// one that is not among `choices`, for which there are none.
+    /// C: o_init.c:doclassdisco()
+    fn ask_discovery_class(
+        &mut self,
+        query: &str,
+        choices: &[(Choice, u8, String)],
+    ) -> Option<Choice> {
+        let symbol_of = |choice: Choice| match choice {
+            Choice::Unique => 'u',
+            Choice::Artifacts => 'a',
+            Choice::Class(class) => {
+                char::from(crate::tables::DEF_OC_SYMS[class as usize].symbol as u8)
+            }
+        };
+        let mut symbols: String = choices.iter().map(|choice| symbol_of(choice.0)).collect();
+        let classes = self.classes_to_discover();
+        let others = classes.iter().map(|&class| symbol_of(Choice::Class(class)));
+        let mut has_others = false;
+        for symbol in others.chain(['a', 'u', 'r']) {
+            if !symbols.contains(symbol) {
+                if !has_others {
+                    symbols.push('\x1b');
+                }
+                has_others = true;
+                symbols.push(symbol);
+            }
+        }
+        match self.ask_yes_no(query, &symbols, 0, true) {
+            0 => {
+                let messages = self.windows.message;
+                self.clear_window(messages);
+                None
+            }
+            b'u' | b'r' => Some(Choice::Unique),
+            b'a' => Some(Choice::Artifacts),
+            symbol => Some(Choice::Class(crate::lua::obj::object_class_from_char(
+                symbol as i8,
+            ))),
+        }
     }
 
     /// The `` ` `` command: lists the discoveries of one class.
@@ -405,19 +466,21 @@ impl Game {
         if self.instance_flags.menu_requested && !self.choose_discoveries_order(true) {
             return ECMD_OK;
         }
-        assert!(
-            self.flags.menu_style == 2,
-            "the menustyle option is Phase 11.2"
-        );
         let order = self.discoveries_order();
         let Some(choice) = self.choose_discoveries() else {
             return ECMD_OK; // Player declined to make a selection.
         };
+        // What there turns out to be none of.
+        let mut missing = None;
         let window = self.window.create_window(WindowKind::Text);
         match choice {
             Choice::Unique => {
                 self.put_discovery_heading(window, "Unique items or relics");
-                for kind in self.discovered_unique_items() {
+                let items = self.discovered_unique_items();
+                if items.is_empty() {
+                    missing = Some("unique items or relics".to_owned());
+                }
+                for kind in items {
                     let line = self.unique_item_line(kind);
                     self.put_discovery(window, &line);
                 }
@@ -425,6 +488,8 @@ impl Game {
             Choice::Artifacts => {
                 if self.wizard_mode && self.y_n("Dump information about all artifacts?") == b'y' {
                     self.list_all_artifacts(window);
+                } else if self.artifacts.discovered[0] == 0 {
+                    missing = Some("artifacts".to_owned());
                 } else {
                     self.list_discovered_artifacts(window);
                 }
@@ -438,7 +503,11 @@ impl Game {
                 };
                 self.put_discovery(window, &format!("Discovered {name} in {how}"));
                 let mut sorted = Vec::new();
-                for kind in self.discovered_types(class) {
+                let kinds = self.discovered_types(class);
+                if kinds.is_empty() {
+                    missing = Some(name.to_lowercase());
+                }
+                for kind in kinds {
                     let line = self.discovery_line(kind, order == b's');
                     if order == b'o' {
                         self.put_discovery(window, &line.1);
@@ -449,8 +518,11 @@ impl Game {
                 self.put_sorted_discoveries(window, &mut sorted);
             }
         }
-        self.window.display_window(window, true);
-        self.window.destroy_window(window);
+        match missing {
+            Some(what) => self.you(&format!("haven't discovered any {what} yet.")),
+            None => self.window.display_window(window, true),
+        }
+        self.destroy_window(window);
         ECMD_OK
     }
 
@@ -530,6 +602,6 @@ impl Game {
                 self.objects.remove(example);
             }
         }
-        self.window.destroy_window(window);
+        self.destroy_window(window);
     }
 }

@@ -461,6 +461,9 @@ impl Default for GameWindows {
 /// C: program_state
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct ProgramState {
+    /// What the next key is read for.
+    /// C: input_state
+    pub input_state: crate::command::InputState,
     /// The game has started its main loop.
     /// C: in_moveloop
     pub in_move_loop: bool,
@@ -479,6 +482,12 @@ pub struct ProgramState {
     /// The player wants no more output now that the game has ended.
     /// C: stopprint
     pub output_stopped: bool,
+    /// The terminal is gone.
+    /// C: done_hup
+    pub hung_up: bool,
+    /// The player is choosing the hero.
+    /// C: in_role_selection
+    pub in_role_selection: bool,
     /// A line of text is being asked for.
     /// C: in_getlin
     pub in_get_line: bool,
@@ -488,6 +497,13 @@ pub struct ProgramState {
     /// The game is being saved, so the screen is left alone.
     /// C: saving
     pub saving: bool,
+    /// The game is over and being reported, so signals stop the report.
+    pub ending: bool,
+    /// The program has failed and is ending.
+    /// C: panicking
+    pub failing: bool,
+    /// The save file is the one written when the program failed.
+    pub error_save: bool,
 }
 
 /// The steps of restoring a saved game.
@@ -520,6 +536,22 @@ pub enum NewGameError {
     Lua(#[from] crate::lua::LuaError),
     #[error(transparent)]
     Level(#[from] crate::level_generation::LevelGenerationError),
+}
+
+/// Which messages tell of changes on the map.
+/// C: struct accessibility_data
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Accessibility {
+    /// Tell when the hero notices a monster.
+    /// C: mon_notices
+    pub monster_notices: bool,
+    /// For now, do not, if this is not 0.
+    /// C: mon_notices_blocked
+    pub notices_blocked: i32,
+    /// C: mon_movement
+    pub monster_movement: bool,
+    /// C: glyph_updates
+    pub map_changes: bool,
 }
 
 /// All engine state. Fields are added as the C state they hold is ported.
@@ -668,9 +700,9 @@ pub struct Game {
     pub message_state: crate::message::MessageState,
     /// The status lines' state (`botl.c`).
     pub status_lines: Box<crate::status_line::StatusLines>,
-    /// What the map window shows.
+    /// What the map window shows. A window port can share it.
     /// C: gg.gbuf
-    pub glyph_buffer: Box<crate::display::GlyphBuffer>,
+    pub glyph_buffer: std::rc::Rc<std::cell::RefCell<crate::display::GlyphBuffer>>,
     /// `flush_screen()` is running.
     /// C: flushing
     pub flushing: bool,
@@ -706,6 +738,12 @@ pub struct Game {
     pub(crate) lua_core: Option<crate::lua::core_state::LuaCore>,
     /// C: nhcore_call_available
     pub core_callbacks_available: [bool; crate::lua::core_state::NUM_NHCORE_CALLS],
+    /// The start of this game's level file names, if the number of games is
+    /// limited: "alock" for the first of them.
+    /// C: gl.lock, if gl.locknum
+    pub numbered_lock: Option<String>,
+    /// The game that the tutorial interrupts.
+    pub stored_game: Option<Box<crate::lua::core_state::StoredGame>>,
     /// How many callbacks Lua registered for each `NHCB_*` event.
     /// C: nhcb_counts
     pub core_callback_counts: [i32; crate::lua::core_state::NUM_NHCB],
@@ -789,8 +827,7 @@ pub struct Game {
     /// When the game started, in seconds since the epoch.
     /// C: ubirthday
     pub birthday: i64,
-    /// The types of events that the live log takes; none until sysconf's
-    /// LIVELOG is read (Phase 11.2).
+    /// The types of events that the live log takes, as sysconf's LIVELOG says.
     /// C: sysopt.livelog
     pub live_log_kinds: i64,
     /// Where the game's data files (`dat/`) are.
@@ -870,6 +907,10 @@ pub struct Game {
     /// In level files, so that a game uses only its own.
     /// C: svh.hackpid
     pub process_id: i32,
+    /// How much of the hero's name is the user's name, which can have hyphens
+    /// that start no role.
+    /// C: gp.plnamelen
+    pub user_name_length: usize,
     /// This game's id, which its bones name as their ancestor. Empty in the
     /// oracle.
     /// C: svn.nhuuid
@@ -886,6 +927,32 @@ pub struct Game {
     /// The number of pools that bones are kept in.
     /// C: sysopt.bones_pools
     pub bones_pools: i64,
+    /// What `sysconf` says.
+    /// C: sysopt
+    pub system_options: crate::system_options::SystemOptions,
+    /// The system's configuration file, `sysconf`; drivers have none.
+    /// C: SYSCF_FILE
+    pub system_config_file: Option<std::path::PathBuf>,
+    /// What the options modules keep.
+    pub options: crate::options::OptionState,
+    /// What reading configuration files keeps.
+    pub config: crate::configuration::ConfigState,
+    /// Extra messages for players who cannot see the map.
+    /// C: a11y
+    pub accessibility: Accessibility,
+    /// What the program was started as, without its directory.
+    /// C: gh.hname
+    pub program_name: String,
+    /// What the program ends with.
+    pub exit_status: i32,
+    /// Each glyph's name in lower case, once one is asked for.
+    /// C: glyphid_cache
+    pub(crate) glyph_names: Option<std::collections::HashMap<String, i32>>,
+    /// The symbol set whose file was read last.
+    /// C: gs.symset_which_set
+    pub(crate) last_symbol_set_read: crate::symbols::GraphicsSet,
+    /// Customizations without a symbol set that the player was told of.
+    pub(crate) customization_complaints: u8,
     /// What killed the hero last, if their life was saved, or will have.
     /// C: svk.killer
     pub last_killer: crate::save_structs::SavedKiller,
@@ -930,6 +997,10 @@ impl Game {
 
     /// Creates the state before `new_game()`: seeded RNG streams, the
     /// built-in option defaults and otherwise empty globals.
+    /// C: decl.c:decl_globals_init()
+    /// C: decl.c:program_state_init()
+    /// C: monst.c:monst_globals_init()
+    /// C: objects.c:objects_globals_init()
     pub fn new(core_seed: u64, display_seed: u64) -> Self {
         Self {
             rng: GameRng::new(core_seed, display_seed),
@@ -986,7 +1057,7 @@ impl Game {
             dump_log: None,
             message_state: Default::default(),
             status_lines: Box::default(),
-            glyph_buffer: Box::default(),
+            glyph_buffer: Default::default(),
             flushing: false,
             vision: Box::default(),
             display_state: DisplayState::default(),
@@ -1000,6 +1071,8 @@ impl Game {
             lua_themes: Vec::new(),
             lua_core: None,
             core_callbacks_available: [false; crate::lua::core_state::NUM_NHCORE_CALLS],
+            stored_game: None,
+            numbered_lock: None,
             core_callback_counts: [0; crate::lua::core_state::NUM_NHCB],
             key_bindings: crate::command::KeyBindings::default(),
             artifacts: crate::artifact::Artifacts::default(),
@@ -1061,11 +1134,22 @@ impl Game {
             playground: Default::default(),
             level_info: vec![0; crate::playground::MAX_LEVELS],
             process_id: std::process::id() as i32,
+            user_name_length: 0,
             game_id: String::new(),
             play_time: Default::default(),
             reserved: (0, 100),
             player_fruit: "slime mold".to_owned(),
             bones_pools: 0,
+            system_options: Default::default(),
+            system_config_file: None,
+            options: Default::default(),
+            config: Default::default(),
+            accessibility: Accessibility::default(),
+            program_name: "nethack".to_owned(),
+            exit_status: 0,
+            glyph_names: None,
+            last_symbol_set_read: crate::symbols::GraphicsSet::Primary,
+            customization_complaints: 0,
             last_killer: Default::default(),
             saved_description: Default::default(),
             invocation_position: crate::level::Coord { x: 0, y: 0 },
@@ -1116,6 +1200,7 @@ impl Game {
         self.init_artifacts();
         self.hero_init_misc();
         self.core_init(data_dir)?;
+        self.accessibility.notices_blocked += 1; // Until the hero is welcome.
         self.reset_glyph_map(crate::display::GlyphMapTrigger::NewGame);
         self.make_level(data_dir, strong_seed)?;
         self.hero_on_up_stairs();
@@ -1173,7 +1258,7 @@ impl Game {
             let game = engine.game_mut();
             if game.instance_flags.window_initialized {
                 let map = game.windows.map;
-                game.window.clear_window(map);
+                game.clear_window(map);
             }
             DungeonTopology::from_lua(&mut engine, wizard, role_file_code)?
         };

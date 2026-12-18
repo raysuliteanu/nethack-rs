@@ -81,11 +81,42 @@ impl Game {
     /// Turns a suitable ordinary room into a shop of a random type.
     /// C: mkroom.c:mkshop()
     fn make_shop(&mut self) {
-        // C also lets wizard mode pick the type with $SHOPTYPE.
-        assert!(
-            !(self.wizard_mode && std::env::var_os("SHOPTYPE").is_some()),
-            "SHOPTYPE is not ported yet"
-        );
+        // Wizard mode can pick the type.
+        let wish = crate::options::environment_variable("SHOPTYPE").filter(|_| self.wizard_mode);
+        let mut wanted = None;
+        if let Some(wish) = &wish {
+            let letter = wish.chars().next().unwrap_or_default();
+            let kind = match letter.to_ascii_lowercase() {
+                'z' => Some(RoomKind::Zoo),
+                'm' => Some(RoomKind::Morgue),
+                'b' => Some(RoomKind::Beehive),
+                't' | '\\' => Some(RoomKind::Court),
+                's' => Some(RoomKind::Barracks),
+                'a' => Some(RoomKind::Anthole),
+                'c' => Some(RoomKind::Cocknest),
+                'l' => Some(RoomKind::Leprehall),
+                '_' => return self.make_temple(),
+                '}' => return self.make_swamp(),
+                _ => None,
+            };
+            if let Some(kind) = kind {
+                return self.make_zoo(kind);
+            }
+            let symbol_of = |shop: &crate::tables::ShopClass| {
+                crate::tables::DEF_OC_SYMS
+                    .get(shop.symbol as usize)
+                    .map(|class| char::from(class.symbol as u8))
+            };
+            wanted = SHTYPES
+                .iter()
+                .position(|shop| symbol_of(shop) == Some(letter))
+                .or(match letter {
+                    'g' | 'G' => Some(0),
+                    // For vegetarian food.
+                    'v' | 'V' => Some(RoomKind::FodderShop as usize - RoomKind::Shop as usize),
+                    _ => None,
+                });
+        }
         let mut chosen = None;
         for index in 0..self.level.rooms.len() {
             let room = &self.level.rooms[index];
@@ -95,7 +126,7 @@ impl Game {
             if self.level.has_downstairs(index) || self.level.has_upstairs(index) {
                 continue;
             }
-            if room.door_count == 1 {
+            if room.door_count == 1 || (wish.is_some() && room.door_count != 0) {
                 if self.invalid_shop_shape(index) {
                     continue;
                 }
@@ -120,21 +151,28 @@ impl Game {
             self.level.rooms[index].lit = true;
         }
         // Pick a shop type at random.
-        let mut j = self.rng.roll(100);
-        let mut i = 0;
-        loop {
-            j -= SHTYPES[i].probability;
-            if j <= 0 {
-                break;
+        let i = match wanted {
+            Some(wanted) => wanted,
+            None => {
+                let mut j = self.rng.roll(100);
+                let mut i = 0;
+                loop {
+                    j -= SHTYPES[i].probability;
+                    if j <= 0 {
+                        break;
+                    }
+                    i += 1;
+                }
+                // Big rooms cannot be wand or book shops; make them general
+                // stores.
+                let is_for_small_rooms = [WAND_CLASS, SPBOOK_CLASS].contains(&SHTYPES[i].symbol);
+                if is_big_room(&room) && is_for_small_rooms {
+                    0
+                } else {
+                    i
+                }
             }
-            i += 1;
-        }
-        // Big rooms cannot be wand or book shops; make them general stores.
-        if is_big_room(&room)
-            && (SHTYPES[i].symbol == WAND_CLASS || SHTYPES[i].symbol == SPBOOK_CLASS)
-        {
-            i = 0;
-        }
+        };
         self.level.rooms[index].kind =
             RoomKind::from_c(RoomKind::Shop as u8 + i as u8).expect("a shop type");
         self.level

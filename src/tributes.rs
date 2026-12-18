@@ -167,7 +167,7 @@ impl Game {
                 }
                 self.window.put_message_history(Some(&source), false);
             }
-            self.window.destroy_window(window);
+            self.destroy_window(window);
             if source.is_some() {
                 return true;
             }

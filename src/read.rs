@@ -8,6 +8,7 @@ use crate::game::{Game, ObjectId};
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::item_actions::plural;
 use crate::level::{Coord, Terrain};
+use crate::menu_styles::ClassChoice;
 use crate::object_names::{HAND, HEAD, an, verb_tense};
 use crate::pickup::ObjectListFlags;
 use crate::shop_goods::Alteration;
@@ -2559,8 +2560,18 @@ impl Game {
                 }
             }
         } else {
-            // C's menustyle:traditional is Phase 11.2.
-            self.menu_identify(id_limit);
+            let mut left = id_limit;
+            let mut wants_menu = self.flags.menu_style != crate::flags::MENU_TRADITIONAL;
+            while !wants_menu && left > 0 {
+                match self.act_on_classes(crate::menu_styles::Task::Identify, left, false) {
+                    ClassChoice::Menu { .. } => wants_menu = true,
+                    ClassChoice::Done(count) | ClassChoice::Finished(count) if count < 0 => break,
+                    ClassChoice::Done(count) | ClassChoice::Finished(count) => left -= count,
+                }
+            }
+            if wants_menu {
+                self.menu_identify(left);
+            }
         }
         self.update_inventory();
     }

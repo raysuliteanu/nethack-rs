@@ -409,7 +409,7 @@ impl Game {
         }
         self.window.end_menu(win, Some("What do you want to name?"));
         let picks = self.select_menu(win, PICK_ONE);
-        self.window.destroy_window(win);
+        self.destroy_window(win);
         picks
             .and_then(|p| p.first().map(|p| lines[p.line]))
             .unwrap_or(b'q')

@@ -42,6 +42,82 @@ pub struct RoleFilter {
     pub mask: i16,
 }
 
+/// What of a hero's makeup the player can choose.
+/// C: RS_ROLE, RS_RACE, RS_GENDER, RS_ALGNMNT
+pub(crate) const ASPECT_ROLE: usize = 0;
+pub(crate) const ASPECT_RACE: usize = 1;
+pub(crate) const ASPECT_GENDER: usize = 2;
+pub(crate) const ASPECT_ALIGNMENT: usize = 3;
+
+impl RoleFilter {
+    /// Excludes the role, race, gender or alignment that `name` names. False
+    /// if it names none.
+    /// C: role.c:setrolefilter()
+    pub fn exclude(&mut self, name: &str) -> bool {
+        let is_one = |at: &i32| *at >= 0;
+        if let Some(at) = Some(role_from_name(name)).filter(is_one) {
+            self.roles[at as usize] = true;
+        } else if let Some(at) = Some(race_from_name(name)).filter(is_one) {
+            self.mask |= RACES[at as usize].self_mask;
+        } else if let Some(at) = Some(gender_from_name(name)).filter(is_one) {
+            self.mask |= GENDERS[at as usize].allow;
+        } else if let Some(at) = Some(alignment_from_name(name)).filter(is_one) {
+            self.mask |= ALIGNS[at as usize].allow;
+        } else {
+            return false;
+        }
+        true
+    }
+
+    /// Excludes nothing any more of aspect `which`, or at all for a larger
+    /// number.
+    /// C: role.c:clearrolefilter()
+    pub fn clear(&mut self, which: usize) {
+        match which {
+            ASPECT_ROLE => self.roles = Default::default(),
+            ASPECT_RACE => self.mask &= !ROLE_RACEMASK,
+            ASPECT_GENDER => self.mask &= !ROLE_GENDMASK,
+            ASPECT_ALIGNMENT => self.mask &= !ROLE_ALIGNMASK,
+            _ => *self = Self::default(),
+        }
+    }
+
+    /// Whether anything is excluded.
+    /// C: role.c:gotrolefilter()
+    pub fn is_set(&self) -> bool {
+        *self != Self::default()
+    }
+
+    /// What is excluded of aspect `which`, as an option has it.
+    /// C: role.c:rolefilterstring()
+    pub fn describe(&self, which: usize) -> String {
+        let names: Vec<String> = match which {
+            ASPECT_ROLE => (0..NUM_ROLES)
+                .filter(|&at| self.roles[at])
+                .map(|at| ROLES[at].name.male.unwrap_or_default())
+                .map(|name| name[..name.floor_char_boundary(3)].to_owned())
+                .collect(),
+            ASPECT_RACE => RACES[..RACES.len() - 1]
+                .iter()
+                .filter(|race| self.mask & race.self_mask != 0)
+                .map(|race| race.noun.unwrap_or_default().to_owned())
+                .collect(),
+            ASPECT_GENDER => GENDERS[..GENDERS.len() - 1]
+                .iter()
+                .filter(|gender| self.mask & gender.allow != 0)
+                .map(|gender| gender.adjective.unwrap_or_default().to_owned())
+                .collect(),
+            _ => ALIGNS[..ALIGNS.len() - 1]
+                .iter()
+                .filter(|alignment| self.mask & alignment.allow != 0)
+                .map(|alignment| alignment.adjective.unwrap_or_default().to_owned())
+                .collect(),
+        };
+        let names: Vec<String> = names.iter().map(|name| format!("!{name}")).collect();
+        names.join(" ")
+    }
+}
+
 /// How a `pick_*` function chooses.
 /// C: PICK_RANDOM, PICK_RIGID
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

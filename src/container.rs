@@ -3,9 +3,12 @@
 //! C: pickup.c
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::flags::{AUTOUNLOCK_APPLY_KEY, AUTOUNLOCK_FORCE, AUTOUNLOCK_UNTRAP};
+use crate::flags::{MENU_FULL, MENU_PARTIAL, MENU_TRADITIONAL};
 use crate::game::{Game, ObjectId};
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::level::Terrain;
+use crate::menu_styles::{ClassAnswer, Task};
 use crate::message::PLNMSG_OBJNAM_ONLY;
 use crate::object_names::{capitalized, verb_tense};
 use crate::pickup::{ALL_TYPES_SELECTED, CategoryFlags, LOST_DROPPED, ObjectListFlags};
@@ -441,7 +444,7 @@ impl Game {
             }
             self.window.end_menu(win, Some("Loot which containers?"));
             let picks = self.select_menu(win, PICK_ANY);
-            self.window.destroy_window(win);
+            self.destroy_window(win);
             match picks {
                 // C says so only when nothing was picked, not cancelled.
                 Some(p) if p.is_empty() => {
@@ -462,7 +465,7 @@ impl Game {
         };
         let n = chosen.len();
         for (i, contained) in chosen.into_iter().enumerate() {
-            time_passed |= self.loot_container(contained, i + 1 < n);
+            time_passed |= self.loot_container(contained, i + 1 < n, n == 1);
             if self.loop_state.abort_looting {
                 break;
             }
@@ -472,7 +475,12 @@ impl Game {
 
     /// Opens floor container `contents` to loot it.
     /// C: pickup.c:do_loot_cont()
-    fn loot_container(&mut self, contained: ObjectId, more_containers: bool) -> i32 {
+    fn loot_container(
+        &mut self,
+        contained: ObjectId,
+        more_containers: bool,
+        is_only_one: bool,
+    ) -> i32 {
         let o = self.objects.get(contained);
         if o.locked {
             let lock_known = o.lock_known;
@@ -483,17 +491,28 @@ impl Game {
                 self.print_message(&format!("Hmmm, {name} turns out to be locked."));
             }
             self.objects.get_mut(contained).lock_known = true;
-            if self.auto_unlocks() {
+            if self.flags.autounlock != 0 {
                 // Might be non-zero from previous command since #loot isn't a
                 // move command; pick_lock() cares.
                 self.hero.dz = 0;
-                if let Some(tool) = self.lock_tool(true) {
+                let unlocks = |how| self.flags.autounlock & how != 0;
+                let tool = unlocks(AUTOUNLOCK_APPLY_KEY)
+                    .then(|| self.lock_tool(true))
+                    .flatten();
+                if tool.is_some() || unlocks(AUTOUNLOCK_UNTRAP) {
                     let hero = self.hero.position;
                     // Attempting to unlock might trigger a trap which destroys
                     // the container.
-                    if self.pick_lock(tool, Some(hero), Some(contained)) {
-                        return ECMD_TIME;
-                    }
+                    return if self.pick_lock(tool, Some(hero), Some(contained)) {
+                        ECMD_TIME
+                    } else {
+                        ECMD_OK
+                    };
+                }
+                // A single container might be forced open; that asks.
+                if unlocks(AUTOUNLOCK_FORCE) && is_only_one && self.has_forcing_weapon() {
+                    self.queue_extended_command("force");
+                    self.loop_state.abort_looting = true;
                 }
             }
             return ECMD_OK;
@@ -661,7 +680,7 @@ impl Game {
     /// if not, -1 to stop.
     /// C: pickup.c:in_container()
     /// C: light.c:obj_is_burning()
-    fn in_container(&mut self, object: ObjectId) -> i32 {
+    pub(crate) fn in_container(&mut self, object: ObjectId) -> i32 {
         let container = self
             .loop_state
             .current_container
@@ -777,7 +796,7 @@ impl Game {
     /// Takes `object` out of the current container: 1 if it came out, 0 if
     /// not, -1 to stop.
     /// C: pickup.c:out_container()
-    fn out_container(&mut self, item: ObjectId) -> i32 {
+    pub(crate) fn out_container(&mut self, item: ObjectId) -> i32 {
         let container = self
             .loop_state
             .current_container
@@ -941,8 +960,7 @@ impl Game {
             .is_some_and(|o| o != container || self.objects.get(o).next.is_some())
     }
 
-    /// Uses container `object`, `held` or on the floor. C's other menu
-    /// styles are Phase 11.2.
+    /// Uses container `object`, `held` or on the floor.
     /// C: pickup.c:use_container()
     pub fn use_container(&mut self, item: ObjectId, held: bool, more_containers: bool) -> i32 {
         let mut used = ECMD_OK;
@@ -1003,10 +1021,7 @@ impl Game {
             };
             empty_message = format!("{} is {now}empty.", self.your_simple_name_capitalized(item));
         }
-        assert!(
-            self.flags.menu_style == 2,
-            "the menustyle option is Phase 11.2"
-        );
+        let has_menus = matches!(self.flags.menu_style, MENU_PARTIAL | MENU_FULL);
         let c = loop {
             let may_take_out = can_take_out || !self.objects.get(item).contents_known;
             let question = if may_take_out {
@@ -1027,7 +1042,9 @@ impl Game {
                 );
                 format!("{}{tail}", name.as_deref().unwrap_or("This"))
             };
-            let c = if !may_put_in && !may_take_out {
+            let c = if !has_menus {
+                self.ask_container_action(&question, may_take_out, may_put_in, more_containers)
+            } else if !may_put_in && !may_take_out {
                 // Trying both tells why neither can be done.
                 b'b'
             } else {
@@ -1040,6 +1057,10 @@ impl Game {
                     more_containers,
                 )
             };
+            if c == b'?' {
+                self.explain_container_prompt(more_containers);
+                continue;
+            }
             if c != b':' {
                 break c;
             }
@@ -1072,7 +1093,7 @@ impl Game {
             }
             if loot_in {
                 self.loop_state.menu_classes.add(0);
-                used |= i32::from(self.menu_loot(true) > 0);
+                used |= self.loot(true);
                 self.loop_state.menu_classes.add(0);
             } else if stash_one
                 && let Some(Chosen::Object(object)) = self.get_object("stash", stash_ok, true, true)
@@ -1112,7 +1133,7 @@ impl Game {
             return i32::from(learned);
         }
         self.loop_state.menu_classes.add(0);
-        let used = i32::from(self.menu_loot(false) > 0);
+        let used = self.loot(false);
         self.loop_state.menu_classes.add(0);
         used
     }
@@ -1224,10 +1245,113 @@ impl Game {
         name
     }
 
+    /// Asks what to do with a container, as a key in C's ":oibrsnq?".
+    /// C: pickup.c:use_container()
+    fn ask_container_action(
+        &mut self,
+        question: &str,
+        may_take_out: bool,
+        may_put_in: bool,
+        more_containers: bool,
+    ) -> u8 {
+        let has_help = self.instance_flags.cmdassist;
+        let choices = [
+            (true, ":"),
+            (may_take_out, "o"),
+            (may_put_in, "i"),
+            (may_take_out, "b"),
+            (may_put_in, "rs"),
+            (true, " "),
+            (more_containers, "n"),
+            (true, "q"),
+            // This lets the player answer 'o' or 'r' too, which are allowed
+            // anyway.
+            (has_help, " or ?"),
+        ];
+        let (mut shown, mut hidden) = (String::new(), String::new());
+        for (is_shown, keys) in choices {
+            if is_shown {
+                shown.push_str(keys);
+            } else if keys.ends_with('?') {
+                hidden.push('?');
+            } else {
+                hidden.push_str(keys);
+            }
+        }
+        if !hidden.is_empty() {
+            shown.push('\x1b');
+            shown.push_str(&hidden);
+        }
+        let default = if more_containers { b'n' } else { b'q' };
+        self.ask_yes_no(question, &shown, default, true)
+    }
+
+    /// C: pickup.c:explain_container_prompt()
+    fn explain_container_prompt(&mut self, more_containers: bool) {
+        const TEXT: [&str; 12] = [
+            "Container actions:",
+            "",
+            " : -- Look: examine contents",
+            " o -- Out: take things out",
+            " i -- In: put things in",
+            " b -- Both: first take things out, then put things in",
+            " r -- Reversed: put things in, then take things out",
+            " s -- Stash: put one item in",
+            "",
+            " n -- Next: loot next selected container",
+            " q -- Quit: finished",
+            " ? -- Help: display this text.",
+        ];
+        let window = self.window.create_window(WindowKind::Text);
+        for line in TEXT.into_iter().chain([""]) {
+            if more_containers || !line.starts_with(" n ") {
+                self.window.put_string(window, TextAttribute::NONE, line);
+            }
+        }
+        self.window.display_window(window, false);
+        self.destroy_window(window);
+    }
+
     /// Takes things out of the current container, or with `put_in` puts
-    /// things in, as picked from menus.
+    /// things in, asking in the way the `menustyle` option says.
+    /// C: pickup.c:traditional_loot()
+    fn loot(&mut self, put_in: bool) -> i32 {
+        let earlier = if self.flags.menu_style == MENU_TRADITIONAL {
+            let container = self
+                .loop_state
+                .current_container
+                .expect("using a container");
+            let (task, head) = if put_in {
+                (Task::PutIn, self.inventory)
+            } else {
+                self.loop_state.pickup_encumbrance = 0;
+                (Task::TakeOut, self.objects.get(container).contents)
+            };
+            let objects = self.objects.object_chain(head);
+            match self.ask_for_classes(task.verb(), &objects) {
+                ClassAnswer::Cancelled => return ECMD_OK,
+                ClassAnswer::Menu { everything } => Some(everything),
+                ClassAnswer::Classes(chosen) => {
+                    let classes = if chosen.one_at_a_time {
+                        &[]
+                    } else {
+                        &chosen.classes[..]
+                    };
+                    let count = self.act_on_each(task, classes, chosen.everything, 0, None);
+                    return if count != 0 { ECMD_TIME } else { ECMD_OK };
+                }
+            }
+        } else {
+            None
+        };
+        i32::from(self.menu_loot(put_in, earlier) > 0)
+    }
+
+    /// Takes things out of the current container, or with `put_in` puts
+    /// things in, as picked from menus: for an `earlier` choice of everything
+    /// or of classes, or else one asked for here.
     /// C: pickup.c:menu_loot()
-    fn menu_loot(&mut self, put_in: bool) -> i32 {
+    fn menu_loot(&mut self, put_in: bool, earlier: Option<bool>) -> i32 {
         let container = self
             .loop_state
             .current_container
@@ -1249,11 +1373,16 @@ impl Game {
             ..CategoryFlags::default()
         };
         let prompt = format!("{action} what type of objects?");
-        let picks = self.query_category(&prompt, head(self), flags, PICK_ANY);
-        if picks.is_empty() {
-            return ECMD_OK;
+        let style = self.flags.menu_style;
+        let mut all = earlier.unwrap_or(style != MENU_FULL);
+        let mut picks = Vec::new();
+        if earlier.is_none() && style == MENU_FULL {
+            picks = self.query_category(&prompt, head(self), flags, PICK_ANY);
+            if picks.is_empty() {
+                return ECMD_OK;
+            }
         }
-        let (mut all, mut everything, mut auto_pick) = (false, false, false);
+        let (mut everything, mut auto_pick) = (false, false);
         let mut picked_before = None;
         for (id, count) in picks {
             if id == i32::from(b'A') {
@@ -1354,7 +1483,6 @@ impl Game {
         already_used: bool,
         more_containers: bool,
     ) -> u8 {
-        assert!(!self.flags.lootabc, "the lootabc option is Phase 11.2");
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         let name = self.the_simple_object_name(object);
@@ -1374,21 +1502,36 @@ impl Game {
             let both = both(can_take_out, "both reversed; ");
             items.push((b'r', format!("{both}put in, then take out")));
         }
+        let lootabc = self.flags.lootabc;
+        let key = |key: u8| match key {
+            _ if !lootabc => key,
+            b'o' => b'a',
+            b'i' => b'b',
+            b'b' => b'c',
+            b'r' => b'd',
+            b's' => b'e',
+            _ => key,
+        };
         let mut lines: Vec<u8> = Vec::new();
         for (ch, text) in items {
-            self.add_choice(win, ch, &text, MENU_ITEMFLAGS_NONE);
+            self.add_choice(win, key(ch), &text, MENU_ITEMFLAGS_NONE);
             lines.push(ch);
         }
         if may_put_in {
             let name = self.the_simple_object_name(object);
             let text = format!("stash one item into {name}");
-            self.add_choice(win, b's', &text, MENU_ITEMFLAGS_NONE);
+            self.add_choice(win, key(b's'), &text, MENU_ITEMFLAGS_NONE);
             lines.push(b's');
         }
         self.add_menu_text(win, "");
         lines.push(0);
         if more_containers {
-            self.add_choice(win, b'n', "loot next container", MENU_ITEMFLAGS_SELECTED);
+            self.add_choice(
+                win,
+                key(b'n'),
+                "loot next container",
+                MENU_ITEMFLAGS_SELECTED,
+            );
             lines.push(b'n');
         }
         let quit_flags = if more_containers {
@@ -1397,11 +1540,11 @@ impl Game {
             MENU_ITEMFLAGS_SELECTED
         };
         let quit = if already_used { "done" } else { "do nothing" };
-        self.add_choice(win, b'q', quit, quit_flags);
+        self.add_choice(win, key(b'q'), quit, quit_flags);
         lines.push(b'q');
         self.window.end_menu(win, Some(prompt));
         let picks = self.select_menu(win, PICK_ONE);
-        self.window.destroy_window(win);
+        self.destroy_window(win);
         let default = if more_containers { b'n' } else { b'q' };
         match picks {
             None => b'q',
@@ -1483,7 +1626,7 @@ impl Game {
                 self.dump_line("");
             }
             self.window.display_window(win, true);
-            self.window.destroy_window(win);
+            self.destroy_window(win);
             if identified {
                 let inside = self.objects.object_chain(self.objects.get(box_).contents);
                 self.show_contents(&inside, true);
@@ -1497,7 +1640,10 @@ impl Game {
     pub fn tip_command(&mut self) -> i32 {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let boxes = self.containers_at(x, y);
-        if !boxes.is_empty() && !self.instance_flags.menu_requested {
+        let one_by_one = self.flags.menu_style == MENU_TRADITIONAL;
+        if !boxes.is_empty()
+            && (!self.instance_flags.menu_requested || (one_by_one && boxes.len() > 1))
+        {
             let what = if !self.flags.verbose {
                 "a container"
             } else if boxes.len() > 1 {
@@ -1507,23 +1653,17 @@ impl Game {
             };
             let msg = format!("You can't tip {what} while carrying so much.");
             if !self.check_capacity(Some(&msg)) && self.able_to_loot(false) {
-                if let [contained] = boxes[..] {
-                    let rest = "There is  here, tip it?".len();
-                    let name = self
-                        .fit_name(
-                            contained,
-                            rest,
-                            |g, o| g.full_object_name(o),
-                            |g, o| g.a_simple_object_name(o),
-                        )
-                        .unwrap_or_else(|| "container".to_owned());
-                    let query = format!("There is {name} here, tip it?");
-                    match self.ask_yes_no(&query, "ynq", b'q', true) {
-                        b'q' => return ECMD_OK,
-                        b'n' => {}
-                        _ => {
-                            self.tip_container(contained);
-                            return ECMD_TIME;
+                if boxes.len() == 1 || self.instance_flags.menu_requested {
+                    for &contained in &boxes {
+                        let suffix = " here, tip it?";
+                        let query = self.query_about(contained, "There is ", suffix, "container");
+                        match self.ask_yes_no(&query, "ynq", b'q', true) {
+                            b'q' => return ECMD_OK,
+                            b'n' => {}
+                            _ => {
+                                self.tip_container(contained);
+                                return ECMD_TIME;
+                            }
                         }
                     }
                 } else {
@@ -1621,7 +1761,7 @@ impl Game {
         }
         self.window.end_menu(win, Some("Tip which container?"));
         let picks = self.select_menu(win, PICK_ONE);
-        self.window.destroy_window(win);
+        self.destroy_window(win);
         let Some(picks) = picks else {
             return ECMD_CANCEL;
         };
@@ -1821,7 +1961,7 @@ impl Game {
         self.window
             .end_menu(win, Some(&format!("Where to tip the contents of {name}")));
         let picks = self.select_menu(win, PICK_ONE);
-        self.window.destroy_window(win);
+        self.destroy_window(win);
         picks.map(|picks| picks.iter().find_map(|p| lines[p.line]))
     }
 

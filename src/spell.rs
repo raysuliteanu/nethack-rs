@@ -646,12 +646,47 @@ impl Game {
             Some(_) => return None,
             None => {}
         }
-        // C's menustyle:traditional is Phase 11.2.
+        if self.flags.menu_style == crate::flags::MENU_TRADITIONAL
+            && let Some(chosen) = self.ask_spell_letter(spell_count)
+        {
+            return chosen;
+        }
         let order: Vec<usize> = (0..MAXSPELL).collect();
         match self.spell_menu("Choose which spell to cast", SpellMenu::Cast, &order) {
             Some(SpellPick::Spell(i)) => Some(i),
             _ => None,
         }
+    }
+
+    /// Asks which spell to cast by its letter: `Some(None)` if the player
+    /// gives up, `None` if they want a menu.
+    /// C: spell.c:getspell()
+    fn ask_spell_letter(&mut self, count: usize) -> Option<Option<usize>> {
+        let last = char::from(spell_letter(count - 1));
+        let letters = match count {
+            1 => "a".to_owned(),
+            2..=26 => format!("a-{last}"),
+            27 => "a-zA".to_owned(),
+            _ => format!("a-zA-{last}"),
+        };
+        let query = format!("Cast which spell? [{letters} *?]");
+        for _ in 0..10 {
+            match self.ask_yes_no(&query, "", 0, true) {
+                b'*' | b'?' => return None,
+                b' ' | b'\r' | b'\n' | 0x1b | 0 => {
+                    self.print_message("Never mind.");
+                    return Some(None);
+                }
+                letter => {
+                    if let Some(at) = spell_letter_to_index(letter).filter(|&at| at < count) {
+                        return Some(Some(at));
+                    }
+                    self.you("don't know that spell.");
+                }
+            }
+        }
+        self.print_message("That's enough tries.");
+        Some(None)
     }
 
     /// The `Z` command.
@@ -919,7 +954,7 @@ impl Game {
         }
         // Discard any autodescribe feedback.
         let messages = self.windows.message;
-        self.window.clear_window(messages);
+        self.clear_window(messages);
         // The number of moves from hero to where the spell drops.
         let (x, y) = (center.x, center.y);
         if crate::util::chebyshev_distance(hero.x, hero.y, x, y) > 10 {
@@ -1330,7 +1365,7 @@ impl Game {
         self.window
             .end_menu(win, Some("View known spells list sorted"));
         let picks = self.select_menu(win, PICK_ONE);
-        self.window.destroy_window(win);
+        self.destroy_window(win);
         // The blank line comes before the last.
         let choices: Vec<usize> = picks?.iter().map(|p| p.line.min(SORTRETAINORDER)).collect();
         match choices[..] {
@@ -1404,18 +1439,19 @@ impl Game {
     fn spell_menu(&mut self, prompt: &str, what: SpellMenu, order: &[usize]) -> Option<SpellPick> {
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
-        assert!(
-            !self.instance_flags.menu_tab_sep,
-            "the menu_tab_sep option is Phase 11.2"
-        );
+        let has_tabs = self.instance_flags.menu_tab_sep;
+        let separator = if has_tabs { '\t' } else { ' ' };
         // Where a letter would go.
         let indent = if what == SpellMenu::Dump { "" } else { "    " };
         let mut heading = format!(
             "{indent}{:<20} Level {:<12} Fail Retention",
             "Name", "Category"
         );
+        if has_tabs {
+            heading = "Name\tLevel\tCategory\tFail\tRetention".to_owned();
+        }
         if self.wizard_mode {
-            heading.push_str("  turns");
+            heading.push_str(&format!("{separator}{:>6}", "turns"));
         }
         self.add_menu_heading(win, &heading);
         let n = self.spell_count();
@@ -1426,18 +1462,19 @@ impl Game {
                 ..
             } = self.spellbook[i];
             let mnemonic = self.spell_type_mnemonic(self.spell_skill_type(sp_id));
-            let mut line = format!(
-                "{:<20}  {spell_level:2}   {:<12} {:3}% {:>9}",
-                self.spell_name(sp_id),
-                mnemonic,
-                100 - self.percent_success(i),
-                self.spell_retention(i)
-            );
+            let name = self.spell_name(sp_id);
+            let fails = 100 - self.percent_success(i);
+            let retention = self.spell_retention(i);
+            let mut line = if has_tabs {
+                format!("{name}\t{spell_level}\t{mnemonic}\t{fails}%\t{retention}")
+            } else {
+                format!("{name:<20}  {spell_level:2}   {mnemonic:<12} {fails:3}% {retention:>9}")
+            };
             if self.wizard_mode {
                 // UB-064, bug-compatible with C: in sorted order, these are the
                 // turns of another spell.
                 let turns = self.spellbook[position].retention;
-                line.push_str(&format!(" {turns:6}"));
+                line.push_str(&format!("{separator}{turns:6}"));
             }
             let flags = if what == SpellMenu::Swap(i) {
                 MENU_ITEMFLAGS_SELECTED
@@ -1456,7 +1493,7 @@ impl Game {
         }
         self.window.end_menu(win, Some(prompt));
         let picks = self.select_menu(win, how);
-        self.window.destroy_window(win);
+        self.destroy_window(win);
         let picks: Vec<SpellPick> = picks
             .unwrap_or_default()
             .iter()

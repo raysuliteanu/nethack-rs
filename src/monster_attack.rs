@@ -1027,18 +1027,30 @@ impl Game {
     pub fn monster_damages_hero(&mut self, monster: MonsterId, damage: i32) {
         self.display_state.update_status = true;
         if self.hero_polymorphed() {
+            self.hero.polymorph_hit_points -= damage;
+            self.show_damage(damage);
             let hero = &mut self.hero;
             hero.polymorph_hit_points =
-                (hero.polymorph_hit_points - damage).min(hero.polymorph_max_hit_points);
+                hero.polymorph_hit_points.min(hero.polymorph_max_hit_points);
             if hero.polymorph_hit_points < 1 {
                 self.return_to_own_form();
             }
             return;
         }
         self.hero.hit_points -= damage;
+        self.show_damage(damage);
         self.hero.hit_points = self.hero.hit_points.min(self.hero.max_hit_points);
         if self.hero.hit_points < 1 {
             self.hero_killed_by_monster(monster, crate::end_of_game::Death::Died);
+        }
+    }
+
+    /// Tells how many hit points the hero lost, if option `showdamage` is on.
+    /// C: hack.c:showdamage()
+    pub(crate) fn show_damage(&mut self, damage: i32) {
+        if self.instance_flags.showdamage && damage != 0 {
+            let left = self.current_hit_points();
+            self.print_message(&format!("[HP {}, {left} left]", -damage));
         }
     }
 

@@ -1478,7 +1478,8 @@ impl Game {
     ) -> MonsterMove {
         let m = self.monsters.get(monster);
         let mut can_see_it = self.vision.can_see_location(m.x, m.y);
-        // C can announce the monster here, an accessibility option that is off.
+        self.notice_monster(monster);
+        let m = self.monsters.get(monster);
         if moved == MonsterMove::Moved {
             let (x, y) = (m.x, m.y);
             // A vampire in solid form becomes fog to pass under a door.
@@ -1972,7 +1973,7 @@ impl Game {
         self.creature_leaves_trail(Creature::Monster(monster));
         self.take_monster_off_map(old_x, old_y);
         self.place_monster(monster, x, y);
-        // C can report the move here, an accessibility option that is off.
+        self.report_monster_movement(monster, old_x, old_y);
         // Place a segment at the old position.
         if self.monsters.get(monster).worm_number != 0 {
             self.worm_moves(monster);

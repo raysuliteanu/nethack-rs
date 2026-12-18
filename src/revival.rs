@@ -185,7 +185,9 @@ impl Game {
         old.can_move = true;
         // Most cancelled monsters return to normal, but some need to stay
         // cancelled.
-        if !t.has_damage_type(AD_SEDU) && !t.has_damage_type(AD_SSEX) {
+        if !t.has_damage_type(AD_SEDU)
+            && (!self.system_options.seduce || !t.has_damage_type(AD_SSEX))
+        {
             old.cancelled = false;
         }
         old.can_see = true; // Set like in makemon.

@@ -195,6 +195,29 @@ pub struct GameRng {
     trace: Option<Vec<RngDraw>>,
     /// Labels placed in the trace, with the number of draws before each.
     marks: Vec<(usize, &'static str)>,
+    /// New seeds come from the system each time, not from the caller.
+    pub uses_system_seeds: bool,
+}
+
+/// A seed that nobody can guess.
+/// C: unixmain.c:sys_random_seed()
+pub fn system_seed() -> u64 {
+    let mut bytes = [0u8; 8];
+    // C's hints files choose these.
+    let source = if cfg!(target_os = "linux") {
+        "/dev/urandom"
+    } else {
+        "/dev/random"
+    };
+    let read = std::fs::File::open(source)
+        .and_then(|mut file| std::io::Read::read_exact(&mut file, &mut bytes));
+    match read {
+        Ok(()) => u64::from_le_bytes(bytes),
+        // C falls back on the time too.
+        Err(_) => std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |time| time.as_nanos() as u64),
+    }
 }
 
 impl GameRng {
@@ -209,6 +232,7 @@ impl GameRng {
             display: Isaac64::new(&display_seed.to_le_bytes()),
             trace: None,
             marks: Vec::new(),
+            uses_system_seeds: false,
         }
     }
 
@@ -232,7 +256,12 @@ impl GameRng {
     /// `sys_random_seed()`).
     /// C: rnd.c:init_random()
     pub fn init_random(&mut self, stream: RngStream, sys_random_seed: impl FnOnce() -> u64) {
-        self.set_random(sys_random_seed(), stream);
+        let seed = if self.uses_system_seeds {
+            system_seed()
+        } else {
+            sys_random_seed()
+        };
+        self.set_random(seed, stream);
     }
 
     /// Reseeds `stream` only when the platform's seeds are unguessable
