@@ -526,6 +526,7 @@ mod tests {
     use super::*;
 
     #[test]
+    #[cfg_attr(miri, ignore = "calls the terminal library (C), which Miri cannot run")]
     fn an_xterm_is_known() {
         let it = Capabilities::look_up(Some("xterm-256color"), true);
         let it = it.expect("every system knows it");
