@@ -698,8 +698,8 @@ impl Game {
         }
         add(m.fleeing, "scared");
         add(m.trapped, "trapped");
-        add(m.speed == MFAST as _, "fast");
-        add(m.speed == MSLOW as _, "slow");
+        add(m.speed == MFAST, "fast");
+        add(m.speed == MSLOW, "slow");
         add(m.invisible, "invisible");
         if self.hero.stuck_to == Some(monster) {
             let you_hold = self.creature_type(Creature::Hero).sticks();
