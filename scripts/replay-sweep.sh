@@ -9,6 +9,18 @@ root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 # ok_role(), ok_race(), ok_gend() and ok_align() allow, from the allow masks
 # in the generated role tables. Options before SCRIPT (--options O,
 # --no-monsters) are passed on to compare-replay.sh.
+#
+# Heroes run at once, one for each CPU: once the first has built everything,
+# the script runs itself with --one for each of the others, the hero last.
+if [[ ${1:-} == --one ]]; then
+    shift
+    hero=("${@: -4}")
+    set -- "${@:1:$#-4}"
+    # A status of 255 makes xargs start no more heroes.
+    "$root/scripts/compare-replay.sh" --role "${hero[0]}" --race "${hero[1]}" \
+        --gender "${hero[2]}" --align "${hero[3]}" "$@" </dev/null >/dev/null || exit 255
+    exit 0
+fi
 passed=()
 list_only=""
 while [[ ${1:-} == --* ]]; do
@@ -82,16 +94,18 @@ if [[ -n $list_only ]]; then
     combinations
     exit 0
 fi
-count=0
-while read -r role race gender align; do
-    # compare-replay.sh reports a difference on stderr and fails.
-    "$root/scripts/compare-replay.sh" --role "$role" --race "$race" \
-        --gender "$gender" --align "$align" "${passed[@]}" "$script" "${seeds[@]}" \
-        </dev/null >/dev/null
-    count=$((count + 1))
-done < <(combinations)
+heroes="$(combinations)"
+count="$(grep -c . <<<"$heroes" || true)"
 if [[ $count -eq 0 ]]; then
     printf 'no role combinations found in %s\n' "$root/src/tables/roles.rs" >&2
     exit 1
 fi
+# compare-replay.sh reports a difference on stderr and fails.
+read -r role race gender align <<<"$heroes"
+"$root/scripts/compare-replay.sh" --role "$role" --race "$race" \
+    --gender "$gender" --align "$align" "${passed[@]}" "$script" "${seeds[@]}" \
+    </dev/null >/dev/null
+export REPLAY_BUILT=1
+tail -n +2 <<<"$heroes" | xargs -P "$(getconf _NPROCESSORS_ONLN)" -L 1 \
+    "$0" --one "${passed[@]}" "$script" "${seeds[@]}"
 printf 'Identical replays for %d combinations, %d seeds each\n' "$count" "${#seeds[@]}"

@@ -7,23 +7,26 @@ readonly root
 source "$root/scripts/lane.sh"
 readonly build_dir="$root/reference/build/${lane}-libnh-5.0.0"
 
-"$root/scripts/build-lua.sh"
-"$root/scripts/build-shim-oracle.sh"
-
 # Builds every level of the dungeon in one game, in C (the shim oracle with
 # NETHACK_ORACLE_ALL_LEVELS) and in Rust (dump_levels), for each seed given
 # (default 1), and compares each level's RNG draws, then the levels.
+#
+# Seeds run at once, one for each CPU: the script runs itself with --one for
+# each seed once everything is built.
+one=""
+if [[ ${1:-} == --one ]]; then
+    one=1
+    shift
+fi
 seeds=("$@")
 if [[ ${#seeds[@]} -eq 0 ]]; then
     seeds=(1)
 fi
-
-mkdir -p "$root/reference/oracle"
-printf '# Oracle system configuration\nWIZARDS=*\n' >"$root/reference/oracle/sysconf"
-cargo build --quiet --release --bin dump_levels
 readonly dump_levels="$root/target/release/dump_levels"
 
-for seed in "${seeds[@]}"; do
+# Compares one seed; false if it differs. An only seed keeps its files.
+compare_seed() {
+    local seed="$1" playground
     playground="$(mktemp -d "$root/reference/oracle/levels.XXXXXX")"
     cp "$build_dir/dat/nhdat" "$build_dir/dat/license" "$build_dir/dat/symbols" \
         "$root/reference/oracle/sysconf" "$playground/"
@@ -44,16 +47,36 @@ for seed in "${seeds[@]}"; do
             >>"$playground/rng.log"; then
         printf 'Seed %s differs (%s):\n' "$seed" "$playground" >&2
         head -40 "$playground/rng.log" >&2
-        exit 1
+        return 1
     fi
-    if [[ ${#seeds[@]} -eq 1 ]]; then
+    if [[ -z $one && ${#seeds[@]} -eq 1 ]]; then
         cat "$playground/rng.log"
         printf 'Identical levels: %s\n' "$playground/c-levels.txt"
     else
         rm -rf "$playground"
     fi
-done
-if [[ ${#seeds[@]} -gt 1 ]]; then
+}
+
+# Any failure exits with 255, which makes xargs start no more seeds. (Not
+# `compare_seed || exit 255`: that would turn off set -e inside it.)
+if [[ -n $one ]]; then
+    set -E
+    trap 'exit 255' ERR
+    compare_seed "${seeds[0]}"
+    exit 0
+fi
+
+"$root/scripts/build-lua.sh"
+"$root/scripts/build-shim-oracle.sh"
+
+mkdir -p "$root/reference/oracle"
+printf '# Oracle system configuration\nWIZARDS=*\n' >"$root/reference/oracle/sysconf"
+cargo build --quiet --release --bin dump_levels
+
+if [[ ${#seeds[@]} -eq 1 ]]; then
+    compare_seed "${seeds[0]}"
+else
+    printf '%s\n' "${seeds[@]}" | xargs -P "$(getconf _NPROCESSORS_ONLN)" -n 1 "$0" --one
     printf 'Identical RNG traces and levels of every level for %d seeds\n' \
         "${#seeds[@]}"
 fi
