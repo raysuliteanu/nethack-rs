@@ -3,9 +3,14 @@ set -euo pipefail
 
 # Installs the game as `nethack` in PLAYGROUND, the directory where an installed
 # C NetHack 5.0.0 keeps its files, so that the C game's players can switch to
-# this one. The C game stays, as `nethack.c`. The program looks for its files
-# in PLAYGROUND, as C's looks in the HACKDIR that it was built with; build both
-# with the same directory.
+# this one. The program looks for its files in PLAYGROUND, as C's looks in the
+# HACKDIR that it was built with; build both with the same directory.
+#
+# If PLAYGROUND is not empty, it asks whether to back up what is there, moving
+# it all into PLAYGROUND/backup (backup.2, ... if that exists), or to overwrite
+# it: replace the game and keep the data files, saves and scores. -f (--force)
+# overwrites without asking. Either way the new game gets the old one's owner,
+# group and mode, setgid and all, which its files expect.
 #
 # A directory without the C game's files gets them, from the C build of
 # `just reference-build`: the data archive, `license`, `symbols`, a `sysconf`
@@ -13,7 +18,8 @@ set -euo pipefail
 # leaves the owner, the group and the permissions to the user (see
 # docs/install.md).
 #
-# With --name NAME, the game goes in as NAME, and no C game is moved.
+# With --name NAME, the game goes in as NAME next to the files already there,
+# such as a C game to compare it with, without asking.
 # On a terminal it prints a dot every 5 seconds while it builds; -q (--quiet)
 # leaves them out.
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -24,11 +30,16 @@ readonly build_dir="$root/reference/build/${lane}-NetHack-5.0.0"
 
 name=nethack
 quiet=""
+force=""
 while [[ ${1:-} == -* ]]; do
     case "$1" in
     --name)
         name="${2:?--name needs a name}"
         shift 2
+        ;;
+    -f | --force)
+        force=1
+        shift
         ;;
     -q | --quiet)
         quiet=1
@@ -41,12 +52,65 @@ while [[ ${1:-} == -* ]]; do
     esac
 done
 if [[ $# -ne 1 ]]; then
-    printf 'usage: %s [--name NAME] [-q] PLAYGROUND\n' "$0" >&2
+    printf 'usage: %s [--name NAME] [-f] [-q] PLAYGROUND\n' "$0" >&2
     exit 2
 fi
 mkdir -p "$1"
 playground="$(cd -- "$1" && pwd)"
 readonly playground
+
+# The game whose owner, group and mode the new one takes.
+previous_game="$playground/nethack"
+if [[ $name == nethack ]]; then
+    # Earlier backups do not count, and are not backed up again.
+    shopt -s dotglob nullglob
+    existing=()
+    for entry in "$playground"/*; do
+        case "${entry##*/}" in
+        backup | backup.*) ;;
+        *) existing+=("$entry") ;;
+        esac
+    done
+    shopt -u dotglob nullglob
+    if [[ ${#existing[@]} -gt 0 ]]; then
+        if [[ -n $force ]]; then
+            action=overwrite
+        elif [[ -t 0 ]]; then
+            action=""
+            while [[ -z $action ]]; do
+                printf '%s is not empty. [b]ack up its files to %s, [o]verwrite the game (keeping data, saves and scores), or [q]uit? ' \
+                    "$playground" "$playground/backup"
+                read -r answer || answer=q
+                case "$answer" in
+                b | backup) action=backup ;;
+                o | overwrite) action=overwrite ;;
+                q | quit) exit 1 ;;
+                esac
+            done
+        else
+            printf 'error: %s is not empty; run this on a terminal to choose, or pass --force to overwrite the game\n' \
+                "$playground" >&2
+            exit 1
+        fi
+        if [[ $action == backup ]]; then
+            # The fresh files come from the C build: check before moving anything.
+            if [[ ! -f $build_dir/dat/nhdat ]]; then
+                printf 'error: there is no C build to take the game files from; run just reference-build\n' >&2
+                exit 1
+            fi
+            backup="$playground/backup"
+            number=2
+            while [[ -e $backup ]]; do
+                backup="$playground/backup.$number"
+                number=$((number + 1))
+            done
+            mkdir "$backup"
+            mv "${existing[@]}" "$backup/"
+            previous_game="$backup/nethack"
+            printf 'Backed up %s to %s\n' "$playground" "$backup"
+        fi
+    fi
+fi
 
 if [[ ! -f $playground/nhdat ]]; then
     if [[ ! -f $build_dir/dat/nhdat ]]; then
@@ -88,23 +152,18 @@ if [[ -n $dots ]]; then
     trap - EXIT
     printf ' done\n'
 fi
-if [[ $name == nethack && -f $playground/nethack && ! -f $playground/nethack.c ]]; then
-    mv "$playground/nethack" "$playground/nethack.c"
-fi
 # A new file, not the old one written over: macOS kills a program whose signed
 # file changed in place.
 cp "$root/target/release/nethack" "$playground/.$name.new"
-# The C game's owner, group and mode, setgid and all, which its files expect.
-c_game="$playground/nethack.c"
-if [[ -f $c_game ]]; then
+if [[ -f $previous_game ]]; then
     if [[ $(uname -s) == Darwin ]]; then
-        read -r mode owner group < <(stat -f '%Lp %u %g' "$c_game")
+        read -r mode owner group < <(stat -f '%Lp %u %g' "$previous_game")
     else
-        read -r mode owner group < <(stat -c '%a %u %g' "$c_game")
+        read -r mode owner group < <(stat -c '%a %u %g' "$previous_game")
     fi
     if ! chown "$owner:$group" "$playground/.$name.new" 2>/dev/null; then
         printf 'warning: cannot give %s the owner and group of %s; run this with sudo\n' \
-            "$name" "$c_game" >&2
+            "$name" "$previous_game" >&2
     fi
     chmod "$mode" "$playground/.$name.new"
 fi

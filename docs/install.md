@@ -42,16 +42,27 @@ as they are; it has none of its own.
 just install /usr/games/lib/nethackdir
 ```
 
-builds the game for that playground and installs it as `nethack`. The C game
-stays next to it as `nethack.c`, and the new program gets its owner, group and
-mode, so that a C game installed setgid `games` is replaced by a Rust game
-installed the same way. Changing the owner needs the rights to do so: run the
-recipe with `sudo` for a system-wide installation. The release build takes
-a minute or so; on a terminal it prints a dot every 5 seconds meanwhile, which
-`-q` (`just install PLAYGROUND -q`) leaves out.
+builds the game for that playground and installs it as `nethack`. If the
+directory is not empty, it asks what to do with the files already there:
 
-With `--name NAME`, the game goes in as `NAME` and the C game stays where it
-is, to compare the two:
+- **back up**: move them all into `backup/` in the playground (`backup.2`,
+  `backup.3`, ... if that exists), then install into the empty directory,
+  with fresh game files from the C build (below);
+- **overwrite**: replace the game, and keep the data files, `sysconf`, saved
+  games, scores and logs;
+- **quit**: change nothing.
+
+`--force` (`just install PLAYGROUND --force`) overwrites without asking; off a
+terminal, the recipe fails unless it is given. Either way the new program
+gets the old game's owner, group and mode, so that a C game installed setgid
+`games` is replaced by a Rust game installed the same way. Changing the owner
+needs the rights to do so: run the recipe with `sudo` for a system-wide
+installation. The release build takes a minute or so; on a terminal it prints
+a dot every 5 seconds meanwhile, which `-q` (`just install PLAYGROUND -q`)
+leaves out.
+
+With `--name NAME`, the game goes in as `NAME` next to the files already
+there, without asking, and the C game stays where it is, to compare the two:
 
 ```sh
 just install --name nethack-rs /usr/games/lib/nethackdir

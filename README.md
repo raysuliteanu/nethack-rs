@@ -41,7 +41,7 @@ mkdir -p "$P/save"
 cp "$B"/{nhdat,license,symbols,sysconf} "$P/"
 touch "$P"/{perm,record,logfile,xlogfile,livelog}
 cp "$(brew --prefix)"/share/nethack/save/* "$P/save/"   # copies of your saved games
-just install "$P"
+just install "$P" --force                # puts the game in, keeps the files above
 "$P/nethack"
 ```
 
@@ -63,7 +63,7 @@ Homebrew's `save` directory.
 
 Without an installed C game, `just reference-build` builds C, and
 `just install ~/games/nethack-rs` takes the game's files from that build. To
-replace a system-wide C game, which `just install` keeps as `nethack.c`, see
+replace a system-wide C game, which `just install` can back up first, see
 [docs/install.md](docs/install.md).
 
 ## Porting status
