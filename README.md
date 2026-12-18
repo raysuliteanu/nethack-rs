@@ -22,6 +22,49 @@ covers, including save and bones files, is defined in
 The approach is a clean-room Rust rewrite, checked against the pinned C
 engine; see [docs/adr/0001-porting-strategy.md](docs/adr/0001-porting-strategy.md).
 
+## Playing it
+
+You need a Rust toolchain and `just`. The game runs in a playground, the
+directory that holds its data, saved games and scores. Like C's, the program
+finds that directory from the path it was built with, which `just install`
+sets, so no environment variables are needed. It reads your options from
+`~/.nethackrc` or `NETHACKOPTIONS`, as C does.
+
+To try it next to an installed C game without changing that game, give the
+port its own playground, made from the C game's files. With Homebrew's
+`nethack`:
+
+```sh
+P=~/games/nethack-rs                     # any directory
+B=$(brew --prefix nethack)/libexec       # Homebrew's game data
+mkdir -p "$P/save"
+cp "$B"/{nhdat,license,symbols,sysconf} "$P/"
+touch "$P"/{perm,record,logfile,xlogfile,livelog}
+cp "$(brew --prefix)"/share/nethack/save/* "$P/save/"   # copies of your saved games
+just install "$P"
+"$P/nethack"
+```
+
+Don't install the port over Homebrew's game. Homebrew keeps saved games and
+scores apart from the game, in `$(brew --prefix)/share/nethack`, and the port
+expects them in its playground.
+
+These steps only read Homebrew's files. When the port restores a game, it
+deletes the copy in `$P/save`, not the original. Still, back up these two
+before you play:
+
+- `$(brew --prefix)/share/nethack`: your saved games, scores and logs;
+- `~/.nethackrc`: the port rewrites it if you use `#saveoptions`.
+
+The port's save files are the same as C's. To carry on a game in the C game,
+save it in the port, then copy it from `$P/save` over the original in
+Homebrew's `save` directory.
+
+Without an installed C game, `just reference-build` builds C, and
+`just install ~/games/nethack-rs` takes the game's files from that build. To
+replace a system-wide C game, which `just install` keeps as `nethack.c`, see
+[docs/install.md](docs/install.md).
+
 ## Porting status
 
 The port is playable: it replaces the C game in an installed NetHack 5.0.0.
