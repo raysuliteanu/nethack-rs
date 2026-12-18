@@ -287,6 +287,9 @@ pub struct PortSettings {
     pub gold_symbol: u8,
     /// C: program_state.in_role_selection
     pub in_role_selection: bool,
+    /// Where the hero is on the map, once placed, for the cursor.
+    /// C: u.ux, u.uy
+    pub hero_position: Option<(i16, i16)>,
     /// The key for extended commands, as it is shown.
     pub command_prompt: String,
     pub data_directory: std::path::PathBuf,

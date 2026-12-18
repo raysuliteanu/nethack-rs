@@ -15,3 +15,4 @@
 | [0011](0011-blocking-input.md) | Input blocks in the window port; the replay driver exits at the end of its script | accepted |
 | [0012](0012-gate-oracle-instrumentation.md) | Gate C-oracle instrumentation behind an opt-in feature | superseded by 0013 |
 | [0013](0013-separate-compatibility-verification.md) | Separate compatibility verification from the game | accepted |
+| [0014](0014-tty-byte-stream.md) | The tty byte stream is a required surface | proposed |

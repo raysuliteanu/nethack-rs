@@ -100,6 +100,10 @@ jobs:
           persist-credentials: false
       - name: soak
         run: ./scripts/linux-lane.sh ${{ matrix.arch }} soak
+      # ADR 0014: the tty byte stream, on each Linux lane.
+      - name: tty bytes
+        if: always()
+        run: ./scripts/linux-lane.sh ${{ matrix.arch }} compare-tty --bytes 1 2 3 4
 
   # Phase 8's exit: long games of the bot for 200 seeds and every role. Too
   # long for every push: start it by hand with `gh workflow run verify`.

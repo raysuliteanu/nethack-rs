@@ -191,6 +191,9 @@ pub struct TerminalWindowPort {
     menu_keys: Vec<(u8, u8)>,
     prompt_style: ColorAttr,
     status: status::StatusDisplay,
+    /// The status window has been cleared for its first fields.
+    /// C: windowdata_init
+    status_cleared: bool,
     history: message_line::HistoryCopy,
     /// The answer to "#" in the last question.
     /// C: yn_number
@@ -240,6 +243,7 @@ impl TerminalWindowPort {
                 attribute: TextAttribute::NONE.0,
             },
             status: status::StatusDisplay::default(),
+            status_cleared: false,
             history: message_line::HistoryCopy::default(),
             number: 0,
             commands: Vec::new(),

@@ -9,7 +9,7 @@ random seed. After each key, the screens must be the same: the text, the colors
 and attributes, and the cursor.
 
 usage: compare-tty.py [--keys N] [--options-file FILE] [--restore] [--keep]
-                      [--mail] SESSION...
+                      [--mail] [--bytes] SESSION...
 
 Each SESSION is a number, which chooses the seed and the keys. A difference
 leaves both programs' output and screens in reference/tty-compare/SESSION.
@@ -18,7 +18,9 @@ With --options-file, both read FILE as the player's options file. With
 the game that C saved, for as many keys again. With --mail, mail comes to the
 player's mailbox when the game starts, and the hero waits for the daemon, which
 only C's Linux build has. With --keep, the screens of sessions that match stay
-too.
+too. With --bytes, the bytes that each program writes to the terminal must be
+the same as well, not just the screens they make (ADR 0005's tty byte stream),
+but for the build's date and commit.
 """
 
 import argparse
@@ -200,8 +202,28 @@ MAIL = b"<mail>"
 SAVE = [b"\x1b", b"\x1b", b"\x1b", b"S", b"y"]
 
 
+def first_difference(c_output: bytes, port_output: bytes) -> str:
+    """Where two byte streams first differ, with the bytes around it."""
+    at = next(
+        (i for i, (a, b) in enumerate(zip(c_output, port_output)) if a != b),
+        min(len(c_output), len(port_output)),
+    )
+    start = max(0, at - 60)
+    return (
+        f"byte {at} of {len(c_output)} (C) and {len(port_output)} (port)\n"
+        f"c:    {c_output[start:at + 60]!r}\n"
+        f"rust: {port_output[start:at + 60]!r}"
+    )
+
+
 def compare(
-    session: int, count: int, options: str, restore: bool, mail: bool, keep: bool
+    session: int,
+    count: int,
+    options: str,
+    restore: bool,
+    mail: bool,
+    keep: bool,
+    as_bytes: bool = False,
 ) -> str:
     keys = keys_for(session, count)
     if mail:
@@ -251,13 +273,24 @@ def compare(
         if c_screen != port_screen:
             break
     else:
+        same_bytes = BUILD.sub(b"<build>", c_output) == BUILD.sub(b"<build>", port_output)
+        if len(c_screens) == len(port_screens) and as_bytes and not same_bytes:
+            for side, output in (("c", c_output), ("rust", port_output)):
+                (place / side).mkdir(parents=True, exist_ok=True)
+                (place / side / "output").write_bytes(output)
+            (place / "keys").write_bytes(b"".join(keys))
+            difference = first_difference(
+                BUILD.sub(b"<build>", c_output), BUILD.sub(b"<build>", port_output)
+            )
+            return f"differs {session} in bytes, with the same screens: {place}\n{difference}"
         if len(c_screens) == len(port_screens):
             if keep:
                 (place / "c").mkdir(parents=True, exist_ok=True)
                 (place / "c" / "screens").write_text("\n\n".join(c_screens))
             else:
                 shutil.rmtree(place, ignore_errors=True)
-            return f"same {session}: {len(c_screens)} screens"
+            what = " and bytes" if as_bytes else ""
+            return f"same {session}: {len(c_screens)} screens{what}"
         at = min(len(c_screens), len(port_screens))
     (place / "c").mkdir(parents=True, exist_ok=True)
     (place / "rust").mkdir(parents=True, exist_ok=True)
@@ -285,6 +318,7 @@ def main() -> None:
     parser.add_argument("--restore", action="store_true")
     parser.add_argument("--mail", action="store_true")
     parser.add_argument("--keep", action="store_true", help="keep the screens of sessions that match")
+    parser.add_argument("--bytes", action="store_true", help="compare the bytes written too")
     parser.add_argument("sessions", type=int, nargs="+")
     args = parser.parse_args()
     options = args.options_file.read_text() if args.options_file else OPTIONS
@@ -297,7 +331,9 @@ def main() -> None:
     # One at a time: the C game knows one playground, and waits for others there.
     failed = 0
     for session in args.sessions:
-        result = compare(session, args.keys, options, args.restore, args.mail, args.keep)
+        result = compare(
+            session, args.keys, options, args.restore, args.mail, args.keep, args.bytes
+        )
         print(result, flush=True)
         failed += not result.startswith("same")
     print(f"Same screens in {len(args.sessions) - failed} of {len(args.sessions)} sessions")

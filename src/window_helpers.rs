@@ -209,6 +209,8 @@ impl Game {
                 crate::tables::ids::GLYPH_OBJ_OFF + crate::tables::ids::GOLD_PIECE as i32,
             ),
             in_role_selection: self.program_state.in_role_selection,
+            hero_position: (self.hero.position.x != 0)
+                .then_some((self.hero.position.x, self.hero.position.y)),
             command_prompt: key_text(
                 self.key_bindings
                     .command_by_function(crate::command::command_function("#")),

@@ -6,6 +6,7 @@ use super::{TerminalWindowPort, TextAttribute};
 use crate::colors::{HL_BLINK, HL_BOLD, HL_DIM, HL_INVERSE, HL_ITALIC, HL_ULINE};
 use crate::status_line::conditions::{CONDITIONS, conditions_by_rank};
 use crate::status_line::*;
+use crate::window::Redraw;
 use crate::window_helpers::NO_COLOR;
 
 /// The fields of each row, with two or three rows.
@@ -227,6 +228,11 @@ impl TerminalWindowPort {
     ) {
         if field == BL_RESET || field == BL_FLUSH {
             self.render_status(field == BL_RESET);
+            // This ends C's bot(), which then forgets that the status lines
+            // were to be drawn again (disp.botlx), as clearing them asks.
+            if self.redraw == Redraw::StatusLater {
+                self.redraw = Redraw::None;
+            }
             return;
         }
         let Ok(id) = usize::try_from(field) else {
@@ -345,8 +351,13 @@ impl TerminalWindowPort {
     /// Finds out where each field goes and which ones have to be drawn: the
     /// length of the last row, or `None` if some are not known yet.
     /// C: wintty.c:check_fields()
+    /// C: wintty.c:check_windowdata()
     fn place_fields(&mut self, all: bool) -> Option<i32> {
         let window = self.status_window?;
+        if !self.status_cleared {
+            self.clear(window);
+            self.status_cleared = true;
+        }
         let mut all_known = true;
         let mut x = 1;
         for (y, row) in self.status_layout().iter().enumerate() {

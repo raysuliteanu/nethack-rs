@@ -482,17 +482,27 @@ impl TerminalWindowPort {
         self.reading += 1;
     }
 
-    /// Shows the question again, with what was typed so far.
-    fn repeat_prompt(&mut self, prompt: &[u8], typed: &[u8]) {
+    /// Shows the question again.
+    /// C: topl.c:tty_yn_function()
+    fn repeat_prompt(&mut self, prompt: &[u8]) {
         let id = self.message_window();
         self.clear(id);
         self.settle_redraw();
         let window = self.window(id);
         window.used_columns = window.used_rows;
         self.add_to_top_line(prompt);
-        if !typed.is_empty() {
-            self.add_to_top_line(typed);
-        }
+    }
+
+    /// Shows the question of a line being typed again, with what was typed so
+    /// far. `prompt` is the question and a space, which C adds one after the
+    /// other, and then what was typed, even nothing: each clears the rest of
+    /// the line.
+    /// C: getline.c:hooked_tty_getlin()
+    fn repeat_line_prompt(&mut self, prompt: &[u8], typed: &[u8]) {
+        let (query, space) = prompt.split_at(prompt.len() - 1);
+        self.repeat_prompt(query);
+        self.add_to_top_line(space);
+        self.add_to_top_line(typed);
     }
 
     /// Shows older messages during a question.
@@ -543,7 +553,7 @@ impl TerminalWindowPort {
             if key == CTRL_P {
                 if self.settings.message_history_style != b's' {
                     self.show_older_during_prompt();
-                    self.repeat_prompt(prompt, b"");
+                    self.repeat_prompt(prompt);
                 } else {
                     if !shows_older {
                         self.show_older_messages(); // The first is this question.
@@ -554,7 +564,7 @@ impl TerminalWindowPort {
                 continue;
             }
             if std::mem::take(&mut shows_older) {
-                self.repeat_prompt(prompt, b"");
+                self.repeat_prompt(prompt);
                 continue;
             }
             if key == ESC {
@@ -639,8 +649,13 @@ impl TerminalWindowPort {
         value
     }
 
-    /// Asks `query` from inside the port.
+    /// Asks `query` from inside the port. C shows it as a message, whose
+    /// flush_screen() first puts the cursor on the hero.
+    /// C: pline.c:vpline()
     pub(super) fn ask_in_port(&mut self, query: &str) -> String {
+        if let (Some(map), Some((x, y))) = (self.map, self.settings.hero_position) {
+            self.move_cursor(map, i32::from(x), i32::from(y));
+        }
         let id = self.message_window();
         self.put_message(id, TextAttribute::NOHISTORY, format!("{query} ").as_bytes());
         self.read_line(query, false)
@@ -674,7 +689,7 @@ impl TerminalWindowPort {
                 }
                 line.clear();
                 guess.clear();
-                self.repeat_prompt(&prompt, b"");
+                self.repeat_line_prompt(&prompt, b"");
                 continue;
             }
             if key == CTRL_P {
@@ -689,13 +704,13 @@ impl TerminalWindowPort {
                     self.show_older_during_prompt();
                     shows_older = false;
                     guess.clear();
-                    self.repeat_prompt(&prompt, &line);
+                    self.repeat_line_prompt(&prompt, &line);
                 }
                 continue;
             }
             if std::mem::take(&mut shows_older) {
                 guess.clear();
-                self.repeat_prompt(&prompt, &line);
+                self.repeat_line_prompt(&prompt, &line);
             }
             if key == erase || key == 0x08 {
                 if line.pop().is_some() {
