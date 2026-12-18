@@ -23,6 +23,11 @@ impl WindowId {
     /// Equivalent to C `WIN_ERR`.
     pub const ERROR: Self = Self(-1);
 
+    /// The window that a port calls `id`.
+    pub(crate) fn new(id: i32) -> Self {
+        Self(id)
+    }
+
     /// Returns the integer representation used by the C interface.
     pub fn as_raw(self) -> i32 {
         self.0

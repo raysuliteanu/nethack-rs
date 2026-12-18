@@ -161,6 +161,7 @@ pub mod symbols;
 pub mod system_options;
 pub mod tables;
 pub mod teleport;
+pub mod terminal;
 pub mod terrain_wishes;
 pub mod theft;
 pub mod thrown_potion;

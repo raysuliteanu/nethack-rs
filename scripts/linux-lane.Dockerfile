@@ -6,7 +6,7 @@ FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af6
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         build-essential ca-certificates curl git groff-base just libclang-dev \
-        libncurses-dev mandoc pkg-config python3 ripgrep shellcheck \
+        libncurses-dev mandoc pkg-config python3 python3-pyte ripgrep shellcheck \
         universal-ctags uuid-dev \
     && rm -rf /var/lib/apt/lists/*
 

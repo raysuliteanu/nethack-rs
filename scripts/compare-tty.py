@@ -1,0 +1,290 @@
+#!/usr/bin/env python3
+"""Plays the C tty game and the port side by side on a terminal, and compares
+their screens.
+
+Both run in a pseudo-terminal of 80 by 24 in reference/tty-playground, as the
+same player with the same options, and get the same keys: the start of a game,
+then random keys of every kind. scripts/fixed-seed.c makes both read the same
+random seed. After each key, the screens must be the same: the text, the colors
+and attributes, and the cursor.
+
+usage: compare-tty.py [--keys N] [--options-file FILE] [--restore] [--keep]
+                      SESSION...
+
+Each SESSION is a number, which chooses the seed and the keys. A difference
+leaves both programs' output and screens in reference/tty-compare/SESSION.
+With --options-file, both read FILE as the player's options file. With
+--restore, each game ends by saving, and then C and the port each go on with
+the game that C saved, for as many keys again. With --keep, the screens of
+sessions that match stay too.
+"""
+
+import argparse
+import difflib
+import re
+import os
+import pty
+import random
+import select
+import shutil
+import signal
+import struct
+import subprocess
+import sys
+import time
+import fcntl
+import termios
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+LANE = "macos" if sys.platform == "darwin" else "linux"
+C_GAME = ROOT / f"reference/build/{LANE}-NetHack-5.0.0/src/nethack"
+PLAYGROUND = ROOT / "reference/tty-playground"
+PORT_GAME = PLAYGROUND / "nethack-rs"
+OUTPUT = ROOT / "reference/tty-compare"
+SEEDING = OUTPUT / ("fixed-seed.dylib" if sys.platform == "darwin" else "fixed-seed.so")
+OPTIONS = "OPTIONS=!tutorial,!splash_screen,!legacy,!autopickup,suppress_alert:5.0.0\n"
+ROWS, COLUMNS = 24, 80
+# How long the screen must stay the same before the next key, and at most.
+QUIET, PATIENCE = 0.25, 10
+# Keys of every kind, with how often each comes.
+KEYS = (
+    [(key, 6) for key in "hjklyubn"]
+    + [(key, 2) for key in "HJKLYUBN.s,:<>"]
+    + [(key, 1) for key in "iIdDeEqrwWtTPRaAzZfFoc#xX@^_\\/;`$+-=?&OS"]
+    + [("\x1b", 4), (" ", 6), ("\r", 4), ("\x10", 1), ("\x04", 1), ("\x14", 1)]
+    + [(key, 1) for key in "abcdefgABC0123456789*"]
+)
+
+
+def keys_for(session: int, count: int) -> list[bytes]:
+    """The keys of a session: start a game as chosen, then random keys."""
+    rng = random.Random(session)
+    chosen, weights = zip(*KEYS)
+    start = [b"y", b"y", b" ", b" "]
+    return start + [key.encode() for key in rng.choices(chosen, weights, k=count)]
+
+
+# The build date and the commit, which differ between any two builds.
+BUILD = re.compile(rb"[A-Z][a-z]{2} [ 0-9]\d \d{4} \d\d:\d\d:\d\d|\([0-9a-f]{40}\)")
+
+
+def render(screen) -> str:
+    """The screen's text, with each change of style marked, and the cursor."""
+    lines = []
+    for y in range(screen.lines):
+        row, out, last = screen.buffer[y], [], None
+        for x in range(screen.columns):
+            cell = row[x]
+            # Older pyte has no blink.
+            blink = getattr(cell, "blink", False)
+            style = (cell.fg, cell.bg, cell.bold, cell.reverse, cell.underscore, blink)
+            if style != last:
+                out.append("{" + ",".join(str(part) for part in style) + "}")
+                last = style
+            out.append(cell.data)
+        lines.append("".join(out).rstrip())
+    lines.append(f"cursor {screen.cursor.x},{screen.cursor.y}")
+    text = "\n".join(lines).encode()
+    return BUILD.sub(b"<build>", text).decode()
+
+
+def player_files(session: int) -> list[Path]:
+    """The files of a session's player in the playground: level files, the
+    lock and saved games."""
+    prefix = f"{os.getuid()}tty{session}"
+    files = [path for path in PLAYGROUND.iterdir() if path.name.startswith(prefix)]
+    return files + list((PLAYGROUND / "save").glob(f"{prefix}*"))
+
+
+def play(
+    program: Path,
+    session: int,
+    keys: list[bytes],
+    home: Path,
+    options: str,
+    save: bytes | None = None,
+) -> tuple[list[str], bytes]:
+    """Runs `program` with `keys`: the screen after each key, and its output.
+    With `save`, the player has that saved game."""
+    import pyte  # noqa: PLC0415 (only the comparison needs it)
+
+    shutil.rmtree(home, ignore_errors=True)
+    home.mkdir(parents=True)
+    (home / ".nethackrc").write_text(options)
+    (home / "seed").write_bytes(session.to_bytes(8, "little"))
+    name = f"tty{session}"
+    for leftover in player_files(session):
+        leftover.unlink()
+    if save is not None:
+        (PLAYGROUND / "save" / f"{os.getuid()}{name}{COMPRESSED}").write_bytes(save)
+    preload = "DYLD_INSERT_LIBRARIES" if sys.platform == "darwin" else "LD_PRELOAD"
+    environment = {
+        "TERM": "xterm-256color",
+        "HOME": str(home),
+        "USER": name,
+        "PATH": "/usr/bin:/bin",
+        "LANG": "C",
+        preload: str(SEEDING),
+        "NETHACK_SEED_FILE": str(home / "seed"),
+    }
+    pid, terminal = pty.fork()
+    if pid == 0:
+        os.execve(str(program), [str(program), f"-u{name}"], environment)
+    fcntl.ioctl(terminal, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, COLUMNS, 0, 0))
+    screen = pyte.Screen(COLUMNS, ROWS)
+    stream = pyte.ByteStream(screen)
+    output = bytearray()
+
+    def settle() -> bool:
+        """Reads until the program is quiet; false if it has ended."""
+        give_up = time.time() + PATIENCE
+        while time.time() < give_up:
+            ready, _, _ = select.select([terminal], [], [], QUIET)
+            if not ready:
+                return True
+            try:
+                data = os.read(terminal, 65536)
+            except OSError:
+                return False
+            if not data:
+                return False
+            output.extend(data)
+            stream.feed(data)
+        return True
+
+    screens = []
+    # A program's first output can be slow, as on its first run after an install.
+    ready, _, _ = select.select([terminal], [], [], PATIENCE)
+    alive = bool(ready) and settle()
+    for key in keys:
+        if not alive:
+            break
+        try:
+            os.write(terminal, key)
+        except OSError:
+            break
+        alive = settle()
+        screens.append(render(screen))
+    os.close(terminal)
+    for _ in range(50):
+        if os.waitpid(pid, os.WNOHANG)[0]:
+            break
+        time.sleep(0.1)
+    else:
+        os.kill(pid, signal.SIGKILL)
+        os.waitpid(pid, 0)
+    return screens, bytes(output)
+
+
+# The playground's files that a game adds to, which each game must find as
+# the other did.
+SHARED = ("record", "logfile", "xlogfile", "livelog", "paniclog")
+# How saved games end, as each system's hints compress them.
+COMPRESSED = ".Z" if sys.platform == "darwin" else ".gz"
+# What saves a game, after leaving any prompt or menu.
+SAVE = [b"\x1b", b"\x1b", b"\x1b", b"S", b"y"]
+
+
+def compare(
+    session: int, count: int, options: str, restore: bool, keep: bool
+) -> str:
+    keys = keys_for(session, count)
+    place = OUTPUT / str(session)
+    before = {name: (PLAYGROUND / name).read_bytes() for name in SHARED if (PLAYGROUND / name).exists()}
+
+    def put_back() -> None:
+        for name in SHARED:
+            if name in before:
+                (PLAYGROUND / name).write_bytes(before[name])
+            else:
+                (PLAYGROUND / name).unlink(missing_ok=True)
+
+    if restore:
+        keys += SAVE
+    # One home for both, since messages can name it.
+    home = place / "home"
+    c_screens, c_output = play(C_GAME, session, keys, home, options)
+    saved = PLAYGROUND / "save" / f"{os.getuid()}tty{session}{COMPRESSED}"
+    c_save = saved.read_bytes() if saved.exists() else None
+    put_back()
+    port_screens, port_output = play(PORT_GAME, session, keys, home, options)
+    put_back()
+    if restore and c_save is not None:
+        more = [b" "] * 3 + keys_for(session + 100000, count)[4:]
+        keys += more
+        for screens, output, program, side in (
+            (c_screens, c_output, C_GAME, "c"),
+            (port_screens, port_output, PORT_GAME, "rust"),
+        ):
+            # Each side's screens of its own game stay, then those of C's save.
+            pad = len(keys) - len(more) - len(screens)
+            screens.extend(["<ended>"] * pad)
+            restored, restored_output = play(program, session, more, home, options, c_save)
+            screens.extend(restored)
+            put_back()
+            if side == "c":
+                c_output += restored_output
+            else:
+                port_output += restored_output
+    for leftover in player_files(session):
+        leftover.unlink()
+    for at, (c_screen, port_screen) in enumerate(zip(c_screens, port_screens)):
+        if c_screen != port_screen:
+            break
+    else:
+        if len(c_screens) == len(port_screens):
+            if keep:
+                (place / "c").mkdir(parents=True, exist_ok=True)
+                (place / "c" / "screens").write_text("\n\n".join(c_screens))
+            else:
+                shutil.rmtree(place, ignore_errors=True)
+            return f"same {session}: {len(c_screens)} screens"
+        at = min(len(c_screens), len(port_screens))
+    (place / "c").mkdir(parents=True, exist_ok=True)
+    (place / "rust").mkdir(parents=True, exist_ok=True)
+    (place / "c" / "output").write_bytes(c_output)
+    (place / "rust" / "output").write_bytes(port_output)
+    (place / "c" / "screens").write_text("\n\n".join(c_screens))
+    (place / "rust" / "screens").write_text("\n\n".join(port_screens))
+    (place / "keys").write_bytes(b"".join(keys))
+    before = c_screens[at - 1] if at else ""
+    c_screen = c_screens[at] if at < len(c_screens) else "<ended>"
+    port_screen = port_screens[at] if at < len(port_screens) else "<ended>"
+    difference = "\n".join(
+        difflib.unified_diff(c_screen.split("\n"), port_screen.split("\n"), "c", "rust", lineterm="", n=0)
+    )
+    return (
+        f"differs {session} after key {at} ({keys[at]!r}): {place}\n"
+        f"{difference}\n--- the screen before:\n{before}"
+    )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--keys", type=int, default=300)
+    parser.add_argument("--options-file", type=Path)
+    parser.add_argument("--restore", action="store_true")
+    parser.add_argument("--keep", action="store_true", help="keep the screens of sessions that match")
+    parser.add_argument("sessions", type=int, nargs="+")
+    args = parser.parse_args()
+    options = args.options_file.read_text() if args.options_file else OPTIONS
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        ["cc", "-shared" if sys.platform != "darwin" else "-dynamiclib", "-o", str(SEEDING),
+         str(ROOT / "scripts/fixed-seed.c")] + ([] if sys.platform == "darwin" else ["-ldl"]),
+        check=True,
+    )
+    # One at a time: the C game knows one playground, and waits for others there.
+    failed = 0
+    for session in args.sessions:
+        result = compare(session, args.keys, options, args.restore, args.keep)
+        print(result, flush=True)
+        failed += not result.startswith("same")
+    print(f"Same screens in {len(args.sessions) - failed} of {len(args.sessions)} sessions")
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()
