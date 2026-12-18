@@ -391,13 +391,13 @@ impl Game {
             eprintln!("{directory}: {error}");
             self.fail_early(&format!("Cannot chdir to {directory}."));
         }
+        use crate::playground::FileKind;
         let mut playground = crate::playground::Playground::directory(".");
         // The game's own playground keeps the files that games change apart, if
         // it was built so.
         if directory == PLAYGROUND
             && let Some(variable) = crate::playground::VARIABLE_PLAYGROUND
         {
-            use crate::playground::FileKind;
             let prefixes = playground.prefixes_mut().expect("a directory");
             prefixes.set(FileKind::Score, variable);
             if writes {

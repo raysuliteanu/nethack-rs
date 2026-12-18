@@ -772,8 +772,10 @@ under the same seed shows the same screens.
 9. **Directories in the configuration** (C's `NOCWD_ASSUMPTIONS`): a C build
    with it reads `HACKDIR`, `LEVELDIR`, `SAVEDIR`, `BONESDIR`, `DATADIR`,
    `SCOREDIR`, `LOCKDIR`, `CONFIGDIR` and `TROUBLEDIR` from `sysconf` and the
-   options file (`cfgfiles.c:adjust_prefix()`). It checks at start-up that
-   each directory it writes can be written (`files.c:validate_prefix_locations()`).
+   options file (`cfgfiles.c:adjust_prefix()`). Other ports check at start-up
+   that each directory they write can be written
+   (`files.c:validate_prefix_locations()`); the Unix one never calls it, so a
+   directory that cannot be written shows when the game writes there.
    The Unix hints leave it off, so the port ignores those lines today
    (`configuration.rs`). The port turns it on with a build setting. Verification:
    a C reference build with `NOCWD_ASSUMPTIONS`, and the options, save and

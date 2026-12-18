@@ -10,11 +10,17 @@ readonly source_dir="$root/reference/NetHack-5.0.0"
 # With NETHACK_VAR_PLAYGROUND=DIR, C is built as Homebrew builds it, with
 # VAR_PLAYGROUND: the files that games change go in DIR, apart from the game
 # in reference/tty-playground-var. It has a build of its own.
+# With NETHACK_NOCWD_ASSUMPTIONS set, C is built with NOCWD_ASSUMPTIONS: the
+# configuration says where each kind of file goes; its game goes in
+# reference/tty-playground-nocwd, with a build of its own.
 variable="${NETHACK_VAR_PLAYGROUND:-}"
 variant=""
 if [[ -n $variable ]]; then
     variant="-var"
     export NHCFLAGS="-DVAR_PLAYGROUND=\\\"$variable\\\""
+elif [[ -n ${NETHACK_NOCWD_ASSUMPTIONS:-} ]]; then
+    variant="-nocwd"
+    export NHCFLAGS="-DNOCWD_ASSUMPTIONS"
 fi
 readonly build_dir="$root/reference/build/${lane}-NetHack-5.0.0$variant"
 

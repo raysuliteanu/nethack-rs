@@ -73,6 +73,13 @@ does the same when it is built with `NETHACK_VAR_PLAYGROUND=<dir>`, which
 files and `save/` if it lacks them. As in C, this holds only when the game runs
 from its own `HACKDIR`.
 
+A C game can also be built with `NOCWD_ASSUMPTIONS`, which the Unix hints leave
+off: then `sysconf` and the options file can name the directory of each kind
+of file (`HACKDIR`, `LEVELDIR`, `SAVEDIR`, `BONESDIR`, `DATADIR`, `SCOREDIR`,
+`LOCKDIR`, `CONFIGDIR`, `TROUBLEDIR`). The port does the same when it is built
+with `NETHACK_NOCWD_ASSUMPTIONS=1` set; without it, as without it in C, those
+lines are ignored.
+
 ## `just install`
 
 ```sh

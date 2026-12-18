@@ -12,6 +12,7 @@ use crate::message::BUFSZ;
 use crate::options::{
     ChangedBy, OptionPhase, PET_NAME_SIZE, PLAYER_NAME_SIZE, environment_variable, matches_name,
 };
+use crate::playground::FileKind;
 use crate::symbols::GraphicsSet;
 use crate::util::leading_integer;
 
@@ -59,6 +60,22 @@ pub struct ConfigState {
     pub command_line_file: Option<String>,
 }
 
+/// Where files of `kind` go, if the build lets the configuration say so;
+/// otherwise the line is ignored. C reads the configuration in the
+/// playground, so it has one.
+fn directory(game: &mut Game, kind: FileKind, value: &str) -> bool {
+    if crate::playground::NOCWD_ASSUMPTIONS
+        && let Some(prefixes) = game.playground.prefixes_mut()
+    {
+        prefixes.set_from_configuration(kind, value);
+        // C opens its data files by DATAPREFIX.
+        if let Some(directory) = prefixes.get(FileKind::Data) {
+            game.data_dir = directory.into();
+        }
+    }
+    true
+}
+
 /// What a statement of a configuration file does with its value; false if
 /// the value is wrong.
 type Statement = fn(&mut Game, &str) -> bool;
@@ -77,17 +94,37 @@ const STATEMENTS: &[(&str, usize, bool, Statement)] = &[
         true
     }),
     ("MSGTYPE", 7, false, Game::read_message_rule),
-    // Where files are is fixed in this build.
-    ("HACKDIR", 4, false, ignored),
-    ("LEVELDIR", 4, false, ignored),
-    ("LEVELS", 4, false, ignored),
-    ("SAVEDIR", 4, false, ignored),
-    ("BONESDIR", 5, false, ignored),
-    ("DATADIR", 4, false, ignored),
-    ("SCOREDIR", 4, false, ignored),
-    ("LOCKDIR", 4, false, ignored),
-    ("CONFIGDIR", 4, false, ignored),
-    ("TROUBLEDIR", 4, false, ignored),
+    // Where files are, in a build with NOCWD_ASSUMPTIONS.
+    ("HACKDIR", 4, false, |game, value| {
+        directory(game, FileKind::Hack, value)
+    }),
+    ("LEVELDIR", 4, false, |game, value| {
+        directory(game, FileKind::Level, value)
+    }),
+    ("LEVELS", 4, false, |game, value| {
+        directory(game, FileKind::Level, value)
+    }),
+    ("SAVEDIR", 4, false, |game, value| {
+        directory(game, FileKind::Save, value)
+    }),
+    ("BONESDIR", 5, false, |game, value| {
+        directory(game, FileKind::Bones, value)
+    }),
+    ("DATADIR", 4, false, |game, value| {
+        directory(game, FileKind::Data, value)
+    }),
+    ("SCOREDIR", 4, false, |game, value| {
+        directory(game, FileKind::Score, value)
+    }),
+    ("LOCKDIR", 4, false, |game, value| {
+        directory(game, FileKind::Lock, value)
+    }),
+    ("CONFIGDIR", 4, false, |game, value| {
+        directory(game, FileKind::Config, value)
+    }),
+    ("TROUBLEDIR", 4, false, |game, value| {
+        directory(game, FileKind::Trouble, value)
+    }),
     ("NAME", 4, false, |game, value| {
         game.player_name = limited(value, PLAYER_NAME_SIZE);
         true

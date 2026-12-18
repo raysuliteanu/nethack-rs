@@ -107,6 +107,16 @@ impl FilePrefixes {
         self.0[kind as usize] = Some(prefix);
     }
 
+    /// Sets the directory of `kind` from a line of the configuration, which
+    /// may end with an old ";n" that does not count.
+    /// C: cfgfiles.c:adjust_prefix()
+    pub fn set_from_configuration(&mut self, kind: FileKind, value: &str) {
+        let value = value.split(';').next().unwrap_or_default();
+        if !value.is_empty() {
+            self.set(kind, value);
+        }
+    }
+
     /// Whether any kind has a directory of its own.
     /// C: PREFIXES_IN_USE
     pub fn in_use(&self) -> bool {
@@ -120,10 +130,16 @@ impl FilePrefixes {
 /// C: VAR_PLAYGROUND
 pub const VARIABLE_PLAYGROUND: Option<&str> = option_env!("NETHACK_VAR_PLAYGROUND");
 
+/// Whether the configuration may say where each kind of file goes
+/// (`LEVELDIR`, `SAVEDIR`, ...), given at build time as
+/// `NETHACK_NOCWD_ASSUMPTIONS`. C's Unix hints leave it off.
+/// C: NOCWD_ASSUMPTIONS
+pub const NOCWD_ASSUMPTIONS: bool = option_env!("NETHACK_NOCWD_ASSUMPTIONS").is_some();
+
 /// Whether the game was built to put kinds of file in directories of their
-/// own, which shows in `--showpaths`, the options and the build's features.
+/// own, which shows in `--showpaths` and the options.
 /// C: PREFIXES_IN_USE
-pub const PREFIXES_IN_USE: bool = VARIABLE_PLAYGROUND.is_some();
+pub const PREFIXES_IN_USE: bool = VARIABLE_PLAYGROUND.is_some() || NOCWD_ASSUMPTIONS;
 
 impl Default for Playground {
     /// One in memory, with only the file that games lock when they start.

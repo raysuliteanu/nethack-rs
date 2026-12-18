@@ -270,6 +270,11 @@ compare-tty-var *args:
     ./scripts/install.sh --name nethack-rs --var reference/tty-var reference/tty-playground-var
     ./scripts/compare-tty.py --var {{args}}
 
+# Compare C and the port built with NOCWD_ASSUMPTIONS, with sysconf moving
+# each kind of file; see scripts/compare-nocwd.sh.
+compare-nocwd:
+    ./scripts/compare-nocwd.sh
+
 # Install the game in PLAYGROUND, a C game's directory; see docs/install.md.
 install playground *flags:
     ./scripts/install.sh {{flags}} {{playground}}

@@ -395,7 +395,17 @@ impl Game {
     /// C: files.c:read_sym_file()
     /// C: files.c:fopen_sym_file()
     fn read_symbol_file(&mut self, set: GraphicsSet) -> Option<Vec<SymbolSet>> {
-        let text = self.read_data_text("symbols")?;
+        // C opens it by HACKPREFIX, which only NOCWD_ASSUMPTIONS can set.
+        let hack_directory = self.playground.prefixes();
+        let hack_directory = hack_directory.get(crate::playground::FileKind::Hack);
+        let text = match hack_directory {
+            Some(directory) => {
+                let bytes =
+                    crate::data_library::read(std::path::Path::new(directory), "symbols").ok()?;
+                crate::configuration::decode_text(&bytes)
+            }
+            None => self.read_data_text("symbols")?,
+        };
         self.symbols.reader = Some(SymbolFileReader {
             set,
             listed: Vec::new(),
