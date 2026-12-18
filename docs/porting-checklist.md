@@ -206,3 +206,4 @@ the linked phase before starting an item.
 - [ ] 12.7 Release
 - [ ] 12.8 A separate playground for variable files (`VAR_PLAYGROUND`)
 - [ ] 12.9 Directories in the configuration (`NOCWD_ASSUMPTIONS`)
+- [ ] 12.10 A standalone build: `git clone` and `just install`, without `reference/`

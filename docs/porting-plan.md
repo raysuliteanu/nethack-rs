@@ -753,7 +753,8 @@ under the same seed shows the same screens.
    the Lua FFI. Confirm that `check-asan` covers every module with `unsafe`
    code; `check-miri`, run by hand, cannot run the FFI tests.
 7. **Release**: tag a version, write release notes listing any known
-   divergence as a bug, and update the README. Do it after items 8 and 9.
+   divergence as a bug, and update the README. Do it after items 8, 9 and
+   10.
 8. **A separate playground for variable files** (C's `VAR_PLAYGROUND`):
    packagers such as Homebrew build C with `-DVAR_PLAYGROUND=<dir>`, which
    keeps the game, `nhdat` and `sysconf` in `HACKDIR` and puts saved games,
@@ -778,6 +779,31 @@ under the same seed shows the same screens.
    a C reference build with `NOCWD_ASSUMPTIONS`, and the options, save and
    endings checks with each directory moved, including the errors for a
    directory that cannot be written.
+10. **A standalone build**: a player who builds from source, and does not
+    work on the port, runs `git clone` and `just install` and gets a working
+    game, with no `reference/` tree, C build or oracle. Today the build
+    links the Lua 5.4.8 that `just reference-lua` builds from C's
+    submodule (`build.rs`), and `just install` copies `nhdat`, `license`,
+    `symbols` and `sysconf` from the C build of `just reference-build`. The
+    port gets its own copies:
+    - Lua 5.4.8 built from source the repository carries or a crate pins,
+      the same release as C's submodule;
+    - the game's data files: either the C build's `nhdat`, `license`,
+      `symbols` and `sysconf` checked in, or C's `dat/` sources with the
+      port building `nhdat` from them as C's `makedefs` and `dlb` do.
+      Record the choice in an ADR. NetHack's General Public License, which
+      covers these files, goes with them.
+
+    `just install` with no directory installs into a default playground,
+    which the item chooses, and building needs only the Rust toolchain,
+    `just`, a C compiler and ncurses. The oracle, comparisons and other
+    development recipes still use `reference/`. A check that runs when
+    `reference/` exists keeps the port's copies equal to the C build's, so
+    they cannot drift from the pinned C. Verification: in CI, a fresh clone
+    without `reference/` runs `just install` and then plays, saves and
+    restores a game; the check confirms the copies match the C build's.
+    `README.md` and `install.md` describe the build without the reference
+    tree.
 
 ## After parity
 
