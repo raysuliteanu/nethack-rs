@@ -1,10 +1,128 @@
 # Architecture
 
-This document is an initial home for the port's architectural vocabulary. It
-will be expanded into a fuller description of the Rust architecture after the
-port is complete. For the structure of the pinned C implementation, see
-[upstream-architecture.md](upstream-architecture.md). Domain concepts are
-defined in [GLOSSARY.md](GLOSSARY.md).
+How the Rust port is put together, for a reader who knows Rust and NetHack
+but has not read the C source. For the structure of the pinned C
+implementation, see [upstream-architecture.md](upstream-architecture.md);
+domain words are defined in [GLOSSARY.md](GLOSSARY.md); the decisions behind
+the design are the [ADRs](adr/README.md). The last part of this file is the
+port's own vocabulary.
+
+## Crates and programs
+
+| Where | What |
+| --- | --- |
+| `src/` | The `nethack-rs` crate: the library `nethack_rs`, which is the whole game, and the program `nethack` (`src/main.rs`) |
+| `src/bin/` | Drivers for verification: `replay` plays a keystroke script and writes the traces the C oracle writes, `explore` is the bot that plays whole games, `dump_level`, `dump_levels` and `dump_dungeon` write levels in the oracle's dump format, `fuzz_seeds` makes the fuzzers' first inputs |
+| `crates/nethack-oracle-sys`, `crates/nethack-oracle` | Test-only: the C engine linked in-process, with tests that compare a Rust function with its C original ([compatibility-baseline.md](compatibility-baseline.md#in-process-oracle)) |
+| `fuzz/` | cargo-fuzz targets (`just fuzz`), outside the workspace |
+| `benches/` | Criterion benchmarks of the port alone (`cargo bench`) |
+| `oracle/` | The C side of the comparisons: the shim oracle's window port, patches to C, and the keystroke scripts |
+| `scripts/` | The comparison sweeps, the reference builds and the Linux lanes |
+
+The library is a port, not a translation: modules are named for what they do
+and keep C's behaviour, order and text, not C's names. Each module starts
+with `//! C: file.c` lines for the C files it covers, and each function has
+`/// C: file.c:function()` lines for the C functions it ports.
+`just port-coverage` checks those markers against the pinned C source, and
+`just naming-check` checks the names (see `AGENTS.md`).
+
+## The program
+
+`main()` calls `program_start::run()`, which follows C's
+`sys/unix/unixmain.c`: early options, the window port, the command line, the
+options file and `NETHACKOPTIONS` (`configuration.rs`, `options.rs`,
+`options/`), the playground and its lock (`playground.rs`), signals, then
+either restoring a saved game (`restore.rs`) or a new one (`startup.rs`,
+`new_hero.rs`, `dungeon_init.rs`), and the move loop (`game_loop.rs`). Each
+turn the loop runs monsters and timers, then reads a command
+(`command.rs`, `key_bindings.rs`) and dispatches it to the module of that
+action (`hero_movement.rs`, `eat.rs`, `zap.rs`, `apply.rs`, ...). The game
+ends in `end_of_game.rs`, which writes bones (`bones.rs`) and scores
+(`score_file.rs`).
+
+## The game's state
+
+One `Game` value (`game.rs`) owns everything that C keeps in globals: the
+hero (`Hero`), flags, the current level (`Level`, `level.rs`), the dungeon's
+topology (`dungeon.rs`), the RNG, the object and monster stores, timers,
+light sources, the message state and the window port
+([ADR 0004](adr/0004-game-state-model.md)). Ported functions are methods on
+`Game` and take `&mut self`, so their bodies read like the C.
+
+Objects and monsters live in stores keyed by their C ids (`ObjectId`,
+`MonsterId`). C's lists (a level's objects, a pile, a container, the
+monsters) are intrusive id links on the entities, walked and changed in C's
+order, because that order shows in the RNG draws and in save files.
+
+Data keeps C's shapes: fixed capacities (`ROWNO`, `COLNO`, inventory letters)
+and integer widths follow C, and the static tables in `src/tables/` are
+generated from the compiled C tables (`just gen-tables`,
+[ADR 0006](adr/0006-static-tables.md)). Where the platform's C library shows
+(the order of `qsort()`, local time), the port calls it
+([ADR 0007](adr/0007-libc-qsort-order.md)).
+
+## Randomness
+
+`rng.rs` ports C's two ISAAC64 streams, the core one and the display one,
+with every draw recorded when tracing is on. The comparisons check the RNG
+trace draw by draw, so a change in the order of anything random shows at
+once ([ADR 0001](adr/0001-porting-strategy.md)).
+
+## Lua
+
+Level scripts, `nhcore.lua` and `quest.lua` run unchanged in the pinned Lua
+5.4.8, linked statically (`reference/build/lua-5.4.8`, `just reference-lua`).
+`lua.rs` wraps the C API with C's sandbox limits; `lua/des.rs`,
+`lua/selection.rs`, `lua/obj.rs` and the `nh.*` functions in `lua.rs` are the
+callbacks that scripts call, ported line by line from C. Callbacks reach the
+game through a pointer kept with the Lua state, and follow the rules for
+Lua's `longjmp` errors set out in `lua.rs` and
+[unsafe-audit.md](unsafe-audit.md). States that C keeps between levels
+are kept too ([ADR 0008](adr/0008-kept-lua-states.md)).
+
+## Windows and the terminal
+
+The game talks to the player only through the `WindowPort` trait
+(`window.rs`), as C does through `windowprocs`. Input calls block and return
+the key ([ADR 0011](adr/0011-blocking-input.md)). There are two ports:
+
+- `HeadlessWindowPort` (`window.rs`) records every call as a window event and
+  takes its keys from a queue. The drivers and tests use it; the comparisons
+  check its events against the C shim oracle's.
+- `TerminalWindowPort` (`terminal.rs`, `terminal/`) is C's tty port on the
+  terminal library C links, ncurses ([ADR 0010](adr/0010-terminal-library.md)):
+  the message line and `--More--`, menus, the status lines and the map. It
+  writes the same bytes as C's tty port (`just compare-tty --bytes`).
+
+A port cannot call the game, so what it wants drawn again it leaves as a
+`Redraw` request that the game picks up (`Game::redraw_for_port()`).
+
+## Files
+
+Saved games, level files, bones and score files have C's formats
+([ADR 0009](adr/0009-save-codec.md)). `save_layout.rs` describes each saved C
+struct once, field by field with C's offsets and padding, and the same
+description writes and reads it (`save_structs.rs`); `save.rs` and
+`restore.rs` walk the game in C's order. A damaged file gives a `SaveError`,
+which ends the game as C's `error()` does, never another panic; the fuzz
+targets check that. `playground.rs`
+keeps the files in a directory or, for tests, in memory, and compresses them
+with the lane's program as C does.
+
+## Hooks for verification
+
+The library has a few hooks that only the drivers use: `Game::input_hook`,
+called each time the game asks for a key (the replay driver ends the run
+there when its script is used up), `Game::end_hook` at the end of a game, the
+RNG trace, and `Game::saved_description`, which says which bytes of a save
+file carry meaning. `src/fuzzing.rs` holds the fuzz targets' entry points.
+Nothing in the program uses them.
+
+## Bugs kept from C
+
+The port keeps C's gameplay bugs, because a fix would make it differ from C.
+Each is listed in [upstream-bugs.md](upstream-bugs.md) as `UB-NNN`, and the
+Rust code that reproduces one says so with that id.
 
 ## Verification and compatibility
 

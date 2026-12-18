@@ -6,6 +6,32 @@ writes the files that C keeps in its playground, so it takes over an existing
 installation: the player's options file, saved games, bones, scores and logs
 all go on working.
 
+## Building
+
+The game needs:
+
+- the Rust toolchain that `rust-toolchain.toml` pins, which `rustup` installs
+  on the first `cargo` command;
+- `just`, `git`, a C compiler and `make`;
+- ncurses, as C links it: on macOS, Homebrew's or MacPorts' if there is one,
+  else the system's; on Linux, the `libncurses` development package.
+
+The port runs the game's Lua scripts in the same Lua 5.4.8 that C uses, built
+from C's source:
+
+```sh
+just reference        # fetch NetHack 5.0.0 and its Lua at the pinned commits
+just reference-lua    # build reference/build/lua-5.4.8/liblua.a
+cargo build --release --bin nethack
+```
+
+`just install` (below) builds the game once the first two have run. The comparisons with C need more:
+`just reference-build` builds the C game itself, which also needs the tools
+of C's hints file (on macOS, Homebrew's `bash` and `mandoc`); the checks need
+`shellcheck`, `rg`, `universal-ctags`, Python 3 and cargo-nextest; ASAN and
+the fuzzers need the nightly named in the Justfile; the Linux lanes need
+Docker. [oracle-workflow.md](oracle-workflow.md) describes them.
+
 ## The playground
 
 C's `make install` puts its game and files in one directory, `HACKDIR`, which
