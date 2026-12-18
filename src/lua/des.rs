@@ -1374,7 +1374,7 @@ unsafe fn table_int_or_random(state: *mut ffi::lua_State, name: &CStr, random_va
                         name.to_string_lossy(),
                         CStr::from_ptr(text).to_string_lossy()
                     );
-                    return raise_error(state, &message);
+                    return raise_error(state, message);
                 }
                 random_value
             }
@@ -3504,7 +3504,7 @@ unsafe extern "C" fn des_level_flags(state: *mut ffi::lua_State) -> c_int {
                     level.stormy = true;
                 } else {
                     let message = format!("Unknown level flag {}", String::from_utf8_lossy(s));
-                    return raise_error(state, &message);
+                    return raise_error(state, message);
                 }
             }
         }

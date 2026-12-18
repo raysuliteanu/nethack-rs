@@ -143,8 +143,11 @@ pub(crate) fn give_up_privileges(command: &mut std::process::Command) {
     // SAFETY: only async-signal-safe calls run between fork and exec.
     unsafe {
         command.pre_exec(|| {
-            libc::setgid(libc::getgid());
-            libc::setuid(libc::getuid());
+            // C ignores a failure and runs the command with the game's rights
+            // (UB-101); the port runs nothing.
+            if libc::setgid(libc::getgid()) != 0 || libc::setuid(libc::getuid()) != 0 {
+                return Err(std::io::Error::last_os_error());
+            }
             Ok(())
         });
     }
@@ -154,10 +157,10 @@ pub(crate) fn give_up_privileges(command: &mut std::process::Command) {
 /// C: unixmain.c:chdirx()
 pub(crate) fn give_up_own_privileges() {
     // SAFETY: plain system calls. The group goes first, while the user may.
-    unsafe {
-        libc::setgid(libc::getgid());
-        libc::setuid(libc::getuid());
-    }
+    let given_up =
+        unsafe { libc::setgid(libc::getgid()) == 0 && libc::setuid(libc::getuid()) == 0 };
+    // C ignores a failure and plays on with the game's rights (UB-101).
+    assert!(given_up, "the program cannot give its rights up");
 }
 
 /// Whether the player, not just the program, may read `path`.

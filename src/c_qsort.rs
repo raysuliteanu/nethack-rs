@@ -68,10 +68,11 @@ pub fn c_qsort<T>(items: &mut [T], c_size: usize, compare: impl Fn(&T, &T) -> i3
                 *const (dyn Fn(usize, usize) -> i32 + 'static),
             >(by_index)
         };
-        COMPARE.with(|c| c.set(Some(erased)));
+        // A comparator that sorts too gets its own, and puts the outer one back.
+        let outer = COMPARE.replace(Some(erased));
         // SAFETY: the buffer holds `count` records of `c_size` bytes.
         unsafe { qsort(proxies.as_mut_ptr().cast(), count, c_size, compare_proxies) };
-        COMPARE.with(|c| c.set(None));
+        COMPARE.set(outer);
         proxies
             .chunks_exact(c_size)
             .map(|record| u32::from_ne_bytes(record[..4].try_into().expect("4 bytes")) as usize)
@@ -118,5 +119,18 @@ mod tests {
         let mut items = vec![5, 3, 9, 1, 3, 7];
         c_qsort(&mut items, 8, |a, b| a - b);
         assert_eq!(items, [1, 3, 3, 5, 7, 9]);
+    }
+
+    /// A comparator that sorts too leaves the outer sort its comparator.
+    #[test]
+    fn a_sort_inside_a_comparator_keeps_the_outer_one() {
+        let mut items = vec![vec![4, 3], vec![2, 9], vec![5, 1]];
+        c_qsort(&mut items, 8, |a, b| {
+            let (mut a, mut b) = (a.clone(), b.clone());
+            c_qsort(&mut a, 4, |x, y| x - y);
+            c_qsort(&mut b, 4, |x, y| x - y);
+            a[0] - b[0]
+        });
+        assert_eq!(items, [vec![5, 1], vec![2, 9], vec![4, 3]]);
     }
 }

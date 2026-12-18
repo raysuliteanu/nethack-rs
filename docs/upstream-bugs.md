@@ -1423,3 +1423,20 @@ None yet. Move an entry here with a link to its report once it is filed.
 - **Port:** no Rust code is affected. `scripts/build-shim-oracle.sh` deletes
   the member; the shim oracle and `crates/nethack-oracle-sys` link Lua on
   their own.
+
+### UB-101: a failure to give up the game's rights is ignored
+
+- **Where:** `sys/unix/unixunix.c`, `child()`, and `sys/unix/unixmain.c`,
+  `chdirx()`: `(void) setgid(getgid()); (void) setuid(getuid());`.
+- **Bug:** neither checks whether the calls worked. If one fails, as `setuid()`
+  can where a resource limit stops it, `child()` runs the shell or the mailer
+  with the rights of a setuid or setgid game, and `chdirx()` plays on with them
+  in a directory that the player chose with `-d`.
+- **Reproduction:** none simple: it needs `setuid()` to fail for an installed
+  setuid game, for example on a system that counts processes per user against
+  `RLIMIT_NPROC` in `setuid()`.
+- **Symptom:** a shell (`!`) or mailer with the game's rights.
+- **Fix:** check both calls, and stop if either fails.
+- **Port:** fixed, since this is no part of the game's play: the child is not
+  run (`unix::give_up_privileges()`, so the command reports its failure) and the
+  program stops (`unix::give_up_own_privileges()`).

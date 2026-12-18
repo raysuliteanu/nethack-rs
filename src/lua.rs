@@ -1533,8 +1533,12 @@ unsafe extern "C" fn debug_themed_room_callback(state: *mut ffi::lua_State) -> i
 
 /// Raises `"<message> (line <n> <short_src>)"` for the Lua
 /// code that called the current native function. Never returns.
+///
+/// Takes the message by value so that an owned one is dropped here, before
+/// the longjmp, and not left in the caller's frame. The text is pushed while
+/// still owned: should that push run out of Lua's memory, it leaks.
 /// C: nhlua.c:nhl_error()
-unsafe fn raise_error(state: *mut ffi::lua_State, message: &str) -> i32 {
+unsafe fn raise_error(state: *mut ffi::lua_State, message: impl AsRef<str>) -> i32 {
     // SAFETY: lua_Debug is plain data; zeroed is a valid initial value.
     let mut ar: ffi::lua_Debug = unsafe { std::mem::zeroed() };
     unsafe {
@@ -1544,10 +1548,12 @@ unsafe fn raise_error(state: *mut ffi::lua_State, message: &str) -> i32 {
     }
     let source = unsafe { std::ffi::CStr::from_ptr(ar.short_src.as_ptr()) };
     let text = format!(
-        "{message} (line {} {})",
+        "{} (line {} {})",
+        message.as_ref(),
         ar.currentline,
         source.to_string_lossy()
     );
+    drop(message);
     unsafe { ffi::lua_pushlstring(state, text.as_ptr().cast(), text.len()) };
     drop(text);
     unsafe { ffi::lua_error(state) }
@@ -1564,7 +1570,10 @@ pub(crate) fn guard(state: *mut ffi::lua_State, body: impl FnOnce() -> i32) -> i
                 .downcast_ref::<String>()
                 .map(String::as_str)
                 .or_else(|| payload.downcast_ref::<&str>().copied())
-                .unwrap_or("panic in a native Lua function");
+                .unwrap_or("panic in a native Lua function")
+                .to_owned();
+            // Nothing owned may stay in this frame when Lua longjmps out.
+            drop(payload);
             unsafe { raise_error(state, message) }
         }
     }
@@ -1801,6 +1810,51 @@ mod tests {
                 .global_integer("three")
                 .expect("random one-arg result"),
             60
+        );
+    }
+
+    /// Runs `nhcore.lua`, the quest texts and every level script of a whole
+    /// dungeon through the native callbacks, so that `just check-asan`, which
+    /// runs the library tests, covers the FFI of `lua/*.rs`.
+    #[test]
+    fn every_level_script_runs_through_the_callbacks() {
+        let options = crate::startup::StartupOptions {
+            seed: 7,
+            role: "Val".to_owned(),
+            ..Default::default()
+        };
+        let mut game = options.game();
+        game.flags.legacy = true;
+        game.init_windows();
+        game.init_sound_display_windows();
+        let data_dir = Path::new(crate::REFERENCE_DAT_DIR);
+        game.new_game(data_dir, false, Some(options.seed))
+            .expect("make a new game");
+        let first = game.hero.level;
+        let mut levels = Vec::new();
+        for (dungeon, d) in game.topology.dungeons.iter().enumerate() {
+            for level in 1..=d.level_count {
+                let address = crate::dungeon::LevelAddress {
+                    dungeon: dungeon as i16,
+                    level,
+                };
+                // The Planes' placeholder has no level file.
+                let dummy = game
+                    .topology
+                    .is_special(address)
+                    .is_some_and(|l| l.definition.name == "dummy");
+                if address != first && !dummy {
+                    levels.push(address);
+                }
+            }
+        }
+        for address in levels {
+            game.goto_new_level(data_dir, address, Some(options.seed))
+                .expect("make the level");
+        }
+        assert!(
+            game.show_quest_text(data_dir, "legacy")
+                .expect("load quest.lua")
         );
     }
 }

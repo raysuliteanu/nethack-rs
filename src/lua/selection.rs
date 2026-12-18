@@ -682,13 +682,13 @@ unsafe fn selection_two_coords(
             4 => (Selection::default(), [int(1), int(2), int(3), int(4)]),
             5 => {
                 let slot = check(state, 1);
-                (
-                    selection_at(game, slot).clone(),
-                    [int(2), int(3), int(4), int(5)],
-                )
+                // The copy is made after the checks that can raise, so that
+                // no owned value is in this frame when Lua longjmps out.
+                let c = [int(2), int(3), int(4), int(5)];
+                (selection_at(game, slot).clone(), c)
             }
             _ => {
-                raise_error(state, &format!("selection.{what}: illegal arguments"));
+                raise_error(state, format!("selection.{what}: illegal arguments"));
                 return None;
             }
         };
