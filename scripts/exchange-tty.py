@@ -54,6 +54,9 @@ ANSWERS = [
 # it has shown something, and else.
 QUIET = 0.1
 SILENCE = 2
+# How long it must be silent before it gets a command rather than an answer:
+# busy, it can be silent for longer than QUIET, and take a key meant for later.
+COMMAND_QUIET = 0.3
 PLAYTIME = struct.calcsize("<q14s")
 
 
@@ -93,7 +96,11 @@ def play_tty(playground, commands, log, dies=False):
         os.execve(TTY_GAME, arguments, environment)
     fcntl.ioctl(screen, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
     commands = list(commands)
-    text, new, asked, deadline = "", "", time.monotonic(), time.monotonic() + 120
+    # `new` is what it has shown since the last key, so that a question that
+    # comes in parts is still seen whole.
+    text, new = "", ""
+    asked = heard = time.monotonic()
+    deadline = asked + 120
     try:
         while time.monotonic() < deadline:
             if select.select([screen], [], [], QUIET)[0]:
@@ -105,21 +112,24 @@ def play_tty(playground, commands, log, dies=False):
                     break
                 output = re.sub(rb"\x1b\[[0-9;?]*[A-Za-z]|\x1b[()][0-9A-Z]", b"\n", output)
                 new += output.decode("latin-1").replace("\r", "")
+                heard = time.monotonic()
                 continue
             # Without any answer yet it may still be busy, or the key does nothing.
             if not new and time.monotonic() - asked < SILENCE:
                 continue
             key = answer(new.rstrip(), dies)
-            text, new = text + new, ""
             if key is None:
+                if time.monotonic() - heard < COMMAND_QUIET:
+                    continue
                 if not commands:
                     # It may take a while to compress the save file.
                     if time.monotonic() - asked < 5 * SILENCE:
                         continue
-                    raise Stuck(f"the C game waits: {text[-300:]!r}")
+                    raise Stuck(f"the C game waits: {(text + new)[-300:]!r}")
                 key = commands.pop(0)
                 if callable(key):
-                    key = key(text)
+                    key = key(text + new)
+            text, new = text + new, ""
             os.write(screen, key)
             asked = time.monotonic()
         else:
@@ -299,14 +309,21 @@ def exchange_bones(directory):
 
 
 def exchange(seed):
-    """As `try_exchange()`, with the number of times it had to start again
-    because the program that uncompresses save files failed."""
+    """As `try_exchange()`, with the number of times it had to start again:
+    when the program that uncompresses save files failed, or when the game
+    went wrong. On a busy machine the C game can be silent for longer than
+    QUIET while it works, and take a key meant for later. The games of a seed
+    are the same each time, so one that goes wrong for a real reason does so
+    on every try."""
     for retries in range(3):
         try:
-            return *try_exchange(seed), retries
+            why, checked = try_exchange(seed)
         except sessions.ProgramFailed:
-            pass
-    return f"{seed}: save files do not uncompress", 0, retries
+            why, checked = f"{seed}: save files do not uncompress", 0
+            continue
+        if why is None:
+            break
+    return why, checked, retries
 
 
 def try_exchange(seed):
