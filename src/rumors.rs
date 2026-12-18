@@ -451,11 +451,19 @@ impl Game {
             return file.clone();
         }
         let read = |file: &str| {
-            let path = self.data_dir.join(file);
-            std::fs::read(&path)
-                .unwrap_or_else(|error| panic!("cannot read {}: {error}", path.display()))
+            crate::data_library::read(&self.data_dir, file)
+                .unwrap_or_else(|error| panic!("cannot read {file}: {error}"))
         };
-        let file = if name == "data.base" {
+        // An installed game has what C's `makedefs` made of the sources.
+        let made = if name == "data.base" { "data" } else { name };
+        let file = if let Ok(made) = crate::data_library::read(&self.data_dir, made) {
+            if name == "data.base" {
+                crate::data_library::encyclopedia_source(&made)
+                    .unwrap_or_else(|| panic!("the encyclopedia is damaged"))
+            } else {
+                made
+            }
+        } else if name == "data.base" {
             // The text C's "data" file is made from.
             read(name)
         } else if name == "rumors" {

@@ -20,6 +20,7 @@ pub mod command_help;
 pub mod container;
 pub mod context_menus;
 pub mod corridor;
+pub mod data_library;
 pub mod detect;
 pub mod detection;
 pub mod digging;

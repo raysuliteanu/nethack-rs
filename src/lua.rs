@@ -84,11 +84,6 @@ mod ffi {
         pub fn luaopen_math(state: *mut lua_State) -> c_int;
         pub fn luaopen_utf8(state: *mut lua_State) -> c_int;
         pub fn lua_close(state: *mut lua_State);
-        pub fn luaL_loadfilex(
-            state: *mut lua_State,
-            filename: *const c_char,
-            mode: *const c_char,
-        ) -> c_int;
         pub fn luaL_loadbufferx(
             state: *mut lua_State,
             buffer: *const c_char,
@@ -422,17 +417,12 @@ impl LuaState {
 
     /// C: nhlua.c:nhl_loadlua()
     fn load_file(&mut self, path: &Path) -> Result<(), LuaError> {
-        let path_text = path
-            .to_str()
-            .ok_or_else(|| LuaError::InvalidPath(path.to_owned()))?;
-        let path_c = c_string(path_text)?;
-        self.reset();
-        let status =
-            unsafe { ffi::luaL_loadfilex(self.pointer, path_c.as_ptr(), std::ptr::null()) };
-        if status != LUA_OK {
-            return Err(self.runtime_error(format!("loading {}", path.display())));
-        }
-        self.call()
+        let invalid = || LuaError::InvalidPath(path.to_owned());
+        let directory = path.parent().ok_or_else(invalid)?;
+        let name = path.file_name().and_then(|name| name.to_str());
+        let source = crate::data_library::read(directory, name.ok_or_else(invalid)?)
+            .map_err(|_| invalid())?;
+        self.execute_bytes(&format!("@{}", path.display()), &source)
     }
 
     fn call_global(&mut self, name: &str) -> Result<(), LuaError> {
@@ -448,6 +438,9 @@ impl LuaState {
     }
 
     fn execute(&mut self, name: &str, source: &str) -> Result<(), LuaError> {
+        self.execute_bytes(name, source.as_bytes())
+    }
+    fn execute_bytes(&mut self, name: &str, source: &[u8]) -> Result<(), LuaError> {
         let name_c = c_string(name)?;
         self.reset();
         let status = unsafe {
