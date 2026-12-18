@@ -1,6 +1,8 @@
-# The Linux x86-64 lane (ADR 0005). It runs the pinned lane image natively on
-# an x86-64 runner; on Apple silicon, Docker's QEMU emulation crashes rustc.
-name: linux-x86-64
+# The three platform lanes (ADR 0005), each running `just verify` in parts
+# at the same time (see the Justfile). Linux x86-64 and arm64 run the pinned
+# lane image natively on runners of their own architecture (on Apple silicon,
+# Docker's QEMU emulation crashes rustc); macOS arm64 runs on the runner.
+name: verify
 
 on:
   push:
@@ -16,24 +18,62 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # `just verify`, in parts that run at the same time (see the Justfile).
-  verify:
-    name: verify (${{ matrix.part }})
-    runs-on: ubuntu-24.04
+  linux:
+    name: linux-${{ matrix.arch }} (${{ matrix.part }})
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
+        arch: [amd64, arm64]
         part: [checks, miri, oracle, levels, replays, games, saves]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
       - name: verify-${{ matrix.part }}
-        run: ./scripts/linux-lane.sh amd64 verify-${{ matrix.part }}
+        run: ./scripts/linux-lane.sh ${{ matrix.arch }} verify-${{ matrix.part }}
+
+  macos:
+    name: macos-arm64 (${{ matrix.part }})
+    runs-on: macos-15
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [checks, miri, oracle, levels, replays, games, saves]
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      NEXTEST_VERSION: 0.9.133
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: tools
+        run: brew install --quiet just mandoc ripgrep shellcheck universal-ctags
+      # The pinned nightly, for Miri and ASAN.
+      - name: nightly
+        if: matrix.part == 'checks' || matrix.part == 'miri'
+        run: |
+          rustup toolchain install "$(just --evaluate nightly)" --profile minimal \
+            --component miri,rust-src
+      # cargo-nextest, the release scripts/linux-lane.Dockerfile pins, checked
+      # against the digest GitHub publishes for it.
+      - name: nextest
+        if: matrix.part == 'oracle'
+        run: |
+          archive="cargo-nextest-${NEXTEST_VERSION}-universal-apple-darwin.tar.gz"
+          curl --proto '=https' --tlsv1.2 -fsSL -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${NEXTEST_VERSION}/$archive"
+          echo "6141b22cb71970aed9bd44bb21e31170755db94a469603760df327ebb219a109  $RUNNER_TEMP/$archive" \
+            | shasum -a 256 -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$HOME/.cargo/bin"
+          cargo nextest --version
+      - name: verify-${{ matrix.part }}
+        run: just verify-${{ matrix.part }}
 
   # Phase 8's exit: long games of the bot for 200 seeds and every role. Too
-  # long for every push: start it by hand with `gh workflow run linux-x86-64`.
+  # long for every push: start it by hand with `gh workflow run verify`.
   play-sweep:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04

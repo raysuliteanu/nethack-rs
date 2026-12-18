@@ -47,7 +47,7 @@ The lanes are:
 |------|---------------|
 | macOS arm64 | Natively on the development host |
 | Linux arm64 | Pinned Docker image on the development host (`just linux`) |
-| Linux x86-64 | The same pinned image, natively on a GitHub Actions x86-64 runner (`.github/workflows/linux-x86-64.yml`) |
+| Linux x86-64 | The same pinned image, natively on a GitHub Actions x86-64 runner (`.github/workflows/verify.yml`) |
 
 A phase of the [porting plan](../porting-plan.md) is done only when every
 lane passes.

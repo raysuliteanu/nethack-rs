@@ -150,8 +150,7 @@ directory names per platform.
   `reference-build` all pass. The dungeon RNG trace and topology match the
   Rust port, and the shim startup trace is byte-identical to the macOS lane's.
 - **x86-64** runs in full only in GitHub Actions
-  (`.github/workflows/linux-x86-64.yml`), natively on an x86-64 runner, with
-  `verify` and `reference-build`: under Docker Desktop's QEMU emulation on
+  (`.github/workflows/verify.yml`), natively on an x86-64 runner: under Docker Desktop's QEMU emulation on
   Apple silicon the pinned `rustc` segfaults
   ([ADR 0005](adr/0005-platform-lanes.md)). `just linux-x86 <recipe>` runs the
   recipes that replay games (`play-sweep`, `supplied-sweep`, `feature-sweep`
@@ -159,6 +158,10 @@ directory names per platform.
   builds C and plays under emulation, with Rust programs cross-compiled in the
   arm64 image. It does not replace CI: recipes that need `cargo` for more,
   such as `check` and `oracle-test`, fail there.
+
+CI runs `just verify` on all three lanes for every push, each lane in seven
+parallel jobs: Linux x86-64 and arm64 in the lane image on runners of their
+own architecture, and macOS arm64 natively on a macOS runner.
 
 ## Quality tooling and `just verify`
 
