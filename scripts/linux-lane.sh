@@ -23,11 +23,8 @@ readonly root
 readonly platform="linux/$arch"
 readonly image="nethack-rs-linux-$arch"
 
-# CI builds the image beforehand, with its layers cached between runs.
-if [[ -z ${LANE_IMAGE_BUILT:-} ]]; then
-    docker build --quiet --platform "$platform" \
-        -f "$root/scripts/linux-lane.Dockerfile" -t "$image" "$root" >/dev/null
-fi
+docker build --quiet --platform "$platform" \
+    -f "$root/scripts/linux-lane.Dockerfile" -t "$image" "$root" >/dev/null
 
 # Volumes shadow the host's reference/ and target/, so each lane's worktrees
 # and build outputs stay separate from the macOS lane's and from each other.
