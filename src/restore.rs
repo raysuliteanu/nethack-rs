@@ -1398,11 +1398,19 @@ impl Game {
             self.save_state_for_recovery();
         }
         let here = self.topology.ledger_no(self.hero.level);
+        // C indexes its levels with these; a game's are in range.
+        let is_level = |ledger: i32| (1..MAX_LEVELS as i32).contains(&ledger);
+        if !is_level(here) {
+            return Err(SaveError::Invalid("level"));
+        }
         self.put_restored_level(here);
         self.program_state.restoring = Restoring::Levels;
         (self.hero.stuck_to, self.hero.steed) = (None, None);
         while !reader.at_end() {
             let ledger = i32::from(reader.i8()?);
+            if !is_level(ledger) {
+                return Err(SaveError::Invalid("level"));
+            }
             self.restore_level(&mut reader, Some(ledger), LevelSource::Game)?;
             self.put_restored_level(ledger);
         }
