@@ -434,7 +434,7 @@ impl Game {
 
     /// The glyph of the terrain at (`x`, `y`), as the hero sees it.
     /// C: display.c:back_to_glyph()
-    pub fn back_to_glyph(&self, x: i16, y: i16) -> i32 {
+    pub fn back_to_glyph(&mut self, x: i16, y: i16) -> i32 {
         let position = Coord { x, y };
         let cell = *self.level.cell(position).expect("on the map");
         let seen_angles = self.level.seen_angles_at(position);
@@ -469,7 +469,10 @@ impl Game {
             | Terrain::TLeftWall
             | Terrain::TRightWall => {
                 if seen_angles != 0 {
-                    wall_angle(&cell, seen_angles)
+                    wall_angle(&cell, seen_angles).unwrap_or_else(|complaint| {
+                        self.impossible(&complaint);
+                        S_stone
+                    })
                 } else {
                     S_stone
                 }
@@ -1243,11 +1246,11 @@ fn altar_to_glyph(altar_mask: u8) -> i32 {
 /// Which wall symbol a wall shows, from the angles it was seen from and
 /// its wall mode.
 /// C: display.c:wall_angle()
-fn wall_angle(cell: &crate::level::Cell, seen_angles: u8) -> u32 {
+fn wall_angle(cell: &crate::level::Cell, seen_angles: u8) -> Result<u32, String> {
     let only = |angles: u8, bits: u8| angles & bits != 0 && angles & !bits == 0;
     let mode = cell.door_flags & WM_MASK;
     let mut seen_angles = seen_angles;
-    match cell.terrain {
+    Ok(match cell.terrain {
         Terrain::TUpWall | Terrain::TLeftWall | Terrain::TRightWall | Terrain::TDownWall => {
             let row = match cell.terrain {
                 Terrain::TUpWall => {
@@ -1328,12 +1331,12 @@ fn wall_angle(cell: &crate::level::Cell, seen_angles: u8) -> u32 {
                         T_TDWALL
                     }
                 }
-                _ => panic!("wall_angle: unknown T wall mode {mode}"),
+                _ => return Err(format!("wall_angle: unknown T wall mode {mode}")),
             };
             row[column]
         }
         Terrain::SecretDoor if cell.can_dig => S_tree,
-        Terrain::SecretDoor if cell.horizontal => horizontal_wall_angle(mode, seen_angles),
+        Terrain::SecretDoor if cell.horizontal => horizontal_wall_angle(mode, seen_angles)?,
         Terrain::SecretDoor | Terrain::VerticalWall => match mode {
             0 => {
                 if seen_angles != 0 {
@@ -1345,13 +1348,13 @@ fn wall_angle(cell: &crate::level::Cell, seen_angles: u8) -> u32 {
             1 if seen_angles & (SV1 | SV2 | SV3 | SV4 | SV5) != 0 => S_vwall,
             2 if seen_angles & (SV0 | SV1 | SV5 | SV6 | SV7) != 0 => S_vwall,
             1 | 2 => S_stone,
-            _ => panic!("wall_angle: unknown vwall mode {mode}"),
+            _ => return Err(format!("wall_angle: unknown vwall mode {mode}")),
         },
-        Terrain::HorizontalWall => horizontal_wall_angle(mode, seen_angles),
-        Terrain::TopLeftCorner => corner(mode, seen_angles, S_tlcorn, SV3 | SV4 | SV5, SV4),
-        Terrain::TopRightCorner => corner(mode, seen_angles, S_trcorn, SV5 | SV6 | SV7, SV6),
-        Terrain::BottomLeftCorner => corner(mode, seen_angles, S_blcorn, SV1 | SV2 | SV3, SV2),
-        Terrain::BottomRightCorner => corner(mode, seen_angles, S_brcorn, SV7 | SV0 | SV1, SV0),
+        Terrain::HorizontalWall => horizontal_wall_angle(mode, seen_angles)?,
+        Terrain::TopLeftCorner => corner(mode, seen_angles, S_tlcorn, SV3 | SV4 | SV5, SV4)?,
+        Terrain::TopRightCorner => corner(mode, seen_angles, S_trcorn, SV5 | SV6 | SV7, SV6)?,
+        Terrain::BottomLeftCorner => corner(mode, seen_angles, S_blcorn, SV1 | SV2 | SV3, SV2)?,
+        Terrain::BottomRightCorner => corner(mode, seen_angles, S_brcorn, SV7 | SV0 | SV1, SV0)?,
         Terrain::CrossWall => match mode {
             0 => {
                 if seen_angles == SV0 {
@@ -1460,15 +1463,15 @@ fn wall_angle(cell: &crate::level::Cell, seen_angles: u8) -> u32 {
                     S_crwall
                 }
             }
-            _ => panic!("wall_angle: unknown crosswall mode"),
+            _ => return Err("wall_angle: unknown crosswall mode".to_owned()),
         },
         other => panic!("wall_angle: unexpected wall type {other:?}"),
-    }
+    })
 }
 
 /// The horizontal-wall case of `wall_angle()`.
-fn horizontal_wall_angle(mode: u8, seen_angles: u8) -> u32 {
-    match mode {
+fn horizontal_wall_angle(mode: u8, seen_angles: u8) -> Result<u32, String> {
+    Ok(match mode {
         0 => {
             if seen_angles != 0 {
                 S_hwall
@@ -1479,13 +1482,13 @@ fn horizontal_wall_angle(mode: u8, seen_angles: u8) -> u32 {
         1 if seen_angles & (SV3 | SV4 | SV5 | SV6 | SV7) != 0 => S_hwall,
         2 if seen_angles & (SV0 | SV1 | SV2 | SV3 | SV7) != 0 => S_hwall,
         1 | 2 => S_stone,
-        _ => panic!("wall_angle: unknown hwall mode {mode}"),
-    }
+        _ => return Err(format!("wall_angle: unknown hwall mode {mode}")),
+    })
 }
 
 /// C macro: display.c:set_corner()
-fn corner(mode: u8, seen_angles: u8, which: u32, outer: u8, inner: u8) -> u32 {
-    match mode {
+fn corner(mode: u8, seen_angles: u8, which: u32, outer: u8, inner: u8) -> Result<u32, String> {
+    Ok(match mode {
         0 => which,
         WM_C_OUTER => {
             if seen_angles & outer != 0 {
@@ -1501,8 +1504,8 @@ fn corner(mode: u8, seen_angles: u8, which: u32, outer: u8, inner: u8) -> u32 {
                 S_stone
             }
         }
-        _ => panic!("wall_angle: unknown corner mode {mode}"),
-    }
+        _ => return Err(format!("wall_angle: unknown corner mode {mode}")),
+    })
 }
 
 /// `temporary_glyph_at()` styles and controls.

@@ -625,7 +625,7 @@ impl Game {
     /// C: getpos.c:gloc_filter_floodfill()
     /// C: getpos.c:gloc_filter_floodfill_matcharea()
     /// C: getpos.c:gloc_filter_done()
-    fn init_location_filter(&self) -> Option<Vec<Vec<bool>>> {
+    fn init_location_filter(&mut self) -> Option<Vec<Vec<bool>>> {
         if self.instance_flags.location_filter != GFILTER_AREA {
             return None;
         }
@@ -645,7 +645,7 @@ impl Game {
         };
         if let Some((start_x, start_y)) = start {
             let match_glyph = self.back_to_glyph(start_x, start_y);
-            let matches = |x: i16, y: i16| {
+            let mut matches = |x: i16, y: i16| {
                 if self.level.seen_angles_at(Coord { x, y }) == 0 {
                     return false;
                 }
@@ -782,7 +782,7 @@ impl Game {
     /// The hero's spot and the spots of kind `location_kind`, nearest first.
     /// C: getpos.c:gather_locs()
     /// C: getpos.c:cmp_coord_distu()
-    fn gather_locations(&self, location_kind: usize) -> Vec<Coord> {
+    fn gather_locations(&mut self, location_kind: usize) -> Vec<Coord> {
         let area = self.init_location_filter();
         let mut out = Vec::new();
         for x in 1..COLNO as i16 {
