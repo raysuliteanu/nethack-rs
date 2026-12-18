@@ -17,6 +17,7 @@ semantics shatter solidify spillage stale starving stylus surcharge tactics
 tag telekinesis temperature tethered tinned tipping tome trapdoor truncate
 unconscious underfoot variant verb verbs victual wail wetness wimpy wipeout
 worsen yummy adrift poll chasm counterclockwise levitate tumblers
+edit clash duplicate hangup prolog clipping console
 
 # Words of the game
 anthole antimagic baalzebub bigroom coaligned glib gnostic infravisible
@@ -24,7 +25,7 @@ infravision lifelist lifelists ogresmasher popeye propellor slimeproof slithy
 tinnable webmaker zappable zombify
 
 # Common programming terms and abbreviations
-abs args compress binary bitmap bitmask buf byte callback callbacks delta err exec
+abs args compress eq binary bitmap bitmask buf byte callback callbacks delta err exec
 filepath fn func goto id init iter len locale misc rng runtime savefile tmp
 
 # The oracle's and the RNG trace's vocabulary
@@ -36,6 +37,9 @@ coordxy dy dz rect rects yy
 # Option and flag names that players set, kept by the same document
 attr bgcolors biff customcolors customsymbols idlecheckpoint iflags invlet
 menuinvertmode nap wc wizmgender
+
+# Names of the terminfo library's functions, which the port calls
+tgetent tgetflag tgetnum tgetstr tgoto tparm tputs
 
 # Names of the Lua C API, of libc, and of the Lua tables that scripts call
 getuid mktime umask alloc ar ci ctx currentline errfunc hhmmss loadstring localtime nparams nsize

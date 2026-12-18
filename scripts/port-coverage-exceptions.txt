@@ -1,10 +1,9 @@
-# C functions that need no Rust counterpart (yet), for scripts/port-coverage.sh:
-# "file.c: function ..." under a heading that gives the reason. A heading that
-# starts with "Phase" leaves its functions to that phase of
-# docs/porting-plan.md; the port panics, or does what C does with the option
-# off, where C would call them. Remove a function here when it is ported.
 
 # Never called, or only by functions that are never called
+botl.c: bl_idx_to_fldname
+coloratt.c: get_nhcolor_from_256_index
+symbols.c: symset_is_compatible
+invent.c: worn_wield_only
 artifact.c: arti_immune
 attrib.c: restore_attrib
 display.c: glyphinfo_at
@@ -21,7 +20,9 @@ bones.c: free_ebones
 
 # Only after a condition that is never true: UB-017; and dodown() goes down every
 # known hole before it would come to the Castle's, as does each wizard command
-# before it would name itself as unavailable
+# before it would name itself as unavailable; and no caller asks for a
+# highlight without its field
+botl.c: status_hilite_menu_choose_field
 cmd.c: ecname_from_fn
 dungeon.c: goto_hell
 sp_lev.c: m_bad_boulder_spot
@@ -31,12 +32,14 @@ allmain.c: do_positionbar
 display.c: error4 type_to_name
 dungeon.c: dumpit indent
 objnam.c: reorder_fruit
-end.c: VA_DECL
 files.c: debugcore testinglog
 topten.c: nsb_mung_line nsb_unmung_line
 sfstruct.c: logging_finish
 
-# No script in dat/ calls the Lua functions that need them
+# No script in dat/ calls the Lua functions that need them, or only when it is
+# broken itself
+cfgfiles.c: l_get_config_errors
+nhlua.c: nhl_an nhl_debug_flags nhl_deltrap nhl_dnum_name nhl_done nhl_doturn nhl_flip_level nhl_get_config nhl_getlin nhl_getmap nhl_gettrap nhl_impossible nhl_ing_suffix nhl_int_to_obj_name nhl_int_to_pm_name nhl_makeplural nhl_makesingular nhl_menu nhl_pushkey nhl_s_suffix nhl_stairways nhl_test nhl_timer_has_at nhl_timer_peek_at nhl_timer_stop_at nhl_u_clear_inventory nhl_u_giveobj nhl_verbalize
 nhlobj.c: nhl_obj_u_giveobj
 sp_lev.c: get_trapname_bytype
 
@@ -44,7 +47,9 @@ sp_lev.c: get_trapname_bytype
 invent.c: invdisp_nothing
 
 # Memory that Rust's types manage, and other helpers of C's types
-cmd.c: cmdq_clear cmdq_copy cmdq_peek cmdq_reverse cmdq_shift dummyfunction
+alloc.c: alloc dupstr FITSint_ FITSuint_ fmt_ptr heapmon_init nhalloc nhdupstr nhfree nhrealloc re_alloc
+decl.c: sa_victual
+cmd.c: cmdq_clear cmdq_copy cmdq_reverse cmdq_shift dummyfunction
 artifact.c: dispose_of_orig_obj
 do_name.c: nextmbuf safe_oname
 dog.c: free_edog
@@ -73,55 +78,108 @@ vault.c: free_egd newegd
 wizcmds.c: mon_chain
 zap.c: wish_history_flush
 save.c: free_dungeons freedynamicdata
+botl.c: status_hilite_linestr_done
+cmd.c: cmdbind_freeall ext_func_tab_from_func extcmds_getentry
+coloratt.c: free_menu_coloring
+files.c: free_saved_games
+glyphs.c: free_glyphid_cache purge_all_custom_entries
+mail.c: free_maildata
+options.c: free_autopickup_exceptions freeroleoptvals msgtype_free options_free_window_colors unsaveoptstr
+symbols.c: free_symsets savedsym_free
+sys.c: sysopt_release
+unixmain.c: free_nhuuid
+termcap.c: kill_hilite term_shutdown
+windows.c: genl_status_finish
+wintty.c: check_windowdata reverse
 
 # The port's data files are always there
 rumors.c: couldnt_open_file
 
 # `Playground`, `SaveWriter` and `SaveReader` do this for files, without C's
-# descriptors and buffers
-files.c: close_nhfile free_nhfile get_freeing_nhfile init_nhfile make_compressed_name make_lockname new_nhfile nhclose viable_nhfile
+# descriptors and buffers, and with paths in the playground
+files.c: fqname close_nhfile free_nhfile get_freeing_nhfile init_nhfile make_compressed_name make_lockname new_nhfile nhclose viable_nhfile
 sfstruct.c: bclose bflush bufoff bufon close_check getidx historical_sfi_char historical_sfi_genericptr_t historical_sfo_char historical_sfo_genericptr_t sfstruct_read_error
 
 # Save files in other formats, which only C's sfctool makes
+sfbase.c: bitfield_dump complex_dump norm_ptrs_achievement_tracking norm_ptrs_align norm_ptrs_any norm_ptrs_arti_info norm_ptrs_attribs norm_ptrs_bill_x norm_ptrs_book_info norm_ptrs_branch norm_ptrs_bubble norm_ptrs_cemetery norm_ptrs_context_info norm_ptrs_d_flags norm_ptrs_d_level norm_ptrs_damage norm_ptrs_dest_area norm_ptrs_dgn_topology norm_ptrs_dig_info norm_ptrs_dungeon norm_ptrs_ebones norm_ptrs_edog norm_ptrs_egd norm_ptrs_emin norm_ptrs_engr norm_ptrs_engrave_info norm_ptrs_epri norm_ptrs_eshk norm_ptrs_fakecorridor norm_ptrs_fe norm_ptrs_flag norm_ptrs_fruit norm_ptrs_gamelog_line norm_ptrs_kinfo norm_ptrs_levelflags norm_ptrs_linfo norm_ptrs_ls_t norm_ptrs_mapseen norm_ptrs_mapseen_feat norm_ptrs_mapseen_flags norm_ptrs_mapseen_rooms norm_ptrs_mextra norm_ptrs_mkroom norm_ptrs_monst norm_ptrs_mvitals norm_ptrs_nhcoord norm_ptrs_nhrect norm_ptrs_novel_tracking norm_ptrs_obj norm_ptrs_obj_split norm_ptrs_objclass norm_ptrs_oextra norm_ptrs_polearm_info norm_ptrs_prop norm_ptrs_q_score norm_ptrs_rm norm_ptrs_s_level norm_ptrs_skills norm_ptrs_spell norm_ptrs_stairway norm_ptrs_takeoff_info norm_ptrs_tin_info norm_ptrs_trap norm_ptrs_tribute_info norm_ptrs_u_conduct norm_ptrs_u_event norm_ptrs_u_have norm_ptrs_u_realtime norm_ptrs_u_roleplay norm_ptrs_version_info norm_ptrs_victual_info norm_ptrs_vlaunchinfo norm_ptrs_vptrs norm_ptrs_warntype_info norm_ptrs_you sf_init sf_log sf_setflprocs sf_setprocs SF_X sfi_char sfi_genericptr sfi_version_info sfo_genericptr sfo_version_info sfvalue_aligntyp sfvalue_any sfvalue_bitfield sfvalue_boolean sfvalue_char sfvalue_genericptr sfvalue_int sfvalue_int16 sfvalue_int32 sfvalue_int64 sfvalue_long sfvalue_schar sfvalue_short sfvalue_size_t sfvalue_time_t sfvalue_uchar sfvalue_uint16 sfvalue_uint32 sfvalue_uint64 sfvalue_ulong sfvalue_unsigned sfvalue_ushort sfvalue_xint16 sfvalue_xint8
 files.c: contains_directory delete_convertedfile doconvert_file free_convert_filenames make_converted_name nh_basename nh_sfconvert nh_sfunconvert
 
-# Rust's panics and `std::process::abort()` end the program
-end.c: NH_abort
 
-# Phase 11.1: startup, the command line and choosing a character
-allmain.c: early_init moveloop
-hack.c: cmp_weights dump_weights
-makemon.c: check_mongen_order dump_mongen
-role.c: build_plselection_prompt clearrolefilter genl_player_selection genl_player_setup gotrolefilter maybe_skip_seps plsel_startmenu promptsep race_alignmentcount reset_role_filtering role_gendercount role_menu_extra role_selection_prolog rolefilterstring root_plselection_prompt setrolefilter setup_algnmenu setup_gendmenu setup_racemenu setup_rolemenu
-wizcmds.c: wiz_show_nhuuid
-end.c: bel_copy1 build_english_list wordcount
-files.c: check_panic_save check_recordfile do_deferred_showpaths fname_decode fname_encode fopen_sym_file fopen_wizkit_file fqname free_saved_games get_saved_games plname_from_file proc_wizkit_line read_sym_file read_wizkit recover_savefile reveal_paths set_error_savefile strcmp_wrap validate_prefix_locations wizkit_addinv
-restore.c: restore_menu
-topten.c: prscore score_wanted
-version.c: comp_times copyright_banner_line doextversion doversion dump_version_info early_version_info get_critical_size_count get_current_feature_ver get_feature_notice_ver getversionstring insert_rtoption status_version version_string
+# Not compiled into C's tty game on Unix: code for other systems and window
+# ports, and for what its build leaves off (CHANGE_COLOR, POSITIONBAR,
+# SCORE_ON_BOTL, SIMPLE_MAIL, TTY_PERM_INVENT, TTY_SOUND_ESCCODES, USER_SOUNDS,
+# WINCHAIN), or not yet in C either
+makemon.c: check_mongen_order
+botl.c: botl_score
+cfgfiles.c: adjust_prefix can_read_file cnf_line_SOUND cnf_line_SOUNDDIR
+coloratt.c: alt_color_spec alternative_palette change_palette count_alt_palette
+dlb.c: build_dlb_filename
+glyphs.c: find_glyphs glyphs_to_unicode just_find_callback test_glyphnames to_unicode_callback
+ioctl.c: catch_stp
+mail.c: read_simplemail
+nhlua.c: hook_open hooked_open nhl_pushhooked_open_table nhl_dump_fmtstr nhl_set_package_path opencheckpat start_luapat
+options.c: all_options_palette check_perm_invent_again optfn_cursesgraphics optfn_palette optfn_subkeyvalue optfn_video optfn_video_height optfn_video_width optfn_videocolors optfn_videoshades optfn_windowchain pfxfn_IBM_
+termcap.c: analyze_seq tty_ascgraphics_hilite_fixup tty_change_color
+unixmain.c: port_help
+unixtty.c: check_sco_console init_sco_cons sco_mapoff sco_mapon
+unixunix.c: gid_t uid_t
+unixres.c: hide_privileges nh_getegid nh_geteuid nh_getgid nh_getresgid nh_getresuid nh_getuid real_getresgid real_getresuid
+version.c: comp_times
+windows.c: addto_windowchain commit_windowchain genl_status_update hup_change_color hup_get_color_string hup_set_font_name wl_addhead wl_addtail wl_new
+wintty.c: assesstty play_usersound_via_idx print_vt_code print_vt_soundcode_idx selector_to_slot slot_to_invlet status_sanity_check tty_change_color tty_get_color_string tty_invent_box_glyph_init tty_putsym tty_refresh_inventory tty_update_positionbar ttyinv_add_menu ttyinv_create_window ttyinv_end_menu ttyinv_inuse_fulllines ttyinv_inuse_twosides ttyinv_populate_slot ttyinv_remove_data ttyinv_render
+o_init.c: shuffle_tiles
 
-# Phase 11.2: the menustyle, lootabc, sortloot and fixinv options
-invent.c: askchain ckunpaid ckvalidcat ggetobj reassign safeq_shortxprname safeq_xprname taking_off worn_wield_only
-pickup.c: all_but_uchain allow_all collect_obj_classes container_gone explain_container_prompt menu_class_present n_or_more query_classes simple_look traditional_loot
-worn.c: nxt_unbypassed_loot
+# Compiled, but only other systems and window ports call them: the tty game has
+# its own player selection, and only Windows reads the configuration file
+# twice
+role.c: genl_player_selection role_selection_prolog
+files.c: fname_decode fname_encode recover_savefile validate_prefix_locations
+version.c: get_critical_size_count
+cfgfiles.c: clear_ignore_errors_on_unmatched config_unmatched_ignored disregard_all_config_statements disregard_this_config_statement heed_all_config_statements heed_this_config_statement rcfile_interface_options set_ignore_errors_on_unmatched
+options.c: collect_menu_keys disregard_all_options disregard_this_option heed_all_options heed_this_option set_wc_option_mod_status set_wc2_option_mod_status
+windows.c: check_tty_wincap check_tty_wincap2 def_raw_print win_choices_find
+mdlib.c: mkstemp
+unixmain.c: append_slash
 
-# Phase 11.2: other options
-allmain.c: maybe_do_tutorial
-hack.c: classify_terrain notice_all_mons notice_mon notice_mons_cmp showdamage
-invent.c: adjust_gold_ok check_invent_gold reroll_menu
-mon.c: validvamp wiz_force_cham_form
-monmove.c: msg_mon_movement
-o_init.c: get_sortdisco
-pickup.c: check_autopickup_exceptions deferred_decor
-teleport.c: control_mon_tele
-u_init.c: pauper_reinit
-wizcmds.c: wizcustom_callback
+# Do nothing in C's tty game
+sys.c: sysopt_seduce_set
+unixtty.c: tty_utf8graphics_fixup
+wintty.c: term_curs_set term_start_bgcolor win_tty_init
 
-# Phase 11.2: binding keys, the mouse, and how commands are picked
-cmd.c: all_options_autocomplete bind_mousebtn bind_specialkey click_to_cmd cmdbind_freeall cmdbind_swapkeys count_autocompletions count_bind_keys domouseaction dotoggleoption end_of_input ext_func_tab_from_func extcmd_initiator extcmd_via_menu extcmds_getentry extcmds_match get_changed_key_binds handler_change_autocompletions handler_rebind_keys handler_rebind_keys_add lock_mouse_buttons parseautocomplete spkey_name yn_func_menu_opt yn_function_menu yn_menuable_resp
-stairs.c: On_stairs_dn On_stairs_up
+# Debugging aids for C's developers: `--debug` and the glyph cache's report
+earlyarg.c: debug_fields
+glyphs.c: glyphid_cache_status
 
-# Phase 11.2: the sanity_check option, which reports mistakes in C's state
+# Only for ports with a permanent inventory window, which C's tty game does not
+# build
+invent.c: prepare_perminvent repopulate_perminvent sync_perminvent
+
+# The text of `#version` and the version, which C's mdlib.c and date.c build
+# when the game starts, are constants in src/version.rs and
+# src/tables/build_options_*.txt
+date.c: free_nomakedefs populate_nomakedefs
+mdlib.c: build_options build_savebones_compat_string count_and_validate_soundlibopts count_and_validate_winopts do_runtime_info make_version md_ignored_features mdlib_version_string opt_out_words release_runtime_info runtime_info_init
+
+# `data_library::read()` reads a data file whole, without C's handles
+dlb.c: close_library dlb_cleanup dlb_fclose dlb_fgetc dlb_fgets dlb_fread dlb_fseek dlb_ftell dlb_init lib_dlb_cleanup lib_dlb_fclose lib_dlb_fgetc lib_dlb_fgets lib_dlb_fread lib_dlb_fseek lib_dlb_ftell lib_dlb_init
+
+# C's stand-in window procedures for a terminal that is gone: the terminal port
+# checks `is_cut_off()` itself
+windows.c: hup_add_menu hup_cliparound hup_create_nhwindow hup_ctrl_nhwindow hup_curs hup_display_file hup_display_nhwindow hup_end_menu hup_exit_nhwindows hup_getlin hup_init_nhwindows hup_int_ndecl hup_nh_poskey hup_nhgetch hup_outrip hup_print_glyph hup_putstr hup_select_menu hup_status_update hup_void_fdecl_constchar_p hup_void_fdecl_int hup_void_fdecl_winid hup_void_fdecl_winid_ulong hup_void_ndecl hup_yn_function
+
+# Crash reports go to NetHack's developers, who do not maintain the port; and
+# a failure of the port gives Rust's backtrace, not gdb's or one from a signal
+# handler
+nhmd4.c: nhmd4_body nhmd4_final nhmd4_init nhmd4_update
+report.c: crashreport_bidshow crashreport_init get_saved_pline NH_panictrace_gdb panictrace_handler panictrace_setsignals submit_web_report swr_add_uricoded
+
+# Lua's errors, warnings and tables, which the port's Lua module handles its own
+# way
+nhlua.c: end_luapat get_table_boolean get_table_int nhl_add_table_entry_bool nhl_add_table_entry_int nhl_add_table_entry_region nhl_add_table_entry_str nhl_clearfromtable nhl_meta_u_newindex nhl_panic nhl_pcall_handle nhl_warn splev_typ2chr traceback_handler
+
+# The checks of C's state that report a mistake with impossible(), as the
+# sanity_check option asks; state that matches C's has none to report
+invent.c: adjust_gold_ok check_invent_gold
 ball.c: bc_sanity_check
 engrave.c: engraving_sanity_check
 light.c: light_sources_sanity_check
@@ -135,18 +193,9 @@ wizcmds.c: levl_sanity_check sanity_check you_sanity_check
 worm.c: sanity_check_worm wormno_sanity_check
 worn.c: check_wornmask_slots
 
-# Phase 11.4: the window port, the permanent inventory window and tiles
-cmd.c: dosh_core dosuspend_core hangup pgetchar readchar_poskey
-invent.c: doperminv perm_invent_toggled prepare_perminvent repopulate_perminvent sync_perminvent
-o_init.c: shuffle_tiles
-end.c: done1 done_hangup done_intr
-
-# Phase 11.4: sound libraries
+# Sound libraries: C's game is built with "nosound" alone, which plays nothing
 music.c: obj_to_instr
 sounds.c: activate_chosen_soundlib add_sound_mapping assign_soundlib base_soundname_to_filename get_sound_effect_filename get_soundlib_name initialize_semap_basenames maybe_play_sound play_sound_for_message release_sound_mappings set_voice sound_matches_message sound_speak soundlib_id_from_opt
-
-# Phase 11.5: mail
-read.c: seffect_mail
 
 # Phase 12: the fuzzer
 cmd.c: random_response randomkey rnd_extcmd_idx

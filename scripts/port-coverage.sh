@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reports how many C engine functions have a Rust counterpart, from the
+# Reports how many C functions of the engine and the Unix tty build have a Rust counterpart, from the
 # `/// C: file.c:function()` markers on ported functions. A marker means a
 # counterpart exists, not that it covers every path of the C function.
 # scripts/port-coverage-exceptions.txt lists the functions that need none, or
@@ -9,7 +9,14 @@ set -euo pipefail
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly root
-readonly c_src="$root/reference/NetHack-5.0.0/src"
+readonly c_root="$root/reference/NetHack-5.0.0"
+# The engine, and what the Unix tty build adds to it.
+readonly c_files=(
+    "$c_root"/src/*.c
+    "$c_root"/sys/unix/{unixmain,unixres,unixunix}.c
+    "$c_root"/sys/share/{ioctl,unixtty}.c
+    "$c_root"/win/tty/{getline,termcap,topl,wintty}.c
+)
 
 if ! ctags --version 2>/dev/null | rg -q 'Universal Ctags'; then
     printf 'error: port-coverage needs Universal Ctags\n' >&2
@@ -20,9 +27,11 @@ fi
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/port-coverage.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
 
-# One "file.c:function" line per C function definition.
-ctags -x --languages=C --kinds-C=f --_xformat='%F:%N' "$c_src"/*.c 2>/dev/null \
-    | sed "s#^$c_src/##" | sort -u >"$tmp/c"
+# One "file.c:function" line per C function definition. panic() is declared
+# with a macro for its variable arguments.
+ctags -x --languages=C --kinds-C=f --_xformat='%F:%N' -D 'VA_DECL(t,v)=(t v, ...)' \
+    "${c_files[@]}" 2>/dev/null \
+    | sed 's#.*/##' | sort -u >"$tmp/c"
 rg --no-filename -o '/// C: ([A-Za-z0-9_]+\.c:[A-Za-z0-9_]+)\(\)' -r '$1' "$root/src" \
     | sort -u >"$tmp/rust"
 
