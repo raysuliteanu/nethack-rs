@@ -821,6 +821,14 @@ mirror C's structure:
    constant families as they become enums or bitflag types.
 2. **Module structure**: grouping the flat modules into directories
    (level generation, monsters, objects, ...).
+3. **A musl lane**: Alpine packages NetHack 5.0.0 built on musl. The port
+   already calls the C library where C's behaviour depends on it (`qsort()`
+   order, ADR 0007; local time; regular expressions), so the work is a lane:
+   an Alpine image, the C reference and oracle built on musl, the port built
+   for a `*-unknown-linux-musl` target with Lua and ncurses, and every sweep
+   run there. musl's `qsort()` orders ties differently from glibc's, which
+   the sweeps would show. Struct layouts follow the CPU, so saves should
+   match the glibc lane of the same CPU.
 
 ## Following upstream 5.0.1
 
