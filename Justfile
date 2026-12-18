@@ -16,7 +16,7 @@ host := `rustc -vV | sed -n 's/^host: //p'`
 
 # Run the library tests under Miri; tests that call into Lua are compiled out.
 # Without isolation: the paniclog's entries have the local time.
-check-miri:
+check-miri: reference-lua
     MIRIFLAGS="-Zmiri-disable-isolation" cargo +{{nightly}} miri test --lib
 
 # Run the library tests, including the Lua FFI ones, under AddressSanitizer.
