@@ -786,8 +786,13 @@ under the same seed shows the same screens.
     submodule (`build.rs`), and `just install` copies `nhdat`, `license`,
     `symbols` and `sysconf` from the C build of `just reference-build`. The
     port gets its own copies:
-    - Lua 5.4.8 built from source the repository carries or a crate pins,
-      the same release as C's submodule;
+    - Lua 5.4.8 as the port's own git submodule of the official Lua
+      repository (`github.com/lua/lua`), at the commit C's submodule pins
+      (`6e22fedb`, tag `v5.4.8`). `just install` runs
+      `git submodule update --init`, so a plain `git clone` is enough, and
+      the build no longer needs `just reference-lua`. A submodule keeps the
+      exact source C links and can move to another tag when the port follows
+      5.0.1 (see [Following upstream 5.0.1](#following-upstream-501));
     - the game's data files: either the C build's `nhdat`, `license`,
       `symbols` and `sysconf` checked in, or C's `dat/` sources with the
       port building `nhdat` from them as C's `makedefs` and `dlb` do.
@@ -816,6 +821,34 @@ mirror C's structure:
    constant families as they become enums or bitflag types.
 2. **Module structure**: grouping the flat modules into directories
    (level generation, monsters, objects, ...).
+
+## Following upstream 5.0.1
+
+The port is pinned to the 5.0.0 release ([compatibility-baseline.md](compatibility-baseline.md)).
+Upstream's `NetHack-5.0` branch is 5.0.1 work in progress, which
+[upstream-architecture.md §14](upstream-architecture.md#14-comparison-with-the-later-501-wip-snapshot)
+compares with 5.0.0. Nothing from it goes into the port before 5.0.1 is
+released and the port moves its pin, but when it does, this is known to
+change:
+
+1. **Lua 5.5.1**: 5.0.1 drops the Lua 5.4.8 submodule and carries Lua 5.5.1
+   in `nhlua/lua`, copied from Lua's release tarball by
+   `nhlua/nhlua-update.sh` (`nhlua/README_NHLUA`). Upstream may make local
+   changes to Lua there. The port moves its Lua submodule (item 12.10) to
+   tag `v5.5.1`, diffs that against `nhlua/lua` to find any local change,
+   and carries those changes, or copies `nhlua/lua` as upstream does if
+   they are many. The port's Lua bindings (`src/lua.rs`, `src/lua/`) are
+   checked against the Lua 5.4 to 5.5 changes in the C API and the
+   language, and every Lua-driven sweep (levels, replays, endings) must
+   still match the 5.0.1 oracle.
+2. **The pins**: the NetHack commit and Lua version in
+   `compatibility-baseline.md` and `scripts/prepare-reference.sh`, the Unix
+   hints (`.500` becomes `.501`), the oracle patches, and the data files of
+   item 12.10.
+3. **Gameplay**: the fixes in 5.0.1's `doc/fixes5-0-1.txt`, ported as a
+   phase of their own with the oracle checking each one.
+4. **Saves**: 5.0.1 enables `VERSION_COMPATIBILITY` for 5.0.0, so it
+   restores 5.0.0 saves and bones; the port must do the same.
 
 ## Phase dependencies
 
