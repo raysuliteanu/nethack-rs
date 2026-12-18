@@ -65,7 +65,7 @@ With `--name NAME`, the game goes in as `NAME` next to the files already
 there, without asking, and the C game stays where it is, to compare the two:
 
 ```sh
-just install --name nethack-rs /usr/games/lib/nethackdir
+just install /usr/games/lib/nethackdir --name nethack-rs
 ```
 
 A directory without C's files gets them from the C build of
