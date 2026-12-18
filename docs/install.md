@@ -46,7 +46,9 @@ builds the game for that playground and installs it as `nethack`. The C game
 stays next to it as `nethack.c`, and the new program gets its owner, group and
 mode, so that a C game installed setgid `games` is replaced by a Rust game
 installed the same way. Changing the owner needs the rights to do so: run the
-recipe with `sudo` for a system-wide installation.
+recipe with `sudo` for a system-wide installation. The release build takes
+a minute or so; on a terminal it prints a dot every 5 seconds meanwhile, which
+`-q` (`just install PLAYGROUND -q`) leaves out.
 
 With `--name NAME`, the game goes in as `NAME` and the C game stays where it
 is, to compare the two:

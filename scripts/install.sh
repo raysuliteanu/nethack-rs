@@ -14,6 +14,8 @@ set -euo pipefail
 # docs/install.md).
 #
 # With --name NAME, the game goes in as NAME, and no C game is moved.
+# On a terminal it prints a dot every 5 seconds while it builds; -q (--quiet)
+# leaves them out.
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly root
 # shellcheck source=scripts/lane.sh
@@ -21,12 +23,25 @@ source "$root/scripts/lane.sh"
 readonly build_dir="$root/reference/build/${lane}-NetHack-5.0.0"
 
 name=nethack
-if [[ ${1:-} == --name ]]; then
-    name="${2:?--name needs a name}"
-    shift 2
-fi
+quiet=""
+while [[ ${1:-} == -* ]]; do
+    case "$1" in
+    --name)
+        name="${2:?--name needs a name}"
+        shift 2
+        ;;
+    -q | --quiet)
+        quiet=1
+        shift
+        ;;
+    *)
+        printf 'unknown option %s\n' "$1" >&2
+        exit 2
+        ;;
+    esac
+done
 if [[ $# -ne 1 ]]; then
-    printf 'usage: %s [--name NAME] PLAYGROUND\n' "$0" >&2
+    printf 'usage: %s [--name NAME] [-q] PLAYGROUND\n' "$0" >&2
     exit 2
 fi
 mkdir -p "$1"
@@ -59,7 +74,20 @@ if [[ ! -f $playground/nhdat ]]; then
     mkdir -p "$playground/save"
 fi
 
+# The release build takes a minute or so, with cargo's own output hidden.
+dots=""
+if [[ -z $quiet && -t 1 ]]; then
+    printf 'Building %s ' "$name"
+    (while sleep 5; do printf '.'; done) &
+    dots=$!
+    trap 'kill "$dots" 2>/dev/null; printf "\n"' EXIT
+fi
 NETHACK_HACKDIR="$playground" cargo build --release --quiet --bin nethack
+if [[ -n $dots ]]; then
+    kill "$dots"
+    trap - EXIT
+    printf ' done\n'
+fi
 if [[ $name == nethack && -f $playground/nethack && ! -f $playground/nethack.c ]]; then
     mv "$playground/nethack" "$playground/nethack.c"
 fi
