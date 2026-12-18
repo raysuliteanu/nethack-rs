@@ -49,8 +49,10 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+      # Homebrew's bash, as on the development host: the scripts need bash 4.4
+      # or later, and macOS has 3.2.
       - name: tools
-        run: brew install --quiet just mandoc ripgrep shellcheck universal-ctags
+        run: brew install --quiet bash just mandoc ripgrep shellcheck universal-ctags
       # The pinned nightly, for Miri and ASAN.
       - name: nightly
         if: matrix.part == 'checks' || matrix.part == 'miri'

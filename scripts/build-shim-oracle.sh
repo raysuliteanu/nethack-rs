@@ -111,6 +111,11 @@ make -C "$build_dir/src" -s --no-print-directory -f Makefile \
 if ar t "$build_dir/src/libnh.a" | rg -qx 'unixmain\.o'; then
     ar d "$build_dir/src/libnh.a" unixmain.o
 fi
+# The hints also put the Lua archive itself in it (UB-100), which Xcode 16's
+# ld refuses; the shim and the oracle crate link Lua on their own.
+if ar t "$build_dir/src/libnh.a" | rg -qx 'liblua-5\.4\.8\.a'; then
+    ar d "$build_dir/src/libnh.a" liblua-5.4.8.a
+fi
 mkdir -p "$build_dir/oracle"
 cc -std=c99 -Wall -Wextra -Werror \
     -I"$build_dir/include" -I"$build_dir/submodules/lua" \

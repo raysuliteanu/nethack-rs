@@ -1406,3 +1406,20 @@ None yet. Move an entry here with a link to its report once it is filed.
 - **Fix:** make both ranges include `GLYPH_OBJ_PILETOP_OFF + FIRST_OBJECT - 1`
   and name the generic piletop glyphs `G_piletop_generic_...`.
 - **Port:** bug-compatible: `glyph_customization::glyph_name()`.
+
+### UB-100: `libnh.a` holds the Lua library as a member
+
+- **Where:** `sys/unix/hints/macOS.500`, lines 571 and 572, and
+  `sys/unix/hints/linux.500`, lines 515 and 516: the `libnh.a` target.
+- **Bug:** the rule archives `../lib/lua/liblua-$(LUA_VERSION).a`, itself an
+  archive, as a member of `libnh.a`, as if it were an object file.
+- **Reproduction:** on macOS 15 with Xcode 16, build `WANT_LIBNH=1` and link
+  a program against `libnh.a`.
+- **Symptom:** `ld: archive member 'liblua-5.4.8.a' not a mach-o file`, and the
+  link fails. GNU ld on Linux and the `ar` of some newer Xcode versions, which
+  leaves the member out, hide it.
+- **Fix:** link the Lua library next to `libnh.a`, or add its objects to
+  `libnh.a`, not the archive.
+- **Port:** no Rust code is affected. `scripts/build-shim-oracle.sh` deletes
+  the member; the shim oracle and `crates/nethack-oracle-sys` link Lua on
+  their own.
