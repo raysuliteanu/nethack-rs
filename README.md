@@ -24,7 +24,8 @@ engine; see [docs/adr/0001-porting-strategy.md](docs/adr/0001-porting-strategy.m
 
 ## Porting status
 
-The port is not yet playable. Phases 0 through 10 of 12 are complete:
+The port is playable: it replaces the C game in an installed NetHack 5.0.0.
+Phases 0 through 11 of 12 are complete:
 
 - verification infrastructure: an in-process C oracle, level and replay
   comparison, and `just verify` in CI
@@ -65,10 +66,19 @@ The port is not yet playable. Phases 0 through 10 of 12 are complete:
   turns to play match those that C plays alone; quitting, escaping, ascending,
   other deaths, the score files, the live log and the dumplog match C, on macOS
   arm64, Linux arm64 and Linux x86-64 (C writes a dumplog only on Linux)
+- the drop-in binary: Unix startup and the command line, the options file,
+  `NETHACKOPTIONS`, `sysconf` and symbol sets, the data archive, the tty
+  window port on ncurses, mail on Linux, and `just install` into a C
+  playground. With the player's own options file, the C tty game and the port
+  show the same screens under the same seeds, and each goes on with the
+  other's saves, on macOS arm64 and Linux arm64; on Linux x86-64 the games,
+  saves and endings match C
 
-Next is Phase 11, the drop-in binary: startup, configuration and the terminal
-interface. As of December 2026, 4,085 of the 5,177 C functions are ported; run
-`just port-coverage` for the current count.
+Next is Phase 12, hardening and release: fuzzing, a long-run differential
+soak, benchmarks and a byte-for-byte tty comparison. As of December 2026,
+4,822 of the 5,392 C functions of the game and the Unix tty build are ported,
+and the other 570 need no counterpart; run `just port-coverage` for the
+current count.
 
 The phases and their exit criteria are described in
 [docs/porting-plan.md](docs/porting-plan.md), and progress is tracked item
