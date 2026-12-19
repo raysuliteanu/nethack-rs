@@ -2,6 +2,22 @@
 
 This is a port of [NetHack](https://github.com/NetHack/NetHack) to Rust.
 
+It is unofficial: it is not affiliated with or endorsed by the NetHack
+DevTeam. Report problems with it in
+[this repository's issues](https://github.com/raysuliteanu/nethack-rs/issues),
+not to the DevTeam; the issue form asks whether C NetHack 5.0.0 does the same
+thing.
+
+**How it was made:** the port was written with AI coding agents (Anthropic's
+Claude, through Claude Code), working under my direction from the C source.
+Its correctness does not rest on trusting that code: the game is checked
+against the pinned C engine, which the tests link as an oracle. Random numbers
+are compared draw by draw, every level of every dungeon cell by cell for 200
+seeds, games that a bot plays for every role on 200 seeds, saves in both
+directions, and the terminal output byte by byte; the
+[porting plan](docs/porting-plan.md) and
+[oracle workflow](docs/oracle-workflow.md) describe how.
+
 Why? Why not? But honestly, one reason is because the C codebase is VERY hard to
 read and understand. While the game is meant to be fully byte- and
 bug-compatible with the C version (the [release notes](docs/release-notes.md)

@@ -1,0 +1,56 @@
+name: Bug report
+description: Something the port does that C NetHack 5.0.0 does not, or a crash.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The port is meant to behave exactly like C NetHack 5.0.0, bugs and all
+        ([release notes](https://github.com/raysuliteanu/nethack-rs/blob/main/docs/release-notes.md)
+        list the known differences). A difference from C is a bug here; a bug
+        that C 5.0.0 has too is kept on purpose, and belongs upstream.
+  - type: textarea
+    id: version
+    attributes:
+      label: Version
+      description: The output of `nethack --version`, which ends with the commit the game was built from.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System and installation
+      description: The OS and CPU (macOS arm64, Linux x86-64, WSL 2, ...), and how it was installed (`just install`, `--var`, beside a C game, ...).
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what the port did, and what you expected.
+    validations:
+      required: true
+  - type: dropdown
+    id: c-too
+    attributes:
+      label: Does C NetHack 5.0.0 do the same?
+      options:
+        - "No: C does something else"
+        - "I don't know"
+        - "Yes, C does it too"
+    validations:
+      required: true
+  - type: textarea
+    id: options
+    attributes:
+      label: Options
+      description: Your `~/.nethackrc` or `NETHACKOPTIONS`, if any.
+      render: text
+  - type: textarea
+    id: files
+    attributes:
+      label: Saved game or other files
+      description: |
+        If a saved game shows the problem, attach it (it is in the playground's `save/` directory). A save from just
+        before it happens lets it be replayed in C and in the port.
