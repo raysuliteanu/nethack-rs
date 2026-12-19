@@ -157,7 +157,7 @@ level-sweep count="200":
     ./scripts/compare-all-levels.sh $(seq 1 {{count}})
 
 # Replay a keystroke script in C and Rust and compare RNG, window and state.
-replay-compare script="oracle/scripts/smoke.keys" *seeds:
+replay-compare script="oracle/scripts/smoke.keys" *seeds="":
     ./scripts/compare-replay.sh {{script}} {{seeds}}
 
 # Replay a keystroke script for every valid role, race, gender and alignment.
@@ -301,7 +301,7 @@ compare-nocwd:
 
 # Install the game in PLAYGROUND, a C game's directory, or where C's
 # `make install` puts it; see docs/install.md.
-install playground="" *flags:
+install playground="" *flags="":
     ./scripts/install.sh {{flags}} {{playground}}
 
 # Check that data/ and vendor/lua are still what the pinned C build has, when

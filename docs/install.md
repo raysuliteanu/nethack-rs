@@ -12,7 +12,8 @@ The game needs:
 
 - the Rust toolchain that `rust-toolchain.toml` pins, which `rustup` installs
   on the first `cargo` command;
-- `just`, `git`, a C compiler and `make`;
+- `just` (1.21 or later, as Ubuntu 24.04 packages it), `git`, a C compiler
+  and `make`;
 - ncurses, as C links it: on macOS, Homebrew's or MacPorts' if there is one,
   else the system's; on Linux, the `libncurses` development package.
 
