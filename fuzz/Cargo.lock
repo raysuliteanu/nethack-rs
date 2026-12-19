@@ -70,6 +70,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "nethack-fuzzing"
+version = "0.1.0"
+dependencies = [
+ "nethack-rs",
+]
+
+[[package]]
 name = "nethack-rs"
 version = "0.1.0"
 dependencies = [
@@ -82,7 +89,7 @@ name = "nethack-rs-fuzz"
 version = "0.0.0"
 dependencies = [
  "libfuzzer-sys",
- "nethack-rs",
+ "nethack-fuzzing",
 ]
 
 [[package]]

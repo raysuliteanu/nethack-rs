@@ -12,7 +12,7 @@ port's own vocabulary.
 | Where | What |
 | --- | --- |
 | `src/` | The `nethack-rs` crate: the library `nethack_rs`, which is the whole game, and the program `nethack` (`src/main.rs`) |
-| `src/bin/` | Drivers for verification: `replay` plays a keystroke script and writes the traces the C oracle writes, `explore` is the bot that plays whole games, `dump_level`, `dump_levels` and `dump_dungeon` write levels in the oracle's dump format, `fuzz_seeds` makes the fuzzers' first inputs |
+| `src/bin/` | Drivers for verification: `replay` plays a keystroke script and writes the traces the C oracle writes, `explore` is the bot that plays whole games, `dump_level`, `dump_levels` and `dump_dungeon` write levels in the oracle's dump format |
 | `crates/nethack-oracle-sys`, `crates/nethack-oracle` | Test-only: the C engine linked in-process, with tests that compare a Rust function with its C original ([compatibility-baseline.md](compatibility-baseline.md#in-process-oracle)) |
 | `fuzz/` | cargo-fuzz targets (`just fuzz`), outside the workspace |
 | `benches/` | Criterion benchmarks of the port alone (`cargo bench`) |
@@ -115,7 +115,7 @@ The library has a few hooks that only the drivers use: `Game::input_hook`,
 called each time the game asks for a key (the replay driver ends the run
 there when its script is used up), `Game::end_hook` at the end of a game, the
 RNG trace, and `Game::saved_description`, which says which bytes of a save
-file carry meaning. `src/fuzzing.rs` holds the fuzz targets' entry points.
+file carry meaning. `crates/nethack-fuzzing`, a verification package as [ADR 0013](adr/0013-separate-compatibility-verification.md) asks, holds the fuzz targets' entry points, the regression inputs' replay and `fuzz_seeds`, which makes the fuzzers' first inputs.
 Nothing in the program uses them.
 
 ## Bugs kept from C

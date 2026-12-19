@@ -9,8 +9,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .ok_or("usage: fuzz_seeds DIRECTORY")?,
     );
     let samples = [
-        ("save", nethack_rs::fuzzing::sample_saved_game()),
-        ("bones", nethack_rs::fuzzing::sample_bones()),
+        ("save", nethack_fuzzing::sample_saved_game()),
+        ("bones", nethack_fuzzing::sample_bones()),
     ];
     for (target, sample) in samples {
         let corpus = directory.join(target);

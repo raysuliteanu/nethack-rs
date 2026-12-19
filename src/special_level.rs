@@ -91,7 +91,7 @@ impl Game {
     /// The level script's coder, made on first use.
     /// C: sp_lev.c:create_des_coder()
     /// C: sp_lev.c:sp_level_coder_init()
-    pub(crate) fn des_coder(&mut self) -> &mut LevelScriptState {
+    pub fn des_coder(&mut self) -> &mut LevelScriptState {
         if self.level_script.is_none() {
             self.current_room = None;
             self.filling_containers.clear();

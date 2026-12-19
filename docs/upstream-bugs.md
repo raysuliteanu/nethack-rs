@@ -1486,4 +1486,4 @@ None yet. Move an entry here with a link to its report once it is filed.
   expression library with bounded memory.
 - **Port:** bug-compatible (`regular_expression.rs` calls `regcomp()` too).
   The `options` fuzz target skips files with stacked quantifiers
-  (`fuzzing::options()`), which find only this.
+  (`nethack_fuzzing::options()`), which find only this.

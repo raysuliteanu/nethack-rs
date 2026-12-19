@@ -625,7 +625,7 @@ impl Game {
     /// repeats: the dungeon's letter, the role's code in the Quest, and the
     /// level's number or letter.
     /// C: files.c:set_bonesfile_name()
-    pub(crate) fn bones_file_name(&self, level: LevelAddress) -> (String, String) {
+    pub fn bones_file_name(&self, level: LevelAddress) -> (String, String) {
         let pool = if self.bones_pools > 1 {
             (self.birthday as u32 as i64 % self.bones_pools.min(MAX_BONES_POOLS)).to_string()
         } else {

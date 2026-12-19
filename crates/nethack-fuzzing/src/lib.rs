@@ -5,11 +5,11 @@
 use std::cell::RefCell;
 use std::path::Path;
 
-use crate::dungeon::LevelAddress;
-use crate::game::Game;
-use crate::lua::LuaEngine;
-use crate::startup::StartupOptions;
-use crate::window::HeadlessWindowPort;
+use nethack_rs::dungeon::LevelAddress;
+use nethack_rs::game::Game;
+use nethack_rs::lua::LuaEngine;
+use nethack_rs::startup::StartupOptions;
+use nethack_rs::window::HeadlessWindowPort;
 
 /// Panics that end the game where C ends it too, with C's message, by its
 /// start: C's `error()` when a save file can't be read, C's `panic()` for a
@@ -148,7 +148,7 @@ pub fn bones(input: &[u8]) -> bool {
     };
     // "y" to "Get bones?", then escapes for anything the bones bring up.
     let mut game = game(options, &[b'y', 0x1b, 0x1b, 0x1b, 0x1b]);
-    let data_dir = Path::new(crate::REFERENCE_DAT_DIR);
+    let data_dir = Path::new(nethack_rs::REFERENCE_DAT_DIR);
     game.new_game(data_dir, true, Some(1))
         .expect("seed 1 makes a game");
     let level = bones_level(&game);
@@ -192,7 +192,7 @@ pub fn level_script(source: &[u8]) {
         ..StartupOptions::default()
     };
     let mut game = game(options, &[]);
-    let data_dir = Path::new(crate::REFERENCE_DAT_DIR);
+    let data_dir = Path::new(nethack_rs::REFERENCE_DAT_DIR);
     game.new_game(data_dir, false, Some(1))
         .expect("seed 1 makes a game");
     game.des_coder();
@@ -213,7 +213,7 @@ pub fn sample_saved_game() -> Vec<u8> {
         ..StartupOptions::default()
     };
     let mut game = game(options, &[]);
-    let data_dir = Path::new(crate::REFERENCE_DAT_DIR);
+    let data_dir = Path::new(nethack_rs::REFERENCE_DAT_DIR);
     game.new_game(data_dir, false, Some(1))
         .expect("seed 1 makes a game");
     assert!(game.save_game(), "a new game saves");
@@ -231,7 +231,7 @@ pub fn sample_bones() -> Vec<u8> {
         ..StartupOptions::default()
     };
     let mut game = game(options, b"y");
-    let data_dir = Path::new(crate::REFERENCE_DAT_DIR);
+    let data_dir = Path::new(nethack_rs::REFERENCE_DAT_DIR);
     game.new_game(data_dir, true, Some(1))
         .expect("seed 1 makes a game");
     let level = bones_level(&game);
@@ -239,8 +239,8 @@ pub fn sample_bones() -> Vec<u8> {
         .expect("seed 1 makes level 2");
     game.hero_on_up_stairs();
     game.leave_bones(
-        crate::end_of_game::Death::Died,
-        crate::end_of_game::Killer::An("fuzzer"),
+        nethack_rs::end_of_game::Death::Died,
+        nethack_rs::end_of_game::Killer::An("fuzzer"),
         None,
     );
     let (name, _) = game.bones_file_name(level);
@@ -262,7 +262,7 @@ mod tests {
     /// `fuzz/regressions/TARGET/`, now fail as C does, or not at all.
     #[test]
     fn earlier_failures_are_fixed() {
-        let regressions = Path::new(env!("CARGO_MANIFEST_DIR")).join("fuzz/regressions");
+        let regressions = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fuzz/regressions");
         type Target = (&'static str, fn(&[u8]));
         let targets: [Target; 3] = [
             ("save", |input| {

@@ -107,7 +107,7 @@ compares the ways a game ends, score files included.
 ## Hardening checks
 
 - `just fuzz TARGET SECONDS` fuzzes the options parser, the save and bones
-  readers, or the Lua API (`src/fuzzing.rs`). A failing input lands in
+  readers, or the Lua API (`crates/nethack-fuzzing`). A failing input lands in
   `fuzz/artifacts/`; once fixed, keep it in `fuzz/regressions/`.
 - `just bench-compare` times the port against the C oracle; `cargo bench`
   times the port alone.

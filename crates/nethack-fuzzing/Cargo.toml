@@ -1,0 +1,10 @@
+[package]
+name = "nethack-fuzzing"
+version = "0.1.0"
+edition = "2024"
+license = "NGPL"
+description = "Entry points and regression inputs for the fuzz targets in fuzz/"
+publish = false
+
+[dependencies]
+nethack-rs = { path = "../.." }

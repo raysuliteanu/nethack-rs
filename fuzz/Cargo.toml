@@ -9,7 +9,7 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4.13"
-nethack-rs = { path = ".." }
+nethack-fuzzing = { path = "../crates/nethack-fuzzing" }
 
 # Not a member of the root workspace: cargo-fuzz builds it with the nightly
 # and sanitizer flags, which `just check` must not see.

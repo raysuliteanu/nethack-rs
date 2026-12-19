@@ -5,6 +5,8 @@ check: lua naming-check check-data
     cargo fmt --all -- --check
     cargo clippy --all-targets -- -D warnings
     cargo test --all-targets
+    cargo clippy -p nethack-fuzzing --all-targets -- -D warnings
+    cargo test -p nethack-fuzzing
     shellcheck -x scripts/*.sh
 
 # The nightly for Miri and ASAN, pinned by date (also in
@@ -45,7 +47,7 @@ verify-games: item-sweep monster-sweep feature-sweep play-sweep
 
 verify-saves: save-sweep exchange-tty endings
 
-# Fuzz `target` (options, save, bones or lua; see src/fuzzing.rs) for
+# Fuzz `target` (options, save, bones or lua; see crates/nethack-fuzzing) for
 # `seconds`, under AddressSanitizer. The corpus in fuzz/corpus/ starts from a
 # save and bones that the port makes, the oracle's options file and the
 # game's level scripts, and grows from run to run; failures go in
@@ -59,7 +61,7 @@ fuzz target seconds="300": lua
     if [[ ! -d $corpus ]]; then
         mkdir -p "$corpus"
         case "{{target}}" in
-            save|bones) cargo run --quiet --bin fuzz_seeds fuzz/corpus ;;
+            save|bones) cargo run --quiet -p nethack-fuzzing --bin fuzz_seeds fuzz/corpus ;;
             options) cp oracle/scripts/options.nethackrc "$corpus/" ;;
             lua) cp reference/NetHack-5.0.0/dat/*.lua "$corpus/" ;;
         esac

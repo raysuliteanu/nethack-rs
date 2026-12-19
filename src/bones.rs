@@ -257,7 +257,7 @@ impl Game {
     /// C: files.c:open_bonesfile()
     /// C: files.c:delete_bonesfile()
     /// C: files.c:compress_bonesfile()
-    pub(crate) fn leave_bones(&mut self, how: Death, killer: Killer, corpse: Option<ObjectId>) {
+    pub fn leave_bones(&mut self, how: Death, killer: Killer, corpse: Option<ObjectId>) {
         self.clear_bypasses();
         let (file, _) = self.bones_file_name(self.hero.level);
         self.uncompress_file(&file);

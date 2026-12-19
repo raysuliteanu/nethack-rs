@@ -2,7 +2,7 @@
 #![no_main]
 
 libfuzzer_sys::fuzz_target!(|data: &[u8]| {
-    nethack_rs::fuzzing::run(false, || {
-        nethack_rs::fuzzing::saved_game(data);
+    nethack_fuzzing::run(false, || {
+        nethack_fuzzing::saved_game(data);
     });
 });

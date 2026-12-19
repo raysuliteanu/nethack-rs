@@ -866,7 +866,7 @@ impl Game {
     }
 
     /// C: bones.c:no_bones_level()
-    pub(crate) fn no_bones_on_level(&self, level: crate::dungeon::LevelAddress) -> bool {
+    pub fn no_bones_on_level(&self, level: crate::dungeon::LevelAddress) -> bool {
         let t = &self.topology;
         let dungeon = t.dungeon(level);
         t.is_special(level)

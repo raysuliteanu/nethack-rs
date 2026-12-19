@@ -742,7 +742,7 @@ under the same seed shows the same screens.
    bones readers (malformed files must fail cleanly, not panic), and the Lua
    API with hostile scripts. Failing cleanly means ending as C ends: with
    C's own `error()` or `panic()` message where C gives one (the targets
-   allow only those, `fuzzing::EXPECTED_FAILURES`), and by refusing the file
+   allow only those, `nethack_fuzzing::EXPECTED_FAILURES`), and by refusing the file
    where C would use a value from it unchecked, which is undefined behaviour
    in C. Inputs that only reach bugs of C itself are skipped (UB-102,
    UB-104). `just fuzz-all` runs every target; the nightly `fuzz` job runs
