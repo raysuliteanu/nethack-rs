@@ -840,6 +840,34 @@ mirror C's structure:
    run there. musl's `qsort()` orders ties differently from glibc's, which
    the sweeps would show. Struct layouts follow the CPU, so saves should
    match the glibc lane of the same CPU.
+4. **Pre-built binaries**: a game to download for each lane, and
+   `cargo binstall nethack-rs`, so that players need not build it. What it
+   takes:
+   - **Finding the playground**: the binary has its playground built in
+     (`NETHACK_HACKDIR`), as C has `HACKDIR`. A binary built elsewhere needs
+     a fixed conventional path, or a way to find its playground at run time
+     (next to the executable, or made on the first run), which differs from
+     C and needs its own decision.
+   - **The data files**: `nhdat`, `license`, `symbols` and `sysconf` go with
+     it: in an archive that holds a ready playground, or built into the
+     program and written out when the playground is made.
+     `cargo binstall` installs only the executable (into `~/.cargo/bin`), so
+     it needs the second.
+   - **Linking**: Lua is linked in already; ncurses is not. A macOS release
+     links the system's ncurses, not Homebrew's. A Linux release builds on an
+     old glibc, or links statically, which the musl lane (item 3) makes
+     possible.
+   - **Signing**: macOS quarantines a downloaded program unless it is signed
+     and notarized with an Apple Developer ID.
+   - **The layout**: `VAR_PLAYGROUND` and `NOCWD_ASSUMPTIONS` are chosen when
+     the game is built, so a release picks one layout, or offers several.
+   - **Releasing**: a workflow that builds each lane when a version is
+     tagged and attaches the archives and their checksums to the GitHub
+     release (cargo-dist can generate it), and
+     `[package.metadata.binstall]` in `Cargo.toml` naming those archives,
+     with the crate published on crates.io or installed with `--git`.
+   - **The license**: NetHack's General Public License goes with each
+     binary, with where its source is.
 
 ## Following upstream 5.0.1
 
