@@ -1,0 +1,120 @@
+# Reports for upstream
+
+Drafts of the reports for the bugs in [upstream-bugs.md](../upstream-bugs.md)
+that upstream's `NetHack-5.0` branch has not fixed (checked at `6f2edd957`,
+2026-12-18), one file per report. Entries with one cause share a report.
+
+## Plan
+
+- `private/`: UB-098 and UB-101 affect setuid and setgid installs. Send
+  them through the DevTeam's contact form,
+  <https://www.nethack.org/common/contact.html>, not as GitHub issues. Each
+  file lists the form's fields.
+- `day-01/` to `day-09/`: GitHub issues on
+  [NetHack/NetHack](https://github.com/NetHack/NetHack/issues), one
+  directory a day, crashes and hangs first and build issues last.
+- `maybe/`: UB-022 (argument order, which C leaves unspecified) and UB-104
+  (glibc's `regcomp()`, fed only by the player's own options). File them
+  only if the others are welcome.
+
+Before filing a day's batch, check that the branch has not fixed them since
+(`git -C reference/NetHack-upstream fetch`), and look for new duplicates in
+the issues and in the DevTeam's known bugs
+(<https://www.nethack.org/v500/bugs.html>). A file's first line is the
+issue's title; the rest is its body:
+
+```sh
+f=docs/upstream-reports/day-01/UB-034.md
+gh issue create --repo NetHack/NetHack --title "$(head -n1 "$f" | sed 's/^# //')" \
+  --body-file <(tail -n +3 "$f")
+```
+
+When a report is filed, put its link in the table, and move the entries to
+"Reported" in [upstream-bugs.md](../upstream-bugs.md).
+
+## Status
+
+| Batch | Report | Title | Filed |
+| --- | --- | --- | --- |
+| private | [UB-098](private/UB-098.md) | #saveoptions writes with a setgid game's rights | |
+| private | [UB-101](private/UB-101.md) | Unchecked setgid()/setuid() before running a shell or mailer | |
+| day-01 | [UB-034](day-01/UB-034.md) | A price change hangs with two bills on a level | |
+| day-01 | [UB-076](day-01/UB-076.md) | A potion breaking on the stairs can crash a punished hero's game | |
+| day-01 | [UB-077](day-01/UB-077.md) | Division by zero for a known "spell" without a level | |
+| day-01 | [UB-078](day-01/UB-078.md) | #wizfliplevel tears a shopkeeper's long worm tail off | |
+| day-01 | [UB-102](day-01/UB-102.md) | selection.randline() off the map never ends | |
+| day-01 | [UB-066](day-01/UB-066.md) | A magic portal that a wizard wished for reads outside dungeons[] | |
+| day-01 | [UB-075](day-01/UB-075.md) | "(null) was trapped" after a fatal riding accident | |
+| day-01 | [UB-007](day-01/UB-007.md) | strNsubst() can write one byte past its work buffer | |
+| day-01 | [UB-006](day-01/UB-006.md) | s_suffix("") reads before its buffer | |
+| day-02 | [UB-010](day-02/UB-010.md) | des.object() returns an object that merged into a monster's inventory | |
+| day-02 | [UB-003](day-02/UB-003.md) | split_rects() reads removed rectangles | |
+| day-02 | [UB-021](day-02/UB-021.md) | A memory-limited Lua state cannot allocate while its collector is stopped | |
+| day-02 | [UB-014](day-02/UB-014.md) | Vaults are filled with gold twice | |
+| day-02 | [UB-020](day-02/UB-020.md) | The Rogue level's rooms are never filled | |
+| day-02 | [UB-079-082](day-02/UB-079-082.md) | Subrooms of subrooms: lost on reload, and not flipped | |
+| day-02 | [UB-016](day-02/UB-016.md) | A dungeon's alignment is never used | |
+| day-02 | [UB-018](day-02/UB-018.md) | Non-co-aligned altars and monsters draw their alignment twice or three times | |
+| day-02 | [UB-008](day-02/UB-008.md) | align_shift() keeps the previous level's alignment within a turn | |
+| day-03 | [UB-031](day-03/UB-031.md) | Trap missiles hit well-armored monsters more often | |
+| day-03 | [UB-028](day-03/UB-028.md) | Any gold keeps a monster from flowing under a door | |
+| day-03 | [UB-030](day-03/UB-030.md) | A leashed pet is not pulled to the squares beside the hero | |
+| day-03 | [UB-058](day-03/UB-058.md) | The hero cannot walk from a pit into the next one | |
+| day-03 | [UB-060](day-03/UB-060.md) | Zapping digging from a pit opens doors and undiggable rock | |
+| day-03 | [UB-033](day-03/UB-033.md) | Any contribution makes up for a whole robbery | |
+| day-03 | [UB-032](day-03/UB-032.md) | Gem prices on a bill stop updating after a missing object | |
+| day-03 | [UB-097](day-03/UB-097.md) | Dropping an even number of things takes no time | |
+| day-03 | [UB-025-026](day-03/UB-025-026.md) | obj_delivery(): objects arrive in the wrong pass and never scatter | |
+| day-04 | [UB-035](day-04/UB-035.md) | A monster burning up changes the rest of the explosion | |
+| day-04 | [UB-036](day-04/UB-036.md) | Swapping with a pet checks the wrong square for a boulder | |
+| day-04 | [UB-037](day-04/UB-037.md) | A nymph waits the whole delay for armor already coming off | |
+| day-04 | [UB-042](day-04/UB-042.md) | A hero can only wrap itself around a long worm's tail | |
+| day-04 | [UB-045](day-04/UB-045.md) | A hero never knocks anything out of a doorway | |
+| day-04 | [UB-049](day-04/UB-049.md) | A hero turned grid bug can still land diagonally from a steed | |
+| day-04 | [UB-054](day-04/UB-054.md) | Sitting in water never wets the boots | |
+| day-04 | [UB-055](day-04/UB-055.md) | A demon cannot pray to a chaotic god | |
+| day-04 | [UB-063](day-04/UB-063.md) | Demonbane may banish a demon to the Castle | |
+| day-05 | [UB-013](day-05/UB-013.md) | Mimics posing as eggs keep unhatchable monster types | |
+| day-05 | [UB-017](day-05/UB-017.md) | Mimic boulders are never moved off traps | |
+| day-05 | [UB-011](day-05/UB-011.md) | Niche corpses are always female and skip object initialization | |
+| day-05 | [UB-009](day-05/UB-009.md) | makemon() gives an MM_EMIN minion a parentmid of 0 | |
+| day-05 | [UB-024](day-05/UB-024.md) | Entering an empty shop compares pointers into one buffer | |
+| day-05 | [UB-040](day-05/UB-040.md) | Entering a throne room or zoo wakes the wrong room's monsters | |
+| day-05 | [UB-044](day-05/UB-044.md) | A blessed potion of polymorph draws its time limit twice | |
+| day-05 | [UB-071](day-05/UB-071.md) | Force-fighting marks the wrong spot after the hero is teleported | |
+| day-05 | [UB-073](day-05/UB-073.md) | The hero is asked about level teleporters that can't work | |
+| day-05 | [UB-061](day-05/UB-061.md) | A question during queued commands swallows one of them | |
+| day-06 | [UB-027](day-06/UB-027.md) | Slippery fingers update the status line backwards | |
+| day-06 | [UB-038](day-06/UB-038.md) | A cancelled Medusa never "doesn't look all that ugly" | |
+| day-06 | [UB-039](day-06/UB-039.md) | Looking around inside an engulfer shows the hero as the engulfer | |
+| day-06 | [UB-048](day-06/UB-048.md) | Slippery gloves are named "(being worn); slippery)" | |
+| day-06 | [UB-051](day-06/UB-051.md) | A second death under a drawbridge passes an empty message | |
+| day-06 | [UB-052](day-06/UB-052.md) | Floating up while in a web is told as if in a bear trap | |
+| day-06 | [UB-057](day-06/UB-057.md) | "more info" about a marauding orc cannot be asked for directly | |
+| day-06 | [UB-059](day-06/UB-059.md) | Looking up a fruit garbles its name | |
+| day-06 | [UB-062](day-06/UB-062.md) | The Staff of Aesculapius says "You feel better." twice | |
+| day-07 | [UB-072](day-07/UB-072.md) | cinv_ansimpleoname() tests strncmp() backwards | |
+| day-07 | [UB-074](day-07/UB-074.md) | A lone thing in use has no heading | |
+| day-07 | [UB-023](day-07/UB-023.md) | A checkpoint brings back an engraving's worn-off start | |
+| day-07 | [UB-015](day-07/UB-015.md) | The fruit option can name the fruit after a real food | |
+| day-07 | [UB-080](day-07/UB-080.md) | The time a game began shifts by an hour | |
+| day-07 | [UB-083](day-07/UB-083.md) | DECgraphics is never turned on for a terminal that has it | |
+| day-07 | [UB-084](day-07/UB-084.md) | A bad pickup_types is reported without the bad part | |
+| day-07 | [UB-085](day-07/UB-085.md) | #saveoptions reverses some lists | |
+| day-07 | [UB-087](day-07/UB-087.md) | A saved roguesymset can't be read back | |
+| day-08 | [UB-086](day-08/UB-086.md) | A symbol line can read past its comma | |
+| day-08 | [UB-089](day-08/UB-089.md) | A class of objects customizes one object | |
+| day-08 | [UB-088](day-08/UB-088.md) | The glyph of water is called "flask of nwater" | |
+| day-08 | [UB-092](day-08/UB-092.md) | >-1% and <101% are refused | |
+| day-08 | [UB-093](day-08/UB-093.md) | The menu gives some highlights the wrong attributes | |
+| day-08 | [UB-094](day-08/UB-094.md) | The symbol for pets is looked up twice | |
+| day-08 | [UB-095](day-08/UB-095.md) | number_pad loses the commands of meta keys | |
+| day-08 | [UB-043-053-056-070](day-08/UB-043-053-056-070.md) | Four small message typos | |
+| day-08 | [UB-050-064-065](day-08/UB-050-064-065.md) | Three wizard-mode display bugs | |
+| day-09 | [UB-001](day-09/UB-001.md) | Groff check treats "no nroff" as groff | |
+| day-09 | [UB-100](day-09/UB-100.md) | linux.501 archives liblua.a as a member of libnh.a | |
+| day-09 | [UB-005](day-09/UB-005.md) | pmatchz() is declared but not defined | |
+| day-09 | [UB-004](day-09/UB-004.md) | The RNG functions accept non-positive bounds in a release build | |
+| day-09 | [UB-002](day-09/UB-002.md) | Room order for equal lx depends on the C library | |
+| maybe | [UB-022](maybe/UB-022.md) | Random draws in one call's arguments come in a platform's order | |
+| maybe | [UB-104](maybe/UB-104.md) | Option patterns go to regcomp() unchecked | |
