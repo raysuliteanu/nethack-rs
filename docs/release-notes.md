@@ -2,7 +2,8 @@
 
 ## 0.1.1 (2026-12-19)
 
-The game plays as in 0.1.0; what changed is around it.
+Tag `v0.1.1`; the version is the crate's (`Cargo.toml`). The game plays as
+in 0.1.0; what changed is around it.
 
 - **NetHack's license:** each file derived from NetHack's source now says so
   at its top, with the copyright lines of the C files it comes from, as the
@@ -18,6 +19,8 @@ The game plays as in 0.1.0; what changed is around it.
 - ADRs 0014 (the terminal's bytes are a required surface) and 0015 (the data
   files and Lua kept in the repository) are accepted, and CI compares the data
   files with C's build on every Linux lane.
+- **Linux:** the game no longer reads `~/Library/Preferences/NetHack Defaults`,
+  which C reads on macOS only.
 
 ## 0.1.0 (2026-12-18)
 
