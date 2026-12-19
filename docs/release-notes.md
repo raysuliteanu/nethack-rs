@@ -39,7 +39,8 @@ Against the pinned C engine, draw by draw of the random number generator
 games of a bot of up to 5,000 commands for every role on 200 seeds, from the
 usual start and from unusual states; long games that C and the port take
 turns to play through saves; the ways a game ends; and on a terminal, the C
-tty game and the port side by side, screen by screen and byte by byte. The
+tty game and the port side by side, screen by screen and byte by byte, with
+every form of the command line that `nethack --usage` lists. The
 save and bones readers, the options parser and the Lua API are fuzzed, and
 a nightly soak plays new seeds.
 
