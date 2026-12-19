@@ -1271,6 +1271,10 @@ impl Game {
         {
             return Err(SaveError::Invalid("dungeon"));
         }
+        // C keeps a flag of each level in a table of MAXLINFO.
+        if !usize::try_from(topology.max_ledger_number()).is_ok_and(|count| count <= MAX_LEVELS) {
+            return Err(SaveError::Invalid("number of levels"));
+        }
         Ok(())
     }
 
