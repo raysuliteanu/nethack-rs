@@ -24,7 +24,7 @@ readonly port_game="$playground/nethack-rs"
 home="$(mktemp -d)"
 readonly home
 cp "$playground/record" "$home/record.saved"
-# shellcheck disable=SC2329 # the trap below calls it
+# shellcheck disable=SC2317,SC2329 # the trap below calls it
 restore_record() {
     cp "$home/record.saved" "$playground/record"
     rm -r "${home:?}"
