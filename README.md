@@ -24,11 +24,21 @@ engine; see [docs/adr/0001-porting-strategy.md](docs/adr/0001-porting-strategy.m
 
 ## Playing it
 
-You need a Rust toolchain and `just`. The game runs in a playground, the
-directory that holds its data, saved games and scores. Like C's, the program
-finds that directory from the path it was built with, which `just install`
-sets, so no environment variables are needed. It reads your options from
-`~/.nethackrc` or `NETHACKOPTIONS`, as C does.
+You need a Rust toolchain, `just`, a C compiler and ncurses; nothing of C's
+NetHack. From a clone:
+
+```sh
+just install
+```
+
+builds the game and installs it where C's `make install` would put it:
+`~/nethackdir` on macOS, `~/nh/install/games/lib/nethackdir` on Linux. Run
+`nethack` there. The game runs in a playground, the directory that holds its
+data, saved games and scores. Like C's, the program finds that directory from
+the path it was built with, which `just install` sets, so no environment
+variables are needed. It reads your options from `~/.nethackrc` or
+`NETHACKOPTIONS`, as C does. The data files are C 5.0.0's own, under
+NetHack's General Public License ([data/license](data/license)).
 
 To try it next to an installed C game without changing that game, give the
 port its own playground, made from the C game's files. With Homebrew's
@@ -63,10 +73,9 @@ The port's save files are the same as C's. To carry on a game in the C game,
 save it in the port, then copy it from `$P/save` over the original in
 Homebrew's `save` directory.
 
-Without an installed C game, `just reference-build` builds C, and
-`just install ~/games/nethack-rs` takes the game's files from that build. To
-replace a system-wide C game, which `just install` can back up first, see
-[docs/install.md](docs/install.md).
+`just install DIRECTORY` installs into another directory, with fresh game
+files if it has none. To replace a system-wide C game, which `just install`
+can back up first, see [docs/install.md](docs/install.md).
 
 ## Porting status
 

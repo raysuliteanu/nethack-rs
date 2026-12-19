@@ -23,8 +23,9 @@ On the supported 64-bit Unix targets, `init_isaac64()` converts an
 `unsigned long` seed to bytes in little-endian order. The in-process oracle
 compares `GameRng` with the C streams draw by draw (see below).
 
-Run `just reference-lua` to build the exact Lua 5.4.8 submodule in a separate
-worktree under `reference/build/lua-5.4.8/`. Rust links this library directly;
+Run `just lua` to build the exact Lua 5.4.8 of the port's `vendor/lua`
+submodule, at the commit C's own submodule pins, under `target/lua-5.4.8/`
+([ADR 0015](adr/0015-game-data-files.md)). Rust links this library directly;
 it does not substitute a system Lua or another Lua version. `just check`
 performs this step before running Rust checks. The initial `LuaEngine` loads
 the actual `nhlib.lua` and `dungeon.lua`, implements the load-time `nh.rn2`

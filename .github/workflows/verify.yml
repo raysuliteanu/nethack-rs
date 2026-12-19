@@ -105,6 +105,39 @@ jobs:
         if: always()
         run: ./scripts/linux-lane.sh ${{ matrix.arch }} compare-tty --bytes 1 2 3 4
 
+  # Phase 12.10: a player's build. A fresh clone, with no reference/ tree or C
+  # build, installs the game with `just install` where C's `make install` would
+  # put it, then plays, saves and restores a game on a terminal. On macOS only
+  # nightly and by hand, as the other macOS jobs.
+  standalone:
+    name: standalone-${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["ubuntu-24.04", "macos-15"]' || '["ubuntu-24.04"]') }}
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: tools
+        run: |
+          if [[ $RUNNER_OS == macOS ]]; then
+            brew install --quiet just
+          else
+            sudo apt-get update -q
+            sudo apt-get install -y -q just libncurses-dev
+          fi
+      - name: install
+        run: |
+          test ! -e reference
+          just install
+      - name: play
+        run: python3 scripts/smoke-game.py
+
   # Phase 12's fuzzing: each night, every fuzz target for 10 minutes on both
   # Linux lanes. A failing input is in the log; keep it in fuzz/regressions/.
   fuzz:

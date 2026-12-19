@@ -71,7 +71,7 @@ once ([ADR 0001](adr/0001-porting-strategy.md)).
 ## Lua
 
 Level scripts, `nhcore.lua` and `quest.lua` run unchanged in the pinned Lua
-5.4.8, linked statically (`reference/build/lua-5.4.8`, `just reference-lua`).
+5.4.8, linked statically (`vendor/lua` built into `target/lua-5.4.8`, `just lua`).
 `lua.rs` wraps the C API with C's sandbox limits; `lua/des.rs`,
 `lua/selection.rs`, `lua/obj.rs` and the `nh.*` functions in `lua.rs` are the
 callbacks that scripts call, ported line by line from C. Callbacks reach the

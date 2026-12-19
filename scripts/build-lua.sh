@@ -1,29 +1,32 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Builds the Lua 5.4.8 library that the game links, from the port's submodule
+# vendor/lua at the commit that C 5.0.0's own Lua submodule pins, into
+# target/lua-5.4.8. The sources are exported there, so that each lane (and the
+# Linux lanes share the repository with the host) builds its own copy.
 readonly lua_commit="6e22fedb74cf0c9b6656e9fce8b7331db847c605"
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly root
-readonly lua_source="$root/reference/NetHack-5.0.0/submodules/lua"
-readonly build_dir="$root/reference/build/lua-5.4.8"
+readonly lua_source="$root/vendor/lua"
+readonly build_dir="$root/target/lua-5.4.8"
 
-"$root/scripts/prepare-reference.sh"
-
-if [[ -e "$build_dir" && ! -f "$build_dir/.git" ]]; then
-    printf 'error: %s exists but is not a Git worktree\n' "$build_dir" >&2
-    exit 1
+if [[ ! -e $lua_source/.git ]]; then
+    git -C "$root" submodule update --init vendor/lua
 fi
-
-if [[ ! -f "$build_dir/.git" ]]; then
-    mkdir -p "$(dirname -- "$build_dir")"
-    git -C "$lua_source" worktree add --detach "$build_dir" "$lua_commit"
-fi
-
-actual_commit="$(git -C "$build_dir" rev-parse HEAD)"
+actual_commit="$(git -C "$lua_source" rev-parse HEAD)"
 if [[ "$actual_commit" != "$lua_commit" ]]; then
-    printf 'error: Lua worktree is at %s, expected %s\n' \
+    printf 'error: vendor/lua is at %s, expected %s; run git submodule update vendor/lua\n' \
         "$actual_commit" "$lua_commit" >&2
     exit 1
+fi
+
+# The export is redone only when the commit changes, so make rebuilds nothing
+# that is up to date.
+if [[ ! -f $build_dir/.commit || $(<"$build_dir/.commit") != "$lua_commit" ]]; then
+    mkdir -p "$build_dir"
+    git -C "$lua_source" archive "$lua_commit" | tar -x -C "$build_dir"
+    printf '%s\n' "$lua_commit" >"$build_dir/.commit"
 fi
 
 if [[ "$(uname -s)" == "Darwin" ]]; then

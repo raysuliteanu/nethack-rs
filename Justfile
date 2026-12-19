@@ -1,7 +1,7 @@
 default: check
 
 # Run the Rust and shell checks used for each increment.
-check: reference-lua naming-check
+check: lua naming-check check-data
     cargo fmt --all -- --check
     cargo clippy --all-targets -- -D warnings
     cargo test --all-targets
@@ -18,14 +18,14 @@ host := `rustc -vV | sed -n 's/^host: //p'`
 # Without isolation: the paniclog's entries have the local time. Run by hand,
 # not in verify: Miri cannot run C, so it leaves out the tests of nearly all
 # the unsafe code (the Lua FFI), which check-asan runs.
-check-miri: reference-lua
+check-miri: lua
     MIRIFLAGS="-Zmiri-disable-isolation" cargo +{{nightly}} miri test --lib
 
 # Run the library tests, including the Lua FFI ones, under AddressSanitizer.
 # Without -Zbuild-std: with it, every binary (even hello world) segfaults at
 # startup on aarch64 Linux with this nightly. std itself is not instrumented.
 # --target keeps build scripts and proc macros uninstrumented.
-check-asan: reference-lua
+check-asan: lua
     RUSTFLAGS="-Zsanitizer=address" RUSTDOCFLAGS="-Zsanitizer=address" \
         cargo +{{nightly}} test --target {{host}} --lib
 
@@ -52,7 +52,7 @@ verify-saves: save-sweep exchange-tty endings
 # fuzz/artifacts/. Needs cargo-fuzz (`cargo install cargo-fuzz`). The Lua
 # target leaves leak checks off, as a script error may leak
 # (docs/unsafe-audit.md), and fails a script that runs over 10 seconds.
-fuzz target seconds="300": reference-lua
+fuzz target seconds="300": lua
     #!/usr/bin/env bash
     set -euo pipefail
     corpus="fuzz/corpus/{{target}}"
@@ -95,8 +95,8 @@ naming-check: reference
 reference:
     ./scripts/prepare-reference.sh
 
-# Build the exact Lua 5.4.8 library used by the Rust engine.
-reference-lua:
+# Build the Lua 5.4.8 library that the game links, from the vendor/lua submodule.
+lua:
     ./scripts/build-lua.sh
 
 # Build the pinned C reference tty game in a separate worktree.
@@ -121,7 +121,7 @@ oracle-smoke:
     ./scripts/smoke-shim-oracle.sh
 
 # Build the patched libnh archive that the oracle tests link.
-oracle-lib: reference-lua
+oracle-lib: lua
     ./scripts/build-shim-oracle.sh
 
 # Lint and run the in-process oracle tests (crates/nethack-oracle*), one
@@ -299,9 +299,15 @@ compare-fedora:
 compare-nocwd:
     ./scripts/compare-nocwd.sh
 
-# Install the game in PLAYGROUND, a C game's directory; see docs/install.md.
-install playground *flags:
+# Install the game in PLAYGROUND, a C game's directory, or where C's
+# `make install` puts it; see docs/install.md.
+install playground="" *flags:
     ./scripts/install.sh {{flags}} {{playground}}
+
+# Check that data/ and vendor/lua are still what the pinned C build has, when
+# there is a C build (just reference-build) to compare with.
+check-data:
+    ./scripts/check-data.sh
 
 # Let the bot play games with the options of oracle/scripts/options.txt, a
 # line of them for each seed, and with the options file next to it.

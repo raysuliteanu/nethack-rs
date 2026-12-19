@@ -71,6 +71,37 @@ fn read_entry(archive: File, name: &str) -> Result<Option<Vec<u8>>> {
         .transpose()
 }
 
+/// An archive of `members`, each a name and contents, in their order, as C's
+/// `dlb` utility (`util/dlb_main.c`) writes it, byte for byte: so the game's
+/// installation can make `nhdat` from the files in `data/`.
+pub fn write_archive(members: &[(String, Vec<u8>)]) -> Vec<u8> {
+    const DIRECTORY: &str = "Directory";
+    let names: usize = members.iter().map(|(name, _)| name.len()).sum();
+    // The header line, and a line of 11 characters and its name for each
+    // entry, the directory first.
+    let directory_size = 40 + (members.len() + 1) * 11 + names + DIRECTORY.len();
+    let files: usize = members.iter().map(|(_, contents)| contents.len()).sum();
+    let mut archive = format!(
+        "{:3} {:8} {:8} {:8} {:8}\n",
+        1,
+        members.len() + 1,
+        names + DIRECTORY.len() + members.len() + 1,
+        directory_size,
+        files + directory_size,
+    );
+    archive.push_str(&format!("n{DIRECTORY} {:8}\n", 0));
+    let mut offset = directory_size;
+    for (name, contents) in members {
+        archive.push_str(&format!("n{name} {offset:8}\n"));
+        offset += contents.len();
+    }
+    let mut archive = archive.into_bytes();
+    for (_, contents) in members {
+        archive.extend_from_slice(contents);
+    }
+    archive
+}
+
 fn read_range(mut reader: BufReader<File>, start: u64, end: u64) -> Result<Vec<u8>> {
     let mut contents = vec![0; end.saturating_sub(start) as usize];
     reader.seek(SeekFrom::Start(start))?;
@@ -128,6 +159,35 @@ mod tests {
         assert_eq!(text("three").as_deref(), Some(&b"3rd\n"[..]));
         assert_eq!(text("four"), None);
         std::fs::remove_dir_all(&directory).expect("it can be removed");
+    }
+
+    /// What the game reads back is what was written, at the offsets that
+    /// C's directory gives.
+    #[test]
+    fn archives_are_written_as_c_writes_them() {
+        let members = vec![
+            ("help".to_owned(), b"Help!\n".to_vec()),
+            ("oracles".to_owned(), b"".to_vec()),
+            ("rumors".to_owned(), b"rumor\n".to_vec()),
+        ];
+        let archive = write_archive(&members);
+        let directory = 40 + 4 * 11 + 4 + 7 + 6 + 9;
+        let expected = format!(
+            "  1        4       30 {directory:8} {:8}\nnDirectory        0\n\
+             nhelp {directory:8}\nnoracles {:8}\nnrumors {:8}\nHelp!\nrumor\n",
+            directory + 12,
+            directory + 6,
+            directory + 6,
+        );
+        assert_eq!(String::from_utf8(archive.clone()).expect("text"), expected);
+
+        let place = std::env::temp_dir().join(format!("nethack-archive-{}", std::process::id()));
+        std::fs::create_dir_all(&place).expect("a directory");
+        std::fs::write(place.join(ARCHIVE), &archive).expect("an archive");
+        for (name, contents) in &members {
+            assert_eq!(&read(&place, name).expect("a member"), contents);
+        }
+        std::fs::remove_dir_all(&place).expect("it can be removed");
     }
 
     #[test]

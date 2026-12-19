@@ -16,16 +16,22 @@ The game needs:
 - ncurses, as C links it: on macOS, Homebrew's or MacPorts' if there is one,
   else the system's; on Linux, the `libncurses` development package.
 
-The port runs the game's Lua scripts in the same Lua 5.4.8 that C uses, built
-from C's source:
+That is all a player needs: from a clone,
 
 ```sh
-just reference        # fetch NetHack 5.0.0 and its Lua at the pinned commits
-just reference-lua    # build reference/build/lua-5.4.8/liblua.a
-cargo build --release --bin nethack
+just install
 ```
 
-`just install` (below) builds the game once the first two have run. The comparisons with C need more:
+builds the game and installs it where C's `make install` would (below). It
+needs no C build. The port runs the game's Lua scripts in the same Lua 5.4.8
+that C uses, from its own submodule `vendor/lua` at the commit C pins, which
+`just lua` (and `just install`) fetches and builds into `target/lua-5.4.8`.
+The game's data files are C 5.0.0's own, in `data/`
+([ADR 0015](adr/0015-game-data-files.md)); NetHack's General Public License,
+in `data/license`, covers them.
+
+Working on the port takes more. `just reference` fetches NetHack 5.0.0 at the
+pinned commit into `reference/`, and the comparisons with C need more:
 `just reference-build` builds the C game itself, which also needs the tools
 of C's hints file (on macOS, Homebrew's `bash` and `mandoc`); the checks need
 `shellcheck`, `rg`, `universal-ctags`, Python 3 and cargo-nextest; ASAN and
@@ -86,12 +92,15 @@ lines are ignored.
 just install /usr/games/lib/nethackdir
 ```
 
-builds the game for that playground and installs it as `nethack`. If the
+builds the game for that playground and installs it as `nethack`. Without a
+directory, `just install` installs where C's `make install` puts the game with
+the stock hints: `~/nethackdir` on macOS, `~/nh/install/games/lib/nethackdir`
+on Linux. If the
 directory is not empty, it asks what to do with the files already there:
 
 - **back up**: move them all into `backup/` in the playground (`backup.2`,
   `backup.3`, ... if that exists), then install into the empty directory,
-  with fresh game files from the C build (below);
+  with fresh game files (below);
 - **overwrite**: replace the game, and keep the data files, `sysconf`, saved
   games, scores and logs;
 - **quit**: change nothing.
@@ -112,10 +121,12 @@ there, without asking, and the C game stays where it is, to compare the two:
 just install /usr/games/lib/nethackdir --name nethack-rs
 ```
 
-A directory without C's files gets them from the C build of
-`just reference-build`: `nhdat`, `license`, `symbols`, a `sysconf` as C's
-`make install` writes it for the system, the empty score and log files and
-`save/`. Like C's `make install`, that leaves the owner and permissions of
+A directory without C's files gets them from `data/`: `nhdat`, which the
+`data_archive` program writes byte for byte as C's build does, `license`,
+`symbols`, a `sysconf` as C's `make install` writes it for the system
+(`scripts/make-sysconf.sh`), the empty score and log files and `save/`.
+`just check-data`, part of `just check`, keeps `data/` and `vendor/lua` equal
+to the pinned C build's. Like C's `make install`, that leaves the owner and permissions of
 those files to the user.
 
 ## Permissions

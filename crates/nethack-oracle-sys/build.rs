@@ -16,7 +16,7 @@ fn main() {
         .unwrap_or_else(|| root.join(format!("reference/build/{lane}-libnh-5.0.0/src")));
     let lua_dir = std::env::var_os("NETHACK_LUA_DIR")
         .map(PathBuf::from)
-        .unwrap_or_else(|| root.join("reference/build/lua-5.4.8"));
+        .unwrap_or_else(|| root.join("target/lua-5.4.8"));
 
     let cflags = libnh_dir.join("nhrs-cflags.txt");
     for input in [

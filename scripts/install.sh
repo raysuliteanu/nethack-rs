@@ -4,7 +4,9 @@ set -euo pipefail
 # Installs the game as `nethack` in PLAYGROUND, the directory where an installed
 # C NetHack 5.0.0 keeps its files, so that the C game's players can switch to
 # this one. The program looks for its files in PLAYGROUND, as C's looks in the
-# HACKDIR that it was built with; build both with the same directory.
+# HACKDIR that it was built with; build both with the same directory. Without
+# PLAYGROUND, it is where C's `make install` puts the game: ~/nethackdir on
+# macOS, ~/nh/install/games/lib/nethackdir on Linux.
 #
 # If PLAYGROUND is not empty, it asks whether to back up what is there, moving
 # it all into PLAYGROUND/backup (backup.2, ... if that exists), or to overwrite
@@ -12,11 +14,12 @@ set -euo pipefail
 # overwrites without asking. Either way the new game gets the old one's owner,
 # group and mode, setgid and all, which its files expect.
 #
-# A directory without the C game's files gets them, from the C build of
-# `just reference-build`: the data archive, `license`, `symbols`, a `sysconf`
-# like C's, the files of scores and logs, and `save/`. Like `make install`, it
-# leaves the owner, the group and the permissions to the user (see
-# docs/install.md).
+# A directory without the C game's files gets them, from data/ (C 5.0.0's own,
+# see docs/adr/0015-game-data-files.md): the data archive, `license`,
+# `symbols`, a `sysconf` like C's, the files of scores and logs, and `save/`.
+# Like `make install`, it leaves the owner, the group and the permissions to
+# the user (see docs/install.md). It needs no C build: Lua comes from the
+# vendor/lua submodule.
 #
 # With --name NAME, the game goes in as NAME next to the files already there,
 # such as a C game to compare it with, without asking.
@@ -28,9 +31,7 @@ set -euo pipefail
 # leaves them out.
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly root
-# shellcheck source=scripts/lane.sh
-source "$root/scripts/lane.sh"
-readonly build_dir="$root/reference/build/${lane}-NetHack-5.0.0"
+readonly data="$root/data"
 
 name=nethack
 variable=""
@@ -60,12 +61,19 @@ while [[ ${1:-} == -* ]]; do
         ;;
     esac
 done
-if [[ $# -ne 1 ]]; then
-    printf 'usage: %s [--name NAME] [--var DIR] [-f] [-q] PLAYGROUND\n' "$0" >&2
+if [[ $# -gt 1 ]]; then
+    printf 'usage: %s [--name NAME] [--var DIR] [-f] [-q] [PLAYGROUND]\n' "$0" >&2
     exit 2
 fi
-mkdir -p "$1"
-playground="$(cd -- "$1" && pwd)"
+if [[ $# -eq 1 ]]; then
+    directory="$1"
+elif [[ $(uname -s) == Darwin ]]; then
+    directory="$HOME/nethackdir"
+else
+    directory="$HOME/nh/install/games/lib/nethackdir"
+fi
+mkdir -p "$directory"
+playground="$(cd -- "$directory" && pwd)"
 readonly playground
 
 # The game whose owner, group and mode the new one takes.
@@ -102,11 +110,6 @@ if [[ $name == nethack ]]; then
             exit 1
         fi
         if [[ $action == backup ]]; then
-            # The fresh files come from the C build: check before moving anything.
-            if [[ ! -f $build_dir/dat/nhdat ]]; then
-                printf 'error: there is no C build to take the game files from; run just reference-build\n' >&2
-                exit 1
-            fi
             backup="$playground/backup"
             number=2
             while [[ -e $backup ]]; do
@@ -121,25 +124,36 @@ if [[ $name == nethack ]]; then
     fi
 fi
 
+# The release build takes a minute or so, with cargo's own output hidden.
+dots=""
+if [[ -z $quiet && -t 1 ]]; then
+    printf 'Building %s ' "$name"
+    (while sleep 5; do printf '.'; done) &
+    dots=$!
+    trap 'kill "$dots" 2>/dev/null; printf "\n"' EXIT
+fi
+if [[ -z ${NETHACK_LUA_DIR:-} ]]; then
+    "$root/scripts/build-lua.sh" >/dev/null
+fi
+if [[ -n $variable ]]; then
+    mkdir -p "$variable/save"
+    variable="$(cd -- "$variable" && pwd)"
+    export NETHACK_VAR_PLAYGROUND="$variable"
+else
+    unset NETHACK_VAR_PLAYGROUND
+fi
+NETHACK_HACKDIR="$playground" cargo build --release --quiet --bin nethack --bin data_archive
+if [[ -n $dots ]]; then
+    kill "$dots"
+    trap - EXIT
+    printf ' done\n'
+fi
+
 if [[ ! -f $playground/nhdat ]]; then
-    if [[ ! -f $build_dir/dat/nhdat ]]; then
-        printf 'error: %s has no game files, and there is no C build to take them from; %s\n' \
-            "$playground" 'run just reference-build' >&2
-        exit 1
-    fi
-    cp "$build_dir/dat/nhdat" "$build_dir/dat/license" "$build_dir/dat/symbols" "$playground/"
+    "$root/target/release/data_archive" "$data" "$playground/nhdat"
+    cp "$data/license" "$data/symbols" "$playground/"
     if [[ ! -f $playground/sysconf ]]; then
-        if [[ $(uname -s) == Darwin ]]; then
-            # As C's `make install` does on macOS.
-            bash "$build_dir/sys/unix/hints/macosx.sh" editsysconf \
-                "$build_dir/sys/unix/sysconf" "$playground/sysconf"
-        else
-            cp "$build_dir/sys/unix/sysconf" "$playground/sysconf"
-            if [[ ! -f /usr/bin/gdb ]]; then
-                sed -i -e 's;^GDBPATH=/usr/bin/gdb;#GDBPATH=/usr/bin/gdb;' \
-                    -e 's;PANICTRACE_GDB=1;PANICTRACE_GDB=0;' "$playground/sysconf"
-            fi
-        fi
+        "$root/scripts/make-sysconf.sh" "$data/sysconf" "$playground/sysconf"
     fi
     if [[ -z $variable ]]; then
         for file in perm record logfile xlogfile livelog; do
@@ -149,29 +163,9 @@ if [[ ! -f $playground/nhdat ]]; then
     fi
 fi
 if [[ -n $variable ]]; then
-    mkdir -p "$variable/save"
-    variable="$(cd -- "$variable" && pwd)"
     for file in perm record logfile xlogfile livelog; do
         [[ -e $variable/$file ]] || touch "$variable/$file"
     done
-    export NETHACK_VAR_PLAYGROUND="$variable"
-else
-    unset NETHACK_VAR_PLAYGROUND
-fi
-
-# The release build takes a minute or so, with cargo's own output hidden.
-dots=""
-if [[ -z $quiet && -t 1 ]]; then
-    printf 'Building %s ' "$name"
-    (while sleep 5; do printf '.'; done) &
-    dots=$!
-    trap 'kill "$dots" 2>/dev/null; printf "\n"' EXIT
-fi
-NETHACK_HACKDIR="$playground" cargo build --release --quiet --bin nethack
-if [[ -n $dots ]]; then
-    kill "$dots"
-    trap - EXIT
-    printf ' done\n'
 fi
 # A new file, not the old one written over: macOS kills a program whose signed
 # file changed in place.
