@@ -270,6 +270,15 @@ compare-tty-var *args:
     ./scripts/install.sh --name nethack-rs --var reference/tty-var reference/tty-playground-var
     ./scripts/compare-tty.py --var {{args}}
 
+# Compare the port with C as upstream's `make install` installs it, with the
+# stock Linux hints; for the Linux lane: `just linux compare-make-install`.
+compare-make-install:
+    ./scripts/compare-make-install.sh
+
+# Compare the port, built on Fedora, with Fedora's packaged NetHack (Docker).
+compare-fedora:
+    ./scripts/compare-fedora.sh
+
 # Compare C and the port built with NOCWD_ASSUMPTIONS, with sysconf moving
 # each kind of file; see scripts/compare-nocwd.sh.
 compare-nocwd:

@@ -38,11 +38,13 @@ mkdir -p "$root/reference/oracle" "$root/reference/bench"
 printf '# Oracle system configuration\nWIZARDS=*\n' >"$root/reference/oracle/sysconf"
 
 work="$(mktemp -d "$root/reference/bench/work.XXXXXX")"
-trap 'rm -rf "$work"' EXIT
+# Everything this deletes is in $work, which mktemp has just made.
+[[ $work == "$root/reference/bench/work."* ]] || exit 1
+trap 'rm -rf "${work:?}"' EXIT
 
 # An installed but unused playground, as replay-sessions.py makes one.
 new_playground() {
-    rm -rf "$1"
+    rm -rf "${1:?}"
     mkdir -p "$1/save" "$1/rust"
     cp "$build_dir/dat/nhdat" "$build_dir/dat/license" "$build_dir/dat/symbols" \
         "$root/reference/oracle/sysconf" "$1/"
