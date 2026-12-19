@@ -18,7 +18,7 @@ directions, and the terminal output byte by byte; the
 [porting plan](docs/porting-plan.md) and
 [oracle workflow](docs/oracle-workflow.md) describe how.
 
-**Wh it was made:**
+**Why it was made:**
 Why? Why not? But honestly, one reason is because the C codebase is VERY hard to
 read and understand. NOTE: this is not meant as a criticism of the maintainers
 and developers! It's a 40 year legacy of an awesome game. I just find it very
