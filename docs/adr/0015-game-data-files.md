@@ -73,3 +73,10 @@ covers all of them. Lua is a separate project, which C pins as a submodule.
   `target/lua-5.4.8/liblua.a`.
 - Following 5.0.1 means moving the submodule to its tag, rebuilding C, and
   refreshing `data/` until `just check-data` passes.
+- jj, which this repository uses, ignores submodules: `jj commit` records
+  `.gitmodules` but not the commit that `vendor/lua` points to, and a moved
+  submodule stays at its old commit without a warning. Write the link into
+  the commit with git, as the commit that added it did: make a tree with
+  `git mktree` holding `160000 commit <sha>` for `vendor/lua`, make a commit
+  of it with `git commit-tree`, and rebase onto it with jj. Later jj rebases
+  and commits keep the link. Check it with `git ls-tree HEAD vendor/lua`.

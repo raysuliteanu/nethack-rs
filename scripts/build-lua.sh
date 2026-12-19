@@ -5,6 +5,8 @@ set -euo pipefail
 # vendor/lua at the commit that C 5.0.0's own Lua submodule pins, into
 # target/lua-5.4.8. The sources are exported there, so that each lane (and the
 # Linux lanes share the repository with the host) builds its own copy.
+# Moving it means moving vendor/lua too, which jj cannot record: see the
+# consequences in docs/adr/0015-game-data-files.md.
 readonly lua_commit="6e22fedb74cf0c9b6656e9fce8b7331db847c605"
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly root
