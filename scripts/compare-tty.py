@@ -9,7 +9,7 @@ random seed. After each key, the screens must be the same: the text, the colors
 and attributes, and the cursor.
 
 usage: compare-tty.py [--keys N] [--options-file FILE] [--restore] [--keep]
-                      [--mail] [--bytes] [--end] [--var]
+                      [--mail] [--bytes] [--end] [--var] [--arguments ARGUMENTS]
                       [--installed C_GAME PORT_GAME PLAYGROUND FILES] SESSION...
 
 Each SESSION is a number, which chooses the seed and the keys. A difference
@@ -26,6 +26,8 @@ change in reference/tty-var. With --bytes, the bytes that each program writes to
 the same as well, not just the screens they make (ADR 0005's tty byte stream),
 but for the build's date and commit. With --end, each game ends by quitting,
 through the questions of the end to the list of scores (not with --restore).
+With --arguments, both programs get ARGUMENTS, split as a shell would, in place
+of the usual -u and the session's name; {name} in them stands for that name.
 """
 
 import argparse
@@ -35,6 +37,7 @@ import os
 import pty
 import random
 import select
+import shlex
 import shutil
 import signal
 import struct
@@ -54,6 +57,8 @@ PORT_GAME = PLAYGROUND / "nethack-rs"
 # Where games keep the files that they change: the playground, or with --var,
 # the directory of C's VAR_PLAYGROUND.
 FILES = PLAYGROUND
+# The programs' arguments, if not the usual -u NAME (--arguments).
+ARGUMENTS: list[str] | None = None
 OUTPUT = ROOT / "reference/tty-compare"
 SEEDING = OUTPUT / ("fixed-seed.dylib" if sys.platform == "darwin" else "fixed-seed.so")
 OPTIONS = "OPTIONS=!tutorial,!splash_screen,!legacy,!autopickup,suppress_alert:5.0.0\n"
@@ -108,9 +113,12 @@ def render(screen) -> str:
 def player_files(session: int) -> list[Path]:
     """The files of a session's player in the playground: level files, the
     lock and saved games."""
-    prefix = f"{os.getuid()}tty{session}"
-    files = [path for path in FILES.iterdir() if path.name.startswith(prefix)]
-    return files + list((FILES / "save").glob(f"{prefix}*"))
+    prefixes = [f"{os.getuid()}tty{session}"]
+    # -D plays as "wizard".
+    if ARGUMENTS and "-D" in ARGUMENTS:
+        prefixes.append(f"{os.getuid()}wizard")
+    files = [path for path in FILES.iterdir() if path.name.startswith(tuple(prefixes))]
+    return files + [path for prefix in prefixes for path in (FILES / "save").glob(f"{prefix}*")]
 
 
 def play(
@@ -148,7 +156,11 @@ def play(
     (home / "mailbox").write_bytes(b"")
     pid, terminal = pty.fork()
     if pid == 0:
-        os.execve(str(program), [str(program), f"-u{name}"], environment)
+        if ARGUMENTS is None:
+            arguments = [f"-u{name}"]
+        else:
+            arguments = [a.replace("{name}", name) for a in ARGUMENTS]
+        os.execve(str(program), [str(program), *arguments], environment)
     fcntl.ioctl(terminal, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, COLUMNS, 0, 0))
     screen = pyte.Screen(COLUMNS, ROWS)
     stream = pyte.ByteStream(screen)
@@ -334,7 +346,7 @@ def compare(
 
 
 def main() -> None:
-    global C_GAME, PLAYGROUND, PORT_GAME, FILES
+    global ARGUMENTS, C_GAME, PLAYGROUND, PORT_GAME, FILES
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--keys", type=int, default=300)
     parser.add_argument("--options-file", type=Path)
@@ -350,6 +362,7 @@ def main() -> None:
         action="store_true",
         help="play C's VAR_PLAYGROUND build and the port installed with --var",
     )
+    parser.add_argument("--arguments", help="the programs' arguments, in place of -u NAME")
     parser.add_argument("sessions", type=int, nargs="+")
     parser.add_argument(
         "--installed",
@@ -359,6 +372,8 @@ def main() -> None:
         " their playground and the directory of the files that games change",
     )
     args = parser.parse_args()
+    if args.arguments is not None:
+        ARGUMENTS = shlex.split(args.arguments)
     if args.installed:
         C_GAME, PORT_GAME, PLAYGROUND, FILES = (Path(p) for p in args.installed)
     if args.var:

@@ -273,6 +273,12 @@ compare-tty *args: reference-build
     ./scripts/install.sh --name nethack-rs reference/tty-playground
     ./scripts/compare-tty.py {{args}}
 
+# Compare C and the port on every command-line form that `nethack --usage`
+# lists; see scripts/compare-arguments.sh.
+compare-arguments: reference-build
+    ./scripts/install.sh --name nethack-rs reference/tty-playground
+    ./scripts/compare-arguments.sh
+
 # Time the port against the C build: level generation, a bot game of
 # `commands` commands, and restoring and saving it (needs hyperfine); see
 # scripts/bench-compare.sh. `cargo bench` times the same work in the port alone.

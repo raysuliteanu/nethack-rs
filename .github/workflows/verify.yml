@@ -104,6 +104,10 @@ jobs:
       - name: tty bytes
         if: always()
         run: ./scripts/linux-lane.sh ${{ matrix.arch }} compare-tty --bytes 1 2 3 4
+      # Every form of the command line that `nethack --usage` lists.
+      - name: command line
+        if: always()
+        run: ./scripts/linux-lane.sh ${{ matrix.arch }} compare-arguments
 
   # Phase 12.10: a player's build. A fresh clone, with no reference/ tree or C
   # build, installs the game with `just install` where C's `make install` would
