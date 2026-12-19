@@ -19,12 +19,14 @@ directions, and the terminal output byte by byte; the
 [oracle workflow](docs/oracle-workflow.md) describe how.
 
 Why? Why not? But honestly, one reason is because the C codebase is VERY hard to
-read and understand. While the game is meant to be fully byte- and
+read and understand. NOTE: this is not meant as a criticism of the maintainers
+and developers! It's a 40 year legacy of an awesome game. I just find it very
+hard to figure out. While the game is meant to be fully byte- and
 bug-compatible with the C version (the [release notes](docs/release-notes.md)
 list the known exceptions), the code fixes names of files, types, variables
-and such to something actually understandable. Later stages of the port I want to do include
-refactoring for "better" architecture, maintainability and such (with "better"
-TBD).
+and such to something actually understandable. Later stages of the port I want to
+do include refactoring for "better" architecture, maintainability and such (with
+"better" TBD).
 
 The port is based on the released NetHack 5.0.0 source, tag
 `NetHack-5.0.0_Release` at commit
@@ -40,8 +42,8 @@ played, saved and restored a game (December 2026). A native Windows port, which
 [docs/adr/0005-platform-lanes.md](docs/adr/0005-platform-lanes.md) leaves out,
 may come at some point.
 
-Functionally, the port is meant as a drop-in replacement. If you have an existing NetHack
-5.0.0 binary, you should be able to replace it with this port without _any_
+Functionally, the port is meant as a drop-in replacement. If you have an existing
+NetHack 5.0.0 binary, you should be able to replace it with this port without _any_
 differences noted. If there are any, it is a bug in the port. What "drop-in"
 covers, including save and bones files, is defined in
 [docs/adr/0005-platform-lanes.md](docs/adr/0005-platform-lanes.md).
