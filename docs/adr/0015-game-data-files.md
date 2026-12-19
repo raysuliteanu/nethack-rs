@@ -1,6 +1,6 @@
 # 0015. The port keeps C's built data files and writes the archive itself
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-18
 - Deciders: project maintainer
 - Supersedes: none
@@ -66,6 +66,9 @@ covers all of them. Lua is a separate project, which C pins as a submodule.
 
 ## Consequences
 
+- `just verify-saves`, which builds C for its comparisons, runs
+  `just check-data` too, so CI compares `data/` with each Linux lane's C
+  build; `just check` alone skips it where there is no C build.
 - A clone builds and installs with the Rust toolchain, `just`, a C compiler,
   `make` and ncurses. The `standalone` CI job checks this, with no
   `reference/` tree: it installs, then plays, saves and restores a game.

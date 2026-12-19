@@ -1,6 +1,6 @@
 # 0014. The tty byte stream is a required surface
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-18
 - Deciders: project maintainer
 - Supersedes: the "tty byte stream" row of [0005](0005-platform-lanes.md)

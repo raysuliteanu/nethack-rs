@@ -4,6 +4,7 @@
 - Date: 2026-11-30
 - Deciders: project maintainer
 - Supersedes: [0003](0003-compatibility-surfaces.md)
+- Superseded by: [0014](0014-tty-byte-stream.md), for the "tty byte stream" row only
 
 ## Context
 

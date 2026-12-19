@@ -45,7 +45,7 @@ verify-replays: replay-sweep look-sweep move-sweep
 
 verify-games: item-sweep monster-sweep feature-sweep play-sweep
 
-verify-saves: save-sweep exchange-tty endings
+verify-saves: save-sweep exchange-tty endings check-data
 
 # Fuzz `target` (options, save, bones or lua; see crates/nethack-fuzzing) for
 # `seconds`, under AddressSanitizer. The corpus in fuzz/corpus/ starts from a
