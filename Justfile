@@ -54,7 +54,7 @@ verify-saves: save-sweep exchange-tty endings
 # fuzz/artifacts/. Needs cargo-fuzz (`cargo install cargo-fuzz`). The Lua
 # target leaves leak checks off, as a script error may leak
 # (docs/unsafe-audit.md), and fails a script that runs over 10 seconds.
-fuzz target seconds="300": lua
+fuzz target seconds="300": lua reference
     #!/usr/bin/env bash
     set -euo pipefail
     corpus="fuzz/corpus/{{target}}"

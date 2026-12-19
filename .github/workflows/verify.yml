@@ -75,8 +75,11 @@ jobs:
             "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${NEXTEST_VERSION}/$archive"
           echo "6141b22cb71970aed9bd44bb21e31170755db94a469603760df327ebb219a109  $RUNNER_TEMP/$archive" \
             | shasum -a 256 -c -
-          tar -xzf "$RUNNER_TEMP/$archive" -C "$HOME/.cargo/bin"
-          cargo nextest --version
+          # Not into ~/.cargo/bin, which the runner's image need not have.
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/bin/cargo-nextest" nextest --version
       - name: verify
         env:
           PARTS: ${{ matrix.parts }}
