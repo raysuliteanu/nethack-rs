@@ -1605,8 +1605,8 @@ unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int {
                 game.filling_containers.pop();
             }
             // Upstream bug UB-010 (docs/upstream-bugs.md): bug-compatible with C,
-            // which returns an object that stackobj() merged away; it is pushed
-            // as one freed while the script held it.
+            // which returns an object that merged into a monster's inventory;
+            // it is pushed as one freed while the script held it.
             let pushed = object.filter(|&object| game.objects.contains(object));
             super::obj::push_obj(state, game, pushed);
         }

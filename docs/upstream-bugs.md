@@ -20,6 +20,13 @@ spot, naming the ID, for example:
 
 `rg UB-007` then finds the entry and every place the port depends on it.
 
+Every entry was checked again in December 2026, against 5.0.0 and against
+the head of upstream's `NetHack-5.0` branch (`6f2edd957`, 2026-12-18), where
+5.0.1 is being made. An entry that branch fixes says so in an **Upstream**
+line; it needs no report. A search of the issues and pull requests of
+NetHack/NetHack on GitHub, by each open entry's functions, found none of
+them reported.
+
 ## Open
 
 ### UB-001: groff check treats "no nroff" as groff
@@ -48,7 +55,9 @@ spot, naming the ID, for example:
 - **Symptom:** on macOS, 26 of 200 random-room layouts
   (`make_rooms_matches_c`, seeds 1 to 200 on level 1) put tied rooms in a
   different order from their creation order; seed 11, for example, puts the
-  room made fifth before the room made first, both at `lx` 51.
+  room made fifth before the room made first, both at `lx` 51. That shows
+  the order is not creation order; the order of two C libraries was not
+  compared.
 - **Fix:** break ties in `mkroom_cmp()`, for example on `roomnoidx`.
 - **Port:** bug-compatible ([ADR 0007](adr/0007-libc-qsort-order.md)).
   `Level::sort_rooms` sorts with the platform's own `qsort()`, through
@@ -74,7 +83,8 @@ spot, naming the ID, for example:
   (51,10)-(64,20) over the room (49,13)-(55,16). `check_room()` rejects
   rooms placed there, so the cost is wasted attempts, which still change the
   RNG stream.
-- **Fix:** restart the scan, or bound it by the current `rect_cnt`.
+- **Fix:** restart the scan after a split. Bounding it by the current
+  `rect_cnt` alone stops the stale reads but still skips moved rectangles.
 - **Port:** bug-compatible. `RectList` is a fixed array of C's `n_rects`
   entries with a count, and `remove_rect` leaves the vacated slot as C does.
 
@@ -86,11 +96,13 @@ spot, naming the ID, for example:
 - **Bug:** `RND(x)` is `isaac64_next_uint64() % x` with `x` converted to
   64-bit unsigned. A negative `x` wraps to a divisor near 2^64, so the result
   is the raw draw truncated to `int`, which can be negative or past `x`.
-  `x == 0` divides by zero, which is undefined: x86-64 traps (SIGFPE) and
-  aarch64's `udiv` yields 0, so the result is again the raw draw. `d(n, x)`
+  `x == 0` divides by zero, which is undefined. In the builds tested, x86-64
+  trapped (SIGFPE) and aarch64's `udiv` yielded 0, so the result was again
+  the raw draw. `d(n, x)`
   with a negative `n` loops `while (n--)` until signed overflow.
 - **Symptom:** a caller that passes a computed bound of zero or less gets a
-  wild value on aarch64 and a crash on x86-64, instead of the
+  wild value or a crash (in the builds tested, a wild value on aarch64 and a
+  crash on x86-64), instead of the
   `impossible()` the development build reports.
 - **Fix:** keep the checks in release builds.
 - **Port:** bug-compatible. `GameRng` takes `i32` bounds and computes
@@ -160,8 +172,8 @@ spot, naming the ID, for example:
 - **Where:** `src/makemon.c`, `makemon()`, and `src/minion.c`, `newemin()`.
 - **Bug:** with `MM_EMIN`, `makemon()` calls `newemin()` before it assigns
   `mtmp->m_id`, and `newemin()` copies `m_id` into `emin->parentmid`, so the
-  field is 0. Aligned clerics and Angels made without `MM_EMIN` get their
-  extension after the id, with the right value.
+  field is 0. An aligned cleric or Angel that `makemon()` finds without an
+  extension, and gives one only after the id, gets the right value.
 - **Symptom:** `parentmid`, meant to detect a minion record clobbered by
   another monster's, is useless for minions summoned with `MM_EMIN`.
 - **Fix:** assign `m_id` before creating the extensions.
@@ -169,33 +181,35 @@ spot, naming the ID, for example:
   `MM_EPRI` and `MM_ESHK` have the same bug (`newepri()` and `neweshk()`
   also run before the id is assigned), so temple priests and shopkeepers
   get a `parentmid` of 0 too. So does `MM_EDOG` (`newedog()`, `dog.c`), which
-  `makedog()` passes for the starting pet: its `edog->parentmid` is 0.
+  `makedog()` passes for the starting pet: its `edog->parentmid` is 0. So
+  do vault guards: `MM_EGD` calls `newegd()` before the id too.
 
-### UB-010: `des.object()` returns an object that was merged away
+### UB-010: `des.object()` returns an object that merged into a monster's inventory
 
 - **Where:** `src/sp_lev.c`, `create_object()` and `lspo_object()`.
-- **Bug:** `create_object()` calls `stackobj()` on the new object, which can
-  merge it into a pile on the same square and free it. `create_object()`
-  still returns the pointer, and `lspo_object()` pushes it to Lua. The
-  object is only staged on `go.objs_deleted`, so the pointer stays readable
-  until `dobjsfree()` runs at the end of the turn; after that, the Lua
-  userdata (and its garbage collector, which decrements `lua_ref_cnt`) points
-  at freed memory.
-- **Reproduction:** the "Buried zombies" themed-room fill makes corpses with
-  `des.object()` and then calls `o:stop_timer()` and `o:start_timer()` on
-  each result. When two corpses of the same monster land on the same square,
-  the second merges into the first before it is buried, and the timer calls
-  act on the deleted object (seed 30, level 1, in the oracle's themed-rooms
-  sweep).
-- **Fix:** have `create_object()` return the pile the object merged into.
-- **Port:** bug-compatible in effect; `lspo_object()` pushes the merged
-  object as one freed while the script held it (C `OBJ_LUAFREE`), so script
-  methods on it see no object. C instead starts the zombify timer on the
-  deleted object, which `dobjsfree()` later frees with the timer still
-  queued. Buried objects are not ported yet; when they are, the timer must
-  be modelled for the timer queue to match C.
+- **Bug:** for an object in a monster's inventory (`des.object()` inside
+  `des.monster()`'s `inventory` function), `create_object()` calls
+  `mpickobj()` and ignores its result. `mpickobj()` returns 1 when
+  `add_to_minv()` merged the object into a stack the monster already has
+  and freed it. `create_object()` still returns the pointer, and
+  `lspo_object()` pushes it to Lua. The object is only staged on
+  `go.objs_deleted`, so the pointer stays readable until `dobjsfree()` runs;
+  a Lua userdata that outlives that points at freed memory. A merge on the
+  floor does not have the bug: `stackobj()` keeps the new object and frees
+  the old stack, despite its comment.
+- **Reproduction:** by reading the code; a level script such as
+  `des.monster({ id = "hill orc", inventory = function()
+  des.object({ id = "arrow", buc = "uncursed", spe = 0 });
+  local o = des.object({ id = "arrow", buc = "uncursed", spe = 0 })
+  end })`: the second arrow merges into the first, and `o` is the deleted
+  object. No level script of 5.0.0 uses such a result.
+- **Fix:** have `create_object()` return the stack that the object merged
+  into, or null.
+- **Port:** bug-compatible in effect: `lspo_object()` pushes an object that
+  no longer exists as one freed while the script held it (C `OBJ_LUAFREE`),
+  so script methods on it see no object.
 
-### UB-011: niche corpses are made female and uninitialized
+### UB-011: niche corpses are always female and skip object initialization
 
 - **Where:** `src/mklev.c`, `makeniche()`.
 - **Bug:** the corpse behind iron bars in an inaccessible niche is made with
@@ -203,24 +217,18 @@ spot, naming the ID, for example:
   TRUE)`. The last argument is a set of `CORPSTAT_*` flags, not a boolean;
   `TRUE` is 1, `CORPSTAT_FEMALE`, where `CORPSTAT_INIT` (8) was evidently
   meant.
-- **Symptom:** the corpse skips `mksobj()`'s initialization (its weight is
-  fixed up afterwards by `mkcorpstat()`) and is always female.
+- **Symptom:** the corpse is always female, and `mksobj()` skips
+  `mksobj_init()`, which changes the random draws. It is not left
+  uninitialized: `mksobj()` still gives it a species and its timers, and
+  `mkcorpstat()` sets the species asked for and fixes up the weight.
 - **Fix:** pass `CORPSTAT_INIT`.
 - **Port:** bug-compatible; `makeniche()` passes `CORPSTAT_FEMALE`.
 
-### UB-012: health food stores can stock meat corpses
+### ~~UB-012: health food stores can stock meat corpses~~
 
-- **Where:** `src/shknam.c`, `veggy_item()`, `shkveg()` and `mkveggy_at()`.
-- **Bug:** asked about an object type rather than an object, `veggy_item()`
-  treats tins and corpses as vegetarian, saying "caller will have to handle
-  tins and corpses". `mkveggy_at()` makes the tin vegetarian with
-  `set_tin_variety(obj, HEALTHY_TIN)` but does nothing for a corpse, whose
-  monster type `mksobj()` picked at random.
-- **Symptom:** a health food store can stock the corpse of a
-  non-vegetarian monster.
-- **Fix:** give corpses a vegetarian monster type in `mkveggy_at()`, or
-  leave corpses out of `shkveg()`.
-- **Port:** bug-compatible; `mkveggy_at()` only fixes up tins.
+Withdrawn: not a bug. `veggy_item()` does let corpses into `shkveg()`'s
+list, but `shkveg()` picks by `oc_prob`, and a corpse's is 0 in
+`objects.h`, so the pick never lands on one.
 
 ### UB-013: mimics posing as eggs keep unhatchable monster types
 
@@ -273,19 +281,22 @@ spot, naming the ID, for example:
 
 - **Where:** `src/dungeon.c`, `init_dungeon_dungeons()`, which sets
   `svd.dungeons[].flags.align`; read by `induced_align()` and by
-  `makemon.c`'s alignment for generated monsters (`peace_minded()` and
-  friends).
+  `makemon.c`'s `align_shift()`, which weights the choice of random
+  monsters.
 - **Bug:** `get_dgn_align()` returns a `D_ALIGN_*` value, an `AM_*` mask
   shifted left four bits (`D_ALIGN_CHAOTIC` is 0x10), and C stores it in
   `flags.align`, a 3-bit bitfield. Every such value has its low three bits
   clear, so the field is always 0 (`AM_NONE`). Special levels are not
   affected: their alignment comes from the dungeon's flags, masked and
   shifted back correctly.
-- **Reproduction:** on a level of Vlad's Tower (`alignment = "chaotic"` in
-  `dungeon.lua`), `induced_align(80)` draws `rn2(3)` for a random
-  alignment instead of first drawing `rn2(100)` to pick the dungeon's.
-- **Symptom:** altars, temples and generated monsters ignore the
-  alignment `dungeon.lua` gives a dungeon; for Vlad's Tower, chaotic.
+- **Reproduction:** on an ordinary filler level of the Gnomish Mines
+  (`alignment = "lawful"` in `dungeon.lua`), `induced_align(80)` draws
+  `rn2(3)` for a random alignment instead of first drawing `rn2(100)` to
+  pick the dungeon's, and `align_shift()` gives every monster a shift of 0.
+  (Vlad's Tower does not show it: all its floors are special levels.)
+- **Symptom:** altars, temples and random monsters on ordinary levels
+  ignore the alignment `dungeon.lua` gives a dungeon; for the Mines,
+  lawful.
 - **Fix:** store `dgn_align >> 4`, or keep the `AM_*` value from the start.
 - **Port:** bug-compatible; `Topology::dungeon_flags_align()` returns what
   C's bitfield holds.
@@ -317,9 +328,12 @@ spot, naming the ID, for example:
 - **Reproduction:** the Barbarian quest goal level (`Bar-goal.lua`,
   `align="noncoaligned"` altar); with the oracle, seed 1 draws
   `noncoalignment()` twice for the altar.
-- **Symptom:** a non-co-aligned altar or monster may get the hero's own
-  alignment's neighbour chosen by a later draw; for a neutral hero the
-  mask can even be neutral (`0 + 2`) when the third call returns 0.
+- **Symptom:** the mask can come from a later draw than the one tested,
+  which changes how often each alignment is chosen. For a neutral or
+  chaotic hero, a second draw that is not lawful followed by a third draw
+  of 1 (lawful) gives mask 3 (`1 + 2`), chaotic and neutral together, which
+  is no single alignment. A lawful hero always draws three times, but gets
+  chaotic or neutral as meant.
 - **Fix:** store `noncoalignment()`'s result in a variable first.
 - **Port:** bug-compatible; `sp_amask_to_amask()` calls `noncoalignment()`
   for each use of the macro's argument.
@@ -360,16 +374,20 @@ fix-up working.
 - **Where:** `src/nhlua.c`, `nhl_getmeminuse()` and `nhl_alloc()`.
 - **Bug:** `nhl_getmeminuse()` returns `lua_gc(L, LUA_GCCOUNT) * 1024 +
   lua_gc(L, LUA_GCCOUNTB)` as `uint32_t`. Lua 5.4's `lua_gc()` returns -1
-  while the collector is stopped internally (`GCSTPGC`, as while it runs
-  `__gc` finalizers or a full collection), so the sum is -1025, which as
+  while the collector is stopped internally (`GCSTPGC`, which Lua sets
+  around `__gc` finalizers), so the sum is -1025, which as
   `uint32_t` is over any limit, and `nhl_alloc()` refuses every
   allocation of a limited state then.
-- **Reproduction:** give a table in a level script a `__gc` metamethod
-  that builds a string, and collect it: the finalizer fails with "not
-  enough memory" however little memory is in use.
-- **Symptom:** allocations in finalizers and during full collections fail
-  in every script C runs with a memory limit; Lua turns such a failure in
-  a finalizer into a warning.
+- **Reproduction:** a level script cannot show it, because the sandbox
+  (`NHL_SB_SAFE`) has no `setmetatable` or `collectgarbage`. A native test
+  that opens a state with `nhl_alloc()` and a memory limit, gives a table a
+  `__gc` that builds a string and runs `lua_gc(L, LUA_GCCOLLECT)` sees the
+  finalizer fail with "not enough memory", however little memory is in
+  use. In play, the finalizers of the game's own userdata (`obj`) fail
+  this way whenever Lua must allocate to call them.
+- **Symptom:** allocations in finalizers fail in every script C runs with
+  a memory limit; Lua turns such a failure into a warning, and the
+  finalizer does not run.
 - **Fix:** check `lua_gc()`'s result for -1 (or track the memory in use
   in `nhl_alloc()` from its sizes, as Lua's own allocator reports them).
 - **Port:** not bug-compatible. Lua needs memory to call a finalizer
@@ -418,8 +436,9 @@ fix-up working.
   `steed.c` `mount_steed()` and `dismount_steed()`, `worn.c`
   `m_dowear_type()`, and the rest of `shk.c`.
 - **Bug:** C leaves the order in which a call's arguments are evaluated
-  unspecified. GCC on x86-64 evaluates these right to left, and the arm64
-  compilers (clang on macOS, GCC on Linux) left to right, so the same
+  unspecified. In the builds tested, GCC on x86-64 evaluated these right to
+  left, and the arm64 compilers (clang on macOS, GCC on Linux) left to
+  right; no compiler promises either. So the same
   seed gives a different Rogue level, orc names, liches' gear and
   Medusa's statues on x86-64.
 - **Reproduction:** generate the Rogue level for the same seed on Linux
@@ -483,7 +502,10 @@ fix-up working.
 - **Symptom:** objects that fell earlier arrive after the level's overdue
   timers have run, the display is drawn and the room's entry message is
   given, instead of before.
-- **Fix:** drop the `!`.
+- **Fix:** drop the `!`, and change the wizard kit's
+  `obj_delivery(FALSE)` in `allmain.c` (its overflow is marked
+  `MIGR_WITH_HERO`, so it relies on the inversion) to
+  `obj_delivery(TRUE)`.
 - **Port:** bug-compatible: `Game::deliver_objects()`.
 
 ### UB-026: objects that fell down stairs never scatter
@@ -539,6 +561,8 @@ fix-up working.
   egg.
 - **Symptom:** the egg is eaten without the explosion it gives the hero.
 - **Fix:** save the egg's type and species before `delobj()`.
+- **Upstream:** fixed on the `NetHack-5.0` branch by `9de45e513` (2026-10-27,
+  "Fix: eaten pyrolisk eggs never explode."). No report needed.
 - **Port:** bug-compatible: `Game::monster_consumes()`.
 
 ### UB-030: a leashed pet is not pulled to the squares beside the hero
@@ -714,6 +738,8 @@ fix-up working.
 - **Reproduction:** polymorph, stay at full hit points and gain a level.
 - **Symptom:** the form's hit points and their maximum stay as they were.
 - **Fix:** `setuhpmax(u.mhmax + hpinc, FALSE)`.
+- **Upstream:** fixed on the `NetHack-5.0` branch by `0eb53d9e7` (2026-10-05,
+  "Fix: polymorphed max HP not raised by level gain."). No report needed.
 - **Port:** bug-compatible: `Game::gain_experience_level()`.
 
 ### UB-042: a hero can only wrap itself around a long worm's tail
@@ -778,6 +804,8 @@ fix-up working.
 - **Symptom:** "newsym: attempting screen update for <0,0>", "Program in
   disorder!".
 - **Fix:** have `postmov()` return when `mtmp->mx` is 0.
+- **Upstream:** fixed on the `NetHack-5.0` branch by `c42d35eac` (2026-05-11,
+  "avoid newsym(0,0) for vault guard"). No report needed.
 - **Port:** bug-compatible: `Game::after_monster_move()`, and
   `Game::update_location()` reports the misuse like C.
 
@@ -793,6 +821,9 @@ fix-up working.
   level, and come back.
 - **Symptom:** the thing, "no charge" before, is for sale.
 - **Fix:** set the shopkeepers' residency before `find_lev_obj()`.
+- **Upstream:** fixed on the `NetHack-5.0` branch by `055caaffb` (2026-05-31,
+  "revisit shop_keeper() readiness"): `getlev()` calls `find_lev_obj()` after
+  `set_residency()`. No report needed.
 - **Port:** bug-compatible: `Game::load_saved_level()`.
 
 ### UB-048: slippery gloves are named "(being worn); slippery)"
@@ -1032,6 +1063,9 @@ fix-up working.
 - **Symptom:** undefined: the byte depends on the binary. It is usually 0, and
   nothing is thrown; the Linux arm64 build says "Invalid direction key!" first.
 - **Fix:** use the signs of `dx` and `dy` for throwing.
+- **Upstream:** fixed on the `NetHack-5.0` branch by `6d0aae607` (2026-11-06,
+  "Fix #therecmdmenu directional inputs and when used with mouse"): `getdir()`
+  takes the signs first. No report needed.
 - **Port:** not reproduced, since it is undefined: `Game::get_direction()` gives
   no direction, and oracle patch 0006 makes C do so in replays.
 
@@ -1040,6 +1074,8 @@ fix-up working.
 - **Where:** `src/options.c`, `show_menu_controls()`.
 - **Bug:** "Exter" should be "Enter".
 - **Reproduction:** `?`, then "List menu control keys."
+- **Upstream:** fixed on the `NetHack-5.0` branch by `2b331affe` (2026-12-13,
+  "typofix"). No report needed.
 - **Port:** bug-compatible: `Game::put_menu_controls()`.
 
 ### UB-069: turning into something bright and back at once reports a missing light
@@ -1053,6 +1089,9 @@ fix-up working.
 - **Symptom:** "del_light_source: not found type=2, id=0x..." and "Program in
   disorder!".
 - **Fix:** add the light in `polymon()`.
+- **Upstream:** fixed on the `NetHack-5.0` branch by `e21c87732` (2026-09-18,
+  "polyself: let the form installation own the hero's light source"). No
+  report needed.
 - **Port:** bug-compatible: `Game::delete_light_source()`. It prints the address
   as 0, and `scripts/compare-replay.sh` does the same to C's.
 
@@ -1089,6 +1128,10 @@ fix-up working.
   in it.
 - **Symptom:** "Contents of a trapped trapped locked chest:".
 - **Fix:** use `doname()` and `ansimpleoname()`.
+- **Upstream:** half fixed on the `NetHack-5.0` branch: `9d18b45ff`
+  (2026-10-19, "Fix duplicated trapped in \"Contents\" title") fixed
+  `cinv_doname()`. The backwards `strncmp()` tests in `cinv_ansimpleoname()`
+  remain; report only those.
 - **Port:** bug-compatible: `Game::probed_container_name()`.
 
 ### UB-073: the hero is asked about level teleporters that can't work
@@ -1170,10 +1213,6 @@ fix-up working.
 - **Port:** bug-compatible until the worm is freed, when
   `Game::free_dead_monsters()` clears its squares.
 
-## Reported
-
-None yet. Move an entry here with a link to its report once it is filed.
-
 ### UB-079: subrooms of subrooms are lost when a level is reloaded
 
 - **Where:** `src/mkroom.c`, `rest_room()`.
@@ -1208,6 +1247,8 @@ None yet. Move an entry here with a link to its report once it is filed.
 - **Symptom:** `svp.pl_character` is empty in the second file. Nothing uses it
   by then.
 - **Fix:** read into a local buffer and copy the name.
+- **Upstream:** fixed on the `NetHack-5.0` branch by `19c85c198` (2026-06-06,
+  "Don't overflow svp.plname on restore"). No report needed.
 - **Port:** bug-compatible: `Game::restore_player_name()`.
 
 ### UB-082: flipping a level leaves the innermost rooms where they were
@@ -1293,14 +1334,11 @@ None yet. Move an entry here with a link to its report once it is filed.
 - **Fix:** compare with the object's class.
 - **Port:** bug-compatible: `Game::named_glyphs()`.
 
-### UB-090: files for macOS are looked for on every Unix
+### ~~UB-090: files for macOS are looked for on every Unix~~
 
-- **Where:** `src/cfgfiles.c`, `fopen_config_file()`.
-- **Bug:** without a `.nethackrc`, it tries `~/Library/Preferences/NetHack
-  Defaults` whatever the system.
-- **Symptom:** on Linux, a file of that name is taken for the options.
-- **Fix:** look on macOS only.
-- **Port:** bug-compatible: `Game::open_player_config()`.
+Withdrawn: not a bug. C looks in `~/Library/Preferences` only under
+`#if defined(__APPLE__)`. The port looked there on every system, which was
+its own bug; `Game::open_player_config()` now looks there on macOS only.
 
 ### UB-091: status highlights of the last fields get mixed up
 
@@ -1311,6 +1349,8 @@ None yet. Move an entry here with a link to its report once it is filed.
   list of highlights.
 - **Symptom:** the rule is listed for the version.
 - **Fix:** put the array in the order of the numbers.
+- **Upstream:** fixed on the `NetHack-5.0` branch by `2afa1fcd2` (2026-11-03,
+  "fix issue #1680 and pull #1686 - highlight menu"). No report needed.
 - **Port:** bug-compatible: `STATUS_FIELDS`.
 
 ### UB-092: `>-1%` and `<101%` are refused
@@ -1364,6 +1404,8 @@ None yet. Move an entry here with a link to its report once it is filed.
 - **Reproduction:** change a key's command with the menu of option `bind`.
 - **Symptom:** "Changed key" appears only when the key loses its command.
 - **Fix:** clear the buffer, and copy the old command first.
+- **Upstream:** fixed on the `NetHack-5.0` branch by `6406df649` (2026-12-02,
+  "Fix use of freed binding in key rebinding- #1739"). No report needed.
 - **Port:** bug-compatible, but with an empty buffer:
   `Game::add_key_binding()`.
 
@@ -1389,6 +1431,9 @@ None yet. Move an entry here with a link to its report once it is filed.
   read, and use `#saveoptions`.
 - **Symptom:** the score file holds options.
 - **Fix:** give the rights up while opening the file.
+- **Report:** privately, through the DevTeam's contact form
+  (https://www.nethack.org/common/contact.html), not in a public issue: it
+  lets a player write files with a setgid game's rights.
 - **Port:** fixed, since this is no part of the game's play: the port opens the
   file with the player's rights (`unix::with_player_rights()`).
 
@@ -1405,6 +1450,10 @@ None yet. Move an entry here with a link to its report once it is filed.
   `G_` customization reaches only the latter; glyph 8009 has an empty name.
 - **Fix:** make both ranges include `GLYPH_OBJ_PILETOP_OFF + FIRST_OBJECT - 1`
   and name the generic piletop glyphs `G_piletop_generic_...`.
+- **Upstream:** fixed on the `NetHack-5.0` branch by `87a0bdf26` (2026-05-25,
+  "display: fix off-by-one in glyph_is_normal_piletop_obj") and `5f817fe9a`
+  (2026-05-28, "glyphs: code-review fixes and parse_id off-by-one"). No report
+  needed.
 - **Port:** bug-compatible: `glyph_customization::glyph_name()`.
 
 ### UB-100: `libnh.a` holds the Lua library as a member
@@ -1420,6 +1469,10 @@ None yet. Move an entry here with a link to its report once it is filed.
   leaves the member out, hide it.
 - **Fix:** link the Lua library next to `libnh.a`, or add its objects to
   `libnh.a`, not the archive.
+- **Upstream:** half fixed on the `NetHack-5.0` branch: `f6afa23e2`
+  (2026-05-06, "libnh: fix native build of libnh.a on macOS") builds
+  `macOS.501`'s `libnh.a` with `libtool -static`. `linux.501` still archives
+  `liblua.a` as a member; report only that.
 - **Port:** no Rust code is affected. `scripts/build-shim-oracle.sh` deletes
   the member; the shim oracle and `crates/nethack-oracle-sys` link Lua on
   their own.
@@ -1437,6 +1490,9 @@ None yet. Move an entry here with a link to its report once it is filed.
   `RLIMIT_NPROC` in `setuid()`.
 - **Symptom:** a shell (`!`) or mailer with the game's rights.
 - **Fix:** check both calls, and stop if either fails.
+- **Report:** privately, through the DevTeam's contact form
+  (https://www.nethack.org/common/contact.html), not in a public issue: it
+  can leave a shell with a setuid or setgid game's rights.
 - **Port:** fixed, since this is no part of the game's play: the child is not
   run (`unix::give_up_privileges()`, so the command reports its failure) and the
   program stops (`unix::give_up_own_privileges()`).
@@ -1468,6 +1524,9 @@ None yet. Move an entry here with a link to its report once it is filed.
   a game, and start the game without `-u`, so that it offers the saved games.
 - **Symptom:** the saved game is not offered.
 - **Fix:** NetHack PR 1629 (commit `4a04a897`), which Homebrew applies.
+- **Upstream:** fixed on the `NetHack-5.0` branch by `c51286bea` (2026-12-13,
+  "no window-port teardown in forked child", GitHub #1628), which uses
+  `fqname()` under `VAR_PLAYGROUND`. No report needed.
 - **Port:** fixed, as Homebrew's build is: `Game::saved_games()` finds each file
   by its kind's directory, like every other file.
 
@@ -1487,3 +1546,7 @@ None yet. Move an entry here with a link to its report once it is filed.
 - **Port:** bug-compatible (`regular_expression.rs` calls `regcomp()` too).
   The `options` fuzz target skips files with stacked quantifiers
   (`nethack_fuzzing::options()`), which find only this.
+
+## Reported
+
+None yet. Move an entry here with a link to its report once it is filed.

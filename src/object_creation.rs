@@ -2060,8 +2060,8 @@ impl Game {
         true
     }
 
-    /// Merges free object `object` into stack `otmp` if they are mergable,
-    /// freeing `object`, and returns the stack it became.
+    /// Merges stack `item` into object `object` if they are mergeable,
+    /// freeing `item`, and returns the stack it became.
     /// C: invent.c:merged()
     pub fn merged(&mut self, object: ObjectId, item: ObjectId) -> Option<ObjectId> {
         if !self.mergeable(object, item) {

@@ -1341,8 +1341,6 @@ impl Game {
     fn make_vegetarian_object_at(&mut self, spot_x: i16, spot_y: i16) {
         let object_type = self.shopkeeper_vegetarian_food() as i16;
         let object = self.make_object_at(object_type, spot_x, spot_y, true, true);
-        // Upstream bug UB-012 (docs/upstream-bugs.md): bug-compatible with
-        // C, which makes corpses meat or not at random here.
         if self.objects.get(object).kind == TIN {
             self.set_tin_variety(object, crate::object_creation::HEALTHY_TIN);
         }
