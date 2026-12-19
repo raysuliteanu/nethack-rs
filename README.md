@@ -18,10 +18,18 @@ directions, and the terminal output byte by byte; the
 [porting plan](docs/porting-plan.md) and
 [oracle workflow](docs/oracle-workflow.md) describe how.
 
+**Wh it was made:**
 Why? Why not? But honestly, one reason is because the C codebase is VERY hard to
 read and understand. NOTE: this is not meant as a criticism of the maintainers
 and developers! It's a 40 year legacy of an awesome game. I just find it very
-hard to figure out. While the game is meant to be fully byte- and
+hard to figure out.
+
+I first played NetHack circa 1992, give or take. It was a perfect game for me -
+I had played AD&D since around 1981. I loved how complex the game was, how many
+variations, and how the spoilers affected the game. I've played it here and
+there ever since, seeing how it evolved. Good times.
+
+While the game is meant to be fully byte- and
 bug-compatible with the C version (the [release notes](docs/release-notes.md)
 list the known exceptions), the code fixes names of files, types, variables
 and such to something actually understandable. Later stages of the port I want to
