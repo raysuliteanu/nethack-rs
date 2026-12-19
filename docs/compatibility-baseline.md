@@ -27,13 +27,13 @@ Run `just lua` to build the exact Lua 5.4.8 of the port's `vendor/lua`
 submodule, at the commit C's own submodule pins, under `target/lua-5.4.8/`
 ([ADR 0015](adr/0015-game-data-files.md)). Rust links this library directly;
 it does not substitute a system Lua or another Lua version. `just check`
-performs this step before running Rust checks. The initial `LuaEngine` loads
-the actual `nhlib.lua` and `dungeon.lua`, implements the load-time `nh.rn2`
-and `nh.random` callbacks, and verifies their results against C-generated
-values. The full NetHack Lua API and sandbox are later work.
+performs this step before running Rust checks. `LuaEngine` runs C's own
+scripts (`nhlib.lua`, `dungeon.lua`, `nhcore.lua`, `quest.lua` and every
+level script) in a sandbox with C's memory and instruction limits, with the
+`des.*`, `selection.*`, `obj` and `nh.*` functions that they call.
 
 `DungeonTopology` transfers the Lua description into Rust dungeon, level,
-and branch definitions and now completes C initialization. It makes inclusion
+and branch definitions and completes C initialization. It makes inclusion
 and `rn1()` level-count rolls in C order, places special levels with
 backtracking, constructs ordered branches and depths, applies named-location
 fixups, and generates the castle tune. Unit tests validate nine dungeons, 37
@@ -42,15 +42,9 @@ level definitions, seven branches, and the seed-1 counts and ledger offsets.
 `Game` ([ADR 0004](adr/0004-game-state-model.md)) owns the RNG, the dungeon
 topology, the active `Level` (80x21 terrain grid, rooms, stairs) and the
 hero. Temporary Lua states such as the `dungeon.lua` one borrow the `Game`
-and draw from its RNG, as C's draw from the global stream. The initial implementation covers C's
-`generate_stairs` room selection, branch-aware upstairs fallback, and random
-accessible-position fallback. Ordinary upstairs are used when present; level
-1's random-position path is also covered. The `roomgen` module now also
-handles free rectangles, random room creation, wall geometry, and room-number
-topology. Full `make_rooms` produces sorted, topologized rooms. The `corridor`
-module adds door placement, masks, connectivity labels, and `dig_corridor`
-path carving. Three-room output matches all six C door positions and masks.
-Themed-room and vault generation remain the next stages.
+and draw from its RNG, as C's draw from the global stream. Level generation
+is complete: every level of every dungeon matches C (see
+[porting-plan.md](porting-plan.md#where-the-port-stands)).
 
 Run `just dungeon-compare` to build the C oracle and compare a new game,
 from the start of `newgame()` to the end of `init_dungeons()`, with
@@ -69,8 +63,8 @@ makes the hero a Valkyrie and leaves race, gender and alignment to
 `NETHACK_ORACLE_ALIGN` (unset: the defaults; empty: left random), and the
 Rust drivers from `--role`, `--race`, `--gender` and `--align`. `just
 dungeon-sweep 200` compares seeds 1 through 200 for each of the 13 roles; the
-first differing seed is reported with its RNG divergence. Level generation
-gets its own sweep once `mklev()` is complete.
+first differing seed is reported with its RNG divergence. Levels have their
+own sweep, `just level-sweep` (below).
 
 The same run also compares RNG call traces, before the topology diff. With
 `NETHACK_ORACLE_RNG_TRACE=PATH`, the oracle writes one `bound result caller`
@@ -80,8 +74,7 @@ OUTPUT TRACE` writes the matching Rust trace from `GameRng::start_trace`, with
 the Rust call site as the caller. `scripts/compare-rng-trace.py --span newgame
 init_dungeons` compares bound and result draw by draw from `# begin newgame`
 to `# end init_dungeons` and prints the first divergence with both callers
-(`--window NAME` compares one marked window). Seed 1 currently gives 315
-identical draws.
+(`--window NAME` compares one marked window).
 
 ### RNG reset boundaries
 
@@ -160,7 +153,7 @@ directory names per platform.
   arm64 image. It does not replace CI: recipes that need `cargo` for more,
   such as `check` and `oracle-test`, fail there.
 
-CI runs `just verify` on both Linux lanes for every push, each in seven
+CI runs `just verify` on both Linux lanes for every push, each in six
 parallel jobs, in the lane image on runners of their own architecture. It
 runs the macOS arm64 lane nightly and by hand (`gh workflow run verify`), in
 three jobs on macOS runners, as a second check of what the development host
@@ -188,12 +181,12 @@ components, so `rust-toolchain.toml` keeps pinning stable:
   inside a sandbox that blocks `atos`, an ASAN report hangs while
   symbolizing.
 
-`just verify` runs `check`, `check-asan`, `oracle-test`,
-`dungeon-sweep`, `oracle-smoke` and `port-coverage`: everything that
-passes today. The x86-64 CI workflow runs it in parts, a job each
-(`verify-checks`, `verify-oracle` and the rest in the Justfile), and a phase
-is marked done only after `just verify` and `just linux verify` pass. `level-sweep` and
-`replay-compare` join it once the port can pass them.
+`just verify` runs the checks above, the oracle tests, the sweeps of the
+dungeon, the levels, the replays and the bot's games, and the save, exchange
+and ending comparisons, in six parts (`verify-checks`, `verify-oracle`,
+`verify-levels`, `verify-replays`, `verify-games` and `verify-saves` in the
+Justfile), which CI runs as a job each. A phase is marked done only after
+`just verify` and `just linux verify` pass.
 
 ## Shim oracle smoke scenario
 
@@ -246,9 +239,6 @@ index, `svm.moves`, the hero's position and level, and hit points.
 which feeds it to `HeadlessWindowPort` and writes the same three files in
 the same formats. It compares the whole RNG trace first, then the window
 trace, then the state lines.
-
-A new game is not ported yet (Phase 5), so the driver runs nothing and the
-comparison stops at C's first draw, in `init_objects()`.
 
 ### Scripted prompts
 
@@ -331,16 +321,11 @@ in the list of timers) on both sides, since they differ in each run.
 window `mklev` and appends each new level to `$NETHACK_ORACLE_LEVEL_DUMP`:
 the non-empty cells (`typ`, `roomno`, `flags`, `lit`, `horizontal`,
 `edge`), rooms and subrooms, doors, stairs and floor objects, one per line.
-The `dump_level` binary writes the same format with `Level::dump` after the
-level-generation steps the port has. Both engines start level generation
+The `dump_level` binary writes the same format with `Level::dump`. Both engines start level generation
 from the game seed: `mklev()` reseeds from `NETHACK_ORACLE_SEED`, which
 patch 0001 treats as a strong seed, so this needs no new reset boundary. The
 RNG trace is compared first, then the dump. `just level-sweep [COUNT]` runs
 seeds 1 to `COUNT`.
-
-Until `makelevel()` is ported (Phase 4) the traces differ from the first
-draw: C draws in `getbones()` and `makelevel()` and then runs the themed
-room Lua before any room exists.
 
 ## In-process oracle
 

@@ -1,26 +1,50 @@
 # README
 
-This is a port of [Nethack](https://github.com/NetHack/NetHack) to Rust,
-primarily for "hobby" purposes, though really I don't care if anyone else uses it;
-feel free! If you like it, submit PRs and/or issues, though at this stage I am
-not in a point to support an official contribution process. If and when I am, I
-will create a CONTRIBUTING.md doc.
+This is a port of [NetHack](https://github.com/NetHack/NetHack) to Rust.
+
+Why? Why not? But honestly, one reason is because the C codebase is VERY hard to
+read and understand. While the game is meant to be fully byte- and
+bug-compatible with the C version (the [release notes](docs/release-notes.md)
+list the known exceptions), the code fixes names of files, types, variables
+and such to something actually understandable. Later stages of the port I want to do include
+refactoring for "better" architecture, maintainability and such (with "better"
+TBD).
 
 The port is based on the released NetHack 5.0.0 source, tag
 `NetHack-5.0.0_Release` at commit
 [`16ff591`](https://github.com/NetHack/NetHack/tree/16ff59115315917b93185d026aeefea06db9b0f4),
 with its pinned Lua 5.4.8. It is not based on the `NetHack-5.0` branch, which
 is 5.0.1 work in progress. See
-[docs/compatibility-baseline.md](docs/compatibility-baseline.md).
+[docs/compatibility-baseline.md](docs/compatibility-baseline.md). I intend to
+only support the 3 most common OSes today - macOS, Linux and Windows - and for
+all, just TTY. On Windows, the Linux build should work under WSL, since CI
+tests the Linux x86-64 build that WSL runs, but it has not been tried there
+yet. A native Windows port, which
+[docs/adr/0005-platform-lanes.md](docs/adr/0005-platform-lanes.md) leaves out,
+may come at some point.
 
-The port is meant as a drop-in replacement. If you have an existing NetHack
+Functionally, the port is meant as a drop-in replacement. If you have an existing NetHack
 5.0.0 binary, you should be able to replace it with this port without _any_
 differences noted. If there are any, it is a bug in the port. What "drop-in"
 covers, including save and bones files, is defined in
 [docs/adr/0005-platform-lanes.md](docs/adr/0005-platform-lanes.md).
 
-The approach is a clean-room Rust rewrite, checked against the pinned C
-engine; see [docs/adr/0001-porting-strategy.md](docs/adr/0001-porting-strategy.md).
+That said, it is fully functional standalone and does not require the C version
+to play. Currently it is only buildable from source, described below. If you
+want to do development, that will require some additional dependencies (see
+[docs/install.md](docs/install.md)).
+
+The approach is a Rust rewrite, function by function from the C source,
+checked against the pinned C engine; see
+[docs/adr/0001-porting-strategy.md](docs/adr/0001-porting-strategy.md).
+
+One future change will be to support non-compatible play/options. For example,
+the C version's save files are images of its memory, so a save file from one
+kind of machine cannot be read on another without first converting it with C's
+`sfctool`. As a fully compatible port, by default the port writes the same
+files, and it does not read `sfctool`'s portable format. But for those who
+don't need or want that compatibility, I may add a "--portable-save" flag or
+configuration option so save files are usable across systems.
 
 ## Playing it
 
@@ -130,7 +154,6 @@ known differences.
   show the same screens under the same seeds, and each goes on with the
   other's saves, on macOS arm64 and Linux arm64; on Linux x86-64 the games,
   saves and endings match C
-
 - hardening and release: fuzzing of the options parser, the save and bones
   readers and the Lua API; a nightly soak of the bot on new seeds; benchmarks
   against C; the same terminal bytes as C's tty game; C's builds that keep

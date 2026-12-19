@@ -51,9 +51,9 @@ All 12 phases are complete; what remains is listed under
 | Hardening | The options parser, the save and bones readers and the Lua API are fuzzed (`just fuzz`); bot games on new seeds every night (`just soak`); benchmarks against C (`just bench-compare`); the terminal output matches C's byte for byte (`just compare-tty --bytes`, ADR 0014); C's `VAR_PLAYGROUND` and `NOCWD_ASSUMPTIONS` layouts, Homebrew's and Fedora's packages and a stock `make install` (`just compare-tty-var`, `just compare-nocwd`, `just compare-fedora`, `just compare-make-install`); the unsafe code audited ([unsafe-audit.md](unsafe-audit.md)); `just install` from a clone, with no C build (ADR 0015, the `standalone` CI job) |
 | Coverage | 4,825 of 5,392 C functions of the game and the Unix tty build have markers, and the other 567 need none, with the reason for each (`just port-coverage`) |
 
-About 250,000 lines of C in `src/` remain, plus about 9,500 lines of Unix
-and tty code in `sys/unix` and `win/tty`, and 131 Lua scripts in `dat/` that
-must run unchanged.
+The port covers about 250,000 lines of C in `src/`, plus about 9,500 lines
+of Unix and tty code in `sys/unix` and `win/tty`, and runs the 131 Lua
+scripts in `dat/` unchanged.
 
 ## Rules that apply to every phase
 
