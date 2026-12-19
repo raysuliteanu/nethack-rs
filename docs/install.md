@@ -17,6 +17,10 @@ The game needs:
 - ncurses, as C links it: on macOS, Homebrew's or MacPorts' if there is one,
   else the system's; on Linux, the `libncurses` development package.
 
+On Windows, build and play in a Linux distribution under WSL 2, as on Linux.
+WSL 1, which translates system calls instead of running a Linux kernel, is
+not supported.
+
 That is all a player needs: from a clone,
 
 ```sh

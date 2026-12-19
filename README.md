@@ -17,9 +17,9 @@ with its pinned Lua 5.4.8. It is not based on the `NetHack-5.0` branch, which
 is 5.0.1 work in progress. See
 [docs/compatibility-baseline.md](docs/compatibility-baseline.md). I intend to
 only support the 3 most common OSes today - macOS, Linux and Windows - and for
-all, just TTY. On Windows, the Linux build should work under WSL, since CI
-tests the Linux x86-64 build that WSL runs, but it has not been tried there
-yet. A native Windows port, which
+all, just TTY. On Windows, the Linux build is supported under WSL 2 (WSL 1 is
+not); the `wsl` workflow, started by hand with `gh workflow run wsl`, tries it
+there. A native Windows port, which
 [docs/adr/0005-platform-lanes.md](docs/adr/0005-platform-lanes.md) leaves out,
 may come at some point.
 

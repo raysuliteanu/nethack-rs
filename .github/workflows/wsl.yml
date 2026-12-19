@@ -1,0 +1,41 @@
+# Whether the Linux build works under WSL 2, the Windows Subsystem for Linux,
+# which is how Windows players run the game (ADR 0005); WSL 1, which translates
+# system calls instead of running a Linux kernel, is not supported. On a
+# Windows runner, Ubuntu 24.04 under WSL 2 installs the game from a clone with
+# `just install` and plays, saves and restores a game on a terminal, as the
+# standalone job of verify.yml does. Not part of verify: start it by hand with
+# `gh workflow run wsl`.
+name: wsl
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wsl:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: Vampire/setup-wsl@4c48163d9f981914dd8caa0fc335fe19cca5bff4 # v7.2.0
+        with:
+          distribution: Ubuntu-24.04
+          wsl-version: 2
+          additional-packages: build-essential ca-certificates curl git just libncurses-dev python3
+      # In the distribution's own file system, not the Windows checkout under
+      # /mnt, as a player would clone it.
+      - name: install and play
+        shell: wsl-bash {0}
+        run: |
+          set -euo pipefail
+          uname -a
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+            | sh -s -- -y --profile minimal --default-toolchain none
+          . "$HOME/.cargo/env"
+          git clone https://github.com/${{ github.repository }}.git "$HOME/nethack-rs"
+          cd "$HOME/nethack-rs"
+          git checkout --quiet ${{ github.sha }}
+          test ! -e reference
+          just install
+          python3 scripts/smoke-game.py

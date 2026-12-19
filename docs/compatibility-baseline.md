@@ -476,7 +476,9 @@ build.
 - Native macOS arm64 on the development host.
 - Linux arm64 through the pinned Docker container (`just linux`).
 - Linux x86-64 through the same container on a GitHub Actions runner.
-- Windows only through WSL using the Linux target; native Windows is excluded.
+- Windows only through WSL 2 using the Linux target (WSL 1, which translates
+  system calls instead of running a Linux kernel, is not supported); native
+  Windows is excluded. The `wsl` workflow, started by hand, tries it.
 
 Where C sorts with `qsort()`, the order of elements that compare equal
 comes from the platform's C library, and the port calls that same
