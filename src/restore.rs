@@ -16,7 +16,7 @@ use crate::save_structs::{
     SavedObjectType, SavedPlace,
 };
 use crate::tables::ids::*;
-use crate::timer::{TIMER_GLOBAL, Timer, TimerArg};
+use crate::timer::{MELT_ICE_AWAY, TIMER_GLOBAL, Timer, TimerArg};
 
 /// `Monster::max_hit_points` of a monster from bones that this game has no
 /// more room for.
@@ -339,6 +339,16 @@ impl Game {
                 argument: TimerArg::Global(0),
                 needs_fixup: false,
             })?;
+            // C calls its timer functions through a table with this index,
+            // and each takes its argument as an object, or the ice's place.
+            let fits = match timer.argument {
+                TimerArg::Location(_) => timer.function_index == MELT_ICE_AWAY,
+                TimerArg::Object(_) => (0..MELT_ICE_AWAY).contains(&timer.function_index),
+                TimerArg::Monster(_) | TimerArg::Global(_) => false,
+            };
+            if !fits {
+                return Err(SaveError::Invalid("timer"));
+            }
             timer.timeout = timer.timeout.wrapping_add(adjustment);
             ids.push(timer.id);
             self.insert_timer(timer);
