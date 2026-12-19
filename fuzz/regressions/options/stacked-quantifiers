@@ -1,0 +1,17 @@
+# A player's options file, with every kind of line.
+OPTIONS=!autopickup,pickup_types:$"=/!?+,pickup_burden:sNS=hilite_status:hitpoints/<15%/red&bold/<60%/yellow
+OPTIONS=hilite_status:golite_status:gold/รรรรรรรรรรรรรรรรรรรรรรรรรรรรรรรรup/yellow/down/brown
+OPTIONS=hilite_status:condition/hallu+conf/magenta
+OPTIONS=statushilites:4
+OPTIONS=paranoid_confirmation:quit attack pray Remove
+AUTOPICK_EXCEPTION=">.*corpse"
+MSGTY*PE=hide "You swap places with .*"
+MSGTYPE=stop "You feel++++++++++++++++++++++++++++++++++++++++++++ hungrconfirm
+[]
+OPTIONS=dogname:Rex,catname:Tom
+# Miktsaes
+OPTIONS=nosuchoption
+OPTIONS=menustyle:sideways
+MENUCOLOR*=oops
+NOSUCHLINE=1
+AUTOPICKUP_EXCEPTION="<*scroll of mail"

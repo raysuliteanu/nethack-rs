@@ -1470,3 +1470,20 @@ None yet. Move an entry here with a link to its report once it is filed.
 - **Fix:** NetHack PR 1629 (commit `4a04a897`), which Homebrew applies.
 - **Port:** fixed, as Homebrew's build is: `Game::saved_games()` finds each file
   by its kind's directory, like every other file.
+
+### UB-104: option patterns go to `regcomp()` unchecked
+
+- **Where:** `sys/share/posixregex.c`, `regex_compile()`, as `MSGTYPE`,
+  `MENUCOLOR`, `AUTOPICKUP_EXCEPTION` and the status highlights use it.
+- **Bug:** a pattern from the player's options goes to the system's
+  `regcomp()` as it is. glibc's grows its automaton exponentially with
+  quantifiers stacked on one another: `You feel+ hungry` with 16 `+` needs
+  42 MB, with 20 `+` 719 MB.
+- **Reproduction:** on Linux, an options file with `MSGTYPE=stop "You feel"`
+  followed by 40 `+` and ` hungry"`.
+- **Symptom:** the game uses all the memory it can get before it starts.
+- **Fix:** refuse patterns with stacked quantifiers, or use a regular
+  expression library with bounded memory.
+- **Port:** bug-compatible (`regular_expression.rs` calls `regcomp()` too).
+  The `options` fuzz target skips files with stacked quantifiers
+  (`fuzzing::options()`), which find only this.

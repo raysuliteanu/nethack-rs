@@ -93,9 +93,18 @@ fn game(options: StartupOptions, keys: &[u8]) -> Game {
 }
 
 /// `input` as the player's options file and `NETHACKOPTIONS`: the bytes
-/// before the first NUL are the variable, the rest the file.
+/// before the first NUL are the variable, the rest the file. Input with a
+/// quantifier on a quantifier or a group is skipped: glibc's `regcomp()`
+/// needs memory exponential in them, in C too (UB-104).
 /// C: options.c:initoptions()
 pub fn options(input: &[u8]) {
+    let quantifier = |byte: &u8| matches!(byte, b'+' | b'*' | b'?' | b'{');
+    if input
+        .windows(2)
+        .any(|pair| matches!(pair[0], b'+' | b'*' | b'?' | b'}' | b')') && quantifier(&pair[1]))
+    {
+        return;
+    }
     let (variable, file) = match input.iter().position(|&byte| byte == 0) {
         Some(end) => (&input[..end], &input[end + 1..]),
         None => (&[][..], input),
@@ -255,11 +264,12 @@ mod tests {
     fn earlier_failures_are_fixed() {
         let regressions = Path::new(env!("CARGO_MANIFEST_DIR")).join("fuzz/regressions");
         type Target = (&'static str, fn(&[u8]));
-        let targets: [Target; 2] = [
+        let targets: [Target; 3] = [
             ("save", |input| {
                 saved_game(input);
             }),
             ("lua", level_script),
+            ("options", options),
         ];
         for (target, check) in targets {
             for entry in std::fs::read_dir(regressions.join(target)).expect("a directory") {
