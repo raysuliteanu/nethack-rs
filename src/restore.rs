@@ -1011,6 +1011,13 @@ impl Game {
         {
             return Err(SaveError::Invalid("range of sight"));
         }
+        // C indexes the map and its vision tables with the hero's place.
+        let place = self.hero.position;
+        if !(0..COLNO as i32).contains(&i32::from(place.x))
+            || !(0..ROWNO as i32).contains(&i32::from(place.y))
+        {
+            return Err(SaveError::Invalid("hero's position"));
+        }
         // C indexes its names of hunger with this.
         if self.hero.hunger_state as usize >= crate::status_line::HU_STAT.len() {
             return Err(SaveError::Invalid("hunger"));
