@@ -1420,23 +1420,6 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
 - **Fix:** return `ECMD_TIME` if anything was dropped.
 - **Port:** bug-compatible: `Game::multi_drop_command()`.
 
-### UB-098: `#saveoptions` can overwrite the game's own files
-
-- **Where:** `src/cfgfiles.c`, `do_write_config_file()`.
-- **Bug:** it opens the file that the player named with the rights of the game.
-  Before it reads the file, `fopen_config_file()` checks with `access()` that the
-  player may; nothing does so before it writes.
-- **Reproduction:** on a game that is installed setgid, start it with
-  `NETHACKOPTIONS=@` and the path of the playground's `record`, which everyone can
-  read, and use `#saveoptions`.
-- **Symptom:** the score file holds options.
-- **Fix:** give the rights up while opening the file.
-- **Report:** privately, through the DevTeam's contact form
-  (https://www.nethack.org/common/contact.html), not in a public issue: it
-  lets a player write files with a setgid game's rights.
-- **Port:** fixed, since this is no part of the game's play: the port opens the
-  file with the player's rights (`unix::with_player_rights()`).
-
 ### UB-099: generic objects on top of piles have the wrong glyph names
 
 - **Where:** `include/display.h`, `glyph_is_normal_piletop_obj()` and
@@ -1476,26 +1459,6 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
 - **Port:** no Rust code is affected. `scripts/build-shim-oracle.sh` deletes
   the member; the shim oracle and `crates/nethack-oracle-sys` link Lua on
   their own.
-
-### UB-101: a failure to give up the game's rights is ignored
-
-- **Where:** `sys/unix/unixunix.c`, `child()`, and `sys/unix/unixmain.c`,
-  `chdirx()`: `(void) setgid(getgid()); (void) setuid(getuid());`.
-- **Bug:** neither checks whether the calls worked. If one fails, as `setuid()`
-  can where a resource limit stops it, `child()` runs the shell or the mailer
-  with the rights of a setuid or setgid game, and `chdirx()` plays on with them
-  in a directory that the player chose with `-d`.
-- **Reproduction:** none simple: it needs `setuid()` to fail for an installed
-  setuid game, for example on a system that counts processes per user against
-  `RLIMIT_NPROC` in `setuid()`.
-- **Symptom:** a shell (`!`) or mailer with the game's rights.
-- **Fix:** check both calls, and stop if either fails.
-- **Report:** privately, through the DevTeam's contact form
-  (https://www.nethack.org/common/contact.html), not in a public issue: it
-  can leave a shell with a setuid or setgid game's rights.
-- **Port:** fixed, since this is no part of the game's play: the child is not
-  run (`unix::give_up_privileges()`, so the command reports its failure) and the
-  program stops (`unix::give_up_own_privileges()`).
 
 ### UB-102: `selection.randline()` off the map never ends
 
@@ -1549,4 +1512,39 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
 
 ## Reported
 
-None yet. Move an entry here with a link to its report once it is filed.
+Move an entry here with a link to its report once it is filed.
+
+### UB-098: `#saveoptions` can overwrite the game's own files
+
+- **Where:** `src/cfgfiles.c`, `do_write_config_file()`.
+- **Bug:** it opens the file that the player named with the rights of the game.
+  Before it reads the file, `fopen_config_file()` checks with `access()` that the
+  player may; nothing does so before it writes.
+- **Reproduction:** on a game that is installed setgid, start it with
+  `NETHACKOPTIONS=@` and the path of the playground's `record`, which everyone can
+  read, and use `#saveoptions`.
+- **Symptom:** the score file holds options.
+- **Fix:** give the rights up while opening the file.
+- **Reported:** 2026-12-19, privately, through the DevTeam's contact form
+  (https://www.nethack.org/common/contact.html).
+- **Port:** fixed, since this is no part of the game's play: the port opens the
+  file with the player's rights (`unix::with_player_rights()`).
+
+### UB-101: a failure to give up the game's rights is ignored
+
+- **Where:** `sys/unix/unixunix.c`, `child()`, and `sys/unix/unixmain.c`,
+  `chdirx()`: `(void) setgid(getgid()); (void) setuid(getuid());`.
+- **Bug:** neither checks whether the calls worked. If one fails, as `setuid()`
+  can where a resource limit stops it, `child()` runs the shell or the mailer
+  with the rights of a setuid or setgid game, and `chdirx()` plays on with them
+  in a directory that the player chose with `-d`.
+- **Reproduction:** none simple: it needs `setuid()` to fail for an installed
+  setuid game, for example on a system that counts processes per user against
+  `RLIMIT_NPROC` in `setuid()`.
+- **Symptom:** a shell (`!`) or mailer with the game's rights.
+- **Fix:** check both calls, and stop if either fails.
+- **Reported:** 2026-12-19, privately, through the DevTeam's contact form
+  (https://www.nethack.org/common/contact.html).
+- **Port:** fixed, since this is no part of the game's play: the child is not
+  run (`unix::give_up_privileges()`, so the command reports its failure) and the
+  program stops (`unix::give_up_own_privileges()`).

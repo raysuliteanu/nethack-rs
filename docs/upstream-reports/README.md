@@ -36,8 +36,8 @@ When a report is filed, put its link in the table, and move the entries to
 
 | Batch | Report | Title | Filed |
 | --- | --- | --- | --- |
-| private | [UB-098](private/UB-098.md) | #saveoptions writes with a setgid game's rights | |
-| private | [UB-101](private/UB-101.md) | Unchecked setgid()/setuid() before running a shell or mailer | |
+| private | [UB-098](private/UB-098.md) | #saveoptions writes with a setgid game's rights | 2026-12-19, contact form (sent twice: the first copy lost its opening lines) |
+| private | [UB-101](private/UB-101.md) | Unchecked setgid()/setuid() before running a shell or mailer | 2026-12-19, contact form |
 | day-01 | [UB-034](day-01/UB-034.md) | A price change hangs with two bills on a level | |
 | day-01 | [UB-076](day-01/UB-076.md) | A potion breaking on the stairs can crash a punished hero's game | |
 | day-01 | [UB-077](day-01/UB-077.md) | Division by zero for a known "spell" without a level | |
