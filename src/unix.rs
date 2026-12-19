@@ -72,6 +72,19 @@ impl Game {
     }
 }
 
+/// What C's `perror()` and `strerror()` say of `error`: its text, without the
+/// number that Rust's own text of it adds.
+pub(crate) fn error_text(error: &std::io::Error) -> String {
+    let text = error.to_string();
+    match error.raw_os_error() {
+        Some(code) => text
+            .strip_suffix(&format!(" (os error {code})"))
+            .unwrap_or(&text)
+            .to_owned(),
+        None => text,
+    }
+}
+
 /// The text at `text`, or `None` for a null pointer.
 ///
 /// # Safety
@@ -378,6 +391,13 @@ impl Game {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// As C's `perror()`: the system's text alone.
+    #[test]
+    fn error_texts_have_no_number() {
+        let error = std::io::Error::from_raw_os_error(libc::ENOENT);
+        assert_eq!(error_text(&error), "No such file or directory");
+    }
 
     #[test]
     fn users_are_listed_with_or() {

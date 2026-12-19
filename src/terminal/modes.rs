@@ -96,7 +96,8 @@ impl Modes {
         let original = unsafe {
             let mut modes: libc::termios = std::mem::zeroed();
             if libc::tcgetattr(libc::STDIN_FILENO, &mut modes) < 0 {
-                eprintln!("NetHack (gettty): {}", std::io::Error::last_os_error());
+                let error = std::io::Error::last_os_error();
+                eprintln!("NetHack (gettty): {}", crate::unix::error_text(&error));
             }
             modes
         };
@@ -146,7 +147,8 @@ impl Modes {
 fn set(modes: &libc::termios, what: &str) {
     // SAFETY: the struct is a whole one.
     if unsafe { libc::tcsetattr(libc::STDIN_FILENO, libc::TCSADRAIN, modes) } < 0 {
-        eprintln!("NetHack ({what}): {}", std::io::Error::last_os_error());
+        let error = std::io::Error::last_os_error();
+        eprintln!("NetHack ({what}): {}", crate::unix::error_text(&error));
     }
 }
 

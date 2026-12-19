@@ -388,7 +388,7 @@ impl Game {
         }
         let directory = directory.unwrap_or(PLAYGROUND);
         if let Err(error) = std::env::set_current_dir(directory) {
-            eprintln!("{directory}: {error}");
+            eprintln!("{directory}: {}", crate::unix::error_text(&error));
             self.fail_early(&format!("Cannot chdir to {directory}."));
         }
         use crate::playground::FileKind;
@@ -774,7 +774,8 @@ fn copy_to_paste_buffer(text: &str) {
         });
     if let Err(error) = copied {
         let code = error.raw_os_error().unwrap_or(0);
-        println!("Unable to start pbcopy: {error} ({code})\n");
+        let text = crate::unix::error_text(&error);
+        println!("Unable to start pbcopy: {text} ({code})\n");
     }
 }
 

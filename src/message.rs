@@ -326,7 +326,8 @@ impl Game {
         let mut command = std::process::Command::new(handler);
         crate::unix::give_up_privileges(&mut command);
         if let Err(error) = command.arg(line).status() {
-            eprintln!("{error}\nExec to message handler {handler} failed.");
+            let text = crate::unix::error_text(&error);
+            eprintln!("{text}\nExec to message handler {handler} failed.");
         }
     }
 
