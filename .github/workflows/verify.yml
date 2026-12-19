@@ -105,6 +105,24 @@ jobs:
         if: always()
         run: ./scripts/linux-lane.sh ${{ matrix.arch }} compare-tty --bytes 1 2 3 4
 
+  # Phase 12's fuzzing: each night, every fuzz target for 10 minutes on both
+  # Linux lanes. A failing input is in the log; keep it in fuzz/regressions/.
+  fuzz:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    name: fuzz-linux-${{ matrix.arch }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: fuzz
+        run: ./scripts/linux-lane.sh ${{ matrix.arch }} fuzz-all 600
+
   # Phase 8's exit: long games of the bot for 200 seeds and every role. Too
   # long for every push: start it by hand with `gh workflow run verify`.
   play-sweep:

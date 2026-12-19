@@ -41,6 +41,12 @@ RUN set -eu; \
     rm "/tmp/$archive"; \
     "$CARGO_HOME/bin/cargo-nextest" nextest --version
 
+# cargo-fuzz runs the fuzz targets (just fuzz). Pinned, built with the
+# versions its release locked.
+ARG CARGO_FUZZ_VERSION=0.13.2
+RUN cargo install --quiet --locked cargo-fuzz --version "$CARGO_FUZZ_VERSION" \
+    && cargo fuzz --version
+
 # The repository is bind-mounted; the reference checkout and builds live in
 # their own volume so Linux worktrees never touch the host's.
 RUN git config --global --add safe.directory '*'

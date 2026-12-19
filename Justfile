@@ -66,10 +66,25 @@ fuzz target seconds="300": reference-lua
     fi
     flags=(-max_total_time={{seconds}})
     if [[ "{{target}}" == lua ]]; then
+        # Lua leaks what a callback holds when it longjmps out of it
+        # (docs/unsafe-audit.md); ASAN_OPTIONS also covers the check at exit.
         flags+=(-detect_leaks=0 -timeout=10)
+        export ASAN_OPTIONS="${ASAN_OPTIONS:+$ASAN_OPTIONS:}detect_leaks=0"
     fi
     cd fuzz
-    cargo +{{nightly}} fuzz run "{{target}}" "corpus/{{target}}" -- "${flags[@]}"
+    # As the game is built (-O): integers wrap as C's do, unchecked.
+    cargo +{{nightly}} fuzz run -O "{{target}}" "corpus/{{target}}" -- "${flags[@]}"
+
+# Fuzz every target for `seconds` each, as the nightly job does; fails if any
+# target finds an input that fails.
+fuzz-all seconds="600":
+    #!/usr/bin/env bash
+    set -uo pipefail
+    failed=0
+    for target in options save bones lua; do
+        just fuzz "$target" {{seconds}} || failed=1
+    done
+    exit "$failed"
 
 # Check names and `C:` markers in the Rust code against AGENTS.md and the
 # pinned C source. Words it should accept go in scripts/naming-exceptions.txt.
