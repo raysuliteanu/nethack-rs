@@ -41,11 +41,24 @@ fn tables_match_c() {
     assert_same_table("shtypes", &shtypes, &SHTYPES);
 }
 
+/// `text` without the NetHack notice that `scripts/source-notices.py` adds
+/// to a generated file after `gen_tables` writes it.
+fn without_notice(text: &str) -> String {
+    let Some(start) = text.find("// Part of nethack-rs") else {
+        return text.to_owned();
+    };
+    let end = text[start..]
+        .find("\n\n")
+        .map_or(text.len(), |end| start + end + 2);
+    format!("{}{}", &text[..start], &text[end..])
+}
+
 /// `src/tables/ids.rs` holds the constants of the current bindings.
 #[test]
 fn ids_match_c() {
     assert!(
-        include_str!("../../../src/tables/ids.rs") == nethack_oracle::tables::ids_source(),
+        without_notice(include_str!("../../../src/tables/ids.rs"))
+            == nethack_oracle::tables::ids_source(),
         "src/tables/ids.rs is stale: run `just gen-tables`"
     );
 }
