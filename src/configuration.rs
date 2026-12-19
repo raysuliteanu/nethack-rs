@@ -884,8 +884,10 @@ impl Game {
             Ok(bytes) => return Some(bytes),
             Err(error) => error,
         };
-        // The C game looks in these places on every system (UB-090).
-        if let Some(home) = &home {
+        // C looks in these places on macOS only (`__APPLE__`).
+        if cfg!(target_os = "macos")
+            && let Some(home) = &home
+        {
             for name in ["NetHack Defaults", "NetHack Defaults.txt"] {
                 let other = format!("{home}/Library/Preferences/{name}");
                 if let Ok(bytes) = read_as_player(&other) {
