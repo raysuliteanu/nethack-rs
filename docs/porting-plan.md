@@ -27,7 +27,8 @@ Related documents:
 
 ## Where the port stands
 
-Phases 0 to 11 are complete; Phase 12, hardening and release, is next.
+All 12 phases are complete; what remains is listed under
+[After parity](#after-parity).
 
 | Area | State |
 | --- | --- |
@@ -47,7 +48,8 @@ Phases 0 to 11 are complete; Phase 12, hardening and release, is next.
 | Window port | `WindowPort` with menus, `yn_function` and `getlin`, a headless capture that ends the run when its input does (ADR 0011), and C's tty port on ncurses (ADR 0010) |
 | The program | Done on macOS arm64, Linux arm64 and Linux x86-64; startup, the command line, the options file, `NETHACKOPTIONS` and `sysconf`, the data archive, hangups and failures, mail on Linux, and `just install` into a C playground; the C tty game and the port show the same screens under the same seeds, with saves restored across them, on macOS and Linux arm64 (`just compare-tty`) |
 | Oracle | In-process oracle (`crates/nethack-oracle`, one process per test), process-level shim oracle for replays, level and replay comparison, `just verify` on macOS arm64, Linux arm64 and Linux x86-64 (CI) |
-| Coverage | 4,822 of 5,392 C functions of the game and the Unix tty build have markers, and the other 570 need none, with the reason for each (`just port-coverage`) |
+| Hardening | The options parser, the save and bones readers and the Lua API are fuzzed (`just fuzz`); bot games on new seeds every night (`just soak`); benchmarks against C (`just bench-compare`); the terminal output matches C's byte for byte (`just compare-tty --bytes`, ADR 0014); C's `VAR_PLAYGROUND` and `NOCWD_ASSUMPTIONS` layouts, Homebrew's and Fedora's packages and a stock `make install` (`just compare-tty-var`, `just compare-nocwd`, `just compare-fedora`, `just compare-make-install`); the unsafe code audited ([unsafe-audit.md](unsafe-audit.md)); `just install` from a clone, with no C build (ADR 0015, the `standalone` CI job) |
+| Coverage | 4,825 of 5,392 C functions of the game and the Unix tty build have markers, and the other 567 need none, with the reason for each (`just port-coverage`) |
 
 About 250,000 lines of C in `src/` remain, plus about 9,500 lines of Unix
 and tty code in `sys/unix` and `win/tty`, and 131 Lua scripts in `dat/` that

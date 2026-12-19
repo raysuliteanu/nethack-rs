@@ -80,7 +80,9 @@ can back up first, see [docs/install.md](docs/install.md).
 ## Porting status
 
 The port is playable: it replaces the C game in an installed NetHack 5.0.0.
-Phases 0 through 11 of 12 are complete:
+All 12 phases of the [porting plan](docs/porting-plan.md) are complete; see
+the [release notes](docs/release-notes.md) for what was checked and the
+known differences.
 
 - verification infrastructure: an in-process C oracle, level and replay
   comparison, and `just verify` in CI
@@ -129,11 +131,18 @@ Phases 0 through 11 of 12 are complete:
   other's saves, on macOS arm64 and Linux arm64; on Linux x86-64 the games,
   saves and endings match C
 
-Next is Phase 12, hardening and release: fuzzing, a long-run differential
-soak, benchmarks and a byte-for-byte tty comparison. As of December 2026,
-4,822 of the 5,392 C functions of the game and the Unix tty build are ported,
-and the other 570 need no counterpart; run `just port-coverage` for the
-current count.
+- hardening and release: fuzzing of the options parser, the save and bones
+  readers and the Lua API; a nightly soak of the bot on new seeds; benchmarks
+  against C; the same terminal bytes as C's tty game; C's builds that keep
+  saved games apart (`VAR_PLAYGROUND`, as Homebrew and Fedora build it) or let
+  the configuration place each kind of file (`NOCWD_ASSUMPTIONS`); a build
+  from a clone with no C build, with C's data files and Lua in the
+  repository; and an audit of the unsafe code
+
+As of December 2026, 4,825 of the 5,392 C functions of the game and the Unix
+tty build are ported, and the other 567 need no counterpart; run
+`just port-coverage` for the current count. What comes after parity is in the
+[porting plan](docs/porting-plan.md#after-parity).
 
 The phases and their exit criteria are described in
 [docs/porting-plan.md](docs/porting-plan.md), and progress is tracked item
