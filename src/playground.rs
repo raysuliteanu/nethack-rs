@@ -473,6 +473,12 @@ impl Game {
     /// game if all are taken.
     /// C: unixunix.c:getlock()
     pub fn start_level_files(&mut self) {
+        // Keeps characters from being rolled again and again by a program;
+        // output can still be copied with tee.
+        // SAFETY: isatty() only asks about a descriptor.
+        if self.window.name() == "tty" && unsafe { libc::isatty(0) } == 0 {
+            self.fail_to_start("You must play from a terminal.");
+        }
         // No other game may look for such a file meanwhile.
         let Some(lock) = self.lock_file("perm", 10) else {
             self.window.wait_synch();
