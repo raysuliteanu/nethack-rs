@@ -18,8 +18,9 @@ is 5.0.1 work in progress. See
 [docs/compatibility-baseline.md](docs/compatibility-baseline.md). I intend to
 only support the 3 most common OSes today - macOS, Linux and Windows - and for
 all, just TTY. On Windows, the Linux build is supported under WSL 2 (WSL 1 is
-not); the `wsl` workflow, started by hand with `gh workflow run wsl`, tries it
-there. A native Windows port, which
+not), and was tested there: the `wsl` workflow, started by hand with
+`gh workflow run wsl`, installed it from a clone in Ubuntu 24.04 on WSL 2 and
+played, saved and restored a game (December 2026). A native Windows port, which
 [docs/adr/0005-platform-lanes.md](docs/adr/0005-platform-lanes.md) leaves out,
 may come at some point.
 
