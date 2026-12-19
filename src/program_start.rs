@@ -179,7 +179,12 @@ impl Game {
                         }
                     }
                     Some(b'n') => {
-                        let value = if argument == "-no-nethackrc" {
+                        // A second dash is allowed, as for every long name.
+                        let name = argument.strip_prefix('-').filter(|name| {
+                            let bytes = name.as_bytes();
+                            bytes.len() > 2 && bytes[0] == b'-' && !matches!(bytes[2], b'=' | b':')
+                        });
+                        let value = if name.unwrap_or(&argument) == "-no-nethackrc" {
                             Some(("/dev/null".to_owned(), 1))
                         } else {
                             let value = option_value(arguments, at, "-nethackrc", false, true);
@@ -364,8 +369,20 @@ impl Game {
         self.finish_options();
         self.instance_flags.init_options_no_terminate = false;
         self.name_hero_after_user();
+        // With no game, the dungeons are loaded for their names, which the
+        // list gives.
+        if self.topology.dungeons.is_empty() {
+            let data_dir = self.data_dir.clone();
+            let file_code = self.role.file_code.unwrap_or_default();
+            let _ = self.init_dungeons(&data_dir, false, file_code);
+        }
         let program = self.program_name.clone();
-        self.list_scores(&program, &arguments[1..]);
+        // What follows "-s" in the same argument is one of the list's.
+        let mut wanted = arguments[1..].to_vec();
+        if !arguments[0].starts_with("--") && arguments[0].len() > 2 {
+            wanted.insert(0, arguments[0][2..].to_owned());
+        }
+        self.list_scores(&program, &wanted);
         std::process::exit(0);
     }
 
