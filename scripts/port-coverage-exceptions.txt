@@ -90,14 +90,14 @@ sys.c: sysopt_release
 unixmain.c: free_nhuuid
 termcap.c: kill_hilite term_shutdown
 windows.c: genl_status_finish
-wintty.c: check_windowdata reverse
+wintty.c: reverse
 
 # The port's data files are always there
 rumors.c: couldnt_open_file
 
 # `Playground`, `SaveWriter` and `SaveReader` do this for files, without C's
 # descriptors and buffers, and with paths in the playground
-files.c: fqname close_nhfile free_nhfile get_freeing_nhfile init_nhfile make_compressed_name make_lockname new_nhfile nhclose viable_nhfile
+files.c: close_nhfile free_nhfile get_freeing_nhfile init_nhfile make_compressed_name make_lockname new_nhfile nhclose viable_nhfile
 sfstruct.c: bclose bflush bufoff bufon close_check getidx historical_sfi_char historical_sfi_genericptr_t historical_sfo_char historical_sfo_genericptr_t sfstruct_read_error
 
 # Save files in other formats, which only C's sfctool makes
@@ -111,7 +111,7 @@ files.c: contains_directory delete_convertedfile doconvert_file free_convert_fil
 # WINCHAIN), or not yet in C either
 makemon.c: check_mongen_order
 botl.c: botl_score
-cfgfiles.c: adjust_prefix can_read_file cnf_line_SOUND cnf_line_SOUNDDIR
+cfgfiles.c: can_read_file cnf_line_SOUND cnf_line_SOUNDDIR
 coloratt.c: alt_color_spec alternative_palette change_palette count_alt_palette
 dlb.c: build_dlb_filename
 glyphs.c: find_glyphs glyphs_to_unicode just_find_callback test_glyphnames to_unicode_callback
