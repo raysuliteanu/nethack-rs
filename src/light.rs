@@ -1,3 +1,10 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from light.c. The Git history records each
+// change and its date.
+//
+// Copyright (c) Dean Luick, 1994
+// NetHack may be freely redistributed.  See license for details.
+
 //! Light sources (`light.c`): objects and monsters that light the map
 //! around them.
 //! C: light.c

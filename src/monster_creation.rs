@@ -1,3 +1,27 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from makemon.c, hacklib.c, questpgr.c,
+// steed.c, steal.c, priest.c, worn.c, do_wear.c, sp_lev.c, teleport.c, mon.c,
+// muse.c, hack.c, shk.c, monmove.c, dogmove.c, do_name.c, dokick.c, invent.c
+// and light.c. The Git history records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Michael Allison, 2007.
+// Copyright (c) Robert Patrick Rankin, 1991
+// Copyright 1991, M. Stephenson
+// Copyright (c) Kevin Hugo, 1998-1999.
+// Copyright (c) Izchak Miller, Steve Linhart, 1989.
+// Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright (c) 1989 by Jean-Christophe Collet
+// Copyright (c) Robert Patrick Rankin, 2011.
+// Copyright (c) Derek S. Ray, 2015.
+// Copyright (C) 1990 by Ken Arromdee
+// Copyright (c) Michael Allison, 2006.
+// Copyright (c) Pasi Kallinen, 2018.
+// Copyright (c) Izchak Miller, Mike Stephenson, Steve Linhart, 1989.
+// Copyright (c) Dean Luick, 1994
+// NetHack may be freely redistributed.  See license for details.
+
 //! Monster creation (`makemon.c`): choosing monster types for the level, and
 //! making monsters with their inventory.
 //!

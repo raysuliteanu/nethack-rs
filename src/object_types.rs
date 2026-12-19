@@ -1,3 +1,12 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from o_init.c and objects.c. The Git history
+// records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2011.
+// Copyright (c) Mike Threepoint, 1989.
+// NetHack may be freely redistributed.  See license for details.
+
 //! The object types of one game: C `objects[]` after `init_objects()` has
 //! shuffled the descriptions, with the class ranges and probabilities that
 //! object creation reads.

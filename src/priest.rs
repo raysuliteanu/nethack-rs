@@ -1,3 +1,11 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from priest.c and pray.c. The Git history
+// records each change and its date.
+//
+// Copyright (c) Izchak Miller, Steve Linhart, 1989.
+// Copyright (c) Benson I. Margulies, Mike Stephenson, Steve Linhart, 1989.
+// NetHack may be freely redistributed.  See license for details.
+
 //! Temples and their priests (`priest.c`): what priests are called, how they
 //! keep to their shrine, the sanctuary they give and the wrath of their god.
 //!

@@ -1,3 +1,10 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from strutil.c. The Git history records each
+// change and its date.
+//
+// Copyright (c) Robert Patrick Rankin, 1991
+// NetHack may be freely redistributed.  See license for details.
+
 //! Wildcard matching from `strutil.c`. The `strbuf_*()` and `Strlen_()`
 //! functions manage C memory and have no port (see [`crate::util`]).
 //!

@@ -1,3 +1,12 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from rnd.c and options.c. The Git history
+// records each change and its date.
+//
+// Copyright (c) 2004 by Robert Patrick Rankin
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Michael Allison, 2008.
+// NetHack may be freely redistributed.  See license for details.
+
 //! The process startup before `new_game()`, as far as the oracle drivers
 //! need it: the RNG seed and the player name and role options that the C
 //! oracle (`oracle/shim_oracle.c`) passes on its command line and in

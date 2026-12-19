@@ -867,7 +867,8 @@ mirror C's structure:
      `[package.metadata.binstall]` in `Cargo.toml` naming those archives,
      with the crate published on crates.io or installed with `--git`.
    - **The license**: NetHack's General Public License goes with each
-     binary, with where its source is.
+     binary, with where its source is (its paragraph 3), and so does Lua's
+     MIT notice, since Lua is built into the program.
 
 ## Following upstream 5.0.1
 

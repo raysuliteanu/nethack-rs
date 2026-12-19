@@ -1,3 +1,10 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from mkmap.c. The Git history records each
+// change and its date.
+//
+// Copyright (c) J. C. Collet, M. Stephenson and D. Cohrs, 1992
+// NetHack may be freely redistributed.  See license for details.
+
 //! Random cave maps: C `mkmap()` against `Game::make_cave_map()`.
 
 use std::ffi::{c_char, c_int, c_long};

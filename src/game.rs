@@ -1,3 +1,19 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from decl.c, you.h, context.h, calendar.c,
+// monst.c, objects.c, mkobj.c, allmain.c and dungeon.c. The Git history
+// records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Michael Allison, 2009.
+// Copyright (c) Robert Patrick Rankin, 2016.
+// Copyright (c) Michael Allison, 2006.
+// Copyright (c) Michael Allison, 2007.
+// Copyright (c) Robert Patrick Rankin, 1991
+// Copyright (c) Mike Threepoint, 1989.
+// Copyright (c) Derek S. Ray, 2015.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// NetHack may be freely redistributed.  See license for details.
+
 //! The game context: the engine state that C keeps in globals
 //! ([ADR 0004](../docs/adr/0004-game-state-model.md)).
 //!

@@ -1,3 +1,11 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from cmd.c. The Git history records each
+// change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2013.
+// NetHack may be freely redistributed.  See license for details.
+
 //! Which key or mouse button runs which command, the keys with a meaning of
 //! their own in prompts, and the options that change them.
 //! C: cmd.c

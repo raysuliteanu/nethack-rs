@@ -1,3 +1,14 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from symbols.c, glyphs.c, files.c and
+// options.c. The Git history records each change and its date.
+//
+// Copyright (c) NetHack Development Team 2020.
+// Copyright (c) Michael Allison, 2021.
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Derek S. Ray, 2015.
+// Copyright (c) Michael Allison, 2008.
+// NetHack may be freely redistributed.  See license for details.
+
 //! The map symbols in use: the built-in primary and Rogue level sets, sets
 //! from the `symbols` file, the player's own symbols and switching between
 //! them.

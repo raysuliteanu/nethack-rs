@@ -1,3 +1,11 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from objclass.h. The Git history records
+// each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Pasi Kallinen, 2018.
+// NetHack may be freely redistributed.  See license for details.
+
 //! The engine's constant tables, generated from the compiled C tables
 //! ([ADR 0006](../../docs/adr/0006-static-tables.md)). The types are written
 //! by hand; the data modules are written by `just gen-tables` and must not be

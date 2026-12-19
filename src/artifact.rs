@@ -1,3 +1,12 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from artifact.c and do_name.c. The Git
+// history records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright (c) Pasi Kallinen, 2018.
+// NetHack may be freely redistributed.  See license for details.
+
 //! Artifacts as one game sees them: C `artilist[]` after `customize_artifacts()`,
 //! which artifacts exist, have been found and have been discovered, artifact
 //! names, and creating an artifact from an ordinary object.

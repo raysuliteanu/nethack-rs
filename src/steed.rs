@@ -1,3 +1,13 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from steed.c, cmd.c, trap.c, zap.c and
+// dungeon.c. The Git history records each change and its date.
+//
+// Copyright (c) Kevin Hugo, 1998-1999.
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// NetHack may be freely redistributed.  See license for details.
+
 //! Riding: saddling, mounting and kicking a steed, and getting off it.
 //!
 //! C: steed.c

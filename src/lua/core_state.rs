@@ -1,3 +1,12 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from nhlua.c and cmd.c. The Git history
+// records each change and its date.
+//
+// Copyright (c) 2018 by Pasi Kallinen
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2013.
+// NetHack may be freely redistributed.  See license for details.
+
 //! The core Lua state (C `gl.luacore`): `nhcore.lua`, loaded once when a
 //! game starts and kept until it ends, with the `nh_lua_variables` that
 //! `nh.variable()` reads and writes from any state, and the callbacks that

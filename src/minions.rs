@@ -1,3 +1,12 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from minion.c and mondata.c. The Git history
+// records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2008.
+// Copyright (c) Robert Patrick Rankin, 2011.
+// NetHack may be freely redistributed.  See license for details.
+
 //! Demons and angels: whom they summon, demons that can be bribed, and the
 //! guardian angel of the Astral Plane.
 //!

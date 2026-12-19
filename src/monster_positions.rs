@@ -1,3 +1,13 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from mon.c, dungeon.c and track.c. The Git
+// history records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Derek S. Ray, 2015.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Kenneth Lorber, Kensington, Maryland, 2015.
+// NetHack may be freely redistributed.  See license for details.
+
 //! Where a monster can step (`mon.c`'s `mfndpos()`), and what it may do to
 //! get there.
 //!

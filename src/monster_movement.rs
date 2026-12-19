@@ -1,3 +1,14 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from monmove.c, lock.c, artifact.c, quest.c
+// and trap.c. The Git history records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Michael Allison, 2006.
+// Copyright (c) Robert Patrick Rankin, 2011.
+// Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright 1991, M. Stephenson
+// NetHack may be freely redistributed.  See license for details.
+
 //! How a monster spends its move (`monmove.c`): noticing the hero, fleeing,
 //! choosing where to go, opening doors on the way and picking things up.
 //!

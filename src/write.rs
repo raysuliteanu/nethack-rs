@@ -1,3 +1,12 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from write.c and spell.c. The Git history
+// records each change and its date.
+//
+// NetHack 5.0     write.c $NHDT-Date: 1702023275 2023/12/08 08:14:35 $  $NHDT-
+//     Branch: NetHack-3.7 $:$NHDT-Revision: 1.41 $
+// Copyright (c) M. Stephenson 1988
+// NetHack may be freely redistributed.  See license for details.
+
 //! Writing with a magic marker (`write.c`).
 //! C: write.c
 

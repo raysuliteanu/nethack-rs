@@ -7,6 +7,7 @@ check: lua naming-check check-data
     cargo test --all-targets
     cargo clippy -p nethack-fuzzing --all-targets -- -D warnings
     cargo test -p nethack-fuzzing
+    ./scripts/source-notices.py
     shellcheck -x scripts/*.sh
 
 # The nightly for Miri and ASAN, pinned by date (also in
@@ -135,6 +136,7 @@ oracle-test: oracle-lib
 # Regenerate the static tables in src/tables/ from the compiled C tables.
 gen-tables: oracle-lib
     cargo run --quiet -p nethack-oracle --bin gen_tables
+    ./scripts/source-notices.py --fix
     cargo fmt --all
 
 # RNG trace from the start of newgame(), then the dungeon topology. With

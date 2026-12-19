@@ -1,3 +1,20 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from do.c, stairs.c, fountain.c, dungeon.c,
+// insight.c, mon.c, hack.c, botl.c, questpgr.c, invent.c, dothrow.c, dokick.c,
+// mkobj.c, pickup.c and worn.c. The Git history records each change and its
+// date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Derek S. Ray, 2015.
+// Copyright (c) 2024 by Pasi Kallinen
+// Copyright Scott R. Turner, srt@ucla, 10/27/86
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Michael Allison, 2006.
+// Copyright 1991, M. Stephenson
+// Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright (c) Izchak Miller, Mike Stephenson, Steve Linhart, 1989.
+// NetHack may be freely redistributed.  See license for details.
+
 //! `do.c`: going up and down stairs and changing level. The module is
 //! named after the C file, whose name is a Rust keyword. Dropping
 //! objects, and their fall to other levels (`dokick.c`), are here too.

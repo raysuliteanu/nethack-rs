@@ -1,3 +1,10 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from posixregex.c. The Git history records
+// each change and its date.
+//
+// Copyright (c) Sean Hunt  2015.
+// NetHack may be freely redistributed.  See license for details.
+
 //! Regular expressions in options, which the system's own `regcomp()`
 //! matches as it does for C, so that each lane accepts the same patterns.
 //! C: posixregex.c

@@ -1,3 +1,19 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from mkobj.c, mon.c, artifact.c, objnam.c,
+// rnd.c, eat.c, read.c, do_name.c, dbridge.c, do.c, invent.c, shk.c and
+// light.c. The Git history records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Derek S. Ray, 2015.
+// Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright (c) Robert Patrick Rankin, 2011.
+// Copyright (c) 2004 by Robert Patrick Rankin
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Pasi Kallinen, 2018.
+// Copyright (c) 1989 by Jean-Christophe Collet
+// Copyright (c) Dean Luick, 1994
+// NetHack may be freely redistributed.  See license for details.
+
 //! Object creation and object lists (`mkobj.c`), with the helpers it calls
 //! from other C files: corpse and egg types (`mon.c`), tins (`eat.c`),
 //! novels (`do_name.c`), candy (`read.c`), `rnd_class()` (`objnam.c`) and

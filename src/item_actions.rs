@@ -1,3 +1,14 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from iactions.c, cmd.c, eat.c, worn.c and
+// pager.c. The Git history records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Pasi Kallinen, 2026.
+// Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Robert Patrick Rankin, 2018.
+// NetHack may be freely redistributed.  See license for details.
+
 //! What to do with an item (`iactions.c`): the menu of commands for an
 //! item picked from the inventory, which queues the one chosen.
 //!

@@ -1,3 +1,16 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from zap.c, mkobj.c, insight.c, uhitm.c,
+// mon.c, pager.c, trap.c and teleport.c. The Git history records each change
+// and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright (c) Derek S. Ray, 2015.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Robert Patrick Rankin, 2018.
+// Copyright (c) Robert Patrick Rankin, 2011.
+// NetHack may be freely redistributed.  See license for details.
+
 //! What wands and spells do to the monsters they hit: the monster half of
 //! C's `bhitm()`, with cancelling, probing and flashes of light.
 //!

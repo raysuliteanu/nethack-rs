@@ -1,3 +1,13 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from selvar.c, nhlsel.c, sp_lev.c and
+// rect.c. The Git history records each change and its date.
+//
+// Copyright (c) 2024 by Pasi Kallinen
+// Copyright (c) 2018 by Pasi Kallinen
+// Copyright (c) 1989 by Jean-Christophe Collet
+// Copyright (c) 1990 by Jean-Christophe Collet
+// NetHack may be freely redistributed.  See license for details.
+
 //! Selections (`nhlsel.c`, `selvar.c`): sets of map locations that level
 //! scripts build and act on.
 

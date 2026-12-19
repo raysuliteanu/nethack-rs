@@ -1,3 +1,10 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from muse.c. The Git history records each
+// change and its date.
+//
+// Copyright (C) 1990 by Ken Arromdee
+// NetHack may be freely redistributed.  See license for details.
+
 //! A monster burns away the green slime that is taking it over.
 //!
 //! C: muse.c

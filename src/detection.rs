@@ -1,3 +1,13 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from detect.c, drawing.c and read.c. The Git
+// history records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2018.
+// Copyright (c) NetHack Development Team 1992.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// NetHack may be freely redistributed.  See license for details.
+
 //! Detecting monsters, objects, gold, food, traps and furniture on the whole
 //! level, mapping it, gazing into crystal balls, and showing only part of
 //! what is known of the map. Searching is in `detect.rs`.

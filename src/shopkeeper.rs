@@ -1,3 +1,15 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from shk.c, shknam.c, wizard.c, stairs.c,
+// dig.c and apply.c. The Git history records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Robert Patrick Rankin, 2011.
+// Copyright (c) Robert Patrick Rankin, 2016.
+// Copyright (c) 2024 by Pasi Kallinen
+// Copyright (c) Michael Allison, 2012.
+// NetHack may be freely redistributed.  See license for details.
+
 //! Shopkeepers: who minds which shop, their names and tempers, how they move,
 //! and how they repair their shops.
 //!

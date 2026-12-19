@@ -1,3 +1,21 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from potion.c, do_name.c, end.c, attrib.c,
+// mon.c, polyself.c, eat.c, trap.c, hack.c, invent.c, apply.c, zap.c,
+// wizard.c, objnam.c, dungeon.c, stairs.c, do_wear.c, makemon.c and mkobj.c.
+// The Git history records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright (c) Pasi Kallinen, 2018.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright 1988, 1989, 1990, 1992, M. Stephenson
+// Copyright (c) Derek S. Ray, 2015.
+// Copyright (C) 1987, 1988, 1989 by Ken Arromdee
+// Copyright (c) Robert Patrick Rankin, 2016.
+// Copyright (c) Robert Patrick Rankin, 2011.
+// Copyright (c) 2024 by Pasi Kallinen
+// NetHack may be freely redistributed.  See license for details.
+
 //! Potions (`potion.c`): what troubles the hero's senses, for how long,
 //! drinking and dipping.
 //! C: potion.c

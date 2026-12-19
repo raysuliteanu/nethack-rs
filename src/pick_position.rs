@@ -1,3 +1,14 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from getpos.c, hack.c, selvar.c and cmd.c.
+// The Git history records each change and its date.
+//
+// Copyright (c) Pasi Kallinen, 2023.
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Derek S. Ray, 2015.
+// Copyright (c) 2024 by Pasi Kallinen
+// Copyright (c) Robert Patrick Rankin, 2013.
+// NetHack may be freely redistributed.  See license for details.
+
 //! Picking a map position with the cursor (`getpos.c`): moving it with the
 //! movement keys, jumping to monsters, objects, doors and the like or to a
 //! map symbol, describing each spot it passes (`autodescribe`), and

@@ -1,3 +1,13 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from nhlobj.c, nhlua.c, drawing.c and
+// sp_lev.c. The Git history records each change and its date.
+//
+// Copyright (c) 2019 by Pasi Kallinen
+// Copyright (c) 2018 by Pasi Kallinen
+// Copyright (c) NetHack Development Team 1992.
+// Copyright (c) 1989 by Jean-Christophe Collet
+// NetHack may be freely redistributed.  See license for details.
+
 //! The `obj` Lua API (`nhlobj.c`): level scripts make, inspect and place
 //! objects through `obj` userdata.
 //!

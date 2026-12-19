@@ -1,3 +1,14 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from lock.c, trap.c, artifact.c, objnam.c,
+// cmd.c, potion.c and pickup.c. The Git history records each change and its
+// date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2011.
+// Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// NetHack may be freely redistributed.  See license for details.
+
 //! Doors, boxes and their locks: opening and closing, picking and forcing,
 //! and the traps on them.
 //!

@@ -1,3 +1,13 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from vault.c, sp_lev.c and apply.c. The Git
+// history records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2011.
+// Copyright (c) 1989 by Jean-Christophe Collet
+// Copyright (c) Robert Patrick Rankin, 2012.
+// NetHack may be freely redistributed.  See license for details.
+
 //! The vault guard: who comes to ask what the hero does in the vault, leads
 //! them out through a temporary corridor, and removes it afterwards.
 //!

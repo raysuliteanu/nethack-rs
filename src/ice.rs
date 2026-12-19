@@ -1,3 +1,12 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from zap.c, trap.c and mkobj.c. The Git
+// history records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright (c) Derek S. Ray, 2015.
+// NetHack may be freely redistributed.  See license for details.
+
 //! Melting ice, and things on it.
 //!
 //! C: zap.c

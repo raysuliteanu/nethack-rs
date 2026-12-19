@@ -1,3 +1,12 @@
+/*
+ * Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+ * from 2026. This file is derived from winshim.c. The Git history records each
+ * change and its date.
+ *
+ * Copyright (c) Adam Powers, 2020
+ * NetHack may be freely redistributed.  See license for details.
+ */
+
 #include "hack.h"
 #include "func_tab.h"
 

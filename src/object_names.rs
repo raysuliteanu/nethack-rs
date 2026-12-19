@@ -1,3 +1,19 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from objnam.c, hacklib.c, bones.c,
+// options.c, eat.c, shk.c, do_name.c, rumors.c and polyself.c. The Git history
+// records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2011.
+// Copyright (c) Michael Allison, 2007.
+// Copyright (c) Robert Patrick Rankin, 1991
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985,1993.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Michael Allison, 2008.
+// Copyright (c) Pasi Kallinen, 2018.
+// Copyright (C) 1987, 1988, 1989 by Ken Arromdee
+// NetHack may be freely redistributed.  See license for details.
+
 //! Object names (`objnam.c`): singular forms and reading a wished-for
 //! object's name.
 //!

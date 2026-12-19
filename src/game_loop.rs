@@ -1,3 +1,24 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from allmain.c, role.c, windows.c, files.c,
+// mkobj.c, cmd.c, track.c, detect.c, do_wear.c, eat.c, spell.c, engrave.c,
+// do.c, apply.c, dig.c, lock.c, pray.c, steal.c, shk.c, mkmaze.c, mon.c,
+// trap.c and hack.c. The Git history records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985-1999.
+// Copyright (c) D. Cohrs, 1993.
+// Copyright (c) Derek S. Ray, 2015.
+// Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright (c) Kenneth Lorber, Kensington, Maryland, 2015.
+// Copyright (c) Robert Patrick Rankin, 2018.
+// Copyright (c) M. Stephenson 1988
+// Copyright (c) Michael Allison, 2012.
+// Copyright (c) Robert Patrick Rankin, 2011.
+// Copyright (c) Benson I. Margulies, Mike Stephenson, Steve Linhart, 1989.
+// Copyright (c) Pasi Kallinen, 2018.
+// NetHack may be freely redistributed.  See license for details.
+
 //! The start of play and the move loop (`allmain.c`).
 //!
 //! C: allmain.c

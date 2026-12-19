@@ -1,3 +1,16 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from zap.c, do.c, timeout.c, mkobj.c,
+// read.c, eat.c, makemon.c, mon.c, pickup.c and sounds.c. The Git history
+// records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright (c) Derek S. Ray, 2015.
+// Copyright (c) Robert Patrick Rankin, 2018.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) 1989 Janet Walz, Mike Threepoint
+// NetHack may be freely redistributed.  See license for details.
+
 //! Corpses that come back to life, and eggs that hatch.
 //!
 //! C: zap.c

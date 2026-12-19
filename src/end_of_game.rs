@@ -1,3 +1,19 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from end.c, rip.c, shknam.c, dothrow.c,
+// invent.c, bones.c, topten.c, windows.c and role.c. The Git history records
+// each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Robert Patrick Rankin, 2017.
+// Copyright (c) Robert Patrick Rankin, 2011.
+// Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright (c) Derek S. Ray, 2015.
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985,1993.
+// Copyright (c) D. Cohrs, 1993.
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985-1999.
+// NetHack may be freely redistributed.  See license for details.
+
 //! The end of the game: what killed the hero, the questions asked then, the
 //! score and the tombstone.
 //!

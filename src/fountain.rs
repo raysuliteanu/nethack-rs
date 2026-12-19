@@ -1,3 +1,12 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from fountain.c and do.c. The Git history
+// records each change and its date.
+//
+// Copyright Scott R. Turner, srt@ucla, 10/27/86
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Derek S. Ray, 2015.
+// NetHack may be freely redistributed.  See license for details.
+
 //! Drinking from fountains and sinks, dipping things into them, and
 //! fountains drying up.
 //!

@@ -1,3 +1,12 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from topten.c, files.c and allmain.c. The
+// Git history records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Derek S. Ray, 2015.
+// NetHack may be freely redistributed.  See license for details.
+
 //! The files that tell of ended games: `record`, the list of high scores, and
 //! `logfile` and `xlogfile`, which have a line for every game. C versions of
 //! the game write them too, also at the same time.

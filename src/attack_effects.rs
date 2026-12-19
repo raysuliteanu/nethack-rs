@@ -1,3 +1,17 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from uhitm.c, mhitm.c, timeout.c, mon.c,
+// mhitu.c, eat.c, muse.c and artifact.c. The Git history records each change
+// and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Robert Patrick Rankin, 2011.
+// Copyright (c) Robert Patrick Rankin, 2018.
+// Copyright (c) Derek S. Ray, 2015.
+// Copyright (C) 1990 by Ken Arromdee
+// Copyright (c) Robert Patrick Rankin, 2013.
+// NetHack may be freely redistributed.  See license for details.
+
 //! What each type of damage does when a monster's attack hits (`uhitm.c`'s
 //! `mhitm_ad_*()`), to the hero or to another monster. The hero's own attacks
 //! in another form use those of `hero_form_attacks.rs`.

@@ -1,3 +1,13 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from do_name.c, apply.c and do.c. The Git
+// history records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Pasi Kallinen, 2018.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Derek S. Ray, 2015.
+// NetHack may be freely redistributed.  See license for details.
+
 //! Naming things (`do_name.c`): the `C` command (`#call`), which names a
 //! monster, an object, or a type of object.
 //!

@@ -1,3 +1,14 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from termcap.c, tcap.h and unixtty.c. The
+// Git history records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Pasi Kallinen, 2018.
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1989.
+// Copyright (c) Kenneth Lorber, Kensington, Maryland, 2015.
+// Copyright (c) Michael Allison, 2006.
+// NetHack may be freely redistributed.  See license for details.
+
 //! What the terminal understands, from the terminfo database. This is the only
 //! module that calls the curses library (ADR 0010).
 //! C: termcap.c

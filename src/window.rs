@@ -1,3 +1,11 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from windows.c and winprocs.h. The Git
+// history records each change and its date.
+//
+// Copyright (c) D. Cohrs, 1993.
+// Copyright (c) David Cohrs, 1992
+// NetHack may be freely redistributed.  See license for details.
+
 //! The initial window-port boundary and a headless implementation.
 //!
 //! The trait is an incremental Rust representation of C `struct window_procs`.

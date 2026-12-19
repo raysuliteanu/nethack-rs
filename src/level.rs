@@ -1,3 +1,20 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from mklev.c, mkroom.c, mkmaze.c, stairs.c,
+// sp_lev.c, hack.c, mkmap.c and display.c. The Git history records each change
+// and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Alex Smith, 2017.
+// Copyright (c) Robert Patrick Rankin, 2011.
+// Copyright (c) Pasi Kallinen, 2018.
+// Copyright (c) 2024 by Pasi Kallinen
+// Copyright (c) 1989 by Jean-Christophe Collet
+// Copyright (c) Derek S. Ray, 2015.
+// Copyright (c) J. C. Collet, M. Stephenson and D. Cohrs, 1992
+// Copyright (c) Dean Luick, with acknowledgements to Kevin Darcy and Dave
+//     Cohrs, 1990.
+// NetHack may be freely redistributed.  See license for details.
+
 //! Active-level terrain, rooms, and stair placement.
 //! C: mklev.c
 //! C: mkroom.c

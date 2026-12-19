@@ -1,3 +1,10 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from quest.c and questpgr.c. The Git history
+// records each change and its date.
+//
+// Copyright 1991, M. Stephenson
+// NetHack may be freely redistributed.  See license for details.
+
 //! The quest: its leader, guardians and nemesis speak, and let the hero in or
 //! not.
 //!

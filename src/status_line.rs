@@ -1,3 +1,11 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from botl.c. The Git history records each
+// change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Michael Allison, 2006.
+// NetHack may be freely redistributed.  See license for details.
+
 //! The status lines through the window port (`botl.c`): the values of each
 //! status field, which of them changed since the last update, and the
 //! `status_update` calls that report them.

@@ -1,3 +1,13 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from pray.c, do_wear.c and rnd.c. The Git
+// history records each change and its date.
+//
+// Copyright (c) Benson I. Margulies, Mike Stephenson, Steve Linhart, 1989.
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) 2004 by Robert Patrick Rankin
+// NetHack may be freely redistributed.  See license for details.
+
 //! Praying, sacrificing at altars, turning the undead, and what angry and
 //! pleased gods do.
 //!

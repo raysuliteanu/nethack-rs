@@ -1,3 +1,12 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from trap.c and teleport.c. The Git history
+// records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright (c) Robert Patrick Rankin, 2011.
+// NetHack may be freely redistributed.  See license for details.
+
 //! What each kind of trap does to a monster (the monsters' half of `trap.c`'s
 //! `trapeffect_*()`).
 //!

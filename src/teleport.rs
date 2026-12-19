@@ -1,3 +1,18 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from teleport.c, dbridge.c, monmove.c,
+// cmd.c, hack.c, dungeon.c, mon.c, invent.c, engrave.c, priest.c and shk.c.
+// The Git history records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2011.
+// Copyright (c) 1989 by Jean-Christophe Collet
+// Copyright (c) Michael Allison, 2006.
+// Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright (c) Derek S. Ray, 2015.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Izchak Miller, Steve Linhart, 1989.
+// NetHack may be freely redistributed.  See license for details.
+
 //! Where a monster may be placed: the terrain tests from `dbridge.c`,
 //! `monmove.c` and `hack.c`, and `good_position()`, `collect_coordinates()` and
 //! `nearby_position()` from `teleport.c`.

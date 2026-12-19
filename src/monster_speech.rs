@@ -1,3 +1,13 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from sounds.c, invent.c and mplayer.c. The
+// Git history records each change and its date.
+//
+// Copyright (c) 1989 Janet Walz, Mike Threepoint
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Derek S. Ray, 2015.
+// Copyright (c) Izchak Miller, 1992.
+// NetHack may be freely redistributed.  See license for details.
+
 //! What monsters say and what noises they make when spoken to or hungry.
 //!
 //! C: sounds.c

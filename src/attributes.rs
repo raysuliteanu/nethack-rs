@@ -1,3 +1,13 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from attrib.c, exper.c, weapon.c and
+// insight.c. The Git history records each change and its date.
+//
+// Copyright 1988, 1989, 1990, 1992, M. Stephenson
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2007.
+// Copyright (c) Robert Patrick Rankin, 2011.
+// NetHack may be freely redistributed.  See license for details.
+
 //! The hero's attributes and intrinsics (`attrib.c`), and the experience
 //! level arithmetic of `exper.c`, as far as a new game needs them.
 //!

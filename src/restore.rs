@@ -1,3 +1,27 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from restore.c, shk.c, priest.c, timeout.c,
+// light.c, mkroom.c, worm.c, engrave.c, region.c, mkmaze.c, dungeon.c,
+// track.c, save.c, end.c, artifact.c, rumors.c, nhlua.c, o_init.c, files.c and
+// calendar.c. The Git history records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Michael Allison, 2009.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Izchak Miller, Steve Linhart, 1989.
+// Copyright (c) Robert Patrick Rankin, 2018.
+// Copyright (c) Dean Luick, 1994
+// Copyright (c) Robert Patrick Rankin, 2011.
+// Copyright (c) Robert Patrick Rankin, 2009.
+// Copyright (c) 1996 by Jean-Christophe Collet
+// Copyright (c) Pasi Kallinen, 2018.
+// Copyright (c) Kenneth Lorber, Kensington, Maryland, 2015.
+// Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright (c) 2018 by Pasi Kallinen
+// Copyright (c) Derek S. Ray, 2015.
+// Copyright (c) Michael Allison, 2007.
+// Copyright (c) Robert Patrick Rankin, 1991
+// NetHack may be freely redistributed.  See license for details.
+
 //! Reading levels and games back from level files, bones and the save file.
 //! C: restore.c
 

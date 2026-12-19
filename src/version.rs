@@ -1,3 +1,17 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from version.c, date.c, mdlib.c, wizcmds.c
+// and report.c. The Git history records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Michael Allison, 2018.
+// Copyright (c) Michael Allison, 2021.
+// Copyright (c) Kenneth Lorber, Kensington, Maryland, 2015.
+// Copyright (c) M. Stephenson, 1990, 1991.
+// Copyright (c) Dean Luick, 1990.
+// Copyright (c) Robert Patrick Rankin, 2024.
+// Copyright (c) Kenneth Lorber, Kensington, Maryland, 2024
+// NetHack may be freely redistributed.  See license for details.
+
 //! Which version of the game this is, and what it was built with.
 //! C: version.c
 //! C: date.c

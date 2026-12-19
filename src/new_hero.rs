@@ -1,3 +1,22 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from u_init.c, botl.c, eat.c, polyself.c,
+// mondata.c, mon.c, spell.c, invent.c, shk.c, attrib.c, vault.c, hack.c,
+// worn.c, wield.c, weapon.c and do_wear.c. The Git history records each change
+// and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2017.
+// Copyright (c) Michael Allison, 2006.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (C) 1987, 1988, 1989 by Ken Arromdee
+// Copyright (c) Robert Patrick Rankin, 2011.
+// Copyright (c) Derek S. Ray, 2015.
+// Copyright (c) M. Stephenson 1988
+// Copyright 1988, 1989, 1990, 1992, M. Stephenson
+// Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright (c) Robert Patrick Rankin, 2009.
+// NetHack may be freely redistributed.  See license for details.
+
 //! A new hero (`u_init.c`): the hero's starting state, inventory, skills,
 //! spells and the object types the role and race know, with the parts of
 //! `invent.c`, `worn.c`, `wield.c`, `weapon.c`, `spell.c`, `do_wear.c` and

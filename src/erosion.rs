@@ -1,3 +1,13 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from trap.c, zap.c, apply.c and weapon.c.
+// The Git history records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Robert Patrick Rankin, 2011.
+// NetHack may be freely redistributed.  See license for details.
+
 //! Things getting wet, rusting and corroding (from `trap.c`).
 //!
 //! C: trap.c

@@ -1,3 +1,16 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from mon.c, hacklib.c, quest.c, exper.c and
+// trap.c. The Git history records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Derek S. Ray, 2015.
+// Copyright (c) Michael Allison, 2007.
+// Copyright (c) Robert Patrick Rankin, 1991
+// Copyright 1991, M. Stephenson
+// Copyright (c) Robert Patrick Rankin, 2007.
+// Copyright (c) Robert Patrick Rankin, 2013.
+// NetHack may be freely redistributed.  See license for details.
+
 //! How monsters die (`mon.c`): life saving, vampires rising again, corpses,
 //! stoning, and what killing one means for the hero.
 //!

@@ -1,3 +1,18 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from polyself.c, were.c, hack.c, attrib.c,
+// mondata.c, makemon.c, role.c, do_wear.c, mhitu.c and zap.c. The Git history
+// records each change and its date.
+//
+// Copyright (C) 1987, 1988, 1989 by Ken Arromdee
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2011.
+// Copyright (c) Derek S. Ray, 2015.
+// Copyright 1988, 1989, 1990, 1992, M. Stephenson
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985-1999.
+// Copyright (c) Robert Patrick Rankin, 2013.
+// NetHack may be freely redistributed.  See license for details.
+
 //! The hero's changes of form.
 //!
 //! - [`Game::polymorph_hero`] becomes a monster, or fails to and becomes a

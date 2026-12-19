@@ -1,3 +1,16 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from bones.c, end.c, trap.c, priest.c,
+// apply.c, shk.c, mkobj.c, files.c and engrave.c. The Git history records each
+// change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985,1993.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright (c) Izchak Miller, Steve Linhart, 1989.
+// Copyright (c) Derek S. Ray, 2015.
+// NetHack may be freely redistributed.  See license for details.
+
 //! Bones: the level a hero died on, with their things, perhaps a ghost, and a
 //! grave, kept in a file for a later hero to find.
 //!

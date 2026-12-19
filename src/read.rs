@@ -1,3 +1,17 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from read.c, do_wear.c, weapon.c, makemon.c,
+// wield.c, potion.c, light.c, trap.c, dungeon.c and invent.c. The Git history
+// records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Robert Patrick Rankin, 2011.
+// Copyright (c) Robert Patrick Rankin, 2009.
+// Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright (c) Dean Luick, 1994
+// Copyright (c) Derek S. Ray, 2015.
+// NetHack may be freely redistributed.  See license for details.
+
 //! Reading things (`read.c`): the `r` command, and what scrolls do.
 //! C: read.c
 

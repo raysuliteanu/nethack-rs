@@ -1,3 +1,15 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from options.c, restore.c, bones.c and
+// sp_lev.c. The Git history records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Michael Allison, 2008.
+// Copyright (c) Michael Allison, 2009.
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985,1993.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) 1989 by Jean-Christophe Collet
+// NetHack may be freely redistributed.  See license for details.
+
 //! Entry points for the fuzz targets in `fuzz/` (Phase 12, item 1). Each
 //! gives untrusted input to one of the game's readers, as the program would,
 //! and [`run`] tells the failures that C has too from the port's own.

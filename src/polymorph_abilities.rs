@@ -1,3 +1,12 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from polyself.c and cmd.c. The Git history
+// records each change and its date.
+//
+// Copyright (C) 1987, 1988, 1989 by Ken Arromdee
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2013.
+// NetHack may be freely redistributed.  See license for details.
+
 //! The special abilities of a hero in another form: the `#monster` command.
 //!
 //! C: polyself.c

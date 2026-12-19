@@ -1,3 +1,15 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from spell.c, mklev.c, hack.c, apply.c and
+// mkroom.c. The Git history records each change and its date.
+//
+// Copyright (c) M. Stephenson 1988
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Alex Smith, 2017.
+// Copyright (c) Derek S. Ray, 2015.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Robert Patrick Rankin, 2011.
+// NetHack may be freely redistributed.  See license for details.
+
 //! The invocation that opens the way to Moloch's Sanctum, and the Bell of
 //! Opening and the Book of the Dead, which it needs.
 //!

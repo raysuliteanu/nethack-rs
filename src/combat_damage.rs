@@ -1,3 +1,15 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from weapon.c, artifact.c, mondata.c,
+// uhitm.c, zap.c, mon.c and mhitu.c. The Git history records each change and
+// its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2011.
+// Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Derek S. Ray, 2015.
+// NetHack may be freely redistributed.  See license for details.
+
 //! How well weapons hit and how much they hurt, what armor protects from, and
 //! what blows do to gear (`weapon.c`, parts of `mhitu.c`, `uhitm.c`, `zap.c`).
 //!

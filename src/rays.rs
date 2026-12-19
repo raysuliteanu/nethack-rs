@@ -1,3 +1,15 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from zap.c, muse.c, mthrowu.c, mcastu.c,
+// uhitm.c and trap.c. The Git history records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright (C) 1990 by Ken Arromdee
+// Copyright (c) Pasi Kallinen, 2016.
+// Copyright (c) Robert Patrick Rankin, 2011.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// NetHack may be freely redistributed.  See license for details.
+
 //! Rays that fly and bounce about, whoever sends them: the hero's and
 //! monsters' wands, spells and breath; and the items monsters attack with.
 //!

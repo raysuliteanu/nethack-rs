@@ -1,3 +1,10 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from dlb.c. The Git history records each
+// change and its date.
+//
+// Copyright (c) Kenneth Lorber, Bethesda, Maryland, 1993.
+// NetHack may be freely redistributed.  See license for details.
+
 //! The game's data files: scripts, texts and help. C's installation keeps most
 //! of them in one archive, `nhdat`, and the rest as files next to it.
 //!

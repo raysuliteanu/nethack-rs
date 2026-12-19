@@ -1,3 +1,19 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from wintty.c, wintty.h, termcap.c,
+// display.c, windows.c, getline.c, unixtty.c and unixunix.c. The Git history
+// records each change and its date.
+//
+// Copyright (c) David Cohrs, 1991
+// Copyright (c) David Cohrs, 1991,1992
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Pasi Kallinen, 2018.
+// Copyright (c) Dean Luick, with acknowledgements to Kevin Darcy and Dave
+//     Cohrs, 1990.
+// Copyright (c) D. Cohrs, 1993.
+// Copyright (c) Michael Allison, 2006.
+// Copyright (c) Kenneth Lorber, Kensington, Maryland, 2015.
+// NetHack may be freely redistributed.  See license for details.
+
 //! The window port for text terminals: windows that share one screen, with a
 //! message line on top, the map below it and the status lines at the bottom.
 //!

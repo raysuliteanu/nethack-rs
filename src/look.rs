@@ -1,3 +1,13 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from pager.c, do_name.c and mkobj.c. The Git
+// history records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2018.
+// Copyright (c) Pasi Kallinen, 2018.
+// Copyright (c) Derek S. Ray, 2015.
+// NetHack may be freely redistributed.  See license for details.
+
 //! Looking at things on the map: the `;` and `/` commands, picking a spot and
 //! describing what is shown there, and looking it up in the game's
 //! encyclopedia. Lists of what the map shows are in `look_lists.rs`.

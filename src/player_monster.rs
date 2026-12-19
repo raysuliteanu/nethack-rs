@@ -1,3 +1,10 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from mplayer.c. The Git history records each
+// change and its date.
+//
+// Copyright (c) Izchak Miller, 1992.
+// NetHack may be freely redistributed.  See license for details.
+
 //! Player monsters: monsters of the hero's roles, as quest levels place.
 //!
 //! C: mplayer.c

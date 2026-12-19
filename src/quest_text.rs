@@ -1,3 +1,12 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from questpgr.c, quest.c, pray.c and
+// insight.c. The Git history records each change and its date.
+//
+// Copyright 1991, M. Stephenson
+// Copyright (c) Benson I. Margulies, Mike Stephenson, Steve Linhart, 1989.
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// NetHack may be freely redistributed.  See license for details.
+
 //! Quest and common texts (`questpgr.c`): fetching a message from
 //! `quest.lua`, expanding its `%` escapes, and showing it as messages or
 //! in a window.

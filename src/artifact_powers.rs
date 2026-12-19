@@ -1,3 +1,15 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from artifact.c, do_wear.c, wield.c, mkobj.c
+// and light.c. The Git history records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Robert Patrick Rankin, 2009.
+// Copyright (c) Derek S. Ray, 2015.
+// Copyright (c) Dean Luick, 1994
+// NetHack may be freely redistributed.  See license for details.
+
 //! What artifacts do to the hero who wields, wears or carries them.
 //!
 //! C: artifact.c

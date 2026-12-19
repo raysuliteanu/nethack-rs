@@ -1,3 +1,13 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from wintty.c, windows.c and botl.c. The Git
+// history records each change and its date.
+//
+// Copyright (c) David Cohrs, 1991
+// Copyright (c) D. Cohrs, 1993.
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Michael Allison, 2006.
+// NetHack may be freely redistributed.  See license for details.
+
 //! The status lines of a text terminal: which field goes where, what is shorter
 //! if there is little room, and what has to be drawn again.
 //! C: wintty.c

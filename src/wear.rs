@@ -1,3 +1,16 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from do_wear.c, worn.c, potion.c, attrib.c,
+// weapon.c, steal.c, invent.c and pickup.c. The Git history records each
+// change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright 1988, 1989, 1990, 1992, M. Stephenson
+// Copyright (c) Robert Patrick Rankin, 2011.
+// Copyright (c) Derek S. Ray, 2015.
+// NetHack may be freely redistributed.  See license for details.
+
 //! Wearing things (`do_wear.c`): the `W`, `T`, `P`, `R` and `A` commands,
 //! and what armor, rings and amulets do as they go on and come off.
 //!

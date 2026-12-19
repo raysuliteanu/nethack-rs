@@ -1,3 +1,20 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from hack.c, monmove.c, pickup.c, eat.c,
+// shk.c, mkmaze.c, cmd.c, mthrowu.c, dothrow.c, region.c, do_wear.c, apply.c,
+// mon.c, trap.c and teleport.c. The Git history records each change and its
+// date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Derek S. Ray, 2015.
+// Copyright (c) Michael Allison, 2006.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Pasi Kallinen, 2018.
+// Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright (c) Pasi Kallinen, 2016.
+// Copyright (c) 1996 by Jean-Christophe Collet
+// Copyright (c) Robert Patrick Rankin, 2011.
+// NetHack may be freely redistributed.  See license for details.
+
 //! The hero's position and load (`hack.c`), and what arriving at a spot
 //! does (`pickup.c`'s autopickup); moving, running and travel.
 //!

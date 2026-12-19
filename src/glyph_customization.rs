@@ -1,3 +1,11 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from glyphs.c, utf8map.c and coloratt.c. The
+// Git history records each change and its date.
+//
+// Copyright (c) Michael Allison, 2021.
+// Copyright (c) Pasi Kallinen, 2024
+// NetHack may be freely redistributed.  See license for details.
+
 //! Colors and Unicode characters that symbol sets and players give to single
 //! glyphs, and the names of glyphs (`G_...`).
 //! C: glyphs.c

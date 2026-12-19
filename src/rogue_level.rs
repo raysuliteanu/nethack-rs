@@ -1,3 +1,12 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from extralev.c and do_name.c. The Git
+// history records each change and its date.
+//
+// Copyright 1988, 1989 by Ken Arromdee
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Pasi Kallinen, 2018.
+// NetHack may be freely redistributed.  See license for details.
+
 //! The Rogue level: a 3 by 3 grid of rooms and crossings in the style of
 //! the game Rogue, with the ghost of a Rogue player.
 //!

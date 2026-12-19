@@ -1,3 +1,12 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from sfstruct.c, sfbase.c and files.c. The
+// Git history records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Michael Allison, 2025.
+// Copyright (c) Derek S. Ray, 2015.
+// NetHack may be freely redistributed.  See license for details.
+
 //! The layout of C structs in save, bones and level files
 //! ([ADR 0009](../docs/adr/0009-save-codec.md)): each struct lists its fields
 //! once, in C's order, and that list both writes and reads it.
