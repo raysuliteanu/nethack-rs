@@ -263,6 +263,12 @@ impl Game {
             if !(LOW_PM..NUMMONS).contains(&species) {
                 return Err(SaveError::Invalid("kind of monster"));
             }
+            // C indexes mons[] with it, which is undefined for a file with an
+            // impossible one.
+            let shifter = monster.shapeshifter_species;
+            if shifter != NON_PM && !(LOW_PM..NUMMONS).contains(&shifter) {
+                return Err(SaveError::Invalid("kind of shape-shifter"));
+            }
             monster.species = species;
             if source == LevelSource::Bones {
                 let id = self.next_id();

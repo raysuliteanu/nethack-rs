@@ -276,9 +276,12 @@ mod tests {
     fn earlier_failures_are_fixed() {
         let regressions = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fuzz/regressions");
         type Target = (&'static str, fn(&[u8]));
-        let targets: [Target; 3] = [
+        let targets: [Target; 4] = [
             ("save", |input| {
                 saved_game(input);
+            }),
+            ("bones", |input| {
+                bones(input);
             }),
             ("lua", level_script),
             ("options", options),
