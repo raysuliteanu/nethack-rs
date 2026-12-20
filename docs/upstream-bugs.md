@@ -65,29 +65,6 @@ them reported.
   that machine. `make_rooms_matches_c` compares all 200 layouts on each
   lane.
 
-### UB-003: `split_rects()` reads removed rectangles
-
-- **Where:** `src/rect.c`, `split_rects()`.
-- **Bug:** the loop `for (i = rect_cnt - 1; i >= 0; i--)` fixes its start
-  before the recursive `split_rects()` calls, which remove rectangles and
-  lower `rect_cnt`. Later iterations can then read `rect[i]` with
-  `i >= rect_cnt`: slots that `remove_rect()` vacated by copying the last
-  rectangle down, which still hold their old contents.
-- **Symptom:** no crash, because `rect[]` is a fixed allocation, but room
-  generation splits rectangles that are no longer in the list. The same
-  loop also misses live ones: `remove_rect()` moves the last rectangle into
-  the removed slot, and if the loop has already passed that slot the moved
-  rectangle is never split against the new room. Free rectangles can then
-  overlap rooms. A proptest found it: with seed 9047000814714325194 (core
-  stream, display seed 0) C and the port both keep the free rectangle
-  (51,10)-(64,20) over the room (49,13)-(55,16). `check_room()` rejects
-  rooms placed there, so the cost is wasted attempts, which still change the
-  RNG stream.
-- **Fix:** restart the scan after a split. Bounding it by the current
-  `rect_cnt` alone stops the stale reads but still skips moved rectangles.
-- **Port:** bug-compatible. `RectList` is a fixed array of C's `n_rects`
-  entries with a count, and `remove_rect` leaves the vacated slot as C does.
-
 ### UB-004: the RNG functions accept non-positive bounds in a release build
 
 - **Where:** `src/rnd.c`, `rn2()`, `rnl()`, `rnd()` and `d()`; the checks
@@ -126,22 +103,6 @@ them reported.
   the end of the string.
 - **Port:** only the reachable `pmatch()` and `pmatchi()` are ported.
 
-### UB-008: `align_shift()` keeps the previous level's alignment within a turn
-
-- **Where:** `src/makemon.c`, `align_shift()`.
-- **Bug:** it caches `Is_special(&u.uz)` in statics keyed only by
-  `svm.moves`, not by the level. When the hero changes level and monsters
-  are generated on the new level in the same turn (falling through a trap
-  door, level teleport, a new level made on arrival), the cached special
-  level, or its absence, is the old level's.
-- **Symptom:** monster weights in `rndmonst()` use the wrong level's
-  alignment for the rest of that turn, so a different monster mix can be
-  generated on arrival.
-- **Fix:** also cache `u.uz` and refresh when it changes.
-- **Port:** bug-compatible; `Game::align_shift_cache` keeps the same
-  turn-only key. The oracle tests give each game distinct turns, since the C
-  statics also outlive a game in one process.
-
 ### UB-009: `makemon()` gives an `MM_EMIN` minion a `parentmid` of 0
 
 - **Where:** `src/makemon.c`, `makemon()`, and `src/minion.c`, `newemin()`.
@@ -158,31 +119,6 @@ them reported.
   get a `parentmid` of 0 too. So does `MM_EDOG` (`newedog()`, `dog.c`), which
   `makedog()` passes for the starting pet: its `edog->parentmid` is 0. So
   do vault guards: `MM_EGD` calls `newegd()` before the id too.
-
-### UB-010: `des.object()` returns an object that merged into a monster's inventory
-
-- **Where:** `src/sp_lev.c`, `create_object()` and `lspo_object()`.
-- **Bug:** for an object in a monster's inventory (`des.object()` inside
-  `des.monster()`'s `inventory` function), `create_object()` calls
-  `mpickobj()` and ignores its result. `mpickobj()` returns 1 when
-  `add_to_minv()` merged the object into a stack the monster already has
-  and freed it. `create_object()` still returns the pointer, and
-  `lspo_object()` pushes it to Lua. The object is only staged on
-  `go.objs_deleted`, so the pointer stays readable until `dobjsfree()` runs;
-  a Lua userdata that outlives that points at freed memory. A merge on the
-  floor does not have the bug: `stackobj()` keeps the new object and frees
-  the old stack, despite its comment.
-- **Reproduction:** by reading the code; a level script such as
-  `des.monster({ id = "hill orc", inventory = function()
-  des.object({ id = "arrow", buc = "uncursed", spe = 0 });
-  local o = des.object({ id = "arrow", buc = "uncursed", spe = 0 })
-  end })`: the second arrow merges into the first, and `o` is the deleted
-  object. No level script of 5.0.0 uses such a result.
-- **Fix:** have `create_object()` return the stack that the object merged
-  into, or null.
-- **Port:** bug-compatible in effect: `lspo_object()` pushes an object that
-  no longer exists as one freed while the script held it (C `OBJ_LUAFREE`),
-  so script methods on it see no object.
 
 ### UB-011: niche corpses are always female and skip object initialization
 
@@ -218,20 +154,6 @@ list, but `shkveg()` picks by `oc_prob`, and a corpse's is 0 in
 - **Fix:** test `can_be_hatched(mndx) == NON_PM`.
 - **Port:** bug-compatible; the port tests for a result of 0.
 
-### UB-014: vaults are filled with gold twice
-
-- **Where:** `src/mklev.c`, `makelevel()`.
-- **Bug:** the vault step calls `fill_special_room()` on the new vault,
-  and the end of `makelevel()` calls it on every room again ("Fill all
-  special rooms now"). Nothing marks the vault as filled, so it gets a
-  second `mkgold()` on every square, which merges into the first.
-- **Reproduction:** any ordinary level with a vault; the RNG trace shows
-  two runs of `rn1(abs(depth) * 100, 51)` per vault square.
-- **Symptom:** vaults hold about twice the gold intended.
-- **Fix:** set the vault's `needfill` to `FILL_NONE` after the first fill,
-  or drop the first call.
-- **Port:** bug-compatible; `fill_rooms()` fills the vault again.
-
 ### UB-015: the fruit option can name the fruit after a real food
 
 - **Where:** `src/options.c`, `fruitadd()`, called from
@@ -252,30 +174,6 @@ list, but `shkveg()` picks by `oc_prob`, and a corpse's is 0 in
   the default fruit, "slime mold", which the check would not change
   either. Reading the option must keep the name as is.
 
-### UB-016: a dungeon's alignment is never used
-
-- **Where:** `src/dungeon.c`, `init_dungeon_dungeons()`, which sets
-  `svd.dungeons[].flags.align`; read by `induced_align()` and by
-  `makemon.c`'s `align_shift()`, which weights the choice of random
-  monsters.
-- **Bug:** `get_dgn_align()` returns a `D_ALIGN_*` value, an `AM_*` mask
-  shifted left four bits (`D_ALIGN_CHAOTIC` is 0x10), and C stores it in
-  `flags.align`, a 3-bit bitfield. Every such value has its low three bits
-  clear, so the field is always 0 (`AM_NONE`). Special levels are not
-  affected: their alignment comes from the dungeon's flags, masked and
-  shifted back correctly.
-- **Reproduction:** on an ordinary filler level of the Gnomish Mines
-  (`alignment = "lawful"` in `dungeon.lua`), `induced_align(80)` draws
-  `rn2(3)` for a random alignment instead of first drawing `rn2(100)` to
-  pick the dungeon's, and `align_shift()` gives every monster a shift of 0.
-  (Vlad's Tower does not show it: all its floors are special levels.)
-- **Symptom:** altars, temples and random monsters on ordinary levels
-  ignore the alignment `dungeon.lua` gives a dungeon; for the Mines,
-  lawful.
-- **Fix:** store `dgn_align >> 4`, or keep the `AM_*` value from the start.
-- **Port:** bug-compatible; `Topology::dungeon_flags_align()` returns what
-  C's bitfield holds.
-
 ### UB-017: mimic boulders are never moved off traps
 
 - **Where:** `src/sp_lev.c`, `create_monster()`.
@@ -292,27 +190,6 @@ list, but `shkveg()` picks by `oc_prob`, and a corpse's is 0 in
   `m->x`, or save it before overwriting `m->x`.
 - **Port:** bug-compatible; the port does not retry.
 
-### UB-018: non-co-aligned altars and monsters draw their alignment twice or three times
-
-- **Where:** `src/sp_lev.c`, `sp_amask_to_amask()`, for `AM_SPLEV_NONCO`.
-- **Bug:** it returns `Align2amask(noncoalignment(u.ualignbase[A_ORIGINAL]))`.
-  `Align2amask()` is a macro that uses its argument up to three times
-  (`x == A_NONE ? ... : x == A_LAWFUL ? ... : x + 2`), and
-  `noncoalignment()` draws `rn2(2)` each time, so C draws two or three
-  times and the mask can come from a different result than the test.
-- **Reproduction:** the Barbarian quest goal level (`Bar-goal.lua`,
-  `align="noncoaligned"` altar); with the oracle, seed 1 draws
-  `noncoalignment()` twice for the altar.
-- **Symptom:** the mask can come from a later draw than the one tested,
-  which changes how often each alignment is chosen. For a neutral or
-  chaotic hero, a second draw that is not lawful followed by a third draw
-  of 1 (lawful) gives mask 3 (`1 + 2`), chaotic and neutral together, which
-  is no single alignment. A lawful hero always draws three times, but gets
-  chaotic or neutral as meant.
-- **Fix:** store `noncoalignment()`'s result in a variable first.
-- **Port:** bug-compatible; `sp_amask_to_amask()` calls `noncoalignment()`
-  for each use of the macro's argument.
-
 ### ~~UB-019: the first Baalzebub's lair of a game misses a wall fix-up~~
 
 Withdrawn: not a bug. `decl.c` initializes `gb.bughack` to
@@ -321,59 +198,6 @@ first fix-up works. The entry came from the in-process oracle, which
 zeroed `bughack` for each game to match the port rather than C; the
 full-dungeon sweep (Phase 4.6), which runs C's real startup, showed the
 fix-up working.
-
-### UB-020: the Rogue level's rooms are never filled
-
-- **Where:** `src/mklev.c`, `add_room()` and `do_room_or_subroom()`, as
-  `src/extralev.c`'s `makeroguerooms()` uses them.
-- **Bug:** `fill_ordinary_room()` fills only rooms whose `needfill` is
-  `FILL_NORMAL`, and `makelevel()` counts only those for the bonus
-  items. Themed rooms get `needfill` from the Lua script, but
-  `add_room()` never sets it, so a Rogue room keeps whatever its slot of
-  `svr.rooms[]` held. `savelev()` zeroes the rooms when the hero leaves a
-  level, so in play that is always `FILL_NONE`.
-- **Reproduction:** reach the Rogue level: its rooms have no random
-  objects, gold, traps or monsters beyond the ghost's, which 3.6 put
-  there. In a process that makes levels without `savelev()` in between
-  (such as the oracle), the rooms instead inherit the previous level's
-  values and are filled.
-- **Symptom:** a nearly empty Rogue level.
-- **Fix:** set `needfill = FILL_NORMAL` for the Rogue rooms (or in
-  `add_room()` for ordinary rooms).
-- **Port:** bug-compatible: `Level::add_generated_room()` leaves
-  `needfill` at 0, and the oracle zeroes C's rooms for each game, as
-  `savelev()` does.
-
-### UB-021: a memory-limited Lua state cannot allocate while its collector is stopped
-
-- **Where:** `src/nhlua.c`, `nhl_getmeminuse()` and `nhl_alloc()`.
-- **Bug:** `nhl_getmeminuse()` returns `lua_gc(L, LUA_GCCOUNT) * 1024 +
-  lua_gc(L, LUA_GCCOUNTB)` as `uint32_t`. Lua 5.4's `lua_gc()` returns -1
-  while the collector is stopped internally (`GCSTPGC`, which Lua sets
-  around `__gc` finalizers), so the sum is -1025, which as
-  `uint32_t` is over any limit, and `nhl_alloc()` refuses every
-  allocation of a limited state then.
-- **Reproduction:** a level script cannot show it, because the sandbox
-  (`NHL_SB_SAFE`) has no `setmetatable` or `collectgarbage`. A native test
-  that opens a state with `nhl_alloc()` and a memory limit, gives a table a
-  `__gc` that builds a string and runs `lua_gc(L, LUA_GCCOLLECT)` sees the
-  finalizer fail with "not enough memory", however little memory is in
-  use. In play, the finalizers of the game's own userdata (`obj`) fail
-  this way whenever Lua must allocate to call them.
-- **Symptom:** allocations in finalizers fail in every script C runs with
-  a memory limit; Lua turns such a failure into a warning, and the
-  finalizer does not run.
-- **Fix:** check `lua_gc()`'s result for -1 (or track the memory in use
-  in `nhl_alloc()` from its sizes, as Lua's own allocator reports them).
-- **Port:** not bug-compatible. Lua needs memory to call a finalizer
-  only when it has no spare call frame then, which depends on when it
-  last collected, which depends on the state's total memory; the port's
-  states hold different natives than C's, so the same script would fail
-  in different places. The port lets allocations through while the
-  collector is stopped (`nhl_getmeminuse()` reports nothing then), as C
-  effectively does whenever a frame is spare: with the bug reproduced,
-  one level in 15,556 (Gehennom, seed 60) lost an `obj` finalizer that C
-  ran; without it, all match.
 
 ### UB-022: random draws in one call's arguments come in a platform's order
 
@@ -1104,17 +928,6 @@ fix-up working.
 - **Fix:** classify the only element too.
 - **Port:** bug-compatible: `Game::add_in_use()`.
 
-### UB-079: subrooms of subrooms are lost when a level is reloaded
-
-- **Where:** `src/mkroom.c`, `rest_room()`.
-- **Bug:** it reads a subroom into `gs.subrooms[gn.nsubroom]` and counts it
-  only afterwards, so the subrooms of that subroom are read over it.
-- **Reproduction:** leave a level with the themed room "Nesting rooms", which has
-  a room in a room in a room, and come back (`just save-sweep` does).
-- **Symptom:** rooms with each other's data after a save or a level change.
-- **Fix:** count the subroom before reading its own.
-- **Port:** bug-compatible: `Game::restore_rooms()`.
-
 ### UB-080: the time a game began shifts by an hour
 
 - **Where:** `src/calendar.c`, `time_from_yyyymmddhhmmss()`.
@@ -1141,18 +954,6 @@ fix-up working.
 - **Upstream:** fixed on the `NetHack-5.0` branch by `19c85c198` (2026-06-06,
   "Don't overflow svp.plname on restore"). No report needed.
 - **Port:** bug-compatible: `Game::restore_player_name()`.
-
-### UB-082: flipping a level leaves the innermost rooms where they were
-
-- **Where:** `src/sp_lev.c`, `flip_level()`.
-- **Bug:** it flips each room and the subrooms of each room, but not the subrooms
-  of subrooms, as the themed room "Nesting rooms" has them.
-- **Reproduction:** use `#wizfliplevel` on a level with that themed room, and look
-  at the room's place in the save file (the bot's wizard-mode game `Bar`, seed 42,
-  of `just save-sweep`).
-- **Symptom:** the map is flipped, but the innermost room's bounds are not.
-- **Fix:** flip subrooms recursively.
-- **Port:** bug-compatible: `Game::flip_level()`.
 
 ### UB-083: DECgraphics is never turned on for a terminal that has it
 
@@ -1390,6 +1191,215 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
 ## Reported
 
 Move an entry here with a link to its report once it is filed.
+
+### UB-010: `des.object()` returns an object that merged into a monster's inventory
+
+- **Where:** `src/sp_lev.c`, `create_object()` and `lspo_object()`.
+- **Bug:** for an object in a monster's inventory (`des.object()` inside
+  `des.monster()`'s `inventory` function), `create_object()` calls
+  `mpickobj()` and ignores its result. `mpickobj()` returns 1 when
+  `add_to_minv()` merged the object into a stack the monster already has
+  and freed it. `create_object()` still returns the pointer, and
+  `lspo_object()` pushes it to Lua. The object is only staged on
+  `go.objs_deleted`, so the pointer stays readable until `dobjsfree()` runs;
+  a Lua userdata that outlives that points at freed memory. A merge on the
+  floor does not have the bug: `stackobj()` keeps the new object and frees
+  the old stack, despite its comment.
+- **Reproduction:** by reading the code; a level script such as
+  `des.monster({ id = "hill orc", inventory = function()
+  des.object({ id = "arrow", buc = "uncursed", spe = 0 });
+  local o = des.object({ id = "arrow", buc = "uncursed", spe = 0 })
+  end })`: the second arrow merges into the first, and `o` is the deleted
+  object. No level script of 5.0.0 uses such a result.
+- **Fix:** have `create_object()` return the stack that the object merged
+  into, or null.
+- **Reported:** 2026-12-20, [NetHack#1816](https://github.com/NetHack/NetHack/issues/1816).
+- **Port:** bug-compatible in effect: `lspo_object()` pushes an object that
+  no longer exists as one freed while the script held it (C `OBJ_LUAFREE`),
+  so script methods on it see no object.
+
+### UB-003: `split_rects()` reads removed rectangles
+
+- **Where:** `src/rect.c`, `split_rects()`.
+- **Bug:** the loop `for (i = rect_cnt - 1; i >= 0; i--)` fixes its start
+  before the recursive `split_rects()` calls, which remove rectangles and
+  lower `rect_cnt`. Later iterations can then read `rect[i]` with
+  `i >= rect_cnt`: slots that `remove_rect()` vacated by copying the last
+  rectangle down, which still hold their old contents.
+- **Symptom:** no crash, because `rect[]` is a fixed allocation, but room
+  generation splits rectangles that are no longer in the list. The same
+  loop also misses live ones: `remove_rect()` moves the last rectangle into
+  the removed slot, and if the loop has already passed that slot the moved
+  rectangle is never split against the new room. Free rectangles can then
+  overlap rooms. A proptest found it: with seed 9047000814714325194 (core
+  stream, display seed 0) C and the port both keep the free rectangle
+  (51,10)-(64,20) over the room (49,13)-(55,16). `check_room()` rejects
+  rooms placed there, so the cost is wasted attempts, which still change the
+  RNG stream.
+- **Fix:** restart the scan after a split. Bounding it by the current
+  `rect_cnt` alone stops the stale reads but still skips moved rectangles.
+- **Reported:** 2026-12-20, [NetHack#1817](https://github.com/NetHack/NetHack/issues/1817).
+- **Port:** bug-compatible. `RectList` is a fixed array of C's `n_rects`
+  entries with a count, and `remove_rect` leaves the vacated slot as C does.
+
+### UB-021: a memory-limited Lua state cannot allocate while its collector is stopped
+
+- **Where:** `src/nhlua.c`, `nhl_getmeminuse()` and `nhl_alloc()`.
+- **Bug:** `nhl_getmeminuse()` returns `lua_gc(L, LUA_GCCOUNT) * 1024 +
+  lua_gc(L, LUA_GCCOUNTB)` as `uint32_t`. Lua 5.4's `lua_gc()` returns -1
+  while the collector is stopped internally (`GCSTPGC`, which Lua sets
+  around `__gc` finalizers), so the sum is -1025, which as
+  `uint32_t` is over any limit, and `nhl_alloc()` refuses every
+  allocation of a limited state then.
+- **Reproduction:** a level script cannot show it, because the sandbox
+  (`NHL_SB_SAFE`) has no `setmetatable` or `collectgarbage`. A native test
+  that opens a state with `nhl_alloc()` and a memory limit, gives a table a
+  `__gc` that builds a string and runs `lua_gc(L, LUA_GCCOLLECT)` sees the
+  finalizer fail with "not enough memory", however little memory is in
+  use. In play, the finalizers of the game's own userdata (`obj`) fail
+  this way whenever Lua must allocate to call them.
+- **Symptom:** allocations in finalizers fail in every script C runs with
+  a memory limit; Lua turns such a failure into a warning, and the
+  finalizer does not run.
+- **Fix:** check `lua_gc()`'s result for -1 (or track the memory in use
+  in `nhl_alloc()` from its sizes, as Lua's own allocator reports them).
+- **Reported:** 2026-12-20, [NetHack#1818](https://github.com/NetHack/NetHack/issues/1818).
+- **Port:** not bug-compatible. Lua needs memory to call a finalizer
+  only when it has no spare call frame then, which depends on when it
+  last collected, which depends on the state's total memory; the port's
+  states hold different natives than C's, so the same script would fail
+  in different places. The port lets allocations through while the
+  collector is stopped (`nhl_getmeminuse()` reports nothing then), as C
+  effectively does whenever a frame is spare: with the bug reproduced,
+  one level in 15,556 (Gehennom, seed 60) lost an `obj` finalizer that C
+  ran; without it, all match.
+
+### UB-014: vaults are filled with gold twice
+
+- **Where:** `src/mklev.c`, `makelevel()`.
+- **Bug:** the vault step calls `fill_special_room()` on the new vault,
+  and the end of `makelevel()` calls it on every room again ("Fill all
+  special rooms now"). Nothing marks the vault as filled, so it gets a
+  second `mkgold()` on every square, which merges into the first.
+- **Reproduction:** any ordinary level with a vault; the RNG trace shows
+  two runs of `rn1(abs(depth) * 100, 51)` per vault square.
+- **Symptom:** vaults hold about twice the gold intended.
+- **Fix:** set the vault's `needfill` to `FILL_NONE` after the first fill,
+  or drop the first call.
+- **Reported:** 2026-12-20, [NetHack#1819](https://github.com/NetHack/NetHack/issues/1819).
+- **Port:** bug-compatible; `fill_rooms()` fills the vault again.
+
+### UB-020: the Rogue level's rooms are never filled
+
+- **Where:** `src/mklev.c`, `add_room()` and `do_room_or_subroom()`, as
+  `src/extralev.c`'s `makeroguerooms()` uses them.
+- **Bug:** `fill_ordinary_room()` fills only rooms whose `needfill` is
+  `FILL_NORMAL`, and `makelevel()` counts only those for the bonus
+  items. Themed rooms get `needfill` from the Lua script, but
+  `add_room()` never sets it, so a Rogue room keeps whatever its slot of
+  `svr.rooms[]` held. `savelev()` zeroes the rooms when the hero leaves a
+  level, so in play that is always `FILL_NONE`.
+- **Reproduction:** reach the Rogue level: its rooms have no random
+  objects, gold, traps or monsters beyond the ghost's, which 3.6 put
+  there. In a process that makes levels without `savelev()` in between
+  (such as the oracle), the rooms instead inherit the previous level's
+  values and are filled.
+- **Symptom:** a nearly empty Rogue level.
+- **Fix:** set `needfill = FILL_NORMAL` for the Rogue rooms (or in
+  `add_room()` for ordinary rooms).
+- **Reported:** 2026-12-20, [NetHack#1820](https://github.com/NetHack/NetHack/issues/1820).
+- **Port:** bug-compatible: `Level::add_generated_room()` leaves
+  `needfill` at 0, and the oracle zeroes C's rooms for each game, as
+  `savelev()` does.
+
+### UB-079: subrooms of subrooms are lost when a level is reloaded
+
+- **Where:** `src/mkroom.c`, `rest_room()`.
+- **Bug:** it reads a subroom into `gs.subrooms[gn.nsubroom]` and counts it
+  only afterwards, so the subrooms of that subroom are read over it.
+- **Reproduction:** leave a level with the themed room "Nesting rooms", which has
+  a room in a room in a room, and come back (`just save-sweep` does).
+- **Symptom:** rooms with each other's data after a save or a level change.
+- **Fix:** count the subroom before reading its own.
+- **Reported:** 2026-12-20, [NetHack#1821](https://github.com/NetHack/NetHack/issues/1821).
+- **Port:** bug-compatible: `Game::restore_rooms()`.
+
+### UB-082: flipping a level leaves the innermost rooms where they were
+
+- **Where:** `src/sp_lev.c`, `flip_level()`.
+- **Bug:** it flips each room and the subrooms of each room, but not the subrooms
+  of subrooms, as the themed room "Nesting rooms" has them.
+- **Reproduction:** use `#wizfliplevel` on a level with that themed room, and look
+  at the room's place in the save file (the bot's wizard-mode game `Bar`, seed 42,
+  of `just save-sweep`).
+- **Symptom:** the map is flipped, but the innermost room's bounds are not.
+- **Fix:** flip subrooms recursively.
+- **Reported:** 2026-12-20, [NetHack#1821](https://github.com/NetHack/NetHack/issues/1821).
+- **Port:** bug-compatible: `Game::flip_level()`.
+
+### UB-016: a dungeon's alignment is never used
+
+- **Where:** `src/dungeon.c`, `init_dungeon_dungeons()`, which sets
+  `svd.dungeons[].flags.align`; read by `induced_align()` and by
+  `makemon.c`'s `align_shift()`, which weights the choice of random
+  monsters.
+- **Bug:** `get_dgn_align()` returns a `D_ALIGN_*` value, an `AM_*` mask
+  shifted left four bits (`D_ALIGN_CHAOTIC` is 0x10), and C stores it in
+  `flags.align`, a 3-bit bitfield. Every such value has its low three bits
+  clear, so the field is always 0 (`AM_NONE`). Special levels are not
+  affected: their alignment comes from the dungeon's flags, masked and
+  shifted back correctly.
+- **Reproduction:** on an ordinary filler level of the Gnomish Mines
+  (`alignment = "lawful"` in `dungeon.lua`), `induced_align(80)` draws
+  `rn2(3)` for a random alignment instead of first drawing `rn2(100)` to
+  pick the dungeon's, and `align_shift()` gives every monster a shift of 0.
+  (Vlad's Tower does not show it: all its floors are special levels.)
+- **Symptom:** altars, temples and random monsters on ordinary levels
+  ignore the alignment `dungeon.lua` gives a dungeon; for the Mines,
+  lawful.
+- **Fix:** store `dgn_align >> 4`, or keep the `AM_*` value from the start.
+- **Reported:** 2026-12-20, [NetHack#1822](https://github.com/NetHack/NetHack/issues/1822).
+- **Port:** bug-compatible; `Topology::dungeon_flags_align()` returns what
+  C's bitfield holds.
+
+### UB-018: non-co-aligned altars and monsters draw their alignment twice or three times
+
+- **Where:** `src/sp_lev.c`, `sp_amask_to_amask()`, for `AM_SPLEV_NONCO`.
+- **Bug:** it returns `Align2amask(noncoalignment(u.ualignbase[A_ORIGINAL]))`.
+  `Align2amask()` is a macro that uses its argument up to three times
+  (`x == A_NONE ? ... : x == A_LAWFUL ? ... : x + 2`), and
+  `noncoalignment()` draws `rn2(2)` each time, so C draws two or three
+  times and the mask can come from a different result than the test.
+- **Reproduction:** the Barbarian quest goal level (`Bar-goal.lua`,
+  `align="noncoaligned"` altar); with the oracle, seed 1 draws
+  `noncoalignment()` twice for the altar.
+- **Symptom:** the mask can come from a later draw than the one tested,
+  which changes how often each alignment is chosen. For a neutral or
+  chaotic hero, a second draw that is not lawful followed by a third draw
+  of 1 (lawful) gives mask 3 (`1 + 2`), chaotic and neutral together, which
+  is no single alignment. A lawful hero always draws three times, but gets
+  chaotic or neutral as meant.
+- **Fix:** store `noncoalignment()`'s result in a variable first.
+- **Reported:** 2026-12-20, [NetHack#1823](https://github.com/NetHack/NetHack/issues/1823).
+- **Port:** bug-compatible; `sp_amask_to_amask()` calls `noncoalignment()`
+  for each use of the macro's argument.
+
+### UB-008: `align_shift()` keeps the previous level's alignment within a turn
+
+- **Where:** `src/makemon.c`, `align_shift()`.
+- **Bug:** it caches `Is_special(&u.uz)` in statics keyed only by
+  `svm.moves`, not by the level. When the hero changes level and monsters
+  are generated on the new level in the same turn (falling through a trap
+  door, level teleport, a new level made on arrival), the cached special
+  level, or its absence, is the old level's.
+- **Symptom:** monster weights in `rndmonst()` use the wrong level's
+  alignment for the rest of that turn, so a different monster mix can be
+  generated on arrival.
+- **Fix:** also cache `u.uz` and refresh when it changes.
+- **Reported:** 2026-12-20, [NetHack#1824](https://github.com/NetHack/NetHack/issues/1824).
+- **Port:** bug-compatible; `Game::align_shift_cache` keeps the same
+  turn-only key. The oracle tests give each game distinct turns, since the C
+  statics also outlive a game in one process.
 
 ### UB-034: a price change hangs with two bills on a level
 

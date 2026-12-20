@@ -49,15 +49,15 @@ When a report is filed, put its link in the table, and move the entries to
 | day-01 | [UB-075](day-01/UB-075.md) | "(null) was trapped" after a fatal riding accident | 2026-12-19, [#1808](https://github.com/NetHack/NetHack/issues/1808) |
 | day-01 | [UB-007](day-01/UB-007.md) | strNsubst() can write one byte past its work buffer | 2026-12-19, [#1809](https://github.com/NetHack/NetHack/issues/1809) |
 | day-01 | [UB-006](day-01/UB-006.md) | s_suffix("") reads before its buffer | 2026-12-19, [#1810](https://github.com/NetHack/NetHack/issues/1810) |
-| day-02 | [UB-010](day-02/UB-010.md) | des.object() returns an object that merged into a monster's inventory | |
-| day-02 | [UB-003](day-02/UB-003.md) | split_rects() reads removed rectangles | |
-| day-02 | [UB-021](day-02/UB-021.md) | A memory-limited Lua state cannot allocate while its collector is stopped | |
-| day-02 | [UB-014](day-02/UB-014.md) | Vaults are filled with gold twice | |
-| day-02 | [UB-020](day-02/UB-020.md) | The Rogue level's rooms are never filled | |
-| day-02 | [UB-079-082](day-02/UB-079-082.md) | Subrooms of subrooms: lost on reload, and not flipped | |
-| day-02 | [UB-016](day-02/UB-016.md) | A dungeon's alignment is never used | |
-| day-02 | [UB-018](day-02/UB-018.md) | Non-co-aligned altars and monsters draw their alignment twice or three times | |
-| day-02 | [UB-008](day-02/UB-008.md) | align_shift() keeps the previous level's alignment within a turn | |
+| day-02 | [UB-010](day-02/UB-010.md) | des.object() returns an object that merged into a monster's inventory | 2026-12-20, [#1816](https://github.com/NetHack/NetHack/issues/1816) |
+| day-02 | [UB-003](day-02/UB-003.md) | split_rects() reads removed rectangles | 2026-12-20, [#1817](https://github.com/NetHack/NetHack/issues/1817) |
+| day-02 | [UB-021](day-02/UB-021.md) | A memory-limited Lua state cannot allocate while its collector is stopped | 2026-12-20, [#1818](https://github.com/NetHack/NetHack/issues/1818) |
+| day-02 | [UB-014](day-02/UB-014.md) | Vaults are filled with gold twice | 2026-12-20, [#1819](https://github.com/NetHack/NetHack/issues/1819) |
+| day-02 | [UB-020](day-02/UB-020.md) | The Rogue level's rooms are never filled | 2026-12-20, [#1820](https://github.com/NetHack/NetHack/issues/1820) |
+| day-02 | [UB-079-082](day-02/UB-079-082.md) | Subrooms of subrooms: lost on reload, and not flipped | 2026-12-20, [#1821](https://github.com/NetHack/NetHack/issues/1821) |
+| day-02 | [UB-016](day-02/UB-016.md) | A dungeon's alignment is never used | 2026-12-20, [#1822](https://github.com/NetHack/NetHack/issues/1822) |
+| day-02 | [UB-018](day-02/UB-018.md) | Non-co-aligned altars and monsters draw their alignment twice or three times | 2026-12-20, [#1823](https://github.com/NetHack/NetHack/issues/1823) |
+| day-02 | [UB-008](day-02/UB-008.md) | align_shift() keeps the previous level's alignment within a turn | 2026-12-20, [#1824](https://github.com/NetHack/NetHack/issues/1824) |
 | day-03 | [UB-031](day-03/UB-031.md) | Trap missiles hit well-armored monsters more often | |
 | day-03 | [UB-028](day-03/UB-028.md) | Any gold keeps a monster from flowing under a door | |
 | day-03 | [UB-030](day-03/UB-030.md) | A leashed pet is not pulled to the squares beside the hero | |
