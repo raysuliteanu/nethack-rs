@@ -60,6 +60,27 @@ the "Porting status" section of `README.md` and check whether
 `docs/porting-plan.md`, especially "Where the port stands", needs updating.
 Do this for phases only, not for individual items.
 
+## Tracking work
+
+Track new feature work and bug fixes in Tracker, with the `/tracker` skill,
+in the project `nethack-rs` (key `NH`). `.tracker.toml` chooses it for
+commands run in the repository (and for the Tracker plugin for Neovim); pass
+`--project nethack-rs` when running Tracker from anywhere else, where the
+default project is another one.
+
+- Before starting, look for a task (`tracker --json next --project
+  nethack-rs`, or `tracker find <text> --project nethack-rs`), or add one
+  (`tracker add "<title>" --project nethack-rs`), and `tracker start` it. If
+  it is already active, someone else may be on it: ask first.
+- Name the task (`NH-12`) in the commit message that completes it, and run
+  `tracker done` once that commit's verification has passed. Work that turns
+  out not to be needed is `tracker cancel`led, not done.
+- Something found along the way that is not part of the task gets its own
+  task rather than being fixed in passing.
+
+The porting phases stay in `docs/porting-checklist.md`, and bugs in upstream
+NetHack in `docs/upstream-bugs.md` (below); Tracker holds the rest.
+
 When the port turns up a bug in upstream NetHack (code, build, data, or docs
 that disagree with the code), add it to `docs/upstream-bugs.md` in the same
 change, with its location, a reproduction, and how the port handles it. Port
