@@ -21,11 +21,13 @@ Before filing a day's batch, check that the branch has not fixed them since
 (`git -C reference/NetHack-upstream fetch`), and look for new duplicates in
 the issues and in the DevTeam's known bugs
 (<https://www.nethack.org/v500/bugs.html>). A file's first line is the
-issue's title; the rest is its body:
+issue's title; the rest is its body. The 1Password `GH_TOKEN` cannot open
+issues on other repositories, so the command uses `gh`'s own login (`gh auth
+login --web`):
 
 ```sh
 f=docs/upstream-reports/day-01/UB-034.md
-gh issue create --repo NetHack/NetHack --title "$(head -n1 "$f" | sed 's/^# //')" \
+env -u GH_TOKEN gh issue create --repo NetHack/NetHack --title "$(head -n1 "$f" | sed 's/^# //')" \
   --body-file <(tail -n +3 "$f")
 ```
 
@@ -38,15 +40,15 @@ When a report is filed, put its link in the table, and move the entries to
 | --- | --- | --- | --- |
 | private | [UB-098](private/UB-098.md) | #saveoptions writes with a setgid game's rights | 2026-12-19, contact form (sent twice: the first copy lost its opening lines) |
 | private | [UB-101](private/UB-101.md) | Unchecked setgid()/setuid() before running a shell or mailer | 2026-12-19, contact form |
-| day-01 | [UB-034](day-01/UB-034.md) | A price change hangs with two bills on a level | |
-| day-01 | [UB-076](day-01/UB-076.md) | A potion breaking on the stairs can crash a punished hero's game | |
-| day-01 | [UB-077](day-01/UB-077.md) | Division by zero for a known "spell" without a level | |
-| day-01 | [UB-078](day-01/UB-078.md) | #wizfliplevel tears a shopkeeper's long worm tail off | |
-| day-01 | [UB-102](day-01/UB-102.md) | selection.randline() off the map never ends | |
-| day-01 | [UB-066](day-01/UB-066.md) | A magic portal that a wizard wished for reads outside dungeons[] | |
-| day-01 | [UB-075](day-01/UB-075.md) | "(null) was trapped" after a fatal riding accident | |
-| day-01 | [UB-007](day-01/UB-007.md) | strNsubst() can write one byte past its work buffer | |
-| day-01 | [UB-006](day-01/UB-006.md) | s_suffix("") reads before its buffer | |
+| day-01 | [UB-034](day-01/UB-034.md) | A price change hangs with two bills on a level | 2026-12-19, [#1802](https://github.com/NetHack/NetHack/issues/1802) |
+| day-01 | [UB-076](day-01/UB-076.md) | A potion breaking on the stairs can crash a punished hero's game | 2026-12-19, [#1803](https://github.com/NetHack/NetHack/issues/1803) |
+| day-01 | [UB-077](day-01/UB-077.md) | Division by zero for a known "spell" without a level | 2026-12-19, [#1804](https://github.com/NetHack/NetHack/issues/1804) |
+| day-01 | [UB-078](day-01/UB-078.md) | #wizfliplevel tears a shopkeeper's long worm tail off | 2026-12-19, [#1805](https://github.com/NetHack/NetHack/issues/1805) |
+| day-01 | [UB-102](day-01/UB-102.md) | selection.randline() off the map never ends | 2026-12-19, [#1806](https://github.com/NetHack/NetHack/issues/1806) |
+| day-01 | [UB-066](day-01/UB-066.md) | A magic portal that a wizard wished for reads outside dungeons[] | 2026-12-19, [#1807](https://github.com/NetHack/NetHack/issues/1807) |
+| day-01 | [UB-075](day-01/UB-075.md) | "(null) was trapped" after a fatal riding accident | 2026-12-19, [#1808](https://github.com/NetHack/NetHack/issues/1808) |
+| day-01 | [UB-007](day-01/UB-007.md) | strNsubst() can write one byte past its work buffer | 2026-12-19, [#1809](https://github.com/NetHack/NetHack/issues/1809) |
+| day-01 | [UB-006](day-01/UB-006.md) | s_suffix("") reads before its buffer | 2026-12-19, [#1810](https://github.com/NetHack/NetHack/issues/1810) |
 | day-02 | [UB-010](day-02/UB-010.md) | des.object() returns an object that merged into a monster's inventory | |
 | day-02 | [UB-003](day-02/UB-003.md) | split_rects() reads removed rectangles | |
 | day-02 | [UB-021](day-02/UB-021.md) | A memory-limited Lua state cannot allocate while its collector is stopped | |

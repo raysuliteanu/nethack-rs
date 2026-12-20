@@ -126,31 +126,6 @@ them reported.
   the end of the string.
 - **Port:** only the reachable `pmatch()` and `pmatchi()` are ported.
 
-### UB-006: `s_suffix("")` reads before its buffer
-
-- **Where:** `src/hacklib.c`, `s_suffix()`.
-- **Bug:** `*(eos(buf) - 1) == 's'` reads the byte before the static
-  buffer when the name is empty.
-- **Symptom:** undefined behaviour; the result depends on memory before the
-  buffer.
-- **Fix:** check for an empty string first.
-- **Port:** an empty name gets "'s". The oracle test skips the empty name.
-
-### UB-007: `strNsubst()` can write one byte past its work buffer
-
-- **Where:** `src/hacklib.c`, `strNsubst()`.
-- **Bug:** with an empty `orig`, each match inserts the replacement and then
-  copies the current character without checking the `BUFSZ - 1` limit, so
-  the result can reach `BUFSZ` characters and the terminator lands at
-  `workbuf[BUFSZ]`.
-- **Symptom:** `strNsubst(s, "", "x", 0)` on a 200-character string
-  aborts with the stack protector on macOS; without one it corrupts the
-  stack.
-- **Fix:** check the limit before copying the character.
-- **Port:** returns the `BUFSZ`-character result C computes before the
-  overflowing write. The oracle test does not call C with an empty `orig`
-  on long strings.
-
 ### UB-008: `align_shift()` keeps the previous level's alignment within a turn
 
 - **Where:** `src/makemon.c`, `align_shift()`.
@@ -625,22 +600,6 @@ fix-up working.
 - **Fix:** `if ((eshkp->robbed -= offer) < 0L)`, and `offer += gltmp`.
 - **Port:** bug-compatible: `Game::sell_object()`.
 
-### UB-034: a price change hangs with two bills on a level
-
-- **Where:** `src/shk.c`, `alter_cost()`.
-- **Bug:** the loop's step is `shkp = next_shkp(shkp, TRUE)`, which returns
-  `shkp` itself again. The other loops over shopkeepers step with
-  `next_shkp(shkp->nmon, TRUE)`.
-- **Reproduction:** on a level with two shops (Minetown), leave one with
-  things on its bill by a way that keeps the bill, take an unpaid object in the
-  other and raise its value, for instance by naming it as an artifact. If the
-  first shopkeeper on the level's list is not the one with the object on the
-  bill, the loop never ends.
-- **Symptom:** the game hangs.
-- **Fix:** step with `next_shkp(shkp->nmon, TRUE)`.
-- **Port:** `Game::alter_price()` goes on to the next shopkeeper. A hang gives
-  no output or RNG calls to match.
-
 ### UB-035: a monster burning up changes the rest of the explosion
 
 - **Where:** `src/explode.c`, `explode()`, the loop that does the damage.
@@ -1038,19 +997,6 @@ fix-up working.
 - **Fix:** `putstr(datawin, 0, buf)` before showing the window.
 - **Port:** bug-compatible: `Game::show_births_command()`.
 
-### UB-066: a magic portal that a wizard wished for reads outside `dungeons[]`
-
-- **Where:** `src/objnam.c`, `wizterrainwish()`; `src/dungeon.c`,
-  `ledger_no()`.
-- **Bug:** `maketrap()` leaves the destination at dungeon -1, level -1, and the
-  wish says "to nowhere", but `domagicportal()` and `mlevel_tele_trap()` go
-  there anyway: `ledger_no()` reads `svd.dungeons[-1]`.
-- **Reproduction:** in wizard mode, wish for a "magic portal" and step off it
-  and on again, or wait for a monster to enter it.
-- **Symptom:** undefined; what is in memory before `dungeons[]` decides.
-- **Fix:** do nothing if the destination's dungeon is -1.
-- **Port:** not reproduced, since it is undefined: nobody is moved.
-
 ### UB-067: throwing at a distant spot from the `#therecmdmenu` menu reads before the direction keys
 
 - **Where:** `src/cmd.c`, `act_on_act()`, `getdir()`.
@@ -1157,61 +1103,6 @@ fix-up working.
 - **Symptom:** "Inventory in use" without "Wielded/Readied Weapons" below it.
 - **Fix:** classify the only element too.
 - **Port:** bug-compatible: `Game::add_in_use()`.
-
-### UB-075: "(null) was trapped" after a fatal riding accident
-
-- **Where:** `src/insight.c`, `status_enlightenment()`.
-- **Bug:** its local `Riding` is false when the hero died in a riding accident,
-  so `steedname` is null, but the line about being trapped tests `u.usteed` and
-  formats `steedname` with `%s`.
-- **Reproduction:** ride a steed into a bear trap, kick it until it throws the
-  hero, die of the fall, and look at the final attributes.
-- **Symptom:** "(null) was trapped in a bear trap."; undefined behaviour where
-  `printf()` does not accept a null string.
-- **Fix:** test `Riding`, as the lines around it do.
-- **Port:** bug-compatible: `Game::report_status()`.
-
-### UB-076: a potion breaking on the stairs can crash a punished hero's game
-
-- **Where:** `src/ball.c`, `set_bc()`, called by `make_blinded()`
-  (`src/potion.c`).
-- **Bug:** `goto_level()` calls `drag_down()` while the ball and chain are off the
-  map. `litter()` may then drop and break a potion whose vapours blind the hero,
-  and `set_bc(0)` takes the chain off a floor where it isn't.
-- **Reproduction:** while punished and not carrying the ball, take stairs down with
-  a potion of blindness until the ball drags the hero and the potion breaks (the
-  bot's wizard-mode game `Arc`, seed 6709, with the supplies of that seed).
-- **Symptom:** "panic: remove_object: obj where=0, not on floor", and the game
-  ends.
-- **Fix:** skip `set_bc()` unless `uchain` is on the floor.
-- **Port:** the same: `Game::remove_object()` panics.
-
-### UB-077: division by zero for a known "spell" without a level
-
-- **Where:** `src/spell.c`, `percent_success()`; also `spelltypemnemonic()`.
-- **Bug:** the spell list may hold a book with level 0 (blank paper, when the
-  book changed while the hero was studying it). `15 * -difficulty /
-  spellev(spell)` then divides by zero.
-- **Reproduction:** the bot's wizard-mode game `Mon`, seed 5276: a studied
-  book is blanked before the hero finishes, then `+` lists the spells.
-- **Symptom:** "Unknown spell skill, 0;", then a crash where integer division by
-  zero traps (x86-64); arm64 yields 0.
-- **Fix:** don't learn from a book that is no longer a spellbook.
-- **Port:** as C on arm64: `Game::percent_success()`.
-
-### UB-078: `#wizfliplevel` tears a shopkeeper's long worm tail off
-
-- **Where:** `src/sp_lev.c`, `flip_level()`.
-- **Bug:** a monster is handled as a priest, a shopkeeper or a long worm, but a
-  shopkeeper that was polymorphed is both of the last two. The tail's squares
-  on the map are flipped, its segments' positions are not.
-- **Reproduction:** in wizard mode polymorph a shopkeeper into a long worm, let
-  it grow a tail, flip the level with `#wizfliplevel`, and kill it.
-- **Symptom:** the old tail stays on the map; once the worm is dead,
-  `level.monsters[][]` points at freed memory.
-- **Fix:** flip the segments of any monster with a `wormno`.
-- **Port:** bug-compatible until the worm is freed, when
-  `Game::free_dead_monsters()` clears its squares.
 
 ### UB-079: subrooms of subrooms are lost when a level is reloaded
 
@@ -1460,20 +1351,6 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
   the member; the shim oracle and `crates/nethack-oracle-sys` link Lua on
   their own.
 
-### UB-102: `selection.randline()` off the map never ends
-
-- **Where:** `src/selvar.c`, `selection_do_randline()`.
-- **Bug:** it picks the midpoint of the line at random near the middle of its
-  ends, and tries again until the point is on the map. When both ends are far
-  enough off the map, no try can land on it.
-- **Reproduction:** a level script with
-  `selection.randline(0, 0, 3000, 3000, 7)`.
-- **Symptom:** the game hangs while it makes the level.
-- **Fix:** clip the ends to the map first, or give up after some tries.
-- **Port:** bug-compatible (`Selection::random_line()`). Only the game's own
-  level scripts reach it, and none gives such ends; the `lua` fuzz target runs
-  with a time limit per input so that it goes on past such scripts.
-
 ### UB-103: the saved-games menu misses compressed saves under `VAR_PLAYGROUND`
 
 - **Where:** `src/files.c`, `plname_from_file()`, as `get_saved_games()` calls
@@ -1513,6 +1390,138 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
 ## Reported
 
 Move an entry here with a link to its report once it is filed.
+
+### UB-034: a price change hangs with two bills on a level
+
+- **Where:** `src/shk.c`, `alter_cost()`.
+- **Bug:** the loop's step is `shkp = next_shkp(shkp, TRUE)`, which returns
+  `shkp` itself again. The other loops over shopkeepers step with
+  `next_shkp(shkp->nmon, TRUE)`.
+- **Reproduction:** on a level with two shops (Minetown), leave one with
+  things on its bill by a way that keeps the bill, take an unpaid object in the
+  other and raise its value, for instance by naming it as an artifact. If the
+  first shopkeeper on the level's list is not the one with the object on the
+  bill, the loop never ends.
+- **Symptom:** the game hangs.
+- **Fix:** step with `next_shkp(shkp->nmon, TRUE)`.
+- **Reported:** 2026-12-19, [NetHack#1802](https://github.com/NetHack/NetHack/issues/1802).
+- **Port:** `Game::alter_price()` goes on to the next shopkeeper. A hang gives
+  no output or RNG calls to match.
+
+### UB-076: a potion breaking on the stairs can crash a punished hero's game
+
+- **Where:** `src/ball.c`, `set_bc()`, called by `make_blinded()`
+  (`src/potion.c`).
+- **Bug:** `goto_level()` calls `drag_down()` while the ball and chain are off the
+  map. `litter()` may then drop and break a potion whose vapours blind the hero,
+  and `set_bc(0)` takes the chain off a floor where it isn't.
+- **Reproduction:** while punished and not carrying the ball, take stairs down with
+  a potion of blindness until the ball drags the hero and the potion breaks (the
+  bot's wizard-mode game `Arc`, seed 6709, with the supplies of that seed).
+- **Symptom:** "panic: remove_object: obj where=0, not on floor", and the game
+  ends.
+- **Fix:** skip `set_bc()` unless `uchain` is on the floor.
+- **Reported:** 2026-12-19, [NetHack#1803](https://github.com/NetHack/NetHack/issues/1803).
+- **Port:** the same: `Game::remove_object()` panics.
+
+### UB-077: division by zero for a known "spell" without a level
+
+- **Where:** `src/spell.c`, `percent_success()`; also `spelltypemnemonic()`.
+- **Bug:** the spell list may hold a book with level 0 (blank paper, when the
+  book changed while the hero was studying it). `15 * -difficulty /
+  spellev(spell)` then divides by zero.
+- **Reproduction:** the bot's wizard-mode game `Mon`, seed 5276: a studied
+  book is blanked before the hero finishes, then `+` lists the spells.
+- **Symptom:** "Unknown spell skill, 0;", then a crash where integer division by
+  zero traps (x86-64); arm64 yields 0.
+- **Fix:** don't learn from a book that is no longer a spellbook.
+- **Reported:** 2026-12-19, [NetHack#1804](https://github.com/NetHack/NetHack/issues/1804).
+- **Port:** as C on arm64: `Game::percent_success()`.
+
+### UB-078: `#wizfliplevel` tears a shopkeeper's long worm tail off
+
+- **Where:** `src/sp_lev.c`, `flip_level()`.
+- **Bug:** a monster is handled as a priest, a shopkeeper or a long worm, but a
+  shopkeeper that was polymorphed is both of the last two. The tail's squares
+  on the map are flipped, its segments' positions are not.
+- **Reproduction:** in wizard mode polymorph a shopkeeper into a long worm, let
+  it grow a tail, flip the level with `#wizfliplevel`, and kill it.
+- **Symptom:** the old tail stays on the map; once the worm is dead,
+  `level.monsters[][]` points at freed memory.
+- **Fix:** flip the segments of any monster with a `wormno`.
+- **Reported:** 2026-12-19, [NetHack#1805](https://github.com/NetHack/NetHack/issues/1805).
+- **Port:** bug-compatible until the worm is freed, when
+  `Game::free_dead_monsters()` clears its squares.
+
+### UB-102: `selection.randline()` off the map never ends
+
+- **Where:** `src/selvar.c`, `selection_do_randline()`.
+- **Bug:** it picks the midpoint of the line at random near the middle of its
+  ends, and tries again until the point is on the map. When both ends are far
+  enough off the map, no try can land on it.
+- **Reproduction:** a level script with
+  `selection.randline(0, 0, 3000, 3000, 7)`.
+- **Symptom:** the game hangs while it makes the level.
+- **Fix:** clip the ends to the map first, or give up after some tries.
+- **Reported:** 2026-12-19, [NetHack#1806](https://github.com/NetHack/NetHack/issues/1806).
+- **Port:** bug-compatible (`Selection::random_line()`). Only the game's own
+  level scripts reach it, and none gives such ends; the `lua` fuzz target runs
+  with a time limit per input so that it goes on past such scripts.
+
+### UB-066: a magic portal that a wizard wished for reads outside `dungeons[]`
+
+- **Where:** `src/objnam.c`, `wizterrainwish()`; `src/dungeon.c`,
+  `ledger_no()`.
+- **Bug:** `maketrap()` leaves the destination at dungeon -1, level -1, and the
+  wish says "to nowhere", but `domagicportal()` and `mlevel_tele_trap()` go
+  there anyway: `ledger_no()` reads `svd.dungeons[-1]`.
+- **Reproduction:** in wizard mode, wish for a "magic portal" and step off it
+  and on again, or wait for a monster to enter it.
+- **Symptom:** undefined; what is in memory before `dungeons[]` decides.
+- **Fix:** do nothing if the destination's dungeon is -1.
+- **Reported:** 2026-12-19, [NetHack#1807](https://github.com/NetHack/NetHack/issues/1807).
+- **Port:** not reproduced, since it is undefined: nobody is moved.
+
+### UB-075: "(null) was trapped" after a fatal riding accident
+
+- **Where:** `src/insight.c`, `status_enlightenment()`.
+- **Bug:** its local `Riding` is false when the hero died in a riding accident,
+  so `steedname` is null, but the line about being trapped tests `u.usteed` and
+  formats `steedname` with `%s`.
+- **Reproduction:** ride a steed into a bear trap, kick it until it throws the
+  hero, die of the fall, and look at the final attributes.
+- **Symptom:** "(null) was trapped in a bear trap."; undefined behaviour where
+  `printf()` does not accept a null string.
+- **Fix:** test `Riding`, as the lines around it do.
+- **Reported:** 2026-12-19, [NetHack#1808](https://github.com/NetHack/NetHack/issues/1808).
+- **Port:** bug-compatible: `Game::report_status()`.
+
+### UB-007: `strNsubst()` can write one byte past its work buffer
+
+- **Where:** `src/hacklib.c`, `strNsubst()`.
+- **Bug:** with an empty `orig`, each match inserts the replacement and then
+  copies the current character without checking the `BUFSZ - 1` limit, so
+  the result can reach `BUFSZ` characters and the terminator lands at
+  `workbuf[BUFSZ]`.
+- **Symptom:** `strNsubst(s, "", "x", 0)` on a 200-character string
+  aborts with the stack protector on macOS; without one it corrupts the
+  stack.
+- **Fix:** check the limit before copying the character.
+- **Reported:** 2026-12-19, [NetHack#1809](https://github.com/NetHack/NetHack/issues/1809).
+- **Port:** returns the `BUFSZ`-character result C computes before the
+  overflowing write. The oracle test does not call C with an empty `orig`
+  on long strings.
+
+### UB-006: `s_suffix("")` reads before its buffer
+
+- **Where:** `src/hacklib.c`, `s_suffix()`.
+- **Bug:** `*(eos(buf) - 1) == 's'` reads the byte before the static
+  buffer when the name is empty.
+- **Symptom:** undefined behaviour; the result depends on memory before the
+  buffer.
+- **Fix:** check for an empty string first.
+- **Reported:** 2026-12-19, [NetHack#1810](https://github.com/NetHack/NetHack/issues/1810).
+- **Port:** an empty name gets "'s". The oracle test skips the empty name.
 
 ### UB-098: `#saveoptions` can overwrite the game's own files
 
