@@ -1,10 +1,20 @@
 # Installing the Rust game
 
-The port is a drop-in replacement for the C `nethack` 5.0.0 program of a
-Unix tty installation ([ADR 0005](adr/0005-platform-lanes.md)). It reads and
-writes the files that C keeps in its playground, so it takes over an existing
-installation: the player's options file, saved games, bones, scores and logs
-all go on working.
+The Rust game is a complete NetHack 5.0.0 on its own: build it, install it
+and play. It needs no C NetHack, built or installed; it brings C 5.0.0's own
+data files and Lua with it.
+
+It is meant as a drop-in replacement for the C `nethack` 5.0.0 program of a
+Unix tty installation ([ADR 0005](adr/0005-platform-lanes.md)). That does not
+mean you have to replace anything. It means the game is the same as C's in
+every respect: the same rules, random numbers, messages and screens, and the
+same options, save, bones, score and log files.
+
+Because the files are the same, the port can also work with a C installation
+you already have, if you want it to: next to the C game, sharing its files,
+or in its place, where the player's options file, saved games, bones, scores
+and logs all go on working. The sections below cover both: installing the
+port on its own, and installing it into a C game's playground.
 
 ## Building
 

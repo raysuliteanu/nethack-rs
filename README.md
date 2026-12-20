@@ -50,16 +50,26 @@ played, saved and restored a game (December 2026). A native Windows port, which
 [docs/adr/0005-platform-lanes.md](docs/adr/0005-platform-lanes.md) leaves out,
 may come at some point.
 
-Functionally, the port is meant as a drop-in replacement. If you have an existing
-NetHack 5.0.0 binary, you should be able to replace it with this port without _any_
-differences noted. If there are any, it is a bug in the port. What "drop-in"
-covers, including save and bones files, is defined in
+**You don't need C NetHack to play it.** The port is a complete game on its
+own: build it, run it, and play. It brings everything the game needs, C
+5.0.0's own data files and Lua included, and no C NetHack has to be installed.
+Currently it is only buildable from source, described below. If you want to
+do development, that will require some additional dependencies (see
+[docs/install.md](docs/install.md)).
+
+The port is meant as a drop-in replacement for C NetHack 5.0.0, but the point
+of that is not that you must replace anything: it is that you are playing the
+same game, not a different one that looks like it. The rules, the monsters,
+the dungeon, the random numbers, the messages and screens, and the options,
+save, bones and score files are all the same as C's. If you notice _any_
+difference from C NetHack 5.0.0, it is a bug in the port. What "drop-in"
+covers is defined in
 [docs/adr/0005-platform-lanes.md](docs/adr/0005-platform-lanes.md).
 
-That said, it is fully functional standalone and does not require the C version
-to play. Currently it is only buildable from source, described below. If you
-want to do development, that will require some additional dependencies (see
-[docs/install.md](docs/install.md)).
+Because the files are the same, you can also use the port with a C NetHack
+you already have, if you want to: carry on your C saved games in it, keep
+the same score list, run the two side by side, or put it in place of the C
+game. None of that is needed to play.
 
 The approach is a Rust rewrite, function by function from the C source,
 checked against the pinned C engine; see
@@ -91,9 +101,15 @@ variables are needed. It reads your options from `~/.nethackrc` or
 `NETHACKOPTIONS`, as C does. The data files are C 5.0.0's own, under
 NetHack's General Public License ([data/license](data/license)).
 
-To try it next to an installed C game without changing that game, give the
-port its own playground, made from the C game's files. With Homebrew's
-`nethack`:
+That is all you need to play. `just install DIRECTORY` installs into
+another directory instead.
+
+### With a C NetHack you already have (optional)
+
+If you already play C NetHack 5.0.0, the port can use its files: your options
+file as it is, and copies of your saved games, or the originals. To try it
+next to an installed C game without changing that game, give the port its own
+playground, made from the C game's files. With Homebrew's `nethack`:
 
 ```sh
 P=~/games/nethack-rs                     # any directory
@@ -124,13 +140,13 @@ The port's save files are the same as C's. To carry on a game in the C game,
 save it in the port, then copy it from `$P/save` over the original in
 Homebrew's `save` directory.
 
-`just install DIRECTORY` installs into another directory, with fresh game
-files if it has none. To replace a system-wide C game, which `just install`
-can back up first, see [docs/install.md](docs/install.md).
+To put the port in place of a C game, which `just install` can back up
+first, or next to it under another name, see [docs/install.md](docs/install.md).
 
 ## Porting status
 
-The port is playable: it replaces the C game in an installed NetHack 5.0.0.
+The port is playable on its own, and can also take the place of the C game
+in an installed NetHack 5.0.0.
 All 12 phases of the [porting plan](docs/porting-plan.md) are complete; see
 the [release notes](docs/release-notes.md) for what was checked and the
 known differences.
