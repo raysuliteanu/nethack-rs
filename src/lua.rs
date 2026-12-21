@@ -1200,7 +1200,7 @@ impl<'g> LuaEngine<'g> {
 
 /// C: nhlua.c:nhl_rn2()
 unsafe extern "C" fn rn2_callback(state: *mut ffi::lua_State) -> i32 {
-    unsafe {
+    guard(state, || unsafe {
         if ffi::lua_gettop(state) != 1 {
             return raise_error(state, "Wrong args");
         }
@@ -1209,12 +1209,12 @@ unsafe extern "C" fn rn2_callback(state: *mut ffi::lua_State) -> i32 {
         let game = game_from_upvalue(state);
         ffi::lua_pushinteger(state, i64::from((*game).rng.below(bound)));
         1
-    }
+    })
 }
 
 /// C: nhlua.c:nhl_random()
 unsafe extern "C" fn random_callback(state: *mut ffi::lua_State) -> i32 {
-    unsafe {
+    guard(state, || unsafe {
         let argument_count = ffi::lua_gettop(state);
         if argument_count != 1 && argument_count != 2 {
             return raise_error(state, "Wrong args");
@@ -1231,7 +1231,7 @@ unsafe extern "C" fn random_callback(state: *mut ffi::lua_State) -> i32 {
         let value = lower.wrapping_add(i64::from((*game).rng.below(bound)));
         ffi::lua_pushinteger(state, value);
         1
-    }
+    })
 }
 
 /// The fields of the `u` table, read from the game. C reads some of them
@@ -1239,85 +1239,91 @@ unsafe extern "C" fn random_callback(state: *mut ffi::lua_State) -> i32 {
 /// C: nhlua.c:nhl_meta_u_index()
 /// C: nhlua.c:nhl_push_anything()
 unsafe extern "C" fn hero_index_callback(state: *mut ffi::lua_State) -> i32 {
-    unsafe {
-        let key = std::ffi::CStr::from_ptr(ffi::luaL_checklstring(state, 2, std::ptr::null_mut()))
-            .to_bytes();
-        let game = &mut *game_from_upvalue(state);
-        let hero = &game.hero;
-        let level = hero.level;
-        // C's ANY_UCHAR and ANY_SCHAR read the first byte.
-        let unsigned = |value: i64| i64::from(value as u8);
-        let signed = |value: i64| i64::from(value as i8);
-        let value = match key {
-            b"ux" => unsigned(hero.position.x.into()),
-            b"uy" => unsigned(hero.position.y.into()),
-            b"dx" => signed(hero.dx.into()),
-            b"dy" => signed(hero.dy.into()),
-            b"dz" => signed(hero.dz.into()),
-            b"tx" => unsigned(hero.travel_x.into()),
-            b"ty" => unsigned(hero.travel_y.into()),
-            b"ulevel" => i64::from(hero.experience_level),
-            b"ulevelmax" => i64::from(hero.max_experience_level),
-            b"uhunger" => i64::from(hero.nutrition),
-            b"nv_range" => i64::from(hero.night_vision_range),
-            b"xray_range" => i64::from(hero.xray_range),
-            b"umonster" => i64::from(hero.original_species),
-            b"umonnum" => i64::from(hero.current_species),
-            b"mh" => i64::from(hero.polymorph_hit_points),
-            b"mhmax" => i64::from(hero.polymorph_max_hit_points),
-            b"mtimedone" => i64::from(hero.polymorph_turns_left),
-            b"dlevel" => signed(level.level.into()),
-            b"dnum" => signed(level.dungeon.into()),
-            b"uluck" => i64::from(hero.luck),
-            b"uhp" => i64::from(hero.hit_points),
-            b"uhpmax" => i64::from(hero.max_hit_points),
-            b"uen" => i64::from(hero.energy),
-            b"uenmax" => i64::from(hero.max_energy),
-            b"moves" => game.moves,
-            b"uhave_amulet" => i64::from(hero.special_items.amulet),
-            b"depth" => i64::from(game.topology.depth(level)),
-            b"inventory" => {
-                let inventory = game.inventory;
-                obj::push_obj(state, game, inventory);
-                return 1;
-            }
-            b"role" => {
-                let name = std::ffi::CString::new(game.role.name.male.unwrap_or_default())
-                    .expect("no NUL");
-                ffi::lua_pushstring(state, name.as_ptr());
-                return 1;
-            }
-            b"invocation_level" => {
-                let num_levels = game.topology.dungeons[level.dungeon as usize].level_count;
-                let invocation = game.topology.in_hell(level) && level.level == num_levels - 1;
-                ffi::lua_pushboolean(state, invocation.into());
-                return 1;
-            }
-            _ => return raise_error(state, "Unknown u table index"),
-        };
-        ffi::lua_pushinteger(state, value);
-    }
-    1
+    guard(state, || {
+        unsafe {
+            let key =
+                std::ffi::CStr::from_ptr(ffi::luaL_checklstring(state, 2, std::ptr::null_mut()))
+                    .to_bytes();
+            let game = &mut *game_from_upvalue(state);
+            let hero = &game.hero;
+            let level = hero.level;
+            // C's ANY_UCHAR and ANY_SCHAR read the first byte.
+            let unsigned = |value: i64| i64::from(value as u8);
+            let signed = |value: i64| i64::from(value as i8);
+            let value = match key {
+                b"ux" => unsigned(hero.position.x.into()),
+                b"uy" => unsigned(hero.position.y.into()),
+                b"dx" => signed(hero.dx.into()),
+                b"dy" => signed(hero.dy.into()),
+                b"dz" => signed(hero.dz.into()),
+                b"tx" => unsigned(hero.travel_x.into()),
+                b"ty" => unsigned(hero.travel_y.into()),
+                b"ulevel" => i64::from(hero.experience_level),
+                b"ulevelmax" => i64::from(hero.max_experience_level),
+                b"uhunger" => i64::from(hero.nutrition),
+                b"nv_range" => i64::from(hero.night_vision_range),
+                b"xray_range" => i64::from(hero.xray_range),
+                b"umonster" => i64::from(hero.original_species),
+                b"umonnum" => i64::from(hero.current_species),
+                b"mh" => i64::from(hero.polymorph_hit_points),
+                b"mhmax" => i64::from(hero.polymorph_max_hit_points),
+                b"mtimedone" => i64::from(hero.polymorph_turns_left),
+                b"dlevel" => signed(level.level.into()),
+                b"dnum" => signed(level.dungeon.into()),
+                b"uluck" => i64::from(hero.luck),
+                b"uhp" => i64::from(hero.hit_points),
+                b"uhpmax" => i64::from(hero.max_hit_points),
+                b"uen" => i64::from(hero.energy),
+                b"uenmax" => i64::from(hero.max_energy),
+                b"moves" => game.moves,
+                b"uhave_amulet" => i64::from(hero.special_items.amulet),
+                b"depth" => i64::from(game.topology.depth(level)),
+                b"inventory" => {
+                    let inventory = game.inventory;
+                    obj::push_obj(state, game, inventory);
+                    return 1;
+                }
+                b"role" => {
+                    let name = std::ffi::CString::new(game.role.name.male.unwrap_or_default())
+                        .expect("no NUL");
+                    ffi::lua_pushstring(state, name.as_ptr());
+                    return 1;
+                }
+                b"invocation_level" => {
+                    let num_levels = game.topology.dungeons[level.dungeon as usize].level_count;
+                    let invocation = game.topology.in_hell(level) && level.level == num_levels - 1;
+                    ffi::lua_pushboolean(state, invocation.into());
+                    return 1;
+                }
+                _ => return raise_error(state, "Unknown u table index"),
+            };
+            ffi::lua_pushinteger(state, value);
+        }
+        1
+    })
 }
 
 /// Whether the monster type named is genocided.
 /// C: nhlua.c:nhl_is_genocided()
 unsafe extern "C" fn is_genocided_callback(state: *mut ffi::lua_State) -> i32 {
-    unsafe {
-        if ffi::lua_gettop(state) != 1 {
-            return raise_error(state, "Wrong args");
+    guard(state, || {
+        unsafe {
+            if ffi::lua_gettop(state) != 1 {
+                return raise_error(state, "Wrong args");
+            }
+            let name =
+                std::ffi::CStr::from_ptr(ffi::luaL_checklstring(state, 1, std::ptr::null_mut()))
+                    .to_string_lossy()
+                    .into_owned();
+            let mut gender = 0;
+            let i = crate::monster_type::name_to_monster(&name, Some(&mut gender));
+            let game = &*game_from_upvalue(state);
+            let genocided = i != crate::tables::ids::NON_PM
+                && game.monster_vitals[i as usize].flags & crate::tables::ids::G_GENOD as u8 != 0;
+            ffi::lua_pushboolean(state, genocided.into());
         }
-        let name = std::ffi::CStr::from_ptr(ffi::luaL_checklstring(state, 1, std::ptr::null_mut()))
-            .to_string_lossy()
-            .into_owned();
-        let mut gender = 0;
-        let i = crate::monster_type::name_to_monster(&name, Some(&mut gender));
-        let game = &*game_from_upvalue(state);
-        let genocided = i != crate::tables::ids::NON_PM
-            && game.monster_vitals[i as usize].flags & crate::tables::ids::G_GENOD as u8 != 0;
-        ffi::lua_pushboolean(state, genocided.into());
-    }
-    1
+        1
+    })
 }
 
 /// A coordinate relative to the room or map being made, as an absolute
@@ -1325,7 +1331,7 @@ unsafe extern "C" fn is_genocided_callback(state: *mut ffi::lua_State) -> i32 {
 /// table.
 /// C: sp_lev.c:nhl_abs_coord()
 unsafe extern "C" fn absolute_coord_callback(state: *mut ffi::lua_State) -> i32 {
-    unsafe {
+    guard(state, || unsafe {
         let argument_count = ffi::lua_gettop(state);
         let game = &*game_from_upvalue(state);
         const LUA_TTABLE: i32 = 5;
@@ -1355,77 +1361,84 @@ unsafe extern "C" fn absolute_coord_callback(state: *mut ffi::lua_State) -> i32 
         } else {
             raise_error(state, "nhl_abs_coord: Wrong args")
         }
-    }
+    })
 }
 
 /// The key that runs the command named, as shown to the player.
 /// C: nhlua.c:nhl_get_cmd_key()
 unsafe extern "C" fn extended_command_key_callback(state: *mut ffi::lua_State) -> i32 {
-    unsafe {
-        if ffi::lua_gettop(state) != 1 {
-            return 0;
+    guard(state, || {
+        unsafe {
+            if ffi::lua_gettop(state) != 1 {
+                return 0;
+            }
+            let name =
+                std::ffi::CStr::from_ptr(ffi::luaL_checklstring(state, 1, std::ptr::null_mut()))
+                    .to_string_lossy()
+                    .into_owned();
+            let game = &*game_from_upvalue(state);
+            let key = CString::new(game.command_by_name(&name)).expect("keys have no NUL");
+            ffi::lua_pushstring(state, key.as_ptr());
         }
-        let name = std::ffi::CStr::from_ptr(ffi::luaL_checklstring(state, 1, std::ptr::null_mut()))
-            .to_string_lossy()
-            .into_owned();
-        let game = &*game_from_upvalue(state);
-        let key = CString::new(game.command_by_name(&name)).expect("keys have no NUL");
-        ffi::lua_pushstring(state, key.as_ptr());
-    }
-    1
+        1
+    })
 }
 
 /// Shows a message; with a true second argument, waits until the player has
 /// seen it.
 /// C: nhlua.c:nhl_pline()
 unsafe extern "C" fn print_message_callback(state: *mut ffi::lua_State) -> i32 {
-    unsafe {
-        let count = ffi::lua_gettop(state);
-        if count == 1 || count == 2 {
-            let text = ffi::luaL_checklstring(state, 1, std::ptr::null_mut());
-            let text = std::ffi::CStr::from_ptr(text)
-                .to_string_lossy()
-                .into_owned();
-            let waits = count == 2 && ffi::lua_toboolean(state, 2) != 0;
-            let game = &mut *game_from_upvalue(state);
-            game.print_message(&text);
-            if waits {
-                let messages = game.windows.message;
-                game.window.display_window(messages, true); // --more--
+    guard(state, || {
+        unsafe {
+            let count = ffi::lua_gettop(state);
+            if count == 1 || count == 2 {
+                let text = ffi::luaL_checklstring(state, 1, std::ptr::null_mut());
+                let text = std::ffi::CStr::from_ptr(text)
+                    .to_string_lossy()
+                    .into_owned();
+                let waits = count == 2 && ffi::lua_toboolean(state, 2) != 0;
+                let game = &mut *game_from_upvalue(state);
+                game.print_message(&text);
+                if waits {
+                    let messages = game.windows.message;
+                    game.window.display_window(messages, true); // --more--
+                }
             }
         }
-    }
-    0
+        0
+    })
 }
 
 /// Shows its string arguments in a menu window, wrapped at 76 columns.
 /// C: nhlua.c:nhl_text()
 unsafe extern "C" fn text_callback(state: *mut ffi::lua_State) -> i32 {
-    unsafe {
-        if ffi::lua_gettop(state) > 0 {
-            let game = &mut *game_from_upvalue(state);
-            let text_window = game.window.create_window(crate::window::WindowKind::Menu);
-            game.window
-                .start_menu(text_window, crate::window_helpers::MENU_BEHAVE_STANDARD);
-            while ffi::lua_gettop(state) > 0 {
-                let s = std::ffi::CStr::from_ptr(ffi::luaL_checklstring(
-                    state,
-                    1,
-                    std::ptr::null_mut(),
-                ))
-                .to_bytes()
-                .to_vec();
-                for line in text_lines(&s) {
-                    game.add_menu_text(text_window, &String::from_utf8_lossy(&line));
+    guard(state, || {
+        unsafe {
+            if ffi::lua_gettop(state) > 0 {
+                let game = &mut *game_from_upvalue(state);
+                let text_window = game.window.create_window(crate::window::WindowKind::Menu);
+                game.window
+                    .start_menu(text_window, crate::window_helpers::MENU_BEHAVE_STANDARD);
+                while ffi::lua_gettop(state) > 0 {
+                    let s = std::ffi::CStr::from_ptr(ffi::luaL_checklstring(
+                        state,
+                        1,
+                        std::ptr::null_mut(),
+                    ))
+                    .to_bytes()
+                    .to_vec();
+                    for line in text_lines(&s) {
+                        game.add_menu_text(text_window, &String::from_utf8_lossy(&line));
+                    }
+                    ffi::lua_settop(state, -2);
                 }
-                ffi::lua_settop(state, -2);
+                game.window.end_menu(text_window, None);
+                game.select_menu(text_window, crate::window_helpers::PICK_NONE);
+                game.destroy_window(text_window);
             }
-            game.window.end_menu(text_window, None);
-            game.select_menu(text_window, crate::window_helpers::PICK_NONE);
-            game.destroy_window(text_window);
         }
-    }
-    0
+        0
+    })
 }
 
 /// The lines `nhl_text()` cuts `s` into: at a newline within 76
@@ -1462,81 +1475,90 @@ fn text_lines(s: &[u8]) -> Vec<Vec<u8>> {
 /// Applies configuration text, such as `OPTIONS=` lines.
 /// C: nhlua.c:nhl_parse_config()
 unsafe extern "C" fn parse_config_callback(state: *mut ffi::lua_State) -> i32 {
-    unsafe {
-        if ffi::lua_gettop(state) != 1 {
-            return raise_error(state, "Wrong args");
+    guard(state, || {
+        unsafe {
+            if ffi::lua_gettop(state) != 1 {
+                return raise_error(state, "Wrong args");
+            }
+            let text =
+                std::ffi::CStr::from_ptr(ffi::luaL_checklstring(state, 1, std::ptr::null_mut()))
+                    .to_string_lossy()
+                    .into_owned();
+            let game = &mut *game_from_upvalue(state);
+            game.parse_config(&text);
         }
-        let text = std::ffi::CStr::from_ptr(ffi::luaL_checklstring(state, 1, std::ptr::null_mut()))
-            .to_string_lossy()
-            .into_owned();
-        let game = &mut *game_from_upvalue(state);
-        game.parse_config(&text);
-    }
-    0
+        0
+    })
 }
 
 /// C: nhlua.c:nhl_timer_start_at()
 unsafe extern "C" fn start_timer_at_callback(state: *mut ffi::lua_State) -> i32 {
-    unsafe {
-        if ffi::lua_gettop(state) != 4 {
-            return raise_error(state, "nhl_timer_start_at: Wrong args");
+    guard(state, || {
+        unsafe {
+            if ffi::lua_gettop(state) != 4 {
+                return raise_error(state, "nhl_timer_start_at: Wrong args");
+            }
+            let x = ffi::luaL_checkinteger(state, 1) as i16;
+            let y = ffi::luaL_checkinteger(state, 2) as i16;
+            let timer_name = ffi::luaL_checklstring(state, 3, std::ptr::null_mut());
+            if std::ffi::CStr::from_ptr(timer_name).to_bytes() != b"melt-ice" {
+                return raise_error(state, "Unknown timer type");
+            }
+            let when = ffi::luaL_checkinteger(state, 4);
+            let game = game_from_upvalue(state);
+            let position = des::absolute_coord(&*game, x, y);
+            if crate::teleport::is_on_map(position.x, position.y) {
+                let arg = crate::timer::TimerArg::Location(position);
+                (*game).stop_timer(crate::timer::MELT_ICE_AWAY, arg);
+                (*game).start_timer(
+                    when,
+                    crate::timer::TIMER_LEVEL,
+                    crate::timer::MELT_ICE_AWAY,
+                    arg,
+                );
+            }
         }
-        let x = ffi::luaL_checkinteger(state, 1) as i16;
-        let y = ffi::luaL_checkinteger(state, 2) as i16;
-        let timer_name = ffi::luaL_checklstring(state, 3, std::ptr::null_mut());
-        if std::ffi::CStr::from_ptr(timer_name).to_bytes() != b"melt-ice" {
-            return raise_error(state, "Unknown timer type");
-        }
-        let when = ffi::luaL_checkinteger(state, 4);
-        let game = game_from_upvalue(state);
-        let position = des::absolute_coord(&*game, x, y);
-        if crate::teleport::is_on_map(position.x, position.y) {
-            let arg = crate::timer::TimerArg::Location(position);
-            (*game).stop_timer(crate::timer::MELT_ICE_AWAY, arg);
-            (*game).start_timer(
-                when,
-                crate::timer::TIMER_LEVEL,
-                crate::timer::MELT_ICE_AWAY,
-                arg,
-            );
-        }
-    }
-    0
+        0
+    })
 }
 
 /// C: nhlua.c:nhl_level_difficulty()
 unsafe extern "C" fn level_difficulty_callback(state: *mut ffi::lua_State) -> i32 {
-    unsafe {
-        if ffi::lua_gettop(state) != 0 {
-            return raise_error(state, "level_difficulty should not have any args");
+    guard(state, || {
+        unsafe {
+            if ffi::lua_gettop(state) != 0 {
+                return raise_error(state, "level_difficulty should not have any args");
+            }
+            let game = game_from_upvalue(state);
+            let difficulty = (*game).level_difficulty();
+            ffi::lua_pushinteger(state, i64::from(difficulty));
         }
-        let game = game_from_upvalue(state);
-        let difficulty = (*game).level_difficulty();
-        ffi::lua_pushinteger(state, i64::from(difficulty));
-    }
-    1
+        1
+    })
 }
 
 /// C: nhlua.c:nhl_get_debug_themerm_name()
 unsafe extern "C" fn debug_themed_room_callback(state: *mut ffi::lua_State) -> i32 {
-    unsafe {
-        if ffi::lua_gettop(state) != 1 {
-            return raise_error(state, "debug_themerm should have 1 boolean arg");
-        }
-        let is_fill = ffi::lua_toboolean(state, 1) != 0;
-        ffi::lua_settop(state, -2);
-        let game = game_from_upvalue(state);
-        let value = (*game).wizard_mode.then(|| {
-            std::env::var(if is_fill { "THEMERMFILL" } else { "THEMERM" }).unwrap_or_default()
-        });
-        match value.filter(|value| !value.is_empty()) {
-            Some(value) => {
-                ffi::lua_pushlstring(state, value.as_ptr().cast(), value.len());
+    guard(state, || {
+        unsafe {
+            if ffi::lua_gettop(state) != 1 {
+                return raise_error(state, "debug_themerm should have 1 boolean arg");
             }
-            None => ffi::lua_pushnil(state),
+            let is_fill = ffi::lua_toboolean(state, 1) != 0;
+            ffi::lua_settop(state, -2);
+            let game = game_from_upvalue(state);
+            let value = (*game).wizard_mode.then(|| {
+                std::env::var(if is_fill { "THEMERMFILL" } else { "THEMERM" }).unwrap_or_default()
+            });
+            match value.filter(|value| !value.is_empty()) {
+                Some(value) => {
+                    ffi::lua_pushlstring(state, value.as_ptr().cast(), value.len());
+                }
+                None => ffi::lua_pushnil(state),
+            }
         }
-    }
-    1
+        1
+    })
 }
 
 /// Raises `"<message> (line <n> <short_src>)"` for the Lua
@@ -1819,6 +1841,23 @@ mod tests {
                 .expect("random one-arg result"),
             60
         );
+    }
+
+    /// A zero bound panics where C's division by zero traps (UB-004). The
+    /// panic must become a Lua error: unwinding into Lua's C frames aborts.
+    #[test]
+    fn zero_bound_draws_fail_as_lua_errors() {
+        let mut game = Game::new(1, 1);
+        let mut engine = LuaEngine::new(&mut game).expect("create Lua engine");
+        for script in ["value = nh.rn2(0)", "value = nh.random(5, 0)"] {
+            let result = engine.execute("zero-bound", script);
+            if cfg!(target_arch = "aarch64") {
+                result.expect("aarch64 divides by zero without trapping");
+            } else {
+                let error = result.expect_err("the zero bound panics");
+                assert!(error.to_string().contains("RND(0)"), "{error}");
+            }
+        }
     }
 
     /// Runs `nhcore.lua`, the quest texts and every level script of a whole

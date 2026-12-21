@@ -307,7 +307,7 @@ impl Game {
 /// C: nhlua.c:nhl_gamestate()
 pub(super) unsafe extern "C" fn game_state_callback(state: *mut ffi::lua_State) -> i32 {
     // SAFETY: Lua calls this with its game cell as the first upvalue.
-    unsafe {
+    super::guard(state, || unsafe {
         let restores = ffi::lua_gettop(state) > 0 && ffi::lua_toboolean(state, -1) != 0;
         let game = &mut *upvalue_game(state);
         match game.stored_game.take() {
@@ -327,7 +327,7 @@ pub(super) unsafe extern "C" fn game_state_callback(state: *mut ffi::lua_State) 
         }
         game.update_inventory();
         0
-    }
+    })
 }
 
 /// C `nhl_pcall_handle(..., NHLpa_panic)`: a failed call ends the game.
@@ -395,7 +395,7 @@ unsafe fn to_cstring(state: *mut ffi::lua_State, index: i32) -> std::ffi::CStrin
 /// C: nhlua.c:nhl_variable()
 pub(super) unsafe extern "C" fn variable_callback(state: *mut ffi::lua_State) -> i32 {
     // SAFETY: Lua calls this with its game cell as the first upvalue.
-    unsafe {
+    super::guard(state, || unsafe {
         let argument_count = ffi::lua_gettop(state);
         let core = lua_core_of(state);
         ffi::lua_getglobal(core, c"nh_lua_variables".as_ptr());
@@ -464,7 +464,7 @@ pub(super) unsafe extern "C" fn variable_callback(state: *mut ffi::lua_State) ->
         } else {
             raise_error(state, "Wrong number of arguments")
         }
-    }
+    })
 }
 
 /// Registers (or with a true third argument removes) core function `fn`
@@ -472,7 +472,7 @@ pub(super) unsafe extern "C" fn variable_callback(state: *mut ffi::lua_State) ->
 /// C: nhlua.c:nhl_callback()
 pub(super) unsafe extern "C" fn callback_callback(state: *mut ffi::lua_State) -> i32 {
     // SAFETY: Lua calls this with its game cell as the first upvalue.
-    unsafe {
+    super::guard(state, || unsafe {
         let argument_count = ffi::lua_gettop(state);
         let core = lua_core_of(state);
         if argument_count != 2 && argument_count != 3 {
@@ -515,5 +515,5 @@ pub(super) unsafe extern "C" fn callback_callback(state: *mut ffi::lua_State) ->
         ffi::lua_pushstring(core, function);
         protected_call_or_panic(core, 2, 0, "nhl_callback");
         0
-    }
+    })
 }
