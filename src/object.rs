@@ -1,3 +1,11 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from obj.h. The Git history records each
+// change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Michael Allison, 2006.
+// NetHack may be freely redistributed.  See license for details.
+
 //! Objects: C `struct obj` with every field at its C width, and the
 //! id-keyed store that holds them
 //! ([ADR 0004](../docs/adr/0004-game-state-model.md)).

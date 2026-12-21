@@ -9,8 +9,10 @@ may be freely redistributed, each once.
                                lacks its notice or has an outdated one
     source-notices.py --fix    write the notices
 
-A Rust file is derived from the C files that its `C:` markers name; the
-generated tables, and the oracle's C files, from the C files listed below. The
+A Rust file with `C:` markers is derived from the C files that they name, or,
+where they name only structs and fields, from the C files listed below, as are
+the generated tables and the oracle's C files. A file with markers that names
+no C file fails the check until it is listed. The
 copyright lines are read from the pinned C source in reference/; without it
 (just reference) there is nothing to compare with, and the check says so.
 """
@@ -37,11 +39,18 @@ SOURCES = {
     "src/tables/shops.rs": ["src/shknam.c"],
     "src/tables/symbols.rs": ["src/drawing.c", "src/symbols.c", "include/defsym.h"],
     "src/option_defaults.rs": ["src/options.c", "include/flag.h", "include/context.h"],
+    # Rust versions of C's structs and typedefs, whose markers name fields.
+    "src/action_context.rs": ["include/context.h"],
+    "src/flags.rs": ["include/flag.h", "include/color.h"],
+    "src/lib.rs": ["include/global.h"],
+    "src/object.rs": ["include/obj.h"],
     "oracle/libnh_services.c": ["sys/unix/unixmain.c"],
     "oracle/mondata_macros.c": ["include/mondata.h"],
     "oracle/shim_oracle.c": ["win/shim/winshim.c"],
 }
 MARKER = re.compile(r"C: ([A-Za-z0-9_./-]+\.[ch])\b")
+# Any `C:` doc marker, naming a file, a function, a struct or a field.
+ANY_MARKER = re.compile(r"^\s*//[/!] C: ", re.M)
 FIRST = "Part of nethack-rs, a modified version of NetHack 5.0.0"
 
 
@@ -142,7 +151,7 @@ def derived_files() -> list[Path]:
     files = []
     for folder in RUST:
         for path in sorted((ROOT / folder).rglob("*.rs")):
-            if path.relative_to(ROOT).as_posix() in SOURCES or MARKER.search(path.read_text()):
+            if path.relative_to(ROOT).as_posix() in SOURCES or ANY_MARKER.search(path.read_text()):
                 files.append(path)
     files += [ROOT / name for name in SOURCES if name.endswith(".c")]
     return files
@@ -155,14 +164,21 @@ def main() -> None:
     if not C_ROOT.is_dir():
         print(f"source-notices: no C source in {C_ROOT} to read the notices from; skipped")
         return
-    stale = []
+    stale, unnamed = [], []
     for path in derived_files():
+        if not sources(path):
+            unnamed.append(path.relative_to(ROOT).as_posix())
+            continue
         text = path.read_text()
         wanted = with_notice(path, text, comment(path, notice(sources(path))))
         if wanted != text:
             if fix:
                 path.write_text(wanted)
             stale.append(path.relative_to(ROOT).as_posix())
+    if unnamed:
+        print("source-notices: derived files that name no C file; add them to SOURCES:")
+        print("\n".join(unnamed))
+        sys.exit(1)
     if fix:
         print(f"source-notices: wrote {len(stale)} notices")
     elif stale:

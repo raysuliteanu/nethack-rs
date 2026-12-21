@@ -1,3 +1,11 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from global.h. The Git history records each
+// change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Michael Allison, 2006.
+// NetHack may be freely redistributed.  See license for details.
+
 //! Compatibility-first building blocks for the NetHack 5.0.0 port.
 
 pub mod action_context;
