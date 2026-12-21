@@ -58,15 +58,15 @@ When a report is filed, put its link in the table, and move the entries to
 | day-02 | [UB-016](day-02/UB-016.md) | A dungeon's alignment is never used | 2026-12-20, [#1822](https://github.com/NetHack/NetHack/issues/1822) |
 | day-02 | [UB-018](day-02/UB-018.md) | Non-co-aligned altars and monsters draw their alignment twice or three times | 2026-12-20, [#1823](https://github.com/NetHack/NetHack/issues/1823) |
 | day-02 | [UB-008](day-02/UB-008.md) | align_shift() keeps the previous level's alignment within a turn | 2026-12-20, [#1824](https://github.com/NetHack/NetHack/issues/1824) |
-| day-03 | [UB-031](day-03/UB-031.md) | Trap missiles hit well-armored monsters more often | |
-| day-03 | [UB-028](day-03/UB-028.md) | Any gold keeps a monster from flowing under a door | |
-| day-03 | [UB-030](day-03/UB-030.md) | A leashed pet is not pulled to the squares beside the hero | |
-| day-03 | [UB-058](day-03/UB-058.md) | The hero cannot walk from a pit into the next one | |
-| day-03 | [UB-060](day-03/UB-060.md) | Zapping digging from a pit opens doors and undiggable rock | |
-| day-03 | [UB-033](day-03/UB-033.md) | Any contribution makes up for a whole robbery | |
-| day-03 | [UB-032](day-03/UB-032.md) | Gem prices on a bill stop updating after a missing object | |
-| day-03 | [UB-097](day-03/UB-097.md) | Dropping an even number of things takes no time | |
-| day-03 | [UB-025-026](day-03/UB-025-026.md) | obj_delivery(): objects arrive in the wrong pass and never scatter | |
+| day-03 | [UB-031](day-03/UB-031.md) | Trap missiles hit well-armored monsters more often | 2026-12-21, [#1830](https://github.com/NetHack/NetHack/issues/1830) |
+| day-03 | [UB-028](day-03/UB-028.md) | Any gold keeps a monster from flowing under a door | 2026-12-21, [#1831](https://github.com/NetHack/NetHack/issues/1831) |
+| day-03 | [UB-030](day-03/UB-030.md) | A leashed pet is not pulled to the squares beside the hero | 2026-12-21, [#1832](https://github.com/NetHack/NetHack/issues/1832) |
+| day-03 | [UB-058](day-03/UB-058.md) | The hero cannot walk from a pit into the next one | 2026-12-21, [#1833](https://github.com/NetHack/NetHack/issues/1833) |
+| day-03 | [UB-060](day-03/UB-060.md) | Zapping digging from a pit opens doors and undiggable rock | 2026-12-21, [#1834](https://github.com/NetHack/NetHack/issues/1834) |
+| day-03 | [UB-033](day-03/UB-033.md) | Any contribution makes up for a whole robbery | 2026-12-21, [#1835](https://github.com/NetHack/NetHack/issues/1835) |
+| day-03 | [UB-032](day-03/UB-032.md) | Gem prices on a bill stop updating after a missing object | 2026-12-21, [#1836](https://github.com/NetHack/NetHack/issues/1836) |
+| day-03 | [UB-097](day-03/UB-097.md) | Dropping an even number of things takes no time | 2026-12-21, [#1837](https://github.com/NetHack/NetHack/issues/1837) |
+| day-03 | [UB-025-026](day-03/UB-025-026.md) | obj_delivery(): objects arrive in the wrong pass and never scatter | 2026-12-21, [#1838](https://github.com/NetHack/NetHack/issues/1838) |
 | day-04 | [UB-035](day-04/UB-035.md) | A monster burning up changes the rest of the explosion | |
 | day-04 | [UB-036](day-04/UB-036.md) | Swapping with a pet checks the wrong square for a boulder | |
 | day-04 | [UB-037](day-04/UB-037.md) | A nymph waits the whole delay for armor already coming off | |

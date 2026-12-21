@@ -287,41 +287,6 @@ fix-up working.
   strings.
 - **Port:** bug-compatible: `Game::hero_entered_shop()` compares the counts.
 
-### UB-025: objects falling with the hero and before the hero swap places
-
-- **Where:** `src/dokick.c`, `obj_delivery()`.
-- **Bug:** `if (!near_hero ^ (where == MIGR_WITH_HERO)) continue;` skips
-  the wrong objects: `!near_hero` is 1 when `near_hero` is false, so
-  `obj_delivery(FALSE)` delivers only what fell with the hero, and
-  `obj_delivery(TRUE)` ("deliver objects traveling with player") only the
-  rest.
-- **Reproduction:** drop things on a down staircase until one falls, then
-  follow it. `obj_delivery(FALSE)`, before `run_timers()`, leaves it on the
-  migrating list, and `obj_delivery(TRUE)` places it.
-- **Symptom:** objects that fell earlier arrive after the level's overdue
-  timers have run, the display is drawn and the room's entry message is
-  given, instead of before.
-- **Fix:** drop the `!`, and change the wizard kit's
-  `obj_delivery(FALSE)` in `allmain.c` (its overflow is marked
-  `MIGR_WITH_HERO`, so it relies on the inversion) to
-  `obj_delivery(TRUE)`.
-- **Port:** bug-compatible: `Game::deliver_objects()`.
-
-### UB-026: objects that fell down stairs never scatter
-
-- **Where:** `src/dokick.c`, `obj_delivery()`.
-- **Bug:** `noscatter = (where & MIGR_WITH_HERO) != 0` treats
-  `MIGR_WITH_HERO` (9) as a flag. `MIGR_STAIRS_UP` (3), `MIGR_LADDER_UP`
-  (5) and `MIGR_SSTAIRS` (7) each share a bit with it, so `noscatter` is
-  true for every object with a place to arrive, and the `scatter()` call is
-  never reached. `MIGR_NOSCATTER` is never tested.
-- **Reproduction:** drop things down a staircase and follow them: they all
-  lie on the stairs.
-- **Symptom:** fallen objects never spread around the stairs.
-- **Fix:** test `MIGR_NOSCATTER`, and `where == MIGR_WITH_HERO` if
-  objects falling with the hero should not scatter.
-- **Port:** bug-compatible: `Game::deliver_objects()`.
-
 ### UB-027: slippery fingers update the status line backwards
 
 - **Where:** `src/potion.c`, `make_glib()`.
@@ -334,21 +299,6 @@ fix-up working.
   the status line, and the line is redrawn for nothing at other times.
 - **Fix:** `!Glib ^ !xtime`.
 - **Port:** bug-compatible: `Game::make_glib()`.
-
-### UB-028: any gold keeps a monster from flowing under a door
-
-- **Where:** `src/monmove.c`, `stuff_prevents_passage()`.
-- **Bug:** `if (typ == COIN_CLASS && obj->quan > 100L)` compares the
-  object's type (`otyp`) with a class. Type 12 is `GENERIC_COIN`, which no
-  real object has, so the test never succeeds. Gold pieces then fall
-  through to the list of small things, which does not name them, and count
-  as too big.
-- **Reproduction:** a vampire carrying one gold piece next to a closed door.
-- **Symptom:** it cannot turn to fog and pass under the door, although the
-  test was meant to allow up to 100 gold pieces.
-- **Fix:** test `obj->oclass == COIN_CLASS`, and let smaller amounts
-  through.
-- **Port:** bug-compatible: `Game::belongings_prevent_passage()`.
 
 ### UB-029: a pyrolisk egg eaten by a monster never explodes
 
@@ -363,66 +313,6 @@ fix-up working.
 - **Upstream:** fixed on the `NetHack-5.0` branch by `9de45e513` (2026-10-27,
   "Fix: eaten pyrolisk eggs never explode."). No report needed.
 - **Port:** bug-compatible: `Game::monster_consumes()`.
-
-### UB-030: a leashed pet is not pulled to the squares beside the hero
-
-- **Where:** `src/dogmove.c`, `dog_move()`, the leash code at its end.
-- **Bug:** when the square beside the hero on the pet's side is not free,
-  the code tries the neighbouring directions with `dirtocoord(&cc, j)`,
-  which sets `cc` to the direction's offset (-1 to 1), and tests it as a
-  position without adding the hero's. The loops
-  `for (j = DIR_LEFT(i); j < DIR_RIGHT(i); j++)` also compare directions
-  after they have wrapped, so for some directions they do nothing.
-- **Reproduction:** leash a pet, leave it behind in a trap or eating, and
-  step away so that the square next to the hero towards it is taken.
-- **Symptom:** the pet stays out of the leash's reach instead of being
-  pulled to another square next to the hero.
-- **Fix:** add `u.ux` and `u.uy` to the offsets, and count the turns from
-  `i` with `DIR_CLAMP()`.
-- **Port:** bug-compatible: `Game::drag_leashed_pet()`.
-
-### UB-031: trap missiles hit well-armored monsters more often
-
-- **Where:** `src/trap.c`, `thitm()`.
-- **Bug:** `strike = (find_mac(mon) + tlev + obj->spe <= rnd(20))` is the
-  test for a miss. `thitu()` in `src/mthrowu.c` uses the same comparison
-  for the hero and treats it as a miss. A lower armor class, a lower trap
-  level or a worse missile therefore all make a hit more likely.
-- **Reproduction:** lead monsters of armor class 10 and -5 over arrow
-  traps (level 8). C hits the first on 3 rolls of 20 and the second on 18.
-- **Symptom:** arrow and dart traps rarely hit unarmored monsters and
-  nearly always hit heavily armored ones.
-- **Fix:** strike when `find_mac(mon) + tlev + obj->spe > rnd(20)`.
-- **Port:** bug-compatible: `Game::missile_hits_monster()`.
-
-### UB-032: gem prices on a bill stop updating after a missing object
-
-- **Where:** `src/shk.c`, `gem_learned()`.
-- **Bug:** the loop over the bill advances `bp` at its end, but does
-  `continue` when `find_oid(bp->bo_id)` finds no object. The same entry is
-  then looked at again for every entry left. The comment says this should not
-  happen, but `find_oid()` never finds a used up object, which is on the
-  `billobjs` list that only `bp_to_obj()` searches.
-- **Reproduction:** in a shop, use up an unpaid item that stays on the bill,
-  then pick up an unpaid unidentified gem, so that the gem comes later on the
-  bill, and identify it.
-- **Symptom:** the gem keeps the price of an unidentified one.
-- **Fix:** advance `bp` in the loop's header, and look objects up with
-  `bp_to_obj()`.
-- **Port:** bug-compatible: `Game::reprice_gems()`.
-
-### UB-033: any contribution makes up for a whole robbery
-
-- **Where:** `src/shk.c`, `sellobj()`, the block for `eshkp->robbed`.
-- **Bug:** `if ((eshkp->robbed -= offer < 0L)) eshkp->robbed = 0L;` parses as
-  `eshkp->robbed -= (offer < 0L)`. It subtracts 0, and then clears `robbed`
-  because it is not 0. Just above, `offer += cgold` adds the boolean `cgold`
-  (1) and not `gltmp`, the amount of gold in the container.
-- **Reproduction:** rob a shop of much, pacify the shopkeeper in a way that
-  leaves `robbed` set, enter the shop and drop one gold piece.
-- **Symptom:** the shopkeeper thanks the hero, and the robbery is forgotten.
-- **Fix:** `if ((eshkp->robbed -= offer) < 0L)`, and `offer += gltmp`.
-- **Port:** bug-compatible: `Game::sell_object()`.
 
 ### UB-035: a monster burning up changes the rest of the explosion
 
@@ -724,17 +614,6 @@ fix-up working.
 - **Fix:** test `without_asking || yes_to_moreinfo`.
 - **Port:** bug-compatible: `Game::tell_of_marauder()`.
 
-### UB-058: the hero cannot walk from a pit into the next one
-
-- **Where:** `src/hack.c`, `domove_core()`, its call of `trapmove()`.
-- **Bug:** `trapmove()` lets a hero in a pit move at once to a seen pit next
-  to it, given as `desttrap`. Its only caller passes a null pointer.
-- **Reproduction:** dig two pits side by side and walk from one to the other.
-- **Symptom:** the hero first has to climb out of the pit, and then falls into
-  the other; "You move into an adjacent pit." is never seen on foot.
-- **Fix:** pass `t_at(x, y)`.
-- **Port:** bug-compatible: `Game::hero_struggles()`.
-
 ### UB-059: looking up a fruit garbles its name
 
 - **Where:** `src/pager.c`, `checkfile()`, at `fruit_from_name()`.
@@ -746,21 +625,6 @@ fix-up working.
   molds; "a slime mold" is then looked up as "uit".
 - **Fix:** copy to `givenname`, as is done for " called ".
 - **Port:** bug-compatible: `Game::look_up_names()`.
-
-### UB-060: zapping digging from a pit opens doors and undiggable rock
-
-- **Where:** `src/dig.c`, `adj_pit_checks()`.
-- **Bug:** `ltyp = room->typ, room->flags = 0` clears the flags before they
-  are tested, so `closed_door()` is never true and `W_NONDIGGABLE` is never
-  set. The flags stay cleared even when no pit can be dug; under a raised
-  drawbridge, `DB_MOAT` is 0, so the span becomes moat.
-- **Reproduction:** in a pit, zap a wand of digging at a closed door next to
-  it, or at a fountain the watch has warned about.
-- **Symptom:** the door is gone and a pit is dug in the doorway, instead of
-  "The foundation is too hard to dig through from this angle."; "The rock
-  glows then fades." is never seen.
-- **Fix:** leave the flags alone here; `dighole()` clears them.
-- **Port:** bug-compatible: `Game::can_dig_adjacent_pit()`.
 
 ### UB-061: a question during queued commands swallows one of them
 
@@ -1101,17 +965,6 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
 - **Port:** bug-compatible, but with an empty buffer:
   `Game::add_key_binding()`.
 
-### UB-097: dropping an even number of things takes no time
-
-- **Where:** `src/do.c`, `doddrop()`.
-- **Bug:** with `menustyle:traditional`, it returns the number of
-  things dropped, which the caller takes for `ECMD_` flags. The flag for time is
-  the lowest bit.
-- **Reproduction:** `OPTIONS=menustyle:traditional`; drop two things with `D`.
-- **Symptom:** no turn passes. Dropping one or three takes a turn.
-- **Fix:** return `ECMD_TIME` if anything was dropped.
-- **Port:** bug-compatible: `Game::multi_drop_command()`.
-
 ### UB-099: generic objects on top of piles have the wrong glyph names
 
 - **Where:** `include/display.h`, `glyph_is_normal_piletop_obj()` and
@@ -1191,6 +1044,163 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
 ## Reported
 
 Move an entry here with a link to its report once it is filed.
+
+### UB-031: trap missiles hit well-armored monsters more often
+
+- **Where:** `src/trap.c`, `thitm()`.
+- **Bug:** `strike = (find_mac(mon) + tlev + obj->spe <= rnd(20))` is the
+  test for a miss. `thitu()` in `src/mthrowu.c` uses the same comparison
+  for the hero and treats it as a miss. A lower armor class, a lower trap
+  level or a worse missile therefore all make a hit more likely.
+- **Reproduction:** lead monsters of armor class 10 and -5 over arrow
+  traps (level 8). C hits the first on 3 rolls of 20 and the second on 18.
+- **Symptom:** arrow and dart traps rarely hit unarmored monsters and
+  nearly always hit heavily armored ones.
+- **Fix:** strike when `find_mac(mon) + tlev + obj->spe > rnd(20)`.
+- **Reported:** 2026-12-21, [NetHack#1830](https://github.com/NetHack/NetHack/issues/1830).
+- **Port:** bug-compatible: `Game::missile_hits_monster()`.
+
+### UB-028: any gold keeps a monster from flowing under a door
+
+- **Where:** `src/monmove.c`, `stuff_prevents_passage()`.
+- **Bug:** `if (typ == COIN_CLASS && obj->quan > 100L)` compares the
+  object's type (`otyp`) with a class. Type 12 is `GENERIC_COIN`, which no
+  real object has, so the test never succeeds. Gold pieces then fall
+  through to the list of small things, which does not name them, and count
+  as too big.
+- **Reproduction:** a vampire carrying one gold piece next to a closed door.
+- **Symptom:** it cannot turn to fog and pass under the door, although the
+  test was meant to allow up to 100 gold pieces.
+- **Fix:** test `obj->oclass == COIN_CLASS`, and let smaller amounts
+  through.
+- **Reported:** 2026-12-21, [NetHack#1831](https://github.com/NetHack/NetHack/issues/1831).
+- **Port:** bug-compatible: `Game::belongings_prevent_passage()`.
+
+### UB-030: a leashed pet is not pulled to the squares beside the hero
+
+- **Where:** `src/dogmove.c`, `dog_move()`, the leash code at its end.
+- **Bug:** when the square beside the hero on the pet's side is not free,
+  the code tries the neighbouring directions with `dirtocoord(&cc, j)`,
+  which sets `cc` to the direction's offset (-1 to 1), and tests it as a
+  position without adding the hero's. The loops
+  `for (j = DIR_LEFT(i); j < DIR_RIGHT(i); j++)` also compare directions
+  after they have wrapped, so for some directions they do nothing.
+- **Reproduction:** leash a pet, leave it behind in a trap or eating, and
+  step away so that the square next to the hero towards it is taken.
+- **Symptom:** the pet stays out of the leash's reach instead of being
+  pulled to another square next to the hero.
+- **Fix:** add `u.ux` and `u.uy` to the offsets, and count the turns from
+  `i` with `DIR_CLAMP()`.
+- **Reported:** 2026-12-21, [NetHack#1832](https://github.com/NetHack/NetHack/issues/1832).
+- **Port:** bug-compatible: `Game::drag_leashed_pet()`.
+
+### UB-058: the hero cannot walk from a pit into the next one
+
+- **Where:** `src/hack.c`, `domove_core()`, its call of `trapmove()`.
+- **Bug:** `trapmove()` lets a hero in a pit move at once to a seen pit next
+  to it, given as `desttrap`. Its only caller passes a null pointer.
+- **Reproduction:** dig two pits side by side and walk from one to the other.
+- **Symptom:** the hero first has to climb out of the pit, and then falls into
+  the other; "You move into an adjacent pit." is never seen on foot.
+- **Fix:** pass `t_at(x, y)`.
+- **Reported:** 2026-12-21, [NetHack#1833](https://github.com/NetHack/NetHack/issues/1833).
+- **Port:** bug-compatible: `Game::hero_struggles()`.
+
+### UB-060: zapping digging from a pit opens doors and undiggable rock
+
+- **Where:** `src/dig.c`, `adj_pit_checks()`.
+- **Bug:** `ltyp = room->typ, room->flags = 0` clears the flags before they
+  are tested, so `closed_door()` is never true and `W_NONDIGGABLE` is never
+  set. The flags stay cleared even when no pit can be dug; under a raised
+  drawbridge, `DB_MOAT` is 0, so the span becomes moat.
+- **Reproduction:** in a pit, zap a wand of digging at a closed door next to
+  it, or at a fountain the watch has warned about.
+- **Symptom:** the door is gone and a pit is dug in the doorway, instead of
+  "The foundation is too hard to dig through from this angle."; "The rock
+  glows then fades." is never seen.
+- **Fix:** leave the flags alone here; `dighole()` clears them.
+- **Reported:** 2026-12-21, [NetHack#1834](https://github.com/NetHack/NetHack/issues/1834).
+- **Port:** bug-compatible: `Game::can_dig_adjacent_pit()`.
+
+### UB-033: any contribution makes up for a whole robbery
+
+- **Where:** `src/shk.c`, `sellobj()`, the block for `eshkp->robbed`.
+- **Bug:** `if ((eshkp->robbed -= offer < 0L)) eshkp->robbed = 0L;` parses as
+  `eshkp->robbed -= (offer < 0L)`. It subtracts 0, and then clears `robbed`
+  because it is not 0. Just above, `offer += cgold` adds the boolean `cgold`
+  (1) and not `gltmp`, the amount of gold in the container.
+- **Reproduction:** rob a shop of much, pacify the shopkeeper in a way that
+  leaves `robbed` set, enter the shop and drop one gold piece.
+- **Symptom:** the shopkeeper thanks the hero, and the robbery is forgotten.
+- **Fix:** `if ((eshkp->robbed -= offer) < 0L)`, and `offer += gltmp`.
+- **Reported:** 2026-12-21, [NetHack#1835](https://github.com/NetHack/NetHack/issues/1835).
+- **Port:** bug-compatible: `Game::sell_object()`.
+
+### UB-032: gem prices on a bill stop updating after a missing object
+
+- **Where:** `src/shk.c`, `gem_learned()`.
+- **Bug:** the loop over the bill advances `bp` at its end, but does
+  `continue` when `find_oid(bp->bo_id)` finds no object. The same entry is
+  then looked at again for every entry left. The comment says this should not
+  happen, but `find_oid()` never finds a used up object, which is on the
+  `billobjs` list that only `bp_to_obj()` searches.
+- **Reproduction:** in a shop, use up an unpaid item that stays on the bill,
+  then pick up an unpaid unidentified gem, so that the gem comes later on the
+  bill, and identify it.
+- **Symptom:** the gem keeps the price of an unidentified one.
+- **Fix:** advance `bp` in the loop's header, and look objects up with
+  `bp_to_obj()`.
+- **Reported:** 2026-12-21, [NetHack#1836](https://github.com/NetHack/NetHack/issues/1836).
+- **Port:** bug-compatible: `Game::reprice_gems()`.
+
+### UB-097: dropping an even number of things takes no time
+
+- **Where:** `src/do.c`, `doddrop()`.
+- **Bug:** with `menustyle:traditional`, it returns the number of
+  things dropped, which the caller takes for `ECMD_` flags. The flag for time is
+  the lowest bit.
+- **Reproduction:** `OPTIONS=menustyle:traditional`; drop two things with `D`.
+- **Symptom:** no turn passes. Dropping one or three takes a turn.
+- **Fix:** return `ECMD_TIME` if anything was dropped.
+- **Reported:** 2026-12-21, [NetHack#1837](https://github.com/NetHack/NetHack/issues/1837).
+- **Port:** bug-compatible: `Game::multi_drop_command()`.
+
+### UB-025: objects falling with the hero and before the hero swap places
+
+- **Where:** `src/dokick.c`, `obj_delivery()`.
+- **Bug:** `if (!near_hero ^ (where == MIGR_WITH_HERO)) continue;` skips
+  the wrong objects: `!near_hero` is 1 when `near_hero` is false, so
+  `obj_delivery(FALSE)` delivers only what fell with the hero, and
+  `obj_delivery(TRUE)` ("deliver objects traveling with player") only the
+  rest.
+- **Reproduction:** drop things on a down staircase until one falls, then
+  follow it. `obj_delivery(FALSE)`, before `run_timers()`, leaves it on the
+  migrating list, and `obj_delivery(TRUE)` places it.
+- **Symptom:** objects that fell earlier arrive after the level's overdue
+  timers have run, the display is drawn and the room's entry message is
+  given, instead of before.
+- **Fix:** drop the `!`, and change the wizard kit's
+  `obj_delivery(FALSE)` in `allmain.c` (its overflow is marked
+  `MIGR_WITH_HERO`, so it relies on the inversion) to
+  `obj_delivery(TRUE)`.
+- **Reported:** 2026-12-21, [NetHack#1838](https://github.com/NetHack/NetHack/issues/1838).
+- **Port:** bug-compatible: `Game::deliver_objects()`.
+
+### UB-026: objects that fell down stairs never scatter
+
+- **Where:** `src/dokick.c`, `obj_delivery()`.
+- **Bug:** `noscatter = (where & MIGR_WITH_HERO) != 0` treats
+  `MIGR_WITH_HERO` (9) as a flag. `MIGR_STAIRS_UP` (3), `MIGR_LADDER_UP`
+  (5) and `MIGR_SSTAIRS` (7) each share a bit with it, so `noscatter` is
+  true for every object with a place to arrive, and the `scatter()` call is
+  never reached. `MIGR_NOSCATTER` is never tested.
+- **Reproduction:** drop things down a staircase and follow them: they all
+  lie on the stairs.
+- **Symptom:** fallen objects never spread around the stairs.
+- **Fix:** test `MIGR_NOSCATTER`, and `where == MIGR_WITH_HERO` if
+  objects falling with the hero should not scatter.
+- **Reported:** 2026-12-21, [NetHack#1838](https://github.com/NetHack/NetHack/issues/1838).
+- **Port:** bug-compatible: `Game::deliver_objects()`.
 
 ### UB-010: `des.object()` returns an object that merged into a monster's inventory
 
