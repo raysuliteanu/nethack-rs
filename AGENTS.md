@@ -68,10 +68,11 @@ types only for what a player can notice, and write their subjects for players;
 use another type, or the scope `oracle`, `fuzz`, `test` or `ci`, for the rest.
 Known differences from C go in `docs/compatibility.md`.
 
-To release: set the version in `Cargo.toml` (and `Cargo.lock`), run `just
-changelog VERSION`, add by hand what the commits do not show, commit and push.
-Once CI passes, push an annotated tag `vVERSION`: the `release` workflow drafts
-the GitHub release from that section, to be published by hand.
+`scripts/release` makes a release: it sets the version, writes the changelog
+section, runs `just check`, pushes, and tags once CI has passed; the `release`
+workflow then drafts the GitHub release, to be published by hand. Never run
+`scripts/release --release` unless the user asks for a release. Without
+`--release` it is a dry run, which is always safe.
 
 ## Tracking work
 

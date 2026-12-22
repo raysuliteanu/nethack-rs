@@ -8,7 +8,7 @@ check: lua naming-check check-data
     cargo clippy -p nethack-fuzzing --all-targets -- -D warnings
     cargo test -p nethack-fuzzing
     ./scripts/source-notices.py
-    shellcheck -x scripts/*.sh
+    shellcheck -x scripts/*.sh scripts/release
 
 # The nightly for Miri and ASAN, pinned by date (also in
 # scripts/linux-lane.Dockerfile). rust-toolchain.toml keeps pinning the stable

@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+# Releases nethack-rs; adapted from Tracker's script.
+#
+# Usage: scripts/release [--release] [-y|--yes] [patch|minor|major]
+#
+# Without --release this is a dry run: it shows the versions, the changelog
+# entries and every step, and changes nothing.
+#
+# With --release, it sets the version in Cargo.toml and both lock files, adds
+# the version's section to CHANGELOG.md (`just changelog`) and opens it in
+# $VISUAL or $EDITOR, for what the commits do not show. It then runs
+# `just check`, commits, pushes main, waits for the linux workflow to pass on
+# that commit, and pushes the tag vX.Y.Z. The tag starts the release workflow,
+# which drafts the GitHub release; publish it by hand.
+#
+# It asks once, before changing anything. -y / --yes skips the question and the
+# editor.
+#
+# If something fails before the commit, the files are put back. After it, run
+# the script again, once any fix is committed: when the version in Cargo.toml
+# has no tag yet, it goes on with that version instead of raising it.
+#
+# The tag is made after the push, because jj signs commits as it pushes them,
+# which changes their git commit IDs.
+
+set -euo pipefail
+
+FILES=(Cargo.toml Cargo.lock fuzz/Cargo.lock CHANGELOG.md)
+dry_run=true
+assume_yes=false
+level="patch"
+
+usage() {
+    printf 'usage: scripts/release [--release] [-y|--yes] [patch|minor|major]\n'
+}
+
+die() {
+    printf 'error: %s\n' "$1" >&2
+    exit 1
+}
+
+for arg in "$@"; do
+    case "$arg" in
+        --release) dry_run=false ;;
+        -y | --yes) assume_yes=true ;;
+        patch | minor | major) level="$arg" ;;
+        -h | --help)
+            usage
+            exit 0
+            ;;
+        *)
+            usage >&2
+            die "unknown argument \"$arg\""
+            ;;
+    esac
+done
+
+for tool in jj git git-cliff just cargo gh perl; do
+    command -v "$tool" >/dev/null 2>&1 || die "$tool is not on PATH"
+done
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+jj root >/dev/null 2>&1 || die "this is not a jj repository"
+
+# Whether a tag exists here or on origin.
+tag_exists() {
+    local remote
+    [[ -z "$(jj tag list "exact:$1" 2>/dev/null)" ]] || return 0
+    remote="$(git ls-remote --tags origin "refs/tags/$1")" || die "cannot reach origin; nothing changed"
+    [[ -n "$remote" ]]
+}
+
+current="$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)"
+if tag_exists "v$current"; then
+    resume=false
+    IFS=. read -r major minor patch <<<"$current"
+    case "$level" in
+        major) version="$((major + 1)).0.0" ;;
+        minor) version="$major.$((minor + 1)).0" ;;
+        patch) version="$major.$minor.$((patch + 1))" ;;
+    esac
+    tag="v$version"
+    ! tag_exists "$tag" || die "tag $tag already exists"
+    printf 'nethack-rs %s -> %s. From the commits:\n\n' "$current" "$version"
+    git-cliff --unreleased --tag "$tag" --strip all 2>/dev/null
+else
+    resume=true
+    version="$current"
+    tag="v$version"
+    printf 'nethack-rs %s has no tag yet: going on with its release.\n' "$version"
+fi
+
+if "$dry_run"; then
+    printf '\nSteps:\n'
+    if ! "$resume"; then
+        printf '  set the version to %s in Cargo.toml, Cargo.lock and fuzz/Cargo.lock\n' "$version"
+        printf '  just changelog %s, then edit CHANGELOG.md\n' "$version"
+        printf '  just check\n'
+        printf '  jj commit -m "chore: release %s"\n' "$version"
+    fi
+    printf '  jj bookmark set main -r @-, and push it\n'
+    printf '  wait for the linux workflow to pass\n'
+    printf '  jj tag set %s -r main, and push it\n' "$tag"
+    printf '\nDry run: nothing changed. Pass --release to release.\n'
+    exit 0
+fi
+
+[[ -z "$(jj diff --summary)" ]] || die "the working copy has uncommitted changes"
+gh run list --workflow linux.yml --limit 1 >/dev/null || die "gh cannot read the workflow runs; nothing changed"
+if ! "$assume_yes"; then
+    [[ -t 0 ]] || die "no terminal to ask on; pass --yes to release without asking"
+    printf '\nRelease %s, pushing main and the tag %s? [y/N] ' "$version" "$tag"
+    read -r answer
+    case "$answer" in
+        y | Y | yes | YES) ;;
+        *) die "stopped; nothing changed" ;;
+    esac
+fi
+
+if ! "$resume"; then
+    # Only these files, so that nobody else's work is lost.
+    trap 'jj restore "${FILES[@]}"; printf "error: not released; the files are as they were\n" >&2' EXIT
+    VERSION="$version" perl -0pi -e 's/^version = "[^"]*"/version = "$ENV{VERSION}"/m' Cargo.toml
+    cargo update --quiet --offline --package nethack-rs
+    cargo update --quiet --offline --package nethack-rs --manifest-path fuzz/Cargo.toml
+    grep -qF "## $version (" CHANGELOG.md || just changelog "$version"
+    if ! "$assume_yes"; then
+        # The variable may hold arguments, as in `code --wait`.
+        sh -c "${VISUAL:-${EDITOR:-vi}} \"\$1\"" sh CHANGELOG.md
+    fi
+    ./scripts/release-notes.sh "$tag" >/dev/null
+    just check
+    jj commit "${FILES[@]}" -m "chore: release $version"
+    trap - EXIT
+fi
+
+./scripts/release-notes.sh "$tag" >/dev/null
+jj bookmark set main -r @-
+jj git push --bookmark main
+commit="$(jj log --no-graph -r main -T commit_id)"
+
+printf '\nWaiting for the linux workflow on %s...\n' "${commit:0:12}"
+run=""
+for _ in {1..12}; do
+    run="$(gh run list --workflow linux.yml --commit "$commit" --limit 1 --json databaseId --jq '.[].databaseId')"
+    [[ -z "$run" ]] || break
+    sleep 10
+done
+[[ -n "$run" ]] || die "main is pushed, but no linux run started for it (a push of Markdown alone starts none). Start one with \`gh workflow run linux\`, then run this again"
+gh run watch "$run" --exit-status --compact --interval 30 ||
+    die "main is pushed but not tagged: the linux workflow did not pass, or could not be watched. Run this again once it is fixed"
+
+jj tag set "$tag" -r "$commit"
+jj git push --tag "$tag" || die "the tag push failed. Finish with: jj git push --tag $tag"
+
+printf '\nTagged %s. The release workflow drafts the release; read it and publish it at\n' "$tag"
+printf '  https://github.com/raysuliteanu/nethack-rs/releases\n'
