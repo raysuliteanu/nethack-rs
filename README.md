@@ -87,7 +87,9 @@ configuration option so save files are usable across systems.
 ## Playing it
 
 You need a Rust toolchain, `just`, a C compiler and ncurses; nothing of C's
-NetHack. From a clone:
+NetHack. (ncurses is the library that knows your terminal's codes, for moving
+the cursor and the like. The TTY game needs it, as C's does; it does not mean
+that the port has NetHack's curses interface.) From a clone:
 
 ```sh
 just install

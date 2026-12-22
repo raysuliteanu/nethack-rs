@@ -222,6 +222,16 @@ classDiagram
 - **Key Binding (`KeyBinding`, `KeyBindings`)** — The association between
   input keys and commands.
 - **Window Port (`WindowPort`)** — The engine-facing user-interface
-  abstraction for windows, output, and input.
+  abstraction for windows, output, and input. C has several, among them tty,
+  curses, X11 and Qt; this project has tty and a headless one for tests.
+- **TTY Port (`TerminalWindowPort`)** — The window port for a text terminal,
+  NetHack's classic interface, which places the text on the screen itself.
+- **Curses Interface** — C's window port that draws with a curses library's
+  windows (`win/curses`); not part of this project, and not the same as
+  ncurses.
+- **ncurses** — The system library in which the TTY port looks up the
+  terminal's control codes (`terminal/capabilities.rs`); its window functions
+  are not used. See
+  [ARCHITECTURE.md](ARCHITECTURE.md#ncurses-and-the-curses-interface).
 - **Window Event (`WindowEvent`)** — A captured UI operation used by the
   headless window port and replay comparisons.

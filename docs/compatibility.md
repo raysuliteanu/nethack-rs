@@ -24,6 +24,8 @@ game. It takes over:
 
 Not supported: the curses, X11, Qt and Windows window ports, and musl
 (Alpine), which is planned ([porting plan](porting-plan.md#after-parity)).
+The ncurses that the build needs is for the tty port, not for a curses one
+([the difference](ARCHITECTURE.md#ncurses-and-the-curses-interface)).
 
 ## How it was checked
 

@@ -25,7 +25,10 @@ The game needs:
 - `just` (1.21 or later, as Ubuntu 24.04 packages it), `git`, a C compiler
   and `make`;
 - ncurses, as C links it: on macOS, Homebrew's or MacPorts' if there is one,
-  else the system's; on Linux, the `libncurses` development package.
+  else the system's; on Linux, the `libncurses` development package. The tty
+  game looks up the terminal's control codes with it; NetHack's curses
+  interface, another display, is not in the port
+  ([why](ARCHITECTURE.md#ncurses-and-the-curses-interface)).
 
 On Windows, build and play in a Linux distribution under WSL 2, as on Linux.
 WSL 1, which translates system calls instead of running a Linux kernel, is

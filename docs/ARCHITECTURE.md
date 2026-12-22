@@ -97,6 +97,28 @@ the key ([ADR 0011](adr/0011-blocking-input.md)). There are two ports:
 A port cannot call the game, so what it wants drawn again it leaves as a
 `Redraw` request that the game picks up (`Game::redraw_for_port()`).
 
+### ncurses and the curses interface
+
+The port links ncurses but has no curses interface. The two are different
+things:
+
+- **NetHack's curses interface** (C's `win/curses`) is another window port,
+  beside tty, X11 and Qt, with its own layout of windows, borders and side
+  panels. It draws with the window functions of a curses library (`newwin()`,
+  `wrefresh()`, ...). It is out of scope
+  ([ADR 0005](adr/0005-platform-lanes.md)).
+- **ncurses** is a library with those window functions, and beneath them the
+  *termcap* functions, which look up the control codes of the terminal that
+  `$TERM` names: how it moves the cursor, clears the screen or sets a color.
+
+The tty port decides itself what goes where on the screen, in C as here, and
+needs only the codes. So `terminal/capabilities.rs`, the one module that calls
+ncurses, uses seven termcap-level functions and no window function:
+`tgetent()`, `tgetflag()`, `tgetnum()` and `tgetstr()` read what the terminal
+can do, `tgoto()` and `tparm()` fill in a code's parameters, and `tputs()`
+sends it. [ADR 0010](adr/0010-terminal-library.md) says why the port links the
+library that C links instead of doing this in Rust.
+
 ## Files
 
 Saved games, level files, bones and score files have C's formats
