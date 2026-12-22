@@ -1,0 +1,31 @@
+# Drafts the GitHub release when a version's tag is pushed, with its section of
+# CHANGELOG.md as the text (`just changelog VERSION` writes it). It stays a
+# draft until someone publishes it, once linux.yml has passed for the tag.
+# There are no binaries: the game is installed from a clone (docs/install.md).
+name: release
+
+on:
+  push:
+    tags: ["v[0-9]*"]
+
+permissions:
+  contents: read
+
+jobs:
+  draft:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          ./scripts/release-notes.sh "$TAG" > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" --draft --verify-tag \
+            --title "nethack-rs ${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md"

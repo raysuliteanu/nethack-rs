@@ -68,6 +68,11 @@ types only for what a player can notice, and write their subjects for players;
 use another type, or the scope `oracle`, `fuzz`, `test` or `ci`, for the rest.
 Known differences from C go in `docs/compatibility.md`.
 
+To release: set the version in `Cargo.toml` (and `Cargo.lock`), run `just
+changelog VERSION`, add by hand what the commits do not show, commit and push.
+Once CI passes, push an annotated tag `vVERSION`: the `release` workflow drafts
+the GitHub release from that section, to be published by hand.
+
 ## Tracking work
 
 Track new feature work and bug fixes in Tracker, with the `/tracker` skill,
