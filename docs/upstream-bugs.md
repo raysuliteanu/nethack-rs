@@ -314,51 +314,6 @@ fix-up working.
   "Fix: eaten pyrolisk eggs never explode."). No report needed.
 - **Port:** bug-compatible: `Game::monster_consumes()`.
 
-### UB-035: a monster burning up changes the rest of the explosion
-
-- **Where:** `src/explode.c`, `explode()`, the loop that does the damage.
-- **Bug:** when fire kills a monster that burns completely (a paper or straw
-  golem) while monsters move, the code sets `adtyp = AD_RBRE` so that
-  `monkilled()` leaves no corpse. `adtyp` is the damage type of the whole
-  explosion and is not set back.
-- **Reproduction:** have a monster's fireball reach a paper golem and, in a
-  later square of the 3x3 blast, someone with scrolls.
-- **Symptom:** those hit after the golem keep their scrolls and armor
-  unburnt, lose no hit points more for cold resistance, and a hero who dies
-  of it "died" instead of "burned".
-- **Fix:** pass the type to `monkilled()` without changing `adtyp`.
-- **Port:** bug-compatible: `Game::explode()`.
-
-### UB-036: swapping with a pet checks the wrong square for a boulder
-
-- **Where:** `src/hack.c`, `domove_swap_with_pet()`.
-- **Bug:** `u_with_boulder = (sobj_at(BOULDER, u.ux, u.uy) != 0)` is meant to
-  ask whether the hero shares their square with a boulder that the pet would
-  not fit beside. `domove_core()` has already moved `u.ux` and `u.uy` to the
-  pet's square; the function itself sets them back to `u.ux0` and `u.uy0` two
-  lines later.
-- **Reproduction:** squeeze onto a boulder's square (by having next to nothing
-  in the pack), with a little dog next to the hero, and step onto the dog.
-- **Symptom:** the dog swaps onto the boulder's square. With a boulder at the
-  dog's square and none at the hero's, it "won't fit into the same spot that
-  you're at".
-- **Fix:** use `u.ux0` and `u.uy0`.
-- **Port:** bug-compatible: `Game::swaps_with_pet()`.
-
-### UB-037: a nymph waits the whole delay for armor already coming off
-
-- **Where:** `src/do_wear.c`, `stop_donning()`.
-- **Bug:** for armor that the hero was already taking off, the function is to
-  return how many turns were left (`result = (int) -gm.multi`), which
-  `steal()` uses to shorten the theft. It calls `cancel_don()` before that,
-  which sets `gm.multi` to 0, so the result is always 0.
-- **Reproduction:** start to take off plate mail, and have a nymph steal it
-  when it is nearly off.
-- **Symptom:** taking it off for the nymph takes the full delay again, and
-  animals treat the armor as if the hero had not begun with it.
-- **Fix:** save `gm.multi` before calling `cancel_don()`.
-- **Port:** bug-compatible: `Game::stop_dressing()`.
-
 ### UB-038: a cancelled Medusa never "doesn't look all that ugly"
 
 - **Where:** `src/mhitu.c`, `gazemu()`, case `AD_STON`.
@@ -415,19 +370,6 @@ fix-up working.
   "Fix: polymorphed max HP not raised by level gain."). No report needed.
 - **Port:** bug-compatible: `Game::gain_experience_level()`.
 
-### UB-042: a hero can only wrap itself around a long worm's tail
-
-- **Where:** `src/uhitm.c`, `mhitm_ad_wrap()`, the part for the hero's attack.
-- **Bug:** `tailmiss` is set to `!gn.notonhead`, so it is true for a hit on
-  the head, or on any monster that has no tail. The following tests treat it
-  as "this hit a tail".
-- **Reproduction:** polymorph into a giant eel or a python and attack
-  something other than a long worm's tail.
-- **Symptom:** the attack never takes hold and does no damage; the message is
-  "You brush against the jackal's tail."
-- **Fix:** `tailmiss = gn.notonhead`.
-- **Port:** bug-compatible: `Game::form_wraps()`.
-
 ### UB-043: a monster's burning oil is drunk without a full stop
 
 - **Where:** `src/muse.c`, `muse_unslime()`, the `POT_OIL` branch.
@@ -450,19 +392,6 @@ fix-up working.
   one that was compared, and even longer than the old time.
 - **Fix:** draw into a variable first.
 - **Port:** bug-compatible: `Game::potion_effects()`.
-
-### UB-045: a hero never knocks anything out of a doorway
-
-- **Where:** `src/uhitm.c`, `mhitm_knockback()`, the part that mirrors
-  `test_move()` for a monster that is hit.
-- **Bug:** to see whether the push is diagonal it takes the attacker's place
-  from `magr->mx` and `magr->my`. When the hero attacks, `magr` is
-  `&gy.youmonst`, whose coordinates are never set and stay 0.
-- **Reproduction:** polymorph into something large, and hit a small monster
-  that stands in a doorway with a door, from straight in front of it.
-- **Symptom:** the push counts as diagonal, so it never happens.
-- **Fix:** use `dx` and `dy`, which are right for the hero.
-- **Port:** bug-compatible: `Game::attack_knocks_back()`.
 
 ### UB-046: a vault guard who leaves the map is redrawn at <0,0>
 
@@ -513,17 +442,6 @@ fix-up working.
 - **Fix:** have `Concat()` copy instead of append.
 - **Port:** bug-compatible: `Game::full_object_name()`.
 
-### UB-049: a hero turned grid bug can still land diagonally from a steed
-
-- **Where:** `src/steed.c`, `landing_spot()`.
-- **Bug:** a hero whose new form cannot move diagonally (a grid bug) is meant
-  to land on an orthogonal spot only. The test for a diagonal direction is
-  `(j % 1) != 0`, which is never true; `j % 2` is meant.
-- **Reproduction:** turn into a grid bug while riding.
-- **Symptom:** the hero can land diagonally from the steed.
-- **Fix:** test `(j % 2) != 0`.
-- **Port:** bug-compatible: `Game::landing_spot()`.
-
 ### UB-050: two wounded legs are asked about as one
 
 - **Where:** `src/steed.c`, `mount_steed()`.
@@ -567,30 +485,6 @@ fix-up working.
 - **Reproduction:** sit on the throne in Vlad's Tower until it happens.
 - **Fix:** "seems".
 - **Port:** bug-compatible: `Game::vlads_throne_acts()`.
-
-### UB-054: sitting in water never wets the boots
-
-- **Where:** `src/sit.c`, `dosit()`, at `in_water`.
-- **Bug:** after checking that the boots are not water walking boots, the code
-  calls `water_damage(uarm, "armor", TRUE)`, the body armor again, where
-  `uarmf` is meant.
-- **Reproduction:** sit in water in boots and body armor that can rust.
-- **Symptom:** the armor rusts twice as often, the boots never.
-- **Fix:** `water_damage(uarmf, "boots", TRUE)`.
-- **Port:** bug-compatible: `Game::sit_in_water()`.
-
-### UB-055: a demon cannot pray to a chaotic god
-
-- **Where:** `src/pray.c`, `can_pray()`.
-- **Bug:** the comment says a demon may pray to a chaotic god or to Moloch. The
-  test is `p_aligntyp == A_LAWFUL || p_aligntyp != A_NEUTRAL`, which is true
-  for all but a neutral god; the second part should be `==`. The message then
-  calls every such god lawful.
-- **Reproduction:** as a chaotic hero, turn into a demon and pray.
-- **Symptom:** "The very idea of praying to a lawful god is repugnant to you.";
-  a neutral hero may pray.
-- **Fix:** `p_aligntyp == A_NEUTRAL`.
-- **Port:** bug-compatible: `Game::hero_can_pray()`.
 
 ### UB-056: no space before "due to goop covering your face"
 
@@ -651,18 +545,6 @@ fix-up working.
 - **Symptom:** "You feel better." is said twice.
 - **Fix:** remove the first `if`.
 - **Port:** bug-compatible: `Game::invoke_healing()`.
-
-### UB-063: Demonbane may banish a demon to the Castle
-
-- **Where:** `src/artifact.c`, `invoke_banish()`.
-- **Bug:** `dest.dlevel = rn2(dunlevs_in_dungeon(&dest))` is 0 for the first
-  level and never the last. `ledger_no()` of level 0 of Gehennom is that of the
-  last level of the Dungeons of Doom.
-- **Reproduction:** `#invoke` Demonbane near demons, outside Gehennom, until one
-  goes to level 0.
-- **Symptom:** the demon waits at the Castle, not "in Gehennom".
-- **Fix:** add 1.
-- **Port:** bug-compatible: `Game::invoke_banishment()`.
 
 ### UB-064: wizard mode's spell list mixes up the turns of sorted spells
 
@@ -1044,6 +926,133 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
 ## Reported
 
 Move an entry here with a link to its report once it is filed.
+
+### UB-035: a monster burning up changes the rest of the explosion
+
+- **Where:** `src/explode.c`, `explode()`, the loop that does the damage.
+- **Bug:** when fire kills a monster that burns completely (a paper or straw
+  golem) while monsters move, the code sets `adtyp = AD_RBRE` so that
+  `monkilled()` leaves no corpse. `adtyp` is the damage type of the whole
+  explosion and is not set back.
+- **Reproduction:** have a monster's fireball reach a paper golem and, in a
+  later square of the 3x3 blast, someone with scrolls.
+- **Symptom:** those hit after the golem keep their scrolls and armor
+  unburnt, lose no hit points more for cold resistance, and a hero who dies
+  of it "died" instead of "burned".
+- **Fix:** pass the type to `monkilled()` without changing `adtyp`.
+- **Reported:** 2026-12-22, [NetHack#1843](https://github.com/NetHack/NetHack/issues/1843).
+- **Port:** bug-compatible: `Game::explode()`.
+
+### UB-036: swapping with a pet checks the wrong square for a boulder
+
+- **Where:** `src/hack.c`, `domove_swap_with_pet()`.
+- **Bug:** `u_with_boulder = (sobj_at(BOULDER, u.ux, u.uy) != 0)` is meant to
+  ask whether the hero shares their square with a boulder that the pet would
+  not fit beside. `domove_core()` has already moved `u.ux` and `u.uy` to the
+  pet's square; the function itself sets them back to `u.ux0` and `u.uy0` two
+  lines later.
+- **Reproduction:** squeeze onto a boulder's square (by having next to nothing
+  in the pack), with a little dog next to the hero, and step onto the dog.
+- **Symptom:** the dog swaps onto the boulder's square. With a boulder at the
+  dog's square and none at the hero's, it "won't fit into the same spot that
+  you're at".
+- **Fix:** use `u.ux0` and `u.uy0`.
+- **Reported:** 2026-12-22, [NetHack#1844](https://github.com/NetHack/NetHack/issues/1844).
+- **Port:** bug-compatible: `Game::swaps_with_pet()`.
+
+### UB-037: a nymph waits the whole delay for armor already coming off
+
+- **Where:** `src/do_wear.c`, `stop_donning()`.
+- **Bug:** for armor that the hero was already taking off, the function is to
+  return how many turns were left (`result = (int) -gm.multi`), which
+  `steal()` uses to shorten the theft. It calls `cancel_don()` before that,
+  which sets `gm.multi` to 0, so the result is always 0.
+- **Reproduction:** start to take off plate mail, and have a nymph steal it
+  when it is nearly off.
+- **Symptom:** taking it off for the nymph takes the full delay again, and
+  animals treat the armor as if the hero had not begun with it.
+- **Fix:** save `gm.multi` before calling `cancel_don()`.
+- **Reported:** 2026-12-22, [NetHack#1845](https://github.com/NetHack/NetHack/issues/1845).
+- **Port:** bug-compatible: `Game::stop_dressing()`.
+
+### UB-042: a hero can only wrap itself around a long worm's tail
+
+- **Where:** `src/uhitm.c`, `mhitm_ad_wrap()`, the part for the hero's attack.
+- **Bug:** `tailmiss` is set to `!gn.notonhead`, so it is true for a hit on
+  the head, or on any monster that has no tail. The following tests treat it
+  as "this hit a tail".
+- **Reproduction:** polymorph into a giant eel or a python and attack
+  something other than a long worm's tail.
+- **Symptom:** the attack never takes hold and does no damage; the message is
+  "You brush against the jackal's tail."
+- **Fix:** `tailmiss = gn.notonhead`.
+- **Reported:** 2026-12-22, [NetHack#1846](https://github.com/NetHack/NetHack/issues/1846).
+- **Port:** bug-compatible: `Game::form_wraps()`.
+
+### UB-045: a hero never knocks anything out of a doorway
+
+- **Where:** `src/uhitm.c`, `mhitm_knockback()`, the part that mirrors
+  `test_move()` for a monster that is hit.
+- **Bug:** to see whether the push is diagonal it takes the attacker's place
+  from `magr->mx` and `magr->my`. When the hero attacks, `magr` is
+  `&gy.youmonst`, whose coordinates are never set and stay 0.
+- **Reproduction:** polymorph into something large, and hit a small monster
+  that stands in a doorway with a door, from straight in front of it.
+- **Symptom:** the push counts as diagonal, so it never happens.
+- **Fix:** use `dx` and `dy`, which are right for the hero.
+- **Reported:** 2026-12-22, [NetHack#1847](https://github.com/NetHack/NetHack/issues/1847).
+- **Port:** bug-compatible: `Game::attack_knocks_back()`.
+
+### UB-049: a hero turned grid bug can still land diagonally from a steed
+
+- **Where:** `src/steed.c`, `landing_spot()`.
+- **Bug:** a hero whose new form cannot move diagonally (a grid bug) is meant
+  to land on an orthogonal spot only. The test for a diagonal direction is
+  `(j % 1) != 0`, which is never true; `j % 2` is meant.
+- **Reproduction:** turn into a grid bug while riding.
+- **Symptom:** the hero can land diagonally from the steed.
+- **Fix:** test `(j % 2) != 0`.
+- **Reported:** 2026-12-22, [NetHack#1848](https://github.com/NetHack/NetHack/issues/1848).
+- **Port:** bug-compatible: `Game::landing_spot()`.
+
+### UB-054: sitting in water never wets the boots
+
+- **Where:** `src/sit.c`, `dosit()`, at `in_water`.
+- **Bug:** after checking that the boots are not water walking boots, the code
+  calls `water_damage(uarm, "armor", TRUE)`, the body armor again, where
+  `uarmf` is meant.
+- **Reproduction:** sit in water in boots and body armor that can rust.
+- **Symptom:** the armor rusts twice as often, the boots never.
+- **Fix:** `water_damage(uarmf, "boots", TRUE)`.
+- **Reported:** 2026-12-22, [NetHack#1849](https://github.com/NetHack/NetHack/issues/1849).
+- **Port:** bug-compatible: `Game::sit_in_water()`.
+
+### UB-055: a demon cannot pray to a chaotic god
+
+- **Where:** `src/pray.c`, `can_pray()`.
+- **Bug:** the comment says a demon may pray to a chaotic god or to Moloch. The
+  test is `p_aligntyp == A_LAWFUL || p_aligntyp != A_NEUTRAL`, which is true
+  for all but a neutral god; the second part should be `==`. The message then
+  calls every such god lawful.
+- **Reproduction:** as a chaotic hero, turn into a demon and pray.
+- **Symptom:** "The very idea of praying to a lawful god is repugnant to you.";
+  a neutral hero may pray.
+- **Fix:** `p_aligntyp == A_NEUTRAL`.
+- **Reported:** 2026-12-22, [NetHack#1850](https://github.com/NetHack/NetHack/issues/1850).
+- **Port:** bug-compatible: `Game::hero_can_pray()`.
+
+### UB-063: Demonbane may banish a demon to the Castle
+
+- **Where:** `src/artifact.c`, `invoke_banish()`.
+- **Bug:** `dest.dlevel = rn2(dunlevs_in_dungeon(&dest))` is 0 for the first
+  level and never the last. `ledger_no()` of level 0 of Gehennom is that of the
+  last level of the Dungeons of Doom.
+- **Reproduction:** `#invoke` Demonbane near demons, outside Gehennom, until one
+  goes to level 0.
+- **Symptom:** the demon waits at the Castle, not "in Gehennom".
+- **Fix:** add 1.
+- **Reported:** 2026-12-22, [NetHack#1851](https://github.com/NetHack/NetHack/issues/1851).
+- **Port:** bug-compatible: `Game::invoke_banishment()`.
 
 ### UB-031: trap missiles hit well-armored monsters more often
 

@@ -67,15 +67,15 @@ When a report is filed, put its link in the table, and move the entries to
 | day-03 | [UB-032](day-03/UB-032.md) | Gem prices on a bill stop updating after a missing object | 2026-12-21, [#1836](https://github.com/NetHack/NetHack/issues/1836) |
 | day-03 | [UB-097](day-03/UB-097.md) | Dropping an even number of things takes no time | 2026-12-21, [#1837](https://github.com/NetHack/NetHack/issues/1837) |
 | day-03 | [UB-025-026](day-03/UB-025-026.md) | obj_delivery(): objects arrive in the wrong pass and never scatter | 2026-12-21, [#1838](https://github.com/NetHack/NetHack/issues/1838) |
-| day-04 | [UB-035](day-04/UB-035.md) | A monster burning up changes the rest of the explosion | |
-| day-04 | [UB-036](day-04/UB-036.md) | Swapping with a pet checks the wrong square for a boulder | |
-| day-04 | [UB-037](day-04/UB-037.md) | A nymph waits the whole delay for armor already coming off | |
-| day-04 | [UB-042](day-04/UB-042.md) | A hero can only wrap itself around a long worm's tail | |
-| day-04 | [UB-045](day-04/UB-045.md) | A hero never knocks anything out of a doorway | |
-| day-04 | [UB-049](day-04/UB-049.md) | A hero turned grid bug can still land diagonally from a steed | |
-| day-04 | [UB-054](day-04/UB-054.md) | Sitting in water never wets the boots | |
-| day-04 | [UB-055](day-04/UB-055.md) | A demon cannot pray to a chaotic god | |
-| day-04 | [UB-063](day-04/UB-063.md) | Demonbane may banish a demon to the Castle | |
+| day-04 | [UB-035](day-04/UB-035.md) | A monster burning up changes the rest of the explosion | 2026-12-22, [#1843](https://github.com/NetHack/NetHack/issues/1843) |
+| day-04 | [UB-036](day-04/UB-036.md) | Swapping with a pet checks the wrong square for a boulder | 2026-12-22, [#1844](https://github.com/NetHack/NetHack/issues/1844) |
+| day-04 | [UB-037](day-04/UB-037.md) | A nymph waits the whole delay for armor already coming off | 2026-12-22, [#1845](https://github.com/NetHack/NetHack/issues/1845) |
+| day-04 | [UB-042](day-04/UB-042.md) | A hero can only wrap itself around a long worm's tail | 2026-12-22, [#1846](https://github.com/NetHack/NetHack/issues/1846) |
+| day-04 | [UB-045](day-04/UB-045.md) | A hero never knocks anything out of a doorway | 2026-12-22, [#1847](https://github.com/NetHack/NetHack/issues/1847) |
+| day-04 | [UB-049](day-04/UB-049.md) | A hero turned grid bug can still land diagonally from a steed | 2026-12-22, [#1848](https://github.com/NetHack/NetHack/issues/1848) |
+| day-04 | [UB-054](day-04/UB-054.md) | Sitting in water never wets the boots | 2026-12-22, [#1849](https://github.com/NetHack/NetHack/issues/1849) |
+| day-04 | [UB-055](day-04/UB-055.md) | A demon cannot pray to a chaotic god | 2026-12-22, [#1850](https://github.com/NetHack/NetHack/issues/1850) |
+| day-04 | [UB-063](day-04/UB-063.md) | Demonbane may banish a demon to the Castle | 2026-12-22, [#1851](https://github.com/NetHack/NetHack/issues/1851) |
 | day-05 | [UB-013](day-05/UB-013.md) | Mimics posing as eggs keep unhatchable monster types | |
 | day-05 | [UB-017](day-05/UB-017.md) | Mimic boulders are never moved off traps | |
 | day-05 | [UB-011](day-05/UB-011.md) | Niche corpses are always female and skip object initialization | |
