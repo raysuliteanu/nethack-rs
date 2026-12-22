@@ -6,7 +6,8 @@ It is unofficial: it is not affiliated with or endorsed by the NetHack
 DevTeam. Report problems with it in
 [this repository's issues](https://github.com/raysuliteanu/nethack-rs/issues),
 not to the DevTeam; the issue form asks whether C NetHack 5.0.0 does the same
-thing.
+thing. For now, bug fixes are the only contributions accepted:
+see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 **How it was made:** the port was written with AI coding agents (Anthropic's
 Claude, through Claude Code), working under my direction from the C source.
