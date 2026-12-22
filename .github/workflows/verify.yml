@@ -1,9 +1,8 @@
-# The three platform lanes (ADR 0005), each running `just verify` in parts
-# at the same time (see the Justfile). Linux x86-64 and arm64 run the pinned
-# lane image natively on runners of their own architecture (on Apple silicon,
-# Docker's QEMU emulation crashes rustc). macOS arm64 runs on the runner,
-# nightly and by hand, in fewer jobs: GitHub's free macOS runners are few, and
-# the lane is checked on the development host before each push.
+# The Linux lanes (ADR 0005), each running `just verify` in parts at the same
+# time (see the Justfile). x86-64 and arm64 run the pinned lane image natively
+# on runners of their own architecture (on Apple silicon, Docker's QEMU
+# emulation crashes rustc). The macOS lane is in macos.yml, and Windows,
+# through WSL 2, in wsl.yml.
 name: verify
 
 on:
@@ -39,52 +38,6 @@ jobs:
       - name: verify-${{ matrix.part }}
         run: ./scripts/linux-lane.sh ${{ matrix.arch }} verify-${{ matrix.part }}
 
-  macos:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    name: macos-arm64 (${{ matrix.parts }})
-    runs-on: macos-15
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        parts: ["checks", "oracle saves", "levels replays games"]
-    env:
-      HOMEBREW_NO_AUTO_UPDATE: 1
-      NEXTEST_VERSION: 0.9.133
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-      # Homebrew's bash, as on the development host: the scripts need bash 4.4
-      # or later, and macOS has 3.2.
-      - name: tools
-        run: brew install --quiet bash just mandoc ripgrep shellcheck universal-ctags
-      # The pinned nightly, for ASAN.
-      - name: nightly
-        if: contains(matrix.parts, 'checks')
-        run: |
-          rustup toolchain install "$(just --evaluate nightly)" --profile minimal \
-            --component rust-src
-      # cargo-nextest, the release scripts/linux-lane.Dockerfile pins, checked
-      # against the digest GitHub publishes for it.
-      - name: nextest
-        if: contains(matrix.parts, 'oracle')
-        run: |
-          archive="cargo-nextest-${NEXTEST_VERSION}-universal-apple-darwin.tar.gz"
-          curl --proto '=https' --tlsv1.2 -fsSL -o "$RUNNER_TEMP/$archive" \
-            "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${NEXTEST_VERSION}/$archive"
-          echo "6141b22cb71970aed9bd44bb21e31170755db94a469603760df327ebb219a109  $RUNNER_TEMP/$archive" \
-            | shasum -a 256 -c -
-          # Not into ~/.cargo/bin, which the runner's image need not have.
-          mkdir -p "$RUNNER_TEMP/bin"
-          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/bin"
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-          "$RUNNER_TEMP/bin/cargo-nextest" nextest --version
-      - name: verify
-        env:
-          PARTS: ${{ matrix.parts }}
-        run: for part in $PARTS; do just "verify-$part"; done
-
   # Phase 12's soak: each night, bot games for every role on seeds that no
   # fixed sweep uses (scripts/soak.sh), on both Linux lanes. A game that
   # differs prints its first RNG difference; `just soak 10 FIRST` replays it.
@@ -114,30 +67,20 @@ jobs:
 
   # Phase 12.10: a player's build. A fresh clone, with no reference/ tree or C
   # build, installs the game with `just install` where C's `make install` would
-  # put it, then plays, saves and restores a game on a terminal. On macOS only
-  # nightly and by hand, as the other macOS jobs.
+  # put it, then plays, saves and restores a game on a terminal. macos.yml does
+  # the same on macOS.
   standalone:
-    name: standalone-${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
+    name: standalone-ubuntu-24.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["ubuntu-24.04", "macos-15"]' || '["ubuntu-24.04"]') }}
-    env:
-      HOMEBREW_NO_AUTO_UPDATE: 1
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
       - name: tools
         run: |
-          if [[ $RUNNER_OS == macOS ]]; then
-            brew install --quiet just
-          else
-            sudo apt-get update -q
-            sudo apt-get install -y -q just libncurses-dev
-          fi
+          sudo apt-get update -q
+          sudo apt-get install -y -q just libncurses-dev
       - name: install
         run: |
           test ! -e reference

@@ -155,10 +155,11 @@ directory names per platform.
 
 CI runs `just verify` on both Linux lanes for every push, each in six
 parallel jobs, in the lane image on runners of their own architecture. It
-runs the macOS arm64 lane nightly and by hand (`gh workflow run verify`), in
+runs the macOS arm64 lane nightly and by hand (`gh workflow run macos`), in
 three jobs on macOS runners, as a second check of what the development host
 runs before each push: GitHub's free macOS runners are few, and jobs can
-wait for one.
+wait for one, or be cancelled for want of one. That lane has its own workflow
+(`.github/workflows/macos.yml`), so that this does not fail the Linux run.
 
 ## Quality tooling and `just verify`
 

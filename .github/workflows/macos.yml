@@ -1,0 +1,88 @@
+# The macOS arm64 lane (ADR 0005): `just verify` in parts, on the runner. It
+# runs nightly and by hand (`gh workflow run macos`), not on each push, and in
+# fewer jobs than the Linux lanes in verify.yml: GitHub's free macOS runners
+# are few, and the lane is checked on the development host before each push. A
+# job that gets no runner is cancelled, which fails the run; being apart from
+# verify.yml, it does not make the Linux lanes look broken.
+name: macos
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 7 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  # The event is part of the group so that a nightly run does not cancel a
+  # manual one.
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: macos-arm64 (${{ matrix.parts }})
+    runs-on: macos-15
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        parts: ["checks", "oracle saves", "levels replays games"]
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      NEXTEST_VERSION: 0.9.133
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      # Homebrew's bash, as on the development host: the scripts need bash 4.4
+      # or later, and macOS has 3.2.
+      - name: tools
+        run: brew install --quiet bash just mandoc ripgrep shellcheck universal-ctags
+      # The pinned nightly, for ASAN.
+      - name: nightly
+        if: contains(matrix.parts, 'checks')
+        run: |
+          rustup toolchain install "$(just --evaluate nightly)" --profile minimal \
+            --component rust-src
+      # cargo-nextest, the release scripts/linux-lane.Dockerfile pins, checked
+      # against the digest GitHub publishes for it.
+      - name: nextest
+        if: contains(matrix.parts, 'oracle')
+        run: |
+          archive="cargo-nextest-${NEXTEST_VERSION}-universal-apple-darwin.tar.gz"
+          curl --proto '=https' --tlsv1.2 -fsSL -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${NEXTEST_VERSION}/$archive"
+          echo "6141b22cb71970aed9bd44bb21e31170755db94a469603760df327ebb219a109  $RUNNER_TEMP/$archive" \
+            | shasum -a 256 -c -
+          # Not into ~/.cargo/bin, which the runner's image need not have.
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/bin/cargo-nextest" nextest --version
+      - name: verify
+        env:
+          PARTS: ${{ matrix.parts }}
+        run: for part in $PARTS; do just "verify-$part"; done
+
+  # A player's build, as the standalone job of verify.yml: a fresh clone, with
+  # no reference/ tree or C build, installs the game and plays it.
+  standalone:
+    name: standalone-macos-15
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: tools
+        run: brew install --quiet just
+      - name: install
+        run: |
+          test ! -e reference
+          just install
+      - name: play
+        run: python3 scripts/smoke-game.py
