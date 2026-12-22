@@ -14,8 +14,8 @@ that upstream's `NetHack-5.0` branch has not fixed (checked at `6f2edd957`,
   [NetHack/NetHack](https://github.com/NetHack/NetHack/issues), one
   directory a day, crashes and hangs first and build issues last.
 - `maybe/`: UB-022 (argument order, which C leaves unspecified) and UB-104
-  (glibc's `regcomp()`, fed only by the player's own options). File them
-  only if the others are welcome.
+  (glibc's `regcomp()`, fed only by the player's own options). They
+  go with the day-09 batch, last.
 
 Before filing a day's batch, check that the branch has not fixed them since
 (`git -C reference/NetHack-upstream fetch`), and look for new duplicates in

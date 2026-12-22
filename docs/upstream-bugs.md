@@ -914,8 +914,8 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
   `regcomp()` as it is. glibc's grows its automaton exponentially with
   quantifiers stacked on one another: `You feel+ hungry` with 16 `+` needs
   42 MB, with 20 `+` 719 MB.
-- **Reproduction:** on Linux, an options file with `MSGTYPE=stop "You feel"`
-  followed by 40 `+` and ` hungry"`.
+- **Reproduction:** on Linux, an options file with the line
+  `MSGTYPE=stop "You feel`, 40 `+` and ` hungry"`, all joined.
 - **Symptom:** the game uses all the memory it can get before it starts.
 - **Fix:** refuse patterns with stacked quantifiers, or use a regular
   expression library with bounded memory.
