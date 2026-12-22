@@ -153,8 +153,8 @@ directory names per platform.
   arm64 image. It does not replace CI: recipes that need `cargo` for more,
   such as `check` and `oracle-test`, fail there.
 
-CI runs `just verify` on both Linux lanes for every push, each in six
-parallel jobs, in the lane image on runners of their own architecture. It
+CI runs `just verify` on both Linux lanes for every push that changes more
+than Markdown files, each in six parallel jobs, in the lane image on runners of their own architecture. It
 runs the macOS arm64 lane nightly and by hand (`gh workflow run macos`), in
 three jobs on macOS runners, as a second check of what the development host
 runs before each push: GitHub's free macOS runners are few, and jobs can

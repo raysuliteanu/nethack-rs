@@ -61,8 +61,8 @@ compared with C: the in-process C engine the tests link, and the sweeps.
   the NetHack notices. A change to how the game behaves must also pass the
   comparisons with C that cover it (`just oracle-test`, or the parts of
   `just verify`). CI runs all of `just verify` on Linux x86-64 and arm64
-  for every pull request; macOS, the fuzzers and the long sweeps run
-  nightly.
+  for every pull request that changes more than Markdown files; macOS, the
+  fuzzers and the soak run nightly.
 - **Add a test** that reproduces the bug.
 - **Keep the fix small**: touch only what the bug needs, so that it survives
   the refactoring.

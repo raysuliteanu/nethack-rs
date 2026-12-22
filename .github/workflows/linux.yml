@@ -6,8 +6,11 @@
 name: linux
 
 on:
+  # No job reads the Markdown files, so changes to them alone need no run.
   push:
+    paths-ignore: ["**/*.md"]
   pull_request:
+    paths-ignore: ["**/*.md"]
   workflow_dispatch:
   schedule:
     - cron: "0 7 * * *"
