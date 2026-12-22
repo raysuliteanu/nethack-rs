@@ -60,6 +60,14 @@ the "Porting status" section of `README.md` and check whether
 `docs/porting-plan.md`, especially "Where the port stands", needs updating.
 Do this for phases only, not for individual items.
 
+## Changelog
+
+`just changelog VERSION` writes a release's section of `CHANGELOG.md` with
+git-cliff, from the subjects of the `feat`, `fix` and `perf` commits. Use those
+types only for what a player can notice, and write their subjects for players;
+use another type, or the scope `oracle`, `fuzz`, `test` or `ci`, for the rest.
+Known differences from C go in `docs/compatibility.md`.
+
 ## Tracking work
 
 Track new feature work and bug fixes in Tracker, with the `/tracker` skill,

@@ -6,8 +6,8 @@ body:
     attributes:
       value: |
         The port is meant to behave exactly like C NetHack 5.0.0, bugs and all
-        ([release notes](https://github.com/raysuliteanu/nethack-rs/blob/main/docs/release-notes.md)
-        list the known differences). A difference from C is a bug here; a bug
+        ([compatibility.md](https://github.com/raysuliteanu/nethack-rs/blob/main/docs/compatibility.md)
+        lists the known differences). A difference from C is a bug here; a bug
         that C 5.0.0 has too is kept on purpose, and belongs upstream.
   - type: textarea
     id: version

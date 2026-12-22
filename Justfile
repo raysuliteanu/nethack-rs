@@ -363,6 +363,18 @@ linux +recipe:
 linux-x86 +recipe:
     ./scripts/linux-x86-games.sh {{recipe}}
 
+# Add a release to CHANGELOG.md from the commits since the last tag, before
+# tagging it, e.g. `just changelog 0.1.2`. Then add by hand what the commits do
+# not show; the section is also the text of the GitHub release.
+changelog version:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if grep -qF '## {{version}} (' CHANGELOG.md; then
+        echo "error: CHANGELOG.md already has {{version}}" >&2
+        exit 1
+    fi
+    git-cliff --unreleased --tag "v{{version}}" --prepend CHANGELOG.md
+
 # Count C engine functions with a Rust counterpart and validate the markers.
 port-coverage:
     ./scripts/port-coverage.sh

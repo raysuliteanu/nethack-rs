@@ -1,38 +1,10 @@
-# Release notes
+# Compatibility
 
-## 0.1.1 (2026-12-19)
+What the port supports, how it was checked against C NetHack 5.0.0, and where
+it is known to differ. What changed in each release is in
+[CHANGELOG.md](../CHANGELOG.md).
 
-Tag `v0.1.1`; the version is the crate's (`Cargo.toml`). The game plays as
-in 0.1.0; what changed is around it.
-
-- **NetHack's license:** each file derived from NetHack's source now says so
-  at its top, with the copyright lines of the C files it comes from, as the
-  NetHack General Public License asks of a modified NetHack; `LICENSE` says
-  that the port is one, and names Lua's MIT license. `just check` keeps the
-  notices in place.
-- **Windows:** supported through WSL 2 with the Linux build, and tested there
-  (the `wsl` workflow, started by hand); WSL 1 is not supported.
-- **The README** says that the port is unofficial and where to report its
-  bugs, and how it was made: with AI coding agents, checked against the C
-  engine. A bug report form asks what a report needs, among it whether C
-  5.0.0 does the same.
-- ADRs 0014 (the terminal's bytes are a required surface) and 0015 (the data
-  files and Lua kept in the repository) are accepted, and CI compares the data
-  files with C's build on every Linux lane.
-- **Linux:** the game no longer reads `~/Library/Preferences/NetHack Defaults`,
-  which C reads on macOS only.
-
-## 0.1.0 (2026-12-18)
-
-Tag `v0.1.0`; the version is the crate's (`Cargo.toml`). The first release
-of the port: a Rust program that replaces the C `nethack` of a NetHack 5.0.0
-tty installation (`NetHack-5.0.0_Release`, commit `16ff591`), with the
-player's options file, saved games, bones and score files, and the same
-screens and terminal output under the same seeds
-([ADR 0005](adr/0005-platform-lanes.md),
-[ADR 0014](adr/0014-tty-byte-stream.md)).
-
-### Where it runs
+## Where it runs
 
 macOS arm64, Linux arm64 and Linux x86-64, the lanes that the comparisons
 run on (on Linux x86-64, those on a terminal run in the nightly job only).
@@ -53,7 +25,7 @@ game. It takes over:
 Not supported: the curses, X11, Qt and Windows window ports, and musl
 (Alpine), which is planned ([porting plan](porting-plan.md#after-parity)).
 
-### How it was checked
+## How it was checked
 
 Against the pinned C engine, draw by draw of the random number generator
 ([oracle-workflow.md](oracle-workflow.md)): every level of every dungeon for
@@ -66,7 +38,7 @@ every form of the command line that `nethack --usage` lists. The
 save and bones readers, the options parser and the Lua API are fuzzed, and
 a nightly soak plays new seeds.
 
-### Known differences
+## Known differences
 
 Each is a bug in the port unless it says otherwise. Report others: the port
 is meant to show no difference.

@@ -31,8 +31,8 @@ variations, and how the spoilers affected the game. I've played it here and
 there ever since, seeing how it evolved. Good times.
 
 While the game is meant to be fully byte- and
-bug-compatible with the C version (the [release notes](docs/release-notes.md)
-list the known exceptions), the code fixes names of files, types, variables
+bug-compatible with the C version ([docs/compatibility.md](docs/compatibility.md)
+lists the known exceptions), the code fixes names of files, types, variables
 and such to something actually understandable. Later stages of the port I want to
 do include refactoring for "better" architecture, maintainability and such (with
 "better" TBD).
@@ -149,8 +149,8 @@ first, or next to it under another name, see [docs/install.md](docs/install.md).
 The port is playable on its own, and can also take the place of the C game
 in an installed NetHack 5.0.0.
 All 12 phases of the [porting plan](docs/porting-plan.md) are complete; see
-the [release notes](docs/release-notes.md) for what was checked and the
-known differences.
+[docs/compatibility.md](docs/compatibility.md) for what was checked and the
+known differences, and the [changelog](CHANGELOG.md) for each release.
 
 - verification infrastructure: an in-process C oracle, level and replay
   comparison, and `just verify` in CI

@@ -1,0 +1,42 @@
+# git-cliff: `just changelog VERSION` adds a release to CHANGELOG.md with it.
+# Only what a player can notice is listed; 0.1.1 and older are handwritten.
+
+[changelog]
+header = """
+# Changelog
+
+What changed for players in each release. What the port supports, how it was
+checked and the known differences from C are in
+[docs/compatibility.md](docs/compatibility.md).
+
+"""
+body = """
+## {{ version | trim_start_matches(pat="v") }} ({{ timestamp | date(format="%Y-%m-%d") }})
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim }}
+
+{% for commit in commits -%}
+- {% if commit.breaking %}**Breaking:** {% endif %}{{ commit.message | upper_first }}
+{% endfor %}
+{%- endfor %}
+
+"""
+trim = true
+
+[git]
+conventional_commits = true
+filter_unconventional = true
+tag_pattern = "v[0-9].*"
+sort_commits = "oldest"
+commit_preprocessors = [
+  # Tracker's task names mean nothing outside the project.
+  { pattern = ' \(NH-[0-9]+(, NH-[0-9]+)*\)', replace = "" },
+]
+# The comments order the groups; striptags drops them.
+commit_parsers = [
+  { message = '^\w+\((oracle|fuzz|test|ci)\)', skip = true },
+  { message = "^feat", group = "<!-- 0 -->Added" },
+  { message = "^fix", group = "<!-- 1 -->Fixed" },
+  { message = "^perf", group = "<!-- 2 -->Faster" },
+  { message = ".*", skip = true },
+]
