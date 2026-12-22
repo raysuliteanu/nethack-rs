@@ -34,13 +34,13 @@ oracle's changes to C are the patches in `oracle/patches/`.
    Justfile describes each one.
 3. The same sweep in the Linux arm64 lane: `just linux <recipe>` runs it in
    the pinned Docker image, with its own `reference/` and `target/`.
-4. The x86-64 lane runs only in CI (`.github/workflows/verify.yml`);
+4. The x86-64 lane runs only in CI (`.github/workflows/linux.yml`);
    `just linux-x86 <recipe>` tries the replay sweeps under emulation before a
    push.
 
 `just verify` is everything CI runs, in the parts that CI runs as separate
 jobs. The long exits of earlier phases (`play-sweep 5000 1 200` and the
-others) run by hand in CI with `gh workflow run verify`. The nightly soak
+others) run by hand in CI with `gh workflow run linux`. The nightly soak
 (`just soak`) plays new seeds each night.
 
 ## When a comparison fails

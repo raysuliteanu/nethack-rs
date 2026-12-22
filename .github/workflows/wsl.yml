@@ -3,7 +3,7 @@
 # system calls instead of running a Linux kernel, is not supported. On a
 # Windows runner, Ubuntu 24.04 under WSL 2 installs the game from a clone with
 # `just install` and plays, saves and restores a game on a terminal, as the
-# standalone job of verify.yml does. Not part of verify: start it by hand with
+# standalone job of linux.yml does. It does not run on pushes: start it by hand with
 # `gh workflow run wsl`.
 name: wsl
 

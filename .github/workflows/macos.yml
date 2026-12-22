@@ -1,9 +1,9 @@
 # The macOS arm64 lane (ADR 0005): `just verify` in parts, on the runner. It
 # runs nightly and by hand (`gh workflow run macos`), not on each push, and in
-# fewer jobs than the Linux lanes in verify.yml: GitHub's free macOS runners
+# fewer jobs than the Linux lanes in linux.yml: GitHub's free macOS runners
 # are few, and the lane is checked on the development host before each push. A
 # job that gets no runner is cancelled, which fails the run; being apart from
-# verify.yml, it does not make the Linux lanes look broken.
+# linux.yml, it does not make the Linux lanes look broken.
 name: macos
 
 on:
@@ -66,7 +66,7 @@ jobs:
           PARTS: ${{ matrix.parts }}
         run: for part in $PARTS; do just "verify-$part"; done
 
-  # A player's build, as the standalone job of verify.yml: a fresh clone, with
+  # A player's build, as the standalone job of linux.yml: a fresh clone, with
   # no reference/ tree or C build, installs the game and plays it.
   standalone:
     name: standalone-macos-15

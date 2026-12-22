@@ -3,7 +3,7 @@
 # on runners of their own architecture (on Apple silicon, Docker's QEMU
 # emulation crashes rustc). The macOS lane is in macos.yml, and Windows,
 # through WSL 2, in wsl.yml.
-name: verify
+name: linux
 
 on:
   push:
@@ -107,7 +107,7 @@ jobs:
         run: ./scripts/linux-lane.sh ${{ matrix.arch }} fuzz-all 600
 
   # Phase 8's exit: long games of the bot for 200 seeds and every role. Too
-  # long for every push: start it by hand with `gh workflow run verify`.
+  # long for every push: start it by hand with `gh workflow run linux`.
   play-sweep:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04

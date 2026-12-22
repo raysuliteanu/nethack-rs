@@ -144,7 +144,7 @@ directory names per platform.
   `reference-build` all pass. The dungeon RNG trace and topology match the
   Rust port, and the shim startup trace is byte-identical to the macOS lane's.
 - **x86-64** runs in full only in GitHub Actions
-  (`.github/workflows/verify.yml`), natively on an x86-64 runner: under Docker Desktop's QEMU emulation on
+  (`.github/workflows/linux.yml`), natively on an x86-64 runner: under Docker Desktop's QEMU emulation on
   Apple silicon the pinned `rustc` segfaults
   ([ADR 0005](adr/0005-platform-lanes.md)). `just linux-x86 <recipe>` runs the
   recipes that replay games (`play-sweep`, `supplied-sweep`, `feature-sweep`
