@@ -702,8 +702,10 @@ pub struct Game {
     /// What the hero knows of the levels they have been on, by dungeon and
     /// level.
     /// C: svm.mapseenchn
-    pub(crate) seen_levels:
-        std::collections::BTreeMap<(i16, i16), crate::dungeon::overview::SeenLevel>,
+    pub(crate) seen_levels: std::collections::BTreeMap<
+        crate::dungeon::LevelAddress,
+        crate::dungeon::overview::SeenLevel,
+    >,
     /// `input_hook` is being called because the window port's input ended
     /// inside a prompt.
     pub prompt_waits: bool,

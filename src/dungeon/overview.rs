@@ -167,9 +167,7 @@ impl Game {
     /// C: dungeon.c:init_mapseen()
     /// C: dungeon.c:find_mapseen()
     pub(super) fn seen_level(&mut self, level: LevelAddress) -> &mut SeenLevel {
-        self.seen_levels
-            .entry((level.dungeon, level.level))
-            .or_default()
+        self.seen_levels.entry(level).or_default()
     }
 
     /// Notes what the hero now knows of the level they are on.
@@ -184,8 +182,8 @@ impl Game {
         let named = |g: &Game, name: &str| g.topology.is_named(here, name);
         if std::mem::take(&mut self.seen_level(here).unreachable) && self.topology.in_quest(here) {
             // Reached it; the Eye of the Aethiopica?
-            for (&(dungeon, _), seen) in &mut self.seen_levels {
-                seen.unreachable &= dungeon != here.dungeon;
+            for (address, seen) in &mut self.seen_levels {
+                seen.unreachable &= address.dungeon != here.dungeon;
             }
         }
         let mut seen = self.seen_level(here).clone();
@@ -303,7 +301,7 @@ impl Game {
             if seen.sanctum {
                 let mut above = here;
                 above.level -= 1;
-                if let Some(above) = self.seen_levels.get_mut(&(above.dungeon, above.level)) {
+                if let Some(above) = self.seen_levels.get_mut(&above) {
                     above.vibrating_square = false;
                 }
             }
@@ -318,10 +316,7 @@ impl Game {
                 // No trap implies that invocation has been performed.
                 None => {
                     let sanctum = self.topology.named_levels["sanctum"];
-                    !self
-                        .seen_levels
-                        .get(&(sanctum.dungeon, sanctum.level))
-                        .is_some_and(|s| s.sanctum)
+                    !self.seen_levels.get(&sanctum).is_some_and(|s| s.sanctum)
                 }
             };
         }
@@ -446,8 +441,7 @@ impl Game {
     /// Asks what to call `level`.
     /// C: dungeon.c:query_annotation()
     fn ask_for_annotation(&mut self, level: LevelAddress) {
-        let key = (level.dungeon, level.level);
-        let Some(seen) = self.seen_levels.get(&key) else {
+        let Some(seen) = self.seen_levels.get(&level) else {
             return;
         };
         let query = if let Some(old) = &seen.annotation {
@@ -472,7 +466,7 @@ impl Game {
         let name = crate::support::util::collapse_spaces(answer.as_ref());
         let name = String::from_utf8_lossy(&name).into_owned();
         self.seen_levels
-            .get_mut(&key)
+            .get_mut(&level)
             .expect("looked up above")
             .annotation = Some(name).filter(|name| !name.is_empty() && name != " ");
     }
@@ -482,7 +476,7 @@ impl Game {
     /// C: dungeon.c:get_annotation()
     pub(crate) fn recall_annotation(&mut self) {
         let here = self.hero.level;
-        let seen = self.seen_levels.get(&(here.dungeon, here.level));
+        let seen = self.seen_levels.get(&here);
         if let Some(name) = seen.and_then(|seen| seen.annotation.clone()) {
             self.you(&format!("remember this level as {name}."));
         }
@@ -492,8 +486,8 @@ impl Game {
     /// of dungeon `only`.
     /// C: dungeon.c:remdun_mapseen()
     pub(crate) fn forget_dungeons(&mut self, only: Option<i16>) {
-        for (&(dungeon, _), seen) in &mut self.seen_levels {
-            if only.is_none_or(|only| only == dungeon) {
+        for (address, seen) in &mut self.seen_levels {
+            if only.is_none_or(|only| only == address.dungeon) {
                 seen.unreachable = true;
             }
         }
@@ -528,11 +522,7 @@ impl Game {
             } {
                 continue;
             }
-            for (&(dungeon, number), seen) in &self.seen_levels {
-                let level = LevelAddress {
-                    dungeon,
-                    level: number,
-                };
+            for (&level, seen) in &self.seen_levels {
                 if self.topology.in_endgame(level) == endgame {
                     listed.push((level, seen.clone()));
                 }
@@ -933,9 +923,9 @@ impl Game {
     pub(crate) fn save_seen_levels(&mut self, writer: &mut SaveWriter) {
         let no_branch = self.topology.connections.len();
         writer.i32(self.seen_levels.len() as i32);
-        for (&(dungeon, level), seen) in &mut self.seen_levels {
+        for (&(mut address), seen) in &mut self.seen_levels {
             writer.i32(seen.branch.unwrap_or(no_branch) as i32);
-            writer.structure(&mut LevelAddress { dungeon, level });
+            writer.structure(&mut address);
             writer.structure(&mut seen.features);
             writer.structure(&mut SeenFlags(seen));
             let name = seen.annotation.as_deref().unwrap_or_default();
@@ -978,8 +968,7 @@ impl Game {
                 }
             }
             seen.dead_heroes = reader.dead_heroes()?;
-            self.seen_levels
-                .insert((address.dungeon, address.level), seen);
+            self.seen_levels.insert(address, seen);
         }
         Ok(())
     }

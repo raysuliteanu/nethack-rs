@@ -454,9 +454,7 @@ impl Game {
             let (from, to) = (Some(here.dungeon), Some(to.dungeon));
             from == to || (from == valley && to == medusa) || (from == medusa && to == valley)
         };
-        let visited = |l: LevelAddress| {
-            self.wizard_mode || self.seen_levels.contains_key(&(l.dungeon, l.level))
-        };
+        let visited = |l: LevelAddress| self.wizard_mode || self.seen_levels.contains_key(&l);
         // Look at the player's custom level annotations first.
         let annotated = self.seen_levels.iter().find(|(_, seen)| {
             seen.annotation
@@ -465,7 +463,7 @@ impl Game {
         });
         let mut name = name.to_owned();
         let known = match annotated {
-            Some((&(dungeon, level), _)) => Some(LevelAddress { dungeon, level }),
+            Some((&address, _)) => Some(address),
             None => {
                 // Allow strings like "the oracle level" to find "oracle".
                 if name

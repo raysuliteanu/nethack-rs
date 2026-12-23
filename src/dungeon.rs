@@ -49,7 +49,11 @@ pub enum DungeonError {
 }
 
 /// Basic dungeon level address; the original C type is `d_level`.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+///
+/// Ordered by dungeon, then level, as C's `init_mapseen()` keeps
+/// `mapseenchn`: `Game::seen_levels` iterates and saves in this order, so
+/// reordering the fields would change save files.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, PartialOrd, Ord)]
 pub struct LevelAddress {
     pub dungeon: i16,
     pub level: i16,
@@ -473,6 +477,35 @@ mod tests {
         game.init_dungeons(Path::new(crate::REFERENCE_DAT_DIR), false, "Arc")
             .expect("initialize dungeon topology");
         game.topology
+    }
+
+    #[test]
+    fn level_addresses_order_as_dungeon_then_level() {
+        // `seen_levels` was keyed by `(dungeon, level)`; its saved order must
+        // not change now that it is keyed by `LevelAddress`.
+        let pairs: [(i16, i16); 9] = [
+            (3, 1),
+            (0, 12),
+            (1, -2),
+            (0, 1),
+            (7, 0),
+            (1, 4),
+            (-1, 5),
+            (0, -1),
+            (3, 1),
+        ];
+        let mut by_tuple = pairs;
+        by_tuple.sort();
+        let mut by_address = pairs.map(|(dungeon, level)| LevelAddress { dungeon, level });
+        by_address.sort();
+        let by_address = by_address.map(|address| (address.dungeon, address.level));
+        assert_eq!(by_address, by_tuple);
+        for a in pairs {
+            for b in pairs {
+                let address = |(dungeon, level)| LevelAddress { dungeon, level };
+                assert_eq!(address(a).cmp(&address(b)), a.cmp(&b), "{a:?} vs {b:?}");
+            }
+        }
     }
 
     #[test]

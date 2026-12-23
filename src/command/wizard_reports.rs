@@ -919,7 +919,7 @@ impl Game {
         let mut dead_heroes = Tally::default();
         // C notes the level that the hero is on before they leave it.
         let here = self.hero.level;
-        if !self.seen_levels.contains_key(&(here.dungeon, here.level)) {
+        if !self.seen_levels.contains_key(&here) {
             levels.add(c_size::SEEN_LEVEL);
         }
         for seen in self.seen_levels.values() {
