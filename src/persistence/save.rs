@@ -818,7 +818,7 @@ impl Game {
             writer.structure(state);
         }
         for &artifact in &self.artifacts.discovered {
-            writer.i16(artifact);
+            writer.i16(artifact.map_or(0, |artifact| artifact.0));
         }
         let oracles = self.oracle_offsets.as_deref().unwrap_or_default();
         writer.i32(oracles.len() as i32);

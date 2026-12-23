@@ -33,6 +33,12 @@ fn start(oracle: &mut Oracle, role: &str, seed: u64) -> Game {
     game
 }
 
+/// The port's `artidisco[]` as C holds it, an empty slot as 0.
+fn discoveries(game: &Game) -> Vec<i16> {
+    let numbers = game.artifacts.discovered.iter();
+    numbers.map(|d| d.map_or(0, |a| a.0)).collect()
+}
+
 fn c_str(p: *const std::ffi::c_char) -> Option<String> {
     // SAFETY: C returns a null or a NUL-terminated static string.
     (!p.is_null()).then(|| unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned())
@@ -123,11 +129,7 @@ fn existence_and_discoveries_match_c() {
     for seed in 1..=5 {
         let mut game = start(&mut oracle, "Val", seed);
         assert_eq!(c_artiexist(), game.artifacts.states, "seed {seed}: init");
-        assert_eq!(
-            c_artidisco(),
-            game.artifacts.discovered,
-            "seed {seed}: init"
-        );
+        assert_eq!(c_artidisco(), discoveries(&game), "seed {seed}: init");
         // Make every artifact that can be made from an ordinary object.
         let types: Vec<ObjectTypeId> = game.artifacts.list[1..]
             .iter()
@@ -182,21 +184,13 @@ fn existence_and_discoveries_match_c() {
                 unsafe { c::discover_artifact(m) };
                 game.discover_artifact(ArtifactNumber(m));
             }
-            assert_eq!(
-                c_artidisco(),
-                game.artifacts.discovered,
-                "seed {seed}: disco {m}"
-            );
+            assert_eq!(c_artidisco(), discoveries(&game), "seed {seed}: disco {m}");
         }
         // A new game forgets them all.
         // SAFETY: the oracle owns the C globals.
         unsafe { c::init_artifacts() };
         game.init_artifacts();
         assert_eq!(c_artiexist(), game.artifacts.states, "seed {seed}: reinit");
-        assert_eq!(
-            c_artidisco(),
-            game.artifacts.discovered,
-            "seed {seed}: reinit"
-        );
+        assert_eq!(c_artidisco(), discoveries(&game), "seed {seed}: reinit");
     }
 }

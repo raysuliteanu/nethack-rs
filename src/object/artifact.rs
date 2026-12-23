@@ -60,9 +60,10 @@ pub struct Artifacts {
     /// Indexed by artifact number (entry 0 unused).
     /// C: exist
     pub states: Vec<ArtifactState>,
-    /// The artifacts discovered, in discovery order.
+    /// The artifacts discovered, in discovery order; the empty slots
+    /// (C's 0) are `None`.
     /// C: artidisco[]
-    pub discovered: Vec<i16>,
+    pub discovered: Vec<Option<ArtifactNumber>>,
 }
 
 impl Default for Artifacts {
@@ -71,7 +72,7 @@ impl Default for Artifacts {
         Self {
             list: ARTIFACTS.to_vec(),
             states: vec![ArtifactState::default(); NROFARTIFACTS as usize + 1],
-            discovered: vec![0; NROFARTIFACTS as usize],
+            discovered: vec![None; NROFARTIFACTS as usize],
         }
     }
 }
@@ -118,7 +119,7 @@ impl Game {
     /// C: artifact.c:init_artifacts()
     pub fn init_artifacts(&mut self) {
         self.artifacts.states.fill(ArtifactState::default());
-        self.artifacts.discovered.fill(0);
+        self.artifacts.discovered.fill(None);
         self.customize_artifacts();
     }
 
@@ -621,13 +622,15 @@ impl Game {
     /// Adds artifact `m` to the discoveries, if it is not there yet.
     /// C: artifact.c:discover_artifact()
     pub fn discover_artifact(&mut self, m: ArtifactNumber) {
+        // Artifact 0 is stored as the empty slot it is in C.
+        let entry = (m.0 != 0).then_some(m);
         match self
             .artifacts
             .discovered
             .iter_mut()
-            .find(|d| **d == 0 || **d == m.0)
+            .find(|d| d.is_none() || **d == entry)
         {
-            Some(slot) => *slot = m.0,
+            Some(slot) => *slot = entry,
             None => panic!("couldn't discover artifact ({})", m.0),
         }
     }
@@ -635,10 +638,12 @@ impl Game {
     /// Whether artifact `m` is not yet among the discoveries.
     /// C: artifact.c:undiscovered_artifact()
     pub fn undiscovered_artifact(&self, m: ArtifactNumber) -> bool {
+        // Artifact 0 matches the first empty slot, as in C.
+        let entry = (m.0 != 0).then_some(m);
         for &d in &self.artifacts.discovered {
-            if d == m.0 {
+            if d == entry {
                 return false;
-            } else if d == 0 {
+            } else if d.is_none() {
                 break;
             }
         }

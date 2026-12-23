@@ -1155,7 +1155,8 @@ impl Game {
             *state = reader.structure(Default::default())?;
         }
         for artifact in &mut self.artifacts.discovered {
-            *artifact = reader.i16()?;
+            let number = reader.i16()?;
+            *artifact = (number != 0).then_some(crate::tables::ArtifactNumber(number));
         }
         self.customize_artifacts();
         let oracles = reader.count()?;

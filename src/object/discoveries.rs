@@ -19,8 +19,8 @@ use crate::interface::window_helpers::NO_COLOR;
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, PICK_ONE,
 };
-use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
+use crate::tables::{ArtifactNumber, ObjectTypeId};
 
 /// The unique items listed among the discoveries, in the order of the major
 /// oracularity.
@@ -244,19 +244,14 @@ impl Game {
     /// Lists the discovered artifacts in `window`: how many there are.
     /// C: artifact.c:disp_artifact_discoveries()
     fn list_discovered_artifacts(&mut self, window: WindowId) -> usize {
-        let found: Vec<i16> = self
-            .artifacts
-            .discovered
-            .iter()
-            .copied()
-            .take_while(|&m| m != 0)
-            .collect();
+        let found: Vec<ArtifactNumber> =
+            self.artifacts.discovered.iter().map_while(|&m| m).collect();
         if !found.is_empty() {
             self.put_discovery_heading(window, "Artifacts");
         }
         for &m in &found {
-            let a = self.artifacts.list[m as usize];
-            let name = crate::object::artifact::artifact_name(&self.artifacts.list, m.into());
+            let a = self.artifacts.list[m.0 as usize];
+            let name = crate::object::artifact::artifact_name(&self.artifacts.list, m.0.into());
             let alignment = match crate::hero::role::alignment_text(a.alignment) {
                 "unaligned" => "non-aligned",
                 alignment => alignment,
@@ -394,7 +389,7 @@ impl Game {
         if !self.discovered_unique_items().is_empty() {
             choices.push((Choice::Unique, b'r', "unique items or relics".to_owned()));
         }
-        if self.artifacts.discovered[0] != 0 {
+        if self.artifacts.discovered[0].is_some() {
             choices.push((Choice::Artifacts, 0, "artifacts".to_owned()));
         }
         for class in self.classes_to_discover() {
@@ -501,7 +496,7 @@ impl Game {
                     && self.ask_yes_or_no("Dump information about all artifacts?") == b'y'
                 {
                     self.list_all_artifacts(window);
-                } else if self.artifacts.discovered[0] == 0 {
+                } else if self.artifacts.discovered[0].is_none() {
                     missing = Some("artifacts".to_owned());
                 } else {
                     self.list_discovered_artifacts(window);
