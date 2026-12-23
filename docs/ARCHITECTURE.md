@@ -60,7 +60,7 @@ what: they depend on one another freely
 
 ## The program
 
-`main()` calls `program_start::run()`, which follows C's
+`main()` calls `command_line::run()`, which follows C's
 `sys/unix/unixmain.c`: early options, the window port, the command line, the
 options file and `NETHACKOPTIONS` (`program/configuration.rs`, `options.rs`,
 `options/`), the playground and its lock (`program/playground.rs`), signals,
