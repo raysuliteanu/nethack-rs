@@ -284,7 +284,7 @@ impl Game {
             let weight = self.weight(object) as u32;
             self.objects.get_mut(object).weight = weight;
             // Player monsters know better than to overenchant Magicbane.
-            if self.objects.get(object).artifact == ART_MAGICBANE as i8 {
+            if self.objects.get(object).artifact == ART_MAGICBANE.0 as i8 {
                 let enchantment = self.rng.roll(4) as i8;
                 self.objects.get_mut(object).special = enchantment;
             }

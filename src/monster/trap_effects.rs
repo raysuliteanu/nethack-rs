@@ -24,6 +24,7 @@ use crate::monster::movement::TrapResult;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
 use crate::object::names::grammar::possessive;
+use crate::tables::ArtifactNumber;
 use crate::tables::ids::*;
 
 /// C: FORCETRAP, in the flags of [`Game::trigger_monster_trap`].
@@ -1150,7 +1151,9 @@ impl Game {
         }
         // Take some damage.
         let mut damage = self.rng.roll(4);
-        if weapon.is_some_and(|w| self.objects.get(w).artifact as i16 == ART_MAGICBANE) {
+        if weapon
+            .is_some_and(|w| ArtifactNumber(self.objects.get(w).artifact as i16) == ART_MAGICBANE)
+        {
             damage += self.rng.roll(4);
         }
         let carries_resistance = self.objects.object_chain(inventory).into_iter().any(|o| {

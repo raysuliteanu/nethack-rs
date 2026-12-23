@@ -569,8 +569,10 @@ impl Game {
         if o.quantity != 1 || o.artifact != 0 {
             return false;
         }
-        let name =
-            crate::object::artifact::artifact_name(&self.artifacts.list, i32::from(ART_EXCALIBUR));
+        let name = crate::object::artifact::artifact_name(
+            &self.artifacts.list,
+            i32::from(ART_EXCALIBUR.0),
+        );
         !self.exist_artifact(LONG_SWORD, name)
     }
 
@@ -592,7 +594,7 @@ impl Game {
             self.exercise(A_WIS, false);
             let name = crate::object::artifact::artifact_name(
                 &self.artifacts.list,
-                i32::from(ART_EXCALIBUR),
+                i32::from(ART_EXCALIBUR.0),
             );
             let him = if self.flags.female { "her" } else { "him" };
             let text =
@@ -604,7 +606,7 @@ impl Game {
             self.print_message("As the hand retreats, the fountain disappears!");
             let name = crate::object::artifact::artifact_name(
                 &self.artifacts.list,
-                i32::from(ART_EXCALIBUR),
+                i32::from(ART_EXCALIBUR.0),
             );
             let sword = self.name_object(sword, name, ONAME_VIA_DIP | ONAME_KNOW_ARTI);
             self.discover_artifact(ART_EXCALIBUR);

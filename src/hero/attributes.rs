@@ -27,6 +27,7 @@
 use crate::dungeon::level::Coord;
 use crate::game::Game;
 use crate::object::names::grammar::plural;
+use crate::tables::ArtifactNumber;
 use crate::tables::ids::*;
 
 /// The bounds of `u.uluck`.
@@ -374,7 +375,8 @@ impl Game {
                 // Wearing the Eyes of the Overworld overrides blindness.
                 let eyes = self.worn.blindfold.filter(|&eyes| {
                     blocked != 0
-                        && i16::from(self.objects.get(eyes).artifact) == ART_EYES_OF_THE_OVERWORLD
+                        && ArtifactNumber(i16::from(self.objects.get(eyes).artifact))
+                            == ART_EYES_OF_THE_OVERWORLD
                 });
                 eyes.map(|eyes| self.bare_artifact_name(eyes))
             }
@@ -430,11 +432,9 @@ impl Game {
                 result = 18;
             }
         } else if attribute == A_CON {
-            if self
-                .worn
-                .weapon
-                .is_some_and(|o| i16::from(self.objects.get(o).artifact) == ART_OGRESMASHER)
-            {
+            if self.worn.weapon.is_some_and(|o| {
+                ArtifactNumber(i16::from(self.objects.get(o).artifact)) == ART_OGRESMASHER
+            }) {
                 result = 25;
             }
         } else if (attribute == A_INT || attribute == A_WIS)

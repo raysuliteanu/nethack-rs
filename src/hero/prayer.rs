@@ -32,6 +32,7 @@ use crate::object::names::formatting::CXN_ARTICLE;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, an_upper, capitalized, verb_tense};
+use crate::tables::ArtifactNumber;
 use crate::tables::ids::*;
 
 /// How good an alignment record is.
@@ -1018,9 +1019,9 @@ impl Game {
     }
 
     /// The hero's god makes `artifact`, of `kind`, out of `object` or anew.
-    fn god_makes_artifact(&mut self, object: ObjectId, artifact: i16) -> ObjectId {
+    fn god_makes_artifact(&mut self, object: ObjectId, artifact: ArtifactNumber) -> ObjectId {
         let name =
-            crate::object::artifact::artifact_name(&self.artifacts.list, i32::from(artifact));
+            crate::object::artifact::artifact_name(&self.artifacts.list, i32::from(artifact.0));
         self.name_object(object, name, ONAME_GIFT | ONAME_KNOW_ARTI)
     }
 
@@ -1065,7 +1066,7 @@ impl Game {
             LONG_SWORD
         };
         let sword_name =
-            crate::object::artifact::artifact_name(&self.artifacts.list, i32::from(sword));
+            crate::object::artifact::artifact_name(&self.artifacts.list, i32::from(sword.0));
         let in_hand = alignment != A_LAWFUL && self.wields_artifact(sword);
         let exists = alignment != A_LAWFUL && self.exist_artifact(sword_kind, sword_name);
         use crate::command::chronicle::{
@@ -1135,7 +1136,7 @@ impl Game {
                 }
                 let blade = self.god_makes_artifact(blade, sword);
                 object = Some(blade);
-                if i16::from(self.objects.get(blade).artifact) == sword {
+                if ArtifactNumber(i16::from(self.objects.get(blade).artifact)) == sword {
                     self.hero.gifts += 1;
                     let his = self.hero_his();
                     let text = format!("had {his} wielded {before} transformed into {sword_name}");
@@ -1169,7 +1170,9 @@ impl Game {
         } else {
             P_LONG_SWORD
         });
-        if object.is_some_and(|object| i16::from(self.objects.get(object).artifact) == sword) {
+        if object.is_some_and(|object| {
+            ArtifactNumber(i16::from(self.objects.get(object).artifact)) == sword
+        }) {
             self.discover_artifact(sword);
         }
         // Enhance weapon regardless of alignment or artifact status.
@@ -2375,7 +2378,7 @@ impl Game {
         if !self.hallucination() && !self.blind() {
             self.observe_object(gift);
             let o = self.objects.get(gift);
-            let (kind, artifact) = (o.kind, i16::from(o.artifact));
+            let (kind, artifact) = (o.kind, ArtifactNumber(i16::from(o.artifact)));
             self.make_known(kind);
             self.discover_artifact(artifact);
         }

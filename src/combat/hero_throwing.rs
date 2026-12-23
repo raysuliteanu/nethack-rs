@@ -25,6 +25,7 @@ use crate::monster::traits::Creature;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::formatting::CXN_PFX_THE;
 use crate::object::names::grammar::an;
+use crate::tables::ArtifactNumber;
 use crate::tables::ids::*;
 
 /// The hero's condensed strength with the Gauntlets of Power, enough to throw
@@ -105,13 +106,14 @@ impl Game {
     /// C macro: dothrow.c:AutoReturn()
     fn comes_back(&self, object: ObjectId, worn_mask: i64) -> bool {
         let o = self.objects.get(object);
-        let hammer = i16::from(o.artifact) == ART_MJOLLNIR && self.role.species == PM_VALKYRIE;
+        let hammer = ArtifactNumber(i16::from(o.artifact)) == ART_MJOLLNIR
+            && self.role.species == PM_VALKYRIE;
         o.kind == BOOMERANG || (worn_mask & W_WEP != 0 && (o.kind == AKLYS || hammer))
     }
 
     /// Whether the hero is strong enough to throw `object`, if it is Mjollnir.
     fn can_throw_hammer(&self, object: ObjectId) -> bool {
-        i16::from(self.objects.get(object).artifact) != ART_MJOLLNIR
+        ArtifactNumber(i16::from(self.objects.get(object).artifact)) != ART_MJOLLNIR
             || self.current_attribute(A_STR) >= STRENGTH_25
     }
 
@@ -360,7 +362,7 @@ impl Game {
         if !self.can_let_go(object, "throw") {
             return Err(ECMD_OK);
         }
-        let hammer = i16::from(self.objects.get(object).artifact) == ART_MJOLLNIR;
+        let hammer = ArtifactNumber(i16::from(self.objects.get(object).artifact)) == ART_MJOLLNIR;
         if hammer && self.worn.weapon != Some(object) {
             let name = self.object_name(object);
             let name = self.the_upper(&name);
@@ -866,7 +868,7 @@ impl Game {
         }
         if kind == BOULDER {
             range = 20; // You must be giant.
-        } else if i16::from(self.objects.get(object).artifact) == ART_MJOLLNIR {
+        } else if ArtifactNumber(i16::from(self.objects.get(object).artifact)) == ART_MJOLLNIR {
             range = (range + 1) / 2; // It's heavy.
         } else if let Some(tether) = tether {
             // Primary weapon is aklys: if an aklys is going to return, range is

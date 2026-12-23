@@ -17,6 +17,7 @@ use crate::dungeon::teleport::RLOC_MSG;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::creation::APPEARANCE_MONSTER;
 use crate::monster::items::MIGR_WITH_HERO;
+use crate::tables::ArtifactNumber;
 use crate::tables::ids::*;
 
 /// What the Wizard's double poses as.
@@ -201,7 +202,7 @@ impl Game {
         match prize.object_type() {
             Some(kind) => o.kind == kind,
             // Any role's quest artifact.
-            None => i16::from(o.artifact) >= ART_ORB_OF_DETECTION,
+            None => ArtifactNumber(i16::from(o.artifact)) >= ART_ORB_OF_DETECTION,
         }
     }
 

@@ -34,6 +34,7 @@ use crate::monster::priest::SpecialMove;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::{an, capitalized, make_plural};
 use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
+use crate::tables::ArtifactNumber;
 use crate::tables::ids::*;
 
 /// What weapon a monster wants (`Monster::weapon_check`).
@@ -249,7 +250,7 @@ impl Game {
         let m = self.monsters.get(monster);
         self.objects.object_chain(m.inventory).into_iter().any(|o| {
             let o = self.objects.get(o);
-            o.artifact as i16 == ART_MASTER_KEY_OF_THIEVERY
+            ArtifactNumber(o.artifact as i16) == ART_MASTER_KEY_OF_THIEVERY
                 && if m.species == PM_ROGUE {
                     !o.cursed
                 } else {

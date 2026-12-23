@@ -23,6 +23,7 @@ use crate::monster::trap_effects::{FAILEDUNTRAP, NOWEBMSG};
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::an;
 use crate::object::names::grammar::plural;
+use crate::tables::ArtifactNumber;
 use crate::tables::ids::*;
 
 /// C: MAXULEV
@@ -56,7 +57,7 @@ impl Game {
             .into_iter()
             .any(|o| {
                 let o = self.objects.get(o);
-                i16::from(o.artifact) == ART_MASTER_KEY_OF_THIEVERY
+                ArtifactNumber(i16::from(o.artifact)) == ART_MASTER_KEY_OF_THIEVERY
                     && if self.role.species == PM_ROGUE {
                         !o.cursed
                     } else {

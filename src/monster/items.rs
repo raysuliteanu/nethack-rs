@@ -29,6 +29,7 @@ use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
 use crate::object::worn::MFAST;
 use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
+use crate::tables::ArtifactNumber;
 use crate::tables::ids::*;
 
 /// How a migrating monster arrives, as `migrate_to_level()` takes it and
@@ -2873,7 +2874,7 @@ impl Game {
         for object in self.objects.object_chain(inventory) {
             let quest_artifact = {
                 let a = self.objects.get(object).artifact;
-                a != 0 && i16::from(a) == self.role.quest_artifact
+                a != 0 && ArtifactNumber(i16::from(a)) == self.role.quest_artifact
             };
             if self.object_resists(object, 0, 0) || quest_artifact {
                 if self.monsters.get(monster).x != 0 {

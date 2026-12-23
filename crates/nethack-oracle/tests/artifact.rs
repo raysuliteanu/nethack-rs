@@ -12,10 +12,10 @@ use nethack_oracle::{Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
 use nethack_rs::game::Game;
 use nethack_rs::object::artifact::{artifact_name, find_artifact_by_name};
-use nethack_rs::tables::ArtifactEffects;
 use nethack_rs::tables::ids::{
     AFTER_LAST_ARTIFACT, LUCKSTONE, MAXOCLASSES, NROFARTIFACTS, NUM_OBJECTS, SPFX_LUCK,
 };
+use nethack_rs::tables::{ArtifactEffects, ArtifactNumber};
 use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;
 
@@ -170,13 +170,13 @@ fn existence_and_discoveries_match_c() {
             let c_undiscovered = unsafe { c::undiscovered_artifact(m) } != 0;
             assert_eq!(
                 c_undiscovered,
-                game.undiscovered_artifact(m),
+                game.undiscovered_artifact(ArtifactNumber(m)),
                 "undiscovered {m}"
             );
             if i % 3 != 0 {
                 // SAFETY: as above.
                 unsafe { c::discover_artifact(m) };
-                game.discover_artifact(m);
+                game.discover_artifact(ArtifactNumber(m));
             }
             assert_eq!(
                 c_artidisco(),

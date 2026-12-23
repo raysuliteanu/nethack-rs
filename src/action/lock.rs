@@ -27,6 +27,7 @@ use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::object::OBJ_FLOOR;
 use crate::object::names::grammar::{an, capitalized};
 use crate::shop::goods::Alteration;
+use crate::tables::ArtifactNumber;
 use crate::tables::ids::*;
 
 /// The lock that the hero is picking or forcing.
@@ -389,8 +390,8 @@ impl Game {
                 CREDIT_CARD => 2,
                 _ => continue,
             };
-            let others_artifact =
-                i16::from(o.artifact) >= ART_ORB_OF_DETECTION && !self.is_quest_artifact(object);
+            let others_artifact = ArtifactNumber(i16::from(o.artifact)) >= ART_ORB_OF_DETECTION
+                && !self.is_quest_artifact(object);
             let slot = if others_artifact {
                 &mut others[kind]
             } else {
@@ -425,7 +426,7 @@ impl Game {
     /// C: artifact.c:is_magic_key()
     fn is_magic_key(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
-        i16::from(o.artifact) == ART_MASTER_KEY_OF_THIEVERY
+        ArtifactNumber(i16::from(o.artifact)) == ART_MASTER_KEY_OF_THIEVERY
             && if self.role.species == PM_ROGUE {
                 !o.cursed // A rogue; non-cursed suffices for magic.
             } else {

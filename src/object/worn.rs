@@ -13,6 +13,7 @@
 //! C: worn.c
 
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::tables::ArtifactNumber;
 use crate::tables::ids::*;
 
 /// The hero's equipment slots, in C's order.
@@ -93,7 +94,9 @@ impl Game {
             INVIS
         } else if o.kind == CORNUTHAUM && mask & W_ARMH != 0 && self.role.species != PM_WIZARD {
             CLAIRVOYANT
-        } else if i16::from(o.artifact) == ART_EYES_OF_THE_OVERWORLD && mask & W_TOOL != 0 {
+        } else if ArtifactNumber(i16::from(o.artifact)) == ART_EYES_OF_THE_OVERWORLD
+            && mask & W_TOOL != 0
+        {
             BLINDED
         } else {
             0
@@ -423,7 +426,7 @@ impl Game {
         let o = self.objects.get(object);
         ((o.kind == GOLD_DRAGON_SCALE_MAIL || o.kind == GOLD_DRAGON_SCALES)
             && o.worn_mask & W_ARM != 0)
-            || i16::from(o.artifact) == ART_SUNSWORD
+            || ArtifactNumber(i16::from(o.artifact)) == ART_SUNSWORD
     }
 
     /// Has monster `monster` put on the best armor it carries, slot by slot.

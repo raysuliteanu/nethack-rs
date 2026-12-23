@@ -27,6 +27,7 @@ use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionType};
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::possessive;
 use crate::support::util::chebyshev_distance;
+use crate::tables::ArtifactNumber;
 use crate::tables::Attack;
 use crate::tables::ids::*;
 
@@ -535,7 +536,10 @@ impl Game {
     fn overrides_weapon_attack(&self, weapon: ObjectId) -> bool {
         let o = self.objects.get(weapon);
         (o.kind == CORPSE && self.monster_types[o.corpse_species as usize].touch_petrifies())
-            || matches!(o.artifact as i16, ART_STORMBRINGER | ART_VORPAL_BLADE)
+            || matches!(
+                ArtifactNumber(o.artifact as i16),
+                ART_STORMBRINGER | ART_VORPAL_BLADE
+            )
     }
 
     /// Whether `creature` is in a pit, and cannot kick.
@@ -1503,7 +1507,9 @@ impl Game {
         if matches!(kind, AT_WEAP | AT_CLAW) {
             // Corpse of a troll killed by Trollsbane will not revive.
             self.corpses_never_revive = d_type.symbol == S_TROLL
-                && weapon.is_some_and(|w| self.objects.get(w).artifact as i16 == ART_TROLLSBANE);
+                && weapon.is_some_and(|w| {
+                    ArtifactNumber(self.objects.get(w).artifact as i16) == ART_TROLLSBANE
+                });
         }
         self.zombify = weapon.is_none()
             && self.makes_zombies(Creature::Monster(aggressor))
@@ -1639,7 +1645,7 @@ impl Game {
         }
         let (a, d) = (self.monsters.get(aggressor), self.monsters.get(defender));
         let bash = self.is_polearm(weapon)
-            && self.objects.get(weapon).artifact as i16 != ART_SNICKERSNEE
+            && ArtifactNumber(self.objects.get(weapon).artifact as i16) != ART_SNICKERSNEE
             && crate::support::util::distance_squared(a.x, a.y, d.x, d.y) <= 2;
         let ((name, verb), (his, other)) = self.in_call_order(
             |g| {

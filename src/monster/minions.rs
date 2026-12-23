@@ -72,7 +72,7 @@ impl Game {
         let (t, alignment, lawful_minion) = match summoner {
             Some(monster) => {
                 let t = self.monster_type_of(monster);
-                if self.hero_wields_artifact(ART_DEMONBANE as _) && t.is_demon() {
+                if self.hero_wields_artifact(ART_DEMONBANE) && t.is_demon() {
                     if self.can_see_monster(monster) {
                         let name = self.monster_name_upper(monster);
                         self.print_message(&format!("{name} looks puzzled for a moment."));
@@ -287,9 +287,7 @@ impl Game {
     /// won't attack.
     /// C: minion.c:demon_talk()
     pub(super) fn demon_talks(&mut self, demon: MonsterId) -> bool {
-        if self.hero_wields_artifact(ART_EXCALIBUR as _)
-            || self.hero_wields_artifact(ART_DEMONBANE as _)
-        {
+        if self.hero_wields_artifact(ART_EXCALIBUR) || self.hero_wields_artifact(ART_DEMONBANE) {
             if self.can_spot_monster(demon) {
                 let name = self.a_monster_name_upper(demon);
                 self.print_message(&format!("{name} looks very angry."));

@@ -19,6 +19,7 @@ mod highlights;
 use std::rc::Rc;
 
 use crate::game::Game;
+use crate::tables::ArtifactNumber;
 use crate::tables::ids::*;
 use conditions::ConditionState;
 pub(super) use conditions::{CONDITION_COUNT, CONDITIONS};
@@ -824,8 +825,10 @@ impl Game {
         let is_kind = |piece: Option<crate::game::ObjectId>, kind| {
             piece.is_some_and(|piece| self.objects.get(piece).kind == kind)
         };
-        let is_artifact = |piece: Option<crate::game::ObjectId>, artifact: i16| {
-            piece.is_some_and(|piece| i16::from(self.objects.get(piece).artifact) == artifact)
+        let is_artifact = |piece: Option<crate::game::ObjectId>, artifact: ArtifactNumber| {
+            piece.is_some_and(|piece| {
+                ArtifactNumber(i16::from(self.objects.get(piece).artifact)) == artifact
+            })
         };
         if is_kind(worn.right_ring, RIN_PROTECTION)
             || is_kind(worn.left_ring, RIN_PROTECTION)

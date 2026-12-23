@@ -14,6 +14,7 @@
 use crate::command::ECMD_TIME;
 use crate::game::{Game, ObjectId};
 use crate::game_loop::OccupationAction;
+use crate::tables::ArtifactNumber;
 use crate::tables::ids::*;
 
 impl Game {
@@ -140,8 +141,8 @@ impl Game {
             }
         } else if delicious {
             let o = self.objects.get(object);
-            let unique =
-                i16::from(o.artifact) < ART_ORB_OF_DETECTION && self.object_is_proper_name(object);
+            let unique = ArtifactNumber(i16::from(o.artifact)) < ART_ORB_OF_DETECTION
+                && self.object_is_proper_name(object);
             let this = if unique { "" } else { "This " };
             let name = if class == COIN_CLASS {
                 self.food_word(object).to_owned()

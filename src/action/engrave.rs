@@ -19,6 +19,7 @@ use crate::game::{Game, ObjectId};
 use crate::interface::message::BUFSZ;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::capitalized;
+use crate::tables::ArtifactNumber;
 use crate::tables::ids::*;
 
 /// Engraving types.
@@ -774,7 +775,7 @@ impl Game {
                 }
             }
             WEAPON_CLASS => {
-                if i16::from(self.objects.get(object).artifact) == ART_FIRE_BRAND {
+                if ArtifactNumber(i16::from(self.objects.get(object).artifact)) == ART_FIRE_BRAND {
                     attempt.kind = BURN; // Doesn't dull the weapon.
                 } else if self.is_blade(object) {
                     if self.welded(object) {

@@ -22,6 +22,7 @@
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::Monster;
 use crate::monster::monster_type::NATTK;
+use crate::tables::ArtifactNumber;
 use crate::tables::MonsterType;
 use crate::tables::ids::*;
 
@@ -573,10 +574,10 @@ impl Game {
 
     /// Whether the hero wields artifact `artifact`.
     /// C macro: obj.h:u_wield_art()
-    pub(super) fn hero_wields_artifact(&self, artifact: i16) -> bool {
+    pub(super) fn hero_wields_artifact(&self, artifact: ArtifactNumber) -> bool {
         self.worn
             .weapon
-            .is_some_and(|w| i16::from(self.objects.get(w).artifact) == artifact)
+            .is_some_and(|w| ArtifactNumber(i16::from(self.objects.get(w).artifact)) == artifact)
     }
 
     /// The most damage `attacker` could take back from attacking `defender`.

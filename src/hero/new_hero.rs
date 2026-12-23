@@ -26,6 +26,7 @@
 
 use crate::game::{A_CHAOTIC, Game, ObjectId};
 use crate::object::{OBJ_FREE, OBJ_INVENT};
+use crate::tables::ArtifactNumber;
 use crate::tables::ids::*;
 
 /// One kind of starting object.
@@ -1587,7 +1588,7 @@ impl Game {
             if was_thrown
                 && self.flags.pickup_thrown
                 && self.worn.quiver.is_none()
-                && i16::from(self.objects.get(item).artifact) != ART_MJOLLNIR
+                && ArtifactNumber(i16::from(self.objects.get(item).artifact)) != ART_MJOLLNIR
                 && self.objects.get(item).kind != AKLYS
                 && (self.is_throwing_weapon(item) || self.is_ammo(item))
             {

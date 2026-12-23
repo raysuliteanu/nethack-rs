@@ -15,6 +15,7 @@
 // NetHack may be freely redistributed.  See license for details.
 
 #![allow(non_upper_case_globals)] // C names, such as S_invisible
+use crate::tables::ArtifactNumber;
 use crate::tables::ArtifactEffects;
 use crate::monster::MonsterCreationFlags;
 
@@ -1058,40 +1059,40 @@ pub const M_SEEN_ACID: u64 = 128;
 pub const M_SEEN_REFL: u64 = 256;
 
 // artifacts_nums_*
-pub const ART_NONARTIFACT: i16 = 0;
-pub const ART_EXCALIBUR: i16 = 1;
-pub const ART_STORMBRINGER: i16 = 2;
-pub const ART_MJOLLNIR: i16 = 3;
-pub const ART_CLEAVER: i16 = 4;
-pub const ART_GRIMTOOTH: i16 = 5;
-pub const ART_ORCRIST: i16 = 6;
-pub const ART_STING: i16 = 7;
-pub const ART_MAGICBANE: i16 = 8;
-pub const ART_FROST_BRAND: i16 = 9;
-pub const ART_FIRE_BRAND: i16 = 10;
-pub const ART_DRAGONBANE: i16 = 11;
-pub const ART_DEMONBANE: i16 = 12;
-pub const ART_WEREBANE: i16 = 13;
-pub const ART_GRAYSWANDIR: i16 = 14;
-pub const ART_GIANTSLAYER: i16 = 15;
-pub const ART_OGRESMASHER: i16 = 16;
-pub const ART_TROLLSBANE: i16 = 17;
-pub const ART_VORPAL_BLADE: i16 = 18;
-pub const ART_SNICKERSNEE: i16 = 19;
-pub const ART_SUNSWORD: i16 = 20;
-pub const ART_ORB_OF_DETECTION: i16 = 21;
-pub const ART_HEART_OF_AHRIMAN: i16 = 22;
-pub const ART_SCEPTRE_OF_MIGHT: i16 = 23;
-pub const ART_STAFF_OF_AESCULAPIUS: i16 = 24;
-pub const ART_MAGIC_MIRROR_OF_MERLIN: i16 = 25;
-pub const ART_EYES_OF_THE_OVERWORLD: i16 = 26;
-pub const ART_MITRE_OF_HOLINESS: i16 = 27;
-pub const ART_LONGBOW_OF_DIANA: i16 = 28;
-pub const ART_MASTER_KEY_OF_THIEVERY: i16 = 29;
-pub const ART_TSURUGI_OF_MURAMASA: i16 = 30;
-pub const ART_YENDORIAN_EXPRESS_CARD: i16 = 31;
-pub const ART_ORB_OF_FATE: i16 = 32;
-pub const ART_EYE_OF_THE_AETHIOPICA: i16 = 33;
+pub const ART_NONARTIFACT: ArtifactNumber = ArtifactNumber(0);
+pub const ART_EXCALIBUR: ArtifactNumber = ArtifactNumber(1);
+pub const ART_STORMBRINGER: ArtifactNumber = ArtifactNumber(2);
+pub const ART_MJOLLNIR: ArtifactNumber = ArtifactNumber(3);
+pub const ART_CLEAVER: ArtifactNumber = ArtifactNumber(4);
+pub const ART_GRIMTOOTH: ArtifactNumber = ArtifactNumber(5);
+pub const ART_ORCRIST: ArtifactNumber = ArtifactNumber(6);
+pub const ART_STING: ArtifactNumber = ArtifactNumber(7);
+pub const ART_MAGICBANE: ArtifactNumber = ArtifactNumber(8);
+pub const ART_FROST_BRAND: ArtifactNumber = ArtifactNumber(9);
+pub const ART_FIRE_BRAND: ArtifactNumber = ArtifactNumber(10);
+pub const ART_DRAGONBANE: ArtifactNumber = ArtifactNumber(11);
+pub const ART_DEMONBANE: ArtifactNumber = ArtifactNumber(12);
+pub const ART_WEREBANE: ArtifactNumber = ArtifactNumber(13);
+pub const ART_GRAYSWANDIR: ArtifactNumber = ArtifactNumber(14);
+pub const ART_GIANTSLAYER: ArtifactNumber = ArtifactNumber(15);
+pub const ART_OGRESMASHER: ArtifactNumber = ArtifactNumber(16);
+pub const ART_TROLLSBANE: ArtifactNumber = ArtifactNumber(17);
+pub const ART_VORPAL_BLADE: ArtifactNumber = ArtifactNumber(18);
+pub const ART_SNICKERSNEE: ArtifactNumber = ArtifactNumber(19);
+pub const ART_SUNSWORD: ArtifactNumber = ArtifactNumber(20);
+pub const ART_ORB_OF_DETECTION: ArtifactNumber = ArtifactNumber(21);
+pub const ART_HEART_OF_AHRIMAN: ArtifactNumber = ArtifactNumber(22);
+pub const ART_SCEPTRE_OF_MIGHT: ArtifactNumber = ArtifactNumber(23);
+pub const ART_STAFF_OF_AESCULAPIUS: ArtifactNumber = ArtifactNumber(24);
+pub const ART_MAGIC_MIRROR_OF_MERLIN: ArtifactNumber = ArtifactNumber(25);
+pub const ART_EYES_OF_THE_OVERWORLD: ArtifactNumber = ArtifactNumber(26);
+pub const ART_MITRE_OF_HOLINESS: ArtifactNumber = ArtifactNumber(27);
+pub const ART_LONGBOW_OF_DIANA: ArtifactNumber = ArtifactNumber(28);
+pub const ART_MASTER_KEY_OF_THIEVERY: ArtifactNumber = ArtifactNumber(29);
+pub const ART_TSURUGI_OF_MURAMASA: ArtifactNumber = ArtifactNumber(30);
+pub const ART_YENDORIAN_EXPRESS_CARD: ArtifactNumber = ArtifactNumber(31);
+pub const ART_ORB_OF_FATE: ArtifactNumber = ArtifactNumber(32);
+pub const ART_EYE_OF_THE_AETHIOPICA: ArtifactNumber = ArtifactNumber(33);
 pub const AFTER_LAST_ARTIFACT: i16 = 34;
 
 // misc_arti_nums_*

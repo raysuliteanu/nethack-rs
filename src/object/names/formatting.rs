@@ -24,6 +24,7 @@ use crate::game::{Game, ObjectId};
 use crate::monster::body_parts::HAND;
 use crate::monster::monster_type::{FEMALE, MALE, NEUTRAL};
 use crate::support::util::{compare_ignore_case_n, find_substring_ignore_case, lower_char};
+use crate::tables::ArtifactNumber;
 use crate::tables::ids::*;
 
 // Object names as messages and menus show them: xname(), doname() and their
@@ -1046,7 +1047,7 @@ impl Game {
                     && Some(object) == self.worn.weapon
                     && self.hero.properties[WARN_OF_MON].extrinsic & W_WEP != 0
                 {
-                    Some(self.warning_glow(o.artifact.into()))
+                    Some(self.warning_glow(ArtifactNumber(o.artifact.into())))
                 } else if o.lit && self.artifact_light(object) {
                     Some(format!("{} lit", self.artifact_light_description(object)))
                 } else {
@@ -1142,7 +1143,7 @@ impl Game {
         {
             return true;
         }
-        if o.artifact != 0 && self.undiscovered_artifact(i16::from(o.artifact)) {
+        if o.artifact != 0 && self.undiscovered_artifact(ArtifactNumber(i16::from(o.artifact))) {
             return true;
         }
         if o.erosion_proof_known
@@ -1432,7 +1433,7 @@ impl Game {
     pub(crate) fn is_plural(&self, o: ObjectId) -> bool {
         let o = self.objects.get(o);
         o.quantity != 1
-            || (i16::from(o.artifact) == ART_EYES_OF_THE_OVERWORLD
+            || (ArtifactNumber(i16::from(o.artifact)) == ART_EYES_OF_THE_OVERWORLD
                 && !self.undiscovered_artifact(ART_EYES_OF_THE_OVERWORLD))
     }
 
@@ -1621,7 +1622,7 @@ impl Game {
     /// C: objnam.c:yname()
     pub fn your_object_name(&mut self, object: ObjectId) -> String {
         let s = self.object_name_with_corpse(object);
-        let artifact = i16::from(self.objects.get(object).artifact);
+        let artifact = ArtifactNumber(i16::from(self.objects.get(object).artifact));
         if !self.carried(object)
             || !self.object_is_proper_name(object)
             || artifact >= ART_ORB_OF_DETECTION
@@ -1645,7 +1646,7 @@ impl Game {
     /// C: objnam.c:yobjnam()
     pub fn your_object_with_verb(&mut self, object: ObjectId, verb: Option<&str>) -> String {
         let s = self.object_name_with_verb(object, verb);
-        let artifact = i16::from(self.objects.get(object).artifact);
+        let artifact = ArtifactNumber(i16::from(self.objects.get(object).artifact));
         if !self.carried(object)
             || !self.object_is_proper_name(object)
             || artifact >= ART_ORB_OF_DETECTION

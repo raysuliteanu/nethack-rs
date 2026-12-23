@@ -29,6 +29,7 @@ use crate::object::names::grammar::plural;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, capitalized, verb_tense};
 use crate::support::util::sign_of;
+use crate::tables::ArtifactNumber;
 use crate::tables::ids::*;
 use crate::tables::{Attack, MonsterType};
 
@@ -376,7 +377,9 @@ impl Game {
             && !self.stunned()
         {
             // Intelligent chaotic weapon-wielding centaurs etc.
-            if weapon.is_some_and(|w| self.objects.get(w).artifact as i16 == ART_STORMBRINGER) {
+            if weapon.is_some_and(|w| {
+                ArtifactNumber(self.objects.get(w).artifact as i16) == ART_STORMBRINGER
+            }) {
                 self.fight_state.bloodthirsty = true;
                 return false;
             }
@@ -1197,7 +1200,9 @@ impl Game {
         } else if destroyed {
             // Corpse of a troll killed by Trollsbane will not revive.
             self.corpses_never_revive = blow.target.symbol == S_TROLL
-                && object.is_some_and(|o| self.objects.get(o).artifact as i16 == ART_TROLLSBANE);
+                && object.is_some_and(|o| {
+                    ArtifactNumber(self.objects.get(o).artifact as i16) == ART_TROLLSBANE
+                });
             self.hero_killed(monster); // Takes care of most messages.
             self.corpses_never_revive = false;
         } else if self.hero.confusing_touch != 0 && hand_to_hand {
@@ -1363,7 +1368,8 @@ impl Game {
     ) {
         let thrown = !matches!(blow.kind, BlowKind::Melee);
         let is_ammo = self.is_ammo(object);
-        let snickersnee = self.objects.get(object).artifact as i16 == ART_SNICKERSNEE;
+        let snickersnee =
+            ArtifactNumber(self.objects.get(object).artifact as i16) == ART_SNICKERSNEE;
         // Is it not a melee weapon?
         let improper = self.is_launcher(object) // If you strike with a bow...
             // Or strike with a missile in your hand...
@@ -1455,8 +1461,12 @@ impl Game {
         // A minimal hit doesn't exercise proficiency.
         blow.trains_skill = blow.damage > 1;
         let o = self.objects.get(object);
-        let (kind, class, is_artifact, artifact) =
-            (o.kind, o.class, o.artifact != 0, o.artifact as i16);
+        let (kind, class, is_artifact, artifact) = (
+            o.kind,
+            o.class,
+            o.artifact != 0,
+            ArtifactNumber(o.artifact as i16),
+        );
         let role = self.role.species;
         // Special attack actions.
         if role == PM_HEALER

@@ -30,6 +30,7 @@ use crate::object::erosion::ErosionType;
 use crate::object::names::grammar::possessive;
 use crate::object::worn::MSLOW;
 use crate::support::util::sign_of;
+use crate::tables::ArtifactNumber;
 use crate::tables::Attack;
 use crate::tables::ids::*;
 
@@ -2582,7 +2583,7 @@ impl Game {
         {
             return false;
         }
-        weapon.is_some_and(|w| self.objects.get(w).artifact as i16 == ART_GIANTSLAYER)
+        weapon.is_some_and(|w| ArtifactNumber(self.objects.get(w).artifact as i16) == ART_GIANTSLAYER)
             // Steadfast if carrying any loadstone (and not floating or
             // flying); 'is_you' gets an explicit check for riding.
             || self
@@ -2767,8 +2768,9 @@ impl Game {
             Creature::Monster(m) => self.monsters.get(m).weapon,
         }
         .filter(|_| weapon_used);
-        let ogresmasher =
-            weapon.is_some_and(|w| self.objects.get(w).artifact as i16 == ART_OGRESMASHER);
+        let ogresmasher = weapon.is_some_and(|w| {
+            ArtifactNumber(self.objects.get(w).artifact as i16) == ART_OGRESMASHER
+        });
         if self.rng.below(if ogresmasher { 2 } else { 6 }) != 0 {
             return false;
         }

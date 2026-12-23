@@ -14,6 +14,7 @@ use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::{make_plural, verb_tense};
+use crate::tables::ArtifactNumber;
 use crate::tables::ids::*;
 
 const ARE_NO_LONGER_TWOWEAP: &str = "are no longer using two weapons at once";
@@ -749,7 +750,9 @@ impl Game {
         let old_weapon = self.worn.weapon;
         self.set_worn(object, W_WEP);
         let is_ogre = |g: &Game, o: Option<ObjectId>| {
-            o.is_some_and(|o| i16::from(g.objects.get(o).artifact) == ART_OGRESMASHER)
+            o.is_some_and(|o| {
+                ArtifactNumber(i16::from(g.objects.get(o).artifact)) == ART_OGRESMASHER
+            })
         };
         if self.worn.weapon == object
             && (is_ogre(self, self.worn.weapon) || is_ogre(self, old_weapon))
@@ -774,7 +777,7 @@ impl Game {
                         || ((skill == P_POLEARMS || skill == P_LANCE)
                             && self.hero.steed.is_none()
                             && self.hero.saved_steed.is_none()
-                            && i16::from(item.artifact) != ART_SNICKERSNEE)
+                            && ArtifactNumber(i16::from(item.artifact)) != ART_SNICKERSNEE)
                 } else {
                     !self.is_weapon_tool(o) && !(item.kind == TOWEL && item.special > 0)
                 }

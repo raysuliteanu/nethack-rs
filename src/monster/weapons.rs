@@ -20,6 +20,7 @@ use crate::monster::movement::{
 };
 use crate::monster::traits::Creature;
 use crate::support::util::distance_squared;
+use crate::tables::ArtifactNumber;
 use crate::tables::ids::*;
 
 /// What monsters throw or shoot, best first.
@@ -182,7 +183,7 @@ impl Game {
     pub(crate) fn is_polearm(&self, object: ObjectId) -> bool {
         match self.weapon_skill_of(object) {
             Some(P_POLEARMS | P_LANCE) => true,
-            Some(_) => self.objects.get(object).artifact as i16 == ART_SNICKERSNEE,
+            Some(_) => ArtifactNumber(self.objects.get(object).artifact as i16) == ART_SNICKERSNEE,
             None => false,
         }
     }
@@ -257,7 +258,7 @@ impl Game {
         // we'd never have a chance to throw non-wielding missiles.
         if distance <= 13 && in_view {
             if let Some(w) = wielded
-                && self.objects.get(w).artifact as i16 == ART_SNICKERSNEE
+                && ArtifactNumber(self.objects.get(w).artifact as i16) == ART_SNICKERSNEE
             {
                 return (Some(w), Propellor::Object(w));
             }

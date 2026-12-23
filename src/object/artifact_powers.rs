@@ -19,6 +19,7 @@ use crate::dungeon::level::{Coord, Terrain};
 use crate::end_of_game::Killer;
 use crate::game::{Game, ObjectId};
 use crate::object::artifact::ArtifactTouch;
+use crate::tables::ArtifactNumber;
 use crate::tables::ids::*;
 
 /// What `retouch_equipment()` makes the hero drop.
@@ -162,7 +163,9 @@ impl Game {
                 self.invoke_artifact(object);
             }
         }
-        if mask == W_WEP && i16::from(self.objects.get(object).artifact) == ART_SUNSWORD {
+        if mask == W_WEP
+            && ArtifactNumber(i16::from(self.objects.get(object).artifact)) == ART_SUNSWORD
+        {
             set(self, BLND_RES);
         }
     }

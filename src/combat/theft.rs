@@ -15,6 +15,7 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::AfterMove;
 use crate::monster::body_parts::FOOT;
 use crate::monster::traits::Creature;
+use crate::tables::ArtifactNumber;
 use crate::tables::ids::*;
 
 /// C: PLNMSG_MON_TAKES_OFF_ITEM
@@ -695,7 +696,9 @@ impl Game {
                 .filter(|&o| wants(g.objects.get(o)))
                 .collect::<Vec<_>>()
         };
-        let mut found = wanted(self, &|o| i16::from(o.artifact) >= ART_ORB_OF_DETECTION);
+        let mut found = wanted(self, &|o| {
+            ArtifactNumber(i16::from(o.artifact)) >= ART_ORB_OF_DETECTION
+        });
         if found.is_empty() {
             // If we didn't find any quest artifact, find another valuable item.
             let items = self.hero.special_items;

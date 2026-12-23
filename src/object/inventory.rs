@@ -30,6 +30,7 @@ use crate::interface::window_helpers::{
     PICK_NONE, PICK_ONE,
 };
 use crate::object::names::grammar::{an, verb_tense};
+use crate::tables::ArtifactNumber;
 use crate::tables::DEFSYMS;
 use crate::tables::ids::*;
 
@@ -3106,7 +3107,7 @@ impl Game {
         let o = self.objects.get(object);
         let artifact = i16::from(o.artifact);
         if artifact != 0 {
-            self.discover_artifact(artifact);
+            self.discover_artifact(ArtifactNumber(artifact));
         }
         let o = self.objects.get(object);
         let egg =

@@ -20,6 +20,7 @@ use crate::monster::names::{Article, NameSuppression, SUPPRESS_SADDLE};
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::capitalized;
 use crate::object::names::grammar::possessive;
+use crate::tables::ArtifactNumber;
 use crate::tables::MonsterType;
 use crate::tables::ids::*;
 
@@ -168,7 +169,7 @@ impl Game {
                         | BELL_OF_OPENING
                         | CANDELABRUM_OF_INVOCATION
                         | SPE_BOOK_OF_THE_DEAD
-                ) || i16::from(o.artifact) >= ART_ORB_OF_DETECTION
+                ) || ArtifactNumber(i16::from(o.artifact)) >= ART_ORB_OF_DETECTION
             })
     }
 

@@ -20,6 +20,7 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::traits::Creature;
 use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionOutcome, ErosionType};
 use crate::tables::Artifact;
+use crate::tables::ArtifactNumber;
 use crate::tables::ids::*;
 
 /// Monsters that spears are good against.
@@ -147,7 +148,7 @@ impl Game {
         }
         // Grimtooth has SPFX settings to warn against elves but we want its
         // damage bonus to apply to all targets, so bypass spec_applies().
-        let grimtooth = self.objects.get(object).artifact as i16 == ART_GRIMTOOTH;
+        let grimtooth = ArtifactNumber(self.objects.get(object).artifact as i16) == ART_GRIMTOOTH;
         if !grimtooth && !self.artifact_attack_applies(&artifact, creature) {
             return None;
         }

@@ -16,6 +16,7 @@ use crate::hero::attributes::TIMEOUT;
 use crate::monster::body_parts::NECK;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::{capitalized, verb_tense};
+use crate::tables::ArtifactNumber;
 use crate::tables::ids::*;
 
 /// Added to twice the victim's hit points for a blow that should kill.
@@ -195,7 +196,7 @@ impl Game {
     /// it was told of, or `None` if nothing special happens.
     /// C: artifact.c:artifact_hit()
     fn artifact_cuts(&mut self, hit: &ArtifactHit, damage: &mut i32) -> Option<bool> {
-        let number = i16::from(self.objects.get(hit.artifact).artifact);
+        let number = ArtifactNumber(i16::from(self.objects.get(hit.artifact).artifact));
         let hero_attacks = hit.attacker == Some(Creature::Hero);
         let t = self.creature_type(hit.defender);
         let engulfer = matches!(hit.defender, Creature::Monster(m) if self.is_engulfing_hero(m));
@@ -327,7 +328,8 @@ impl Game {
     /// told.
     /// C: artifact.c:artifact_hit()
     fn artifact_drains_life(&mut self, hit: &ArtifactHit, damage: &mut i32) -> bool {
-        let stormbringer = i16::from(self.objects.get(hit.artifact).artifact) == ART_STORMBRINGER;
+        let stormbringer =
+            ArtifactNumber(i16::from(self.objects.get(hit.artifact).artifact)) == ART_STORMBRINGER;
         // Some non-living creatures are vulnerable to life drain effects.
         let life = if self.creature_type(hit.defender).nonliving() {
             "animating force"

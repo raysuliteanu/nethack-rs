@@ -277,9 +277,9 @@ pub struct Role {
     pub enemy1_class: i8,
     /// C: enemy2sym
     pub enemy2_class: i8,
-    /// The quest artifact (`ART_*`).
+    /// The quest artifact.
     /// C: questarti
-    pub quest_artifact: i16,
+    pub quest_artifact: ArtifactNumber,
     /// C `allow`: the allowed races, genders and alignments (`ROLE_*`).
     pub allow: i16,
     /// C: attrbase
@@ -373,6 +373,13 @@ pub struct AlignmentChoice {
     /// C `value`: the `A_*` alignment value.
     pub value: i8,
 }
+
+/// An artifact by its entry in [`ARTIFACTS`], from 1 (the `ART_*`
+/// constants in [`ids`]); 0 is no artifact. Ordered, as C compares the
+/// quest artifacts with `ART_ORB_OF_DETECTION`, the first of them.
+/// C: enum artifacts_nums
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct ArtifactNumber(pub i16);
 
 bitflags::bitflags! {
     /// What an artifact does when wielded or worn, or when carried: the

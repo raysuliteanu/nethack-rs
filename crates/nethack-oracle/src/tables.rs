@@ -9,8 +9,9 @@ use std::ffi::{CStr, c_char};
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::tables::{
-    AlignmentChoice, Artifact, ArtifactEffects, Attack, ClassSymbol, Command, Gender, MonsterType,
-    ObjectType, Race, Role, RoleAdvance, RoleName, ShopClass, ShopItemProb, SymbolDef, SymbolParse,
+    AlignmentChoice, Artifact, ArtifactEffects, ArtifactNumber, Attack, ClassSymbol, Command,
+    Gender, MonsterType, ObjectType, Race, Role, RoleAdvance, RoleName, ShopClass, ShopItemProb,
+    SymbolDef, SymbolParse,
 };
 
 // Tables that no header declares, or declares without a size.
@@ -217,7 +218,7 @@ pub fn c_role(r: &c::Role) -> Role {
         enemy2_species: r.enemy2num,
         enemy1_class: c_char_value(r.enemy1sym),
         enemy2_class: c_char_value(r.enemy2sym),
-        quest_artifact: r.questarti,
+        quest_artifact: ArtifactNumber(r.questarti),
         allow: r.allow,
         attribute_base: r.attrbase,
         attribute_distribution: r.attrdist,
@@ -422,12 +423,14 @@ enum IdType {
     /// A flag set made with `bitflags`, by its path:
     /// `pub const N: T = T::from_bits_retain(3);`.
     FlagSet(&'static str),
+    /// A newtype over an integer, by its path: `pub const N: T = T(3);`.
+    Newtype(&'static str),
 }
 use IdType::*;
 
 /// The constants of typed families that stay integers, with their integer
 /// type: counts and C's `-1` wildcards, which are no value of the type.
-const UNTYPED_IDS: [(&str, &str); 0] = [];
+const UNTYPED_IDS: [(&str, &str); 1] = [("AFTER_LAST_ARTIFACT", "i16")];
 
 /// The C constants that `src/tables/ids.rs` defines: `(prefix in the
 /// bindings, Rust type, from globals.rs)`. Enum constants appear in the
@@ -439,7 +442,11 @@ const ID_FAMILIES: [(&str, IdType, bool); 46] = [
     ("ms_sounds_", Integer("u8"), false),
     ("trap_types_", Integer("i32"), false),
     ("m_seen_resistance_", Integer("u64"), false),
-    ("artifacts_nums_", Integer("i16"), false),
+    (
+        "artifacts_nums_",
+        Newtype("crate::tables::ArtifactNumber"),
+        false,
+    ),
     ("misc_arti_nums_", Integer("i16"), false),
     ("objclass_classes_", Integer("i8"), false),
     ("obj_material_types_", Integer("u8"), false),
@@ -525,7 +532,7 @@ pub fn ids_source() -> String {
     );
     let mut imported = Vec::new();
     for (_, id_type, _) in &ID_FAMILIES {
-        if let FlagSet(path) = id_type
+        if let FlagSet(path) | Newtype(path) = id_type
             && !imported.contains(path)
         {
             writeln!(source, "use {path};").expect("writing to a String");
@@ -574,6 +581,10 @@ pub fn ids_source() -> String {
                 (None, FlagSet(path)) => {
                     let rust_type = type_name(path);
                     (rust_type, format!("{rust_type}::from_bits_retain({value})"))
+                }
+                (None, Newtype(path)) => {
+                    let rust_type = type_name(path);
+                    (rust_type, format!("{rust_type}({value})"))
                 }
             };
             writeln!(source, "pub const {name}: {rust_type} = {value};")

@@ -23,12 +23,12 @@ use crate::tables::ids::{
     ONAME_RANDOM, ONAME_SKIP_INVUPD, ONAME_VIA_DIP, ONAME_VIA_NAMING, ONAME_WISH, PM_KNIGHT,
     SPFX_LUCK, SPFX_NOGEN, SPFX_RESTR,
 };
-use crate::tables::{ALIGNS, ARTIFACTS, Artifact, ArtifactEffects};
+use crate::tables::{ALIGNS, ARTIFACTS, Artifact, ArtifactEffects, ArtifactNumber};
 
 /// The longest object or monster name, with its NUL.
 /// C: PL_PSIZ
 pub(crate) const PL_PSIZ: usize = 63;
-const ART_EXCALIBUR: usize = crate::tables::ids::ART_EXCALIBUR as usize;
+const ART_EXCALIBUR: usize = crate::tables::ids::ART_EXCALIBUR.0 as usize;
 
 /// What the game knows of one artifact.
 /// C: struct arti_info
@@ -102,7 +102,7 @@ impl Game {
         if role != PM_KNIGHT {
             list[ART_EXCALIBUR].role = crate::tables::ids::NON_PM;
         }
-        let quest_artifact = self.role.quest_artifact as usize;
+        let quest_artifact = self.role.quest_artifact.0 as usize;
         if quest_artifact != 0 {
             list[quest_artifact].alignment = alignment;
             list[quest_artifact].role = role;
@@ -615,23 +615,23 @@ impl Game {
 
     /// Adds artifact `m` to the discoveries, if it is not there yet.
     /// C: artifact.c:discover_artifact()
-    pub fn discover_artifact(&mut self, m: i16) {
+    pub fn discover_artifact(&mut self, m: ArtifactNumber) {
         match self
             .artifacts
             .discovered
             .iter_mut()
-            .find(|d| **d == 0 || **d == m)
+            .find(|d| **d == 0 || **d == m.0)
         {
-            Some(slot) => *slot = m,
-            None => panic!("couldn't discover artifact ({m})"),
+            Some(slot) => *slot = m.0,
+            None => panic!("couldn't discover artifact ({})", m.0),
         }
     }
 
     /// Whether artifact `m` is not yet among the discoveries.
     /// C: artifact.c:undiscovered_artifact()
-    pub fn undiscovered_artifact(&self, m: i16) -> bool {
+    pub fn undiscovered_artifact(&self, m: ArtifactNumber) -> bool {
         for &d in &self.artifacts.discovered {
-            if d == m {
+            if d == m.0 {
                 return false;
             } else if d == 0 {
                 break;
@@ -881,13 +881,13 @@ impl Game {
     /// How Sting, Orcrist or Grimtooth, artifact `number`, glows now.
     /// C: artifact.c:glow_verb()
     /// C: artifact.c:glow_color()
-    pub(super) fn warning_glow(&mut self, number: i16) -> String {
+    pub(super) fn warning_glow(&mut self, number: ArtifactNumber) -> String {
         let verb = glow_verb(self.warned_monster_count);
         format!("{verb}ing {}", self.glow_color(number))
     }
 
     /// C: artifact.c:glow_color()
-    fn glow_color(&mut self, number: i16) -> String {
+    fn glow_color(&mut self, number: ArtifactNumber) -> String {
         let color = if number == crate::tables::ids::ART_GRIMTOOTH {
             "red"
         } else {
@@ -905,7 +905,7 @@ impl Game {
         let Some(blade) = self.worn.weapon else {
             return;
         };
-        let artifact = self.objects.get(blade).artifact as i16;
+        let artifact = ArtifactNumber(self.objects.get(blade).artifact as i16);
         if !matches!(artifact, ART_STING | ART_ORCRIST | ART_GRIMTOOTH) {
             return;
         }
@@ -942,22 +942,22 @@ impl Game {
 
     /// C macro: obj.h:u_wield_art()
     /// C: artifact.c:is_art()
-    pub(crate) fn wields_artifact(&self, artifact: i16) -> bool {
+    pub(crate) fn wields_artifact(&self, artifact: ArtifactNumber) -> bool {
         self.worn
             .weapon
-            .is_some_and(|w| self.objects.get(w).artifact as i16 == artifact)
+            .is_some_and(|w| ArtifactNumber(self.objects.get(w).artifact as i16) == artifact)
     }
 
     /// Whether `object` is any role's quest artifact.
     /// C: questpgr.c:is_quest_artifact()
     pub(crate) fn is_quest_artifact(&self, object: ObjectId) -> bool {
-        let artifact = self.objects.get(object).artifact as i16;
-        artifact != 0 && artifact == self.role.quest_artifact
+        let artifact = ArtifactNumber(self.objects.get(object).artifact as i16);
+        artifact != crate::tables::ids::ART_NONARTIFACT && artifact == self.role.quest_artifact
     }
 
     /// Whether `object` is Grimtooth, which is always poisoned.
     /// C: artifact.c:permapoisoned()
     pub(crate) fn is_permanently_poisoned(&self, object: ObjectId) -> bool {
-        i16::from(self.object(object).artifact) == ART_GRIMTOOTH
+        ArtifactNumber(i16::from(self.object(object).artifact)) == ART_GRIMTOOTH
     }
 }

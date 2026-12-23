@@ -28,6 +28,7 @@ use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, verb_tense};
 use crate::object::pickup::ObjectListFlags;
 use crate::shop::goods::Alteration;
+use crate::tables::ArtifactNumber;
 use crate::tables::ids::*;
 
 /// What T-shirts say.
@@ -605,7 +606,9 @@ impl Game {
                 self.print_message("\"1 Zorkmid.  857 GUE.  In Frobs We Trust.\"");
                 self.becomes_literate("reading a coin's engravings");
             }
-            _ if i16::from(self.objects.get(object).artifact) == ART_ORB_OF_FATE => {
+            _ if ArtifactNumber(i16::from(self.objects.get(object).artifact))
+                == ART_ORB_OF_FATE =>
+            {
                 if blind {
                     self.you("feel the engraved signature:");
                 } else {
@@ -2171,7 +2174,9 @@ impl Game {
                     }
                 }
             }
-        } else if object.is_some_and(|o| self.objects.get(o).artifact as i16 == ART_SUNSWORD) {
+        } else if object
+            .is_some_and(|o| ArtifactNumber(self.objects.get(o).artifact as i16) == ART_SUNSWORD)
+        {
             light(self, x, y);
         } else {
             let range = if blessed { 9 } else { 5 };

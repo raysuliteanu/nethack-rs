@@ -25,6 +25,7 @@ use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::monster::traits::Creature;
 use crate::object::names::formatting::CXN_PFX_THE;
 use crate::object::names::grammar::an_upper;
+use crate::tables::ArtifactNumber;
 use crate::tables::ids::*;
 
 /// In a tree's flags: its fruit has fallen, its bees have come out.
@@ -923,7 +924,7 @@ impl Game {
             }
         }
         // Mjollnir is magically too heavy to kick.
-        if i16::from(self.objects.get(object).artifact) == ART_MJOLLNIR {
+        if ArtifactNumber(i16::from(self.objects.get(object).artifact)) == ART_MJOLLNIR {
             range = 1;
         }
         // See if the object has a place to move into.

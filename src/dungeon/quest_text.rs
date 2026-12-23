@@ -261,7 +261,7 @@ impl Game {
             b'O' | b'o' => {
                 let name = crate::object::artifact::artifact_name(
                     &self.artifacts.list,
-                    i32::from(self.role.quest_artifact),
+                    i32::from(self.role.quest_artifact.0),
                 );
                 let name = self.the(name);
                 match name.split_once(" of ") {

@@ -153,7 +153,7 @@ impl Game {
     /// C: questpgr.c:quest_info()
     pub(crate) fn quest_info(&self, kind: u8) -> i16 {
         match kind {
-            0 => self.role.quest_artifact,
+            0 => self.role.quest_artifact.0,
             MS_LEADER => self.role.leader_species,
             MS_NEMESIS => self.role.nemesis_species,
             MS_GUARDIAN => self.role.guard_species,

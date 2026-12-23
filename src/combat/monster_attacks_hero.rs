@@ -29,6 +29,7 @@ use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionOutcome, ErosionType}
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, capitalized};
+use crate::tables::ArtifactNumber;
 use crate::tables::Attack;
 use crate::tables::ids::*;
 
@@ -790,7 +791,7 @@ impl Game {
         let mut bonus = 0;
         if let Some(w) = weapon {
             let bash = self.is_polearm(w)
-                && self.objects.get(w).artifact as i16 != ART_SNICKERSNEE
+                && ArtifactNumber(self.objects.get(w).artifact as i16) != ART_SNICKERSNEE
                 && self.monster_next_to_hero(monster);
             bonus = self.weapon_to_hit(w, Creature::Hero);
             *to_hit += bonus;
