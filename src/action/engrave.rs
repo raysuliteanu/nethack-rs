@@ -247,7 +247,6 @@ impl Game {
             if self.making_level {
                 engraving.guards_objects = true;
             } else {
-                const A_WIS: usize = 2;
                 self.exercise(A_WIS, true);
             }
         }

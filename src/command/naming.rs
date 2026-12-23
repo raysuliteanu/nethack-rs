@@ -251,7 +251,6 @@ impl Game {
     /// How the hero looks.
     /// C: apply.c:beautiful()
     pub(crate) fn beautiful(&self) -> &'static str {
-        const A_CHA: usize = 5;
         let female = self.hero_form_gender() == 1;
         match self.current_attribute(A_CHA) {
             25.. => "sublime",

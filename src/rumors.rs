@@ -583,7 +583,7 @@ impl Game {
         // C reports 50 cookies with impossible(); outside level creation it
         // exercises wisdom.
         if count < 50 && !self.making_level {
-            const A_WIS: usize = 2;
+            use crate::tables::ids::A_WIS;
             self.exercise(A_WIS, adjusted_truth > 0);
         }
         if !exclude_cookie && let Some(stripped) = rumor.strip_prefix(COOKIE_MARKER) {

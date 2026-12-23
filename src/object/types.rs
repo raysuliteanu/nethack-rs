@@ -409,8 +409,7 @@ impl crate::game::Game {
             if !known && mark_as_known {
                 types.types[i].name_known = true;
                 if credit_hero {
-                    const A_WIS: usize = 2;
-                    self.exercise(A_WIS, true);
+                    self.exercise(ids::A_WIS, true);
                 }
                 // Not for the initial inventory or the final disclosure.
                 if self.program_state.in_move_loop && !self.program_state.game_over {
