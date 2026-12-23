@@ -809,7 +809,7 @@ impl Game {
                 base -= if o.kind == AMULET_OF_GUARDING {
                     2
                 } else {
-                    self.arm_bonus_of(id)
+                    self.armor_bonus(id)
                 };
             }
         }

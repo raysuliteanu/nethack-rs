@@ -303,7 +303,7 @@ impl Game {
                 return ECMD_TIME;
             }
             if poisoned
-                && !self.permanently_poisoned(object)
+                && !self.is_permanently_poisoned(object)
                 && matches!(
                     potion_type,
                     POT_HEALING | POT_EXTRA_HEALING | POT_FULL_HEALING

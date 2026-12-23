@@ -258,7 +258,7 @@ impl ObjectTypes {
     /// The range of object types whose descriptions are shuffled with
     /// `object_type`'s, as `(low, high)`; just `object_type` if it is not shuffled.
     /// C: o_init.c:obj_shuffle_range()
-    pub(super) fn object_shuffle_range(&self, object_type: usize) -> (usize, usize) {
+    pub(super) fn shuffle_range(&self, object_type: usize) -> (usize, usize) {
         let class = self.types[object_type].class as usize;
         let (low, high) = match class {
             ARMOR_CLASS => [
@@ -310,11 +310,11 @@ impl ObjectTypes {
         const SHUFFLE_TYPES: [usize; 4] =
             [HELMET, LEATHER_GLOVES, CLOAK_OF_PROTECTION, SPEED_BOOTS];
         for class in SHUFFLE_CLASSES {
-            let (low, high) = self.object_shuffle_range(self.bases[class] as usize);
+            let (low, high) = self.shuffle_range(self.bases[class] as usize);
             self.shuffle(rng, low, high, true);
         }
         for object_type in SHUFFLE_TYPES {
-            let (low, high) = self.object_shuffle_range(object_type);
+            let (low, high) = self.shuffle_range(object_type);
             self.shuffle(rng, low, high, false);
         }
     }
@@ -480,7 +480,7 @@ mod tests {
         let mut rng = GameRng::new(7, 7);
         types.init_objects(&mut rng);
         for class in [AMULET_CLASS, POTION_CLASS, RING_CLASS, WAND_CLASS] {
-            let (low, high) = types.object_shuffle_range(types.bases[class] as usize);
+            let (low, high) = types.shuffle_range(types.bases[class] as usize);
             let mut before: Vec<_> = (low..=high).map(|o| OBJECTS[o].description).collect();
             let mut after: Vec<_> = (low..=high).map(|o| types.description(o)).collect();
             before.sort();

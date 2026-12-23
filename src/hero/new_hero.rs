@@ -1537,7 +1537,7 @@ impl Game {
         if std::mem::take(&mut self.loot_reset_just_picked) {
             self.reset_just_picked();
         }
-        self.add_to_inventory_core1(item);
+        self.note_special_item_gained(item);
 
         let mut item = item;
         let added = 'added: {
@@ -1600,7 +1600,7 @@ impl Game {
         };
         item = added;
         self.objects.get_mut(item).previously_picked_up = true;
-        self.add_to_inventory_core2(item);
+        self.note_item_now_carried(item);
         self.carry_object_effects(item);
         item
     }

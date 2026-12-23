@@ -427,7 +427,7 @@ impl Game {
             }
             updated = true;
             self.object_name(object);
-            self.add_to_inventory_core2(object);
+            self.note_item_now_carried(object);
         }
         if updated {
             self.update_inventory();

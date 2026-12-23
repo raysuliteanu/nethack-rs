@@ -647,7 +647,7 @@ impl Game {
                         self.give_monster_object(monster, LEATHER_ARMOR)
                     };
                     if let Some(object) = object {
-                        armor_class += self.arm_bonus_of(object);
+                        armor_class += self.armor_bonus(object);
                     }
                     for (first, second) in [
                         (HELMET, DENTED_POT),
@@ -663,7 +663,7 @@ impl Game {
                             None
                         };
                         if let Some(object) = object {
-                            armor_class += self.arm_bonus_of(object);
+                            armor_class += self.armor_bonus(object);
                         }
                     }
                     if species == PM_WATCH_CAPTAIN {

@@ -37,7 +37,7 @@ pub(super) struct TerrainWish {
 
 /// Whether `text` ends in `end`, in any case.
 /// C macro: objnam.c:BSTRCMPI()
-fn ends_with(text: &[u8], end: &str) -> bool {
+fn ends_with_ignore_case(text: &[u8], end: &str) -> bool {
     text.len() >= end.len() && text[text.len() - end.len()..].eq_ignore_ascii_case(end.as_bytes())
 }
 
@@ -99,7 +99,7 @@ impl Game {
         old: Terrain,
     ) -> Option<bool> {
         let hero = self.hero.position;
-        let is = |name: &str| ends_with(text, name);
+        let is = |name: &str| ends_with_ignore_case(text, name);
         let looted = |flags: u8| if wish.looted { flags } else { 0 };
         if is("fountain") {
             let blessed = wish.blessed || starts_with_ignore_case(text, b"magic ");

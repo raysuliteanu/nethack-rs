@@ -1543,7 +1543,7 @@ impl Game {
             }
         }
         if free.len() > 5 {
-            free = compactify(&free);
+            free = compact_letter_ranges(&free);
         }
         let what = if splitting.is_some() {
             format!("Split {}", self.objects.get(item).quantity)
@@ -2346,7 +2346,7 @@ impl Game {
             return None;
         }
         buf.extend(if lets.len() > 5 {
-            compactify(&lets)
+            compact_letter_ranges(&lets)
         } else {
             lets.clone()
         });
@@ -2723,17 +2723,17 @@ impl Game {
         let mut drop = false;
         if self.fumbling() {
             self.objects.get_mut(object).no_merge = true;
-            object = self.add_to_inventory_core0(object);
+            object = self.add_to_inventory_without_update(object);
             drop = true;
         } else if o.kind == CORPSE && o.use_count != 0 && self.hand_is_petrified_by(object) {
             // Just wished for; C calls the count `wishedfor`.
             self.objects.get_mut(object).use_count = 0;
-            object = self.add_to_inventory_core0(object);
+            object = self.add_to_inventory_without_update(object);
             drop = true;
         } else {
             let old_quantity = o.quantity;
             let previous = self.near_capacity().max(self.flags.pickup_burden);
-            object = self.add_to_inventory_core0(object);
+            object = self.add_to_inventory_without_update(object);
             let o = self.objects.get(object);
             let stuck = o.kind == LOADSTONE && o.cursed;
             if self.inventory_count(false) > 52 || (!stuck && self.near_capacity() > previous) {
@@ -2888,13 +2888,13 @@ impl Game {
     /// [`Game::add_to_inventory`] without showing the inventory, as C's
     /// `update_perm_invent` asks.
     /// C: invent.c:addinv_core0()
-    pub(crate) fn add_to_inventory_core0(&mut self, item: ObjectId) -> ObjectId {
+    pub(crate) fn add_to_inventory_without_update(&mut self, item: ObjectId) -> ObjectId {
         self.add_to_inventory_at(item, None)
     }
 
     /// The side effects of carrying `object`: special items and achievements.
     /// C: invent.c:addinv_core1()
-    pub(crate) fn add_to_inventory_core1(&mut self, object: ObjectId) {
+    pub(crate) fn note_special_item_gained(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
         if o.class == COIN_CLASS {
             self.display_state.update_status = true;
@@ -2952,7 +2952,7 @@ impl Game {
 
     /// The side effects of carrying `object` once it is in the inventory.
     /// C: invent.c:addinv_core2()
-    pub(crate) fn add_to_inventory_core2(&mut self, object: ObjectId) {
+    pub(crate) fn note_item_now_carried(&mut self, object: ObjectId) {
         if self.confers_luck(object) {
             self.set_luck_bonus();
         }
@@ -3153,7 +3153,7 @@ impl Game {
 
 /// Shortens a list of inventory letters by dashing runs of them.
 /// C: invent.c:compactify()
-fn compactify(lets: &[u8]) -> Vec<u8> {
+fn compact_letter_ranges(lets: &[u8]) -> Vec<u8> {
     let mut buf = lets.to_vec();
     // C's string is NUL-terminated.
     buf.push(0);
@@ -3197,11 +3197,11 @@ fn compactify(lets: &[u8]) -> Vec<u8> {
 
 #[cfg(test)]
 mod getobj_tests {
-    use super::compactify;
+    use super::compact_letter_ranges;
 
     #[test]
     fn runs_of_letters_are_dashed() {
-        let c = |s: &str| String::from_utf8(compactify(s.as_bytes())).expect("ASCII");
+        let c = |s: &str| String::from_utf8(compact_letter_ranges(s.as_bytes())).expect("ASCII");
         assert_eq!(c("abcdef"), "a-f");
         assert_eq!(c("abdefgk"), "abd-gk");
         assert_eq!(c("acegik"), "acegik");

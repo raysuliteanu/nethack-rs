@@ -950,8 +950,8 @@ impl Game {
         let mut result = Some(new);
         if carried {
             self.remove_from_inventory_core(object);
-            self.add_to_inventory_core1(new);
-            self.add_to_inventory_core2(new);
+            self.note_special_item_gained(new);
+            self.note_item_now_carried(new);
             if old_worn_mask != 0 {
                 result = self.wear_polymorphed(object, new, old_worn_mask);
             }

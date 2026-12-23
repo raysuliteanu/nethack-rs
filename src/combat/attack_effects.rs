@@ -1827,7 +1827,7 @@ impl Game {
         };
         let o = self.objects.get(weapon);
         // Weapon might wear off poison or be destroyed.
-        let poisoned = o.poisoned() || self.permanently_poisoned(weapon);
+        let poisoned = o.poisoned() || self.is_permanently_poisoned(weapon);
         let is_artifact = o.artifact != 0;
         if self.is_petrifying_corpse(weapon) {
             result.damage = 1;
@@ -1978,7 +1978,7 @@ impl Game {
         if result.damage != 0 {
             self.defender_damages_weapon(d, weapon);
         }
-        let poisoned = self.objects.get(weapon).poisoned() || self.permanently_poisoned(weapon);
+        let poisoned = self.objects.get(weapon).poisoned() || self.is_permanently_poisoned(weapon);
         // 1/4 chance of weapon poison applying is the same as in uhitm.c.
         if poisoned && self.rng.below(4) == 0 {
             self.attack_really_poisons(aggressor, defender, attack, result);

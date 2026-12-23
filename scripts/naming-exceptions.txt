@@ -29,7 +29,7 @@ abs args compress eq binary bitmap bitmask buf byte callback callbacks delta err
 filepath fn func goto id init iter len locale misc rng runtime savefile tmp
 
 # The oracle's and the RNG trace's vocabulary
-compactify rnz shim
+rnz shim
 
 # Offsets and map cells: kept by docs/naming-cleanup-questions.md
 coordxy dy dz rect rects yy

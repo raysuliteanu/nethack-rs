@@ -1558,7 +1558,7 @@ impl Game {
                 blow.poisoned = true;
             }
         }
-        if self.permanently_poisoned(object) && blow.die_roll <= 5 {
+        if self.is_permanently_poisoned(object) && blow.die_roll <= 5 {
             blow.poisoned = true;
         }
     }
@@ -1955,7 +1955,7 @@ impl Game {
             self.you_feel("like an evil coward for using a poisoned weapon.");
             self.adjust_alignment(-1);
         }
-        let wears_off = !self.permanently_poisoned(object) && self.rng.below(odds) == 0;
+        let wears_off = !self.is_permanently_poisoned(object) && self.rng.below(odds) == 0;
         if wears_off {
             // Defer "obj is no longer poisoned" until after hit message.
             self.objects.get_mut(object).set_poisoned(false);

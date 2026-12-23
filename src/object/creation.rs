@@ -255,7 +255,7 @@ impl Game {
 
     /// C macro: obj.h:is_poisonable()
     pub(crate) fn is_poisonable(&self, object: ObjectId) -> bool {
-        self.is_multi_generated(object) || self.permanently_poisoned(object)
+        self.is_multi_generated(object) || self.is_permanently_poisoned(object)
     }
 
     /// C macro: obj.h:Is_pudding()
@@ -886,7 +886,7 @@ impl Game {
             _ => panic!("mksobj tried to make type {object_type}, class {let_}."),
         }
         self.add_random_erosion(object);
-        if self.permanently_poisoned(object) {
+        if self.is_permanently_poisoned(object) {
             self.object_mut(object).trapped = true;
         }
         object

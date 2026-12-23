@@ -87,7 +87,7 @@ impl Game {
     /// C: artifact.c:invoke_untrap()
     pub(super) fn invoke_artifact(&mut self, object: ObjectId) -> i32 {
         let power = if self.is_artifact(object) {
-            self.get_artifact(object).invoke_property
+            self.artifact_entry(object).invoke_property
         } else {
             0
         };
@@ -309,7 +309,7 @@ impl Game {
 
     /// C: artifact.c:invoke_charge_obj()
     fn invoke_charging(&mut self, object: ObjectId) -> i32 {
-        let role = self.get_artifact(object).role;
+        let role = self.artifact_entry(object).role;
         let Some(Chosen::Object(charged)) =
             self.get_object("charge", crate::action::read::charge_ok, true, true)
         else {
@@ -561,7 +561,7 @@ impl Game {
     pub(crate) fn object_keeps_hero_afloat(&mut self, object: ObjectId) -> bool {
         if !self.levitation()
             || !self.is_artifact(object)
-            || self.get_artifact(object).invoke_property != LEVITATION
+            || self.artifact_entry(object).invoke_property != LEVITATION
             || self.hero.properties[LEVITATION].extrinsic & W_ARTI == 0
         {
             return false;
@@ -581,7 +581,8 @@ impl Game {
     /// C: artifact.c:artifact_has_invprop()
     pub(crate) fn tire_floating_artifacts(&mut self) {
         for object in self.objects.object_chain(self.inventory) {
-            if self.is_artifact(object) && self.get_artifact(object).invoke_property == LEVITATION {
+            if self.is_artifact(object) && self.artifact_entry(object).invoke_property == LEVITATION
+            {
                 let rest = i64::from(self.random_around(100));
                 let moves = self.moves;
                 let o = self.objects.get_mut(object);

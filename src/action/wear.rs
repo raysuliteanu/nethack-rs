@@ -2518,7 +2518,7 @@ impl Game {
         .into_iter()
         .flatten()
         {
-            armor_class -= self.arm_bonus_of(o);
+            armor_class -= self.armor_bonus(o);
         }
         for ring in [w.left_ring, w.right_ring].into_iter().flatten() {
             let r = self.objects.get(ring);

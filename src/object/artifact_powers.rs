@@ -44,7 +44,7 @@ impl Game {
         if !self.is_artifact(object) {
             return;
         }
-        let artifact = *self.get_artifact(object);
+        let artifact = *self.artifact_entry(object);
         let carrying = mask == W_ART;
         // What other artifacts that the hero carries give is left alone.
         let others: Vec<_> = if carrying && !on {
@@ -52,7 +52,7 @@ impl Game {
                 .object_chain(self.inventory)
                 .into_iter()
                 .filter(|&o| o != object && self.is_artifact(o))
-                .map(|o| *self.get_artifact(o))
+                .map(|o| *self.artifact_entry(o))
                 .collect()
         } else {
             Vec::new()
@@ -191,7 +191,7 @@ impl Game {
         if touch != ArtifactTouch::Evaded {
             let silver = self.material(object) == SILVER && self.hero_hates_silver();
             let bane = self.is_artifact(object) && {
-                let artifact = *self.get_artifact(object);
+                let artifact = *self.artifact_entry(object);
                 self.bane_applies_to_hero(&artifact)
             };
             // Nothing else to do if hero can successfully handle this object.
@@ -267,12 +267,12 @@ impl Game {
                     || (o.kind == LEASH && o.corpse_species != 0)
                     || (Self::is_container(o.kind) && o.contents.is_some())));
         let powers = self.is_artifact(object) && {
-            let artifact = self.get_artifact(object);
+            let artifact = self.artifact_entry(object);
             artifact.carried_defense.damage_type != 0 || artifact.carried_special_effects != 0
         };
         // It is giving a power that was invoked.
         let invoked = self.is_artifact(object) && {
-            let property = self.get_artifact(object).invoke_property;
+            let property = self.artifact_entry(object).invoke_property;
             property != 0
                 && property <= LAST_PROP
                 && self.hero.properties[property].extrinsic & W_ARTI != 0
@@ -342,7 +342,8 @@ impl Game {
     /// took time.
     /// C: artifact.c:arti_speak()
     pub(crate) fn artifact_speaks(&mut self, object: ObjectId) -> i32 {
-        if !self.is_artifact(object) || self.get_artifact(object).special_effects & SPFX_SPEAK == 0
+        if !self.is_artifact(object)
+            || self.artifact_entry(object).special_effects & SPFX_SPEAK == 0
         {
             return ECMD_OK;
         }

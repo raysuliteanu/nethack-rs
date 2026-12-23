@@ -374,7 +374,7 @@ impl Game {
             let m = eligible[self.rng.below(eligible.len() as i32) as usize];
             return self.christen_artifact(object, m, adjust_special);
         }
-        if self.permanently_poisoned(object) {
+        if self.is_permanently_poisoned(object) {
             self.objects.get_mut(object).trapped = true;
         }
         object
@@ -400,7 +400,7 @@ impl Game {
         if adjust_special && (-10..10).contains(&new_special) {
             o.special = new_special as i8;
         }
-        if self.permanently_poisoned(object) {
+        if self.is_permanently_poisoned(object) {
             self.objects.get_mut(object).trapped = true;
         }
         object
@@ -565,7 +565,7 @@ impl Game {
         if !self.object_types.types[object_type].name_known
             && let Some(description) = self.object_types.description(object_type)
         {
-            let (low, high) = self.object_types.object_shuffle_range(object_type);
+            let (low, high) = self.object_types.shuffle_range(object_type);
             for i in self.object_types.bases[object_class as usize] as usize..NUM_OBJECTS as usize {
                 if self.object_types.types[i].class != object_class {
                     break;
@@ -599,7 +599,7 @@ impl Game {
         let artifact_index = self.objects.get(object).artifact as i16;
         let is_artifact =
             artifact_index > 0 && artifact_index < crate::tables::ids::AFTER_LAST_ARTIFACT;
-        is_artifact && self.get_artifact(object).special_effects & ability != 0
+        is_artifact && self.artifact_entry(object).special_effects & ability != 0
     }
 
     /// Whether carrying `object` changes luck.
@@ -640,7 +640,7 @@ impl Game {
     }
 
     /// C: artifact.c:get_artifact()
-    pub(crate) fn get_artifact(&self, object: ObjectId) -> &Artifact {
+    pub(crate) fn artifact_entry(&self, object: ObjectId) -> &Artifact {
         let artifact_index = self.objects.get(object).artifact as i16;
         let index =
             if artifact_index > 0 && artifact_index < crate::tables::ids::AFTER_LAST_ARTIFACT {
@@ -659,7 +659,7 @@ impl Game {
         if self.objects.get(object).artifact as i16 > 0
             && (self.objects.get(object).artifact as i16) < AFTER_LAST_ARTIFACT
         {
-            return self.get_artifact(object).defense.damage_type == damage_type;
+            return self.artifact_entry(object).defense.damage_type == damage_type;
         }
         self.dragon_armor_defends(damage_type, self.objects.get(object).kind)
     }
@@ -701,7 +701,7 @@ impl Game {
         let artifact_index = self.objects.get(object).artifact as i16;
         artifact_index > 0
             && artifact_index < crate::tables::ids::AFTER_LAST_ARTIFACT
-            && self.get_artifact(object).carried_defense.damage_type == damage_type
+            && self.artifact_entry(object).carried_defense.damage_type == damage_type
     }
 
     /// Whether artifact `artifact` is made to harm monsters like `monster`.
@@ -741,7 +741,7 @@ impl Game {
         if number <= 0 || number >= AFTER_LAST_ARTIFACT {
             return ArtifactTouch::Accepted;
         }
-        let artifact = *self.get_artifact(object);
+        let artifact = *self.artifact_entry(object);
         let effects = artifact.special_effects;
         // All quest artifacts are self-willed.
         let self_willed = effects & SPFX_INTEL != 0;
@@ -837,7 +837,7 @@ impl Game {
         if number <= 0 || number >= crate::tables::ids::AFTER_LAST_ARTIFACT {
             return true;
         }
-        let artifact = self.get_artifact(object);
+        let artifact = self.artifact_entry(object);
         // All quest artifacts are self-willed.
         let self_willed = artifact.special_effects & SPFX_INTEL != 0;
         let t = self.monster_type_of(monster);
@@ -956,7 +956,7 @@ impl Game {
 
     /// Whether `object` is Grimtooth, which is always poisoned.
     /// C: artifact.c:permapoisoned()
-    pub(crate) fn permanently_poisoned(&self, object: ObjectId) -> bool {
+    pub(crate) fn is_permanently_poisoned(&self, object: ObjectId) -> bool {
         i16::from(self.object(object).artifact) == ART_GRIMTOOTH
     }
 }

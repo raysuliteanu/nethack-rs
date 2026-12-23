@@ -588,8 +588,8 @@ impl Game {
                 continue;
             }
             if let Some(b) = best
-                && self.arm_bonus_of(b) + self.extra_preference(monster, b)
-                    >= self.arm_bonus_of(object) + self.extra_preference(monster, object)
+                && self.armor_bonus(b) + self.extra_preference(monster, b)
+                    >= self.armor_bonus(object) + self.extra_preference(monster, object)
             {
                 continue;
             }
@@ -722,7 +722,7 @@ impl Game {
     }
 
     /// C macro: hack.h:ARM_BONUS()
-    pub(crate) fn arm_bonus_of(&self, object: ObjectId) -> i32 {
+    pub(crate) fn armor_bonus(&self, object: ObjectId) -> i32 {
         let o = self.objects.get(object);
         let armor_bonus = i32::from(self.object_types.types[o.kind as usize].armor_class());
         armor_bonus + i32::from(o.special) - i32::from(o.erosion.max(o.corrosion)).min(armor_bonus)
