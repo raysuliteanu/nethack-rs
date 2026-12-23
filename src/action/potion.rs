@@ -245,17 +245,6 @@ impl Game {
         }
     }
 
-    /// Remembers that delayed death `prop` would be from `killer`.
-    /// C: end.c:delayed_killer()
-    pub(crate) fn delayed_killer(&mut self, prop: u8, killer: Killer) {
-        self.free_killer(prop);
-        self.loop_state.delayed_killers.push(DelayedKiller {
-            property: prop,
-            proper: matches!(killer, Killer::By(_)),
-            name: killer.name().to_owned(),
-        });
-    }
-
     /// What delayed death `prop` would be from, if known.
     /// C: end.c:find_delayed_killer()
     pub(crate) fn delayed_killer_of(&self, prop: u8) -> Option<DelayedKiller> {
