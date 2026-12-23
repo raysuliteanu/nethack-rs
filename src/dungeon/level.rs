@@ -2049,8 +2049,7 @@ impl Level {
     /// The mode of a corner; `p4` is the inner position.
     /// C: display.c:set_corn()
     fn set_corner(&self, p1: (i16, i16), p2: (i16, i16), p3: (i16, i16), p4: (i16, i16)) -> u8 {
-        const WM_C_OUTER: u8 = 1;
-        const WM_C_INNER: u8 = 2;
+        use crate::display::{WM_C_INNER, WM_C_OUTER};
         let is_1 = self.check_position(p1.0, p1.1, 1);
         let is_2 = self.check_position(p2.0, p2.1, 1);
         let is_3 = self.check_position(p3.0, p3.1, 1);

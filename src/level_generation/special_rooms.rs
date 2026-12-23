@@ -987,7 +987,7 @@ impl Game {
     /// Turns the secret door at `position` into a closed (or locked) door.
     /// C: detect.c:cvt_sdoor_to_door()
     pub(crate) fn secret_door_to_door(&mut self, position: Coord) {
-        const WM_MASK: u8 = 0x07;
+        use crate::display::WM_MASK;
         let rogue = self.topology.is_named(self.hero.level, "rogue");
         let cell = self.level.cell_mut(position).expect("on the map");
         let mut new_mask = cell.door_flags & !WM_MASK;

@@ -62,8 +62,8 @@ const DETECTED: i32 = 0x2;
 /// The wall modes.
 /// C: WM_MASK
 pub(crate) const WM_MASK: u8 = 0x07;
-const WM_C_OUTER: u8 = 1;
-const WM_C_INNER: u8 = 2;
+pub(crate) const WM_C_OUTER: u8 = 1;
+pub(crate) const WM_C_INNER: u8 = 2;
 const WM_T_LONG: u8 = 1;
 const WM_T_BL: u8 = 2;
 const WM_T_BR: u8 = 3;
