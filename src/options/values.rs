@@ -123,9 +123,9 @@ pub(super) const INVENTORY_MODES: [Option<[&str; 3]>; 9] = [
     Some(["in-use", "inuse-only", "subset: items currently in use"]),
 ];
 /// C: InvOptNone, InvOptOn, InvOptInUse
-pub(crate) const INVENTORY_NONE: u8 = 0;
-pub(crate) const INVENTORY_ALL: u8 = 1;
-pub(crate) const INVENTORY_IN_USE: u8 = 8;
+pub(super) const INVENTORY_NONE: u8 = 0;
+const INVENTORY_ALL: u8 = 1;
+const INVENTORY_IN_USE: u8 = 8;
 
 /// Where menus show the symbols of objects, by `menu_objsyms`.
 /// C: objsymvals[]
@@ -148,16 +148,16 @@ pub(super) const OBJECT_SYMBOL_CHOICES: [(&str, &str); 6] = [
 /// C: struct paranoia_opts
 pub(super) struct Precaution {
     /// C: flagmask
-    pub bit: u32,
+    pub(crate) bit: u32,
     /// C: argname
-    pub name: &'static str,
+    pub(crate) name: &'static str,
     /// C: argMinLen
     shortest: usize,
     /// Another name, and how much of it must be given.
     /// C: synonym, synMinLen
     other_name: Option<(&'static str, usize)>,
     /// C: explain
-    pub explanation: &'static str,
+    pub(crate) explanation: &'static str,
 }
 
 const fn precaution(

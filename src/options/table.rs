@@ -13,7 +13,7 @@ use super::{ChangedBy, OptionInfo, OptionKind, Section, Term};
 /// An option's place in [`OPTIONS`].
 /// C: enum opt
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum OptionId {
+pub(crate) enum OptionId {
     Windowtype,
     Playmode,
     Name,
@@ -234,10 +234,10 @@ pub enum OptionId {
 }
 
 /// C: OPTCOUNT
-pub const OPTION_COUNT: usize = 217;
+pub(crate) const OPTION_COUNT: usize = 217;
 
 /// C: allopt_init[]
-pub static OPTIONS: [OptionInfo; OPTION_COUNT] = [
+pub(crate) static OPTIONS: [OptionInfo; OPTION_COUNT] = [
     OptionInfo {
         name: "windowtype",
         id: OptionId::Windowtype,

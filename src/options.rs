@@ -14,7 +14,7 @@
 mod editors;
 mod listing;
 mod menus;
-pub mod table;
+mod table;
 mod values;
 
 use std::rc::Rc;
@@ -28,21 +28,21 @@ use crate::support::regular_expression::Pattern;
 use crate::support::util::{
     compare_ignore_case_n, digit, letter, lower_char, starts_with, upper_char,
 };
-pub use table::{OPTION_COUNT, OPTIONS, OptionId};
+pub(crate) use table::{OPTION_COUNT, OPTIONS, OptionId};
 pub(crate) use values::DISCLOSURES;
 
 /// The longest names, with C's NUL: of the player, a pet, a fruit and a window
 /// port.
 /// C: PL_NSIZ, PL_PSIZ, PL_FSIZ, WINTYPELEN
-pub const PLAYER_NAME_SIZE: usize = 32;
-pub const PET_NAME_SIZE: usize = 63;
-pub const FRUIT_NAME_SIZE: usize = 32;
-pub const WINDOW_TYPE_SIZE: usize = 16;
+pub(crate) const PLAYER_NAME_SIZE: usize = 32;
+pub(crate) const PET_NAME_SIZE: usize = 63;
+const FRUIT_NAME_SIZE: usize = 32;
+const WINDOW_TYPE_SIZE: usize = 16;
 
 /// Whether an option is on or off, has a value, or has a menu of its own.
 /// C: enum OptType
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum OptionKind {
+pub(crate) enum OptionKind {
     Boolean,
     Compound,
     Other,
@@ -51,7 +51,7 @@ pub enum OptionKind {
 /// Where the simple options menu shows an option; it leaves out `Advanced`.
 /// C: enum OptSection
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Section {
+pub(crate) enum Section {
     General,
     Behavior,
     Map,
@@ -62,9 +62,10 @@ pub enum Section {
 /// What can change an option.
 /// C: enum optset_restrictions
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub enum ChangedBy {
+pub(crate) enum ChangedBy {
     InSystemConfig,
     InConfig,
+    #[expect(dead_code, reason = "a value of C's enum that nothing sets yet")]
     ViaProgram,
     ShownInGame,
     InGame,
@@ -76,9 +77,10 @@ pub enum ChangedBy {
 /// The words for an option that is off or on.
 /// C: enum menu_terminology_preference
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Term {
+pub(crate) enum Term {
     False,
     Off,
+    #[expect(dead_code, reason = "a value of C's enum that nothing sets yet")]
     Disabled,
     Excluded,
 }
@@ -86,44 +88,44 @@ pub enum Term {
 /// One option, as it is built in.
 /// C: struct allopt_t
 #[derive(Debug)]
-pub struct OptionInfo {
-    pub name: &'static str,
-    pub id: OptionId,
-    pub section: Section,
+pub(crate) struct OptionInfo {
+    pub(crate) name: &'static str,
+    pub(crate) id: OptionId,
+    pub(crate) section: Section,
     /// C: setwhere
-    pub changed_by: ChangedBy,
+    pub(crate) changed_by: ChangedBy,
     /// C: opttyp
-    pub kind: OptionKind,
+    pub(crate) kind: OptionKind,
     /// C: negateok
-    pub can_negate: bool,
+    pub(crate) can_negate: bool,
     /// C: valok
-    pub value_allowed: bool,
+    pub(crate) value_allowed: bool,
     /// C: dupeok
-    pub duplicates_allowed: bool,
+    pub(crate) duplicates_allowed: bool,
     /// The name is the start of those of several options.
     /// C: pfx
-    pub is_prefix: bool,
+    pub(crate) is_prefix: bool,
     /// C: termpref
-    pub term: Term,
+    pub(crate) term: Term,
     /// Where a boolean option is kept, if this game has it.
     /// C: addr
-    pub flag: Option<fn(&mut Game) -> &mut bool>,
-    pub alias: Option<&'static str>,
+    pub(crate) flag: Option<fn(&mut Game) -> &mut bool>,
+    pub(crate) alias: Option<&'static str>,
     /// C: descr
-    pub description: Option<&'static str>,
+    pub(crate) description: Option<&'static str>,
     /// C: initval
-    pub initial: bool,
+    pub(crate) initial: bool,
     /// The option has a menu to change it.
     /// C: has_handler
-    pub has_editor: bool,
+    pub(crate) has_editor: bool,
 }
 
 impl OptionId {
-    pub fn info(self) -> &'static OptionInfo {
+    fn info(self) -> &'static OptionInfo {
         &OPTIONS[self as usize]
     }
 
-    pub fn name(self) -> &'static str {
+    fn name(self) -> &'static str {
         self.info().name
     }
 }
@@ -149,13 +151,14 @@ pub(crate) struct OptionStatus {
 /// more.
 /// C: enum option_phases
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum OptionPhase {
+pub(crate) enum OptionPhase {
     #[default]
     NotSet,
     BuiltIn,
     SystemConfig,
     ConfigFile,
     Environment,
+    #[expect(dead_code, reason = "a value of C's enum that nothing sets yet")]
     CommandLine,
     Play,
 }
@@ -176,25 +179,25 @@ pub(crate) enum OptionResult {
 /// Things to pick up, or not, whatever the other options say.
 /// C: struct autopickup_exception
 #[derive(Clone, Debug)]
-pub struct AutopickupException {
-    pub pattern: Rc<Pattern>,
+pub(crate) struct AutopickupException {
+    pub(crate) pattern: Rc<Pattern>,
     /// Pick up what matches.
     /// C: grab
-    pub pick_up: bool,
+    pub(crate) pick_up: bool,
 }
 
 /// How to show messages that match a pattern.
 /// C: struct plinemsg_type
 #[derive(Clone, Debug)]
-pub struct MessageRule {
-    pub pattern: Rc<Pattern>,
+pub(crate) struct MessageRule {
+    pub(crate) pattern: Rc<Pattern>,
     /// `MSGTYP_*`, or its negative while the rule does not apply.
-    pub message_type: i32,
+    pub(crate) message_type: i32,
 }
 
 /// The state of the options that is not their values.
 #[derive(Debug)]
-pub struct OptionState {
+pub(crate) struct OptionState {
     pub(crate) status: [OptionStatus; OPTION_COUNT],
     /// C: options_array_inited_already
     initialized: bool,
@@ -208,16 +211,16 @@ pub struct OptionState {
     tells_changes: bool,
     /// The game has not begun.
     /// C: go.opt_initial
-    pub initial: bool,
+    pub(crate) initial: bool,
     /// C: go.opt_from_file
     from_file: bool,
     /// C: go.opt_phase
-    pub phase: OptionPhase,
+    pub(crate) phase: OptionPhase,
     /// What to redo once the player has changed options.
     /// C: go.opt_need_redraw
-    pub needs_redraw: bool,
+    pub(crate) needs_redraw: bool,
     /// C: go.opt_need_glyph_reset
-    pub needs_glyph_reset: bool,
+    pub(crate) needs_glyph_reset: bool,
     /// C: go.opt_reset_customcolors
     reset_custom_colors: bool,
     /// C: go.opt_reset_customsymbols
@@ -225,7 +228,7 @@ pub struct OptionState {
     /// C: go.opt_need_promptstyle
     needs_prompt_style: bool,
     /// C: go.opt_symset_changed
-    pub symbol_set_changed: bool,
+    pub(crate) symbol_set_changed: bool,
     /// What was given for role, race, gender and alignment in each phase.
     /// C: roleoptvals[][]
     role_values: [[Option<String>; PHASE_COUNT]; 4],
@@ -240,18 +243,18 @@ pub struct OptionState {
     menu_keys: Vec<(u8, u8)>,
     /// Newest first, as are the next two.
     /// C: ga.apelist
-    pub autopickup_exceptions: Vec<AutopickupException>,
+    pub(crate) autopickup_exceptions: Vec<AutopickupException>,
     /// C: gp.plinemsg_types
-    pub message_rules: Vec<MessageRule>,
+    pub(crate) message_rules: Vec<MessageRule>,
     /// C: gm.menu_colorings
-    pub menu_color_rules: Vec<MenuColorRule>,
+    pub(crate) menu_color_rules: Vec<MenuColorRule>,
     /// The file with things to start a game in wizard mode with.
     /// C: gw.wizkit
-    pub wizard_kit: String,
+    pub(crate) wizard_kit: String,
     /// C: gc.chosen_windowtype
-    pub chosen_window_type: String,
+    pub(crate) chosen_window_type: String,
     /// C: gc.cmdline_windowsys
-    pub command_line_window_type: Option<String>,
+    pub(crate) command_line_window_type: Option<String>,
     /// C: gc.crash_email, gc.crash_name, gc.crash_urlmax
     crash_email: Option<String>,
     crash_name: Option<String>,
@@ -300,9 +303,9 @@ impl Default for OptionState {
 /// A key that menus understand: the option that changes it, and the key. C also
 /// says what each does, which nothing shows.
 /// C: menu_cmd_t
-pub(crate) struct MenuCommand {
-    pub name: &'static str,
-    pub key: u8,
+struct MenuCommand {
+    pub(crate) name: &'static str,
+    pub(crate) key: u8,
 }
 
 const fn menu_command(name: &'static str, key: u8, _description: &'static str) -> MenuCommand {
@@ -311,22 +314,22 @@ const fn menu_command(name: &'static str, key: u8, _description: &'static str) -
 
 /// The standard keys of menus.
 /// C: MENU_FIRST_PAGE, MENU_LAST_PAGE, MENU_NEXT_PAGE and so on
-pub const MENU_FIRST_PAGE: u8 = b'^';
-pub const MENU_LAST_PAGE: u8 = b'|';
-pub const MENU_NEXT_PAGE: u8 = b'>';
-pub const MENU_PREVIOUS_PAGE: u8 = b'<';
-pub const MENU_SHIFT_RIGHT: u8 = b'}';
-pub const MENU_SHIFT_LEFT: u8 = b'{';
-pub const MENU_SELECT_ALL: u8 = b'.';
-pub const MENU_UNSELECT_ALL: u8 = b'-';
-pub const MENU_INVERT_ALL: u8 = b'@';
-pub const MENU_SELECT_PAGE: u8 = b',';
-pub const MENU_UNSELECT_PAGE: u8 = b'\\';
-pub const MENU_INVERT_PAGE: u8 = b'~';
-pub const MENU_SEARCH: u8 = b':';
+pub(crate) const MENU_FIRST_PAGE: u8 = b'^';
+pub(crate) const MENU_LAST_PAGE: u8 = b'|';
+pub(crate) const MENU_NEXT_PAGE: u8 = b'>';
+pub(crate) const MENU_PREVIOUS_PAGE: u8 = b'<';
+const MENU_SHIFT_RIGHT: u8 = b'}';
+const MENU_SHIFT_LEFT: u8 = b'{';
+pub(crate) const MENU_SELECT_ALL: u8 = b'.';
+pub(crate) const MENU_UNSELECT_ALL: u8 = b'-';
+pub(crate) const MENU_INVERT_ALL: u8 = b'@';
+pub(crate) const MENU_SELECT_PAGE: u8 = b',';
+pub(crate) const MENU_UNSELECT_PAGE: u8 = b'\\';
+pub(crate) const MENU_INVERT_PAGE: u8 = b'~';
+pub(crate) const MENU_SEARCH: u8 = b':';
 
 /// C: default_menu_cmd_info[]
-pub(crate) const MENU_COMMANDS: [MenuCommand; 13] = [
+const MENU_COMMANDS: [MenuCommand; 13] = [
     menu_command("menu_next_page", MENU_NEXT_PAGE, "Go to next page"),
     menu_command(
         "menu_previous_page",
@@ -476,7 +479,7 @@ fn strip_negation(text: &str) -> Option<&str> {
 /// The start of `text` up to a comma, as much as fits in `size` bytes with a
 /// NUL.
 /// C: options.c:nmcpy()
-pub(crate) fn name_up_to_comma(text: &str, size: usize) -> String {
+fn name_up_to_comma(text: &str, size: usize) -> String {
     let name = text.split(',').next().unwrap_or_default();
     name[..name.floor_char_boundary(size - 1)].to_owned()
 }
@@ -491,7 +494,7 @@ pub(crate) fn environment_variable(name: &str) -> Option<String> {
 /// Replaces escapes in `text`: `\n` and the like, `\x41`, `\o101`, `\65`, `^A`
 /// and `\mA` for a meta character.
 /// C: options.c:escapes()
-pub(crate) fn expand_escapes(text: &[u8]) -> Vec<u8> {
+fn expand_escapes(text: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(text.len());
     let mut rest = text;
     // The number at the start of `rest` in `base`, of at most `most` digits.
@@ -555,7 +558,7 @@ pub(crate) fn expand_escapes(text: &[u8]) -> Vec<u8> {
 /// The key that `text` names: itself, `^x`, `C-x`, `M-x`, an escape, three
 /// digits, or `<enter>`, `<space>` or `<esc>`; 0 if it names none.
 /// C: options.c:txt2key()
-pub(crate) fn key_from_text(text: &str) -> u8 {
+fn key_from_text(text: &str) -> u8 {
     const META: u8 = 0x80;
     let text = crate::support::util::trim_spaces(text.as_bytes());
     match text {
@@ -824,7 +827,7 @@ impl Game {
     /// characters, and sets every option to its default.
     /// C: options.c:allopt_array_init()
     /// C: options.c:determine_ambiguities()
-    pub(crate) fn init_option_table(&mut self) {
+    fn init_option_table(&mut self) {
         if self.options.initialized {
             return;
         }
@@ -861,7 +864,7 @@ impl Game {
     /// Sets the defaults, then reads the system's configuration file. The
     /// program must have seeded the random numbers.
     /// C: options.c:initoptions_init()
-    pub fn init_options(&mut self) {
+    pub(crate) fn init_options(&mut self) {
         self.options.phase = OptionPhase::BuiltIn;
         self.init_option_table();
         if let Some(name) = self.options.command_line_window_type.take() {
@@ -919,7 +922,7 @@ impl Game {
 
     /// Reads the player's configuration, then does what needs all options.
     /// C: options.c:initoptions_finish()
-    pub fn finish_options(&mut self) {
+    pub(crate) fn finish_options(&mut self) {
         self.read_player_config();
         self.settle_options();
     }
@@ -1392,7 +1395,7 @@ impl Game {
     /// before one that could be taken for something else. It takes the place of
     /// fruit `replaced` (by index), or is another one.
     /// C: options.c:fruitadd()
-    pub(crate) fn set_player_fruit(&mut self, name: &str, replaced: Option<usize>) {
+    fn set_player_fruit(&mut self, name: &str, replaced: Option<usize>) {
         use crate::tables::ids::FOOD_CLASS;
         let singular = crate::object::names::grammar::make_singular(name.as_bytes());
         let mut name = name_up_to_comma(&String::from_utf8_lossy(&singular), FRUIT_NAME_SIZE);
@@ -1466,14 +1469,14 @@ impl Game {
     /// Whether the window port supports option `name`, if that is one of those
     /// that depend on the port.
     /// C: options.c:wc_supported()
-    pub(crate) fn window_supports(&self, name: &str) -> bool {
+    fn window_supports(&self, name: &str) -> bool {
         let wanted = WINDOW_OPTIONS.iter().find(|(known, _)| *known == name);
         wanted.is_some_and(|&(_, bit)| self.window.capabilities().0 & bit != 0)
     }
 
     /// As `window_supports()`, for the options that came later.
     /// C: options.c:wc2_supported()
-    pub(crate) fn window_supports_extra(&self, name: &str) -> bool {
+    fn window_supports_extra(&self, name: &str) -> bool {
         let wanted = EXTRA_WINDOW_OPTIONS
             .iter()
             .find(|(known, _)| *known == name);
@@ -1493,7 +1496,7 @@ impl Game {
     /// Chooses the window port named `name`. The program has only one, so any
     /// other name is wrong.
     /// C: windows.c:choose_windows()
-    pub(crate) fn choose_window_port(&mut self, name: &str) {
+    fn choose_window_port(&mut self, name: &str) {
         let known = self.window.name();
         if !known.eq_ignore_ascii_case(name) {
             let name = &name[..name.floor_char_boundary(49)];
@@ -1516,7 +1519,7 @@ impl Game {
     /// in `selected` are picked already. All classes are " ". If the player
     /// gives up, `selected` stays.
     /// C: windows.c:choose_classes_menu()
-    pub(crate) fn choose_classes(
+    fn choose_classes(
         &mut self,
         prompt: &str,
         many: bool,
@@ -1646,31 +1649,34 @@ fn role_option_index(id: OptionId) -> usize {
 
 /// What window ports can do, as bits.
 /// C: WC_*, WC2_*
-pub mod capabilities {
-    pub const COLOR: u64 = 0x1;
-    pub const HILITE_PET: u64 = 0x2;
-    pub const ASCII_MAP: u64 = 0x4;
-    pub const INVERSE: u64 = 0x100;
-    pub const EIGHT_BIT_INPUT: u64 = 0x400_0000;
-    pub const PERMANENT_INVENTORY: u64 = 0x800_0000;
-    pub const MOUSE_SUPPORT: u64 = 0x8000_0000;
+pub(crate) mod capabilities {
+    pub(crate) const COLOR: u64 = 0x1;
+    pub(crate) const HILITE_PET: u64 = 0x2;
+    pub(crate) const ASCII_MAP: u64 = 0x4;
+    pub(crate) const INVERSE: u64 = 0x100;
+    pub(crate) const EIGHT_BIT_INPUT: u64 = 0x400_0000;
+    pub(crate) const PERMANENT_INVENTORY: u64 = 0x800_0000;
+    pub(crate) const MOUSE_SUPPORT: u64 = 0x8000_0000;
     // The second group of bits.
-    pub const HILITE_STATUS: u64 = 0x8;
-    pub const SELECT_SAVED: u64 = 0x10;
-    pub const DARK_GRAY: u64 = 0x20;
-    pub const HIT_POINT_BAR: u64 = 0x40;
-    pub const FLUSH_STATUS: u64 = 0x80;
-    pub const RESET_STATUS: u64 = 0x100;
-    pub const STATUS_LINES: u64 = 0x400;
-    pub const WINDOW_BORDERS: u64 = 0x800;
-    pub const PET_ATTRIBUTE: u64 = 0x1000;
-    pub const GUI_COLOR: u64 = 0x2000;
-    pub const URGENT_MESSAGES: u64 = 0x4000;
-    pub const SUPPRESS_HISTORY: u64 = 0x8000;
-    pub const MENU_SHIFT: u64 = 0x1_0000;
-    pub const UNICODE: u64 = 0x2_0000;
-    pub const EXTRA_COLORS: u64 = 0x4_0000;
-    pub const EXTRA_STATUS: u64 = 0x8_0000;
+    pub(crate) const HILITE_STATUS: u64 = 0x8;
+    pub(crate) const SELECT_SAVED: u64 = 0x10;
+    pub(crate) const DARK_GRAY: u64 = 0x20;
+    pub(crate) const HIT_POINT_BAR: u64 = 0x40;
+    pub(crate) const FLUSH_STATUS: u64 = 0x80;
+    pub(crate) const RESET_STATUS: u64 = 0x100;
+    pub(crate) const STATUS_LINES: u64 = 0x400;
+    #[expect(dead_code, reason = "a bit of C's set that nothing uses yet")]
+    const WINDOW_BORDERS: u64 = 0x800;
+    pub(crate) const PET_ATTRIBUTE: u64 = 0x1000;
+    #[expect(dead_code, reason = "a bit of C's set that nothing uses yet")]
+    const GUI_COLOR: u64 = 0x2000;
+    pub(crate) const URGENT_MESSAGES: u64 = 0x4000;
+    pub(crate) const SUPPRESS_HISTORY: u64 = 0x8000;
+    #[expect(dead_code, reason = "a bit of C's set that nothing uses yet")]
+    const MENU_SHIFT: u64 = 0x1_0000;
+    pub(crate) const UNICODE: u64 = 0x2_0000;
+    pub(crate) const EXTRA_COLORS: u64 = 0x4_0000;
+    pub(crate) const EXTRA_STATUS: u64 = 0x8_0000;
 }
 
 /// What window ports can do, as far as options ask: names and C's `WC_*` bits.
