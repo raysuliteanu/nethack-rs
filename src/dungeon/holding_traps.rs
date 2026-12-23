@@ -12,6 +12,7 @@
 //!
 //! C: trap.c
 
+use crate::dungeon::level::Coord;
 use crate::dungeon::trap::{
     TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB, is_hole, is_pit,
 };
@@ -195,7 +196,7 @@ impl Game {
             .into_iter()
             .filter(|&o| {
                 let o = self.objects.get(o);
-                (o.x, o.y) == (x, y)
+                o.position == (Coord { x, y })
             })
             .collect();
         if as_if_seen {

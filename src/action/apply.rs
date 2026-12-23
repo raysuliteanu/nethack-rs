@@ -465,7 +465,10 @@ impl Game {
         // Destroying items might reset this.
         self.loop_state.current_wand = Some(wand);
         let o = self.objects.get_mut(wand);
-        (o.x, o.y) = (hero.x, hero.y);
+        o.position = Coord {
+            x: hero.x,
+            y: hero.y,
+        };
         let kind = o.kind;
         let charges = i32::from(o.special);
         let mut damage = charges * 4;

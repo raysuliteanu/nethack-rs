@@ -121,7 +121,7 @@ impl Game {
     pub(crate) fn map_object(&mut self, object: ObjectId, show: bool) {
         let (x, y, object_type) = {
             let o = self.objects.get(object);
-            (o.x, o.y, o.kind)
+            (o.position.x, o.position.y, o.kind)
         };
         let mut glyph = self.object_to_glyph(object);
         if glyph_is_generic_object(glyph)
@@ -312,8 +312,7 @@ impl Game {
                         .as_ref()
                         .map_or(i32::from(NON_PM.0), |e| e.corpse_species);
                     let fake = self.objects.insert(crate::object::Object {
-                        x,
-                        y,
+                        position: crate::dungeon::level::Coord { x, y },
                         kind: ObjectTypeId(m.appearance as i16),
                         corpse_species: if species == i32::from(NON_PM.0) {
                             i32::from(PM_TENGU.0)

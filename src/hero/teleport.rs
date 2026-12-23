@@ -1000,7 +1000,7 @@ impl Game {
         let mut ball_in_range = false;
         if let Some(ball) = self.worn.ball.filter(|_| ball_active) {
             let o = self.objects.get(ball);
-            let (x, y) = (o.x, o.y);
+            let (x, y) = (o.position.x, o.position.y);
             if !self.carried(ball)
                 && crate::support::util::chebyshev_distance(new_x, new_y, x, y) <= 2
             {

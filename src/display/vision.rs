@@ -1522,7 +1522,7 @@ impl Game {
         let o = self.objects.get(object);
         match o.location {
             OBJ_INVENT => Some((self.hero.position.x, self.hero.position.y)),
-            OBJ_FLOOR => Some((o.x, o.y)),
+            OBJ_FLOOR => Some((o.position.x, o.position.y)),
             OBJ_MINVENT => {
                 let m = self.monsters.get(o.carrier.expect("carried"));
                 (m.x != 0).then_some((m.x, m.y))

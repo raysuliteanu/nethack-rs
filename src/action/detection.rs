@@ -242,8 +242,8 @@ impl Game {
     /// Shows `found`, perhaps carried or in a container, at (`x`, `y`).
     fn map_found_object(&mut self, found: ObjectId, x: i16, y: i16) {
         let o = self.objects.get_mut(found);
-        o.x = x;
-        o.y = y;
+        o.position.x = x;
+        o.position.y = y;
         self.map_object(found, true);
     }
 
@@ -253,8 +253,7 @@ impl Game {
             kind,
             corpse_species,
             quantity: 1,
-            x,
-            y,
+            position: Coord { x, y },
             ..Object::default()
         });
         self.map_object(object, true);
@@ -303,7 +302,12 @@ impl Game {
                 if gold_in(self, object).is_some() {
                     self.loop_state.effect_known = true;
                     let o = self.objects.get(object);
-                    if (o.x, o.y) != (hero.x, hero.y) {
+                    if o.position
+                        != (Coord {
+                            x: hero.x,
+                            y: hero.y,
+                        })
+                    {
                         away = true;
                         break;
                     }
@@ -350,7 +354,7 @@ impl Game {
         for &object in &floor {
             if let Some(gold) = gold_in(self, object) {
                 let o = self.objects.get(object);
-                let (x, y) = (o.x, o.y);
+                let (x, y) = (o.position.x, o.position.y);
                 self.map_found_object(gold, x, y);
                 under_hero |= self.hero_at(x, y);
             }
@@ -418,7 +422,12 @@ impl Game {
         for &object in &floor {
             if self.object_of_class(object, class).is_some() {
                 let o = self.objects.get(object);
-                if (o.x, o.y) == (hero.x, hero.y) {
+                if o.position
+                    == (Coord {
+                        x: hero.x,
+                        y: hero.y,
+                    })
+                {
                     here = true;
                 } else {
                     away = true;
@@ -478,7 +487,7 @@ impl Game {
         for &object in &floor {
             if let Some(food) = self.object_of_class(object, class) {
                 let o = self.objects.get(object);
-                let (x, y) = (o.x, o.y);
+                let (x, y) = (o.position.x, o.position.y);
                 self.map_found_object(food, x, y);
             }
         }
@@ -555,7 +564,12 @@ impl Game {
             for object in self.objects.object_chain(list) {
                 if sought(self, object).is_some() {
                     let o = self.objects.get(object);
-                    if (o.x, o.y) == (hero.x, hero.y) {
+                    if o.position
+                        == (Coord {
+                            x: hero.x,
+                            y: hero.y,
+                        })
+                    {
                         here = true;
                     } else {
                         away = true;
@@ -609,7 +623,7 @@ impl Game {
         for object in self.objects.object_chain(self.level.buried_objects) {
             if let Some(found) = sought(self, object) {
                 let o = self.objects.get(object);
-                let (x, y) = (o.x, o.y);
+                let (x, y) = (o.position.x, o.position.y);
                 self.map_found_object(found, x, y);
             }
         }

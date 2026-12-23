@@ -1435,7 +1435,7 @@ impl Game {
             while let Some(object) = next {
                 let o = self.objects.get(object);
                 next = o.next_here;
-                if o.location == crate::object::OBJ_FLOOR && (o.x, o.y) == (x, y) {
+                if o.location == crate::object::OBJ_FLOOR && o.position == (Coord { x, y }) {
                     hit += self.beam_hit_object(object, wand);
                 }
             }

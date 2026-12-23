@@ -827,7 +827,7 @@ impl Game {
         }
         // Fragile objects should not be kicked.
         let at = self.objects.get(object);
-        let (object_x, object_y) = (at.x, at.y);
+        let (object_x, object_y) = (at.position.x, at.position.y);
         if self.hero_breaks(object, object_x, object_y, false) {
             return true;
         }

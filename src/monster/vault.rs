@@ -192,7 +192,7 @@ impl Game {
             }
             let ball_here = self.worn.ball.is_some_and(|ball| {
                 let o = self.objects.get(ball);
-                !self.carried(ball) && (o.x, o.y) == (x, y)
+                !self.carried(ball) && o.position == (Coord { x, y })
             });
             if (self.hero_at(x, y) && !dead)
                 || (!force_show && self.vision.could_see(x, y))
@@ -786,7 +786,7 @@ impl Game {
     /// C: vault.c:move_gold()
     fn move_gold_into_vault(&mut self, gold: ObjectId, room: usize) {
         let o = self.objects.get(gold);
-        let (x, y) = (o.x, o.y);
+        let (x, y) = (o.position.x, o.position.y);
         self.remove_object(gold);
         self.update_location(x, y);
         let to = self.random_vault_spot(room);

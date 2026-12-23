@@ -700,7 +700,10 @@ impl Game {
     pub(crate) fn autopickup_test_object(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         // First check: reject if an unpaid item in a shop.
-        if o.location == crate::object::OBJ_FLOOR && !o.no_charge && self.is_costly_spot(o.x, o.y) {
+        if o.location == crate::object::OBJ_FLOOR
+            && !o.no_charge
+            && self.is_costly_spot(o.position.x, o.position.y)
+        {
             return false;
         }
         if (self.flags.pickup_thrown && o.how_lost == LOST_THROWN)
@@ -1281,7 +1284,7 @@ impl Game {
     fn pick_object(&mut self, object: ObjectId) -> ObjectId {
         let o = self.objects.get(object);
         let from_floor = o.location == crate::object::OBJ_FLOOR;
-        let (object_x, object_y) = (o.x, o.y);
+        let (object_x, object_y) = (o.position.x, o.position.y);
         self.extract_object(object);
         if from_floor {
             self.update_location(object_x, object_y);

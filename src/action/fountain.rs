@@ -1092,8 +1092,8 @@ impl Game {
             let hero = self.hero.position;
             let o = self.objects.get_mut(ring);
             o.in_use = false;
-            o.x = hero.x;
-            o.y = hero.y;
+            o.position.x = hero.x;
+            o.position.y = hero.y;
             self.add_to_buried(ring);
         } else {
             self.use_up(ring);

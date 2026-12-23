@@ -564,7 +564,7 @@ impl Game {
             // Nearby food is the first choice, then other objects.
             for object in self.objects.object_chain(self.level.floor_objects) {
                 let o = self.objects.get(object);
-                let (x, y) = (o.x, o.y);
+                let (x, y) = (o.position.x, o.position.y);
                 if !(min_x..=max_x).contains(&x) || !(min_y..=max_y).contains(&y) {
                     continue;
                 }

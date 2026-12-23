@@ -738,7 +738,7 @@ impl Game {
             .filter(|&ball| !self.carried(ball))
             .map(|ball| {
                 let o = self.objects.get(ball);
-                crate::dungeon::level::Coord { x: o.x, y: o.y }
+                o.position
             })
             .filter(|at| self.monster_at_position(at.x, at.y).is_none());
         let mut trap = None;
@@ -1001,7 +1001,7 @@ impl Game {
                     self.buried_ball_near(self.hero.position)
                         .map_or(self.hero.position, |ball| {
                             let o = self.objects.get(ball);
-                            crate::dungeon::level::Coord { x: o.x, y: o.y }
+                            o.position
                         });
                 let what = if self.terrain_at(at.x, at.y).is_room() {
                     "floor"

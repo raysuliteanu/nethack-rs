@@ -1034,7 +1034,7 @@ impl Game {
             self.projectile_position.y += dy;
             let at = self.projectile_position;
             let o = self.objects.get_mut(missile);
-            (o.x, o.y) = (at.x, at.y);
+            o.position = Coord { x: at.x, y: at.y };
             if self.vision.can_see_location(at.x, at.y) {
                 self.observe_object(missile);
             }

@@ -1133,7 +1133,8 @@ impl Game {
             if !self.resists_blinding(creature) {
                 let s = self.objects.get(source);
                 let (kind, special) = (s.kind, i32::from(s.special));
-                let distance = crate::support::util::distance_squared(s.x, s.y, x, y);
+                let distance =
+                    crate::support::util::distance_squared(s.position.x, s.position.y, x, y);
                 if seen {
                     let name = self.monster_name_upper(monster);
                     self.print_message(&format!("{name} is blinded by the flash!"));

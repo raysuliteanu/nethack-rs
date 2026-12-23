@@ -2367,8 +2367,8 @@ impl Game {
         let kind = o.kind;
         // Don't let monsters interact with protected items on the floor.
         if o.location == crate::object::OBJ_FLOOR
-            && (o.x, o.y) == (m.x, m.y)
-            && self.is_scary_square(o.x, o.y, monster)
+            && o.position == (Coord { x: m.x, y: m.y })
+            && self.is_scary_square(o.position.x, o.position.y, monster)
         {
             return false;
         }
@@ -2674,7 +2674,7 @@ impl Game {
         // it off the shop bill.
         let o = self.objects.get(object);
         if (o.unpaid || self.count_unpaid(o.contents) != 0)
-            && let Some(shopkeeper) = self.owner_of(object, o.x, o.y)
+            && let Some(shopkeeper) = self.owner_of(object, o.position.x, o.position.y)
         {
             self.take_off_bill(object, shopkeeper);
         }

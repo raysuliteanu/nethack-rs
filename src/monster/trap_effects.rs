@@ -404,7 +404,7 @@ impl Game {
         let o = self.objects.get_mut(missile);
         o.weight = weight;
         o.set_poisoned(false);
-        (o.x, o.y) = (x, y);
+        o.position = Coord { x, y };
         missile
     }
 

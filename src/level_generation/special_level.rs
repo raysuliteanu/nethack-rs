@@ -566,11 +566,16 @@ impl Game {
             let hero = self.hero.position;
             let o = self.objects.get_mut(ball);
             if o.location == crate::object::OBJ_INVENT {
-                (o.x, o.y) = (hero.x, hero.y);
+                o.position = Coord {
+                    x: hero.x,
+                    y: hero.y,
+                };
             }
-            let ball_inside = in_area(o.x, o.y);
+            let ball_inside = in_area(o.position.x, o.position.y);
             let o = self.objects.get(chain);
-            if ball_inside != in_area(o.x, o.y) || ball_inside != in_area(hero.x, hero.y) {
+            if ball_inside != in_area(o.position.x, o.position.y)
+                || ball_inside != in_area(hero.x, hero.y)
+            {
                 self.lift_ball_and_chain();
                 ball_lifted = true;
             }
@@ -625,14 +630,14 @@ impl Game {
         for list in [self.level.floor_objects, self.level.buried_objects] {
             for o in self.objects.object_chain(list) {
                 let o = self.objects.get_mut(o);
-                if !in_area(o.x, o.y) {
+                if !in_area(o.position.x, o.position.y) {
                     continue;
                 }
                 if flips_y {
-                    o.y = flip_y(o.y);
+                    o.position.y = flip_y(o.position.y);
                 }
                 if flips_x {
-                    o.x = flip_x(o.x);
+                    o.position.x = flip_x(o.position.x);
                 }
             }
         }

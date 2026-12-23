@@ -105,7 +105,7 @@ impl SavedLayout for Object {
         f.unused_pointer(); // nobj
         f.unused_pointer(); // v: where it is
         link(f, &mut self.contents, ObjectId(FOLLOWS));
-        list!(f, self; u32: id; i16: x, y;);
+        list!(f, self; u32: id; i16: position.x, position.y;);
         f.i16(&mut self.kind.0);
         list!(f, self;
             u32: weight; i64: quantity;

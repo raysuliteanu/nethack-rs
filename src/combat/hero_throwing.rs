@@ -683,7 +683,10 @@ impl Game {
             if self.worn.ball == Some(object) {
                 for part in [self.worn.ball, self.worn.chain].into_iter().flatten() {
                     let o = self.objects.get_mut(part);
-                    (o.x, o.y) = (hero.x, hero.y);
+                    o.position = Coord {
+                        x: hero.x,
+                        y: hero.y,
+                    };
                 }
             }
             let engulfer = self.hero.stuck_to.expect("the hero is swallowed");

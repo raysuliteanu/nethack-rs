@@ -167,7 +167,7 @@ impl Game {
             .into_iter()
             .any(|o| {
                 let item = self.objects.get(o);
-                item.x == position.x && item.y == position.y
+                item.position.x == position.x && item.position.y == position.y
             });
         if buried_here {
             let feet = crate::object::names::grammar::plural(

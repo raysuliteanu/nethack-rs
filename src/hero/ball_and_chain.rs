@@ -77,7 +77,7 @@ impl Game {
 
     fn object_position(&self, object: ObjectId) -> Coord {
         let o = self.objects.get(object);
-        Coord { x: o.x, y: o.y }
+        o.position
     }
 
     /// The glyph remembered at `at`.

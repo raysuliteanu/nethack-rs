@@ -116,7 +116,7 @@ impl Game {
         while let Some(o) = object {
             let item = self.objects.get(o);
             object = item.next;
-            let (x, y) = (item.x, item.y);
+            let (x, y) = (item.position.x, item.position.y);
             if self.visible_object_at(x, y) == Some(o) {
                 self.update_location(x, y);
             }

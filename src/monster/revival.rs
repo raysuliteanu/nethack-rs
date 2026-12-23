@@ -249,7 +249,7 @@ impl Game {
             }
         } else if location == OBJ_BURIED {
             let o = self.objects.get(corpse);
-            zombie.then_some((o.x, o.y))
+            zombie.then_some((o.position.x, o.position.y))
         } else {
             self.object_location(corpse)
         };
@@ -258,7 +258,7 @@ impl Game {
         // holding.
         let (mut x, mut y) = place.filter(|&(x, _)| x != 0)?;
         let o = self.objects.get_mut(corpse);
-        (o.x, o.y) = (x, y);
+        o.position = Coord { x, y };
         if let Some(container) = container {
             let c = self.objects.get(container);
             let bag = c.kind == BAG_OF_HOLDING;
@@ -357,7 +357,7 @@ impl Game {
         self.monsters.get_mut(monster).revived = true;
         // Finally, get rid of the corpse--it's gone now.
         let o = self.objects.get(corpse);
-        let (x, y, carrier) = (o.x, o.y, o.carrier);
+        let (x, y, carrier) = (o.position.x, o.position.y, o.carrier);
         match o.location {
             OBJ_INVENT => self.use_up(corpse),
             OBJ_FLOOR => {
@@ -401,7 +401,7 @@ impl Game {
     /// C: zap.c:revive()
     fn report_revival_by_hero(&mut self, corpse: ObjectId, monster: MonsterId, one_of: bool) {
         let o = self.objects.get(corpse);
-        let (x, y) = (o.x, o.y);
+        let (x, y) = (o.position.x, o.position.y);
         let for_sale = if self.carried(corpse) {
             o.unpaid
         } else {
@@ -502,7 +502,7 @@ impl Game {
         let position = match self.objects.get(outer).location {
             OBJ_BURIED => {
                 let o = self.objects.get(outer);
-                Some((o.x, o.y))
+                Some((o.position.x, o.position.y))
             }
             _ => self.object_location(outer),
         };
@@ -644,7 +644,7 @@ impl Game {
         // Riders get a chance to try to bump the obstacle out of their way.
         if t.is_displacer()
             && o.location == OBJ_FLOOR
-            && let (x, y) = (o.x, o.y)
+            && let (x, y) = (o.position.x, o.position.y)
             && let Some(other) = self.monster_at_position(x, y)
             && self.level.stasis_until < self.moves
         {
@@ -976,7 +976,9 @@ impl Game {
     /// C: mkobj.c:corpse_revive_type()
     pub(crate) fn zap_revives_corpse(&mut self, corpse: ObjectId) -> Option<bool> {
         let o = self.objects.get(corpse);
-        let (x, y) = self.object_location(corpse).unwrap_or((o.x, o.y));
+        let (x, y) = self
+            .object_location(corpse)
+            .unwrap_or((o.position.x, o.position.y));
         let by_hero = !self.action_context.monster_moving;
         // The monster that it will be, if the corpse has its traits.
         let traits = o.extensions.as_ref().and_then(|x| x.monster.as_ref());

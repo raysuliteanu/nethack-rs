@@ -76,7 +76,7 @@ impl Game {
                     continue;
                 }
             }
-            if o.location == OBJ_FLOOR && (o.x, o.y) == (x, y) {
+            if o.location == OBJ_FLOOR && o.position == (Coord { x, y }) {
                 hit += self.beam_hit_object(object, wand);
             }
         }
@@ -132,7 +132,7 @@ impl Game {
             return 1;
         }
         let o = self.objects.get(object);
-        let (object_type, x, y) = (o.kind, o.x, o.y);
+        let (object_type, x, y) = (o.kind, o.position.x, o.position.y);
         let boxy = matches!(object_type, LARGE_BOX | CHEST);
         let mut result = 1;
         let mut learn_it = false;
@@ -160,7 +160,7 @@ impl Game {
                     } else {
                         let new = self.polymorph_object(object, STRANGE_OBJECT);
                         let o = self.objects.get(new.expect("on the floor"));
-                        let (x, y) = (o.x, o.y);
+                        let (x, y) = (o.position.x, o.position.y);
                         self.update_location(x, y);
                     }
                 }
@@ -405,7 +405,7 @@ impl Game {
         o.buc_known = false;
         o.erosion_proof_known = false;
         o.extensions = None;
-        let (x, y, floor) = (o.x, o.y, o.location == OBJ_FLOOR);
+        let (x, y, floor) = (o.position.x, o.position.y, o.location == OBJ_FLOOR);
         let known = !self.object_types.types[ROCK.index()].uses_known;
         let weight = self.weight(object) as u32;
         let o = self.objects.get_mut(object);
@@ -429,7 +429,7 @@ impl Game {
     /// C: zap.c:break_statue()
     pub(crate) fn break_statue(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
-        let (x, y, special) = (o.x, o.y, o.special);
+        let (x, y, special) = (o.position.x, o.position.y, o.special);
         if let Some(trap) = self.trap_at(Coord { x, y })
             && i32::from(self.level.traps[trap].kind) == STATUE_TRAP
             && self
@@ -516,7 +516,7 @@ impl Game {
             return false;
         }
         let o = self.objects.get(object);
-        let (object_x, object_y) = (o.x, o.y);
+        let (object_x, object_y) = (o.position.x, o.position.y);
         self.extract_object(object);
         // What falls from above lands where the hero would.
         let area = self.down_destination;
@@ -668,7 +668,7 @@ impl Game {
     /// C: zap.c:polyuse()
     fn charge_for_zapped_goods(&mut self, object: ObjectId) {
         let o = self.objects.get(object);
-        let (x, y) = (o.x, o.y);
+        let (x, y) = (o.position.x, o.position.y);
         if !self.is_costly_spot(x, y) {
             return;
         }
@@ -715,7 +715,7 @@ impl Game {
             _ => PM_STRAW_GOLEM,
         };
         let o = self.objects.get(pile[0]);
-        let (x, y) = (o.x, o.y);
+        let (x, y) = (o.position.x, o.position.y);
         // A genocided golem leaves room for anything.
         let born = (!self.genocided(species)).then_some(species);
         let golem = self.make_monster(born, x, y, MM_NOMSG);
@@ -964,7 +964,7 @@ impl Game {
                 result = self.wear_polymorphed(object, new, old_worn_mask);
             }
         } else if o.location == OBJ_FLOOR {
-            let (x, y) = (o.x, o.y);
+            let (x, y) = (o.position.x, o.position.y);
             let new_type = self.objects.get(new).kind;
             if o.kind == BOULDER && new_type != BOULDER {
                 if self.does_block(x, y) == 0 {
@@ -1095,7 +1095,7 @@ impl Game {
     fn replace_object(&mut self, object: ObjectId, new: ObjectId) {
         let o = self.objects.get(object);
         let (where_, object_count, next_here) = (o.location, o.next, o.next_here);
-        let (x, y) = (o.x, o.y);
+        let (x, y) = (o.position.x, o.position.y);
         let n = self.objects.get_mut(new);
         n.location = where_;
         n.next = object_count;
@@ -1114,8 +1114,8 @@ impl Game {
         } else {
             let n = self.objects.get_mut(new);
             n.next_here = next_here;
-            n.x = x;
-            n.y = y;
+            n.position.x = x;
+            n.position.y = y;
             self.objects.get_mut(object).next_here = Some(new);
             let mut head = self.level.floor_objects;
             self.extract_from_chain(object, &mut head);

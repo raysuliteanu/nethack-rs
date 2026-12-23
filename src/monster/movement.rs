@@ -1475,7 +1475,7 @@ impl Game {
                         if wanted && self.can_touch_safely(monster, object) {
                             radius = chebyshev_distance(old_x, old_y, x, y);
                             let o = self.objects.get(object);
-                            *goal = Coord { x: o.x, y: o.y };
+                            *goal = o.position;
                             if (goal.x, goal.y) == (old_x, old_y) {
                                 return true;
                             }

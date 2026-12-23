@@ -19,6 +19,7 @@
 //! `lua_reference_count`, and collecting the last reference to a free object frees
 //! it.
 
+use crate::dungeon::level::Coord;
 use std::ffi::{CStr, c_char, c_int};
 
 use super::des::rooms_and_maps::set_int;
@@ -279,8 +280,8 @@ unsafe extern "C" fn obj_to_table(state: *mut ffi::lua_State) -> c_int {
                 i64::from((LARGE_BOX..=BAG_OF_TRICKS).contains(&o.kind)),
             );
             set_int(state, c"o_id", i64::from(o.id));
-            set_int(state, c"ox", i64::from(o.x));
-            set_int(state, c"oy", i64::from(o.y));
+            set_int(state, c"ox", i64::from(o.position.x));
+            set_int(state, c"oy", i64::from(o.position.y));
             set_int(state, c"otyp", i64::from(o.kind.0));
             if let Some(name) = game.object_types.types[object_type].name {
                 set_string_field(state, c"otyp_name", name);
@@ -757,7 +758,12 @@ unsafe extern "C" fn obj_bury(state: *mut ffi::lua_State) -> c_int {
             let game = game(state);
             let object = lua_object(game, low);
             let at = match argument_count {
-                1 => object.map(|o| (game.objects.get(o).x, game.objects.get(o).y)),
+                1 => object.map(|o| {
+                    (
+                        game.objects.get(o).position.x,
+                        game.objects.get(o).position.y,
+                    )
+                }),
                 3 => {
                     let x = ffi::lua_tointegerx(state, 2, std::ptr::null_mut()) as i16;
                     let y = ffi::lua_tointegerx(state, 3, std::ptr::null_mut()) as i16;
@@ -770,7 +776,7 @@ unsafe extern "C" fn obj_bury(state: *mut ffi::lua_State) -> c_int {
                 && crate::dungeon::level::is_on_map(x, y)
             {
                 let o = game.objects.get_mut(object);
-                (o.x, o.y) = (x, y);
+                o.position = Coord { x, y };
                 gone = game.bury_an_object(object);
             }
             ffi::lua_pushboolean(state, c_int::from(gone));

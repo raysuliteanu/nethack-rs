@@ -574,7 +574,7 @@ impl Game {
         let for_sale = !everything
             && !newly_dropped
             && t.location == crate::object::OBJ_FLOOR
-            && self.is_costly_spot(t.x, t.y);
+            && self.is_costly_spot(t.position.x, t.position.y);
         let mut count = 0;
         let mut o = self.objects.get(container).contents;
         while let Some(object) = o {
@@ -2659,7 +2659,7 @@ impl Game {
             object
         };
         let o = self.objects.get(object);
-        let (x, y) = (o.x, o.y);
+        let (x, y) = (o.position.x, o.position.y);
         if !self.action_context.monster_moving && self.is_costly_spot(x, y) {
             let room = self.level.in_rooms(x, y, None).first().copied();
             if room.is_some_and(|room| self.hero.rooms.contains(&room)) {
@@ -2833,7 +2833,11 @@ impl Game {
             return;
         }
         let o = self.objects.get(object);
-        let (on_floor, x, y) = (o.location == crate::object::OBJ_FLOOR, o.x, o.y);
+        let (on_floor, x, y) = (
+            o.location == crate::object::OBJ_FLOOR,
+            o.position.x,
+            o.position.y,
+        );
         self.extract_object(object);
         if on_floor {
             self.maybe_unhide_at(x, y);

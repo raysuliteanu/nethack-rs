@@ -548,7 +548,7 @@ impl Game {
         if o.location != OBJ_FLOOR {
             return false;
         }
-        let top = self.level.objects_at[o.x as usize * ROWNO + o.y as usize]
+        let top = self.level.objects_at[o.position.x as usize * ROWNO + o.position.y as usize]
             .expect("a floor object is on the floor");
         match self.objects.get(top).next_here {
             Some(next) => o.kind != BOULDER || self.objects.get(next).kind == BOULDER,

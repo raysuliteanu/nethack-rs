@@ -25,6 +25,7 @@ use super::{
     AM_CHAOTIC, AM_LAWFUL, AM_NEUTRAL, APPEARANCE_FURNITURE, APPEARANCE_MONSTER,
     APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
+use crate::dungeon::level::Coord;
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId};
 use crate::monster::MonsterCreationFlags;
@@ -467,7 +468,7 @@ impl Game {
         // Can't hide in, on or under traps (except pits) even when there is an
         // object here.
         if self
-            .trap_at(crate::dungeon::level::Coord { x: o.x, y: o.y })
+            .trap_at(o.position)
             .is_some_and(|t| !crate::dungeon::trap::is_pit(i32::from(self.level.traps[t].kind)))
         {
             return false;
@@ -1100,7 +1101,7 @@ impl Game {
             self.extract_object(object);
             let o = self.objects.get_mut(object);
             o.worn_mask = WornSlots::empty();
-            (o.x, o.y) = (0, 0);
+            o.position = Coord { x: 0, y: 0 };
             // Orcs and their kind name themselves after the gang.
             let given_name = o.extensions.as_ref().and_then(|x| x.name.clone());
             if species as u64 & M2_ORC.bits() != 0

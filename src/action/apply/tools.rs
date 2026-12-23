@@ -667,7 +667,7 @@ impl Game {
         self.set_tin_variety(can, HOMEMADE_TIN);
         let carried = self.carried(corpse);
         let o = self.objects.get(corpse);
-        let (unpaid, free, x, y) = (o.unpaid, o.no_charge, o.x, o.y);
+        let (unpaid, free, x, y) = (o.unpaid, o.no_charge, o.position.x, o.position.y);
         if if carried {
             unpaid
         } else {

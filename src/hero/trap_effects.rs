@@ -1236,7 +1236,7 @@ impl Game {
                 .buried_ball_near(self.hero.position)
                 .is_some_and(|ball| {
                     let o = self.objects.get(ball);
-                    crate::support::util::distance_squared(x, y, o.x, o.y) <= 2
+                    crate::support::util::distance_squared(x, y, o.position.x, o.position.y) <= 2
                 });
             if near {
                 // We need to issue some message here in case "you are chained
@@ -1613,7 +1613,7 @@ impl Game {
         let under_water = match box_.filter(|&box_| !self.carried(box_)) {
             Some(box_) => {
                 let o = self.objects.get(box_);
-                self.is_pool(o.x, o.y)
+                self.is_pool(o.position.x, o.position.y)
             }
             None => self.underwater(),
         };

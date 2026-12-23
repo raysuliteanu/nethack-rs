@@ -117,7 +117,7 @@ impl Game {
         let mut kept: Vec<ObjectId> = Vec::new();
         for object in self.objects.object_chain(self.migrating_objects) {
             let o = self.objects.get(object);
-            if in_endgame(self, o.x, o.y) {
+            if in_endgame(self, o.position.x, o.position.y) {
                 kept.push(object);
                 continue;
             }

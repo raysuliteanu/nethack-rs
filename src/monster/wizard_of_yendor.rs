@@ -262,7 +262,7 @@ impl Game {
                 found = Some((self.hero.position, Strategy::Hero(prize)));
             } else if let Some(object) = self.prize_on_floor(prize) {
                 let o = self.objects.get(object);
-                found = Some((Coord { x: o.x, y: o.y }, Strategy::Floor(prize)));
+                found = Some((o.position, Strategy::Floor(prize)));
             } else if let Some(other) = self
                 .monsters
                 .monster_chain(self.level.monsters)

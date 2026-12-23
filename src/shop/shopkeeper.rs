@@ -1607,7 +1607,7 @@ impl Game {
         }
         let lies_here = |o: ObjectId| {
             let o = self.objects.get(o);
-            (o.x, o.y) == (x, y)
+            o.position == (Coord { x, y })
         };
         if !self.hero.swallowed
             && (self.worn.chain.is_some_and(lies_here)

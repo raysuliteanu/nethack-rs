@@ -276,7 +276,7 @@ impl Game {
                 .into_iter()
                 .find(|&o| {
                     let item = self.objects.get(o);
-                    item.x == x && item.y == y && item.kind == glyph_object_type
+                    item.position.x == x && item.position.y == y && item.kind == glyph_object_type
                 });
         }
         let mimic = self.monster_at_position(x, y).filter(|&m| {
@@ -363,7 +363,7 @@ impl Game {
         }
         // Fields needed for the shop price.
         o.location = crate::object::OBJ_FLOOR;
-        (o.x, o.y) = (x, y);
+        o.position = Coord { x, y };
         o.no_charge = no_charge;
         object
     }

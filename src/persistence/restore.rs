@@ -872,7 +872,7 @@ impl Game {
             let object = self.objects.get_mut(id);
             object.location = OBJ_FREE;
             object.next = None;
-            if !crate::dungeon::level::is_on_map(object.x, object.y) {
+            if !crate::dungeon::level::is_on_map(object.position.x, object.position.y) {
                 return Err(SaveError::Invalid("place of an object"));
             }
         }
@@ -881,7 +881,10 @@ impl Game {
             // no longer free: UB-047 (docs/upstream-bugs.md), bug-compatible
             // with C.
             self.objects.get_mut(id).no_charge = false;
-            let (x, y) = (self.objects.get(id).x, self.objects.get(id).y);
+            let (x, y) = (
+                self.objects.get(id).position.x,
+                self.objects.get(id).position.y,
+            );
             // C's timers do not know their objects again yet, so that ice does
             // not change how fast a corpse rots.
             let timers = std::mem::take(&mut self.timers);

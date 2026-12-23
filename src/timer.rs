@@ -1290,7 +1290,7 @@ impl Game {
         }
         if gone {
             let o = self.objects.get(object);
-            let (x, y) = (o.x, o.y);
+            let (x, y) = (o.position.x, o.position.y);
             let seen = location == OBJ_FLOOR && self.vision.can_see_location(x, y);
             self.shrunken_glob_gone(object);
             if seen {
@@ -1316,7 +1316,7 @@ impl Game {
     fn shrunken_glob_gone(&mut self, object: ObjectId) {
         use crate::object::{OBJ_FLOOR, OBJ_INVENT, OBJ_MIGRATING};
         let o = self.objects.get(object);
-        let (location, x, y) = (o.location, o.x, o.y);
+        let (location, x, y) = (o.location, o.position.x, o.position.y);
         if location == OBJ_INVENT {
             if !o.worn_mask.is_empty() {
                 self.remove_worn_item(object);
@@ -1475,10 +1475,13 @@ impl Game {
     fn rot_organic(&mut self, object: ObjectId) {
         while let Some(content) = self.objects.get(object).contents {
             // The contents need the map position, not to be placed.
-            let (object_x, object_y) = (self.objects.get(object).x, self.objects.get(object).y);
+            let (object_x, object_y) = (
+                self.objects.get(object).position.x,
+                self.objects.get(object).position.y,
+            );
             let c = self.objects.get_mut(content);
-            c.x = object_x;
-            c.y = object_y;
+            c.position.x = object_x;
+            c.position.y = object_y;
             self.bury_an_object(content);
         }
         self.extract_object(object);
@@ -1491,7 +1494,7 @@ impl Game {
         use crate::object::{OBJ_FLOOR, OBJ_INVENT, OBJ_MIGRATING, OBJ_MINVENT};
         let o = self.objects.get(object);
         let on_floor = o.location == OBJ_FLOOR;
-        let (x, y) = (o.x, o.y);
+        let (x, y) = (o.position.x, o.position.y);
         match o.location {
             OBJ_INVENT => {
                 let worn = o.worn_mask;
@@ -1677,7 +1680,7 @@ impl Game {
             self.use_up_all(object);
         } else {
             let o = self.objects.get(object);
-            let (x, y) = (o.x, o.y);
+            let (x, y) = (o.position.x, o.position.y);
             self.extract_object(object);
             // Clear hero's or a monster's undetected flag if this was hiding it.
             self.maybe_unhide_at(x, y);

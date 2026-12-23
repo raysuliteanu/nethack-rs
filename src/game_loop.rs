@@ -22,6 +22,7 @@
 //!
 //! C: allmain.c
 
+use crate::dungeon::level::Coord;
 use std::path::Path;
 
 use crate::game::{Game, NewGameError, ObjectId};
@@ -192,7 +193,7 @@ impl Game {
         if !is_gold && self.inventory_count(false) >= 52 && self.merge_choice(object).is_none() {
             self.add_to_migration(object);
             let o = self.objects.get_mut(object);
-            (o.x, o.y) = (0, 1); // The first level.
+            o.position = Coord { x: 0, y: 1 }; // The first level.
             // C keeps a migrating object's destination in its worn mask.
             o.worn_mask = crate::object::worn::WornSlots::from_bits_retain(
                 crate::action::drop::MIGR_WITH_HERO

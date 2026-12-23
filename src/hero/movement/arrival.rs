@@ -94,8 +94,8 @@ impl Game {
             let item = self.objects.get(o);
             if item.kind == crate::tables::ids::CORPSE
                 && item.timer_count != 0
-                && (x - 1..=x + 1).contains(&item.x)
-                && (y - 1..=y + 1).contains(&item.y)
+                && (x - 1..=x + 1).contains(&item.position.x)
+                && (y - 1..=y + 1).contains(&item.position.y)
                 && self.peek_timer(crate::timer::ZOMBIFY_MON, crate::timer::TimerArg::Object(o)) > 0
             {
                 let arg = crate::timer::TimerArg::Object(o);

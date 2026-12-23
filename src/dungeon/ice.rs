@@ -39,8 +39,8 @@ impl Game {
         }
         let o = self.objects.get(outer);
         match o.location {
-            OBJ_FLOOR if self.is_ice(o.x, o.y) => OnIce::OnTop,
-            OBJ_BURIED if self.is_ice(o.x, o.y) => OnIce::Under,
+            OBJ_FLOOR if self.is_ice(o.position.x, o.position.y) => OnIce::OnTop,
+            OBJ_BURIED if self.is_ice(o.position.x, o.position.y) => OnIce::Under,
             _ => OnIce::No,
         }
     }

@@ -307,7 +307,7 @@ impl Game {
             .then(|| self.objects.get(object))
         {
             // Might be different from (x, y) for a pile that merged.
-            let (object_x, object_y) = (o.x, o.y);
+            let (object_x, object_y) = (o.position.x, o.position.y);
             if (object_x, object_y) != (x, y) {
                 self.update_location(object_x, object_y);
             }

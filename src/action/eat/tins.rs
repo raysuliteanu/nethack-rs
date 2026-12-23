@@ -75,7 +75,7 @@ impl Game {
         let costly = if self.carried(tin) {
             o.unpaid
         } else {
-            self.is_costly_spot(o.x, o.y) && !o.no_charge
+            self.is_costly_spot(o.position.x, o.position.y) && !o.no_charge
         };
         if costly {
             if o.quantity > 1 {

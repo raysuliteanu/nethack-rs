@@ -12,7 +12,7 @@
 //! C: trap.c
 
 use super::BoulderInTrap;
-use crate::dungeon::level::{RoomKind, Terrain};
+use crate::dungeon::level::{Coord, RoomKind, Terrain};
 use crate::game::{Game, MonsterId};
 use crate::object::worn::WornSlots;
 use crate::tables::ids::NO_MM_FLAGS;
@@ -182,8 +182,10 @@ impl Game {
                 // order is kept when the level is restored.
                 if Some(object) != self.level.floor_objects {
                     self.remove_object(object);
-                    let (object_x, object_y) =
-                        (self.objects.get(object).x, self.objects.get(object).y);
+                    let (object_x, object_y) = (
+                        self.objects.get(object).position.x,
+                        self.objects.get(object).position.y,
+                    );
                     self.place_object(object, object_x, object_y);
                 }
                 self.push_command(boulder_x, boulder_y, beyond_x, beyond_y, object, costly);
@@ -365,7 +367,10 @@ impl Game {
                     self.add_to_migration(boulder);
                     let to = self.topology.get_level(here, depth);
                     let o = self.objects.get_mut(boulder);
-                    (o.x, o.y) = (to.dungeon, to.level);
+                    o.position = Coord {
+                        x: to.dungeon,
+                        y: to.level,
+                    };
                     o.worn_mask =
                         WornSlots::from_bits_retain(i64::from(crate::monster::items::MIGR_RANDOM));
                 } else {
@@ -619,7 +624,10 @@ impl Game {
     /// C: hack.c:movobj()
     pub(crate) fn move_object(&mut self, object: crate::game::ObjectId, old_x: i16, old_y: i16) {
         self.remove_object(object);
-        let (x, y) = (self.objects.get(object).x, self.objects.get(object).y);
+        let (x, y) = (
+            self.objects.get(object).position.x,
+            self.objects.get(object).position.y,
+        );
         self.maybe_unhide_at(x, y);
         self.update_location(x, y);
         self.place_object(object, old_x, old_y);

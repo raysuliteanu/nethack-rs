@@ -112,7 +112,12 @@ impl Game {
         if let Some(container) = work.container {
             let here = self.objects.contains(container) && {
                 let o = self.objects.get(container);
-                o.location == OBJ_FLOOR && (o.x, o.y) == (hero.x, hero.y)
+                o.location == OBJ_FLOOR
+                    && o.position
+                        == (Coord {
+                            x: hero.x,
+                            y: hero.y,
+                        })
             };
             if !here {
                 self.loop_state.lock_work.used_time = 0; // You or it moved.
@@ -301,7 +306,11 @@ impl Game {
         let Some(container) = work.container.filter(|&c| {
             self.objects.contains(c) && {
                 let o = self.objects.get(c);
-                (o.x, o.y) == (hero.x, hero.y)
+                o.position
+                    == (Coord {
+                        x: hero.x,
+                        y: hero.y,
+                    })
             }
         }) else {
             self.loop_state.lock_work.used_time = 0; // You or it moved.
@@ -1313,12 +1322,12 @@ impl Game {
     ) -> bool {
         if let Some((x, y)) = self.object_location(container) {
             let o = self.objects.get_mut(container);
-            (o.x, o.y) = (x, y);
+            o.position = Coord { x, y };
         }
         let o = self.objects.get_mut(container);
         o.trap_known = false; // For xname(); will be set below.
         o.trapped = false; // Trap is one-shot.
-        let (x, y) = (o.x, o.y);
+        let (x, y) = (o.position.x, o.position.y);
         self.you(if disarming {
             "set it off!"
         } else {
@@ -1485,7 +1494,7 @@ impl Game {
         // destroyed.
         let lies_here = |o: ObjectId| {
             let o = self.objects.get(o);
-            (o.x, o.y) == (x, y)
+            o.position == (Coord { x, y })
         };
         if self.worn.chain.is_some_and(lies_here)
             || (self.ball_is_on_floor() && self.worn.ball.is_some_and(lies_here))

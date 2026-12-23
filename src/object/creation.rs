@@ -1582,8 +1582,8 @@ impl Game {
         }
         let floor_object = self.level.floor_objects;
         let o = self.object_mut(object);
-        o.x = x;
-        o.y = y;
+        o.position.x = x;
+        o.position.y = y;
         o.location = OBJ_FLOOR;
         o.next = floor_object;
         self.level.floor_objects = Some(object);
@@ -1624,8 +1624,8 @@ impl Game {
         level.objects_at[index] = Some(object);
         let floor_object = level.floor_objects;
         let o = self.object_mut(object);
-        o.x = x;
-        o.y = y;
+        o.position.x = x;
+        o.position.y = y;
         o.location = OBJ_FLOOR;
         o.next = floor_object;
         level.floor_objects = Some(object);
@@ -1648,7 +1648,7 @@ impl Game {
         if do_buried {
             for object in self.objects.object_chain(self.level.buried_objects) {
                 let o = self.objects.get(object);
-                if (o.x, o.y) == (x, y) && o.timer_count != 0 {
+                if o.position == (Coord { x, y }) && o.timer_count != 0 {
                     self.object_timer_checks(object, x, y, 0);
                 }
             }
@@ -1727,7 +1727,7 @@ impl Game {
     pub(crate) fn remove_object(&mut self, object: ObjectId) {
         let o = self.object(object);
         assert_eq!(o.location, OBJ_FLOOR, "remove_object: not on floor");
-        let index = o.x as usize * crate::dungeon::level::ROWNO + o.y as usize;
+        let index = o.position.x as usize * crate::dungeon::level::ROWNO + o.position.y as usize;
         let mut head = self.level.objects_at[index];
         self.extract_next_here(object, &mut head);
         self.level.objects_at[index] = head;
@@ -1735,11 +1735,17 @@ impl Game {
         self.extract_from_chain(object, &mut floor_object);
         self.level.floor_objects = floor_object;
         if self.object(object).kind == BOULDER {
-            let (x, y) = (self.object(object).x, self.object(object).y);
+            let (x, y) = (
+                self.object(object).position.x,
+                self.object(object).position.y,
+            );
             self.recalculate_block_point(x, y);
         }
         if self.object(object).timer_count != 0 {
-            let (x, y) = (self.object(object).x, self.object(object).y);
+            let (x, y) = (
+                self.object(object).position.x,
+                self.object(object).position.y,
+            );
             self.object_timer_checks(object, x, y, 0);
         }
     }
@@ -2162,7 +2168,8 @@ impl Game {
     /// C: invent.c:stackobj()
     pub(crate) fn stack_object(&mut self, object: ObjectId) {
         let position = self.object(object);
-        let index = position.x as usize * crate::dungeon::level::ROWNO + position.y as usize;
+        let index = position.position.x as usize * crate::dungeon::level::ROWNO
+            + position.position.y as usize;
         for other in self.objects.next_here_chain(self.level.objects_at[index]) {
             if other != object && self.merged(object, other).is_some() {
                 break;
@@ -2319,7 +2326,8 @@ impl Game {
         match o.location {
             OBJ_FLOOR => {
                 repoint(&mut self.level.floor_objects);
-                let index = o.x as usize * crate::dungeon::level::ROWNO + o.y as usize;
+                let index =
+                    o.position.x as usize * crate::dungeon::level::ROWNO + o.position.y as usize;
                 let pile = self.level.objects_at[index];
                 if let Some(previous) = self
                     .objects

@@ -15,6 +15,7 @@
 //! C: pickup.c
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::dungeon::level::Coord;
 use crate::dungeon::level::Terrain;
 use crate::flags::{AUTOUNLOCK_APPLY_KEY, AUTOUNLOCK_FORCE, AUTOUNLOCK_UNTRAP};
 use crate::flags::{MENU_FULL, MENU_PARTIAL, MENU_TRADITIONAL};
@@ -248,7 +249,7 @@ impl Game {
             .or_else(|| {
                 chests.iter().copied().min_by_key(|&o| {
                     let o = self.objects.get(o);
-                    self.distance_to_hero(o.x, o.y)
+                    self.distance_to_hero(o.position.x, o.position.y)
                 })
             });
         if let Some(coffers) = coffers {
@@ -629,8 +630,8 @@ impl Game {
                 self.magic_bag_item_gone(!on_floor, object, true);
             } else {
                 let o = self.objects.get_mut(object);
-                o.x = hero.x;
-                o.y = hero.y;
+                o.position.x = hero.x;
+                o.position.y = hero.y;
                 self.scatter(hero.x, hero.y, 4, Some(object), true);
             }
         }
@@ -663,7 +664,7 @@ impl Game {
         }
         self.free_object_tree(object);
         let c = self.objects.get(container);
-        let (x, y, no_charge, quantity) = (c.x, c.y, c.no_charge, c.quantity);
+        let (x, y, no_charge, quantity) = (c.position.x, c.position.y, c.no_charge, c.quantity);
         if on_floor && self.is_costly_spot(x, y) {
             self.add_to_bill(container, false, false, false);
             // That clears no charge; set it back so that using it up doesn't
@@ -841,13 +842,16 @@ impl Game {
             self.removed_from_icebox(item);
         }
         let c = self.objects.get(container);
-        let (container_x, container_y) = (c.x, c.y);
+        let (container_x, container_y) = (c.position.x, c.position.y);
         if !self.objects.get(item).unpaid
             && !self.carried(container)
             && self.is_costly_spot(container_x, container_y)
         {
             let o = self.objects.get_mut(item);
-            (o.x, o.y) = (container_x, container_y);
+            o.position = Coord {
+                x: container_x,
+                y: container_y,
+            };
             self.add_to_bill(item, false, false, false);
         }
         if self.is_pick(item) {
@@ -904,15 +908,15 @@ impl Game {
         let is_alive = self.rng.below(2) == 0;
         if let Some((x, y)) = self.object_location(box_) {
             let o = self.objects.get_mut(box_);
-            o.x = x;
-            o.y = y;
+            o.position.x = x;
+            o.position.y = y;
         }
         if is_alive && !acts {
             return;
         }
         if is_alive {
             let o = self.objects.get(box_);
-            let (x, y, dead) = (o.x, o.y, o.contents);
+            let (x, y, dead) = (o.position.x, o.position.y, o.contents);
             let flags = NO_MINVENT | MM_ADJACENTOK | MM_NOMSG;
             // Otherwise the cat stays undecided.
             if let Some(cat) = self.make_monster(Some(PM_HOUSECAT), x, y, flags) {
@@ -1798,14 +1802,14 @@ impl Game {
     fn tip_container(&mut self, box_: ObjectId) {
         if let Some((x, y)) = self.object_location(box_) {
             let o = self.objects.get_mut(box_);
-            o.x = x;
-            o.y = y;
+            o.position.x = x;
+            o.position.y = y;
         }
         let Some(mut target) = self.tip_container_target(box_) else {
             return;
         };
         let b = self.objects.get(box_);
-        let (box_x, box_y) = (b.x, b.y);
+        let (box_x, box_y) = (b.position.x, b.position.y);
         let in_shop = self.is_costly_spot(box_x, box_y);
         let maybe_shop_goods = !self.carried(box_) && in_shop;
         if self.tip_container_checks(box_, target, false) != TipCheck::Ok {
@@ -1817,7 +1821,7 @@ impl Game {
             return;
         }
         let o = self.objects.get(box_);
-        let (object_x, object_y) = (o.x, o.y);
+        let (object_x, object_y) = (o.position.x, o.position.y);
         let source_held = o.location == crate::object::OBJ_INVENT;
         let icebox = o.kind == ICE_BOX;
         let cursed_magic_bag = Self::is_magic_bag(o.kind) && o.cursed;
@@ -1857,8 +1861,8 @@ impl Game {
             let last = i + 1 == contents.len();
             self.extract_object(object);
             let o = self.objects.get_mut(object);
-            o.x = object_x;
-            o.y = object_y;
+            o.position.x = object_x;
+            o.position.y = object_y;
             if icebox {
                 self.removed_from_icebox(object);
             } else if cursed_magic_bag && self.is_bag_of_holding_item_gone() {
@@ -2025,7 +2029,7 @@ impl Game {
             }
             let bag = object_type == BAG_OF_TRICKS;
             let o = self.objects.get(box_);
-            let (old_special, x, y) = (o.special, o.x, o.y);
+            let (old_special, x, y) = (o.special, o.position.x, o.position.y);
             let on_bill = !carried && !o.no_charge && self.is_costly_spot(x, y);
             if on_bill {
                 self.add_to_bill(box_, false, false, true);

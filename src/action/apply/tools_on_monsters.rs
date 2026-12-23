@@ -678,7 +678,10 @@ impl Game {
         let hero = self.hero.position;
         // The flash comes from the hero, not from where the camera was.
         let c = self.objects.get_mut(camera);
-        (c.x, c.y) = (hero.x, hero.y);
+        c.position = Coord {
+            x: hero.x,
+            y: hero.y,
+        };
         let Coord { mut x, mut y } = hero;
         let mut target = None;
         for _ in 0..crate::dungeon::level::COLNO {

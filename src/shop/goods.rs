@@ -226,7 +226,7 @@ impl Game {
         }
         let o = self.objects.get(top);
         if o.location == OBJ_BURIED {
-            Some((o.x, o.y))
+            Some((o.position.x, o.position.y))
         } else {
             self.object_location(top)
         }
@@ -911,7 +911,7 @@ impl Game {
             return;
         };
         let o = self.objects.get(object);
-        let (x, y, quantity) = (o.x, o.y, o.quantity);
+        let (x, y, quantity) = (o.position.x, o.position.y, o.quantity);
         if o.class == COIN_CLASS {
             self.owe_gold(x, y, quantity, silent);
             return;
@@ -1686,7 +1686,7 @@ impl Game {
     fn merge_globs_on_bill(&mut self, kept: ObjectId, absorbed: ObjectId) {
         let k = self.objects.get(kept);
         let on_floor = k.location == OBJ_FLOOR;
-        let (x, y, kept_unpaid) = (k.x, k.y, k.unpaid);
+        let (x, y, kept_unpaid) = (k.position.x, k.position.y, k.unpaid);
         let a = self.objects.get(absorbed);
         let (absorbed_unpaid, absorbed_free) = (a.unpaid, a.location == OBJ_FREE);
         let mut shopkeeper = None;

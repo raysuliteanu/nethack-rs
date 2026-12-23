@@ -982,7 +982,7 @@ impl Game {
         let mut glob = glob;
         loop {
             let o = self.objects.get(glob);
-            let (x, y) = (o.x, o.y);
+            let (x, y) = (o.position.x, o.position.y);
             let Some(other) = self.mergeable_object_near(glob, x, y, true) else {
                 return glob;
             };
@@ -1033,13 +1033,22 @@ impl Game {
         let hero = self.hero.position;
         let (a, b) = (self.objects.get(one), self.objects.get(other));
         let kind = a.kind;
-        let visible =
-            self.vision.can_see_location(a.x, a.y) || self.vision.can_see_location(b.x, b.y);
+        let visible = self.vision.can_see_location(a.position.x, a.position.y)
+            || self.vision.can_see_location(b.position.x, b.position.y);
         let on_floor =
             a.location == crate::object::OBJ_FLOOR || b.location == crate::object::OBJ_FLOOR;
         let in_pack =
             a.location == crate::object::OBJ_INVENT || b.location == crate::object::OBJ_INVENT;
-        let adjacent = (a.x, a.y) != (hero.x, hero.y) && (b.x, b.y) != (hero.x, hero.y);
+        let adjacent = a.position
+            != (Coord {
+                x: hero.x,
+                y: hero.y,
+            })
+            && b.position
+                != (Coord {
+                    x: hero.x,
+                    y: hero.y,
+                });
         // The player will know something happened inside his own inventory.
         if !((!self.blind() && visible) || in_pack) {
             self.you_hear("a faint sloshing sound.");
@@ -1079,7 +1088,8 @@ impl Game {
             (other, one)
         };
         let g = self.objects.get(goes);
-        let place = (g.location == crate::object::OBJ_FLOOR && g.x != 0).then_some((g.x, g.y));
+        let place = (g.location == crate::object::OBJ_FLOOR && g.position.x != 0)
+            .then_some((g.position.x, g.position.y));
         self.absorb_glob(stays, goes);
         if let Some((x, y)) = place {
             if self.vision.can_see_location(x, y) {
@@ -1146,10 +1156,10 @@ impl Game {
         if o.weight < if violent { 10 } else { 100 } || flimsy {
             return;
         }
-        let (x, y) = (o.x, o.y);
+        let (x, y) = (o.position.x, o.position.y);
         for z in self.objects.object_chain(self.level.buried_objects) {
             let b = self.objects.get(z);
-            let near = (b.x - x).abs() <= 1 && (b.y - y).abs() <= 1;
+            let near = (b.position.x - x).abs() <= 1 && (b.position.y - y).abs() <= 1;
             if !(b.kind == CORPSE && b.timer_count != 0 && near) {
                 continue;
             }
@@ -1476,7 +1486,7 @@ impl Game {
                 self.steal_from_shop(object, hero.x, hero.y, true, false);
             } else {
                 let o = self.objects.get(object);
-                let (from_x, from_y) = (o.x, o.y);
+                let (from_x, from_y) = (o.position.x, o.position.y);
                 let room = self.shop_room_at(from_x, from_y);
                 let peaceful =
                     self.is_costly_spot(hero.x, hero.y) && self.hero.rooms.contains(&room);
@@ -1525,8 +1535,8 @@ impl Game {
     fn migrate_object(&mut self, object: ObjectId, fall: &Fall) {
         self.add_to_migration(object);
         let o = self.objects.get_mut(object);
-        o.x = fall.to.dungeon;
-        o.y = fall.to.level;
+        o.position.x = fall.to.dungeon;
+        o.position.y = fall.to.level;
         // C keeps a migrating object's destination in its worn mask.
         o.worn_mask = WornSlots::from_bits_retain(fall.how);
         if o.kind == BOULDER {
@@ -1718,7 +1728,7 @@ impl Game {
         let hero_level = self.hero.level;
         for object in self.objects.object_chain(self.migrating_objects) {
             let o = self.objects.get(object);
-            if o.x != hero_level.dungeon || o.y != hero_level.level {
+            if o.position.x != hero_level.dungeon || o.position.y != hero_level.level {
                 continue;
             }
             let destination = o.worn_mask.bits() & 0x7fff;
@@ -1751,7 +1761,7 @@ impl Game {
             let Some(Coord { x, y }) = spot else {
                 // A random place; there is no current one to update.
                 let o = self.objects.get_mut(object);
-                (o.x, o.y) = (0, 0);
+                o.position = Coord { x: 0, y: 0 };
                 if self.relocate_object(object) && !no_breaking && self.break_test(object) {
                     self.destroy_object(object); // It broke before the hero came.
                 }

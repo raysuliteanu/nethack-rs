@@ -582,7 +582,7 @@ impl Game {
         }
         self.extract_object(object);
         let o = self.objects.get(object);
-        let under_ice = self.is_ice(o.x, o.y);
+        let under_ice = self.is_ice(o.position.x, o.position.y);
         if (o.kind == ROCK && !under_ice) || o.kind == BOULDER {
             // Merges into the burying material.
             self.free_object_tree(object);
@@ -646,7 +646,7 @@ impl Game {
         while let Some(object) = next {
             let o = self.objects.get(object);
             next = o.next;
-            if (o.x, o.y) == (x, y) {
+            if o.position == (Coord { x, y }) {
                 if ball == Some(object)
                     && self.hero.trap_turns != 0
                     && self.hero.trap_type == TT_BURIEDBALL
@@ -1466,7 +1466,10 @@ impl Game {
                             self.add_to_migration(boulder);
                             let to = self.topology.get_level(here, level);
                             let o = self.objects.get_mut(boulder);
-                            (o.x, o.y) = (to.dungeon, to.level);
+                            o.position = Coord {
+                                x: to.dungeon,
+                                y: to.level,
+                            };
                             o.worn_mask = WornSlots::from_bits_retain(i64::from(
                                 crate::monster::items::MIGR_RANDOM,
                             ));
