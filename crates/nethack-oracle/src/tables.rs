@@ -10,8 +10,8 @@ use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::tables::{
     AlignmentChoice, Artifact, ArtifactEffects, ArtifactNumber, Attack, AttackKind, ClassSymbol,
-    Command, DamageType, Gender, MonsterSound, MonsterType, ObjectType, Race, Role, RoleAdvance,
-    RoleName, ShopClass, ShopItemProb, SymbolDef, SymbolParse,
+    Command, DamageType, Gender, GenerationFlags, MonsterSound, MonsterType, ObjectType, Race,
+    Role, RoleAdvance, RoleName, ShopClass, ShopItemProb, SymbolDef, SymbolParse,
 };
 
 // Tables that no header declares, or declares without a size.
@@ -134,7 +134,7 @@ pub fn c_monsters() -> Vec<MonsterType> {
             armor_class: m.ac,
             magic_resistance: m.mr,
             alignment: m.maligntyp,
-            generation_flags: m.geno,
+            generation_flags: GenerationFlags::from_bits_retain(m.geno),
             attacks: m.mattk.each_ref().map(attack),
             corpse_weight: m.cwt,
             corpse_nutrition: m.cnutrit,
@@ -433,10 +433,21 @@ use IdType::*;
 
 /// The constants of typed families that stay integers, with their integer
 /// type: counts and C's `-1` wildcards, which are no value of the type.
-const UNTYPED_IDS: [(&str, &str); 3] = [
+const UNTYPED_IDS: [(&str, &str); 4] = [
     ("AFTER_LAST_ARTIFACT", "i16"),
     ("AT_ANY", "i32"),
     ("AD_ANY", "i32"),
+    ("G_FREQ", "u16"),
+];
+
+/// The constants that belong to another type than the rest of their family:
+/// the `G_*` bits of a species' status share the prefix with its generation
+/// flags.
+const RETYPED_IDS: [(&str, IdType); 4] = [
+    ("G_KNOWN", FlagSet("crate::game::SpeciesStatus")),
+    ("G_GENOD", FlagSet("crate::game::SpeciesStatus")),
+    ("G_EXTINCT", FlagSet("crate::game::SpeciesStatus")),
+    ("G_GONE", FlagSet("crate::game::SpeciesStatus")),
 ];
 
 /// The C constants that `src/tables/ids.rs` defines: `(prefix in the
@@ -474,7 +485,7 @@ const ID_FAMILIES: [(&str, IdType, bool); 46] = [
     ("MZ_", Integer("u8"), true),
     ("AT_", Newtype("crate::tables::AttackKind"), true),
     ("AD_", Newtype("crate::tables::DamageType"), true),
-    ("G_", Integer("u16"), true),
+    ("G_", FlagSet("crate::tables::GenerationFlags"), true),
     ("ONAME_", Integer("u32"), true),
     ("SPFX_", FlagSet("crate::tables::ArtifactEffects"), true),
     ("CORPSTAT_", Integer("i8"), true),
@@ -542,7 +553,8 @@ pub fn ids_source() -> String {
          #![allow(non_upper_case_globals)] // C names, such as S_invisible\n",
     );
     let mut imported = Vec::new();
-    for (_, id_type, _) in &ID_FAMILIES {
+    let id_types = ID_FAMILIES.iter().map(|family| &family.1);
+    for id_type in id_types.chain(RETYPED_IDS.iter().map(|id| &id.1)) {
         if let FlagSet(path) | Newtype(path) | Enum(path, _) = id_type
             && !imported.contains(path)
         {
@@ -587,7 +599,11 @@ pub fn ids_source() -> String {
                 }
                 wrote_family = true;
             }
-            let (rust_type, value) = match (UNTYPED_IDS.iter().find(|id| id.0 == name), &id_type) {
+            let id_type = RETYPED_IDS
+                .iter()
+                .find(|id| id.0 == name)
+                .map_or(&id_type, |id| &id.1);
+            let (rust_type, value) = match (UNTYPED_IDS.iter().find(|id| id.0 == name), id_type) {
                 (Some((_, integer)), _) | (None, Integer(integer)) => (*integer, value.to_owned()),
                 (None, FlagSet(path)) => {
                     let rust_type = type_name(path);

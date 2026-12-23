@@ -171,7 +171,7 @@ impl Game {
             for (look, species) in [("milky", PM_GHOST), ("smoky", PM_DJINNI)] {
                 let vitals = self.monster_vitals[species as usize];
                 if !self.looks_like(object, look)
-                    || u16::from(vitals.flags) & G_GONE != 0
+                    || vitals.flags.intersects(G_GONE)
                     || self.rng.below(13 + 2 * i32::from(vitals.born)) != 0
                 {
                     continue;
@@ -362,7 +362,7 @@ impl Game {
             let similar = crate::monster::monster_type::same_race(&hero, &t);
             let m = self.monsters.get(monster);
             let (x, y) = (m.x, m.y);
-            let unique = t.generation_flags & G_UNIQ != 0 || m.is_shopkeeper;
+            let unique = t.generation_flags.intersects(G_UNIQ) || m.is_shopkeeper;
             let recognize = !self.hallucination() && (m.ever_seen || (similar && !unique));
             let confused = m.confused;
             let flags = SUPPRESS_INVISIBLE
@@ -552,8 +552,9 @@ impl Game {
             let o = self.objects.get(w);
             o.kind == CORPSE && self.monster_types[o.corpse_species as usize].touch_petrifies()
         });
-        let golem_genocided =
-            u16::from(self.monster_vitals[PM_STONE_GOLEM as usize].flags) & G_GENOD != 0;
+        let golem_genocided = self.monster_vitals[PM_STONE_GOLEM as usize]
+            .flags
+            .intersects(G_GENOD);
         if !m.peaceful
             && has_hands
             && hero_wields_cockatrice

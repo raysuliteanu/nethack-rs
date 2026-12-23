@@ -1030,8 +1030,9 @@ impl Game {
     /// C: mondata.c:poly_when_stoned()
     fn poly_when_stoned_now(&self, species: i32) -> bool {
         use crate::tables::ids::{G_GENOD, PM_STONE_GOLEM};
-        let genocided =
-            u16::from(self.monster_vitals[PM_STONE_GOLEM as usize].flags) & G_GENOD != 0;
+        let genocided = self.monster_vitals[PM_STONE_GOLEM as usize]
+            .flags
+            .intersects(G_GENOD);
         self.monster_types[species as usize].polymorphs_when_stoned(genocided)
     }
 

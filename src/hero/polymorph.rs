@@ -646,7 +646,7 @@ impl Game {
                 return Ok(Some(self.take_beast_form(species)));
             }
             let t = self.monster_types[species as usize];
-            let ordinary = t.generation_flags & G_UNIQ == 0;
+            let ordinary = !t.generation_flags.intersects(G_UNIQ);
             if t.can_polymorph_into()
                 // An illegal monster forces a new person, which is what we
                 // want if they specified a human.
@@ -749,7 +749,11 @@ impl Game {
         }
         let frequency = |g: &Self, species: i16| {
             if g.can_generate(species as usize, G_GENOD, mask) {
-                i32::from(g.monster_types[species as usize].generation_flags & G_FREQ)
+                i32::from(
+                    g.monster_types[species as usize]
+                        .generation_flags
+                        .frequency(),
+                )
             } else {
                 0
             }
@@ -824,7 +828,11 @@ impl Game {
     /// C: polyself.c:polyself()
     fn take_vampire_form(&mut self, species: i16, controllable: bool) -> Settled {
         let mut species = species;
-        if species < LOW_PM || self.monster_types[species as usize].generation_flags & G_UNIQ != 0 {
+        if species < LOW_PM
+            || self.monster_types[species as usize]
+                .generation_flags
+                .intersects(G_UNIQ)
+        {
             species = if self.hero.current_species == PM_VAMPIRE_LEADER && self.rng.below(10) == 0 {
                 PM_WOLF
             } else if self.rng.below(4) == 0 {
@@ -1602,7 +1610,9 @@ impl Game {
     pub(crate) fn clone_hero(&mut self) -> Option<crate::game::MonsterId> {
         let species = self.hero.current_species;
         if self.hero.polymorph_hit_points <= 1
-            || u16::from(self.monster_vitals[species as usize].flags) & G_EXTINCT != 0
+            || self.monster_vitals[species as usize]
+                .flags
+                .intersects(G_EXTINCT)
         {
             return None;
         }
@@ -1888,8 +1898,9 @@ impl Game {
 
     /// Whether `creature` is a golem that petrification makes a stone golem.
     pub(crate) fn becomes_golem_when_stoned(&self, creature: Creature) -> bool {
-        let genocided =
-            u16::from(self.monster_vitals[PM_STONE_GOLEM as usize].flags) & G_GENOD != 0;
+        let genocided = self.monster_vitals[PM_STONE_GOLEM as usize]
+            .flags
+            .intersects(G_GENOD);
         self.creature_type(creature)
             .polymorphs_when_stoned(genocided)
     }

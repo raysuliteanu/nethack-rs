@@ -1228,7 +1228,7 @@ impl Game {
     ) {
         let t = self.monster_type_of(monster);
         let killer = species_name(&t, self.monsters.get(monster).female).to_owned();
-        let killer = if t.generation_flags & G_UNIQ == 0 {
+        let killer = if !t.generation_flags.intersects(G_UNIQ) {
             crate::end_of_game::Killer::An(&killer)
         } else {
             crate::end_of_game::Killer::By(&killer)

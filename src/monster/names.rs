@@ -253,7 +253,7 @@ impl Game {
             } else {
                 Article::None
             };
-        } else if monster_type.generation_flags & G_UNIQ != 0 && article == Article::A {
+        } else if monster_type.generation_flags.intersects(G_UNIQ) && article == Article::A {
             article = Article::The;
         }
         match article {
@@ -483,7 +483,7 @@ impl Game {
             return 2;
         }
         if monster_type.humanoid()
-            || monster_type.generation_flags & G_UNIQ != 0
+            || monster_type.generation_flags.intersects(G_UNIQ)
             || monster_type.type_is_proper_name()
         {
             usize::from(m.female)
@@ -574,7 +574,9 @@ impl Game {
                 break name;
             }
             let monster_type = &self.monster_types[name as usize];
-            if !monster_type.type_is_proper_name() && monster_type.generation_flags & G_NOGEN == 0 {
+            if !monster_type.type_is_proper_name()
+                && !monster_type.generation_flags.intersects(G_NOGEN)
+            {
                 break name;
             }
         };

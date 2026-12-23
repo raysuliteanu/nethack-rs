@@ -69,7 +69,7 @@ impl Game {
         let t = self.monster_type_of(monster);
         let female = self.monsters.get(monster).female;
         let name = species_name(&t, female);
-        if t.generation_flags & G_UNIQ == 0 {
+        if !t.generation_flags.intersects(G_UNIQ) {
             self.make_stoned(5, None, Some(Killer::An(name)));
         } else if t.type_is_proper_name() {
             self.make_stoned(5, None, Some(Killer::By(name)));

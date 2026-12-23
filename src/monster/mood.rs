@@ -106,7 +106,7 @@ impl Game {
             // Sleep for N turns uses mtmp->mfrozen, but so does paralysis so
             // we leave mfrozen monsters alone.
             self.wake_message(id, false);
-            let unique = self.monster_type_of(id).generation_flags & G_UNIQ != 0;
+            let unique = self.monster_type_of(id).generation_flags.intersects(G_UNIQ);
             let m = self.monsters.get_mut(id);
             m.sleeping = false;
             // Wake indeterminate sleep.

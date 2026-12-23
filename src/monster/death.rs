@@ -16,6 +16,7 @@
 
 use crate::dungeon::level::{Coord, ROWNO};
 use crate::dungeon::level::{D_NODOOR, D_TRAPPED};
+use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::names::{
     AUGMENT_IT, Article, NameSuppression, SUPPRESS_HALLUCINATION, SUPPRESS_INVISIBLE, SUPPRESS_IT,
@@ -257,7 +258,10 @@ impl Game {
             _ => ordinary = true,
         }
         if ordinary {
-            if u16::from(self.monster_vitals[species as usize].flags) & G_NOCORPSE != 0 {
+            if self.monster_vitals[species as usize]
+                .flags
+                .intersects(STATUS_NO_CORPSE)
+            {
                 return None;
             }
             flags |= CORPSTAT_INIT;
@@ -354,7 +358,9 @@ impl Game {
         self.monster_uses_up(monster, amulet);
         // The amulet is gone; it may want another.
         self.check_gear_next_turn(monster);
-        let survives = u16::from(self.monster_vitals[species as usize].flags) & G_GENOD == 0;
+        let survives = !self.monster_vitals[species as usize]
+            .flags
+            .intersects(G_GENOD);
         let m = self.monsters.get_mut(monster);
         m.can_move = true;
         m.frozen_timeout = 0;
@@ -380,7 +386,9 @@ impl Game {
         let (x, y) = (m.x, m.y);
         if own_species < LOW_PM
             || own_species == m.species
-            || u16::from(self.monster_vitals[own_species as usize].flags) & G_GENOD != 0
+            || self.monster_vitals[own_species as usize]
+                .flags
+                .intersects(G_GENOD)
         {
             return false;
         }
@@ -655,7 +663,7 @@ impl Game {
         {
             return true;
         }
-        let odds = 2 + i32::from(t.generation_flags & G_FREQ < 2) + i32::from(t.is_very_small());
+        let odds = 2 + i32::from(t.generation_flags.frequency() < 2) + i32::from(t.is_very_small());
         self.rng.below(odds) == 0
     }
 
@@ -699,7 +707,7 @@ impl Game {
         let makes_statue = t.size > MZ_TINY
             || self
                 .rng
-                .below(2 + i32::from(t.generation_flags & G_FREQ > 2))
+                .below(2 + i32::from(t.generation_flags.frequency() > 2))
                 == 0;
         let mut remains = if makes_statue {
             // Some objects may end up outside the statue.
@@ -727,7 +735,7 @@ impl Game {
                 flags |= CORPSTAT_MALE;
             }
             // Archeologists should not break unique statues.
-            if t.generation_flags & G_UNIQ != 0 {
+            if t.generation_flags.intersects(G_UNIQ) {
                 flags |= CORPSTAT_HISTORIC;
             }
             let mut statue = self.make_statue_of(monster, m.species, x, y, flags);
@@ -1084,7 +1092,7 @@ impl Game {
         let t = self.monster_types[m.species as usize];
         // Might be here after swallowed; might be here after a boulder.
         if self.rng.below(6) == 0
-            && u16::from(self.monster_vitals[m.species as usize].flags) & G_NOCORPSE == 0
+            && !self.monster_vitals[m.species as usize].flags.intersects(STATUS_NO_CORPSE)
             // No extra item from swallower or steed.
             && !self.hero_at(x, y)
             // No extra item from kops -- too easy to abuse.
@@ -1360,7 +1368,9 @@ impl Game {
         let (x, y, species) = (m.x, m.y, m.species);
         if m.is_vampire_shapeshifter() {
             if own_species == species
-                || u16::from(self.monster_vitals[own_species as usize].flags) & G_GENOD != 0
+                || self.monster_vitals[own_species as usize]
+                    .flags
+                    .intersects(G_GENOD)
             {
                 return true;
             }
@@ -1438,8 +1448,9 @@ impl Game {
         if self.resists_stoning(Creature::Monster(monster)) {
             return;
         }
-        let genocided =
-            u16::from(self.monster_vitals[PM_STONE_GOLEM as usize].flags) & G_GENOD != 0;
+        let genocided = self.monster_vitals[PM_STONE_GOLEM as usize]
+            .flags
+            .intersects(G_GENOD);
         if self
             .monster_type_of(monster)
             .polymorphs_when_stoned(genocided)

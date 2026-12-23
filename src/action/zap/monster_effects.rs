@@ -951,7 +951,7 @@ impl Game {
         let luck = self.luck();
         if self.rng.luck_adjusted(10, luck) < 8 {
             let m = self.monsters.get(monster);
-            let unique = t.generation_flags & G_UNIQ != 0;
+            let unique = t.generation_flags.intersects(G_UNIQ);
             if !m.peaceful
                 && !m.is_helpless()
                 && m.frozen_timeout == 0

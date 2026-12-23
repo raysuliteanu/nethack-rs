@@ -19,6 +19,7 @@
 
 use crate::dungeon::level::{Coord, ROOM_OFFSET, RoomKind, Terrain};
 use crate::end_of_game::{Death, Killer};
+use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::RemnantInfo;
 use crate::persistence::restore::{DEFUNCT_MONSTER, LevelSource};
@@ -189,8 +190,9 @@ impl Game {
             self.race.species
         };
         if self.hero.rises_as != NON_PM
-            || u16::from(self.monster_vitals[self.hero.current_species as usize].flags) & G_NOCORPSE
-                != 0
+            || self.monster_vitals[self.hero.current_species as usize]
+                .flags
+                .intersects(STATUS_NO_CORPSE)
         {
             return None;
         }

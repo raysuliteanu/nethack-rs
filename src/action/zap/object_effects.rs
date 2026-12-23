@@ -1179,7 +1179,7 @@ impl Game {
             return 1;
         }
         let flags = self.monster_types[species as usize].generation_flags;
-        if flags & (G_NOCORPSE | G_UNIQ) != 0 {
+        if flags.intersects(G_NOCORPSE | G_UNIQ) {
             return 0; // Didn't revive but can't leave corpse either.
         }
         // Unlikely to get here; drop statue's contents.

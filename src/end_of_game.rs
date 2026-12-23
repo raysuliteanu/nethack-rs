@@ -273,7 +273,7 @@ impl Game {
         let mut unique = false;
         // "Killed by the high priest of Crom" is okay, "killed by the high
         // priest" alone isn't.
-        if t.generation_flags & G_UNIQ != 0
+        if t.generation_flags.intersects(G_UNIQ)
             && (!imitates || mimics)
             && !(m.species == PM_HIGH_CLERIC && !m.is_priest)
         {
@@ -395,7 +395,9 @@ impl Game {
         // vampires are genocided; ditto for wraiths.
         let rises_as = self.hero.rises_as;
         if rises_as >= LOW_PM
-            && u16::from(self.monster_vitals[rises_as as usize].flags) & G_GENOD != 0
+            && self.monster_vitals[rises_as as usize]
+                .flags
+                .intersects(G_GENOD)
         {
             self.hero.rises_as = NON_PM;
         }
@@ -632,7 +634,9 @@ impl Game {
         } else if how == Death::Petrified {
             self.hero.rises_as = crate::persistence::bones::LEAVES_STATUE;
         } else if how == Death::Slimed
-            && u16::from(self.monster_vitals[PM_GREEN_SLIME as usize].flags) & G_GENOD == 0
+            && !self.monster_vitals[PM_GREEN_SLIME as usize]
+                .flags
+                .intersects(G_GENOD)
         {
             self.hero.rises_as = PM_GREEN_SLIME;
         }

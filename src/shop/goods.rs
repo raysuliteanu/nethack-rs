@@ -321,7 +321,7 @@ impl Game {
             }
         }
         // C macro: mondata.h:unique_corpstat()
-        if t.generation_flags & G_UNIQ != 0 {
+        if t.generation_flags.intersects(G_UNIQ) {
             factor += 50;
         }
         let mut value = ((i64::from(t.level) - 1) * 2).max(1);

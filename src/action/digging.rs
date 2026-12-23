@@ -31,6 +31,7 @@ use crate::monster::items::MIGR_RANDOM;
 use crate::monster::traits::Creature;
 use crate::monster::trap_effects::{FORCEBUNGLE, FORCETRAP};
 use crate::object::names::grammar::an;
+use crate::tables::GenerationFlags;
 use crate::tables::ids::*;
 
 /// C: SHOP_PIT_COST
@@ -1572,7 +1573,7 @@ impl Game {
                     });
                 }
                 let class = if zombie { S_ZOMBIE } else { S_MUMMY };
-                let species = self.random_species_of_class(class, 0);
+                let species = self.random_species_of_class(class, GenerationFlags::empty());
                 self.make_monster(species, x, y, MM_NOMSG);
             }
             _ => self.print_message_the("grave is unoccupied.  Strange..."),
@@ -2222,7 +2223,7 @@ impl Game {
                         self.monster_body_part(engulfer, crate::monster::body_parts::STOMACH);
                     self.you(&format!("pierce {whose} {stomach} wall!"));
                 }
-                let unique = t.generation_flags & G_UNIQ != 0;
+                let unique = t.generation_flags.intersects(G_UNIQ);
                 let m = self.monsters.get_mut(engulfer);
                 m.hit_points = if unique {
                     (m.hit_points + 1) / 2

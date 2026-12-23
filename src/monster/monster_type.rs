@@ -523,7 +523,7 @@ impl MonsterType {
     }
     /// C macro: mondata.h:unique_corpstat()
     pub fn unique_corpse_statue(&self) -> bool {
-        self.generation_flags & G_UNIQ != 0
+        self.generation_flags.intersects(G_UNIQ)
     }
     /// The radius of light the type gives off, 0 for none.
     /// C macro: mondata.h:emits_light()
@@ -1164,8 +1164,8 @@ impl MonsterType {
         if tmp > 49 {
             tmp = 2 * (tmp - 6) / 4;
         }
-        let mut n = i32::from(self.generation_flags & G_SGROUP != 0);
-        n += i32::from(self.generation_flags & G_LGROUP != 0) << 1;
+        let mut n = i32::from(self.generation_flags.intersects(G_SGROUP));
+        n += i32::from(self.generation_flags.intersects(G_LGROUP)) << 1;
         if self.strength_ranged_attack() {
             n += 1;
         }

@@ -325,6 +325,26 @@ impl MonsterSound {
     }
 }
 
+bitflags::bitflags! {
+    /// How a monster type is generated and whether it can be genocided: the
+    /// `G_*` constants in [`ids`] that C keeps in `permonst.geno`, and
+    /// `G_IGNORE`, which only `mkclass()`'s caller passes. The low three bits
+    /// are no flags but the frequency, which [`GenerationFlags::frequency`]
+    /// reads.
+    /// C: permonst.geno, G_*
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+    pub struct GenerationFlags: u16 {
+        const _ = !0;
+    }
+}
+
+impl GenerationFlags {
+    /// How often the type is generated at random, 0 to 7.
+    pub fn frequency(self) -> u16 {
+        self.bits() & ids::G_FREQ
+    }
+}
+
 /// One monster type: an entry of C `mons[]` as `monst_globals_init()` sets
 /// it. The original C type is `struct permonst`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -347,9 +367,8 @@ pub struct MonsterType {
     pub magic_resistance: i8,
     /// C `maligntyp`: the alignment.
     pub alignment: i8,
-    /// The creation and genocide flags (`G_*`).
     /// C: geno
-    pub generation_flags: u16,
+    pub generation_flags: GenerationFlags,
     /// C `mattk`.
     pub attacks: [Attack; 6],
     /// C `cwt`: the corpse weight.

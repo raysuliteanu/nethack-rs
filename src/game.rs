@@ -432,6 +432,24 @@ pub struct HeroSpecialItems {
 /// `tribute_size` so that later versions can skip the tribute data.
 pub const TRIBUTE_INFO_C_SIZE: usize = 16;
 
+bitflags::bitflags! {
+    /// What has become of a monster type: the `G_KNOWN`, `G_GENOD`,
+    /// `G_EXTINCT` and `G_GONE` constants in [`crate::tables::ids`],
+    /// [`STATUS_NO_CORPSE`] and `MV_KNOWS_EGG`. Saved; a save can hold other
+    /// bits, which are kept.
+    /// C: mvitals.mvflags
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+    pub struct SpeciesStatus: u8 {
+        const _ = !0;
+    }
+}
+
+/// The type leaves no corpse: its generation flags' `G_NOCORPSE`, which C
+/// copies into the status at the start of a game and sets on genocide.
+/// C: G_NOCORPSE
+pub(crate) const STATUS_NO_CORPSE: SpeciesStatus =
+    SpeciesStatus::from_bits_retain(G_NOCORPSE.bits() as u8);
+
 /// What the game has recorded about one monster type.
 /// C: struct mvitals
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -440,9 +458,8 @@ pub struct MonsterVitals {
     /// C: born, died
     pub born: u8,
     pub died: u8,
-    /// `G_GENOD`, `G_EXTINCT` and `G_NOCORPSE` (`G_*`).
     /// C: mvflags
-    pub flags: u8,
+    pub flags: SpeciesStatus,
     /// C: seen_close
     pub seen_up_close: bool,
     pub photographed: bool,
@@ -1271,7 +1288,11 @@ impl Game {
         self.action_context.tribute.tribute_size = TRIBUTE_INFO_C_SIZE;
 
         for (vitals, monster) in self.monster_vitals.iter_mut().zip(&self.monster_types) {
-            vitals.flags = (monster.generation_flags & G_NOCORPSE) as u8;
+            vitals.flags = if monster.generation_flags.intersects(G_NOCORPSE) {
+                STATUS_NO_CORPSE
+            } else {
+                SpeciesStatus::empty()
+            };
         }
         self.object_types.init_objects(&mut self.rng);
         self.flags.pantheon = -1; // role_init() sets it

@@ -13,6 +13,7 @@
 
 use crate::command::chronicle::{LOG_CONDUCT, LOG_GENOCIDE};
 use crate::end_of_game::{Death, Killer};
+use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::polymorph::PolymorphOptions;
 use crate::monster::traits::Creature;
@@ -112,7 +113,9 @@ impl Game {
                 .filter(|&s| Some(self.monster_types[s as usize].symbol) == class)
                 .collect();
             let allowed = |g: &Self, s: i16| {
-                g.monster_types[s as usize].generation_flags & G_GENO != 0 // May be wiped out.
+                g.monster_types[s as usize]
+                    .generation_flags
+                    .intersects(G_GENO) // May be wiped out.
             };
             let any = members
                 .iter()
@@ -163,7 +166,7 @@ impl Game {
             let name = t.names[2].unwrap_or_default();
             let names = plural(name);
             if self.is_own_kind(species)
-                || (t.generation_flags & G_GENO != 0 && !self.genocided(species))
+                || (t.generation_flags.intersects(G_GENO) && !self.genocided(species))
             {
                 // This check must be first since player monsters might have
                 // been genocided or not be allowed to be.
@@ -227,7 +230,7 @@ impl Game {
                 let nuisance = species == PM_NINJA && self.role.species != PM_SAMURAI;
                 if !foreign && !nuisance {
                     let named = t.type_is_proper_name();
-                    let unique = t.generation_flags & G_UNIQ != 0 && species != PM_HIGH_CLERIC;
+                    let unique = t.generation_flags.intersects(G_UNIQ) && species != PM_HIGH_CLERIC;
                     let the = if unique && !named { "the " } else { "" };
                     let whom = if unique || named { name } else { &names };
                     self.you(&format!("aren't permitted to genocide {the}{whom}."));
@@ -251,7 +254,7 @@ impl Game {
 
     /// Setting no-corpse affects wishing and random tin generation.
     fn mark_genocided(&mut self, species: i16) {
-        self.monster_vitals[species as usize].flags |= (G_GENOD | G_NOCORPSE) as u8;
+        self.monster_vitals[species as usize].flags |= G_GENOD | STATUS_NO_CORPSE;
     }
 
     /// Which species goes, and whether the hero is of it; `None` if nothing
@@ -331,7 +334,7 @@ impl Game {
             if t.is_demon() {
                 self.adjust_alignment(side);
             }
-            if t.generation_flags & G_GENO == 0 {
+            if !t.generation_flags.intersects(G_GENO) {
                 if !self.deaf() {
                     if self.flags.verbose {
                         self.print_message("A thunderous voice booms through the caverns:");
@@ -363,7 +366,7 @@ impl Game {
         let name = t.names[2].unwrap_or_default();
         let mut which = "all ";
         let shown = if !self.hallucination() {
-            if t.generation_flags & G_UNIQ != 0 && species != PM_HIGH_CLERIC {
+            if t.generation_flags.intersects(G_UNIQ) && species != PM_HIGH_CLERIC {
                 which = if t.type_is_proper_name() { "" } else { "the " };
             }
             name.to_owned()
@@ -422,10 +425,12 @@ impl Game {
     /// C: read.c:do_genocide()
     fn send_in_monsters(&mut self, species: i16, name: &str) {
         let before = self.monster_census(false);
-        let flags = |g: &Self| u16::from(g.monster_vitals[species as usize].flags);
-        let unique = self.monster_types[species as usize].generation_flags & G_UNIQ != 0;
+        let flags = |g: &Self| g.monster_vitals[species as usize].flags;
+        let unique = self.monster_types[species as usize]
+            .generation_flags
+            .intersects(G_UNIQ);
         let mut any = false;
-        if !unique && flags(self) & (G_GENOD | G_EXTINCT) == 0 {
+        if !unique && !flags(self).intersects(G_GENOD | G_EXTINCT) {
             let at = self.hero.position;
             for _ in 0..self.rng.range(3, 4) {
                 let made = self.make_monster(Some(species), at.x, at.y, NO_MINVENT | MM_NOMSG);
@@ -433,7 +438,7 @@ impl Game {
                     break;
                 }
                 any = true;
-                if flags(self) & G_EXTINCT != 0 {
+                if flags(self).intersects(G_EXTINCT) {
                     break; // Just made last one.
                 }
             }

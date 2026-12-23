@@ -28,6 +28,7 @@ use crate::dungeon::level::{
 };
 use crate::game::{Game, MonsterId};
 use crate::level_generation::FILL_NORMAL;
+use crate::tables::GenerationFlags;
 use crate::tables::SHTYPES;
 use crate::tables::ids::{
     ALL_TRAPS, AMULET_OF_YENDOR, CHEST, CORPSE, EGG, FOOD_CLASS, G_GONE, GOLD_PIECE, LARGE_BOX,
@@ -333,7 +334,8 @@ impl Game {
                         }
                     } else if self.rng.below(4) == 0 {
                         // Swamps tend to be moldy.
-                        let fungus = self.random_species_of_class(S_FUNGUS, 0);
+                        let fungus =
+                            self.random_species_of_class(S_FUNGUS, GenerationFlags::empty());
                         self.make_monster(fungus, spot_x, spot_y, NO_MM_FLAGS);
                     }
                 }
@@ -463,23 +465,23 @@ impl Game {
     pub(crate) fn court_monster(&mut self) -> Option<i16> {
         let i = self.rng.below(60) + self.rng.below(3 * self.level_difficulty());
         if i > 100 {
-            self.random_species_of_class(S_DRAGON, 0)
+            self.random_species_of_class(S_DRAGON, GenerationFlags::empty())
         } else if i > 95 {
-            self.random_species_of_class(S_GIANT, 0)
+            self.random_species_of_class(S_GIANT, GenerationFlags::empty())
         } else if i > 85 {
-            self.random_species_of_class(S_TROLL, 0)
+            self.random_species_of_class(S_TROLL, GenerationFlags::empty())
         } else if i > 75 {
-            self.random_species_of_class(S_CENTAUR, 0)
+            self.random_species_of_class(S_CENTAUR, GenerationFlags::empty())
         } else if i > 60 {
-            self.random_species_of_class(S_ORC, 0)
+            self.random_species_of_class(S_ORC, GenerationFlags::empty())
         } else if i > 45 {
             Some(PM_BUGBEAR)
         } else if i > 30 {
             Some(PM_HOBGOBLIN)
         } else if i > 15 {
-            self.random_species_of_class(S_GNOME, 0)
+            self.random_species_of_class(S_GNOME, GenerationFlags::empty())
         } else {
-            self.random_species_of_class(S_KOBOLD, 0)
+            self.random_species_of_class(S_KOBOLD, GenerationFlags::empty())
         }
     }
 
@@ -503,7 +505,10 @@ impl Game {
             }
         }
         let species = species.unwrap_or_else(|| SQUADPROB[self.rng.below(4) as usize].0);
-        (u16::from(self.monster_vitals[species as usize].flags) & G_GONE == 0).then_some(species)
+        (!self.monster_vitals[species as usize]
+            .flags
+            .intersects(G_GONE))
+        .then_some(species)
     }
 
     /// An undead (or demon) for a graveyard square.
@@ -514,7 +519,7 @@ impl Game {
         if rank_roll > 10 && i < 10 {
             let hero_level = self.hero.level;
             if self.topology.in_hell(hero_level) || self.topology.in_endgame(hero_level) {
-                return self.random_species_of_class(S_DEMON, 0);
+                return self.random_species_of_class(S_DEMON, GenerationFlags::empty());
             }
             if let Some(demon) = self.random_ordinary_demon(crate::game::A_NONE) {
                 return Some(demon);
@@ -522,14 +527,14 @@ impl Game {
             // Otherwise fall through to ghost, wraith or zombie.
         }
         if rank_roll > 8 && i > 85 {
-            return self.random_species_of_class(S_VAMPIRE, 0);
+            return self.random_species_of_class(S_VAMPIRE, GenerationFlags::empty());
         }
         if i < 20 {
             Some(PM_GHOST)
         } else if i < 40 {
             Some(PM_WRAITH)
         } else {
-            self.random_species_of_class(S_ZOMBIE, 0)
+            self.random_species_of_class(S_ZOMBIE, GenerationFlags::empty())
         }
     }
 
@@ -540,7 +545,9 @@ impl Game {
         let mut index = (self.birthday % 3) as i32;
         index += self.level_difficulty();
         let gone = |kind_species: i16| {
-            u16::from(self.monster_vitals[kind_species as usize].flags) & G_GONE != 0
+            self.monster_vitals[kind_species as usize]
+                .flags
+                .intersects(G_GONE)
         };
         let mut tries = 0;
         let mut species;
@@ -1210,7 +1217,8 @@ impl Game {
         }
         if self.rng.below(100) < self.topology.depth(self.hero.level)
             && self.monster_at_position(spot_x, spot_y).is_none()
-            && let Some(monster_type) = self.random_species_of_class(S_MIMIC, 0)
+            && let Some(monster_type) =
+                self.random_species_of_class(S_MIMIC, GenerationFlags::empty())
             && self
                 .make_monster(Some(monster_type), spot_x, spot_y, NO_MM_FLAGS)
                 .is_some()

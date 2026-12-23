@@ -23,6 +23,7 @@ use crate::combat::monster_attacks_monster::{
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{Coord, Terrain};
 use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG};
+use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::body_parts::LEG;
 use crate::monster::traits::Creature;
@@ -2314,7 +2315,9 @@ impl Game {
         // corpses.
         let species = t.index as i16;
         if self.tame_pet_memory(aggressor).is_some()
-            && u16::from(self.monster_vitals[species as usize].flags) & G_NOCORPSE == 0
+            && !self.monster_vitals[species as usize]
+                .flags
+                .intersects(STATUS_NO_CORPSE)
         {
             let corpse = self.make_object(CORPSE, false, false);
             self.set_corpse_species(corpse, i32::from(species));

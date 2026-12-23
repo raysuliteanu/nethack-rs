@@ -519,8 +519,9 @@ impl Game {
         let at = self.hero.position;
         let mut made = 0;
         while (limit == 0 || made < limit)
-            && self.monster_vitals[PM_ERINYS as usize].flags as u32 & (G_GENOD | G_EXTINCT) as u32
-                == 0
+            && !self.monster_vitals[PM_ERINYS as usize]
+                .flags
+                .intersects(G_GENOD | G_EXTINCT)
         {
             self.make_monster(Some(PM_ERINYS), at.x, at.y, MM_ADJACENTOK | MM_NOWAIT);
             made += 1;

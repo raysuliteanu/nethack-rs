@@ -21,6 +21,7 @@
 
 use crate::dungeon::level::{Coord, Terrain};
 use crate::dungeon::teleport::RLOC_NOMSG;
+use crate::game::SpeciesStatus;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::names::Article;
 use crate::object::names::formatting::{CXN_NO_PFX, CXN_NORMAL, CXN_PFX_THE, CXN_SINGULAR};
@@ -691,7 +692,9 @@ impl Game {
         let species = self.objects.get(corpse).corpse_species as usize;
         let zombie = crate::object::creation::zombie_form(&self.monster_types[species]);
         if zombie != i32::from(NON_PM)
-            && u16::from(self.monster_vitals[zombie as usize].flags) & G_GENOD == 0
+            && !self.monster_vitals[zombie as usize]
+                .flags
+                .intersects(G_GENOD)
         {
             self.forget_corpse_identity(corpse);
             self.set_corpse_species(corpse, zombie);
@@ -740,9 +743,11 @@ impl Game {
         if let Some((x, y)) = place {
             hatched = self.rng.roll(quantity as i32);
             sees_spot = self.vision.can_see_location(x, y) && !silent;
-            let unique = self.monster_types[species as usize].generation_flags & G_UNIQ != 0;
-            let gone = |g: &Game, what: u16| {
-                u16::from(g.monster_vitals[species as usize].flags) & what != 0
+            let unique = self.monster_types[species as usize]
+                .generation_flags
+                .intersects(G_UNIQ);
+            let gone = |g: &Game, what: SpeciesStatus| {
+                g.monster_vitals[species as usize].flags.intersects(what)
             };
             if !unique && !gone(self, G_GENOD | G_EXTINCT) {
                 let mut left = hatched;

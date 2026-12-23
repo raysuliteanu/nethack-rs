@@ -14,6 +14,7 @@ use crate::dungeon::level::{
     ROOM_OFFSET, ROWNO, Room, Terrain,
 };
 use crate::rng::GameRng;
+use crate::tables::GenerationFlags;
 
 /// How much C's room for doors grows at a time.
 /// C: DOORINC
@@ -918,7 +919,8 @@ impl crate::game::Game {
                     {
                         self.set_terrain_if_allowed(xx, yy, Terrain::IronBars as i8);
                         if self.rng.below(3) != 0 {
-                            let monster_type = self.random_species_of_class(S_HUMAN, 0);
+                            let monster_type =
+                                self.random_species_of_class(S_HUMAN, GenerationFlags::empty());
                             // Upstream bug UB-011 (docs/upstream-bugs.md):
                             // bug-compatible with C, which passes TRUE, that
                             // is CORPSTAT_FEMALE rather than CORPSTAT_INIT.

@@ -14,6 +14,7 @@
 use crate::combat::monster_attacks_hero::{LEFT_SIDE, RIGHT_SIDE};
 use crate::end_of_game::{ACHIEVEMENT_AMULET, ACHIEVEMENT_ASCENDED};
 use crate::game::Game;
+use crate::game::SpeciesStatus;
 use crate::hero::role::alignment_text;
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
 use crate::interface::window_helpers::{
@@ -2590,7 +2591,9 @@ impl Game {
 
     /// C macro: insight.c:UniqCritterIndx()
     fn is_unique_species(&self, species: usize) -> bool {
-        self.monster_types[species].generation_flags & G_UNIQ != 0
+        self.monster_types[species]
+            .generation_flags
+            .intersects(G_UNIQ)
             && species != PM_HIGH_CLERIC as usize
     }
 
@@ -2739,12 +2742,12 @@ impl Game {
     /// How many kinds of monsters have been wiped out in the way `flag`.
     /// C: insight.c:num_genocides()
     /// C: insight.c:num_extinct()
-    pub(crate) fn count_wiped_out(&self, flag: u16) -> i64 {
+    pub(crate) fn count_wiped_out(&self, flag: SpeciesStatus) -> i64 {
         (0..NUMMONS as usize)
             .filter(|&i| {
-                let gone = u16::from(self.monster_vitals[i].flags) & (G_GENOD | G_EXTINCT);
+                let gone = self.monster_vitals[i].flags & (G_GENOD | G_EXTINCT);
                 if flag == G_GENOD {
-                    gone & G_GENOD != 0
+                    gone.intersects(G_GENOD)
                 } else {
                     !self.is_unique_species(i) && gone == G_EXTINCT
                 }
@@ -2777,10 +2780,15 @@ impl Game {
         } else {
             0
         };
-        let mask = G_GENOD | if both { G_EXTINCT } else { 0 };
+        let mask = G_GENOD
+            | if both {
+                G_EXTINCT
+            } else {
+                SpeciesStatus::empty()
+            };
         let mut species: Vec<usize> = (0..NUMMONS as usize)
             .filter(|&i| {
-                !self.is_unique_species(i) && u16::from(self.monster_vitals[i].flags) & mask != 0
+                !self.is_unique_species(i) && self.monster_vitals[i].flags.intersects(mask)
             })
             .collect();
         if species.is_empty() {
@@ -2857,7 +2865,7 @@ impl Game {
             }
             let name = plural(species_name_neutral(&t));
             // "Extinct" is unfortunate terminology.
-            let gone = u16::from(self.monster_vitals[i].flags) & (G_GENOD | G_EXTINCT);
+            let gone = self.monster_vitals[i].flags & (G_GENOD | G_EXTINCT);
             let how = if gone == G_EXTINCT { " (extinct)" } else { "" };
             put(self, &format!(" {name}{how}"));
         }

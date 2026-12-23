@@ -21,6 +21,7 @@ use crate::monster::traits::Creature;
 use crate::object::names::grammar::capitalized;
 use crate::object::names::grammar::possessive;
 use crate::tables::ArtifactNumber;
+use crate::tables::GenerationFlags;
 use crate::tables::MonsterType;
 use crate::tables::ids::*;
 
@@ -103,7 +104,9 @@ fn monster_symbol_upper(monster_type: &MonsterType) -> bool {
 
 impl Game {
     pub(crate) fn genocided(&self, species: i16) -> bool {
-        u16::from(self.monster_vitals[species as usize].flags) & G_GENOD != 0
+        self.monster_vitals[species as usize]
+            .flags
+            .intersects(G_GENOD)
     }
 
     /// A random nasty monster type, below difficulty `difficulty_cap` if possible.
@@ -121,7 +124,7 @@ impl Game {
             } else {
                 G_HELL
             }
-            != 0;
+            != GenerationFlags::empty();
         let alt = if self.genocided(result)
             || (difficulty_cap > 0 && i32::from(m.difficulty) >= difficulty_cap)
             || wrong_place

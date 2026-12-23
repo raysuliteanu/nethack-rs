@@ -186,7 +186,13 @@ fn makedog_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
                         cv.seen_close() != 0,
                         cv.photographed() != 0
                     ),
-                    (v.born, v.died, v.flags, v.seen_up_close, v.photographed),
+                    (
+                        v.born,
+                        v.died,
+                        v.flags.bits(),
+                        v.seen_up_close,
+                        v.photographed
+                    ),
                     "{context}: mvitals[{i}]"
                 );
             }

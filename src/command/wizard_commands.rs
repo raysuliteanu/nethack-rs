@@ -33,6 +33,7 @@ use crate::monster::items::{MIGR_EXACT_XY, MIGR_RANDOM};
 use crate::monster::names::{Article, SUPPRESS_HALLUCINATION, SUPPRESS_IT, SUPPRESS_SADDLE};
 use crate::object::names::grammar::{capitalized, plural_suffix};
 use crate::tables::DEFSYMS;
+use crate::tables::GenerationFlags;
 use crate::tables::ids::*;
 
 /// What kills a hero whom the player makes ill.
@@ -929,7 +930,7 @@ impl Game {
         let mut any = false;
         for _ in 0..request.count {
             if let Some(class) = request.class {
-                species = self.random_species_of_class(class, 0);
+                species = self.random_species_of_class(class, GenerationFlags::empty());
             } else if request.random {
                 species = self.random_species();
             }
@@ -1221,10 +1222,12 @@ impl Game {
     /// C: wizcmds.c:makemap_unmakemon()
     fn remove_monster_without_trace(&mut self, monster: MonsterId, migrating: bool) {
         let species = self.monsters.get(monster).species;
-        let unique = self.monster_types[species as usize].generation_flags & G_UNIQ != 0;
+        let unique = self.monster_types[species as usize]
+            .generation_flags
+            .intersects(G_UNIQ);
         let vitals = &mut self.monster_vitals[species as usize];
         if unique {
-            vitals.flags = (u16::from(vitals.flags) & !G_EXTINCT) as _;
+            vitals.flags &= !G_EXTINCT;
         }
         vitals.born = vitals.born.saturating_sub(1);
         let here = self.hero.level;

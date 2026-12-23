@@ -15,6 +15,7 @@
 
 use super::grammar::{make_plural, make_singular};
 use super::{BUFSZ, JAPANESE_ITEMS};
+use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, ObjectId};
 use crate::monster::body_parts::HAND;
 use crate::monster::monster_type::{FEMALE, MALE, NEUTRAL};
@@ -1446,7 +1447,9 @@ impl Game {
             species
         };
         let no_corpse = |g: &Self, species: i16| {
-            u16::from(g.monster_vitals[species as usize].flags) & G_NOCORPSE != 0
+            g.monster_vitals[species as usize]
+                .flags
+                .intersects(STATUS_NO_CORPSE)
         };
         // Werecreatures in beast form are all flagged no-corpse so for corpses
         // and tins, switch to their corresponding human form.
@@ -1460,7 +1463,7 @@ impl Game {
             }
         }
         let t = self.monster_types[species as usize];
-        let common = t.generation_flags & G_UNIQ == 0 || self.wizard_mode;
+        let common = !t.generation_flags.intersects(G_UNIQ) || self.wizard_mode;
         match kind {
             TIN => {
                 if self.dead_species(i32::from(species), false) {
@@ -1483,7 +1486,7 @@ impl Game {
                 self.set_corpse_species(object, species);
             }
             FIGURINE => {
-                if t.generation_flags & G_UNIQ == 0
+                if !t.generation_flags.intersects(G_UNIQ)
                     && (!t.is_human() || t.is_were())
                     && species != PM_MAIL_DAEMON
                 {

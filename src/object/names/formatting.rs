@@ -20,6 +20,7 @@ use super::JAPANESE_ITEMS;
 use super::grammar::{
     an, capitalized, just_an, make_plural, make_singular, plural_suffix, verb_tense,
 };
+use crate::game::SpeciesStatus;
 use crate::game::{Game, ObjectId};
 use crate::monster::body_parts::HAND;
 use crate::monster::monster_type::{FEMALE, MALE, NEUTRAL};
@@ -946,8 +947,9 @@ impl Game {
                 } else if o.kind == EGG {
                     if (0..i32::from(NUMMONS)).contains(&o.corpse_species)
                         && (known
-                            || self.monster_vitals[o.corpse_species as usize].flags & MV_KNOWS_EGG
-                                != 0)
+                            || self.monster_vitals[o.corpse_species as usize]
+                                .flags
+                                .intersects(MV_KNOWS_EGG))
                     {
                         let name = self.monster_types[o.corpse_species as usize].names
                             [NEUTRAL as usize]
@@ -1897,7 +1899,8 @@ impl Game {
             if i >= NUMMONS as usize {
                 break;
             }
-            if monster_type.generation_flags & G_UNIQ != 0 && !the_unique_monster(monster_type) {
+            if monster_type.generation_flags.intersects(G_UNIQ) && !the_unique_monster(monster_type)
+            {
                 continue;
             }
             for name in monster_type.names.iter().flatten() {
@@ -1947,7 +1950,7 @@ pub(crate) fn the_unique_monster(monster_type: &crate::tables::MonsterType) -> b
         return false;
     }
     let index = monster_type.species_index_of();
-    let mut is_unique = monster_type.generation_flags & G_UNIQ != 0;
+    let mut is_unique = monster_type.generation_flags.intersects(G_UNIQ);
     if index == PM_HIGH_CLERIC || index == PM_LONG_WORM_TAIL {
         is_unique = false;
     }
@@ -1964,4 +1967,4 @@ const DONAME_VAGUE_QUAN: u32 = 2;
 
 /// The hero recognizes this monster's eggs.
 /// C: MV_KNOWS_EGG
-pub(crate) const MV_KNOWS_EGG: u8 = 0x08;
+pub(crate) const MV_KNOWS_EGG: SpeciesStatus = SpeciesStatus::from_bits_retain(0x08);

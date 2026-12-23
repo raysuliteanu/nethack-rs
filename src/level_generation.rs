@@ -27,6 +27,7 @@ use std::path::Path;
 use crate::dungeon::level::{Coord, Level, LevelError};
 use crate::game::Game;
 use crate::lua::LuaEngine;
+use crate::tables::GenerationFlags;
 
 #[derive(Debug, thiserror::Error)]
 pub enum LevelGenerationError {
@@ -364,7 +365,9 @@ impl Game {
         let u_depth = self.topology.depth(self.hero.level);
         let medusa = self.topology.named_levels["medusa"];
         let gone = |game: &Game, species: i16| {
-            u16::from(game.monster_vitals[species as usize].flags) & G_GONE != 0
+            game.monster_vitals[species as usize]
+                .flags
+                .intersects(G_GONE)
         };
         let room_count = self.level.rooms.len() as i32;
         let kind = if (self.wizard_mode && std::env::var_os("SHOPTYPE").is_some())
@@ -1438,8 +1441,11 @@ impl crate::level_generation::corridor::CorridorHooks for Game {
 
     fn door_context(&self) -> crate::level_generation::corridor::DoorContext {
         use crate::tables::ids::{G_GONE, PM_GIANT_MIMIC, PM_LARGE_MIMIC, PM_SMALL_MIMIC};
-        let gone =
-            |species: i16| u16::from(self.monster_vitals[species as usize].flags) & G_GONE != 0;
+        let gone = |species: i16| {
+            self.monster_vitals[species as usize]
+                .flags
+                .intersects(G_GONE)
+        };
         crate::level_generation::corridor::DoorContext {
             depth: self.topology.depth(self.hero.level),
             difficulty: self.level_difficulty(),
@@ -1450,7 +1456,8 @@ impl crate::level_generation::corridor::CorridorHooks for Game {
 
     fn door_mimic(&mut self, level: &mut Level, rng: &mut crate::rng::GameRng, position: Coord) {
         self.with_level_and_rng(level, rng, |game| {
-            let monster_type = game.random_species_of_class(crate::tables::ids::S_MIMIC, 0);
+            let monster_type =
+                game.random_species_of_class(crate::tables::ids::S_MIMIC, GenerationFlags::empty());
             let mimic = game.make_monster(
                 monster_type,
                 position.x,

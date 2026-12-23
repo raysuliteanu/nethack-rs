@@ -25,6 +25,7 @@ use super::{
     AM_CHAOTIC, AM_LAWFUL, AM_NEUTRAL, APPEARANCE_FURNITURE, APPEARANCE_MONSTER,
     APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
+use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId};
 use crate::monster::MonsterCreationFlags;
 use crate::support::util::sign_of;
@@ -316,8 +317,9 @@ impl Game {
             && matches!(appear16, STATUE | FIGURINE | CORPSE | EGG | TIN)
         {
             let mut species = self.random_monster_species();
-            let no_corpse =
-                u16::from(self.monster_vitals[species as usize].flags) & G_NOCORPSE != 0;
+            let no_corpse = self.monster_vitals[species as usize]
+                .flags
+                .intersects(STATUS_NO_CORPSE);
             if appear16 == CORPSE && no_corpse {
                 species = self.rng.range(
                     i32::from(PM_WIZARD - PM_ARCHEOLOGIST) + 1,
@@ -645,7 +647,7 @@ impl Game {
         }
         let (monster_type, species_index) = match monster_type {
             Some(p) => {
-                if u16::from(self.monster_vitals[p as usize].flags) & G_GENOD != 0 {
+                if self.monster_vitals[p as usize].flags.intersects(G_GENOD) {
                     return None;
                 }
                 (p, p)
@@ -947,9 +949,9 @@ impl Game {
         self.set_malign(monster);
         if any_monster && !creation_flags.contains(MM_NOGRP) {
             let (monster_x, monster_y) = (self.monster(monster).x, self.monster(monster).y);
-            if chosen_species.generation_flags & G_SGROUP != 0 && self.rng.below(2) != 0 {
+            if chosen_species.generation_flags.intersects(G_SGROUP) && self.rng.below(2) != 0 {
                 self.make_group(monster, monster_x, monster_y, 3, creation_flags);
-            } else if chosen_species.generation_flags & G_LGROUP != 0 {
+            } else if chosen_species.generation_flags.intersects(G_LGROUP) {
                 if self.rng.below(3) != 0 {
                     self.make_group(monster, monster_x, monster_y, 10, creation_flags);
                 } else {

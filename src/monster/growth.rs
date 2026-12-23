@@ -161,7 +161,7 @@ impl Game {
             } else {
                 was_female
             };
-            if u16::from(self.monster_vitals[new as usize].flags) & G_GENOD != 0 {
+            if self.monster_vitals[new as usize].flags.intersects(G_GENOD) {
                 // Allow G_EXTINCT.
                 if self.can_spot_monster(monster) {
                     let name = self.monster_name(monster);
@@ -235,7 +235,9 @@ impl Game {
         let original = self.monsters.get(monster).clone();
         // May be too weak or have been extinguished for population control.
         if original.hit_points <= 1
-            || u16::from(self.monster_vitals[original.species as usize].flags) & G_EXTINCT != 0
+            || self.monster_vitals[original.species as usize]
+                .flags
+                .intersects(G_EXTINCT)
         {
             return None;
         }

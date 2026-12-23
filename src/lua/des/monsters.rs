@@ -326,13 +326,15 @@ fn create_monster(
     let mut species = if class == 0 {
         None
     } else if m.id != crate::tables::ids::NON_PM {
-        let vitals_flags = u16::from(game.monster_vitals[m.id as usize].flags);
-        if game.monster_types[m.id as usize].generation_flags & G_UNIQ != 0
-            && vitals_flags & G_EXTINCT != 0
+        let vitals_flags = game.monster_vitals[m.id as usize].flags;
+        if game.monster_types[m.id as usize]
+            .generation_flags
+            .intersects(G_UNIQ)
+            && vitals_flags.intersects(G_EXTINCT)
         {
             return Ok(());
         }
-        (vitals_flags & G_GONE == 0).then_some(m.id)
+        (!vitals_flags.intersects(G_GONE)).then_some(m.id)
     } else {
         // A genocided class settles for a random monster.
         game.random_species_of_class(class, G_NOGEN)

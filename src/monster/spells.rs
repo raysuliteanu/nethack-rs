@@ -24,6 +24,7 @@ use crate::monster::traits::Creature;
 use crate::object::names::grammar::{an, capitalized};
 use crate::tables::Attack;
 use crate::tables::DamageType;
+use crate::tables::GenerationFlags;
 use crate::tables::ids::*;
 
 /// Most of the creatures that one summoning makes; some come in groups.
@@ -852,7 +853,10 @@ impl Game {
     fn monster_summons_insects(&mut self, monster: MonsterId) {
         // Try for insects, and if there are none left, go for (sticks to)
         // snakes.
-        let class = if self.random_species_of_class(S_ANT, 0).is_some() {
+        let class = if self
+            .random_species_of_class(S_ANT, GenerationFlags::empty())
+            .is_some()
+        {
             S_ANT
         } else {
             S_SNAKE
@@ -873,7 +877,7 @@ impl Game {
             let Some(spot) = self.nearby_position(x, y, species) else {
                 return;
             };
-            if let Some(kind) = self.random_species_of_class(class, 0)
+            if let Some(kind) = self.random_species_of_class(class, GenerationFlags::empty())
                 && let Some(made) =
                     self.make_monster(Some(kind), spot.x, spot.y, MM_ANGRY | MM_NOMSG)
             {
@@ -1099,7 +1103,9 @@ impl Game {
     /// C: makemon.c:unmakemon()
     fn unmake_monster(&mut self, monster: MonsterId) {
         let species = self.monsters.get(monster).species;
-        let unique = self.monster_types[species as usize].generation_flags & G_UNIQ != 0;
+        let unique = self.monster_types[species as usize]
+            .generation_flags
+            .intersects(G_UNIQ);
         let vitals = &mut self.monster_vitals[species as usize];
         // If count has reached the limit of 255, we don't know whether that
         // just happened when creating this monster.
@@ -1107,7 +1113,7 @@ impl Game {
             vitals.born -= 1;
         }
         if unique {
-            vitals.flags &= !(G_EXTINCT as u8);
+            vitals.flags &= !G_EXTINCT;
         }
         self.monsters.get_mut(monster).hit_points = 0;
         self.discard_monster_inventory(monster, true);

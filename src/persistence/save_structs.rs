@@ -23,6 +23,7 @@ use crate::dungeon::level::{
 use crate::dungeon::trap::{TRAP_C_SIZE, Trap};
 use crate::dungeon::{Alignment, Dungeon, LevelAddress, LevelFlags};
 use crate::flags::{Flags, ParanoidConfirmations};
+use crate::game::SpeciesStatus;
 use crate::game::{
     Hero, HeroAlignment, HeroEvents, HeroSpecialItems, MonsterId, MonsterVitals, ObjectId,
 };
@@ -631,7 +632,11 @@ impl SavedLayout for QuestStatus {
 impl SavedLayout for MonsterVitals {
     const SIZE: usize = 4;
     fn fields(&mut self, f: &mut LayoutFields<'_>) {
-        list!(f, self; u8: born, died, flags; bit: seen_up_close, photographed;);
+        list!(f, self; u8: born, died;);
+        let mut flags = self.flags.bits();
+        f.u8(&mut flags);
+        self.flags = SpeciesStatus::from_bits_retain(flags);
+        list!(f, self; bit: seen_up_close, photographed;);
     }
 }
 

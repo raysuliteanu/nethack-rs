@@ -223,7 +223,8 @@ impl Game {
             return GENDERS[self.rng.below(4) as usize];
         }
         let t = self.monster_type_of(monster);
-        let gendered = t.humanoid() || t.generation_flags & G_UNIQ != 0 || t.type_is_proper_name();
+        let gendered =
+            t.humanoid() || t.generation_flags.intersects(G_UNIQ) || t.type_is_proper_name();
         GENDERS[if t.is_neuter() || !gendered {
             2
         } else {
@@ -539,7 +540,7 @@ impl Game {
             PM_KOP_KAPTAIN,
         ]
         .iter()
-        .all(|&kop| u16::from(self.monster_vitals[kop as usize].flags) & G_GONE != 0);
+        .all(|&kop| self.monster_vitals[kop as usize].flags.intersects(G_GONE));
         let deaf = self.deaf();
         if !self.anger_guards(deaf) && no_kops {
             if self.flags.verbose && !deaf {
@@ -617,7 +618,7 @@ impl Game {
             if count == 0 {
                 break;
             }
-            if u16::from(self.monster_vitals[kop as usize].flags) & G_GONE != 0 {
+            if self.monster_vitals[kop as usize].flags.intersects(G_GONE) {
                 continue;
             }
             for _ in 0..count {

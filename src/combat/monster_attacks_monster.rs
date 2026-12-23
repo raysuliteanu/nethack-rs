@@ -421,8 +421,9 @@ impl Game {
     /// Whether monster `monster` turns into a stone golem instead of a statue.
     /// C: mondata.c:poly_when_stoned()
     pub(super) fn golem_when_stoned(&self, monster: MonsterId) -> bool {
-        let genocided =
-            u16::from(self.monster_vitals[PM_STONE_GOLEM as usize].flags) & G_GENOD != 0;
+        let genocided = self.monster_vitals[PM_STONE_GOLEM as usize]
+            .flags
+            .intersects(G_GENOD);
         self.monster_type_of(monster)
             .polymorphs_when_stoned(genocided)
     }
@@ -699,7 +700,7 @@ impl Game {
     fn notice_hidden_monster(&mut self, monster: MonsterId) {
         if self.unaware() {
             let t = self.monster_type_of(monster);
-            let unique = t.generation_flags & G_UNIQ != 0;
+            let unique = t.generation_flags.intersects(G_UNIQ);
             let article = if unique { Article::The } else { Article::None };
             let name = self.monster_name_with(monster, article, None, SUPPRESS_NAME, false);
             let what = if unique {

@@ -488,7 +488,7 @@ impl Game {
         }
         let slime = PM_GREEN_SLIME as usize;
         let flags = self.monster_vitals[slime].flags;
-        self.monster_vitals[slime].flags = (u16::from(flags) & !G_GENOD) as _;
+        self.monster_vitals[slime].flags = flags & !G_GENOD;
         self.become_monster(PM_GREEN_SLIME);
         self.monster_vitals[slime].flags = flags;
         // Affects final disclosure.
@@ -497,7 +497,7 @@ impl Game {
         // Life-saved; even so, hero still has turned into green slime.
         self.hero.properties[SLIMED].intrinsic &= !I_SPECIAL;
         self.display_state.update_status = true;
-        if u16::from(flags) & G_GENOD != 0 {
+        if flags.intersects(G_GENOD) {
             let declined = crate::end_of_game::PLNMSG_OK_DONT_DIE;
             self.urgent_message(if self.instance_flags.last_msg == declined {
                 "Yes, you do.  Green slime has been genocided..."
@@ -524,7 +524,7 @@ impl Game {
             let t = self.monster_types[species as usize];
             if t.type_is_proper_name() {
                 proper = true;
-            } else if t.generation_flags & G_UNIQ != 0 {
+            } else if t.generation_flags.intersects(G_UNIQ) {
                 cause = self.the(&cause);
                 proper = true;
             }

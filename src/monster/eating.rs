@@ -153,8 +153,9 @@ impl Game {
             }
         }
         if petrifies {
-            let genocided =
-                u16::from(self.monster_vitals[PM_STONE_GOLEM as usize].flags) & G_GENOD != 0;
+            let genocided = self.monster_vitals[PM_STONE_GOLEM as usize]
+                .flags
+                .intersects(G_GENOD);
             if self
                 .monster_type_of(monster)
                 .polymorphs_when_stoned(genocided)

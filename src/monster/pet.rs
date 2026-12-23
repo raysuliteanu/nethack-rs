@@ -129,7 +129,9 @@ impl Game {
             // Activating a figurine provides one way to exceed the maximum
             // number of the target critter created, unless it has a special
             // limit (erinys, Nazgul).
-            let extinct = u16::from(self.monster_vitals[species as usize].flags) & G_EXTINCT != 0;
+            let extinct = self.monster_vitals[species as usize]
+                .flags
+                .intersects(G_EXTINCT);
             if extinct && matches!(species, PM_NAZGUL | PM_ERINYS) {
                 if !quietly {
                     self.print_message("... into a pile of dust.");

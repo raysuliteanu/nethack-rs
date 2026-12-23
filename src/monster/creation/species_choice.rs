@@ -13,8 +13,10 @@
 //! C: questpgr.c
 
 use super::{AM_CHAOTIC, AM_LAWFUL, AM_NEUTRAL};
+use crate::game::SpeciesStatus;
 use crate::game::{A_NEUTRAL, A_NONE, Game};
 use crate::support::util::sign_of;
+use crate::tables::GenerationFlags;
 use crate::tables::MonsterType;
 use crate::tables::ids::*;
 use std::fmt::Write as _;
@@ -60,7 +62,7 @@ impl MonsterGenerationOrder {
         let mut order: Vec<i32> = (0..i32::from(NUMMONS)).collect();
         let mut max_frequencies = [0i8; MAXMCLASSES];
         for m in &monsters[..NUMMONS as usize] {
-            let frequency = (m.generation_flags & G_FREQ) as i8;
+            let frequency = m.generation_flags.frequency() as i8;
             let class = m.symbol as usize;
             if frequency > max_frequencies[class] {
                 max_frequencies[class] = frequency;
@@ -112,7 +114,7 @@ pub(crate) fn monster_order_text(monsters: &[MonsterType]) -> String {
             text,
             "    {name:<27} /* {moved} seq={sequence:3}, idx={index:3}, sym='{symbol}', diff={:2}, freq={:2}[{}] {special} */",
             monster.difficulty,
-            monster.generation_flags & G_FREQ,
+            monster.generation_flags.frequency(),
             order.class_max_frequency[monster.symbol as usize],
         );
     }
@@ -185,16 +187,16 @@ impl Game {
     /// C: makemon.c:uncommon()
     fn uncommon(&self, species: usize) -> bool {
         let m = &self.monster_types[species];
-        if m.generation_flags & (G_NOGEN | G_UNIQ) != 0 {
+        if m.generation_flags.intersects(G_NOGEN | G_UNIQ) {
             return true;
         }
-        if u16::from(self.monster_vitals[species].flags) & G_GONE != 0 {
+        if self.monster_vitals[species].flags.intersects(G_GONE) {
             return true;
         }
         if self.hero_in_gehennom() {
             m.alignment > A_NEUTRAL
         } else {
-            m.generation_flags & G_HELL != 0
+            m.generation_flags.intersects(G_HELL)
         }
     }
 
@@ -292,11 +294,11 @@ impl Game {
             if self.uncommon(species) {
                 continue;
             }
-            if in_hell && monster_type.generation_flags & G_NOHELL != 0 {
+            if in_hell && monster_type.generation_flags.intersects(G_NOHELL) {
                 continue;
             }
-            let mut weight =
-                i32::from(monster_type.generation_flags & G_FREQ) + self.align_shift(&monster_type);
+            let mut weight = i32::from(monster_type.generation_flags.frequency())
+                + self.align_shift(&monster_type);
             weight += self.temperature_shift(&monster_type);
             if !(0..=127).contains(&weight) {
                 // C reports this with impossible().
@@ -318,7 +320,11 @@ impl Game {
     /// A monster type of class `class` for the level; see
     /// [`Game::random_aligned_species_of_class`].
     /// C: makemon.c:mkclass()
-    pub(crate) fn random_species_of_class(&mut self, class: i8, class_flags: u16) -> Option<i16> {
+    pub(crate) fn random_species_of_class(
+        &mut self,
+        class: i8,
+        class_flags: GenerationFlags,
+    ) -> Option<i16> {
         self.random_aligned_species_of_class(class, class_flags, A_NONE)
     }
 
@@ -331,7 +337,7 @@ impl Game {
     pub(in crate::monster) fn random_aligned_species_of_class(
         &mut self,
         class: i8,
-        class_flags: u16,
+        class_flags: GenerationFlags,
         attack_type: i8,
     ) -> Option<i16> {
         let max_level = self.level_difficulty() >> 1;
@@ -356,8 +362,8 @@ impl Game {
         }
         let mut excluded_vitals = G_GONE;
         let mut class_flags = class_flags;
-        if class_flags & G_IGNORE != 0 {
-            excluded_vitals = 0;
+        if class_flags.intersects(G_IGNORE) {
+            excluded_vitals = SpeciesStatus::empty();
             class_flags &= !G_IGNORE;
         }
 
@@ -387,7 +393,7 @@ impl Game {
                 {
                     break;
                 }
-                let mut k = i32::from(self.monster_types[m].generation_flags & G_FREQ);
+                let mut k = i32::from(self.monster_types[m].generation_flags.frequency());
                 if k == 0 && zero_frequency_for_entire_class {
                     k = 1;
                 }
@@ -421,12 +427,12 @@ impl Game {
     pub(crate) fn can_generate(
         &self,
         species: usize,
-        vitals_mask: u16,
-        generation_mask: u16,
+        vitals_mask: SpeciesStatus,
+        generation_mask: GenerationFlags,
     ) -> bool {
         let monster_type = &self.monster_types[species];
-        u16::from(self.monster_vitals[species].flags) & vitals_mask == 0
-            && monster_type.generation_flags & generation_mask == 0
+        !self.monster_vitals[species].flags.intersects(vitals_mask)
+            && !monster_type.generation_flags.intersects(generation_mask)
             && !monster_type.is_placeholder()
             && monster_type.index != i32::from(PM_MAIL_DAEMON)
     }
@@ -468,10 +474,12 @@ impl Game {
         };
         if count != NON_PM
             && self.rng.below(5) != 0
-            && u16::from(self.monster_vitals[count as usize].flags) & G_GENOD == 0
+            && !self.monster_vitals[count as usize]
+                .flags
+                .intersects(G_GENOD)
         {
             return Some(count);
         }
-        self.random_species_of_class(symbol, 0)
+        self.random_species_of_class(symbol, GenerationFlags::empty())
     }
 }

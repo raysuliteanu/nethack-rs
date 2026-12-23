@@ -15,6 +15,7 @@ use crate::combat::explosions::{BlastLook, BlastSource};
 use crate::combat::monster_attacks_monster::{ATTACK_DEFENDER_DIED, ATTACK_HIT, ATTACK_MISSED};
 use crate::display::{DISP_ALWAYS, DISP_END};
 use crate::end_of_game::{Death, Killer};
+use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::AfterMove;
 use crate::monster::body_parts::{LEG, STOMACH};
@@ -1705,8 +1706,9 @@ impl Game {
             ));
         } else {
             let mut turns = 1 + (t.corpse_weight as i32 >> 8);
-            let no_corpse =
-                u16::from(self.monster_vitals[species as usize].flags) & G_NOCORPSE != 0;
+            let no_corpse = self.monster_vitals[species as usize]
+                .flags
+                .intersects(STATUS_NO_CORPSE);
             if self.leaves_corpse(monster, Some(Creature::Hero), true) && !no_corpse {
                 // Nutrition only if there can be a corpse.
                 self.hero.nutrition += (t.corpse_nutrition as i32 + 1) / 2;

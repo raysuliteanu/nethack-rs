@@ -323,7 +323,9 @@ impl Game {
             }
             let monster = self.monster_types[species];
             let name = monster.names[2].unwrap_or_default();
-            let unique = monster.generation_flags & crate::tables::ids::G_UNIQ != 0;
+            let unique = monster
+                .generation_flags
+                .intersects(crate::tables::ids::G_UNIQ);
             let named = if self.capitalized_monster_name(name) {
                 self.the(name)
             } else if unique {

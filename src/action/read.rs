@@ -18,6 +18,7 @@
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::display::{DISP_BEAM, DISP_END};
 use crate::dungeon::level::{Coord, Terrain};
+use crate::game::SpeciesStatus;
 use crate::game::{Game, ObjectId};
 use crate::interface::menu_styles::ClassChoice;
 use crate::interface::window_helpers::PICK_ANY;
@@ -2036,13 +2037,16 @@ impl Game {
             }
             return;
         }
-        const G_GONE: u8 = 0x03;
+        const G_GONE: SpeciesStatus = SpeciesStatus::from_bits_retain(0x03);
         let species = if scroll_cursed {
             PM_BLACK_LIGHT
         } else {
             PM_YELLOW_LIGHT
         };
-        if self.monster_vitals[species as usize].flags & G_GONE != 0 {
+        if self.monster_vitals[species as usize]
+            .flags
+            .intersects(G_GONE)
+        {
             self.print_message("Tiny lights sparkle in the air momentarily.");
             return;
         }

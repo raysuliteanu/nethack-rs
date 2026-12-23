@@ -395,7 +395,10 @@ impl Game {
     /// The first living monster of type `species` on the level.
     /// C: monmove.c:find_pmmonst()
     pub(super) fn find_monster_of_species(&self, species: i16) -> Option<MonsterId> {
-        if u16::from(self.monster_vitals[species as usize].flags) & G_GENOD != 0 {
+        if self.monster_vitals[species as usize]
+            .flags
+            .intersects(G_GENOD)
+        {
             return None;
         }
         self.monsters
@@ -2299,7 +2302,9 @@ impl Game {
     /// fog.
     /// C: monmove.c:can_fog()
     pub(crate) fn hero_can_turn_to_fog(&self) -> bool {
-        u16::from(self.monster_vitals[PM_FOG_CLOUD as usize].flags) & G_GENOD == 0
+        !self.monster_vitals[PM_FOG_CLOUD as usize]
+            .flags
+            .intersects(G_GENOD)
             && self.hero_is_shifted_vampire()
             && !self.protected_from_shape_changers()
             && !self.belongings_prevent_passage(Creature::Hero)
@@ -2366,7 +2371,9 @@ impl Game {
     /// under a door.
     /// C: monmove.c:can_fog()
     pub(crate) fn can_turn_to_fog(&self, monster: MonsterId) -> bool {
-        u16::from(self.monster_vitals[PM_FOG_CLOUD as usize].flags) & G_GENOD == 0
+        !self.monster_vitals[PM_FOG_CLOUD as usize]
+            .flags
+            .intersects(G_GENOD)
             && self.monsters.get(monster).is_vampire_shapeshifter()
             && !self.protected_from_shape_changers()
             && !self.belongings_prevent_passage(Creature::Monster(monster))

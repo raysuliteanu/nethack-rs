@@ -21,6 +21,7 @@ use crate::monster::Monster;
 use crate::monster::names::{Article, EXACT_NAME};
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::plural_suffix;
+use crate::tables::GenerationFlags;
 use crate::tables::MonsterType;
 use crate::tables::ids::*;
 
@@ -62,7 +63,9 @@ fn alignment_side(alignment: i8) -> i8 {
 impl Game {
     /// Whether no more monsters of type `species` can appear.
     pub(crate) fn species_is_gone(&self, species: i16) -> bool {
-        u16::from(self.monster_vitals[species as usize].flags) & G_GONE != 0
+        self.monster_vitals[species as usize]
+            .flags
+            .intersects(G_GONE)
     }
 
     /// `summoner`, or the Wizard of Yendor if `None`, summons a monster or two:
@@ -164,7 +167,10 @@ impl Game {
             return 0;
         };
         // Sanity checks.
-        if self.monster_types[species as usize].generation_flags & G_UNIQ != 0 {
+        if self.monster_types[species as usize]
+            .generation_flags
+            .intersects(G_UNIQ)
+        {
             count = count.min(1);
         }
         // If this demon is unique and being re-summoned, try another.
@@ -473,7 +479,7 @@ impl Game {
     /// C: minion.c:lminion()
     fn random_lawful_minion(&mut self) -> Option<i16> {
         for _ in 0..20 {
-            if let Some(species) = self.random_species_of_class(S_ANGEL, 0)
+            if let Some(species) = self.random_species_of_class(S_ANGEL, GenerationFlags::empty())
                 && !self.monster_types[species as usize].is_lord()
             {
                 return Some(species);
@@ -485,7 +491,7 @@ impl Game {
     /// A demon that is no lord or prince, of `alignment`; `A_NONE` is for any.
     /// C: minion.c:ndemon()
     pub(crate) fn random_ordinary_demon(&mut self, alignment: i8) -> Option<i16> {
-        self.random_aligned_species_of_class(S_DEMON, 0, alignment)
+        self.random_aligned_species_of_class(S_DEMON, GenerationFlags::empty(), alignment)
             .filter(|&species| self.monster_types[species as usize].is_ordinary_demon())
     }
 

@@ -20,8 +20,10 @@
 //! C: mkobj.c
 //! C: shk.c
 
+use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::object::*;
+use crate::tables::GenerationFlags;
 use crate::tables::ids::*;
 use crate::timer::{REVIVE_MON, ROT_CORPSE, SHRINK_GLOB, TIMER_OBJECT, TimerArg, ZOMBIFY_MON};
 
@@ -587,7 +589,9 @@ impl Game {
             let i = self
                 .rng
                 .range(i32::from(SPECIAL_PM - LOW_PM), i32::from(LOW_PM));
-            if self.monster_types[i as usize].generation_flags & excluded_flags == 0 {
+            if self.monster_types[i as usize].generation_flags & excluded_flags
+                == GenerationFlags::empty()
+            {
                 return i;
             }
         }
@@ -669,9 +673,9 @@ impl Game {
                             let species = undead_to_corpse(self.random_monster_species());
                             self.object_mut(object).corpse_species = species;
                             tries -= 1;
-                            if !(u16::from(self.monster_vitals[species as usize].flags)
-                                & G_NOCORPSE
-                                != 0
+                            if !(self.monster_vitals[species as usize]
+                                .flags
+                                .intersects(STATUS_NO_CORPSE)
                                 && tries > 0)
                             {
                                 break;
@@ -703,9 +707,9 @@ impl Game {
                             for _ in 0..200 {
                                 let species = undead_to_corpse(self.random_monster_species());
                                 if self.monster_types[species as usize].corpse_nutrition != 0
-                                    && u16::from(self.monster_vitals[species as usize].flags)
-                                        & G_NOCORPSE
-                                        == 0
+                                    && !self.monster_vitals[species as usize]
+                                        .flags
+                                        .intersects(STATUS_NO_CORPSE)
                                 {
                                     self.object_mut(object).corpse_species = species;
                                     self.set_tin_variety(object, RANDOM_TIN);
@@ -1014,7 +1018,10 @@ impl Game {
         };
         if kind == CORPSE && self.object(object).corpse_species == i32::from(NON_PM) {
             let mut species = undead_to_corpse(self.random_monster_species());
-            if u16::from(self.monster_vitals[species as usize].flags) & (G_NOCORPSE | G_GONE) != 0 {
+            if self.monster_vitals[species as usize]
+                .flags
+                .intersects(STATUS_NO_CORPSE | G_GONE)
+            {
                 species = i32::from(self.role.species);
             }
             self.object_mut(object).corpse_species = species;
@@ -1229,7 +1236,7 @@ impl Game {
         } else {
             species
         };
-        let is_genocided = |m: i32| u16::from(self.monster_vitals[m as usize].flags) & G_GENOD != 0;
+        let is_genocided = |m: i32| self.monster_vitals[m as usize].flags.intersects(G_GENOD);
         is_genocided(species) || is_genocided(alternative_species)
     }
 

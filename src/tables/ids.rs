@@ -19,8 +19,10 @@ use crate::tables::MonsterSound;
 use crate::tables::ArtifactNumber;
 use crate::tables::AttackKind;
 use crate::tables::DamageType;
+use crate::tables::GenerationFlags;
 use crate::tables::ArtifactEffects;
 use crate::monster::MonsterCreationFlags;
+use crate::game::SpeciesStatus;
 
 // monnums_*
 pub const PM_GIANT_ANT: i16 = 0;
@@ -1589,20 +1591,20 @@ pub const AD_SAMU: DamageType = DamageType(252);
 pub const AD_CURS: DamageType = DamageType(253);
 
 // G_*
-pub const G_UNIQ: u16 = 4096;
-pub const G_NOHELL: u16 = 2048;
-pub const G_HELL: u16 = 1024;
-pub const G_NOGEN: u16 = 512;
-pub const G_SGROUP: u16 = 128;
-pub const G_LGROUP: u16 = 64;
-pub const G_GENO: u16 = 32;
-pub const G_NOCORPSE: u16 = 16;
+pub const G_UNIQ: GenerationFlags = GenerationFlags::from_bits_retain(4096);
+pub const G_NOHELL: GenerationFlags = GenerationFlags::from_bits_retain(2048);
+pub const G_HELL: GenerationFlags = GenerationFlags::from_bits_retain(1024);
+pub const G_NOGEN: GenerationFlags = GenerationFlags::from_bits_retain(512);
+pub const G_SGROUP: GenerationFlags = GenerationFlags::from_bits_retain(128);
+pub const G_LGROUP: GenerationFlags = GenerationFlags::from_bits_retain(64);
+pub const G_GENO: GenerationFlags = GenerationFlags::from_bits_retain(32);
+pub const G_NOCORPSE: GenerationFlags = GenerationFlags::from_bits_retain(16);
 pub const G_FREQ: u16 = 7;
-pub const G_IGNORE: u16 = 32768;
-pub const G_KNOWN: u16 = 4;
-pub const G_GENOD: u16 = 2;
-pub const G_EXTINCT: u16 = 1;
-pub const G_GONE: u16 = 3;
+pub const G_IGNORE: GenerationFlags = GenerationFlags::from_bits_retain(32768);
+pub const G_KNOWN: SpeciesStatus = SpeciesStatus::from_bits_retain(4);
+pub const G_GENOD: SpeciesStatus = SpeciesStatus::from_bits_retain(2);
+pub const G_EXTINCT: SpeciesStatus = SpeciesStatus::from_bits_retain(1);
+pub const G_GONE: SpeciesStatus = SpeciesStatus::from_bits_retain(3);
 
 // ONAME_*
 pub const ONAME_NO_FLAGS: u32 = 0;

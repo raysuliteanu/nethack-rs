@@ -56,7 +56,10 @@ impl std::fmt::Debug for MonsterTypeSource<'_> {
             .field("armor_class", &m.armor_class)
             .field("magic_resistance", &m.magic_resistance)
             .field("alignment", &m.alignment)
-            .field("generation_flags", &m.generation_flags)
+            .field(
+                "generation_flags",
+                &FlagSetSource("GenerationFlags", m.generation_flags.bits().into()),
+            )
             .field("attacks", &m.attacks)
             .field("corpse_weight", &m.corpse_weight)
             .field("corpse_nutrition", &m.corpse_nutrition)

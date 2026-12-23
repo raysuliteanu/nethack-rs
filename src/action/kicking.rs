@@ -19,6 +19,7 @@ use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::{Coord, LA_DOWN, Terrain};
 use crate::dungeon::level::{D_BROKEN, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED};
 use crate::end_of_game::Killer;
+use crate::game::SpeciesStatus;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::body_parts::{FOOT, LEG};
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
@@ -45,7 +46,7 @@ const DOOR_WARNED: u8 = 16;
 /// C: T_LOOTED
 const THRONE_LOOTED: u8 = 1;
 /// C: G_GONE
-const GONE: u8 = 0x03;
+const GONE: SpeciesStatus = SpeciesStatus::from_bits_retain(0x03);
 
 /// C: kick_passes_thru
 const KICK_PASSES_THROUGH: &str = "kick passes harmlessly through";
@@ -1483,7 +1484,8 @@ impl Game {
 
     /// C: dokick.c:kick_nondoor()
     fn kick_tree(&mut self, x: i16, y: i16) {
-        let gone = |g: &Self, species: i16| g.monster_vitals[species as usize].flags & GONE != 0;
+        let gone =
+            |g: &Self, species: i16| g.monster_vitals[species as usize].flags.intersects(GONE);
         // Nothing, fruit or trouble? 75:23.5:1.5%
         if self.rng.below(3) != 0 {
             if self.rng.below(6) == 0 && !gone(self, PM_KILLER_BEE) {
@@ -1551,7 +1553,8 @@ impl Game {
 
     /// C: dokick.c:kick_nondoor()
     fn kick_sink(&mut self, x: i16, y: i16) {
-        let gone = |g: &Self, species: i16| g.monster_vitals[species as usize].flags & GONE != 0;
+        let gone =
+            |g: &Self, species: i16| g.monster_vitals[species as usize].flags.intersects(GONE);
         let gender = self.hero_form_gender();
         if self.rng.below(5) != 0 {
             self.print_message(if self.deaf() {

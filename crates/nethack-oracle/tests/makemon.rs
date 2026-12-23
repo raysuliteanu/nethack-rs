@@ -139,7 +139,7 @@ fn assert_same_state(game: &mut Game, context: &str) {
         for (i, v) in game.monster_vitals.iter().enumerate() {
             assert_eq!(
                 (svm.mvitals[i].born, svm.mvitals[i].mvflags),
-                (v.born, v.flags),
+                (v.born, v.flags.bits()),
                 "{context}: mvitals[{i}]"
             );
         }

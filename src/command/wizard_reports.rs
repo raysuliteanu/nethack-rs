@@ -281,12 +281,12 @@ impl Game {
     pub(super) fn show_births_command(&mut self) -> i32 {
         let mut lines = vec!["died born".to_owned()];
         for (species, vitals) in self.monster_vitals.iter().enumerate() {
-            let gone = u16::from(vitals.flags) & (G_GENOD | G_EXTINCT);
-            if vitals.born == 0 && vitals.died == 0 && gone == 0 {
+            let gone = vitals.flags & (G_GENOD | G_EXTINCT);
+            if vitals.born == 0 && vitals.died == 0 && gone.is_empty() {
                 continue;
             }
             let mark = match gone {
-                0 => ' ',
+                _ if gone.is_empty() => ' ',
                 G_EXTINCT => 'E',
                 G_GENOD => 'G',
                 _ => 'X',

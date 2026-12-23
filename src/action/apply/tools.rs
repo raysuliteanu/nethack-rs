@@ -29,6 +29,7 @@ use super::{OBJ_COLORS, TrapSetting, grease_ok, is_gray_stone, jelly_ok, rub_ok,
 use crate::action::eat::{SICK_ALL, SICK_NONVOMITABLE};
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::{Coord, Terrain};
+use crate::game::SpeciesStatus;
 use crate::game::{Game, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::hero::attributes::TIMEOUT;
@@ -37,6 +38,7 @@ use crate::monster::traits::Creature;
 use crate::object::inventory::Chosen;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, plural_suffix, verb_tense};
+use crate::tables::GenerationFlags;
 use crate::tables::ids::*;
 use crate::timer::{FIG_TRANSFORM, HATCH_EGG, REVIVE_MON, TimerArg};
 
@@ -1126,15 +1128,15 @@ impl Game {
             self.ring_bell_of_opening(object);
             return;
         }
-        const G_GONE: u8 = 0x03;
+        const G_GONE: SpeciesStatus = SpeciesStatus::from_bits_retain(0x03);
         let nymphs = [PM_WOOD_NYMPH, PM_WATER_NYMPH, PM_MOUNTAIN_NYMPH];
         if cursed
             && self.rng.below(4) == 0
             && nymphs
                 .iter()
-                .all(|&n| self.monster_vitals[n as usize].flags & G_GONE == 0)
+                .all(|&n| !self.monster_vitals[n as usize].flags.intersects(G_GONE))
         {
-            let species = self.random_species_of_class(S_NYMPH, 0);
+            let species = self.random_species_of_class(S_NYMPH, GenerationFlags::empty());
             let (x, y) = (self.hero.position.x, self.hero.position.y);
             let nymph = self.make_monster(species, x, y, NO_MINVENT | MM_NOMSG);
             if let Some(nymph) = nymph {

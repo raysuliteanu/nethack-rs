@@ -81,20 +81,20 @@ impl Game {
     pub(crate) fn propagate(&mut self, species: i16, tally: bool, ghostly: bool) -> bool {
         let limit = birth_limit(species);
         let i = species as usize;
-        let gone = u16::from(self.monster_vitals[i].flags) & G_GONE != 0;
+        let gone = self.monster_vitals[i].flags.intersects(G_GONE);
         let result = i32::from(self.monster_vitals[i].born) < limit && !gone;
         let generation_flags = self.monster_types[i].generation_flags;
-        if generation_flags & G_UNIQ != 0 && species != PM_HIGH_CLERIC {
-            self.monster_vitals[i].flags |= G_EXTINCT as u8;
+        if generation_flags.intersects(G_UNIQ) && species != PM_HIGH_CLERIC {
+            self.monster_vitals[i].flags |= G_EXTINCT;
         }
         if self.monster_vitals[i].born < 255 && tally && (!ghostly || result) {
             self.monster_vitals[i].born += 1;
         }
         if i32::from(self.monster_vitals[i].born) >= limit
-            && generation_flags & G_NOGEN == 0
-            && u16::from(self.monster_vitals[i].flags) & G_EXTINCT == 0
+            && !generation_flags.intersects(G_NOGEN)
+            && !self.monster_vitals[i].flags.intersects(G_EXTINCT)
         {
-            self.monster_vitals[i].flags |= G_EXTINCT as u8;
+            self.monster_vitals[i].flags |= G_EXTINCT;
         }
         result
     }

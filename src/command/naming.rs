@@ -142,7 +142,7 @@ impl Game {
         let t = self.monster_type_of(monster);
         let m = self.monsters.get(monster);
         let title = crate::object::names::grammar::capitalized(name.clone());
-        if t.generation_flags & G_UNIQ != 0 && !m.is_priest {
+        if t.generation_flags.intersects(G_UNIQ) && !m.is_priest {
             if !self.is_already_named(monster, &name, &given) {
                 self.print_message(&format!("{title} doesn't like being called names!"));
             }
