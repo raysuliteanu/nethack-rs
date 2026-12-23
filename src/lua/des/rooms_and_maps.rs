@@ -18,7 +18,7 @@ use super::{
 };
 use crate::dungeon::level::{COLNO, ROWNO, RoomKind, Terrain};
 use crate::game::Game;
-use crate::level_generation::room_generation::RoomSpec;
+use crate::level_generation::rooms::RoomSpec;
 use crate::lua::LUA_TFUNCTION;
 use crate::lua::ffi;
 use crate::lua::{LUA_TSTRING, LUA_TTABLE, raise_error};
@@ -819,11 +819,7 @@ pub(super) unsafe extern "C" fn des_region(state: *mut ffi::lua_State) -> c_int 
 
             let game = game(state);
             let depth = game.topology.depth(game.hero.level);
-            let lit = crate::level_generation::room_generation::random_lit_state(
-                lit,
-                depth,
-                &mut game.rng,
-            );
+            let lit = crate::level_generation::rooms::random_lit_state(lit, depth, &mut game.rng);
             get_location(game, &mut dx1, &mut dy1, ANY_LOC, None);
             get_location(game, &mut dx2, &mut dy2, ANY_LOC, None);
 
@@ -840,7 +836,7 @@ pub(super) unsafe extern "C" fn des_region(state: *mut ffi::lua_State) -> c_int 
             let room_index = game.level.rooms.len();
             let reference = crate::dungeon::level::RoomRef::Room(room_index);
             if irregular {
-                let mut bounds = crate::level_generation::room_generation::Rect {
+                let mut bounds = crate::level_generation::rooms::Rect {
                     low_x: dx1,
                     low_y: dy1,
                     high_x: dx1,

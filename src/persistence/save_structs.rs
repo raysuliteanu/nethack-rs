@@ -30,7 +30,7 @@ use crate::hero::attributes::{Attributes, Property};
 use crate::hero::ball_and_chain::BallOrder;
 use crate::hero::new_hero::{RoleplayOptions, Skill, Spell};
 use crate::hero::role::QuestStatus;
-use crate::level_generation::room_generation::Rect;
+use crate::level_generation::rooms::Rect;
 use crate::level_generation::special_level::DestinationArea;
 use crate::monster::pet::Conduct;
 use crate::monster::vault::{CorridorSpot, GoldCrime, GuardInfo, MAX_CORRIDOR};

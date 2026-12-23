@@ -578,7 +578,7 @@ impl Game {
         } else {
             self.moves.wrapping_sub(saved_at)
         };
-        let blank = crate::level_generation::room_generation::Rect {
+        let blank = crate::level_generation::rooms::Rect {
             low_x: 0,
             low_y: 0,
             high_x: 0,

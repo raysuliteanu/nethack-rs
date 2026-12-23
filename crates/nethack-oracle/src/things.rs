@@ -401,7 +401,7 @@ pub fn c_exclusion_zones() -> Vec<nethack_rs::dungeon::level::ExclusionZone> {
 
 /// C's regions (`gr.regions`), in order.
 pub fn c_regions() -> Vec<nethack_rs::dungeon::region::Region> {
-    use nethack_rs::level_generation::room_generation::Rect;
+    use nethack_rs::level_generation::rooms::Rect;
     let rect = |r: &c::NhRect| Rect {
         low_x: r.lx,
         low_y: r.ly,

@@ -108,7 +108,7 @@ fn field_lists_match_the_c_headers() {
         },
         engr: SavedEngraving::default(),
         bubble: Bubble { x: 1, y: 1, dx: 0, dy: 0, bitmap: [0; 6] },
-        nhrect: nethack_rs::level_generation::room_generation::Rect { low_x: 0, low_y: 0, high_x: 0, high_y: 0 },
+        nhrect: nethack_rs::level_generation::rooms::Rect { low_x: 0, low_y: 0, high_x: 0, high_y: 0 },
         any: SavedArgument::default(),
         spell: nethack_rs::hero::new_hero::Spell::default(),
         q_score: nethack_rs::hero::role::QuestStatus::default(),

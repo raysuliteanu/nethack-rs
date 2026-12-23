@@ -528,7 +528,7 @@ pub struct Level {
     pub(crate) cells: Vec<Cell>,
     /// The hero's memory of each position, indexed like `cells`.
     pub memory: Vec<MapMemory>,
-    pub(crate) rects: crate::level_generation::room_generation::RectList,
+    pub(crate) rects: crate::level_generation::rooms::RectList,
     pub rooms: Vec<Room>,
     /// The room-sized hole reserved by `makerooms()` for a vault, before
     /// `generate_level()` fills it.
@@ -681,7 +681,7 @@ impl Default for Level {
         Self {
             cells: vec![Cell::default(); COLNO * ROWNO],
             memory: vec![MapMemory::default(); COLNO * ROWNO],
-            rects: crate::level_generation::room_generation::RectList::default(),
+            rects: crate::level_generation::rooms::RectList::default(),
             rooms: Vec::new(),
             vault_position: None,
             subrooms: Vec::new(),
@@ -1440,7 +1440,7 @@ impl Level {
         room_no: u8,
         lit: bool,
         any_room: bool,
-        bounds: &mut crate::level_generation::room_generation::Rect,
+        bounds: &mut crate::level_generation::rooms::Rect,
         filled_count: &mut i32,
     ) {
         let foreground = self

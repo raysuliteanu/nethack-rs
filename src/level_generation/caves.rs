@@ -235,7 +235,7 @@ impl Game {
                 // with more.
                 assert!(room_number < 64, "join_map: more areas than room numbers");
                 let room_number = room_number as u8;
-                let mut bounds = crate::level_generation::room_generation::Rect {
+                let mut bounds = crate::level_generation::rooms::Rect {
                     low_x: x,
                     low_y: y,
                     high_x: x,
@@ -342,11 +342,8 @@ impl Game {
     pub fn make_cave_map(&mut self, settings: &LevelInit) {
         let (background, foreground) = (settings.background, settings.foreground);
         let depth = self.topology.depth(self.hero.level);
-        let lit = crate::level_generation::room_generation::random_lit_state(
-            settings.lit,
-            depth,
-            &mut self.rng,
-        );
+        let lit =
+            crate::level_generation::rooms::random_lit_state(settings.lit, depth, &mut self.rng);
         self.level.init_map(background);
         let limit = (i32::from(WIDTH) * i32::from(HEIGHT) * 2) / 5;
         let mut count = 0;

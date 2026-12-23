@@ -9,7 +9,7 @@
 //! C: region.c
 
 use crate::game::Game;
-use crate::level_generation::room_generation::Rect;
+use crate::level_generation::rooms::Rect;
 use crate::tables::ids::{POISON_RES, TOWEL};
 
 /// C: PLNMSG_ENVELOPED_IN_GAS

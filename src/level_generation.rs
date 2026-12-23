@@ -18,7 +18,7 @@ pub mod caves;
 mod corridor;
 mod mazes;
 mod rogue_level;
-pub mod room_generation;
+pub mod rooms;
 pub mod special_level;
 mod special_rooms;
 
