@@ -21,44 +21,44 @@ use std::rc::Rc;
 use crate::game::Game;
 use crate::tables::ids::*;
 use conditions::ConditionState;
-pub use conditions::{CONDITION_COUNT, CONDITIONS, conditions_by_rank};
+pub(super) use conditions::{CONDITION_COUNT, CONDITIONS};
+pub(super) use highlights::ConditionStyles;
 use highlights::HighlightRule;
-pub use highlights::{CONDITION_STYLE_COUNT, ConditionStyles};
 
 /// C: enum statusfields
-pub const BL_RESET: i32 = -2;
-pub const BL_FLUSH: i32 = -1;
-pub const BL_TITLE: usize = 0;
-pub const BL_STR: usize = 1;
-pub const BL_DX: usize = 2;
-pub const BL_CO: usize = 3;
-pub const BL_IN: usize = 4;
-pub const BL_WI: usize = 5;
-pub const BL_CH: usize = 6;
-pub const BL_ALIGN: usize = 7;
-pub const BL_SCORE: usize = 8;
-pub const BL_CAP: usize = 9;
-pub const BL_GOLD: usize = 10;
-pub const BL_ENE: usize = 11;
-pub const BL_ENEMAX: usize = 12;
-pub const BL_XP: usize = 13;
-pub const BL_AC: usize = 14;
-pub const BL_HD: usize = 15;
-pub const BL_TIME: usize = 16;
-pub const BL_HUNGER: usize = 17;
-pub const BL_HP: usize = 18;
-pub const BL_HPMAX: usize = 19;
-pub const BL_LEVELDESC: usize = 20;
-pub const BL_EXP: usize = 21;
-pub const BL_CONDITION: usize = 22;
-pub const BL_WEAPON: usize = 23;
-pub const BL_ARMOR: usize = 24;
-pub const BL_TERRAIN: usize = 25;
-pub const BL_VERS: usize = 26;
-pub const MAXBLSTATS: usize = 27;
+pub(super) const BL_RESET: i32 = -2;
+pub(super) const BL_FLUSH: i32 = -1;
+pub(super) const BL_TITLE: usize = 0;
+pub(super) const BL_STR: usize = 1;
+pub(super) const BL_DX: usize = 2;
+pub(super) const BL_CO: usize = 3;
+pub(super) const BL_IN: usize = 4;
+pub(super) const BL_WI: usize = 5;
+pub(super) const BL_CH: usize = 6;
+pub(super) const BL_ALIGN: usize = 7;
+pub(super) const BL_SCORE: usize = 8;
+pub(super) const BL_CAP: usize = 9;
+pub(super) const BL_GOLD: usize = 10;
+pub(super) const BL_ENE: usize = 11;
+pub(super) const BL_ENEMAX: usize = 12;
+pub(super) const BL_XP: usize = 13;
+pub(super) const BL_AC: usize = 14;
+pub(super) const BL_HD: usize = 15;
+pub(super) const BL_TIME: usize = 16;
+pub(super) const BL_HUNGER: usize = 17;
+pub(super) const BL_HP: usize = 18;
+pub(super) const BL_HPMAX: usize = 19;
+pub(super) const BL_LEVELDESC: usize = 20;
+pub(super) const BL_EXP: usize = 21;
+pub(super) const BL_CONDITION: usize = 22;
+pub(super) const BL_WEAPON: usize = 23;
+pub(super) const BL_ARMOR: usize = 24;
+pub(super) const BL_TERRAIN: usize = 25;
+pub(super) const BL_VERS: usize = 26;
+pub(super) const MAXBLSTATS: usize = 27;
 
 /// C: NO_COLOR
-pub const NO_COLOR: i32 = 8;
+const NO_COLOR: i32 = 8;
 
 /// How a status field's value compares, as `initblstats[]` uses it.
 /// C: enum any_types
@@ -203,12 +203,12 @@ const MAXVALWIDTH: usize = 80;
 const NAME_LENGTH: usize = 16;
 
 /// What hunger state `state` is called, padded to the same width.
-pub fn hunger_text(state: u32) -> &'static str {
+pub(crate) fn hunger_text(state: u32) -> &'static str {
     HU_STAT[state as usize]
 }
 
 /// What a load of class `load` is called.
-pub fn encumbrance_text(load: i32) -> &'static str {
+pub(crate) fn encumbrance_text(load: i32) -> &'static str {
     ENC_STAT[load as usize]
 }
 
@@ -246,14 +246,14 @@ struct StatusField {
 /// `gu.update_all`, `gb.blinit` and `eval_notify_windowport_field()`'s
 /// statics.
 #[derive(Clone, Debug, Default)]
-pub struct StatusLines {
+pub(crate) struct StatusLines {
     /// C: stats
     fields: [[StatusField; MAXBLSTATS]; 2],
     /// C: now_or_before_idx
     current_index: usize,
-    pub update_all: bool,
+    pub(crate) update_all: bool,
     /// C: blinit
-    pub initialized: bool,
+    pub(crate) initialized: bool,
     /// C: oldrndencode
     old_random_encoding: i32,
     /// C: oldgoldsym
@@ -277,12 +277,12 @@ pub struct StatusLines {
     /// No status updates while a prompt or menu is
     /// up.
     /// C: gb.bot_disabled
-    pub disabled: bool,
+    pub(crate) disabled: bool,
 }
 
 /// The lowest experience level of rank `rank`.
 /// C: botl.c:rank_to_xlev()
-pub fn rank_to_level(rank: i32) -> i32 {
+pub(crate) fn rank_to_level(rank: i32) -> i32 {
     if rank < 1 {
         1
     } else if rank < 2 {
@@ -296,7 +296,7 @@ pub fn rank_to_level(rank: i32) -> i32 {
 
 /// `value` as a percentage of `max`, never 0 for a nonzero `value`.
 /// C: botl.c:percentage()
-pub fn percentage(value: i64, max: i64) -> i32 {
+fn percentage(value: i64, max: i64) -> i32 {
     if max == 0 {
         return 0;
     }
@@ -318,7 +318,7 @@ pub(crate) fn level_to_rank(experience_level: i32) -> usize {
 impl Game {
     /// The title of a player monster of type `species` at `level`.
     /// C: botl.c:rank_of()
-    pub fn rank_title_of(&self, level: i32, species: i16, female: bool) -> &'static str {
+    pub(crate) fn rank_title_of(&self, level: i32, species: i16, female: bool) -> &'static str {
         let role = crate::tables::ROLES
             .iter()
             .find(|r| r.name.male.is_some() && r.species == species)
@@ -341,7 +341,7 @@ impl Game {
     /// The rank title for experience level `level` of the hero's role.
     /// C: botl.c:rank_of()
     /// C: botl.c:xlev_to_rank()
-    pub fn rank_of(&self, level: i32, female: bool) -> &'static str {
+    pub(crate) fn rank_of(&self, level: i32, female: bool) -> &'static str {
         let role = &self.role;
         for i in (0..=level_to_rank(level)).rev() {
             if female && let Some(f) = role.rank[i].female {
@@ -378,7 +378,7 @@ impl Game {
     /// The hero's level as the status line names it, with a trailing
     /// space (`dflgs` 1).
     /// C: botl.c:describe_level()
-    pub fn describe_level(&self) -> String {
+    fn describe_level(&self) -> String {
         format!("{} ", self.level_description(self.hero.level, false))
     }
 
@@ -473,7 +473,7 @@ impl Game {
 
     /// Updates the status lines, if they can be shown now.
     /// C: botl.c:bot()
-    pub fn update_status_lines(&mut self) {
+    pub(crate) fn update_status_lines(&mut self) {
         if self.status_lines.disabled {
             return;
         }
@@ -511,7 +511,7 @@ impl Game {
     /// The first status line as one text, which only the dumplog has here: the
     /// window ports ported take each field by itself.
     /// C: botl.c:do_statusline1()
-    pub(crate) fn first_status_line(&self) -> String {
+    pub(super) fn first_status_line(&self) -> String {
         let mut name = self.player_name.clone();
         if let Some(first) = name.get_mut(0..1) {
             first.make_ascii_uppercase();
@@ -544,7 +544,7 @@ impl Game {
 
     /// The second status line as one text, for the dumplog.
     /// C: botl.c:do_statusline2()
-    pub(crate) fn second_status_line(&mut self) -> String {
+    pub(super) fn second_status_line(&mut self) -> String {
         use crate::action::eat::{SICK_NONVOMITABLE, SICK_VOMITABLE};
         let polymorphed = self.hero_polymorphed();
         let place = format!(
@@ -844,19 +844,20 @@ impl Game {
     /// Notes whether the gold symbol is a blank, in which case the status
     /// line shows "$" instead.
     /// C: botl.c:check_gold_symbol()
-    pub fn check_gold_symbol(&mut self) {
+    pub(crate) fn check_gold_symbol(&mut self) {
         self.instance_flags.invisible_gold_symbol = self.gold_symbol() <= b' ';
     }
 
     /// The hero's rank title.
     /// C: botl.c:rank()
-    pub fn rank(&self) -> &'static str {
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn rank(&self) -> &'static str {
         self.rank_of(self.hero.experience_level, self.flags.female)
     }
 
     /// How far the hero is toward the next experience level, in percent.
     /// C: botl.c:exp_percentage()
-    pub fn experience_percentage(&self) -> i32 {
+    fn experience_percentage(&self) -> i32 {
         if self.hero.experience_level >= 30 {
             return 0;
         }
@@ -875,7 +876,7 @@ impl Game {
     /// Whether the experience percentage changed enough to pick another
     /// highlight rule.
     /// C: botl.c:exp_percent_changing()
-    pub fn experience_percent_changing(&self) -> bool {
+    pub(crate) fn experience_percent_changing(&self) -> bool {
         let lines = &self.status_lines;
         let percent = self.experience_percentage();
         if self.display_state.update_status
@@ -891,13 +892,15 @@ impl Game {
 
     /// The encumbrance the status line shows.
     /// C: botl.c:stat_cap_indx()
-    pub fn encumbrance_index(&self) -> i32 {
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn encumbrance_index(&self) -> i32 {
         self.status_lines.fields[self.status_lines.current_index][BL_CAP].value as i32
     }
 
     /// The hunger state the status line shows.
     /// C: botl.c:stat_hunger_indx()
-    pub fn hunger_index(&self) -> i32 {
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn hunger_index(&self) -> i32 {
         self.status_lines.fields[self.status_lines.current_index][BL_HUNGER].value as i32
     }
 
@@ -905,7 +908,8 @@ impl Game {
     /// `genl_status_finish()`, which does nothing; then the fields are
     /// forgotten.
     /// C: botl.c:status_finish()
-    pub fn status_finish(&mut self) {
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn status_finish(&mut self) {
         self.status_lines.fields = Default::default();
         self.clear_status_highlights();
     }
@@ -914,7 +918,7 @@ impl Game {
     /// has passed. C also skips this while the status display is
     /// disabled, which nothing ported does.
     /// C: botl.c:timebot()
-    pub fn update_time_status(&mut self) {
+    pub(crate) fn update_time_status(&mut self) {
         if self.status_lines.disabled {
             return;
         }

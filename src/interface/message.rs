@@ -19,18 +19,18 @@ use crate::game::Game;
 use crate::interface::window::TextAttribute;
 
 /// C `BUFSZ`.
-pub const BUFSZ: usize = 256;
+pub(crate) const BUFSZ: usize = 256;
 
 /// C `DUMPLOG_MSG_COUNT`: how many messages the dumplog keeps.
-pub const DUMPLOG_MSG_COUNT: usize = 50;
+const DUMPLOG_MSG_COUNT: usize = 50;
 
 /// C `pline_flags` bits (`hack.h`).
-pub const PLINE_NOREPEAT: u32 = 1;
-pub const OVERRIDE_MSGTYPE: u32 = 2;
-pub const SUPPRESS_HISTORY: u32 = 4;
-pub const URGENT_MESSAGE: u32 = 8;
-pub const PLINE_VERBALIZE: u32 = 16;
-pub const NO_CURS_ON_U: u32 = 64;
+const PLINE_NOREPEAT: u32 = 1;
+pub(super) const OVERRIDE_MSGTYPE: u32 = 2;
+pub(crate) const SUPPRESS_HISTORY: u32 = 4;
+const URGENT_MESSAGE: u32 = 8;
+const PLINE_VERBALIZE: u32 = 16;
+pub(super) const NO_CURS_ON_U: u32 = 64;
 
 /// C `MSGTYP_*`.
 pub(crate) const MSGTYP_NORMAL: i32 = 0;
@@ -39,46 +39,46 @@ pub(crate) const MSGTYP_NOSHOW: i32 = 2;
 pub(crate) const MSGTYP_STOP: i32 = 3;
 
 /// C `PLNMSG_UNKNOWN`: no particular message was the last one.
-pub const PLNMSG_UNKNOWN: i32 = 0;
+pub(super) const PLNMSG_UNKNOWN: i32 = 0;
 /// C `PLNMSG_OBJNAM_ONLY`: only an object's name, from `#tip`.
-pub const PLNMSG_OBJNAM_ONLY: i32 = 6;
+pub(crate) const PLNMSG_OBJNAM_ONLY: i32 = 6;
 /// The hero has left water.
 /// C: PLNMSG_BACK_ON_GROUND
-pub const PLNMSG_BACK_ON_GROUND: i32 = 8;
+pub(crate) const PLNMSG_BACK_ON_GROUND: i32 = 8;
 
 /// The message state (`gp.pline_flags`, `gp.prevmsg`, `vpline()`'s
 /// `showing_message` and the dumplog's `gs.saved_plines`).
 #[derive(Clone, Debug, Default)]
-pub struct MessageState {
+pub(crate) struct MessageState {
     /// C `gp.pline_flags`: how the next message is shown.
-    pub flags: u32,
+    pub(crate) flags: u32,
     /// A message is being shown.
     /// C: in_pline
-    pub showing_message: bool,
+    pub(crate) showing_message: bool,
     /// The last message shown.
     /// C: gp.prevmsg
-    pub previous_message: String,
+    pub(crate) previous_message: String,
     /// C `gs.saved_plines[]` and `gs.saved_pline_index`: the last
     /// messages, for the dumplog, in a ring.
     /// C: saved_plines
-    pub saved_messages: Vec<Option<String>>,
+    pub(crate) saved_messages: Vec<Option<String>>,
     /// C: gs.saved_pline_index
-    pub saved_message_index: usize,
+    pub(crate) saved_message_index: usize,
     /// Where the next message happens, for the
     /// `accessiblemsg` option (off by default, so only kept).
     /// C: a11y.msg_loc
-    pub message_location: crate::dungeon::level::Coord,
+    pub(crate) message_location: crate::dungeon::level::Coord,
     /// Messages start with where they happen (the `accessiblemsg` option).
     /// C: a11y.accessiblemsg
-    pub tells_locations: bool,
+    pub(crate) tells_locations: bool,
     /// C `program_state.in_impossible`.
-    pub in_impossible: bool,
+    pub(crate) in_impossible: bool,
     /// C `ge.early_raw_messages`: messages shown before the game began.
-    pub early_raw_messages: i32,
+    pub(crate) early_raw_messages: i32,
     /// The major events of the game (`#chronicle`), each
     /// with its `LL_*` flags and turn.
     /// C: gg.gamelog
-    pub game_log: Vec<(i64, i64, String)>,
+    pub(crate) game_log: Vec<(i64, i64, String)>,
 }
 
 /// C `BUFSZ - 1` truncation: the start and the last three characters,
@@ -135,7 +135,7 @@ impl Game {
     /// Shows message `line`.
     /// C: pline.c:pline()
     /// C: pline.c:vpline()
-    pub fn print_message(&mut self, line: &str) {
+    pub(crate) fn print_message(&mut self, line: &str) {
         let at = std::mem::take(&mut self.message_state.message_location);
         if self.message_state.tells_locations
             && !line.is_empty()
@@ -207,7 +207,7 @@ impl Game {
     /// hero.
     /// C: pline.c:set_msg_dir()
     /// C: cmd.c:dirtocoord()
-    pub fn set_message_direction(&mut self, direction: usize) {
+    fn set_message_direction(&mut self, direction: usize) {
         const XDIR: [i16; 10] = [-1, -1, 0, 1, 1, 1, 0, -1, 0, 0];
         const YDIR: [i16; 10] = [0, -1, -1, -1, 0, 1, 1, 1, 0, 0];
         let mut spot = crate::dungeon::level::Coord { x: 0, y: 0 };
@@ -225,20 +225,20 @@ impl Game {
 
     /// Sets where the next message happens.
     /// C: pline.c:set_msg_xy()
-    pub fn set_message_location(&mut self, x: i16, y: i16) {
+    pub(crate) fn set_message_location(&mut self, x: i16, y: i16) {
         self.message_state.message_location = crate::dungeon::level::Coord { x, y };
     }
 
     /// [`Game::print_message`] for something in direction `direction`.
     /// C: pline.c:pline_dir()
-    pub fn print_message_direction(&mut self, direction: usize, line: &str) {
+    pub(crate) fn print_message_direction(&mut self, direction: usize, line: &str) {
         self.set_message_direction(direction);
         self.print_message(line);
     }
 
     /// [`Game::print_message`] for something at (`x`, `y`).
     /// C: pline.c:pline_xy()
-    pub fn print_message_at(&mut self, x: i16, y: i16, line: &str) {
+    pub(crate) fn print_message_at(&mut self, x: i16, y: i16, line: &str) {
         self.set_message_location(x, y);
         self.print_message(line);
     }
@@ -246,7 +246,11 @@ impl Game {
     /// [`Game::print_message`] for something monster `monster` (the hero when `None`)
     /// does.
     /// C: pline.c:pline_mon()
-    pub fn print_monster_message(&mut self, monster: Option<crate::game::MonsterId>, line: &str) {
+    pub(crate) fn print_monster_message(
+        &mut self,
+        monster: Option<crate::game::MonsterId>,
+        line: &str,
+    ) {
         match monster {
             None => self.set_message_location(0, 0),
             Some(m) => {
@@ -261,7 +265,7 @@ impl Game {
     /// Shows `line` outside the windows, cut to `BUFSZ - 1`.
     /// C: pline.c:raw_printf()
     /// C: pline.c:vraw_printf()
-    pub fn raw_print_message(&mut self, line: &str) {
+    pub(crate) fn raw_print_message(&mut self, line: &str) {
         let mut b = line.as_bytes().to_vec();
         b.truncate(BUFSZ - 1);
         let line = String::from_utf8_lossy(&b).into_owned();
@@ -276,7 +280,7 @@ impl Game {
     /// C may also offer a crash report, which the oracle's sysconf does not
     /// set up.
     /// C: pline.c:impossible()
-    pub fn impossible(&mut self, s: &str) {
+    pub(crate) fn impossible(&mut self, s: &str) {
         assert!(
             !self.message_state.in_impossible,
             "impossible called impossible"
@@ -302,7 +306,8 @@ impl Game {
 
     /// Reports a failed `nhassert()`.
     /// C: pline.c:nhassert_failed()
-    pub fn assert_failed(&mut self, expression: &str, filepath: &str, line: i32) {
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn assert_failed(&mut self, expression: &str, filepath: &str, line: i32) {
         let filename = filepath.rsplit(['/', '\\']).next().unwrap_or(filepath);
         self.impossible(&format!(
             "nhassert({expression}) failed in file '{filename}' at line {line}"
@@ -312,7 +317,7 @@ impl Game {
     /// Adds `s` to the game's chronicle with flags `log_flags` at turn
     /// `log_time`.
     /// C: pline.c:gamelog_add()
-    pub fn game_log_add(&mut self, log_flags: i64, log_time: i64, s: &str) {
+    pub(crate) fn game_log_add(&mut self, log_flags: i64, log_time: i64, s: &str) {
         self.message_state
             .game_log
             .push((log_flags, log_time, s.to_owned()));
@@ -320,7 +325,7 @@ impl Game {
 
     /// Records a major event in the chronicle and the live log.
     /// C: pline.c:livelog_printf()
-    pub fn live_log(&mut self, ll_type: i64, line: &str) {
+    pub(crate) fn live_log(&mut self, ll_type: i64, line: &str) {
         let mut b = line.as_bytes().to_vec();
         b.truncate(BUFSZ * 2 - 1);
         let text = String::from_utf8_lossy(&b).into_owned();
@@ -344,7 +349,8 @@ impl Game {
 
     /// Forgets the dumplog's messages.
     /// C: pline.c:dumplogfreemessages()
-    pub fn free_dumplog_messages(&mut self) {
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn free_dumplog_messages(&mut self) {
         self.message_state.saved_messages.clear();
         self.message_state.saved_message_index = 0;
     }
@@ -352,7 +358,7 @@ impl Game {
     /// Shows `line` with `message_flags` (C `PLINE_NOREPEAT`, `SUPPRESS_HISTORY`,
     /// ...) in effect.
     /// C: pline.c:custompline()
-    pub fn custom_message(&mut self, message_flags: u32, line: &str) {
+    pub(crate) fn custom_message(&mut self, message_flags: u32, line: &str) {
         self.message_state.flags = message_flags;
         self.print_message(line);
         self.message_state.flags = 0;
@@ -360,28 +366,28 @@ impl Game {
 
     /// Shows `line` even if the player dismissed messages with ESC.
     /// C: pline.c:urgent_pline()
-    pub fn urgent_message(&mut self, line: &str) {
+    pub(crate) fn urgent_message(&mut self, line: &str) {
         self.custom_message(URGENT_MESSAGE, line);
     }
 
     /// Shows `line` unless it is the message shown last.
     /// C: pline.c:Norep()
-    pub fn message_no_repeat(&mut self, line: &str) {
+    pub(crate) fn message_no_repeat(&mut self, line: &str) {
         self.custom_message(PLINE_NOREPEAT, line);
     }
 
     /// C: pline.c:You()
-    pub fn you(&mut self, line: &str) {
+    pub(crate) fn you(&mut self, line: &str) {
         self.print_message(&format!("You {line}"));
     }
 
     /// C: pline.c:Your()
-    pub fn your(&mut self, line: &str) {
+    pub(crate) fn your(&mut self, line: &str) {
         self.print_message(&format!("Your {line}"));
     }
 
     /// C: pline.c:You_feel()
-    pub fn you_feel(&mut self, line: &str) {
+    pub(crate) fn you_feel(&mut self, line: &str) {
         let prefix = if self.unaware() {
             "You dream that you feel "
         } else {
@@ -391,23 +397,23 @@ impl Game {
     }
 
     /// C: pline.c:You_cant()
-    pub fn you_cant(&mut self, line: &str) {
+    pub(crate) fn you_cant(&mut self, line: &str) {
         self.print_message(&format!("You can't {line}"));
     }
 
     /// C: pline.c:pline_The()
-    pub fn print_message_the(&mut self, line: &str) {
+    pub(crate) fn print_message_the(&mut self, line: &str) {
         self.print_message(&format!("The {line}"));
     }
 
     /// C: pline.c:There()
-    pub fn there(&mut self, line: &str) {
+    pub(crate) fn there(&mut self, line: &str) {
         self.print_message(&format!("There {line}"));
     }
 
     /// Shows what the hero hears, if the hero can hear.
     /// C: pline.c:You_hear()
-    pub fn you_hear(&mut self, line: &str) {
+    pub(crate) fn you_hear(&mut self, line: &str) {
         if (self.deaf() && !self.unaware()) || !self.flags.acoustics {
             return;
         }
@@ -422,7 +428,7 @@ impl Game {
     }
 
     /// C: pline.c:You_see()
-    pub fn you_see(&mut self, line: &str) {
+    pub(crate) fn you_see(&mut self, line: &str) {
         let prefix = if self.unaware() {
             "You dream that you see "
         } else if self.blind() {
@@ -435,7 +441,7 @@ impl Game {
 
     /// Shows `line` in double quotes, as speech.
     /// C: pline.c:verbalize()
-    pub fn verbalize(&mut self, line: &str) {
+    pub(crate) fn verbalize(&mut self, line: &str) {
         self.message_state.flags |= PLINE_VERBALIZE;
         self.print_message(&format!("\"{line}\""));
         self.message_state.flags &= !PLINE_VERBALIZE;

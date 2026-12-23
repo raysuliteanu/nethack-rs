@@ -74,7 +74,7 @@ const fn meta(c: u8) -> u8 {
 /// Keys with a meaning of their own in some prompts.
 /// C: enum nh_keyfunc
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum SpecialKey {
+pub(crate) enum SpecialKey {
     /// C: NHKF_ESC
     Escape,
     /// C: NHKF_GETDIR_SELF
@@ -180,15 +180,15 @@ const SPECIAL_KEYS: [(u8, Option<&str>); 29] = [
 /// One key's binding.
 /// C: struct Cmd_bind
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct KeyBinding {
-    pub key: u8,
+pub(crate) struct KeyBinding {
+    pub(crate) key: u8,
     /// The command's place, for [`command_info`]; `None` for a key bound to no
     /// command, as space is while `rest_on_space` is off.
     /// C: cmd
-    pub command: Option<usize>,
+    pub(crate) command: Option<usize>,
     /// What is in parentheses after the command's name.
     /// C: param
-    pub parameter: Option<String>,
+    pub(crate) parameter: Option<String>,
     /// C: userbind
     by_player: bool,
 }
@@ -205,17 +205,17 @@ struct Completion {
 /// The key bindings.
 /// C: struct cmd
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct KeyBindings {
+pub(crate) struct KeyBindings {
     /// Newest first.
     /// C: gc.Cmd.cmdbinds
-    pub bindings: Vec<KeyBinding>,
+    pub(crate) bindings: Vec<KeyBinding>,
     /// C: spkeys[]
     special_keys: [u8; SPECIAL_KEYS.len()],
     /// The commands of the mouse buttons.
     /// C: mousebtn[]
-    pub mouse_buttons: [Option<usize>; 2],
+    pub(crate) mouse_buttons: [Option<usize>; 2],
     /// C: num_pad
-    pub num_pad: bool,
+    pub(crate) num_pad: bool,
     /// C: swap_yz
     pub(crate) swap_yz: bool,
     /// C: phone_layout
@@ -224,7 +224,7 @@ pub struct KeyBindings {
     pub(crate) hack_compatible: bool,
     /// The keys for the ten directions.
     /// C: dirchars
-    pub direction_keys: &'static [u8],
+    pub(crate) direction_keys: &'static [u8],
     /// Space's command while `rest_on_space` is off.
     /// C: unrestonspace, a static of update_rest_on_space()
     space_command_without_rest: Option<usize>,
@@ -274,7 +274,7 @@ impl KeyBindings {
         self.bindings[self.get(key)?].command
     }
 
-    pub fn special_key(&self, key: SpecialKey) -> u8 {
+    pub(crate) fn special_key(&self, key: SpecialKey) -> u8 {
         self.special_keys[key as usize]
     }
 
@@ -471,7 +471,7 @@ impl Game {
     /// Sets up the key bindings: at the start (`initial`) the defaults, and
     /// then the movement keys, which depend on the number_pad options.
     /// C: cmd.c:reset_commands()
-    pub fn reset_commands(&mut self, initial: bool) {
+    pub(crate) fn reset_commands(&mut self, initial: bool) {
         let num_pad = self.instance_flags.num_pad;
         let mode = self.instance_flags.num_pad_mode;
         let keys = &mut self.key_bindings;

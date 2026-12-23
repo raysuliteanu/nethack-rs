@@ -29,10 +29,10 @@ pub struct WindowId(i32);
 
 impl WindowId {
     /// Equivalent to C `WIN_ERR`.
-    pub const ERROR: Self = Self(-1);
+    pub(crate) const ERROR: Self = Self(-1);
 
     /// The window that a port calls `id`.
-    pub(crate) fn new(id: i32) -> Self {
+    pub(super) fn new(id: i32) -> Self {
         Self(id)
     }
 
@@ -60,18 +60,18 @@ pub struct TextAttribute(pub i32);
 
 impl TextAttribute {
     pub const NONE: Self = Self(0);
-    pub const BOLD: Self = Self(1);
-    pub const DIM: Self = Self(2);
-    pub const ITALIC: Self = Self(3);
-    pub const ULINE: Self = Self(4);
-    pub const BLINK: Self = Self(5);
-    pub const INVERSE: Self = Self(7);
+    pub(super) const BOLD: Self = Self(1);
+    pub(super) const DIM: Self = Self(2);
+    pub(super) const ITALIC: Self = Self(3);
+    pub(super) const ULINE: Self = Self(4);
+    pub(super) const BLINK: Self = Self(5);
+    pub(crate) const INVERSE: Self = Self(7);
     /// Shown even after --More-- was dismissed with ESC.
     /// C: ATR_URGENT
-    pub const URGENT: Self = Self(16);
+    pub(super) const URGENT: Self = Self(16);
     /// Kept out of the port's message history.
     /// C: ATR_NOHISTORY
-    pub const NOHISTORY: Self = Self(32);
+    pub(super) const NOHISTORY: Self = Self(32);
 }
 
 /// Window operations captured by [`HeadlessWindowPort`].
@@ -247,65 +247,65 @@ pub enum Redraw {
 #[derive(Clone, Debug, Default)]
 pub struct PortSettings {
     /// C: flags.standout
-    pub standout: bool,
+    pub(crate) standout: bool,
     /// Keys come at once, without return.
     /// C: iflags.cbreak
-    pub cbreak: bool,
+    pub(crate) cbreak: bool,
     /// C: flags.silent
-    pub silent: bool,
+    pub(crate) silent: bool,
     /// How animations are slowed down: by sleeping, or with padding.
     /// C: flags.nap, flags.null
-    pub naps: bool,
-    pub pads: bool,
+    pub(crate) naps: bool,
+    pub(crate) pads: bool,
     /// How many messages are remembered, and how `^P` shows them.
     /// C: iflags.msg_history, iflags.prevmsg_window
-    pub message_history: i32,
-    pub message_history_style: u8,
+    pub(crate) message_history: i32,
+    pub(crate) message_history_style: u8,
     /// C: iflags.wc2_statuslines
-    pub status_lines: i32,
+    pub(crate) status_lines: i32,
     /// C: iflags.menu_overlay
-    pub menu_overlay: bool,
+    pub(crate) menu_overlay: bool,
     /// C: iflags.menuobjsyms, iflags.use_menu_glyphs
-    pub menu_object_symbols: i32,
-    pub use_menu_glyphs: bool,
+    pub(crate) menu_object_symbols: i32,
+    pub(crate) use_menu_glyphs: bool,
     /// C: iflags.menuinvertmode
-    pub menu_invert_mode: i32,
+    pub(crate) menu_invert_mode: i32,
     /// C: iflags.wc_color, iflags.wc_inverse, iflags.wc2_darkgray
-    pub use_color: bool,
-    pub use_inverse: bool,
-    pub dark_gray: bool,
+    pub(crate) use_color: bool,
+    pub(crate) use_inverse: bool,
+    pub(crate) dark_gray: bool,
     /// C: iflags.hilite_pet, iflags.wc2_petattr, iflags.hilite_pile
-    pub highlights_pets: bool,
-    pub pet_attribute: i32,
-    pub highlights_piles: bool,
+    pub(crate) highlights_pets: bool,
+    pub(crate) pet_attribute: i32,
+    pub(crate) highlights_piles: bool,
     /// C: iflags.wizmgender, in wizard mode
-    pub marks_females: bool,
+    pub(crate) marks_females: bool,
     /// C: iflags.wc_eight_bit_input
-    pub eight_bit: bool,
+    pub(crate) eight_bit: bool,
     /// What the symbols of the map are for.
-    pub handling: crate::display::symbols::SymbolHandling,
+    pub(crate) handling: crate::display::symbols::SymbolHandling,
     /// C: gc.Cmd.num_pad
-    pub num_pad: bool,
+    pub(crate) num_pad: bool,
     /// C: iflags.hilite_delta, iflags.wc2_hitpointbar
-    pub highlights_status: bool,
-    pub shows_hit_point_bar: bool,
+    pub(crate) highlights_status: bool,
+    pub(crate) shows_hit_point_bar: bool,
     /// The hero has few hit points left.
-    pub is_hero_dying: bool,
+    pub(crate) is_hero_dying: bool,
     /// The map's symbol for gold.
-    pub gold_symbol: u8,
+    pub(crate) gold_symbol: u8,
     /// C: program_state.in_role_selection
-    pub in_role_selection: bool,
+    pub(crate) in_role_selection: bool,
     /// Where the hero is on the map, once placed, for the cursor.
     /// C: u.ux, u.uy
-    pub hero_position: Option<(i16, i16)>,
+    pub(crate) hero_position: Option<(i16, i16)>,
     /// The key for extended commands, as it is shown.
-    pub command_prompt: String,
-    pub data_directory: std::path::PathBuf,
+    pub(crate) command_prompt: String,
+    pub(crate) data_directory: std::path::PathBuf,
 }
 
 impl PortSettings {
     /// C macro: wintty.c:StatusRows()
-    pub fn status_rows(&self) -> i32 {
+    pub(super) fn status_rows(&self) -> i32 {
         if self.status_lines <= 2 { 2 } else { 3 }
     }
 }
@@ -320,9 +320,9 @@ pub struct InputEnded;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct MenuPick {
     /// Which of the menu's lines it is, counting every `add_menu()`.
-    pub line: usize,
+    pub(crate) line: usize,
     /// The count typed before picking it, or -1.
-    pub count: i64,
+    pub(crate) count: i64,
 }
 
 /// Initial engine-facing subset of C `struct window_procs`.
@@ -651,7 +651,8 @@ impl HeadlessWindowPort {
     }
 
     /// Returns a copy of all captured events.
-    pub fn events(&self) -> Vec<WindowEvent> {
+    #[cfg(test)]
+    fn events(&self) -> Vec<WindowEvent> {
         self.events.borrow().clone()
     }
 

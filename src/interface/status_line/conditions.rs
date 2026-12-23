@@ -19,12 +19,12 @@ use crate::tables::ids::*;
 /// What is fixed about a condition.
 /// C: struct conditions_t
 /// C: struct condtests_t
-pub struct Condition {
+pub(in crate::interface) struct Condition {
     /// The most urgent have the lowest.
-    pub ranking: i32,
+    pub(crate) ranking: i32,
     /// Its name, and shorter ones for when there is little room.
     /// C: text
-    pub names: [&'static str; 3],
+    pub(crate) names: [&'static str; 3],
     /// What follows `cond_` in its option.
     /// C: useroption
     option: &'static str,
@@ -47,11 +47,11 @@ const fn condition(
     }
 }
 
-pub const CONDITION_COUNT: usize = 30;
+pub(in crate::interface) const CONDITION_COUNT: usize = 30;
 
 /// Every condition, by its number, which is also its bit in a mask.
 /// C: conditions[], condtests[]
-pub const CONDITIONS: [Condition; CONDITION_COUNT] = [
+pub(in crate::interface) const CONDITIONS: [Condition; CONDITION_COUNT] = [
     condition(20, ["Bare", "Bar", "Bh"], "barehanded", false),
     condition(10, ["Blind", "Blnd", "Bl"], "blind", true),
     condition(20, ["Busy", "Bsy", "By"], "busy", false),
@@ -153,7 +153,7 @@ impl Default for ConditionState {
 /// The conditions' numbers, the most urgent first.
 /// C: cond_idx[]
 /// C: botl.c:cond_cmp()
-pub fn conditions_by_rank() -> [usize; CONDITION_COUNT] {
+pub(in crate::interface) fn conditions_by_rank() -> [usize; CONDITION_COUNT] {
     let mut order = conditions_by_name();
     order.sort_by_key(|&at| CONDITIONS[at].ranking);
     order

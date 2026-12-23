@@ -42,22 +42,22 @@ const MENU_KEYS: [u8; 11] = [
 /// C: tty_menu_item
 #[derive(Clone, Debug)]
 pub(super) struct MenuItem {
-    pub selectable: bool,
+    pub(crate) selectable: bool,
     /// How many of it, or -1 for all.
-    pub count: i64,
-    pub selected: bool,
+    pub(crate) count: i64,
+    pub(crate) selected: bool,
     /// C: itemflags
-    pub flags: u32,
-    pub selector: u8,
-    pub group: u8,
-    pub attribute: TextAttribute,
-    pub color: i32,
+    pub(crate) flags: u32,
+    pub(crate) selector: u8,
+    pub(crate) group: u8,
+    pub(crate) attribute: TextAttribute,
+    pub(crate) color: i32,
     /// With the selector in front.
-    pub text: Vec<u8>,
+    pub(crate) text: Vec<u8>,
     /// What the map shows for it, and in which color.
-    pub symbol: Option<(u8, i32)>,
+    pub(crate) symbol: Option<(u8, i32)>,
     /// Which of the lines that the game added it is.
-    pub line: Option<usize>,
+    pub(crate) line: Option<usize>,
 }
 
 /// What to do with the items of a page or a menu.

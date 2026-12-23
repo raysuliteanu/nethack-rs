@@ -2,13 +2,13 @@
 //! messages, the status lines, menus, picking a position, key bindings, colors
 //! and the dumplog.
 
-pub mod colors;
-pub mod dump_log;
-pub mod key_bindings;
+pub(crate) mod colors;
+pub(crate) mod dump_log;
+pub(crate) mod key_bindings;
 pub(crate) mod menu_styles;
-pub mod message;
-pub mod pick_position;
-pub mod status_line;
-pub mod terminal;
+pub(crate) mod message;
+pub(crate) mod pick_position;
+pub(crate) mod status_line;
+pub(crate) mod terminal;
 pub mod window;
-pub mod window_helpers;
+pub(crate) mod window_helpers;

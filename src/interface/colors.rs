@@ -24,13 +24,13 @@ use crate::support::util::{digit, fuzzy_match, leading_integer};
 
 /// One more than the last of the sixteen colors.
 /// C: CLR_MAX
-pub const COLOR_COUNT: i32 = 16;
-pub const CLR_BLACK: i32 = 0;
-pub const CLR_WHITE: i32 = 15;
+pub(super) const COLOR_COUNT: i32 = 16;
+const CLR_BLACK: i32 = 0;
+const CLR_WHITE: i32 = 15;
 
 /// Set in a color that is one of the sixteen, not red, green and blue.
 /// C: NH_BASIC_COLOR
-pub const BASIC_COLOR: u32 = 0x100_0000;
+pub(crate) const BASIC_COLOR: u32 = 0x100_0000;
 
 /// The names of the sixteen colors and of no color, then their other names.
 /// C: colornames[]
@@ -84,14 +84,14 @@ const ATTRIBUTE_ALIASES: [(&str, TextAttribute); 3] = [
 
 /// Text attributes as a set, which status highlights use.
 /// C: HL_*
-pub const HL_UNDEF: i32 = 0x00;
-pub const HL_NONE: i32 = 0x01;
-pub const HL_BOLD: i32 = 0x02;
-pub const HL_DIM: i32 = 0x04;
-pub const HL_ITALIC: i32 = 0x08;
-pub const HL_ULINE: i32 = 0x10;
-pub const HL_BLINK: i32 = 0x20;
-pub const HL_INVERSE: i32 = 0x40;
+pub(super) const HL_UNDEF: i32 = 0x00;
+pub(super) const HL_NONE: i32 = 0x01;
+pub(super) const HL_BOLD: i32 = 0x02;
+pub(super) const HL_DIM: i32 = 0x04;
+pub(super) const HL_ITALIC: i32 = 0x08;
+pub(super) const HL_ULINE: i32 = 0x10;
+pub(super) const HL_BLINK: i32 = 0x20;
+pub(super) const HL_INVERSE: i32 = 0x40;
 
 /// Every color that has a name: the sixteen, whose red, green and blue are
 /// only for display elsewhere, then those that are just red, green and blue.
@@ -257,9 +257,9 @@ const NAMED_COLORS: [(&str, u32); 155] = [
 /// A pattern for menu lines, and how to show those that match.
 /// C: struct menucoloring
 #[derive(Clone, Debug)]
-pub struct MenuColorRule {
-    pub pattern: Rc<Pattern>,
-    pub style: ColorAttr,
+pub(crate) struct MenuColorRule {
+    pub(crate) pattern: Rc<Pattern>,
+    pub(crate) style: ColorAttr,
 }
 
 /// The attribute `name` names, or `None`.
@@ -287,7 +287,7 @@ fn find_color(name: &str) -> Option<i32> {
 }
 
 /// C: coloratt.c:attr2attrname()
-pub fn attribute_name(attribute: i32) -> &'static str {
+pub(crate) fn attribute_name(attribute: i32) -> &'static str {
     ATTRIBUTE_NAMES
         .iter()
         .find(|(_, known)| known.0 == attribute)
@@ -295,7 +295,7 @@ pub fn attribute_name(attribute: i32) -> &'static str {
 }
 
 /// C: coloratt.c:clr2colorname()
-pub fn color_name(color: i32) -> &'static str {
+pub(crate) fn color_name(color: i32) -> &'static str {
     COLOR_NAMES
         .iter()
         .find(|&&(_, known)| known == color)
@@ -303,7 +303,7 @@ pub fn color_name(color: i32) -> &'static str {
 }
 
 /// C: coloratt.c:color_attr_to_str()
-pub fn style_name(style: &ColorAttr) -> String {
+pub(crate) fn style_name(style: &ColorAttr) -> String {
     format!(
         "{}&{}",
         color_name(style.color),
@@ -315,7 +315,7 @@ pub fn style_name(style: &ColorAttr) -> String {
 /// `BASIC_COLOR` set.
 /// C: coloratt.c:check_enhanced_colors()
 /// C: coloratt.c:colortable_to_int32()
-pub fn enhanced_color(text: &str) -> Option<u32> {
+pub(crate) fn enhanced_color(text: &str) -> Option<u32> {
     if let Some(color) = find_color(text) {
         return Some(color as u32 | BASIC_COLOR);
     }
@@ -360,7 +360,7 @@ pub fn enhanced_color(text: &str) -> Option<u32> {
 
 /// What color `color` is called.
 /// C: coloratt.c:wc_color_name()
-pub fn enhanced_color_name(color: u32) -> String {
+pub(crate) fn enhanced_color_name(color: u32) -> String {
     if color & BASIC_COLOR != 0 {
         return NAMED_COLORS[(color & !BASIC_COLOR) as usize].0.to_owned();
     }
@@ -378,7 +378,7 @@ fn only_hex_digits(text: &str) -> bool {
 
 /// A color as `r-g-b` in decimal, or by name.
 /// C: coloratt.c:rgbstr_to_int32()
-pub fn color_from_text(text: &str) -> Option<u32> {
+pub(crate) fn color_from_text(text: &str) -> Option<u32> {
     if text.is_empty() {
         return None;
     }
@@ -413,7 +413,7 @@ fn color_distance(first: u32, second: u32) -> i32 {
 /// The red, green and blue of number `index` of a terminal's 256 colors, from
 /// 16 on: a cube, then grays.
 /// C: color_256_definitions[]
-pub fn terminal_color(index: u16) -> u32 {
+fn terminal_color(index: u16) -> u32 {
     const LEVELS: [u32; 6] = [0x00, 0x5f, 0x87, 0xaf, 0xd7, 0xff];
     if index >= 232 {
         (8 + 10 * (u32::from(index) - 232)) * 0x01_0101
@@ -426,7 +426,7 @@ pub fn terminal_color(index: u16) -> u32 {
 /// The number of the one of a terminal's 256 colors that looks most like
 /// `color`.
 /// C: coloratt.c:closest_color()
-pub fn closest_terminal_color(color: u32) -> u16 {
+pub(crate) fn closest_terminal_color(color: u32) -> u16 {
     let exact = (16..256).find(|&index| terminal_color(index) == color);
     exact.unwrap_or_else(|| {
         (16..256)
@@ -438,7 +438,7 @@ pub fn closest_terminal_color(color: u32) -> u16 {
 impl Game {
     /// Reads a color's name, and complains if there is none such.
     /// C: coloratt.c:match_str2clr()
-    pub(crate) fn read_color(&mut self, name: &str) -> Option<i32> {
+    pub(super) fn read_color(&mut self, name: &str) -> Option<i32> {
         let color = find_color(name);
         if color.is_none() {
             self.config_error(&format!("Unknown color '{name:.60}'"));
@@ -515,7 +515,7 @@ impl Game {
     /// Asks for any number of text attributes, as `HL_*`. `None` if the player
     /// gives up or chooses nothing.
     /// C: coloratt.c:query_attr()
-    pub(crate) fn ask_attributes(&mut self, prompt: &str) -> Option<i32> {
+    pub(super) fn ask_attributes(&mut self, prompt: &str) -> Option<i32> {
         let choices = ATTRIBUTE_NAMES.map(|(name, attribute)| MenuChoice {
             attribute: attribute.0,
             selected: attribute == TextAttribute::NONE,
@@ -639,7 +639,7 @@ impl Game {
 
     /// The style of menu line `text`, if a pattern matches it.
     /// C: windows.c:get_menu_coloring()
-    pub(crate) fn menu_line_style(&self, text: &str) -> Option<ColorAttr> {
+    pub(super) fn menu_line_style(&self, text: &str) -> Option<ColorAttr> {
         self.options
             .menu_color_rules
             .iter()

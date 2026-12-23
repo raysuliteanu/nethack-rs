@@ -77,11 +77,11 @@ pub(crate) enum ClassAnswer {
 
 #[derive(Debug, Default)]
 pub(crate) struct ChosenClasses {
-    pub classes: Vec<i8>,
+    pub(crate) classes: Vec<i8>,
     /// Ask about each object, of whatever class.
-    pub one_at_a_time: bool,
+    pub(crate) one_at_a_time: bool,
     /// Do not ask about the single objects.
-    pub everything: bool,
+    pub(crate) everything: bool,
 }
 
 impl Game {

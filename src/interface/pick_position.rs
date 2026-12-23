@@ -33,19 +33,19 @@ use crate::tables::ids::*;
 
 /// How a position was picked.
 /// C: enum getpos_retval
-pub const LOOK_TRADITIONAL: i32 = 0;
-pub const LOOK_QUICK: i32 = 1;
-pub const LOOK_ONCE: i32 = 2;
-pub const LOOK_VERBOSE: i32 = 3;
+const LOOK_TRADITIONAL: i32 = 0;
+pub(crate) const LOOK_QUICK: i32 = 1;
+pub(crate) const LOOK_ONCE: i32 = 2;
+pub(crate) const LOOK_VERBOSE: i32 = 3;
 
 /// C: TIP_GETPOS
 const TIP_GETPOS: u32 = 3;
 /// C: TIP_ENHANCE
-pub const TIP_ENHANCE: u32 = 0;
+pub(crate) const TIP_ENHANCE: u32 = 0;
 /// C: TIP_SWIM
-pub const TIP_SWIM: u32 = 1;
+pub(crate) const TIP_SWIM: u32 = 1;
 /// C: TIP_UNTRAP_MON
-pub const TIP_UNTRAP_MONSTER: u32 = 2;
+pub(crate) const TIP_UNTRAP_MONSTER: u32 = 2;
 
 /// What `m`, `o`, `d`, `x`, `a` and `z` jump to.
 /// C: enum gloctypes
@@ -68,7 +68,7 @@ const NUM_GFILTER: i32 = 3;
 pub(crate) const GPCOORDS_NONE: u8 = b'n';
 pub(crate) const GPCOORDS_MAP: u8 = b'm';
 pub(crate) const GPCOORDS_COMPASS: u8 = b'c';
-pub(crate) const GPCOORDS_COMFULL: u8 = b'f';
+pub(super) const GPCOORDS_COMFULL: u8 = b'f';
 pub(crate) const GPCOORDS_SCREEN: u8 = b's';
 
 /// C: gloc_descr[][]
@@ -111,7 +111,7 @@ const GLOC_FILTERTXT: [&str; 3] = ["", " in view", " in this area"];
 
 /// C: enum getposHiliteState
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum HighlightState {
+pub(crate) enum HighlightState {
     #[default]
     NormalMap = 0,
     GoodposSymbol = 1,
@@ -121,8 +121,8 @@ pub enum HighlightState {
 /// A caller's test of valid spots and its way of marking them.
 /// C: getpos_getvalid
 /// C: getpos_hilitefunc
-pub type ValidPositionTest = fn(&Game, i16, i16) -> bool;
-pub type HighlightValidPositions = fn(&mut Game, bool);
+pub(crate) type ValidPositionTest = fn(&Game, i16, i16) -> bool;
+pub(crate) type HighlightValidPositions = fn(&mut Game, bool);
 
 /// `getpos.c`'s state: the caller's valid-spot test and marker, the marking
 /// state, the window port's map frame color and C `gg.getposx`,
@@ -130,20 +130,20 @@ pub type HighlightValidPositions = fn(&mut Game, bool);
 /// C: getpos_hilite_state, defaultHiliteState
 /// C: gw.wsettings.map_frame_color
 #[derive(Clone, Debug, Default)]
-pub struct PositionPickerState {
+pub(crate) struct PositionPickerState {
     /// C: getpos_getvalid
-    pub valid_position_test: Option<ValidPositionTest>,
+    pub(crate) valid_position_test: Option<ValidPositionTest>,
     /// C: getpos_hilitefunc
-    pub highlight_valid_positions: Option<HighlightValidPositions>,
+    pub(crate) highlight_valid_positions: Option<HighlightValidPositions>,
     /// C: hilite_state
-    pub highlight_state: HighlightState,
+    pub(crate) highlight_state: HighlightState,
     /// C: defaultHiliteState
-    pub default_highlight_state: HighlightState,
-    pub map_frame_color: Option<u8>,
+    pub(crate) default_highlight_state: HighlightState,
+    pub(crate) map_frame_color: Option<u8>,
     /// C: gg.getposx
-    pub x: i16,
+    pub(crate) x: i16,
     /// C: gg.getposy
-    pub y: i16,
+    pub(crate) y: i16,
 }
 
 /// C macro: sym.h:is_cmap_room()
@@ -232,7 +232,7 @@ fn truncate_to_map(cursor_x: &mut i16, cursor_y: &mut i16, dx: i16, dy: i16) {
 /// How far and which way (`dx`, `dy`) is: "here", a compass direction,
 /// or "3n,5e" (full words with `full_direction`).
 /// C: getpos.c:dxdy_to_dist_descr()
-pub fn distance_description(dx: i16, dy: i16, full_direction: bool) -> String {
+pub(crate) fn distance_description(dx: i16, dy: i16, full_direction: bool) -> String {
     if dx == 0 && dy == 0 {
         return "here".to_owned();
     }
@@ -274,7 +274,7 @@ fn special_key_text(game: &Game, key: SpecialKey) -> String {
 impl Game {
     /// Shows tip `tip` the first time it applies, if tips are on.
     /// C: hack.c:handle_tip()
-    pub fn handle_tip(&mut self, tip: u32) -> bool {
+    pub(crate) fn handle_tip(&mut self, tip: u32) -> bool {
         const NUM_TIPS: u32 = 4;
         if !self.flags.tips {
             return false;
@@ -310,7 +310,7 @@ impl Game {
     /// redrawing the spots whose marking changes.
     /// C: getpos.c:getpos_sethilite()
     /// C: selvar.c:selection_force_newsyms()
-    pub fn set_position_highlight(
+    pub(crate) fn set_position_highlight(
         &mut self,
         highlight: Option<HighlightValidPositions>,
         is_valid: Option<ValidPositionTest>,
@@ -394,7 +394,7 @@ impl Game {
 
     /// Whether the caller accepts (`x`, `y`).
     /// C: getpos.c:mapxy_valid()
-    pub fn map_position_valid(&self, x: i16, y: i16) -> bool {
+    pub(crate) fn map_position_valid(&self, x: i16, y: i16) -> bool {
         self.position_picker
             .valid_position_test
             .is_some_and(|f| f(self, x, y))
@@ -816,7 +816,7 @@ impl Game {
 
     /// (`x`, `y`) as the `whatis_coord` option `coordinate_mode` describes it.
     /// C: getpos.c:coord_desc()
-    pub fn coordinate_description(&self, x: i16, y: i16, coordinate_mode: u8) -> String {
+    pub(crate) fn coordinate_description(&self, x: i16, y: i16, coordinate_mode: u8) -> String {
         match coordinate_mode {
             GPCOORDS_COMFULL | GPCOORDS_COMPASS => {
                 let (dx, dy) = (x - self.hero.position.x, y - self.hero.position.y);
@@ -1041,7 +1041,12 @@ impl Game {
     /// if the player escaped.
     /// C: getpos.c:getpos()
     /// C: cmd.c:lock_mouse_buttons()
-    pub fn get_position(&mut self, cursor: &mut Coord, force: bool, goal: Option<&str>) -> i32 {
+    pub(crate) fn get_position(
+        &mut self,
+        cursor: &mut Coord,
+        force: bool,
+        goal: Option<&str>,
+    ) -> i32 {
         // A queued direction is the spot next to the hero.
         if !self.loop_state.repeating_command
             && let Some(queued) = self.pop_queued_command()

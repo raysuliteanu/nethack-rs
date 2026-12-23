@@ -36,11 +36,11 @@ const COLOR_COUNT: i32 = 16;
 /// C: gc.cond_hilites[]
 pub type ConditionStyles = [u64; CONDITION_STYLE_COUNT];
 /// C: BL_ATTCLR_MAX
-pub const CONDITION_STYLE_COUNT: usize = COLOR_COUNT as usize + 8;
+pub(in crate::interface) const CONDITION_STYLE_COUNT: usize = COLOR_COUNT as usize + 8;
 
 /// The attributes of highlights.
 /// C: enum hlattribs
-pub(super) const STYLE_ATTRIBUTES: [(TextAttribute, i32, &str); 6] = [
+const STYLE_ATTRIBUTES: [(TextAttribute, i32, &str); 6] = [
     (TextAttribute::BOLD, HL_BOLD, "bold"),
     (TextAttribute::DIM, HL_DIM, "dim"),
     (TextAttribute::ITALIC, HL_ITALIC, "italic"),
@@ -940,7 +940,7 @@ impl Game {
 }
 
 /// The bit of `HL_*` for a text attribute.
-pub(super) fn highlight_bit(attribute: i32) -> i32 {
+fn highlight_bit(attribute: i32) -> i32 {
     STYLE_ATTRIBUTES
         .iter()
         .find(|(known, ..)| known.0 == attribute)

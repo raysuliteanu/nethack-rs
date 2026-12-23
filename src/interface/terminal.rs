@@ -24,10 +24,10 @@
 //! C: wintty.c
 //! C: wintty.h
 
-pub mod capabilities;
+pub(crate) mod capabilities;
 mod menus;
 mod message_line;
-pub mod modes;
+mod modes;
 mod status;
 
 use std::cell::RefCell;
@@ -149,7 +149,7 @@ struct Clip {
 }
 
 /// C: struct DisplayDesc
-pub struct TerminalWindowPort {
+pub(crate) struct TerminalWindowPort {
     output: Vec<u8>,
     capabilities: Capabilities,
     modes: Option<Modes>,
@@ -222,7 +222,7 @@ pub struct TerminalWindowPort {
 
 impl TerminalWindowPort {
     /// A port that shows the map of `map_buffer`.
-    pub fn new(map_buffer: Rc<RefCell<GlyphBuffer>>) -> Self {
+    pub(crate) fn new(map_buffer: Rc<RefCell<GlyphBuffer>>) -> Self {
         Self {
             output: Vec::new(),
             capabilities: Capabilities::default(),

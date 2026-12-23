@@ -21,17 +21,17 @@ use crate::interface::message::{OVERRIDE_MSGTYPE, SUPPRESS_HISTORY};
 use crate::interface::window::{PortSettings, Redraw, TextAttribute, WindowId, WindowKind};
 
 /// C: PICK_NONE, PICK_ONE
-pub const PICK_NONE: i32 = 0;
-pub const PICK_ONE: i32 = 1;
+pub(crate) const PICK_NONE: i32 = 0;
+pub(crate) const PICK_ONE: i32 = 1;
 /// C: PICK_ANY
-pub const PICK_ANY: i32 = 2;
+pub(crate) const PICK_ANY: i32 = 2;
 
 /// C: MENU_BEHAVE_STANDARD
-pub const MENU_BEHAVE_STANDARD: u64 = 0;
+pub(crate) const MENU_BEHAVE_STANDARD: u64 = 0;
 /// C: NO_COLOR
-pub const NO_COLOR: i32 = 8;
+pub(crate) const NO_COLOR: i32 = 8;
 /// C: MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SKIPMENUCOLORS
-pub const MENU_ITEMFLAGS_NONE: u32 = 0;
+pub(crate) const MENU_ITEMFLAGS_NONE: u32 = 0;
 const MENU_ITEMFLAGS_SKIPMENUCOLORS: u32 = 4;
 
 /// Each hex digit in both cases.
@@ -42,16 +42,16 @@ const HEXDD: &[u8] = b"00112233445566778899aAbBcCdDeEfF";
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct MenuChoice<'a> {
     /// The key that picks it, or 0 for one that the window port gives it.
-    pub key: u8,
-    pub group: u8,
-    pub text: &'a str,
-    pub attribute: i32,
+    pub(crate) key: u8,
+    pub(crate) group: u8,
+    pub(crate) text: &'a str,
+    pub(crate) attribute: i32,
     /// Picked already.
-    pub selected: bool,
-    pub selectable: bool,
-    pub heading: bool,
+    pub(crate) selected: bool,
+    pub(crate) selectable: bool,
+    pub(crate) heading: bool,
     /// More `MENU_ITEMFLAGS_*`.
-    pub flags: u32,
+    pub(crate) flags: u32,
 }
 
 impl<'a> MenuChoice<'a> {
@@ -88,7 +88,7 @@ impl<'a> MenuChoice<'a> {
 impl Game {
     /// Text that stands for `glyph` in a message, for [`Game::put_mixed`].
     /// C: windows.c:encglyph()
-    pub fn encode_glyph(&self, glyph: i32) -> String {
+    pub(crate) fn encode_glyph(&self, glyph: i32) -> String {
         format!(
             "\\G{:04X}{:04X}",
             self.action_context.random_encoding, glyph
@@ -98,7 +98,7 @@ impl Game {
     /// Reads the glyph after "\G" in `s`: how many hex digits it read
     /// (0 if the game's code does not match) and the glyph.
     /// C: windows.c:decode_glyph()
-    pub(crate) fn decode_glyph(&self, s: &[u8]) -> (usize, i32) {
+    fn decode_glyph(&self, s: &[u8]) -> (usize, i32) {
         let hex = |c: u8| HEXDD.iter().position(|&d| d == c).map(|p| (p / 2) as i32);
         let mut return_value = 0;
         let mut random_check = 0;
@@ -127,7 +127,7 @@ impl Game {
     /// `s` with each encoded glyph replaced by its map symbol (the default
     /// symbol set's).
     /// C: windows.c:decode_mixed()
-    pub fn decode_mixed(&self, s: &str) -> String {
+    pub(crate) fn decode_mixed(&self, s: &str) -> String {
         String::from_utf8_lossy(&self.decode_symbols(s)).into_owned()
     }
 
@@ -177,7 +177,7 @@ impl Game {
     /// Shows text that may hold encoded glyphs in window `win`.
     /// C: windows.c:genl_putmixed()
     /// C: utf8map.c:mixed_to_utf8()
-    pub fn put_mixed(&mut self, win: WindowId, attribute: TextAttribute, s: &str) {
+    pub(crate) fn put_mixed(&mut self, win: WindowId, attribute: TextAttribute, s: &str) {
         let text = self.decode_symbols(s);
         self.window.put_symbols(win, attribute, &text);
     }
@@ -255,20 +255,20 @@ impl Game {
     }
 
     /// C macro: winprocs.h:destroy_nhwindow()
-    pub fn destroy_window(&mut self, id: WindowId) {
+    pub(crate) fn destroy_window(&mut self, id: WindowId) {
         self.window.destroy_window(id);
         self.redraw_for_port();
     }
 
     /// C macro: winprocs.h:clear_nhwindow()
-    pub fn clear_window(&mut self, id: WindowId) {
+    pub(crate) fn clear_window(&mut self, id: WindowId) {
         self.window.clear_window(id);
         self.redraw_for_port();
     }
 
     /// Keeps (`x`, `y`) of the map in view.
     /// C macro: winprocs.h:cliparound()
-    pub fn clip_around(&mut self, x: i16, y: i16) {
+    pub(crate) fn clip_around(&mut self, x: i16, y: i16) {
         self.window.clip_around(x, y);
         self.redraw_for_port();
     }
@@ -311,7 +311,7 @@ impl Game {
 
     /// Adds a heading line to menu `win`.
     /// C: windows.c:add_menu_heading()
-    pub fn add_menu_heading(&mut self, win: WindowId, text: &str) {
+    pub(crate) fn add_menu_heading(&mut self, win: WindowId, text: &str) {
         let (mut attribute, mut color) = (
             self.instance_flags.menu_headings.attribute,
             self.instance_flags.menu_headings.color,
@@ -334,7 +334,7 @@ impl Game {
     }
 
     /// Makes a menu of `choices`, with `prompt` at its end.
-    pub(crate) fn build_choice_menu(
+    pub(super) fn build_choice_menu(
         &mut self,
         choices: &[MenuChoice<'_>],
         prompt: &str,
@@ -406,7 +406,7 @@ impl Game {
 
     /// Adds a line of text to menu `win`.
     /// C: windows.c:add_menu_str()
-    pub fn add_menu_text(&mut self, win: WindowId, text: &str) {
+    pub(crate) fn add_menu_text(&mut self, win: WindowId, text: &str) {
         self.add_menu(
             win,
             NO_GLYPH,
@@ -425,7 +425,7 @@ impl Game {
     /// for menu colors can change how it looks.
     /// C: windows.c:add_menu()
     #[allow(clippy::too_many_arguments)]
-    pub fn add_menu(
+    pub(crate) fn add_menu(
         &mut self,
         win: WindowId,
         glyph: i32,
@@ -469,16 +469,16 @@ impl Game {
 
 /// The longest question.
 /// C: QBUFSZ
-pub const QBUFSZ: usize = 128;
+pub(crate) const QBUFSZ: usize = 128;
 /// Already picked.
 /// C: MENU_ITEMFLAGS_SELECTED
-pub const MENU_ITEMFLAGS_SELECTED: u32 = 1;
+pub(crate) const MENU_ITEMFLAGS_SELECTED: u32 = 1;
 /// C: MENU_ITEMFLAGS_SKIPINVERT
-pub const MENU_ITEMFLAGS_SKIPINVERT: u32 = 2;
+pub(crate) const MENU_ITEMFLAGS_SKIPINVERT: u32 = 2;
 
 /// How key `c` reads in the dumplog after a question.
 /// C: cmd.c:key2txt()
-pub fn key_text(c: u8) -> String {
+pub(crate) fn key_text(c: u8) -> String {
     match c {
         b' ' => "<space>".to_owned(),
         0x1b => "<esc>".to_owned(),
@@ -492,7 +492,7 @@ impl Game {
     /// Asks the window port with `ask` until it has an answer. When its input
     /// ends inside the prompt, the input hook ends the run (ADR 0011) or
     /// gives more input.
-    pub(crate) fn ask_window<T>(
+    fn ask_window<T>(
         &mut self,
         mut ask: impl FnMut(
             &mut dyn crate::interface::window::WindowPort,
@@ -558,7 +558,7 @@ impl Game {
     /// Asks `query` for a line of text, or takes it from queued keys; the
     /// status line is not redrawn meanwhile.
     /// C: windows.c:getlin()
-    pub fn ask_line(&mut self, query: &str) -> String {
+    pub(crate) fn ask_line(&mut self, query: &str) -> String {
         // A queue of keys answers, up to a newline or something else; but any
         // question takes a queued command out of the queue (UB-061,
         // bug-compatible with C).
@@ -589,7 +589,7 @@ impl Game {
     /// `how`), with the status line held back meanwhile: the items picked,
     /// in menu order, or `None` (C -1) if the menu was cancelled.
     /// C: windows.c:select_menu()
-    pub fn select_menu(
+    pub(crate) fn select_menu(
         &mut self,
         window: WindowId,
         how: i32,
@@ -609,7 +609,7 @@ impl Game {
     /// answer is kept for `^A`. C can ask through a menu with the `query_menu` option (off
     /// by default); the dumplog keeps the question and answer.
     /// C: cmd.c:yn_function()
-    pub fn ask_yes_no(
+    pub(crate) fn ask_yes_no(
         &mut self,
         query: &str,
         choices: &str,
@@ -697,7 +697,8 @@ impl Game {
 
     /// The window ports' `message_menu` fallback: shows `message`.
     /// C: windows.c:genl_message_menu()
-    pub fn generic_message_menu(&mut self, _let: u8, _how: i32, message: &str) -> u8 {
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn generic_message_menu(&mut self, _let: u8, _how: i32, message: &str) -> u8 {
         self.print_message(message);
         0
     }
@@ -705,7 +706,8 @@ impl Game {
     /// The `put_message_history` fallback: shows a message that is not being
     /// restored.
     /// C: windows.c:genl_putmsghistory()
-    pub fn generic_put_message_history(&mut self, msg: &str, is_restoring: bool) {
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn generic_put_message_history(&mut self, msg: &str, is_restoring: bool) {
         if !is_restoring {
             self.print_message(msg);
         }
@@ -713,23 +715,22 @@ impl Game {
 
     /// The map symbol `glyph` shows.
     /// C: windows.c:glyph2ttychar()
-    pub fn glyph_tty_char(&self, glyph: i32) -> u8 {
+    fn glyph_tty_char(&self, glyph: i32) -> u8 {
         self.glyph_info(0, 0, glyph, 0).tty_char
     }
 
     /// The symbol index `glyph` shows.
     /// C: windows.c:glyph2symidx()
-    pub fn glyph_symbol_index(&self, glyph: i32) -> u16 {
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn glyph_symbol_index(&self, glyph: i32) -> u16 {
         self.glyph_info(0, 0, glyph, 0).glyph_map.symbol_index
     }
 
     /// If `s` starts with an encoded glyph, how it is drawn and the rest
     /// of `s`; else `s` unchanged.
     /// C: windows.c:mixed_to_glyphinfo()
-    pub fn mixed_to_glyph_info<'s>(
-        &self,
-        s: &'s str,
-    ) -> (Option<crate::display::GlyphInfo>, &'s str) {
+    #[cfg(test)]
+    fn mixed_to_glyph_info<'s>(&self, s: &'s str) -> (Option<crate::display::GlyphInfo>, &'s str) {
         if let Some(rest) = s.strip_prefix("\\G") {
             let (digit_count, glyph_value) = self.decode_glyph(rest.as_bytes());
             if digit_count != 0 {
@@ -745,7 +746,8 @@ impl Game {
     /// Whether a menu item may be inverted (selected by a group key):
     /// one flagged to skip it only by the `menuinvertmode` option.
     /// C: windows.c:menuitem_invert_test()
-    pub fn menu_item_invert_test(&self, _mode: i32, item_flags: u32, is_selected: bool) -> bool {
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn menu_item_invert_test(&self, _mode: i32, item_flags: u32, is_selected: bool) -> bool {
         if item_flags & MENU_ITEMFLAGS_SKIPINVERT == 0 {
             return true;
         }
@@ -759,26 +761,31 @@ impl Game {
 
 /// The `preference_update` fallback: nothing to update.
 /// C: windows.c:genl_preference_update()
-pub fn generic_preference_update(_preference: &str) {}
+#[expect(dead_code, reason = "ported from C, not called yet")]
+fn generic_preference_update(_preference: &str) {}
 
 /// The `get_message_history` fallback: no history to save.
 /// C: windows.c:genl_getmsghistory()
-pub fn generic_get_message_history(_init: bool) -> Option<String> {
+#[expect(dead_code, reason = "ported from C, not called yet")]
+fn generic_get_message_history(_init: bool) -> Option<String> {
     None
 }
 
 /// The `wait_synch` default: nothing to wait for.
 /// C: windows.c:def_wait_synch()
-pub fn default_wait_sync() {}
+#[expect(dead_code, reason = "ported from C, not called yet")]
+fn default_wait_sync() {}
 
 /// The `can_suspend` answers of ports that cannot and can suspend.
 /// C: windows.c:genl_can_suspend_no()
-pub fn generic_can_suspend_no() -> bool {
+#[expect(dead_code, reason = "ported from C, not called yet")]
+fn generic_can_suspend_no() -> bool {
     false
 }
 
 /// C: windows.c:genl_can_suspend_yes()
-pub fn generic_can_suspend_yes() -> bool {
+#[expect(dead_code, reason = "ported from C, not called yet")]
+fn generic_can_suspend_yes() -> bool {
     true
 }
 
@@ -786,14 +793,15 @@ pub fn generic_can_suspend_yes() -> bool {
 /// (headless and the shim) have all sixteen, so with the `color`
 /// option on, every color but those past `CLR_MAX`.
 /// C: windows.c:has_color()
-pub fn has_color(use_color: bool, color: i32) -> bool {
+#[expect(dead_code, reason = "ported from C, not called yet")]
+fn has_color(use_color: bool, color: i32) -> bool {
     use_color && (0..16).contains(&color)
 }
 
 /// A question with the answers that it allows, except those after ESC, and the
 /// default.
 /// C: topl.c:tty_yn_function()
-pub(crate) fn prompt_text(query: &str, choices: &str, default: u8) -> String {
+pub(super) fn prompt_text(query: &str, choices: &str, default: u8) -> String {
     if choices.is_empty() {
         return format!("{query} ");
     }

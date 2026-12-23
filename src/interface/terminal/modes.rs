@@ -37,39 +37,39 @@ extern "C" fn note_hangup(_signal: libc::c_int) {
 }
 
 /// Whether the window has changed its size since this was last asked.
-pub fn take_resize() -> bool {
+pub(super) fn take_resize() -> bool {
     RESIZED.swap(false, Ordering::Relaxed)
 }
 
 /// Whether the player has pressed `^C` and nobody has dealt with it.
-pub fn is_interrupted() -> bool {
+pub(super) fn is_interrupted() -> bool {
     INTERRUPTED.load(Ordering::Relaxed)
 }
 
 /// As [`is_interrupted`], and it is dealt with now.
-pub fn take_interrupt() -> bool {
+pub(super) fn take_interrupt() -> bool {
     INTERRUPTED.swap(false, Ordering::Relaxed)
 }
 
 /// The interrupt is still to be dealt with.
-pub fn note_interrupt_again() {
+pub(super) fn note_interrupt_again() {
     INTERRUPTED.store(true, Ordering::Relaxed);
 }
 
 /// Whether the terminal is gone, so that there will be no more input.
-pub fn is_hung_up() -> bool {
+pub(super) fn is_hung_up() -> bool {
     HUNG_UP.load(Ordering::Relaxed)
 }
 
 /// The input has ended.
-pub fn set_hung_up() {
+pub(super) fn set_hung_up() {
     HUNG_UP.store(true, Ordering::Relaxed);
 }
 
 /// Has the signals noted, so that a read that waits for a key ends when one
 /// comes. Whether to act on them is up to the port.
 /// C: unixmain.c:sethanguphandler()
-pub fn catch_signals() {
+pub(super) fn catch_signals() {
     let handlers = [
         (libc::SIGWINCH, note_resize as extern "C" fn(libc::c_int)),
         (libc::SIGINT, note_interrupt),
@@ -90,19 +90,19 @@ pub fn catch_signals() {
 
 /// The modes that the terminal had, and those for the game.
 #[derive(Clone, Copy)]
-pub struct Modes {
+pub(super) struct Modes {
     original: libc::termios,
     /// The keys that erase a character and a line.
     /// C: erase_char, kill_char
-    pub erase: u8,
-    pub kill: u8,
+    pub(crate) erase: u8,
+    pub(crate) kill: u8,
 }
 
 impl Modes {
     /// Notes the terminal's modes.
     /// C: unixtty.c:gettty()
     /// C: ioctl.c:getioctls()
-    pub fn current() -> Self {
+    pub(super) fn current() -> Self {
         // SAFETY: the call fills the struct in, or leaves it zeroed, which is
         // valid too.
         let original = unsafe {
@@ -131,7 +131,7 @@ impl Modes {
     /// C: unixtty.c:setctty()
     /// C: unixtty.c:introff()
     /// C: unixtty.c:intron()
-    pub fn start(&self) {
+    pub(super) fn start(&self) {
         let mut modes = self.original;
         modes.c_lflag &= !(libc::ECHO | libc::ICANON);
         modes.c_cc[libc::VMIN] = 1;
@@ -154,7 +154,7 @@ impl Modes {
     /// Gives the terminal back as it was.
     /// C: unixtty.c:settty()
     /// C: ioctl.c:setioctls()
-    pub fn restore(&self) {
+    pub(super) fn restore(&self) {
         set(&self.original, "settty");
     }
 }
@@ -172,7 +172,7 @@ fn set(modes: &libc::termios, what: &str) {
 
 /// The columns and rows of the window, as far as the system knows them.
 /// C: ioctl.c:getwindowsz()
-pub fn window_size() -> (Option<i32>, Option<i32>) {
+pub(super) fn window_size() -> (Option<i32>, Option<i32>) {
     // SAFETY: the call fills the struct in, or leaves it zeroed.
     let size = unsafe {
         let mut size: libc::winsize = std::mem::zeroed();
@@ -185,10 +185,10 @@ pub fn window_size() -> (Option<i32>, Option<i32>) {
 
 /// The input has ended.
 #[derive(Debug)]
-pub struct EndOfInput;
+pub(super) struct EndOfInput;
 
 /// The next byte of the input: `None` if a signal came instead.
-pub fn read_byte() -> Result<Option<u8>, EndOfInput> {
+pub(super) fn read_byte() -> Result<Option<u8>, EndOfInput> {
     let mut byte = 0u8;
     // SAFETY: the buffer is one byte.
     let count = unsafe { libc::read(libc::STDIN_FILENO, (&raw mut byte).cast(), 1) };
