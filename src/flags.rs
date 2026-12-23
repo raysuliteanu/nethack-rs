@@ -355,30 +355,30 @@ pub struct DebugFlags {
 
 /// The bits of option `autounlock`: what to try on a lock without being told.
 /// C: AUTOUNLOCK_UNTRAP, AUTOUNLOCK_APPLY_KEY, AUTOUNLOCK_KICK, AUTOUNLOCK_FORCE
-pub const AUTOUNLOCK_UNTRAP: u32 = 1;
-pub const AUTOUNLOCK_APPLY_KEY: u32 = 2;
-pub const AUTOUNLOCK_KICK: u32 = 4;
-pub const AUTOUNLOCK_FORCE: u32 = 8;
+pub(crate) const AUTOUNLOCK_UNTRAP: u32 = 1;
+pub(crate) const AUTOUNLOCK_APPLY_KEY: u32 = 2;
+pub(crate) const AUTOUNLOCK_KICK: u32 = 4;
+pub(crate) const AUTOUNLOCK_FORCE: u32 = 8;
 
 /// The values of option `menustyle`.
 /// C: MENU_TRADITIONAL, MENU_COMBINATION, MENU_FULL, MENU_PARTIAL
-pub const MENU_TRADITIONAL: i8 = 0;
-pub const MENU_COMBINATION: i8 = 1;
-pub const MENU_FULL: i8 = 2;
-pub const MENU_PARTIAL: i8 = 3;
+pub(crate) const MENU_TRADITIONAL: i8 = 0;
+pub(crate) const MENU_COMBINATION: i8 = 1;
+pub(crate) const MENU_FULL: i8 = 2;
+pub(crate) const MENU_PARTIAL: i8 = 3;
 
 /// The answers that `paranoid_confirmation` wants in full, or asks for at all.
 /// C: PARANOID_*
-pub const PARANOID_CONFIRM: u32 = 0x1;
-pub const PARANOID_QUIT: u32 = 0x2;
-pub const PARANOID_DIE: u32 = 0x4;
-pub const PARANOID_BONES: u32 = 0x8;
-pub const PARANOID_HIT: u32 = 0x10;
-pub const PARANOID_PRAY: u32 = 0x20;
-pub const PARANOID_REMOVE: u32 = 0x40;
-pub const PARANOID_BREAK_WAND: u32 = 0x80;
-pub const PARANOID_WERE_CHANGE: u32 = 0x100;
-pub const PARANOID_EATING: u32 = 0x200;
-pub const PARANOID_SWIM: u32 = 0x400;
-pub const PARANOID_TRAP: u32 = 0x800;
-pub const PARANOID_AUTO_ALL: u32 = 0x1000;
+pub(crate) const PARANOID_CONFIRM: u32 = 0x1;
+pub(crate) const PARANOID_QUIT: u32 = 0x2;
+pub(crate) const PARANOID_DIE: u32 = 0x4;
+pub(crate) const PARANOID_BONES: u32 = 0x8;
+pub(crate) const PARANOID_HIT: u32 = 0x10;
+pub(crate) const PARANOID_PRAY: u32 = 0x20;
+pub(crate) const PARANOID_REMOVE: u32 = 0x40;
+pub(crate) const PARANOID_BREAK_WAND: u32 = 0x80;
+pub(crate) const PARANOID_WERE_CHANGE: u32 = 0x100;
+pub(crate) const PARANOID_EATING: u32 = 0x200;
+pub(crate) const PARANOID_SWIM: u32 = 0x400;
+pub(crate) const PARANOID_TRAP: u32 = 0x800;
+pub(crate) const PARANOID_AUTO_ALL: u32 = 0x1000;
