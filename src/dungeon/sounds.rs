@@ -1,12 +1,11 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from sounds.c, mon.c, shk.c and spell.c. The
-// Git history records each change and its date.
+// from 2026. This file is derived from sounds.c, mon.c and shk.c. The Git
+// history records each change and its date.
 //
 // Copyright (c) 1989 Janet Walz, Mike Threepoint
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Derek S. Ray, 2015.
 // Copyright (c) Robert Patrick Rankin, 2012.
-// Copyright (c) M. Stephenson 1988
 // NetHack may be freely redistributed.  See license for details.
 
 //! Background sounds (`sounds.c`): what the hero hears each turn from the
@@ -391,20 +390,5 @@ impl Game {
         let m = self.monsters.get(shopkeeper);
         let (x, y) = (m.x, m.y);
         self.wake_monsters_near(x, y, 11 * 11);
-    }
-
-    /// Spell knowledge fades a turn.
-    /// C: spell.c:age_spells()
-    pub(crate) fn age_spells(&mut self) {
-        for spell in self
-            .spellbook
-            .iter_mut()
-            .take(crate::hero::new_hero::MAXSPELL)
-            .take_while(|s| s.id != crate::hero::new_hero::NO_SPELL)
-        {
-            if spell.retention != 0 {
-                spell.retention -= 1;
-            }
-        }
     }
 }

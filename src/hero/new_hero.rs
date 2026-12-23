@@ -1,6 +1,6 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
 // from 2026. This file is derived from u_init.c, botl.c, eat.c, polyself.c,
-// spell.c, invent.c, shk.c, attrib.c, vault.c and weapon.c. The Git history
+// invent.c, shk.c, attrib.c, vault.c, weapon.c and spell.c. The Git history
 // records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
@@ -8,10 +8,10 @@
 // Copyright (c) Michael Allison, 2006.
 // Copyright (c) Robert Patrick Rankin, 2012.
 // Copyright (C) 1987, 1988, 1989 by Ken Arromdee
-// Copyright (c) M. Stephenson 1988
 // Copyright (c) Derek S. Ray, 2015.
 // Copyright 1988, 1989, 1990, 1992, M. Stephenson
 // Copyright (c) Robert Patrick Rankin, 2011.
+// Copyright (c) M. Stephenson 1988
 // NetHack may be freely redistributed.  See license for details.
 
 //! A new hero (`u_init.c`): the hero's starting state, inventory, skills,
@@ -1151,11 +1151,6 @@ impl Game {
             .any(|&(skill, _)| skill == this_skill)
     }
 
-    /// C: spell.c:spell_skilltype()
-    pub(crate) fn spell_skill_type(&self, book_type: i16) -> i8 {
-        self.object_types.types[book_type as usize].subtype
-    }
-
     /// A random object of class `class` that is neither too powerful nor
     /// useless for a new hero.
     /// C: u_init.c:ini_inv_mkobj_filter()
@@ -1821,14 +1816,6 @@ impl Game {
                 };
             }
         }
-    }
-
-    /// How many spells the hero knows.
-    /// C: spell.c:num_spells()
-    pub(crate) fn spell_count(&self) -> usize {
-        (0..MAXSPELL)
-            .find(|&i| self.spellbook[i].id == NO_SPELL)
-            .unwrap_or(MAXSPELL)
     }
 
     // do_wear.c

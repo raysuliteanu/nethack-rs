@@ -1630,4 +1630,32 @@ impl Game {
         let percent = accuracy * ((percent - 1) / accuracy + 1);
         format!("{}%-{percent}%", percent - accuracy + 1)
     }
+
+    /// Spell knowledge fades a turn.
+    /// C: spell.c:age_spells()
+    pub(crate) fn age_spells(&mut self) {
+        for spell in self
+            .spellbook
+            .iter_mut()
+            .take(crate::hero::new_hero::MAXSPELL)
+            .take_while(|s| s.id != crate::hero::new_hero::NO_SPELL)
+        {
+            if spell.retention != 0 {
+                spell.retention -= 1;
+            }
+        }
+    }
+
+    /// How many spells the hero knows.
+    /// C: spell.c:num_spells()
+    pub(crate) fn spell_count(&self) -> usize {
+        (0..MAXSPELL)
+            .find(|&i| self.spellbook[i].id == NO_SPELL)
+            .unwrap_or(MAXSPELL)
+    }
+
+    /// C: spell.c:spell_skilltype()
+    pub(crate) fn spell_skill_type(&self, book_type: i16) -> i8 {
+        self.object_types.types[book_type as usize].subtype
+    }
 }
