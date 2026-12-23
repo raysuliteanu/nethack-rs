@@ -23,6 +23,7 @@ use crate::tables::ids::*;
 mod jumping;
 mod light_sources;
 mod tools;
+mod tools_on_monsters;
 mod weapon_tools;
 
 /// The state of a door.

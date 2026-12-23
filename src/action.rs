@@ -17,7 +17,6 @@ pub(crate) mod potion;
 pub(crate) mod read;
 mod search;
 pub(crate) mod stairs;
-mod tools_on_monsters;
 mod untrap;
 pub(crate) mod wand_effects;
 pub(crate) mod wear;
