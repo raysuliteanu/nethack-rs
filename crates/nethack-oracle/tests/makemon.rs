@@ -15,6 +15,7 @@ use nethack_rs::rng::GameRng;
 use nethack_rs::startup::StartupOptions;
 use nethack_rs::tables::MONSTERS;
 use nethack_rs::tables::ids::{NO_MM_FLAGS, NUMMONS, PM_LONG_WORM};
+use nethack_verification::rng_trace;
 
 /// Starts the same game in C and Rust, with the same level 1 made by the
 /// ported room and corridor code, while that level is being made.
@@ -169,9 +170,9 @@ fn makemon_types(role: &str, types: &[i16]) -> usize {
             // SAFETY: the level and hero are loaded as for level creation.
             let (_, c_draws) = oracle
                 .call(|| unsafe { c::makemon(mons.add(species as usize), 0, 0, NO_MM_FLAGS) });
-            game.rng.start_trace();
+            rng_trace::start(&mut game.rng);
             game.make_monster(Some(species), 0, 0, NO_MM_FLAGS);
-            assert_same_draws(&c_draws, &game.rng.take_trace(), &context);
+            assert_same_draws(&c_draws, &rng_trace::take(&mut game.rng), &context);
             assert_same_state(&mut game, &context);
         }
         saddled += game
@@ -248,9 +249,9 @@ fn makemon_matches_c_for_random_monsters_every_role() {
             // SAFETY: as above.
             let (_, c_draws) =
                 oracle.call(|| unsafe { c::makemon(std::ptr::null_mut(), 0, 0, flags) });
-            game.rng.start_trace();
+            rng_trace::start(&mut game.rng);
             game.make_monster(None, 0, 0, flags);
-            assert_same_draws(&c_draws, &game.rng.take_trace(), &context);
+            assert_same_draws(&c_draws, &rng_trace::take(&mut game.rng), &context);
             assert_same_state(&mut game, &context);
         }
     }
@@ -300,9 +301,9 @@ fn makemon_matches_c_for_candles() {
             // SAFETY: as above.
             let (_, c_draws) = oracle
                 .call(|| unsafe { c::makemon(mons.add(PM_GNOME as usize), 0, 0, NO_MM_FLAGS) });
-            game.rng.start_trace();
+            rng_trace::start(&mut game.rng);
             game.make_monster(Some(PM_GNOME), 0, 0, NO_MM_FLAGS);
-            assert_same_draws(&c_draws, &game.rng.take_trace(), &context);
+            assert_same_draws(&c_draws, &rng_trace::take(&mut game.rng), &context);
             assert_same_state(&mut game, &context);
         }
     }

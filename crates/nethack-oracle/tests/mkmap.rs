@@ -16,6 +16,7 @@ use nethack_rs::cave_generation::LevelInit;
 use nethack_rs::dungeon::LevelAddress;
 use nethack_rs::level::Terrain;
 use nethack_rs::startup::StartupOptions;
+use nethack_verification::rng_trace;
 
 /// C `lev_init` (`sp_lev.h`).
 #[repr(C)]
@@ -93,7 +94,7 @@ fn mkmap_matches_c() {
             };
             // SAFETY: the oracle owns the C globals.
             let ((), c_draws) = oracle.call(|| unsafe { mkmap(&mut init) });
-            rust.rng.start_trace();
+            rng_trace::start(&mut rust.rng);
             rust.make_cave_map(&LevelInit {
                 foreground: fg,
                 background: bg,
@@ -103,7 +104,7 @@ fn mkmap_matches_c() {
                 walled,
                 iced_pools: false,
             });
-            assert_same_draws(&c_draws, &rust.rng.take_trace(), &context);
+            assert_same_draws(&c_draws, &rng_trace::take(&mut rust.rng), &context);
             assert_same_level(&oracle.game_level(&rust.level), &rust.level, &context);
         }
     }

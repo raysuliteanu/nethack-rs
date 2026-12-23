@@ -17,6 +17,7 @@ use nethack_rs::tables::OBJECTS;
 use nethack_rs::tables::ids::{
     ARROW, CORPSE, DART, EGG, FOOD_RATION, GOLD_PIECE, MAXOCLASSES, NUM_OBJECTS, ROCK, STATUE,
 };
+use nethack_verification::rng_trace;
 
 /// Starts the same game in C and Rust, with the hero on level 1 while it
 /// is being made (so objects can start eroded).
@@ -45,7 +46,7 @@ fn assert_same_creation(
     rust_obj: ObjectId,
     context: &str,
 ) {
-    assert_same_draws(c_draws, &game.rng.take_trace(), context);
+    assert_same_draws(c_draws, &rng_trace::take(&mut game.rng), context);
     // SAFETY: mksobj() returns a live object.
     let c_tree: Vec<Object> = c_obj_tree(unsafe { &*c_obj });
     assert_eq!(
@@ -81,7 +82,7 @@ fn mksobj_every_type(role: &str) {
                 // SAFETY: the game is set up as for level creation.
                 let (c_obj, c_draws) =
                     oracle.call(|| unsafe { c::mksobj(object_type.into(), 1, artif.into()) });
-                game.rng.start_trace();
+                rng_trace::start(&mut game.rng);
                 let rust_obj = game.make_object(object_type, true, artif);
                 assert_same_creation(&mut game, c_obj, &c_draws, rust_obj, &context);
             }
@@ -124,7 +125,7 @@ fn mkobj_matches_c_for_every_class() {
                 let context = format!("seed {seed} round {round}, mkobj({class})");
                 // SAFETY: as above.
                 let (c_obj, c_draws) = oracle.call(|| unsafe { c::mkobj(class.into(), 1) });
-                game.rng.start_trace();
+                rng_trace::start(&mut game.rng);
                 let rust_obj = game.make_random_object(class, true);
                 assert_same_creation(&mut game, c_obj, &c_draws, rust_obj, &context);
             }
@@ -172,7 +173,7 @@ fn mkobj_matches_c_on_many_levels() {
                 let context = format!("seed {seed}, level {level:?}, round {round}");
                 // SAFETY: as above.
                 let (c_obj, c_draws) = oracle.call(|| unsafe { c::mkobj(0, 1) });
-                game.rng.start_trace();
+                rng_trace::start(&mut game.rng);
                 let rust_obj = game.make_random_object(0, true);
                 assert_same_creation(&mut game, c_obj, &c_draws, rust_obj, &context);
             }
@@ -212,7 +213,7 @@ fn splitobj_matches_c() {
                 (*object).owt = c::weight(object) as u32;
                 object
             });
-            game.rng.start_trace();
+            rng_trace::start(&mut game.rng);
             let object = game.make_object_at(object_type, x, y, true, false);
             game.objects.get_mut(object).quantity = 20;
             game.objects.get_mut(object).weight = game.weight(object) as u32;
@@ -227,9 +228,9 @@ fn splitobj_matches_c() {
                 let ((), c_draws) = oracle.call(|| unsafe {
                     c::splitobj(c_obj, num);
                 });
-                game.rng.start_trace();
+                rng_trace::start(&mut game.rng);
                 game.split_object(object, num);
-                assert_same_draws(&c_draws, &game.rng.take_trace(), &context);
+                assert_same_draws(&c_draws, &rng_trace::take(&mut game.rng), &context);
                 assert_eq!(
                     c_floor(),
                     game.objects.object_trees(game.level.floor_objects),
@@ -279,7 +280,7 @@ fn mkcorpstat_matches_c_for_every_monster() {
                     flags,
                 )
             });
-            game.rng.start_trace();
+            rng_trace::start(&mut game.rng);
             let object = game.make_corpse_or_statue(objtype, Some(species), 7, 7, flags as i8);
             assert_same_creation(&mut game, c_obj, &c_draws, object, &context);
         }

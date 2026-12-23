@@ -15,6 +15,7 @@ use nethack_rs::lua::core_state::{
     NUM_NHCB, NUM_NHCORE_CALLS,
 };
 use nethack_rs::startup::StartupOptions;
+use nethack_verification::rng_trace;
 
 unsafe extern "C" {
     fn luaL_loadstring(state: *mut c::lua_State, source: *const c_char) -> c_int;
@@ -99,9 +100,13 @@ fn core_state_matches_c() {
 
         // SAFETY: as above.
         let ((), draws) = oracle.call(|| unsafe { c::l_nhcore_init() });
-        game.rng.start_trace();
+        rng_trace::start(&mut game.rng);
         game.core_init(data_dir).expect("Rust l_nhcore_init");
-        assert_same_draws(&draws, &game.rng.take_trace(), &format!("{context}: init"));
+        assert_same_draws(
+            &draws,
+            &rng_trace::take(&mut game.rng),
+            &format!("{context}: init"),
+        );
         // SAFETY: as above.
         assert!(!unsafe { (*(&raw const g::gl)).luacore }.is_null());
         assert_eq!(game.core_callbacks_available, [true; NUM_NHCORE_CALLS]);
@@ -119,9 +124,9 @@ fn core_state_matches_c() {
             for _ in 0..2 {
                 // SAFETY: as above.
                 let ((), draws) = oracle.call(|| unsafe { c::l_nhcore_call(callidx as c_int) });
-                game.rng.start_trace();
+                rng_trace::start(&mut game.rng);
                 game.core_call(callidx);
-                assert_same_draws(&draws, &game.rng.take_trace(), &context);
+                assert_same_draws(&draws, &rng_trace::take(&mut game.rng), &context);
             }
         }
         assert_eq!(
@@ -130,7 +135,7 @@ fn core_state_matches_c() {
         );
 
         let (c_result, draws) = oracle.call(c_script);
-        game.rng.start_trace();
+        rng_trace::start(&mut game.rng);
         let rust_result = {
             let mut engine = LuaEngine::new(&mut game).expect("state");
             engine.load_nethack_library(data_dir).expect("nhlib");
@@ -141,7 +146,7 @@ fn core_state_matches_c() {
         };
         assert_same_draws(
             &draws,
-            &game.rng.take_trace(),
+            &rng_trace::take(&mut game.rng),
             &format!("{context}: script"),
         );
         assert_eq!(c_result, rust_result, "{context}: nh.variable results");

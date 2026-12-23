@@ -14,6 +14,7 @@ use nethack_rs::game::Game;
 use nethack_rs::lua::LuaEngine;
 use nethack_rs::object::Object;
 use nethack_rs::startup::StartupOptions;
+use nethack_verification::rng_trace;
 
 /// C `nhl_sandbox_info` (`global.h`).
 #[repr(C)]
@@ -152,9 +153,9 @@ fn unused_des_functions_match_c() {
         rust.rng = nethack_rs::rng::GameRng::new(seed, seed);
 
         let ((), c_draws) = oracle.call(|| c_run(SCRIPT));
-        rust.rng.start_trace();
+        rng_trace::start(&mut rust.rng);
         rust_run(&mut rust, SCRIPT);
-        assert_same_draws(&c_draws, &rust.rng.take_trace(), &context);
+        assert_same_draws(&c_draws, &rng_trace::take(&mut rust.rng), &context);
         assert_same_level(&oracle.game_level(&rust.level), &rust.level, &context);
         // SAFETY: the C level lists are well formed.
         let (c_floor, c_buried) = unsafe {

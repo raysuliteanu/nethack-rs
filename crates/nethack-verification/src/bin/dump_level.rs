@@ -1,9 +1,9 @@
-use std::fmt::Write as _;
 use std::path::Path;
 
 use nethack_rs::dungeon::LevelAddress;
 use nethack_rs::rng::RngStream;
 use nethack_rs::startup::StartupOptions;
+use nethack_verification::rng_trace;
 
 /// Generates level 1 as C `mklev()` does and writes it in the C oracle's
 /// level dump format, for `just level-compare`.
@@ -25,7 +25,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     game.rng
         .reseed_random(RngStream::Display, true, || options.seed);
     if rng_trace.is_some() {
-        game.rng.start_trace();
+        rng_trace::start(&mut game.rng);
     }
 
     // C makelevel() for an ordinary level, as far as it is ported.
@@ -43,18 +43,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     if let Some(path) = rng_trace {
-        let mut text = String::new();
-        for draw in game.rng.take_trace() {
-            writeln!(
-                text,
-                "{} {} {}:{}",
-                draw.bound,
-                draw.result,
-                draw.caller.file(),
-                draw.caller.line()
-            )?;
-        }
-        std::fs::write(path, text)?;
+        std::fs::write(path, rng_trace::draws_text(&rng_trace::take(&mut game.rng)))?;
     }
     result?;
     std::fs::write(output, game.dump_level(address))?;

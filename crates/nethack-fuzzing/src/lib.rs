@@ -98,7 +98,7 @@ fn game(options: StartupOptions, keys: &[u8]) -> Game {
     let mut window = HeadlessWindowPort::new();
     window.scripted_prompts = true;
     window.push_input(keys);
-    let mut game = options.game_with_window(Box::new(window));
+    let mut game = options.game_with_window(Box::new(window), None);
     game.init_windows();
     game.init_sound_display_windows();
     game

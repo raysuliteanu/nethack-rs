@@ -9,6 +9,7 @@ use nethack_rs::dungeon::LevelAddress;
 use nethack_rs::game::Game;
 use nethack_rs::level::{Level, Room};
 use nethack_rs::rng::GameRng;
+use nethack_verification::rng_trace;
 
 /// A game on level 1 of the Dungeons of Doom, whose depth C reads for room
 /// lighting, with an empty level.
@@ -62,14 +63,14 @@ fn create_room_matches_c() {
 
         let mut rust = Level::default();
         let mut rng = GameRng::new(seed, seed);
-        rng.start_trace();
+        rng_trace::start(&mut rng);
         let created: Vec<bool> = (0..3)
             .map(|_| rust.create_room(&mut rng).expect("create room"))
             .collect();
         rust.sort_rooms();
         rust.topologize();
 
-        assert_same_draws(&c_draws, &rng.take_trace(), &context);
+        assert_same_draws(&c_draws, &rng_trace::take(&mut rng), &context);
         assert_eq!(c_created, created, "{context}: rooms created");
         assert_same_level(&oracle.level(&rust), &rust, &context);
     }
@@ -158,10 +159,10 @@ fn make_rooms_matches_c() {
 
         let mut rust = Level::default();
         let mut rng = GameRng::new(seed, seed);
-        rng.start_trace();
+        rng_trace::start(&mut rng);
         rust.make_rooms(&mut rng).expect("make rooms");
 
-        assert_same_draws(&c_draws, &rng.take_trace(), &context);
+        assert_same_draws(&c_draws, &rng_trace::take(&mut rng), &context);
         assert_same_level(&oracle.level(&rust), &rust, &context);
     }
 }

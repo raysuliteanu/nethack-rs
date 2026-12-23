@@ -14,6 +14,7 @@ use nethack_rs::game::{Game, ObjectId};
 use nethack_rs::object::Object;
 use nethack_rs::startup::StartupOptions;
 use nethack_rs::worn::HeroWorn;
+use nethack_verification::rng_trace;
 
 fn id(o: *mut c::obj) -> Option<ObjectId> {
     // SAFETY: a non-null pointer is one of the hero's live objects.
@@ -181,23 +182,23 @@ fn u_init_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
 
         // SAFETY: the game is set up as newgame() leaves it here.
         let ((), draws) = oracle.call(|| unsafe { c::u_init_misc() });
-        game.rng.start_trace();
+        rng_trace::start(&mut game.rng);
         game.hero_init_misc();
-        assert_same_draws(&draws, &game.rng.take_trace(), &context);
+        assert_same_draws(&draws, &rng_trace::take(&mut game.rng), &context);
         assert_same_state(&oracle, &game, &format!("{context}, u_init_misc"));
 
         // SAFETY: as above.
         let ((), draws) = oracle.call(|| unsafe { c::u_init_inventory_attrs() });
-        game.rng.start_trace();
+        rng_trace::start(&mut game.rng);
         game.hero_init_inventory_attributes();
-        assert_same_draws(&draws, &game.rng.take_trace(), &context);
+        assert_same_draws(&draws, &rng_trace::take(&mut game.rng), &context);
         assert_same_state(&oracle, &game, &format!("{context}, inventory"));
 
         // SAFETY: as above.
         let ((), draws) = oracle.call(|| unsafe { c::u_init_skills_discoveries() });
-        game.rng.start_trace();
+        rng_trace::start(&mut game.rng);
         game.hero_init_skills_discoveries();
-        assert_same_draws(&draws, &game.rng.take_trace(), &context);
+        assert_same_draws(&draws, &rng_trace::take(&mut game.rng), &context);
         assert_same_state(&oracle, &game, &format!("{context}, skills"));
     }
 }

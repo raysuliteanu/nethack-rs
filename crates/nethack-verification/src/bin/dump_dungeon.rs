@@ -1,7 +1,7 @@
-use std::fmt::Write as _;
 use std::path::Path;
 
 use nethack_rs::startup::StartupOptions;
+use nethack_verification::rng_trace;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     const USAGE: &str = "usage: dump_dungeon [--seed N] [--role R] [--race R] [--gender G] \
@@ -15,25 +15,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // The new game up to the end of init_dungeons(), as C newgame() runs it.
     let mut game = options.game();
     if rng_trace.is_some() {
-        game.rng.start_trace();
+        rng_trace::start(&mut game.rng);
     }
     game.new_game_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)?;
     std::fs::write(output, game.topology.render())?;
 
     if let Some(path) = rng_trace {
-        // Same "bound result caller" lines as the C oracle's RND() trace.
-        let mut text = String::new();
-        for draw in game.rng.take_trace() {
-            writeln!(
-                text,
-                "{} {} {}:{}",
-                draw.bound,
-                draw.result,
-                draw.caller.file(),
-                draw.caller.line()
-            )?;
-        }
-        std::fs::write(path, text)?;
+        // Same "bound result caller" lines as the C oracle's RND() trace,
+        // without its marks.
+        std::fs::write(path, rng_trace::draws_text(&rng_trace::take(&mut game.rng)))?;
     }
     Ok(())
 }

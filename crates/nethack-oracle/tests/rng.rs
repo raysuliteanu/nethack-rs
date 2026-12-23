@@ -4,6 +4,7 @@
 use nethack_oracle::{Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
 use nethack_rs::rng::{GameRng, RngStream};
+use nethack_verification::rng_trace;
 
 #[test]
 fn core_and_display_streams_match_c() {
@@ -64,7 +65,7 @@ fn luck_and_exponential_rolls_match_c() {
     for seed in 0..20 {
         oracle.seed(seed, seed);
         let mut rust = GameRng::new(seed, seed);
-        rust.start_trace();
+        rng_trace::start(&mut rust);
         let (outputs, c_draws) = oracle.call(|| {
             let mut c_out = Vec::new();
             let mut rust_out = Vec::new();
@@ -94,7 +95,7 @@ fn luck_and_exponential_rolls_match_c() {
         let (c_out, rust_out) = outputs;
         let context = format!("seed {seed}");
         assert_eq!(c_out, rust_out, "{context}: results");
-        assert_same_draws(&c_draws, &rust.take_trace(), &context);
+        assert_same_draws(&c_draws, &rng_trace::take(&mut rust), &context);
     }
 }
 

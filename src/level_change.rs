@@ -19,7 +19,7 @@ use std::path::Path;
 use crate::dungeon::LevelAddress;
 use crate::game::Game;
 use crate::level_generation::LevelGenerationError;
-use crate::rng::RngStream;
+use crate::rng::{GamePhase, RngStream};
 
 impl Game {
     /// Makes a new level for the hero's level: C reseeds both RNG streams
@@ -38,7 +38,7 @@ impl Game {
             }
         };
         reseed(self);
-        self.rng.trace_mark("begin mklev");
+        self.rng.report_phase(GamePhase::LevelCreationBegins);
         self.seen_level(self.hero.level);
         if self.find_bones() {
             return Ok(());
@@ -46,7 +46,7 @@ impl Game {
         self.making_level = true;
         self.generate_level(data_dir)?;
         self.level_finalize_topology();
-        self.rng.trace_mark("end mklev");
+        self.rng.report_phase(GamePhase::LevelCreationEnds);
         reseed(self);
         Ok(())
     }

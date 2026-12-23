@@ -32,7 +32,7 @@ use crate::lua::LuaEngine;
 use crate::monster::MonsterStore;
 use crate::object::ObjectStore;
 use crate::object_types::ObjectTypes;
-use crate::rng::GameRng;
+use crate::rng::{GamePhase, GameRng};
 use crate::role::{NUM_ROLES, QuestStatus, RoleFilter};
 use crate::tables::ids::G_NOCORPSE;
 use crate::tables::{MONSTERS, MonsterType, RACES, ROLES, Race, Role};
@@ -1246,7 +1246,7 @@ impl Game {
     /// C at that point start here.
     /// C: allmain.c:newgame()
     pub fn new_game_prelude(&mut self, data_dir: &Path, wizard: bool) -> Result<(), DungeonError> {
-        self.rng.trace_mark("begin newgame");
+        self.rng.report_phase(GamePhase::NewGameBegins);
         self.wizard_mode = wizard;
         self.data_dir = data_dir.to_path_buf();
         self.action_context.next_id = 2; // id 1 is the hero's (C gy.youmonst)
@@ -1263,9 +1263,9 @@ impl Game {
         self.role_init();
 
         let file_code = self.role.file_code.expect("role_init() chose a role");
-        self.rng.trace_mark("begin init_dungeons");
+        self.rng.report_phase(GamePhase::DungeonLayoutBegins);
         let result = self.init_dungeons(data_dir, wizard, file_code);
-        self.rng.trace_mark("end init_dungeons");
+        self.rng.report_phase(GamePhase::DungeonLayoutEnds);
         result
     }
 
@@ -1322,14 +1322,15 @@ mod tests {
     #[test]
     fn first_level_continues_the_rng_stream_after_dungeon_init() {
         let mut game = Game::new(1, 1);
-        game.rng.start_trace();
+        game.rng
+            .set_observer(Box::<crate::rng::tests::EventLog>::default());
         game.init_dungeons(Path::new(crate::REFERENCE_DAT_DIR), false, "Arc")
             .expect("initialize dungeons");
         let mut level = Level::default();
         level.add_room(Room::ordinary(2, 7, 2, 7));
         level.add_room(Room::ordinary(10, 15, 3, 8));
         game.enter_first_level(level).expect("enter level 1");
-        let trace = game.rng.take_trace();
+        let trace = crate::rng::tests::take_logged_draws(&mut game.rng);
 
         // Seed 1 makes 100 draws during dungeon init (see the oracle
         // comparison); stairs and hero placement draw after them.
@@ -1337,12 +1338,12 @@ mod tests {
         assert!(
             trace[..100]
                 .iter()
-                .all(|draw| draw.caller.file() != "src/level.rs")
+                .all(|draw| draw.2.file() != "src/level.rs")
         );
         assert!(
             trace[100..]
                 .iter()
-                .all(|draw| draw.caller.file() == "src/level.rs")
+                .all(|draw| draw.2.file() == "src/level.rs")
         );
 
         assert_eq!(

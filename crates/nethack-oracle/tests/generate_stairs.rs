@@ -8,6 +8,7 @@ use nethack_rs::dungeon::LevelAddress;
 use nethack_rs::game::Game;
 use nethack_rs::level::{Level, Room, RoomKind};
 use nethack_rs::rng::GameRng;
+use nethack_verification::rng_trace;
 
 /// Room layouts that exercise the room choice: ordinary rooms only, a
 /// themed room, two rooms, and a single room that must take both stairs.
@@ -56,11 +57,11 @@ fn generate_stairs_matches_c() {
 
                 let mut rust = layout.clone();
                 let mut rng = GameRng::new(seed, seed);
-                rng.start_trace();
+                rng_trace::start(&mut rng);
                 rust.generate_stairs(address, bottom, &mut rng)
                     .unwrap_or_else(|error| panic!("{context}: {error}"));
 
-                assert_same_draws(&c_draws, &rng.take_trace(), &context);
+                assert_same_draws(&c_draws, &rng_trace::take(&mut rng), &context);
                 assert_same_level(&oracle.level(&rust), &rust, &context);
             }
         }
@@ -97,14 +98,14 @@ fn stairs_then_hero_placement_match_c() {
 
                 let mut rust = layout.clone();
                 let mut rng = GameRng::new(seed, seed);
-                rng.start_trace();
+                rng_trace::start(&mut rng);
                 rust.generate_stairs(address, bottom, &mut rng)
                     .unwrap_or_else(|error| panic!("{context}: {error}"));
                 let hero = rust
                     .place_hero_upstairs(address, &mut rng)
                     .unwrap_or_else(|error| panic!("{context}: {error}"));
 
-                assert_same_draws(&c_draws, &rng.take_trace(), &context);
+                assert_same_draws(&c_draws, &rng_trace::take(&mut rng), &context);
                 assert_same_level(&oracle.level(&rust), &rust, &context);
                 assert_eq!(oracle.hero().position, hero, "{context}: hero");
             }

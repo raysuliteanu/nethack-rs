@@ -7,6 +7,7 @@ use nethack_oracle::{Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
 use nethack_rs::game::Game;
 use nethack_rs::rumors::{MD_PAD_RUMORS, random_access_file, rumors_file};
+use nethack_verification::rng_trace;
 
 /// The Rust build of a file matches what the C build's `makedefs` wrote.
 fn assert_same_file(name: &str) {
@@ -63,9 +64,9 @@ fn get_rnd_text_matches_c() {
                 .to_string_lossy()
                 .into_owned();
             rust.rng = nethack_rs::rng::GameRng::new(seed, seed);
-            rust.rng.start_trace();
+            rng_trace::start(&mut rust.rng);
             let text = rust.random_text_line(name.to_str().expect("ascii"), MD_PAD_RUMORS, false);
-            assert_same_draws(&c_draws, &rust.rng.take_trace(), &context);
+            assert_same_draws(&c_draws, &rng_trace::take(&mut rust.rng), &context);
             assert_eq!(c_text, text, "{context}");
         }
     }
@@ -99,9 +100,9 @@ fn random_engraving_matches_c() {
                 .into_owned()
         };
         rust.rng = nethack_rs::rng::GameRng::new(seed, seed);
-        rust.rng.start_trace();
+        rng_trace::start(&mut rust.rng);
         let (worn, pure) = rust.random_engraving();
-        assert_same_draws(&c_draws, &rust.rng.take_trace(), &context);
+        assert_same_draws(&c_draws, &rng_trace::take(&mut rust.rng), &context);
         assert_eq!((text(&buf), text(&pristine)), (worn, pure), "{context}");
     }
 }

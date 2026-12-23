@@ -3,6 +3,7 @@ use std::path::Path;
 use nethack_rs::dungeon::LevelAddress;
 use nethack_rs::game::Game;
 use nethack_rs::startup::StartupOptions;
+use nethack_verification::rng_trace;
 
 /// Builds every level of the dungeon in one game, as the C oracle's
 /// all-levels driver does: level 1 as C `newgame()` makes it, then each
@@ -24,7 +25,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut game = options.game();
     // The trace carries the same "# begin mklev" / "# end mklev" marks as
     // the C oracle's, one window per level.
-    game.rng.start_trace();
+    rng_trace::start(&mut game.rng);
     // C's startup before newgame(): the status line must exist for bot().
     game.init_windows();
     game.init_sound_display_windows();
@@ -82,6 +83,6 @@ fn build_other_levels(
         dump.push_str(&game.dump_level(address));
     }
     std::fs::write(output, dump)?;
-    std::fs::write(rng_trace, game.rng.take_trace_text())?;
+    std::fs::write(rng_trace, rng_trace::take_text(&mut game.rng))?;
     Ok(())
 }

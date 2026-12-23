@@ -9,6 +9,7 @@ use nethack_oracle::{Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::startup::StartupOptions;
+use nethack_verification::rng_trace;
 
 const ROLES: [&str; 13] = [
     "Arc", "Bar", "Cav", "Hea", "Kni", "Mon", "Pri", "Rog", "Ran", "Sam", "Tou", "Val", "Wiz",
@@ -69,14 +70,14 @@ fn new_hero_attributes_match_c() {
 
             // SAFETY: the hero is set up as u_init_misc() leaves it.
             let (c_hp, draws) = oracle.call(|| unsafe { c::newhp() });
-            game.rng.start_trace();
+            rng_trace::start(&mut game.rng);
             assert_eq!(c_hp, game.new_hit_points(), "{context}: newhp");
-            assert_same_draws(&draws, &game.rng.take_trace(), &context);
+            assert_same_draws(&draws, &rng_trace::take(&mut game.rng), &context);
             // SAFETY: as above.
             let (c_en, draws) = oracle.call(|| unsafe { c::newpw() });
-            game.rng.start_trace();
+            rng_trace::start(&mut game.rng);
             assert_eq!(c_en, game.new_energy(), "{context}: newpw");
-            assert_same_draws(&draws, &game.rng.take_trace(), &context);
+            assert_same_draws(&draws, &rng_trace::take(&mut game.rng), &context);
             // SAFETY: as above.
             let ((), draws) = oracle.call(|| unsafe {
                 c::adjabil(0, 1);
@@ -84,12 +85,12 @@ fn new_hero_attributes_match_c() {
                 c::init_attr(75);
                 c::vary_init_attr();
             });
-            game.rng.start_trace();
+            rng_trace::start(&mut game.rng);
             game.adjust_abilities(0, 1);
             game.hero.experience_level = 1;
             game.init_attributes(75);
             game.vary_initial_attributes();
-            assert_same_draws(&draws, &game.rng.take_trace(), &context);
+            assert_same_draws(&draws, &rng_trace::take(&mut game.rng), &context);
             assert_eq!(oracle.hero(), game.hero, "{context}: hero");
             for i in 0..nethack_rs::tables::ids::A_MAX {
                 // SAFETY: as above.
@@ -136,11 +137,11 @@ fn raising_and_lowering_attributes_matches_c() {
         for (ndx, incr) in [(0, 30), (0, -40), (1, -20), (4, 3), (5, -2), (3, 99)] {
             // SAFETY: the hero is set up.
             let (c_changed, draws) = oracle.call(|| unsafe { c::adjattrib(ndx, incr, 1) });
-            game.rng.start_trace();
+            rng_trace::start(&mut game.rng);
             let changed = game.adjust_attribute(ndx as usize, incr, 1);
             let context = format!("seed {seed}: adjattrib({ndx}, {incr})");
             assert_eq!(c_changed != 0, changed, "{context}");
-            assert_same_draws(&draws, &game.rng.take_trace(), &context);
+            assert_same_draws(&draws, &rng_trace::take(&mut game.rng), &context);
             assert_eq!(oracle.hero(), game.hero, "{context}");
         }
     }

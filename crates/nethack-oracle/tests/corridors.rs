@@ -8,6 +8,7 @@ use nethack_rs::dungeon::LevelAddress;
 use nethack_rs::game::Game;
 use nethack_rs::level::Level;
 use nethack_rs::rng::GameRng;
+use nethack_verification::rng_trace;
 
 /// A game on level 1 of the Dungeons of Doom, whose depth C reads for door
 /// types.
@@ -49,10 +50,10 @@ fn join_matches_c() {
 
             let mut rust = layout.clone();
             let mut rng = GameRng::new(seed, seed);
-            rng.start_trace();
+            rng_trace::start(&mut rng);
             rust.join(0, 1, nxcor, &mut rng);
 
-            assert_same_draws(&c_draws, &rng.take_trace(), &context);
+            assert_same_draws(&c_draws, &rng_trace::take(&mut rng), &context);
             assert_same_level(&oracle.level(&rust), &rust, &context);
         }
     }
@@ -73,10 +74,10 @@ fn makecorridors_matches_c() {
 
         let mut rust = layout.clone();
         let mut rng = GameRng::new(seed, seed);
-        rng.start_trace();
+        rng_trace::start(&mut rng);
         rust.make_corridors(&mut rng);
 
-        assert_same_draws(&c_draws, &rng.take_trace(), &context);
+        assert_same_draws(&c_draws, &rng_trace::take(&mut rng), &context);
         assert_same_level(&oracle.level(&rust), &rust, &context);
     }
 }
@@ -101,10 +102,10 @@ fn makecorridors_matches_c_on_generated_rooms() {
 
         let mut rust = layout;
         let mut rng = GameRng::new(seed, seed);
-        rng.start_trace();
+        rng_trace::start(&mut rng);
         rust.make_corridors(&mut rng);
 
-        assert_same_draws(&c_draws, &rng.take_trace(), &context);
+        assert_same_draws(&c_draws, &rng_trace::take(&mut rng), &context);
         assert_same_level(&oracle.level(&rust), &rust, &context);
     }
 }

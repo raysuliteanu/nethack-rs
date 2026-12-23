@@ -14,6 +14,7 @@ use nethack_rs::game::{Game, ObjectId};
 use nethack_rs::level_generation::LevelGenerationError;
 use nethack_rs::object::Object;
 use nethack_rs::startup::StartupOptions;
+use nethack_verification::rng_trace;
 
 /// How a game ended.
 enum Outcome {
@@ -125,7 +126,7 @@ fn assert_level_matches_c_as(
         staticfn::makelevel();
         c::level_finalize_topology();
     });
-    rust.rng.start_trace();
+    rng_trace::start(&mut rust.rng);
     let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         rust.generate_level(Path::new(nethack_rs::REFERENCE_DAT_DIR))
     }));
@@ -151,7 +152,7 @@ fn assert_level_matches_c_as(
         },
     }
     rust.level_finalize_topology();
-    assert_same_draws(&c_draws, &rust.rng.take_trace(), &context);
+    assert_same_draws(&c_draws, &rng_trace::take(&mut rust.rng), &context);
     assert_same_level(&oracle.game_level(&rust.level), &rust.level, &context);
 
     // SAFETY: the C level lists are well formed.

@@ -499,6 +499,7 @@ dependencies = [
  "libc",
  "nethack-oracle-sys",
  "nethack-rs",
+ "nethack-verification",
  "proptest",
 ]
 

@@ -8,6 +8,7 @@ use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::object_types::{self as o, ObjectTypes};
 use nethack_rs::rng::GameRng;
+use nethack_verification::rng_trace;
 
 #[test]
 fn object_constants_match_c() {
@@ -28,10 +29,10 @@ fn init_objects_matches_c() {
         let ((), c_draws) = oracle.call(|| unsafe { c::init_objects() });
 
         let mut rng = GameRng::new(seed, seed);
-        rng.start_trace();
+        rng_trace::start(&mut rng);
         let mut types = ObjectTypes::default();
         types.init_objects(&mut rng);
-        assert_same_draws(&c_draws, &rng.take_trace(), &context);
+        assert_same_draws(&c_draws, &rng_trace::take(&mut rng), &context);
 
         // SAFETY: as above.
         let (objects, svb, go) = unsafe {

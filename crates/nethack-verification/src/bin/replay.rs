@@ -7,6 +7,7 @@ use nethack_rs::game::Game;
 use nethack_rs::save_layout::SaveDescription;
 use nethack_rs::startup::StartupOptions;
 use nethack_rs::window::{HeadlessWindowPort, WindowEvent};
+use nethack_verification::rng_trace;
 
 /// Plays a keystroke script as far as the port can run a game, and writes
 /// the window trace (`trace.jsonl`), the RNG trace (`rng.txt`) and the state
@@ -20,9 +21,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
          [--supplies S] [--playground DIR] SCRIPT OUTPUT_DIR";
     let mut args = std::env::args().skip(1).peekable();
     // The same seed and role options as the C oracle's.
-    let mut options = StartupOptions::from_args(&mut args)?;
-    // The choice of a section of the options file is random.
-    options.traces_rng = true;
+    let options = StartupOptions::from_args(&mut args)?;
     let script = std::fs::read(args.next().ok_or(USAGE)?)?;
     let output = PathBuf::from(args.next().ok_or(USAGE)?);
 
@@ -32,7 +31,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let consumed = port.consumed();
     let events = port.event_log();
     let partial = (events.clone(), output.clone());
-    let mut game = options.game_with_window(Box::new(port));
+    // The trace starts when the RNG is seeded: the choice of a section of
+    // the options file is random.
+    let mut game = options.game_with_window(Box::new(port), Some(rng_trace::recorder()));
 
     // Like the shim's next_input(): a state line each time a key is asked
     // for, and when the script is used up, the traces and the end of the
@@ -83,7 +84,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Err(panic) => {
             let (events, output) = partial;
             std::fs::write(output.join("trace.jsonl"), window_trace(&events.borrow()))?;
-            std::fs::write(output.join("rng.txt"), game.rng.take_trace_text())?;
+            std::fs::write(output.join("rng.txt"), rng_trace::take_text(&mut game.rng))?;
             std::panic::resume_unwind(panic)
         }
     }
@@ -92,7 +93,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// Writes the traces in directory `output` and ends the process.
 fn finish(game: &mut Game, output: &Path, trace: &str, states: &str, saved: &SaveDescription) -> ! {
     let result = std::fs::write(output.join("trace.jsonl"), trace)
-        .and_then(|()| std::fs::write(output.join("rng.txt"), game.rng.take_trace_text()))
+        .and_then(|()| std::fs::write(output.join("rng.txt"), rng_trace::take_text(&mut game.rng)))
         .and_then(|()| std::fs::write(output.join("state.jsonl"), states))
         .and_then(|()| {
             // Which bytes of the save file, if any, to compare, and their names.

@@ -16,6 +16,7 @@ use nethack_rs::startup::StartupOptions;
 use nethack_rs::tables::ids::{
     AFTER_LAST_ARTIFACT, LUCKSTONE, MAXOCLASSES, NROFARTIFACTS, NUM_OBJECTS, SPFX_LUCK,
 };
+use nethack_verification::rng_trace;
 
 fn start(oracle: &mut Oracle, role: &str, seed: u64) -> Game {
     let options = StartupOptions {
@@ -89,9 +90,9 @@ fn restricted_names_match_c() {
         for object_type in MAXOCLASSES as i16..NUM_OBJECTS {
             // SAFETY: the game is set up for object creation.
             let (c_obj, draws) = oracle.call(|| unsafe { c::mksobj(object_type.into(), 0, 0) });
-            game.rng.start_trace();
+            rng_trace::start(&mut game.rng);
             let object = game.make_object(object_type, false, false);
-            assert_same_draws(&draws, &game.rng.take_trace(), "mksobj");
+            assert_same_draws(&draws, &rng_trace::take(&mut game.rng), "mksobj");
             for quan in [1, 2] {
                 // SAFETY: c_obj is live.
                 unsafe { (*c_obj).quan = quan };
@@ -134,10 +135,10 @@ fn existence_and_discoveries_match_c() {
                 let o = c::mksobj(object_type.into(), 0, 0);
                 c::mk_artifact(o, -128, 99, 1)
             });
-            game.rng.start_trace();
+            rng_trace::start(&mut game.rng);
             let object = game.make_object(object_type, false, false);
             let object = game.make_artifact(object, 99, true);
-            assert_same_draws(&draws, &game.rng.take_trace(), "mk_artifact");
+            assert_same_draws(&draws, &rng_trace::take(&mut game.rng), "mk_artifact");
             for abil in [SPFX_LUCK, 1, 2, 0x200, 0x4000] {
                 // SAFETY: c_obj is live.
                 let c_has = unsafe { c::spec_ability(c_obj, abil as _) } != 0;

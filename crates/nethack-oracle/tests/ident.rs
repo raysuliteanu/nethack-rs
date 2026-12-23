@@ -5,6 +5,7 @@ use nethack_oracle::{Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::game::Game;
+use nethack_verification::rng_trace;
 
 #[test]
 fn next_ident_matches_c() {
@@ -15,7 +16,7 @@ fn next_ident_matches_c() {
             let context = format!("seed {seed}, start {start}");
             let mut game = Game::new(seed, seed);
             game.action_context.next_id = start;
-            game.rng.start_trace();
+            rng_trace::start(&mut game.rng);
             oracle.seed(seed, seed);
             // SAFETY: the oracle owns the C globals.
             unsafe { (*(&raw mut g::svc)).context.ident = start };
@@ -31,7 +32,7 @@ fn next_ident_matches_c() {
             // SAFETY: as above.
             let c_counter = unsafe { (*(&raw const g::svc)).context.ident };
             assert_eq!(c_counter, game.action_context.next_id, "{context}: counter");
-            assert_same_draws(&c_draws, &game.rng.take_trace(), &context);
+            assert_same_draws(&c_draws, &rng_trace::take(&mut game.rng), &context);
         }
     }
 }

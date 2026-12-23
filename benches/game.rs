@@ -39,7 +39,7 @@ fn new_game_with_input(keys: &[u8]) -> (Game, Rc<RefCell<VecDeque<u8>>>) {
     let mut window = HeadlessWindowPort::new();
     window.push_input(keys);
     let input = window.input_queue();
-    let mut game = options().game_with_window(Box::new(window));
+    let mut game = options().game_with_window(Box::new(window), None);
     game.init_windows();
     game.init_sound_display_windows();
     game.new_game(data_dir(), false, Some(SEED))
@@ -145,7 +145,8 @@ fn save_files(c: &mut Criterion) {
     c.bench_function("restore", |b| {
         b.iter_batched(
             || {
-                let mut game = options().game_with_window(Box::new(HeadlessWindowPort::new()));
+                let mut game =
+                    options().game_with_window(Box::new(HeadlessWindowPort::new()), None);
                 game.init_windows();
                 game.init_sound_display_windows();
                 game.playground

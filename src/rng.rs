@@ -166,13 +166,37 @@ impl Isaac64 {
     }
 }
 
-/// One core RNG draw, recorded for comparison with the C oracle's trace.
+/// What an observer of [`GameRng`] is told, in the order it happens.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct RngDraw {
-    pub bound: i32,
-    pub result: i32,
-    /// The Rust call site; the C trace records the calling function instead.
-    pub caller: &'static Location<'static>,
+pub enum RngEvent {
+    /// A core draw: its bound, its result and the call site in the port.
+    Draw {
+        bound: i32,
+        result: i32,
+        caller: &'static Location<'static>,
+    },
+    /// The game enters or leaves a part of its work.
+    Phase(GamePhase),
+}
+
+/// What the game is doing, told to the RNG's observer among the draws so
+/// that a trace can be read a part at a time.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum GamePhase {
+    /// A new game begins.
+    NewGameBegins,
+    /// The dungeons are being laid out.
+    DungeonLayoutBegins,
+    DungeonLayoutEnds,
+    /// A level is being made.
+    LevelCreationBegins,
+    LevelCreationEnds,
+}
+
+/// Watches the core draws and the game's phases. The observer is `Any` so
+/// that whoever set it can take it back as its own type.
+pub trait RngObserver: std::any::Any {
+    fn observe(&mut self, event: RngEvent);
 }
 
 /// C `RND(x)` for a raw draw `r`: `r % x` with `x` converted to the
@@ -205,9 +229,9 @@ fn modulo(r: u64, x: i32) -> i32 {
 pub struct GameRng {
     core: Isaac64,
     display: Isaac64,
-    trace: Option<Vec<RngDraw>>,
-    /// Labels placed in the trace, with the number of draws before each.
-    marks: Vec<(usize, &'static str)>,
+    /// Told of every core draw and phase; the display stream is not
+    /// observed.
+    observer: Option<Box<dyn RngObserver>>,
     /// New seeds come from the system each time, not from the caller.
     pub uses_system_seeds: bool,
 }
@@ -243,8 +267,7 @@ impl GameRng {
         Self {
             core: Isaac64::new(&core_seed.to_le_bytes()),
             display: Isaac64::new(&display_seed.to_le_bytes()),
-            trace: None,
-            marks: Vec::new(),
+            observer: None,
             uses_system_seeds: false,
         }
     }
@@ -291,66 +314,33 @@ impl GameRng {
         }
     }
 
-    /// Records every later core draw, like the C oracle's `RND()` trace.
-    /// The display stream is not recorded, as in C.
-    pub fn start_trace(&mut self) {
-        self.trace = Some(Vec::new());
-        self.marks.clear();
+    /// Tells `observer` of every later core draw and phase, in place of the
+    /// observer set before.
+    pub fn set_observer(&mut self, observer: Box<dyn RngObserver>) {
+        self.observer = Some(observer);
     }
 
-    /// Stops recording and returns the draws made since
-    /// [`GameRng::start_trace`].
-    pub fn take_trace(&mut self) -> Vec<RngDraw> {
-        self.marks.clear();
-        self.trace.take().unwrap_or_default()
+    /// Stops observing and returns the observer, if one was set.
+    pub fn take_observer(&mut self) -> Option<Box<dyn RngObserver>> {
+        self.observer.take()
     }
 
-    /// Places a label, such as "begin mklev", in the trace where the C
-    /// oracle's trace has one (`nhrs_rng_trace_mark()`, oracle patches 0002
-    /// and 0003), so traces can be compared a part at a time.
-    pub fn trace_mark(&mut self, label: &'static str) {
-        if let Some(trace) = &self.trace {
-            self.marks.push((trace.len(), label));
+    /// Tells the observer, if there is one, that the game enters or leaves
+    /// `phase`.
+    pub fn report_phase(&mut self, phase: GamePhase) {
+        if let Some(observer) = &mut self.observer {
+            observer.observe(RngEvent::Phase(phase));
         }
-    }
-
-    /// Stops recording and returns the trace in the C oracle's format: one
-    /// "BOUND RESULT CALLER" line per draw, with "# LABEL" lines where
-    /// [`GameRng::trace_mark`] placed them.
-    pub fn take_trace_text(&mut self) -> String {
-        use std::fmt::Write as _;
-        let marks = std::mem::take(&mut self.marks);
-        let draws = self.take_trace();
-        let mut marks = marks.into_iter().peekable();
-        let mut text = String::new();
-        for (index, draw) in draws.iter().enumerate() {
-            while let Some((_, label)) = marks.next_if(|&(at, _)| at == index) {
-                writeln!(text, "# {label}").expect("writing to a String");
-            }
-            writeln!(
-                text,
-                "{} {} {}:{}",
-                draw.bound,
-                draw.result,
-                draw.caller.file(),
-                draw.caller.line()
-            )
-            .expect("writing to a String");
-        }
-        for (_, label) in marks {
-            writeln!(text, "# {label}").expect("writing to a String");
-        }
-        text
     }
 
     /// One core draw reduced by `bound`. Every core draw goes through here,
-    /// so this is where tracing happens.
+    /// so this is where they are observed.
     /// C: rnd.c:RND()
     #[track_caller]
     fn core_draw(&mut self, bound: i32) -> i32 {
         let result = modulo(self.core.next_u64(), bound);
-        if let Some(trace) = &mut self.trace {
-            trace.push(RngDraw {
+        if let Some(observer) = &mut self.observer {
+            observer.observe(RngEvent::Draw {
                 bound,
                 result,
                 caller: Location::caller(),
@@ -500,32 +490,67 @@ pub enum RngStream {
 pub(crate) const C_ARGS_RIGHT_TO_LEFT: bool = cfg!(target_arch = "x86_64");
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
+    /// An observer that keeps what it is told.
+    #[derive(Default)]
+    pub(crate) struct EventLog(Vec<RngEvent>);
+
+    impl RngObserver for EventLog {
+        fn observe(&mut self, event: RngEvent) {
+            self.0.push(event);
+        }
+    }
+
+    /// Stops observing `rng` and returns the bound, result and caller of
+    /// each draw the [`EventLog`] set on it was told of.
+    pub(crate) fn take_logged_draws(
+        rng: &mut GameRng,
+    ) -> Vec<(i32, i32, &'static Location<'static>)> {
+        let observer: Box<dyn std::any::Any> = rng.take_observer().expect("an observer is set");
+        let log = observer
+            .downcast::<EventLog>()
+            .expect("the observer is an EventLog");
+        log.0
+            .into_iter()
+            .filter_map(|event| match event {
+                RngEvent::Draw {
+                    bound,
+                    result,
+                    caller,
+                } => Some((bound, result, caller)),
+                RngEvent::Phase(_) => None,
+            })
+            .collect()
+    }
+
     #[test]
-    fn trace_records_core_draws_at_their_call_sites() {
+    fn observer_sees_core_draws_at_their_call_sites() {
         let mut rng = GameRng::new(0, 0);
         rng.below(100);
-        rng.start_trace();
+        rng.set_observer(Box::<EventLog>::default());
         let line = line!() + 1;
         let first = rng.roll(100);
         rng.dice(2, 6);
         rng.below_on_display_rng(100);
-        let trace = rng.take_trace();
+        let trace = take_logged_draws(&mut rng);
 
-        let draws: Vec<(i32, i32)> = trace.iter().map(|draw| (draw.bound, draw.result)).collect();
+        let draws: Vec<(i32, i32)> = trace.iter().map(|draw| (draw.0, draw.1)).collect();
         assert_eq!(draws[0], (100, first - 1), "rnd records the rn2 draw");
         assert_eq!(
             draws.iter().map(|draw| draw.0).collect::<Vec<_>>(),
             [100, 6, 6]
         );
-        assert_eq!(trace[0].caller.file(), file!());
-        assert_eq!(trace[0].caller.line(), line);
-        assert_eq!(trace[1].caller.line(), line + 1);
+        assert_eq!(trace[0].2.file(), file!());
+        assert_eq!(trace[0].2.line(), line);
+        assert_eq!(trace[1].2.line(), line + 1);
 
         rng.below(10);
-        assert!(rng.take_trace().is_empty(), "take_trace stops recording");
+        assert!(
+            rng.take_observer().is_none(),
+            "taking the observer stops observing"
+        );
     }
 
     #[test]

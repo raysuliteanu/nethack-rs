@@ -13,6 +13,7 @@ use nethack_oracle_sys::globals as g;
 use nethack_rs::game::Game;
 use nethack_rs::level::{COLNO, Coord, ROWNO, Terrain};
 use nethack_rs::startup::StartupOptions;
+use nethack_verification::rng_trace;
 
 /// What a new process has and an earlier game in this one changed: no
 /// inventory, equipment, spells or hero; the option defaults the new game
@@ -164,14 +165,14 @@ fn vision_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
             // init_sound_disp_gamewindows() clears it in a real game.
             c::clear_glyph_buffer();
         });
-        game.rng.start_trace();
+        rng_trace::start(&mut game.rng);
         game.hero_init_misc();
         game.core_init(data_dir).expect("Rust l_nhcore_init");
         game.make_level(data_dir, None).expect("Rust mklev");
         game.hero_on_up_stairs();
         game.vision_reset();
         game.clear_glyph_buffer();
-        assert_same_draws(&draws, &game.rng.take_trace(), &context);
+        assert_same_draws(&draws, &rng_trace::take(&mut game.rng), &context);
 
         let start = game.hero.position;
         let mut spots = vec![start];
@@ -358,7 +359,7 @@ fn rogue_level_vision_matches() {
             c::vision_reset();
             c::clear_glyph_buffer();
         });
-        game.rng.start_trace();
+        rng_trace::start(&mut game.rng);
         game.hero_init_misc();
         game.hero.level = rogue;
         game.core_init(data_dir).expect("Rust l_nhcore_init");
@@ -366,7 +367,7 @@ fn rogue_level_vision_matches() {
         game.hero_on_up_stairs();
         game.vision_reset();
         game.clear_glyph_buffer();
-        assert_same_draws(&draws, &game.rng.take_trace(), &context);
+        assert_same_draws(&draws, &rng_trace::take(&mut game.rng), &context);
         assert!(
             game.topology.is_named(game.hero.level, "rogue"),
             "{context}: not the Rogue level"
@@ -444,7 +445,7 @@ fn redraw_matches(oracle: &mut Oracle, role: &str, seeds: std::ops::RangeInclusi
             c::vision_reset();
             c::clear_glyph_buffer();
         });
-        game.rng.start_trace();
+        rng_trace::start(&mut game.rng);
         game.hero_init_misc();
         game.core_init(data_dir).expect("Rust l_nhcore_init");
         game.reset_glyph_map(nethack_rs::display::GlyphMapTrigger::NewGame);
@@ -452,7 +453,7 @@ fn redraw_matches(oracle: &mut Oracle, role: &str, seeds: std::ops::RangeInclusi
         game.hero_on_up_stairs();
         game.vision_reset();
         game.clear_glyph_buffer();
-        assert_same_draws(&draws, &game.rng.take_trace(), &context);
+        assert_same_draws(&draws, &rng_trace::take(&mut game.rng), &context);
         // SAFETY: as above.
         unsafe { (*(&raw mut g::svc)).context.warnlevel = 1 };
         game.action_context.warning_level = 1;

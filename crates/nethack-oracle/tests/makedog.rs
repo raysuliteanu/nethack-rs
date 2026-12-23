@@ -13,6 +13,7 @@ use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::game::Game;
 use nethack_rs::startup::StartupOptions;
+use nethack_verification::rng_trace;
 
 /// What a new process has and an earlier game in this one changed: no
 /// inventory, equipment, spells or hero; the option defaults the new game
@@ -98,12 +99,16 @@ fn makedog_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
             c::mklev();
             c::u_on_upstairs();
         });
-        game.rng.start_trace();
+        rng_trace::start(&mut game.rng);
         game.hero_init_misc();
         game.core_init(data_dir).expect("Rust l_nhcore_init");
         game.make_level(data_dir, None).expect("Rust mklev");
         game.hero_on_up_stairs();
-        assert_same_draws(&draws, &game.rng.take_trace(), &format!("{context}: level"));
+        assert_same_draws(
+            &draws,
+            &rng_trace::take(&mut game.rng),
+            &format!("{context}: level"),
+        );
         assert_eq!(oracle.hero(), game.hero, "{context}: hero on the stairs");
 
         // SAFETY: as above.
@@ -115,7 +120,7 @@ fn makedog_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
             }
             c::makedog()
         });
-        game.rng.start_trace();
+        rng_trace::start(&mut game.rng);
         let (hero_x, hero_y) = (game.hero.position.x, game.hero.position.y);
         if let Some(here) = game.monster_at_position(hero_x, hero_y) {
             game.move_monster_next_to(here);
@@ -123,7 +128,7 @@ fn makedog_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
         let pet = game.make_starting_pet();
         assert_same_draws(
             &draws,
-            &game.rng.take_trace(),
+            &rng_trace::take(&mut game.rng),
             &format!("{context}: makedog"),
         );
 

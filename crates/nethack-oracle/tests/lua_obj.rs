@@ -14,6 +14,7 @@ use nethack_rs::level::Level;
 use nethack_rs::lua::LuaEngine;
 use nethack_rs::rng::GameRng;
 use nethack_rs::startup::StartupOptions;
+use nethack_verification::rng_trace;
 
 /// C `nhl_sandbox_info` (`global.h`).
 #[repr(C)]
@@ -241,7 +242,7 @@ fn obj_api_matches_c() {
 
         let ((c_state, c_result), c_draws) = oracle.call(|| c_run(&source));
 
-        game.rng.start_trace();
+        rng_trace::start(&mut game.rng);
         let mut engine = LuaEngine::new(&mut game).expect("Rust Lua engine");
         engine
             .load_file(&Path::new(nethack_rs::REFERENCE_DAT_DIR).join("nhlib.lua"))
@@ -249,7 +250,7 @@ fn obj_api_matches_c() {
         engine.execute("lua_obj", &source).expect("Rust Lua script");
         let rust_result = engine.global_string("result").expect("result");
         assert_eq!(c_result, rust_result, "{context}: script output (C left)");
-        assert_same_draws(&c_draws, &engine.rng_mut().take_trace(), &context);
+        assert_same_draws(&c_draws, &rng_trace::take(engine.rng_mut()), &context);
         // When the collector runs depends on all a state holds, which
         // differs until the whole Lua API is ported; collect fully on both
         // sides so the script's dropped references are gone in each.

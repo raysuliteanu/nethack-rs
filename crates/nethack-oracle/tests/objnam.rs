@@ -9,6 +9,7 @@ use nethack_oracle::{Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
 use nethack_rs::object_names::{Wish, make_plural, make_singular};
 use nethack_rs::startup::StartupOptions;
+use nethack_verification::rng_trace;
 
 #[test]
 fn makesingular_matches_c() {
@@ -200,11 +201,11 @@ fn readobjnam_matches_c() {
             // SAFETY: readobjnam() edits its NUL-terminated buffer.
             let (c_obj, c_draws) =
                 oracle.call(|| unsafe { c::readobjnam(buf.as_mut_ptr(), std::ptr::null_mut()) });
-            rust.rng.start_trace();
+            rng_trace::start(&mut rust.rng);
             let wish = rust
                 .read_object_name(Some(wish.as_bytes()))
                 .unwrap_or_else(|e| panic!("{context}: {e}"));
-            assert_same_draws(&c_draws, &rust.rng.take_trace(), &context);
+            assert_same_draws(&c_draws, &rng_trace::take(&mut rust.rng), &context);
             match wish {
                 Wish::Object(object) => {
                     assert!(!c_obj.is_null(), "{context}: C made nothing");
@@ -259,9 +260,9 @@ fn object_names_match_c() {
             let context = format!("{role} otyp {object_type}");
             // SAFETY: mksobj() makes a free object.
             let (c_obj, c_draws) = oracle.call(|| unsafe { c::mksobj(object_type.into(), 1, 0) });
-            rust.rng.start_trace();
+            rng_trace::start(&mut rust.rng);
             let r_obj = rust.make_object(object_type, true, false);
-            assert_same_draws(&c_draws, &rust.rng.take_trace(), &context);
+            assert_same_draws(&c_draws, &rng_trace::take(&mut rust.rng), &context);
             for variant in ["as made", "identified", "stacked"] {
                 let ctx = format!("{context} {variant}");
                 // SAFETY: as above; the object stays alive.

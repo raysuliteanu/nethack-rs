@@ -9,6 +9,7 @@ publish = false
 [dependencies]
 nethack-oracle-sys = { path = "../nethack-oracle-sys" }
 nethack-rs = { path = "../.." }
+nethack-verification = { path = "../nethack-verification" }
 
 [lints.clippy]
 # `&mut *(&raw mut STATIC)` is how edition 2024 borrows a C global without

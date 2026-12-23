@@ -11,6 +11,7 @@ use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::game::Game;
 use nethack_rs::role::{self as r, NUM_ROLES, ROLE_NONE, ROLE_RANDOM, RoleFilter};
+use nethack_verification::rng_trace;
 
 #[test]
 fn role_constants_match_c() {
@@ -111,7 +112,7 @@ fn rust_game(seed: u64, choices: Choices, rfilter: &RoleFilter, plname: &str) ->
     game.flags.pantheon = -1;
     game.player_name = plname.to_owned();
     game.role_filter = *rfilter;
-    game.rng.start_trace();
+    rng_trace::start(&mut game.rng);
     game
 }
 
@@ -175,7 +176,7 @@ fn role_init_matches_c() {
 
             let mut game = rust_game(seed, choices, rfilter, plname);
             game.role_init();
-            assert_same_draws(&c_draws, &game.rng.take_trace(), &context);
+            assert_same_draws(&c_draws, &rng_trace::take(&mut game.rng), &context);
             assert_same_choices(&game, &context);
 
             // SAFETY: as above.
@@ -235,7 +236,7 @@ fn rigid_role_checks_match_c() {
 
             let mut game = rust_game(seed, choices, rfilter, "Oracle");
             game.rigid_role_checks();
-            assert_same_draws(&c_draws, &game.rng.take_trace(), &context);
+            assert_same_draws(&c_draws, &rng_trace::take(&mut game.rng), &context);
             assert_same_choices(&game, &context);
         }
     }

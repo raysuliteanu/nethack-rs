@@ -15,7 +15,7 @@
 use crate::game::Game;
 use crate::level::{Coord, Terrain};
 use crate::object_names::Wish;
-use crate::rng::RngStream;
+use crate::rng::{RngObserver, RngStream};
 use crate::role::{race_from_name, role_from_name};
 use crate::tables::ids::{NO_MM_FLAGS, NON_PM, TRAPNUM};
 
@@ -43,8 +43,6 @@ pub struct StartupOptions {
     pub options: String,
     /// The contents of the player's `.nethackrc`, if there is one.
     pub options_file: Option<Vec<u8>>,
-    /// Whether to keep a trace of the random numbers.
-    pub traces_rng: bool,
     /// The oracle's `NETHACK_ORACLE_NO_MONSTERS`: `debug_mongen` from
     /// before `new_game()`, so that no monster is made.
     pub no_monsters: bool,
@@ -91,7 +89,6 @@ impl Default for StartupOptions {
             birthday: DEFAULT_BIRTHDAY,
             options: String::new(),
             options_file: None,
-            traces_rng: false,
             no_monsters: false,
             supplies: String::new(),
             prompts: false,
@@ -170,19 +167,24 @@ impl StartupOptions {
     /// C: rnd.c:init_random()
     /// C: options.c:set_playmode()
     pub fn game(&self) -> Game {
-        self.game_with_window(Box::<crate::window::HeadlessWindowPort>::default())
+        self.game_with_window(Box::<crate::window::HeadlessWindowPort>::default(), None)
     }
 
     /// As [`Self::game`], with the window port that also shows mistakes in the
     /// options. As in the oracle, the player's own configuration file is not
-    /// read.
-    pub fn game_with_window(&self, window: Box<dyn crate::window::WindowPort>) -> Game {
+    /// read. `rng_observer`, if given, observes the core stream from when it
+    /// is seeded.
+    pub fn game_with_window(
+        &self,
+        window: Box<dyn crate::window::WindowPort>,
+        rng_observer: Option<Box<dyn RngObserver>>,
+    ) -> Game {
         let mut game = Game::new(0, 0);
         game.window = window;
         game.rng.init_random(RngStream::Core, || self.seed);
         game.rng.init_random(RngStream::Display, || self.seed);
-        if self.traces_rng {
-            game.rng.start_trace();
+        if let Some(observer) = rng_observer {
+            game.rng.set_observer(observer);
         }
         game.init_options();
         game.set_config_file_name(".nethackrc");
