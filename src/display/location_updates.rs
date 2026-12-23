@@ -29,7 +29,7 @@ use crate::tables::ids::*;
 impl Game {
     /// No map output while a level is made or a game is saved or restored.
     /// C: display.c:suppress_map_output()
-    pub fn suppress_map_output(&self) -> bool {
+    pub(crate) fn suppress_map_output(&self) -> bool {
         self.making_level
             || self.program_state.saving
             || self.program_state.restoring != crate::game::Restoring::No
@@ -38,7 +38,7 @@ impl Game {
     /// Remembers terrain the hero cannot see as magic mapping shows it:
     /// unlit floor and corridors stay dark.
     /// C: display.c:magic_map_background()
-    pub fn magic_map_background(&mut self, x: i16, y: i16, show: bool) {
+    pub(crate) fn magic_map_background(&mut self, x: i16, y: i16, show: bool) {
         let mut glyph = self.back_to_glyph(x, y);
         let position = Coord { x, y };
         let terrain = self.level.cell(position).expect("on the map").terrain;
@@ -68,7 +68,7 @@ impl Game {
 
     /// Remembers and maybe shows the terrain at (`x`, `y`).
     /// C: display.c:map_background()
-    pub fn map_background(&mut self, x: i16, y: i16, show: bool) {
+    pub(crate) fn map_background(&mut self, x: i16, y: i16, show: bool) {
         let glyph = self.back_to_glyph(x, y);
         self.remember_glyph(x, y, glyph);
         if show {
@@ -78,7 +78,7 @@ impl Game {
 
     /// Remembers and maybe shows trap `trap`.
     /// C: display.c:map_trap()
-    pub fn map_trap(&mut self, trap: usize, show: bool) {
+    pub(crate) fn map_trap(&mut self, trap: usize, show: bool) {
         let t = &self.level.traps[trap];
         let (x, y) = (t.position.x, t.position.y);
         let glyph = self.map_symbol_glyph(S_arrow_trap + u32::from(t.kind) - 1);
@@ -102,7 +102,7 @@ impl Game {
 
     /// Remembers and maybe shows engraving `engraving`.
     /// C: display.c:map_engraving()
-    pub fn map_engraving(&mut self, engraving: usize, show: bool) {
+    pub(crate) fn map_engraving(&mut self, engraving: usize, show: bool) {
         let glyph = self.engraving_glyph(engraving);
         let shown_engraving = &self.level.engravings[engraving];
         let (x, y) = (shown_engraving.x, shown_engraving.y);
@@ -116,7 +116,7 @@ impl Game {
     /// closely if it is near and still unidentified by appearance. A
     /// hallucinating hero remembers a statue as a random object.
     /// C: display.c:map_object()
-    pub fn map_object(&mut self, object: ObjectId, show: bool) {
+    pub(crate) fn map_object(&mut self, object: ObjectId, show: bool) {
         let (x, y, object_type) = {
             let o = self.objects.get(object);
             (o.x, o.y, o.kind)
@@ -152,7 +152,7 @@ impl Game {
 
     /// Remembers an unseen monster at (`x`, `y`) (not the hero's spot).
     /// C: display.c:map_invisible()
-    pub fn map_invisible(&mut self, x: i16, y: i16) {
+    pub(crate) fn map_invisible(&mut self, x: i16, y: i16) {
         if !self.hero_at(x, y) {
             self.remember_glyph(x, y, GLYPH_INVISIBLE);
             self.show_glyph(x, y, GLYPH_INVISIBLE);
@@ -161,7 +161,7 @@ impl Game {
 
     /// Forgets a remembered unseen monster at (`x`, `y`), if any.
     /// C: display.c:unmap_invisible()
-    pub fn unmap_invisible(&mut self, x: i16, y: i16) -> bool {
+    pub(crate) fn unmap_invisible(&mut self, x: i16, y: i16) -> bool {
         if crate::dungeon::teleport::is_on_map(x, y)
             && glyph_is_invisible(self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph)
         {
@@ -175,7 +175,7 @@ impl Game {
     /// Forgets what the hero remembered at (`x`, `y`) above the terrain,
     /// keeping a known trap or engraving.
     /// C: display.c:unmap_object()
-    pub fn unmap_object(&mut self, x: i16, y: i16) {
+    pub(crate) fn unmap_object(&mut self, x: i16, y: i16) {
         if !self.level.hero_memory {
             return;
         }
@@ -214,7 +214,7 @@ impl Game {
     /// object, a seen trap, a revealed engraving, else the terrain.
     /// C: display.c:map_location()
     /// C: region.c:show_region()
-    pub fn map_location(&mut self, x: i16, y: i16, show: bool) {
+    pub(crate) fn map_location(&mut self, x: i16, y: i16, show: bool) {
         let position = Coord { x, y };
         if let Some(object) = self.visible_object_at(x, y)
             && !self.covers_objects(x, y)
@@ -386,7 +386,7 @@ impl Game {
 
     /// How strongly the hero is warned of monster `monster`.
     /// C: display.c:warning_of()
-    pub fn warning_of(&self, monster: MonsterId) -> i32 {
+    pub(crate) fn warning_of(&self, monster: MonsterId) -> i32 {
         if self.monster_warning(monster) {
             let tmp = i32::from(self.monsters.get(monster).level) / 4;
             tmp.min(crate::display::symbols::WARNCOUNT as i32 - 1)
@@ -432,7 +432,7 @@ impl Game {
 
     /// Redraws (`x`, `y`) by touch if the hero is blind, else by sight.
     /// C: display.c:feel_newsym()
-    pub fn feel_or_update_location(&mut self, x: i16, y: i16) {
+    pub(crate) fn feel_or_update_location(&mut self, x: i16, y: i16) {
         if self.blind() {
             self.feel_location(x, y);
         } else {
@@ -445,7 +445,7 @@ impl Game {
     /// C: display.c:feel_location()
     /// C: display.c:set_seenv()
     /// C: engrave.c:engr_can_be_felt()
-    pub fn feel_location(&mut self, x: i16, y: i16) {
+    pub(crate) fn feel_location(&mut self, x: i16, y: i16) {
         if self.suppress_map_output() || !crate::dungeon::teleport::is_on_map(x, y) {
             return;
         }

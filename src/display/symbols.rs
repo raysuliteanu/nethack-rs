@@ -22,23 +22,23 @@ use crate::tables::ids::{S_ndoor, S_upstair, S_vodoor};
 use crate::tables::{DEF_MONSYMS, DEF_OC_SYMS, DEF_R_OC_SYMS, DEF_WARNSYMS, DEFSYMS};
 
 /// C `WARNCOUNT`: warning levels.
-pub const WARNCOUNT: usize = 6;
+pub(crate) const WARNCOUNT: usize = 6;
 /// C `MAXOTHER`: the other symbols (`SYM_NOTHING` .. `SYM_HERO_OVERRIDE`).
-pub const MAXOTHER: usize = 6;
+const MAXOTHER: usize = 6;
 /// C `SYM_OFF_*`: where each kind of symbol starts in a symbol array.
-pub const SYM_OFF_P: usize = 0;
-pub const SYM_OFF_O: usize = SYM_OFF_P + MAXPCHARS as usize;
-pub const SYM_OFF_M: usize = SYM_OFF_O + MAXOCLASSES as usize;
-pub const SYM_OFF_W: usize = SYM_OFF_M + MAXMCLASSES as usize;
-pub const SYM_OFF_X: usize = SYM_OFF_W + WARNCOUNT;
+pub(super) const SYM_OFF_P: usize = 0;
+pub(crate) const SYM_OFF_O: usize = SYM_OFF_P + MAXPCHARS as usize;
+pub(crate) const SYM_OFF_M: usize = SYM_OFF_O + MAXOCLASSES as usize;
+pub(crate) const SYM_OFF_W: usize = SYM_OFF_M + MAXMCLASSES as usize;
+pub(crate) const SYM_OFF_X: usize = SYM_OFF_W + WARNCOUNT;
 pub const SYM_MAX: usize = SYM_OFF_X + MAXOTHER;
 /// C `enum misc_symbols`.
-pub const SYM_NOTHING: usize = 0;
-pub const SYM_UNEXPLORED: usize = 1;
-pub const SYM_BOULDER: usize = 2;
-pub const SYM_INVISIBLE: usize = 3;
-pub const SYM_PET_OVERRIDE: usize = 4;
-pub const SYM_HERO_OVERRIDE: usize = 5;
+pub(crate) const SYM_NOTHING: usize = 0;
+pub(crate) const SYM_UNEXPLORED: usize = 1;
+pub(crate) const SYM_BOULDER: usize = 2;
+pub(super) const SYM_INVISIBLE: usize = 3;
+pub(super) const SYM_PET_OVERRIDE: usize = 4;
+pub(super) const SYM_HERO_OVERRIDE: usize = 5;
 /// C `DEF_NOTHING`, `DEF_INVISIBLE`.
 const DEF_NOTHING: u8 = b' ';
 const DEF_INVISIBLE: u8 = b'I';
@@ -53,7 +53,7 @@ pub enum GraphicsSet {
 /// What kind of terminal or window port a symbol set is for.
 /// C: enum symset_handling_types
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum SymbolHandling {
+pub(crate) enum SymbolHandling {
     #[default]
     Unknown,
     /// C: H_IBM
@@ -93,13 +93,13 @@ const HANDLING_NAMES: [(&str, SymbolHandling); 6] = [
 /// What is known of a symbol set besides its symbols.
 /// C: struct symsetentry
 #[derive(Clone, Debug, Default)]
-pub struct SymbolSet {
-    pub name: Option<String>,
+pub(crate) struct SymbolSet {
+    pub(crate) name: Option<String>,
     /// C: desc
     description: Option<String>,
-    pub handling: SymbolHandling,
+    pub(crate) handling: SymbolHandling,
     /// C: nocolor
-    pub no_color: bool,
+    pub(crate) no_color: bool,
     /// Only for ordinary levels, or only for the Rogue level.
     /// C: primary, rogue
     primary_only: bool,
@@ -136,18 +136,18 @@ pub struct Symbols {
     /// C: showsyms
     pub shown_symbols: [u8; SYM_MAX],
     /// C: primary_syms
-    pub primary_symbols: [u8; SYM_MAX],
+    pub(crate) primary_symbols: [u8; SYM_MAX],
     /// C: rogue_syms
-    pub rogue_symbols: [u8; SYM_MAX],
+    pub(crate) rogue_symbols: [u8; SYM_MAX],
     /// C: ov_primary_syms
-    pub override_primary_symbols: [u8; SYM_MAX],
+    pub(crate) override_primary_symbols: [u8; SYM_MAX],
     /// C: ov_rogue_syms
-    pub override_rogue_symbols: [u8; SYM_MAX],
+    pub(crate) override_rogue_symbols: [u8; SYM_MAX],
     /// C: currentgraphics
-    pub current_graphics: GraphicsSet,
+    pub(crate) current_graphics: GraphicsSet,
     /// The set in use for ordinary levels and for the Rogue level.
     /// C: gs.symset[]
-    pub sets: [SymbolSet; 2],
+    pub(crate) sets: [SymbolSet; 2],
     /// Colors and Unicode characters for single glyphs, for each set.
     /// C: gs.sym_customizations[][]
     pub(crate) customizations: [crate::display::glyph_customization::Customizations; 2],
@@ -156,7 +156,7 @@ pub struct Symbols {
     saved: Vec<SavedSymbol>,
     /// What shows how strong a monster that the hero is warned of is.
     /// C: gw.warnsyms
-    pub warning_symbols: [u8; WARNCOUNT],
+    pub(crate) warning_symbols: [u8; WARNCOUNT],
     pub(crate) reader: Option<SymbolFileReader>,
 }
 
@@ -183,7 +183,7 @@ impl Default for Symbols {
 
 impl Symbols {
     /// C: symbols.c:init_symbols()
-    pub fn init_symbols(&mut self) {
+    pub(crate) fn init_symbols(&mut self) {
         self.init_override_primary_symbols();
         self.init_override_rogue_symbols();
         self.init_primary_symbols();
@@ -193,7 +193,7 @@ impl Symbols {
 
     /// The default symbols, in every part of `shown_symbols`.
     /// C: symbols.c:init_showsyms()
-    pub fn init_shown_symbols(&mut self) {
+    fn init_shown_symbols(&mut self) {
         let mut table = [0; SYM_MAX];
         default_symbols(&mut table);
         for i in 0..MAXOTHER {
@@ -204,7 +204,7 @@ impl Symbols {
 
     /// Shows symbol set `which_set`.
     /// C: symbols.c:assign_graphics()
-    pub fn assign_graphics(&mut self, which_set: GraphicsSet) {
+    pub(crate) fn assign_graphics(&mut self, which_set: GraphicsSet) {
         let (set, overrides) = match which_set {
             GraphicsSet::Rogue => (&self.rogue_symbols, &self.override_rogue_symbols),
             GraphicsSet::Primary => (&self.primary_symbols, &self.override_primary_symbols),
@@ -220,19 +220,19 @@ impl Symbols {
     }
 
     /// C: symbols.c:init_ov_rogue_symbols()
-    pub fn init_override_rogue_symbols(&mut self) {
+    fn init_override_rogue_symbols(&mut self) {
         self.override_rogue_symbols = [0; SYM_MAX];
     }
 
     /// C: symbols.c:init_ov_primary_symbols()
-    pub fn init_override_primary_symbols(&mut self) {
+    fn init_override_primary_symbols(&mut self) {
         self.override_primary_symbols = [0; SYM_MAX];
     }
 
     /// One of the other symbols (`SYM_NOTHING` ..) in set `which_set`,
     /// with its default if the set has none.
     /// C: symbols.c:get_othersym()
-    pub fn other_symbol(&self, index: usize, which_set: GraphicsSet) -> u8 {
+    pub(crate) fn other_symbol(&self, index: usize, which_set: GraphicsSet) -> u8 {
         let other_index = index + SYM_OFF_X;
         let mut symbol = match which_set {
             GraphicsSet::Rogue if self.override_rogue_symbols[other_index] != 0 => {
@@ -257,7 +257,7 @@ impl Symbols {
     }
 
     /// C: symbols.c:init_primary_symbols()
-    pub fn init_primary_symbols(&mut self) {
+    fn init_primary_symbols(&mut self) {
         default_symbols(&mut self.primary_symbols);
         for i in 0..MAXOTHER {
             self.primary_symbols[i + SYM_OFF_X] = self.other_symbol(i, GraphicsSet::Primary);
@@ -268,7 +268,7 @@ impl Symbols {
     /// The Rogue level's defaults: doors as '+', stairs as '%' and the old
     /// rogue object symbols, without color.
     /// C: symbols.c:init_rogue_symbols()
-    pub fn init_rogue_symbols(&mut self) {
+    pub(crate) fn init_rogue_symbols(&mut self) {
         default_symbols(&mut self.rogue_symbols);
         for i in [S_vodoor, S_hodoor, S_ndoor] {
             self.rogue_symbols[i as usize] = b'+';
@@ -302,7 +302,7 @@ impl Symbols {
 
     /// How the symbols shown now are meant.
     /// C macro: sym.h:SYMHANDLING()
-    pub fn current_handling(&self) -> SymbolHandling {
+    pub(super) fn current_handling(&self) -> SymbolHandling {
         self.sets[self.current_graphics as usize].handling
     }
 }
@@ -818,10 +818,10 @@ const SYMBOL_FILE_RESTRICTIONS: i32 = 5;
 
 /// The kinds of names in `LOADSYMS`.
 /// C: enum symparse_range
-pub(crate) const SYM_CONTROL: i32 = 1;
-pub(crate) const SYM_PCHAR: i32 = 2;
-pub(crate) const SYM_OC: i32 = 3;
-pub(crate) const SYM_MON: i32 = 4;
+const SYM_CONTROL: i32 = 1;
+pub(super) const SYM_PCHAR: i32 = 2;
+pub(super) const SYM_OC: i32 = 3;
+pub(super) const SYM_MON: i32 = 4;
 
 fn handling_from_name(name: &str) -> Option<SymbolHandling> {
     HANDLING_NAMES

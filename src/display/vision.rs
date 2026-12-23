@@ -30,21 +30,21 @@ use crate::tables::ids::*;
 pub type CouldSeeBits = u8;
 
 /// C: COULD_SEE, IN_SIGHT, TEMP_LIT
-pub const COULD_SEE: CouldSeeBits = 0x1;
-pub const IN_SIGHT: CouldSeeBits = 0x2;
-pub const TEMP_LIT: CouldSeeBits = 0x4;
+pub(crate) const COULD_SEE: CouldSeeBits = 0x1;
+pub(crate) const IN_SIGHT: CouldSeeBits = 0x2;
+pub(crate) const TEMP_LIT: CouldSeeBits = 0x4;
 
 /// The angles a wall was seen from.
 /// C: SV0, SVALL
-pub const SV0: u8 = 0x01;
-pub const SV1: u8 = 0x02;
-pub const SV2: u8 = 0x04;
-pub const SV3: u8 = 0x08;
-pub const SV4: u8 = 0x10;
-pub const SV5: u8 = 0x20;
-pub const SV6: u8 = 0x40;
-pub const SV7: u8 = 0x80;
-pub const SVALL: u8 = 0xFF;
+pub(super) const SV0: u8 = 0x01;
+pub(super) const SV1: u8 = 0x02;
+pub(super) const SV2: u8 = 0x04;
+pub(super) const SV3: u8 = 0x08;
+pub(super) const SV4: u8 = 0x10;
+pub(super) const SV5: u8 = 0x20;
+pub(super) const SV6: u8 = 0x40;
+pub(super) const SV7: u8 = 0x80;
+pub(crate) const SVALL: u8 = 0xFF;
 
 /// The hero is trapped in a pit.
 /// C: TT_PIT
@@ -52,18 +52,18 @@ const TT_PIT: u32 = 2;
 
 /// How the hero perceives a monster.
 /// C: MONSEEN_*
-pub const MONSEEN_NORMAL: u32 = 0x0001;
-pub const MONSEEN_SEEINVIS: u32 = 0x0002;
-pub const MONSEEN_INFRAVIS: u32 = 0x0004;
-pub const MONSEEN_TELEPAT: u32 = 0x0008;
-pub const MONSEEN_XRAYVIS: u32 = 0x0010;
-pub const MONSEEN_DETECT: u32 = 0x0020;
-pub const MONSEEN_WARNMON: u32 = 0x0040;
+pub(crate) const MONSEEN_NORMAL: u32 = 0x0001;
+pub(crate) const MONSEEN_SEEINVIS: u32 = 0x0002;
+pub(crate) const MONSEEN_INFRAVIS: u32 = 0x0004;
+pub(crate) const MONSEEN_TELEPAT: u32 = 0x0008;
+pub(crate) const MONSEEN_XRAYVIS: u32 = 0x0010;
+pub(crate) const MONSEEN_DETECT: u32 = 0x0020;
+pub(crate) const MONSEEN_WARNMON: u32 = 0x0040;
 
 /// The angle bit for a position seen from the hero, by the sign of (row,
 /// column) offset plus one.
 /// C: seenv_matrix[][]
-pub(crate) const SEENV_MATRIX: [[u8; 3]; 3] = [[SV2, SV1, SV0], [SV3, SVALL, SV7], [SV4, SV5, SV6]];
+pub(super) const SEENV_MATRIX: [[u8; 3]; 3] = [[SV2, SV1, SV0], [SV3, SVALL, SV7], [SV4, SV5, SV6]];
 
 /// C: MAX_RADIUS
 const VISION_MAX_RADIUS: i32 = 15;
@@ -71,7 +71,7 @@ const VISION_MAX_RADIUS: i32 = 15;
 /// For each radius, the column offsets reached on each row of a quadrant,
 /// starting at `CIRCLE_START[radius]`.
 /// C: circle_data[]
-pub const CIRCLE_DATA: [i16; 137] = [
+const CIRCLE_DATA: [i16; 137] = [
     0, 1, 1, 2, 2, 1, 3, 3, 2, 1, 4, 4, 4, 3, 2, 5, 5, 5, 4, 3, 2, 6, 6, 6, 5, 5, 4, 2, 7, 7, 7, 6,
     6, 5, 4, 2, 8, 8, 8, 7, 7, 6, 6, 4, 2, 9, 9, 9, 9, 8, 8, 7, 6, 5, 3, 10, 10, 10, 10, 9, 9, 8,
     7, 6, 5, 3, 11, 11, 11, 11, 10, 10, 9, 9, 8, 7, 5, 3, 12, 12, 12, 12, 11, 11, 10, 10, 9, 8, 7,
@@ -80,13 +80,13 @@ pub const CIRCLE_DATA: [i16; 137] = [
 ];
 
 /// C: circle_start[]
-pub const CIRCLE_START: [usize; 17] = [
+pub(crate) const CIRCLE_START: [usize; 17] = [
     0, 1, 3, 6, 10, 15, 21, 28, 36, 45, 55, 66, 78, 91, 105, 120, 136,
 ];
 
 /// The index of radius `z`'s first entry.
 /// C macro: vision.h:circle_ptr()
-pub fn circle_start(z: i32) -> usize {
+fn circle_start(z: i32) -> usize {
     CIRCLE_START[z as usize]
 }
 
@@ -127,9 +127,9 @@ pub struct Vision {
     /// C: right_ptrs
     right_limits: [[i16; COLNO]; ROWNO],
     /// C: gv.vision_full_recalc
-    pub full_recalc: bool,
+    pub(crate) full_recalc: bool,
     /// C: iflags.vision_inited
-    pub initialized: bool,
+    pub(crate) initialized: bool,
     /// Kept from one `recalculate_vision()` to the next.
     /// C: colbump
     column_bump: [i16; COLNO + 1],
@@ -157,12 +157,12 @@ impl Vision {
     }
 
     /// Sets C `gv.viz_array[y][x]`.
-    pub fn set_vision_array(&mut self, x: i16, y: i16, seen: CouldSeeBits) {
+    pub(crate) fn set_vision_array(&mut self, x: i16, y: i16, seen: CouldSeeBits) {
         self.tables[self.current].rows[y as usize][x as usize] = seen;
     }
 
     /// C macro: vision.h:couldsee()
-    pub fn could_see(&self, x: i16, y: i16) -> bool {
+    pub(crate) fn could_see(&self, x: i16, y: i16) -> bool {
         self.vision_array(x, y) & COULD_SEE != 0
     }
 
@@ -172,7 +172,8 @@ impl Vision {
     }
 
     /// C macro: vision.h:templit()
-    pub fn temporarily_lit_at(&self, x: i16, y: i16) -> bool {
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn temporarily_lit_at(&self, x: i16, y: i16) -> bool {
         self.vision_array(x, y) & TEMP_LIT != 0
     }
 
@@ -188,14 +189,16 @@ impl Vision {
 
     /// Whether something blocks sight at (`x`, `y`), for sanity checks.
     /// C: vision.c:get_viz_clear()
-    pub fn clear_map(&self, x: i16, y: i16) -> bool {
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn clear_map(&self, x: i16, y: i16) -> bool {
         crate::dungeon::teleport::is_on_map(x, y) && self.clear[y as usize][x as usize] == 0
     }
 
     /// The one-time setup: both tables empty, the first one current.
     /// C: vision.c:vision_init()
     /// C: vision.c:view_init()
-    pub fn vision_init(&mut self) {
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn vision_init(&mut self) {
         self.current = 0;
         self.full_recalc = false;
         for t in &mut self.tables {
@@ -878,7 +881,7 @@ impl Vision {
 
 impl Game {
     /// C macro: youprop.h:Blind
-    pub fn blind(&self) -> bool {
+    pub(crate) fn blind(&self) -> bool {
         let p = self.hero.properties[BLINDED];
         (p.intrinsic != 0 || p.extrinsic != 0) && p.blocked == 0
     }
@@ -891,14 +894,14 @@ impl Game {
     }
 
     /// C macro: youprop.h:Levitation
-    pub fn levitation(&self) -> bool {
+    pub(crate) fn levitation(&self) -> bool {
         let p = self.hero.properties[LEVITATION];
         (p.intrinsic != 0 || p.extrinsic != 0) && p.blocked == 0
     }
 
     /// By itself or on a flying steed.
     /// C macro: youprop.h:Flying
-    pub fn flying(&self) -> bool {
+    pub(crate) fn flying(&self) -> bool {
         let p = self.hero.properties[FLYING];
         let steed_flies = self
             .hero
@@ -908,27 +911,27 @@ impl Game {
     }
 
     /// C macro: youprop.h:Deaf
-    pub fn deaf(&self) -> bool {
+    pub(crate) fn deaf(&self) -> bool {
         let p = self.hero.properties[DEAF];
         p.intrinsic != 0 || p.extrinsic != 0 || self.hero.roleplay.deaf
     }
 
     /// C macro: youprop.h:Underwater
-    pub fn underwater(&self) -> bool {
+    pub(crate) fn underwater(&self) -> bool {
         self.hero.underwater
     }
 
     /// Asleep or fainted.
     /// C: eat.c:is_fainted()
     /// C macro: youprop.h:Unaware
-    pub fn unaware(&self) -> bool {
+    pub(crate) fn unaware(&self) -> bool {
         const FAINTED: u32 = 5;
         self.unconscious() || (self.multi_turn < 0 && self.hero.hunger_state == FAINTED)
     }
 
     /// Whether the hero is helpless and not aware of it.
     /// C: trap.c:unconscious()
-    pub fn unconscious(&self) -> bool {
+    pub(crate) fn unconscious(&self) -> bool {
         self.multi_turn < 0
             && (self.hero.fell_asleep_at != 0
                 || self
@@ -943,7 +946,7 @@ impl Game {
     }
 
     /// C macro: youprop.h:See_invisible
-    pub fn see_invisible(&self) -> bool {
+    pub(crate) fn see_invisible(&self) -> bool {
         let p = self.hero.properties[SEE_INVIS];
         p.intrinsic != 0 || p.extrinsic != 0
     }
@@ -952,7 +955,7 @@ impl Game {
     /// closed door, a boulder or a mimic posing as one, 2 for a visible
     /// gas cloud, else 0.
     /// C: vision.c:does_block()
-    pub fn does_block(&self, x: i16, y: i16) -> i32 {
+    pub(crate) fn does_block(&self, x: i16, y: i16) -> i32 {
         let cell = *self
             .level
             .cell(crate::dungeon::level::Coord { x, y })
@@ -1071,7 +1074,7 @@ impl Game {
 
     /// Makes (`x`, `y`) block sight.
     /// C: vision.c:block_point()
-    pub fn block_point(&mut self, x: i16, y: i16) {
+    pub(crate) fn block_point(&mut self, x: i16, y: i16) {
         self.vision.fill_point(y as usize, x as usize);
         if self.vision.vision_array(x, y) != 0 {
             self.vision.full_recalc = true;
@@ -1080,7 +1083,7 @@ impl Game {
 
     /// Makes (`x`, `y`) transparent.
     /// C: vision.c:unblock_point()
-    pub fn unblock_point(&mut self, x: i16, y: i16) {
+    pub(crate) fn unblock_point(&mut self, x: i16, y: i16) {
         self.vision.dig_point(y as usize, x as usize);
         if self.vision.vision_array(x, y) != 0 {
             self.vision.full_recalc = true;
@@ -1462,7 +1465,7 @@ impl Game {
 
     /// How the hero perceives monster `monster`: C's `MONSEEN_*` bits.
     /// C: vision.c:howmonseen()
-    pub fn how_monster_seen(&self, monster: crate::game::MonsterId) -> u32 {
+    pub(crate) fn how_monster_seen(&self, monster: crate::game::MonsterId) -> u32 {
         let hero_sees_monster = self.can_see_monster(monster);
         let xray = self.hero.xray_range;
         let xray_distance = if xray < 0 { -1 } else { xray * xray };
@@ -1588,7 +1591,7 @@ impl Game {
 
     /// Where object `object` is on the map, if it is (C passes no flags here).
     /// C: zap.c:get_obj_location()
-    pub fn object_location(&self, object: crate::game::ObjectId) -> Option<(i16, i16)> {
+    pub(crate) fn object_location(&self, object: crate::game::ObjectId) -> Option<(i16, i16)> {
         use crate::object::{OBJ_FLOOR, OBJ_INVENT, OBJ_MINVENT};
         let o = self.objects.get(object);
         match o.location {

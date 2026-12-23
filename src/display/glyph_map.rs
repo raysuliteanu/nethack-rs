@@ -30,7 +30,7 @@ impl Game {
     /// How `glyph` is drawn at (`x`, `y`): from the glyph map, with the
     /// hero's own glyph flagged (and recolored for `showrace`).
     /// C: display.c:map_glyphinfo()
-    pub fn glyph_info(&self, x: i16, y: i16, glyph: i32, glyph_flags: u32) -> GlyphInfo {
+    pub(crate) fn glyph_info(&self, x: i16, y: i16, glyph: i32, glyph_flags: u32) -> GlyphInfo {
         let is_you = self.hero_at(x, y) && glyph_is_monster(glyph);
         let mut mapping = self.glyph_map[glyph as usize];
         if is_you {
@@ -347,7 +347,7 @@ impl Game {
 /// The color the Rogue level's IBM graphics give map symbol `map_symbol`
 /// (`no_color` is that symbol set's setting).
 /// C: display.c:cmap_to_roguecolor()
-pub fn map_symbol_rogue_color(map_symbol: u32, no_color: bool) -> u8 {
+fn map_symbol_rogue_color(map_symbol: u32, no_color: bool) -> u8 {
     if no_color {
         return NO_COLOR;
     }

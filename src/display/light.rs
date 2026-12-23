@@ -13,7 +13,7 @@ use crate::game::{Game, MonsterId, ObjectId};
 
 /// The largest light radius.
 /// C: MAX_RADIUS
-pub const MAX_RADIUS: i16 = 16;
+pub(crate) const MAX_RADIUS: i16 = 16;
 /// What a light source is attached to.
 /// C: LS_OBJECT, LS_MONSTER
 pub const LS_OBJECT: i16 = 1;
@@ -47,7 +47,7 @@ impl Game {
     /// Removes the light source of type `kind` for `id`.
     /// C: light.c:del_light_source()
     /// C: light.c:delete_ls()
-    pub fn delete_light_source(&mut self, type_: i16, id: LightId) {
+    pub(crate) fn delete_light_source(&mut self, type_: i16, id: LightId) {
         if let Some(index) = self
             .lights
             .iter()
@@ -68,7 +68,7 @@ impl Game {
     /// C reports an illegal range with impossible() and adds nothing.
     /// C: light.c:new_light_source()
     /// C: light.c:new_light_core()
-    pub fn new_light_source(&mut self, x: i16, y: i16, range: i16, type_: i16, id: LightId) {
+    pub(crate) fn new_light_source(&mut self, x: i16, y: i16, range: i16, type_: i16, id: LightId) {
         if !(0..=MAX_RADIUS).contains(&range) || range == 0 {
             return;
         }
@@ -91,7 +91,7 @@ impl Game {
 impl Game {
     /// A camera's flash lights (`x`, `y`) a moment.
     /// C: light.c:show_transient_light()
-    pub fn show_transient_light(&mut self, x: i16, y: i16) {
+    pub(crate) fn show_transient_light(&mut self, x: i16, y: i16) {
         if self
             .level
             .cell(crate::dungeon::level::Coord { x, y })
@@ -157,7 +157,7 @@ impl Game {
     /// The flashes go out; what they showed is remembered as unseen.
     /// C: light.c:transient_light_cleanup()
     /// C: light.c:discard_flashes()
-    pub fn transient_light_cleanup(&mut self) {
+    pub(crate) fn transient_light_cleanup(&mut self) {
         let n = self.lights.len();
         self.lights.retain(|l| l.id != LightId::Flash);
         if self.lights.len() != n {
@@ -186,7 +186,7 @@ impl Game {
 
     /// Gives stack `destination`, split off lit stack `source`, its own light.
     /// C: light.c:obj_split_light_source()
-    pub fn object_split_light_source(&mut self, source: ObjectId, destination: ObjectId) {
+    pub(crate) fn object_split_light_source(&mut self, source: ObjectId, destination: ObjectId) {
         let Some(i) = self
             .lights
             .iter()
@@ -208,7 +208,7 @@ impl Game {
     /// Puts out lit stack `source`, which merged into `destination` (or is the
     /// candelabrum `destination` itself), whose light grows.
     /// C: light.c:obj_merge_light_sources()
-    pub fn object_merge_light_sources(&mut self, source: ObjectId, destination: ObjectId) {
+    pub(crate) fn object_merge_light_sources(&mut self, source: ObjectId, destination: ObjectId) {
         if source != destination {
             self.end_burn(source, true);
         }

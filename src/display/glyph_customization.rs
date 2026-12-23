@@ -333,7 +333,7 @@ impl Game {
     /// C: glyphs.c:to_custom_symset_entry_callback()
     /// C: glyphs.c:match_glyph()
     /// C: glyphs.c:glyphrep()
-    pub(crate) fn add_glyph_customization_to(&mut self, text: &str, set: GraphicsSet) -> bool {
+    pub(super) fn add_glyph_customization_to(&mut self, text: &str, set: GraphicsSet) -> bool {
         let mut name = text;
         let mut character = None;
         let mut color_text = None;
@@ -470,7 +470,7 @@ impl Game {
     }
 
     /// C: glyphs.c:clear_all_glyphmap_colors()
-    pub(crate) fn clear_custom_colors(&mut self) {
+    pub(super) fn clear_custom_colors(&mut self) {
         for entry in &mut self.glyph_map {
             entry.custom_color = 0;
             entry.terminal_color = 0;
@@ -478,7 +478,7 @@ impl Game {
     }
 
     /// C: utf8map.c:free_all_glyphmap_u()
-    pub(crate) fn clear_custom_characters(&mut self) {
+    pub(super) fn clear_custom_characters(&mut self) {
         for entry in &mut self.glyph_map {
             entry.character = None;
         }

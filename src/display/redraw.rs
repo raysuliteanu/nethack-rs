@@ -24,7 +24,7 @@ use crate::tables::ids::*;
 impl Game {
     /// Redraws every monster, then the hero.
     /// C: display.c:see_monsters()
-    pub fn see_monsters(&mut self) {
+    pub(crate) fn see_monsters(&mut self) {
         if self.defer_see_monsters {
             return;
         }
@@ -95,7 +95,7 @@ impl Game {
     }
 
     /// C: display.c:set_mimic_blocking()
-    pub fn set_mimic_blocking(&mut self) {
+    pub(crate) fn set_mimic_blocking(&mut self) {
         let mut monster = self.level.monsters;
         while let Some(m) = monster {
             monster = self.monsters.get(m).next;
@@ -108,7 +108,7 @@ impl Game {
     /// Redraws every spot with a floor object on top, as hallucination
     /// starts or stops.
     /// C: display.c:see_objects()
-    pub fn see_objects(&mut self) {
+    pub(crate) fn see_objects(&mut self) {
         let mut object = self.level.floor_objects;
         while let Some(o) = object {
             let item = self.objects.get(o);
@@ -124,7 +124,7 @@ impl Game {
     /// Looks closely at the top object of each pile near the hero, and
     /// redraws one shown as a generic object.
     /// C: display.c:see_nearby_objects()
-    pub fn see_nearby_objects(&mut self) {
+    pub(crate) fn see_nearby_objects(&mut self) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let r = if self.hero.xray_range > 2 {
             self.hero.xray_range as i16
@@ -160,7 +160,7 @@ impl Game {
 
     /// Redraws the traps shown, as hallucination starts or stops.
     /// C: display.c:see_traps()
-    pub fn see_traps(&mut self) {
+    pub(crate) fn see_traps(&mut self) {
         for i in 0..self.level.traps.len() {
             let p = self.level.traps[i].position;
             if glyph_is_trap(self.glyph_buffer.borrow().rows[p.y as usize][p.x as usize].glyph) {
@@ -170,13 +170,13 @@ impl Game {
     }
 
     /// C: display.c:curs_on_u()
-    pub fn cursor_on_hero(&mut self) {
+    pub(crate) fn cursor_on_hero(&mut self) {
         self.flush_screen(true);
     }
 
     /// The `^R` command.
     /// C: display.c:doredraw()
-    pub fn redraw_command(&mut self) -> i32 {
+    pub(crate) fn redraw_command(&mut self) -> i32 {
         self.redraw_screen();
         crate::command::ECMD_OK
     }
@@ -189,7 +189,7 @@ impl Game {
 
     /// [`Game::redraw_screen`] with C's `docrt*` flags.
     /// C: display.c:docrt_flags()
-    pub fn redraw_screen_with_flags(&mut self, refresh_flags: u32) {
+    pub(crate) fn redraw_screen_with_flags(&mut self, refresh_flags: u32) {
         let map_only = refresh_flags & DOCRT_MAP_ONLY != 0;
         let redraw_only = refresh_flags & DOCRT_REFRESH != 0;
         let no_clearing = refresh_flags & DOCRT_NOCLS != 0;
@@ -228,7 +228,7 @@ impl Game {
 
     /// Resends the map the glyph buffer holds to the window port.
     /// C: display.c:redraw_map()
-    pub fn redraw_map(&mut self, cursor_on_u: bool) {
+    pub(crate) fn redraw_map(&mut self, cursor_on_u: bool) {
         if self.hero.position.x == 0
             || self.suppress_map_output()
             || self.hero.previous_level != self.hero.level
@@ -247,7 +247,7 @@ impl Game {
     /// Redoes the remembered dark floor and corridors after the
     /// `dark_room` option changes.
     /// C: display.c:reglyph_darkroom()
-    pub fn reglyph_dark_room(&mut self) {
+    pub(crate) fn reglyph_dark_room(&mut self) {
         use crate::display::symbols::{SYM_NOTHING, SYM_OFF_X};
         let rogue = self.topology.is_named(self.hero.level, "rogue");
         for x in 1..COLNO as i16 {
@@ -299,7 +299,7 @@ impl Game {
     /// [`Game::update_location`], then marks the spot changed even if its glyph is
     /// the same.
     /// C: display.c:newsym_force()
-    pub fn update_location_forced(&mut self, x: i16, y: i16) {
+    pub(crate) fn update_location_forced(&mut self, x: i16, y: i16) {
         self.update_location(x, y);
         let mut g = self.glyph_buffer.borrow_mut();
         g.rows[y as usize][x as usize].changed = true;
@@ -314,7 +314,8 @@ impl Game {
     /// Resends columns `start..=stop` of row `y` of the glyph buffer to
     /// the window port, for a port that erased them.
     /// C: display.c:row_refresh()
-    pub fn row_refresh(&mut self, start: i16, stop: i16, y: i16) {
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn row_refresh(&mut self, start: i16, stop: i16, y: i16) {
         let corner = self.glyph_buffer.borrow().rows[0][0];
         let force = corner.tty_char != NUL_GBUF.tty_char
             || corner.glyph_map.color != NUL_GBUF.glyph_map.color
@@ -345,7 +346,7 @@ impl Game {
 
     /// Clears the screen and the glyph buffer.
     /// C: display.c:cls()
-    pub fn clear_screen(&mut self) {
+    pub(crate) fn clear_screen(&mut self) {
         if self.display_statics.clearing_screen {
             return;
         }
@@ -365,7 +366,7 @@ impl Game {
     /// flushing) is [`Game::toggle_delay_flushing`].
     /// C: display.c:flush_screen()
     /// C macro: display.c:reset_glyph_bbox()
-    pub fn flush_screen(&mut self, cursor_on_u: bool) {
+    pub(crate) fn flush_screen(&mut self, cursor_on_u: bool) {
         if self.suppress_map_output() || self.display_statics.delay_flushing || self.flushing {
             return;
         }
@@ -407,7 +408,7 @@ impl Game {
 
     /// Toggles holding back all flushing, and flushes when that ends.
     /// C: display.c:flush_screen()
-    pub fn flush_screen_postpone(&mut self) {
+    pub(crate) fn flush_screen_postpone(&mut self) {
         if self.suppress_map_output() {
             return;
         }
@@ -419,13 +420,13 @@ impl Game {
 
     /// Toggles holding back all flushing.
     /// C: display.c:flush_screen()
-    pub fn toggle_delay_flushing(&mut self) {
+    fn toggle_delay_flushing(&mut self) {
         self.display_statics.delay_flushing = !self.display_statics.delay_flushing;
     }
 
     /// The glyph shown at (`x`, `y`).
     /// C: display.c:glyph_at()
-    pub fn glyph_at(&self, x: i16, y: i16) -> i32 {
+    pub(crate) fn glyph_at(&self, x: i16, y: i16) -> i32 {
         if x < 0 || y < 0 || x >= COLNO as i16 || y >= ROWNO as i16 {
             return self.map_symbol_glyph(S_room);
         }
@@ -494,7 +495,7 @@ impl Game {
     /// Forgets seeing (`x1`, `y1`) from (`x0`, `y0`), as when a vault
     /// guard's corridor goes away.
     /// C: display.c:unset_seenv()
-    pub fn unset_seen_angles(&mut self, x0: i16, y0: i16, x1: i16, y1: i16) {
+    pub(crate) fn unset_seen_angles(&mut self, x0: i16, y0: i16, x1: i16, y1: i16) {
         let (dx, dy) = (x1 - x0, y0 - y1);
         let position = Coord { x: x1, y: y1 };
         let angles = crate::display::vision::SEENV_MATRIX[(dy + 1) as usize][(dx + 1) as usize];
@@ -505,7 +506,7 @@ impl Game {
     /// Tells the window port to update the permanent inventory, once the
     /// game is under way.
     /// C: invent.c:update_inventory()
-    pub fn update_inventory(&mut self) {
+    pub(crate) fn update_inventory(&mut self) {
         if !self.program_state.in_move_loop || self.suppress_map_output() {
             return;
         }
@@ -518,7 +519,7 @@ impl Game {
 
 /// Flags of `redraw_screen_with()`.
 /// C: enum docrt_flags_bits
-pub const DOCRT_RECALC: u32 = 0;
-pub const DOCRT_MAP_ONLY: u32 = 1;
-pub const DOCRT_REFRESH: u32 = 2;
-pub const DOCRT_NOCLS: u32 = 4;
+const DOCRT_RECALC: u32 = 0;
+const DOCRT_MAP_ONLY: u32 = 1;
+pub(crate) const DOCRT_REFRESH: u32 = 2;
+const DOCRT_NOCLS: u32 = 4;

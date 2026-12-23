@@ -21,7 +21,7 @@ use crate::tables::ids::*;
 impl Game {
     /// Flashes the magic shield at (`x`, `y`), if the hero sees it.
     /// C: display.c:shieldeff()
-    pub fn shield_effect(&mut self, x: i16, y: i16) {
+    pub(crate) fn shield_effect(&mut self, x: i16, y: i16) {
         const SHIELD_STATIC: [u32; 7] = [S_ss1, S_ss2, S_ss3, S_ss2, S_ss1, S_ss2, S_ss4];
         if !self.flags.sparkle {
             return;
@@ -171,7 +171,7 @@ impl Game {
     /// Flashes glyph `temporary` at (`x`, `y`) `repeats` times, ending with what the
     /// hero remembers there.
     /// C: display.c:flash_glyph_at()
-    pub fn flash_glyph_at(&mut self, x: i16, y: i16, temporary: i32, repeats: i32) {
+    pub(crate) fn flash_glyph_at(&mut self, x: i16, y: i16, temporary: i32, repeats: i32) {
         let glyph = [
             temporary,
             if self.level.hero_memory {
@@ -190,7 +190,7 @@ impl Game {
     /// The glyph of part `symbol` (`S_sw_tl` ..) of monster `species`'s
     /// stomach.
     /// C: display.c:swallow_to_glyph()
-    pub fn swallow_to_glyph(&mut self, species: i16, symbol: u32) -> i32 {
+    fn swallow_to_glyph(&mut self, species: i16, symbol: u32) -> i32 {
         let m_3 = i32::from(self.what_monster(species)) << 3;
         let symbol = if (S_sw_tl..=S_sw_br).contains(&symbol) {
             symbol
@@ -203,7 +203,7 @@ impl Game {
     /// Shows the engulfed hero inside the engulfer; `first` redraws the
     /// whole screen.
     /// C: display.c:swallowed()
-    pub fn swallowed(&mut self, first: bool) {
+    pub(crate) fn swallowed(&mut self, first: bool) {
         if first {
             self.clear_screen();
             self.update_status_lines();
@@ -268,7 +268,7 @@ impl Game {
     /// Shows only the water next to a hero who is under water: `mode` 1
     /// redraws the screen, 2 delays that to the next call.
     /// C: display.c:under_water()
-    pub fn under_water(&mut self, mode: i32) {
+    pub(crate) fn under_water(&mut self, mode: i32) {
         if self.topology.is_named(self.hero.level, "water") || self.hero.swallowed {
             return;
         }
@@ -311,7 +311,7 @@ impl Game {
     /// Shows only a buried hero: `mode` 1 redraws the screen, 2 delays
     /// that to the next call.
     /// C: display.c:under_ground()
-    pub fn under_ground(&mut self, mode: i32) {
+    pub(crate) fn under_ground(&mut self, mode: i32) {
         if self.hero.swallowed {
             return;
         }
