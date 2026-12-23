@@ -926,7 +926,7 @@ impl Game {
                     d.species = NON_PM;
                 } else {
                     let text = d.s(p + 7).to_vec();
-                    let (variety, length) = crate::action::eat::tin_variety_named(&text);
+                    let (variety, length) = crate::action::eat::tins::tin_variety_named(&text);
                     d.tin_variety = variety;
                     let name = String::from_utf8_lossy(&text[length..]).into_owned();
                     d.species = crate::monster::monster_type::name_to_monster(
