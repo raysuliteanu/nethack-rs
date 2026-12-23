@@ -38,6 +38,7 @@ use crate::monster::traits::Creature;
 use crate::object::inventory::Chosen;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, plural_suffix, verb_tense};
+use crate::object::worn::WornSlots;
 use crate::tables::GenerationFlags;
 use crate::tables::ids::*;
 use crate::timer::{FIG_TRANSFORM, HATCH_EGG, REVIVE_MON, TimerArg};
@@ -174,7 +175,7 @@ impl Game {
             };
             self.you(&format!("immerse your {face} in {what}."));
         }
-        if self.hero.properties[BLINDED].extrinsic == 0 {
+        if self.hero.properties[BLINDED].extrinsic.is_empty() {
             let increase = self.rng.roll(25);
             self.hero.creamed += increase as u32;
             let n = self.intrinsic_timeout_of(BLINDED) + i64::from(increase);
@@ -1046,7 +1047,7 @@ impl Game {
     /// A floating eye hero gazes at itself.
     /// C: apply.c:use_mirror()
     fn gaze_at_own_reflection(&mut self, mirror: &str) {
-        if self.hero.properties[FREE_ACTION].extrinsic != 0 {
+        if !self.hero.properties[FREE_ACTION].extrinsic.is_empty() {
             self.you("stiffen momentarily under your gaze.");
             return;
         }
@@ -1274,7 +1275,7 @@ impl Game {
                 }
                 5 => {
                     let n = self.intrinsic_timeout_of(HALLUC) + light_count;
-                    self.make_hallucinated(n, true, 0);
+                    self.make_hallucinated(n, true, WornSlots::empty());
                 }
                 _ => {
                     if self.deaf() {
@@ -1313,7 +1314,7 @@ impl Game {
                 SICK => self.make_sick(0, None, true, SICK_ALL),
                 BLINDED => self.make_blinded(creamed, true),
                 HALLUC => {
-                    self.make_hallucinated(0, true, 0);
+                    self.make_hallucinated(0, true, WornSlots::empty());
                 }
                 VOMITING => self.make_vomiting(0, true),
                 CONFUSION => self.make_confused(0, true),

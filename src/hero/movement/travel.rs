@@ -41,7 +41,7 @@ impl Game {
             let fire = self.hero.properties[crate::tables::ids::FIRE_RES];
             return self.levitation()
                 || self.flying()
-                || ((fire.intrinsic != 0 || fire.extrinsic != 0)
+                || ((fire.intrinsic != 0 || !fire.extrinsic.is_empty())
                     && self.water_walking()
                     && self
                         .worn

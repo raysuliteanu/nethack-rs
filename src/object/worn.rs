@@ -17,9 +17,38 @@ use crate::tables::ArtifactNumber;
 use crate::tables::DamageType;
 use crate::tables::ids::*;
 
+bitflags::bitflags! {
+    /// The slots an object is worn or wielded in, or that give or block a
+    /// property: the `W_*` constants in [`crate::tables::ids`]. `W_ARMOR`,
+    /// `W_WEAPONS`, `W_RING` and `W_ACCESSORY` have several bits. C stores
+    /// other values in the same words, which are kept: `I_SPECIAL` and
+    /// `FROMOUTSIDE` ([`WornSlots::SPECIAL`], [`WornSlots::FROM_OUTSIDE`]),
+    /// a migrating object's destination (`MIGR_*`, read with `bits()`), and
+    /// whatever a damaged save holds.
+    /// C: owornmask, misc_worn_check, prop.extrinsic/blocked, takeoff.mask/what, W_*
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+    pub struct WornSlots: i64 {
+        const _ = !0;
+    }
+}
+
+impl WornSlots {
+    /// C's intrinsic `I_SPECIAL` bit, which worn words borrow for a state
+    /// with no slot: a monster to look over its gear next turn, dragon
+    /// scales that are the hero's skin, a take-off being cancelled,
+    /// levitation or flight blocked by being trapped, monster detection
+    /// while it is shown.
+    /// C: I_SPECIAL
+    pub const SPECIAL: Self = Self::from_bits_retain(I_SPECIAL);
+    /// C's intrinsic `FROMOUTSIDE` bit in `blocked`: blocked by where the
+    /// hero is (in rock or water, on a steed), not by an object.
+    /// C: FROMOUTSIDE
+    pub const FROM_OUTSIDE: Self = Self::from_bits_retain(FROMOUTSIDE);
+}
+
 /// The hero's equipment slots, in C's order.
 /// C: worn[]
-const WORN_MASKS: [i64; 16] = [
+const WORN_MASKS: [WornSlots; 16] = [
     W_ARM, W_ARMC, W_ARMH, W_ARMS, W_ARMG, W_ARMF, W_ARMU, W_RINGL, W_RINGR, W_WEP, W_SWAPWEP,
     W_QUIVER, W_AMUL, W_TOOL, W_BALL, W_CHAIN,
 ];
@@ -89,14 +118,14 @@ impl Game {
 
     /// The property `object` blocks when worn in `mask`.
     /// C macro: worn.c:w_blocks()
-    pub(crate) fn worn_blocks(&self, object: ObjectId, mask: i64) -> u8 {
+    pub(crate) fn worn_blocks(&self, object: ObjectId, mask: WornSlots) -> u8 {
         let o = self.objects.get(object);
-        if o.kind == MUMMY_WRAPPING && mask & W_ARMC != 0 {
+        if o.kind == MUMMY_WRAPPING && mask.contains(W_ARMC) {
             INVIS
-        } else if o.kind == CORNUTHAUM && mask & W_ARMH != 0 && self.role.species != PM_WIZARD {
+        } else if o.kind == CORNUTHAUM && mask.contains(W_ARMH) && self.role.species != PM_WIZARD {
             CLAIRVOYANT
         } else if ArtifactNumber(i16::from(o.artifact)) == ART_EYES_OF_THE_OVERWORLD
-            && mask & W_TOOL != 0
+            && mask.contains(W_TOOL)
         {
             BLINDED
         } else {
@@ -133,7 +162,8 @@ impl Game {
         let inventory = m.inventory;
         let boots = self.objects.object_chain(inventory).into_iter().any(|o| {
             let object = self.objects.get(o);
-            object.worn_mask != 0 && self.object_types.types[object.kind.index()].property == FAST
+            !object.worn_mask.is_empty()
+                && self.object_types.types[object.kind.index()].property == FAST
         });
         let m = self.monsters.get_mut(monster);
         m.speed = if boots { MFAST } else { m.permanent_speed };
@@ -204,9 +234,9 @@ impl Game {
         let slot_mask = W_ARMOR | W_ACCESSORY | W_WEP;
         for id in self.objects.object_chain(m.inventory) {
             let o = self.objects.get(id);
-            if (o.worn_mask & slot_mask != 0
+            if (o.worn_mask.intersects(slot_mask)
                 && self.object_types.types[o.kind.index()].property == property)
-                || (o.worn_mask & W_ARMC == W_ARMC
+                || (o.worn_mask.contains(W_ARMC)
                     && o.kind == ALCHEMY_SMOCK
                     && (property == POISON_RES || property == ACID_RES))
                 || (o.artifact != 0 && self.defends_when_carried(damage_type, id))
@@ -230,27 +260,26 @@ impl Game {
         do_extrinsics: bool,
     ) {
         use crate::tables::ids::{W_ARM, W_WEP};
-        const I_SPECIAL: i64 = 0x2000_0000;
         let o = self.objects.get(object);
         // C reports an object not in a monster's inventory with impossible().
         assert_eq!(o.location, crate::object::OBJ_MINVENT);
         let unworn_mask = o.worn_mask;
-        if unworn_mask & W_ARM != 0 && o.lit && self.artifact_light(object) {
+        if unworn_mask.contains(W_ARM) && o.lit && self.artifact_light(object) {
             self.end_burn(object, false);
         }
         self.extract_object(object);
-        self.objects.get_mut(object).worn_mask = 0;
-        if unworn_mask != 0 {
+        self.objects.get_mut(object).worn_mask = WornSlots::empty();
+        if !unworn_mask.is_empty() {
             if self.monsters.get(monster).hit_points >= 1 && do_extrinsics {
                 self.update_monster_extrinsics(monster, object, false, false);
             }
             let m = self.monsters.get_mut(monster);
             m.worn_mask &= !unworn_mask;
             // Wear other gear next move, without waiting for a pickup.
-            m.worn_mask |= I_SPECIAL;
+            m.worn_mask |= WornSlots::SPECIAL;
         }
         self.object_no_longer_held(object);
-        if unworn_mask & W_WEP != 0 {
+        if unworn_mask.contains(W_WEP) {
             self.monster_stops_wielding(monster);
         }
     }
@@ -357,7 +386,7 @@ impl Game {
                                     0
                                 };
                                 o != object
-                                    && other.worn_mask != 0
+                                    && !other.worn_mask.is_empty()
                                     && (object_property == which || alt == which)
                             });
                             if !still {
@@ -375,7 +404,7 @@ impl Game {
                 break;
             }
         }
-        if self.worn_blocks(object, !0) == INVIS {
+        if self.worn_blocks(object, WornSlots::all()) == INVIS {
             let m = self.monsters.get_mut(monster);
             m.invisibility_blocked = on;
             m.invisible = if on { false } else { m.permanently_invisible };
@@ -426,7 +455,7 @@ impl Game {
     pub(crate) fn artifact_light(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         ((o.kind == GOLD_DRAGON_SCALE_MAIL || o.kind == GOLD_DRAGON_SCALES)
-            && o.worn_mask & W_ARM != 0)
+            && o.worn_mask.contains(W_ARM))
             || ArtifactNumber(i16::from(o.artifact)) == ART_SUNSWORD
     }
 
@@ -446,7 +475,7 @@ impl Game {
         }
         self.monster_wear_type(monster, W_AMUL, creation, false);
         let can_wear_armor = !monster_type.cant_wear_armor();
-        if can_wear_armor && self.monsters.get(monster).worn_mask & W_ARM == 0 {
+        if can_wear_armor && !self.monsters.get(monster).worn_mask.contains(W_ARM) {
             self.monster_wear_type(monster, W_ARMU, creation, false);
         }
         let wrapping_allowed = monster_type.humanoid()
@@ -479,7 +508,7 @@ impl Game {
     fn monster_wear_type(
         &mut self,
         monster: MonsterId,
-        flag: i64,
+        flag: WornSlots,
         creation: bool,
         racial_exception: bool,
     ) {
@@ -589,7 +618,7 @@ impl Game {
                 }
                 _ => {}
             }
-            if o.worn_mask != 0 {
+            if !o.worn_mask.is_empty() {
                 continue;
             }
             if let Some(b) = best
@@ -613,14 +642,14 @@ impl Game {
         // If wearing a cloak, account for the time spent removing and
         // re-wearing it when putting on a suit or shirt.
         let mut delay = 0;
-        if matches!(flag, W_ARM | W_ARMU) && m.worn_mask & W_ARMC != 0 {
+        if matches!(flag, W_ARM | W_ARMU) && m.worn_mask.contains(W_ARMC) {
             delay += 2;
         }
-        let mut old_mask = 0;
+        let mut old_mask = WornSlots::empty();
         if let Some(old) = old {
             delay += delay_of(self, old);
             old_mask = self.objects.get(old).worn_mask; // Needed later by artifact_light().
-            self.objects.get_mut(old).worn_mask = 0; // Avoid doname() showing "(being worn)".
+            self.objects.get_mut(old).worn_mask = WornSlots::empty(); // Avoid doname() showing "(being worn)".
         }
         if !creation {
             if saw_monster {
@@ -640,7 +669,7 @@ impl Game {
             if self.objects.get(old).lit && self.artifact_light(old) {
                 self.end_burn(old, false);
             }
-            self.objects.get_mut(old).worn_mask = 0;
+            self.objects.get_mut(old).worn_mask = WornSlots::empty();
         }
         self.monsters.get_mut(monster).worn_mask |= flag;
         self.objects.get_mut(best).worn_mask |= flag;
@@ -740,7 +769,7 @@ impl Game {
         if self.hero.two_weapon && (object == self.worn.weapon || object == self.worn.swap_weapon) {
             self.set_two_weapon(false);
         }
-        let mut unworn = 0;
+        let mut unworn = WornSlots::empty();
         for worn_mask in WORN_MASKS {
             if *self.worn_slot(worn_mask) != object {
                 continue;
@@ -768,8 +797,8 @@ impl Game {
         if self.worn.body_armor.is_none() {
             self.instance_flags.tux_penalty = false;
         }
-        if (self.flags.weaponstatus && unworn & W_WEP != 0)
-            || (self.flags.armorstatus && unworn & W_ARMOR != 0)
+        if (self.flags.weaponstatus && unworn.contains(W_WEP))
+            || (self.flags.armorstatus && unworn.intersects(W_ARMOR))
         {
             self.display_state.update_status = true;
         }
@@ -779,28 +808,28 @@ impl Game {
 
     /// Puts `object` (or nothing) in the hero's equipment slots `mask`.
     /// C: worn.c:setworn()
-    pub(crate) fn set_worn(&mut self, object: Option<ObjectId>, mask: i64) {
-        if mask & (W_ARM | I_SPECIAL) == (W_ARM | I_SPECIAL) {
+    pub(crate) fn set_worn(&mut self, object: Option<ObjectId>, mask: WornSlots) {
+        if mask.contains(W_ARM | WornSlots::SPECIAL) {
             // Restoring saved game; no properties are conferred via skin.
             self.worn.skin = object;
             return;
         }
         for slot_mask in WORN_MASKS {
-            if slot_mask & mask == 0 {
+            if !slot_mask.intersects(mask) {
                 continue;
             }
             if let Some(old_object) = *self.worn_slot(slot_mask) {
                 let o = self.objects.get(old_object);
                 let (worn_mask, artifact, object_type) = (o.worn_mask, o.artifact, o.kind);
                 assert!(
-                    worn_mask & slot_mask != 0,
+                    worn_mask.intersects(slot_mask),
                     "Setworn: mask={slot_mask:#010x}."
                 );
-                if self.hero.two_weapon && worn_mask & (W_WEP | W_SWAPWEP) != 0 {
+                if self.hero.two_weapon && worn_mask.intersects(W_WEP | W_SWAPWEP) {
                     self.set_two_weapon(false);
                 }
                 self.objects.get_mut(old_object).worn_mask &= !slot_mask;
-                if slot_mask & !(W_SWAPWEP | W_QUIVER) != 0 {
+                if slot_mask.intersects(!(W_SWAPWEP | W_QUIVER)) {
                     let p = self.object_types.types[object_type.index()].property;
                     self.hero.properties[p].extrinsic &= !slot_mask;
                     // If the hero removed an extrinsic-granting item, nearby
@@ -822,7 +851,7 @@ impl Game {
             *self.worn_slot(slot_mask) = object;
             if let Some(o) = object {
                 self.objects.get_mut(o).worn_mask |= slot_mask;
-                if slot_mask & !(W_SWAPWEP | W_QUIVER) != 0 {
+                if slot_mask.intersects(!(W_SWAPWEP | W_QUIVER)) {
                     let item = self.objects.get(o);
                     if item.class == WEAPON_CLASS || self.is_weapon_tool(o) || mask != W_WEP {
                         let p = self.object_types.types[item.kind.index()].property;
@@ -839,14 +868,14 @@ impl Game {
             }
         }
         if let Some(o) = object
-            && self.objects.get(o).worn_mask & W_ARMOR != 0
+            && self.objects.get(o).worn_mask.intersects(W_ARMOR)
         {
             self.hero.roleplay.nudist = false;
         }
         self.instance_flags.tux_penalty =
             self.worn.body_armor.is_some() && self.role_if(PM_MONK) && self.role.spell_armor != 0;
-        if (self.flags.weaponstatus && mask & W_WEP != 0)
-            || (self.flags.armorstatus && mask & W_ARMOR != 0)
+        if (self.flags.weaponstatus && mask.contains(W_WEP))
+            || (self.flags.armorstatus && mask.intersects(W_ARMOR))
         {
             self.display_state.update_status = true;
         }
@@ -859,12 +888,12 @@ impl Game {
     pub fn which_armor(
         &self,
         monster: crate::game::MonsterId,
-        flag: i64,
+        flag: WornSlots,
     ) -> Option<crate::game::ObjectId> {
         self.objects
             .object_chain(self.monster(monster).inventory)
             .into_iter()
-            .find(|&o| self.objects.get(o).worn_mask & flag != 0)
+            .find(|&o| self.objects.get(o).worn_mask.intersects(flag))
     }
 
     /// Marks `object` as already dealt with.
@@ -910,7 +939,7 @@ impl Game {
                 object_count += 1;
             }
         }
-        if self.hero.properties[TELEPAT].extrinsic & W_ART != 0 {
+        if self.hero.properties[TELEPAT].extrinsic.contains(W_ART) {
             object_count += 1;
         }
         self.hero.unblind_telepathy_range = if object_count != 0 {
@@ -966,7 +995,7 @@ impl Game {
     }
 
     /// The hero's slot for equipment mask `mask` (one `W_*` bit).
-    fn worn_slot(&mut self, mask: i64) -> &mut Option<ObjectId> {
+    fn worn_slot(&mut self, mask: WornSlots) -> &mut Option<ObjectId> {
         let w = &mut self.worn;
         match mask {
             W_ARM => &mut w.body_armor,

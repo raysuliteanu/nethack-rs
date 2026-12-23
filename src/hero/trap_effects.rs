@@ -1015,7 +1015,7 @@ impl Game {
             if !self.blind() {
                 self.self_invisibility_message();
             }
-        } else if p.extrinsic == 0 && !form {
+        } else if p.extrinsic.is_empty() && !form {
             if !self.blind() {
                 if self.has_property(SEE_INVIS) {
                     self.you_cant("see through yourself anymore.");
@@ -1408,7 +1408,9 @@ impl Game {
                             let w = &self.worn;
                             let idle = w.quiver == Some(o)
                                 || (w.swap_weapon == Some(o) && !self.hero.two_weapon);
-                            self.is_rust_prone(o) && self.objects.get(o).worn_mask != 0 && !idle
+                            self.is_rust_prone(o)
+                                && !self.objects.get(o).worn_mask.is_empty()
+                                && !idle
                         })
             }
             VIBRATING_SQUARE => true, // No adverse effects.

@@ -121,22 +121,22 @@ impl Game {
             ladder_down = !stairs_down;
         }
         let level = self.hero.properties[crate::tables::ids::LEVITATION];
-        if level.intrinsic != 0 || level.extrinsic != 0 {
-            if level.intrinsic & I_SPECIAL != 0 || level.extrinsic & W_ARTI != 0 {
+        if level.intrinsic != 0 || !level.extrinsic.is_empty() {
+            if level.intrinsic & I_SPECIAL != 0 || level.extrinsic.contains(W_ARTI) {
                 // End controlled levitation.
-                if level.extrinsic & W_ARTI != 0 {
+                if level.extrinsic.contains(W_ARTI) {
                     self.tire_floating_artifacts();
                 }
                 if self.float_down(I_SPECIAL | crate::hero::attributes::TIMEOUT, W_ARTI) {
                     return ECMD_TIME;
                 }
                 let level = self.hero.properties[LEVITATION];
-                if level.intrinsic == 0 && level.extrinsic == 0 {
+                if level.intrinsic == 0 && level.extrinsic.is_empty() {
                     self.your("latent levitation ceases.");
                     return ECMD_TIME;
                 }
             }
-            if level.blocked == 0 && self.blind() {
+            if level.blocked.is_empty() && self.blind() {
                 // Does not give away stairs the hero does not know of.
                 let glyph =
                     self.level.memory[crate::dungeon::level::cell_index(hero_x, hero_y)].glyph;

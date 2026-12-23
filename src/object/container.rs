@@ -708,7 +708,7 @@ impl Game {
         } else if object == container {
             self.print_message("That would be an interesting topological exercise.");
             return 0;
-        } else if worn & (W_ARMOR | W_ACCESSORY) != 0 {
+        } else if worn.intersects(W_ARMOR | W_ACCESSORY) {
             let verb = if icebox { "refrigerate" } else { "stash" };
             self.message_no_repeat(&format!("You cannot {verb} something you are wearing."));
             return 0;

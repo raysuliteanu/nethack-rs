@@ -2433,7 +2433,7 @@ impl Game {
             },
             FOOD_CLASS => match kind {
                 CORPSE => {
-                    (m.worn_mask & W_ARMG != 0 && corpse_type().touch_petrifies())
+                    (m.worn_mask.contains(W_ARMG) && corpse_type().touch_petrifies())
                         || (!self.resists_stoning(creature)
                             && self.cures_stoning(monster, object, false))
                 }

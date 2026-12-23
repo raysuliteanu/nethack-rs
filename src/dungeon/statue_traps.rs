@@ -218,7 +218,7 @@ impl Game {
         }
         self.monster_wear(monster, true);
         // In case statue is wielded and hero zaps stone-to-flesh at self.
-        if self.objects.get(statue).worn_mask != 0 {
+        if !self.objects.get(statue).worn_mask.is_empty() {
             self.remove_worn_item_or_chain(statue, true);
         }
         self.destroy_object(statue);

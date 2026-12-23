@@ -19,12 +19,12 @@ use crate::dungeon::level::{ROOM_OFFSET, RoomKind, Terrain};
 use crate::game::{Game, MonsterId};
 use crate::game_loop::AfterMove;
 use crate::monster::traits::Creature;
+use crate::object::worn::WornSlots;
 use crate::tables::Species;
 use crate::tables::ids::A_CON;
 use crate::tables::ids::BOULDER;
 use crate::tables::ids::COIN_CLASS;
 use crate::tables::ids::FLYING;
-use crate::tables::ids::I_SPECIAL;
 use crate::tables::ids::LEVITATION;
 use crate::tables::ids::MZ_HUMAN;
 use crate::tables::ids::PIT;
@@ -585,7 +585,7 @@ impl Game {
     fn known_lava_walking(&self) -> bool {
         let fire = self.hero.properties[crate::tables::ids::FIRE_RES];
         self.known_water_walking()
-            && (fire.intrinsic != 0 || fire.extrinsic != 0)
+            && (fire.intrinsic != 0 || !fire.extrinsic.is_empty())
             && self
                 .worn
                 .boots
@@ -680,7 +680,7 @@ impl Game {
     /// The hero stops levitating from sources `intrinsic_mask` (intrinsic) and
     /// `extrinsic_mask` (extrinsic): whether the hero came down.
     /// C: trap.c:float_down()
-    pub(crate) fn float_down(&mut self, intrinsic_mask: i64, extrinsic_mask: i64) -> bool {
+    pub(crate) fn float_down(&mut self, intrinsic_mask: i64, extrinsic_mask: WornSlots) -> bool {
         use crate::dungeon::trap::{TT_BEARTRAP, TT_BURIEDBALL, TT_LAVA, TT_WEB, is_hole, is_pit};
         use crate::monster::movement::NO_TRAP_FLAGS;
         self.hero.properties[LEVITATION].intrinsic &= !intrinsic_mask;
@@ -688,12 +688,12 @@ impl Game {
         if self.levitation() {
             return false; // Maybe another ring/potion/boots.
         }
-        if self.hero.properties[LEVITATION].blocked != 0 {
+        if !self.hero.properties[LEVITATION].blocked.is_empty() {
             // If blocked by terrain, we haven't actually been levitating so we
             // don't give any end-of-levitation feedback or side-effects, but if
             // blocking is solely due to being trapped in/on floor, do give some
             // feedback but skip other float_down() effects.
-            let trapped = self.hero.properties[LEVITATION].blocked == I_SPECIAL;
+            let trapped = self.hero.properties[LEVITATION].blocked == WornSlots::SPECIAL;
             self.float_vs_flight();
             if trapped && self.hero.trap_turns != 0 {
                 let what = match self.hero.trap_type {
@@ -712,7 +712,7 @@ impl Game {
         }
         self.display_state.update_status = true;
         self.set_multi_turn(0); // Stop running or resting.
-        if self.hero.properties[FLYING].blocked != 0 {
+        if !self.hero.properties[FLYING].blocked.is_empty() {
             // Controlled flight no longer overridden by levitation.
             self.float_vs_flight();
             if self.flying() {
@@ -915,12 +915,12 @@ impl Game {
         // Boots of levitation do not help until they are fully on.
         let saved_extrinsic = self.hero.properties[LEVITATION].extrinsic;
         let boots_on = AfterMove::ArmorOn(crate::action::wear::ArmorSlot::Boots);
-        if self.loop_state.after_move == Some(boots_on) && saved_extrinsic & W_ARMF != 0 {
+        if self.loop_state.after_move == Some(boots_on) && saved_extrinsic.contains(W_ARMF) {
             self.hero.properties[LEVITATION].extrinsic &= !W_ARMF;
             self.float_vs_flight();
         }
         let saved_blocked = self.hero.properties[LEVITATION].blocked;
-        self.hero.properties[LEVITATION].blocked &= !I_SPECIAL;
+        self.hero.properties[LEVITATION].blocked &= !WornSlots::SPECIAL;
         let mut carrying_capacity = WT_WEIGHTCAP_STRCON
             * (i64::from(self.condensed_strength()) + i64::from(self.current_attribute(A_CON)))
             + WT_WEIGHTCAP_SPARE;
@@ -937,7 +937,8 @@ impl Game {
             }
         }
         let level = self.hero.properties[LEVITATION];
-        let levitation = (level.intrinsic != 0 || level.extrinsic != 0) && level.blocked == 0;
+        let levitation =
+            (level.intrinsic != 0 || !level.extrinsic.is_empty()) && level.blocked.is_empty();
         let on_air = self
             .topology
             .is_special(self.hero.level)
@@ -951,14 +952,14 @@ impl Game {
         } else {
             carrying_capacity = carrying_capacity.min(MAX_CARR_CAP);
             let flying_property = self.hero.properties[FLYING];
-            let flying = (flying_property.intrinsic != 0 || flying_property.extrinsic != 0)
-                && flying_property.blocked == 0;
+            let flying = (flying_property.intrinsic != 0 || !flying_property.extrinsic.is_empty())
+                && flying_property.blocked.is_empty();
             if !flying {
                 let legs = self.hero.properties[WOUNDED_LEGS].extrinsic;
-                if legs & W_RINGL != 0 {
+                if legs.contains(W_RINGL) {
                     carrying_capacity -= WT_WOUNDEDLEG_REDUCT;
                 }
-                if legs & W_RINGR != 0 {
+                if legs.contains(W_RINGR) {
                     carrying_capacity -= WT_WOUNDEDLEG_REDUCT;
                 }
             }
@@ -1023,7 +1024,7 @@ impl Game {
     /// Tells how the hero comes down, perhaps onto `trap`, unless what
     /// happened was `told`.
     /// C: trap.c:float_down()
-    fn hero_lands(&mut self, trap: Option<usize>, told: bool, extrinsic_mask: i64) {
+    fn hero_lands(&mut self, trap: Option<usize>, told: bool, extrinsic_mask: WornSlots) {
         let level = self.hero.level;
         if self.is_air_plane(level) {
             self.you("begin to tumble in place.");
@@ -1038,7 +1039,7 @@ impl Game {
         }
         // Being in water was told of already, and getting off a steed tells its
         // own story.
-        if self.hero.underwater || extrinsic_mask & W_SADDLE != 0 {
+        if self.hero.underwater || extrinsic_mask.contains(W_SADDLE) {
             return;
         }
         let hallucinating = self.hallucination();

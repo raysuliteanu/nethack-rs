@@ -871,7 +871,7 @@ impl Game {
         for object in self.objects.object_chain(self.inventory) {
             let o = self.objects.get(object);
             let spare = W_SWAPWEP | W_QUIVER;
-            if o.worn_mask & !spare != 0
+            if o.worn_mask.intersects(!spare)
                 || (self.worn.swap_weapon == Some(object) && self.hero.two_weapon)
                 || (o.kind == LEASH && o.corpse_species != 0)
                 || self.loop_state.current_wand == Some(object)

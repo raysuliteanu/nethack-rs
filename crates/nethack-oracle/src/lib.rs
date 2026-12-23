@@ -33,6 +33,7 @@ use nethack_rs::dungeon::level::{
     COLNO, Cell, Coord, Level, LevelObject, ObjectKind, ROWNO, Room, RoomKind, Stairway, Terrain,
 };
 use nethack_rs::game::{Game, Hero};
+use nethack_rs::object::worn::WornSlots;
 use nethack_rs::tables::Species;
 use nethack_verification::rng_trace::RngDraw;
 
@@ -327,8 +328,8 @@ impl Oracle {
         u.uhpinc = hero.hit_point_increases;
         u.ueninc = hero.energy_increases;
         for (to, from) in u.uprops.iter_mut().zip(&hero.properties.0) {
-            to.extrinsic = from.extrinsic as _;
-            to.blocked = from.blocked as _;
+            to.extrinsic = from.extrinsic.bits() as _;
+            to.blocked = from.blocked.bits() as _;
             to.intrinsic = from.intrinsic as _;
         }
         let rp = &hero.roleplay;
@@ -473,8 +474,8 @@ impl Oracle {
             hit_point_increases: u.uhpinc,
             energy_increases: u.ueninc,
             properties: Properties(u.uprops.map(|p| Property {
-                extrinsic: p.extrinsic,
-                blocked: p.blocked,
+                extrinsic: WornSlots::from_bits_retain(p.extrinsic),
+                blocked: WornSlots::from_bits_retain(p.blocked),
                 intrinsic: p.intrinsic,
             })),
             roleplay: nethack_rs::hero::new_hero::RoleplayOptions {

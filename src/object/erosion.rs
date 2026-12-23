@@ -16,6 +16,7 @@ use crate::dungeon::level::Coord;
 use crate::game::{Game, ObjectId};
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::verb_tense;
+use crate::object::worn::WornSlots;
 use crate::shop::goods::Alteration;
 use crate::tables::DamageType;
 use crate::tables::ids::*;
@@ -226,7 +227,7 @@ impl Game {
             if pays {
                 self.pay_for_alteration(object, cost);
             }
-            if self.objects.get(object).worn_mask != 0 {
+            if !self.objects.get(object).worn_mask.is_empty() {
                 if let Some(monster) = carrier {
                     self.extract_from_monster_inventory(monster, object, true);
                 } else {
@@ -308,7 +309,7 @@ impl Game {
                 .cloak
                 .is_some_and(|c| self.objects.get(c).kind == DWARVISH_CLOAK)
         };
-        if self.hero.properties[prop].extrinsic & worn != 0 {
+        if self.hero.properties[prop].extrinsic.intersects(worn) {
             Some(99)
         } else if matches!(damage_type, AD_COLD | AD_FIRE) && dwarvish_cloak() {
             Some(90)
@@ -330,7 +331,7 @@ impl Game {
             _ => return String::new(),
         };
         let from = self.hero.properties[prop].extrinsic;
-        if !self.wizard_mode || from == 0 {
+        if !self.wizard_mode || from.is_empty() {
             return String::new();
         }
         let w = self.worn;
@@ -350,10 +351,12 @@ impl Game {
             (W_RINGR, w.right_ring),
             (W_WEP, w.weapon),
         ];
-        let gives = |&(mask, object): &(i64, Option<ObjectId>)| object.filter(|_| from & mask != 0);
+        let gives = |&(mask, object): &(WornSlots, Option<ObjectId>)| {
+            object.filter(|_| from.contains(mask))
+        };
         let what = if let Some(piece) = armor.iter().find_map(gives) {
             self.armor_simple_name(piece)
-        } else if from & (W_AMUL | W_TOOL) == 0 && from & W_RING == W_RING {
+        } else if !from.intersects(W_AMUL | W_TOOL) && from.contains(W_RING) {
             "rings".to_owned()
         } else if let Some(object) = others.iter().find_map(gives) {
             self.simple_object_names(object)

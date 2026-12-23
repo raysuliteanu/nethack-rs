@@ -26,6 +26,7 @@ use crate::monster::names::{Article, SUPPRESS_HALLUCINATION, SUPPRESS_SADDLE};
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, capitalized, plural_suffix};
+use crate::object::worn::WornSlots;
 use crate::tables::DamageType;
 use crate::tables::MonsterFlags2;
 use crate::tables::ObjectTypeId;
@@ -429,8 +430,8 @@ impl Game {
             info.push_str(", stunned");
         }
         let legs = self.hero.properties[WOUNDED_LEGS];
-        if (legs.intrinsic != 0 || legs.extrinsic != 0) && self.hero.steed.is_none() {
-            const BOTH_SIDES: i64 = W_RINGL | W_RINGR;
+        if (legs.intrinsic != 0 || !legs.extrinsic.is_empty()) && self.hero.steed.is_none() {
+            const BOTH_SIDES: WornSlots = W_RINGL.union(W_RINGR);
             let leg = self.body_part(crate::monster::body_parts::LEG);
             info.push_str(", injured ");
             if legs.extrinsic & BOTH_SIDES == BOTH_SIDES {
@@ -887,7 +888,7 @@ impl Game {
         let worn = self.worn;
         let polymorphed = self.hero_polymorphed();
         let mut hidden = polymorphed
-            || (self.hero.properties[FIXED_ABIL].extrinsic != 0
+            || (!self.hero.properties[FIXED_ABIL].extrinsic.is_empty()
                 && self.what_holds_either_ring(RIN_SUSTAIN_ABILITY).is_some());
         hidden |= match index {
             A_STR => cursed(self, worn.gloves, GAUNTLETS_OF_POWER),
@@ -1074,7 +1075,7 @@ impl Game {
                 "permanently"
             } else if blinded & FROMFORM != 0 {
                 "innately"
-            } else if self.hero.properties[BLINDED].extrinsic != 0 && blinded == 0 {
+            } else if !self.hero.properties[BLINDED].extrinsic.is_empty() && blinded == 0 {
                 // Better phrasing desperately wanted...
                 "deliberately"
             } else {
@@ -1168,7 +1169,7 @@ impl Game {
             self.you_were(report, &format!("stuck to {whose} {saddle}"));
         }
         let legs = self.hero.properties[WOUNDED_LEGS];
-        if legs.intrinsic != 0 || legs.extrinsic != 0 {
+        if legs.intrinsic != 0 || !legs.extrinsic.is_empty() {
             let part = crate::monster::body_parts::LEG;
             let leg = match self.hero.steed {
                 Some(steed) => self.monster_body_part(steed, part),
@@ -1378,7 +1379,7 @@ impl Game {
             .map(|o| self.objects.get(o))
             .any(|o| {
                 let class = &self.object_types.types[o.kind.index()];
-                o.worn_mask & mask != 0
+                o.worn_mask.intersects(mask)
                     && class.property == p
                     && class.name_known
                     && o.description_known
@@ -1562,7 +1563,6 @@ impl Game {
     /// C: eat.c:temp_resist()
     /// C: insight.c:enlght_halfdmg()
     fn report_powers(&mut self, report: &Report) {
-        const I_SPECIAL: i64 = 0x2000_0000;
         let over = report.when.is_over();
         self.report_line(report, "");
         self.report_line(
@@ -1642,7 +1642,7 @@ impl Game {
             let prop = g.hero.properties[p];
             let timed = prop.intrinsic & crate::hero::attributes::TIMEOUT != 0
                 && prop.intrinsic & !crate::hero::attributes::TIMEOUT == 0
-                && prop.extrinsic == 0;
+                && prop.extrinsic.is_empty();
             if timed { "temporarily " } else { "" }
         };
         if has(self, ACID_RES) {
@@ -1673,7 +1673,7 @@ impl Game {
 
         // Vision and senses.
         let sight = self.hero.properties[BLINDED];
-        if (sight.intrinsic != 0 || sight.extrinsic != 0) && sight.blocked != 0 {
+        if (sight.intrinsic != 0 || !sight.extrinsic.is_empty()) && !sight.blocked.is_empty() {
             let why = self.blocker_of_property(BLINDED);
             self.you_could(report, &format!("see{why}")); // Eyes of the Overworld.
         }
@@ -1805,7 +1805,7 @@ impl Game {
                 .map(|r| i32::from(r.special))
                 .sum()
         };
-        if self.hero.properties[ADORNED].extrinsic != 0 {
+        if !self.hero.properties[ADORNED].extrinsic.is_empty() {
             let how = match ring_bonus(self, RIN_ADORNMENT) {
                 1.. => "more ",
                 0 => "",
@@ -1829,7 +1829,7 @@ impl Game {
         if self.stealth() {
             self.you_were_by(report, "stealthy", STEALTH);
         } else if has(self, STEALTH) {
-            let how = if self.hero.properties[STEALTH].blocked == FROMOUTSIDE {
+            let how = if self.hero.properties[STEALTH].blocked == WornSlots::FROM_OUTSIDE {
                 " stealthy if not mounted"
             } else {
                 " stealthy"
@@ -1859,10 +1859,10 @@ impl Game {
         }
         // Actively levitating handled earlier as a status condition.
         let blocked = self.hero.properties[LEVITATION].blocked;
-        if blocked != 0 && has(self, LEVITATION) {
+        if !blocked.is_empty() && has(self, LEVITATION) {
             // Levitation is blocked: being trapped, or terrain.
-            let trapped = blocked & I_SPECIAL != 0;
-            let terrain = blocked & FROMOUTSIDE != 0;
+            let trapped = blocked.contains(WornSlots::SPECIAL);
+            let terrain = blocked.contains(WornSlots::FROM_OUTSIDE);
             let why = match (trapped, terrain) {
                 (true, true) => " if not trapped and if surroundings permitted",
                 (true, false) => " if not trapped",
@@ -1879,16 +1879,16 @@ impl Game {
         }
         // Actively flying handled earlier as a status condition.
         let blocked = std::mem::take(&mut self.hero.properties[FLYING].blocked);
-        let would_fly = blocked != 0 && self.flying();
+        let would_fly = !blocked.is_empty() && self.flying();
         self.hero.properties[FLYING].blocked = blocked;
         if would_fly {
             // Wording quibble: for past tense, "hadn't been" would sound
             // better than "weren't".
             let why = if self.levitation() {
                 " if you weren't levitating"
-            } else if blocked == I_SPECIAL {
+            } else if blocked == WornSlots::SPECIAL {
                 " if you weren't trapped"
-            } else if blocked == FROMOUTSIDE {
+            } else if blocked == WornSlots::FROM_OUTSIDE {
                 " if surroundings permitted"
             } else {
                 " if circumstances permitted"
@@ -2125,7 +2125,7 @@ impl Game {
         if has(self, FREE_ACTION) {
             self.you_had_by(report, "free action", FREE_ACTION);
         }
-        if self.hero.properties[FIXED_ABIL].extrinsic != 0 {
+        if !self.hero.properties[FIXED_ABIL].extrinsic.is_empty() {
             self.you_had_by(report, "fixed abilities", FIXED_ABIL);
         }
         if has(self, LIFESAVED) {

@@ -162,7 +162,7 @@ impl Game {
             if !self.objects.contains(ring) || self.objects.get(ring).kind != RIN_ADORNMENT {
                 continue;
             }
-            if self.objects.get(ring).worn_mask != 0 && self.worn.gloves.is_some() {
+            if !self.objects.get(ring).worn_mask.is_empty() && self.worn.gloves.is_some() {
                 // Don't take off a worn ring if gloves are in the way.
                 if !*tried_gloves {
                     *tried_gloves = true;
@@ -183,7 +183,7 @@ impl Game {
             }
             self.make_known(RIN_ADORNMENT);
             // Might be in left or right ring slot or weapon/alt-wep/quiver.
-            if self.objects.get(ring).worn_mask != 0 {
+            if !self.objects.get(ring).worn_mask.is_empty() {
                 self.remove_worn_item(ring);
             }
             self.remove_from_inventory(ring);

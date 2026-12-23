@@ -29,6 +29,7 @@ use crate::object::erosion::ErosionType;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, capitalized, verb_tense};
+use crate::object::worn::WornSlots;
 use crate::support::util::sign_of;
 use crate::tables::ArtifactNumber;
 use crate::tables::AttackKind;
@@ -2361,10 +2362,10 @@ impl Game {
                     Self::attack_protection(kind)
                 };
                 let w = &self.worn;
-                const CLOAK_AND_GLOVES: i64 = W_ARMC | W_ARMG;
+                const CLOAK_AND_GLOVES: WornSlots = W_ARMC.union(W_ARMG);
                 // Hero using a weapon or gloves is safe.
                 let touches = match protection {
-                    0 => true,
+                    none if none.is_empty() => true,
                     W_ARMG => w.gloves.is_none() && w.weapon.is_none() && !weapon_destroyed,
                     W_ARMF => w.boots.is_none(),
                     W_ARMH => w.helmet.is_none(),

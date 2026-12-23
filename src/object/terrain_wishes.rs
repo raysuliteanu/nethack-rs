@@ -16,6 +16,7 @@ use crate::dungeon::level::{D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_
 use crate::game::{A_NONE, Game};
 use crate::object::names::grammar::{an, an_upper, capitalized};
 use crate::object::names::wish_parsing::starts_with_ignore_case;
+use crate::object::worn::WornSlots;
 use crate::tables::ids::*;
 
 /// What the player said about a door or piece of furniture before its name.
@@ -254,7 +255,7 @@ impl Game {
             self.tell_of_drawbridge("Moat");
         } else {
             let resistance = &mut self.hero.properties[HALLUC_RES].extrinsic;
-            let saved = std::mem::replace(resistance, 1);
+            let saved = std::mem::replace(resistance, WornSlots::from_bits_retain(1));
             let water = self.water_body_name(hero.x, hero.y);
             self.hero.properties[HALLUC_RES].extrinsic = saved;
             self.print_message(&format!("{}.", an_upper(&water)));

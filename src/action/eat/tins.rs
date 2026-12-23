@@ -133,7 +133,7 @@ impl Game {
             if !cursed {
                 let who = if hallucinating {
                     "Swee'pea"
-                } else if self.hero.properties[FIXED_ABIL].extrinsic == 0 {
+                } else if self.hero.properties[FIXED_ABIL].extrinsic.is_empty() {
                     "Popeye"
                 } else if self.flags.female {
                     "Olive Oyl"

@@ -1146,7 +1146,7 @@ impl Game {
     /// C: invent.c:tool_being_used()
     fn tool_being_used(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
-        o.worn_mask & (W_TOOL | W_SADDLE) != 0
+        o.worn_mask.intersects(W_TOOL | W_SADDLE)
             || (o.class == TOOL_CLASS
                 && (Some(object) == self.worn.weapon
                     || o.lit
@@ -1162,7 +1162,10 @@ impl Game {
     /// Whether `object` is worn or wielded.
     /// C: invent.c:is_worn()
     pub(crate) fn is_worn(&self, object: ObjectId) -> bool {
-        self.objects.get(object).worn_mask & (W_ARMOR | W_ACCESSORY | W_SADDLE | W_WEAPONS) != 0
+        self.objects
+            .get(object)
+            .worn_mask
+            .intersects(W_ARMOR | W_ACCESSORY | W_SADDLE | W_WEAPONS)
     }
 
     /// How `object` sorts among things in use, most important highest, and
@@ -1178,22 +1181,22 @@ impl Game {
             (W_RINGL, W_RINGR)
         };
         let uses = [
-            (1, w == 0 && o.kind == LEASH && o.corpse_species != 0),
-            (1, w == 0 && o.class == TOOL_CLASS && o.lit),
-            (2, w & W_ARMU != 0),
-            (2, w & W_ARMF != 0),
-            (2, w & W_ARMG != 0),
-            (2, w & W_ARMH != 0),
-            (2, w & W_ARMS != 0),
-            (2, w & W_ARMC != 0),
-            (2, w & W_ARM != 0),
-            (3, w & W_QUIVER != 0),
-            (3, w & W_SWAPWEP != 0),
-            (3, w & W_WEP != 0),
-            (4, w & W_TOOL != 0),
-            (4, w & off != 0),
-            (4, w & main != 0),
-            (4, w & W_AMUL != 0),
+            (1, w.is_empty() && o.kind == LEASH && o.corpse_species != 0),
+            (1, w.is_empty() && o.class == TOOL_CLASS && o.lit),
+            (2, w.contains(W_ARMU)),
+            (2, w.contains(W_ARMF)),
+            (2, w.contains(W_ARMG)),
+            (2, w.contains(W_ARMH)),
+            (2, w.contains(W_ARMS)),
+            (2, w.contains(W_ARMC)),
+            (2, w.contains(W_ARM)),
+            (3, w.contains(W_QUIVER)),
+            (3, w.contains(W_SWAPWEP)),
+            (3, w.contains(W_WEP)),
+            (4, w.contains(W_TOOL)),
+            (4, w.contains(off)),
+            (4, w.contains(main)),
+            (4, w.contains(W_AMUL)),
         ];
         match uses.iter().position(|u| u.1) {
             Some(i) => (i + 1, uses[i].0),
@@ -2740,7 +2743,7 @@ impl Game {
                 let worn = self.worn;
                 if self.flags.autoquiver
                     && worn.quiver.is_none()
-                    && self.objects.get(object).worn_mask == 0
+                    && self.objects.get(object).worn_mask.is_empty()
                     && (self.is_missile(object)
                         || self.ammo_and_launcher(object, worn.weapon)
                         || self.ammo_and_launcher(object, worn.swap_weapon))

@@ -181,7 +181,7 @@ impl Game {
     fn toggle_invoked_property(&mut self, object: ObjectId, property: u8) {
         self.hero.properties[property].extrinsic ^= W_ARTI;
         let p = self.hero.properties[property];
-        let on = p.extrinsic & W_ARTI != 0;
+        let on = p.extrinsic.contains(W_ARTI);
         if on && self.objects.get(object).age > self.moves {
             self.hero.properties[property].extrinsic ^= W_ARTI;
             self.artifact_ignores_hero(object);
@@ -191,7 +191,7 @@ impl Game {
             let rest = self.random_around(100);
             self.objects.get_mut(object).age = self.moves + i64::from(rest);
         }
-        if p.extrinsic & !W_ARTI != 0 || p.intrinsic != 0 {
+        if p.extrinsic.intersects(!W_ARTI) || p.intrinsic != 0 {
             // The hero had the property from some other source too.
             self.report_wasted_power(object);
             return;
@@ -211,7 +211,7 @@ impl Game {
                 }
             }
             INVIS => {
-                if p.blocked != 0 || self.blind() {
+                if !p.blocked.is_empty() || self.blind() {
                     self.report_wasted_power(object);
                     return;
                 }
@@ -563,7 +563,7 @@ impl Game {
         if !self.levitation()
             || !self.is_artifact(object)
             || self.artifact_entry(object).invoke_property != LEVITATION
-            || self.hero.properties[LEVITATION].extrinsic & W_ARTI == 0
+            || !self.hero.properties[LEVITATION].extrinsic.contains(W_ARTI)
         {
             return false;
         }

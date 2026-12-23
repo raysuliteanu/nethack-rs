@@ -218,7 +218,7 @@ impl Game {
         // C has no test for an elf touching iron yet.
         applies[IRON] = false;
         let legs = self.hero.properties[crate::tables::ids::WOUNDED_LEGS];
-        applies[WOUNDED_LEGS] = legs.intrinsic != 0 || legs.extrinsic != 0;
+        applies[WOUNDED_LEGS] = legs.intrinsic != 0 || !legs.extrinsic.is_empty();
         self.note_helplessness();
         let helpless = &self.status_lines.conditions.helpless;
         (0..CONDITION_COUNT)

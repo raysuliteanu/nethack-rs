@@ -14,6 +14,7 @@
 use crate::command::ECMD_TIME;
 use crate::game::{Game, ObjectId};
 use crate::game_loop::OccupationAction;
+use crate::object::worn::WornSlots;
 use crate::tables::ArtifactNumber;
 use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
@@ -54,7 +55,7 @@ impl Game {
         let o = self.objects.get(object);
         let (cursed, worn) = (o.cursed, o.worn_mask);
         if (self.worn.weapon == Some(object) && self.welded(object))
-            || (cursed && worn & W_RING != 0)
+            || (cursed && worn.intersects(W_RING))
         {
             self.set_buc_known(object, true);
             self.you(&format!("spit out {the}."));
@@ -64,7 +65,7 @@ impl Game {
         let surface = self.surface(hero.x, hero.y);
         self.you(&format!("spit {the} out onto the {surface}."));
         if self.carried(object) {
-            if worn != 0 {
+            if !worn.is_empty() {
                 self.remove_worn_item(object);
             }
             self.remove_from_inventory(object);
@@ -220,7 +221,7 @@ impl Game {
         }
         let w = &self.worn;
         let mask = if quantity != 1 {
-            0
+            WornSlots::empty()
         } else if w.weapon == Some(object) {
             W_WEP
         } else if w.quiver == Some(object) {
@@ -228,9 +229,9 @@ impl Game {
         } else if w.swap_weapon == Some(object) {
             W_SWAPWEP
         } else {
-            0
+            WornSlots::empty()
         };
-        if mask != 0 {
+        if !mask.is_empty() {
             self.weapon_slot_gone(mask);
         }
         if self.worn.ball == Some(object) {
@@ -385,7 +386,7 @@ impl Game {
                 let you = &self.monster_types[self.hero.current_species.index()];
                 if self.hero_invisible()
                     && before == 0
-                    && self.hero.properties[SEE_INVIS].extrinsic == 0
+                    && self.hero.properties[SEE_INVIS].extrinsic.is_empty()
                     && !you.perceives()
                     && !self.blind()
                 {
@@ -397,8 +398,8 @@ impl Game {
             RIN_INVISIBILITY => {
                 let invisible = self.hero.properties[INVIS];
                 if before == 0
-                    && invisible.extrinsic == 0
-                    && invisible.blocked == 0
+                    && invisible.extrinsic.is_empty()
+                    && invisible.blocked.is_empty()
                     && !self.see_invisible()
                     && !self.blind()
                 {

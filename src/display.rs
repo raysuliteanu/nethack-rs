@@ -704,8 +704,8 @@ impl Game {
     /// C macro: display.h:canspotself()
     pub(crate) fn can_spot_self(&self) -> bool {
         let p = &self.hero.properties;
-        let is_invisible =
-            (p[INVIS].intrinsic != 0 || p[INVIS].extrinsic != 0) && p[INVIS].blocked == 0;
+        let is_invisible = (p[INVIS].intrinsic != 0 || !p[INVIS].extrinsic.is_empty())
+            && p[INVIS].blocked.is_empty();
         let invisible = is_invisible && !self.see_invisible();
         let can_see_self =
             self.blind() || self.hero.swallowed || (!invisible && !self.hero.undetected);
@@ -714,13 +714,13 @@ impl Game {
 
     /// C macro: display.h:senseself()
     pub(crate) fn senses_self(&self) -> bool {
-        self.hero.properties[TELEPAT].extrinsic != 0 || self.detect_monsters()
+        !self.hero.properties[TELEPAT].extrinsic.is_empty() || self.detect_monsters()
     }
 
     /// C macro: youprop.h:Detect_monsters
     pub(crate) fn detect_monsters(&self) -> bool {
         let p = self.hero.properties[DETECT_MONSTERS];
-        p.intrinsic != 0 || p.extrinsic != 0
+        p.intrinsic != 0 || !p.extrinsic.is_empty()
     }
 
     /// Not invisible to the hero, hiding or buried.
@@ -735,7 +735,7 @@ impl Game {
         let p = self.hero.properties[INFRAVISION];
         let m = self.monsters.get(monster);
         !self.blind()
-            && (p.intrinsic != 0 || p.extrinsic != 0)
+            && (p.intrinsic != 0 || !p.extrinsic.is_empty())
             && self.monster_types[m.species.index()]
                 .flags3
                 .intersects(M3_INFRAVISIBLE)
@@ -750,14 +750,14 @@ impl Game {
         let mindless = self.monster_types[m.species.index()].mindless();
         let d = self.distance_to_hero(m.x, m.y);
         !mindless
-            && ((self.blind() && (p.intrinsic != 0 || p.extrinsic != 0))
-                || (p.extrinsic != 0 && d <= self.hero.unblind_telepathy_range))
+            && ((self.blind() && (p.intrinsic != 0 || !p.extrinsic.is_empty()))
+                || (!p.extrinsic.is_empty() && d <= self.hero.unblind_telepathy_range))
     }
 
     /// C macro: hack.h:MATCH_WARN_OF_MON()
     fn match_warn_of_monster(&self, monster: MonsterId) -> bool {
         let p = self.hero.properties[WARN_OF_MON];
-        if p.intrinsic == 0 && p.extrinsic == 0 {
+        if p.intrinsic == 0 && p.extrinsic.is_empty() {
             return false;
         }
         let data = self.monsters.get(monster).species;
@@ -819,7 +819,7 @@ impl Game {
     pub(crate) fn is_safe_monster(&self, monster: MonsterId) -> bool {
         let prop = |i: u8| {
             let p = self.hero.properties[i];
-            p.intrinsic != 0 || p.extrinsic != 0
+            p.intrinsic != 0 || !p.extrinsic.is_empty()
         };
         self.flags.safe_pet
             && self.monsters.get(monster).peaceful
@@ -833,7 +833,7 @@ impl Game {
     fn monster_warning(&self, monster: MonsterId) -> bool {
         let p = self.hero.properties[WARNING];
         let m = self.monsters.get(monster);
-        (p.intrinsic != 0 || p.extrinsic != 0)
+        (p.intrinsic != 0 || !p.extrinsic.is_empty())
             && !m.peaceful
             && self.distance_to_hero(m.x, m.y) < 100
             && i32::from(m.level) / 4 >= self.action_context.warning_level

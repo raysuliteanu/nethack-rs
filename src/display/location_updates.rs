@@ -290,8 +290,8 @@ impl Game {
         let m = self.monsters.get(monster).clone();
         let is_mimicking = m.appearance_kind() != APPEARANCE_NOTHING;
         let p = self.hero.properties[PROT_FROM_SHAPE_CHANGERS];
-        let sensed =
-            is_mimicking && (p.intrinsic != 0 || p.extrinsic != 0 || self.senses_monster(monster));
+        let sensed = is_mimicking
+            && (p.intrinsic != 0 || !p.extrinsic.is_empty() || self.senses_monster(monster));
         if is_mimicking && sight_flags == PHYSICALLY_SEEN {
             match m.appearance_kind() {
                 APPEARANCE_FURNITURE => {

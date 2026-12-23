@@ -195,7 +195,7 @@ impl Game {
                 Ok(None) => continue,
                 Err(()) => {}
             }
-            if o.worn_mask == 0 && Some(object) != wielded {
+            if o.worn_mask.is_empty() && Some(object) != wielded {
                 return Some(object);
             }
         }

@@ -29,6 +29,7 @@ use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionOutcome, ErosionType}
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, capitalized};
+use crate::object::worn::WornSlots;
 use crate::tables::ArtifactNumber;
 use crate::tables::Attack;
 use crate::tables::Species;
@@ -36,9 +37,9 @@ use crate::tables::ids::*;
 
 /// Which leg is hurt, in the extrinsic bits of `WOUNDED_LEGS`.
 /// C: LEFT_SIDE
-pub(crate) const LEFT_SIDE: i64 = W_RINGL;
+pub(crate) const LEFT_SIDE: WornSlots = W_RINGL;
 /// C: RIGHT_SIDE
-pub(crate) const RIGHT_SIDE: i64 = W_RINGR;
+pub(crate) const RIGHT_SIDE: WornSlots = W_RINGR;
 
 /// How a monster stands to the hero while it attacks.
 /// C: mhitu.c:calc_mattacku_vars()

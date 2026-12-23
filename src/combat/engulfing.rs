@@ -21,6 +21,7 @@ use crate::hero::attributes::TIMEOUT;
 use crate::monster::names::species_name;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::possessive;
+use crate::object::worn::WornSlots;
 use crate::tables::Attack;
 use crate::tables::DamageType;
 use crate::tables::Species;
@@ -575,7 +576,11 @@ impl Game {
                     self.kill_monster(monster); // Remove it from map now.
                     dies = false; // Already killed (maybe lifesaved).
                     let already = self.hero.properties[HALLUC].intrinsic;
-                    let changed = self.make_hallucinated(already + i64::from(damage), false, 0);
+                    let changed = self.make_hallucinated(
+                        already + i64::from(damage),
+                        false,
+                        WornSlots::empty(),
+                    );
                     self.you(if changed {
                         "are freaked out."
                     } else {

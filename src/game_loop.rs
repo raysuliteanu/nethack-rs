@@ -193,9 +193,12 @@ impl Game {
             self.add_to_migration(object);
             let o = self.objects.get_mut(object);
             (o.x, o.y) = (0, 1); // The first level.
-            o.worn_mask = crate::action::drop::MIGR_WITH_HERO
-                | crate::action::drop::MIGR_NOBREAK
-                | crate::action::drop::MIGR_NOSCATTER;
+            // C keeps a migrating object's destination in its worn mask.
+            o.worn_mask = crate::object::worn::WornSlots::from_bits_retain(
+                crate::action::drop::MIGR_WITH_HERO
+                    | crate::action::drop::MIGR_NOBREAK
+                    | crate::action::drop::MIGR_NOSCATTER,
+            );
         } else {
             self.add_to_inventory(object);
         }
@@ -844,7 +847,10 @@ impl Game {
                 + i32::from(self.current_attribute(crate::tables::ids::A_INT)))
                 / 15
                 + 1;
-            if self.hero.properties[crate::tables::ids::MAGICAL_BREATHING].extrinsic != 0 {
+            if !self.hero.properties[crate::tables::ids::MAGICAL_BREATHING]
+                .extrinsic
+                .is_empty()
+            {
                 upper += 2;
             }
             self.hero.energy += self.rng.range(upper, 1);

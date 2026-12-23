@@ -26,6 +26,7 @@ use crate::monster::creation::{
 };
 use crate::monster::monster_type::{FEMALE, NEUTRAL};
 use crate::object::names::grammar::an;
+use crate::object::worn::WornSlots;
 use crate::support::util::{chebyshev_distance, find_substring_ignore_case};
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
@@ -153,7 +154,8 @@ impl Game {
         };
         let p = self.hero.properties[INVIS];
         let sense_self = self.senses_self();
-        let invisible = self.has_property(INVIS) && p.blocked == 0 && (sense_self || !self.blind());
+        let invisible =
+            self.has_property(INVIS) && p.blocked.is_empty() && (sense_self || !self.blind());
         let invisible = if invisible { "invisible " } else { "" };
         let hero_gender = if self.hero_own_form_is_female() {
             FEMALE
@@ -881,7 +883,9 @@ impl Game {
         // C `DEF_INVISIBLE`: a remembered, unseen monster.
         if symbol == b'I' {
             // For active clairvoyance, use alternate "unseen creature".
-            let clairvoyant = self.hero.properties[DETECT_MONSTERS].extrinsic & I_SPECIAL != 0;
+            let clairvoyant = self.hero.properties[DETECT_MONSTERS]
+                .extrinsic
+                .contains(WornSlots::SPECIAL);
             let unseen = if clairvoyant || self.blind() {
                 "unseen creature"
             } else {
@@ -1116,7 +1120,7 @@ impl Game {
                 Terrain::Ice
             };
             let resistance = self.hero.properties[HALLUC_RES].extrinsic;
-            self.hero.properties[HALLUC_RES].extrinsic = 1;
+            self.hero.properties[HALLUC_RES].extrinsic = WornSlots::from_bits_retain(1);
             let mut name = self.water_body_name_as(terrain);
             self.hero.properties[HALLUC_RES].extrinsic = resistance;
             if name == "pool of water" {

@@ -32,6 +32,7 @@ use crate::object::names::formatting::CXN_ARTICLE;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, an_upper, capitalized, verb_tense};
+use crate::object::worn::WornSlots;
 use crate::tables::ArtifactNumber;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
@@ -669,7 +670,7 @@ impl Game {
             Trouble::Confused => self.make_confused(0, true),
             Trouble::Hallucinating => {
                 self.print_message("Looks like you are back in Kansas.");
-                self.make_hallucinated(0, false, 0);
+                self.make_hallucinated(0, false, WornSlots::empty());
             }
             Trouble::Saddle => {
                 let saddle = self
@@ -955,10 +956,9 @@ impl Game {
         self.print_message("A wide-angle disintegration beam hits you!");
         // Disintegrate shield and body armor before disintegrating the
         // impudent mortal, like black dragon breath -3.
-        let protects = |g: &Self, mask: i64| {
+        let protects = |g: &Self, mask: WornSlots| {
             (g.hero.properties[REFLECTING].extrinsic | g.hero.properties[DISINT_RES].extrinsic)
-                & mask
-                != 0
+                .intersects(mask)
         };
         if self.worn.shield.is_some() && !protects(self, W_ARMS) {
             self.disintegrate_arm(self.worn.shield);

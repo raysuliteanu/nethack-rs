@@ -1133,7 +1133,7 @@ impl Game {
                 self.make_familiar(None, at.x, at.y, false);
             }
             SPE_CLAIRVOYANCE => {
-                if self.hero.properties[CLAIRVOYANT].blocked == 0 {
+                if self.hero.properties[CLAIRVOYANT].blocked.is_empty() {
                     self.map_vicinity(Some(pseudo));
                 } else if self
                     .worn

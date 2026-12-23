@@ -1435,9 +1435,9 @@ impl Game {
                 break;
             }
             // More take-away handling, after theft message.
-            if worn & W_WEP != 0 {
+            if worn.contains(W_WEP) {
                 self.monster_may_unwield(monster, false);
-            } else if worn & W_ARMG != 0 {
+            } else if worn.contains(W_ARMG) {
                 self.monster_self_touch(monster, None, true);
                 if self.monsters.get(monster).is_dead() {
                     break; // It's now a statue.

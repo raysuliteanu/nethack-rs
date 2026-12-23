@@ -20,6 +20,7 @@
 
 use crate::dungeon::level::Terrain;
 use crate::game::Game;
+use crate::object::worn::WornSlots;
 
 impl Game {
     /// Checks entering and leaving regions; false if a region refuses.
@@ -78,8 +79,8 @@ impl Game {
     /// C: do_wear.c:reset_remarm()
     /// C: apply.c:reset_trapset()
     pub(crate) fn reset_occupations(&mut self) {
-        self.action_context.takeoff.what = 0;
-        self.action_context.takeoff.mask = 0;
+        self.action_context.takeoff.what = WornSlots::empty();
+        self.action_context.takeoff.mask = WornSlots::empty();
         self.action_context.takeoff.disrobing[0] = 0;
         self.loop_state.trap_setting.object = None;
         self.reset_lock_work();
@@ -220,12 +221,12 @@ impl Game {
             let p = self.hero.properties[LEVITATION];
             if trap.is_some()
                 && p.intrinsic & TIMEOUT == 1
-                && p.extrinsic == 0
+                && p.extrinsic.is_empty()
                 && p.intrinsic & !(I_SPECIAL | TIMEOUT) == 0
             {
                 if self.rng.below(2) != 0 {
                     self.increment_intrinsic_timeout(LEVITATION, 1); // Defer timeout.
-                } else if self.float_down(I_SPECIAL | TIMEOUT, 0) {
+                } else if self.float_down(I_SPECIAL | TIMEOUT, WornSlots::empty()) {
                     // Timeout early; levitation has ended, and float_down()
                     // has already set off the trap and picked things up.
                     trap = None;
@@ -284,7 +285,7 @@ impl Game {
         let boots = wears_boots(self);
         let saved = self.hero.properties[LEVITATION];
         let innate = saved.intrinsic & (FROMOUTSIDE | FROMFORM) != 0;
-        let blocked = saved.blocked == I_SPECIAL;
+        let blocked = saved.blocked == WornSlots::SPECIAL;
         let falls = !innate && !blocked && !self.has_property(FLYING);
         if !falls {
             self.you(if innate || blocked {
@@ -294,7 +295,7 @@ impl Game {
             });
         } else {
             let p = &mut self.hero.properties[LEVITATION];
-            p.extrinsic = 0;
+            p.extrinsic = WornSlots::empty();
             p.intrinsic = 0;
             self.you("crash to the floor!");
             let most = 25 - i32::from(self.current_attribute(A_CON));
@@ -360,15 +361,15 @@ impl Game {
             || terrain == Terrain::Water
             || terrain == Terrain::LavaWall;
         let (was_levitating, was_flying) = (self.levitation(), self.flying());
-        use crate::tables::ids::{FLYING, FROMOUTSIDE, LEVITATION};
+        use crate::tables::ids::{FLYING, LEVITATION};
         if blocks_levitation {
             if self.levitation() {
                 self.you_cant("levitate in here.");
             }
-            self.hero.properties[LEVITATION].blocked |= FROMOUTSIDE;
-        } else if self.hero.properties[LEVITATION].blocked != 0 {
-            self.hero.properties[LEVITATION].blocked &= !FROMOUTSIDE;
-            if self.levitation() || self.hero.properties[LEVITATION].blocked != 0 {
+            self.hero.properties[LEVITATION].blocked |= WornSlots::FROM_OUTSIDE;
+        } else if !self.hero.properties[LEVITATION].blocked.is_empty() {
+            self.hero.properties[LEVITATION].blocked &= !WornSlots::FROM_OUTSIDE;
+            if self.levitation() || !self.hero.properties[LEVITATION].blocked.is_empty() {
                 self.float_up();
             }
         }
@@ -376,9 +377,9 @@ impl Game {
             if self.flying() {
                 self.you_cant("fly in here.");
             }
-            self.hero.properties[FLYING].blocked |= FROMOUTSIDE;
-        } else if self.hero.properties[FLYING].blocked != 0 {
-            self.hero.properties[FLYING].blocked &= !FROMOUTSIDE;
+            self.hero.properties[FLYING].blocked |= WornSlots::FROM_OUTSIDE;
+        } else if !self.hero.properties[FLYING].blocked.is_empty() {
+            self.hero.properties[FLYING].blocked &= !WornSlots::FROM_OUTSIDE;
             self.float_vs_flight();
             if self.flying() {
                 self.you("start flying.");

@@ -43,6 +43,7 @@ use crate::monster::{
 use crate::object::artifact::ArtifactState;
 use crate::object::names::Fruit;
 use crate::object::types::{ObjectTypes, QuotedPrices};
+use crate::object::worn::WornSlots;
 use crate::object::{OBJ_C_SIZE, Object};
 use crate::persistence::save_layout::{LayoutFields, SavedLayout};
 use crate::tables::MonsterFlags2;
@@ -82,6 +83,13 @@ fn link<T: Copy>(f: &mut LayoutFields<'_>, value: &mut Option<T>, follows: T) {
     }
 }
 
+/// Worn slots, kept as C's `long` with every bit.
+fn worn_slots(f: &mut LayoutFields<'_>, value: &mut WornSlots) {
+    let mut bits = value.bits();
+    f.i64(&mut bits);
+    *value = WornSlots::from_bits_retain(bits);
+}
+
 fn terrain(f: &mut LayoutFields<'_>, value: &mut Terrain) {
     let mut code = *value as i8;
     f.i8(&mut code);
@@ -119,8 +127,11 @@ impl SavedLayout for Object {
         f.small_bits(3, &mut self.how_lost);
         list!(f, self;
             bit: named_how; i32: corpse_species, use_count; u32: nutrition_left;
-            i64: age, worn_mask; u32: lua_reference_count;
-            i16: migrating_from_dungeon, migrating_from_level;
+            i64: age;
+        );
+        worn_slots(f, &mut self.worn_mask);
+        list!(f, self;
+            u32: lua_reference_count; i16: migrating_from_dungeon, migrating_from_level;
         );
         let mut extended = self.extensions.is_some();
         f.pointer(&mut extended);
@@ -178,7 +189,8 @@ impl SavedLayout for Monster {
         );
         link(f, &mut self.inventory, ObjectId(FOLLOWS));
         link(f, &mut self.weapon, ObjectId(FOLLOWS));
-        list!(f, self; i64: worn_mask; i16: weapon_check; i32: eating_timeout;);
+        worn_slots(f, &mut self.worn_mask);
+        list!(f, self; i16: weapon_check; i32: eating_timeout;);
         let mut extended = self.extensions.is_some();
         f.pointer(&mut extended);
         if f.reading() {
@@ -865,7 +877,9 @@ impl SavedLayout for HeroAlignment {
 impl SavedLayout for Property {
     const SIZE: usize = 24;
     fn fields(&mut self, f: &mut LayoutFields<'_>) {
-        list!(f, self; i64: extrinsic, blocked, intrinsic;);
+        worn_slots(f, &mut self.extrinsic);
+        worn_slots(f, &mut self.blocked);
+        list!(f, self; i64: intrinsic;);
     }
 }
 
@@ -1106,7 +1120,9 @@ impl SavedLayout for BookInfo {
 impl SavedLayout for TakeoffInfo {
     const SIZE: usize = 56;
     fn fields(&mut self, f: &mut LayoutFields<'_>) {
-        list!(f, self; i64: mask, what; i32: delay; bool: cancelled_donning; chars: disrobing;);
+        worn_slots(f, &mut self.mask);
+        worn_slots(f, &mut self.what);
+        list!(f, self; i32: delay; bool: cancelled_donning; chars: disrobing;);
     }
 }
 

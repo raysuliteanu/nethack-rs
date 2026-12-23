@@ -24,6 +24,7 @@ use crate::monster::movement::TrapResult;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
 use crate::object::names::grammar::possessive;
+use crate::object::worn::WornSlots;
 use crate::tables::ArtifactNumber;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
@@ -643,7 +644,7 @@ impl Game {
                 let inventory = self.monsters.get(monster).inventory;
                 for object in self.objects.object_chain(inventory) {
                     let o = self.objects.get(object);
-                    if o.lit && o.worn_mask & (W_WEP | W_SWAPWEP) == 0 {
+                    if o.lit && !o.worn_mask.intersects(W_WEP | W_SWAPWEP) {
                         self.splash_lit(object);
                     }
                 }
@@ -676,7 +677,7 @@ impl Game {
 
     /// Water hits what monster `monster` wears in `slot`; true if that had an
     /// effect.
-    fn water_damages_armor(&mut self, monster: MonsterId, slot: i64) -> bool {
+    fn water_damages_armor(&mut self, monster: MonsterId, slot: WornSlots) -> bool {
         self.which_armor(monster, slot).is_some_and(|armor| {
             let name = self.armor_simple_name(armor);
             self.water_damage_called(armor, Some(&name), true)

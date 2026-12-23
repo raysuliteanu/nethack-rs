@@ -24,6 +24,7 @@ use crate::interface::menu_styles::{ClassChoice, Task};
 use crate::interface::window_helpers::PICK_ANY;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
+use crate::object::worn::WornSlots;
 use crate::shop::dealings::SellMode;
 use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
@@ -114,7 +115,7 @@ impl Game {
         if word == "throw" && object_type == LOADSTONE && cursed && quantity > 1 {
             some = true;
         }
-        if worn & (W_ARMOR | W_ACCESSORY) != 0 {
+        if worn.intersects(W_ARMOR | W_ACCESSORY) {
             if !word.is_empty() {
                 self.message_no_repeat(&format!("You cannot {word} something you are wearing."));
             }
@@ -152,7 +153,7 @@ impl Game {
             }
             return false;
         }
-        if worn & W_SADDLE != 0 {
+        if worn.contains(W_SADDLE) {
             if !word.is_empty() {
                 self.you(&format!("cannot {word} something you are sitting on."));
             }
@@ -1491,7 +1492,7 @@ impl Game {
         }
         let o = self.objects.get(object);
         let (object_type, worn) = (o.kind, o.worn_mask);
-        assert!(worn == 0, "things are taken off before they fall");
+        assert!(worn.is_empty(), "things are taken off before they fall");
         if self.break_test(object) {
             let o = self.objects.get(object);
             let glass = self.object_types.types[object_type.index()].material == GLASS;
@@ -1526,7 +1527,8 @@ impl Game {
         let o = self.objects.get_mut(object);
         o.x = fall.to.dungeon;
         o.y = fall.to.level;
-        o.worn_mask = fall.how;
+        // C keeps a migrating object's destination in its worn mask.
+        o.worn_mask = WornSlots::from_bits_retain(fall.how);
         if o.kind == BOULDER {
             o.trapped = false;
         }
@@ -1719,7 +1721,7 @@ impl Game {
             if o.x != hero_level.dungeon || o.y != hero_level.level {
                 continue;
             }
-            let destination = o.worn_mask & 0x7fff;
+            let destination = o.worn_mask.bits() & 0x7fff;
             if destination & MIGR_TO_SPECIES != 0 {
                 continue;
             }
@@ -1736,7 +1738,7 @@ impl Game {
             };
             self.extract_object(object);
             let o = self.objects.get_mut(object);
-            o.worn_mask = 0;
+            o.worn_mask = WornSlots::empty();
             o.migrating_from_dungeon = 0;
             o.migrating_from_level = 0;
             let spot = match how {

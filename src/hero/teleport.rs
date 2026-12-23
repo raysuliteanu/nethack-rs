@@ -20,6 +20,7 @@ use crate::dungeon::trap::TT_BURIEDBALL;
 use crate::game::{Game, ObjectId};
 use crate::hero::new_hero::{KEEN, NO_SPELL};
 use crate::monster::trap_effects::{FORCETRAP, VIASITTING};
+use crate::object::worn::WornSlots;
 use crate::tables::ids::*;
 
 /// C: shudder_for_moment[]
@@ -227,7 +228,7 @@ impl Game {
         if way == b'n' {
             property.intrinsic |= I_SPECIAL; // Confer intrinsic teleportation.
         } else {
-            (property.intrinsic, property.extrinsic) = (0, 0);
+            (property.intrinsic, property.extrinsic) = (0, WornSlots::empty());
         }
         self.pretend_teleport_spell(way == b's');
         let result = self.teleport_at_will(false);

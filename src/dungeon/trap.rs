@@ -20,6 +20,7 @@ use crate::game::Game;
 use crate::game::ObjectId;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
+use crate::object::worn::WornSlots;
 use crate::tables::DEFSYMS;
 use crate::tables::Species;
 use crate::tables::ids::IRON;
@@ -1072,7 +1073,7 @@ impl Game {
             return;
         };
         while let Some(object) = self.monsters.get(temporary).inventory {
-            self.objects.get_mut(object).worn_mask = 0;
+            self.objects.get_mut(object).worn_mask = WornSlots::empty();
             self.extract_object(object);
             self.add_to_container(statue, object);
         }
@@ -1466,7 +1467,9 @@ impl Game {
                             let to = self.topology.get_level(here, level);
                             let o = self.objects.get_mut(boulder);
                             (o.x, o.y) = (to.dungeon, to.level);
-                            o.worn_mask = i64::from(crate::monster::items::MIGR_RANDOM);
+                            o.worn_mask = WornSlots::from_bits_retain(i64::from(
+                                crate::monster::items::MIGR_RANDOM,
+                            ));
                         } else {
                             self.relocate_object(boulder);
                         }

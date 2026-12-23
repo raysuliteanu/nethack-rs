@@ -8,6 +8,7 @@ use nethack_oracle_sys::globals as g;
 use nethack_rs::dungeon::level::Coord;
 use nethack_rs::game::{MonsterId, ObjectId};
 use nethack_rs::monster::{MinionInfo, Monster, MonsterExtensions, MonsterStrategy};
+use nethack_rs::object::worn::WornSlots;
 use nethack_rs::object::{OBJ_CONTAINED, OBJ_FLOOR, OBJ_MINVENT, Object, ObjectExtensions};
 use nethack_rs::tables::{ObjectTypeId, Species};
 
@@ -111,7 +112,7 @@ pub fn c_obj(o: &c::obj) -> Object {
         use_count: o.usecount,
         nutrition_left: o.oeaten,
         age: o.age,
-        worn_mask: o.owornmask,
+        worn_mask: WornSlots::from_bits_retain(o.owornmask),
         lua_reference_count: o.lua_ref_cnt,
         migrating_from_dungeon: o.omigr_from_dnum,
         migrating_from_level: o.omigr_from_dlevel,
@@ -292,7 +293,7 @@ pub fn c_monst(m: &c::monst) -> Monster {
         spare1: m.mspare1,
         inventory: obj_id(m.minvent),
         weapon: obj_id(m.mw),
-        worn_mask: m.misc_worn_check,
+        worn_mask: WornSlots::from_bits_retain(m.misc_worn_check),
         weapon_check: m.weapon_check,
         eating_timeout: m.meating,
         extensions: mextra,

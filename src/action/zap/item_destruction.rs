@@ -375,7 +375,7 @@ impl Game {
                 } else {
                     o.cursed
                 };
-            let keeps_up = o.worn_mask != 0 && (prop == LEVITATION || prop == FLYING);
+            let keeps_up = !o.worn_mask.is_empty() && (prop == LEVITATION || prop == FLYING);
             is_hero && (keeps_up || turns_lycanthrope)
         };
         let (last, first): (Vec<_>, Vec<_>) = doomed.into_iter().partition(|&o| deferred(self, o));
@@ -442,7 +442,7 @@ impl Game {
                 }
             }
             (_, RING_CLASS) => {
-                let shielded = worn & W_RING != 0
+                let shielded = worn.intersects(W_RING)
                     && self.worn.gloves.is_some_and(|g| {
                         let object_type = self.objects.get(g).kind;
                         let material = self.object_types.types[object_type.index()].material;
@@ -530,8 +530,8 @@ impl Game {
         if class == POTION_CLASS && damage_type != AD_COLD && (!t.breathless() || t.has_eyes()) {
             self.potion_vapors(object);
         }
-        if worn != 0 {
-            if worn & W_RING != 0 {
+        if !worn.is_empty() {
+            if worn.intersects(W_RING) {
                 self.ring_off(object, true);
             } else {
                 self.set_not_worn(Some(object));

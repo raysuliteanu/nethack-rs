@@ -255,7 +255,7 @@ impl Game {
         if self.objects.get(object).lit {
             self.you("snuff the lit potion.");
             self.end_burn(object, true);
-            if self.objects.get(object).worn_mask == 0 {
+            if self.objects.get(object).worn_mask.is_empty() {
                 // It may merge again.
                 self.remove_from_inventory(object);
                 self.add_to_inventory(object);

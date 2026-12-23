@@ -264,7 +264,7 @@ pub(crate) fn charge_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitabil
 /// C: do_wear.c:any_worn_armor_ok()
 fn any_worn_armor_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     match object {
-        Some(o) if game.objects.get(o).worn_mask & W_ARMOR != 0 => ObjectSuitability::Suggest,
+        Some(o) if game.objects.get(o).worn_mask.intersects(W_ARMOR) => ObjectSuitability::Suggest,
         _ => ObjectSuitability::Exclude,
     }
 }
@@ -1766,7 +1766,7 @@ impl Game {
                 if class == COIN_CLASS || (object == source_scroll && scroll_quantity == 1) {
                     continue;
                 }
-                let mut worn = worn_mask & !(W_BALL | W_ART | W_ARTI) != 0;
+                let mut worn = worn_mask.intersects(!(W_BALL | W_ART | W_ARTI));
                 if worn && !scroll_blessed {
                     if self.worn.swap_weapon == Some(object) {
                         worn = self.hero.two_weapon;

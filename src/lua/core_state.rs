@@ -20,6 +20,7 @@ use super::{
 };
 use crate::game::{Game, Hero, MonsterVitals, ObjectId};
 use crate::hero::new_hero::KnownSpell;
+use crate::object::worn::WornSlots;
 use crate::tables::ObjectTypeId;
 
 /// C `nhcore_call_names[]`, by `NHCORE_*` index.
@@ -60,7 +61,7 @@ pub const NUM_NHCB: usize = 4;
 pub(crate) struct StoredGame {
     moves: i64,
     /// What the hero carried, the last first, and where it was worn.
-    inventory: Vec<(ObjectId, i64)>,
+    inventory: Vec<(ObjectId, WornSlots)>,
     hero: Hero,
     discoveries: Vec<ObjectTypeId>,
     monster_vitals: Vec<MonsterVitals>,
@@ -235,7 +236,7 @@ impl Game {
             let no_merge = std::mem::replace(&mut self.objects.get_mut(object).no_merge, true);
             self.add_to_inventory(object);
             self.objects.get_mut(object).no_merge = no_merge;
-            if worn != 0 {
+            if !worn.is_empty() {
                 self.set_worn(Some(object), worn);
             }
         }

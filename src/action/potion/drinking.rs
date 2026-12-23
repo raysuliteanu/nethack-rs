@@ -29,6 +29,7 @@ use crate::game::{Game, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::monster::traits::Creature;
 use crate::object::inventory::Chosen;
+use crate::object::worn::WornSlots;
 use crate::tables::ids::*;
 
 /// How a potion's effects showed; C keeps these in `gp.potion_nothing`
@@ -89,10 +90,10 @@ impl Game {
         let Some(Chosen::Object(mut object)) = chosen else {
             return ECMD_CANCEL;
         };
-        if self.objects.get(object).worn_mask != 0 {
+        if !self.objects.get(object).worn_mask.is_empty() {
             if self.objects.get(object).quantity > 1 {
                 object = self.split_object(object, 1);
-                self.objects.get_mut(object).worn_mask = 0;
+                self.objects.get_mut(object).worn_mask = WornSlots::empty();
             } else {
                 self.remove_worn_item(object);
             }
@@ -206,7 +207,8 @@ impl Game {
             }
             POT_PARALYSIS => self.potion_effect_paralysis(blessing),
             POT_SLEEPING => {
-                if self.has_property(SLEEP_RES) || self.hero.properties[FREE_ACTION].extrinsic != 0
+                if self.has_property(SLEEP_RES)
+                    || !self.hero.properties[FREE_ACTION].extrinsic.is_empty()
                 {
                     self.monsters_notice_resistance(crate::tables::ids::M_SEEN_SLEEP);
                     self.you("yawn.");
@@ -244,7 +246,9 @@ impl Game {
             POT_SPEED | SPE_HASTE_SELF => self.potion_effect_speed(object, feedback),
             POT_BLINDNESS => {
                 let p = self.hero.properties[BLINDED];
-                if self.blind() || ((p.intrinsic != 0 || p.extrinsic != 0) && p.blocked != 0) {
+                if self.blind()
+                    || ((p.intrinsic != 0 || !p.extrinsic.is_empty()) && !p.blocked.is_empty())
+                {
                     feedback.nothing += 1;
                 }
                 let n = self.rng.range(200, 250 - 125 * blessing);
@@ -270,7 +274,7 @@ impl Game {
                     0
                 };
                 self.heal_up(n, extra_max, !cursed, true);
-                self.make_hallucinated(0, true, 0);
+                self.make_hallucinated(0, true, WornSlots::empty());
                 self.exercise(A_CON, true);
                 self.exercise(A_STR, true);
                 if blessed && self.hero.steed.is_none() {
@@ -284,7 +288,7 @@ impl Game {
                     self.hero.max_experience_level -= 1;
                     self.gain_experience_level(false);
                 }
-                self.make_hallucinated(0, true, 0);
+                self.make_hallucinated(0, true, WornSlots::empty());
                 self.exercise(A_STR, true);
                 self.exercise(A_CON, true);
                 if blessed || (!cursed && self.hero.steed.is_none()) {
@@ -450,7 +454,7 @@ impl Game {
 
     /// C: potion.c:peffect_hallucination()
     fn potion_effect_hallucination(&mut self, object: ObjectId, feedback: &mut PotionFeedback) {
-        if self.hero.properties[HALLUC_RES].extrinsic != 0 {
+        if !self.hero.properties[HALLUC_RES].extrinsic.is_empty() {
             feedback.nothing += 1;
             return;
         }
@@ -462,7 +466,7 @@ impl Game {
         let blessing = self.blessing_sign(object);
         let n = self.rng.range(200, 600 - 300 * blessing);
         let n = self.intrinsic_timeout_plus(HALLUC, n);
-        self.make_hallucinated(n, true, 0);
+        self.make_hallucinated(n, true, WornSlots::empty());
         if (blessed && self.rng.below(3) == 0) || (!cursed && self.rng.below(6) == 0) {
             self.you("perceive yourself...");
             self.show_messages();
@@ -642,7 +646,7 @@ impl Game {
     fn potion_effect_invisibility(&mut self, object: ObjectId, feedback: &mut PotionFeedback) {
         let o = self.objects.get(object);
         let (cursed, blessed) = (o.cursed, o.blessed);
-        let blocked = self.hero.properties[INVIS].blocked != 0;
+        let blocked = !self.hero.properties[INVIS].blocked.is_empty();
         if o.class == SPBOOK_CLASS
             && blocked
             && let Some(cloak) = self
@@ -766,7 +770,7 @@ impl Game {
 
     /// C: potion.c:peffect_paralysis()
     fn potion_effect_paralysis(&mut self, blessing: i32) {
-        if self.hero.properties[FREE_ACTION].extrinsic != 0 {
+        if !self.hero.properties[FREE_ACTION].extrinsic.is_empty() {
             self.you("stiffen momentarily.");
             return;
         }
@@ -822,7 +826,7 @@ impl Game {
                     if resists { "mildly " } else { "" },
                     if from_sink { "tap water" } else { "potion" }
                 );
-                if self.hero.properties[FIXED_ABIL].extrinsic == 0 {
+                if self.hero.properties[FIXED_ABIL].extrinsic.is_empty() {
                     self.poison_message(attribute, false);
                     let loss = if resists { 1 } else { self.rng.range(4, 3) };
                     self.adjust_attribute(attribute, -loss, 1);
@@ -843,7 +847,7 @@ impl Game {
         }
         if self.hallucination() {
             self.you("are shocked back to your senses!");
-            self.make_hallucinated(0, false, 0);
+            self.make_hallucinated(0, false, WornSlots::empty());
         }
     }
 
@@ -857,7 +861,7 @@ impl Game {
         if cursed {
             self.print_message("Ulch!  That potion tasted foul!");
             feedback.unidentified += 1;
-        } else if self.hero.properties[FIXED_ABIL].extrinsic != 0 {
+        } else if !self.hero.properties[FIXED_ABIL].extrinsic.is_empty() {
             feedback.nothing += 1;
         } else {
             // Blessed, all of them; otherwise one that can go up.
@@ -984,7 +988,7 @@ impl Game {
         blessed: bool,
         feedback: &mut PotionFeedback,
     ) {
-        let blocked = self.hero.properties[LEVITATION].blocked != 0;
+        let blocked = !self.hero.properties[LEVITATION].blocked.is_empty();
         if !self.levitation() && !blocked {
             self.set_intrinsic_timeout(LEVITATION, 1);
             self.float_up();
@@ -1154,7 +1158,7 @@ impl Game {
         let (object_type, cursed, blessed) = (o.kind, o.cursed, o.blessed);
         self.objects.get_mut(object).in_use = true;
         let mut known = false;
-        let free_action = self.hero.properties[FREE_ACTION].extrinsic != 0;
+        let free_action = !self.hero.properties[FREE_ACTION].extrinsic.is_empty();
         // A wet towel over the face keeps them out.
         let towel = self.worn.blindfold.is_some_and(|b| {
             let b = self.objects.get(b);

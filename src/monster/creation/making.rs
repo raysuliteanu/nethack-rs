@@ -28,6 +28,7 @@ use super::{
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId};
 use crate::monster::MonsterCreationFlags;
+use crate::object::worn::WornSlots;
 use crate::support::util::sign_of;
 use crate::tables::MonsterFlags2;
 use crate::tables::ObjectTypeId;
@@ -1086,7 +1087,7 @@ impl Game {
         for object in self.objects.object_chain(self.migrating_objects) {
             let o = self.objects.get(object);
             // The destination code.
-            if o.worn_mask & 0x7fff & MIGR_TO_SPECIES == 0 {
+            if o.worn_mask.bits() & 0x7fff & MIGR_TO_SPECIES == 0 {
                 continue;
             }
             let species = o.corpse_species;
@@ -1096,7 +1097,7 @@ impl Game {
             }
             self.extract_object(object);
             let o = self.objects.get_mut(object);
-            o.worn_mask = 0;
+            o.worn_mask = WornSlots::empty();
             (o.x, o.y) = (0, 0);
             // Orcs and their kind name themselves after the gang.
             let given_name = o.extensions.as_ref().and_then(|x| x.name.clone());

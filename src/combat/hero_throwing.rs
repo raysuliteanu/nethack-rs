@@ -25,6 +25,7 @@ use crate::monster::traits::Creature;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::formatting::CXN_PFX_THE;
 use crate::object::names::grammar::an;
+use crate::object::worn::WornSlots;
 use crate::tables::ArtifactNumber;
 use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
@@ -50,7 +51,7 @@ pub(crate) enum Flight {
 #[derive(Clone, Copy, Debug)]
 struct ThrownFrom {
     /// How it was worn.
-    worn_mask: i64,
+    worn_mask: WornSlots,
     /// Whether the hero wielded two weapons.
     two_weapon: bool,
     /// What followed it in the inventory.
@@ -105,11 +106,11 @@ impl Game {
 
     /// Whether `object`, thrown when worn as `worn_mask` says, comes back.
     /// C macro: dothrow.c:AutoReturn()
-    fn comes_back(&self, object: ObjectId, worn_mask: i64) -> bool {
+    fn comes_back(&self, object: ObjectId, worn_mask: WornSlots) -> bool {
         let o = self.objects.get(object);
         let hammer = ArtifactNumber(i16::from(o.artifact)) == ART_MJOLLNIR
             && self.role.species == PM_VALKYRIE;
-        o.kind == BOOMERANG || (worn_mask & W_WEP != 0 && (o.kind == AKLYS || hammer))
+        o.kind == BOOMERANG || (worn_mask.contains(W_WEP) && (o.kind == AKLYS || hammer))
     }
 
     /// Whether the hero is strong enough to throw `object`, if it is Mjollnir.
@@ -168,7 +169,7 @@ impl Game {
                 || (o.class == GEM_CLASS && t.material == GLASS && t.name_known);
             let fits = self.ammo_and_launcher(object, self.worn.weapon);
             let fits_other = self.ammo_and_launcher(object, self.worn.swap_weapon);
-            if o.worn_mask != 0 || o.artifact != 0 || !o.description_known {
+            if !o.worn_mask.is_empty() || o.artifact != 0 || !o.description_known {
                 // Skip it.
             } else if worthless {
                 // Seen rocks or known flint or known glass.
@@ -429,7 +430,7 @@ impl Game {
             let (missile, before) = if self.objects.get(object).quantity > 1 {
                 (self.split_object(object, 1), None)
             } else {
-                if self.objects.get(object).worn_mask != 0 {
+                if !self.objects.get(object).worn_mask.is_empty() {
                     self.remove_worn_item_or_chain(object, false);
                 }
                 (object, self.objects.get(object).next)
@@ -602,14 +603,14 @@ impl Game {
             self.objects.get_mut(object).no_merge = false;
             // In case it was put into the quiver.
             let worn = self.objects.get(object).worn_mask;
-            if worn & W_QUIVER != 0 && (worn | from.worn_mask) & (W_WEP | W_SWAPWEP) != 0 {
+            if worn.contains(W_QUIVER) && (worn | from.worn_mask).intersects(W_WEP | W_SWAPWEP) {
                 self.set_quiver(None);
             }
-            if from.worn_mask & W_WEP != 0 && self.worn.weapon.is_none() {
+            if from.worn_mask.contains(W_WEP) && self.worn.weapon.is_none() {
                 self.set_weapon(Some(object));
-            } else if from.worn_mask & W_SWAPWEP != 0 && self.worn.swap_weapon.is_none() {
+            } else if from.worn_mask.contains(W_SWAPWEP) && self.worn.swap_weapon.is_none() {
                 self.set_swap_weapon(Some(object));
-            } else if from.worn_mask & W_QUIVER != 0 && self.worn.quiver.is_none() {
+            } else if from.worn_mask.contains(W_QUIVER) && self.worn.quiver.is_none() {
                 self.set_quiver(Some(object));
             }
             // In case throw ended dual wielding.
@@ -625,7 +626,7 @@ impl Game {
     /// C: dothrow.c:throwit()
     pub(crate) fn throw_new_object(&mut self, object: ObjectId) {
         let from = ThrownFrom {
-            worn_mask: 0,
+            worn_mask: WornSlots::empty(),
             two_weapon: false,
             before: None,
         };
@@ -636,7 +637,7 @@ impl Game {
     /// C: dothrow.c:throwit()
     fn throw_object(&mut self, object: ObjectId, from: ThrownFrom) {
         let returning = self.returning_weapon(object);
-        let tether = returning.filter(|r| r.tethered && from.worn_mask & W_WEP != 0);
+        let tether = returning.filter(|r| r.tethered && from.worn_mask.contains(W_WEP));
         let mut impaired = self.confusion()
             || self.stunned()
             || self.blind()
@@ -921,7 +922,7 @@ impl Game {
             let object = self.add_to_inventory_before(object, from.before);
             self.encumbrance_message();
             // In case it was put into the quiver.
-            if self.objects.get(object).worn_mask & W_QUIVER != 0 {
+            if self.objects.get(object).worn_mask.contains(W_QUIVER) {
                 self.set_quiver(None);
             }
             self.set_weapon(Some(object));

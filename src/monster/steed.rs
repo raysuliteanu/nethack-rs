@@ -30,6 +30,7 @@ use crate::monster::names::{
 };
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::{an, capitalized};
+use crate::object::worn::WornSlots;
 use crate::tables::Species;
 use crate::tables::ids::*;
 
@@ -45,7 +46,7 @@ const STEEDS: [i8; 6] = [
 ];
 
 /// C: BOTH_SIDES
-const BOTH_SIDES: i64 = W_RINGL | W_RINGR;
+const BOTH_SIDES: WornSlots = W_RINGL.union(W_RINGR);
 
 /// The step in each direction, by C's direction numbers.
 /// C: cmd.c:dirtocoord()
@@ -94,7 +95,7 @@ impl Game {
             return ECMD_TIME;
         };
         // Is this a valid monster?
-        if self.monsters.get(monster).worn_mask & W_SADDLE != 0
+        if self.monsters.get(monster).worn_mask.contains(W_SADDLE)
             || self.which_armor(monster, W_SADDLE).is_some()
         {
             let name = self.monster_name_upper(monster);
@@ -137,7 +138,7 @@ impl Game {
         if self.rng.below(100) < chance {
             let name = self.monster_name(monster);
             self.you(&format!("put the saddle on {name}."));
-            if self.objects.get(saddle).worn_mask != 0 {
+            if !self.objects.get(saddle).worn_mask.is_empty() {
                 self.remove_worn_item(saddle);
             }
             self.remove_from_inventory(saddle);
@@ -255,7 +256,8 @@ impl Game {
             }
             // C looks for the sides in the wrong word (UB-050, bug-compatible
             // with C).
-            let both = self.hero.properties[WOUNDED_LEGS].intrinsic & BOTH_SIDES == BOTH_SIDES;
+            let both = self.hero.properties[WOUNDED_LEGS].intrinsic & BOTH_SIDES.bits()
+                == BOTH_SIDES.bits();
             let s = if both { "s" } else { "" };
             if self.ask_yes_or_no(&format!("Heal your leg{s}?")) != b'y' {
                 return false;

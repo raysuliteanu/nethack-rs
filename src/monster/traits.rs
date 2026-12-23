@@ -22,6 +22,7 @@
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::Monster;
 use crate::monster::monster_type::NATTK;
+use crate::object::worn::WornSlots;
 use crate::tables::ArtifactNumber;
 use crate::tables::AttackKind;
 use crate::tables::DamageType;
@@ -129,7 +130,7 @@ impl Game {
 
     /// What creature `creature` wears in slot `mask` (`W_*`).
     /// C: worn.c:which_armor(), for the hero too
-    pub(crate) fn creature_armor(&self, creature: Creature, mask: i64) -> Option<ObjectId> {
+    pub(crate) fn creature_armor(&self, creature: Creature, mask: WornSlots) -> Option<ObjectId> {
         match creature {
             Creature::Monster(id) => self.which_armor(id, mask),
             Creature::Hero => match mask {
@@ -184,7 +185,7 @@ impl Game {
     /// The hero is invisible.
     /// C macro: youprop.h:Invis
     pub(crate) fn hero_invisible(&self) -> bool {
-        self.has_property(INVIS) && self.hero.properties[INVIS].blocked == 0
+        self.has_property(INVIS) && self.hero.properties[INVIS].blocked.is_empty()
     }
 
     /// C macro: youprop.h:Displaced
@@ -369,7 +370,7 @@ impl Game {
             .into_iter()
             .any(|id| {
                 let o = self.objects.get(id);
-                (o.worn_mask & slots != 0
+                (o.worn_mask.intersects(slots)
                     && self.object_types.types[o.kind.index()].property == ANTIMAGIC)
                     || (o.artifact != 0 && self.defends_when_carried(AD_MAGM, id))
             })
@@ -508,7 +509,7 @@ impl Game {
                 .into_iter()
                 .any(|id| {
                     let o = self.objects.get(id);
-                    o.worn_mask & W_ARMH != 0
+                    o.worn_mask.contains(W_ARMH)
                         && self.object_types.description(o.kind.index()) == Some("visored helmet")
                 });
             if visor {
@@ -814,7 +815,7 @@ impl Game {
         let mut base = i32::from(self.monster_types[m.species.index()].armor_class);
         for id in self.objects.object_chain(m.inventory) {
             let o = self.objects.get(id);
-            if o.worn_mask & m.worn_mask != 0 {
+            if o.worn_mask.intersects(m.worn_mask) {
                 // An amulet of guarding has no armor class of its own.
                 base -= if o.kind == AMULET_OF_GUARDING {
                     2

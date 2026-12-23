@@ -11,6 +11,7 @@
 use crate::dungeon::LevelAddress;
 use crate::dungeon::level::Coord;
 use crate::game::{MonsterId, ObjectId};
+use crate::object::worn::WornSlots;
 use crate::tables::MonsterFlags2;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
@@ -119,8 +120,10 @@ pub struct BookInfo {
 /// The original C type is `takeoff_info`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TakeoffInfo {
-    pub mask: i64,
-    pub what: i64,
+    /// The slots still to take off, and `SPECIAL` while taking off.
+    pub mask: WornSlots,
+    /// The slot being taken off.
+    pub what: WornSlots,
     pub delay: i32,
     /// C: svc.context.takeoff.cancelled_don
     pub cancelled_donning: bool,

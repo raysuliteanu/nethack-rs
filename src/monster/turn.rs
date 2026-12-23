@@ -26,6 +26,7 @@ use crate::monster::creation::{
 };
 use crate::monster::death::XKILL_NOMSG;
 use crate::monster::traits::Creature;
+use crate::object::worn::WornSlots;
 use crate::support::util::distance_squared;
 use crate::tables::ids::*;
 
@@ -102,11 +103,11 @@ impl Game {
         }
         // Put on or take off gear, unless the hero is close.
         let m = self.monsters.get(monster);
-        if m.worn_mask & I_SPECIAL != 0 {
+        if m.worn_mask.contains(WornSlots::SPECIAL) {
             let far = distance_squared(m.x, m.y, m.believed_hero_x, m.believed_hero_y) > 3 * 3;
             if m.peaceful || m.tameness != 0 || far {
                 let m = self.monsters.get_mut(monster);
-                m.worn_mask &= !I_SPECIAL;
+                m.worn_mask &= !WornSlots::SPECIAL;
                 let worn_before = m.worn_mask;
                 self.monster_wear(monster, false);
                 let m = self.monsters.get(monster);
@@ -624,7 +625,7 @@ impl Game {
     /// C macro: youprop.h:Blind_telepat
     pub(crate) fn blind_telepathy(&self) -> bool {
         let p = self.hero.properties[crate::tables::ids::TELEPAT];
-        p.intrinsic != 0 || p.extrinsic != 0
+        p.intrinsic != 0 || !p.extrinsic.is_empty()
     }
 
     /// Frees objects whose deletion was deferred; the port defers none.

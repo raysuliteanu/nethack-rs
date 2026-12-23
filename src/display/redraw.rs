@@ -54,7 +54,7 @@ impl Game {
                 self.see_worm_segments(m);
             }
             let p = self.hero.properties[WARN_OF_MON];
-            if (p.intrinsic != 0 || p.extrinsic != 0)
+            if (p.intrinsic != 0 || !p.extrinsic.is_empty())
                 && self
                     .action_context
                     .warning_type

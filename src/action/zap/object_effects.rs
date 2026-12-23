@@ -22,6 +22,7 @@
 use crate::dungeon::level::Coord;
 use crate::game::{Game, ObjectId};
 use crate::monster::traits::Creature;
+use crate::object::worn::WornSlots;
 use crate::object::{OBJ_FLOOR, OBJ_INVENT};
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
@@ -490,11 +491,11 @@ impl Game {
             RIN_INCREASE_ACCURACY if ring => self.hero.to_hit_bonus -= 1,
             RIN_INCREASE_DAMAGE if ring => self.hero.damage_bonus -= 1,
             RIN_PROTECTION if ring => self.display_state.update_status = true,
-            HELM_OF_BRILLIANCE if helmet && mask & W_ARMH != 0 => {
+            HELM_OF_BRILLIANCE if helmet && mask.contains(W_ARMH) => {
                 drained(A_INT);
                 drained(A_WIS);
             }
-            GAUNTLETS_OF_DEXTERITY if gloves && mask & W_ARMG != 0 => drained(A_DEX),
+            GAUNTLETS_OF_DEXTERITY if gloves && mask.contains(W_ARMG) => drained(A_DEX),
             _ => {}
         }
         if self.display_state.update_status {
@@ -959,7 +960,7 @@ impl Game {
             self.remove_from_inventory_core(object);
             self.note_special_item_gained(new);
             self.note_item_now_carried(new);
-            if old_worn_mask != 0 {
+            if !old_worn_mask.is_empty() {
                 result = self.wear_polymorphed(object, new, old_worn_mask);
             }
         } else if o.location == OBJ_FLOOR {
@@ -1027,36 +1028,36 @@ impl Game {
         &mut self,
         object: ObjectId,
         new: ObjectId,
-        old_worn_mask: i64,
+        old_worn_mask: WornSlots,
     ) -> Option<ObjectId> {
         let was_two_handed = self.bimanual(object);
         let was_two_weapon = self.hero.two_weapon;
-        let new_worn_mask = if old_worn_mask & (W_WEP | W_SWAPWEP | W_QUIVER) != 0 {
+        let new_worn_mask = if old_worn_mask.intersects(W_WEP | W_SWAPWEP | W_QUIVER) {
             old_worn_mask
         } else {
             self.wear_slot(new) & old_worn_mask
         };
         self.remove_worn_item_or_chain(object, true);
-        if new_worn_mask & W_WEP != 0 {
+        if new_worn_mask.contains(W_WEP) {
             if was_two_handed || !self.bimanual(new) || self.worn.shield.is_none() {
                 self.set_weapon(Some(new));
             }
             if was_two_weapon && self.worn.weapon.is_some_and(|w| !self.bimanual(w)) {
                 self.set_two_weapon(true);
             }
-        } else if new_worn_mask & W_SWAPWEP != 0 {
+        } else if new_worn_mask.contains(W_SWAPWEP) {
             if was_two_handed || !self.bimanual(new) {
                 self.set_swap_weapon(Some(new));
             }
             if was_two_weapon && self.worn.swap_weapon.is_some() {
                 self.set_two_weapon(true);
             }
-        } else if new_worn_mask & W_QUIVER != 0 {
+        } else if new_worn_mask.contains(W_QUIVER) {
             self.set_quiver(Some(new));
-        } else if new_worn_mask != 0 {
+        } else if !new_worn_mask.is_empty() {
             self.set_worn(Some(new), new_worn_mask);
             self.set_wear(new);
-            if self.objects.get(new).worn_mask & new_worn_mask == 0 {
+            if !self.objects.get(new).worn_mask.intersects(new_worn_mask) {
                 return None;
             }
         }
@@ -1065,7 +1066,7 @@ impl Game {
 
     /// Where `object` can be worn; C `W_*`.
     /// C: worn.c:wearslot()
-    fn wear_slot(&self, object: ObjectId) -> i64 {
+    fn wear_slot(&self, object: ObjectId) -> WornSlots {
         let o = self.objects.get(object);
         let object_class = &self.object_types.types[o.kind.index()];
         match o.class {
@@ -1079,13 +1080,13 @@ impl Game {
                 ARM_BOOTS => W_ARMF,
                 ARM_CLOAK => W_ARMC,
                 ARM_SHIRT => W_ARMU,
-                _ => 0,
+                _ => WornSlots::empty(),
             },
             TOOL_CLASS if matches!(o.kind, BLINDFOLD | TOWEL | LENSES) => W_TOOL,
             FOOD_CLASS if o.kind == MEAT_RING => W_RING,
             // C also tells what can be wielded and quivered, which its
             // callers handle themselves.
-            _ => 0,
+            _ => WornSlots::empty(),
         }
     }
 

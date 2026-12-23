@@ -778,7 +778,7 @@ impl Player {
         let hero = game.hero.position;
         if hero != spot {
             for ring in [RIN_TELEPORT_CONTROL, RIN_TELEPORTATION] {
-                if let Some(ring) = find(ring).filter(|r| r.worn_mask == 0) {
+                if let Some(ring) = find(ring).filter(|r| r.worn_mask.is_empty()) {
                     return Some(vec![b'P', ring.inventory_letter as u8, b'l']);
                 }
             }

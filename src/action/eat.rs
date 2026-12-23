@@ -51,7 +51,7 @@ impl Game {
             // Regeneration uses up food, unless due to an artifact.
             let regeneration = self.hero.properties[REGENERATION];
             if regeneration.intrinsic & !FROMFORM != 0
-                || regeneration.extrinsic & !(W_ARTI | W_WEP) != 0
+                || regeneration.extrinsic.intersects(!(W_ARTI | W_WEP))
             {
                 self.hero.nutrition -= 1;
             }
@@ -63,7 +63,7 @@ impl Game {
                 self.hero.nutrition -= 1;
             }
             let conflict = self.hero.properties[CONFLICT];
-            if conflict.intrinsic != 0 || conflict.extrinsic & !W_ARTI != 0 {
+            if conflict.intrinsic != 0 || conflict.extrinsic.intersects(!W_ARTI) {
                 self.hero.nutrition -= 1;
             }
             let (left_ring, right_ring) = (self.worn.left_ring, self.worn.right_ring);
@@ -84,7 +84,7 @@ impl Game {
                             && (ring.special != 0
                                 || !self.object_types.types[ring.kind.index()].charged
                                 || (ring.kind == RIN_PROTECTION
-                                    && (extrinsic_protection & !W_RINGL == 0
+                                    && ((extrinsic_protection & !W_RINGL).is_empty()
                                         || (extrinsic_protection & !W_RINGL == W_RINGR
                                             && right_ring.is_some_and(|r| {
                                                 let r = self.objects.get(r);
@@ -112,7 +112,7 @@ impl Game {
                             && (ring.special != 0
                                 || !self.object_types.types[ring.kind.index()].charged
                                 || (ring.kind == RIN_PROTECTION
-                                    && extrinsic_protection & !W_RINGR == 0))
+                                    && (extrinsic_protection & !W_RINGR).is_empty()))
                         {
                             self.hero.nutrition -= 1;
                         }
@@ -943,7 +943,12 @@ impl Game {
             self.you("cannot eat that!");
             return ECMD_OK;
         }
-        if self.objects.get(object).worn_mask & (W_ARMOR | W_TOOL | W_AMUL | W_SADDLE) != 0 {
+        if self
+            .objects
+            .get(object)
+            .worn_mask
+            .intersects(W_ARMOR | W_TOOL | W_AMUL | W_SADDLE)
+        {
             self.you_cant("eat something you're wearing.");
             return ECMD_OK;
         }

@@ -838,12 +838,12 @@ impl Game {
         let mut ring_suffix = false;
         match class {
             AMULET_CLASS => {
-                if o.worn_mask & W_AMUL != 0 {
+                if o.worn_mask.contains(W_AMUL) {
                     base.push_str(" (being worn)");
                 }
             }
             ARMOR_CLASS | WEAPON_CLASS => {
-                if class == ARMOR_CLASS && o.worn_mask & W_ARMOR != 0 {
+                if class == ARMOR_CLASS && o.worn_mask.intersects(W_ARMOR) {
                     base.push_str(if self.worn.skin == Some(object) {
                         " (embedded in your skin)"
                     } else if self.doffing(object) {
@@ -872,7 +872,7 @@ impl Game {
                 }
             }
             TOOL_CLASS => {
-                if o.worn_mask & (W_TOOL | W_SADDLE) != 0 {
+                if o.worn_mask.intersects(W_TOOL | W_SADDLE) {
                     base.push_str(" (being worn)");
                 } else if o.kind == LEASH && o.corpse_species != 0 {
                     let pet = o.corpse_species as u32;
@@ -966,10 +966,10 @@ impl Game {
             }
             BALL_CLASS | CHAIN_CLASS => {
                 self.add_erosion_words(object, &mut prefix);
-                if o.worn_mask & (W_BALL | W_CHAIN) != 0 {
+                if o.worn_mask.intersects(W_BALL | W_CHAIN) {
                     base.push_str(&format!(
                         " ({} to you)",
-                        if o.worn_mask & W_BALL != 0 {
+                        if o.worn_mask.contains(W_BALL) {
                             "chained"
                         } else {
                             "attached"
@@ -980,13 +980,13 @@ impl Game {
             _ => {}
         }
         if ring_suffix {
-            if o.worn_mask & W_RINGR != 0 {
+            if o.worn_mask.contains(W_RINGR) {
                 base.push_str(" (on right ");
             }
-            if o.worn_mask & W_RINGL != 0 {
+            if o.worn_mask.contains(W_RINGL) {
                 base.push_str(" (on left ");
             }
-            if o.worn_mask & W_RING != 0 {
+            if o.worn_mask.intersects(W_RING) {
                 base.push_str(&format!("{})", self.body_part(HAND)));
             }
             if known && self.object_types.types[o.kind.index()].charged {
@@ -1007,7 +1007,7 @@ impl Game {
             base.push_str(&format!(" ({gender})"));
         }
 
-        if o.worn_mask & W_WEP != 0 && !self.loop_state.merging_into_wielded {
+        if o.worn_mask.contains(W_WEP) && !self.loop_state.merging_into_wielded {
             let two_weapon_primary = Some(object) == self.worn.weapon && self.hero.two_weapon;
             let tethered = o.kind == AKLYS;
             if (o.quantity != 1
@@ -1048,7 +1048,7 @@ impl Game {
                     None
                 } else if self.warned_monster_count != 0
                     && Some(object) == self.worn.weapon
-                    && self.hero.properties[WARN_OF_MON].extrinsic & W_WEP != 0
+                    && self.hero.properties[WARN_OF_MON].extrinsic.contains(W_WEP)
                 {
                     Some(self.warning_glow(ArtifactNumber(o.artifact.into())))
                 } else if o.lit && self.artifact_light(object) {
@@ -1062,7 +1062,7 @@ impl Game {
                 }
             }
         }
-        if o.worn_mask & W_SWAPWEP != 0 {
+        if o.worn_mask.contains(W_SWAPWEP) {
             if self.hero.two_weapon {
                 base.push_str(&format!(
                     " (wielded in {} {})",
@@ -1080,7 +1080,7 @@ impl Game {
                 ));
             }
         }
-        if o.worn_mask & W_QUIVER != 0 {
+        if o.worn_mask.contains(W_QUIVER) {
             let quantity_type = match o.class {
                 WEAPON_CLASS => {
                     if !self.is_ammo(object) {

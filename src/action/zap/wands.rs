@@ -798,7 +798,7 @@ impl Game {
             }
             WAN_MAKE_INVISIBLE => {
                 learn_it = false;
-                let blocked = self.hero.properties[INVIS].blocked != 0;
+                let blocked = !self.hero.properties[INVIS].blocked.is_empty();
                 let msg = !self.invisible() && !self.blind() && !blocked;
                 if blocked
                     && let Some(cloak) = self
@@ -963,7 +963,7 @@ impl Game {
     fn merge_some_inventory(&mut self) -> bool {
         let list = self.objects.object_chain(self.inventory);
         for (i, &a) in list.iter().enumerate() {
-            if self.objects.get(a).worn_mask != 0 {
+            if !self.objects.get(a).worn_mask.is_empty() {
                 continue;
             }
             for &b in &list[i + 1..] {
@@ -1047,7 +1047,7 @@ impl Game {
         let (object_type, class, special) = (o.kind, o.class, o.special);
         let (worn, wet) = (o.worn_mask, o.blessed || o.cursed);
         if self.carried(object) {
-            let ring = worn & W_RING != 0;
+            let ring = worn.intersects(W_RING);
             let mut attributes: &[usize] = &[];
             match object_type {
                 RIN_GAIN_STRENGTH if ring => attributes = &[A_STR],
@@ -1056,9 +1056,9 @@ impl Game {
                 RIN_INCREASE_ACCURACY if ring => self.hero.to_hit_bonus -= special,
                 RIN_INCREASE_DAMAGE if ring => self.hero.damage_bonus -= special,
                 RIN_PROTECTION if ring => self.display_state.update_status = true,
-                GAUNTLETS_OF_DEXTERITY if worn & W_ARMG != 0 => attributes = &[A_DEX],
-                HELM_OF_BRILLIANCE if worn & W_ARMH != 0 => attributes = &[A_INT, A_WIS],
-                _ if worn & W_ARMOR != 0 => self.display_state.update_status = true,
+                GAUNTLETS_OF_DEXTERITY if worn.contains(W_ARMG) => attributes = &[A_DEX],
+                HELM_OF_BRILLIANCE if worn.contains(W_ARMH) => attributes = &[A_INT, A_WIS],
+                _ if worn.intersects(W_ARMOR) => self.display_state.update_status = true,
                 _ => {}
             }
             for &a in attributes {

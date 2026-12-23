@@ -632,7 +632,7 @@ impl Game {
             let corpse = self.species_of_corpse(object);
             if corpse.is_rider()
                 || (corpse.touch_petrifies()
-                    && m.worn_mask & W_ARMG == 0
+                    && !m.worn_mask.contains(W_ARMG)
                     && !self.resists_stoning(Creature::Monster(monster)))
             {
                 return false;
@@ -740,7 +740,7 @@ impl Game {
         self.extract_from_monster_inventory(monster, object, false);
         // Don't charge for an owned saddle on dead steed (provided that the
         // hero is within the same shop at the time).
-        if worn & W_SADDLE != 0
+        if worn.contains(W_SADDLE)
             && tame
             && !self.objects.get(object).unpaid
             && self.is_costly_spot(x, y)
@@ -769,7 +769,10 @@ impl Game {
         }
         // Do this last, after placing obj on floor; removing steed's saddle
         // throws rider, possibly inflicting fatal damage and producing bones.
-        if !self.monsters.get(monster).is_dead() && worn != 0 && self.objects.contains(object) {
+        if !self.monsters.get(monster).is_dead()
+            && !worn.is_empty()
+            && self.objects.contains(object)
+        {
             self.update_monster_extrinsics(monster, object, false, true);
         }
     }

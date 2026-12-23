@@ -454,6 +454,10 @@ const RETYPED_IDS: [(&str, IdType); 4] = [
     ("G_GONE", FlagSet("crate::game::SpeciesStatus")),
 ];
 
+/// The constants a family's prefix catches that belong to no family here:
+/// rm.h's wall bits, which `crate::dungeon::level` defines for the cells.
+const FOREIGN_IDS: [&str; 2] = ["W_NONDIGGABLE", "W_NONPASSWALL"];
+
 /// The C constants that `src/tables/ids.rs` defines: `(prefix in the
 /// bindings, Rust type, from globals.rs)`. Enum constants appear in the
 /// bindings as `<enum>_<NAME>` and keep only `<NAME>`.
@@ -514,7 +518,7 @@ const ID_FAMILIES: [(&str, IdType, bool); 46] = [
         true,
     ),
     ("CC_", Integer("u32"), true),
-    ("W_", Integer("i64"), true),
+    ("W_", FlagSet("crate::object::worn::WornSlots"), true),
     ("STRAT_", FlagSet("crate::monster::MonsterStrategy"), true),
     ("attrib_types_", Integer("usize"), false),
     ("hunger_state_types_", Integer("u32"), false),
@@ -588,7 +592,7 @@ pub fn ids_source() -> String {
             let Some((name, value)) = rest.split_once(':') else {
                 continue;
             };
-            if !name.starts_with(prefix) {
+            if !name.starts_with(prefix) || FOREIGN_IDS.contains(&name) {
                 continue;
             }
             let value = value

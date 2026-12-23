@@ -27,6 +27,7 @@ use crate::monster::body_parts::FINGER;
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::object::OBJ_FLOOR;
 use crate::object::names::grammar::{an, capitalized};
+use crate::object::worn::WornSlots;
 use crate::shop::goods::Alteration;
 use crate::tables::ArtifactNumber;
 use crate::tables::ObjectTypeId;
@@ -1284,7 +1285,7 @@ impl Game {
         // does _both_: look as if blind.
         let sight = self.hero.properties[BLINDED];
         self.hero.properties[BLINDED].intrinsic = 1;
-        self.hero.properties[BLINDED].blocked = 0;
+        self.hero.properties[BLINDED].blocked = WornSlots::empty();
         let thing = self.singular(object, Game::object_name);
         self.hero.properties[BLINDED] = sight;
         let kind = self.objects.get(object).kind.index();
@@ -1453,7 +1454,7 @@ impl Game {
         let turns = self.intrinsic_timeout_of(STUNNED) + i64::from(self.rng.range(7, 16));
         self.make_stunned(turns, false);
         let turns = self.intrinsic_timeout_of(HALLUC) + i64::from(self.rng.range(5, 16));
-        self.make_hallucinated(turns, false, 0);
+        self.make_hallucinated(turns, false, WornSlots::empty());
     }
 
     /// `container` explodes at (`x`, `y`), with all that lies there: whether

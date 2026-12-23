@@ -147,9 +147,10 @@ impl Game {
         }
         let level = self.hero.properties[crate::tables::ids::LEVITATION];
         let flying_property = self.hero.properties[crate::tables::ids::FLYING];
-        let levitating = (level.intrinsic != 0 || level.extrinsic != 0) && level.blocked == 0;
-        let flying = (flying_property.intrinsic != 0 || flying_property.extrinsic != 0)
-            && flying_property.blocked == 0;
+        let levitating =
+            (level.intrinsic != 0 || !level.extrinsic.is_empty()) && level.blocked.is_empty();
+        let flying = (flying_property.intrinsic != 0 || !flying_property.extrinsic.is_empty())
+            && flying_property.blocked.is_empty();
         if levitating || flying || self.hero.steed.is_some() {
             return;
         }

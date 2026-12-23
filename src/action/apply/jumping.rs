@@ -20,6 +20,7 @@ use crate::hero::hurtling::walk_path;
 use crate::monster::body_parts::LEG;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::plural;
+use crate::object::worn::WornSlots;
 use crate::tables::ids::*;
 
 /// C: apply.c:get_valid_jump_position()
@@ -189,8 +190,8 @@ impl Game {
         use crate::dungeon::trap::{
             TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB,
         };
-        const LEFT_SIDE: i64 = W_RINGL;
-        const RIGHT_SIDE: i64 = W_RINGR;
+        const LEFT_SIDE: WornSlots = W_RINGL;
+        const RIGHT_SIDE: WornSlots = W_RINGR;
         let trap_type = self.hero.trap_type;
         match trap_type {
             TT_BEARTRAP => {
@@ -253,7 +254,7 @@ impl Game {
         let msg = match wounded_legs {
             W_RINGL => format!("left {leg} is"),
             W_RINGR => format!("right {leg} is"),
-            0 => format!("{leg} is"), // The player made them so.
+            none if none.is_empty() => format!("{leg} is"), // The player made them so.
             _ => format!("{} are", plural(leg)),
         };
         self.your(&format!("{msg} in no shape for {what}."));
@@ -272,7 +273,7 @@ impl Game {
         let distance = self.distance_to_hero(x, y);
         if magic == 0
             && jumping.intrinsic & !INTRINSIC == 0
-            && jumping.extrinsic == 0
+            && jumping.extrinsic.is_empty()
             && distance != 5
         {
             return Some("Illegal move!");

@@ -247,9 +247,9 @@ impl Game {
             what = what.replacen(&format!(" (on {hand}"), &format!(" (from {hand}"), 1);
         }
         let mask = self.objects.get(object).worn_mask;
-        let verb = if mask & W_WEAPONS != 0 {
+        let verb = if mask.intersects(W_WEAPONS) {
             "disarms"
-        } else if mask & W_ACCESSORY != 0 {
+        } else if mask.intersects(W_ACCESSORY) {
             "removes"
         } else {
             "takes off"
@@ -272,7 +272,7 @@ impl Game {
             .objects
             .object_chain(self.inventory)
             .into_iter()
-            .find(|&o| self.objects.get(o).worn_mask & W_ARMOR != 0 && self.donning(o))
+            .find(|&o| self.objects.get(o).worn_mask.intersects(W_ARMOR) && self.donning(o))
         else {
             return 0;
         };
@@ -347,7 +347,7 @@ impl Game {
     fn gives_up_stealing(&mut self, name: &str, object: ObjectId) -> Theft {
         const HOW: [&str; 4] = ["steal", "snatch", "grab", "take"];
         let how = HOW[self.rng.below(4) as usize];
-        let what = if self.objects.get(object).worn_mask & W_ARMOR != 0 {
+        let what = if self.objects.get(object).worn_mask.intersects(W_ARMOR) {
             format!("your {}", self.armor_simple_name(object))
         } else {
             self.your_object_name(object)
@@ -377,7 +377,7 @@ impl Game {
             })
             .map(|o| {
                 let mask = self.objects.get(o).worn_mask;
-                let weight = if mask & (W_ARMOR | W_ACCESSORY) != 0 {
+                let weight = if mask.intersects(W_ARMOR | W_ACCESSORY) {
                     5
                 } else {
                     1
@@ -427,7 +427,7 @@ impl Game {
             return false; // Not really worn; curse doesn't matter.
         }
         let o = self.objects.get(object);
-        if o.cursed && o.worn_mask != 0 {
+        if o.cursed && !o.worn_mask.is_empty() {
             return true;
         }
         let Some(weapon) = worn.weapon else {
@@ -473,9 +473,9 @@ impl Game {
         let mut retried = false;
         let mut object = if monkey || worn.gloves.is_some() {
             None // Skip ring special cases.
-        } else if adorned & W_RINGL != 0 {
+        } else if adorned.contains(W_RINGL) {
             worn.left_ring
-        } else if adorned & W_RINGR != 0 {
+        } else if adorned.contains(W_RINGR) {
             worn.right_ring
         } else {
             None
@@ -513,7 +513,7 @@ impl Game {
         self.stop_occupation();
         let o = self.objects.get(object);
         let (class, kind, mask) = (o.class, o.kind, o.worn_mask);
-        if mask & (W_ARMOR | W_ACCESSORY) != 0 {
+        if mask.intersects(W_ARMOR | W_ACCESSORY) {
             if class != ARMOR_CLASS {
                 self.monster_takes_off(monster, object);
             } else {
@@ -541,7 +541,7 @@ impl Game {
             if !seen && self.can_spot_monster(monster) && name != "She" {
                 name = self.monster_name_upper(monster);
             }
-        } else if mask != 0 {
+        } else if !mask.is_empty() {
             // Weapon or ball&chain.
             self.monster_takes_off(monster, object);
         }
@@ -569,7 +569,7 @@ impl Game {
         let deadly =
             o.kind == CORPSE && self.monster_types[o.corpse_species as usize].touch_petrifies();
         self.monster_pick_up(monster, object); // May free it.
-        if deadly && self.monsters.get(monster).worn_mask & W_ARMG == 0 {
+        if deadly && !self.monsters.get(monster).worn_mask.contains(W_ARMG) {
             self.petrify_monster(monster, true);
             return Theft::ThiefDied;
         }
@@ -666,7 +666,7 @@ impl Game {
             take_off(self, worn.gloves);
         }
         // Finally, steal the target item.
-        if self.objects.get(target).worn_mask != 0 {
+        if !self.objects.get(target).worn_mask.is_empty() {
             self.monster_takes_off(monster, target);
         }
         if self.objects.get(target).unpaid
@@ -742,7 +742,7 @@ impl Game {
         }
         let quantity = self.objects.get(object).quantity;
         if self.carried(object) {
-            if self.objects.get(object).worn_mask != 0 {
+            if !self.objects.get(object).worn_mask.is_empty() {
                 self.remove_worn_item_or_chain(object, true);
             }
             self.take_stolen_off_bill(object);

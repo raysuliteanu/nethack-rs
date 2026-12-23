@@ -25,6 +25,7 @@
 //! C: u_init.c
 
 use crate::game::{A_CHAOTIC, Game, ObjectId};
+use crate::object::worn::WornSlots;
 use crate::object::{OBJ_FREE, OBJ_INVENT};
 use crate::tables::ArtifactNumber;
 use crate::tables::MonsterFlags2;
@@ -1093,9 +1094,9 @@ impl Game {
     /// C: polyself.c:steed_vs_stealth()
     pub(crate) fn steed_vs_stealth(&mut self) {
         if self.hero.steed.is_some() && !self.flying() && !self.levitation() {
-            self.hero.properties[STEALTH].blocked |= FROMOUTSIDE;
+            self.hero.properties[STEALTH].blocked |= WornSlots::FROM_OUTSIDE;
         } else {
-            self.hero.properties[STEALTH].blocked &= !FROMOUTSIDE;
+            self.hero.properties[STEALTH].blocked &= !WornSlots::FROM_OUTSIDE;
         }
     }
 

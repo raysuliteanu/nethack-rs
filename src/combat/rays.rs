@@ -693,11 +693,11 @@ impl Game {
                 let worn = self.monsters.get(monster).worn_mask;
                 if self.resists_disintegration(victim) || self.is_defended(victim, AD_DISN) {
                     shielded = true;
-                } else if worn & W_ARMS != 0 {
+                } else if worn.contains(W_ARMS) {
                     // Destroy shield; victim survives.
                     let shield = self.which_armor(monster, W_ARMS).expect("a shield");
                     return RayDamage::Armor(shield);
-                } else if worn & W_ARM != 0 {
+                } else if worn.contains(W_ARM) {
                     // Destroy suit, also cloak if present.
                     let suit = self.which_armor(monster, W_ARM).expect("a suit");
                     if let Some(cloak) = self.which_armor(monster, W_ARMC) {
@@ -1793,13 +1793,13 @@ impl Game {
     pub(crate) fn hero_reflects(&mut self, before: &str, after: &str) -> bool {
         // Check from outermost to innermost objects.
         let from = self.hero.properties[REFLECTING].extrinsic;
-        let (what, kind) = if from & W_ARMS != 0 {
+        let (what, kind) = if from.contains(W_ARMS) {
             ("shield", Some(SHIELD_OF_REFLECTION))
-        } else if from & W_WEP != 0 {
+        } else if from.contains(W_WEP) {
             ("weapon", None) // Due to wielded artifact weapon.
-        } else if from & W_AMUL != 0 {
+        } else if from.contains(W_AMUL) {
             ("medallion", Some(AMULET_OF_REFLECTION))
-        } else if from & W_ARM != 0 {
+        } else if from.contains(W_ARM) {
             let skin = self.worn.skin.is_some();
             (if skin { "luster" } else { "armor" }, None)
         } else if self.hero.current_species == PM_SILVER_DRAGON {

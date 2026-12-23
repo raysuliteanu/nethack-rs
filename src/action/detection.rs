@@ -25,6 +25,7 @@ use crate::monster::names::{Article, SUPPRESS_SADDLE};
 use crate::monster::traits::Creature;
 use crate::object::Object;
 use crate::object::names::grammar::plural;
+use crate::object::worn::WornSlots;
 use crate::tables::ObjectTypeId;
 use crate::tables::ids::*;
 
@@ -754,9 +755,9 @@ impl Game {
         } else {
             // One-shot detection--allow player to move cursor around and get
             // autodescribe feedback.
-            self.hero.properties[DETECT_MONSTERS].extrinsic |= I_SPECIAL;
+            self.hero.properties[DETECT_MONSTERS].extrinsic |= WornSlots::SPECIAL;
             self.browse_map(TER_DETECT | TER_MON, "monster of interest");
-            self.hero.properties[DETECT_MONSTERS].extrinsic &= !I_SPECIAL;
+            self.hero.properties[DETECT_MONSTERS].extrinsic &= !WornSlots::SPECIAL;
         }
         self.redisplay_map();
         false
@@ -1125,7 +1126,7 @@ impl Game {
             4 => {
                 self.print_message(&format!("{what} your mind!"));
                 let turns = self.timeout_plus(HALLUC, haze_turns);
-                self.make_hallucinated(turns, false, 0);
+                self.make_hallucinated(turns, false, WornSlots::empty());
             }
             _ => {
                 self.print_message(&format!("{what}!"));
@@ -1264,7 +1265,7 @@ impl Game {
                 .set_could_see_bits_at(hero.x, hero.y, vision | IN_SIGHT);
         }
         let detects = self.hero.properties[DETECT_MONSTERS].extrinsic;
-        self.hero.properties[DETECT_MONSTERS].extrinsic |= I_SPECIAL;
+        self.hero.properties[DETECT_MONSTERS].extrinsic |= WornSlots::SPECIAL;
         let unconstrained = self.unconstrain_map();
         let (mut monsters_found, mut objects_found) = (false, false);
         for x in columns.clone() {

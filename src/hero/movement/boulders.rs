@@ -14,6 +14,7 @@
 use super::BoulderInTrap;
 use crate::dungeon::level::{RoomKind, Terrain};
 use crate::game::{Game, MonsterId};
+use crate::object::worn::WornSlots;
 use crate::tables::ids::NO_MM_FLAGS;
 
 impl Game {
@@ -365,7 +366,8 @@ impl Game {
                     let to = self.topology.get_level(here, depth);
                     let o = self.objects.get_mut(boulder);
                     (o.x, o.y) = (to.dungeon, to.level);
-                    o.worn_mask = i64::from(crate::monster::items::MIGR_RANDOM);
+                    o.worn_mask =
+                        WornSlots::from_bits_retain(i64::from(crate::monster::items::MIGR_RANDOM));
                 } else {
                     self.relocate_object(boulder);
                 }

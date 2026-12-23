@@ -354,7 +354,7 @@ unsafe extern "C" fn obj_to_table(state: *mut ffi::lua_State) -> c_int {
             set_int(state, c"usecount", i64::from(o.use_count));
             set_int(state, c"oeaten", i64::from(o.nutrition_left));
             set_int(state, c"age", o.age);
-            set_int(state, c"owornmask", o.worn_mask);
+            set_int(state, c"owornmask", o.worn_mask.bits());
             let given_name = o.extensions.as_ref().and_then(|x| x.name.clone());
             set_int(state, c"has_oname", i64::from(given_name.is_some()));
             if let Some(name) = given_name {

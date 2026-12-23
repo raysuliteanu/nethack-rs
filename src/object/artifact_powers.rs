@@ -19,6 +19,7 @@ use crate::dungeon::level::{Coord, Terrain};
 use crate::end_of_game::Killer;
 use crate::game::{Game, ObjectId};
 use crate::object::artifact::ArtifactTouch;
+use crate::object::worn::WornSlots;
 use crate::tables::ArtifactNumber;
 use crate::tables::DamageType;
 use crate::tables::MonsterFlags2;
@@ -43,7 +44,7 @@ impl Game {
     /// being used in slot `mask`, or carried (`W_ART`).
     /// C: artifact.c:set_artifact_intrinsic()
     /// C: artifact.c:spec_m2()
-    pub(crate) fn set_artifact_powers(&mut self, object: ObjectId, on: bool, mask: i64) {
+    pub(crate) fn set_artifact_powers(&mut self, object: ObjectId, on: bool, mask: WornSlots) {
         if !self.is_artifact(object) {
             return;
         }
@@ -149,7 +150,7 @@ impl Game {
             self.hero.xray_range = if on { 3 } else { -1 };
             self.vision.full_recalc = true;
         }
-        if effects.contains(SPFX_REFLECT) && mask & W_WEP != 0 {
+        if effects.contains(SPFX_REFLECT) && mask.contains(W_WEP) {
             set(self, REFLECTING);
         }
         if effects.contains(SPFX_PROTECT) {
@@ -160,7 +161,7 @@ impl Game {
             let property = artifact.invoke_property;
             if property != 0
                 && property <= LAST_PROP
-                && self.hero.properties[property].extrinsic & W_ARTI != 0
+                && self.hero.properties[property].extrinsic.contains(W_ARTI)
             {
                 self.invoke_artifact(object);
             }
@@ -204,7 +205,7 @@ impl Game {
                 return true;
             }
             let name = self.your_object_name(object);
-            let anymore = if self.objects.get(object).worn_mask != 0 {
+            let anymore = if !self.objects.get(object).worn_mask.is_empty() {
                 " anymore"
             } else {
                 ""
@@ -240,7 +241,7 @@ impl Game {
         }
         // Removing a worn item might drop the hero into water, and the item
         // with them.
-        if self.objects.get(object).worn_mask != 0 {
+        if !self.objects.get(object).worn_mask.is_empty() {
             self.remove_worn_item(object);
         }
         let carried = self.objects.object_chain(self.inventory).contains(&object);
@@ -264,9 +265,13 @@ impl Game {
     /// Whether the hero can't touch `object`, if it is in use.
     /// C: artifact.c:untouchable()
     fn is_untouchable(&mut self, object: ObjectId, drop: bool) -> bool {
-        let spare = if self.hero.two_weapon { 0 } else { W_SWAPWEP };
+        let spare = if self.hero.two_weapon {
+            WornSlots::empty()
+        } else {
+            W_SWAPWEP
+        };
         let o = self.objects.get(object);
-        let in_use = o.worn_mask & !(W_QUIVER | spare | W_BALL) != 0
+        let in_use = o.worn_mask.intersects(!(W_QUIVER | spare | W_BALL))
             || (o.class == TOOL_CLASS
                 && (o.lit
                     || (o.kind == LEASH && o.corpse_species != 0)
@@ -281,7 +286,7 @@ impl Game {
             let property = self.artifact_entry(object).invoke_property;
             property != 0
                 && property <= LAST_PROP
-                && self.hero.properties[property].extrinsic & W_ARTI != 0
+                && self.hero.properties[property].extrinsic.contains(W_ARTI)
         };
         if !(in_use || powers || invoked) || self.retouch_object(object, drop) {
             return false;

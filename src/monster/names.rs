@@ -206,7 +206,7 @@ impl Game {
         if show_invisible {
             buf.push_str("invisible ");
         }
-        if do_saddle && worn_mask & W_SADDLE != 0 && !self.blind() && !self.hallucination() {
+        if do_saddle && worn_mask.contains(W_SADDLE) && !self.blind() && !self.hallucination() {
             buf.push_str("saddled ");
         }
         let has_adjectives = !buf.is_empty();

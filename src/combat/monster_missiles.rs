@@ -28,6 +28,7 @@ use crate::monster::traits::Creature;
 use crate::object::erosion::{EF_GREASE, ErosionType};
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, capitalized, make_plural, verb_tense};
+use crate::object::worn::WornSlots;
 use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::Attack;
 use crate::tables::ObjectTypeId;
@@ -994,7 +995,7 @@ impl Game {
         };
         // Global pointer for missile object in OBJ_FREE state.
         self.loop_state.thrown_object = Some(missile);
-        self.objects.get_mut(missile).worn_mask = 0;
+        self.objects.get_mut(missile).worn_mask = WornSlots::empty();
         if !self.can_see_monster(monster) {
             self.clear_description_known(missile);
         }

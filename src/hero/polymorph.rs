@@ -43,6 +43,7 @@ use crate::object::artifact_powers::DropUntouchable;
 use crate::object::names::formatting::the_unique_monster;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, make_plural, verb_tense};
+use crate::object::worn::WornSlots;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
 use crate::tables::ids::*;
@@ -807,7 +808,7 @@ impl Game {
             self.worn.skin = Some(armor);
             self.worn.body_armor = None;
             // Save/restore hack.
-            self.objects.get_mut(armor).worn_mask |= I_SPECIAL;
+            self.objects.get_mut(armor).worn_mask |= WornSlots::SPECIAL;
             if lit {
                 self.adjust_artifact_light(armor, light);
             }
@@ -1567,7 +1568,7 @@ impl Game {
         self.worn.body_armor = Some(skin);
         self.worn.skin = None;
         // Undo save/restore hack.
-        self.objects.get_mut(skin).worn_mask &= !I_SPECIAL;
+        self.objects.get_mut(skin).worn_mask &= !WornSlots::SPECIAL;
         if self.artifact_light(skin) {
             self.adjust_artifact_light(skin, light);
         }
@@ -1800,7 +1801,8 @@ impl Game {
         if m.weapon.is_some() {
             worn |= W_ARMG; // A wielded weapon is as good as gloves here.
         }
-        let touches = protector == 0 || (protector != !0 && worn & protector != protector);
+        let touches =
+            protector.is_empty() || (protector != WornSlots::all() && !worn.contains(protector));
         if !touches || self.resists_stoning(Creature::Monster(monster)) {
             return ATTACK_HIT;
         }
@@ -1943,19 +1945,19 @@ impl Game {
         let stuck_in_floor = self.hero.trap_turns != 0 && self.hero.trap_type != TT_PIT;
         let level = self.hero.properties[LEVITATION];
         let flying_property = self.hero.properties[FLYING];
-        let levitating = level.intrinsic != 0 || level.extrinsic != 0;
+        let levitating = level.intrinsic != 0 || !level.extrinsic.is_empty();
         if levitating
-            || ((flying_property.intrinsic != 0 || flying_property.extrinsic != 0)
+            || ((flying_property.intrinsic != 0 || !flying_property.extrinsic.is_empty())
                 && stuck_in_floor)
         {
-            self.hero.properties[FLYING].blocked |= I_SPECIAL;
+            self.hero.properties[FLYING].blocked |= WornSlots::SPECIAL;
         } else {
-            self.hero.properties[FLYING].blocked &= !I_SPECIAL;
+            self.hero.properties[FLYING].blocked &= !WornSlots::SPECIAL;
         }
         if levitating && stuck_in_floor {
-            self.hero.properties[LEVITATION].blocked |= I_SPECIAL;
+            self.hero.properties[LEVITATION].blocked |= WornSlots::SPECIAL;
         } else {
-            self.hero.properties[LEVITATION].blocked &= !I_SPECIAL;
+            self.hero.properties[LEVITATION].blocked &= !WornSlots::SPECIAL;
         }
         self.steed_vs_stealth();
         self.display_state.update_status = true;
@@ -1979,7 +1981,9 @@ impl Game {
             && (self.hero.current_species == PM_VAMPIRE_BAT
                 || self.hero.current_species == PM_FOG_CLOUD
                 || (self.hero.current_species == PM_WOLF && shifter_species != PM_VAMPIRE));
-        if self.hero.properties[PROT_FROM_SHAPE_CHANGERS].extrinsic != 0
+        if !self.hero.properties[PROT_FROM_SHAPE_CHANGERS]
+            .extrinsic
+            .is_empty()
             || self.hero.properties[PROT_FROM_SHAPE_CHANGERS].intrinsic != 0
         {
             self.hero.shapeshifter_species = NON_PM;

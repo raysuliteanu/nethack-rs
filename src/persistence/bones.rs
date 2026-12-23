@@ -22,6 +22,7 @@ use crate::end_of_game::{Death, Killer};
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::RemnantInfo;
+use crate::object::worn::WornSlots;
 use crate::persistence::restore::{DEFUNCT_MONSTER, LevelSource};
 use crate::persistence::save::GAME_ID_SIZE;
 use crate::persistence::save_layout::{SaveError, SaveReader, SaveWriter};
@@ -160,7 +161,7 @@ impl Game {
             if smothers && self.objects.get(object).lit {
                 self.end_burn(object, true); // Smother in statue.
             }
-            self.objects.get_mut(object).worn_mask = 0;
+            self.objects.get_mut(object).worn_mask = WornSlots::empty();
             self.keep_fruit(object);
             if self.rng.below(5) != 0 {
                 self.curse(object);

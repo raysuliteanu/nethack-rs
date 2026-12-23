@@ -260,21 +260,21 @@ impl Game {
             .find(|&object| {
                 let o = self.objects.get(object);
                 if o.artifact == 0 || !warned {
-                    return bits != 0 && bits == worn & o.worn_mask;
+                    return !bits.is_empty() && bits == worn & o.worn_mask;
                 }
                 let a = &self.artifacts.list[o.artifact as usize];
                 // Conferred when carried, or when worn.
                 (damage_type != DamageType(0)
                     && (a.carried_defense.damage_type == damage_type
                         || (a.defense.damage_type == damage_type
-                            && o.worn_mask & !(W_ART | W_ARTI) != 0)))
+                            && o.worn_mask.intersects(!(W_ART | W_ARTI)))))
                     || (!effect.is_empty()
                         && (a.carried_special_effects.contains(effect)
-                            || (a.special_effects.contains(effect) && o.worn_mask != 0)))
+                            || (a.special_effects.contains(effect) && !o.worn_mask.is_empty())))
                     // Sunsword.
                     || (Some(object) == self.worn.weapon
                         && p == BLND_RES
-                        && extrinsic & W_WEP != 0)
+                        && extrinsic.contains(W_WEP))
             })
     }
 

@@ -30,6 +30,7 @@ use crate::monster::traits::Creature;
 use crate::object::erosion::ErosionType;
 use crate::object::names::grammar::possessive;
 use crate::object::worn::MSLOW;
+use crate::object::worn::WornSlots;
 use crate::support::util::sign_of;
 use crate::tables::ArtifactNumber;
 use crate::tables::Attack;
@@ -996,7 +997,7 @@ impl Game {
             self.fight_state.skip_brain_eating = true;
             return;
         }
-        if self.monsters.get(d).worn_mask & W_ARMH != 0 && self.rng.below(8) != 0 {
+        if self.monsters.get(d).worn_mask.contains(W_ARMH) && self.rng.below(8) != 0 {
             if self.fight_state.visible
                 && self.can_spot_monster(aggressor)
                 && self.can_see_monster(d)
@@ -1095,7 +1096,7 @@ impl Game {
                 );
                 // Amulet of life saving has now been used up.
                 self.print_message("Unfortunately your brain is still gone.");
-                self.hero.properties[LIFESAVED].extrinsic = 0;
+                self.hero.properties[LIFESAVED].extrinsic = WornSlots::empty();
                 self.hero.properties[LIFESAVED].intrinsic = 0;
             } else {
                 self.your("last thought fades away.");

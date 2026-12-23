@@ -782,7 +782,7 @@ impl Game {
     pub(crate) fn sees_own_object_glow(&self, object: ObjectId) -> bool {
         !self.blind()
             || (self.worn.blindfold == Some(object)
-                && self.hero.properties[BLINDED].extrinsic != 0
+                && !self.hero.properties[BLINDED].extrinsic.is_empty()
                 && !self.eyes_blinded())
     }
 

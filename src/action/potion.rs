@@ -15,6 +15,7 @@ use crate::end_of_game::{DelayedKiller, Killer};
 use crate::game::{Game, ObjectId};
 use crate::monster::traits::Creature;
 use crate::object::inventory::ObjectSuitability;
+use crate::object::worn::WornSlots;
 use crate::tables::ids::*;
 
 mod dipping;
@@ -142,10 +143,10 @@ impl Game {
         self.recalculate_vision(0);
         let has = |g: &Game, p: u8| {
             let p = g.hero.properties[p];
-            p.intrinsic != 0 || p.extrinsic != 0
+            p.intrinsic != 0 || !p.extrinsic.is_empty()
         };
-        let warning_blade =
-            self.worn.weapon.is_some() && self.hero.properties[WARN_OF_MON].extrinsic & W_WEP != 0;
+        let warning_blade = self.worn.weapon.is_some()
+            && self.hero.properties[WARN_OF_MON].extrinsic.contains(W_WEP);
         if self.blind_telepathy() || has(self, INFRAVISION) || warning_blade {
             self.see_monsters();
         }
@@ -162,12 +163,12 @@ impl Game {
     /// with `mask`, gives or (`turns` 0) takes resistance to it by worn
     /// things. Whether it changed anything.
     /// C: potion.c:make_hallucinated()
-    pub(crate) fn make_hallucinated(&mut self, turns: i64, talk: bool, mask: i64) -> bool {
+    pub(crate) fn make_hallucinated(&mut self, turns: i64, talk: bool, mask: WornSlots) -> bool {
         let old = self.hero.properties[HALLUC].intrinsic;
         let mut changed = false;
         let talk = talk && !self.unaware();
         let verb = if self.blind() { "feels" } else { "looks" };
-        if mask != 0 {
+        if !mask.is_empty() {
             changed = old != 0;
             let result = &mut self.hero.properties[HALLUC_RES].extrinsic;
             if turns == 0 {
@@ -176,7 +177,7 @@ impl Game {
                 *result &= !mask;
             }
         } else {
-            if self.hero.properties[HALLUC_RES].extrinsic == 0 && (old != 0) != (turns != 0) {
+            if self.hero.properties[HALLUC_RES].extrinsic.is_empty() && (old != 0) != (turns != 0) {
                 changed = true;
             }
             self.set_intrinsic_timeout(HALLUC, turns);

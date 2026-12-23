@@ -308,7 +308,7 @@ impl Game {
                     object.location = OBJ_MINVENT;
                 }
                 if has_weapon {
-                    let wielded = |&o: &ObjectId| self.objects.get(o).worn_mask & W_WEP != 0;
+                    let wielded = |&o: &ObjectId| self.objects.get(o).worn_mask.contains(W_WEP);
                     let weapon = carried.iter().copied().find(wielded);
                     self.monsters.get_mut(id).weapon = weapon;
                 }
@@ -891,7 +891,7 @@ impl Game {
             self.timers = timers;
             if self.hero.level.level != 0 {
                 let mask = self.objects.get(id).worn_mask;
-                if mask & (W_BALL | W_CHAIN) != 0 {
+                if mask.intersects(W_BALL | W_CHAIN) {
                     self.set_worn(Some(id), mask);
                 }
             }
@@ -1120,7 +1120,7 @@ impl Game {
         for id in self.objects.object_chain(loose) {
             self.objects.get_mut(id).next = None;
             let mask = self.objects.get(id).worn_mask;
-            if mask != 0 {
+            if !mask.is_empty() {
                 self.set_worn(Some(id), mask);
             }
         }
@@ -1133,7 +1133,7 @@ impl Game {
         self.defer_see_monsters = true;
         for id in self.objects.object_chain(self.inventory) {
             let mask = self.objects.get(id).worn_mask;
-            if mask != 0 {
+            if !mask.is_empty() {
                 self.set_worn(Some(id), mask);
             }
         }

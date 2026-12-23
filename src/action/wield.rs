@@ -14,6 +14,7 @@ use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::grammar::{make_plural, verb_tense};
+use crate::object::worn::WornSlots;
 use crate::tables::ArtifactNumber;
 use crate::tables::ids::*;
 
@@ -313,7 +314,12 @@ impl Game {
                 return ECMD_OK;
             }
             self.set_quiver(None);
-        } else if self.objects.get(w).worn_mask & (W_ARMOR | W_ACCESSORY | W_SADDLE) != 0 {
+        } else if self
+            .objects
+            .get(w)
+            .worn_mask
+            .intersects(W_ARMOR | W_ACCESSORY | W_SADDLE)
+        {
             self.you("cannot wield that!");
             return ECMD_FAIL;
         }
@@ -437,7 +443,12 @@ impl Game {
         } else if Some(new) == w.quiver {
             self.print_message("That ammunition is already readied!");
             return ECMD_OK;
-        } else if self.objects.get(new).worn_mask & (W_ARMOR | W_ACCESSORY | W_SADDLE) != 0 {
+        } else if self
+            .objects
+            .get(new)
+            .worn_mask
+            .intersects(W_ARMOR | W_ACCESSORY | W_SADDLE)
+        {
             self.you(&format!("cannot {verb} that!"));
             return ECMD_OK;
         } else if Some(new) == w.weapon || Some(new) == w.swap_weapon {
@@ -533,7 +544,12 @@ impl Game {
         let pair = what.contains("pair of ");
         let mut more = self.objects.get(object).quantity > 1 || pair || what.contains("s of ");
         let them = if more { "them" } else { "it" };
-        if self.objects.get(object).worn_mask & (W_ARMOR | W_ACCESSORY) != 0 {
+        if self
+            .objects
+            .get(object)
+            .worn_mask
+            .intersects(W_ARMOR | W_ACCESSORY)
+        {
             let name = self.your_object_name(object);
             self.you_cant(&format!("{verb} {name} while wearing {them}."));
             return false;
@@ -730,7 +746,7 @@ impl Game {
     /// C: wield.c:uwepgone()
     /// C: wield.c:uswapwepgone()
     /// C: wield.c:uqwepgone()
-    pub(crate) fn weapon_slot_gone(&mut self, mask: i64) {
+    pub(crate) fn weapon_slot_gone(&mut self, mask: WornSlots) {
         if mask == W_WEP
             && let Some(weapon) = self.worn.weapon
         {

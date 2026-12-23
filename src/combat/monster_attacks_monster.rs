@@ -26,6 +26,7 @@ use crate::monster::traits::Creature;
 use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionType};
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::possessive;
+use crate::object::worn::WornSlots;
 use crate::support::util::chebyshev_distance;
 use crate::tables::ArtifactNumber;
 use crate::tables::Attack;
@@ -1421,15 +1422,15 @@ impl Game {
     /// The worn items that protect an attacker's body part that it attacks
     /// with: none (0) or all (-1).
     /// C: mhitm.c:attk_protection()
-    pub(crate) fn attack_protection(kind: AttackKind) -> i64 {
+    pub(crate) fn attack_protection(kind: AttackKind) -> WornSlots {
         match kind {
             // No defense needed.
-            AT_NONE | AT_SPIT | AT_EXPL | AT_BOOM | AT_GAZE | AT_BREA | AT_MAGC => !0,
+            AT_NONE | AT_SPIT | AT_EXPL | AT_BOOM | AT_GAZE | AT_BREA | AT_MAGC => WornSlots::all(),
             AT_CLAW | AT_TUCH | AT_WEAP => W_ARMG,
             AT_KICK => W_ARMF,
             AT_BUTT => W_ARMH,
             AT_HUGS => W_ARMC | W_ARMG, // Attacker needs both to be protected.
-            _ => 0,                     // No defense available.
+            _ => WornSlots::empty(),    // No defense available.
         }
     }
 
@@ -1465,7 +1466,8 @@ impl Game {
             if weapon.is_some() {
                 worn |= W_ARMG;
             }
-            if protector == 0 || (protector != !0 && worn & protector != protector) {
+            if protector.is_empty() || (protector != WornSlots::all() && !worn.contains(protector))
+            {
                 if self.golem_when_stoned(aggressor) {
                     self.golem_turns_to_stone(aggressor);
                     return ATTACK_HIT; // No damage during the polymorph.

@@ -28,6 +28,7 @@ use crate::dungeon::level::Coord;
 use crate::game::Game;
 use crate::hero::new_hero::SkillKind;
 use crate::object::names::grammar::plural;
+use crate::object::worn::WornSlots;
 use crate::tables::ArtifactNumber;
 use crate::tables::Species;
 use crate::tables::ids::*;
@@ -49,12 +50,12 @@ pub struct Attributes {
 /// C: struct prop
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Property {
-    /// `W_*` bits of the objects that give it.
+    /// The slots of the objects that give it.
     /// C: extrinsic
-    pub extrinsic: i64,
-    /// `W_*` bits of the objects that block it.
+    pub extrinsic: WornSlots,
+    /// The slots of the objects that block it.
     /// C: blocked
-    pub blocked: i64,
+    pub blocked: WornSlots,
     /// A timeout and the `FROM*` sources.
     /// C: intrinsic
     pub intrinsic: i64,
@@ -275,7 +276,7 @@ impl Game {
             Some(InnateSource::Intrinsic)
         } else if property.intrinsic & FROMFORM != 0 {
             Some(InnateSource::Form)
-        } else if p == JUMPING && self.role.species == PM_KNIGHT && property.extrinsic == 0 {
+        } else if p == JUMPING && self.role.species == PM_KNIGHT && property.extrinsic.is_empty() {
             // Knights can jump, but not while wearing jumping boots.
             Some(InnateSource::Role)
         } else if p == BLINDED
@@ -314,7 +315,7 @@ impl Game {
         let because = if p == FAST && self.very_fast() {
             let boots = self.worn.boots.filter(|&boots| {
                 let o = self.objects.get(boots);
-                property.extrinsic & W_ARMF != 0
+                property.extrinsic.contains(W_ARMF)
                     && o.description_known
                     && self.object_types.types[o.kind.index()].name_known
             });
@@ -322,7 +323,7 @@ impl Game {
                 "a potion or spell".to_owned()
             } else if let Some(boots) = boots {
                 self.your_simple_name(boots) // Speed boots.
-            } else if property.extrinsic != 0 {
+            } else if !property.extrinsic.is_empty() {
                 "worn equipment".to_owned()
             } else {
                 "something".to_owned()
@@ -343,7 +344,7 @@ impl Game {
         } else if p == BLINDED
             && self.hero.creamed != 0
             && property.intrinsic == i64::from(self.hero.creamed)
-            && property.extrinsic == 0
+            && property.extrinsic.is_empty()
         {
             // C forgets the space before it (UB-056, bug-compatible with C).
             let face = self.body_part(crate::monster::body_parts::FACE);
@@ -376,18 +377,18 @@ impl Game {
             BLINDED => {
                 // Wearing the Eyes of the Overworld overrides blindness.
                 let eyes = self.worn.blindfold.filter(|&eyes| {
-                    blocked != 0
+                    !blocked.is_empty()
                         && ArtifactNumber(i16::from(self.objects.get(eyes).artifact))
                             == ART_EYES_OF_THE_OVERWORLD
                 });
                 eyes.map(|eyes| self.bare_artifact_name(eyes))
             }
             // Mummy wrapping.
-            INVIS if blocked & W_ARMC != 0 => {
+            INVIS if blocked.contains(W_ARMC) => {
                 self.worn.cloak.map(|cloak| self.your_simple_name(cloak))
             }
             // Cornuthaum.
-            CLAIRVOYANT if blocked & W_ARMH != 0 => {
+            CLAIRVOYANT if blocked.contains(W_ARMH) => {
                 self.worn.helmet.map(|helmet| self.your_simple_name(helmet))
             }
             _ => None,
@@ -487,7 +488,7 @@ impl Game {
             "constitution",
             "charisma",
         ];
-        if self.hero.properties[FIXED_ABIL].extrinsic != 0 || increase == 0 {
+        if !self.hero.properties[FIXED_ABIL].extrinsic.is_empty() || increase == 0 {
             return false;
         }
         if (attribute == A_INT || attribute == A_WIS)
@@ -846,7 +847,7 @@ impl Game {
     /// The hero has property `p` from any source, as C's `HFoo || EFoo`.
     pub(crate) fn has_property(&self, p: u8) -> bool {
         let prop = self.hero.properties[p];
-        prop.intrinsic != 0 || prop.extrinsic != 0
+        prop.intrinsic != 0 || !prop.extrinsic.is_empty()
     }
 
     /// C macro: youprop.h:Fast
@@ -858,7 +859,7 @@ impl Game {
     /// C macro: youprop.h:Very_fast
     pub(crate) fn very_fast(&self) -> bool {
         let prop = self.hero.properties[FAST];
-        prop.intrinsic & !INTRINSIC != 0 || prop.extrinsic != 0
+        prop.intrinsic & !INTRINSIC != 0 || !prop.extrinsic.is_empty()
     }
 
     /// C macro: youprop.h:Searching
@@ -868,7 +869,7 @@ impl Game {
 
     /// C macro: youprop.h:Stealth
     pub(crate) fn stealth(&self) -> bool {
-        self.has_property(STEALTH) && self.hero.properties[STEALTH].blocked == 0
+        self.has_property(STEALTH) && self.hero.properties[STEALTH].blocked.is_empty()
     }
 
     /// C macro: youprop.h:Teleportation
@@ -919,12 +920,12 @@ impl Game {
     /// Telepathy from a worn item.
     /// C macro: youprop.h:Unblind_telepat
     pub(crate) fn unblind_telepathy(&self) -> bool {
-        self.hero.properties[TELEPAT].extrinsic != 0
+        !self.hero.properties[TELEPAT].extrinsic.is_empty()
     }
 
     /// C macro: youprop.h:BClairvoyant
     pub(crate) fn clairvoyance_blocked(&self) -> bool {
-        self.hero.properties[CLAIRVOYANT].blocked != 0
+        !self.hero.properties[CLAIRVOYANT].blocked.is_empty()
     }
 
     /// C macro: youprop.h:Clairvoyant
@@ -1522,26 +1523,26 @@ impl Game {
     /// C macro: youprop.h:Invis
     pub(crate) fn invisible(&self) -> bool {
         let p = self.hero.properties[INVIS];
-        (p.intrinsic != 0 || p.extrinsic != 0) && p.blocked == 0
+        (p.intrinsic != 0 || !p.extrinsic.is_empty()) && p.blocked.is_empty()
     }
 
     /// C macro: youprop.h:Hallucination
     pub(crate) fn hallucination(&self) -> bool {
         let h = self.hero.properties[HALLUC];
         let r = self.hero.properties[HALLUC_RES];
-        h.intrinsic != 0 && r.intrinsic == 0 && r.extrinsic == 0
+        h.intrinsic != 0 && r.intrinsic == 0 && r.extrinsic.is_empty()
     }
 
     /// C macro: youprop.h:Blind
     pub(crate) fn blind(&self) -> bool {
         let p = self.hero.properties[BLINDED];
-        (p.intrinsic != 0 || p.extrinsic != 0) && p.blocked == 0
+        (p.intrinsic != 0 || !p.extrinsic.is_empty()) && p.blocked.is_empty()
     }
 
     /// C macro: youprop.h:Deaf
     pub(crate) fn deaf(&self) -> bool {
         let p = self.hero.properties[DEAF];
-        p.intrinsic != 0 || p.extrinsic != 0 || self.hero.roleplay.deaf
+        p.intrinsic != 0 || !p.extrinsic.is_empty() || self.hero.roleplay.deaf
     }
 
     /// By itself or on a flying steed.
@@ -1552,13 +1553,13 @@ impl Game {
             .hero
             .steed
             .is_some_and(|s| self.monster_types[self.monsters.get(s).species.index()].is_flyer());
-        (p.intrinsic != 0 || p.extrinsic != 0 || steed_flies) && p.blocked == 0
+        (p.intrinsic != 0 || !p.extrinsic.is_empty() || steed_flies) && p.blocked.is_empty()
     }
 
     /// C macro: youprop.h:Levitation
     pub(crate) fn levitation(&self) -> bool {
         let p = self.hero.properties[LEVITATION];
-        (p.intrinsic != 0 || p.extrinsic != 0) && p.blocked == 0
+        (p.intrinsic != 0 || !p.extrinsic.is_empty()) && p.blocked.is_empty()
     }
 
     /// C macro: youprop.h:Underwater
@@ -1575,7 +1576,7 @@ impl Game {
     /// C: do.c:heal_legs()
     pub(crate) fn heal_legs(&mut self, how: i32) {
         let legs = self.hero.properties[WOUNDED_LEGS];
-        if legs.intrinsic == 0 && legs.extrinsic == 0 {
+        if legs.intrinsic == 0 && legs.extrinsic.is_empty() {
             return;
         }
         self.display_state.update_status = true;
@@ -1592,7 +1593,7 @@ impl Game {
             self.your(&format!("{name} {feel} better."));
         }
         self.hero.properties[WOUNDED_LEGS].intrinsic = 0;
-        self.hero.properties[WOUNDED_LEGS].extrinsic = 0;
+        self.hero.properties[WOUNDED_LEGS].extrinsic = WornSlots::empty();
         if how == 0 {
             self.encumbrance_message();
         }
@@ -1683,10 +1684,10 @@ impl Game {
 
     /// The hero's `side` leg is hurt for `turns` turns.
     /// C: do.c:set_wounded_legs()
-    pub(crate) fn set_wounded_legs(&mut self, side: i64, turns: i32) {
+    pub(crate) fn set_wounded_legs(&mut self, side: WornSlots, turns: i32) {
         self.display_state.update_status = true;
         let legs = self.hero.properties[WOUNDED_LEGS];
-        let wounded = legs.intrinsic != 0 || legs.extrinsic != 0;
+        let wounded = legs.intrinsic != 0 || !legs.extrinsic.is_empty();
         if !wounded {
             self.hero.attribute_temporary.values[A_DEX] -= 1;
         }
@@ -1701,13 +1702,13 @@ impl Game {
     /// C macro: youprop.h:Blinded
     pub(crate) fn eyes_blinded(&self) -> bool {
         let p = self.hero.properties[BLINDED];
-        p.intrinsic != 0 && p.blocked == 0
+        p.intrinsic != 0 && p.blocked.is_empty()
     }
 
     /// C macro: youprop.h:See_invisible
     pub(crate) fn see_invisible(&self) -> bool {
         let p = self.hero.properties[SEE_INVIS];
-        p.intrinsic != 0 || p.extrinsic != 0
+        p.intrinsic != 0 || !p.extrinsic.is_empty()
     }
 
     /// Asleep or fainted.

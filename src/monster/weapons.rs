@@ -161,7 +161,7 @@ impl Game {
     /// Whether `object` is welded to the monster that wields it.
     /// C: wield.c:mwelded()
     pub(crate) fn is_welded_to_monster(&self, object: ObjectId) -> bool {
-        self.objects.get(object).worn_mask & W_WEP != 0 && self.will_weld(object)
+        self.objects.get(object).worn_mask.contains(W_WEP) && self.will_weld(object)
     }
 
     /// The skill that `object` uses, if it is a weapon or a tool used as one.
@@ -258,7 +258,7 @@ impl Game {
         let only_wielded = welded && m.weapon_check == NO_WEAPON_WANTED;
         let distance = distance_squared(m.x, m.y, m.believed_hero_x, m.believed_hero_y);
         let in_view = self.vision.could_see(m.x, m.y);
-        let free_hands = m.worn_mask & W_ARMS == 0;
+        let free_hands = !m.worn_mask.contains(W_ARMS);
         // Select polearms first; they do more damage and aren't expendable.
         // But don't pick one if monster's weapon is welded, because then
         // we'd never have a chance to throw non-wielding missiles.
@@ -383,8 +383,8 @@ impl Game {
     pub(super) fn select_melee_weapon(&mut self, monster: MonsterId) -> Option<ObjectId> {
         let t = self.monster_type_of(monster);
         let m = self.monsters.get(monster);
-        let two_hands = t.is_strong() && m.worn_mask & W_ARMS == 0;
-        let gloved = m.worn_mask & W_ARMG != 0;
+        let two_hands = t.is_strong() && !m.worn_mask.contains(W_ARMS);
+        let gloved = m.worn_mask.contains(W_ARMG);
         // Prefer artifacts to everything else.
         for id in self.objects.object_chain(m.inventory) {
             let o = self.objects.get(id);

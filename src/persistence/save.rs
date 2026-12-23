@@ -27,6 +27,7 @@ use crate::display::light::{LightId, LightSource};
 use crate::dungeon::level::{COLNO, Coord, ROWNO, Room, cell_index};
 use crate::game::{Game, MonsterId, ObjectId, Restoring};
 use crate::monster::Monster;
+use crate::object::worn::WornSlots;
 use crate::object::{OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_MINVENT, Object};
 use crate::persistence::save_layout::{SaveWriter, SavedLayout};
 use crate::persistence::save_structs::{
@@ -123,7 +124,7 @@ impl Game {
             let o = self.objects.get_mut(object);
             o.next = None;
             o.location = crate::object::OBJ_FREE;
-            o.worn_mask = 0;
+            o.worn_mask = WornSlots::empty();
             self.free_object_tree(object);
         }
         self.migrating_objects = kept.first().copied();
@@ -282,10 +283,10 @@ impl Game {
         }
         let object = self.objects.remove(id);
         let mask = object.worn_mask & (W_BALL | W_CHAIN);
-        if mask & W_BALL != 0 {
+        if mask.contains(W_BALL) {
             self.worn.ball = None;
         }
-        if mask & W_CHAIN != 0 {
+        if mask.contains(W_CHAIN) {
             self.worn.chain = None;
         }
         // The game's state, which comes after the level, has them unworn.

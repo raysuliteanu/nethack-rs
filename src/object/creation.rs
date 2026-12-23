@@ -22,6 +22,7 @@
 
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::object::worn::WornSlots;
 use crate::object::*;
 use crate::tables::GenerationFlags;
 use crate::tables::MonsterFlags2;
@@ -1897,7 +1898,8 @@ impl Game {
         let object = self.make_object(object_type, init, artifact);
         self.add_to_migration(object);
         let o = self.objects.get_mut(object);
-        o.worn_mask = MIGR_TO_SPECIES;
+        // C keeps a migrating object's destination in its worn mask.
+        o.worn_mask = WornSlots::from_bits_retain(MIGR_TO_SPECIES);
         // C `migr_species`, an alias of `corpse_species`.
         o.corpse_species = flags2.bits() as i32;
         object
@@ -2134,14 +2136,14 @@ impl Game {
             && a.location == OBJ_INVENT
             && b.how_lost != LOST_THROWN
             && a.how_lost != LOST_THROWN;
-        if b.worn_mask != 0 && carried {
+        if !b.worn_mask.is_empty() && carried {
             // #adjust merging wielded stacks: the better slot wins.
             let both = self.object(object).worn_mask | b.worn_mask;
             let worn_mask = [W_WEP, W_SWAPWEP, W_QUIVER]
                 .into_iter()
-                .find(|w| both & w != 0)
+                .find(|&w| both.contains(w))
                 .expect("merging strangely worn items");
-            if self.object(object).worn_mask & !worn_mask != 0 {
+            if self.object(object).worn_mask.intersects(!worn_mask) {
                 self.set_not_worn(Some(object));
             }
             self.set_worn(Some(object), worn_mask);
@@ -2402,7 +2404,7 @@ impl Game {
         new.id = self.next_object_id(object, &new);
         new.timer_count = 0;
         new.lit = false;
-        new.worn_mask = 0;
+        new.worn_mask = WornSlots::empty();
         new.lua_reference_count = 0;
         new.location = OBJ_FREE;
         new.next = None;
@@ -2433,7 +2435,7 @@ impl Game {
         new.id = object_id;
         new.timer_count = 0;
         new.lit = false;
-        new.worn_mask = 0;
+        new.worn_mask = WornSlots::empty();
         new.quantity = count;
         new.lua_reference_count = 0;
         new.previously_picked_up = false;

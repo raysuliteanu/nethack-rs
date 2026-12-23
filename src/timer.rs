@@ -17,6 +17,7 @@
 use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
+use crate::object::worn::WornSlots;
 use crate::tables::Species;
 
 /// What a timer does when it goes off.
@@ -557,7 +558,7 @@ impl Game {
     /// C: timeout.c:phaze_dialogue()
     fn phasing_dialogue(&mut self) {
         let p = self.hero.properties[crate::tables::ids::PASSES_WALLS];
-        if p.extrinsic == 0 && p.intrinsic & !TIMEOUT == 0 {
+        if p.extrinsic.is_empty() && p.intrinsic & !TIMEOUT == 0 {
             match p.intrinsic & TIMEOUT {
                 5 => self.print_message("You start to feel bloated."),
                 3 => self.print_message("You are feeling rather flabby."),
@@ -672,7 +673,10 @@ impl Game {
             }
             INVIS => {
                 self.update_location(self.hero.position.x, self.hero.position.y);
-                if !self.invisible() && self.hero.properties[INVIS].blocked == 0 && !self.blind() {
+                if !self.invisible()
+                    && self.hero.properties[INVIS].blocked.is_empty()
+                    && !self.blind()
+                {
                     self.you(if self.see_invisible() {
                         "can no longer see through yourself."
                     } else {
@@ -693,7 +697,7 @@ impl Game {
             }
             HALLUC => {
                 self.set_intrinsic_timeout(HALLUC, 1);
-                self.make_hallucinated(0, true, 0);
+                self.make_hallucinated(0, true, WornSlots::empty());
                 if !self.hallucination() {
                     self.stop_occupation();
                 }
@@ -715,7 +719,7 @@ impl Game {
                 if self.hero.properties[FLYING].intrinsic & TIMEOUT == 1 {
                     self.set_intrinsic_timeout(FLYING, 0);
                 }
-                self.float_down(I_SPECIAL | TIMEOUT, 0);
+                self.float_down(I_SPECIAL | TIMEOUT, WornSlots::empty());
             }
             FLYING => {
                 if was_flying && !self.flying() {
@@ -757,7 +761,7 @@ impl Game {
             }
             DISPLACED => {
                 if !self.has_property(DISPLACED) {
-                    self.toggle_displacement(None, 0, false);
+                    self.toggle_displacement(None, WornSlots::empty(), false);
                 }
             }
             FUMBLING => {
@@ -894,7 +898,7 @@ impl Game {
         if outside || (self.is_ice(x, y) && self.rng.below(3) == 0) {
             // Is fumbling from ice alone?
             let p = self.hero.properties[FUMBLING];
-            let ice_only = p.extrinsic == 0 && p.intrinsic & !FROMOUTSIDE == 0;
+            let ice_only = p.extrinsic.is_empty() && p.intrinsic & !FROMOUTSIDE == 0;
             let who = self.hero.steed.map(|steed| {
                 use crate::monster::names::{Article, SUPPRESS_SADDLE};
                 let name =
@@ -1145,7 +1149,7 @@ impl Game {
     /// C: timeout.c:levitation_dialogue()
     fn levitation_dialogue(&mut self) {
         use crate::tables::ids::*;
-        if self.hero.properties[LEVITATION].extrinsic != 0 {
+        if !self.hero.properties[LEVITATION].extrinsic.is_empty() {
             return;
         }
         let (x, y) = (self.hero.position.x, self.hero.position.y);
@@ -1314,7 +1318,7 @@ impl Game {
         let o = self.objects.get(object);
         let (location, x, y) = (o.location, o.x, o.y);
         if location == OBJ_INVENT {
-            if o.worn_mask != 0 {
+            if !o.worn_mask.is_empty() {
                 self.remove_worn_item(object);
                 self.stop_occupation();
             }
@@ -1323,7 +1327,7 @@ impl Game {
         }
         if location == OBJ_MIGRATING {
             // Destination flag overloads the worn mask.
-            self.objects.get_mut(object).worn_mask = 0;
+            self.objects.get_mut(object).worn_mask = WornSlots::empty();
         }
         self.extract_object(object);
         if location == OBJ_FLOOR {
@@ -1506,12 +1510,12 @@ impl Game {
                     };
                     self.your(&format!("{w}{name} {rot} away{end}"));
                 }
-                if worn != 0 {
+                if !worn.is_empty() {
                     self.remove_worn_item_or_chain(object, true);
                     self.stop_occupation();
                 }
             }
-            OBJ_MINVENT if o.worn_mask != 0 => {
+            OBJ_MINVENT if !o.worn_mask.is_empty() => {
                 let holder = self
                     .monsters
                     .monster_chain(self.level.monsters)
@@ -1521,7 +1525,7 @@ impl Game {
                     self.set_not_wielded(holder, Some(object));
                 }
             }
-            OBJ_MIGRATING => self.objects.get_mut(object).worn_mask = 0,
+            OBJ_MIGRATING => self.objects.get_mut(object).worn_mask = WornSlots::empty(),
             _ => {}
         }
         let in_invent = self.objects.get(object).location == OBJ_INVENT;

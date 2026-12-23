@@ -24,6 +24,7 @@ use crate::game::Game;
 use crate::level_generation::LevelGenerationError;
 use crate::lua::LuaEngine;
 use crate::lua::selection::Selection;
+use crate::object::worn::WornSlots;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
 use crate::tables::ids::{HOLE, MAGIC_PORTAL, NO_MM_FLAGS, TRAPDOOR, VIBRATING_SQUARE};
@@ -1068,7 +1069,7 @@ impl Game {
         if let Some(w) = was {
             self.set_corpse_species(object, old_species);
             while let Some(item) = self.monsters.get(w).inventory {
-                self.objects.get_mut(item).worn_mask = 0;
+                self.objects.get_mut(item).worn_mask = WornSlots::empty();
                 self.extract_object(item);
                 self.add_to_container(object, item);
             }

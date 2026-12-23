@@ -637,7 +637,7 @@ impl Game {
         }
         self.monster_may_unwield(monster, by_polymorph);
         self.monster_breaks_armor(monster, by_polymorph);
-        if self.monsters.get(monster).worn_mask & W_ARMG == 0 {
+        if !self.monsters.get(monster).worn_mask.contains(W_ARMG) {
             let by_hero = !self.action_context.monster_moving;
             self.monster_self_touch(monster, Some("No longer petrify-resistant, "), by_hero);
         }

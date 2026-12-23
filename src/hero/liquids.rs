@@ -52,9 +52,9 @@ impl Game {
     /// C macro: youprop.h:Lev_at_will
     pub(crate) fn levitates_at_will(&self) -> bool {
         let p = self.hero.properties[LEVITATION];
-        (p.intrinsic & I_SPECIAL != 0 || p.extrinsic & W_ARTI != 0)
+        (p.intrinsic & I_SPECIAL != 0 || p.extrinsic.contains(W_ARTI))
             && p.intrinsic & !(I_SPECIAL | crate::hero::attributes::TIMEOUT) == 0
-            && p.extrinsic & !W_ARTI == 0
+            && (p.extrinsic & !W_ARTI).is_empty()
     }
 
     /// Leaving or entering water or lava where the hero stands; `new_spot`
@@ -473,7 +473,7 @@ impl Game {
             let Some(object) = chosen else {
                 return (false, lost); // Nothing to drop!
             };
-            if self.objects.get(object).worn_mask != 0 {
+            if !self.objects.get(object).worn_mask.is_empty() {
                 self.remove_worn_item(object);
             }
             lost = true;
@@ -647,7 +647,7 @@ impl Game {
                     ));
                 }
             } else if o.in_use {
-                if o.worn_mask != 0 {
+                if !o.worn_mask.is_empty() {
                     if survives {
                         let what = self.your_object_with_verb_capitalized(object, Some("burst"));
                         self.print_message(&format!("{what} into flame!"));

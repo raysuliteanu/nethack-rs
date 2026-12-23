@@ -186,7 +186,12 @@ fn makemon_types(role: &str, types: &[i16]) -> usize {
             .monsters
             .monster_chain(game.level.monsters)
             .into_iter()
-            .filter(|&m| game.monsters.get(m).worn_mask & nethack_rs::tables::ids::W_SADDLE != 0)
+            .filter(|&m| {
+                game.monsters
+                    .get(m)
+                    .worn_mask
+                    .contains(nethack_rs::tables::ids::W_SADDLE)
+            })
             .count();
     }
     saddled

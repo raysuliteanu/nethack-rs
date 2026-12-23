@@ -841,7 +841,7 @@ impl crate::game::Game {
         };
         // Ring of aggravate monster.
         let aggravates = crate::tables::ids::AGGRAVATE_MONSTER;
-        let result = if self.hero.properties[aggravates].extrinsic == 0 {
+        let result = if self.hero.properties[aggravates].extrinsic.is_empty() {
             result
         } else if result > 25 {
             50

@@ -11,6 +11,7 @@ use nethack_rs::dungeon::LevelAddress;
 use nethack_rs::dungeon::level::Coord;
 use nethack_rs::flags::*;
 use nethack_rs::game::{MonsterId, ObjectId};
+use nethack_rs::object::worn::WornSlots;
 use nethack_rs::tables::MonsterFlags2;
 use nethack_rs::tables::{ObjectTypeId, Species};
 
@@ -463,8 +464,8 @@ fn book_info(c: &cc::book_info) -> BookInfo {
 
 fn takeoff_info(c: &cc::takeoff_info) -> TakeoffInfo {
     TakeoffInfo {
-        mask: c.mask,
-        what: c.what,
+        mask: WornSlots::from_bits_retain(c.mask),
+        what: WornSlots::from_bits_retain(c.what),
         delay: c.delay,
         cancelled_donning: c.cancelled_don != 0,
         disrobing: c.disrobing.map(c_char_value),

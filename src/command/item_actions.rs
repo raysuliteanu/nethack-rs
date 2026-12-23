@@ -269,7 +269,7 @@ impl Game {
         let is_swap = Some(object) == self.worn.swap_weapon;
         let is_quiver = Some(object) == self.worn.quiver;
         let is_weapon_tool = self.is_weapon_tool(object);
-        let already_worn = o.worn_mask & (W_ARMOR | W_ACCESSORY) != 0;
+        let already_worn = o.worn_mask.intersects(W_ARMOR | W_ACCESSORY);
         let stack = if one { "item" } else { "stack" };
         let mut add = |g: &mut Game, commands: &[&'static str], keys: &[u8], ch: u8, text: &str| {
             g.add_menu(
@@ -470,10 +470,10 @@ impl Game {
         if let Some(text) = self.item_reading_classification(object) {
             add(self, &["read"], &[letter], b'r', &text);
         }
-        if o.worn_mask & W_ACCESSORY != 0 {
-            let what = if o.worn_mask & W_AMUL != 0 {
+        if o.worn_mask.intersects(W_ACCESSORY) {
+            let what = if o.worn_mask.contains(W_AMUL) {
                 "amulet"
-            } else if o.worn_mask & W_RING != 0 {
+            } else if o.worn_mask.intersects(W_RING) {
                 "ring"
             } else {
                 "eyewear"
@@ -509,7 +509,7 @@ impl Game {
             let text = format!("{shoot_verb} {which}{same}");
             add(self, &["throw"], &[letter], b't', &text);
         }
-        if o.worn_mask & W_ARMOR != 0 {
+        if o.worn_mask.intersects(W_ARMOR) {
             add(
                 self,
                 &["alttakeoff"],

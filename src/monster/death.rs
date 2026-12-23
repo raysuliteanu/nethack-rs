@@ -25,6 +25,7 @@ use crate::monster::names::{
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, capitalized};
+use crate::object::worn::WornSlots;
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
 use crate::tables::ids::*;
@@ -1530,7 +1531,7 @@ impl Game {
     /// Monster `monster` should look at its gear on its next turn.
     /// C: mon.c:check_gear_next_turn()
     pub(crate) fn check_gear_next_turn(&mut self, monster: MonsterId) {
-        self.monsters.get_mut(monster).worn_mask |= I_SPECIAL;
+        self.monsters.get_mut(monster).worn_mask |= WornSlots::SPECIAL;
     }
 
     /// Whether any object lies at (`x`, `y`).

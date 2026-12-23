@@ -463,7 +463,7 @@ impl Game {
         let protection = &self.hero.properties[PROTECTION];
         // Hero's external protection, or a high priest's inborn one.
         let mut protected = if hero {
-            protection.extrinsic != 0
+            !protection.extrinsic.is_empty()
         } else {
             species == PM_HIGH_CLERIC
         };
@@ -471,10 +471,10 @@ impl Game {
         for id in self.objects.object_chain(self.creature_inventory(creature)) {
             let o = self.objects.get(id);
             // A_can field is only applicable for armor (which must be worn).
-            if o.worn_mask & W_ARMOR != 0 {
+            if o.worn_mask.intersects(W_ARMOR) {
                 let t = &self.object_types.types[o.kind.index()];
                 negation = negation.max(i32::from(t.magic_cancellation()));
-            } else if o.worn_mask & W_AMUL != 0 {
+            } else if o.worn_mask.contains(W_AMUL) {
                 guarding = o.kind == AMULET_OF_GUARDING;
             }
             // If we've already confirmed Protection, skip additional checks.
@@ -486,7 +486,7 @@ impl Game {
             if self.is_weapon_or_tool(id) {
                 mask |= W_WEP;
             }
-            protected = self.object_protects(id, o.worn_mask & mask != 0);
+            protected = self.object_protects(id, o.worn_mask.intersects(mask));
         }
         if protected {
             // Extrinsic Protection increases mc by 1 (2 for amulet).

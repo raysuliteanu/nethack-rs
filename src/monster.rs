@@ -490,7 +490,7 @@ pub struct Monster {
     /// C: mw
     pub weapon: Option<ObjectId>,
     /// C: misc_worn_check
-    pub worn_mask: i64,
+    pub worn_mask: crate::object::worn::WornSlots,
     pub weapon_check: i16,
     /// C: meating
     pub eating_timeout: i32,

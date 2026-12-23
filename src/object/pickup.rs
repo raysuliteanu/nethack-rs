@@ -762,7 +762,7 @@ impl Game {
         }
         let worn_by_engulfer = |g: &Self, o: ObjectId| {
             let o = g.objects.get(o);
-            g.hero.swallowed && o.location == crate::object::OBJ_MINVENT && o.worn_mask != 0
+            g.hero.swallowed && o.location == crate::object::OBJ_MINVENT && !o.worn_mask.is_empty()
         };
         if let ([only], true) = (objects, flags.autoselect_single)
             && !worn_by_engulfer(self, *only)

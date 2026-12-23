@@ -18,6 +18,7 @@ use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, ObjectId};
 use crate::monster::traits::Creature;
 use crate::object::names::formatting::CXN_NORMAL;
+use crate::object::worn::WornSlots;
 use crate::tables::Species;
 use crate::tables::ids::*;
 
@@ -396,7 +397,7 @@ impl Game {
                     if !self.invisible() {
                         let n = self.rng.range(100, 50);
                         self.set_intrinsic_timeout(INVIS, i64::from(n));
-                        if !self.blind() && self.hero.properties[INVIS].blocked == 0 {
+                        if !self.blind() && self.hero.properties[INVIS].blocked.is_empty() {
                             self.self_invisibility_message();
                         }
                     } else {
@@ -468,8 +469,8 @@ impl Game {
             }
             PM_DISPLACER_BEAST => {
                 let p = self.hero.properties[DISPLACED];
-                if p.intrinsic == 0 && p.extrinsic == 0 {
-                    self.toggle_displacement(None, 0, true);
+                if p.intrinsic == 0 && p.extrinsic.is_empty() {
+                    self.toggle_displacement(None, WornSlots::empty(), true);
                 }
                 let n = self.rng.dice(6, 6);
                 self.increment_intrinsic_timeout(DISPLACED, i64::from(n));
@@ -515,7 +516,7 @@ impl Game {
         if trippy {
             self.print_message("Oh wow!  Great stuff!");
             let n = self.intrinsic_timeout_of(HALLUC) + 200;
-            self.make_hallucinated(n, false, 0);
+            self.make_hallucinated(n, false, WornSlots::empty());
         }
         if magical {
             self.eye_of_newt_buzz();

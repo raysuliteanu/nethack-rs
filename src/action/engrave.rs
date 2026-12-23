@@ -945,8 +945,9 @@ impl Game {
             ),
         };
         if !self.freehand()
-            && object
-                .is_none_or(|o| Some(o) != self.worn.weapon && self.objects.get(o).worn_mask == 0)
+            && object.is_none_or(|o| {
+                Some(o) != self.worn.weapon && self.objects.get(o).worn_mask.is_empty()
+            })
         {
             let hand = self.hands(false);
             self.you(&format!("have no free {hand} to write with!"));

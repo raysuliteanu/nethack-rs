@@ -118,7 +118,7 @@ impl Game {
         };
         if self.objects.get(gold).quantity > amount {
             gold = self.split_object(gold, amount);
-        } else if self.objects.get(gold).worn_mask != 0 {
+        } else if !self.objects.get(gold).worn_mask.is_empty() {
             self.remove_worn_item(gold); // Quiver.
         }
         self.remove_from_inventory(gold);
