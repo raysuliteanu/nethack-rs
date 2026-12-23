@@ -158,7 +158,7 @@ impl Game {
         let mut nearest = -1;
         for x in hero_x - 1..=hero_x + 1 {
             for y in hero_y - 1..=hero_y + 1 {
-                if !crate::dungeon::teleport::is_on_map(x, y) || self.hero_at(x, y) {
+                if !crate::dungeon::level::is_on_map(x, y) || self.hero_at(x, y) {
                     continue;
                 }
                 if self.accessible(x, y) && self.monster_at_position(x, y).is_none() {
@@ -218,7 +218,7 @@ impl Game {
                 for dy in -1..=1 {
                     let (step_x, step_y) = (x + dx, y + dy);
                     if (dx != 0 || dy != 0)
-                        && crate::dungeon::teleport::is_on_map(step_x, step_y)
+                        && crate::dungeon::level::is_on_map(step_x, step_y)
                         && !self.level.is_stone_or_wall(step_x, step_y)
                     {
                         let distance = distance_squared(step_x, step_y, to.0, to.1);

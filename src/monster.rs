@@ -569,7 +569,7 @@ impl crate::game::Game {
         self.unstick_monster(id);
         let index = crate::dungeon::level::cell_index(x, y);
         let on_map =
-            crate::dungeon::teleport::is_on_map(x, y) && self.level.monster_at[index] == Some(id);
+            crate::dungeon::level::is_on_map(x, y) && self.level.monster_at[index] == Some(id);
         // A vault guard might be at (0, 0).
         if self.level.monster_at[0] == Some(id) {
             self.level.monster_at[0] = None;

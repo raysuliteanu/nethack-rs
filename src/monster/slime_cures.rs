@@ -71,7 +71,7 @@ impl Game {
             let mut spots = Vec::new();
             for x in x - 1..=x + 1 {
                 for y in y - 1..=y + 1 {
-                    if crate::dungeon::teleport::is_on_map(x, y)
+                    if crate::dungeon::level::is_on_map(x, y)
                         && self.accessible(x, y)
                         && self.monster_at_position(x, y).is_none()
                         && !self.hero_at(x, y)

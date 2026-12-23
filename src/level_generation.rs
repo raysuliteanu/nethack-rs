@@ -1232,7 +1232,7 @@ impl Game {
     pub(crate) fn place_stairs(&mut self, x: i16, y: i16, up: bool, force: bool) {
         use crate::dungeon::level::Terrain;
         assert!(
-            x != 0 && crate::dungeon::teleport::is_on_map(x, y),
+            x != 0 && crate::dungeon::level::is_on_map(x, y),
             "mkstairs: bogus stair attempt at <{x},{y}>"
         );
         if force {

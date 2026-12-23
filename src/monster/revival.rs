@@ -76,7 +76,7 @@ impl Game {
     /// Whether a zombie buried at (`x`, `y`) can dig itself out.
     /// C: zap.c:zombie_can_dig()
     fn zombie_can_dig(&self, x: i16, y: i16) -> bool {
-        if !crate::dungeon::teleport::is_on_map(x, y) || self.trap_at(Coord { x, y }).is_some() {
+        if !crate::dungeon::level::is_on_map(x, y) || self.trap_at(Coord { x, y }).is_some() {
             return false;
         }
         matches!(

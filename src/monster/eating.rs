@@ -74,8 +74,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let (x, y) = (m.x, m.y);
         let engulfs = m.species == PM_GELATINOUS_CUBE;
-        if self.objects.get(container).contents.is_none()
-            || !crate::dungeon::teleport::is_on_map(x, y)
+        if self.objects.get(container).contents.is_none() || !crate::dungeon::level::is_on_map(x, y)
         {
             return;
         }

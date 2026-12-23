@@ -110,8 +110,7 @@ impl Game {
         let mut count = 0;
         for near_x in x - 1..=x + 1 {
             for near_y in y - 1..=y + 1 {
-                if !crate::dungeon::teleport::is_on_map(near_x, near_y)
-                    || self.hero_at(near_x, near_y)
+                if !crate::dungeon::level::is_on_map(near_x, near_y) || self.hero_at(near_x, near_y)
                 {
                     continue;
                 }

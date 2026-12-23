@@ -12,8 +12,8 @@
 //!
 //! C: dbridge.c
 
+use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{Coord, Terrain, cell_index};
-use crate::dungeon::teleport::is_on_map;
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId};
 use crate::hero::teleport::MOVE_QUIETLY;

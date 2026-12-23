@@ -2044,7 +2044,7 @@ impl Game {
         for i in 0..3 {
             for j in 0..3 {
                 let (from_x, from_y) = (x - dx + i * dx, y - dy + j * dy);
-                if crate::dungeon::teleport::is_on_map(from_x, from_y)
+                if crate::dungeon::level::is_on_map(from_x, from_y)
                     && (from_x, from_y) != (x, y)
                     && let Some(found) = self.mergeable_object_near(object, from_x, from_y, false)
                 {

@@ -92,7 +92,7 @@ pub(super) unsafe extern "C" fn des_door(state: *mut ffi::lua_State) -> c_int {
             } else {
                 let room = script_current_room(game);
                 let (x, y) = location_coord(game, ANY_LOC, room, ScriptCoord::pack(x, y));
-                if !crate::dungeon::teleport::is_on_map(x, y) {
+                if !crate::dungeon::level::is_on_map(x, y) {
                     return raise_error(state, "door coord not ok");
                 }
                 selection_set_door(game, x, y, door_flags);
@@ -141,7 +141,7 @@ fn create_door(
     }
     let room = game.level.room(broom).clone();
     let obstructed = |game: &Game, x: i16, y: i16| {
-        !crate::dungeon::teleport::is_on_map(x, y)
+        !crate::dungeon::level::is_on_map(x, y)
             || game
                 .level
                 .cell(crate::dungeon::level::Coord { x, y })
@@ -252,7 +252,7 @@ fn selection_set_door(game: &mut Game, x: i16, y: i16, mut door_flags: i32) {
 /// C: sp_lev.c:set_door_orientation()
 pub(crate) fn set_door_orientation(game: &mut Game, x: i16, y: i16) {
     let terrain = |x: i16, y: i16| {
-        crate::dungeon::teleport::is_on_map(x, y).then(|| {
+        crate::dungeon::level::is_on_map(x, y).then(|| {
             game.level
                 .cell(crate::dungeon::level::Coord { x, y })
                 .expect("isok")
@@ -484,7 +484,7 @@ pub(super) unsafe extern "C" fn des_drawbridge(state: *mut ffi::lua_State) -> c_
             ScriptCoord::pack(script_x, script_y),
         );
         // C tests the script's coordinates.
-        if !crate::dungeon::teleport::is_on_map(script_x, script_y) {
+        if !crate::dungeon::level::is_on_map(script_x, script_y) {
             return raise_error(state, "drawbridge coord not ok");
         }
         if db_open == -1 {
@@ -870,7 +870,7 @@ pub(super) unsafe extern "C" fn des_grave(state: *mut ffi::lua_State) -> c_int {
         let game = game(state);
         let room = script_current_room(game);
         let (x, y) = location_coord(game, DRY, room, ScriptCoord::from_script(x, y));
-        if crate::dungeon::teleport::is_on_map(x, y)
+        if crate::dungeon::level::is_on_map(x, y)
             && game
                 .trap_at(crate::dungeon::level::Coord { x, y })
                 .is_none()
@@ -980,7 +980,7 @@ pub(super) unsafe extern "C" fn des_maze_walk(state: *mut ffi::lua_State) -> c_i
             let room = script_current_room(game);
             let (mut x, mut y) =
                 location_coord(game, ANY_LOC, room, ScriptCoord::pack(script_x, script_y));
-            if !crate::dungeon::teleport::is_on_map(x, y) {
+            if !crate::dungeon::level::is_on_map(x, y) {
                 return raise_error(state, "mazewalk coord not ok");
             }
             if feature_kind < 1 {
@@ -1468,7 +1468,7 @@ pub(super) unsafe extern "C" fn des_feature(state: *mut ffi::lua_State) -> c_int
             let room = script_current_room(game);
             (x, y) = location_coord(game, humidity, room, coordinate);
             // As C's `sel_set_feature()`, which does not recount fountains.
-            if crate::dungeon::teleport::is_on_map(x, y) {
+            if crate::dungeon::level::is_on_map(x, y) {
                 let cell = game
                     .level
                     .cell_mut(crate::dungeon::level::Coord { x, y })
@@ -1581,7 +1581,7 @@ pub(super) unsafe extern "C" fn des_terrain(state: *mut ffi::lua_State) -> c_int
             } else {
                 let room = script_current_room(game);
                 let (x, y) = location_coord(game, ANY_LOC, room, ScriptCoord::pack(x, y));
-                if !crate::dungeon::teleport::is_on_map(x, y) {
+                if !crate::dungeon::level::is_on_map(x, y) {
                     return raise_error(state, "terrain coord not ok");
                 }
                 game.selection_set_terrain(x, y, terrain_name, terrain_lit);

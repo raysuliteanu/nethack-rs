@@ -610,7 +610,7 @@ impl Game {
         if self.making_level {
             return;
         }
-        if !crate::dungeon::teleport::is_on_map(x, y) {
+        if !crate::dungeon::level::is_on_map(x, y) {
             // Column 0 is invalid, but it's often used as a flag.
             if x != 0 {
                 let (text, offset) = glyph_kind(glyph);

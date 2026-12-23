@@ -104,7 +104,7 @@ impl Game {
                 self.display_statics.temporary_glyphs.pop();
             }
             _ => {
-                if !crate::dungeon::teleport::is_on_map(x, y) {
+                if !crate::dungeon::level::is_on_map(x, y) {
                     return;
                 }
                 let style = temporary.style;
@@ -211,7 +211,7 @@ impl Game {
             let last = self.display_statics.swallow_last;
             for y in last.y - 1..=last.y + 1 {
                 for x in last.x - 1..=last.x + 1 {
-                    if crate::dungeon::teleport::is_on_map(x, y) {
+                    if crate::dungeon::level::is_on_map(x, y) {
                         self.show_glyph(x, y, GLYPH_UNEXPLORED);
                     }
                 }
@@ -224,9 +224,9 @@ impl Game {
         let swallower =
             self.monster_types[self.monsters.get(stuck).species as usize].species_index_of();
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let left_ok = crate::dungeon::teleport::is_on_map(hero_x - 1, hero_y);
-        let right_ok = crate::dungeon::teleport::is_on_map(hero_x + 1, hero_y);
-        if crate::dungeon::teleport::is_on_map(hero_x, hero_y - 1) {
+        let left_ok = crate::dungeon::level::is_on_map(hero_x - 1, hero_y);
+        let right_ok = crate::dungeon::level::is_on_map(hero_x + 1, hero_y);
+        if crate::dungeon::level::is_on_map(hero_x, hero_y - 1) {
             if left_ok {
                 let g = self.swallow_to_glyph(swallower, S_sw_tl);
                 self.show_glyph(hero_x - 1, hero_y - 1, g);
@@ -247,7 +247,7 @@ impl Game {
             let g = self.swallow_to_glyph(swallower, S_sw_mr);
             self.show_glyph(hero_x + 1, hero_y, g);
         }
-        if crate::dungeon::teleport::is_on_map(hero_x, hero_y + 1) {
+        if crate::dungeon::level::is_on_map(hero_x, hero_y + 1) {
             if left_ok {
                 let g = self.swallow_to_glyph(swallower, S_sw_bl);
                 self.show_glyph(hero_x - 1, hero_y + 1, g);
@@ -282,7 +282,7 @@ impl Game {
             let last = self.display_statics.water_last;
             for y in last.y - 1..=last.y + 1 {
                 for x in last.x - 1..=last.x + 1 {
-                    if crate::dungeon::teleport::is_on_map(x, y) {
+                    if crate::dungeon::level::is_on_map(x, y) {
                         self.show_glyph(x, y, GLYPH_UNEXPLORED);
                     }
                 }
@@ -291,7 +291,7 @@ impl Game {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         for x in hero_x - 1..=hero_x + 1 {
             for y in hero_y - 1..=hero_y + 1 {
-                if crate::dungeon::teleport::is_on_map(x, y)
+                if crate::dungeon::level::is_on_map(x, y)
                     && (self.is_pool(x, y) || self.is_lava(x, y) || self.is_ice(x, y))
                 {
                     if self.blind() && !self.hero_at(x, y) {

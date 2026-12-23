@@ -62,7 +62,7 @@ impl Game {
     /// C: dothrow.c:hurtle_step()
     /// C: dothrow.c:hurtle_jump()
     pub(crate) fn hurtle_step(&mut self, range: &mut i32, x: i16, y: i16, jumping: bool) -> bool {
-        if !crate::dungeon::teleport::is_on_map(x, y) {
+        if !crate::dungeon::level::is_on_map(x, y) {
             self.you_feel("the spirits holding you back.");
             return false;
         }
@@ -246,7 +246,7 @@ impl Game {
     /// Whether monster `monster` can be pushed to (`x`, `y`).
     /// C: dothrow.c:will_hurtle()
     pub(crate) fn monster_can_hurtle(&mut self, monster: MonsterId, x: i16, y: i16) -> bool {
-        if !crate::dungeon::teleport::is_on_map(x, y) {
+        if !crate::dungeon::level::is_on_map(x, y) {
             return false;
         }
         let m = self.monsters.get(monster).clone();
@@ -322,7 +322,7 @@ impl Game {
     /// C: dothrow.c:mhurtle_step()
     fn monster_hurtle_step(&mut self, monster: MonsterId, x: i16, y: i16) -> bool {
         use crate::monster::movement::TrapResult;
-        if !crate::dungeon::teleport::is_on_map(x, y) {
+        if !crate::dungeon::level::is_on_map(x, y) {
             return false;
         }
         if self.monster_can_hurtle(monster, x, y) && self.monster_crosses_regions(monster, x, y) {

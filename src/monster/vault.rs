@@ -14,8 +14,9 @@
 //! C: vault.c
 
 use crate::dungeon::LevelAddress;
+use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{Coord, ROOM_OFFSET, RoomKind, Terrain};
-use crate::dungeon::teleport::{RLOC_ERR, RLOC_MSG, RLOC_NOMSG, is_on_map};
+use crate::dungeon::teleport::{RLOC_ERR, RLOC_MSG, RLOC_NOMSG};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::movement::RoomString;
 use crate::monster::creation::{APPEARANCE_NOTHING, APPEARANCE_OBJECT};

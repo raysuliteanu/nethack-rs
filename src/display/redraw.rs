@@ -134,7 +134,7 @@ impl Game {
         let near_distance = i32::from(r * r) * 2 - i32::from(r);
         for near_y in y - r..=y + r {
             for near_x in x - r..=x + r {
-                if !crate::dungeon::teleport::is_on_map(near_x, near_y) {
+                if !crate::dungeon::level::is_on_map(near_x, near_y) {
                     continue;
                 }
                 let Some(object) = self.visible_object_at(near_x, near_y) else {

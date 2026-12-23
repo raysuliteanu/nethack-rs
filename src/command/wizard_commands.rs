@@ -420,7 +420,7 @@ impl Game {
         let (mut before, mut after) = (0, 0);
         for x in hero.x - 1..=hero.x + 1 {
             for y in hero.y - 1..=hero.y + 1 {
-                if crate::dungeon::teleport::is_on_map(x, y) {
+                if crate::dungeon::level::is_on_map(x, y) {
                     before += pile(self, x, y);
                     self.bury_objects(x, y);
                     after += pile(self, x, y);

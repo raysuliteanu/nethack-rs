@@ -161,7 +161,7 @@ impl Game {
         let t = &self.level.traps[trap];
         i32::from(t.kind) == TELEP_TRAP
             // C `teledest` shares `launch`.
-            && crate::dungeon::teleport::is_on_map(t.launch.x, t.launch.y)
+            && crate::dungeon::level::is_on_map(t.launch.x, t.launch.y)
     }
 
     /// Makes a trap of type `count` (or a random type for 0) at `boulder_spot`, or at a
@@ -393,10 +393,7 @@ impl Game {
                 self.recalculate_block_point(x, y);
             }
             TELEP_TRAP
-                if crate::dungeon::teleport::is_on_map(
-                    self.launch_place.x,
-                    self.launch_place.y,
-                ) =>
+                if crate::dungeon::level::is_on_map(self.launch_place.x, self.launch_place.y) =>
             {
                 // C `teledest` is `launch`.
                 trap.launch = crate::dungeon::level::Coord {
@@ -729,7 +726,7 @@ impl Game {
             x: position.x + self.launch_place.x,
             y: position.y + self.launch_place.y,
         };
-        let given = crate::dungeon::teleport::is_on_map(boulder_at.x, boulder_at.y)
+        let given = crate::dungeon::level::is_on_map(boulder_at.x, boulder_at.y)
             && self
                 .line_to(position.x, position.y, boulder_at.x, boulder_at.y, 1)
                 .is_some();

@@ -20,7 +20,7 @@ impl Game {
     /// `over_liquid`.
     /// C: teleport.c:goodpos(), for the hero.
     pub(crate) fn hero_good_position(&mut self, x: i16, y: i16, over_liquid: bool) -> bool {
-        if !crate::dungeon::teleport::is_on_map(x, y) {
+        if !crate::dungeon::level::is_on_map(x, y) {
             return false;
         }
         if self.monster_at_position(x, y).is_some() {
@@ -171,7 +171,7 @@ impl Game {
                         let next_y = y + i16::from(crate::command::YDIR[d]);
                         // Guessing leaves out spots that would never be
                         // picked as a guess, so travel doesn't dither.
-                        if !crate::dungeon::teleport::is_on_map(next_x, next_y)
+                        if !crate::dungeon::level::is_on_map(next_x, next_y)
                             || (mode == TRAVP_GUESS && !self.vision.could_see(next_x, next_y))
                         {
                             continue;
@@ -324,7 +324,7 @@ impl Game {
         if self.hero_at(x, y) {
             return true;
         }
-        if crate::dungeon::teleport::is_on_map(x, y)
+        if crate::dungeon::level::is_on_map(x, y)
             && crate::display::glyph_is_map_symbol(glyph)
             && crate::display::glyph_map_symbol(glyph) == crate::tables::ids::S_stone
             && self

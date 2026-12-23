@@ -644,7 +644,7 @@ impl Game {
             } else {
                 self.relocate_monster(monster);
             }
-        } else if crate::dungeon::teleport::is_on_map(fixed.x, fixed.y) {
+        } else if crate::dungeon::level::is_on_map(fixed.x, fixed.y) {
             // It just doesn't work onto the hero's or another monster's spot.
             if self.monster_at_position(fixed.x, fixed.y).is_none()
                 && !self.hero_at(fixed.x, fixed.y)

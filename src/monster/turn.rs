@@ -17,8 +17,9 @@
 //!
 //! C: mon.c
 
+use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{Coord, ROWNO, Terrain};
-use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG, is_on_map};
+use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG};
 use crate::game::{Game, MonsterId};
 use crate::game_loop::NORMAL_SPEED;
 use crate::monster::MON_MIGRATING;

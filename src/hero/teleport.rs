@@ -14,8 +14,8 @@
 
 use crate::action::stairs_and_dropping::{UTOTYPE_NONE, UTOTYPE_PORTAL};
 use crate::dungeon::LevelAddress;
+use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{COLNO, Coord, ROWNO, RoomKind};
-use crate::dungeon::teleport::is_on_map;
 use crate::dungeon::trap::TT_BURIEDBALL;
 use crate::game::{Game, ObjectId};
 use crate::hero::new_hero::{KEEN, NO_SPELL};
@@ -65,7 +65,7 @@ impl Game {
         {
             let x = x + self.rng.below(3) as i16 - 1;
             let y = y + self.rng.below(3) as i16 - 1;
-            if crate::dungeon::teleport::is_on_map(x, y) && self.teleport_ok(x, y, false) {
+            if crate::dungeon::level::is_on_map(x, y) && self.teleport_ok(x, y, false) {
                 self.teleport_hero_to(x, y, MOVE_TELEPORT);
             }
         }

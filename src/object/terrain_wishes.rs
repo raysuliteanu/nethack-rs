@@ -178,8 +178,7 @@ impl Game {
             return Some(self.wish_for_door(is("secret door"), wish));
         } else if is("wall") && (text.len() == 4 || text[text.len() - 5] == b' ') {
             let above_or_below = [hero.y - 1, hero.y + 1].into_iter().any(|y| {
-                crate::dungeon::teleport::is_on_map(hero.x, y)
-                    && self.terrain_at(hero.x, y).is_wall()
+                crate::dungeon::level::is_on_map(hero.x, y) && self.terrain_at(hero.x, y).is_wall()
             });
             let wall = if above_or_below {
                 Terrain::VerticalWall

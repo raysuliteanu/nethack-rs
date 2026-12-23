@@ -17,8 +17,9 @@
 //!
 //! C: muse.c
 
+use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{Coord, Terrain};
-use crate::dungeon::teleport::{RLOC_MSG, is_on_map};
+use crate::dungeon::teleport::RLOC_MSG;
 use crate::dungeon::trap::{is_hole, is_pit};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::monster_type::NATTK;

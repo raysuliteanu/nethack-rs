@@ -455,7 +455,7 @@ pub(super) unsafe extern "C" fn des_map(state: *mut ffi::lua_State) -> c_int {
                             };
                         }
                     }
-                    if !crate::dungeon::teleport::is_on_map(x, y) {
+                    if !crate::dungeon::level::is_on_map(x, y) {
                         return raise_error(
                             state,
                             "Map requires either x,y or halign,valign params",
@@ -531,7 +531,7 @@ pub(super) unsafe extern "C" fn des_map(state: *mut ffi::lua_State) -> c_int {
                     );
                     for yy in start_y - 1..end_y + 1 {
                         for xx in start_x - 1..end_x + 1 {
-                            let placement_valid = if !crate::dungeon::teleport::is_on_map(xx, yy) {
+                            let placement_valid = if !crate::dungeon::level::is_on_map(xx, yy) {
                                 false
                             } else {
                                 let cell = game
@@ -755,7 +755,7 @@ pub(in crate::lua) fn map_fragment_match(
                     y: y + relative_y,
                 })
                 .ok()
-                .filter(|_| crate::dungeon::teleport::is_on_map(x + relative_x, y + relative_y))
+                .filter(|_| crate::dungeon::level::is_on_map(x + relative_x, y + relative_y))
                 .map_or(Terrain::Stone, |cell| cell.terrain);
             if !match_map_types(map_char, level_char) {
                 return false;

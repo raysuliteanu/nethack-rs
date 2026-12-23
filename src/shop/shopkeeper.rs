@@ -1573,7 +1573,7 @@ impl Game {
             .map(|i| {
                 let (near_x, near_y) = (x + i % 3 - 1, y + i / 3 - 1);
                 let open = i != 4
-                    && crate::dungeon::teleport::is_on_map(near_x, near_y)
+                    && crate::dungeon::level::is_on_map(near_x, near_y)
                     && self.terrain_at(near_x, near_y) >= Terrain::Pool;
                 let inside = open && self.shop_room_inside(near_x, near_y) == room;
                 (near_x, near_y, open, inside)
@@ -1900,7 +1900,7 @@ impl Game {
     /// C: shk.c:costly_adjacent()
     pub(crate) fn is_costly_adjacent(&self, shopkeeper: MonsterId, x: i16, y: i16) -> bool {
         self.in_his_shop(shopkeeper)
-            && crate::dungeon::teleport::is_on_map(x, y)
+            && crate::dungeon::level::is_on_map(x, y)
             && (self.level.cell(Coord { x, y }).is_ok_and(|c| c.edge)
                 || self.shop_of(shopkeeper).usual_position == Coord { x, y })
     }

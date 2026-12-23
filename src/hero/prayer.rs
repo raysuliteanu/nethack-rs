@@ -15,9 +15,9 @@
 
 use crate::command::item_actions::plural;
 use crate::command::{ECMD_OK, ECMD_TIME};
+use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{Coord, Terrain, cell_index};
 use crate::dungeon::quest_text::alignment_text;
-use crate::dungeon::teleport::is_on_map;
 use crate::dungeon::trap::{TT_BURIEDBALL, TT_LAVA};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};

@@ -209,7 +209,7 @@ impl Game {
     /// C: dig.c:dig_typ()
     fn dig_target(&self, tool: ObjectId, x: i16, y: i16) -> Option<DigTarget> {
         let axe = self.is_axe(tool);
-        if !crate::dungeon::teleport::is_on_map(x, y) || (!self.is_pick(tool) && !axe) {
+        if !crate::dungeon::level::is_on_map(x, y) || (!self.is_pick(tool) && !axe) {
             return None;
         }
         let terrain = self.terrain_at(x, y);
@@ -333,7 +333,7 @@ impl Game {
         self.confused_direction(false);
         let x = self.hero.position.x + self.hero.dx as i16;
         let y = self.hero.position.y + self.hero.dy as i16;
-        if !crate::dungeon::teleport::is_on_map(x, y) {
+        if !crate::dungeon::level::is_on_map(x, y) {
             self.print_message("Clash!");
             return;
         }
@@ -960,7 +960,7 @@ impl Game {
         }
         (hero.x - 2..=hero.x + 2).any(|x| {
             (hero.y - 1..=hero.y + 1).any(|y| {
-                crate::dungeon::teleport::is_on_map(x, y) && self.level.was_lit_at(Coord { x, y })
+                crate::dungeon::level::is_on_map(x, y) && self.level.was_lit_at(Coord { x, y })
             })
         })
     }
@@ -1012,7 +1012,7 @@ impl Game {
     /// C: dig.c:mkcavepos()
     fn change_cave_place(&mut self, at: Coord, was_lit: bool, collapses: bool) {
         let Coord { x, y } = at;
-        if !crate::dungeon::teleport::is_on_map(x, y) {
+        if !crate::dungeon::level::is_on_map(x, y) {
             return;
         }
         let terrain = self.terrain_at(x, y);

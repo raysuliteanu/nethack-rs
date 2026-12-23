@@ -47,7 +47,7 @@ impl Game {
         } else {
             SLT_ENCUMBER
         };
-        if crate::dungeon::teleport::is_on_map(x, y)
+        if crate::dungeon::level::is_on_map(x, y)
             && !self.is_pool(x, y)
             && !self.is_water_plane(self.hero.level)
             && self.near_capacity() > most
@@ -129,7 +129,7 @@ impl Game {
 
     /// C: hack.c:move_out_of_bounds()
     fn move_out_of_bounds(&mut self, x: i16, y: i16) -> bool {
-        if !crate::dungeon::teleport::is_on_map(x, y) {
+        if !crate::dungeon::level::is_on_map(x, y) {
             if self.action_context.force_fight {
                 return self.move_fight_empty(x, y);
             }
@@ -139,9 +139,9 @@ impl Game {
                 if dx != 0 && dy != 0 {
                     // Only as far as possible diagonally in the very
                     // corner; else whichever direction is at its limit.
-                    if crate::dungeon::teleport::is_on_map(x, hero_y) {
+                    if crate::dungeon::level::is_on_map(x, hero_y) {
                         dx = 0;
-                    } else if crate::dungeon::teleport::is_on_map(hero_x, y) {
+                    } else if crate::dungeon::level::is_on_map(hero_x, y) {
                         dy = 0;
                     }
                 }
@@ -226,7 +226,7 @@ impl Game {
             self.confused_direction(true);
             let x = self.hero.position.x + self.hero.dx as i16;
             let y = self.hero.position.y + self.hero.dy as i16;
-            if crate::dungeon::teleport::is_on_map(x, y)
+            if crate::dungeon::level::is_on_map(x, y)
                 && !self.bad_rock(self.hero.current_species, x, y)
             {
                 return false;
@@ -1208,7 +1208,7 @@ impl Game {
         'outer: for x in hero_x - 1..=hero_x + 1 {
             for y in hero_y - 1..=hero_y + 1 {
                 let in_front = x == hero_x + dx && y == hero_y + dy;
-                if !crate::dungeon::teleport::is_on_map(x, y) || self.hero_at(x, y) {
+                if !crate::dungeon::level::is_on_map(x, y) || self.hero_at(x, y) {
                     continue;
                 }
                 // Grid bugs ignore diagonals.
@@ -1392,7 +1392,7 @@ impl Game {
     /// C: hack.c:domove_fight_empty()
     fn move_fight_empty(&mut self, x: i16, y: i16) -> bool {
         use crate::tables::ids::{BOULDER, STATUE};
-        let off_edge = !crate::dungeon::teleport::is_on_map(x, y);
+        let off_edge = !crate::dungeon::level::is_on_map(x, y);
         let glyph = if off_edge {
             crate::display::GLYPH_UNEXPLORED
         } else {

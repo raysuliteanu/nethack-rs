@@ -759,7 +759,7 @@ impl Level {
         [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
             .into_iter()
             .any(|(x, y)| {
-                crate::dungeon::teleport::is_on_map(x, y)
+                crate::dungeon::level::is_on_map(x, y)
                     && self
                         .cell(Coord { x, y })
                         .is_ok_and(|cell| !cell.edge && cell.room_no == room_number)
@@ -779,7 +779,7 @@ impl Level {
         let far_door = self.find_door_position(room_index, &room, direction, rng)?;
         let (xx, yy) = (far_door.x, far_door.y);
         let terrain = |y: i16| {
-            crate::dungeon::teleport::is_on_map(xx, y)
+            crate::dungeon::level::is_on_map(xx, y)
                 .then(|| self.cell(Coord { x: xx, y }).expect("isok").terrain)
         };
         let ok = terrain(yy + dy) == Some(Terrain::Stone)

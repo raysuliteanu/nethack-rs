@@ -227,7 +227,7 @@ impl Game {
         if self.action_context.force_fight
             && !self.monsters.get(monster).is_dead()
             && !self.can_spot_monster(monster)
-            && crate::dungeon::teleport::is_on_map(x, y)
+            && crate::dungeon::level::is_on_map(x, y)
             && !crate::display::glyph_is_invisible(
                 self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph,
             )
@@ -883,7 +883,7 @@ impl Game {
                 hero.x + i16::from(crate::command::XDIR[i]),
                 hero.y + i16::from(crate::command::YDIR[i]),
             );
-            if !crate::dungeon::teleport::is_on_map(x, y) {
+            if !crate::dungeon::level::is_on_map(x, y) {
                 continue;
             }
             let Some(monster) = self.monster_at_position(x, y) else {

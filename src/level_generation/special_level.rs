@@ -1198,7 +1198,7 @@ impl Game {
             SCR_TELEPORTATION,
             RIN_TELEPORTATION,
         ];
-        let on_map = crate::dungeon::teleport::is_on_map;
+        let on_map = crate::dungeon::level::is_on_map;
         let mut second_overlay = Selection::default();
         second_overlay.flood_fill(self, new_x, new_y, true, flood_fill_accessible);
         let mut third_overlay = second_overlay.clone();
@@ -1312,18 +1312,18 @@ impl Game {
                             c.door_flags &= !W_NONDIGGABLE;
                         }
                     };
-                    if crate::dungeon::teleport::is_on_map(x - 1, y)
+                    if crate::dungeon::level::is_on_map(x - 1, y)
                         && wall_info(self, x - 1, y) & W_NONDIGGABLE != 0
                     {
                         clear(self, x - 1, y);
-                        if crate::dungeon::teleport::is_on_map(x - 2, y) {
+                        if crate::dungeon::level::is_on_map(x - 2, y) {
                             clear(self, x - 2, y);
                         }
-                    } else if crate::dungeon::teleport::is_on_map(x + 1, y)
+                    } else if crate::dungeon::level::is_on_map(x + 1, y)
                         && wall_info(self, x + 1, y) & W_NONDIGGABLE != 0
                     {
                         clear(self, x + 1, y);
-                        if crate::dungeon::teleport::is_on_map(x + 2, y) {
+                        if crate::dungeon::level::is_on_map(x + 2, y) {
                             clear(self, x + 2, y);
                         }
                     }

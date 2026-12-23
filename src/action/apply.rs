@@ -547,7 +547,7 @@ impl Game {
             let x = hero.x + i16::from(crate::command::XDIR[direction]);
             let y = hero.y + i16::from(crate::command::YDIR[direction]);
             self.projectile_position = Coord { x, y };
-            if !crate::dungeon::teleport::is_on_map(x, y) {
+            if !crate::dungeon::level::is_on_map(x, y) {
                 continue;
             }
             if kind == WAN_DIGGING {

@@ -1537,7 +1537,7 @@ unsafe extern "C" fn start_timer_at_callback(state: *mut ffi::lua_State) -> i32 
             let when = ffi::luaL_checkinteger(state, 4);
             let game = game_from_upvalue(state);
             let position = des::absolute_coord(&*game, x, y);
-            if crate::dungeon::teleport::is_on_map(position.x, position.y) {
+            if crate::dungeon::level::is_on_map(position.x, position.y) {
                 let arg = crate::timer::TimerArg::Location(position);
                 (*game).stop_timer(crate::timer::MELT_ICE_AWAY, arg);
                 (*game).start_timer(

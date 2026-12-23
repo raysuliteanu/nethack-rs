@@ -173,7 +173,7 @@ impl Game {
             // Doors can be opened while levitating, so they must be reachable
             // for bracing purposes. Possible extension: allow bracing against
             // stuff on the side?
-            if crate::dungeon::teleport::is_on_map(back_x, back_y) {
+            if crate::dungeon::level::is_on_map(back_x, back_y) {
                 let terrain = self.terrain_at(back_x, back_y);
                 let pile = self.level.objects_at[crate::dungeon::level::cell_index(back_x, back_y)];
                 if !terrain.is_obstructed()
@@ -185,7 +185,7 @@ impl Game {
                 }
             }
         }
-        let on_map = crate::dungeon::teleport::is_on_map(x, y);
+        let on_map = crate::dungeon::level::is_on_map(x, y);
         let monster = if on_map {
             self.monster_at_position(x, y)
         } else {
@@ -928,7 +928,7 @@ impl Game {
         }
         // See if the object has a place to move into.
         let (next_x, next_y) = (x + self.hero.dx as i16, y + self.hero.dy as i16);
-        if !crate::dungeon::teleport::is_on_map(next_x, next_y)
+        if !crate::dungeon::level::is_on_map(next_x, next_y)
             || self.terrain_at(next_x, next_y).is_obstructed()
             || self.closed_door(next_x, next_y)
         {
@@ -1131,7 +1131,7 @@ impl Game {
         self.print_message("Ouch!  That hurts!");
         self.exercise(A_DEX, false);
         self.exercise(A_STR, false);
-        let mut at = crate::dungeon::teleport::is_on_map(x, y).then_some(Coord { x, y });
+        let mut at = crate::dungeon::level::is_on_map(x, y).then_some(Coord { x, y });
         if at.is_some() {
             if self.blind() {
                 self.feel_location(x, y); // We know we hit it.

@@ -14,7 +14,8 @@
 
 use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::Coord;
-use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG, RLOC_NONE, is_on_map};
+use crate::dungeon::level::is_on_map;
+use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG, RLOC_NONE};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,

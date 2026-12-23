@@ -808,7 +808,7 @@ impl Game {
         }
         let x = self.hero.position.x + self.hero.dx as i16;
         let y = self.hero.position.y + self.hero.dy as i16;
-        if crate::dungeon::teleport::is_on_map(x, y) {
+        if crate::dungeon::level::is_on_map(x, y) {
             return Some(Coord { x, y });
         }
         if let Some(complaint) = complaint {
@@ -1166,7 +1166,7 @@ impl Game {
             return ECMD_TIME;
         }
         let see = if self.blind() { "feel" } else { "see" };
-        if !crate::dungeon::teleport::is_on_map(x, y) {
+        if !crate::dungeon::level::is_on_map(x, y) {
             self.you(&format!("{see} no door there."));
             return result;
         }

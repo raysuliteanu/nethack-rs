@@ -119,7 +119,7 @@ impl Game {
         let mut cargo = Vec::new();
         for at in self.bubble_places(index) {
             let Coord { x, y } = at;
-            if !crate::dungeon::teleport::is_on_map(x, y) {
+            if !crate::dungeon::level::is_on_map(x, y) {
                 self.impossible(&format!("movebubbles: bad pos ({x},{y})"));
                 continue;
             }
@@ -305,9 +305,8 @@ impl Game {
             return; // Natural swimmers have advantage.
         }
         let Coord { x, y } = self.hero.position;
-        let blocked = |g: &Self, x: i16, y: i16| {
-            !crate::dungeon::teleport::is_on_map(x, y) || !g.is_pool(x, y)
-        };
+        let blocked =
+            |g: &Self, x: i16, y: i16| !crate::dungeon::level::is_on_map(x, y) || !g.is_pool(x, y);
         if self.hero.dx != 0 && self.rng.below(if self.hero.dy == 0 { 3 } else { 6 }) == 0 {
             // 1/3 chance or half that: cancel delta x and choose an arbitrary
             // delta y value.

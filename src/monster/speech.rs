@@ -136,7 +136,7 @@ impl Game {
         for range in 1..=BOLT_LIM + 1 {
             x += dx;
             y += dy;
-            if !crate::dungeon::teleport::is_on_map(x, y)
+            if !crate::dungeon::level::is_on_map(x, y)
                 || (range > 1 && !self.vision.could_see(x, y))
             {
                 // Switch back to the place of the previous monster.
@@ -317,7 +317,7 @@ impl Game {
         }
         let x = hero.x + self.hero.dx as i16;
         let y = hero.y + self.hero.dy as i16;
-        if !crate::dungeon::teleport::is_on_map(x, y) {
+        if !crate::dungeon::level::is_on_map(x, y) {
             return ECMD_OK;
         }
         let monster = self.monster_at_position(x, y);

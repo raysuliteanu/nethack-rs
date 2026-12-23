@@ -14,7 +14,8 @@
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME, N_DIRS, XDIR, YDIR, direction_from_delta};
 use crate::dungeon::level::Coord;
-use crate::dungeon::teleport::{RLOC_ERR, RLOC_NOMSG, is_on_map};
+use crate::dungeon::level::is_on_map;
+use crate::dungeon::teleport::{RLOC_ERR, RLOC_NOMSG};
 use crate::dungeon::trap::{TT_BEARTRAP, TT_PIT, TT_WEB};
 use crate::end_of_game::Killer;
 use crate::game::{Game, MonsterId, ObjectId};

@@ -396,8 +396,7 @@ impl Game {
     fn is_monster_beside(&self, x: i16, y: i16) -> bool {
         (x - 1..=x + 1).any(|x| {
             (y - 1..=y + 1).any(|y| {
-                crate::dungeon::teleport::is_on_map(x, y)
-                    && self.monster_at_position(x, y).is_some()
+                crate::dungeon::level::is_on_map(x, y) && self.monster_at_position(x, y).is_some()
             })
         })
     }

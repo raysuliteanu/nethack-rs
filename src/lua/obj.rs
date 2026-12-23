@@ -766,7 +766,7 @@ unsafe extern "C" fn obj_bury(state: *mut ffi::lua_State) -> c_int {
             };
             let mut gone = false;
             if let (Some(object), Some((x, y))) = (object, at)
-                && crate::dungeon::teleport::is_on_map(x, y)
+                && crate::dungeon::level::is_on_map(x, y)
             {
                 let o = game.objects.get_mut(object);
                 (o.x, o.y) = (x, y);

@@ -656,7 +656,7 @@ impl Game {
             x = spot.x;
             y = spot.y;
         }
-        if !crate::dungeon::teleport::is_on_map(x, y) {
+        if !crate::dungeon::level::is_on_map(x, y) {
             return None;
         }
         if self.monster_at_position(x, y).is_some() {

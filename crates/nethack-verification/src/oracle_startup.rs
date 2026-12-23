@@ -231,7 +231,7 @@ fn supply_spot(game: &Game) -> Option<Coord> {
         })
         .find(|&at| {
             at != hero
-                && nethack_rs::dungeon::teleport::is_on_map(at.x, at.y)
+                && nethack_rs::dungeon::level::is_on_map(at.x, at.y)
                 && game.terrain_at(at.x, at.y) == Terrain::Room
                 && game.trap_at(at).is_none()
         })

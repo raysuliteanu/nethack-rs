@@ -213,7 +213,7 @@ impl Game {
         let x = hero_x + dx;
         let y = hero_y + dy;
         self.action_context.door_opened = false;
-        if !crate::dungeon::teleport::is_on_map(x, y) {
+        if !crate::dungeon::level::is_on_map(x, y) {
             return false;
         }
         let location = *self

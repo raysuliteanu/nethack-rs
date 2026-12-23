@@ -872,7 +872,7 @@ impl Game {
             let object = self.objects.get_mut(id);
             object.location = OBJ_FREE;
             object.next = None;
-            if !crate::dungeon::teleport::is_on_map(object.x, object.y) {
+            if !crate::dungeon::level::is_on_map(object.x, object.y) {
                 return Err(SaveError::Invalid("place of an object"));
             }
         }

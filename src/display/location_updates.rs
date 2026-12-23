@@ -162,7 +162,7 @@ impl Game {
     /// Forgets a remembered unseen monster at (`x`, `y`), if any.
     /// C: display.c:unmap_invisible()
     pub(crate) fn unmap_invisible(&mut self, x: i16, y: i16) -> bool {
-        if crate::dungeon::teleport::is_on_map(x, y)
+        if crate::dungeon::level::is_on_map(x, y)
             && glyph_is_invisible(self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph)
         {
             self.unmap_object(x, y);
@@ -446,7 +446,7 @@ impl Game {
     /// C: display.c:set_seenv()
     /// C: engrave.c:engr_can_be_felt()
     pub(crate) fn feel_location(&mut self, x: i16, y: i16) {
-        if self.suppress_map_output() || !crate::dungeon::teleport::is_on_map(x, y) {
+        if self.suppress_map_output() || !crate::dungeon::level::is_on_map(x, y) {
             return;
         }
         let position = Coord { x, y };
@@ -623,7 +623,7 @@ impl Game {
         if self.suppress_map_output() {
             return;
         }
-        if !crate::dungeon::teleport::is_on_map(x, y) {
+        if !crate::dungeon::level::is_on_map(x, y) {
             let problem = format!("newsym: attempting screen update for <{x},{y}>");
             // Misuse of column 0 is less severe.
             assert!(x == 0 && (0..ROWNO as i16).contains(&y), "{problem}");

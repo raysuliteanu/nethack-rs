@@ -470,7 +470,7 @@ impl Game {
     /// C: cmd.c:dotravel_target()
     fn travel_target(&mut self) -> i32 {
         let destination = self.instance_flags.travel_destination;
-        if !crate::dungeon::teleport::is_on_map(destination.x, destination.y) {
+        if !crate::dungeon::level::is_on_map(destination.x, destination.y) {
             // <0,0>, set when travel reaches its destination.
             self.print_message("No travel destination set.");
             return ECMD_OK;

@@ -260,7 +260,7 @@ fn get_location(
             }
         }
     }
-    if humidity & ANY_LOC == 0 && !crate::dungeon::teleport::is_on_map(*x, *y) {
+    if humidity & ANY_LOC == 0 && !crate::dungeon::level::is_on_map(*x, *y) {
         if humidity & NO_LOC_WARN == 0 {
             (*x, *y) = (game.maze_max_x, game.maze_max_y);
         } else {

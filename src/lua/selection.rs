@@ -153,7 +153,7 @@ impl Selection {
         let mut points = Vec::new();
         for x in rect.low_x..=rect.high_x {
             for y in rect.low_y..=rect.high_y {
-                if crate::dungeon::teleport::is_on_map(x, y) && self.get(x, y) {
+                if crate::dungeon::level::is_on_map(x, y) && self.get(x, y) {
                     points.push((x, y));
                 }
             }
@@ -381,7 +381,7 @@ impl Selection {
         let mut tmp = Selection::default();
         let mut stack = vec![(x, y)];
         while let Some((x, y)) = stack.pop() {
-            if crate::dungeon::teleport::is_on_map(x, y) {
+            if crate::dungeon::level::is_on_map(x, y) {
                 self.set(x, y, true);
                 tmp.set(x, y, true);
             }
@@ -395,7 +395,7 @@ impl Selection {
                 ]);
             }
             for (side_x, side_y) in dirs {
-                if crate::dungeon::teleport::is_on_map(side_x, side_y)
+                if crate::dungeon::level::is_on_map(side_x, side_y)
                     && check(game, side_x, side_y)
                     && !tmp.get(side_x, side_y)
                     && !stack.contains(&(side_x, side_y))
@@ -413,7 +413,7 @@ impl Selection {
         let rect = self.bounds_of();
         let irregular = (rect.low_x..=rect.high_x).any(|x| {
             (rect.low_y..=rect.high_y)
-                .any(|y| crate::dungeon::teleport::is_on_map(x, y) && !self.get(x, y))
+                .any(|y| crate::dungeon::level::is_on_map(x, y) && !self.get(x, y))
         });
         let (dx, dy) = (rect.high_x - rect.low_x + 1, rect.high_y - rect.low_y + 1);
         let shape = if irregular {
@@ -559,7 +559,7 @@ unsafe extern "C" fn selection_room(state: *mut ffi::lua_State) -> c_int {
                             .level
                             .cell(crate::dungeon::level::Coord { x, y })
                             .expect("room cell");
-                        if crate::dungeon::teleport::is_on_map(x, y)
+                        if crate::dungeon::level::is_on_map(x, y)
                             && !cell.edge
                             && cell.room_no == room_no
                         {
@@ -851,7 +851,7 @@ unsafe extern "C" fn selection_flood(state: *mut ffi::lua_State) -> c_int {
             let game = game(state);
             let mut s = Selection::default();
             let (x, y) = abs_coord(game, x, y);
-            if crate::dungeon::teleport::is_on_map(x, y) {
+            if crate::dungeon::level::is_on_map(x, y) {
                 let under = game
                     .level
                     .cell(crate::dungeon::level::Coord { x, y })

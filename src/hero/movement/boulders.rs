@@ -120,7 +120,7 @@ impl Game {
                 return self.cannot_push(object, boulder_x, boulder_y);
             }
             let (dx, dy) = (self.hero.dx, self.hero.dy);
-            if crate::dungeon::teleport::is_on_map(beyond_x, beyond_y)
+            if crate::dungeon::level::is_on_map(beyond_x, beyond_y)
                 && !self.terrain_at(beyond_x, beyond_y).is_obstructed()
                 && self.terrain_at(beyond_x, beyond_y) != Terrain::IronBars
                 && (self.terrain_at(beyond_x, beyond_y) != Terrain::Door
@@ -381,7 +381,7 @@ impl Game {
                 );
                 let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
                 let mut to = (x, y);
-                while crate::dungeon::teleport::is_on_map(to.0 + dx, to.1 + dy) {
+                while crate::dungeon::level::is_on_map(to.0 + dx, to.1 + dy) {
                     to = (to.0 + dx, to.1 + dy);
                     if to == first || to == second {
                         break;

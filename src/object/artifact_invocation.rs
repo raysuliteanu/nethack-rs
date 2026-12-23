@@ -422,7 +422,7 @@ impl Game {
             let (x, y) = (m.x, m.y);
             let t = self.monster_type_of(monster);
             if m.is_dead()
-                || !crate::dungeon::teleport::is_on_map(x, y)
+                || !crate::dungeon::level::is_on_map(x, y)
                 || (!t.is_demon() && t.symbol != S_IMP)
                 || !self.vision.could_see(x, y)
                 || t.sound == MS_NEMESIS
@@ -609,7 +609,7 @@ impl Game {
             for x in here.x - 1..=here.x + 1 {
                 for y in here.y - 1..=here.y + 1 {
                     traps += i32::from(
-                        crate::dungeon::teleport::is_on_map(x, y) && self.hidden_trap_at(x, y),
+                        crate::dungeon::level::is_on_map(x, y) && self.hidden_trap_at(x, y),
                     );
                 }
             }

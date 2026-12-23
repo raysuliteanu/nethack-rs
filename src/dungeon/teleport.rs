@@ -1,12 +1,11 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from teleport.c, monmove.c, cmd.c, mon.c,
-// invent.c, engrave.c, priest.c, shk.c and hack.c. The Git history records
-// each change and its date.
+// from 2026. This file is derived from teleport.c, monmove.c, mon.c, invent.c,
+// engrave.c, priest.c, shk.c and hack.c. The Git history records each change
+// and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2011.
 // Copyright (c) Michael Allison, 2006.
-// Copyright (c) Robert Patrick Rankin, 2013.
 // Copyright (c) Derek S. Ray, 2015.
 // Copyright (c) Robert Patrick Rankin, 2012.
 // Copyright (c) Izchak Miller, Steve Linhart, 1989.
@@ -22,12 +21,6 @@ use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::game::{Game, ObjectId};
 use crate::monster::Monster;
 use crate::tables::ids::*;
-
-/// Inside the map (column 0 is not used).
-/// C: cmd.c:isok()
-pub fn is_on_map(x: i16, y: i16) -> bool {
-    x >= 1 && (x as usize) < COLNO && y >= 0 && (y as usize) < ROWNO
-}
 
 /// What [`Game::relocate_monster_with`] says.
 /// C: RLOC_NONE and the other `RLOC_*`
@@ -545,6 +538,7 @@ impl Game {
     }
 }
 
+use crate::dungeon::level::is_on_map;
 use crate::game::MonsterId;
 
 impl Game {

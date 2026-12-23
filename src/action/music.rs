@@ -778,7 +778,7 @@ impl Game {
         let nearby = |g: &Self| {
             for y in hero.y - 1..=hero.y + 1 {
                 for x in hero.x - 1..=hero.x + 1 {
-                    if crate::dungeon::teleport::is_on_map(x, y)
+                    if crate::dungeon::level::is_on_map(x, y)
                         && let Some(span) = g.drawbridge_span(x, y)
                     {
                         return Some(span);

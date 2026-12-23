@@ -567,7 +567,7 @@ impl Game {
             for dx in -reach..=reach {
                 for dy in -reach..=reach {
                     let (x, y) = (self.hero.position.x + dx, self.hero.position.y + dy);
-                    if !crate::dungeon::teleport::is_on_map(x, y) {
+                    if !crate::dungeon::level::is_on_map(x, y) {
                         continue;
                     }
                     let steed = self.hero.steed.filter(|_| dx == 0 && dy == 0);

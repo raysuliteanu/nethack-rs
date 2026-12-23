@@ -16,8 +16,9 @@
 //! C: mon.c
 
 use crate::dungeon::LevelAddress;
+use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{COLNO, Coord, ROWNO};
-use crate::dungeon::teleport::{RLOC_NOMSG, is_on_map};
+use crate::dungeon::teleport::RLOC_NOMSG;
 use crate::game::{Game, MonsterId};
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::monster::items::*;

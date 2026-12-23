@@ -229,7 +229,7 @@ impl Game {
         self.temporary_glyph_at(DISP_BEAM, glyph as i16);
         loop {
             dig_depth -= 1;
-            if dig_depth < 0 || !crate::dungeon::teleport::is_on_map(x, y) {
+            if dig_depth < 0 || !crate::dungeon::level::is_on_map(x, y) {
                 break;
             }
             let at = Coord { x, y };
@@ -383,9 +383,8 @@ impl Game {
         // Whether the ray could go on from (`x`, `y`), past it to
         // (`x2`, `y2`).
         let open = |g: &Game, x: i16, y: i16, x2: i16, y2: i16| {
-            let passes = |x, y| {
-                crate::dungeon::teleport::is_on_map(x, y) && zap_position(g.terrain_at(x, y))
-            };
+            let passes =
+                |x, y| crate::dungeon::level::is_on_map(x, y) && zap_position(g.terrain_at(x, y));
             passes(x, y) && !g.closed_door(x, y) && (g.terrain_at(x, y).is_room() || passes(x2, y2))
         };
         let mut bounce = 0;
@@ -739,7 +738,7 @@ impl Game {
         }
         let body = self.water_body_name(x, y);
         let wall = |g: &Self, y: i16| {
-            crate::dungeon::teleport::is_on_map(x, y) && g.terrain_at(x, y).is_wall()
+            crate::dungeon::level::is_on_map(x, y) && g.terrain_at(x, y).is_wall()
         };
         let vertical = wall(self, y - 1) || wall(self, y + 1);
         let cell = self.level.cell_mut(at).expect("on the map");

@@ -280,7 +280,7 @@ impl Game {
         (-1..=1).any(|dx| {
             (-1..=1).any(|dy| {
                 let (x, y) = (spot_x + dx, spot_y + dy);
-                crate::dungeon::teleport::is_on_map(x, y)
+                crate::dungeon::level::is_on_map(x, y)
                     && matches!(
                         self.level.cell(Coord { x, y }).expect("isok").terrain,
                         Terrain::Door | Terrain::SecretDoor
@@ -1052,7 +1052,7 @@ impl Game {
             let Coord { mut x, mut y } = self.level.doors[door_index];
             if shop_room.irregular {
                 let in_room = |x: i16, y: i16| {
-                    crate::dungeon::teleport::is_on_map(x, y)
+                    crate::dungeon::level::is_on_map(x, y)
                         && self
                             .level
                             .cell(Coord { x, y })

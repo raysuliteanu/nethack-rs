@@ -1181,7 +1181,7 @@ impl Game {
     /// The name of the water, lava or ice at (`x`, `y`).
     /// C: pager.c:waterbody_name()
     pub(crate) fn water_body_name(&mut self, x: i16, y: i16) -> String {
-        if !crate::dungeon::teleport::is_on_map(x, y) {
+        if !crate::dungeon::level::is_on_map(x, y) {
             return "drink".to_owned();
         }
         self.water_body_name_as(self.surface_at(x, y))

@@ -23,7 +23,7 @@ use crate::tables::ids::*;
 
 /// C: apply.c:get_valid_jump_position()
 fn get_valid_jump_position(game: &Game, x: i16, y: i16) -> bool {
-    crate::dungeon::teleport::is_on_map(x, y)
+    crate::dungeon::level::is_on_map(x, y)
         && (game.terrain_at(x, y) >= Terrain::Door || game.has_property(PASSES_WALLS))
         && game
             .jump_obstacle(x, y, game.loop_state.jumping_is_magic)
@@ -278,7 +278,7 @@ impl Game {
         if distance > if magic != 0 { 6 + magic * 3 } else { 9 } {
             return Some("Too far!");
         }
-        if !crate::dungeon::teleport::is_on_map(x, y) {
+        if !crate::dungeon::level::is_on_map(x, y) {
             return Some("You cannot jump there!");
         }
         if !self.vision.can_see_location(x, y) {

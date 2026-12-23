@@ -796,7 +796,7 @@ impl Game {
     ) -> bool {
         let at = self.projectile_position;
         let (x, y) = (at.x + dx, at.y + dy);
-        if !crate::dungeon::teleport::is_on_map(x, y)
+        if !crate::dungeon::level::is_on_map(x, y)
             || self.terrain_at(x, y).is_obstructed()
             || self.closed_door(x, y)
         {

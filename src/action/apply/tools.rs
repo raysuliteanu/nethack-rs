@@ -823,7 +823,7 @@ impl Game {
             return result;
         }
         let (target_x, target_y) = (hero_x + self.hero.dx as i16, hero_y + self.hero.dy as i16);
-        if !crate::dungeon::teleport::is_on_map(target_x, target_y) {
+        if !crate::dungeon::level::is_on_map(target_x, target_y) {
             self.you_hear("a faint typing noise.");
             return ECMD_OK;
         }
@@ -1385,7 +1385,7 @@ impl Game {
             return Some("don't have enough room in here.");
         }
         let monster_type = &self.monster_types[self.objects.get(object).corpse_species as usize];
-        if !crate::dungeon::teleport::is_on_map(x, y) {
+        if !crate::dungeon::level::is_on_map(x, y) {
             return Some("cannot put the figurine there.");
         }
         let terrain = self.terrain_at(x, y);

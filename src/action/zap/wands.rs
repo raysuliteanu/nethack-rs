@@ -1381,7 +1381,7 @@ impl Game {
             // debris of a drawbridge; as in C, it goes on from there.
             let from = self.projectile_position;
             let (x, y) = (from.x + dx as i16, from.y + dy as i16);
-            if !crate::dungeon::teleport::is_on_map(x, y) {
+            if !crate::dungeon::level::is_on_map(x, y) {
                 break;
             }
             self.projectile_position = Coord { x, y };

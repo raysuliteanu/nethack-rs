@@ -119,7 +119,7 @@ impl Game {
     /// C: dungeon.c:u_on_newpos()
     pub(crate) fn hero_on_new_position(&mut self, x: i16, y: i16) {
         assert!(
-            crate::dungeon::teleport::is_on_map(x, y),
+            crate::dungeon::level::is_on_map(x, y),
             "u_on_newpos: trying to place hero off map <{x},{y}>"
         );
         self.hero.position = crate::dungeon::level::Coord { x, y };

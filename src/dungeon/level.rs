@@ -1,7 +1,7 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
 // from 2026. This file is derived from mklev.c, mkroom.c, mkmaze.c, stairs.c,
-// dbridge.c, dungeon.c, hack.c, monmove.c, sp_lev.c, mkmap.c and display.c.
-// The Git history records each change and its date.
+// dbridge.c, dungeon.c, hack.c, monmove.c, cmd.c, sp_lev.c, mkmap.c and
+// display.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Alex Smith, 2017.
@@ -12,6 +12,7 @@
 // Copyright (c) Robert Patrick Rankin, 2012.
 // Copyright (c) Derek S. Ray, 2015.
 // Copyright (c) Michael Allison, 2006.
+// Copyright (c) Robert Patrick Rankin, 2013.
 // Copyright (c) J. C. Collet, M. Stephenson and D. Cohrs, 1992
 // Copyright (c) Dean Luick, with acknowledgements to Kevin Darcy and Dave
 //     Cohrs, 1990.
@@ -26,11 +27,11 @@
 //! C: dungeon.c
 //! C: hack.c
 //! C: monmove.c
+//! C: cmd.c
 
 use crate::Coordxy;
 use crate::dungeon::LevelAddress;
 use crate::dungeon::drawbridge::{DB_ICE, DB_LAVA, DB_MOAT, DB_UNDER};
-use crate::dungeon::teleport::is_on_map;
 use crate::game::{MonsterId, ObjectId};
 use crate::rng::GameRng;
 
@@ -1106,7 +1107,7 @@ impl Level {
             let (found, position) = self.random_room_spot(reference, rng);
             last = position;
             let okay = found
-                && crate::dungeon::teleport::is_on_map(position.x, position.y)
+                && crate::dungeon::level::is_on_map(position.x, position.y)
                 && !self.occupied(position)
                 && self.cell(position).is_ok_and(|cell| {
                     matches!(
@@ -1975,7 +1976,7 @@ impl Level {
     /// corridor, off the map), otherwise 0.
     /// C: display.c:check_pos()
     fn check_position(&self, x: i16, y: i16, which: u8) -> u8 {
-        if !crate::dungeon::teleport::is_on_map(x, y) {
+        if !crate::dungeon::level::is_on_map(x, y) {
             return which;
         }
         let terrain = self.cell(Coord { x, y }).expect("isok").terrain;
@@ -2255,6 +2256,12 @@ impl Level {
         }
         found
     }
+}
+
+/// Inside the map (column 0 is not used).
+/// C: cmd.c:isok()
+pub fn is_on_map(x: i16, y: i16) -> bool {
+    x >= 1 && (x as usize) < COLNO && y >= 0 && (y as usize) < ROWNO
 }
 
 #[cfg(test)]

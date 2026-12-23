@@ -15,8 +15,8 @@
 //! C: do.c
 
 use crate::command::{ECMD_OK, ECMD_TIME};
+use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{Coord, Terrain};
-use crate::dungeon::teleport::is_on_map;
 use crate::game::{Game, MonsterId};
 use crate::tables::DEFSYMS;
 use crate::tables::ids::*;

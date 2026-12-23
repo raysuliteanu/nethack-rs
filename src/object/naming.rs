@@ -109,7 +109,7 @@ impl Game {
         }
         let mut spot = self.hero.position;
         if self.get_position(&mut spot, false, Some("the monster you want to name")) < 0
-            || !crate::dungeon::teleport::is_on_map(spot.x, spot.y)
+            || !crate::dungeon::level::is_on_map(spot.x, spot.y)
         {
             return;
         }

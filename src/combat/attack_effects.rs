@@ -20,8 +20,9 @@ use crate::combat::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
 use crate::combat::monster_fight::{
     ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_DEFENDER_DIED, ATTACK_HIT, ATTACK_MISSED,
 };
+use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{Coord, Terrain};
-use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG, is_on_map};
+use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::death::possessive;
 use crate::monster::traits::Creature;

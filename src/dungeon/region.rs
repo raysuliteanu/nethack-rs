@@ -239,7 +239,7 @@ impl Game {
         self.level.regions.push(region.clone());
         for x in b.low_x..=b.high_x {
             for y in b.low_y..=b.high_y {
-                if !crate::dungeon::teleport::is_on_map(x, y) {
+                if !crate::dungeon::level::is_on_map(x, y) {
                     continue;
                 }
                 let inside = region.contains(x, y);
@@ -544,14 +544,14 @@ impl Game {
         let spots = region.spots();
         let underwater = std::mem::take(&mut self.hero.underwater);
         for &(x, y) in &spots {
-            if crate::dungeon::teleport::is_on_map(x, y) && self.does_block(x, y) == 0 {
+            if crate::dungeon::level::is_on_map(x, y) && self.does_block(x, y) == 0 {
                 self.unblock_point(x, y);
             }
         }
         self.hero.underwater = underwater;
         if !self.blind() {
             for &(x, y) in &spots {
-                if crate::dungeon::teleport::is_on_map(x, y) && self.vision.can_see_location(x, y) {
+                if crate::dungeon::level::is_on_map(x, y) && self.vision.can_see_location(x, y) {
                     self.update_location(x, y);
                 }
             }

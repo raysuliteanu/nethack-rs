@@ -982,7 +982,7 @@ impl Game {
                 let hero = self.hero.position;
                 for x in hero.x - 1..=hero.x + 1 {
                     for y in hero.y - 1..=hero.y + 1 {
-                        if crate::dungeon::teleport::is_on_map(x, y)
+                        if crate::dungeon::level::is_on_map(x, y)
                             && let Some(monster) = self.monster_at_position(x, y)
                         {
                             self.tame_monster(monster, None, true);

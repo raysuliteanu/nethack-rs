@@ -61,7 +61,7 @@ impl Game {
             && y >= 2
             && x < self.maze_max_x
             && y < self.maze_max_y
-            && crate::dungeon::teleport::is_on_map(x, y)
+            && crate::dungeon::level::is_on_map(x, y)
     }
 
     /// Opens a wall at random next to dead ends.

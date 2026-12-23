@@ -298,7 +298,7 @@ impl Game {
     /// Whether (`x`, `y`) is a wall that the invocation would bring down.
     /// C: mklev.c:mkinvk_check_wall()
     fn invocation_breaks_wall(&self, x: i16, y: i16) -> bool {
-        crate::dungeon::teleport::is_on_map(x, y) && {
+        crate::dungeon::level::is_on_map(x, y) && {
             let terrain = self.terrain_at(x, y);
             terrain <= Terrain::DrawbridgeWall || terrain == Terrain::IronBars
         }

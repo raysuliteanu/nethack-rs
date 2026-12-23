@@ -32,7 +32,7 @@ fn glyph_is_polearm_target(glyph: i32) -> bool {
 
 /// C: apply.c:get_valid_polearm_position()
 fn get_valid_polearm_position(game: &Game, x: i16, y: i16) -> bool {
-    if !crate::dungeon::teleport::is_on_map(x, y) {
+    if !crate::dungeon::level::is_on_map(x, y) {
         return false;
     }
     let (min, max) = game.loop_state.polearm_range;
@@ -48,7 +48,7 @@ fn display_polearm_positions(game: &mut Game, on_off: bool) {
 
 /// C: apply.c:can_grapple_location()
 fn can_grapple_location(game: &Game, x: i16, y: i16) -> bool {
-    crate::dungeon::teleport::is_on_map(x, y)
+    crate::dungeon::level::is_on_map(x, y)
         && game.vision.can_see_location(x, y)
         && game.distance_to_hero(x, y) <= game.grapple_range()
 }
@@ -75,7 +75,7 @@ impl Game {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let (dx, dy, dz) = (self.hero.dx, self.hero.dy, self.hero.dz);
         let (target_x, target_y) = (hero_x + dx as i16, hero_y + dy as i16);
-        if !crate::dungeon::teleport::is_on_map(target_x, target_y) {
+        if !crate::dungeon::level::is_on_map(target_x, target_y) {
             self.you("miss.");
             return ECMD_OK;
         }

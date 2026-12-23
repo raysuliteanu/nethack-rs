@@ -917,7 +917,7 @@ impl Game {
     fn can_center_spell(&self, x: i16, y: i16) -> bool {
         let hero = self.hero.position;
         crate::support::util::chebyshev_distance(hero.x, hero.y, x, y) <= 10
-            && crate::dungeon::teleport::is_on_map(x, y)
+            && crate::dungeon::level::is_on_map(x, y)
             && self.vision.can_see_location(x, y)
             && self.terrain_at(x, y) > crate::dungeon::level::Terrain::DrawbridgeWall
     }
@@ -992,7 +992,7 @@ impl Game {
         // Stop at what blocks it on the way.
         const D_ISOPEN: u8 = 2;
         let reached = crate::hero::hurtling::walk_path(hero, center, |x, y| {
-            crate::dungeon::teleport::is_on_map(x, y)
+            crate::dungeon::level::is_on_map(x, y)
                 && (crate::action::zap::zap_position(self.terrain_at(x, y))
                     || (self.terrain_at(x, y) == Terrain::Door
                         && self.door_flags_at(x, y) & D_ISOPEN != 0))
@@ -1031,7 +1031,7 @@ impl Game {
             self.hero.dx = center_x + self.rng.roll(3) - 2;
             self.hero.dy = center_y + self.rng.roll(3) - 2;
             let (x, y) = (self.hero.dx as i16, self.hero.dy as i16);
-            if !crate::dungeon::teleport::is_on_map(x, y)
+            if !crate::dungeon::level::is_on_map(x, y)
                 || !self.vision.can_see_location(x, y)
                 || self.terrain_at(x, y) <= crate::dungeon::level::Terrain::DrawbridgeWall
                 || self.hero.swallowed
@@ -1174,53 +1174,52 @@ impl Game {
         } else {
             ZT_LIGHTNING
         };
-        let propagate =
-            |g: &mut Game, q: &mut Vec<ChainLightningBolt>, mut zap: ChainLightningBolt| {
-                let (dx, dy) = (
-                    crate::command::XDIR[zap.direction],
-                    crate::command::YDIR[zap.direction],
+        let propagate = |g: &mut Game,
+                         q: &mut Vec<ChainLightningBolt>,
+                         mut zap: ChainLightningBolt| {
+            let (dx, dy) = (
+                crate::command::XDIR[zap.direction],
+                crate::command::YDIR[zap.direction],
+            );
+            zap.x += i16::from(dx);
+            zap.y += i16::from(dy);
+            if q.len() >= CHAIN_LIGHTNING_LIMIT || !crate::dungeon::level::is_on_map(zap.x, zap.y) {
+                return;
+            }
+            let terrain = g.terrain_at(zap.x, zap.y);
+            let open = terrain > Terrain::Door
+                || (terrain == Terrain::Door && !g.closed_door(zap.x, zap.y))
+                || matches!(
+                    terrain,
+                    Terrain::Pool | Terrain::Moat | Terrain::DrawbridgeUp | Terrain::LavaPool
                 );
-                zap.x += i16::from(dx);
-                zap.y += i16::from(dy);
-                if q.len() >= CHAIN_LIGHTNING_LIMIT
-                    || !crate::dungeon::teleport::is_on_map(zap.x, zap.y)
-                {
+            if !open {
+                return;
+            }
+            let monster = g.monster_at_position(zap.x, zap.y);
+            if let Some(monster) = monster {
+                // Chain lightning avoids peaceful and tame monsters.
+                if g.monsters.get(monster).peaceful {
                     return;
                 }
-                let terrain = g.terrain_at(zap.x, zap.y);
-                let open = terrain > Terrain::Door
-                    || (terrain == Terrain::Door && !g.closed_door(zap.x, zap.y))
-                    || matches!(
-                        terrain,
-                        Terrain::Pool | Terrain::Moat | Terrain::DrawbridgeUp | Terrain::LavaPool
-                    );
-                if !open {
-                    return;
-                }
-                let monster = g.monster_at_position(zap.x, zap.y);
-                if let Some(monster) = monster {
-                    // Chain lightning avoids peaceful and tame monsters.
-                    if g.monsters.get(monster).peaceful {
-                        return;
-                    }
-                    // When hitting a monster that isn't resistant, it regains
-                    // all its power, allowing it to chain to other monsters;
-                    // upon hitting a shock-resistant monster it can't continue
-                    // any further, but still hits it to show the shield effect.
-                    let victim = crate::monster::traits::Creature::Monster(monster);
-                    let resists = g.resists_shock(victim) || g.is_defended(victim, AD_ELEC);
-                    zap.strength = if resists { 0 } else { 3 };
-                }
-                if (monster.is_none() && zap.strength == 0)
-                    || q.iter().any(|z| (z.x, z.y) == (zap.x, zap.y))
-                {
-                    return;
-                }
-                q.push(zap);
-                let glyph = crate::display::zap_direction_glyph(dx.into(), dy.into(), beam);
-                g.temporary_glyph_at(crate::display::DISP_CHANGE, glyph as i16);
-                g.temporary_glyph_at(zap.x, zap.y);
-            };
+                // When hitting a monster that isn't resistant, it regains
+                // all its power, allowing it to chain to other monsters;
+                // upon hitting a shock-resistant monster it can't continue
+                // any further, but still hits it to show the shield effect.
+                let victim = crate::monster::traits::Creature::Monster(monster);
+                let resists = g.resists_shock(victim) || g.is_defended(victim, AD_ELEC);
+                zap.strength = if resists { 0 } else { 3 };
+            }
+            if (monster.is_none() && zap.strength == 0)
+                || q.iter().any(|z| (z.x, z.y) == (zap.x, zap.y))
+            {
+                return;
+            }
+            q.push(zap);
+            let glyph = crate::display::zap_direction_glyph(dx.into(), dy.into(), beam);
+            g.temporary_glyph_at(crate::display::DISP_CHANGE, glyph as i16);
+            g.temporary_glyph_at(zap.x, zap.y);
+        };
         let glyph = crate::display::zap_direction_glyph(0, 1, beam);
         self.temporary_glyph_at(crate::display::DISP_BEAM, glyph as i16);
         let mut q = Vec::new();

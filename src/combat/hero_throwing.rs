@@ -555,7 +555,7 @@ impl Game {
         let mut at = self.projectile_position;
         loop {
             (at.x, at.y) = (at.x - dx, at.y - dy);
-            if !crate::dungeon::teleport::is_on_map(at.x, at.y) || at == hero {
+            if !crate::dungeon::level::is_on_map(at.x, at.y) || at == hero {
                 break;
             }
             self.temporary_glyph_at(at.x, at.y);
@@ -1138,7 +1138,7 @@ impl Game {
             let range = i32::from(self.condensed_strength()) / 2 - weight / 40;
             // See if the gold has a place to move into.
             let (x, y) = (hero.x + dx as i16, hero.y + dy as i16);
-            if !crate::dungeon::teleport::is_on_map(x, y)
+            if !crate::dungeon::level::is_on_map(x, y)
                 || self.terrain_at(x, y).is_obstructed()
                 || self.closed_door(x, y)
             {
@@ -1242,7 +1242,7 @@ impl Game {
                 y: at.y + dy,
             };
             let Coord { x, y } = at;
-            if !crate::dungeon::teleport::is_on_map(x, y) {
+            if !crate::dungeon::level::is_on_map(x, y) {
                 at = previous;
                 break;
             }
@@ -1532,7 +1532,7 @@ impl Game {
             };
             self.projectile_position = at;
             let Coord { x, y } = at;
-            if !crate::dungeon::teleport::is_on_map(x, y) {
+            if !crate::dungeon::level::is_on_map(x, y) {
                 self.projectile_position = previous;
                 break;
             }

@@ -134,7 +134,7 @@ impl Game {
 
     /// The terrain at (`x`, `y`), off the map stone.
     fn terrain_or_stone(&self, x: i16, y: i16) -> Terrain {
-        if crate::dungeon::teleport::is_on_map(x, y) {
+        if crate::dungeon::level::is_on_map(x, y) {
             self.terrain_at(x, y)
         } else {
             Terrain::Stone
@@ -179,7 +179,7 @@ impl Game {
             x += dx as i16;
             y += dy as i16;
             let came_in_sight = |g: &Game| {
-                crate::dungeon::teleport::is_on_map(last_x, last_y)
+                crate::dungeon::level::is_on_map(last_x, last_y)
                     && g.vision.can_see_location(last_x, last_y)
             };
             let mut bounces = self.terrain_or_stone(x, y) == Terrain::Stone;
@@ -1308,7 +1308,7 @@ impl Game {
             // debris of a drawbridge; as in C, it goes on from there.
             let from = self.projectile_position;
             let (x, y) = (from.x + dx, from.y + dy);
-            if !crate::dungeon::teleport::is_on_map(x, y) {
+            if !crate::dungeon::level::is_on_map(x, y) {
                 break;
             }
             self.projectile_position = Coord { x, y };

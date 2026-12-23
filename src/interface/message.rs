@@ -139,7 +139,7 @@ impl Game {
         let at = std::mem::take(&mut self.message_state.message_location);
         if self.message_state.tells_locations
             && !line.is_empty()
-            && crate::dungeon::teleport::is_on_map(at.x, at.y)
+            && crate::dungeon::level::is_on_map(at.x, at.y)
         {
             let mode = match self.instance_flags.position_coordinates as u8 {
                 crate::interface::pick_position::GPCOORDS_NONE => {

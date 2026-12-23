@@ -2380,7 +2380,7 @@ impl Game {
         if !scroll_cursed {
             for x in hero_x - 1..=hero_x + 1 {
                 for y in hero_y - 1..=hero_y + 1 {
-                    if !crate::dungeon::teleport::is_on_map(x, y) || (x, y) == (hero_x, hero_y) {
+                    if !crate::dungeon::level::is_on_map(x, y) || (x, y) == (hero_x, hero_y) {
                         continue;
                     }
                     if self.boulder_can_fall(x, y) {
@@ -2419,7 +2419,7 @@ impl Game {
     /// Whether a boulder can fall at (`x`, `y`).
     /// C: read.c:seffect_earth()
     pub(crate) fn boulder_can_fall(&self, x: i16, y: i16) -> bool {
-        crate::dungeon::teleport::is_on_map(x, y) && !self.closed_door(x, y) && {
+        crate::dungeon::level::is_on_map(x, y) && !self.closed_door(x, y) && {
             let terrain = self.terrain_at(x, y);
             !terrain.is_obstructed() && !matches!(terrain, Terrain::Air | Terrain::Cloud)
         }
@@ -2727,7 +2727,7 @@ impl Game {
     /// C: read.c:valid_cloud_pos()
     /// C macro: rm.h:ACCESSIBLE()
     pub(crate) fn valid_cloud_position(&self, x: i16, y: i16) -> bool {
-        crate::dungeon::teleport::is_on_map(x, y) && {
+        crate::dungeon::level::is_on_map(x, y) && {
             // As C's `ACCESSIBLE()`, which closed doors are too.
             self.terrain_at(x, y) >= Terrain::Door || self.is_pool(x, y) || self.is_lava(x, y)
         }

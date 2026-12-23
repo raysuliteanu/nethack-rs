@@ -191,7 +191,7 @@ impl Vision {
     /// C: vision.c:get_viz_clear()
     #[expect(dead_code, reason = "ported from C, not called yet")]
     fn clear_map(&self, x: i16, y: i16) -> bool {
-        crate::dungeon::teleport::is_on_map(x, y) && self.clear[y as usize][x as usize] == 0
+        crate::dungeon::level::is_on_map(x, y) && self.clear[y as usize][x as usize] == 0
     }
 
     /// The one-time setup: both tables empty, the first one current.
@@ -1148,7 +1148,7 @@ impl Game {
                 let low_column = (hero_x - 1).max(1);
                 for row in hero_y - 1..=hero_y + 1 {
                     for column in low_column..=hero_x + 1 {
-                        if !crate::dungeon::teleport::is_on_map(column, row)
+                        if !crate::dungeon::level::is_on_map(column, row)
                             || !self.is_pool(column, row)
                         {
                             continue;
