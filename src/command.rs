@@ -1567,4 +1567,24 @@ impl Game {
             }
         }
     }
+
+    /// Queues command `name` to run next.
+    /// C: cmd.c:cmdq_add_ec()
+    pub(crate) fn queue_extended_command(&mut self, name: &str) {
+        let command = EXTCMDLIST
+            .iter()
+            .position(|e| e.name == name)
+            .unwrap_or_else(|| panic!("no command {name}"));
+        self.loop_state
+            .canned_queue
+            .push_back(QueuedCommand::Command(command));
+    }
+
+    /// Queues `key` as the next answer.
+    /// C: cmd.c:cmdq_add_key()
+    pub(crate) fn queue_key(&mut self, key: u8) {
+        self.loop_state
+            .canned_queue
+            .push_back(QueuedCommand::Key(key));
+    }
 }
