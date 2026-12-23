@@ -56,11 +56,11 @@ pub struct LevelInit {
 }
 
 impl Level {
-    pub(super) fn terrain_of(&self, x: i16, y: i16) -> Terrain {
+    pub(super) fn terrain_at(&self, x: i16, y: i16) -> Terrain {
         self.cell(Coord { x, y }).expect("on the map").terrain
     }
 
-    pub(crate) fn set_terrain_of(&mut self, x: i16, y: i16, terrain: Terrain) {
+    pub(crate) fn set_terrain_at(&mut self, x: i16, y: i16, terrain: Terrain) {
         self.cell_mut(Coord { x, y }).expect("on the map").terrain = terrain;
     }
 
@@ -81,7 +81,7 @@ impl Level {
         if column <= 0 || row < 0 || column > WIDTH || row >= HEIGHT {
             background
         } else {
-            self.terrain_of(column, row)
+            self.terrain_at(column, row)
         }
     }
 
@@ -97,8 +97,8 @@ impl Level {
             for y in 1..HEIGHT {
                 match self.count_neighbors(x, y, background, foreground) {
                     // Death.
-                    0..=2 => self.set_terrain_of(x, y, background),
-                    5..=8 => self.set_terrain_of(x, y, foreground),
+                    0..=2 => self.set_terrain_at(x, y, background),
+                    5..=8 => self.set_terrain_at(x, y, foreground),
                     _ => {}
                 }
             }
@@ -123,7 +123,7 @@ impl Level {
         }
         for x in 2..=WIDTH {
             for y in 1..HEIGHT {
-                self.set_terrain_of(x, y, new_locations[location_index(x, y)]);
+                self.set_terrain_at(x, y, new_locations[location_index(x, y)]);
             }
         }
     }
@@ -138,14 +138,14 @@ impl Level {
             let low_y = if y > 0 { y - 1 } else { 0 };
             let high_y = if y < y2 { y + 1 } else { y2 };
             for x in x1..=x2 {
-                if self.terrain_of(x, y) != Terrain::Stone {
+                if self.terrain_at(x, y) != Terrain::Stone {
                     continue;
                 }
                 let low_x = if x > 1 { x - 1 } else { 1 };
                 let high_x = if x < x2 { x + 1 } else { x2 };
                 'found: for yy in low_y..=high_y {
                     for xx in low_x..=high_x {
-                        let t = self.terrain_of(xx, yy);
+                        let t = self.terrain_at(xx, yy);
                         // C IS_ROOM()
                         if t >= Terrain::Room || t == Terrain::CrossWall {
                             let wall = if yy != y {
@@ -153,7 +153,7 @@ impl Level {
                             } else {
                                 Terrain::VerticalWall
                             };
-                            self.set_terrain_of(x, y, wall);
+                            self.set_terrain_at(x, y, wall);
                             break 'found;
                         }
                     }
@@ -179,7 +179,7 @@ impl Level {
             let open = |t: Terrain| t >= Terrain::Pool;
             for x in 1..COLNO as i16 {
                 for y in 0..ROWNO as i16 {
-                    let t = self.terrain_of(x, y);
+                    let t = self.terrain_at(x, y);
                     if (open(foreground) && t == foreground)
                         || (open(background) && t == background)
                         || (background == Terrain::Tree && t == background)
@@ -350,8 +350,8 @@ impl Game {
         while count < limit {
             let x = self.rng.range(i32::from(WIDTH) - 1, 2) as i16;
             let y = self.rng.roll(i32::from(HEIGHT) - 1) as i16;
-            if self.level.terrain_of(x, y) == background {
-                self.level.set_terrain_of(x, y, foreground);
+            if self.level.terrain_at(x, y) == background {
+                self.level.set_terrain_at(x, y, foreground);
                 count += 1;
             }
         }
