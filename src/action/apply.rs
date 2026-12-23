@@ -1,6 +1,6 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from apply.c, hack.c, do_wear.c and
-// invent.c. The Git history records each change and its date.
+// from 2026. This file is derived from apply.c, do_wear.c and invent.c. The
+// Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2012.
@@ -195,19 +195,6 @@ fn apply_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
 }
 
 impl Game {
-    /// Whether the hero carries too much to do something.
-    /// C: hack.c:check_capacity()
-    pub(crate) fn check_capacity(&mut self, msg: Option<&str>) -> bool {
-        if self.near_capacity() < crate::hero::movement::EXT_ENCUMBER {
-            return false;
-        }
-        match msg {
-            Some(msg) => self.print_message(msg),
-            None => self.you_cant("do that while carrying so much stuff."),
-        }
-        true
-    }
-
     /// The `a` command.
     /// C: apply.c:doapply()
     /// C: do_wear.c:cursed()

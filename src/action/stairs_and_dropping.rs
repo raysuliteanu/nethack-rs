@@ -1028,22 +1028,6 @@ impl Game {
             }
         }
     }
-
-    /// How the hero moves: "climb" and the like, or flying or a form's
-    /// own locomotion.
-    /// C: hack.c:u_locomotion()
-    pub(crate) fn hero_locomotion(&self, default: &'static str) -> String {
-        let capital = default.starts_with(|c: char| c.is_ascii_uppercase());
-        if self.levitation() {
-            if capital { "Float" } else { "float" }.to_owned()
-        } else if self.flying() {
-            if capital { "Fly" } else { "fly" }.to_owned()
-        } else {
-            self.monster_types[self.hero.current_species as usize]
-                .locomotion(default)
-                .to_owned()
-        }
-    }
 }
 
 /// How something arrives on another level.

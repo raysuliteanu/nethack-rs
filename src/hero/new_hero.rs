@@ -1,7 +1,7 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
 // from 2026. This file is derived from u_init.c, botl.c, eat.c, polyself.c,
-// spell.c, invent.c, shk.c, attrib.c, vault.c, hack.c and weapon.c. The Git
-// history records each change and its date.
+// spell.c, invent.c, shk.c, attrib.c, vault.c and weapon.c. The Git history
+// records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2017.
@@ -25,7 +25,6 @@
 //! C: u_init.c
 
 use crate::game::{Game, ObjectId};
-use crate::game_loop::AfterMove;
 use crate::object::{OBJ_FREE, OBJ_INVENT};
 use crate::tables::ids::*;
 
@@ -1692,93 +1691,6 @@ impl Game {
     }
 
     // hack.c
-
-    /// How much more the hero carries than they can.
-    /// C: hack.c:inv_weight()
-    pub(crate) fn inventory_weight(&mut self) -> i32 {
-        let mut weight = 0;
-        let mut object = self.inventory;
-        let throws_rocks = self.monster_types[self.hero.current_species as usize].throws_rocks();
-        while let Some(o) = object {
-            let item = self.objects.get(o);
-            if item.class == COIN_CLASS {
-                weight += ((item.quantity + 50) / 100) as i32;
-            } else if item.kind != BOULDER || !throws_rocks {
-                weight += item.weight as i32;
-            }
-            object = item.next;
-        }
-        self.weight_capacity = self.weight_cap();
-        weight - self.weight_capacity
-    }
-
-    /// How much the hero can carry.
-    /// C: hack.c:weight_cap()
-    pub(crate) fn weight_cap(&mut self) -> i32 {
-        const WT_WEIGHTCAP_STRCON: i64 = 25;
-        const WT_WEIGHTCAP_SPARE: i64 = 50;
-        const MAX_CARR_CAP: i64 = 1000;
-        const WT_HUMAN: i64 = 1450;
-        const WT_WOUNDEDLEG_REDUCT: i64 = 100;
-        // Boots of levitation do not help until they are fully on.
-        let saved_extrinsic = self.hero.properties[LEVITATION].extrinsic;
-        let boots_on = AfterMove::ArmorOn(crate::action::wear::ArmorSlot::Boots);
-        if self.loop_state.after_move == Some(boots_on) && saved_extrinsic & W_ARMF != 0 {
-            self.hero.properties[LEVITATION].extrinsic &= !W_ARMF;
-            self.float_vs_flight();
-        }
-        let saved_blocked = self.hero.properties[LEVITATION].blocked;
-        self.hero.properties[LEVITATION].blocked &= !I_SPECIAL;
-        let mut carrying_capacity = WT_WEIGHTCAP_STRCON
-            * (i64::from(self.condensed_strength()) + i64::from(self.current_attribute(A_CON)))
-            + WT_WEIGHTCAP_SPARE;
-        if self.hero_polymorphed() {
-            // Consistent with what monsters can carry.
-            let t = &self.monster_types[self.hero.current_species as usize];
-            let weight = i64::from(t.corpse_weight);
-            if t.symbol == S_NYMPH {
-                carrying_capacity = MAX_CARR_CAP;
-            } else if weight == 0 {
-                carrying_capacity = carrying_capacity * i64::from(t.size) / i64::from(MZ_HUMAN);
-            } else if !t.is_strong() || weight > WT_HUMAN {
-                carrying_capacity = carrying_capacity * weight / WT_HUMAN;
-            }
-        }
-        let level = self.hero.properties[LEVITATION];
-        let levitation = (level.intrinsic != 0 || level.extrinsic != 0) && level.blocked == 0;
-        let on_air = self
-            .topology
-            .is_special(self.hero.level)
-            .is_some_and(|l| l.definition.name == "air");
-        let steed_carries = self
-            .hero
-            .steed
-            .is_some_and(|steed| self.monster_type_of(steed).is_strong());
-        if levitation || on_air || steed_carries {
-            carrying_capacity = MAX_CARR_CAP;
-        } else {
-            carrying_capacity = carrying_capacity.min(MAX_CARR_CAP);
-            let flying_property = self.hero.properties[FLYING];
-            let flying = (flying_property.intrinsic != 0 || flying_property.extrinsic != 0)
-                && flying_property.blocked == 0;
-            if !flying {
-                let legs = self.hero.properties[WOUNDED_LEGS].extrinsic;
-                if legs & W_RINGL != 0 {
-                    carrying_capacity -= WT_WOUNDEDLEG_REDUCT;
-                }
-                if legs & W_RINGR != 0 {
-                    carrying_capacity -= WT_WOUNDEDLEG_REDUCT;
-                }
-            }
-        }
-        let now = self.hero.properties[LEVITATION];
-        if now.extrinsic != saved_extrinsic || now.blocked != saved_blocked {
-            self.hero.properties[LEVITATION].extrinsic = saved_extrinsic;
-            self.hero.properties[LEVITATION].blocked = saved_blocked;
-            self.float_vs_flight();
-        }
-        carrying_capacity.max(1) as i32
-    }
 
     // worn.c and wield.c
 

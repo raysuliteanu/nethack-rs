@@ -1,21 +1,39 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from hack.c, monmove.c, pickup.c, shk.c and
-// cmd.c. The Git history records each change and its date.
+// from 2026. This file is derived from hack.c, trap.c, monmove.c, pickup.c,
+// shk.c and cmd.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Derek S. Ray, 2015.
+// Copyright (c) Robert Patrick Rankin, 2013.
 // Copyright (c) Michael Allison, 2006.
 // Copyright (c) Robert Patrick Rankin, 2012.
-// Copyright (c) Robert Patrick Rankin, 2013.
 // NetHack may be freely redistributed.  See license for details.
 
 //! The hero's position and load (`hack.c`), and what arriving at a spot
 //! does (`pickup.c`'s autopickup); moving, running and travel.
 //!
 //! C: hack.c
+//! C: trap.c
 
 use crate::dungeon::level::{ROOM_OFFSET, RoomKind, Terrain};
 use crate::game::{Game, MonsterId};
+use crate::game_loop::AfterMove;
+use crate::monster::traits::Creature;
+use crate::tables::ids::A_CON;
+use crate::tables::ids::BOULDER;
+use crate::tables::ids::COIN_CLASS;
+use crate::tables::ids::FLYING;
+use crate::tables::ids::I_SPECIAL;
+use crate::tables::ids::LEVITATION;
+use crate::tables::ids::MZ_HUMAN;
+use crate::tables::ids::PIT;
+use crate::tables::ids::S_NYMPH;
+use crate::tables::ids::STATUE_TRAP;
+use crate::tables::ids::W_ARMF;
+use crate::tables::ids::W_RINGL;
+use crate::tables::ids::W_RINGR;
+use crate::tables::ids::W_SADDLE;
+use crate::tables::ids::WOUNDED_LEGS;
 
 pub(crate) mod arrival;
 mod boulders;
@@ -644,5 +662,418 @@ impl Game {
             start = "\"Yes\" or \"No\": ";
         }
         b'n'
+    }
+
+    /// Whether the hero carries too much to do something.
+    /// C: hack.c:check_capacity()
+    pub(crate) fn check_capacity(&mut self, msg: Option<&str>) -> bool {
+        if self.near_capacity() < crate::hero::movement::EXT_ENCUMBER {
+            return false;
+        }
+        match msg {
+            Some(msg) => self.print_message(msg),
+            None => self.you_cant("do that while carrying so much stuff."),
+        }
+        true
+    }
+
+    /// The hero stops levitating from sources `intrinsic_mask` (intrinsic) and
+    /// `extrinsic_mask` (extrinsic): whether the hero came down.
+    /// C: trap.c:float_down()
+    pub(crate) fn float_down(&mut self, intrinsic_mask: i64, extrinsic_mask: i64) -> bool {
+        use crate::dungeon::trap::{TT_BEARTRAP, TT_BURIEDBALL, TT_LAVA, TT_WEB, is_hole, is_pit};
+        use crate::monster::movement::NO_TRAP_FLAGS;
+        self.hero.properties[LEVITATION].intrinsic &= !intrinsic_mask;
+        self.hero.properties[LEVITATION].extrinsic &= !extrinsic_mask;
+        if self.levitation() {
+            return false; // Maybe another ring/potion/boots.
+        }
+        if self.hero.properties[LEVITATION].blocked != 0 {
+            // If blocked by terrain, we haven't actually been levitating so we
+            // don't give any end-of-levitation feedback or side-effects, but if
+            // blocking is solely due to being trapped in/on floor, do give some
+            // feedback but skip other float_down() effects.
+            let trapped = self.hero.properties[LEVITATION].blocked == I_SPECIAL;
+            self.float_vs_flight();
+            if trapped && self.hero.trap_turns != 0 {
+                let what = match self.hero.trap_type {
+                    TT_BEARTRAP => "trap's jaws",
+                    TT_WEB => "web",
+                    TT_BURIEDBALL => "chain",
+                    TT_LAVA => "lava",
+                    _ => "ground",
+                };
+                self.you(&format!(
+                    "are no longer trying to float up from the {what}."
+                ));
+            }
+            self.encumbrance_message(); // Carrying capacity might have changed.
+            return false;
+        }
+        self.display_state.update_status = true;
+        self.set_multi_turn(0); // Stop running or resting.
+        if self.hero.properties[FLYING].blocked != 0 {
+            // Controlled flight no longer overridden by levitation.
+            self.float_vs_flight();
+            if self.flying() {
+                self.you("have stopped levitating and are now flying.");
+                self.encumbrance_message();
+                return true;
+            }
+        }
+        if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
+            let how = if self.monster_type_of(engulfer).digests() {
+                "swallowed"
+            } else {
+                "engulfed"
+            };
+            self.you(&format!("float down, but you are still {how}."));
+            self.encumbrance_message();
+            return true;
+        }
+        // The ball pulls the hero into what it hangs over.
+        let ball_place = self
+            .worn
+            .ball
+            .filter(|&ball| !self.carried(ball))
+            .map(|ball| {
+                let o = self.objects.get(ball);
+                crate::dungeon::level::Coord { x: o.x, y: o.y }
+            })
+            .filter(|at| self.monster_at_position(at.x, at.y).is_none());
+        let mut trap = None;
+        if let Some(at) = ball_place {
+            let pool = self.is_pool(at.x, at.y);
+            if !pool {
+                trap = self.trap_at(at);
+            }
+            let hole = trap.is_some_and(|t| {
+                let kind = i32::from(self.level.traps[t].kind);
+                is_pit(kind) || is_hole(kind)
+            });
+            if pool || hole {
+                let hero = self.hero.position;
+                self.hero.previous_x = hero.x;
+                self.hero.previous_y = hero.y;
+                self.hero.position = at;
+                if let Some(chain) = self.worn.chain {
+                    self.move_object(chain, at.x, at.y);
+                }
+                self.update_location(hero.x, hero.y);
+                self.vision.full_recalc = true; // In case the hero moved.
+            }
+        }
+        let mut told = false;
+        // Check for falling into pool - added by GAN 10/20/86.
+        if !self.flying() {
+            if let Some(holder) = self.hero.stuck_to.filter(|_| !self.hero.swallowed) {
+                let name = self.monster_name(holder);
+                if self.creature_type(Creature::Hero).sticks() {
+                    self.you(&format!("aren't able to maintain your hold on {name}."));
+                } else {
+                    self.print_message(&format!("Startled, {name} can no longer hold you!"));
+                }
+                self.set_hero_stuck_to(None);
+            }
+            // Kludge alert: drown() and lava_effects() print various messages
+            // almost every time they're called which conflict with the "fall
+            // into" message below. Thus, we want to avoid printing confusing,
+            // duplicate or out-of-order messages. Use knowledge of the two
+            // routines as a hack.
+            let hero = self.hero.position;
+            if self.is_pool(hero.x, hero.y)
+                && !self.water_walking()
+                && !self.swimming()
+                && !self.hero.underwater
+            {
+                told = self.hero_enters_water();
+            }
+            let hero = self.hero.position;
+            if self.is_lava(hero.x, hero.y) && self.instance_flags.in_lava_effects == 0 {
+                self.lava_burns_hero();
+                told = true;
+            }
+        }
+        if trap.is_none() {
+            trap = self.trap_at(self.hero.position);
+            self.hero_lands(trap, told, extrinsic_mask);
+        }
+        self.encumbrance_message();
+        // Levelport might be triggered by trap.
+        let level = self.hero.level;
+        if let Some(trap) = trap {
+            let kind = i32::from(self.level.traps[trap].kind);
+            let inert = kind == STATUE_TRAP
+                || (is_hole(kind)
+                    && (!self.can_fall_through(level) || self.hero.stuck_to.is_some()));
+            if !inert && self.hero.trap_turns == 0 {
+                self.trigger_trap(trap, NO_TRAP_FLAGS);
+            }
+        }
+        let here = self.hero.level;
+        if !self.is_air_plane(here)
+            && !self.is_water_plane(here)
+            && !self.hero.swallowed
+            // Falling through trap door calls goto_level, and goto_level does
+            // its own pickup() call.
+            && here == level
+        {
+            self.pickup(1);
+        }
+        true
+    }
+
+    /// The hero starts to levitate.
+    /// C: trap.c:float_up()
+    pub(crate) fn float_up(&mut self) {
+        self.display_state.update_status = true;
+        if self.hero.trap_turns != 0 {
+            self.trap_holds_floating_hero();
+            // When still trapped, float_vs_flight() below will block
+            // levitation.
+        } else if self.hero.underwater {
+            self.spot_effects(true);
+        } else if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
+            if self.monster_type_of(engulfer).is_animal() {
+                let hero = self.hero.position;
+                let surface = self.surface(hero.x, hero.y);
+                self.you(&format!("float away from the {surface}."));
+            } else {
+                let name = self.monster_name(engulfer);
+                self.you(&format!("spiral up into {name}."));
+            }
+        } else if self.hallucination() {
+            self.print_message("Up, up, and awaaaay!  You're walking on air!");
+        } else if self.topology.is_named(self.hero.level, "air") {
+            self.you("gain control over your movements.");
+        } else {
+            self.you("start to float in the air!");
+        }
+        if let Some(steed) = self.hero.steed {
+            let t = self.monster_type_of(steed);
+            if !t.is_floater() && !t.is_flyer() {
+                if self.levitates_at_will() {
+                    let name = self.monster_name_upper(steed);
+                    self.print_message(&format!("{name} magically floats up!"));
+                } else {
+                    let name = self.monster_name(steed);
+                    self.you(&format!("cannot stay on {name}."));
+                    self.dismount(crate::monster::death::DismountReason::Generic);
+                }
+            }
+        }
+        if self.flying() {
+            self.you("are no longer able to control your flight.");
+        }
+        self.float_vs_flight();
+        self.encumbrance_message();
+    }
+
+    /// How the hero moves: "climb" and the like, or flying or a form's
+    /// own locomotion.
+    /// C: hack.c:u_locomotion()
+    pub(crate) fn hero_locomotion(&self, default: &'static str) -> String {
+        let capital = default.starts_with(|c: char| c.is_ascii_uppercase());
+        if self.levitation() {
+            if capital { "Float" } else { "float" }.to_owned()
+        } else if self.flying() {
+            if capital { "Fly" } else { "fly" }.to_owned()
+        } else {
+            self.monster_types[self.hero.current_species as usize]
+                .locomotion(default)
+                .to_owned()
+        }
+    }
+
+    /// How much more the hero carries than they can.
+    /// C: hack.c:inv_weight()
+    pub(crate) fn inventory_weight(&mut self) -> i32 {
+        let mut weight = 0;
+        let mut object = self.inventory;
+        let throws_rocks = self.monster_types[self.hero.current_species as usize].throws_rocks();
+        while let Some(o) = object {
+            let item = self.objects.get(o);
+            if item.class == COIN_CLASS {
+                weight += ((item.quantity + 50) / 100) as i32;
+            } else if item.kind != BOULDER || !throws_rocks {
+                weight += item.weight as i32;
+            }
+            object = item.next;
+        }
+        self.weight_capacity = self.weight_cap();
+        weight - self.weight_capacity
+    }
+
+    /// How much the hero can carry.
+    /// C: hack.c:weight_cap()
+    pub(crate) fn weight_cap(&mut self) -> i32 {
+        const WT_WEIGHTCAP_STRCON: i64 = 25;
+        const WT_WEIGHTCAP_SPARE: i64 = 50;
+        const MAX_CARR_CAP: i64 = 1000;
+        const WT_HUMAN: i64 = 1450;
+        const WT_WOUNDEDLEG_REDUCT: i64 = 100;
+        // Boots of levitation do not help until they are fully on.
+        let saved_extrinsic = self.hero.properties[LEVITATION].extrinsic;
+        let boots_on = AfterMove::ArmorOn(crate::action::wear::ArmorSlot::Boots);
+        if self.loop_state.after_move == Some(boots_on) && saved_extrinsic & W_ARMF != 0 {
+            self.hero.properties[LEVITATION].extrinsic &= !W_ARMF;
+            self.float_vs_flight();
+        }
+        let saved_blocked = self.hero.properties[LEVITATION].blocked;
+        self.hero.properties[LEVITATION].blocked &= !I_SPECIAL;
+        let mut carrying_capacity = WT_WEIGHTCAP_STRCON
+            * (i64::from(self.condensed_strength()) + i64::from(self.current_attribute(A_CON)))
+            + WT_WEIGHTCAP_SPARE;
+        if self.hero_polymorphed() {
+            // Consistent with what monsters can carry.
+            let t = &self.monster_types[self.hero.current_species as usize];
+            let weight = i64::from(t.corpse_weight);
+            if t.symbol == S_NYMPH {
+                carrying_capacity = MAX_CARR_CAP;
+            } else if weight == 0 {
+                carrying_capacity = carrying_capacity * i64::from(t.size) / i64::from(MZ_HUMAN);
+            } else if !t.is_strong() || weight > WT_HUMAN {
+                carrying_capacity = carrying_capacity * weight / WT_HUMAN;
+            }
+        }
+        let level = self.hero.properties[LEVITATION];
+        let levitation = (level.intrinsic != 0 || level.extrinsic != 0) && level.blocked == 0;
+        let on_air = self
+            .topology
+            .is_special(self.hero.level)
+            .is_some_and(|l| l.definition.name == "air");
+        let steed_carries = self
+            .hero
+            .steed
+            .is_some_and(|steed| self.monster_type_of(steed).is_strong());
+        if levitation || on_air || steed_carries {
+            carrying_capacity = MAX_CARR_CAP;
+        } else {
+            carrying_capacity = carrying_capacity.min(MAX_CARR_CAP);
+            let flying_property = self.hero.properties[FLYING];
+            let flying = (flying_property.intrinsic != 0 || flying_property.extrinsic != 0)
+                && flying_property.blocked == 0;
+            if !flying {
+                let legs = self.hero.properties[WOUNDED_LEGS].extrinsic;
+                if legs & W_RINGL != 0 {
+                    carrying_capacity -= WT_WOUNDEDLEG_REDUCT;
+                }
+                if legs & W_RINGR != 0 {
+                    carrying_capacity -= WT_WOUNDEDLEG_REDUCT;
+                }
+            }
+        }
+        let now = self.hero.properties[LEVITATION];
+        if now.extrinsic != saved_extrinsic || now.blocked != saved_blocked {
+            self.hero.properties[LEVITATION].extrinsic = saved_extrinsic;
+            self.hero.properties[LEVITATION].blocked = saved_blocked;
+            self.float_vs_flight();
+        }
+        carrying_capacity.max(1) as i32
+    }
+
+    /// The hero, held by a trap, starts to levitate.
+    /// C: trap.c:float_up()
+    fn trap_holds_floating_hero(&mut self) {
+        use crate::dungeon::trap::{TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT};
+        use crate::object::names::body_parts::LEG;
+        let leg = self.body_part(LEG);
+        match self.hero.trap_type {
+            TT_PIT => {
+                self.free_hero_from_trap(false);
+                let pit = self.trap_name(PIT as u8, false);
+                self.you(&format!("float up, out of the {pit}!"));
+                self.vision.full_recalc = true; // Vision limits change.
+                let hero = self.hero.position;
+                self.fill_pit(hero.x, hero.y);
+            }
+            // Molten or solidified lava.
+            TT_LAVA | TT_INFLOOR => {
+                let legs = crate::object::names::grammar::plural(leg);
+                self.your(&format!(
+                    "body pulls upward, but your {legs} are still stuck."
+                ));
+            }
+            TT_BURIEDBALL => {
+                // Tethered.
+                let at =
+                    self.buried_ball_near(self.hero.position)
+                        .map_or(self.hero.position, |ball| {
+                            let o = self.objects.get(ball);
+                            crate::dungeon::level::Coord { x: o.x, y: o.y }
+                        });
+                let what = if self.terrain_at(at.x, at.y).is_room() {
+                    "floor"
+                } else {
+                    "ground"
+                };
+                self.you(&format!(
+                    "feel lighter, but your {leg} is still chained to the {what}."
+                ));
+            }
+            // C compares the kind of hold with a kind of trap here, which it
+            // never is, so a web counts as a bear trap (UB-052,
+            // bug-compatible with C).
+            _ => self.you(&format!(
+                "float up slightly, but your {leg} is still stuck."
+            )),
+        }
+    }
+
+    /// Tells how the hero comes down, perhaps onto `trap`, unless what
+    /// happened was `told`.
+    /// C: trap.c:float_down()
+    fn hero_lands(&mut self, trap: Option<usize>, told: bool, extrinsic_mask: i64) {
+        let level = self.hero.level;
+        if self.is_air_plane(level) {
+            self.you("begin to tumble in place.");
+            return;
+        }
+        if told {
+            return;
+        }
+        if self.is_water_plane(level) {
+            self.you_feel("heavier.");
+            return;
+        }
+        // Being in water was told of already, and getting off a steed tells its
+        // own story.
+        if self.hero.underwater || extrinsic_mask & W_SADDLE != 0 {
+            return;
+        }
+        let hallucinating = self.hallucination();
+        let hero = self.hero.position;
+        if self.sokoban_rules() && trap.is_some() {
+            // Justification elsewhere for Sokoban traps is based on air
+            // currents. This is consistent with that. The unexpected additional
+            // force of the air currents once levitation ceases knocks you off
+            // your feet.
+            if hallucinating {
+                self.print_message("Bummer!  You've crashed.");
+            } else {
+                self.you("fall over.");
+            }
+            let damage = self.rng.roll(2);
+            self.lose_hit_points(damage, crate::end_of_game::Killer::By("dangerous winds"));
+            if self.hero.steed.is_some() {
+                self.dismount(crate::monster::death::DismountReason::Fell);
+            }
+            self.self_touch_as("As you fall, you");
+        } else if self.hero.steed.is_some_and(|steed| {
+            let t = self.monster_type_of(steed);
+            t.is_floater() || t.is_flyer()
+        }) {
+            self.you("settle more firmly in the saddle.");
+        } else if hallucinating {
+            let what = if self.is_pool(hero.x, hero.y) {
+                "splashed down"
+            } else {
+                "hit the ground"
+            };
+            self.print_message(&format!("Bummer!  You've {what}."));
+        } else {
+            let what = self.surface(hero.x, hero.y);
+            self.you(&format!("float gently to the {what}."));
+        }
     }
 }
