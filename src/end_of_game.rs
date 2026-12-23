@@ -53,16 +53,16 @@ pub enum Killer<'a> {
 
 /// What will have killed the hero, once a property runs out.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct DelayedKiller {
+pub(crate) struct DelayedKiller {
     /// C: id
-    pub property: u8,
+    pub(crate) property: u8,
     /// It is told without an article.
-    pub proper: bool,
-    pub name: String,
+    pub(crate) proper: bool,
+    pub(crate) name: String,
 }
 
 impl DelayedKiller {
-    pub fn as_killer(&self) -> Killer<'_> {
+    pub(crate) fn as_killer(&self) -> Killer<'_> {
         if self.name.is_empty() {
             Killer::Plain("killed by petrification")
         } else if self.proper {
@@ -84,7 +84,7 @@ impl<'a> Killer<'a> {
     }
 
     /// What it is, without how it is told.
-    pub fn name(self) -> &'a str {
+    pub(crate) fn name(self) -> &'a str {
         match self {
             Killer::An(name) | Killer::By(name) | Killer::Plain(name) => name,
         }
@@ -356,7 +356,7 @@ impl Game {
 
     /// Monster `monster` has killed the hero.
     /// C: end.c:done_in_by()
-    pub fn hero_killed_by_monster(&mut self, monster: MonsterId, how: Death) {
+    pub(crate) fn hero_killed_by_monster(&mut self, monster: MonsterId, how: Death) {
         self.you(if how == Death::Petrified {
             "turn to stone..."
         } else {
@@ -411,7 +411,7 @@ impl Game {
 
     /// The hero dies of `killer`. Returns only if their life is saved.
     /// C: end.c:done()
-    pub fn hero_dies(&mut self, how: Death, killer: Killer) {
+    pub(crate) fn hero_dies(&mut self, how: Death, killer: Killer) {
         self.loop_state.riding_accident = matches!(
             killer,
             Killer::An("riding accident") | Killer::By("riding accident")

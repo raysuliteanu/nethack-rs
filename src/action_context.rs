@@ -126,7 +126,7 @@ pub struct TakeoffInfo {
 
 impl TakeoffInfo {
     /// What the hero is doing: "disrobing" or "disarming".
-    pub fn activity(&self) -> String {
+    pub(crate) fn activity(&self) -> String {
         let letters = self.disrobing.iter().take_while(|&&c| c != 0);
         letters.map(|&c| char::from(c as u8)).collect()
     }
