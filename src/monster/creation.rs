@@ -1,13 +1,10 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from makemon.c, hacklib.c, questpgr.c,
-// steed.c, steal.c, priest.c, worn.c, do_wear.c, sp_lev.c, teleport.c, mon.c,
-// muse.c, invent.c and light.c. The Git history records each change and its
-// date.
+// from 2026. This file is derived from makemon.c, questpgr.c, steed.c,
+// steal.c, priest.c, worn.c, do_wear.c, sp_lev.c, teleport.c, mon.c, muse.c,
+// invent.c and light.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2012.
-// Copyright (c) Michael Allison, 2007.
-// Copyright (c) Robert Patrick Rankin, 1991
 // Copyright 1991, M. Stephenson
 // Copyright (c) Kevin Hugo, 1998-1999.
 // Copyright (c) Izchak Miller, Steve Linhart, 1989.
@@ -25,6 +22,7 @@
 //! C: makemon.c
 
 use crate::game::{Game, MonsterId};
+use crate::support::util::sign_of;
 use crate::tables::MonsterType;
 use crate::tables::ids::*;
 
@@ -39,11 +37,6 @@ const A_NEUTRAL: i8 = 0;
 const AM_LAWFUL: i32 = 4;
 const AM_NEUTRAL: i32 = 2;
 const AM_CHAOTIC: i32 = 1;
-
-/// C: hacklib.c:sgn()
-fn sign(n: i32) -> i32 {
-    n.signum()
-}
 
 /// How many of a monster type can be born, by default.
 /// C: MAXMONNO
@@ -217,7 +210,7 @@ impl Game {
         if monster_type.race_hostile(self.race.hate_mask) {
             return false;
         }
-        if sign(alignment) != sign(hero_alignment) {
+        if sign_of(alignment) != sign_of(hero_alignment) {
             return false;
         }
         if alignment < i32::from(A_NEUTRAL) && self.hero.special_items.amulet {
@@ -253,7 +246,7 @@ impl Game {
                 alignment *= 5;
             }
         }
-        let coaligned = sign(alignment) == sign(i32::from(self.hero.alignment.kind));
+        let coaligned = sign_of(alignment) == sign_of(i32::from(self.hero.alignment.kind));
         let peaceful = m.peaceful;
         let alignment_strength = alignment.abs();
         let malign = if monster_type.sound == MS_LEADER {

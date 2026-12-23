@@ -12,8 +12,9 @@
 //! C: makemon.c
 //! C: questpgr.c
 
-use super::{A_NEUTRAL, AM_CHAOTIC, AM_LAWFUL, AM_NEUTRAL, sign};
+use super::{A_NEUTRAL, AM_CHAOTIC, AM_LAWFUL, AM_NEUTRAL};
 use crate::game::Game;
+use crate::support::util::sign_of;
 use crate::tables::MonsterType;
 use crate::tables::ids::*;
 use std::fmt::Write as _;
@@ -368,7 +369,8 @@ impl Game {
         while last < special && self.monster_types[species_at(last)].symbol == class {
             let m = species_at(last);
             if attack_type != crate::object::artifact::A_NONE
-                && sign(i32::from(self.monster_types[m].alignment)) != sign(i32::from(attack_type))
+                && sign_of(i32::from(self.monster_types[m].alignment))
+                    != sign_of(i32::from(attack_type))
             {
                 last += 1;
                 continue;

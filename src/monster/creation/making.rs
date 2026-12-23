@@ -24,9 +24,10 @@
 
 use super::{
     AM_CHAOTIC, AM_LAWFUL, AM_NEUTRAL, APPEARANCE_FURNITURE, APPEARANCE_MONSTER,
-    APPEARANCE_NOTHING, APPEARANCE_OBJECT, sign,
+    APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
 use crate::game::{Game, MonsterId};
+use crate::support::util::sign_of;
 use crate::tables::ids::*;
 
 /// C: M_SEEN_NOTHING
@@ -830,8 +831,8 @@ impl Game {
             }
             S_UNICORN => {
                 if chosen_species.is_unicorn()
-                    && sign(i32::from(self.hero.alignment.kind))
-                        == sign(i32::from(chosen_species.alignment))
+                    && sign_of(i32::from(self.hero.alignment.kind))
+                        == sign_of(i32::from(chosen_species.alignment))
                 {
                     self.monster_mut(monster).peaceful = true;
                 }
