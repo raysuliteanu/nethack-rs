@@ -14,7 +14,7 @@ use nethack_oracle::{Oracle, assert_same_draws, assert_same_level};
 use nethack_oracle_sys::boolean;
 use nethack_rs::dungeon::LevelAddress;
 use nethack_rs::dungeon::level::Terrain;
-use nethack_rs::level_generation::cave_generation::LevelInit;
+use nethack_rs::level_generation::caves::LevelInit;
 use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;
 

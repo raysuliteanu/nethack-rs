@@ -14,7 +14,7 @@
 //!
 //! C: mklev.c
 
-pub mod cave_generation;
+pub mod caves;
 mod corridor;
 mod maze_generation;
 mod rogue_level;

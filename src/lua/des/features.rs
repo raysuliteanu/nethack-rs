@@ -1109,7 +1109,7 @@ pub(super) unsafe extern "C" fn des_level_init(state: *mut ffi::lua_State) -> c_
                         game.fill_solid(filling, 0);
                     }
                     let ice_pools = game.des_coder().iced_pools;
-                    game.make_cave_map(&crate::level_generation::cave_generation::LevelInit {
+                    game.make_cave_map(&crate::level_generation::caves::LevelInit {
                         foreground: terrain(foreground_char).expect("a map character"),
                         background: terrain(background_char).expect("a map character"),
                         smoothed,

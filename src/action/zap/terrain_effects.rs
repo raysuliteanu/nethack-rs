@@ -339,7 +339,7 @@ impl Game {
     /// ray's range.
     /// C: zap.c:zap_over_floor()
     fn cold_freezes_liquid(&mut self, at: Coord) -> i32 {
-        use crate::level_generation::cave_generation::{ICED_MOAT, ICED_POOL};
+        use crate::level_generation::caves::{ICED_MOAT, ICED_POOL};
         const DB_UNDER: u8 = 28;
         const DB_ICE: u8 = 8;
         const DB_FLOOR: u8 = 16;

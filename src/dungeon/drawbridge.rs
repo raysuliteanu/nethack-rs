@@ -17,7 +17,7 @@ use crate::dungeon::level::{Coord, Terrain, cell_index};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId};
 use crate::hero::teleport::MOVE_QUIETLY;
-use crate::level_generation::cave_generation::ICED_MOAT;
+use crate::level_generation::caves::ICED_MOAT;
 use crate::monster::death::{XKILL_GIVEMSG, XKILL_NOCONDUCT, XKILL_NOCORPSE, XKILL_NOMSG};
 use crate::monster::positions::D_NODOOR;
 use crate::monster::traits::Creature;

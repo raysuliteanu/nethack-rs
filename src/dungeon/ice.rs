@@ -66,8 +66,7 @@ impl Game {
             cell.door_flags &= !crate::dungeon::drawbridge::DB_ICE; // Revert to moat.
         } else {
             // The ice remembers what it covers.
-            cell.terrain = if cell.door_flags == crate::level_generation::cave_generation::ICED_POOL
-            {
+            cell.terrain = if cell.door_flags == crate::level_generation::caves::ICED_POOL {
                 Terrain::Pool
             } else {
                 Terrain::Moat
