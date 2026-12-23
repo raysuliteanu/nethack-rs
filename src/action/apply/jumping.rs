@@ -22,7 +22,7 @@ use crate::object::names::grammar::plural;
 use crate::tables::ids::*;
 
 /// C: apply.c:get_valid_jump_position()
-fn get_valid_jump_position(game: &Game, x: i16, y: i16) -> bool {
+fn is_valid_jump_position(game: &Game, x: i16, y: i16) -> bool {
     crate::dungeon::level::is_on_map(x, y)
         && (game.terrain_at(x, y) >= Terrain::Door || game.has_property(PASSES_WALLS))
         && game
@@ -32,7 +32,7 @@ fn get_valid_jump_position(game: &Game, x: i16, y: i16) -> bool {
 
 /// C: apply.c:display_jump_positions()
 fn display_jump_positions(game: &mut Game, on_off: bool) {
-    display_positions(game, on_off, 4, get_valid_jump_position, false);
+    display_positions(game, on_off, 4, is_valid_jump_position, false);
 }
 
 impl Game {
@@ -118,7 +118,7 @@ impl Game {
         self.print_message("Where do you want to jump?");
         let mut spot = self.hero.position;
         self.loop_state.jumping_is_magic = magic;
-        self.set_position_highlight(Some(display_jump_positions), Some(get_valid_jump_position));
+        self.set_position_highlight(Some(display_jump_positions), Some(is_valid_jump_position));
         if self.get_position(&mut spot, true, Some("the desired position")) < 0 {
             return ECMD_CANCEL;
         }

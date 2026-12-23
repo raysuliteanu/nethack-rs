@@ -31,7 +31,7 @@ fn glyph_is_polearm_target(glyph: i32) -> bool {
 }
 
 /// C: apply.c:get_valid_polearm_position()
-fn get_valid_polearm_position(game: &Game, x: i16, y: i16) -> bool {
+fn is_valid_polearm_position(game: &Game, x: i16, y: i16) -> bool {
     if !crate::dungeon::level::is_on_map(x, y) {
         return false;
     }
@@ -43,7 +43,7 @@ fn get_valid_polearm_position(game: &Game, x: i16, y: i16) -> bool {
 
 /// C: apply.c:display_polearm_positions()
 fn display_polearm_positions(game: &mut Game, on_off: bool) {
-    display_positions(game, on_off, 3, get_valid_polearm_position, true);
+    display_positions(game, on_off, 3, is_valid_polearm_position, true);
 }
 
 /// C: apply.c:can_grapple_location()
@@ -589,7 +589,7 @@ impl Game {
         let mut found = None;
         for x in at.x - reach..=at.x + reach {
             for y in at.y - reach..=at.y + reach {
-                if !get_valid_polearm_position(self, x, y) {
+                if !is_valid_polearm_position(self, x, y) {
                     continue;
                 }
                 let glyph = self.glyph_at(x, y);
@@ -641,7 +641,7 @@ impl Game {
         if !at_once {
             self.set_position_highlight(
                 Some(display_polearm_positions),
-                Some(get_valid_polearm_position),
+                Some(is_valid_polearm_position),
             );
             if self.get_position(&mut spot, true, Some("the spot to hit")) < 0 {
                 return ECMD_CANCEL;
