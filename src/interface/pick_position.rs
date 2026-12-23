@@ -942,7 +942,7 @@ impl Game {
             f(self, false);
             self.position_picker.highlight_state = self.position_picker.default_highlight_state;
         }
-        self.redraw_screen_with_flags(crate::display::DOCRT_REFRESH);
+        self.redraw_screen_with_flags(crate::display::redraw::DOCRT_REFRESH);
         if self.position_picker.highlight_valid_positions.is_some()
             && self.position_picker.highlight_state == HighlightState::Background
         {

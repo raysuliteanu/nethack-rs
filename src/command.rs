@@ -663,7 +663,7 @@ impl Game {
                     self.clear_window(win);
                     const REDRAW: u8 = 0x12;
                     if symbol == REDRAW {
-                        self.redraw_screen_with_flags(crate::display::DOCRT_REFRESH);
+                        self.redraw_screen_with_flags(crate::display::redraw::DOCRT_REFRESH);
                         continue;
                     }
                     if !self.loop_state.repeating_command {
