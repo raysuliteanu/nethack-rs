@@ -1,7 +1,7 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from do_wear.c, worn.c, potion.c, attrib.c,
-// weapon.c, steal.c, invent.c and pickup.c. The Git history records each
-// change and its date.
+// from 2026. This file is derived from do_wear.c, worn.c, attrib.c, weapon.c,
+// steal.c, invent.c and pickup.c. The Git history records each change and its
+// date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2012.
@@ -28,11 +28,6 @@ use crate::object::names::body_parts::{FINGER, HAND};
 use crate::object::names::grammar::an;
 use crate::object::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
 use crate::tables::ids::*;
-
-/// The bounds of `u.uluck`.
-/// C: LUCKMIN, LUCKMAX
-const LUCKMIN: i8 = -10;
-const LUCKMAX: i8 = 10;
 
 use crate::hero::attributes::TIMEOUT;
 
@@ -252,33 +247,10 @@ impl Game {
         ));
     }
 
-    /// The hero is invisible.
-    /// C macro: youprop.h:Invis
-    pub(crate) fn invisible(&self) -> bool {
-        let p = self.hero.properties[INVIS];
-        (p.intrinsic != 0 || p.extrinsic != 0) && p.blocked == 0
-    }
-
     /// The worn item `object`'s property from other sources than `mask`.
     fn old_property(&self, object_type: i16, mask: i64) -> i64 {
         let p = self.object_types.types[object_type as usize].property;
         self.hero.properties[p].extrinsic & !mask
-    }
-
-    /// Adds `increase` to the timeout of property `p`.
-    /// C: potion.c:incr_itimeout()
-    /// C: potion.c:itimeout_incr()
-    pub(crate) fn increment_intrinsic_timeout(&mut self, p: u8, increase: i64) {
-        let old = self.hero.properties[p].intrinsic;
-        self.set_intrinsic_timeout(p, (old & TIMEOUT) + increase);
-    }
-
-    /// Sets the timeout of property `p`.
-    /// C: potion.c:set_itimeout()
-    /// C: potion.c:itimeout()
-    pub(crate) fn set_intrinsic_timeout(&mut self, p: u8, value: i64) {
-        let prop = &mut self.hero.properties[p].intrinsic;
-        *prop = (*prop & !TIMEOUT) | value.clamp(0, TIMEOUT);
     }
 
     /// Adds the enchantment `delta` of gauntlets of dexterity or a helm
@@ -2606,13 +2578,6 @@ impl Game {
             return ObjectSuitability::ExcludeInaccess;
         }
         ObjectSuitability::Suggest
-    }
-
-    /// Changes the hero's luck by `n`, within its bounds.
-    /// C: attrib.c:change_luck()
-    pub(crate) fn change_luck(&mut self, n: i8) {
-        let luck = self.hero.luck.wrapping_add(n);
-        self.hero.luck = luck.clamp(LUCKMIN, LUCKMAX);
     }
 }
 

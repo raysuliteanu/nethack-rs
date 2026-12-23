@@ -269,25 +269,6 @@ impl Game {
         }
     }
 
-    /// Adds `n` to the hero's alignment record.
-    /// C: attrib.c:adjalign()
-    pub(crate) fn adjust_alignment(&mut self, n: i32) {
-        let align = &mut self.hero.alignment;
-        let new = align.record.wrapping_add(n);
-        if n < 0 {
-            align.record = align.record.min(new);
-            let abuse = align.abuse.wrapping_sub(n as u32);
-            if abuse > align.abuse {
-                align.abuse = abuse;
-                self.enrage_erinyes(abuse);
-            }
-        } else if new > align.record {
-            // C ALIGNLIM
-            let limit = (10 + self.moves / 200) as i32;
-            align.record = new.min(limit);
-        }
-    }
-
     /// The more the hero has abused their alignment, the fiercer erinyes are.
     /// C: mon.c:adj_erinys()
     pub(crate) fn enrage_erinyes(&mut self, abuse: u32) {
@@ -677,46 +658,9 @@ impl Game {
         }
     }
 
-    /// The hero loses `n` hit points to `killer`.
-    /// C: hack.c:losehp()
-    pub(crate) fn lose_hit_points<'a>(
-        &mut self,
-        n: i32,
-        killer: impl Into<crate::end_of_game::Killer<'a>>,
-    ) {
-        self.display_state.update_status = true;
-        self.end_running(true);
-        if self.hero_polymorphed() {
-            let hero = &mut self.hero;
-            hero.polymorph_hit_points -= n;
-            hero.polymorph_max_hit_points =
-                hero.polymorph_max_hit_points.max(hero.polymorph_hit_points);
-            self.show_damage(n);
-            let hero = &mut self.hero;
-            if hero.polymorph_hit_points < 1 {
-                self.return_to_own_form();
-            } else if n > 0
-                && self.hero.polymorph_hit_points * 10 < self.hero.polymorph_max_hit_points
-                && self.unchanging()
-            {
-                self.maybe_wail();
-            }
-            return;
-        }
-        self.hero.hit_points -= n;
-        self.show_damage(n);
-        self.hero.max_hit_points = self.hero.max_hit_points.max(self.hero.hit_points);
-        if self.hero.hit_points < 1 {
-            self.urgent_message("You die...");
-            self.hero_dies(crate::end_of_game::Death::Died, killer.into());
-        } else if n > 0 && self.hero.hit_points * 10 < self.hero.max_hit_points {
-            self.maybe_wail();
-        }
-    }
-
     /// Warns a hero who is nearly dead.
     /// C: hack.c:maybe_wail()
-    fn maybe_wail(&mut self) {
+    pub(crate) fn maybe_wail(&mut self) {
         const POWERS: [u8; 12] = [
             TELEPORT,
             SEE_INVIS,

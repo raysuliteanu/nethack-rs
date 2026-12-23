@@ -1,11 +1,10 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from spell.c, sit.c and weapon.c. The Git
-// history records each change and its date.
+// from 2026. This file is derived from spell.c and sit.c. The Git history
+// records each change and its date.
 //
 // Copyright (c) M. Stephenson 1988
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2012.
-// Copyright (c) Robert Patrick Rankin, 2011.
 // NetHack may be freely redistributed.  See license for details.
 
 //! Spells (`spell.c`): studying spellbooks, and casting.
@@ -1308,20 +1307,6 @@ impl Game {
             let forced = std::mem::replace(&mut self.action_context.force_fight, true);
             self.wake_up(monster, false);
             self.action_context.force_fight = forced;
-        }
-    }
-
-    /// The hero's use of skill `skill` trains it by `degree`.
-    /// C: weapon.c:use_skill()
-    pub(crate) fn use_skill(&mut self, skill: i8, degree: i32) {
-        let s = &self.hero.weapon_skills[skill as usize];
-        if skill == P_NONE || s.skill == i16::from(P_ISRESTRICTED) {
-            return;
-        }
-        let before = self.can_advance(skill);
-        self.hero.weapon_skills[skill as usize].advance += degree as u16;
-        if !before && self.can_advance(skill) {
-            self.give_may_advance_message(skill);
         }
     }
 

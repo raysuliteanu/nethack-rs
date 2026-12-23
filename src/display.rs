@@ -375,13 +375,6 @@ fn pet_glyph(species: i16, female: bool) -> i32 {
 }
 
 impl Game {
-    /// C macro: youprop.h:Hallucination
-    pub(crate) fn hallucination(&self) -> bool {
-        let h = self.hero.properties[HALLUC];
-        let r = self.hero.properties[HALLUC_RES];
-        h.intrinsic != 0 && r.intrinsic == 0 && r.extrinsic == 0
-    }
-
     /// The glyph of map symbol `index` (`S_*`) on the hero's level: the walls
     /// differ by dungeon.
     /// C macro: display.h:cmap_to_glyph()

@@ -37,12 +37,6 @@ impl Game {
     pub(crate) fn hero_right_handed(&self) -> bool {
         self.hero.handedness == crate::hero::new_hero::RIGHT_HANDED
     }
-
-    /// The hero's fingers are slippery.
-    /// C macro: youprop.h:Glib
-    pub(crate) fn glib(&self) -> bool {
-        self.hero.properties[GLIB].intrinsic != 0
-    }
 }
 
 /// C: HAND

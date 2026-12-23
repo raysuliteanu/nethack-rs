@@ -1,6 +1,6 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from mhitu.c, hack.c, uhitm.c, trap.c, do.c
-// and attrib.c. The Git history records each change and its date.
+// from 2026. This file is derived from mhitu.c, hack.c, uhitm.c, trap.c and
+// attrib.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2012.
@@ -1213,22 +1213,6 @@ impl Game {
             "your magical energy drain away"
         };
         self.you_feel(&format!("{what}{mark}"));
-    }
-
-    /// The hero's `side` leg is hurt for `turns` turns.
-    /// C: do.c:set_wounded_legs()
-    pub(crate) fn set_wounded_legs(&mut self, side: i64, turns: i32) {
-        self.display_state.update_status = true;
-        let legs = self.hero.properties[WOUNDED_LEGS];
-        let wounded = legs.intrinsic != 0 || legs.extrinsic != 0;
-        if !wounded {
-            self.hero.attribute_temporary.values[A_DEX] -= 1;
-        }
-        if !wounded || legs.intrinsic & crate::hero::attributes::TIMEOUT < i64::from(turns) {
-            self.set_intrinsic_timeout(WOUNDED_LEGS, i64::from(turns));
-        }
-        self.hero.properties[WOUNDED_LEGS].extrinsic |= side;
-        self.encumbrance_message();
     }
 
     /// Monster `monster`'s `weapon` (or bite, or sting) poisons the hero;

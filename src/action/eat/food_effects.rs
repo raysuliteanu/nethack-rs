@@ -1,11 +1,10 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from eat.c, rumors.c, timeout.c, do.c,
-// attrib.c and trap.c. The Git history records each change and its date.
+// from 2026. This file is derived from eat.c, rumors.c, timeout.c, attrib.c
+// and trap.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2012.
 // Copyright (c) Robert Patrick Rankin, 2018.
-// Copyright (c) Derek S. Ray, 2015.
 // Copyright 1988, 1989, 1990, 1992, M. Stephenson
 // Copyright (c) Robert Patrick Rankin, 2013.
 // NetHack may be freely redistributed.  See license for details.
@@ -15,12 +14,10 @@
 //! C: eat.c
 //! C: rumors.c
 //! C: timeout.c
-//! C: do.c
 //! C: attrib.c
 //! C: trap.c
 
 use super::SICK_ALL;
-use crate::command::item_actions::plural;
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, ObjectId};
 use crate::monster::traits::Creature;
@@ -305,57 +302,6 @@ impl Game {
         );
     }
 
-    /// Heals the hero's wounded legs.
-    /// C: do.c:heal_legs()
-    pub(crate) fn heal_legs(&mut self, how: i32) {
-        let legs = self.hero.properties[WOUNDED_LEGS];
-        if legs.intrinsic == 0 && legs.extrinsic == 0 {
-            return;
-        }
-        self.display_state.update_status = true;
-        if self.hero.attribute_temporary.values[A_DEX] < 0 {
-            self.hero.attribute_temporary.values[A_DEX] += 1;
-        }
-        if how != 2 && self.hero.steed.is_none() {
-            let both = W_RINGL | W_RINGR;
-            let mut name = self
-                .body_part(crate::object::names::body_parts::LEG)
-                .to_owned();
-            if legs.extrinsic & both == both {
-                name = plural(&name);
-            }
-            let feel = crate::object::names::grammar::verb_tense(Some(&name), "feel");
-            self.your(&format!("{name} {feel} better."));
-        }
-        self.hero.properties[WOUNDED_LEGS].intrinsic = 0;
-        self.hero.properties[WOUNDED_LEGS].extrinsic = 0;
-        if how == 0 {
-            self.encumbrance_message();
-        }
-    }
-
-    /// Sets the hero's most hit points.
-    /// C: attrib.c:setuhpmax()
-    pub(crate) fn set_max_hit_points(&mut self, new_max: i32) {
-        if !self.hero_polymorphed() {
-            self.set_own_max_hit_points(new_max);
-            return;
-        }
-        let hero = &mut self.hero;
-        if new_max != hero.polymorph_max_hit_points || hero.polymorph_hit_points > new_max {
-            hero.polymorph_max_hit_points = new_max;
-            hero.polymorph_hit_points = hero.polymorph_hit_points.min(new_max);
-            self.display_state.update_status = true;
-        }
-    }
-
-    /// The fewest that the hero's own maximum of hit points may be cut to;
-    /// `least` at a low level.
-    /// C: attrib.c:minuhpmax()
-    pub(crate) fn least_max_hit_points(&self, least: i32) -> i32 {
-        self.hero.experience_level.max(least).max(1)
-    }
-
     /// The hit points of the hero's present form.
     pub(crate) fn current_hit_points(&self) -> i32 {
         if self.hero_polymorphed() {
@@ -370,20 +316,6 @@ impl Game {
     /// C: attrib.c:adjuhploss()
     pub(crate) fn loss_after_lower_maximum(&self, loss: i32, before: i32) -> i32 {
         (loss - (before - self.current_hit_points()).max(0)).max(1)
-    }
-
-    /// Sets the most hit points of the hero's own form, even when polymorphed.
-    /// C: attrib.c:setuhpmax()
-    pub(crate) fn set_own_max_hit_points(&mut self, new_max: i32) {
-        if new_max != self.hero.max_hit_points {
-            self.hero.max_hit_points = new_max;
-            self.hero.peak_hit_points = self.hero.peak_hit_points.max(new_max);
-            self.display_state.update_status = true;
-        }
-        if self.hero.hit_points > self.hero.max_hit_points {
-            self.hero.hit_points = self.hero.max_hit_points;
-            self.display_state.update_status = true;
-        }
     }
 
     /// The hero gains `increase` strength (a random amount if 0), or loses it

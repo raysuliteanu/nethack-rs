@@ -101,12 +101,6 @@ enum HiddenMonster {
 }
 
 impl Game {
-    /// Luck with a luckstone's bonus.
-    /// C macro: you.h:Luck
-    pub(crate) fn luck(&self) -> i32 {
-        i32::from(self.hero.luck) + i32::from(self.hero.luck_bonus)
-    }
-
     /// Searches the spots next to the hero; `automatic` is true for the
     /// automatic search of a hero with the searching intrinsic.
     /// C: detect.c:dosearch0()

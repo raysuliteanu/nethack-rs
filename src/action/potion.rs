@@ -14,7 +14,6 @@
 
 use crate::end_of_game::{DelayedKiller, Killer};
 use crate::game::{Game, ObjectId};
-use crate::hero::attributes::TIMEOUT;
 use crate::monster::traits::Creature;
 use crate::object::inventory::ObjectSuitability;
 use crate::tables::ids::*;
@@ -24,11 +23,6 @@ mod drinking;
 mod self_changes;
 
 impl Game {
-    /// The timeout of property `p`, as C's `HFoo & TIMEOUT`.
-    pub(crate) fn intrinsic_timeout_of(&self, p: u8) -> i64 {
-        self.hero.properties[p].intrinsic & TIMEOUT
-    }
-
     /// Confuses the hero for `turns` turns, or 0 to stop it.
     /// C: potion.c:make_confused()
     pub(crate) fn make_confused(&mut self, turns: i64, talk: bool) {

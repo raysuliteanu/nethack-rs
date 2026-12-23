@@ -1,16 +1,14 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from vision.c, display.c, eat.c, trap.c,
-// detect.c, light.c and zap.c. The Git history records each change and its
-// date.
+// from 2026. This file is derived from vision.c, display.c, detect.c, light.c
+// and zap.c. The Git history records each change and its date.
 //
 // Copyright (c) Dean Luick, with acknowledgements to Dave Cohrs, 1990.
 // Copyright (c) Dean Luick, with acknowledgements to Kevin Darcy and Dave
 //     Cohrs, 1990.
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
-// Copyright (c) Robert Patrick Rankin, 2012.
-// Copyright (c) Robert Patrick Rankin, 2013.
 // Copyright (c) Robert Patrick Rankin, 2018.
 // Copyright (c) Dean Luick, 1994
+// Copyright (c) Robert Patrick Rankin, 2013.
 // NetHack may be freely redistributed.  See license for details.
 
 //! What the hero can see (`vision.c`): the clear/blocked map of the level,
@@ -880,77 +878,6 @@ impl Vision {
 }
 
 impl Game {
-    /// C macro: youprop.h:Blind
-    pub(crate) fn blind(&self) -> bool {
-        let p = self.hero.properties[BLINDED];
-        (p.intrinsic != 0 || p.extrinsic != 0) && p.blocked == 0
-    }
-
-    /// Whether the hero's eyes are blinded, not just covered.
-    /// C macro: youprop.h:Blinded
-    pub(crate) fn eyes_blinded(&self) -> bool {
-        let p = self.hero.properties[BLINDED];
-        p.intrinsic != 0 && p.blocked == 0
-    }
-
-    /// C macro: youprop.h:Levitation
-    pub(crate) fn levitation(&self) -> bool {
-        let p = self.hero.properties[LEVITATION];
-        (p.intrinsic != 0 || p.extrinsic != 0) && p.blocked == 0
-    }
-
-    /// By itself or on a flying steed.
-    /// C macro: youprop.h:Flying
-    pub(crate) fn flying(&self) -> bool {
-        let p = self.hero.properties[FLYING];
-        let steed_flies = self
-            .hero
-            .steed
-            .is_some_and(|s| self.monster_types[self.monsters.get(s).species as usize].is_flyer());
-        (p.intrinsic != 0 || p.extrinsic != 0 || steed_flies) && p.blocked == 0
-    }
-
-    /// C macro: youprop.h:Deaf
-    pub(crate) fn deaf(&self) -> bool {
-        let p = self.hero.properties[DEAF];
-        p.intrinsic != 0 || p.extrinsic != 0 || self.hero.roleplay.deaf
-    }
-
-    /// C macro: youprop.h:Underwater
-    pub(crate) fn underwater(&self) -> bool {
-        self.hero.underwater
-    }
-
-    /// Asleep or fainted.
-    /// C: eat.c:is_fainted()
-    /// C macro: youprop.h:Unaware
-    pub(crate) fn unaware(&self) -> bool {
-        const FAINTED: u32 = 5;
-        self.unconscious() || (self.multi_turn < 0 && self.hero.hunger_state == FAINTED)
-    }
-
-    /// Whether the hero is helpless and not aware of it.
-    /// C: trap.c:unconscious()
-    pub(crate) fn unconscious(&self) -> bool {
-        self.multi_turn < 0
-            && (self.hero.fell_asleep_at != 0
-                || self
-                    .loop_state
-                    .can_move_message
-                    .as_deref()
-                    .is_some_and(|m| {
-                        ["You awake", "You regain con", "You are consci"]
-                            .iter()
-                            .any(|p| m.starts_with(p))
-                    }))
-    }
-
-    /// C macro: youprop.h:See_invisible
-    pub(crate) fn see_invisible(&self) -> bool {
-        let p = self.hero.properties[SEE_INVIS];
-        p.intrinsic != 0 || p.extrinsic != 0
-    }
-
     /// Whether anything at (`x`, `y`) blocks sight: 1 for terrain, a
     /// closed door, a boulder or a mimic posing as one, 2 for a visible
     /// gas cloud, else 0.

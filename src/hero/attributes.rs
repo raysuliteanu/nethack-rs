@@ -1,11 +1,15 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from attrib.c, exper.c, weapon.c and
-// insight.c. The Git history records each change and its date.
+// from 2026. This file is derived from attrib.c, exper.c, weapon.c, do.c,
+// eat.c, hack.c, potion.c, trap.c and insight.c. The Git history records each
+// change and its date.
 //
 // Copyright 1988, 1989, 1990, 1992, M. Stephenson
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2007.
 // Copyright (c) Robert Patrick Rankin, 2011.
+// Copyright (c) Derek S. Ray, 2015.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Robert Patrick Rankin, 2013.
 // NetHack may be freely redistributed.  See license for details.
 
 //! The hero's attributes and intrinsics (`attrib.c`), and the experience
@@ -14,9 +18,21 @@
 //! C: attrib.c
 //! C: exper.c
 //! C: weapon.c
+//! C: do.c
+//! C: eat.c
+//! C: hack.c
+//! C: potion.c
+//! C: trap.c
 
+use crate::command::item_actions::plural;
+use crate::dungeon::level::Coord;
 use crate::game::Game;
 use crate::tables::ids::*;
+
+/// The bounds of `u.uluck`.
+/// C: LUCKMIN, LUCKMAX
+const LUCKMIN: i8 = -10;
+const LUCKMAX: i8 = 10;
 
 /// The six attributes.
 /// C: struct attribs
@@ -1448,6 +1464,287 @@ impl Game {
         {
             self.gain_experience_level(true);
         }
+    }
+
+    /// Luck with a luckstone's bonus.
+    /// C macro: you.h:Luck
+    pub(crate) fn luck(&self) -> i32 {
+        i32::from(self.hero.luck) + i32::from(self.hero.luck_bonus)
+    }
+
+    /// The hero loses `n` hit points to `killer`.
+    /// C: hack.c:losehp()
+    pub(crate) fn lose_hit_points<'a>(
+        &mut self,
+        n: i32,
+        killer: impl Into<crate::end_of_game::Killer<'a>>,
+    ) {
+        self.display_state.update_status = true;
+        self.end_running(true);
+        if self.hero_polymorphed() {
+            let hero = &mut self.hero;
+            hero.polymorph_hit_points -= n;
+            hero.polymorph_max_hit_points =
+                hero.polymorph_max_hit_points.max(hero.polymorph_hit_points);
+            self.show_damage(n);
+            let hero = &mut self.hero;
+            if hero.polymorph_hit_points < 1 {
+                self.return_to_own_form();
+            } else if n > 0
+                && self.hero.polymorph_hit_points * 10 < self.hero.polymorph_max_hit_points
+                && self.unchanging()
+            {
+                self.maybe_wail();
+            }
+            return;
+        }
+        self.hero.hit_points -= n;
+        self.show_damage(n);
+        self.hero.max_hit_points = self.hero.max_hit_points.max(self.hero.hit_points);
+        if self.hero.hit_points < 1 {
+            self.urgent_message("You die...");
+            self.hero_dies(crate::end_of_game::Death::Died, killer.into());
+        } else if n > 0 && self.hero.hit_points * 10 < self.hero.max_hit_points {
+            self.maybe_wail();
+        }
+    }
+
+    /// The hero is invisible.
+    /// C macro: youprop.h:Invis
+    pub(crate) fn invisible(&self) -> bool {
+        let p = self.hero.properties[INVIS];
+        (p.intrinsic != 0 || p.extrinsic != 0) && p.blocked == 0
+    }
+
+    /// C macro: youprop.h:Hallucination
+    pub(crate) fn hallucination(&self) -> bool {
+        let h = self.hero.properties[HALLUC];
+        let r = self.hero.properties[HALLUC_RES];
+        h.intrinsic != 0 && r.intrinsic == 0 && r.extrinsic == 0
+    }
+
+    /// C macro: youprop.h:Blind
+    pub(crate) fn blind(&self) -> bool {
+        let p = self.hero.properties[BLINDED];
+        (p.intrinsic != 0 || p.extrinsic != 0) && p.blocked == 0
+    }
+
+    /// C macro: youprop.h:Deaf
+    pub(crate) fn deaf(&self) -> bool {
+        let p = self.hero.properties[DEAF];
+        p.intrinsic != 0 || p.extrinsic != 0 || self.hero.roleplay.deaf
+    }
+
+    /// By itself or on a flying steed.
+    /// C macro: youprop.h:Flying
+    pub(crate) fn flying(&self) -> bool {
+        let p = self.hero.properties[FLYING];
+        let steed_flies = self
+            .hero
+            .steed
+            .is_some_and(|s| self.monster_types[self.monsters.get(s).species as usize].is_flyer());
+        (p.intrinsic != 0 || p.extrinsic != 0 || steed_flies) && p.blocked == 0
+    }
+
+    /// C macro: youprop.h:Levitation
+    pub(crate) fn levitation(&self) -> bool {
+        let p = self.hero.properties[LEVITATION];
+        (p.intrinsic != 0 || p.extrinsic != 0) && p.blocked == 0
+    }
+
+    /// C macro: youprop.h:Underwater
+    pub(crate) fn underwater(&self) -> bool {
+        self.hero.underwater
+    }
+
+    /// C macro: you.h:u_at()
+    pub(crate) fn hero_at(&self, x: i16, y: i16) -> bool {
+        self.hero.position == Coord { x, y }
+    }
+
+    /// Heals the hero's wounded legs.
+    /// C: do.c:heal_legs()
+    pub(crate) fn heal_legs(&mut self, how: i32) {
+        let legs = self.hero.properties[WOUNDED_LEGS];
+        if legs.intrinsic == 0 && legs.extrinsic == 0 {
+            return;
+        }
+        self.display_state.update_status = true;
+        if self.hero.attribute_temporary.values[A_DEX] < 0 {
+            self.hero.attribute_temporary.values[A_DEX] += 1;
+        }
+        if how != 2 && self.hero.steed.is_none() {
+            let both = W_RINGL | W_RINGR;
+            let mut name = self
+                .body_part(crate::object::names::body_parts::LEG)
+                .to_owned();
+            if legs.extrinsic & both == both {
+                name = plural(&name);
+            }
+            let feel = crate::object::names::grammar::verb_tense(Some(&name), "feel");
+            self.your(&format!("{name} {feel} better."));
+        }
+        self.hero.properties[WOUNDED_LEGS].intrinsic = 0;
+        self.hero.properties[WOUNDED_LEGS].extrinsic = 0;
+        if how == 0 {
+            self.encumbrance_message();
+        }
+    }
+
+    /// The fewest that the hero's own maximum of hit points may be cut to;
+    /// `least` at a low level.
+    /// C: attrib.c:minuhpmax()
+    pub(crate) fn least_max_hit_points(&self, least: i32) -> i32 {
+        self.hero.experience_level.max(least).max(1)
+    }
+
+    /// Sets the hero's most hit points.
+    /// C: attrib.c:setuhpmax()
+    pub(crate) fn set_max_hit_points(&mut self, new_max: i32) {
+        if !self.hero_polymorphed() {
+            self.set_own_max_hit_points(new_max);
+            return;
+        }
+        let hero = &mut self.hero;
+        if new_max != hero.polymorph_max_hit_points || hero.polymorph_hit_points > new_max {
+            hero.polymorph_max_hit_points = new_max;
+            hero.polymorph_hit_points = hero.polymorph_hit_points.min(new_max);
+            self.display_state.update_status = true;
+        }
+    }
+
+    /// Sets the most hit points of the hero's own form, even when polymorphed.
+    /// C: attrib.c:setuhpmax()
+    pub(crate) fn set_own_max_hit_points(&mut self, new_max: i32) {
+        if new_max != self.hero.max_hit_points {
+            self.hero.max_hit_points = new_max;
+            self.hero.peak_hit_points = self.hero.peak_hit_points.max(new_max);
+            self.display_state.update_status = true;
+        }
+        if self.hero.hit_points > self.hero.max_hit_points {
+            self.hero.hit_points = self.hero.max_hit_points;
+            self.display_state.update_status = true;
+        }
+    }
+
+    /// The timeout of property `p`, as C's `HFoo & TIMEOUT`.
+    pub(crate) fn intrinsic_timeout_of(&self, p: u8) -> i64 {
+        self.hero.properties[p].intrinsic & TIMEOUT
+    }
+
+    /// Adds `n` to the hero's alignment record.
+    /// C: attrib.c:adjalign()
+    pub(crate) fn adjust_alignment(&mut self, n: i32) {
+        let align = &mut self.hero.alignment;
+        let new = align.record.wrapping_add(n);
+        if n < 0 {
+            align.record = align.record.min(new);
+            let abuse = align.abuse.wrapping_sub(n as u32);
+            if abuse > align.abuse {
+                align.abuse = abuse;
+                self.enrage_erinyes(abuse);
+            }
+        } else if new > align.record {
+            // C ALIGNLIM
+            let limit = (10 + self.moves / 200) as i32;
+            align.record = new.min(limit);
+        }
+    }
+
+    /// Changes the hero's luck by `n`, within its bounds.
+    /// C: attrib.c:change_luck()
+    pub(crate) fn change_luck(&mut self, n: i8) {
+        let luck = self.hero.luck.wrapping_add(n);
+        self.hero.luck = luck.clamp(LUCKMIN, LUCKMAX);
+    }
+
+    /// Adds `increase` to the timeout of property `p`.
+    /// C: potion.c:incr_itimeout()
+    /// C: potion.c:itimeout_incr()
+    pub(crate) fn increment_intrinsic_timeout(&mut self, p: u8, increase: i64) {
+        let old = self.hero.properties[p].intrinsic;
+        self.set_intrinsic_timeout(p, (old & TIMEOUT) + increase);
+    }
+
+    /// Sets the timeout of property `p`.
+    /// C: potion.c:set_itimeout()
+    /// C: potion.c:itimeout()
+    pub(crate) fn set_intrinsic_timeout(&mut self, p: u8, value: i64) {
+        let prop = &mut self.hero.properties[p].intrinsic;
+        *prop = (*prop & !TIMEOUT) | value.clamp(0, TIMEOUT);
+    }
+
+    /// The hero's `side` leg is hurt for `turns` turns.
+    /// C: do.c:set_wounded_legs()
+    pub(crate) fn set_wounded_legs(&mut self, side: i64, turns: i32) {
+        self.display_state.update_status = true;
+        let legs = self.hero.properties[WOUNDED_LEGS];
+        let wounded = legs.intrinsic != 0 || legs.extrinsic != 0;
+        if !wounded {
+            self.hero.attribute_temporary.values[A_DEX] -= 1;
+        }
+        if !wounded || legs.intrinsic & crate::hero::attributes::TIMEOUT < i64::from(turns) {
+            self.set_intrinsic_timeout(WOUNDED_LEGS, i64::from(turns));
+        }
+        self.hero.properties[WOUNDED_LEGS].extrinsic |= side;
+        self.encumbrance_message();
+    }
+
+    /// Whether the hero's eyes are blinded, not just covered.
+    /// C macro: youprop.h:Blinded
+    pub(crate) fn eyes_blinded(&self) -> bool {
+        let p = self.hero.properties[BLINDED];
+        p.intrinsic != 0 && p.blocked == 0
+    }
+
+    /// C macro: youprop.h:See_invisible
+    pub(crate) fn see_invisible(&self) -> bool {
+        let p = self.hero.properties[SEE_INVIS];
+        p.intrinsic != 0 || p.extrinsic != 0
+    }
+
+    /// Asleep or fainted.
+    /// C: eat.c:is_fainted()
+    /// C macro: youprop.h:Unaware
+    pub(crate) fn unaware(&self) -> bool {
+        const FAINTED: u32 = 5;
+        self.unconscious() || (self.multi_turn < 0 && self.hero.hunger_state == FAINTED)
+    }
+
+    /// Whether the hero is helpless and not aware of it.
+    /// C: trap.c:unconscious()
+    pub(crate) fn unconscious(&self) -> bool {
+        self.multi_turn < 0
+            && (self.hero.fell_asleep_at != 0
+                || self
+                    .loop_state
+                    .can_move_message
+                    .as_deref()
+                    .is_some_and(|m| {
+                        ["You awake", "You regain con", "You are consci"]
+                            .iter()
+                            .any(|p| m.starts_with(p))
+                    }))
+    }
+
+    /// The hero's use of skill `skill` trains it by `degree`.
+    /// C: weapon.c:use_skill()
+    pub(crate) fn use_skill(&mut self, skill: i8, degree: i32) {
+        let s = &self.hero.weapon_skills[skill as usize];
+        if skill == P_NONE || s.skill == i16::from(P_ISRESTRICTED) {
+            return;
+        }
+        let before = self.can_advance(skill);
+        self.hero.weapon_skills[skill as usize].advance += degree as u16;
+        if !before && self.can_advance(skill) {
+            self.give_may_advance_message(skill);
+        }
+    }
+
+    /// The hero's fingers are slippery.
+    /// C macro: youprop.h:Glib
+    pub(crate) fn glib(&self) -> bool {
+        self.hero.properties[GLIB].intrinsic != 0
     }
 }
 

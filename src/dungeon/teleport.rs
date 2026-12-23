@@ -149,11 +149,6 @@ impl Game {
         self.notice_all_monsters(true);
     }
 
-    /// C macro: you.h:u_at()
-    pub(crate) fn hero_at(&self, x: i16, y: i16) -> bool {
-        self.hero.position == Coord { x, y }
-    }
-
     /// C: mon.c:m_in_air()
     pub(crate) fn monster_in_air(&self, monster: &Monster) -> bool {
         let monster_type = &self.monster_types[monster.species as usize];
