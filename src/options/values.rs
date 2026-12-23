@@ -2237,7 +2237,7 @@ impl Game {
             }
             O::ScrollAmount => return or_default(session.wc_scroll_amount, DEFAULT),
             O::ScrollMargin => return or_default(session.wc_scroll_margin, DEFAULT),
-            O::Soundlib => crate::dungeon::sounds::SOUND_LIBRARY,
+            O::Soundlib => crate::dungeon::ambient_sounds::SOUND_LIBRARY,
             O::Sortdiscoveries => return self.discoveries_order_text(for_file),
             O::Sortloot => LOOT_SORTS
                 .into_iter()
