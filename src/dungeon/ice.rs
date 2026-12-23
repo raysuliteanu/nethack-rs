@@ -22,7 +22,7 @@ use crate::tables::ids::{
 /// Where an object is with respect to ice.
 /// C: NOT_ON_ICE, SET_ON_ICE, BURIED_UNDER_ICE
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum OnIce {
+pub(crate) enum OnIce {
     No,
     OnTop,
     Under,
@@ -31,7 +31,7 @@ pub enum OnIce {
 impl Game {
     /// Whether `object`, or what holds it, is on or under ice.
     /// C: mkobj.c:item_on_ice()
-    pub fn object_on_ice(&self, object: ObjectId) -> OnIce {
+    pub(crate) fn object_on_ice(&self, object: ObjectId) -> OnIce {
         let mut outer = object;
         while self.objects.get(outer).location == OBJ_CONTAINED {
             outer = self.objects.get(outer).container.expect("contained");
@@ -46,7 +46,7 @@ impl Game {
 
     /// Ice at (`x`, `y`) has had its time.
     /// C: zap.c:melt_ice_away()
-    pub fn ice_melts_away(&mut self, x: i16, y: i16) {
+    pub(crate) fn ice_melts_away(&mut self, x: i16, y: i16) {
         // What happens to a monster there isn't the hero's doing.
         let monster_moving = std::mem::replace(&mut self.action_context.monster_moving, true);
         self.melt_ice(x, y, Some("Some ice melts away."));
@@ -56,7 +56,7 @@ impl Game {
     /// The ice at (`x`, `y`) turns to water, which `message` (or a usual one)
     /// says.
     /// C: zap.c:melt_ice()
-    pub fn melt_ice(&mut self, x: i16, y: i16, message: Option<&str>) {
+    pub(crate) fn melt_ice(&mut self, x: i16, y: i16, message: Option<&str>) {
         let at = Coord { x, y };
         let cell = self.level.cell_mut(at).expect("on the map");
         if matches!(

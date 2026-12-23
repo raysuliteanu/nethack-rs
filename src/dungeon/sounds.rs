@@ -242,7 +242,7 @@ impl Game {
 
     /// Gives the level's ambient sounds.
     /// C: sounds.c:dosounds()
-    pub fn ambient_sounds(&mut self) {
+    pub(crate) fn ambient_sounds(&mut self) {
         if self.deaf() || !self.flags.acoustics || self.hero.swallowed || self.underwater() {
             return;
         }
@@ -367,7 +367,7 @@ impl Game {
     /// `None`.
     /// C: mkroom.c:search_special()
     /// C macro: mkroom.h:ANY_SHOP
-    pub fn search_special(&self, kind: Option<RoomKind>) -> Option<usize> {
+    pub(crate) fn search_special(&self, kind: Option<RoomKind>) -> Option<usize> {
         let matches = |k: RoomKind| match kind {
             Some(kind) => k == kind,
             None => k >= RoomKind::Shop,
@@ -422,7 +422,7 @@ impl Game {
 
     /// Lightning on a stormy level (the Plane of Air).
     /// C: timeout.c:do_storms()
-    pub fn do_storms(&mut self) {
+    pub(crate) fn do_storms(&mut self) {
         if !self.level.stormy || self.rng.below(8) != 0 {
             return;
         }
@@ -480,7 +480,7 @@ impl Game {
 
     /// Spell knowledge fades a turn.
     /// C: spell.c:age_spells()
-    pub fn age_spells(&mut self) {
+    pub(crate) fn age_spells(&mut self) {
         for spell in self
             .spellbook
             .iter_mut()

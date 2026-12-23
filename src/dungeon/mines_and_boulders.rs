@@ -589,7 +589,7 @@ impl Game {
 
     /// Fire burns the hero, from a trap in the floor or in `box_`.
     /// C: trap.c:dofiretrap()
-    pub fn fire_trap_burns_hero(&mut self, box_: Option<ObjectId>) {
+    pub(crate) fn fire_trap_burns_hero(&mut self, box_: Option<ObjectId>) {
         let hero = self.hero.position;
         let sees = !self.blind();
         let first = self.rng.dice(2, 4);

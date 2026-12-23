@@ -47,15 +47,15 @@ pub fn is_on_map(x: i16, y: i16) -> bool {
 
 /// What [`Game::relocate_monster_with`] says.
 /// C: RLOC_NONE and the other `RLOC_*`
-pub const RLOC_NONE: u32 = 0;
-pub const RLOC_ERR: u32 = 1;
-pub const RLOC_MSG: u32 = 2;
-pub const RLOC_NOMSG: u32 = 4;
+pub(crate) const RLOC_NONE: u32 = 0;
+pub(crate) const RLOC_ERR: u32 = 1;
+pub(crate) const RLOC_MSG: u32 = 2;
+pub(crate) const RLOC_NOMSG: u32 = 4;
 
 impl Game {
     /// Moves the hero to (`new_x`, `new_y`), as `how` (`MOVE_*`) says.
     /// C: teleport.c:teleds()
-    pub fn teleport_hero_to(&mut self, new_x: i16, new_y: i16, how: u32) {
+    pub(crate) fn teleport_hero_to(&mut self, new_x: i16, new_y: i16, how: u32) {
         use crate::hero::teleport::{MOVE_ALLOW_DRAG, MOVE_TELEPORT};
         let rooms = self.hero.rooms;
         let vault_guard = if self.vault_occupied(&rooms) != 0 {
@@ -192,12 +192,12 @@ impl Game {
     }
 
     /// C macro: you.h:u_at()
-    pub fn hero_at(&self, x: i16, y: i16) -> bool {
+    pub(crate) fn hero_at(&self, x: i16, y: i16) -> bool {
         self.hero.position == Coord { x, y }
     }
 
     /// C: dbridge.c:is_moat()
-    pub fn is_moat(&self, x: i16, y: i16) -> bool {
+    pub(crate) fn is_moat(&self, x: i16, y: i16) -> bool {
         if !is_on_map(x, y) {
             return false;
         }
@@ -228,12 +228,12 @@ impl Game {
     }
 
     /// C: dbridge.c:is_waterwall()
-    pub fn is_water_wall(&self, x: i16, y: i16) -> bool {
+    pub(crate) fn is_water_wall(&self, x: i16, y: i16) -> bool {
         is_on_map(x, y) && self.terrain(x, y) == Terrain::Water
     }
 
     /// C: monmove.c:closed_door()
-    pub fn closed_door(&self, x: i16, y: i16) -> bool {
+    pub(crate) fn closed_door(&self, x: i16, y: i16) -> bool {
         self.terrain(x, y) == Terrain::Door && self.cell_flags(x, y) & (D_LOCKED | D_CLOSED) != 0
     }
 
@@ -260,18 +260,18 @@ impl Game {
     }
 
     /// C: hack.c:may_passwall()
-    pub fn may_pass_wall(&self, x: i16, y: i16) -> bool {
+    pub(crate) fn may_pass_wall(&self, x: i16, y: i16) -> bool {
         !(self.terrain(x, y) <= Terrain::DrawbridgeWall
             && self.cell_flags(x, y) & W_NONPASSWALL != 0)
     }
 
     /// C: dungeon.c:has_ceiling()
-    pub fn has_ceiling(&self, level: crate::dungeon::LevelAddress) -> bool {
+    pub(crate) fn has_ceiling(&self, level: crate::dungeon::LevelAddress) -> bool {
         !(self.topology.in_endgame(level) && !self.topology.is_named(level, "earth"))
     }
 
     /// C: mon.c:m_in_air()
-    pub fn monster_in_air(&self, monster: &Monster) -> bool {
+    pub(crate) fn monster_in_air(&self, monster: &Monster) -> bool {
         let monster_type = &self.monster_types[monster.species as usize];
         monster_type.is_flyer()
             || monster_type.is_floater()
@@ -282,13 +282,18 @@ impl Game {
 
     /// Whether an object of type `object_type` lies at (`x`, `y`).
     /// C: invent.c:sobj_at()
-    pub fn object_kind_at(&self, object_type: i16, x: i16, y: i16) -> bool {
+    pub(crate) fn object_kind_at(&self, object_type: i16, x: i16, y: i16) -> bool {
         self.first_object_of_kind_at(object_type, x, y).is_some()
     }
 
     /// The topmost object of type `object_type` at (`x`, `y`).
     /// C: invent.c:sobj_at()
-    pub fn first_object_of_kind_at(&self, object_type: i16, x: i16, y: i16) -> Option<ObjectId> {
+    pub(crate) fn first_object_of_kind_at(
+        &self,
+        object_type: i16,
+        x: i16,
+        y: i16,
+    ) -> Option<ObjectId> {
         let head = self.level.objects_at[x as usize * ROWNO + y as usize];
         self.objects
             .next_here_chain(head)
@@ -422,7 +427,13 @@ impl Game {
     /// Whether (`x`, `y`) is a good place for monster `monster` (or, with
     /// `None`, for an object), with `GP_*` and `MM_*` flags.
     /// C: teleport.c:goodpos()
-    pub fn good_position(&mut self, x: i16, y: i16, monster: Option<&Monster>, flags: u32) -> bool {
+    pub(crate) fn good_position(
+        &mut self,
+        x: i16,
+        y: i16,
+        monster: Option<&Monster>,
+        flags: u32,
+    ) -> bool {
         let ignore_water = flags & MM_IGNOREWATER != 0;
         let ignore_lava = flags & MM_IGNORELAVA != 0;
         let check_scary = flags & GP_CHECKSCARY != 0;
@@ -501,7 +512,7 @@ impl Game {
     /// out to `max_radius` (0 for the whole map), each ring in random
     /// order unless `CC_UNSHUFFLED`.
     /// C: teleport.c:collect_coords()
-    pub fn collect_coordinates(
+    pub(crate) fn collect_coordinates(
         &mut self,
         center_x: i16,
         center_y: i16,
@@ -587,7 +598,7 @@ impl Game {
     /// The good position for a monster of type `monster_kind` closest to
     /// (`xx`, `yy`), choosing at random among equally close ones.
     /// C: teleport.c:enexto_core()
-    pub fn nearby_position_core(
+    pub(crate) fn nearby_position_core(
         &mut self,
         xx: i16,
         yy: i16,
@@ -625,13 +636,13 @@ impl Game {
     }
 
     /// C: teleport.c:enexto()
-    pub fn nearby_position(&mut self, xx: i16, yy: i16, monster_kind: i16) -> Option<Coord> {
+    pub(crate) fn nearby_position(&mut self, xx: i16, yy: i16, monster_kind: i16) -> Option<Coord> {
         self.nearby_position_core(xx, yy, monster_kind, GP_CHECKSCARY)
             .or_else(|| self.nearby_position_core(xx, yy, monster_kind, NO_MM_FLAGS))
     }
 
     /// C: teleport.c:enexto_gpflags()
-    pub fn nearby_position_with_flags(
+    pub(crate) fn nearby_position_with_flags(
         &mut self,
         xx: i16,
         yy: i16,
@@ -1126,7 +1137,7 @@ impl Game {
     /// Sets where monster `monster` believes the hero is: exactly, unless the
     /// hero is invisible to it, displaced or underwater, when it guesses.
     /// C: monmove.c:set_apparxy()
-    pub fn set_believed_hero_position(&mut self, monster: MonsterId) {
+    pub(crate) fn set_believed_hero_position(&mut self, monster: MonsterId) {
         let hero = self.hero.position;
         let m = self.monsters.get(monster);
         let (old_x, old_y) = (m.believed_hero_x, m.believed_hero_y);
@@ -1200,7 +1211,7 @@ impl Game {
 
     /// The gold the hero carries.
     /// C: hack.c:money_cnt()
-    pub fn money_count(&self) -> i64 {
+    pub(crate) fn money_count(&self) -> i64 {
         let mut object = self.inventory;
         while let Some(o) = object {
             let item = self.objects.get(o);

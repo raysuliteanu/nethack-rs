@@ -74,7 +74,7 @@ struct SeenRoom {
 /// What the hero knows of a level.
 /// C: struct mapseen
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub struct SeenLevel {
+pub(crate) struct SeenLevel {
     features: Features,
     rooms: Vec<SeenRoom>,
     /// The index in `DungeonTopology::connections` of the branch the hero took
@@ -111,7 +111,7 @@ pub struct SeenLevel {
     pub(crate) dead_heroes: Vec<crate::persistence::save_structs::DeadHero>,
     /// What the player calls it.
     /// C: custom
-    pub annotation: Option<String>,
+    pub(crate) annotation: Option<String>,
 }
 
 impl Features {
@@ -166,7 +166,7 @@ impl Game {
     /// What the hero knows of `level`.
     /// C: dungeon.c:init_mapseen()
     /// C: dungeon.c:find_mapseen()
-    pub(crate) fn seen_level(&mut self, level: LevelAddress) -> &mut SeenLevel {
+    pub(super) fn seen_level(&mut self, level: LevelAddress) -> &mut SeenLevel {
         self.seen_levels
             .entry((level.dungeon, level.level))
             .or_default()
@@ -176,7 +176,7 @@ impl Game {
     /// C: dungeon.c:recalc_mapseen()
     /// C: dungeon.c:update_mapseen_for()
     /// C: dungeon.c:count_feat_lastseentyp()
-    pub fn note_level_features(&mut self) {
+    pub(crate) fn note_level_features(&mut self) {
         let here = self.hero.level;
         if here.level <= 0 {
             return; // The hero died outside the dungeon.
@@ -344,7 +344,7 @@ impl Game {
 
     /// The hero entered room `index` and was told what it is.
     /// C: dungeon.c:room_discovered()
-    pub fn note_room(&mut self, index: usize) {
+    pub(crate) fn note_room(&mut self, index: usize) {
         let here = self.hero.level;
         let seen = self.seen_level(here);
         if !seen.rooms.iter().any(|r| r.index == index) {
@@ -358,7 +358,7 @@ impl Game {
 
     /// The hero entered the temple of the level.
     /// C: dungeon.c:mapseen_temple()
-    pub fn note_temple(&mut self) {
+    pub(crate) fn note_temple(&mut self) {
         let here = self.hero.level;
         let valley = self.topology.is_named(here, "valley");
         let sanctum = self.topology.is_named(here, "sanctum");
@@ -370,7 +370,7 @@ impl Game {
     /// The hero took a way from level `from` to level `to`, and knows of it if
     /// it leads into another dungeon.
     /// C: dungeon.c:recbranch_mapseen()
-    pub fn note_branch(&mut self, from: LevelAddress, to: LevelAddress) {
+    pub(crate) fn note_branch(&mut self, from: LevelAddress, to: LevelAddress) {
         if from.dungeon == to.dungeon {
             return;
         }
@@ -427,7 +427,7 @@ impl Game {
 
     /// The `#overview` command.
     /// C: dungeon.c:dooverview()
-    pub fn overview_command(&mut self) -> i32 {
+    pub(crate) fn overview_command(&mut self) -> i32 {
         let picks = std::mem::take(&mut self.instance_flags.menu_requested);
         self.list_seen_levels(None, picks);
         crate::command::ECMD_OK
@@ -435,7 +435,7 @@ impl Game {
 
     /// The `#annotate` command.
     /// C: dungeon.c:donamelevel()
-    pub fn annotate_command(&mut self) -> i32 {
+    pub(crate) fn annotate_command(&mut self) -> i32 {
         if self.instance_flags.menu_requested {
             return self.overview_command();
         }
@@ -503,7 +503,7 @@ impl Game {
     /// with `death` as how and the story.
     /// C: dungeon.c:show_overview()
     /// C: dungeon.c:traverse_mapseenchn()
-    pub fn show_overview(&mut self, death: Option<(Death, &str)>) {
+    pub(crate) fn show_overview(&mut self, death: Option<(Death, &str)>) {
         self.list_seen_levels(death, false);
     }
 

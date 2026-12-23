@@ -65,7 +65,7 @@ impl Game {
 
     /// Whether (`x`, `y`) is the span of a drawbridge.
     /// C macro: rm.h:IS_DRAWBRIDGE()
-    pub(crate) fn is_drawbridge_span(&self, x: i16, y: i16) -> bool {
+    fn is_drawbridge_span(&self, x: i16, y: i16) -> bool {
         matches!(
             self.terrain_at(x, y),
             Terrain::DrawbridgeUp | Terrain::DrawbridgeDown
@@ -582,7 +582,7 @@ impl Game {
     /// The drawbridge with span (`x`, `y`) is raised.
     /// C: dbridge.c:close_drawbridge()
     /// C: dbridge.c:nokiller()
-    pub fn close_drawbridge(&mut self, x: i16, y: i16) {
+    pub(crate) fn close_drawbridge(&mut self, x: i16, y: i16) {
         if self.terrain_at(x, y) != Terrain::DrawbridgeDown {
             return;
         }
@@ -621,7 +621,7 @@ impl Game {
 
     /// The drawbridge with span (`x`, `y`) is lowered.
     /// C: dbridge.c:open_drawbridge()
-    pub fn open_drawbridge(&mut self, x: i16, y: i16) {
+    pub(crate) fn open_drawbridge(&mut self, x: i16, y: i16) {
         if self.terrain_at(x, y) != Terrain::DrawbridgeUp {
             return;
         }
@@ -653,7 +653,7 @@ impl Game {
 
     /// The drawbridge with span (`x`, `y`) is destroyed.
     /// C: dbridge.c:destroy_drawbridge()
-    pub fn destroy_drawbridge(&mut self, x: i16, y: i16) {
+    pub(crate) fn destroy_drawbridge(&mut self, x: i16, y: i16) {
         if !self.is_drawbridge_span(x, y) {
             return;
         }

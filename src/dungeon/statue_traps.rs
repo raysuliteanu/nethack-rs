@@ -19,7 +19,7 @@ use crate::tables::ids::*;
 /// What brings a statue to life.
 /// C: ANIMATE_NORMAL, ANIMATE_SHATTER, ANIMATE_SPELL
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum AnimationCause {
+pub(crate) enum AnimationCause {
     /// A statue trap that is found or stepped on.
     Trap,
     /// A statue trap whose statue would break.
@@ -31,7 +31,7 @@ pub enum AnimationCause {
 /// Why a statue stays a statue.
 /// C: AS_NO_MON, AS_MON_IS_UNIQUE
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum AnimationFailure {
+pub(crate) enum AnimationFailure {
     NoMonster,
     Unique,
 }
@@ -41,7 +41,7 @@ impl Game {
     /// life, instead of `shattering`.
     /// C: trap.c:activate_statue_trap()
     /// C: trap.c:trapeffect_statue_trap()
-    pub fn statue_trap_goes_off(
+    pub(crate) fn statue_trap_goes_off(
         &mut self,
         trap: usize,
         at: Coord,
@@ -75,7 +75,7 @@ impl Game {
 
     /// Statue `statue` comes to life at `at`, and is gone.
     /// C: trap.c:animate_statue()
-    pub fn animate_statue(
+    pub(crate) fn animate_statue(
         &mut self,
         statue: ObjectId,
         at: Coord,

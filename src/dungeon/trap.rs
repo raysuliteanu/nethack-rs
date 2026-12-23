@@ -72,15 +72,15 @@ impl Trap {
 
 /// Flags of `make_random_trap()`.
 /// C: MKTRAP_NOFLAGS and the other `MKTRAP_*`
-pub const MKTRAP_NOFLAGS: u32 = 0x0;
-pub const MKTRAP_SEEN: u32 = 0x1;
-pub const MKTRAP_MAZEFLAG: u32 = 0x2;
-pub const MKTRAP_NOSPIDERONWEB: u32 = 0x4;
-pub const MKTRAP_NOVICTIM: u32 = 0x8;
+pub(crate) const MKTRAP_NOFLAGS: u32 = 0x0;
+pub(crate) const MKTRAP_SEEN: u32 = 0x1;
+pub(crate) const MKTRAP_MAZEFLAG: u32 = 0x2;
+pub(crate) const MKTRAP_NOSPIDERONWEB: u32 = 0x4;
+pub(crate) const MKTRAP_NOVICTIM: u32 = 0x8;
 
 /// Whether traps of type `kind` are set off by stepping on them.
 /// C: trap.c:floor_trigger()
-pub fn is_floor_triggered(kind: i32) -> bool {
+pub(crate) fn is_floor_triggered(kind: i32) -> bool {
     use crate::tables::ids::*;
     matches!(
         kind,
@@ -103,12 +103,12 @@ pub fn is_floor_triggered(kind: i32) -> bool {
 
 /// What the hero is stuck in.
 /// C: enum utraptypes
-pub const TT_BEARTRAP: u32 = 1;
-pub const TT_PIT: u32 = 2;
-pub const TT_WEB: u32 = 3;
-pub const TT_LAVA: u32 = 4;
-pub const TT_INFLOOR: u32 = 5;
-pub const TT_BURIEDBALL: u32 = 6;
+pub(crate) const TT_BEARTRAP: u32 = 1;
+pub(crate) const TT_PIT: u32 = 2;
+pub(crate) const TT_WEB: u32 = 3;
+pub(crate) const TT_LAVA: u32 = 4;
+pub(crate) const TT_INFLOOR: u32 = 5;
+pub(crate) const TT_BURIEDBALL: u32 = 6;
 
 /// C macro: trap.h:is_pit()
 pub(crate) fn is_pit(trap_type: i32) -> bool {
@@ -132,7 +132,7 @@ impl Game {
 
     /// Whether trap `trap` does nothing to monster `monster`.
     /// C: trap.c:m_harmless_trap()
-    pub fn trap_is_harmless(&self, monster: crate::game::MonsterId, trap: usize) -> bool {
+    pub(crate) fn trap_is_harmless(&self, monster: crate::game::MonsterId, trap: usize) -> bool {
         use crate::monster::traits::Creature;
         use crate::tables::ids::*;
         let creature = Creature::Monster(monster);
@@ -156,7 +156,7 @@ impl Game {
     }
 
     /// C macro: trap.h:fixed_tele_trap()
-    pub fn is_fixed_teleport_trap(&self, trap: usize) -> bool {
+    pub(crate) fn is_fixed_teleport_trap(&self, trap: usize) -> bool {
         use crate::tables::ids::TELEP_TRAP;
         let t = &self.level.traps[trap];
         i32::from(t.kind) == TELEP_TRAP
@@ -167,7 +167,7 @@ impl Game {
     /// Makes a trap of type `count` (or a random type for 0) at `boulder_spot`, or at a
     /// random spot in `current_room` or the maze, then perhaps a victim on it.
     /// C: mklev.c:mktrap()
-    pub fn make_random_trap(
+    pub(crate) fn make_random_trap(
         &mut self,
         count: i32,
         flags: u32,
@@ -424,7 +424,7 @@ impl Game {
     /// and Rider corpses, otherwise with `other_chance` percent (`animal_chance` for
     /// an artifact).
     /// C: zap.c:obj_resists()
-    pub fn object_resists(
+    pub(crate) fn object_resists(
         &mut self,
         object: crate::game::ObjectId,
         other_chance: i32,
@@ -451,7 +451,7 @@ impl Game {
     /// ground and are freed (the result is then true), organic objects
     /// start to rot, and the hero's ball holds them from below.
     /// C: dig.c:bury_an_obj()
-    pub fn bury_an_object(&mut self, object: crate::game::ObjectId) -> bool {
+    pub(crate) fn bury_an_object(&mut self, object: crate::game::ObjectId) -> bool {
         use crate::tables::ids::{BOULDER, LEASH, POT_OIL, POTION_CLASS, ROCK};
         if Some(object) == self.worn.ball {
             self.unpunish();
@@ -530,7 +530,7 @@ impl Game {
     /// any engraving there; a buried ball that holds the hero punishes them
     /// again.
     /// C: dig.c:unearth_objs()
-    pub fn unearth_objects(&mut self, x: i16, y: i16) {
+    pub(crate) fn unearth_objects(&mut self, x: i16, y: i16) {
         let mut next = self.level.buried_objects;
         let ball = self.buried_ball_near(Coord { x, y });
         while let Some(object) = next {
@@ -608,7 +608,7 @@ impl Game {
     /// Whether one can dig down from level `level`.
     /// C: dungeon.c:Can_dig_down()
     /// C: dungeon.c:Is_botlevel()
-    pub fn can_dig_down(&self, level: crate::dungeon::LevelAddress) -> bool {
+    pub(crate) fn can_dig_down(&self, level: crate::dungeon::LevelAddress) -> bool {
         let topology = &self.topology;
         let num_levels = topology.dungeons[level.dungeon as usize].level_count;
         let bottom_level = level.level == num_levels;
@@ -617,7 +617,7 @@ impl Game {
 
     /// Whether one can fall through level `level`.
     /// C: dungeon.c:Can_fall_thru()
-    pub fn can_fall_through(&self, level: crate::dungeon::LevelAddress) -> bool {
+    pub(crate) fn can_fall_through(&self, level: crate::dungeon::LevelAddress) -> bool {
         self.can_dig_down(level) || self.topology.is_named(level, "castle")
     }
 
@@ -683,7 +683,7 @@ impl Game {
 
     /// The level a hole or trap door on the hero's level leads to.
     /// C: trap.c:hole_destination()
-    pub fn hole_destination(&mut self) -> crate::dungeon::LevelAddress {
+    fn hole_destination(&mut self) -> crate::dungeon::LevelAddress {
         let hero_level = self.hero.level;
         let bottom = self.fall_limit(hero_level);
         let mut destination = hero_level;

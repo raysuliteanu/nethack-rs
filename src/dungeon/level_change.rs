@@ -117,7 +117,7 @@ impl Game {
     /// Puts the hero at (`x`, `y`): on a new level the hero remembers the
     /// spot, on the same level nearby objects may be recognized.
     /// C: dungeon.c:u_on_newpos()
-    pub fn hero_on_new_position(&mut self, x: i16, y: i16) {
+    pub(crate) fn hero_on_new_position(&mut self, x: i16, y: i16) {
         assert!(
             crate::dungeon::teleport::is_on_map(x, y),
             "u_on_newpos: trying to place hero off map <{x},{y}>"

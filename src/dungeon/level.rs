@@ -40,7 +40,7 @@ pub(crate) const LA_DOWN: u8 = 2;
 pub(crate) const MAX_ROOMS: usize = 40;
 /// `gs.subrooms` points at `svr.rooms[MAXNROFROOMS + 1]` in C, so subroom
 /// `i` has C room index `SUBROOM_BASE + i`.
-pub const SUBROOM_BASE: usize = MAX_ROOMS + 1;
+pub(crate) const SUBROOM_BASE: usize = MAX_ROOMS + 1;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Coord {
@@ -99,13 +99,13 @@ pub enum Terrain {
 impl Terrain {
     /// Floor, stairs, furniture and beyond.
     /// C macro: rm.h:IS_ROOM()
-    pub fn is_room(self) -> bool {
+    pub(crate) fn is_room(self) -> bool {
         self >= Self::Room
     }
 
     /// Pool, moat, water or a raised drawbridge's water.
     /// C macro: rm.h:IS_POOL()
-    pub fn is_pool_type(self) -> bool {
+    pub(crate) fn is_pool_type(self) -> bool {
         (Self::Pool..=Self::DrawbridgeUp).contains(&self)
     }
 
@@ -164,13 +164,13 @@ impl Terrain {
     /// Everything ordered before `POOL`, which includes trees, secret doors
     /// and secret corridors.
     /// C macro: rm.h:IS_OBSTRUCTED
-    pub fn is_obstructed(self) -> bool {
+    pub(crate) fn is_obstructed(self) -> bool {
         self < Self::Pool
     }
 
     /// Stairs, ladders, fountains, thrones, sinks, graves and altars.
     /// C macro: rm.h:IS_FURNITURE()
-    pub fn is_furniture(self) -> bool {
+    pub(crate) fn is_furniture(self) -> bool {
         (Self::Stairs..=Self::Altar).contains(&self)
     }
 }
@@ -281,7 +281,7 @@ impl RoomKind {
     /// The name level scripts use for this type.
     /// C: sp_lev.c:get_mkroom_name()
     /// C: room_types[]
-    pub fn name(self) -> &'static std::ffi::CStr {
+    pub(crate) fn name(self) -> &'static std::ffi::CStr {
         ROOM_TYPE_NAMES
             .iter()
             .find(|(_, kind)| *kind == self)
@@ -291,7 +291,7 @@ impl RoomKind {
 
     /// The room type a level script names, ignoring case.
     /// C: sp_lev.c:get_table_roomtype_opt()
-    pub fn from_name(name: &[u8]) -> Option<Self> {
+    pub(crate) fn from_name(name: &[u8]) -> Option<Self> {
         ROOM_TYPE_NAMES
             .iter()
             .find(|(candidate, _)| {
@@ -334,7 +334,7 @@ const ROOM_TYPE_NAMES: [(&std::ffi::CStr, RoomKind); 26] = [
 
 /// A main room or an entry in C's separate `gs.subrooms` array.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum RoomRef {
+pub(crate) enum RoomRef {
     Room(usize),
     Subroom(usize),
 }
@@ -524,7 +524,7 @@ pub struct Level {
     /// The room-sized hole reserved by `makerooms()` for a vault, before
     /// `generate_level()` fills it.
     /// C: gv.vault_x, gv.vault_y
-    pub vault_position: Option<Coord>,
+    pub(crate) vault_position: Option<Coord>,
     /// Every subroom on the level, in creation order.
     /// C: gs.subrooms
     pub subrooms: Vec<Room>,
@@ -554,7 +554,7 @@ pub struct Level {
     /// C: monlist
     pub monsters: Option<MonsterId>,
     /// The level's long worm tails.
-    pub worms: crate::monster::worm::Worms,
+    pub(crate) worms: crate::monster::worm::Worms,
     /// +1 hot, -1 cold, 0 neither.
     /// C: svl.level.flags.temperature
     pub temperature: i8,
@@ -563,7 +563,7 @@ pub struct Level {
     pub no_teleport: bool,
     /// A wand of stasis blocks teleports until this turn.
     /// C: svl.level.flags.stasis_until
-    pub stasis_until: i64,
+    pub(crate) stasis_until: i64,
     /// The special-room flags.
     /// C: svl.level.flags.has_vault
     pub has_vault: bool,
@@ -578,16 +578,16 @@ pub struct Level {
     pub has_swamp: bool,
     /// The level is, or comes from, bones left in wizard mode.
     /// C: svl.level.flags.wizard_bones
-    pub wizard_bones: bool,
+    pub(crate) wizard_bones: bool,
     /// The heroes who left bones here, the last one first.
     /// C: svl.level.bonesinfo
-    pub dead_heroes: Vec<crate::persistence::save_structs::DeadHero>,
+    pub(crate) dead_heroes: Vec<crate::persistence::save_structs::DeadHero>,
     /// How many doors C has room for, which it saves too.
     /// C: svd.doors_alloc
-    pub door_room: usize,
+    pub(crate) door_room: usize,
     /// What C's room for doors holds beyond `doors` in a level read from a
     /// file: some of it are doors of subrooms that C forgets there.
-    pub spare_doors: Vec<Coord>,
+    pub(crate) spare_doors: Vec<Coord>,
     /// The bubbles of the Plane of Water, or the clouds of the Plane of
     /// Air, in list order.
     /// C: svb.bbubbles, ge.ebubbles
@@ -602,7 +602,7 @@ pub struct Level {
     /// While Baalzebub's lair is fixed up: an area whose walls
     /// wallification keeps (the insect's legs).
     /// C: bughack
-    pub kept_walls_area: Option<[i16; 4]>,
+    pub(crate) kept_walls_area: Option<[i16; 4]>,
     /// Where the vibrating square is on the invocation level; no other
     /// feature may take it.
     /// C: invocation_pos
@@ -615,7 +615,7 @@ pub struct Level {
     pub regions: Vec<crate::dungeon::region::Region>,
     /// How many regions C has room for in its list, which only `#stats` tells.
     /// C: gm.max_regions
-    pub region_room: usize,
+    pub(crate) region_room: usize,
     /// The level is outdoors, among trees.
     /// C: svl.level.flags.arboreal
     pub arboreal: bool,
@@ -745,14 +745,14 @@ pub enum LevelError {
 }
 
 impl Level {
-    pub fn room(&self, reference: RoomRef) -> &Room {
+    pub(crate) fn room(&self, reference: RoomRef) -> &Room {
         match reference {
             RoomRef::Room(index) => &self.rooms[index],
             RoomRef::Subroom(index) => &self.subrooms[index],
         }
     }
 
-    pub fn room_mut(&mut self, reference: RoomRef) -> &mut Room {
+    pub(crate) fn room_mut(&mut self, reference: RoomRef) -> &mut Room {
         match reference {
             RoomRef::Room(index) => &mut self.rooms[index],
             RoomRef::Subroom(index) => &mut self.subrooms[index],
@@ -778,7 +778,7 @@ impl Level {
         }
     }
 
-    pub fn room_no(&self, reference: RoomRef) -> u8 {
+    pub(crate) fn room_no(&self, reference: RoomRef) -> u8 {
         let index = match reference {
             RoomRef::Room(index) => index,
             RoomRef::Subroom(index) => SUBROOM_BASE + index,
@@ -856,20 +856,20 @@ impl Level {
     }
 
     /// C: levl[x][y].seenv
-    pub fn seen_angles_at(&self, position: Coord) -> u8 {
+    pub(crate) fn seen_angles_at(&self, position: Coord) -> u8 {
         self.memory[cell_index(position.x, position.y)].seen_angles
     }
 
-    pub fn set_seen_angles(&mut self, position: Coord, seen_angles: u8) {
+    pub(crate) fn set_seen_angles(&mut self, position: Coord, seen_angles: u8) {
         self.memory[cell_index(position.x, position.y)].seen_angles = seen_angles;
     }
 
     /// C: levl[x][y].waslit
-    pub fn was_lit_at(&self, position: Coord) -> bool {
+    pub(crate) fn was_lit_at(&self, position: Coord) -> bool {
         self.memory[cell_index(position.x, position.y)].was_lit
     }
 
-    pub fn set_was_lit(&mut self, position: Coord, was_lit: bool) {
+    pub(crate) fn set_was_lit(&mut self, position: Coord, was_lit: bool) {
         self.memory[cell_index(position.x, position.y)].was_lit = was_lit;
     }
 
@@ -1226,7 +1226,7 @@ impl Level {
 
     /// Whether `terrain` is a tree; in a forest, what would be stone is too.
     /// C macro: rm.h:IS_TREE()
-    pub fn is_tree(&self, terrain: Terrain) -> bool {
+    pub(crate) fn is_tree(&self, terrain: Terrain) -> bool {
         terrain == Terrain::Tree || (self.arboreal && terrain == Terrain::Stone)
     }
 
@@ -1413,7 +1413,7 @@ impl Level {
     }
 
     /// C: mkmaze.c:wallification()
-    pub fn wallify(&mut self, x1: i16, y1: i16, x2: i16, y2: i16) {
+    pub(crate) fn wallify(&mut self, x1: i16, y1: i16, x2: i16, y2: i16) {
         self.wall_cleanup(x1, y1, x2, y2);
         self.fix_wall_spines(x1, y1, x2, y2);
     }
@@ -1595,7 +1595,7 @@ pub(crate) fn cell_index(x: i16, y: i16) -> usize {
 
 /// Light values of `set_terrain_and_lit_if_allowed()`.
 /// C: SET_LIT_RANDOM, SET_LIT_NOCHANGE
-pub(crate) const SET_LIT_RANDOM: i8 = -1;
+const SET_LIT_RANDOM: i8 = -1;
 pub(crate) const SET_LIT_NOCHANGE: i8 = -2;
 
 const D_CLOSED: u8 = 4;
@@ -1858,7 +1858,7 @@ impl Level {
     }
 
     /// C: display.c:set_wall_state()
-    pub fn set_wall_state(&mut self) {
+    pub(crate) fn set_wall_state(&mut self) {
         for x in 0..COLNO as i16 {
             for y in 0..ROWNO as i16 {
                 self.set_wall_state_at(x, y);

@@ -65,7 +65,7 @@ impl DungeonTopology {
     /// C: dungeon.c:add_branch()
     /// C: dungeon.c:init_dungeon_set_depth()
     /// C: dungeon.c:correct_branch_type()
-    pub(crate) fn resolve_current_branch(&mut self, rng: &mut GameRng) -> Result<(), DungeonError> {
+    pub(super) fn resolve_current_branch(&mut self, rng: &mut GameRng) -> Result<(), DungeonError> {
         let index = self.dungeons.len() - 1;
         if index == 0 || self.dungeons[index].definition.flags.unconnected {
             return Ok(());
@@ -128,7 +128,7 @@ impl DungeonTopology {
 
     /// C: dungeon.c:init_level()
     /// C: dungeon.c:add_level()
-    pub(crate) fn place_special_levels(
+    pub(super) fn place_special_levels(
         &mut self,
         start: usize,
         wizard: bool,
@@ -171,7 +171,7 @@ impl DungeonTopology {
 
     /// C: dungeon.c:init_castle_tune()
     /// C: dungeon.c:fixup_level_locations()
-    pub(crate) fn finish_initialization(
+    pub(super) fn finish_initialization(
         &mut self,
         role_file_code: &str,
         rng: &mut GameRng,
@@ -554,7 +554,7 @@ mod tests {
 
 /// An alignment as the dungeon and level flags store it.
 /// C: AM_*
-pub fn alignment_mask(alignment: Option<Alignment>) -> i32 {
+fn alignment_mask(alignment: Option<Alignment>) -> i32 {
     match alignment {
         None | Some(Alignment::Unaligned) => 0,
         Some(Alignment::Chaotic) => 1,
@@ -572,7 +572,7 @@ impl DungeonTopology {
 
     /// The level's depth below the surface.
     /// C: dungeon.c:depth()
-    pub fn depth(&self, level: LevelAddress) -> i32 {
+    pub(crate) fn depth(&self, level: LevelAddress) -> i32 {
         let dungeon = self.dungeon(level);
         // C returns schar.
         i32::from((dungeon.depth_start.unwrap_or(0) + i32::from(level.level) - 1) as i8)
@@ -605,7 +605,7 @@ impl DungeonTopology {
     /// The level at depth `level_number`, for a hero on `hero_level`: in this dungeon or
     /// the ones above it.
     /// C: dungeon.c:get_level()
-    pub fn get_level(&self, hero_level: LevelAddress, level_number: i32) -> LevelAddress {
+    pub(crate) fn get_level(&self, hero_level: LevelAddress, level_number: i32) -> LevelAddress {
         let start = |d: i16| self.dungeons[d as usize].depth_start.unwrap_or(0);
         let mut dungeon_number = hero_level.dungeon;
         let level_count = i32::from(self.dungeon(hero_level).level_count);
@@ -632,14 +632,14 @@ impl DungeonTopology {
     }
 
     /// C: dungeon.c:ledger_no()
-    pub fn ledger_no(&self, level: LevelAddress) -> i32 {
+    pub(crate) fn ledger_no(&self, level: LevelAddress) -> i32 {
         i32::from((i32::from(level.level) + self.dungeon(level).ledger_start) as i16)
     }
 
     /// The index in `connections` of the branch into dungeon `name`.
     /// C: dungeon.c:dungeon_branch()
     /// C: dungeon.c:dname_to_dnum()
-    pub fn dungeon_branch(&self, name: &str) -> usize {
+    pub(crate) fn dungeon_branch(&self, name: &str) -> usize {
         let dungeon_number = self
             .dungeons
             .iter()
@@ -653,21 +653,21 @@ impl DungeonTopology {
 
     /// The index in `connections` of the branch with an end on `level`.
     /// C: dungeon.c:Is_branchlev()
-    pub fn is_branch_level(&self, level: LevelAddress) -> Option<usize> {
+    pub(crate) fn is_branch_level(&self, level: LevelAddress) -> Option<usize> {
         self.connections
             .iter()
             .position(|branch| branch.end1 == level || branch.end2 == level)
     }
 
     /// C: dungeon.c:maxledgerno()
-    pub fn max_ledger_number(&self) -> i32 {
+    pub(crate) fn max_ledger_number(&self) -> i32 {
         let last = self.dungeons.last().expect("init_dungeons() made dungeons");
         i32::from((last.ledger_start + i32::from(last.level_count)) as i16)
     }
 
     /// Whether the level's dungeon is entered from below.
     /// C: dungeon.c:builds_up()
-    pub fn builds_up(&self, level: LevelAddress) -> bool {
+    pub(crate) fn builds_up(&self, level: LevelAddress) -> bool {
         let dungeon = self.dungeon(level);
         if dungeon.level_count > 1 {
             return dungeon.entry_level == dungeon.level_count;
@@ -682,7 +682,7 @@ impl DungeonTopology {
     /// The depth of the deepest level reached, leaving out the Quest with
     /// `no_quest`.
     /// C: dungeon.c:deepest_lev_reached()
-    pub fn deepest_level_reached(&self, no_quest: bool) -> i32 {
+    pub(crate) fn deepest_level_reached(&self, no_quest: bool) -> i32 {
         let mut deepest = 0;
         for (i, dungeon) in self.dungeons.iter().enumerate() {
             if no_quest && i as i16 == self.special_dungeons.quest {
@@ -719,7 +719,7 @@ impl DungeonTopology {
     }
 
     /// Where the special level `name` is.
-    pub fn named_level(&self, name: &str) -> Option<LevelAddress> {
+    pub(crate) fn named_level(&self, name: &str) -> Option<LevelAddress> {
         self.named_levels
             .get(name)
             .copied()
@@ -727,27 +727,27 @@ impl DungeonTopology {
     }
 
     /// C: dungeon.c:In_quest()
-    pub fn in_quest(&self, level: LevelAddress) -> bool {
+    pub(crate) fn in_quest(&self, level: LevelAddress) -> bool {
         level.dungeon == self.special_dungeons.quest
     }
 
     /// C: dungeon.c:In_mines()
-    pub fn in_mines(&self, level: LevelAddress) -> bool {
+    pub(crate) fn in_mines(&self, level: LevelAddress) -> bool {
         level.dungeon == self.special_dungeons.mines
     }
 
     /// C: dungeon.c:In_V_tower()
-    pub fn in_v_tower(&self, level: LevelAddress) -> bool {
+    pub(crate) fn in_v_tower(&self, level: LevelAddress) -> bool {
         level.dungeon == self.special_dungeons.tower
     }
 
     /// C macro: dungeon.h:In_sokoban()
-    pub fn in_sokoban(&self, level: LevelAddress) -> bool {
+    pub(crate) fn in_sokoban(&self, level: LevelAddress) -> bool {
         level.dungeon == self.special_dungeons.sokoban
     }
 
     /// C: dungeon.c:In_hell()
-    pub fn in_hell(&self, level: LevelAddress) -> bool {
+    pub(crate) fn in_hell(&self, level: LevelAddress) -> bool {
         self.dungeon(level).definition.flags.hellish
     }
 
@@ -755,18 +755,18 @@ impl DungeonTopology {
     /// `stronghold_level`.
     /// C: dungeon.c:Is_botlevel()
     /// C macro: dungeon.h:Lcheck()
-    pub fn is_bottom_level(&self, level: LevelAddress) -> bool {
+    pub(crate) fn is_bottom_level(&self, level: LevelAddress) -> bool {
         level.level == self.dungeon(level).level_count
     }
 
     /// Whether the hero can perform the invocation on `level`.
     /// C: dungeon.c:Invocation_lev()
-    pub fn is_invocation_level(&self, level: LevelAddress) -> bool {
+    pub(crate) fn is_invocation_level(&self, level: LevelAddress) -> bool {
         self.in_hell(level) && level.level == self.dungeon(level).level_count - 1
     }
 
     /// C macro: dungeon.h:In_endgame()
-    pub fn in_endgame(&self, level: LevelAddress) -> bool {
+    pub(crate) fn in_endgame(&self, level: LevelAddress) -> bool {
         self.named_levels
             .get("astral")
             .is_some_and(|astral| astral.dungeon == level.dungeon)
@@ -774,7 +774,7 @@ impl DungeonTopology {
 
     /// The level's alignment for monster generation: the special level's,
     /// or else the dungeon's.
-    pub fn generation_alignment(&self, level_address: LevelAddress) -> i32 {
+    pub(crate) fn generation_alignment(&self, level_address: LevelAddress) -> i32 {
         match self.is_special(level_address) {
             Some(level) => alignment_mask(level.flags.alignment),
             None => self.dungeon_flags_align(level_address),
@@ -787,14 +787,14 @@ impl DungeonTopology {
     /// which stores the dungeon's `D_ALIGN_*` value (an `AM_*` mask
     /// shifted left four bits) in a 3-bit bitfield that keeps none of it.
     /// C: svd.dungeons[].flags.align
-    pub fn dungeon_flags_align(&self, level: LevelAddress) -> i32 {
+    pub(crate) fn dungeon_flags_align(&self, level: LevelAddress) -> i32 {
         (alignment_mask(self.dungeon(level).definition.flags.alignment) << 4) & 0x7
     }
 }
 
 impl crate::game::Game {
     /// C: dungeon.c:induced_align()
-    pub fn induced_align(&mut self, percent: i32) -> i32 {
+    pub(crate) fn induced_align(&mut self, percent: i32) -> i32 {
         if let Some(level) = self.topology.is_special(self.hero.level)
             && level.flags.alignment.is_some()
             && self.rng.below(100) < percent
@@ -817,7 +817,7 @@ impl crate::game::Game {
     /// How hard the hero's current level is, for monster and object
     /// generation.
     /// C: dungeon.c:level_difficulty()
-    pub fn level_difficulty(&self) -> i32 {
+    pub(crate) fn level_difficulty(&self) -> i32 {
         let topology = &self.topology;
         let hero_level = self.hero.level;
         let result = if topology.in_endgame(hero_level) {

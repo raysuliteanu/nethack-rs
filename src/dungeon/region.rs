@@ -17,23 +17,23 @@ pub(crate) const PLNMSG_ENVELOPED_IN_GAS: i32 = 4;
 
 /// A region without that callback.
 /// C: NO_CALLBACK
-pub const NO_CALLBACK: i16 = -1;
+pub(crate) const NO_CALLBACK: i16 = -1;
 /// The gas cloud's every-turn callback.
 /// C: INSIDE_GAS_CLOUD
-pub const INSIDE_GAS_CLOUD: i16 = 0;
+const INSIDE_GAS_CLOUD: i16 = 0;
 /// The gas cloud's expiry callback.
 /// C: EXPIRE_GAS_CLOUD
-pub const EXPIRE_GAS_CLOUD: i16 = 1;
+const EXPIRE_GAS_CLOUD: i16 = 1;
 /// In `player_flags`.
 /// C: REG_HERO_INSIDE
-pub const REG_HERO_INSIDE: u32 = 0x01;
+pub(crate) const REG_HERO_INSIDE: u32 = 0x01;
 /// In `player_flags`: the hero did not make the region.
 /// C: REG_NOT_HEROS
-pub const REG_NOT_HEROS: u32 = 0x02;
+pub(crate) const REG_NOT_HEROS: u32 = 0x02;
 /// C macro: display.h:cmap_to_glyph()
 /// C macro: display.h:cmap_to_glyph()
-pub const GLYPH_CLOUD: i32 = 4024;
-pub const GLYPH_POISONCLOUD: i32 = 4091;
+const GLYPH_CLOUD: i32 = 4024;
+pub(crate) const GLYPH_POISONCLOUD: i32 = 4091;
 
 /// C saves it field by field (`save_regions()`), not as a struct. Its enter
 /// and leave messages are left out: no region the port makes has them.
@@ -78,7 +78,7 @@ pub struct Region {
 impl Region {
     /// An empty region with no callbacks that lasts forever.
     /// C: region.c:create_region()
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             bounding_box: Rect {
                 low_x: crate::dungeon::level::COLNO as i16,
@@ -117,7 +117,7 @@ impl Region {
     }
 
     /// C: region.c:add_rect_to_reg()
-    pub fn add_rect(&mut self, rect: Rect) {
+    fn add_rect(&mut self, rect: Rect) {
         self.rects.push(rect);
         let b = &mut self.bounding_box;
         b.low_x = b.low_x.min(rect.low_x);
@@ -128,7 +128,7 @@ impl Region {
 
     /// C: region.c:inside_region()
     /// C: region.c:inside_rect()
-    pub fn contains(&self, x: i16, y: i16) -> bool {
+    pub(crate) fn contains(&self, x: i16, y: i16) -> bool {
         let inside = |r: &Rect| x >= r.low_x && x <= r.high_x && y >= r.low_y && y <= r.high_y;
         inside(&self.bounding_box) && self.rects.iter().any(inside)
     }
@@ -155,7 +155,7 @@ impl Game {
     /// Finds which regions the hero is in, after they moved some other
     /// way than walking.
     /// C: region.c:update_player_regions()
-    pub fn update_hero_regions(&mut self) {
+    pub(super) fn update_hero_regions(&mut self) {
         let crate::dungeon::level::Coord { x, y } = self.hero.position;
         for region in &mut self.level.regions {
             if !region.attached_to_hero && region.contains(x, y) {
@@ -170,7 +170,7 @@ impl Game {
     /// `y`); false if a region keeps it from doing so.
     /// C: region.c:m_in_out_region()
     /// C: region.c:remove_mon_from_reg()
-    pub fn monster_crosses_regions(
+    pub(crate) fn monster_crosses_regions(
         &mut self,
         monster: crate::game::MonsterId,
         x: i16,
@@ -209,7 +209,7 @@ impl Game {
     /// Notes which regions `monster` is in now, wherever it came from.
     /// C: region.c:update_monster_region()
     /// C: region.c:remove_mon_from_reg()
-    pub fn update_monster_regions(&mut self, monster: crate::game::MonsterId) {
+    pub(crate) fn update_monster_regions(&mut self, monster: crate::game::MonsterId) {
         let m = self.monsters.get(monster);
         let (id, x, y) = (m.id, m.x, m.y);
         for region in &mut self.level.regions {
@@ -229,7 +229,7 @@ impl Game {
     /// C: region.c:add_region()
     /// C: region.c:add_mon_to_reg()
     /// C: region.c:mon_in_region()
-    pub fn add_region(&mut self, mut region: Region) {
+    fn add_region(&mut self, mut region: Region) {
         let b = region.bounding_box;
         let visible = region.visible;
         // The region is on the level before it is drawn.
@@ -276,7 +276,7 @@ impl Game {
 
     /// Whether the hero is in a gas cloud.
     /// C: region.c:is_hero_inside_gas_cloud()
-    pub fn is_hero_inside_gas_cloud(&self) -> bool {
+    fn is_hero_inside_gas_cloud(&self) -> bool {
         self.level
             .regions
             .iter()
@@ -322,7 +322,7 @@ impl Game {
 
     /// Whether the hero is breathing poison gas.
     /// C: region.c:region_danger()
-    pub fn region_danger(&self) -> bool {
+    pub(crate) fn region_danger(&self) -> bool {
         use crate::tables::ids::MAGICAL_BREATHING;
         let you = &self.monster_types[self.hero.current_species as usize];
         self.is_hero_inside_gas_cloud()
@@ -361,7 +361,7 @@ impl Game {
     /// A gas cloud doing `damage` that spreads from (`x`, `y`) over about
     /// `cloud_size` spots.
     /// C: region.c:create_gas_cloud()
-    pub fn create_gas_cloud(&mut self, x: i16, y: i16, cloud_size: i32, damage: i32) {
+    pub(crate) fn create_gas_cloud(&mut self, x: i16, y: i16, cloud_size: i32, damage: i32) {
         const MAX_CLOUD_SIZE: i32 = 150;
         let mut inside_cloud = self.is_hero_inside_gas_cloud();
         if !self.action_context.monster_moving && self.hero_at(x, y) && cloud_size == 1 {
@@ -416,7 +416,7 @@ impl Game {
     /// A gas cloud doing `damage` over the points of `selection_at`; returns its
     /// index in the level's regions.
     /// C: region.c:create_gas_cloud_selection()
-    pub fn create_gas_cloud_selection(
+    pub(crate) fn create_gas_cloud_selection(
         &mut self,
         cloud_selection: &crate::lua::selection::Selection,
         damage: i32,
@@ -445,7 +445,7 @@ impl Game {
     /// Once a turn: regions age, expired ones go, and those with an
     /// effect affect the hero and monsters inside.
     /// C: region.c:run_regions()
-    pub fn run_regions(&mut self) {
+    pub(crate) fn run_regions(&mut self) {
         // C gg.gas_cloud_diss_within, gg.gas_cloud_diss_seen.
         let mut diss_within = false;
         let mut diss_seen = 0;
@@ -536,7 +536,7 @@ impl Game {
 
     /// Takes region `cloud_region` off the level.
     /// C: region.c:remove_region()
-    pub fn remove_region(&mut self, cloud_region: usize) {
+    pub(crate) fn remove_region(&mut self, cloud_region: usize) {
         let region = self.level.regions.swap_remove(cloud_region);
         if !region.visible {
             return;
@@ -666,7 +666,7 @@ impl Game {
 
     /// The damage region `cloud_region` does each turn.
     /// C: region.c:reg_damg()
-    pub fn region_damage(&self, cloud_region: usize) -> i32 {
+    pub(crate) fn region_damage(&self, cloud_region: usize) -> i32 {
         let region = &self.level.regions[cloud_region];
         if !region.visible || region.time_to_live == -2 {
             0
@@ -686,7 +686,7 @@ impl Game {
 
     /// Whether the level has any visible region.
     /// C: region.c:any_visible_region()
-    pub fn any_visible_region(&self) -> bool {
+    pub(crate) fn any_visible_region(&self) -> bool {
         self.level
             .regions
             .iter()

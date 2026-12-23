@@ -11,20 +11,20 @@
 //! This transfers Lua data and applies dungeon inclusion and level-count
 //! rolls. Special-level placement and branch-depth resolution are later stages.
 
-pub mod drawbridge;
-pub mod elemental_planes;
-pub mod holding_traps;
-pub mod ice;
+pub(crate) mod drawbridge;
+pub(crate) mod elemental_planes;
+mod holding_traps;
+pub(crate) mod ice;
 pub mod init;
 pub mod level;
-pub mod level_change;
-pub mod mines_and_boulders;
+mod level_change;
+pub(crate) mod mines_and_boulders;
 pub mod overview;
-pub mod quest;
-pub mod quest_text;
+mod quest;
+pub(crate) mod quest_text;
 pub mod region;
-pub mod sounds;
-pub mod statue_traps;
+pub(crate) mod sounds;
+pub(crate) mod statue_traps;
 pub mod teleport;
 pub mod trap;
 
@@ -193,7 +193,7 @@ impl LevelDefinition {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum BranchKind {
+pub(crate) enum BranchKind {
     Stair,
     Portal,
     NoDown,
@@ -202,14 +202,14 @@ pub enum BranchKind {
 
 /// Lua definition for a branch connection, corresponding to C's `tmpbranch`.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct BranchDefinition {
-    pub parent_dungeon: i16,
-    pub name: String,
-    pub chain_level: Option<String>,
-    pub base: i32,
-    pub range: i32,
-    pub kind: BranchKind,
-    pub up: bool,
+pub(crate) struct BranchDefinition {
+    pub(crate) parent_dungeon: i16,
+    pub(crate) name: String,
+    pub(crate) chain_level: Option<String>,
+    pub(crate) base: i32,
+    pub(crate) range: i32,
+    pub(crate) kind: BranchKind,
+    pub(crate) up: bool,
 }
 
 impl BranchDefinition {
@@ -393,9 +393,9 @@ impl Dungeon {
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct DungeonTopology {
     pub dungeons: Vec<Dungeon>,
-    pub levels: Vec<LevelDefinition>,
-    pub branches: Vec<BranchDefinition>,
-    pub placed_levels: Vec<Option<PlacedLevel>>,
+    pub(crate) levels: Vec<LevelDefinition>,
+    pub(crate) branches: Vec<BranchDefinition>,
+    pub(crate) placed_levels: Vec<Option<PlacedLevel>>,
     pub special_levels: Vec<PlacedLevel>,
     pub connections: Vec<Branch>,
     pub castle_tune: String,
@@ -405,7 +405,7 @@ pub struct DungeonTopology {
 
 impl DungeonTopology {
     /// C: dungeon.c:init_dungeons()
-    pub fn from_lua(
+    pub(crate) fn from_lua(
         engine: &mut LuaEngine,
         wizard: bool,
         role_file_code: &str,

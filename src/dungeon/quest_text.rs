@@ -27,7 +27,11 @@ const QTEXT_FILE: &str = "quest.lua";
 impl Game {
     /// Shows the common text `message_id` from `quest.lua`.
     /// C: questpgr.c:com_pager()
-    pub fn show_quest_text(&mut self, data_dir: &Path, message_id: &str) -> Result<bool, LuaError> {
+    pub(crate) fn show_quest_text(
+        &mut self,
+        data_dir: &Path,
+        message_id: &str,
+    ) -> Result<bool, LuaError> {
         self.show_quest_text_core(data_dir, "common", message_id)
     }
 
@@ -273,7 +277,7 @@ impl Game {
     /// What the quest's texts call its leader or nemesis, a `species`.
     /// C: questpgr.c:ldrname()
     /// C: questpgr.c:neminame()
-    pub(crate) fn quest_figure_name(&self, species: i16) -> String {
+    pub(super) fn quest_figure_name(&self, species: i16) -> String {
         let t = &self.monster_types[species as usize];
         let article = if t.type_is_proper_name() { "" } else { "the " };
         format!("{article}{}", t.names[2].unwrap_or_default())
@@ -317,7 +321,7 @@ impl Game {
 
     /// The name of the god of `alignment` in the hero's pantheon.
     /// C: pray.c:align_gname()
-    pub fn alignment_god_name(&self, alignment: i8) -> &'static str {
+    pub(crate) fn alignment_god_name(&self, alignment: i8) -> &'static str {
         let name = match alignment {
             -128 => Some("Moloch"),
             1 => self.role.lawful_god,
@@ -331,7 +335,11 @@ impl Game {
 
     /// The name of the god of `alignment`, or of any god if `hallucinate`.
     /// C: pray.c:halu_gname()
-    pub fn god_name_perhaps_hallucinated(&mut self, alignment: i8, hallucinate: bool) -> String {
+    pub(crate) fn god_name_perhaps_hallucinated(
+        &mut self,
+        alignment: i8,
+        hallucinate: bool,
+    ) -> String {
         const IMAGINED_GODS: [&str; 14] = [
             "the Flying Spaghetti Monster",
             "Eris",
@@ -377,7 +385,7 @@ impl Game {
 
 /// The name of an alignment.
 /// C: insight.c:align_str()
-pub fn alignment_text(alignment: i8) -> &'static str {
+pub(crate) fn alignment_text(alignment: i8) -> &'static str {
     match alignment {
         -1 => "chaotic",
         0 => "neutral",
