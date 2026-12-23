@@ -15,9 +15,9 @@
 use crate::calendar::{LocalTime, yyyymmdd};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::hero::role::{race_from_name, role_from_name};
 use crate::level::COLNO;
 use crate::program::playground::{Playground, user_id};
-use crate::role::{race_from_name, role_from_name};
 use crate::tables::ids::*;
 use crate::tables::{ALIGNS, GENDERS, ROLES};
 
@@ -108,7 +108,7 @@ impl Score {
             // Old entries have a letter each for role and gender.
             let mut codes = word(&mut rest)?.chars();
             let (role, gender) = (codes.next()?.to_string(), codes.next()?);
-            let known = crate::role::role_from_name(&role);
+            let known = crate::hero::role::role_from_name(&role);
             score.role = match usize::try_from(known) {
                 Ok(index) => ROLES[index].file_code.unwrap_or_default().to_owned(),
                 Err(_) => role,
@@ -839,7 +839,7 @@ impl Game {
     /// The monster type of a role in the list.
     /// C: topten.c:classmon()
     fn species_of_role(&mut self, role: &str) -> i16 {
-        let known = ROLES[..crate::role::NUM_ROLES]
+        let known = ROLES[..crate::hero::role::NUM_ROLES]
             .iter()
             .find(|r| r.file_code.is_some_and(|code| code == role));
         match known {

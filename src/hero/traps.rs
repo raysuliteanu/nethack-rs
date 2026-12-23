@@ -505,7 +505,7 @@ impl Game {
             // Delete trap before polymorph, and get rid of trap symbol.
             self.remove_trap_under_hero(trap);
             self.you_feel("a change coming over you.");
-            self.polymorph_hero(crate::polymorph::PolymorphOptions::default());
+            self.polymorph_hero(crate::hero::polymorph::PolymorphOptions::default());
         }
     }
 

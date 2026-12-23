@@ -394,7 +394,7 @@ impl Game {
                 spot = other;
             }
         }
-        self.teleport_hero_to(spot.x, spot.y, crate::hero_teleport::MOVE_ALLOW_DRAG);
+        self.teleport_hero_to(spot.x, spot.y, crate::hero::teleport::MOVE_ALLOW_DRAG);
         self.set_believed_hero_position(monster);
         let hero = self.hero.position;
         self.update_location(hero.x, hero.y);
@@ -1220,7 +1220,7 @@ impl Game {
         if !wounded {
             self.hero.attribute_temporary.values[A_DEX] -= 1;
         }
-        if !wounded || legs.intrinsic & crate::attributes::TIMEOUT < i64::from(turns) {
+        if !wounded || legs.intrinsic & crate::hero::attributes::TIMEOUT < i64::from(turns) {
             self.set_intrinsic_timeout(WOUNDED_LEGS, i64::from(turns));
         }
         self.hero.properties[WOUNDED_LEGS].extrinsic |= side;

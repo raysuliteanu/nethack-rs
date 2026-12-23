@@ -363,9 +363,9 @@ impl Game {
     fn strength_text(&self) -> String {
         let strength = i32::from(self.current_attribute(A_STR));
         if strength > 18 {
-            if strength > crate::attributes::str18(100) {
+            if strength > crate::hero::attributes::str18(100) {
                 format!("{:2}", strength - 100)
-            } else if strength < crate::attributes::str18(100) {
+            } else if strength < crate::hero::attributes::str18(100) {
                 format!("18/{:02}", strength - 18)
             } else {
                 "18/**".to_owned()
@@ -856,10 +856,11 @@ impl Game {
         if self.hero.experience_level >= 30 {
             return 0;
         }
-        let level_start = crate::attributes::experience_for_level(self.hero.experience_level - 1);
+        let level_start =
+            crate::hero::attributes::experience_for_level(self.hero.experience_level - 1);
         let experience_gained = self.hero.experience - level_start;
         let next_level_experience =
-            crate::attributes::experience_for_level(self.hero.experience_level) - level_start;
+            crate::hero::attributes::experience_for_level(self.hero.experience_level) - level_start;
         if experience_gained == next_level_experience - 1 {
             100
         } else {

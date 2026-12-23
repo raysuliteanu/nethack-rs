@@ -12,8 +12,8 @@
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
+use crate::hero::new_hero::KEEN;
 use crate::inventory::{Chosen, ObjectSuitability};
-use crate::new_hero::KEEN;
 use crate::tables::ids::*;
 
 /// C: write.c:write_ok()

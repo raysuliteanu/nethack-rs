@@ -14,7 +14,7 @@
 
 use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
-use crate::hero_movement::{EXT_ENCUMBER, HVY_ENCUMBER, MOD_ENCUMBER, SLT_ENCUMBER};
+use crate::hero::movement::{EXT_ENCUMBER, HVY_ENCUMBER, MOD_ENCUMBER, SLT_ENCUMBER};
 use crate::level::{Coord, Terrain};
 use crate::menu_styles::{ChosenClasses, ClassAnswer};
 use crate::tables::DEF_OC_SYMS;
@@ -313,7 +313,7 @@ impl Game {
     /// C: pickup.c:describe_decor()
     pub(crate) fn describe_decor(&mut self) -> bool {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        if self.hero.properties[FUMBLING].intrinsic & crate::attributes::TIMEOUT == 1
+        if self.hero.properties[FUMBLING].intrinsic & crate::hero::attributes::TIMEOUT == 1
             && !self.instance_flags.defer_decor
             && !self.loop_state.decor_fumble_override
         {

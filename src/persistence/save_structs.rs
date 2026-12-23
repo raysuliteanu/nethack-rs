@@ -16,14 +16,16 @@ use crate::action_context::{
     NovelTracking, ObjectSplit, PolearmInfo, TakeoffInfo, TinInfo, TributeInfo, WarningTypeInfo,
 };
 use crate::artifact::ArtifactState;
-use crate::attributes::{Attributes, Property};
-use crate::ball_and_chain::BallOrder;
 use crate::dungeon::{Alignment, Dungeon, LevelAddress, LevelFlags};
 use crate::dungeon_init::{Branch, BranchType, PlacedLevel};
 use crate::flags::Flags;
 use crate::game::{
     Hero, HeroAlignment, HeroEvents, HeroSpecialItems, MonsterId, MonsterVitals, ObjectId,
 };
+use crate::hero::attributes::{Attributes, Property};
+use crate::hero::ball_and_chain::BallOrder;
+use crate::hero::new_hero::{RoleplayOptions, Skill, Spell};
+use crate::hero::role::QuestStatus;
 use crate::level::{
     Bubble, Cell, Coord, Damage, Level, MapMemory, Room, RoomKind, Stairway, Terrain,
 };
@@ -34,13 +36,11 @@ use crate::monster::{
     BILLSZ, BillEntry, BillState, EPRI_C_SIZE, ESHK_C_SIZE, MONST_C_SIZE, MinionInfo, Monster,
     PetMemory, PriestInfo, RemnantInfo, ShopkeeperInfo,
 };
-use crate::new_hero::{RoleplayOptions, Skill, Spell};
 use crate::object::{OBJ_C_SIZE, Object};
 use crate::object_names::Fruit;
 use crate::object_types::{ObjectTypes, QuotedPrices};
 use crate::persistence::save_layout::{LayoutFields, SavedLayout};
 use crate::pet::Conduct;
-use crate::role::QuestStatus;
 use crate::timer::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, Timer, TimerArg};
 use crate::trap::{TRAP_C_SIZE, Trap};
 use crate::vault::{CorridorSpot, GoldCrime, GuardInfo, MAX_CORRIDOR};

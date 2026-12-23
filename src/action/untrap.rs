@@ -13,7 +13,7 @@
 use crate::action::zap::{D_BROKEN, D_NODOOR};
 use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::hero_movement::{HVY_ENCUMBER, TEST_MOVE};
+use crate::hero::movement::{HVY_ENCUMBER, TEST_MOVE};
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::item_actions::plural;
 use crate::level::{Coord, Terrain};
@@ -193,7 +193,7 @@ impl Game {
             moves = drag.is_some();
         }
         if !moves {
-            let how = if crate::hero_traps::enters_into(kind) {
+            let how = if crate::hero::traps::enters_into(kind) {
                 "into"
             } else {
                 "onto"

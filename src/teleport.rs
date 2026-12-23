@@ -56,7 +56,7 @@ impl Game {
     /// Moves the hero to (`new_x`, `new_y`), as `how` (`MOVE_*`) says.
     /// C: teleport.c:teleds()
     pub fn teleport_hero_to(&mut self, new_x: i16, new_y: i16, how: u32) {
-        use crate::hero_teleport::{MOVE_ALLOW_DRAG, MOVE_TELEPORT};
+        use crate::hero::teleport::{MOVE_ALLOW_DRAG, MOVE_TELEPORT};
         let rooms = self.hero.rooms;
         let vault_guard = if self.vault_occupied(&rooms) != 0 {
             self.find_vault_guard()
@@ -77,7 +77,7 @@ impl Game {
         let step = crate::util::chebyshev_distance(here.x, here.y, new_x, new_y);
         let mut may_drag = how & MOVE_ALLOW_DRAG != 0
             && ball_active
-            && self.near_capacity() <= crate::hero_movement::SLT_ENCUMBER
+            && self.near_capacity() <= crate::hero::movement::SLT_ENCUMBER
             && step <= 1;
         let mut ball_in_range = false;
         if let Some(ball) = self.worn.ball.filter(|_| ball_active) {

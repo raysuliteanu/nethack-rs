@@ -14,9 +14,9 @@
 //!
 //! C: detect.c
 
-use crate::attributes::TIMEOUT;
 use crate::display::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::hero::attributes::TIMEOUT;
 use crate::item_actions::plural;
 use crate::level::{COLNO, Coord, ROWNO, Terrain, cell_index};
 use crate::monster_names::{Article, SUPPRESS_SADDLE};

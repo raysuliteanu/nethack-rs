@@ -4674,7 +4674,7 @@ impl Game {
     /// The hero is right-handed.
     /// C macro: you.h:URIGHTY
     pub fn hero_right_handed(&self) -> bool {
-        self.hero.handedness == crate::new_hero::RIGHT_HANDED
+        self.hero.handedness == crate::hero::new_hero::RIGHT_HANDED
     }
 
     /// The hero's fingers are slippery.

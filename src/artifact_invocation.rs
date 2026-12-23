@@ -11,10 +11,10 @@
 //!
 //! C: artifact.c
 
-use crate::attributes::TIMEOUT;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::LevelAddress;
 use crate::game::{Game, ObjectId};
+use crate::hero::attributes::TIMEOUT;
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::tables::ids::*;
 use crate::window::{TextAttribute, WindowKind};

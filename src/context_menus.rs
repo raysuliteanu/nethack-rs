@@ -17,7 +17,7 @@ use crate::command::{
 };
 use crate::display::{GLYPH_UNEXPLORED, object_glyph};
 use crate::game::Game;
-use crate::hero_movement::TEST_MOVE;
+use crate::hero::movement::TEST_MOVE;
 use crate::level::{COLNO, Coord, ROWNO, Terrain, cell_index};
 use crate::lua::selection::Selection;
 use crate::monster_names::{Article, SUPPRESS_SADDLE};

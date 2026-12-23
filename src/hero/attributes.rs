@@ -1059,12 +1059,12 @@ impl Game {
             }
             // Encumbrance checks.
             match self.near_capacity() {
-                crate::hero_movement::MOD_ENCUMBER => self.exercise(A_STR, true),
-                crate::hero_movement::HVY_ENCUMBER => {
+                crate::hero::movement::MOD_ENCUMBER => self.exercise(A_STR, true),
+                crate::hero::movement::HVY_ENCUMBER => {
                     self.exercise(A_STR, true);
                     self.exercise(A_DEX, false);
                 }
-                crate::hero_movement::EXT_ENCUMBER => {
+                crate::hero::movement::EXT_ENCUMBER => {
                     self.exercise(A_DEX, false);
                     self.exercise(A_CON, false);
                 }

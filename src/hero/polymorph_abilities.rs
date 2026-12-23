@@ -574,7 +574,7 @@ impl Game {
     /// C: polyself.c:dopoly()
     fn change_shape_as_vampire(&mut self) -> i32 {
         let before = self.hero.current_species;
-        self.polymorph_hero(crate::polymorph::PolymorphOptions {
+        self.polymorph_hero(crate::hero::polymorph::PolymorphOptions {
             monster: true,
             ..Default::default()
         });

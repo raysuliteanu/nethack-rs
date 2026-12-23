@@ -11,8 +11,8 @@
 //!
 //! C: artifact.c
 
-use crate::attributes::TIMEOUT;
 use crate::game::{Game, ObjectId};
+use crate::hero::attributes::TIMEOUT;
 use crate::monster_traits::Creature;
 use crate::object_names::{NECK, capitalized, verb_tense};
 use crate::tables::ids::*;

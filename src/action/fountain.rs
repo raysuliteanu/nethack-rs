@@ -12,11 +12,11 @@
 //!
 //! C: fountain.c
 
-use crate::attributes::TIMEOUT;
 use crate::end_of_game::Killer;
 use crate::enlightenment::LookedAt;
 use crate::erosion::ErosionOutcome;
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::hero::attributes::TIMEOUT;
 use crate::item_actions::plural;
 use crate::level::{Coord, Terrain};
 use crate::monster_movement::NO_TRAP_FLAGS;

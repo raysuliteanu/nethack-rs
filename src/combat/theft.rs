@@ -435,7 +435,7 @@ impl Game {
             return false;
         };
         // Nymphs can steal rings from under cursed weapon but animals can't.
-        let (main, other) = if self.hero.handedness == crate::new_hero::RIGHT_HANDED {
+        let (main, other) = if self.hero.handedness == crate::hero::new_hero::RIGHT_HANDED {
             (worn.right_ring, worn.left_ring)
         } else {
             (worn.left_ring, worn.right_ring)

@@ -14,8 +14,8 @@
 //!
 //! C: timeout.c
 
-use crate::attributes::TIMEOUT;
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::hero::attributes::TIMEOUT;
 use crate::level::Coord;
 
 /// What a timer does when it goes off.

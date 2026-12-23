@@ -1118,7 +1118,8 @@ impl Game {
         self.fight_state.missile_reported = false;
         if blinded != 0 {
             self.hero.creamed += blinded as u32;
-            let already = self.hero.properties[BLINDED].intrinsic & crate::attributes::TIMEOUT;
+            let already =
+                self.hero.properties[BLINDED].intrinsic & crate::hero::attributes::TIMEOUT;
             self.make_blinded(already + i64::from(blinded), false);
             if !self.blind() {
                 self.your("vision quickly clears.");

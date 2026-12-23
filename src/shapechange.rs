@@ -299,7 +299,7 @@ impl Game {
             }
             NON_PM => {
                 if let Some(armor) = self.which_armor(monster, W_ARM) {
-                    species = crate::polymorph::armor_to_dragon(self.objects.get(armor).kind);
+                    species = crate::hero::polymorph::armor_to_dragon(self.objects.get(armor).kind);
                 }
             }
             _ => {}

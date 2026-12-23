@@ -10,7 +10,7 @@ use nethack_oracle::{Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::game::Game;
-use nethack_rs::role::{self as r, NUM_ROLES, ROLE_NONE, ROLE_RANDOM, RoleFilter};
+use nethack_rs::hero::role::{self as r, NUM_ROLES, ROLE_NONE, ROLE_RANDOM, RoleFilter};
 use nethack_verification::rng_trace;
 
 #[test]

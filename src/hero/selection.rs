@@ -16,7 +16,7 @@
 //! C: restore.c
 
 use crate::game::Game;
-use crate::role::*;
+use crate::hero::role::*;
 use crate::tables::{ALIGNS, GENDERS, RACES, ROLES};
 use crate::window::{TextAttribute, WindowId, WindowKind};
 use crate::window_helpers::{MenuChoice, PICK_ANY, PICK_ONE};

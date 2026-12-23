@@ -54,7 +54,7 @@ impl Game {
             {
                 self.hero.nutrition -= 1;
             }
-            if self.near_capacity() > crate::hero_movement::SLT_ENCUMBER {
+            if self.near_capacity() > crate::hero::movement::SLT_ENCUMBER {
                 self.hero.nutrition -= 1;
             }
         } else {
@@ -1136,7 +1136,7 @@ impl Game {
                     } else {
                         "feel a change coming over you."
                     });
-                    self.polymorph_hero(crate::polymorph::PolymorphOptions::default());
+                    self.polymorph_hero(crate::hero::polymorph::PolymorphOptions::default());
                 }
             }
             PM_DISPLACER_BEAST => {

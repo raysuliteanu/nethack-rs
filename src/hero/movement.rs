@@ -2085,7 +2085,7 @@ impl Game {
     fn slippery_ice_fumbling(&mut self) {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let on_ice = !self.levitation() && self.is_ice(hero_x, hero_y);
-        use crate::attributes::TIMEOUT;
+        use crate::hero::attributes::TIMEOUT;
         use crate::monster_traits::Creature;
         use crate::tables::ids::{FROMOUTSIDE, FUMBLING};
         let skater = self.hero.steed.map_or(Creature::Hero, Creature::Monster);
@@ -2417,7 +2417,7 @@ impl Game {
 
     /// C: hack.c:spoteffects()
     fn arrive_at_spot(&mut self, pick: bool, trap: Option<usize>, spot_terrain: Terrain) {
-        use crate::attributes::TIMEOUT;
+        use crate::hero::attributes::TIMEOUT;
         use crate::tables::ids::{I_SPECIAL, LEVITATION};
         let (mut pick, mut trap) = (pick, trap);
         let (x0, y0) = (self.hero.previous_x, self.hero.previous_y);
@@ -2492,8 +2492,8 @@ impl Game {
     /// The levitating hero crashes onto a sink.
     /// C: hack.c:dosinkfall()
     fn hero_falls_into_sink(&mut self) {
-        use crate::attributes::TIMEOUT;
         use crate::end_of_game::Killer;
+        use crate::hero::attributes::TIMEOUT;
         use crate::tables::ids::*;
         const FELL: Killer = Killer::Plain("fell onto a sink");
         let wears_boots = |g: &Self| {

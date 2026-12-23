@@ -543,7 +543,7 @@ impl Game {
             self.init_hero_hunger();
         }
         // Cure impending doom of sickness hero won't have time to fix.
-        if self.hero.properties[SICK].intrinsic & crate::attributes::TIMEOUT == 1 {
+        if self.hero.properties[SICK].intrinsic & crate::hero::attributes::TIMEOUT == 1 {
             self.make_sick(0, None, false, crate::action::eat::SICK_ALL);
         }
         self.loop_state.can_move_message =

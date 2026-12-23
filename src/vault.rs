@@ -15,7 +15,7 @@
 
 use crate::dungeon::LevelAddress;
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::hero_movement::RoomString;
+use crate::hero::movement::RoomString;
 use crate::level::{Coord, ROOM_OFFSET, RoomKind, Terrain};
 use crate::monster_creation::{APPEARANCE_NOTHING, APPEARANCE_OBJECT};
 use crate::object_names::{an, capitalized};

@@ -331,7 +331,7 @@ fn initial(text: &str) -> u8 {
 fn role_choice_name(index: i32, name: impl Fn(usize) -> &'static str) -> &'static str {
     match index {
         0.. => name(index as usize),
-        crate::role::ROLE_RANDOM => "random",
+        crate::hero::role::ROLE_RANDOM => "random",
         _ => NONE,
     }
 }
@@ -678,8 +678,8 @@ impl Game {
     /// C: options.c:optfn_gender()
     /// C: options.c:optfn_alignment()
     fn set_role_option(&mut self, id: OptionId, negated: bool, text: &str) -> OptionResult {
-        use crate::role::{ROLE_NONE, alignment_from_name, gender_from_name};
-        use crate::role::{race_from_name, role_from_name};
+        use crate::hero::role::{ROLE_NONE, alignment_from_name, gender_from_name};
+        use crate::hero::role::{race_from_name, role_from_name};
         let value = match self.parse_role_option(id, negated, text) {
             None => return OptionResult::SilentError,
             Some(RoleChoice::Excluded) => return OptionResult::Ok,

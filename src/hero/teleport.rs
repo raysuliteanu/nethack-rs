@@ -15,9 +15,9 @@
 use crate::action::stairs_and_dropping::{UTOTYPE_NONE, UTOTYPE_PORTAL};
 use crate::dungeon::LevelAddress;
 use crate::game::{Game, ObjectId};
+use crate::hero::new_hero::{KEEN, NO_SPELL};
 use crate::level::{COLNO, Coord, ROWNO, RoomKind};
 use crate::monster_trap::{FORCETRAP, VIASITTING};
-use crate::new_hero::{KEEN, NO_SPELL};
 use crate::tables::ids::*;
 use crate::teleport::is_on_map;
 use crate::trap::TT_BURIEDBALL;
@@ -299,7 +299,7 @@ impl Game {
 
     /// Undoes `pretend_teleport_spell()`, given the spells before it.
     /// C: spell.c:tport_spell()
-    fn forget_teleport_pretence(&mut self, old_spells: &[crate::new_hero::Spell]) {
+    fn forget_teleport_pretence(&mut self, old_spells: &[crate::hero::new_hero::Spell]) {
         for (spell, old) in self.spellbook.iter_mut().zip(old_spells) {
             if spell.id != old.id {
                 *spell = *old;
@@ -832,7 +832,7 @@ impl Game {
     /// The hero enters magic portal `trap`.
     /// C: teleport.c:domagicportal()
     pub(crate) fn portal_moves_hero(&mut self, trap: usize) {
-        use crate::attributes::TIMEOUT;
+        use crate::hero::attributes::TIMEOUT;
         if self.hero.trap_turns != 0 && self.hero.trap_type == TT_BURIEDBALL {
             self.buried_ball_to_punishment();
         }
@@ -930,7 +930,7 @@ impl Game {
     /// Level teleporter `trap` goes off under the hero.
     /// C: teleport.c:level_tele_trap()
     pub(crate) fn level_teleporter_moves_hero(&mut self, trap: usize, flags: u32) {
-        use crate::attributes::TIMEOUT;
+        use crate::hero::attributes::TIMEOUT;
         let intentional = flags & (VIASITTING | FORCETRAP) != 0;
         let how = if intentional {
             "trigger".to_owned()

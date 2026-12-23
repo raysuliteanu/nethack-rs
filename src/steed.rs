@@ -15,8 +15,8 @@
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME, N_DIRS, XDIR, YDIR, direction_from_delta};
 use crate::end_of_game::Killer;
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::hero_movement::{SLT_ENCUMBER, TEST_MOVE};
-use crate::hero_teleport::MOVE_ALLOW_DRAG;
+use crate::hero::movement::{SLT_ENCUMBER, TEST_MOVE};
+use crate::hero::teleport::MOVE_ALLOW_DRAG;
 use crate::level::Coord;
 use crate::monster_creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::monster_death::DismountReason;

@@ -766,7 +766,7 @@ impl Game {
                         self.print_message(&format!("{name} blinds you!"));
                     }
                     let already =
-                        self.hero.properties[BLINDED].intrinsic & crate::attributes::TIMEOUT;
+                        self.hero.properties[BLINDED].intrinsic & crate::hero::attributes::TIMEOUT;
                     self.make_blinded(already + i64::from(result.damage), false);
                     if !self.blind() {
                         self.your("vision quickly clears.");
@@ -2186,7 +2186,8 @@ impl Game {
         let Creature::Monster(d) = defender else {
             self.report_hit(aggressor, attack);
             if !cancelled && self.rng.below(4) == 0 {
-                let already = self.hero.properties[STUNNED].intrinsic & crate::attributes::TIMEOUT;
+                let already =
+                    self.hero.properties[STUNNED].intrinsic & crate::hero::attributes::TIMEOUT;
                 self.make_stunned(already + i64::from(result.damage), true);
                 result.damage /= 2;
             }
@@ -2639,7 +2640,7 @@ impl Game {
             let lycanthropy = self.hero.lycanthropy;
             if lycanthropy == NON_PM {
                 self.you("are subjected to a freakish metamorphosis.");
-                self.polymorph_hero(crate::polymorph::PolymorphOptions::default());
+                self.polymorph_hero(crate::hero::polymorph::PolymorphOptions::default());
             } else if old != lycanthropy {
                 self.you_feel("an unnatural urge coming on.");
                 self.hero_turns_beast();
@@ -2794,7 +2795,7 @@ impl Game {
         // Can't move most targets into or out of a doorway diagonally.
         match defender {
             Creature::Hero => {
-                if !self.test_move(x, y, dx, dy, crate::hero_movement::TEST_MOVE) {
+                if !self.test_move(x, y, dx, dy, crate::hero::movement::TEST_MOVE) {
                     return false;
                 }
             }

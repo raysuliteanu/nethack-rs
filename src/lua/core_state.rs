@@ -19,7 +19,7 @@ use super::{
     LuaError, LuaState, ffi, protected_call, raise_error, upvalue_game,
 };
 use crate::game::{Game, Hero, MonsterVitals, ObjectId};
-use crate::new_hero::Spell;
+use crate::hero::new_hero::Spell;
 
 /// C `nhcore_call_names[]`, by `NHCORE_*` index.
 const NHCORE_CALL_NAMES: [&std::ffi::CStr; NUM_NHCORE_CALLS] = [

@@ -15,8 +15,8 @@ use crate::command::{ECMD_FAIL, ECMD_OK, ECMD_TIME, QueuedCommand};
 use crate::erosion::{EF_GREASE, EF_VERBOSE, ErosionType};
 use crate::game::{Game, ObjectId};
 use crate::game_loop::OccupationAction;
+use crate::hero::new_hero::{KEEN, MAXSPELL, NO_SPELL, Spell};
 use crate::level::{Coord, Terrain};
-use crate::new_hero::{KEEN, MAXSPELL, NO_SPELL, Spell};
 use crate::object_names::{FACE, HEAD, an};
 use crate::tables::ids::*;
 use crate::window::WindowKind;
@@ -988,7 +988,7 @@ impl Game {
         }
         // Stop at what blocks it on the way.
         const D_ISOPEN: u8 = 2;
-        let reached = crate::hurtling::walk_path(hero, center, |x, y| {
+        let reached = crate::hero::hurtling::walk_path(hero, center, |x, y| {
             crate::teleport::is_on_map(x, y)
                 && (crate::action::zap::zap_position(self.terrain_at(x, y))
                     || (self.terrain_at(x, y) == Terrain::Door

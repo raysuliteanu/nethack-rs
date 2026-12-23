@@ -15,14 +15,14 @@
 //! C: apply.c
 
 use crate::action::eat::{SICK_ALL, SICK_NONVOMITABLE};
-use crate::attributes::TIMEOUT;
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::display::{
     DISP_BEAM, DISP_END, glyph_is_invisible, glyph_is_map_symbol, glyph_map_symbol,
 };
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::OccupationAction;
-use crate::hurtling::walk_path;
+use crate::hero::attributes::TIMEOUT;
+use crate::hero::hurtling::walk_path;
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::item_actions::plural;
 use crate::level::{Coord, Terrain};
@@ -255,7 +255,7 @@ impl Game {
     /// Whether the hero carries too much to do something.
     /// C: hack.c:check_capacity()
     pub fn check_capacity(&mut self, msg: Option<&str>) -> bool {
-        if self.near_capacity() < crate::hero_movement::EXT_ENCUMBER {
+        if self.near_capacity() < crate::hero::movement::EXT_ENCUMBER {
             return false;
         }
         match msg {
@@ -1131,7 +1131,7 @@ impl Game {
             if let Some(spot) = spot {
                 self.you("yank yourself out of the pit!");
                 self.free_hero_from_trap(true);
-                self.teleport_hero_to(spot.x, spot.y, crate::hero_teleport::MOVE_ALLOW_DRAG);
+                self.teleport_hero_to(spot.x, spot.y, crate::hero::teleport::MOVE_ALLOW_DRAG);
                 self.vision.full_recalc = true;
             }
         } else {
@@ -2932,7 +2932,7 @@ impl Game {
         }) {
             spot = previous;
         }
-        self.teleport_hero_to(spot.x, spot.y, crate::hero_teleport::MOVE_QUIETLY);
+        self.teleport_hero_to(spot.x, spot.y, crate::hero::teleport::MOVE_QUIETLY);
         self.set_multi_turn(-1);
         self.loop_state.multi_reason = Some("jumping around".to_owned());
         self.loop_state.can_move_message = Some(String::new());

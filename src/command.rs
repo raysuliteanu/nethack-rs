@@ -102,7 +102,7 @@ pub(crate) const MOVEMENTCMD: u32 = 0x0400;
 const CMD_GGF_PREFIX: u32 = 0x0100;
 const CMD_INSANE: u32 = 0x1000;
 
-use crate::hero_movement::{DOMOVE_RUSH, DOMOVE_WALK};
+use crate::hero::movement::{DOMOVE_RUSH, DOMOVE_WALK};
 
 /// The text of command `command`'s occupation, for the commands that have
 /// one.
@@ -1419,7 +1419,7 @@ impl Game {
                 hero.y,
                 x as i16,
                 y as i16,
-                crate::hero_movement::TEST_MOVE,
+                crate::hero::movement::TEST_MOVE,
             )
         {
             let terrain = self.terrain_at(click.x, click.y);

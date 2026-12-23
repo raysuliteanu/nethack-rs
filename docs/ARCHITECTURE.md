@@ -34,10 +34,10 @@ with `//! C: file.c` lines for the C files it covers, and each function has
 options file and `NETHACKOPTIONS` (`program/configuration.rs`, `options.rs`,
 `options/`), the playground and its lock (`program/playground.rs`), signals,
 then either restoring a saved game (`persistence/restore.rs`) or a new one
-(`new_hero.rs`, `dungeon_init.rs`), and the move loop (`game_loop.rs`). Each
-turn the loop runs monsters and timers, then reads a command
+(`hero/new_hero.rs`, `dungeon_init.rs`), and the move loop (`game_loop.rs`).
+Each turn the loop runs monsters and timers, then reads a command
 (`command.rs`, `key_bindings.rs`) and dispatches it to the module of that
-action (`hero_movement.rs`, `action/eat.rs`, `action/zap.rs`,
+action (`hero/movement.rs`, `action/eat.rs`, `action/zap.rs`,
 `action/apply.rs`, ...). The game ends in `end_of_game.rs`, which writes bones
 (`persistence/bones.rs`) and scores (`persistence/score_file.rs`).
 

@@ -983,7 +983,7 @@ impl Game {
             }
             WAN_POLYMORPH | SPE_POLYMORPH => {
                 if !self.unchanging() {
-                    self.polymorph_hero(crate::polymorph::PolymorphOptions::default());
+                    self.polymorph_hero(crate::hero::polymorph::PolymorphOptions::default());
                 } else {
                     learn_it = false;
                 }
@@ -1051,7 +1051,7 @@ impl Game {
             }
             WAN_SLOW_MONSTER | SPE_SLOW_MONSTER => {
                 let fast = self.hero.properties[FAST].intrinsic;
-                if fast & (crate::attributes::TIMEOUT | INTRINSIC) != 0 {
+                if fast & (crate::hero::attributes::TIMEOUT | INTRINSIC) != 0 {
                     self.hero.properties[FAST].intrinsic = 0;
                     if self.fast() {
                         self.your("quickness feels less natural.");

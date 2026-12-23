@@ -257,7 +257,7 @@ impl Game {
         const ROLE_MALE: i16 = 0x1000;
         const ROLE_FEMALE: i16 = 0x2000;
         let tells_gender = if new_game {
-            self.role.allow & crate::role::ROLE_GENDMASK == (ROLE_MALE | ROLE_FEMALE)
+            self.role.allow & crate::hero::role::ROLE_GENDMASK == (ROLE_MALE | ROLE_FEMALE)
         } else {
             i32::from(female) != self.flags.initial_gender
         };
@@ -609,7 +609,7 @@ impl Game {
         }
         if self.hero.invulnerable {
             // In tip-top shape for now.
-            self.loop_state.encumbrance = crate::hero_movement::UNENCUMBERED;
+            self.loop_state.encumbrance = crate::hero::movement::UNENCUMBERED;
         } else if if !self.hero_polymorphed() {
             self.hero.hit_points < self.hero.max_hit_points
         } else {
@@ -621,8 +621,8 @@ impl Game {
             self.regenerate_hit_points(load);
         }
         // Moving around while encumbered is hard work.
-        if self.loop_state.encumbrance > crate::hero_movement::MOD_ENCUMBER && self.hero.moved {
-            let period = if self.loop_state.encumbrance < crate::hero_movement::EXT_ENCUMBER {
+        if self.loop_state.encumbrance > crate::hero::movement::MOD_ENCUMBER && self.hero.moved {
+            let period = if self.loop_state.encumbrance < crate::hero::movement::EXT_ENCUMBER {
                 30
             } else {
                 10
@@ -665,7 +665,7 @@ impl Game {
             if self.loop_state.change != 0 && !self.unchanging() && self.multi_turn >= 0 {
                 self.stop_occupation();
                 if self.loop_state.change == 1 {
-                    self.polymorph_hero(crate::polymorph::PolymorphOptions::default());
+                    self.polymorph_hero(crate::hero::polymorph::PolymorphOptions::default());
                 } else {
                     self.hero_turns_beast();
                 }
@@ -765,11 +765,11 @@ impl Game {
             }
         }
         match load {
-            crate::hero_movement::UNENCUMBERED => {}
-            crate::hero_movement::SLT_ENCUMBER => move_amount -= move_amount / 4,
-            crate::hero_movement::MOD_ENCUMBER => move_amount -= move_amount / 2,
-            crate::hero_movement::HVY_ENCUMBER => move_amount -= (move_amount * 3) / 4,
-            crate::hero_movement::EXT_ENCUMBER => move_amount -= (move_amount * 7) / 8,
+            crate::hero::movement::UNENCUMBERED => {}
+            crate::hero::movement::SLT_ENCUMBER => move_amount -= move_amount / 4,
+            crate::hero::movement::MOD_ENCUMBER => move_amount -= move_amount / 2,
+            crate::hero::movement::HVY_ENCUMBER => move_amount -= (move_amount * 3) / 4,
+            crate::hero::movement::EXT_ENCUMBER => move_amount -= (move_amount * 7) / 8,
             _ => {}
         }
         self.hero.movement += move_amount as i16;
@@ -781,7 +781,7 @@ impl Game {
     /// Maybe heals the hero a hit point.
     /// C: allmain.c:regen_hp()
     fn regenerate_hit_points(&mut self, load: i32) {
-        let encumbrance_ok = load < crate::hero_movement::MOD_ENCUMBER || !self.hero.moved;
+        let encumbrance_ok = load < crate::hero::movement::MOD_ENCUMBER || !self.hero.moved;
         let mut reached_full = false;
         if self.hero_polymorphed() {
             let (x, y) = (self.hero.position.x, self.hero.position.y);
@@ -857,7 +857,7 @@ impl Game {
             }
             / 6;
         if self.hero.energy < self.hero.max_energy
-            && ((load < crate::hero_movement::MOD_ENCUMBER && self.moves % period == 0)
+            && ((load < crate::hero::movement::MOD_ENCUMBER && self.moves % period == 0)
                 || self.energy_regeneration())
         {
             let mut upper = (i32::from(self.current_attribute(crate::tables::ids::A_WIS))
@@ -1056,7 +1056,7 @@ pub struct LoopState {
     /// The player chose to eat the iron bars where the hero is.
     /// C: &hands_obj, from floorfood()
     pub eats_iron_bars: bool,
-    pub prayer: crate::prayer::Prayer,
+    pub prayer: crate::hero::prayer::Prayer,
     /// What the player wished for in wizard mode, oldest first.
     /// C: wish_history[]
     pub wish_history: Vec<String>,
@@ -1107,7 +1107,7 @@ pub struct LoopState {
     /// C: ge.ext_tlist
     pub extended_command: Option<usize>,
     /// `hero_entered_shop()`'s static `empty_shops`.
-    pub empty_shops: crate::hero_movement::RoomString,
+    pub empty_shops: crate::hero::movement::RoomString,
     /// The hunger state at the start of a meal.
     /// C: force_save_hs
     pub force_save_hunger_state: bool,
@@ -1280,5 +1280,5 @@ pub struct LoopState {
     pub dismounting: bool,
     /// Where arriving is having its effects.
     /// C: hack.c:spoteffects(), `inspoteffects` and the like
-    pub arriving: crate::hero_movement::ArrivalGuard,
+    pub arriving: crate::hero::movement::ArrivalGuard,
 }

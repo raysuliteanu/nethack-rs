@@ -18,8 +18,8 @@ use crate::command::{XDIR, YDIR};
 use crate::dungeon::LevelAddress;
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, ObjectId};
-use crate::hero_movement::{SLT_ENCUMBER, UNENCUMBERED};
-use crate::hero_teleport::{MOVE_ALLOW_DRAG, MOVE_TELEPORT};
+use crate::hero::movement::{SLT_ENCUMBER, UNENCUMBERED};
+use crate::hero::teleport::{MOVE_ALLOW_DRAG, MOVE_TELEPORT};
 use crate::level::{Coord, Terrain};
 use crate::message::PLNMSG_BACK_ON_GROUND;
 use crate::monster_death::DismountReason;
@@ -59,7 +59,7 @@ impl Game {
     pub(crate) fn levitates_at_will(&self) -> bool {
         let p = self.hero.properties[LEVITATION];
         (p.intrinsic & I_SPECIAL != 0 || p.extrinsic & W_ARTI != 0)
-            && p.intrinsic & !(I_SPECIAL | crate::attributes::TIMEOUT) == 0
+            && p.intrinsic & !(I_SPECIAL | crate::hero::attributes::TIMEOUT) == 0
             && p.extrinsic & !W_ARTI == 0
     }
 

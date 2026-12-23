@@ -163,8 +163,8 @@ impl Game {
 
     /// The first room number in `rooms` that is a temple, or 0.
     /// C: priest.c:temple_occupied()
-    pub fn temple_occupied(&self, rooms: &crate::hero_movement::RoomString) -> u8 {
-        crate::hero_movement::room_chars(rooms)
+    pub fn temple_occupied(&self, rooms: &crate::hero::movement::RoomString) -> u8 {
+        crate::hero::movement::room_chars(rooms)
             .iter()
             .copied()
             .find(|&c| {
@@ -379,7 +379,7 @@ impl Game {
                 }
                 self.monster_attacks_hero(priest);
                 return SpecialMove::Stayed;
-            } else if crate::hero_movement::room_chars(&self.hero.rooms)
+            } else if crate::hero::movement::room_chars(&self.hero.rooms)
                 .contains(&(info.shrine_room as u8))
             {
                 // Chase the hero around the temple.

@@ -27,13 +27,13 @@
 use std::path::Path;
 
 use crate::dungeon::{DungeonError, DungeonTopology, LevelAddress};
+use crate::hero::role::{NUM_ROLES, QuestStatus, RoleFilter};
 use crate::level::{Coord, Level, LevelError};
 use crate::lua::LuaEngine;
 use crate::monster::MonsterStore;
 use crate::object::ObjectStore;
 use crate::object_types::ObjectTypes;
 use crate::rng::{GamePhase, GameRng};
-use crate::role::{NUM_ROLES, QuestStatus, RoleFilter};
 use crate::tables::ids::G_NOCORPSE;
 use crate::tables::{MONSTERS, MonsterType, RACES, ROLES, Race, Role};
 
@@ -83,17 +83,17 @@ pub struct Hero {
     pub current_species: i16,
     /// The base values.
     /// C: u.acurr
-    pub attributes: crate::attributes::Attributes,
+    pub attributes: crate::hero::attributes::Attributes,
     /// C: u.aexe
-    pub attribute_exercise: crate::attributes::Attributes,
+    pub attribute_exercise: crate::hero::attributes::Attributes,
     /// C: u.abon
-    pub attribute_bonus: crate::attributes::Attributes,
+    pub attribute_bonus: crate::hero::attributes::Attributes,
     /// C: u.amax
-    pub attribute_max: crate::attributes::Attributes,
+    pub attribute_max: crate::hero::attributes::Attributes,
     /// C: u.atemp
-    pub attribute_temporary: crate::attributes::Attributes,
+    pub attribute_temporary: crate::hero::attributes::Attributes,
     /// C: u.atime
-    pub attribute_timeouts: crate::attributes::Attributes,
+    pub attribute_timeouts: crate::hero::attributes::Attributes,
     /// Hit points.
     /// C: u.uhp
     pub hit_points: i32,
@@ -113,10 +113,10 @@ pub struct Hero {
     pub energy_increases: [i16; crate::tables::ids::MAXULEV],
     /// The hero's properties, by `prop_types` index.
     /// C: u.uprops
-    pub properties: crate::attributes::Properties,
+    pub properties: crate::hero::attributes::Properties,
     /// The options that change how the game starts.
     /// C: u.uroleplay
-    pub roleplay: crate::new_hero::RoleplayOptions,
+    pub roleplay: crate::hero::new_hero::RoleplayOptions,
     /// The level of the previous turn, and where a level change takes the
     /// hero.
     /// C: u.uz0
@@ -146,7 +146,7 @@ pub struct Hero {
     /// The skills advanced, in order.
     /// C: u.skills_advanced, u.skill_record[]
     pub skills_advanced: i32,
-    pub skill_record: crate::new_hero::SkillRecord,
+    pub skill_record: crate::hero::new_hero::SkillRecord,
     /// Nutrition and hunger state.
     /// C: u.uhunger
     pub nutrition: i32,
@@ -191,7 +191,7 @@ pub struct Hero {
     /// C: u.twoweap
     pub two_weapon: bool,
     /// C: u.weapon_skills
-    pub weapon_skills: crate::new_hero::Skills,
+    pub weapon_skills: crate::hero::new_hero::Skills,
     /// Armor class.
     /// C: u.uac
     pub armor_class: i8,
@@ -204,19 +204,19 @@ pub struct Hero {
     pub luck_bonus: i8,
     /// Room numbers (plus `ROOMOFFSET`), NUL-terminated.
     /// C: u.urooms
-    pub rooms: crate::hero_movement::RoomString,
+    pub rooms: crate::hero::movement::RoomString,
     /// C: u.urooms0
-    pub previous_rooms: crate::hero_movement::RoomString,
+    pub previous_rooms: crate::hero::movement::RoomString,
     /// C: u.uentered
-    pub entered_rooms: crate::hero_movement::RoomString,
+    pub entered_rooms: crate::hero::movement::RoomString,
     /// C: u.ushops
-    pub shops: crate::hero_movement::RoomString,
+    pub shops: crate::hero::movement::RoomString,
     /// C: u.ushops0
-    pub previous_shops: crate::hero_movement::RoomString,
+    pub previous_shops: crate::hero::movement::RoomString,
     /// C: u.ushops_entered
-    pub entered_shops: crate::hero_movement::RoomString,
+    pub entered_shops: crate::hero::movement::RoomString,
     /// C: u.ushops_left
-    pub left_shops: crate::hero_movement::RoomString,
+    pub left_shops: crate::hero::movement::RoomString,
     /// Movement points left this turn.
     /// C: u.umovement
     pub movement: i16,
@@ -264,7 +264,7 @@ pub struct Hero {
     /// Which of them is on top, and the glyphs remembered under each, while
     /// the hero is blind.
     /// C: u.bc_order
-    pub ball_order: crate::ball_and_chain::BallOrder,
+    pub ball_order: crate::hero::ball_and_chain::BallOrder,
     /// C: u.bglyph
     pub glyph_under_ball: i32,
     /// C: u.cglyph
@@ -325,9 +325,9 @@ pub struct Hero {
     pub polymorph_turns_left: i32,
     /// The attributes and sex to go back to when the form ends.
     /// C: u.macurr
-    pub own_attributes: crate::attributes::Attributes,
+    pub own_attributes: crate::hero::attributes::Attributes,
     /// C: u.mamax
-    pub own_attribute_max: crate::attributes::Attributes,
+    pub own_attribute_max: crate::hero::attributes::Attributes,
     /// C: u.mfemale
     pub own_female: bool,
     /// What the hero poses as (`APPEARANCE_*` and, for that, an index).
@@ -636,7 +636,7 @@ pub struct Game {
     pub worn: crate::worn::HeroWorn,
     /// The spells the hero knows.
     /// C: svs.spl_book
-    pub spellbook: Vec<crate::new_hero::Spell>,
+    pub spellbook: Vec<crate::hero::new_hero::Spell>,
     /// The last inventory letter given, as 0..51.
     /// C: gl.lastinvnr
     pub last_inventory_letter: i32,
@@ -1050,7 +1050,10 @@ impl Game {
             monsters: MonsterStore::default(),
             inventory: None,
             worn: crate::worn::HeroWorn::default(),
-            spellbook: vec![crate::new_hero::Spell::default(); crate::new_hero::MAXSPELL + 1],
+            spellbook: vec![
+                crate::hero::new_hero::Spell::default();
+                crate::hero::new_hero::MAXSPELL + 1
+            ],
             last_inventory_letter: 51,
             no_create_types: [0; 4],
             wielding_non_weapon: false,

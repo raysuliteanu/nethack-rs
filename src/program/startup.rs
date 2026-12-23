@@ -12,8 +12,8 @@
 //! and role options, which go through the game's own option parser.
 
 use crate::game::Game;
+use crate::hero::role::{race_from_name, role_from_name};
 use crate::rng::{RngObserver, RngStream};
-use crate::role::{race_from_name, role_from_name};
 
 /// The options of a game set up before `new_game()`. An empty role, race,
 /// gender or alignment leaves that choice to `role_init()`. The defaults are

@@ -13,11 +13,12 @@
 //!
 //! C: pray.c
 
-use crate::attributes::TIMEOUT;
 use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::hero_movement::{EXT_ENCUMBER, HVY_ENCUMBER};
+use crate::hero::attributes::TIMEOUT;
+use crate::hero::movement::{EXT_ENCUMBER, HVY_ENCUMBER};
+use crate::hero::spell::SpellKnowledge;
 use crate::item_actions::plural;
 use crate::level::{Coord, Terrain, cell_index};
 use crate::monster_death::{XKILL_NOCONDUCT, XKILL_NOCORPSE, XKILL_NOMSG, possessive};
@@ -25,7 +26,6 @@ use crate::monster_traits::Creature;
 use crate::object_names::{CXN_ARTICLE, EYE, FOOT, STOMACH, an, an_upper, capitalized, verb_tense};
 use crate::quest_text::alignment_text;
 use crate::revival::PLNMSG_OBJ_GLOWS;
-use crate::spell::SpellKnowledge;
 use crate::tables::ids::*;
 use crate::teleport::is_on_map;
 use crate::trap::{TT_BURIEDBALL, TT_LAVA};

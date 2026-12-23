@@ -33,7 +33,7 @@ use crate::window_helpers::PICK_ANY;
 const LUCKMIN: i8 = -10;
 const LUCKMAX: i8 = 10;
 
-use crate::attributes::TIMEOUT;
+use crate::hero::attributes::TIMEOUT;
 
 /// An armor slot, in the order C's `set_wear()` puts armor on.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -911,7 +911,7 @@ impl Game {
         let current = i32::from(self.current_attribute(which));
         let (mut low, mut high) = (3, 25);
         if which == A_STR {
-            high = crate::attributes::str19(25);
+            high = crate::hero::attributes::str19(25);
             if wears(self.worn.gloves, GAUNTLETS_OF_POWER) {
                 low = high;
             }
@@ -2198,7 +2198,7 @@ impl Game {
         }
         if is(w.boots) && self.hero.trap_turns != 0 {
             let foot = self.body_part(crate::object_names::FOOT);
-            if self.hero.trap_type == crate::hero_traps::TT_BEARTRAP {
+            if self.hero.trap_type == crate::hero::traps::TT_BEARTRAP {
                 self.print_message_the(&format!(
                     "bear trap prevents you from pulling your {foot} out."
                 ));

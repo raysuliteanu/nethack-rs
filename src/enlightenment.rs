@@ -411,7 +411,8 @@ impl Game {
             let creamed = i64::from(self.hero.creamed);
             if creamed != 0 {
                 let has_eyes = self.creature_type(Creature::Hero).has_eyes();
-                let left = self.hero.properties[BLINDED].intrinsic & crate::attributes::TIMEOUT;
+                let left =
+                    self.hero.properties[BLINDED].intrinsic & crate::hero::attributes::TIMEOUT;
                 if creamed < left || self.hero_blindfolded() || !has_eyes {
                     info.push_str(", cover");
                 }
@@ -633,7 +634,7 @@ impl Game {
             self.report_line(report, &format!(" You started out {started}."));
         }
         // Handedness can't be changed.
-        let hand = if self.hero.handedness == crate::new_hero::RIGHT_HANDED {
+        let hand = if self.hero.handedness == crate::hero::new_hero::RIGHT_HANDED {
             "right"
         } else {
             "left"
@@ -737,7 +738,7 @@ impl Game {
         let points = self.hero.experience;
         let mut text = format!("{points} experience point{}", plural_suffix(points));
         if level < 30 && (over || self.wizard_mode) {
-            let needed = crate::attributes::experience_for_level(level) - points;
+            let needed = crate::hero::attributes::experience_for_level(level) - points;
             let more = if points > 0 { "more " } else { "" };
             // Present tense is "needed", past tense "were needed".
             let were = match needed {
@@ -1022,7 +1023,7 @@ impl Game {
             if over && strangled & I_SPECIAL != 0 {
                 self.report_line(report, " You died from strangulation.");
             } else {
-                let left = self.wizard_note(strangled & crate::attributes::TIMEOUT);
+                let left = self.wizard_note(strangled & crate::hero::attributes::TIMEOUT);
                 self.you_were_by(report, &format!("being strangled{left}"), STRANGLED);
             }
         }
@@ -1074,7 +1075,7 @@ impl Game {
                 // Timed, possibly combined with blindfold.
                 "temporarily"
             };
-            let only_timed = blinded & !crate::attributes::TIMEOUT == 0
+            let only_timed = blinded & !crate::hero::attributes::TIMEOUT == 0
                 && self
                     .worn
                     .blindfold
@@ -1179,7 +1180,7 @@ impl Game {
                 self.report_fact(report, &capitalized(name), " has ", " had ", &text);
             }
         }
-        let timeout = crate::attributes::TIMEOUT;
+        let timeout = crate::hero::attributes::TIMEOUT;
         if property(self, GLIB) != 0 {
             let what = self.fingers_or_gloves(true);
             let left = self.wizard_note(property(self, GLIB) & timeout);
@@ -1631,8 +1632,8 @@ impl Game {
         }
         let briefly = |g: &Game, p: u8| {
             let prop = g.hero.properties[p];
-            let timed = prop.intrinsic & crate::attributes::TIMEOUT != 0
-                && prop.intrinsic & !crate::attributes::TIMEOUT == 0
+            let timed = prop.intrinsic & crate::hero::attributes::TIMEOUT != 0
+                && prop.intrinsic & !crate::hero::attributes::TIMEOUT == 0
                 && prop.extrinsic == 0;
             if timed { "temporarily " } else { "" }
         };
@@ -1762,7 +1763,8 @@ impl Game {
             self.you_had_by(report, "infravision", INFRAVISION);
         }
         if has(self, DETECT_MONSTERS) {
-            let left = self.hero.properties[DETECT_MONSTERS].intrinsic & crate::attributes::TIMEOUT;
+            let left =
+                self.hero.properties[DETECT_MONSTERS].intrinsic & crate::hero::attributes::TIMEOUT;
             let left = if left == 0 {
                 String::new()
             } else {

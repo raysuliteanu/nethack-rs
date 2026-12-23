@@ -2414,7 +2414,7 @@ impl Game {
                 // not cleared, then when the ball/chain is moved it will drop
                 // the wrong glyph.
                 let top = self.level.objects_at[index];
-                use crate::ball_and_chain::{BC_BALL, BC_CHAIN};
+                use crate::hero::ball_and_chain::{BC_BALL, BC_CHAIN};
                 for (object, bit) in [(self.worn.chain, BC_CHAIN), (self.worn.ball, BC_BALL)] {
                     if object.is_some() && object == top {
                         self.hero.ball_and_chain_felt |= bit;

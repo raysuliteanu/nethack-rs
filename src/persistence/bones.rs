@@ -696,7 +696,7 @@ impl Game {
         }
         if matches!(o.kind, BOW | ELVEN_BOW | ORCISH_BOW | YUMI | BOOMERANG) {
             let name = self.the_object_name(object);
-            let right = self.hero.handedness == crate::new_hero::RIGHT_HANDED;
+            let right = self.hero.handedness == crate::hero::new_hero::RIGHT_HANDED;
             let hand = if right { "right" } else { "left" };
             self.you(&format!(
                 "make adjustments to {name} to suit your {hand} hand."

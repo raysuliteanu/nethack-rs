@@ -146,7 +146,7 @@ impl Game {
                 if level.extrinsic & W_ARTI != 0 {
                     self.tire_floating_artifacts();
                 }
-                if self.float_down(I_SPECIAL | crate::attributes::TIMEOUT, W_ARTI) {
+                if self.float_down(I_SPECIAL | crate::hero::attributes::TIMEOUT, W_ARTI) {
                     return ECMD_TIME;
                 }
                 let level = self.hero.properties[LEVITATION];
@@ -279,7 +279,7 @@ impl Game {
         if self.hero_stuck_cannot_go("up") {
             return ECMD_TIME;
         }
-        if self.near_capacity() > crate::hero_movement::SLT_ENCUMBER {
+        if self.near_capacity() > crate::hero::movement::SLT_ENCUMBER {
             let what = if self.terrain_at(hero_x, hero_y) == Terrain::Stairs {
                 "stairs"
             } else {
@@ -715,7 +715,7 @@ impl Game {
                         }
                     ));
                 }
-            } else if self.near_capacity() > crate::hero_movement::UNENCUMBERED
+            } else if self.near_capacity() > crate::hero::movement::UNENCUMBERED
                 || self.worn.ball.is_some()
                 || self.fumbling()
             {
@@ -1264,7 +1264,7 @@ impl Game {
             self.remove_from_inventory(object);
             self.hit_floor(object, true);
             if keeps_afloat {
-                self.float_down(I_SPECIAL | crate::attributes::TIMEOUT, W_ARTI | W_ART);
+                self.float_down(I_SPECIAL | crate::hero::attributes::TIMEOUT, W_ARTI | W_ART);
             }
             return ECMD_TIME;
         }

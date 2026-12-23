@@ -24,7 +24,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::game::Game;
-use crate::role::{race_from_name, role_from_name};
+use crate::hero::role::{race_from_name, role_from_name};
 use crate::symbols::GraphicsSet;
 use crate::terminal::TerminalWindowPort;
 

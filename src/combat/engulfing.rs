@@ -12,10 +12,10 @@
 //!
 //! C: mhitu.c
 
-use crate::attributes::TIMEOUT;
 use crate::combat::monster_fight::{ATTACK_AGGRESSOR_DIED, ATTACK_HIT, ATTACK_MISSED};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::hero::attributes::TIMEOUT;
 use crate::level::Coord;
 use crate::monster_death::possessive;
 use crate::monster_names::species_name;
@@ -349,7 +349,7 @@ impl Game {
         self.stop_occupation();
         self.reset_occupations(); // Behave as if you had moved.
         if self.hero.trap_turns != 0 {
-            let what = if self.hero.trap_type == crate::hero_traps::TT_WEB {
+            let what = if self.hero.trap_type == crate::hero::traps::TT_WEB {
                 "web"
             } else {
                 "trap"

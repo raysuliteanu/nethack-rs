@@ -345,7 +345,7 @@ fn ignored(_: &mut Game, _: &str) -> bool {
 
 /// C: cfgfiles.c:cnf_line_ROLE()
 fn set_role(game: &mut Game, value: &str) -> bool {
-    let role = crate::role::role_from_name(value);
+    let role = crate::hero::role::role_from_name(value);
     if role >= 0 {
         game.flags.initial_role = role;
     }

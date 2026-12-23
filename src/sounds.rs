@@ -483,8 +483,8 @@ impl Game {
         for spell in self
             .spellbook
             .iter_mut()
-            .take(crate::new_hero::MAXSPELL)
-            .take_while(|s| s.id != crate::new_hero::NO_SPELL)
+            .take(crate::hero::new_hero::MAXSPELL)
+            .take_while(|s| s.id != crate::hero::new_hero::NO_SPELL)
         {
             if spell.retention != 0 {
                 spell.retention -= 1;

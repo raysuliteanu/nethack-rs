@@ -14,7 +14,7 @@
 
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId};
-use crate::hero_teleport::MOVE_QUIETLY;
+use crate::hero::teleport::MOVE_QUIETLY;
 use crate::level::{Coord, Terrain, cell_index};
 use crate::level_generation::cave_generation::ICED_MOAT;
 use crate::monster_death::{XKILL_GIVEMSG, XKILL_NOCONDUCT, XKILL_NOCORPSE, XKILL_NOMSG};

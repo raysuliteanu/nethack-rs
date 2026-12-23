@@ -17,7 +17,7 @@ use crate::combat::hero_attack::BlowKind;
 use crate::combat::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
 use crate::end_of_game::Killer;
 use crate::game::{Game, ObjectId};
-use crate::hero_movement::SLT_ENCUMBER;
+use crate::hero::movement::SLT_ENCUMBER;
 use crate::level::{Coord, Terrain, cell_index};
 use crate::object::{OBJ_FLOOR, OBJ_FREE};
 use crate::object_names::{HEAD, LEG};

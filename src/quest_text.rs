@@ -236,7 +236,7 @@ impl Game {
             b'R' => self.rank_of(14, female).to_owned(), // C MIN_QUEST_LEVEL
             b's' => if female { "sister" } else { "brother" }.to_owned(),
             b'S' => if female { "daughter" } else { "son" }.to_owned(),
-            b'G' => crate::role::alignment_god_title(&self.role, original).to_owned(),
+            b'G' => crate::hero::role::alignment_god_title(&self.role, original).to_owned(),
             b'a' => alignment_text(original).to_owned(),
             b'A' => alignment_text(self.hero.alignment.kind).to_owned(),
             b'd' => self.alignment_god_name(original).to_owned(),
@@ -354,7 +354,7 @@ impl Game {
         // Priests don't have a pantheon of their own, so keep trying until we
         // get a role which does have one.
         let role = loop {
-            let which = crate::role::random_role(&mut self.rng, true) as usize;
+            let which = crate::hero::role::random_role(&mut self.rng, true) as usize;
             let role = &crate::tables::ROLES[which];
             if role.lawful_god.is_some() {
                 break role;

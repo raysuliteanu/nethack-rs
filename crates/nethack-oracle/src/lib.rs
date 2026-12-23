@@ -426,7 +426,7 @@ impl Oracle {
     }
 
     pub fn hero(&self) -> Hero {
-        use nethack_rs::attributes::{Attributes, Properties, Property};
+        use nethack_rs::hero::attributes::{Attributes, Properties, Property};
         // SAFETY: the oracle owns the C globals.
         let u = unsafe { &*(&raw const g::u) };
         Hero {
@@ -476,7 +476,7 @@ impl Oracle {
                 blocked: p.blocked,
                 intrinsic: p.intrinsic,
             })),
-            roleplay: nethack_rs::new_hero::RoleplayOptions {
+            roleplay: nethack_rs::hero::new_hero::RoleplayOptions {
                 blind: u.uroleplay.blind != 0,
                 nudist: u.uroleplay.nudist != 0,
                 deaf: u.uroleplay.deaf != 0,
@@ -511,7 +511,7 @@ impl Oracle {
             peak_experience_level: u.ulevelpeak,
             skill_slots: u.weapon_slots,
             skills_advanced: u.skills_advanced,
-            skill_record: nethack_rs::new_hero::SkillRecord(u.skill_record),
+            skill_record: nethack_rs::hero::new_hero::SkillRecord(u.skill_record),
             confusing_touch: u.umconf,
             to_hit_bonus: u.uhitinc,
             damage_bonus: u.udaminc,
@@ -523,8 +523,8 @@ impl Oracle {
             trap_type: u.utraptype,
             starting_gold: u.umoney0,
             two_weapon: u.twoweap != 0,
-            weapon_skills: nethack_rs::new_hero::Skills(u.weapon_skills.map(|s| {
-                nethack_rs::new_hero::Skill {
+            weapon_skills: nethack_rs::hero::new_hero::Skills(u.weapon_skills.map(|s| {
+                nethack_rs::hero::new_hero::Skill {
                     skill: s.skill,
                     max_skill: s.max_skill,
                     advance: s.advance,
@@ -558,9 +558,9 @@ impl Oracle {
             undetected: u.uundetected() != 0,
             ball_and_chain_felt: u.bc_felt as u8,
             ball_order: match u.bc_order {
-                1 => nethack_rs::ball_and_chain::BallOrder::ChainOnTop,
-                2 => nethack_rs::ball_and_chain::BallOrder::BallOnTop,
-                _ => nethack_rs::ball_and_chain::BallOrder::Apart,
+                1 => nethack_rs::hero::ball_and_chain::BallOrder::ChainOnTop,
+                2 => nethack_rs::hero::ball_and_chain::BallOrder::BallOnTop,
+                _ => nethack_rs::hero::ball_and_chain::BallOrder::Apart,
             },
             glyph_under_ball: u.bglyph,
             glyph_under_chain: u.cglyph,

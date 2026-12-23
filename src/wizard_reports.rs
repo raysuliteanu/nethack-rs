@@ -23,10 +23,10 @@
 //! C: region.c
 //! C: rumors.c
 
-use crate::attributes::TIMEOUT;
 use crate::dungeon::LevelAddress;
 use crate::dungeon_init::BranchType;
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::hero::attributes::TIMEOUT;
 use crate::item_actions::plural;
 use crate::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::light::{LS_MONSTER, LS_OBJECT, LightId};

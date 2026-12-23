@@ -14,9 +14,9 @@
 use crate::chronicle::{LOG_CONDUCT, LOG_GENOCIDE};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::hero::polymorph::PolymorphOptions;
 use crate::monster_traits::Creature;
 use crate::object_names::{an, capitalized, make_plural};
-use crate::polymorph::PolymorphOptions;
 use crate::tables::ids::*;
 use crate::util::sign_of;
 

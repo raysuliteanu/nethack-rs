@@ -204,7 +204,7 @@ impl Game {
                 };
                 self.you_feel(&format!("a little {how}."));
                 if !self.has_property(UNCHANGING) && !self.has_property(ANTIMAGIC) {
-                    self.polymorph_hero(crate::polymorph::PolymorphOptions::default());
+                    self.polymorph_hero(crate::hero::polymorph::PolymorphOptions::default());
                 }
             }
             POT_ACID if !self.has_property(ACID_RES) => {

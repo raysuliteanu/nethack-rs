@@ -408,7 +408,7 @@ pub fn give_supplies(game: &mut Game, supplies: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use nethack_rs::role::{ROLE_NONE, alignment_from_name, race_from_name, role_from_name};
+    use nethack_rs::hero::role::{ROLE_NONE, alignment_from_name, race_from_name, role_from_name};
 
     fn parse(args: &[&str]) -> Result<(OracleOptions, Vec<String>), String> {
         let mut args = args.iter().map(|&arg| arg.to_owned()).peekable();

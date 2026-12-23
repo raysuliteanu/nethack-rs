@@ -341,7 +341,7 @@ impl Game {
             AMULET_OF_RESTFUL_SLEEP => {
                 // Another bad idea!
                 let sleep_turns = i64::from(self.rng.roll(100));
-                let timeout = crate::attributes::TIMEOUT;
+                let timeout = crate::hero::attributes::TIMEOUT;
                 let old = self.hero.properties[SLEEPY].intrinsic & timeout;
                 if self.hero.properties[SLEEPY].intrinsic & FROMOUTSIDE == 0 {
                     self.accessory_has_effect(object);

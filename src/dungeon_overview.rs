@@ -206,7 +206,7 @@ impl Game {
         seen.questing = named(self, "x-strt") && self.quest_status.got_quest;
         // Track rooms the hero is in.
         let rooms = self.hero.rooms;
-        for &room in crate::hero_movement::room_chars(&rooms) {
+        for &room in crate::hero::movement::room_chars(&rooms) {
             let index = usize::from(room - ROOM_OFFSET);
             let Some(kind) = self.level.room_by_c_index(index).map(|r| r.kind) else {
                 continue;

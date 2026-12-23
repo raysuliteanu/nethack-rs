@@ -18,10 +18,10 @@
 //!
 //! C: wizcmds.c
 
-use crate::attributes::TIMEOUT;
 use crate::command::{ECMD_CANCEL, ECMD_OK};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId};
+use crate::hero::attributes::TIMEOUT;
 use crate::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::monster_items::{MIGR_EXACT_XY, MIGR_RANDOM};
 use crate::monster_names::{Article, SUPPRESS_HALLUCINATION, SUPPRESS_IT, SUPPRESS_SADDLE};
@@ -329,7 +329,7 @@ impl Game {
     /// The `#polyself` command.
     /// C: wizcmds.c:wiz_polyself()
     pub(crate) fn polymorph_command(&mut self) -> i32 {
-        self.polymorph_hero(crate::polymorph::PolymorphOptions {
+        self.polymorph_hero(crate::hero::polymorph::PolymorphOptions {
             controlled: true,
             ..Default::default()
         });
@@ -374,7 +374,7 @@ impl Game {
                 return ECMD_OK;
             }
             while self.hero.experience_level > level.max(1) {
-                self.lose_experience_level(Some(crate::attributes::LEVEL_CHANGE));
+                self.lose_experience_level(Some(crate::hero::attributes::LEVEL_CHANGE));
             }
         } else {
             if old >= most {

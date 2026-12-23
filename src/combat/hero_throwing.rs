@@ -1435,7 +1435,7 @@ impl Game {
             previous.y,
             dx,
             dy,
-            crate::hero_movement::TEST_MOVE,
+            crate::hero::movement::TEST_MOVE,
         ) {
             // NB: it didn't hit anything directly.
             if seen {
@@ -1694,7 +1694,8 @@ impl Game {
                     self.print_message("It blinds you!");
                 }
                 self.hero.creamed += blinding as u32;
-                let already = self.hero.properties[BLINDED].intrinsic & crate::attributes::TIMEOUT;
+                let already =
+                    self.hero.properties[BLINDED].intrinsic & crate::hero::attributes::TIMEOUT;
                 self.make_blinded(already + i64::from(blinding), false);
                 if !self.blind() {
                     self.your("vision quickly clears.");

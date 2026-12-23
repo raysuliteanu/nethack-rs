@@ -19,7 +19,7 @@ use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME, MV_WALK, direction_from_de
 use crate::end_of_game::Killer;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::OccupationAction;
-use crate::hero_traps::TT_WEB;
+use crate::hero::traps::TT_WEB;
 use crate::level::{Coord, RoomKind, Terrain, W_NONDIGGABLE, cell_index};
 use crate::monster_items::MIGR_RANDOM;
 use crate::monster_positions::{D_BROKEN, D_NODOOR, D_TRAPPED};

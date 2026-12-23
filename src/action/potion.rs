@@ -21,11 +21,11 @@
 //! C: potion.c
 
 use crate::action::eat::SICK_ALL;
-use crate::attributes::TIMEOUT;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::end_of_game::{DelayedKiller, Killer};
 use crate::erosion::{EF_GREASE, ErosionOutcome, ErosionType};
 use crate::game::{Game, ObjectId};
+use crate::hero::attributes::TIMEOUT;
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::level::{RoomKind, Terrain};
 use crate::monster_traits::Creature;
@@ -1584,11 +1584,11 @@ impl Game {
                 self.you_feel(&format!("a little {how}."));
                 if !self.unchanging() {
                     let changed = |g: &Self| g.hero.current_species != g.hero.original_species;
-                    let options = crate::polymorph::PolymorphOptions::default();
+                    let options = crate::hero::polymorph::PolymorphOptions::default();
                     if !blessed || changed(self) {
                         self.polymorph_hero(options);
                     } else {
-                        self.polymorph_hero(crate::polymorph::PolymorphOptions {
+                        self.polymorph_hero(crate::hero::polymorph::PolymorphOptions {
                             controlled: true,
                             low_control: true,
                             ..options
