@@ -826,10 +826,10 @@ under the same seed shows the same screens.
 Work deferred until the port matches C, when behaviour no longer has to
 mirror C's structure:
 
-1. **Naming**: the items marked "Deferred to post-port" in
-   [naming-cleanup-questions.md](naming-cleanup-questions.md): merging or
-   better distinguishing similarly named function pairs, and naming the C
-   constant families as they become enums or bitflag types.
+1. **Naming**: merging or better distinguishing similarly named function
+   pairs (done in phase 4 of [refactoring-plan.md](refactoring-plan.md)),
+   and naming the C constant families as they become enums or bitflag
+   types (its phase 5).
 2. **Module structure**: grouping the flat modules into directories
    (level generation, monsters, objects, ...).
 3. **A musl lane**: Alpine packages NetHack 5.0.0 built on musl. The port

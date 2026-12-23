@@ -9,8 +9,8 @@
 - Markers: `C:` lines belong in doc comments, after the description, and name
   things that the C source has. `just port-coverage` checks the functions.
 
-Constants are left out: their C prefixes stay until after parity (see
-docs/naming-cleanup-questions.md). It cannot tell whether a name that is
+Constants are left out: their C prefixes stay until phase 5 of
+docs/refactoring-plan.md types them. It cannot tell whether a name that is
 spelled out also says the right thing.
 """
 

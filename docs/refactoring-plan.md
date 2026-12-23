@@ -268,9 +268,8 @@ packages, the fuzz crate and the benches.
 
 ### Phase 4: names
 
-- **4.1 The deferred pairs.** The function pairs that
-  [naming-cleanup-questions.md](naming-cleanup-questions.md) left for after
-  parity (`make_room_grave()` and `make_grave()`, `make_level_corridors()`
+- **4.1 The deferred pairs.** The function pairs that the first naming
+  cleanup left for after parity (`make_room_grave()` and `make_grave()`, `make_level_corridors()`
   and `Level::make_corridors()`, `set_terrain_of()`, `level_terrain_at()`):
   merge each pair if the bodies allow it without reordering anything
   random, otherwise name the two for their difference.
@@ -282,8 +281,9 @@ packages, the fuzz crate and the benches.
 - **4.3 C's integer aliases.** `Coordxy`, `XInt8` and `XInt16` (`lib.rs`)
   are replaced by the newtypes of phase 5 or by the plain integer. It needs
   those newtypes, so it is done in phase 5, before 5.4.
-- **4.4 Exit.** Every "Deferred to post-port" item is done or moved to
-  phase 5; `naming-cleanup-questions.md` is deleted when none is left.
+- **4.4 Exit.** Every naming item deferred to post-port is done or moved to
+  phase 5, and the document that listed them (`naming-cleanup-questions.md`)
+  is deleted.
 
 ### Phase 5: types
 

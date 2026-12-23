@@ -34,10 +34,10 @@ filepath fn func id init iter len locale misc rng runtime savefile tmp
 # The verification crate's vocabulary (the shim oracle and its trace)
 shim
 
-# Offsets and map cells: kept by docs/naming-cleanup-questions.md
+# Offsets and map cells that keep their short names
 coordxy dy dz rect rects yy
 
-# Option and flag names that players set, kept by the same document
+# Option names that players set
 attr bgcolors biff customcolors customsymbols idlecheckpoint invlet
 menuinvertmode nap wizmgender
 
