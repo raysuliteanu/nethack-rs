@@ -136,16 +136,6 @@ impl Game {
             .collect()
     }
 
-    /// Some situations leave the steed with stale coordinates.
-    fn steed_goes_with_hero(&mut self) {
-        if let Some(steed) = self.hero.steed {
-            let hero = self.hero.position;
-            let m = self.monsters.get_mut(steed);
-            m.x = hero.x;
-            m.y = hero.y;
-        }
-    }
-
     /// `object`, or something in it, that is of `class`.
     /// C: detect.c:o_in()
     fn object_of_class(&self, object: ObjectId, class: i8) -> Option<ObjectId> {
@@ -419,7 +409,7 @@ impl Game {
             (FOOD_CLASS, "food")
         };
         let stale = self.clear_stale_map(class, false);
-        self.steed_goes_with_hero();
+        self.steed_shares_position();
         let hero = self.hero.position;
         let floor = self.objects.object_chain(self.level.floor_objects);
         let (mut away, mut here) = (false, false);
@@ -574,7 +564,7 @@ impl Game {
                 }
             }
         }
-        self.steed_goes_with_hero();
+        self.steed_shares_position();
         // A monster that looks like such an object.
         let mimicked = |g: &Self, monster: MonsterId| {
             let m = g.monsters.get(monster);
@@ -901,7 +891,7 @@ impl Game {
     /// uses it up).
     /// C: detect.c:trap_detect()
     pub(super) fn detect_traps(&mut self, source: Option<ObjectId>) -> bool {
-        self.steed_goes_with_hero();
+        self.steed_shares_position();
         let as_gold = source.is_some_and(|source| self.objects.get(source).cursed);
         let hero = self.hero.position;
         let mut here = false;
