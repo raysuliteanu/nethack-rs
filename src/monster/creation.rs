@@ -1,7 +1,7 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
 // from 2026. This file is derived from makemon.c, questpgr.c, steed.c,
-// steal.c, priest.c, worn.c, do_wear.c, sp_lev.c, teleport.c, mon.c, muse.c
-// and light.c. The Git history records each change and its date.
+// priest.c, worn.c, do_wear.c, sp_lev.c, teleport.c, mon.c and light.c. The
+// Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2012.
@@ -12,7 +12,6 @@
 // Copyright (c) 1989 by Jean-Christophe Collet
 // Copyright (c) Robert Patrick Rankin, 2011.
 // Copyright (c) Derek S. Ray, 2015.
-// Copyright (C) 1990 by Ken Arromdee
 // Copyright (c) Dean Luick, 1994
 // NetHack may be freely redistributed.  See license for details.
 
@@ -278,65 +277,6 @@ impl Game {
             Some(monster);
     }
 
-    /// Gives free object `object` to monster `monster`; true if it merged into a
-    /// stack (and `object` is gone).
-    /// C: steal.c:mpickobj()
-    pub(crate) fn monster_pick_up(
-        &mut self,
-        monster: crate::game::MonsterId,
-        object: crate::game::ObjectId,
-    ) -> bool {
-        // The throwing code shouldn't continue to track and place it.
-        if self.loop_state.thrown_object == Some(object) {
-            self.loop_state.thrown_object = None;
-        }
-        // An unpaid item can be on the floor; if a monster picks it up, take
-        // it off the shop bill.
-        let o = self.objects.get(object);
-        if (o.unpaid || self.count_unpaid(o.contents) != 0)
-            && let Some(shopkeeper) = self.owner_of(object, o.x, o.y)
-        {
-            self.take_off_bill(object, shopkeeper);
-        }
-        // Don't want hidden light source inside the monster.
-        let snuffs =
-            self.objects.get(object).lit && self.monster_type_of(monster).has_attack_type(AT_ENGL);
-        if snuffs && self.is_engulfing_hero(monster) && !self.blind() {
-            let name = self.the_object_with_verb(object, Some("go"));
-            self.print_message(&format!("{name} out."));
-        }
-        // For a hero-owned object on a shop's floor, the monster is taking
-        // possession, and if it's eventually dropped in a shop, the shopkeeper
-        // will claim it.
-        self.objects.get_mut(object).no_charge = false;
-        // Some object handling is only done if the monster isn't a pet.
-        if self.monster(monster).tameness == 0 {
-            // If the monster is unseen, some info the hero knows about this
-            // object becomes lost.
-            if !self.can_see_monster(monster) && self.hero.stuck_to != Some(monster) {
-                self.unknow_object(object);
-            }
-            let o = self.objects.get_mut(object);
-            const LOST_THROWN: u8 = 1;
-            const LOST_DROPPED: u8 = 2;
-            const LOST_STOLEN: u8 = 3;
-            if o.how_lost == LOST_THROWN {
-                o.how_lost = LOST_STOLEN;
-            } else if o.how_lost == LOST_DROPPED {
-                o.how_lost = 0;
-            }
-        }
-        self.carry_object_effects(object);
-        let merged = self.add_to_monster_inventory(monster, object);
-        // This waits until the object is in the monster's inventory.
-        if snuffs {
-            let m = self.monster(monster);
-            let (x, y) = (m.x, m.y);
-            self.snuff_light_source(x, y);
-        }
-        merged
-    }
-
     /// Gives monster `monster` a new object of type `object_type`, suited to it; the
     /// object, unless it merged into one it had.
     /// C: makemon.c:mongets()
@@ -565,166 +505,12 @@ impl Game {
 
     /// The shared refusal of the three functions that choose an item for a
     /// monster.
-    fn monster_uses_items(&self, monster_type: &MonsterType) -> bool {
+    pub(super) fn monster_uses_items(&self, monster_type: &MonsterType) -> bool {
         !(monster_type.is_animal()
             || monster_type.has_attack_type(AT_EXPL)
             || monster_type.mindless()
             || monster_type.symbol == S_GHOST
             || monster_type.symbol == S_KOP)
-    }
-
-    /// A random defensive item for monster `monster`, or 0.
-    /// C: muse.c:rnd_defensive_item()
-    pub(super) fn random_defensive_item(&mut self, monster: crate::game::MonsterId) -> i16 {
-        let monster_type = self.monster_type_of(monster);
-        let difficulty = i32::from(self.monster_types[monster_type.index as usize].difficulty);
-        if !self.monster_uses_items(&monster_type) {
-            return 0;
-        }
-        let mut tries = 0;
-        loop {
-            let roll = self.rng.below(
-                8 + i32::from(difficulty > 3)
-                    + i32::from(difficulty > 6)
-                    + i32::from(difficulty > 8),
-            );
-            match roll {
-                6 | 9 => {
-                    if self.no_teleport_level(monster) && {
-                        tries += 1;
-                        tries < 2
-                    } {
-                        continue;
-                    }
-                    if self.rng.below(3) == 0 {
-                        return WAN_TELEPORTATION;
-                    }
-                    return SCR_TELEPORTATION;
-                }
-                0 | 1 => return SCR_TELEPORTATION,
-                8 | 10 => {
-                    if self.rng.below(3) == 0 {
-                        return WAN_CREATE_MONSTER;
-                    }
-                    return SCR_CREATE_MONSTER;
-                }
-                2 => return SCR_CREATE_MONSTER,
-                3 => return POT_HEALING,
-                4 => return POT_EXTRA_HEALING,
-                5 => {
-                    return if monster_type.index != i32::from(PM_PESTILENCE) {
-                        POT_FULL_HEALING
-                    } else {
-                        POT_SICKNESS
-                    };
-                }
-                7 => {
-                    if self.topology.in_sokoban(self.hero.level) && self.rng.below(4) != 0 {
-                        continue;
-                    }
-                    let m = self.monster(monster);
-                    if monster_type.is_floater() || m.is_shopkeeper || m.is_guard || m.is_priest {
-                        return 0;
-                    }
-                    return WAN_DIGGING;
-                }
-                _ => return 0,
-            }
-        }
-    }
-
-    /// A random offensive item for monster `monster`, or 0.
-    /// C: muse.c:rnd_offensive_item()
-    pub(super) fn random_offensive_item(&mut self, monster: crate::game::MonsterId) -> i16 {
-        let monster_type = self.monster_type_of(monster);
-        let difficulty = i32::from(self.monster_types[monster_type.index as usize].difficulty);
-        if !self.monster_uses_items(&monster_type) {
-            return 0;
-        }
-        if difficulty > 7 && self.rng.below(35) == 0 {
-            return WAN_DEATH;
-        }
-        match self
-            .rng
-            .below(9 - i32::from(difficulty < 4) + 4 * i32::from(difficulty > 6))
-        {
-            0 => {
-                let helmet = self.which_armor(monster, W_ARMH);
-                if self.hard_helmet(helmet)
-                    || monster_type.amorphous()
-                    || monster_type.passes_walls()
-                    || monster_type.noncorporeal()
-                    || monster_type.unsolid()
-                {
-                    SCR_EARTH
-                } else {
-                    WAN_STRIKING
-                }
-            }
-            1 => WAN_STRIKING,
-            2 => POT_ACID,
-            3 => POT_CONFUSION,
-            4 => POT_BLINDNESS,
-            5 => POT_SLEEPING,
-            6 => POT_PARALYSIS,
-            7 | 8 => WAN_MAGIC_MISSILE,
-            9 => WAN_SLEEP,
-            10 => WAN_FIRE,
-            11 => WAN_COLD,
-            12 => WAN_LIGHTNING,
-            _ => 0,
-        }
-    }
-
-    /// A random miscellaneous item for monster `monster`, or 0.
-    /// C: muse.c:rnd_misc_item()
-    pub(super) fn random_misc_item(&mut self, monster: crate::game::MonsterId) -> i16 {
-        let monster_type = self.monster_type_of(monster);
-        let difficulty = i32::from(self.monster_types[monster_type.index as usize].difficulty);
-        if !self.monster_uses_items(&monster_type) {
-            return 0;
-        }
-        if difficulty < 6 && self.rng.below(30) == 0 {
-            return if self.rng.below(6) != 0 {
-                POT_POLYMORPH
-            } else {
-                WAN_POLYMORPH
-            };
-        }
-        let m = self.monster(monster);
-        let vampshifter = matches!(
-            m.shapeshifter_species,
-            PM_VAMPIRE | PM_VAMPIRE_LEADER | PM_VLAD_THE_IMPALER
-        );
-        let (is_guard, peaceful) = (m.is_guard, m.peaceful);
-        if self.rng.below(40) == 0 && !monster_type.nonliving() && !vampshifter {
-            return AMULET_OF_LIFE_SAVING;
-        }
-        let see_invisible = self.has_property(SEE_INVIS);
-        match self.rng.below(3) {
-            0 => {
-                if is_guard {
-                    return 0;
-                }
-                if self.rng.below(6) != 0 {
-                    POT_SPEED
-                } else {
-                    WAN_SPEED_MONSTER
-                }
-            }
-            1 => {
-                if peaceful && !see_invisible {
-                    return 0;
-                }
-                if self.rng.below(6) != 0 {
-                    POT_INVISIBILITY
-                } else {
-                    WAN_MAKE_INVISIBLE
-                }
-            }
-            2 => POT_GAIN_LEVEL,
-            _ => 0,
-        }
     }
 }
 

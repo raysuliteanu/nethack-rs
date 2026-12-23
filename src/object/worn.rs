@@ -1,13 +1,11 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
 // from 2026. This file is derived from worn.c, mondata.c, weapon.c, mon.c,
-// mkobj.c, steal.c and artifact.c. The Git history records each change and its
-// date.
+// mkobj.c and artifact.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2013.
 // Copyright (c) Robert Patrick Rankin, 2011.
 // Copyright (c) Derek S. Ray, 2015.
-// Copyright (c) Robert Patrick Rankin, 2012.
 // NetHack may be freely redistributed.  See license for details.
 
 //! What monsters and the hero wear (`worn.c`): putting on the best armor a
@@ -291,28 +289,6 @@ impl Game {
                 self.artifact_exists(object, &name, false, crate::tables::ids::ONAME_NO_FLAGS);
             }
             self.free_object_tree(object);
-        }
-    }
-
-    /// Drops what monster `monster` carries that must not be lost: the Amulet,
-    /// the invocation items, Rider corpses and the hero's quest artifact.
-    /// C: steal.c:mdrop_special_objs()
-    pub(crate) fn monster_drop_special_objects(&mut self, monster: MonsterId) {
-        let inventory = self.monsters.get(monster).inventory;
-        for object in self.objects.object_chain(inventory) {
-            let quest_artifact = {
-                let a = self.objects.get(object).artifact;
-                a != 0 && i16::from(a) == self.role.quest_artifact
-            };
-            if self.object_resists(object, 0, 0) || quest_artifact {
-                if self.monsters.get(monster).x != 0 {
-                    self.monster_drops(monster, object, false);
-                } else {
-                    // A migrating monster is not on the map.
-                    self.extract_from_monster_inventory(monster, object, true);
-                    self.relocate_object(object);
-                }
-            }
         }
     }
 
