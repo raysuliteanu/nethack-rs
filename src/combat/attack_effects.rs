@@ -1,7 +1,6 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
 // from 2026. This file is derived from uhitm.c, mhitm.c, timeout.c, mon.c,
-// mhitu.c, eat.c, muse.c and artifact.c. The Git history records each change
-// and its date.
+// mhitu.c, eat.c and muse.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2012.
@@ -9,7 +8,6 @@
 // Copyright (c) Robert Patrick Rankin, 2018.
 // Copyright (c) Derek S. Ray, 2015.
 // Copyright (C) 1990 by Ken Arromdee
-// Copyright (c) Robert Patrick Rankin, 2013.
 // NetHack may be freely redistributed.  See license for details.
 
 //! What each type of damage does when a monster's attack hits (`uhitm.c`'s
@@ -1828,7 +1826,7 @@ impl Game {
         };
         let o = self.objects.get(weapon);
         // Weapon might wear off poison or be destroyed.
-        let poisoned = o.poisoned() || self.is_permanently_poisoned(weapon);
+        let poisoned = o.poisoned() || self.permanently_poisoned(weapon);
         let is_artifact = o.artifact != 0;
         if self.is_petrifying_corpse(weapon) {
             result.damage = 1;
@@ -1979,17 +1977,11 @@ impl Game {
         if result.damage != 0 {
             self.defender_damages_weapon(d, weapon);
         }
-        let poisoned = self.objects.get(weapon).poisoned() || self.is_permanently_poisoned(weapon);
+        let poisoned = self.objects.get(weapon).poisoned() || self.permanently_poisoned(weapon);
         // 1/4 chance of weapon poison applying is the same as in uhitm.c.
         if poisoned && self.rng.below(4) == 0 {
             self.attack_really_poisons(aggressor, defender, attack, result);
         }
-    }
-
-    /// Whether `object` never loses its poison.
-    /// C: artifact.c:permapoisoned()
-    fn is_permanently_poisoned(&self, object: ObjectId) -> bool {
-        self.objects.get(object).artifact as i16 == ART_GRIMTOOTH
     }
 
     /// C: uhitm.c:mhitm_ad_ston()
