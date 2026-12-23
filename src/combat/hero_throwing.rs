@@ -1092,7 +1092,7 @@ impl Game {
                 m.position.y,
                 Some(crate::dungeon::level::RoomKind::Shop),
             );
-            if !self.inside_shop(hero.x, hero.y) || !rooms.contains(&shop) {
+            if !self.inside_shop(hero) || !rooms.contains(&shop) {
                 self.shopkeeper_pursues(monster);
             }
         }
@@ -1260,8 +1260,8 @@ impl Game {
             }
             self.projectile_position = at;
             if self.is_pick(object)
-                && self.inside_shop(x, y)
-                && let Some(shopkeeper) = self.shopkeeper_catches(object, x, y)
+                && self.inside_shop(Coord { x, y })
+                && let Some(shopkeeper) = self.shopkeeper_catches(object, Coord { x, y })
             {
                 self.temporary_glyph_at(DISP_END, 0);
                 return (Some(shopkeeper), false);

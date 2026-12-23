@@ -902,14 +902,26 @@ impl Game {
         if cell.door_flags == D_LOCKED {
             let (spot_x, spot_y) = (first_door.x, first_door.y);
             let (mut m, mut n) = (spot_x, spot_y);
-            if self.inside_shop(spot_x + 1, spot_y) {
+            if self.inside_shop(Coord {
+                x: spot_x + 1,
+                y: spot_y,
+            }) {
                 m -= 1;
-            } else if self.inside_shop(spot_x - 1, spot_y) {
+            } else if self.inside_shop(Coord {
+                x: spot_x - 1,
+                y: spot_y,
+            }) {
                 m += 1;
             }
-            if self.inside_shop(spot_x, spot_y + 1) {
+            if self.inside_shop(Coord {
+                x: spot_x,
+                y: spot_y + 1,
+            }) {
                 n -= 1;
-            } else if self.inside_shop(spot_x, spot_y - 1) {
+            } else if self.inside_shop(Coord {
+                x: spot_x,
+                y: spot_y - 1,
+            }) {
                 n += 1;
             }
             self.make_engraving_at(

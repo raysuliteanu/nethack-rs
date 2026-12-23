@@ -587,7 +587,7 @@ impl Game {
             return None;
         }
         let shopkeeper = self
-            .shopkeeper_of(self.shop_room_inside(x, y))
+            .shopkeeper_of(self.shop_room_inside(Coord { x, y }))
             .filter(|&shopkeeper| self.in_own_shop(shopkeeper))?;
         let location = self.objects.get(top).location;
         let on_floor = location == OBJ_FLOOR;
@@ -1599,10 +1599,12 @@ impl Game {
         if let Some((x, y)) = self.object_location(object)
             && (unpaid || (on_floor && !no_charge && self.is_costly_spot(x, y)))
         {
-            return Some(match self.shopkeeper_of(self.shop_room_inside(x, y)) {
-                Some(shopkeeper) => possessive(&self.shopkeeper_name(shopkeeper)),
-                None => "the".to_owned(),
-            });
+            return Some(
+                match self.shopkeeper_of(self.shop_room_inside(Coord { x, y })) {
+                    Some(shopkeeper) => possessive(&self.shopkeeper_name(shopkeeper)),
+                    None => "the".to_owned(),
+                },
+            );
         }
         let carrier = carrier?;
         Some(possessive(&self.monster_name_your(carrier)))

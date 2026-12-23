@@ -83,11 +83,11 @@ impl Game {
             .unwrap_or(0)
     }
 
-    /// The room of the shop that (`x`, `y`) is inside of, or 0.
+    /// The room of the shop that `at` is inside of, or 0.
     /// C: shk.c:inside_shop()
-    pub(crate) fn shop_room_inside(&self, x: i16, y: i16) -> u8 {
-        if self.inside_shop(x, y) {
-            self.level.cell(Coord { x, y }).map_or(0, |c| c.room_no)
+    pub(crate) fn shop_room_inside(&self, at: Coord) -> u8 {
+        if self.inside_shop(at) {
+            self.level.cell(at).map_or(0, |c| c.room_no)
         } else {
             0
         }
@@ -410,16 +410,12 @@ impl Game {
         }
     }
 
-    /// The shopkeeper at (`x`, `y`) catches the hero's pick-axe `object` as it
+    /// The shopkeeper at `at` catches the hero's pick-axe `object` as it
     /// flies by, if they are near enough.
     /// C: shk.c:shkcatch()
-    pub(crate) fn shopkeeper_catches(
-        &mut self,
-        object: ObjectId,
-        x: i16,
-        y: i16,
-    ) -> Option<MonsterId> {
-        let room = self.shop_room_inside(x, y);
+    pub(crate) fn shopkeeper_catches(&mut self, object: ObjectId, at: Coord) -> Option<MonsterId> {
+        let Coord { x, y } = at;
+        let room = self.shop_room_inside(Coord { x, y });
         let shopkeeper = self
             .shopkeeper_of(room)
             .filter(|&shopkeeper| self.in_own_shop(shopkeeper))?;
@@ -427,7 +423,7 @@ impl Game {
         let hero = self.hero.position;
         if m.is_helpless()
             || (self.hero.shops[0] == self.shop_of(shopkeeper).shop_room as u8
-                && self.inside_shop(hero.x, hero.y))
+                && self.inside_shop(hero))
             || crate::support::util::distance_squared(m.position, Coord { x, y }) >= 3
             // If it is the shopkeeper's position, you hit and anger them.
             || m.position == (Coord { x, y })
@@ -828,7 +824,7 @@ impl Game {
             return;
         }
         let m = self.monsters.get(shopkeeper);
-        let far = !self.is_within_hero_distance(m.position.x, m.position.y, 5);
+        let far = !self.is_within_hero_distance(m.position, 5);
         let shop = self.shop_of(shopkeeper);
         if far || helpless || (shop.bill_count == 0 && shop.debit == 0) {
             return;
@@ -1099,7 +1095,7 @@ impl Game {
         self.shopkeeper_greets(shopkeeper, room);
         // Can't do anything about blocking if teleported in.
         let hero = self.hero.position;
-        if self.inside_shop(hero.x, hero.y) {
+        if self.inside_shop(hero) {
             return;
         }
         if self.shopkeeper_objects_to_tools(shopkeeper) {
@@ -1520,7 +1516,7 @@ impl Game {
             self.update_location(x, y);
         } else if is_wall {
             let hero = self.hero.position;
-            if self.shop_room_inside(hero.x, hero.y) == self.shop_of(shopkeeper).shop_room as u8 {
+            if self.shop_room_inside(hero) == self.shop_of(shopkeeper).shop_room as u8 {
                 self.you_feel("more claustrophobic than before.");
             } else if !self.deaf() && self.rng.below(10) == 0 {
                 self.message_no_repeat("The dungeon acoustics noticeably change.");
@@ -1594,7 +1590,11 @@ impl Game {
                 let open = i != 4
                     && crate::dungeon::level::is_on_map(near_x, near_y)
                     && self.terrain_at(near_x, near_y) >= Terrain::Pool;
-                let inside = open && self.shop_room_inside(near_x, near_y) == room;
+                let inside = open
+                    && self.shop_room_inside(Coord {
+                        x: near_x,
+                        y: near_y,
+                    }) == room;
                 (near_x, near_y, open, inside)
             })
             .collect();
@@ -1690,7 +1690,7 @@ impl Game {
                 self.pet_yelps(shopkeeper);
             }
         } else {
-            let known = pursues || in_shop || self.is_within_hero_distance(at.x, at.y, 1);
+            let known = pursues || in_shop || self.is_within_hero_distance(at, 1);
             if self.deaf() {
                 // See UB-022 for the order of the draws.
                 let (name, mood, his) = if crate::rng::C_ARGS_RIGHT_TO_LEFT {
@@ -1789,15 +1789,25 @@ impl Game {
             return;
         }
         if in_shop {
-            if !self.is_within_hero_distance(keeper_x, keeper_y, 1)
-                && self.is_within_hero_distance(keeper_x, keeper_y, 3)
-            {
+            if !self.is_within_hero_distance(
+                Coord {
+                    x: keeper_x,
+                    y: keeper_y,
+                },
+                1,
+            ) && self.is_within_hero_distance(
+                Coord {
+                    x: keeper_x,
+                    y: keeper_y,
+                },
+                3,
+            ) {
                 let name = self.shopkeeper_name_upper(shopkeeper);
                 self.print_message(&format!("{name} leaps towards you!"));
                 self.move_monster_next_to_with(shopkeeper, RLOC_NOMSG);
             }
             let m = self.monsters.get(shopkeeper);
-            if !self.is_within_hero_distance(m.position.x, m.position.y, 1) {
+            if !self.is_within_hero_distance(m.position, 1) {
                 self.shopkeeper_scolds(shopkeeper, how, at, in_shop, true);
                 return;
             }
@@ -1818,7 +1828,7 @@ impl Game {
             self.move_monster_to(shopkeeper, at, RLOC_MSG);
         }
         let funds = self.money_count() + self.shop_of(shopkeeper).credit;
-        if (!self.is_within_hero_distance(at.x, at.y, 1) && !in_shop)
+        if (!self.is_within_hero_distance(at, 1) && !in_shop)
             || cannot_mollify
             || funds < cost
             || self.rng.below(50) == 0
@@ -1909,7 +1919,7 @@ impl Game {
                 .shop_resident(self.shop_room_at(x, y))
                 .is_some_and(|shopkeeper| {
                     self.in_own_shop(shopkeeper)
-                        && self.inside_shop(x, y)
+                        && self.inside_shop(Coord { x, y })
                         && self.shop_of(shopkeeper).usual_position != Coord { x, y }
                 })
     }
@@ -1924,9 +1934,10 @@ impl Game {
                 || self.shop_of(shopkeeper).usual_position == Coord { x, y })
     }
 
-    /// Whether (`x`, `y`) is at most `n` steps from the hero.
+    /// Whether `at` is at most `n` steps from the hero.
     /// C: apply.c:um_dist(), negated
-    fn is_within_hero_distance(&self, x: i16, y: i16, n: i16) -> bool {
+    fn is_within_hero_distance(&self, at: Coord, n: i16) -> bool {
+        let Coord { x, y } = at;
         let hero = self.hero.position;
         (hero.x - x).abs() <= n && (hero.y - y).abs() <= n
     }
@@ -1953,10 +1964,10 @@ impl Game {
                 .contains(&(shopkeeper_info.shop_room as u8))
     }
 
-    /// Whether (`x`, `y`) is in a shop, not on its wall.
+    /// Whether `at` is in a shop, not on its wall.
     /// C: shk.c:inside_shop()
-    pub(crate) fn inside_shop(&self, x: i16, y: i16) -> bool {
-        let cell = self.level.cell(Coord { x, y }).expect("on the map");
+    pub(crate) fn inside_shop(&self, at: Coord) -> bool {
+        let cell = self.level.cell(at).expect("on the map");
         cell.room_no >= ROOM_OFFSET
             && !cell.edge
             && self

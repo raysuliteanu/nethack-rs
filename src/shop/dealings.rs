@@ -200,7 +200,7 @@ impl Game {
     /// C: shk.c:shop_debt()
     pub(crate) fn report_shop_finances(&mut self) {
         let hero = self.hero.position;
-        let room = self.shop_room_inside(hero.x, hero.y);
+        let room = self.shop_room_inside(hero);
         let mut here = self.shopkeeper_of(room);
         let debt = |g: &Game, s: MonsterId| g.bill_total(s) + g.shop_of(s).debit;
         if let Some(shopkeeper) = here
@@ -1999,10 +1999,11 @@ impl Game {
         self.destroy_window(window);
     }
 
-    /// The first thing for sale at (`x`, `y`), if the shopkeeper would tell its
+    /// The first thing for sale at `at`, if the shopkeeper would tell its
     /// price.
     /// C: shk.c:shop_object()
-    pub(crate) fn priced_object_at(&mut self, x: i16, y: i16) -> Option<ObjectId> {
+    pub(crate) fn priced_object_at(&mut self, at: Coord) -> Option<ObjectId> {
+        let Coord { x, y } = at;
         let shopkeeper = self
             .shopkeeper_of(self.shop_room_at(x, y))
             .filter(|&shopkeeper| self.in_own_shop(shopkeeper))?;
@@ -2021,7 +2022,7 @@ impl Game {
     pub(crate) fn quote_prices(&mut self, first: ObjectId) {
         let hero = self.hero.position;
         let Some(shopkeeper) = self
-            .shopkeeper_of(self.shop_room_inside(hero.x, hero.y))
+            .shopkeeper_of(self.shop_room_inside(hero))
             .filter(|&shopkeeper| self.in_own_shop(shopkeeper))
         else {
             return;

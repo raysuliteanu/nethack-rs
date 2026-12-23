@@ -677,7 +677,7 @@ impl Game {
             return false;
         }
         let o = self.objects.get(top);
-        self.inside_shop(o.position.x, o.position.y)
+        self.inside_shop(o.position)
             && self
                 .shop_resident(self.shop_room_at(o.position.x, o.position.y))
                 .is_some_and(|shopkeeper| self.in_own_shop(shopkeeper))

@@ -1480,8 +1480,7 @@ impl Game {
         let peaceful = shopkeeper.is_some_and(|s| self.monsters.get(s).peaceful);
         let hero = self.hero.position;
         let shop = self.hero.shops[0];
-        let insider =
-            shop != 0 && self.inside_shop(hero.x, hero.y) && self.shop_room_at(x, y) == shop;
+        let insider = shop != 0 && self.inside_shop(hero) && self.shop_room_at(x, y) == shop;
         let text = self.the_object_with_verb(container, Some("explode"));
         self.print_message(&format!("{text}!"));
         let killer = format!("exploding {}", self.object_name(container));

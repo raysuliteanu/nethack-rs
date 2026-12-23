@@ -284,7 +284,7 @@ impl Game {
         let hero = self.hero.position;
         if !self.deaf()
             && !self.blind()
-            && let Some(object) = self.priced_object_at(hero.x, hero.y)
+            && let Some(object) = self.priced_object_at(hero)
         {
             // Standing on something in a shop and chatting causes the shopkeeper
             // to describe the price(s).

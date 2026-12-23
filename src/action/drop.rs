@@ -548,7 +548,7 @@ impl Game {
             .filter(|_| self.is_costly_spot(x, y));
         let hero = self.hero.position;
         let insider = self.hero.shops[0] != 0
-            && self.shop_room_inside(hero.x, hero.y) != 0
+            && self.shop_room_inside(hero) != 0
             && room == self.hero.shops[0];
         let mut loss = 0;
         let mut changed = false;
@@ -1860,7 +1860,7 @@ impl Game {
         let peaceful = shop.peaceful_at_break;
         let loss = self.steal_from_shop(object, x, y, peaceful, false);
         let hero = self.hero.position;
-        if loss > 0 && first && (room != self.hero.shops[0] || !self.inside_shop(hero.x, hero.y)) {
+        if loss > 0 && first && (room != self.hero.shops[0] || !self.inside_shop(hero)) {
             self.anger_shopkeeper(shopkeeper);
         }
         self.shop_of_mut(shopkeeper).break_turn = now;
