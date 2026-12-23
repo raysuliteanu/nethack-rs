@@ -46,6 +46,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         std::fs::write(path, rng_trace::draws_text(&rng_trace::take(&mut game.rng)))?;
     }
     result?;
-    std::fs::write(output, game.dump_level(address))?;
+    std::fs::write(
+        output,
+        nethack_verification::level_dump::dump_game_level(&game, address),
+    )?;
     Ok(())
 }

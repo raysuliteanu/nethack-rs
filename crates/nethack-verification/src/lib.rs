@@ -4,6 +4,11 @@
 //! `explore` is the bot that plays whole games, and `dump_level`,
 //! `dump_levels` and `dump_dungeon` write levels and the dungeon in the
 //! oracle's dump format. This library holds what they share with each
-//! other and with the oracle tests: the RNG trace ([`rng_trace`]).
+//! other and with the oracle tests: the RNG trace ([`rng_trace`]), the level
+//! and dungeon dumps ([`level_dump`], [`dungeon_dump`]) and the trees of
+//! objects ([`object_trees`]).
 
+pub mod dungeon_dump;
+pub mod level_dump;
+pub mod object_trees;
 pub mod rng_trace;

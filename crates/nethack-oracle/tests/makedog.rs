@@ -13,6 +13,7 @@ use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::game::Game;
 use nethack_rs::startup::StartupOptions;
+use nethack_verification::object_trees;
 use nethack_verification::rng_trace;
 
 /// What a new process has and an earlier game in this one changed: no
@@ -147,7 +148,7 @@ fn makedog_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
             .monsters
             .get(pet)
             .inventory
-            .map(|o| game.objects.tree(o))
+            .map(|o| object_trees::tree(&game.objects, o))
             .unwrap_or_default();
         assert_eq!(c_minvent, rust_minvent, "{context}: pet inventory");
         assert_eq!(oracle.hero(), game.hero, "{context}: hero");

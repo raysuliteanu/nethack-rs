@@ -9,6 +9,7 @@ use nethack_oracle::{Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
 use nethack_rs::object_names::{Wish, make_plural, make_singular};
 use nethack_rs::startup::StartupOptions;
+use nethack_verification::object_trees;
 use nethack_verification::rng_trace;
 
 #[test]
@@ -211,7 +212,11 @@ fn readobjnam_matches_c() {
                     assert!(!c_obj.is_null(), "{context}: C made nothing");
                     // SAFETY: C made this object.
                     let c_tree = c_obj_tree(unsafe { &*c_obj });
-                    assert_eq!(c_tree, rust.objects.tree(object), "{context}");
+                    assert_eq!(
+                        c_tree,
+                        object_trees::tree(&rust.objects, object),
+                        "{context}"
+                    );
                 }
                 _ => assert!(c_obj.is_null(), "{context}: Rust made nothing"),
             }
@@ -337,7 +342,11 @@ fn object_names_match_c() {
                 assert_eq!(c_names, r_names, "{ctx}");
                 // SAFETY: as above.
                 let c_tree = c_obj_tree(unsafe { &*c_obj });
-                assert_eq!(c_tree, rust.objects.tree(r_obj), "{ctx}: the object");
+                assert_eq!(
+                    c_tree,
+                    object_trees::tree(&rust.objects, r_obj),
+                    "{ctx}: the object"
+                );
                 named += 1;
             }
         }

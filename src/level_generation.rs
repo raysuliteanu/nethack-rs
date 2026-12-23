@@ -1149,23 +1149,6 @@ impl Game {
         }
     }
 
-    /// The level in the C oracle's level dump format, with the floor
-    /// objects from the object store, newest first like C's `fobj`.
-    pub fn dump_level(&self, address: crate::dungeon::LevelAddress) -> String {
-        use std::fmt::Write as _;
-        let mut level = self.level.clone();
-        level.objects.clear();
-        let mut text = level.dump(address);
-        for object in self.objects.object_chain(self.level.floor_objects) {
-            let o = self.objects.get(object);
-            let name = self.object_types.types[o.kind as usize]
-                .name
-                .expect("every object type has a name");
-            writeln!(text, "object {name} {} {}", o.x, o.y).expect("writing to a String");
-        }
-        text
-    }
-
     /// Makes a level from level file `s` (or, for an empty `s`, from the
     /// dungeon's proto file), picking one of a special level's variants,
     /// then fills its special rooms as `generate_level()` does for every level.

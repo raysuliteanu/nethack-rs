@@ -34,7 +34,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         dungeon: 0,
         level: 1,
     };
-    dump.push_str(&game.dump_level(first));
+    dump.push_str(&nethack_verification::level_dump::dump_game_level(
+        &game, first,
+    ));
     // The C driver builds the other levels when the game first asks for
     // input, then ends the run.
     game.move_loop_preamble(false);
@@ -80,7 +82,9 @@ fn build_other_levels(
     }
     for address in levels {
         game.goto_new_level(data_dir, address, seed)?;
-        dump.push_str(&game.dump_level(address));
+        dump.push_str(&nethack_verification::level_dump::dump_game_level(
+            game, address,
+        ));
     }
     std::fs::write(output, dump)?;
     std::fs::write(rng_trace, rng_trace::take_text(&mut game.rng))?;

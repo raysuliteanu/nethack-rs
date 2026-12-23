@@ -17,6 +17,7 @@ use nethack_rs::tables::OBJECTS;
 use nethack_rs::tables::ids::{
     ARROW, CORPSE, DART, EGG, FOOD_RATION, GOLD_PIECE, MAXOCLASSES, NUM_OBJECTS, ROCK, STATUE,
 };
+use nethack_verification::object_trees;
 use nethack_verification::rng_trace;
 
 /// Starts the same game in C and Rust, with the hero on level 1 while it
@@ -51,7 +52,7 @@ fn assert_same_creation(
     let c_tree: Vec<Object> = c_obj_tree(unsafe { &*c_obj });
     assert_eq!(
         c_tree,
-        game.objects.tree(rust_obj),
+        object_trees::tree(&game.objects, rust_obj),
         "{context}: object (C left)"
     );
     let (c_timers, c_timer_id) = c_timers();
@@ -233,7 +234,7 @@ fn splitobj_matches_c() {
                 assert_same_draws(&c_draws, &rng_trace::take(&mut game.rng), &context);
                 assert_eq!(
                     c_floor(),
-                    game.objects.object_trees(game.level.floor_objects),
+                    object_trees::trees(&game.objects, game.level.floor_objects),
                     "{context}: fobj"
                 );
                 let (c_timers, c_timer_id) = c_timers();
@@ -287,7 +288,7 @@ fn mkcorpstat_matches_c_for_every_monster() {
     }
     assert_eq!(
         c_floor(),
-        game.objects.object_trees(game.level.floor_objects),
+        object_trees::trees(&game.objects, game.level.floor_objects),
         "fobj"
     );
 }

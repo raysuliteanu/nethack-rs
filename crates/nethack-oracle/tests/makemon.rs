@@ -15,6 +15,7 @@ use nethack_rs::rng::GameRng;
 use nethack_rs::startup::StartupOptions;
 use nethack_rs::tables::MONSTERS;
 use nethack_rs::tables::ids::{NO_MM_FLAGS, NUMMONS, PM_LONG_WORM};
+use nethack_verification::object_trees;
 use nethack_verification::rng_trace;
 
 /// Starts the same game in C and Rust, with the same level 1 made by the
@@ -88,7 +89,7 @@ fn assert_same_state(game: &mut Game, context: &str) {
         let c_inv = unsafe { c_nobj_chain(minvent) };
         assert_eq!(
             c_inv,
-            game.objects.object_trees(rust_minvent),
+            object_trees::trees(&game.objects, rust_minvent),
             "{context}: inventory of {m_id}"
         );
         cmon = next;

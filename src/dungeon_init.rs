@@ -9,8 +9,6 @@
 //! Special-level placement, branch construction, and dungeon fixups.
 //! C: dungeon.c
 
-use std::fmt::Write as _;
-
 use crate::dungeon::{
     Alignment, BranchDefinition, BranchKind, Dungeon, DungeonDefinition, DungeonError,
     DungeonTopology, LevelAddress, LevelDefinition, LevelFlags,
@@ -40,17 +38,6 @@ pub enum BranchType {
     NoEnd1,
     NoEnd2,
     Portal,
-}
-
-impl BranchType {
-    fn code(self) -> u8 {
-        match self {
-            Self::Stair => 0,
-            Self::NoEnd1 => 1,
-            Self::NoEnd2 => 2,
-            Self::Portal => 3,
-        }
-    }
 }
 
 /// A constructed branch.
@@ -246,77 +233,6 @@ impl DungeonTopology {
             dungeon.depth_start = Some(depth_start - 1);
         }
         Ok(())
-    }
-
-    /// Stable text representation used by the C/Rust differential test.
-    pub fn render(&self) -> String {
-        let mut output = String::new();
-        for dungeon in &self.dungeons {
-            writeln!(
-                output,
-                "D {} {} {} {} {} {}",
-                dungeon.index,
-                dungeon.level_count,
-                dungeon.entry_level,
-                dungeon
-                    .depth_start
-                    .expect("all dungeon depths are resolved"),
-                dungeon.ledger_start,
-                dungeon.deepest_reached
-            )
-            .expect("writing to a string cannot fail");
-        }
-        for level in &self.special_levels {
-            writeln!(
-                output,
-                "L {} {} {} {} {} {} {} {} {} {} {} {}",
-                level.definition.name,
-                level.address.dungeon,
-                level.address.level,
-                level.definition.bone_id.map_or(0, |bone| bone as u32),
-                alignment_code(level.flags.alignment),
-                level.definition.random_variants,
-                u8::from(level.flags.town),
-                u8::from(level.flags.hellish),
-                u8::from(level.flags.maze_like),
-                u8::from(level.flags.rogue_like),
-                u8::from(level.flags.unconnected),
-                0
-            )
-            .expect("writing to a string cannot fail");
-        }
-        for branch in &self.connections {
-            writeln!(
-                output,
-                "B {} {} {} {} {} {} {}",
-                branch.id,
-                branch.kind.code(),
-                branch.end1.dungeon,
-                branch.end1.level,
-                branch.end2.dungeon,
-                branch.end2.level,
-                u8::from(branch.end1_up)
-            )
-            .expect("writing to a string cannot fail");
-        }
-        writeln!(output, "T {}", self.castle_tune).expect("writing to a string cannot fail");
-        writeln!(
-            output,
-            "Q {} {} {} {} {}",
-            self.special_dungeons.quest,
-            self.special_dungeons.sokoban,
-            self.special_dungeons.mines,
-            self.special_dungeons.tower,
-            self.special_dungeons.tutorial
-        )
-        .expect("writing to a string cannot fail");
-        for name in LEVEL_NAMES {
-            if let Some(address) = self.named_levels.get(name) {
-                writeln!(output, "N {name} {} {}", address.dungeon, address.level)
-                    .expect("writing to a string cannot fail");
-            }
-        }
-        output
     }
 
     /// C: dungeon.c:place_level()
@@ -596,15 +512,6 @@ fn branch_key(branch: &Branch) -> i64 {
         * (MAX_LEVEL as i64 + 1))
         + i64::from(branch.end2.dungeon) * (MAX_LEVEL as i64 + 1)
         + i64::from(branch.end2.level)
-}
-
-fn alignment_code(alignment: Option<Alignment>) -> u8 {
-    match alignment.unwrap_or(Alignment::Unaligned) {
-        Alignment::Unaligned => 0,
-        Alignment::Chaotic => 1,
-        Alignment::Neutral => 2,
-        Alignment::Lawful => 4,
-    }
 }
 
 // These tests call into Lua (C), which Miri cannot run.

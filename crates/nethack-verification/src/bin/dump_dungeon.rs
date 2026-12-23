@@ -18,7 +18,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         rng_trace::start(&mut game.rng);
     }
     game.new_game_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)?;
-    std::fs::write(output, game.topology.render())?;
+    std::fs::write(
+        output,
+        nethack_verification::dungeon_dump::dump_dungeon(&game.topology),
+    )?;
 
     if let Some(path) = rng_trace {
         // Same "bound result caller" lines as the C oracle's RND() trace,

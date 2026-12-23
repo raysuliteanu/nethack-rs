@@ -14,6 +14,7 @@ use nethack_rs::game::Game;
 use nethack_rs::lua::LuaEngine;
 use nethack_rs::object::Object;
 use nethack_rs::startup::StartupOptions;
+use nethack_verification::object_trees;
 use nethack_verification::rng_trace;
 
 /// C `nhl_sandbox_info` (`global.h`).
@@ -167,12 +168,12 @@ fn unused_des_functions_match_c() {
         };
         assert_eq!(
             c_floor,
-            rust.objects.object_trees(rust.level.floor_objects),
+            object_trees::trees(&rust.objects, rust.level.floor_objects),
             "{context}: floor"
         );
         assert_eq!(
             c_buried,
-            rust.objects.object_trees(rust.level.buried_objects),
+            object_trees::trees(&rust.objects, rust.level.buried_objects),
             "{context}: buried"
         );
         // The script did something with each function.

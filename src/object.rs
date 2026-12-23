@@ -257,24 +257,6 @@ impl ObjectStore {
         std::iter::successors(head, |&id| self.get(id).next).collect()
     }
 
-    /// Copies of the objects of the `next` chain from `head`, each followed
-    /// by its contents (as [`ObjectStore::tree`]), for comparisons.
-    pub fn object_trees(&self, head: Option<ObjectId>) -> Vec<Object> {
-        self.object_chain(head)
-            .into_iter()
-            .flat_map(|id| self.tree(id))
-            .collect()
-    }
-
-    /// A copy of object `id` followed by everything inside it, depth first
-    /// in `contents` order.
-    pub fn tree(&self, id: ObjectId) -> Vec<Object> {
-        let object = self.get(id);
-        let mut objects = vec![object.clone()];
-        objects.extend(self.object_trees(object.contents));
-        objects
-    }
-
     /// The ids of a `next_here` chain from `head`, in list order.
     pub fn next_here_chain(&self, head: Option<ObjectId>) -> Vec<ObjectId> {
         std::iter::successors(head, |&id| self.get(id).next_here).collect()

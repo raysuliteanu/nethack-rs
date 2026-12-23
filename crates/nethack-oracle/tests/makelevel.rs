@@ -14,6 +14,7 @@ use nethack_rs::game::{Game, ObjectId};
 use nethack_rs::level_generation::LevelGenerationError;
 use nethack_rs::object::Object;
 use nethack_rs::startup::StartupOptions;
+use nethack_verification::object_trees;
 use nethack_verification::rng_trace;
 
 /// How a game ended.
@@ -61,7 +62,7 @@ fn c_object_list(mut object: *mut c::obj) -> Vec<Object> {
 }
 
 fn rust_object_list(rust: &Game, head: Option<ObjectId>) -> Vec<Object> {
-    rust.objects.object_trees(head)
+    object_trees::trees(&rust.objects, head)
 }
 
 /// Makes and finalizes level `level` of dungeon `dungeon` in both engines from the same
