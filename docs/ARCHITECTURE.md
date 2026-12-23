@@ -27,6 +27,37 @@ with `//! C: file.c` lines for the C files it covers, and each function has
 `just port-coverage` checks those markers against the pinned C source, and
 `just naming-check` checks the names (see `AGENTS.md`).
 
+## The module tree
+
+The library's modules are grouped by subject. A directory `src/x/` has its
+root in `src/x.rs`; a file larger than about 3,000 lines is split the same
+way (`action/zap.rs` and `action/zap/`). Nearly every module is a part of
+`impl Game`, so the directories say where to find code, not what may call
+what: they depend on one another freely
+([refactoring-plan.md](refactoring-plan.md#dependency-graph-02)).
+
+| Where | What |
+| --- | --- |
+| `game.rs`, `game_loop.rs`, `end_of_game.rs` | The game's state, the move loop, and how a game ends |
+| `flags.rs`, `option_defaults.rs`, `action_context.rs`, `timer.rs`, `rng.rs` | Flags and their defaults, what the hero is in the middle of doing, timers, the RNG |
+| `hero/` | The hero: making one, roles, attributes, movement, traps, polymorph, prayer, spells |
+| `monster/` | Monsters: types and traits, making them, their turn, movement, items, spells and death; pets, priests, vault guards, steeds |
+| `object/` | Objects: types, making them, their names, inventory, containers, artifacts |
+| `combat/` | Fighting: the hero's attacks, monsters' attacks on the hero and on each other, missiles, rays, explosions, theft |
+| `action/` | What the hero does with things and places: apply, eat, drink, read, zap, wear, wield, dig, kick, engrave |
+| `shop/` | Shopkeepers, their goods and dealings |
+| `dungeon/` | The dungeon and its levels: topology, the level, traps, teleporting, regions, the quest |
+| `level_generation/`, `lua/` | Making levels: rooms, corridors, mazes, caves and special levels, and the Lua engine with the API level scripts call |
+| `display/` | What the hero sees: vision, the glyph map, symbols, light |
+| `command/` | Commands: reading and dispatching them, looking, help, enlightenment, wizard mode |
+| `interface/` | The window port, the terminal port, messages, the status line, menus, key bindings, colors |
+| `options/`, `options.rs` | The options table, parsing and the options menu |
+| `persistence/` | Saves, restores, bones and the score file |
+| `program/` | The program around the game: startup, the command line, configuration, the playground, Unix |
+| `support/` | Helpers with nothing of the game in them: strings, the C library's sort, the calendar, regular expressions |
+| `rumors.rs`, `tributes.rs` | Texts read from the data files |
+| `tables/` | The static tables, generated from the compiled C tables |
+
 ## The program
 
 `main()` calls `program_start::run()`, which follows C's
