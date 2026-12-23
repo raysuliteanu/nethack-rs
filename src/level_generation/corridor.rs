@@ -24,13 +24,13 @@ const D_TRAPPED: u8 = 16;
 /// What C `dosdoor()` reads from outside the level.
 pub(crate) struct DoorContext {
     /// C `depth(&u.uz)`.
-    pub depth: i32,
+    pub(crate) depth: i32,
     /// C `level_difficulty()`.
-    pub difficulty: i32,
+    pub(crate) difficulty: i32,
     /// C `Is_rogue_level(&u.uz)`.
-    pub rogue_level: bool,
+    pub(crate) rogue_level: bool,
     /// Whether all three mimic species are genocided or extinct.
-    pub mimics_gone: bool,
+    pub(crate) mimics_gone: bool,
 }
 
 /// The parts of corridor and door generation that need more than the level.
@@ -112,7 +112,7 @@ impl Level {
     }
 
     /// C: mklev.c:makecorridors()
-    pub(crate) fn make_corridors_with(&mut self, rng: &mut GameRng, hooks: &mut dyn CorridorHooks) {
+    pub(super) fn make_corridors_with(&mut self, rng: &mut GameRng, hooks: &mut dyn CorridorHooks) {
         for a in 0..self.rooms.len().saturating_sub(1) {
             self.join_with(a, a + 1, false, rng, hooks);
             if rng.below(50) == 0 {
@@ -152,7 +152,7 @@ impl Level {
     }
 
     /// C: mklev.c:join()
-    pub(crate) fn join_with(
+    pub(super) fn join_with(
         &mut self,
         a: usize,
         b: usize,
@@ -501,7 +501,7 @@ impl Level {
     }
 
     /// C: mklev.c:bydoor()
-    pub(crate) fn next_to_door(&self, position: Coord) -> bool {
+    pub(super) fn next_to_door(&self, position: Coord) -> bool {
         [
             Coord {
                 x: position.x - 1,
@@ -570,7 +570,7 @@ impl Level {
     }
 
     /// C: mklev.c:dodoor()
-    pub(crate) fn add_door(
+    pub(super) fn add_door(
         &mut self,
         room_index: usize,
         position: Coord,
@@ -587,7 +587,7 @@ impl Level {
     }
 
     /// C: mklev.c:dosdoor()
-    pub(crate) fn place_door(
+    fn place_door(
         &mut self,
         room_index: usize,
         position: Coord,
@@ -711,7 +711,7 @@ impl Level {
     }
 
     /// C: sp_lev.c:maybe_add_door()
-    pub(crate) fn maybe_add_door(
+    pub(super) fn maybe_add_door(
         &mut self,
         position: Coord,
         reference: crate::dungeon::level::RoomRef,
@@ -805,7 +805,7 @@ fn trap_engraving(trap_type: i32) -> Option<&'static str> {
 impl crate::game::Game {
     /// Runs `f` on the level and RNG taken out of the game, with the game as
     /// the corridor hooks.
-    pub(crate) fn with_corridor_hooks<R>(
+    pub(super) fn with_corridor_hooks<R>(
         &mut self,
         f: impl FnOnce(&mut Level, &mut GameRng, &mut Self) -> R,
     ) -> R {
@@ -826,7 +826,7 @@ impl crate::game::Game {
     }
 
     /// C: mklev.c:make_niches()
-    pub fn make_niches(&mut self) {
+    pub(super) fn make_niches(&mut self) {
         let count = self.rng.roll((self.level.rooms.len() as i32 >> 1) + 1);
         let depth = self.topology.depth(self.hero.level);
         let mut may_place_teleporter = !self.level.no_teleport && depth > 15;
@@ -846,14 +846,14 @@ impl crate::game::Game {
 
     /// A vault teleporter: a niche with a teleport trap.
     /// C: mklev.c:makevtele()
-    pub fn make_vault_teleporter(&mut self) {
+    pub(super) fn make_vault_teleporter(&mut self) {
         self.make_niche(crate::tables::ids::TELEP_TRAP);
     }
 
     /// Makes a niche off an ordinary room, with a trap of `trap_type` (or
     /// none for `NO_TRAP`).
     /// C: mklev.c:makeniche()
-    pub fn make_niche(&mut self, mut trap_type: i32) {
+    fn make_niche(&mut self, mut trap_type: i32) {
         use crate::tables::ids::{
             CORPSTAT_FEMALE, NO_TRAP, RANDOM_CLASS, ROCKTRAP, S_HUMAN, SCR_TELEPORTATION,
         };

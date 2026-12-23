@@ -30,52 +30,52 @@ use crate::tables::ids::{HOLE, MAGIC_PORTAL, TRAPDOOR, VIBRATING_SQUARE};
 /// C: struct sp_coder
 #[derive(Clone, Debug)]
 pub struct LevelScriptState {
-    pub premapped: bool,
-    pub solidify: bool,
-    pub check_inaccessibles: bool,
+    pub(crate) premapped: bool,
+    pub(crate) solidify: bool,
+    pub(crate) check_inaccessibles: bool,
     /// Bit 1: may flip top to bottom; bit 2: left to right.
-    pub allow_flips: i32,
+    pub(crate) allow_flips: i32,
     /// C: lvl_is_joined
-    pub level_is_joined: bool,
+    pub(crate) level_is_joined: bool,
     /// Ice in the level is frozen pools, not moat.
     /// C: icedpools
-    pub iced_pools: bool,
+    pub(crate) iced_pools: bool,
     /// C: splev_init_present
-    pub init_present: bool,
+    pub(crate) init_present: bool,
     /// The locations the script set explicitly.
     /// C: SpLev_Map
-    pub script_set_locations: Vec<bool>,
+    pub(crate) script_set_locations: Vec<bool>,
     /// Locations must be good for stairs (`good_stair_loc()`).
     /// C: is_ok_location_func
-    pub stair_locations: bool,
+    pub(crate) stair_locations: bool,
 }
 
 /// Level region types.
 /// C: LR_DOWNSTAIR and the other `LR_*`
-pub const LR_DOWNSTAIR: i16 = 0;
-pub const LR_UPSTAIR: i16 = 1;
-pub const LR_PORTAL: i16 = 2;
-pub const LR_BRANCH: i16 = 3;
-pub const LR_TELE: i16 = 4;
-pub const LR_UPTELE: i16 = 5;
-pub const LR_DOWNTELE: i16 = 6;
+const LR_DOWNSTAIR: i16 = 0;
+const LR_UPSTAIR: i16 = 1;
+const LR_PORTAL: i16 = 2;
+const LR_BRANCH: i16 = 3;
+pub(crate) const LR_TELE: i16 = 4;
+pub(crate) const LR_UPTELE: i16 = 5;
+pub(crate) const LR_DOWNTELE: i16 = 6;
 /// C: LR_MONGEN, where no monsters are created
-pub const LR_MONGEN: i16 = 7;
+pub(crate) const LR_MONGEN: i16 = 7;
 
 /// An area of a special level where stairs, a branch, a portal or arrivals
 /// go, avoiding an inner area.
 /// C: lev_region
 #[derive(Clone, Debug)]
-pub struct LevelRegion {
+pub(crate) struct LevelRegion {
     /// C: inarea
-    pub area: [i16; 4],
+    pub(crate) area: [i16; 4],
     /// C: delarea
-    pub excluded_area: [i16; 4],
+    pub(crate) excluded_area: [i16; 4],
     /// C: rtype
-    pub kind: i16,
+    pub(crate) kind: i16,
     /// A portal's destination level, by name or number.
     /// C: rname
-    pub destination_name: Option<String>,
+    pub(crate) destination_name: Option<String>,
 }
 
 /// Where arrivals from above or below land.
@@ -83,21 +83,21 @@ pub struct LevelRegion {
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct DestinationArea {
     /// C: lx
-    pub low_x: i16,
+    pub(crate) low_x: i16,
     /// C: ly
-    pub low_y: i16,
+    pub(crate) low_y: i16,
     /// C: hx
-    pub high_x: i16,
+    pub(crate) high_x: i16,
     /// C: hy
-    pub high_y: i16,
+    pub(crate) high_y: i16,
     /// C: nlx
-    pub excluded_low_x: i16,
+    pub(crate) excluded_low_x: i16,
     /// C: nly
-    pub excluded_low_y: i16,
+    pub(crate) excluded_low_y: i16,
     /// C: nhx
-    pub excluded_high_x: i16,
+    pub(crate) excluded_high_x: i16,
     /// C: nhy
-    pub excluded_high_y: i16,
+    pub(crate) excluded_high_y: i16,
 }
 
 impl Game {
@@ -134,7 +134,7 @@ impl Game {
     /// errors name what is not ported.
     /// C: sp_lev.c:load_special()
     /// C: nhlua.c:load_lua()
-    pub fn load_special(
+    pub(crate) fn load_special(
         &mut self,
         data_dir: &Path,
         name: &str,
@@ -255,7 +255,7 @@ impl Game {
     /// A random odd spot in the maze the script did not set, suiting
     /// `humidity`.
     /// C: sp_lev.c:maze1xy()
-    pub(crate) fn random_maze_spot(&mut self, humidity: i32) -> Coord {
+    fn random_maze_spot(&mut self, humidity: i32) -> Coord {
         let mut tries = 2000;
         loop {
             let x = self.rng.range(i32::from(self.maze_max_x) - 3, 3) as i16;

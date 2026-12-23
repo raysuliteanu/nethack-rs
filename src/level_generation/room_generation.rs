@@ -53,7 +53,7 @@ const N_RECTS: usize = COLNO * ROWNO / 30;
 /// array and `rect_cnt`. Slots at and past `count` keep whatever they last
 /// held, because C reads them (upstream bug UB-003).
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct RectList {
+pub(crate) struct RectList {
     rects: [Rect; N_RECTS],
     count: usize,
 }
@@ -80,7 +80,7 @@ impl Default for RectList {
 
 impl RectList {
     /// C: rect.c:rnd_rect()
-    pub(crate) fn random(&mut self, rng: &mut GameRng) -> Option<Rect> {
+    pub(super) fn random(&mut self, rng: &mut GameRng) -> Option<Rect> {
         if self.count == 0 {
             return None;
         }
@@ -195,23 +195,23 @@ fn intersect(first: Rect, second: Rect) -> Option<Rect> {
 /// The parameters of C's `room` record used by `build_room()`.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct RoomSpec {
-    pub x: i16,
-    pub y: i16,
+    pub(crate) x: i16,
+    pub(crate) y: i16,
     /// C: w
-    pub width: i16,
+    pub(crate) width: i16,
     /// C: h
-    pub height: i16,
+    pub(crate) height: i16,
     /// C: xalign
-    pub x_align: i16,
+    pub(crate) x_align: i16,
     /// C: yalign
-    pub y_align: i16,
-    pub kind: RoomKind,
-    pub chance: i16,
+    pub(crate) y_align: i16,
+    pub(crate) kind: RoomKind,
+    pub(crate) chance: i16,
     /// C: rlit
-    pub lit: i16,
+    pub(crate) lit: i16,
     /// C: needfill
-    pub fill: i8,
-    pub joined: bool,
+    pub(crate) fill: i8,
+    pub(crate) joined: bool,
 }
 
 impl Default for RoomSpec {
@@ -233,7 +233,7 @@ impl Default for RoomSpec {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum CreatedRoom {
+enum CreatedRoom {
     Room(usize),
     Vault(Coord),
 }
@@ -272,7 +272,7 @@ impl Level {
     }
 
     /// C: sp_lev.c:create_room()
-    pub(crate) fn create_room_at_depth(
+    pub(super) fn create_room_at_depth(
         &mut self,
         rng: &mut GameRng,
         depth: i32,
@@ -499,7 +499,7 @@ impl Level {
     /// The `create_vault()` macro: reserve a 2 by 2 room, but do not add it
     /// to `rooms` until `generate_level()`'s vault step.
     /// C: sp_lev.c:create_room()
-    pub(crate) fn create_vault(
+    pub(super) fn create_vault(
         &mut self,
         rng: &mut GameRng,
         depth: i32,
@@ -696,7 +696,7 @@ impl Level {
 
     /// C: sp_lev.c:check_room()
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn check_room(
+    pub(super) fn check_room(
         &self,
         left: &mut i16,
         out_x: &mut i16,
@@ -774,7 +774,7 @@ impl Level {
 
     /// C: mklev.c:add_room()
     /// C: mklev.c:do_room_or_subroom()
-    pub(crate) fn add_generated_room_of_kind(
+    pub(super) fn add_generated_room_of_kind(
         &mut self,
         left: i16,
         top: i16,
@@ -874,7 +874,7 @@ impl Level {
     }
 
     /// C: mklev.c:topologize()
-    pub(crate) fn topologize_room(&mut self, room_index: usize) {
+    fn topologize_room(&mut self, room_index: usize) {
         let room = self.rooms[room_index].clone();
         let room_no = room_index as u8 + ROOM_OFFSET;
         for x in room.low_x..=room.high_x {

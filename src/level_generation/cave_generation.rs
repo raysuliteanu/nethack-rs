@@ -131,7 +131,7 @@ impl Level {
     /// Walls around the floor in an area; walls next to floor rows are
     /// horizontal, others vertical.
     /// C: sp_lev.c:wallify_map()
-    pub fn wallify_map(&mut self, x1: i16, y1: i16, x2: i16, y2: i16) {
+    pub(crate) fn wallify_map(&mut self, x1: i16, y1: i16, x2: i16, y2: i16) {
         let (x1, y1) = (x1.max(1), y1.max(0));
         let (x2, y2) = (x2.min(COLNO as i16 - 1), y2.min(ROWNO as i16 - 1));
         for y in y1..=y2 {

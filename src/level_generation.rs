@@ -15,12 +15,12 @@
 //! C: mklev.c
 
 pub mod cave_generation;
-pub mod corridor;
-pub mod maze_generation;
-pub mod rogue_level;
+mod corridor;
+mod maze_generation;
+mod rogue_level;
 pub mod room_generation;
 pub mod special_level;
-pub mod special_rooms;
+mod special_rooms;
 
 use std::path::Path;
 
@@ -40,7 +40,7 @@ pub enum LevelGenerationError {
 
 impl Game {
     /// C: sp_lev.c:reset_xystart_size()
-    pub fn reset_map_origin_and_size(&mut self) {
+    pub(crate) fn reset_map_origin_and_size(&mut self) {
         self.map_origin_x = 1;
         self.map_origin_y = 0;
         self.map_width = crate::dungeon::level::COLNO as i16 - 1;
@@ -54,7 +54,7 @@ impl Game {
     /// Only top-level `des.room` calls without contents callbacks are supported
     /// so far; other themes fail explicitly rather than silently diverging.
     /// C: mklev.c:makerooms()
-    pub fn make_rooms(&mut self, data_dir: &Path) -> Result<(), LevelGenerationError> {
+    fn make_rooms(&mut self, data_dir: &Path) -> Result<(), LevelGenerationError> {
         let theme_file = self.topology.dungeons[self.hero.level.dungeon as usize]
             .definition
             .theme_rooms
@@ -164,7 +164,7 @@ impl Game {
     /// endgame's), or the tutorial's alone (C `tut_themes`) with
     /// `tutorial_only`; `None` all (C `all_themes`).
     /// C: mklev.c:free_luathemes()
-    pub fn free_lua_themes(&mut self, keep: Option<usize>, tutorial_only: bool) {
+    pub(crate) fn free_lua_themes(&mut self, keep: Option<usize>, tutorial_only: bool) {
         let tutorial = self.topology.special_dungeons.tutorial as usize;
         for (i, themes) in self.lua_themes.iter_mut().enumerate() {
             if (tutorial_only && i != tutorial) || keep == Some(i) {
@@ -175,7 +175,8 @@ impl Game {
     }
 
     /// C: mklev.c:join()
-    pub fn join(&mut self, a: usize, b: usize, may_dead_end: bool) -> bool {
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn join(&mut self, a: usize, b: usize, may_dead_end: bool) -> bool {
         let mut level = std::mem::take(&mut self.level);
         let mut rng = std::mem::replace(&mut self.rng, crate::rng::GameRng::new(0, 0));
         let result = level.join_with(a, b, may_dead_end, &mut rng, self);
@@ -204,7 +205,7 @@ impl Game {
     /// through the real object and monster models, at the same point in the
     /// RNG stream as C.
     /// C: mklev.c:makecorridors()
-    pub fn make_level_corridors(&mut self) {
+    pub(crate) fn make_level_corridors(&mut self) {
         let mut level = std::mem::take(&mut self.level);
         let mut rng = std::mem::replace(&mut self.rng, crate::rng::GameRng::new(0, 0));
         level.make_corridors_with(&mut rng, self);
@@ -322,7 +323,7 @@ impl Game {
     /// Fills the ordinary rooms, one of them with the level's bonus items,
     /// then every special room.
     /// C: mklev.c:makelevel()
-    pub fn fill_rooms(&mut self) -> Result<(), LevelGenerationError> {
+    fn fill_rooms(&mut self) -> Result<(), LevelGenerationError> {
         use crate::dungeon::level::RoomKind;
         let fillable = |room: &crate::dungeon::level::Room| {
             matches!(room.kind, RoomKind::Ordinary | RoomKind::Themed) && room.fill == FILL_NORMAL
@@ -357,7 +358,7 @@ impl Game {
     /// Makes up to one special room, of a type that depends on depth. Only
     /// the room's type is set; it is stocked at the end of `generate_level()`.
     /// C: mklev.c:makelevel()
-    pub fn make_special_room(&mut self, room_threshold: i32) {
+    fn make_special_room(&mut self, room_threshold: i32) {
         use crate::dungeon::level::RoomKind;
         use crate::tables::ids::{G_GONE, PM_COCKATRICE, PM_KILLER_BEE, PM_LEPRECHAUN, PM_SOLDIER};
         let u_depth = self.topology.depth(self.hero.level);
@@ -402,7 +403,7 @@ impl Game {
     }
 
     /// C: o_init.c:oinit()
-    pub fn init_level_objects(&mut self) {
+    pub(crate) fn init_level_objects(&mut self) {
         let level = self
             .topology
             .ledger_no(self.hero.level)
@@ -463,15 +464,15 @@ impl Game {
 }
 
 /// C `FILL_NONE` and `FILL_NORMAL`: whether a room gets its contents.
-pub(crate) const FILL_NONE: i8 = 0;
-pub(crate) const FILL_NORMAL: i8 = 1;
+const FILL_NONE: i8 = 0;
+const FILL_NORMAL: i8 = 1;
 
 impl Game {
     /// The vault step of `generate_level()`: turns the spot `makerooms()`
     /// reserved, or a new one, into a gold-filled vault, perhaps with the
     /// portal to Fort Ludios and a teleporter niche leading into it.
     /// C: mklev.c:makelevel()
-    pub fn make_vault(&mut self, room_threshold: &mut i32) {
+    fn make_vault(&mut self, room_threshold: &mut i32) {
         let Some(reserved) = self.level.vault_position else {
             return;
         };
@@ -534,7 +535,7 @@ impl Game {
     /// Stocks a special room whose contents are due. Errors name room types
     /// whose stocking is not ported yet.
     /// C: sp_lev.c:fill_special_room()
-    pub fn fill_special_room(
+    fn fill_special_room(
         &mut self,
         reference: crate::dungeon::level::RoomRef,
     ) -> Result<(), &'static str> {
@@ -669,7 +670,7 @@ impl Game {
     /// C: mklev.c:place_branch()
     /// C: mklev.c:find_branch_room()
     /// C: mklev.c:pos_to_room(), whose result C discards
-    pub fn place_branch(&mut self, br: Option<usize>, mut x: i16, mut y: i16) {
+    fn place_branch(&mut self, br: Option<usize>, mut x: i16, mut y: i16) {
         use crate::dungeon::init::BranchType;
         let Some(br) = br else {
             return;
@@ -725,7 +726,7 @@ impl Game {
 
     /// A magic portal at (`x`, `y`) to `destination`.
     /// C: mkmaze.c:mkportal()
-    pub fn make_portal(&mut self, x: i16, y: i16, destination: crate::dungeon::LevelAddress) {
+    fn make_portal(&mut self, x: i16, y: i16, destination: crate::dungeon::LevelAddress) {
         // C reports a portal on a portal with impossible().
         if let Some(index) = self.make_trap(Coord { x, y }, crate::tables::ids::MAGIC_PORTAL) {
             self.level.traps[index].destination = destination;
@@ -839,7 +840,7 @@ impl Game {
     /// themed room (and its subrooms) that is due its contents.
     /// `bonus_items` makes it the level's room for bonus items.
     /// C: mklev.c:fill_ordinary_room()
-    pub fn fill_ordinary_room(
+    fn fill_ordinary_room(
         &mut self,
         current_room: crate::dungeon::level::RoomRef,
         bonus_items: bool,
@@ -1228,7 +1229,7 @@ impl Game {
     /// Makes up (`up`) or down stairs at (`x`, `y`), unless the level is at
     /// that end of its dungeon; `force` makes the spot floor first.
     /// C: mklev.c:mkstairs()
-    pub fn place_stairs(&mut self, x: i16, y: i16, up: bool, force: bool) {
+    pub(crate) fn place_stairs(&mut self, x: i16, y: i16, up: bool, force: bool) {
         use crate::dungeon::level::Terrain;
         assert!(
             x != 0 && crate::dungeon::teleport::is_on_map(x, y),
@@ -1265,7 +1266,7 @@ impl Game {
     /// Makes the walls at the level's edges undiggable, and those past them
     /// impossible to phase through.
     /// C: mkmaze.c:bound_digging()
-    pub fn bound_digging(&mut self) {
+    fn bound_digging(&mut self) {
         use crate::dungeon::level::{W_NONDIGGABLE, W_NONPASSWALL};
         if self.topology.is_named(self.hero.level, "earth") {
             return; // everything diggable here
@@ -1289,7 +1290,7 @@ impl Game {
     /// Kelp in water, and gold and gems buried in or lying on solid rock.
     /// C: mklev.c:mineralize()
     /// C: mklev.c:water_has_kelp()
-    pub fn mineralize(
+    pub(crate) fn mineralize(
         &mut self,
         kelp_pool: i32,
         kelp_moat: i32,

@@ -278,7 +278,7 @@ impl Game {
     /// C: extralev.c:makeroguerooms()
     // C visits `r[x][y]` row by row, which these index loops keep.
     #[allow(clippy::needless_range_loop)]
-    pub(crate) fn make_rogue_rooms(&mut self) {
+    pub(super) fn make_rogue_rooms(&mut self) {
         let mut r: Sections = Default::default();
         let mut room_count = 0;
         for y in 0..3 {
@@ -360,7 +360,7 @@ impl Game {
     /// random room.
     /// C: extralev.c:makerogueghost()
     /// C: do_name.c:roguename()
-    pub(crate) fn make_rogue_ghost(&mut self) {
+    pub(super) fn make_rogue_ghost(&mut self) {
         let room_count = self.level.rooms.len();
         if room_count == 0 {
             return;

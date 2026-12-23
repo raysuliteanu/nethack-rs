@@ -74,7 +74,7 @@ fn is_big_room(room: &crate::dungeon::level::Room) -> bool {
 impl Game {
     /// Makes a room of type `room_type`, or tries to; it is stocked later.
     /// C: mkroom.c:do_mkroom()
-    pub fn make_special_room_of_kind(&mut self, room_type: RoomKind) {
+    pub(super) fn make_special_room_of_kind(&mut self, room_type: RoomKind) {
         match room_type {
             kind if kind >= RoomKind::Shop => self.make_shop(),
             RoomKind::Court
@@ -514,7 +514,7 @@ impl Game {
 
     /// An undead (or demon) for a graveyard square.
     /// C: mkroom.c:morguemon()
-    pub fn morgue_monster(&mut self) -> Option<i16> {
+    pub(crate) fn morgue_monster(&mut self) -> Option<i16> {
         let i = self.rng.below(100);
         let rank_roll = self.rng.below(self.level_difficulty());
         if rank_roll > 10 && i < 10 {
@@ -542,7 +542,7 @@ impl Game {
     /// The ant type for an anthole: the same on a level, varying between
     /// levels.
     /// C: mkroom.c:antholemon()
-    pub fn anthole_monster(&self) -> Option<i16> {
+    pub(super) fn anthole_monster(&self) -> Option<i16> {
         let mut index = (self.birthday % 3) as i32;
         index += self.level_difficulty();
         let gone = |kind_species: i16| {
@@ -632,7 +632,7 @@ impl Game {
     /// Stocks a throne room, zoo, beehive, graveyard, barracks, leprechaun
     /// hall, cockatrice nest or anthole with its monsters and treasure.
     /// C: mkroom.c:fill_zoo()
-    pub fn fill_zoo(&mut self, reference: crate::dungeon::level::RoomRef) {
+    pub(super) fn fill_zoo(&mut self, reference: crate::dungeon::level::RoomRef) {
         use crate::dungeon::level::RoomKind as K;
         let shop_room = self.level.room(reference).clone();
         let kind = shop_room.kind;
@@ -852,7 +852,11 @@ impl Game {
     /// and wares.
     /// C: shknam.c:stock_room()
     /// C: shk.c:shop_keeper()
-    pub fn stock_room(&mut self, shop_index: usize, reference: crate::dungeon::level::RoomRef) {
+    pub(super) fn stock_room(
+        &mut self,
+        shop_index: usize,
+        reference: crate::dungeon::level::RoomRef,
+    ) {
         let room_number = self.level.room_no(reference);
         // First, try to place a shopkeeper in the room.
         let Some(door_index) = self.init_shopkeeper(shop_index, reference) else {
@@ -1021,7 +1025,7 @@ impl Game {
 
     /// Turns the secret door at `position` into a closed (or locked) door.
     /// C: detect.c:cvt_sdoor_to_door()
-    pub fn secret_door_to_door(&mut self, position: Coord) {
+    pub(crate) fn secret_door_to_door(&mut self, position: Coord) {
         const WM_MASK: u8 = 0x07;
         let rogue = self.topology.is_named(self.hero.level, "rogue");
         let cell = self.level.cell_mut(position).expect("on the map");
@@ -1298,7 +1302,7 @@ impl Game {
 
     /// Whether `object` is something a health food store deals in.
     /// C: shknam.c:veggy_item(), for an actual object
-    pub fn is_vegetarian_goods(&self, object: crate::game::ObjectId) -> bool {
+    pub(crate) fn is_vegetarian_goods(&self, object: crate::game::ObjectId) -> bool {
         let o = self.objects.get(object);
         if o.class != FOOD_CLASS {
             return false;

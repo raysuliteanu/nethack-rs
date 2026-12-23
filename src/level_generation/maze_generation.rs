@@ -122,7 +122,7 @@ impl Game {
     /// Makes a maze with corridors `corridor_width` wide and walls `wall_thickness`
     /// thick (-1 for random), optionally without dead ends.
     /// C: mkmaze.c:create_maze()
-    pub fn create_maze(
+    pub(crate) fn create_maze(
         &mut self,
         mut corridor_width: i32,
         mut wall_thickness: i32,
@@ -228,7 +228,7 @@ impl Game {
     /// maze for `None`) from (`x`, `y`). Like C's, it recurses, and each
     /// call carries on from where its last recursion started.
     /// C: mkmaze.c:walkfrom()
-    pub fn walk_from(&mut self, mut x: i16, mut y: i16, terrain: Option<Terrain>) {
+    pub(crate) fn walk_from(&mut self, mut x: i16, mut y: i16, terrain: Option<Terrain>) {
         let terrain = terrain.unwrap_or(if self.level.corridor_maze {
             Terrain::Corridor
         } else {
@@ -255,7 +255,7 @@ impl Game {
 
     /// A random spot in the maze's passages.
     /// C: mkmaze.c:mazexy()
-    pub fn random_maze_position(&mut self) -> Coord {
+    pub(crate) fn random_maze_position(&mut self) -> Coord {
         let allowed_terrain = if self.level.corridor_maze {
             Terrain::Corridor
         } else {
@@ -362,7 +362,7 @@ impl Game {
     /// C also places the vibrating square on the invocation level, which
     /// always has a level file.
     /// C: mkmaze.c:makemaz()
-    pub(crate) fn make_random_maze(&mut self) {
+    pub(super) fn make_random_maze(&mut self) {
         let level = self.hero.level;
         // C's Invocation_lev() is in Gehennom, whose levels have a file.
         assert!(
@@ -545,7 +545,7 @@ impl Game {
     /// with its loot, which its members carry; most orcs left behind
     /// join the gang.
     /// C: mkmaze.c:stolen_booty()
-    pub(crate) fn stolen_booty(&mut self) {
+    pub(super) fn stolen_booty(&mut self) {
         let mut gang = self.random_orc_name();
         // What the gang took.
         let count = self.rng.roll(4);
@@ -657,7 +657,7 @@ impl Game {
     /// script becomes water or air, with bubbles or clouds spread over
     /// it.
     /// C: mkmaze.c:setup_waterlevel()
-    pub(crate) fn setup_water_level(&mut self) {
+    pub(super) fn setup_water_level(&mut self) {
         let water = self.topology.is_named(self.hero.level, "water");
         assert!(
             water || self.topology.is_named(self.hero.level, "air"),
