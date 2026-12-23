@@ -13,6 +13,7 @@
 //! C: engrave.c
 
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
+use crate::dungeon::level::Coord;
 use crate::dungeon::level::Terrain;
 use crate::game::{Game, ObjectId};
 use crate::interface::message::BUFSZ;
@@ -1418,5 +1419,26 @@ impl Game {
             self.update_location(x, y);
         }
         i32::from(more)
+    }
+
+    /// A grave at (`x`, `y`) with a random epitaph, if the spot allows.
+    /// C: engrave.c:make_grave()
+    pub fn make_grave_at(&mut self, x: i16, y: i16, text: Option<&str>) {
+        let terrain = self.level.cell(Coord { x, y }).expect("on the map").terrain;
+        if !matches!(terrain, Terrain::Room | Terrain::Grave)
+            || self.trap_at(Coord { x, y }).is_some()
+        {
+            return;
+        }
+        if !self.set_terrain_if_allowed(x, y, Terrain::Grave as i8) {
+            return;
+        }
+        // Engrave the headstone.
+        self.delete_engraving_at(x, y);
+        let text = match text {
+            Some(text) => text.to_owned(),
+            None => self.random_text_line("epitaph", crate::rumors::MD_PAD_RUMORS, false),
+        };
+        self.make_engraving_at(x, y, &text, None, 0, crate::action::engrave::HEADSTONE);
     }
 }

@@ -1,7 +1,7 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
 // from 2026. This file is derived from mkroom.c, shknam.c, priest.c, sp_lev.c,
-// mkobj.c, engrave.c, shk.c and detect.c. The Git history records each change
-// and its date.
+// mkobj.c, shk.c and detect.c. The Git history records each change and its
+// date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2011.
@@ -606,27 +606,6 @@ impl Game {
             self.set_corpse_species(object, species);
         }
         object
-    }
-
-    /// A grave at (`x`, `y`) with a random epitaph, if the spot allows.
-    /// C: engrave.c:make_grave()
-    pub fn make_grave_at(&mut self, x: i16, y: i16, text: Option<&str>) {
-        let terrain = self.level.cell(Coord { x, y }).expect("on the map").terrain;
-        if !matches!(terrain, Terrain::Room | Terrain::Grave)
-            || self.trap_at(Coord { x, y }).is_some()
-        {
-            return;
-        }
-        if !self.set_terrain_if_allowed(x, y, Terrain::Grave as i8) {
-            return;
-        }
-        // Engrave the headstone.
-        self.delete_engraving_at(x, y);
-        let text = match text {
-            Some(text) => text.to_owned(),
-            None => self.random_text_line("epitaph", crate::rumors::MD_PAD_RUMORS, false),
-        };
-        self.make_engraving_at(x, y, &text, None, 0, crate::action::engrave::HEADSTONE);
     }
 
     /// Stocks a throne room, zoo, beehive, graveyard, barracks, leprechaun
