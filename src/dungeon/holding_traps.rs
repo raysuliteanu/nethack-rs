@@ -16,7 +16,7 @@ use crate::dungeon::trap::{
     TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB, is_hole, is_pit,
 };
 use crate::game::Game;
-use crate::monster::trap::FORCETRAP;
+use crate::monster::trap_effects::FORCETRAP;
 use crate::tables::DEFSYMS;
 use crate::tables::ids::*;
 

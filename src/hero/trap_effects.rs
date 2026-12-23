@@ -22,7 +22,7 @@ use crate::dungeon::trap::{
 use crate::end_of_game::Killer;
 use crate::game::{Game, ObjectId};
 use crate::monster::traits::Creature;
-use crate::monster::trap::{
+use crate::monster::trap_effects::{
     FAILEDUNTRAP, FORCEBUNGLE, FORCETRAP, HURTLING, NOWEBMSG, TOOKPLUNGE, VIASITTING,
 };
 use crate::monster::trap_effects::{GUSH_OF_WATER, squeak};
@@ -563,7 +563,7 @@ impl Game {
         let mut deliberate = false;
         if !sokoban {
             if let Some(steed) = self.hero.steed {
-                let how = if flags & crate::monster::trap::RECURSIVETRAP != 0 {
+                let how = if flags & crate::monster::trap_effects::RECURSIVETRAP != 0 {
                     format!("and {} fall", self.steed_name(steed, None))
                 } else {
                     format!("lead {}", self.poor_steed_name(steed))
@@ -1584,7 +1584,7 @@ impl Game {
         self.update_location(hero.x, hero.y); // Update trap symbol.
         // Fall recursively into the pit...
         if let Some(pit) = self.trap_at(hero) {
-            self.trigger_trap(pit, crate::monster::trap::RECURSIVETRAP);
+            self.trigger_trap(pit, crate::monster::trap_effects::RECURSIVETRAP);
         }
         self.fill_pit(hero.x, hero.y);
     }

@@ -26,7 +26,7 @@ use crate::monster::creation::{
 use crate::monster::death::{XKILL_GIVEMSG, XKILL_NOCORPSE};
 use crate::monster::movement::TrapResult;
 use crate::monster::traits::Creature;
-use crate::monster::trap::FORCETRAP;
+use crate::monster::trap_effects::FORCETRAP;
 use crate::object::names::grammar::{an, capitalized};
 use crate::object::worn::{MFAST, MSLOW};
 use crate::tables::ids::*;

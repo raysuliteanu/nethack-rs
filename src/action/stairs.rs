@@ -182,7 +182,7 @@ impl Game {
                         x: hero_x,
                         y: hero_y,
                     }) {
-                        self.trigger_trap(trap, crate::monster::trap::TOOKPLUNGE);
+                        self.trigger_trap(trap, crate::monster::trap_effects::TOOKPLUNGE);
                     }
                 }
             }
@@ -199,7 +199,7 @@ impl Game {
             if let Some(trap) =
                 trap.filter(|&t| self.hero_teeters_at_pit(t) || self.hero_escaped_shaft(t))
             {
-                self.trigger_trap(trap, crate::monster::trap::TOOKPLUNGE);
+                self.trigger_trap(trap, crate::monster::trap_effects::TOOKPLUNGE);
                 return ECMD_TIME;
             }
             // C goes on for a known hole that can be fallen through, but the

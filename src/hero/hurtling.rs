@@ -310,7 +310,7 @@ impl Game {
         if !m.is_dead() {
             let at = Coord { x: m.x, y: m.y };
             if self.trap_at(at).is_some() {
-                self.trigger_monster_trap(monster, crate::monster::trap::FORCEBUNGLE);
+                self.trigger_monster_trap(monster, crate::monster::trap_effects::FORCEBUNGLE);
             } else {
                 self.monster_in_liquid(monster);
             }
@@ -348,7 +348,7 @@ impl Game {
             if self.is_water_wall(x, y) {
                 return false;
             }
-            return self.trigger_monster_trap(monster, crate::monster::trap::HURTLING)
+            return self.trigger_monster_trap(monster, crate::monster::trap_effects::HURTLING)
                 == TrapResult::Finished;
         }
         const BODY_ARMOR: [i64; 3] = [W_ARMU, W_ARM, W_ARMC];

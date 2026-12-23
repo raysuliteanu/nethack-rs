@@ -15,7 +15,7 @@ use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::death::{XKILL_NOCONDUCT, XKILL_NOMSG};
 use crate::monster::traits::Creature;
-use crate::monster::trap::FORCETRAP;
+use crate::monster::trap_effects::FORCETRAP;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{capitalized, verb_tense};
 use crate::tables::ids::*;

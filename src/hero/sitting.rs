@@ -19,7 +19,7 @@ use crate::end_of_game::Killer;
 use crate::game::Game;
 use crate::monster::genocide::Genocide;
 use crate::monster::traits::Creature;
-use crate::monster::trap::VIASITTING;
+use crate::monster::trap_effects::VIASITTING;
 use crate::object::names::body_parts::{EYE, FOOT, HEAD};
 use crate::object::names::grammar::plural;
 use crate::tables::ids::*;

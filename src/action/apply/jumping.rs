@@ -154,7 +154,8 @@ impl Game {
                 self.you(&format!("jump up and {how} back down."));
                 self.trigger_trap(
                     trap,
-                    crate::monster::trap::FORCETRAP | crate::monster::trap::TOOKPLUNGE,
+                    crate::monster::trap_effects::FORCETRAP
+                        | crate::monster::trap_effects::TOOKPLUNGE,
                 );
                 return ECMD_TIME;
             }

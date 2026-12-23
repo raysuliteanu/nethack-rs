@@ -1100,7 +1100,7 @@ impl Game {
             }
             self.relocate_monster_with(monster, RLOC_MSG);
         } else {
-            self.trigger_monster_trap(monster, crate::monster::trap::FORCETRAP);
+            self.trigger_monster_trap(monster, crate::monster::trap_effects::FORCETRAP);
         }
     }
 
@@ -1263,7 +1263,7 @@ impl Game {
             }
             self.fill_pit(x, y);
             self.recalculate_block_point(x, y);
-            self.trigger_monster_trap(monster, crate::monster::trap::FORCEBUNGLE);
+            self.trigger_monster_trap(monster, crate::monster::trap_effects::FORCEBUNGLE);
             return;
         }
         let Some(hole) = self.make_trap(Coord { x, y }, HOLE) else {

@@ -43,7 +43,6 @@ mod speech;
 mod spells;
 mod steed;
 pub(crate) mod traits;
-pub(crate) mod trap;
 pub(crate) mod trap_effects;
 mod turn;
 pub mod vault;

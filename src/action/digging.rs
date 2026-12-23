@@ -27,7 +27,7 @@ use crate::hero::trap_effects::TT_WEB;
 use crate::monster::items::MIGR_RANDOM;
 use crate::monster::positions::{D_BROKEN, D_NODOOR, D_TRAPPED};
 use crate::monster::traits::Creature;
-use crate::monster::trap::{FORCEBUNGLE, FORCETRAP};
+use crate::monster::trap_effects::{FORCEBUNGLE, FORCETRAP};
 use crate::object::names::body_parts::FOOT;
 use crate::object::names::body_parts::HEAD;
 use crate::object::names::grammar::an;

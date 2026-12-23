@@ -244,7 +244,7 @@ impl Game {
             {
                 self.loop_state.arriving.trap = Some(kind);
                 let flags = if self.instance_flags.failing_untrap != 0 {
-                    crate::monster::trap::FAILEDUNTRAP
+                    crate::monster::trap_effects::FAILEDUNTRAP
                 } else {
                     0
                 };

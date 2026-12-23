@@ -1579,7 +1579,7 @@ impl Game {
             if ((cursed || self.fumbling()) && self.rng.luck_adjusted(10, luck) > 5) || info.bungled
             {
                 let flags = if info.bungled {
-                    crate::monster::trap::FORCEBUNGLE
+                    crate::monster::trap_effects::FORCEBUNGLE
                 } else {
                     0
                 };

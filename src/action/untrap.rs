@@ -19,7 +19,7 @@ use crate::hero::movement::{HVY_ENCUMBER, TEST_MOVE};
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::monster::death::DismountReason;
 use crate::monster::traits::Creature;
-use crate::monster::trap::{FAILEDUNTRAP, NOWEBMSG};
+use crate::monster::trap_effects::{FAILEDUNTRAP, NOWEBMSG};
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::body_parts::{ARM, FINGER, HAND};
 use crate::object::names::grammar::an;
