@@ -329,6 +329,30 @@ of the generated files is reviewed like any other (my call).
 - **6.2** Review stage 1 against the goals, and write the stage 2 plan from
   the dependency graph, rebuilt on the new tree.
 
+## Baseline (0.1)
+
+The starting change is `ksruyuqu` (`main` on 2026-12-22, git `f6a008c`).
+
+- `just verify` passes there on macOS arm64 (run locally), and the `linux`
+  workflow passed on it for Linux arm64 and x86-64.
+- `just port-coverage`: 4,825 of 5,392 C functions (89.5%), 567 excepted.
+- `just bench-compare` on macOS arm64, mean times of C and of the port:
+
+  | Work | C | Rust | Rust is faster by |
+  | --- | --- | --- | --- |
+  | Levels | 107 ms | 54.1 ms | 1.98 |
+  | Turns (1,000 commands) | 45.5 ms | 12.4 ms | 3.66 |
+  | Save and restore | 19.7 ms | 7.5 ms | 2.65 |
+
+Working in `jj` workspaces has two limits, found in 1.1. The comparisons
+that play sessions (`save-sweep`, `long-save-sweep`, `endings`,
+`exchange-tty`) fail from a workspace whose path is long, because C ignores
+an environment value over 128 characters; and `build-shim-oracle.sh` rebuilds
+the shim oracle when the root path changes, so a workspace must not share
+the main checkout's `reference/` for that. So subagents run `just check` and
+the short comparisons in their workspace with a `reference/` of their own,
+and the orchestrator runs the sweeps in the main checkout.
+
 ## Dependency graph (0.2)
 
 Built on 2026-12-22 from rust-analyzer's SCIP index of `src/` (`bin/`,
