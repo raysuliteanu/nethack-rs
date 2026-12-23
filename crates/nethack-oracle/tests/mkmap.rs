@@ -15,7 +15,7 @@ use nethack_oracle_sys::boolean;
 use nethack_rs::cave_generation::LevelInit;
 use nethack_rs::dungeon::LevelAddress;
 use nethack_rs::level::Terrain;
-use nethack_rs::startup::StartupOptions;
+use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;
 
 /// C `lev_init` (`sp_lev.h`).
@@ -59,9 +59,9 @@ fn mkmap_matches_c() {
     for seed in 1..=100 {
         for (i, &(fg, bg, smoothed, joined, lit, walled)) in MAPS.iter().enumerate() {
             let context = format!("mkmap seed {seed} map {i}");
-            let options = StartupOptions {
+            let options = OracleOptions {
                 seed,
-                ..StartupOptions::default()
+                ..OracleOptions::default()
             };
             oracle.newgame(&options);
             let mut rust = options.game();

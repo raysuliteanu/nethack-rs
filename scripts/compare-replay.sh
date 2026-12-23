@@ -28,7 +28,7 @@ readonly build_dir="$root/reference/build/${lane}-libnh-5.0.0"
 # script answers prompts and menus, which otherwise take their defaults.
 # With --wizard, the game is in wizard mode.
 # With --supplies S, the hero starts with the things and monsters that S
-# lists (see nethack_rs::startup::StartupOptions).
+# lists (see nethack_verification::oracle_startup::OracleOptions).
 role=""
 race=""
 gender=""

@@ -490,6 +490,7 @@ name = "nethack-fuzzing"
 version = "0.1.0"
 dependencies = [
  "nethack-rs",
+ "nethack-verification",
 ]
 
 [[package]]

@@ -2,7 +2,7 @@ use std::path::Path;
 
 use nethack_rs::dungeon::LevelAddress;
 use nethack_rs::game::Game;
-use nethack_rs::startup::StartupOptions;
+use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;
 
 /// Builds every level of the dungeon in one game, as the C oracle's
@@ -14,7 +14,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     const USAGE: &str = "usage: dump_levels [--seed N] [--role R] [--race R] [--gender G] \
                          [--align A] OUTPUT RNG_TRACE";
     let mut args = std::env::args().skip(1).peekable();
-    let options = StartupOptions::from_args(&mut args)?;
+    let options = OracleOptions::from_args(&mut args)?;
     let output = args.next().ok_or(USAGE)?;
     let mut dump = String::new();
     let rng_trace = args.next().ok_or(USAGE)?;

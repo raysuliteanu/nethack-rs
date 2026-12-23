@@ -1867,6 +1867,7 @@ mod tests {
     fn every_level_script_runs_through_the_callbacks() {
         let options = crate::startup::StartupOptions {
             seed: 7,
+            player_name: "tester".to_owned(),
             role: "Val".to_owned(),
             ..Default::default()
         };

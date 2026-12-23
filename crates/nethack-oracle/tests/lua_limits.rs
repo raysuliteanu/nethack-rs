@@ -8,7 +8,7 @@ use std::ffi::{CStr, c_char, c_int, c_void};
 
 use nethack_oracle::Oracle;
 use nethack_rs::lua::LuaEngine;
-use nethack_rs::startup::StartupOptions;
+use nethack_verification::oracle_startup::OracleOptions;
 
 /// C `nhl_sandbox_info` (`global.h`).
 #[repr(C)]
@@ -74,7 +74,7 @@ fn c_run(source: &str) -> (c_int, String) {
 #[test]
 fn memory_limit_matches_c() {
     let mut oracle = Oracle::new();
-    let options = StartupOptions::default();
+    let options = OracleOptions::default();
     // C loads nhlib.lua from the data files newgame() opens.
     oracle.newgame(&options);
     let mut game = options.game();

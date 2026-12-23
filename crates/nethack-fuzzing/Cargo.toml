@@ -8,3 +8,4 @@ publish = false
 
 [dependencies]
 nethack-rs = { path = "../.." }
+nethack-verification = { path = "../nethack-verification" }

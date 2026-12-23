@@ -12,8 +12,8 @@ use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::game::{Game, ObjectId};
 use nethack_rs::object::Object;
-use nethack_rs::startup::StartupOptions;
 use nethack_rs::worn::HeroWorn;
+use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;
 
 fn id(o: *mut c::obj) -> Option<ObjectId> {
@@ -127,13 +127,13 @@ fn u_init_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
     // SAFETY: the oracle owns the C globals.
     unsafe { c::status_initialize(0) };
     for seed in seeds {
-        let options = StartupOptions {
+        let options = OracleOptions {
             seed,
             role: role.to_owned(),
             race: String::new(),
             gender: String::new(),
             alignment: String::new(),
-            ..StartupOptions::default()
+            ..OracleOptions::default()
         };
         oracle.newgame(&options);
         let mut game = options.game();

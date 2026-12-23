@@ -133,11 +133,11 @@ impl Oracle {
     /// Starts a C game as `nethack_rs::game::Game::new_game` does, then
     /// runs `init_artifacts()`: the steps of C `newgame()` before the first
     /// level, from `game`'s seed state and options. Call it on a `game`
-    /// fresh from `StartupOptions::game()`, before its own `new_game_prelude()`.
+    /// fresh from `OracleOptions::game()`, before its own `new_game_prelude()`.
     ///
     /// C reads `dungeon.lua` from libnh's `nhdat`, so this changes the
     /// process's directory to libnh's `dat/`.
-    pub fn newgame(&mut self, options: &nethack_rs::startup::StartupOptions) {
+    pub fn newgame(&mut self, options: &nethack_verification::oracle_startup::OracleOptions) {
         unsafe extern "C" {
             fn dlb_init() -> c::boolean;
         }

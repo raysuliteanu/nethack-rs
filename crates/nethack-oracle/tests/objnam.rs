@@ -8,8 +8,8 @@ use nethack_oracle::things::c_obj_tree;
 use nethack_oracle::{Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
 use nethack_rs::object_names::{Wish, make_plural, make_singular};
-use nethack_rs::startup::StartupOptions;
 use nethack_verification::object_trees;
+use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;
 
 #[test]
@@ -181,9 +181,9 @@ const WISHES: [&str; 47] = [
 #[test]
 fn readobjnam_matches_c() {
     let mut oracle = Oracle::new();
-    let options = StartupOptions {
+    let options = OracleOptions {
         seed: 1,
-        ..StartupOptions::default()
+        ..OracleOptions::default()
     };
     oracle.newgame(&options);
     let mut rust = options.game();
@@ -240,10 +240,10 @@ fn object_names_match_c() {
     let last = nethack_rs::tables::ids::NUM_OBJECTS;
     let mut named = 0;
     for (seed, role) in [(1, "Arc"), (2, "Sam"), (3, "Pri")] {
-        let options = StartupOptions {
+        let options = OracleOptions {
             seed,
             role: role.to_owned(),
-            ..StartupOptions::default()
+            ..OracleOptions::default()
         };
         oracle.newgame(&options);
         let mut rust = options.game();

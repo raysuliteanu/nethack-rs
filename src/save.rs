@@ -1057,6 +1057,7 @@ mod tests {
         let options = StartupOptions {
             seed: 1,
             role: "Val".to_owned(),
+            player_name: "tester".to_owned(),
             wizard,
             ..StartupOptions::default()
         };

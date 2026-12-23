@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use nethack_rs::startup::StartupOptions;
+use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -8,7 +8,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                          [--align A] OUTPUT [RNG_TRACE]";
     let mut args = std::env::args().skip(1).peekable();
     // The same seed and role options as the C oracle's.
-    let options = StartupOptions::from_args(&mut args)?;
+    let options = OracleOptions::from_args(&mut args)?;
     let output = args.next().ok_or(USAGE)?;
     let rng_trace = args.next();
 

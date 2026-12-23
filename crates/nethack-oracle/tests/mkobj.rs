@@ -12,17 +12,17 @@ use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::game::{Game, ObjectId};
 use nethack_rs::object::Object;
-use nethack_rs::startup::StartupOptions;
 use nethack_rs::tables::OBJECTS;
 use nethack_rs::tables::ids::{
     ARROW, CORPSE, DART, EGG, FOOD_RATION, GOLD_PIECE, MAXOCLASSES, NUM_OBJECTS, ROCK, STATUE,
 };
 use nethack_verification::object_trees;
+use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;
 
 /// Starts the same game in C and Rust, with the hero on level 1 while it
 /// is being made (so objects can start eroded).
-fn start(oracle: &mut Oracle, options: &StartupOptions) -> Game {
+fn start(oracle: &mut Oracle, options: &OracleOptions) -> Game {
     oracle.newgame(options);
     let mut game = options.game();
     game.new_game_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
@@ -68,10 +68,10 @@ fn assert_same_creation(
 fn mksobj_every_type(role: &str) {
     let mut oracle = Oracle::new();
     for seed in 1..=8 {
-        let options = StartupOptions {
+        let options = OracleOptions {
             seed,
             role: role.to_owned(),
-            ..StartupOptions::default()
+            ..OracleOptions::default()
         };
         let mut game = start(&mut oracle, &options);
         for object_type in MAXOCLASSES as i16..NUM_OBJECTS {
@@ -106,9 +106,9 @@ fn mksobj_matches_c_for_every_type_samurai() {
 fn mkobj_matches_c_for_every_class() {
     let mut oracle = Oracle::new();
     for seed in 1..=3 {
-        let options = StartupOptions {
+        let options = OracleOptions {
             seed,
-            ..StartupOptions::default()
+            ..OracleOptions::default()
         };
         let mut game = start(&mut oracle, &options);
         for round in 0..20 {
@@ -141,13 +141,13 @@ fn mkobj_matches_c_for_every_class() {
 fn mkobj_matches_c_on_many_levels() {
     let mut oracle = Oracle::new();
     for seed in 1..=4 {
-        let options = StartupOptions {
+        let options = OracleOptions {
             seed,
             role: if seed % 2 == 0 { "Val" } else { "Pri" }.to_owned(),
             race: String::new(),
             gender: String::new(),
             alignment: String::new(),
-            ..StartupOptions::default()
+            ..OracleOptions::default()
         };
         let mut game = start(&mut oracle, &options);
         let mut levels: Vec<_> = game.topology.named_levels.values().copied().collect();
@@ -193,9 +193,9 @@ fn c_floor() -> Vec<Object> {
 fn splitobj_matches_c() {
     let mut oracle = Oracle::new();
     for seed in 1..=4 {
-        let options = StartupOptions {
+        let options = OracleOptions {
             seed,
-            ..StartupOptions::default()
+            ..OracleOptions::default()
         };
         let mut game = start(&mut oracle, &options);
         // Stacks of weapons, gems, food, potions (merged by C's own rules)
@@ -259,7 +259,7 @@ fn splitobj_matches_c() {
 #[test]
 fn mkcorpstat_matches_c_for_every_monster() {
     let mut oracle = Oracle::new();
-    let options = StartupOptions::default();
+    let options = OracleOptions::default();
     let mut game = start(&mut oracle, &options);
     let mons = (&raw mut g::mons).cast::<c::permonst>();
     for species in 0..nethack_rs::tables::ids::NUMMONS {

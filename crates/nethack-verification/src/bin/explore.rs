@@ -5,13 +5,13 @@ use std::rc::Rc;
 
 use nethack_rs::game::Game;
 use nethack_rs::level::{COLNO, Coord, ROWNO, Terrain};
-use nethack_rs::startup::StartupOptions;
 use nethack_rs::tables::ids::{
     AMULET_CLASS, ARMOR_CLASS, BELL_OF_OPENING, CANDELABRUM_OF_INVOCATION, COIN_CLASS, FOOD_CLASS,
     POTION_CLASS, RIN_TELEPORT_CONTROL, RIN_TELEPORTATION, RING_CLASS, SCROLL_CLASS, SPBOOK_CLASS,
     SPE_BOOK_OF_THE_DEAD, TOOL_CLASS, W_SADDLE, WAND_CLASS, WAX_CANDLE, WEAPON_CLASS,
 };
 use nethack_rs::window::HeadlessWindowPort;
+use nethack_verification::oracle_startup::OracleOptions;
 
 /// Plays the port by itself and writes the keys it used as a script for
 /// `scripts/compare-replay.sh --prompts`, which then gives both engines the
@@ -33,7 +33,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                          [--align A] [--supplies S] [--wizard] [--playground DIR] COMMANDS \
                          SCRIPT [SESSION]";
     let mut args = std::env::args().skip(1).peekable();
-    let mut options = StartupOptions::from_args(&mut args)?;
+    let mut options = OracleOptions::from_args(&mut args)?;
     options.prompts = true;
     let commands: usize = args.next().ok_or(USAGE)?.parse()?;
     let script = PathBuf::from(args.next().ok_or(USAGE)?);

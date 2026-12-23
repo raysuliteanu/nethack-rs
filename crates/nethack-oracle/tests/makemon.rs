@@ -12,15 +12,15 @@ use nethack_oracle_sys::globals as g;
 use nethack_rs::game::Game;
 use nethack_rs::level::Level;
 use nethack_rs::rng::GameRng;
-use nethack_rs::startup::StartupOptions;
 use nethack_rs::tables::MONSTERS;
 use nethack_rs::tables::ids::{NO_MM_FLAGS, NUMMONS, PM_LONG_WORM};
 use nethack_verification::object_trees;
+use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;
 
 /// Starts the same game in C and Rust, with the same level 1 made by the
 /// ported room and corridor code, while that level is being made.
-fn start(oracle: &mut Oracle, options: &StartupOptions, level_seed: u64) -> Game {
+fn start(oracle: &mut Oracle, options: &OracleOptions, level_seed: u64) -> Game {
     oracle.newgame(options);
     let mut game = options.game();
     game.new_game_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
@@ -157,10 +157,10 @@ fn makemon_types(role: &str, types: &[i16]) -> usize {
     let mut oracle = Oracle::new();
     let mons = (&raw mut g::mons).cast::<c::permonst>();
     for (batch, chunk) in types.chunks(20).enumerate() {
-        let options = StartupOptions {
+        let options = OracleOptions {
             seed: 1 + batch as u64,
             role: role.to_owned(),
-            ..StartupOptions::default()
+            ..OracleOptions::default()
         };
         let mut game = start(&mut oracle, &options, 100 + batch as u64);
         for &species in chunk {
@@ -235,13 +235,13 @@ fn makemon_matches_c_for_random_monsters_every_role() {
     ];
     let flag_sets = [NO_MM_FLAGS, MM_NOGRP, MM_ANGRY, MM_ASLEEP, NO_MINVENT];
     for (i, role) in roles.iter().enumerate() {
-        let options = StartupOptions {
+        let options = OracleOptions {
             seed: 40 + i as u64,
             role: (*role).to_owned(),
             race: String::new(),
             gender: String::new(),
             alignment: String::new(),
-            ..StartupOptions::default()
+            ..OracleOptions::default()
         };
         let mut game = start(&mut oracle, &options, 300 + i as u64);
         for round in 0..15 {
@@ -282,9 +282,9 @@ fn makemon_matches_c_for_candles() {
     let mons = (&raw mut g::mons).cast::<c::permonst>();
     let mut lit_candles = 0;
     for batch in 0..20 {
-        let options = StartupOptions {
+        let options = OracleOptions {
             seed: 60 + batch,
-            ..StartupOptions::default()
+            ..OracleOptions::default()
         };
         let mut game = start(&mut oracle, &options, 500 + batch);
         game.hero.level = nethack_rs::dungeon::LevelAddress {

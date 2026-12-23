@@ -74,6 +74,7 @@ name = "nethack-fuzzing"
 version = "0.1.0"
 dependencies = [
  "nethack-rs",
+ "nethack-verification",
 ]
 
 [[package]]
@@ -90,6 +91,13 @@ version = "0.0.0"
 dependencies = [
  "libfuzzer-sys",
  "nethack-fuzzing",
+]
+
+[[package]]
+name = "nethack-verification"
+version = "0.1.0"
+dependencies = [
+ "nethack-rs",
 ]
 
 [[package]]

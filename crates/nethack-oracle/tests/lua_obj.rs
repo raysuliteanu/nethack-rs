@@ -13,8 +13,8 @@ use nethack_rs::game::Game;
 use nethack_rs::level::Level;
 use nethack_rs::lua::LuaEngine;
 use nethack_rs::rng::GameRng;
-use nethack_rs::startup::StartupOptions;
 use nethack_verification::object_trees;
+use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;
 
 /// C `nhl_sandbox_info` (`global.h`).
@@ -143,7 +143,7 @@ result = table.concat(out, "\n")
 
 /// Starts the same game in C and Rust with the same level 1 rooms, as the
 /// makemon tests do.
-fn start(oracle: &mut Oracle, options: &StartupOptions, level_seed: u64) -> Game {
+fn start(oracle: &mut Oracle, options: &OracleOptions, level_seed: u64) -> Game {
     oracle.newgame(options);
     let mut game = options.game();
     game.new_game_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
@@ -232,9 +232,9 @@ fn assert_same_things(game: &Game, context: &str) {
 fn obj_api_matches_c() {
     let mut oracle = Oracle::new();
     for seed in 1..=6 {
-        let options = StartupOptions {
+        let options = OracleOptions {
             seed,
-            ..StartupOptions::default()
+            ..OracleOptions::default()
         };
         let mut game = start(&mut oracle, &options, seed + 100);
         let room = game.level.rooms[0].clone();

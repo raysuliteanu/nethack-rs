@@ -13,8 +13,8 @@ use nethack_rs::dungeon::LevelAddress;
 use nethack_rs::game::{Game, ObjectId};
 use nethack_rs::level_generation::LevelGenerationError;
 use nethack_rs::object::Object;
-use nethack_rs::startup::StartupOptions;
 use nethack_verification::object_trees;
+use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;
 
 /// How a game ended.
@@ -75,7 +75,7 @@ fn assert_makelevel_matches_c(oracle: &mut Oracle, seed: u64, level: i16) -> Out
 
 /// As [`assert_level_matches_c_as`] for the default role, an Archeologist.
 fn assert_level_matches_c(oracle: &mut Oracle, seed: u64, address: LevelAddress) -> Outcome {
-    assert_level_matches_c_as(oracle, seed, address, &StartupOptions::default().role)
+    assert_level_matches_c_as(oracle, seed, address, &OracleOptions::default().role)
 }
 
 fn assert_level_matches_c_as(
@@ -86,10 +86,10 @@ fn assert_level_matches_c_as(
 ) -> Outcome {
     let level = address.level;
     let context = format!("makelevel seed {seed} role {role:?} level {address:?}");
-    let options = StartupOptions {
+    let options = OracleOptions {
         seed,
         role: role.to_owned(),
-        ..StartupOptions::default()
+        ..OracleOptions::default()
     };
     // SAFETY: the oracle owns the C globals; no Lua state is in use.
     unsafe { c::free_luathemes(c::lua_theme_group_all_themes) };
@@ -308,9 +308,9 @@ fn mazes_match_c() {
     let mut oracle = Oracle::new();
     let mut matched = 0;
     for seed in 1..=200 {
-        let options = StartupOptions {
+        let options = OracleOptions {
             seed,
-            ..StartupOptions::default()
+            ..OracleOptions::default()
         };
         let mut game = options.game();
         game.new_game_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
@@ -334,9 +334,9 @@ fn special_levels_match_c() {
     let mut matched = std::collections::BTreeMap::<String, usize>::new();
     let mut unported = std::collections::BTreeMap::<String, usize>::new();
     for seed in 1..=200 {
-        let options = StartupOptions {
+        let options = OracleOptions {
             seed,
-            ..StartupOptions::default()
+            ..OracleOptions::default()
         };
         let mut game = options.game();
         game.new_game_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)
@@ -375,10 +375,10 @@ fn all_levels_match_c() {
     let mut unported = std::collections::BTreeMap::<String, usize>::new();
     for seed in 1..=200 {
         let role = ROLES[seed as usize % ROLES.len()];
-        let options = StartupOptions {
+        let options = OracleOptions {
             seed,
             role: role.to_owned(),
-            ..StartupOptions::default()
+            ..OracleOptions::default()
         };
         let mut game = options.game();
         game.new_game_prelude(Path::new(nethack_rs::REFERENCE_DAT_DIR), false)

@@ -14,7 +14,7 @@ use nethack_rs::lua::core_state::{
     NHCORE_GAME_EXIT, NHCORE_MOVELOOP_TURN, NHCORE_RESTORE_OLD_GAME, NHCORE_START_NEW_GAME,
     NUM_NHCB, NUM_NHCORE_CALLS,
 };
-use nethack_rs::startup::StartupOptions;
+use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;
 
 unsafe extern "C" {
@@ -81,9 +81,9 @@ fn core_state_matches_c() {
     let mut oracle = Oracle::new();
     let data_dir = Path::new(nethack_rs::REFERENCE_DAT_DIR);
     for seed in 1..=10 {
-        let options = StartupOptions {
+        let options = OracleOptions {
             seed,
-            ..StartupOptions::default()
+            ..OracleOptions::default()
         };
         oracle.newgame(&options);
         let mut game = options.game();

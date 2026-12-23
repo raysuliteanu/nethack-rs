@@ -20,8 +20,8 @@ use std::path::Path;
 use nethack_rs::dungeon::LevelAddress;
 use nethack_rs::game::Game;
 use nethack_rs::lua::LuaEngine;
-use nethack_rs::startup::StartupOptions;
 use nethack_rs::window::HeadlessWindowPort;
+use nethack_verification::oracle_startup::OracleOptions;
 
 /// Panics that end the game where C ends it too, with C's message, by its
 /// start: C's `error()` when a save file can't be read, C's `panic()` for a
@@ -92,9 +92,9 @@ fn text_of(payload: &(dyn std::any::Any + Send)) -> String {
         .unwrap_or_default()
 }
 
-/// A game as `StartupOptions` makes one for the oracle, with input for its
+/// A game as `OracleOptions` makes one for the oracle, with input for its
 /// prompts.
-fn game(options: StartupOptions, keys: &[u8]) -> Game {
+fn game(options: OracleOptions, keys: &[u8]) -> Game {
     let mut window = HeadlessWindowPort::new();
     window.scripted_prompts = true;
     window.push_input(keys);
@@ -121,10 +121,10 @@ pub fn options(input: &[u8]) {
         Some(end) => (&input[..end], &input[end + 1..]),
         None => (&[][..], input),
     };
-    let options = StartupOptions {
+    let options = OracleOptions {
         options: String::from_utf8_lossy(variable).into_owned(),
         options_file: Some(file.to_vec()),
-        ..StartupOptions::default()
+        ..OracleOptions::default()
     };
     let _ = game(options, &[]);
 }
@@ -132,11 +132,11 @@ pub fn options(input: &[u8]) {
 /// Restores `input` as the player's saved game; true if it could.
 /// C: restore.c:dorecover()
 pub fn saved_game(input: &[u8]) -> bool {
-    let options = StartupOptions {
+    let options = OracleOptions {
         seed: 1,
         player_name: "fuzzer".to_owned(),
         role: "Val".to_owned(),
-        ..StartupOptions::default()
+        ..OracleOptions::default()
     };
     // Answers "n" to keeping the save file of an explore-mode game.
     let mut game = game(options, b"n");
@@ -152,11 +152,11 @@ pub fn saved_game(input: &[u8]) -> bool {
 /// from them.
 /// C: bones.c:getbones()
 pub fn bones(input: &[u8]) -> bool {
-    let options = StartupOptions {
+    let options = OracleOptions {
         seed: 1,
         role: "Val".to_owned(),
         wizard: true,
-        ..StartupOptions::default()
+        ..OracleOptions::default()
     };
     // "y" to "Get bones?", then escapes for anything the bones bring up.
     let mut game = game(options, &[b'y', 0x1b, 0x1b, 0x1b, 0x1b]);
@@ -198,10 +198,10 @@ pub fn level_script(source: &[u8]) {
     if source.windows(8).any(|word| word == b"randline") {
         return;
     }
-    let options = StartupOptions {
+    let options = OracleOptions {
         seed: 1,
         role: "Val".to_owned(),
-        ..StartupOptions::default()
+        ..OracleOptions::default()
     };
     let mut game = game(options, &[]);
     let data_dir = Path::new(nethack_rs::REFERENCE_DAT_DIR);
@@ -218,11 +218,11 @@ pub fn level_script(source: &[u8]) {
 /// A saved game to start the `save` target's corpus from: a new game, saved
 /// at once.
 pub fn sample_saved_game() -> Vec<u8> {
-    let options = StartupOptions {
+    let options = OracleOptions {
         seed: 1,
         player_name: "fuzzer".to_owned(),
         role: "Val".to_owned(),
-        ..StartupOptions::default()
+        ..OracleOptions::default()
     };
     let mut game = game(options, &[]);
     let data_dir = Path::new(nethack_rs::REFERENCE_DAT_DIR);
@@ -236,11 +236,11 @@ pub fn sample_saved_game() -> Vec<u8> {
 /// Bones to start the `bones` target's corpus from: those of a hero who
 /// died on [`bones_level`] as soon as they got there.
 pub fn sample_bones() -> Vec<u8> {
-    let options = StartupOptions {
+    let options = OracleOptions {
         seed: 1,
         role: "Val".to_owned(),
         wizard: true,
-        ..StartupOptions::default()
+        ..OracleOptions::default()
     };
     let mut game = game(options, b"y");
     let data_dir = Path::new(nethack_rs::REFERENCE_DAT_DIR);

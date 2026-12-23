@@ -8,9 +8,9 @@ use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::display::GlyphMapTrigger;
 use nethack_rs::game::Game;
-use nethack_rs::startup::StartupOptions;
 use nethack_rs::symbols::{GraphicsSet, SYM_MAX};
 use nethack_rs::tables::ids::MAX_GLYPH;
+use nethack_verification::oracle_startup::OracleOptions;
 
 unsafe extern "C" {
     /// `display.c`'s glyph map, which no header declares.
@@ -53,9 +53,9 @@ fn glyphmap_matches_c() {
     let mut oracle = Oracle::new();
     let data_dir = Path::new(nethack_rs::REFERENCE_DAT_DIR);
     for seed in 1..=5 {
-        let options = StartupOptions {
+        let options = OracleOptions {
             seed,
-            ..StartupOptions::default()
+            ..OracleOptions::default()
         };
         oracle.newgame(&options);
         let mut game = options.game();

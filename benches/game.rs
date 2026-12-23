@@ -20,11 +20,19 @@ fn data_dir() -> &'static Path {
     Path::new(nethack_rs::REFERENCE_DAT_DIR)
 }
 
+/// A lawful male human Valkyrie named "bench", with the tutorial off, at a
+/// fixed clock (2024-03-01 12:00 UTC): the replays' game, so that the timings
+/// stay comparable with earlier ones.
 fn options() -> StartupOptions {
     StartupOptions {
         seed: SEED,
         player_name: "bench".to_owned(),
         role: "Val".to_owned(),
+        race: "Human".to_owned(),
+        gender: "male".to_owned(),
+        alignment: "lawful".to_owned(),
+        birthday: 1_709_294_400,
+        options: "!tutorial".to_owned(),
         ..StartupOptions::default()
     }
 }

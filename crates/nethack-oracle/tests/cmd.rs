@@ -4,13 +4,13 @@ use std::ffi::CStr;
 
 use nethack_oracle::Oracle;
 use nethack_oracle_sys as c;
-use nethack_rs::startup::StartupOptions;
 use nethack_rs::tables::EXTCMDLIST;
+use nethack_verification::oracle_startup::OracleOptions;
 
 #[test]
 fn every_command_has_c_key() {
     let _oracle = Oracle::new();
-    let game = StartupOptions::default().game();
+    let game = OracleOptions::default().game();
     for extcmd in &EXTCMDLIST {
         let name = std::ffi::CString::new(extcmd.name).expect("no NUL in names");
         // SAFETY: the oracle owns the C globals; C returns a static buffer.

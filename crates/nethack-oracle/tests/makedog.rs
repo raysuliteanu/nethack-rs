@@ -12,8 +12,8 @@ use nethack_oracle::{Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::game::Game;
-use nethack_rs::startup::StartupOptions;
 use nethack_verification::object_trees;
+use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;
 
 /// What a new process has and an earlier game in this one changed: no
@@ -76,13 +76,13 @@ fn makedog_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
     // SAFETY: the oracle owns the C globals.
     unsafe { c::status_initialize(0) };
     for seed in seeds {
-        let options = StartupOptions {
+        let options = OracleOptions {
             seed,
             role: role.to_owned(),
             race: String::new(),
             gender: String::new(),
             alignment: String::new(),
-            ..StartupOptions::default()
+            ..OracleOptions::default()
         };
         oracle.newgame(&options);
         let mut game = options.game();

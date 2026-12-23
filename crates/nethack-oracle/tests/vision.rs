@@ -12,7 +12,7 @@ use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::game::Game;
 use nethack_rs::level::{COLNO, Coord, ROWNO, Terrain};
-use nethack_rs::startup::StartupOptions;
+use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;
 
 /// What a new process has and an earlier game in this one changed: no
@@ -138,13 +138,13 @@ fn vision_matches(role: &str, seeds: std::ops::RangeInclusive<u64>) {
     // SAFETY: the oracle owns the C globals.
     unsafe { c::status_initialize(0) };
     for seed in seeds {
-        let options = StartupOptions {
+        let options = OracleOptions {
             seed,
             role: role.to_owned(),
             race: String::new(),
             gender: String::new(),
             alignment: String::new(),
-            ..StartupOptions::default()
+            ..OracleOptions::default()
         };
         oracle.newgame(&options);
         let mut game = options.game();
@@ -328,9 +328,9 @@ fn rogue_level_vision_matches() {
     unsafe { c::status_initialize(0) };
     let mut recalcs = 0;
     for seed in 1..=10 {
-        let options = StartupOptions {
+        let options = OracleOptions {
             seed,
-            ..StartupOptions::default()
+            ..OracleOptions::default()
         };
         oracle.newgame(&options);
         let mut game = options.game();
@@ -418,13 +418,13 @@ fn redraw_matches(oracle: &mut Oracle, role: &str, seeds: std::ops::RangeInclusi
     // SAFETY: the oracle owns the C globals.
     unsafe { c::status_initialize(0) };
     for seed in seeds {
-        let options = StartupOptions {
+        let options = OracleOptions {
             seed,
             role: role.to_owned(),
             race: String::new(),
             gender: String::new(),
             alignment: String::new(),
-            ..StartupOptions::default()
+            ..OracleOptions::default()
         };
         oracle.newgame(&options);
         let mut game = options.game();

@@ -8,7 +8,7 @@ use std::path::Path;
 use nethack_oracle::{Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
-use nethack_rs::startup::StartupOptions;
+use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;
 
 const ROLES: [&str; 13] = [
@@ -34,13 +34,13 @@ fn new_hero_attributes_match_c() {
     let mut oracle = Oracle::new();
     for role in ROLES {
         for seed in 1..=25 {
-            let options = StartupOptions {
+            let options = OracleOptions {
                 seed,
                 role: role.to_owned(),
                 race: String::new(),
                 gender: String::new(),
                 alignment: String::new(),
-                ..StartupOptions::default()
+                ..OracleOptions::default()
             };
             oracle.newgame(&options);
             let mut game = options.game();
@@ -111,10 +111,10 @@ fn new_hero_attributes_match_c() {
 fn raising_and_lowering_attributes_matches_c() {
     let mut oracle = Oracle::new();
     for seed in 1..=10 {
-        let options = StartupOptions {
+        let options = OracleOptions {
             seed,
             role: "Tou".to_owned(),
-            ..StartupOptions::default()
+            ..OracleOptions::default()
         };
         oracle.newgame(&options);
         let mut game = options.game();

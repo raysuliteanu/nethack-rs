@@ -13,8 +13,8 @@ use nethack_rs::dungeon::LevelAddress;
 use nethack_rs::game::Game;
 use nethack_rs::lua::LuaEngine;
 use nethack_rs::object::Object;
-use nethack_rs::startup::StartupOptions;
 use nethack_verification::object_trees;
+use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;
 
 /// C `nhl_sandbox_info` (`global.h`).
@@ -126,9 +126,9 @@ fn unused_des_functions_match_c() {
     let mut buried_somewhere = false;
     for seed in 1..=50 {
         let context = format!("des_extra seed {seed}");
-        let options = StartupOptions {
+        let options = OracleOptions {
             seed,
-            ..StartupOptions::default()
+            ..OracleOptions::default()
         };
         oracle.newgame(&options);
         let mut rust = options.game();

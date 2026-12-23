@@ -5,8 +5,8 @@ use std::rc::Rc;
 
 use nethack_rs::game::Game;
 use nethack_rs::save_layout::SaveDescription;
-use nethack_rs::startup::StartupOptions;
 use nethack_rs::window::{HeadlessWindowPort, WindowEvent};
+use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;
 
 /// Plays a keystroke script as far as the port can run a game, and writes
@@ -21,7 +21,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
          [--supplies S] [--playground DIR] SCRIPT OUTPUT_DIR";
     let mut args = std::env::args().skip(1).peekable();
     // The same seed and role options as the C oracle's.
-    let options = StartupOptions::from_args(&mut args)?;
+    let options = OracleOptions::from_args(&mut args)?;
     let script = std::fs::read(args.next().ok_or(USAGE)?)?;
     let output = PathBuf::from(args.next().ok_or(USAGE)?);
 

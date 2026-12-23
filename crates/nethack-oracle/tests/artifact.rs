@@ -12,17 +12,17 @@ use nethack_oracle::{Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
 use nethack_rs::artifact::{artifact_name, find_artifact_by_name};
 use nethack_rs::game::Game;
-use nethack_rs::startup::StartupOptions;
 use nethack_rs::tables::ids::{
     AFTER_LAST_ARTIFACT, LUCKSTONE, MAXOCLASSES, NROFARTIFACTS, NUM_OBJECTS, SPFX_LUCK,
 };
+use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;
 
 fn start(oracle: &mut Oracle, role: &str, seed: u64) -> Game {
-    let options = StartupOptions {
+    let options = OracleOptions {
         seed,
         role: role.to_owned(),
-        ..StartupOptions::default()
+        ..OracleOptions::default()
     };
     oracle.newgame(&options);
     let mut game = options.game();
