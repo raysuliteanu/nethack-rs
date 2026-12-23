@@ -1,7 +1,7 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from makemon.c, hack.c, shk.c, mon.c,
-// monmove.c, dogmove.c, do_name.c and dokick.c. The Git history records each
-// change and its date.
+// from 2026. This file is derived from makemon.c, hack.c, mon.c, monmove.c,
+// dogmove.c, do_name.c and dokick.c. The Git history records each change and
+// its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2012.
@@ -15,7 +15,6 @@
 //! disguise, hiding, its name, and announcing it.
 //! C: makemon.c
 //! C: hack.c
-//! C: shk.c
 //! C: mon.c
 //! C: monmove.c
 //! C: dogmove.c
@@ -365,22 +364,6 @@ impl Game {
             .get_or_insert_with(Default::default);
         x.corpse_species = i32::from(NON_PM);
         x
-    }
-
-    /// Frees everything in container `object`.
-    /// C: shk.c:delete_contents()
-    pub(crate) fn delete_contents(&mut self, object: crate::game::ObjectId) {
-        while let Some(content) = self.objects.get(object).contents {
-            self.extract_object(content);
-            self.free_object_tree(content);
-        }
-    }
-
-    /// Frees free object `object` and everything in it.
-    /// C: shk.c:obfree()
-    /// C: shk.c:delete_contents()
-    pub(crate) fn free_object_tree(&mut self, object: crate::game::ObjectId) {
-        self.delete_object(object, None);
     }
 
     /// Hides monster `monster` under an object or in water where it is, if it

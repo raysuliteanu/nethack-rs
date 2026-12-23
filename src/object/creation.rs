@@ -1,14 +1,14 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from mkobj.c, mon.c, artifact.c, objnam.c,
-// rnd.c, eat.c, read.c, do_name.c, do.c, invent.c, shk.c and light.c. The Git
-// history records each change and its date.
+// from 2026. This file is derived from mkobj.c, shk.c, mon.c, artifact.c,
+// objnam.c, rnd.c, eat.c, read.c, do_name.c, do.c, invent.c and light.c. The
+// Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Derek S. Ray, 2015.
+// Copyright (c) Robert Patrick Rankin, 2012.
 // Copyright (c) Robert Patrick Rankin, 2013.
 // Copyright (c) Robert Patrick Rankin, 2011.
 // Copyright (c) 2004 by Robert Patrick Rankin
-// Copyright (c) Robert Patrick Rankin, 2012.
 // Copyright (c) Pasi Kallinen, 2018.
 // Copyright (c) Dean Luick, 1994
 // NetHack may be freely redistributed.  See license for details.
@@ -19,6 +19,7 @@
 //! merging (`invent.c`).
 //!
 //! C: mkobj.c
+//! C: shk.c
 
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::object::*;
@@ -2672,5 +2673,21 @@ impl Game {
             .next_here_chain(self.level.objects_at[index])
             .into_iter()
             .find(|&o| self.object(o).class == COIN_CLASS)
+    }
+
+    /// Frees free object `object` and everything in it.
+    /// C: shk.c:obfree()
+    /// C: shk.c:delete_contents()
+    pub(crate) fn free_object_tree(&mut self, object: crate::game::ObjectId) {
+        self.delete_object(object, None);
+    }
+
+    /// Frees everything in container `object`.
+    /// C: shk.c:delete_contents()
+    pub(crate) fn delete_contents(&mut self, object: crate::game::ObjectId) {
+        while let Some(content) = self.objects.get(object).contents {
+            self.extract_object(content);
+            self.free_object_tree(content);
+        }
     }
 }
