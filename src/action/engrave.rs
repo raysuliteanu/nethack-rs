@@ -38,8 +38,8 @@ const N_ENGRAVE: i8 = 6;
 /// C: struct engr
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Engraving {
-    pub x: i16,
-    pub y: i16,
+    /// C: engr_x, engr_y
+    pub position: Coord,
     /// What is there now.
     /// C: engr_txt[actual_text]
     pub actual: String,
@@ -206,7 +206,7 @@ impl Game {
         self.level
             .engravings
             .iter()
-            .position(|engraving| engraving.x == x && engraving.y == y)
+            .position(|engraving| engraving.position.x == x && engraving.position.y == y)
     }
 
     /// C: engrave.c:del_engr()
@@ -237,8 +237,7 @@ impl Game {
             self.delete_engraving(index);
         }
         let mut engraving = Engraving {
-            x,
-            y,
+            position: Coord { x, y },
             actual: s.to_owned(),
             remembered: s.to_owned(),
             pristine: pristine_s.unwrap_or(s).to_owned(),
@@ -1254,8 +1253,8 @@ impl Game {
             }
         };
         let engraving = &mut self.level.engravings[index];
-        engraving.x = spot_x;
-        engraving.y = spot_y;
+        engraving.position.x = spot_x;
+        engraving.position.y = spot_y;
         self.update_location(spot_x, spot_y);
         let engraving = &mut self.level.engravings[index];
         engraving.read = false;

@@ -721,10 +721,10 @@ impl Game {
         // Engravings.
         for e in &mut self.level.engravings {
             if flips_y {
-                e.y = flip_y(e.y);
+                e.position.y = flip_y(e.position.y);
             }
             if flips_x {
-                e.x = flip_x(e.x);
+                e.position.x = flip_x(e.position.x);
             }
         }
         // Level (teleport) regions.

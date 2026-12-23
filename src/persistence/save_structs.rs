@@ -575,7 +575,7 @@ impl SavedLayout for SavedEngraving {
         }
         // The room for the texts is always three times the size of one.
         let mut room = 3 * self.text_size;
-        list!(f, self; i16: engraving.x, engraving.y; u32: text_size;);
+        list!(f, self; i16: engraving.position.x, engraving.position.y; u32: text_size;);
         f.u32(&mut room);
         list!(f, self;
             i64: engraving.time; i8: engraving.kind;

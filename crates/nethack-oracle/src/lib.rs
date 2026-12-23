@@ -902,8 +902,10 @@ impl Oracle {
             level
                 .engravings
                 .push(nethack_rs::action::engrave::Engraving {
-                    x: e.engr_x,
-                    y: e.engr_y,
+                    position: nethack_rs::dungeon::level::Coord {
+                        x: e.engr_x,
+                        y: e.engr_y,
+                    },
                     actual: text(0),
                     remembered: text(1),
                     pristine: text(2),

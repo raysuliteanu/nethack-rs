@@ -94,7 +94,7 @@ impl Game {
     /// C macro: engrave.h:engraving_to_defsym()
     pub(crate) fn engraving_glyph(&self, engraving: usize) -> i32 {
         let shown_engraving = &self.level.engravings[engraving];
-        let terrain = self.terrain_at(shown_engraving.x, shown_engraving.y);
+        let terrain = self.terrain_at(shown_engraving.position.x, shown_engraving.position.y);
         self.map_symbol_glyph(if terrain == Terrain::Corridor {
             S_engrcorr
         } else {
@@ -107,7 +107,7 @@ impl Game {
     pub(crate) fn map_engraving(&mut self, engraving: usize, show: bool) {
         let glyph = self.engraving_glyph(engraving);
         let shown_engraving = &self.level.engravings[engraving];
-        let (x, y) = (shown_engraving.x, shown_engraving.y);
+        let (x, y) = (shown_engraving.position.x, shown_engraving.position.y);
         self.remember_glyph(x, y, glyph);
         if show {
             self.show_glyph(x, y, glyph);
