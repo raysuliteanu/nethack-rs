@@ -13,6 +13,8 @@
 //! C: trap.c
 //! C: teleport.c
 
+use crate::dungeon::trap::Launch;
+use crate::dungeon::trap::TOWER_OF_FLAME;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::movement::TrapResult;
 use crate::monster::traits::Creature;
@@ -1015,5 +1017,196 @@ impl Game {
             };
             self.you_see(&format!("the ground vibrate {place}."));
         }
+    }
+
+    /// Land mine `trap` goes off under monster `monster`.
+    /// C: trap.c:trapeffect_landmine(), for a monster
+    pub(crate) fn mine_explodes_under_monster(
+        &mut self,
+        monster: MonsterId,
+        trap: usize,
+        flags: u32,
+    ) -> TrapResult {
+        /// C: MINE_TRIGGER_WT
+        const TRIGGER_WEIGHT: i32 = 800 / 2;
+        let damage = self.mine_damage(Creature::Monster(monster));
+        let t = &self.level.traps[trap];
+        let (at, seen, own) = (t.position, t.seen, t.made_by_hero);
+        let whose = if own { "your" } else { "a" };
+        let in_sight = self.can_see_monster(monster);
+        // Heavier monsters are more likely to set off a land mine; on the
+        // other hand, any monster lighter than the trigger weight is immune.
+        let weight = self.monster_type_of(monster).corpse_weight as i32;
+        if self.rng.below(weight + 1) < TRIGGER_WEIGHT {
+            return TrapResult::Finished;
+        }
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        if self.monster_in_air(self.monsters.get(monster)) {
+            if in_sight && !seen {
+                let name = self.monster_name(monster);
+                self.print_monster_message(
+                    Some(monster),
+                    &format!("A trigger appears in a pile of soil below {name}."),
+                );
+                self.see_trap(trap);
+            }
+            if self.rng.below(3) != 0 {
+                return TrapResult::Finished;
+            }
+            if in_sight {
+                self.update_location(x, y);
+                let what = if seen { "a land mine" } else { "it" };
+                self.print_message_the(&format!("air currents set {what} off!"));
+            }
+        } else if in_sight {
+            self.update_location(x, y);
+            let noise = if self.deaf() { "" } else { "KAABLAMM!!!  " };
+            let name = self.monster_name_upper(monster);
+            self.print_monster_message(
+                Some(monster),
+                &format!("{noise}{name} triggers {whose} land mine!"),
+            );
+        }
+        if !in_sight && !self.deaf() {
+            self.print_message("Kaablamm!  You hear an explosion in the distance!");
+        }
+        self.blow_up_mine(trap);
+        // Explosion might have killed the monster already.
+        let mut killed = self.monsters.get(monster).is_dead()
+            || self.missile_hits_monster(0, monster, None, damage, false);
+        if !killed {
+            // Monsters recursively fall into new pit.
+            killed = self.trigger_monster_trap(monster, flags | FORCETRAP) == TrapResult::Killed;
+        }
+        // A boulder may fill the new pit, crushing monster.
+        self.fill_pit(at.x, at.y);
+        killed |= self.monsters.get(monster).is_dead();
+        if self.unconscious() {
+            self.multi_turn = -1;
+            self.loop_state.can_move_message = Some("The explosion awakens you!".to_owned());
+        }
+        self.trap_result(monster, killed)
+    }
+
+    /// Rolling boulder trap `trap` goes off under monster `monster`.
+    /// C: trap.c:trapeffect_rolling_boulder_trap(), for a monster
+    pub(crate) fn boulder_rolls_at_monster(
+        &mut self,
+        monster: MonsterId,
+        trap: usize,
+    ) -> TrapResult {
+        if self.monster_in_air(self.monsters.get(monster)) {
+            return TrapResult::Finished;
+        }
+        let m = self.monsters.get(monster);
+        let (x, y) = (m.x, m.y);
+        let in_sight = self.vision.can_see_location(x, y) && self.can_spot_monster(monster);
+        self.update_location(x, y);
+        if in_sight {
+            let click = if self.deaf() { "" } else { "Click!  " };
+            let name = self.monster_name_upper(monster);
+            let what = if self.level.traps[trap].seen {
+                "a rolling boulder trap"
+            } else {
+                "something"
+            };
+            self.print_monster_message(Some(monster), &format!("{click}{name} triggers {what}."));
+        }
+        let launch = if in_sight {
+            Launch::Plain
+        } else {
+            Launch::Unseen
+        };
+        let mut killed = false;
+        let at = self.level.traps[trap].position;
+        if self.launch_boulder(trap, launch) {
+            // The boulder may have set off other traps.
+            if in_sight && let Some(trap) = self.trap_at(at) {
+                self.level.traps[trap].seen = true;
+            }
+            killed = self.monsters.get(monster).is_dead();
+        }
+        self.trap_result(monster, killed)
+    }
+
+    /// Fire trap `trap` goes off under monster `monster`.
+    /// C: trap.c:trapeffect_fire_trap(), for a monster
+    pub(crate) fn fire_trap_burns_monster(
+        &mut self,
+        monster: MonsterId,
+        trap: usize,
+    ) -> TrapResult {
+        let at = self.level.traps[trap].position;
+        let in_sight = self.can_see_monster(monster);
+        let sees = self.vision.can_see_location(at.x, at.y);
+        let first = self.rng.dice(2, 4);
+        let m = self.monsters.get(monster);
+        let (x, y, species, most) = (m.x, m.y, m.species, m.max_hit_points);
+        let mut killed = false;
+        let surface = self.surface(x, y);
+        if in_sight {
+            let name = self.monster_name(monster);
+            self.print_monster_message(
+                Some(monster),
+                &format!("A {TOWER_OF_FLAME} erupts from the {surface} under {name}!"),
+            );
+        } else if sees {
+            // Evidently the monster is invisible.
+            self.set_message_location(x, y);
+            self.you_see(&format!("a {TOWER_OF_FLAME} erupt from the {surface}!"));
+        }
+        if self.resists_fire(Creature::Monster(monster)) {
+            if in_sight {
+                self.shield_effect(x, y);
+                let name = self.monster_name_upper(monster);
+                self.print_message(&format!("{name} is uninjured."));
+            }
+        } else {
+            // Paper burns very fast, assume straw is tightly packed and burns
+            // a bit slower.
+            let (burns, immolates) = match species {
+                PM_PAPER_GOLEM => (most, true),
+                PM_STRAW_GOLEM => (most / 2, false),
+                PM_WOOD_GOLEM => (most / 4, false),
+                PM_LEATHER_GOLEM => (most / 8, false),
+                _ => (0, false),
+            };
+            let damage = first.max(burns);
+            if self.missile_hits_monster(0, monster, None, damage, immolates) {
+                killed = true;
+            } else {
+                let loss = self.rng.below(damage + 1);
+                let m = self.monsters.get_mut(monster);
+                m.max_hit_points -= loss;
+                m.hit_points = m.hit_points.min(m.max_hit_points);
+            }
+        }
+        if self.burn_armor(Creature::Monster(monster)) || self.rng.below(3) != 0 {
+            let more = self.destroy_monster_items(monster, AD_FIRE, first);
+            let goods = self.monsters.get(monster).inventory;
+            self.ignite_items(goods);
+            if !self.monsters.get(monster).is_dead() {
+                self.monsters.get_mut(monster).hit_points -= more;
+                if self.monsters.get(monster).is_dead() {
+                    self.monster_killed(monster, Some(""), AD_FIRE);
+                    killed = true;
+                }
+            }
+        }
+        if self.burn_floor_objects(at.x, at.y, sees, false)
+            && !sees
+            && self.distance_to_hero(at.x, at.y) <= 3 * 3
+        {
+            self.you("smell smoke.");
+        }
+        if self.is_ice(at.x, at.y) {
+            self.melt_ice(at.x, at.y, None);
+        }
+        killed |= self.monsters.get(monster).is_dead();
+        if sees && let Some(trap) = self.trap_at(at) {
+            self.see_trap(trap);
+        }
+        self.trap_result(monster, killed)
     }
 }

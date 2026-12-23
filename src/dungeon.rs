@@ -18,7 +18,6 @@ pub(crate) mod ice;
 pub mod init;
 pub mod level;
 mod level_change;
-pub(crate) mod mines_and_boulders;
 pub mod overview;
 mod quest;
 pub(crate) mod quest_text;

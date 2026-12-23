@@ -17,8 +17,13 @@
 use crate::dungeon::LevelAddress;
 use crate::dungeon::level::{Coord, Terrain};
 use crate::game::Game;
+use crate::game::ObjectId;
+use crate::monster::traits::Creature;
+use crate::object::names::grammar::an;
 use crate::tables::DEFSYMS;
+use crate::tables::ids::IRON;
 use crate::tables::ids::S_arrow_trap;
+use crate::tables::ids::W_ARMF;
 use crate::tables::ids::{
     ACID_VENOM, AMULET_OF_YENDOR, ARMOR_CLASS, ARROW, ARROW_TRAP, BEAR_TRAP, BELL_OF_OPENING,
     BLINDING_VENOM, BOULDER, CANDELABRUM_OF_INVOCATION, CORPSE, CORPSTAT_INIT, CORPSTAT_NONE,
@@ -30,6 +35,32 @@ use crate::tables::ids::{
     TELEP_TRAP, TOOL_CLASS, TRAPDOOR, TRAPNUM, TRAPPED_CHEST, TRAPPED_DOOR, VIBRATING_SQUARE,
     WAX_CANDLE, WEAPON_CLASS, WEB,
 };
+
+/// C: tower_of_flame
+pub(crate) const TOWER_OF_FLAME: &str = "tower of flame";
+/// C: D_BROKEN
+const D_BROKEN: u8 = 1;
+
+/// A boulder that a trap sends rolling, and how the hero takes it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Launch {
+    /// C: ROLL
+    Plain,
+    /// The hero knew of the trap.
+    /// C: ROLL | LAUNCH_KNOWN
+    Known,
+    /// The hero does not see who set it off.
+    /// C: ROLL | LAUNCH_UNSEEN
+    Unseen,
+}
+
+/// What became of a rolling boulder.
+enum Rolled {
+    /// It, or the one it hit, rolls on.
+    On(ObjectId),
+    Stopped,
+    Gone,
+}
 
 /// C: halu_trapnames[]
 const HALU_TRAPNAMES: [&str; 62] = [
@@ -1121,5 +1152,349 @@ impl Game {
             let Coord { x, y } = self.level.traps[trap].position;
             self.update_location(x, y);
         }
+    }
+
+    /// How much a land mine hurts `creature`: iron shoes protect against much
+    /// of the damage.
+    /// C: trap.c:trapeffect_landmine()
+    pub(crate) fn mine_damage(&mut self, creature: Creature) -> i32 {
+        let damage = self.rng.roll(16);
+        let shod = self
+            .creature_armor(creature, W_ARMF)
+            .is_some_and(|boots| self.material(boots) == IRON);
+        if shod { (damage + 3) / 4 } else { damage }
+    }
+
+    /// Land mine `trap` blows up, leaving a pit.
+    /// C: trap.c:blow_up_landmine()
+    pub(crate) fn blow_up_mine(&mut self, trap: usize) {
+        let at = self.level.traps[trap].position;
+        let Coord { x, y } = at;
+        let old = self.terrain_at(x, y);
+        self.scatter_objects(x, y, 4);
+        self.delete_engraving_at(x, y);
+        self.wake_monsters_near(x, y, 400);
+        if old == Terrain::Door {
+            self.level.cell_mut(at).expect("on the map").door_flags = D_BROKEN;
+        }
+        if old == Terrain::DrawbridgeDown || self.is_drawbridge_wall(x, y) {
+            // If under the portcullis, the bridge is adjacent.
+            if let Some(span) = self.drawbridge_span(x, y) {
+                self.destroy_drawbridge(span.x, span.y);
+            }
+        }
+        // The trap could be gone if scattering blew up oil which melted ice.
+        if let Some(trap) = self.trap_at(at) {
+            let here = self.hero.level;
+            if self.topology.is_named(here, "water") || self.topology.is_named(here, "air") {
+                self.delete_trap(trap); // No pits here.
+            } else {
+                // Fill pit with water, if applicable.
+                let filling = self.hole_filling(x, y, false);
+                if filling != Terrain::Room {
+                    self.level.cell_mut(at).expect("on the map").terrain = filling;
+                    let seen = self.vision.can_see_location(x, y);
+                    let message = seen.then_some("The hole fills with %s!");
+                    self.liquid_flows(at, filling, Some(trap), message);
+                } else {
+                    let t = &mut self.level.traps[trap];
+                    t.kind = PIT as u8; // Explosion creates a pit.
+                    t.made_by_hero = false; // Resulting pit isn't yours.
+                    self.see_trap(trap); // And it isn't concealed.
+                }
+            }
+        }
+        self.fill_pit(x, y);
+        self.boulders_sink_in_liquid(x, y);
+        self.recalculate_block_point(x, y);
+        self.check_former_ice(at, old);
+    }
+
+    /// The boulder of rolling boulder trap `trap` rolls: false if it has none.
+    pub(crate) fn launch_boulder(&mut self, trap: usize, launch: Launch) -> bool {
+        let info = self.level.traps[trap].launch_info;
+        let first = self.level.traps[trap].launch;
+        let second = Coord {
+            x: i16::from_le_bytes([info[0], info[1]]),
+            y: i16::from_le_bytes([info[2], info[3]]),
+        };
+        self.roll_boulder(first, second, launch)
+    }
+
+    /// A boulder rolls from `first` to `second`, or the other way if it is
+    /// there: false if there is none.
+    /// C: trap.c:launch_obj()
+    /// C: trap.c:launch_drop_spot()
+    pub(crate) fn roll_boulder(&mut self, first: Coord, second: Coord, launch: Launch) -> bool {
+        // Try the other side too.
+        let (from, mut to, boulder) =
+            if let Some(boulder) = self.object_kind_id_at(BOULDER, first.x, first.y) {
+                (first, second, boulder)
+            } else if let Some(boulder) = self.object_kind_id_at(BOULDER, second.x, second.y) {
+                (second, first, boulder)
+            } else {
+                return false;
+            };
+        let mut boulder = boulder;
+        if self.objects.get(boulder).quantity == 1 {
+            self.extract_object(boulder);
+            self.maybe_unhide_at(from.x, from.y);
+        } else {
+            boulder = self.split_object(boulder, 1);
+            self.extract_object(boulder);
+        }
+        self.update_location(from.x, from.y);
+        // In case you're using a pick-axe to chop the boulder that's being
+        // launched.
+        if self.action_context.digging.position == from {
+            self.action_context.digging = crate::option_defaults::context().digging;
+        }
+        let mut distance = crate::support::util::chebyshev_distance(from.x, from.y, to.x, to.y);
+        let (dx, dy) = ((to.x - from.x).signum(), (to.y - from.y).signum());
+        self.projectile_position = from;
+        let mut at = from;
+        match launch {
+            Launch::Unseen => {
+                if self.vision.can_see_location(at.x, at.y) {
+                    let what = an(&self.object_name(boulder));
+                    self.you_see(&format!("{what} start to roll."));
+                } else if self.hallucination() {
+                    self.you_hear("someone bowling.");
+                } else {
+                    let where_ = if self.distance_to_hero(at.x, at.y) <= 4 * 4 {
+                        "nearby"
+                    } else {
+                        "in the distance"
+                    };
+                    self.you_hear(&format!("rumbling {where_}."));
+                }
+            }
+            // Use this as a flag for who is blamed.
+            Launch::Known => self.objects.get_mut(boulder).trapped = true,
+            Launch::Plain => {}
+        }
+        if !self.vision.can_see_location(at.x, at.y) {
+            self.cursor_on_hero();
+        }
+        let glyph = self.object_to_glyph(boulder);
+        self.temporary_glyph_at(crate::display::DISP_FLASH, glyph as i16);
+        self.temporary_glyph_at(at.x, at.y);
+
+        // Where it goes if it kills the hero: its start, so that it will still
+        // launch there.
+        self.loop_state.rolling_boulder = Some((boulder, from));
+        // Set the object in motion.
+        let mut rolling = Some(boulder);
+        while distance > 0 {
+            distance -= 1;
+            let Some(boulder) = rolling else { break };
+            self.temporary_glyph_at(at.x, at.y);
+            // Delay only if hero sees it.
+            if self.vision.can_see_location(at.x, at.y) {
+                self.window.delay_output();
+                self.window.delay_output();
+            }
+            let next = Coord {
+                x: at.x + dx,
+                y: at.y + dy,
+            };
+            if !crate::dungeon::level::is_on_map(next.x, next.y) {
+                to = at;
+                break;
+            }
+            at = next;
+            self.projectile_position = at;
+            let seen = self.vision.can_see_location(at.x, at.y);
+            if let Some(monster) = self.monster_at_position(at.x, at.y) {
+                if self.monster_type_of(monster).throws_rocks() && self.rng.below(3) != 0 {
+                    if seen {
+                        let name = self.monster_name_upper(monster);
+                        self.print_monster_message(
+                            Some(monster),
+                            &format!("{name} snatches the boulder."),
+                        );
+                    }
+                    self.objects.get_mut(boulder).trapped = false;
+                    self.monster_pick_up(monster, boulder);
+                    rolling = None;
+                    break;
+                }
+                if self.missile_reaches_monster(monster, boulder, -1, false) {
+                    rolling = None;
+                    break;
+                }
+            } else if self.hero_at(at.x, at.y) {
+                let damage = self.weapon_damage(boulder, Creature::Hero);
+                if self.multi_turn != 0 {
+                    self.set_multi_turn(0);
+                }
+                let chance = 9 + i32::from(self.objects.get(boulder).special);
+                let damage = self.maybe_half_physical_damage(damage);
+                if self.missile_hits_hero(chance, damage, Some(boulder), None) {
+                    self.stop_occupation();
+                }
+            }
+            match self.boulder_rolls_over(boulder, at, distance, (dx, dy)) {
+                Rolled::On(boulder) => rolling = Some(boulder),
+                Rolled::Gone => {
+                    rolling = None;
+                    break;
+                }
+                Rolled::Stopped => {
+                    to = at;
+                    break;
+                }
+            }
+            if self.closed_door(at.x, at.y) {
+                if self.vision.can_see_location(at.x, at.y) {
+                    self.set_message_location(at.x, at.y);
+                    self.print_message_the("boulder crashes through a door.");
+                }
+                self.level.cell_mut(at).expect("on the map").door_flags = D_BROKEN;
+                if distance != 0 {
+                    self.recalculate_block_point(at.x, at.y);
+                }
+            }
+            // If about to hit something, do so now.
+            let ahead = Coord {
+                x: at.x + dx,
+                y: at.y + dy,
+            };
+            if distance > 0 && crate::dungeon::level::is_on_map(ahead.x, ahead.y) {
+                let terrain = self.terrain_at(ahead.x, ahead.y);
+                if terrain == Terrain::IronBars {
+                    to = at; // Object stops here.
+                    let always = self.rng.below(20) == 0;
+                    let boulder = rolling.expect("still rolling");
+                    if self.missile_hits_bars(boulder, at.x, at.y, always) {
+                        break;
+                    }
+                } else if terrain == Terrain::Stone || terrain.is_wall() || terrain == Terrain::Tree
+                {
+                    to = at; // Object stops here.
+                    if !self.deaf() {
+                        self.print_message("Thump!");
+                    }
+                    self.wake_monsters_near(at.x, at.y, 16);
+                    break;
+                }
+            }
+        }
+        self.temporary_glyph_at(crate::display::DISP_END, 0);
+        self.loop_state.rolling_boulder = None;
+        if let Some(boulder) = rolling {
+            self.objects.get_mut(boulder).trapped = false;
+            self.place_object(boulder, to.x, to.y);
+            self.update_location(to.x, to.y);
+        }
+        true
+    }
+
+    /// Rolling `boulder` comes to `at`, with `distance` squares to go in
+    /// direction `step`: what the floor there does to it.
+    /// C: trap.c:launch_obj()
+    fn boulder_rolls_over(
+        &mut self,
+        boulder: ObjectId,
+        at: Coord,
+        distance: i32,
+        step: (i16, i16),
+    ) -> Rolled {
+        let Coord { x, y } = at;
+        if self.down_gate(x, y).is_some() && self.ship_object(boulder, x, y, false) {
+            return Rolled::Gone;
+        }
+        let seen = self.vision.can_see_location(x, y);
+        if let Some(trap) = self.trap_at(at) {
+            let kind = i32::from(self.level.traps[trap].kind);
+            match kind {
+                LANDMINE => {
+                    if self.rng.below(10) > 2 {
+                        if seen {
+                            self.set_message_location(x, y);
+                        }
+                        let what = if seen {
+                            "  The rolling boulder triggers a land mine."
+                        } else {
+                            ""
+                        };
+                        self.print_message(&format!("KAABLAMM!!!{what}"));
+                        self.delete_trap(trap);
+                        self.delete_engraving_at(x, y);
+                        self.place_object(boulder, x, y);
+                        self.objects.get_mut(boulder).trapped = false;
+                        self.fracture_rock(boulder);
+                        self.scatter_objects(x, y, 4);
+                        if self.vision.can_see_location(x, y) {
+                            self.update_location(x, y);
+                        }
+                        return Rolled::Gone;
+                    }
+                }
+                LEVEL_TELEP | TELEP_TRAP => {
+                    // 20% chance of picking current level; 100% chance for
+                    // that if in single-level branch (Knox) or in endgame.
+                    let here = self.hero.level;
+                    let level = (kind == LEVEL_TELEP).then(|| self.random_teleport_level());
+                    // If trap doesn't work, skip "disappears" message.
+                    if level != Some(self.topology.depth(here)) {
+                        if seen {
+                            self.set_message_location(x, y);
+                            self.print_message("Suddenly the rolling boulder disappears!");
+                        } else if !self.deaf() {
+                            self.you_hear("a rumbling stop abruptly.");
+                        }
+                        self.objects.get_mut(boulder).trapped = false;
+                        if let Some(level) = level {
+                            self.add_to_migration(boulder);
+                            let to = self.topology.get_level(here, level);
+                            let o = self.objects.get_mut(boulder);
+                            (o.x, o.y) = (to.dungeon, to.level);
+                            o.worn_mask = i64::from(crate::monster::items::MIGR_RANDOM);
+                        } else {
+                            self.relocate_object(boulder);
+                        }
+                        self.see_trap(trap);
+                        return Rolled::Gone;
+                    }
+                }
+                PIT | SPIKED_PIT | HOLE | TRAPDOOR => {
+                    // The boulder won't be used up if there is a monster in
+                    // the trap; stop rolling anyway.
+                    return if self.floor_effects_with(boulder, x, y, "fall") {
+                        Rolled::Gone
+                    } else {
+                        Rolled::Stopped
+                    };
+                }
+                _ => {}
+            }
+        }
+        if self.floor_effects_with(boulder, x, y, "fall") {
+            return Rolled::Gone;
+        }
+        let Some(other) = self.object_kind_id_at(BOULDER, x, y) else {
+            return Rolled::On(boulder);
+        };
+        let ahead = Coord {
+            x: x + step.0,
+            y: y + step.1,
+        };
+        let blocked = !crate::dungeon::level::is_on_map(ahead.x, ahead.y)
+            || distance == 0
+            || self.terrain_at(ahead.x, ahead.y).is_obstructed();
+        let how = match (self.vision.can_see_location(x, y), blocked) {
+            (false, _) => "",
+            (true, true) => " as one boulder hits another",
+            (true, false) => " as one boulder sets another in motion",
+        };
+        self.you_hear(&format!("a loud crash{how}!"));
+        self.extract_object(other);
+        // Pass off the flag for blame to the next boulder.
+        self.objects.get_mut(other).trapped = self.objects.get(boulder).trapped;
+        self.objects.get_mut(boulder).trapped = false;
+        self.place_object(boulder, x, y);
+        self.wake_monsters_near(x, y, 10 * 10);
+        Rolled::On(other)
     }
 }

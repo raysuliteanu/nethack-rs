@@ -14,6 +14,8 @@
 
 use crate::combat::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
 use crate::dungeon::level::Coord;
+use crate::dungeon::trap::Launch;
+use crate::dungeon::trap::TOWER_OF_FLAME;
 use crate::dungeon::trap::{
     TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, is_floor_triggered, is_hole, is_pit,
 };
@@ -1511,5 +1513,194 @@ impl Game {
             self.print_message(&format!("{name} attacks you by surprise!"));
         }
         self.move_monster_next_to(monster); // Have to move the monster.
+    }
+
+    /// Land mine `trap` goes off under the hero.
+    /// C: trap.c:trapeffect_landmine(), for the hero
+    pub(crate) fn mine_explodes_under_hero(&mut self, trap: usize, flags: u32) {
+        let damage = self.mine_damage(Creature::Hero);
+        let (seen, own) = (
+            self.level.traps[trap].seen,
+            self.level.traps[trap].made_by_hero,
+        );
+        let whose = if own { "your" } else { "a" };
+        let forced = flags & (FORCETRAP | FAILEDUNTRAP) != 0;
+        let hero = self.hero.position;
+        let mut lost_steed = None;
+        if (self.levitation() || self.flying()) && !forced {
+            if !seen && self.rng.below(3) != 0 {
+                return;
+            }
+            self.feel_trap(trap);
+            let how = if seen { "There is" } else { "You discover" };
+            let what = if own {
+                "the trigger of your mine"
+            } else {
+                "a trigger"
+            };
+            self.print_message(&format!("{how} {what} in a pile of soil below you."));
+            if seen && self.rng.below(3) != 0 {
+                return;
+            }
+            let how = if flags & FORCEBUNGLE != 0 {
+                "Your inept attempt sets"
+            } else {
+                "The air currents set"
+            };
+            let what = if seen {
+                format!("{whose} land mine")
+            } else {
+                "it".to_owned()
+            };
+            self.print_message(&format!("KAABLAMM!!!  {how} {what} off!"));
+        } else {
+            if self.loop_state.mine_exploding {
+                return; // It killed the steed, and the hero landed on it.
+            }
+            self.feel_trap(trap);
+            self.print_message(&format!("KAABLAMM!!!  You triggered {whose} land mine!"));
+            let steed = self.hero.steed.map(|steed| self.monsters.get(steed).id);
+            self.loop_state.mine_exploding = true;
+            self.trap_affects_steed(trap, None);
+            self.loop_state.mine_exploding = false;
+            let saddle = self.object_kind_id_at(SADDLE, hero.x, hero.y);
+            lost_steed = steed.zip(saddle);
+            for side in [LEFT_SIDE, RIGHT_SIDE] {
+                let turns = self.rng.range(35, 41);
+                self.set_wounded_legs(side, turns);
+            }
+            self.exercise(A_DEX, false);
+        }
+        // Add a pit before the hero is hurt so bones won't keep the land mine.
+        let t = &mut self.level.traps[trap];
+        t.kind = PIT as u8;
+        t.made_by_hero = false;
+        let damage = self.maybe_half_physical_damage(damage);
+        self.lose_hit_points(damage, "land mine");
+        self.blow_up_mine(trap);
+        if let Some((steed, saddle)) = lost_steed.filter(|_| self.hero.steed.is_none()) {
+            self.keep_saddle_with_steed_corpse(steed, self.level.floor_objects, saddle);
+        }
+        self.update_location(hero.x, hero.y); // Update trap symbol.
+        // Fall recursively into the pit...
+        if let Some(pit) = self.trap_at(hero) {
+            self.trigger_trap(pit, crate::monster::trap::RECURSIVETRAP);
+        }
+        self.fill_pit(hero.x, hero.y);
+    }
+
+    /// Rolling boulder trap `trap` goes off under the hero.
+    /// C: trap.c:trapeffect_rolling_boulder_trap(), for the hero
+    pub(crate) fn boulder_rolls_at_hero(&mut self, trap: usize) {
+        let known = self.level.traps[trap].seen;
+        self.feel_trap(trap);
+        let click = if self.deaf() { "" } else { "Click!  " };
+        self.print_message(&format!("{click}You trigger a rolling boulder trap!"));
+        let launch = if known { Launch::Known } else { Launch::Plain };
+        if !self.launch_boulder(trap, launch) {
+            // If this is a known trap, the player may have known there wasn't
+            // a lined up boulder, so use a shorter message.
+            self.print_message(if known {
+                "No boulder was released."
+            } else {
+                "Fortunately for you, no boulder was released."
+            });
+        }
+    }
+
+    /// Fire burns the hero, from a trap in the floor or in `box_`.
+    /// C: trap.c:dofiretrap()
+    pub(crate) fn fire_trap_burns_hero(&mut self, box_: Option<ObjectId>) {
+        let hero = self.hero.position;
+        let sees = !self.blind();
+        let first = self.rng.dice(2, 4);
+        let source = match box_ {
+            Some(box_) => self.object_name(box_),
+            None => self.surface(hero.x, hero.y).to_owned(),
+        };
+        let source = self.the(&source);
+        let under_water = match box_.filter(|&box_| !self.carried(box_)) {
+            Some(box_) => {
+                let o = self.objects.get(box_);
+                self.is_pool(o.x, o.y)
+            }
+            None => self.underwater(),
+        };
+        if under_water {
+            self.print_message(&format!(
+                "A cascade of steamy bubbles erupts from {source}!"
+            ));
+            if self.resists_fire(Creature::Hero) {
+                self.you("are uninjured.");
+            } else {
+                let damage = self.rng.roll(3);
+                self.lose_hit_points(damage, crate::end_of_game::Killer::By("boiling water"));
+            }
+            return;
+        }
+        let how = if box_.is_some() { "bursts" } else { "erupts" };
+        self.print_message(&format!("A {TOWER_OF_FLAME} {how} from {source}!"));
+        let damage;
+        if self.resists_fire(Creature::Hero) {
+            self.shield_effect(hero.x, hero.y);
+            self.monsters_notice_resistance(M_SEEN_FIRE);
+            damage = self.rng.below(2);
+        } else if self.hero_polymorphed() {
+            let most = self.hero.polymorph_max_hit_points;
+            let golem = match self.hero.current_species {
+                PM_PAPER_GOLEM => most,
+                PM_STRAW_GOLEM => most / 2,
+                PM_WOOD_GOLEM => most / 4,
+                PM_LEATHER_GOLEM => most / 8,
+                _ => 0,
+            };
+            damage = first.max(golem);
+            let level = self.creature_type(Creature::Hero).level;
+            if most > i32::from(level) {
+                let loss = self.rng.below(most.min(damage + 1));
+                self.hero.polymorph_max_hit_points -= loss;
+                self.display_state.update_status = true;
+            }
+            let hero = &mut self.hero;
+            hero.polymorph_hit_points =
+                hero.polymorph_hit_points.min(hero.polymorph_max_hit_points);
+            self.monsters_forget_resistance(M_SEEN_FIRE);
+        } else {
+            let least = self.least_max_hit_points(1);
+            let old_most = self.hero.max_hit_points;
+            damage = self.rng.dice(2, 4);
+            if old_most > least {
+                self.hero.max_hit_points -= self.rng.below(old_most.min(damage + 1));
+                self.display_state.update_status = true;
+            }
+            if self.hero.max_hit_points < least {
+                self.set_max_hit_points(old_most.min(least));
+                if !self.has_property(DRAIN_RES) {
+                    self.lose_experience_level(None); // Never fatal.
+                }
+            }
+            if self.hero.hit_points > self.hero.max_hit_points {
+                self.hero.hit_points = self.hero.max_hit_points;
+                self.display_state.update_status = true;
+            }
+            self.monsters_forget_resistance(M_SEEN_FIRE);
+        }
+        if damage == 0 {
+            self.you("are uninjured.");
+        } else {
+            self.lose_hit_points(damage, TOWER_OF_FLAME); // Fire damage.
+        }
+        self.burn_away_slime();
+        if self.burn_armor(Creature::Hero) || self.rng.below(3) != 0 {
+            self.destroy_items(AD_FIRE, first);
+            let head = self.inventory;
+            self.ignite_items(head);
+        }
+        if box_.is_none() && self.burn_floor_objects(hero.x, hero.y, sees, true) && !sees {
+            self.you("smell paper burning.");
+        }
+        if self.is_ice(hero.x, hero.y) {
+            self.melt_ice(hero.x, hero.y, None);
+        }
     }
 }

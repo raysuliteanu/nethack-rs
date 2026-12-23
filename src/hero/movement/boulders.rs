@@ -253,7 +253,7 @@ impl Game {
         from: (i16, i16),
         costly: bool,
     ) -> BoulderInTrap {
-        use crate::dungeon::mines_and_boulders::Launch;
+        use crate::dungeon::trap::Launch;
         use crate::tables::ids::*;
         let crate::dungeon::level::Coord { x, y } = self.level.traps[trap].position;
         match i32::from(self.level.traps[trap].kind) {
