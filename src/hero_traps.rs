@@ -1084,7 +1084,7 @@ impl Game {
             self.see_trap(trap);
             let what = self.your_object_name(boots);
             self.print_message(&format!("A lethargic aura surrounds {what}."));
-            self.pay_for_alteration(boots, crate::shop_goods::Alteration::Disenchant);
+            self.pay_for_alteration(boots, crate::shop::goods::Alteration::Disenchant);
             self.objects.get_mut(boots).special -= 1;
             self.update_inventory();
             return;

@@ -768,9 +768,9 @@ impl Game {
                 // Don't sell when putting the item into your own container,
                 // but handle billing correctly.
                 self.set_sell_mode(if self.objects.get(container).no_charge {
-                    crate::shop_dealings::SellMode::DontSell
+                    crate::shop::dealings::SellMode::DontSell
                 } else {
-                    crate::shop_dealings::SellMode::Deliberate
+                    crate::shop::dealings::SellMode::Deliberate
                 });
                 self.loop_state.first_sale = false;
             }
@@ -1128,7 +1128,7 @@ impl Game {
             self.update_inventory();
         }
         // In case in_container() set it.
-        self.set_sell_mode(crate::shop_dealings::SellMode::Normal);
+        self.set_sell_mode(crate::shop::dealings::SellMode::Normal);
         if self.loop_state.current_container.take().is_none() {
             self.loop_state.abort_looting = true;
         }

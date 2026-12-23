@@ -16,7 +16,7 @@ use crate::game::{Game, ObjectId};
 use crate::level::Coord;
 use crate::monster_death::possessive;
 use crate::object_names::verb_tense;
-use crate::shop_goods::Alteration;
+use crate::shop::goods::Alteration;
 use crate::tables::ids::*;
 
 /// How `erode_object()` behaves. With `EF_PAY`, the hero pays for damage to

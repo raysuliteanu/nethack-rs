@@ -1714,7 +1714,7 @@ impl Game {
         {
             // If monsters aren't moving, assume player is responsible.
             if !self.action_context.monster_moving {
-                self.pay_for_alteration(object, crate::shop_goods::Alteration::Degrade);
+                self.pay_for_alteration(object, crate::shop::goods::Alteration::Degrade);
             }
             let o = self.object_mut(object);
             o.kind = WORM_TOOTH;
@@ -2194,9 +2194,9 @@ impl Game {
         let mut on_bill = false;
         if self.level.has_shop {
             match self.keep_for_bill(object, merge) {
-                crate::shop_goods::BillOutcome::Kept => return None,
-                crate::shop_goods::BillOutcome::Merged => on_bill = true,
-                crate::shop_goods::BillOutcome::NotOnBill => {}
+                crate::shop::goods::BillOutcome::Kept => return None,
+                crate::shop::goods::BillOutcome::Merged => on_bill = true,
+                crate::shop::goods::BillOutcome::NotOnBill => {}
             }
         }
         let o = self.free_object(object);

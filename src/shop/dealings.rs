@@ -20,7 +20,7 @@ use crate::monster_death::possessive;
 use crate::monster_names::Article;
 use crate::object::{OBJ_CONTAINED, OBJ_INVENT, OBJ_ONBILL};
 use crate::object_names::{ARM, HEAD};
-use crate::shop_goods::UnpaidPrice;
+use crate::shop::goods::UnpaidPrice;
 use crate::tables::ids::*;
 use crate::window::{TextAttribute, WindowKind};
 

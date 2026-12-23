@@ -29,7 +29,7 @@ use crate::inventory::{Chosen, ObjectSuitability};
 use crate::level::{Coord, Terrain};
 use crate::menu_styles::{ClassChoice, Task};
 use crate::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
-use crate::shop_dealings::SellMode;
+use crate::shop::dealings::SellMode;
 use crate::tables::ids::*;
 use crate::timer::{TIMER_OBJECT, TimerArg, ZOMBIFY_MON};
 use crate::window_helpers::PICK_ANY;

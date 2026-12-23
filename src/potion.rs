@@ -3118,7 +3118,7 @@ impl Game {
         } else {
             potion
         };
-        self.pay_for_alteration(single, crate::shop_goods::Alteration::Neutralize);
+        self.pay_for_alteration(single, crate::shop::goods::Alteration::Neutralize);
         let cursed = self.objects.get(object).cursed;
         let s = self.objects.get_mut(single);
         s.kind = mixture;
@@ -3328,9 +3328,9 @@ impl Game {
         type Change = (
             fn(&mut Game, ObjectId),
             &'static str,
-            Option<crate::shop_goods::Alteration>,
+            Option<crate::shop::goods::Alteration>,
         );
-        use crate::shop_goods::Alteration;
+        use crate::shop::goods::Alteration;
         let (function, color, cost): Change = match (blessed, cursed) {
             (true, _) if o.cursed => (Game::uncurse, "amber", Some(Alteration::Uncurse)),
             (true, _) if !o.blessed => (Game::bless, "light blue", None),

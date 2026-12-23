@@ -23,7 +23,7 @@ use crate::level::{Coord, Terrain};
 use crate::monster_creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::object::OBJ_FLOOR;
 use crate::object_names::{FINGER, an, capitalized};
-use crate::shop_goods::Alteration;
+use crate::shop::goods::Alteration;
 use crate::tables::ids::*;
 
 /// Door states.

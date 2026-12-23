@@ -25,7 +25,7 @@ use crate::level::{Coord, Terrain};
 use crate::menu_styles::ClassChoice;
 use crate::object_names::{HAND, HEAD, an, verb_tense};
 use crate::pickup::ObjectListFlags;
-use crate::shop_goods::Alteration;
+use crate::shop::goods::Alteration;
 use crate::tables::ids::*;
 use crate::window_helpers::PICK_ANY;
 

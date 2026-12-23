@@ -584,7 +584,7 @@ impl Game {
         ));
         if self.objects.get(object).unpaid {
             self.charge_for_use(object, false); // Extra charge for use.
-            self.pay_for_alteration(object, crate::shop_goods::Alteration::Destroy);
+            self.pay_for_alteration(object, crate::shop::goods::Alteration::Destroy);
         }
         self.remove_from_inventory(object);
         self.set_not_worn(Some(object));
@@ -886,7 +886,7 @@ impl Game {
             }
         }
         self.set_not_worn(Some(object));
-        self.pay_for_alteration(object, crate::shop_goods::Alteration::Splatter);
+        self.pay_for_alteration(object, crate::shop::goods::Alteration::Splatter);
         self.extract_object(object);
         self.destroy_object(object);
         ECMD_OK

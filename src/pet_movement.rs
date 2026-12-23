@@ -333,7 +333,7 @@ impl Game {
         if species == PM_RUST_MONSTER && self.objects.get(object).erosion_proof {
             // The object's rustproofing is gone now.
             if unpaid {
-                self.pay_for_alteration(object, crate::shop_goods::Alteration::Degrade);
+                self.pay_for_alteration(object, crate::shop::goods::Alteration::Degrade);
             }
             self.objects.get_mut(object).erosion_proof = false;
             self.monsters.get_mut(monster).stunned = true;
@@ -362,7 +362,8 @@ impl Game {
             if unpaid {
                 // Edible item owned by shop has been thrown or kicked by hero
                 // and caught by tame or food-tameable monster.
-                let price = self.unpaid_price(object, crate::shop_goods::UnpaidPrice::WithContents);
+                let price =
+                    self.unpaid_price(object, crate::shop::goods::UnpaidPrice::WithContents);
                 let zorkmids = self.currency(price);
                 self.print_message(&format!("That {name} will cost you {price} {zorkmids}."));
             }

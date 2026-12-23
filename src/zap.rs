@@ -1291,7 +1291,7 @@ impl Game {
             } else {
                 0
             };
-            use crate::shop_goods::Alteration;
+            use crate::shop::goods::Alteration;
             if special != cancelled
                 && !matches!(
                     object_type,
@@ -2250,7 +2250,7 @@ impl Game {
             return false;
         }
         if by_hero {
-            self.pay_for_alteration(object, crate::shop_goods::Alteration::Drain);
+            self.pay_for_alteration(object, crate::shop::goods::Alteration::Drain);
         }
         // Drain the object and any implied effects.
         self.objects.get_mut(object).special -= 1;

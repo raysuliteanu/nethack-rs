@@ -1123,7 +1123,7 @@ pub struct LoopState {
     /// C: shk.c:pick_pick(), `pickmovetime`
     pub pick_notice_time: i64,
     /// How the hero answers offers in a shop.
-    pub selling: crate::shop_dealings::Selling,
+    pub selling: crate::shop::dealings::Selling,
     /// The id of the armor that the hero takes off for a thief.
     /// C: gs.stealoid
     pub stolen_object_id: u32,
