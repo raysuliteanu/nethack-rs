@@ -1169,7 +1169,7 @@ impl Game {
         'again: loop {
             for x in 1..COLNO as i16 {
                 for y in 0..ROWNO as i16 {
-                    if self.level_terrain(x, y) >= Terrain::Door && !overlay.get(x, y) {
+                    if self.level.terrain_of(x, y) >= Terrain::Door && !overlay.get(x, y) {
                         if self.generate_way_out_method(x, y, &overlay) {
                             overlay.flood_fill(self, x, y, true, flood_fill_accessible);
                         }
@@ -1209,10 +1209,10 @@ impl Game {
                 let (beyond_x, beyond_y) = (x + 2 * dx, y + 2 * dy);
                 if on_map(wall_x, wall_y)
                     && !overlay.get(wall_x, wall_y)
-                    && self.level_terrain(wall_x, wall_y).is_wall()
+                    && self.level.terrain_of(wall_x, wall_y).is_wall()
                     && on_map(beyond_x, beyond_y)
                     && overlay.get(beyond_x, beyond_y)
-                    && self.level_terrain(beyond_x, beyond_y) >= Terrain::Door
+                    && self.level.terrain_of(beyond_x, beyond_y) >= Terrain::Door
                 {
                     self.level
                         .cell_mut(Coord {
@@ -1246,10 +1246,6 @@ impl Game {
             return true;
         }
         false
-    }
-
-    fn level_terrain(&self, x: i16, y: i16) -> Terrain {
-        self.level.cell(Coord { x, y }).expect("on the map").terrain
     }
 
     /// Wallifies Baalzebub's lair, a level-sized beetle whose legs are

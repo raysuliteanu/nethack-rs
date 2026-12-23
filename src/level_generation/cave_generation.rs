@@ -56,7 +56,7 @@ pub struct LevelInit {
 }
 
 impl Level {
-    fn terrain_of(&self, x: i16, y: i16) -> Terrain {
+    pub(super) fn terrain_of(&self, x: i16, y: i16) -> Terrain {
         self.cell(Coord { x, y }).expect("on the map").terrain
     }
 

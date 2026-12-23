@@ -35,10 +35,6 @@ fn maze_move(x: &mut i16, y: &mut i16, direction: usize) {
 }
 
 impl Game {
-    fn level_terrain_at(&self, x: i16, y: i16) -> Terrain {
-        self.level.cell(Coord { x, y }).expect("on the map").terrain
-    }
-
     fn set_level_terrain(&mut self, x: i16, y: i16, terrain: Terrain) {
         self.level
             .cell_mut(Coord { x, y })
@@ -55,7 +51,7 @@ impl Game {
             || y < 3
             || x > self.maze_max_x
             || y > self.maze_max_y
-            || self.level_terrain_at(x, y) != Terrain::Stone)
+            || self.level.terrain_of(x, y) != Terrain::Stone)
     }
 
     /// A random starting point for maze generation.
@@ -82,7 +78,7 @@ impl Game {
         let accessible = |t: Terrain| t >= Terrain::Door;
         for x in 2..self.maze_max_x {
             for y in 2..self.maze_max_y {
-                if !(accessible(self.level_terrain_at(x, y)) && x % 2 != 0 && y % 2 != 0) {
+                if !(accessible(self.level.terrain_of(x, y)) && x % 2 != 0 && y % 2 != 0) {
                     continue;
                 }
                 let mut open_directions = Vec::new();
@@ -101,8 +97,8 @@ impl Game {
                         direction_count += 1;
                         continue;
                     }
-                    if !accessible(self.level_terrain_at(dx, dy))
-                        && accessible(self.level_terrain_at(dx2, dy2))
+                    if !accessible(self.level.terrain_of(dx, dy))
+                        && accessible(self.level.terrain_of(dx2, dy2))
                     {
                         open_directions.push(direction);
                         direction_count += 1;
@@ -182,7 +178,7 @@ impl Game {
             ];
             for x in 1..self.maze_max_x {
                 for y in 1..self.maze_max_y {
-                    open_map[x as usize][y as usize] = self.level_terrain_at(x, y);
+                    open_map[x as usize][y as usize] = self.level.terrain_of(x, y);
                 }
             }
             let (mut cell_x, mut x) = (2, 2);
@@ -264,14 +260,14 @@ impl Game {
         for _ in 0..100 {
             let x = self.rng.roll(i32::from(self.maze_max_x)) as i16;
             let y = self.rng.roll(i32::from(self.maze_max_y)) as i16;
-            if self.level_terrain_at(x, y) == allowed_terrain {
+            if self.level.terrain_of(x, y) == allowed_terrain {
                 return Coord { x, y };
             }
         }
         // 100 random attempts failed; try every spot.
         for x in 1..=self.maze_max_x {
             for y in 1..=self.maze_max_y {
-                if self.level_terrain_at(x, y) == allowed_terrain {
+                if self.level.terrain_of(x, y) == allowed_terrain {
                     return Coord { x, y };
                 }
             }
@@ -307,7 +303,7 @@ impl Game {
             let Some(st) = self.level.stairs.iter().find(|s| s.up).map(|s| s.position) else {
                 break;
             };
-            let terrain = self.level_terrain_at(x, y);
+            let terrain = self.level.terrain_of(x, y);
             let bad = x == st.x
                 || y == st.y
                 || (x - st.x).abs() == (y - st.y).abs()
