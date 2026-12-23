@@ -11,6 +11,8 @@
 //!
 //! C: dothrow.c
 
+use crate::action::stairs_and_dropping::Breaker;
+use crate::action::thrown_potion::PotionSource;
 use crate::combat::hero_attack::BlowKind;
 use crate::combat::monster_missiles::Volley;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME, XDIR, YDIR};
@@ -21,9 +23,7 @@ use crate::inventory::{Chosen, ObjectSuitability};
 use crate::level::{Coord, Terrain};
 use crate::monster_traits::Creature;
 use crate::object_names::{ARM, CXN_PFX_THE, FACE, FOOT, HAND, HEAD, an};
-use crate::stairs_and_dropping::Breaker;
 use crate::tables::ids::*;
-use crate::thrown_potion::PotionSource;
 
 /// The hero's condensed strength with the Gauntlets of Power, enough to throw
 /// Mjollnir.
@@ -997,7 +997,7 @@ impl Game {
             && !self.underwater()
             && (self.is_pool(x, y) || (self.is_lava(x, y) && !self.is_flammable(object)))
         {
-            let heavy = self.weight(object) > crate::stairs_and_dropping::SPLASH_WEIGHT;
+            let heavy = self.weight(object) > crate::action::stairs_and_dropping::SPLASH_WEIGHT;
             self.print_message(if heavy { "Splash!" } else { "Plop!" });
         }
         if self.floor_effects_with(object, x, y, "fall") {

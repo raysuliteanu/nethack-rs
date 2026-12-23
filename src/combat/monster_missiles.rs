@@ -18,6 +18,7 @@
 //!
 //! C: mthrowu.c
 
+use crate::action::thrown_potion::PotionSource;
 use crate::display::{BACKTRACK, DISP_END, DISP_FLASH, DISP_TETHER};
 use crate::erosion::{EF_GREASE, ErosionType};
 use crate::game::{Game, MonsterId, ObjectId};
@@ -29,7 +30,6 @@ use crate::monster_traits::Creature;
 use crate::object_names::{ARM, EYE, FACE, FOOT, HAND, an, capitalized, make_plural, verb_tense};
 use crate::tables::Attack;
 use crate::tables::ids::*;
-use crate::thrown_potion::PotionSource;
 use crate::util::{chebyshev_distance, distance_squared, sign_of};
 
 /// From this distance ranged attacks will be made.
@@ -354,7 +354,7 @@ impl Game {
                     count += 1;
                 }
                 if special > 1 {
-                    count += crate::eat::round_divide(i64::from(special), 3);
+                    count += crate::action::eat::round_divide(i64::from(special), 3);
                 }
             }
             // Some randomness.
@@ -896,7 +896,7 @@ impl Game {
                 object,
                 from_x,
                 from_y,
-                crate::stairs_and_dropping::Breaker::Other,
+                crate::action::stairs_and_dropping::Breaker::Other,
             );
             if acid {
                 self.acid_hits_bars(x, y);

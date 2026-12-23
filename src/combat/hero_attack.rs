@@ -1993,7 +1993,7 @@ impl Game {
         self.potion_hits(
             Creature::Monster(monster),
             potion,
-            crate::thrown_potion::PotionSource::Hero,
+            crate::action::thrown_potion::PotionSource::Hero,
         );
         if self.monsters.get(monster).is_dead() {
             blow.outcome = Some(false);

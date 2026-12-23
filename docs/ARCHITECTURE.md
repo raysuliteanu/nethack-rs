@@ -37,9 +37,9 @@ then either restoring a saved game (`persistence/restore.rs`) or a new one
 (`new_hero.rs`, `dungeon_init.rs`), and the move loop (`game_loop.rs`). Each
 turn the loop runs monsters and timers, then reads a command
 (`command.rs`, `key_bindings.rs`) and dispatches it to the module of that
-action (`hero_movement.rs`, `eat.rs`, `zap.rs`, `apply.rs`, ...). The game
-ends in `end_of_game.rs`, which writes bones (`persistence/bones.rs`) and
-scores (`persistence/score_file.rs`).
+action (`hero_movement.rs`, `action/eat.rs`, `action/zap.rs`,
+`action/apply.rs`, ...). The game ends in `end_of_game.rs`, which writes bones
+(`persistence/bones.rs`) and scores (`persistence/score_file.rs`).
 
 ## The game's state
 

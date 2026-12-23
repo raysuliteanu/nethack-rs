@@ -2400,7 +2400,7 @@ impl Game {
             }
         } else {
             if let Some(e) = self.engraving_at(x, y) {
-                use crate::engrave::{BURN, ENGRAVE, HEADSTONE};
+                use crate::action::engrave::{BURN, ENGRAVE, HEADSTONE};
                 let kind = self.level.engravings[e].kind;
                 if kind == ENGRAVE || kind == HEADSTONE || kind == BURN {
                     self.level.engravings[e].revealed = true;

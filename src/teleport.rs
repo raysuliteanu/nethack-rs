@@ -322,7 +322,7 @@ impl Game {
     pub(crate) fn engraving_text_at_strict(&self, x: i16, y: i16, s: &str) -> bool {
         self.engraving_at(x, y).is_some_and(|i| {
             let engraving = &self.level.engravings[i];
-            engraving.kind != crate::engrave::HEADSTONE
+            engraving.kind != crate::action::engrave::HEADSTONE
                 && engraving.time <= self.moves
                 && crate::util::compare_ignore_case(engraving.actual.as_bytes(), s.as_bytes()) == 0
         })

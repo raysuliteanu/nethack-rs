@@ -165,7 +165,7 @@ impl Game {
                 hero.hit_points = hero.max_hit_points;
                 hero.creamed = 0;
                 self.make_blinded(0, true);
-                self.make_sick(0, None, false, crate::eat::SICK_ALL);
+                self.make_sick(0, None, false, crate::action::eat::SICK_ALL);
                 self.heal_legs(0);
                 self.display_state.update_status = true;
             }

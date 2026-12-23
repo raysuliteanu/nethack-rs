@@ -485,7 +485,7 @@ impl Game {
             }
         }
         if m.undetected || m.appearance_kind() != 0 || self.visible_region_at(x, y).is_some() {
-            let how = crate::wand_effects::HiddenDescription {
+            let how = crate::action::wand_effects::HiddenDescription {
                 prefix: true,
                 article: true,
                 region: true,
@@ -567,7 +567,7 @@ impl Game {
     /// C: pager.c:lookat()
     #[allow(non_upper_case_globals)] // C's S_* names in the patterns
     fn look_at(&mut self, x: i16, y: i16) -> (String, String, Option<i16>) {
-        use crate::detection::TER_MON;
+        use crate::action::detection::TER_MON;
         let glyph = self.glyph_at(x, y);
         let mut species = None;
         let mut seen_how = String::new();
@@ -721,7 +721,7 @@ impl Game {
         looked: bool,
         symbol: u8,
     ) -> (i32, String, String, Option<i16>) {
-        use crate::detection::{TER_DETECT, TER_MAP, TER_MON, TER_OBJ};
+        use crate::action::detection::{TER_DETECT, TER_MAP, TER_MON, TER_OBJ};
         let (glyph, symbol, prefix) = if looked {
             let glyph = self.glyph_buffer.borrow().rows[at.y as usize][at.x as usize].glyph;
             (

@@ -1428,9 +1428,9 @@ impl Game {
             } else {
                 0
             };
-            if terrain == Terrain::Door && door & crate::lock::D_LOCKED != 0 {
+            if terrain == Terrain::Door && door & crate::action::lock::D_LOCKED != 0 {
                 name = "kick";
-            } else if terrain == Terrain::Door && door & crate::lock::D_CLOSED != 0 {
+            } else if terrain == Terrain::Door && door & crate::action::lock::D_CLOSED != 0 {
                 name = "open";
             } else if terrain <= Terrain::SecretCorridor {
                 name = "search";

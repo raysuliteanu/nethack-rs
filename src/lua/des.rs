@@ -3661,7 +3661,7 @@ unsafe extern "C" fn des_engraving(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || {
         // C create_des_coder()
         unsafe { game(state) }.des_coder();
-        use crate::engrave::{BURN, DUST, ENGR_BLOOD, ENGRAVE, MARK};
+        use crate::action::engrave::{BURN, DUST, ENGR_BLOOD, ENGRAVE, MARK};
         const ENGRTYPES: [*const std::ffi::c_char; 6] = [
             c"dust".as_ptr(),
             c"engrave".as_ptr(),

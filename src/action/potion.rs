@@ -20,9 +20,9 @@
 //! drinking and dipping.
 //! C: potion.c
 
+use crate::action::eat::SICK_ALL;
 use crate::attributes::TIMEOUT;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
-use crate::eat::SICK_ALL;
 use crate::end_of_game::{DelayedKiller, Killer};
 use crate::erosion::{EF_GREASE, ErosionOutcome, ErosionType};
 use crate::game::{Game, ObjectId};
@@ -2645,7 +2645,7 @@ impl Game {
     /// they are.
     /// C: potion.c:dodip()
     fn dip_here(&mut self, chosen: Chosen, into: &str) {
-        use crate::fountain::Dipped;
+        use crate::action::fountain::Dipped;
         let object = match chosen {
             Chosen::Object(object) => Some(object),
             Chosen::Hands => None,

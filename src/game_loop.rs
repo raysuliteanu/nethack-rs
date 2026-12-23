@@ -213,9 +213,9 @@ impl Game {
             self.add_to_migration(object);
             let o = self.objects.get_mut(object);
             (o.x, o.y) = (0, 1); // The first level.
-            o.worn_mask = crate::stairs_and_dropping::MIGR_WITH_HERO
-                | crate::stairs_and_dropping::MIGR_NOBREAK
-                | crate::stairs_and_dropping::MIGR_NOSCATTER;
+            o.worn_mask = crate::action::stairs_and_dropping::MIGR_WITH_HERO
+                | crate::action::stairs_and_dropping::MIGR_NOBREAK
+                | crate::action::stairs_and_dropping::MIGR_NOSCATTER;
         } else {
             self.add_to_inventory(object);
         }
@@ -1016,7 +1016,7 @@ pub enum OccupationAction {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AfterMove {
     /// C: do_wear.c:Armor_on() and the like
-    ArmorOn(crate::wear::ArmorSlot),
+    ArmorOn(crate::action::wear::ArmorSlot),
     /// C: eat.c:Hear_again()
     HearAgain,
     /// C: eat.c:unfaint()
@@ -1024,7 +1024,7 @@ pub enum AfterMove {
     /// C: pray.c:prayer_done()
     FinishPrayer,
     /// C: do_wear.c:Armor_off() and the like
-    ArmorOff(crate::wear::ArmorSlot),
+    ArmorOff(crate::action::wear::ArmorSlot),
     /// C: steal.c:stealarm()
     ArmorStolen,
     /// C: steal.c:unstolenarm()
@@ -1135,7 +1135,7 @@ pub struct LoopState {
     pub repossessor: Option<(crate::game::MonsterId, crate::level::Coord)>,
     /// The lock that the hero works on.
     /// C: gx.xlock
-    pub lock_work: crate::lock::LockWork,
+    pub lock_work: crate::action::lock::LockWork,
     /// The boulder that is rolling, and where it started.
     /// C: gl.launchplace
     pub rolling_boulder: Option<(crate::game::ObjectId, crate::level::Coord)>,
@@ -1181,7 +1181,7 @@ pub struct LoopState {
     pub wail_message_turn: i64,
     /// The trap the hero is setting.
     /// C: gt.trapinfo
-    pub trap_setting: crate::apply::TrapSetting,
+    pub trap_setting: crate::action::apply::TrapSetting,
     /// C: gj.jumping_is_magic
     pub jumping_is_magic: i32,
     /// C: gp.polearm_range_min, gp.polearm_range_max

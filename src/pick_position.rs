@@ -436,7 +436,7 @@ impl Game {
     /// C: getpos.c:getpos_help()
     fn position_help(&mut self, force: bool, goal: &str) {
         const FASTMOVEMODE: [&str; 2] = ["8 units at a time", "skipping same glyphs"];
-        use crate::detection::{TER_DETECT, TER_MAP, TER_MON, TER_OBJ};
+        use crate::action::detection::{TER_DETECT, TER_MAP, TER_MON, TER_OBJ};
         let window = self.window.create_window(WindowKind::Menu);
         let key = |g: &Game, name: &str| {
             visible_control(g.key_bindings.command_by_function(command_function(name)))

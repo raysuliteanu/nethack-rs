@@ -1471,9 +1471,9 @@ impl Game {
                     let face = self.body_part(FACE);
                     self.print_message(&format!("Blood drips on your {face}."));
                 } else if self.level.objects_at[crate::level::cell_index(x, y)].is_none() {
-                    let engraved = self
-                        .engraving_at(x, y)
-                        .is_some_and(|e| self.level.engravings[e].kind == crate::engrave::ENGRAVE);
+                    let engraved = self.engraving_at(x, y).is_some_and(|e| {
+                        self.level.engravings[e].kind == crate::action::engrave::ENGRAVE
+                    });
                     if !engraved {
                         if self.is_pool(x, y) || self.is_ice(x, y) {
                             self.print_message("Nothing happens.");
@@ -1636,7 +1636,7 @@ impl Game {
                 let door = self.level.cell(Coord { x, y }).expect("on the map");
                 if door.door_flags == D_BROKEN && self.shop_room_at(x, y) != 0 {
                     broke_shop_door = true;
-                    self.add_damage(x, y, crate::digging::SHOP_DOOR_COST);
+                    self.add_damage(x, y, crate::action::digging::SHOP_DOOR_COST);
                 }
             }
             if !zap_position(terrain) || self.closed_door(x, y) {
@@ -1665,7 +1665,7 @@ impl Game {
         if self.hero.dz > 0 {
             let engraving = self
                 .engraving_at(x, y)
-                .filter(|&e| self.level.engravings[e].kind != crate::engrave::HEADSTONE);
+                .filter(|&e| self.level.engravings[e].kind != crate::action::engrave::HEADSTONE);
             if let Some(e) = engraving {
                 match object_type {
                     WAN_POLYMORPH | SPE_POLYMORPH => {
@@ -1679,7 +1679,7 @@ impl Game {
                     }
                     WAN_TELEPORTATION | SPE_TELEPORT_AWAY => self.relocate_engraving(e),
                     SPE_STONE_TO_FLESH => {
-                        if self.level.engravings[e].kind == crate::engrave::ENGRAVE {
+                        if self.level.engravings[e].kind == crate::action::engrave::ENGRAVE {
                             self.print_message_the(if self.hallucination() {
                                 "floor runs like butter!"
                             } else {
@@ -1998,9 +1998,9 @@ impl Game {
                         let in_view = !self.blind() && self.vision.can_see_location(x, y);
                         self.break_message(object, in_view);
                         let breaker = if by_hero {
-                            crate::stairs_and_dropping::Breaker::Hero
+                            crate::action::stairs_and_dropping::Breaker::Hero
                         } else {
-                            crate::stairs_and_dropping::Breaker::Other
+                            crate::action::stairs_and_dropping::Breaker::Other
                         };
                         broke = self.break_object(object, x, y, breaker);
                     }
@@ -2166,7 +2166,12 @@ impl Game {
             let whose = crate::monster_death::possessive(&whose);
             let name = self.object_name(object);
             self.you(&format!("fracture {whose} {name}."));
-            self.charge_for_broken_object(object, x, y, crate::stairs_and_dropping::Breaker::Hero);
+            self.charge_for_broken_object(
+                object,
+                x,
+                y,
+                crate::action::stairs_and_dropping::Breaker::Hero,
+            );
         }
         if self.objects.get(object).kind == BOULDER
             && !self.action_context.monster_moving
@@ -3112,7 +3117,7 @@ impl Game {
             };
             if self.closed_door(x, y) || terrain == Terrain::SecretDoor {
                 if in_shop {
-                    self.add_damage(x, y, crate::digging::SHOP_DOOR_COST);
+                    self.add_damage(x, y, crate::action::digging::SHOP_DOOR_COST);
                     shop_damage = Some("destroy");
                 }
                 if terrain != Terrain::SecretDoor && self.vision.can_see_location(x, y) {
@@ -3142,7 +3147,7 @@ impl Game {
                 let flags = self.level.cell(at).expect("on the map").door_flags;
                 if flags & W_NONDIGGABLE == 0 {
                     if terrain.is_wall() && in_shop {
-                        self.add_damage(x, y, crate::digging::SHOP_WALL_COST);
+                        self.add_damage(x, y, crate::action::digging::SHOP_WALL_COST);
                         shop_damage = shop_damage.or(Some("dig into"));
                     }
                     dug(self, new);
@@ -3157,7 +3162,7 @@ impl Game {
                 }
                 if terrain.is_wall() {
                     if in_shop {
-                        self.add_damage(x, y, crate::digging::SHOP_WALL_COST);
+                        self.add_damage(x, y, crate::action::digging::SHOP_WALL_COST);
                         shop_damage = shop_damage.or(Some("dig into"));
                     }
                     self.watchman_sees_digging(None, x, y, true);
@@ -3456,7 +3461,7 @@ impl Game {
                 Some((mask, seen, sensed, heard)) => {
                     if self.shop_room_at(x, y) != 0 {
                         if hero_s {
-                            self.add_damage(x, y, crate::digging::SHOP_DOOR_COST);
+                            self.add_damage(x, y, crate::action::digging::SHOP_DOOR_COST);
                             *shop_damage = true;
                         } else {
                             self.add_damage(x, y, 0); // Caused by monster.

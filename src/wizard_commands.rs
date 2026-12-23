@@ -484,7 +484,7 @@ impl Game {
                     at = self.hero.position;
                 }
             }
-            if self.hero.level_change_flags != crate::stairs_and_dropping::UTOTYPE_NONE {
+            if self.hero.level_change_flags != crate::action::stairs_and_dropping::UTOTYPE_NONE {
                 return ECMD_OK;
             }
         }
@@ -582,7 +582,7 @@ impl Game {
                 break;
             };
             self.slay_chosen_monster(monster);
-            if self.hero.level_change_flags != crate::stairs_and_dropping::UTOTYPE_NONE
+            if self.hero.level_change_flags != crate::action::stairs_and_dropping::UTOTYPE_NONE
                 || self.hero.level != here
             {
                 break;
@@ -729,9 +729,9 @@ impl Game {
             }
             SICK => {
                 let kind = if self.rng.below(2) == 0 {
-                    crate::eat::SICK_VOMITABLE
+                    crate::action::eat::SICK_VOMITABLE
                 } else {
-                    crate::eat::SICK_NONVOMITABLE
+                    crate::action::eat::SICK_NONVOMITABLE
                 };
                 self.make_sick(new, Some(INTRINSIC_COMMAND), true, kind);
             }

@@ -18,6 +18,10 @@
 //! C: mthrowu.c
 //! C: mcastu.c
 
+use crate::action::zap::{
+    ZT_ACID, ZT_COLD, ZT_DEATH, ZT_FIRE, ZT_LIGHTNING, ZT_MAGIC_MISSILE, ZT_POISON_GAS, ZT_SLEEP,
+    zap_position,
+};
 use crate::combat::explosions::{BlastLook, BlastSource};
 use crate::combat::monster_fight::{ATTACK_HIT, ATTACK_MISSED};
 use crate::combat::monster_missiles::exclamation;
@@ -34,10 +38,6 @@ use crate::object_names::{ARM, EYE, an, the_unique_monster};
 use crate::tables::Attack;
 use crate::tables::ids::*;
 use crate::teleport::RLOC_MSG;
-use crate::zap::{
-    ZT_ACID, ZT_COLD, ZT_DEATH, ZT_FIRE, ZT_LIGHTNING, ZT_MAGIC_MISSILE, ZT_POISON_GAS, ZT_SLEEP,
-    zap_position,
-};
 
 /// The hero's fireball.
 /// C: ZT_SPELL(ZT_FIRE)
@@ -759,7 +759,7 @@ impl Game {
         let Coord { x, y } = self.hero.position;
         let dice_count = ray.dice;
         // For the story of the hero's death, never hallucinated.
-        let what = crate::zap::FLASH_TYPES[flash as usize];
+        let what = crate::action::zap::FLASH_TYPES[flash as usize];
         let mut damage = 0;
         match flash % 10 {
             ZT_MAGIC_MISSILE => {
@@ -1341,7 +1341,9 @@ impl Game {
                     // If a shop door gets broken, add it to the shk's fix list
                     // (no cost to player).
                     let door = self.level.cell(Coord { x, y }).expect("on the map");
-                    if door.door_flags == crate::zap::D_BROKEN && self.shop_room_at(x, y) != 0 {
+                    if door.door_flags == crate::action::zap::D_BROKEN
+                        && self.shop_room_at(x, y) != 0
+                    {
                         self.add_damage(x, y, 0);
                     }
                 }

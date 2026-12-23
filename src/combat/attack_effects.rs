@@ -2154,7 +2154,7 @@ impl Game {
             self.exercise(A_CON, true);
         }
         if self.hero.properties[SICK].intrinsic != 0 {
-            self.make_sick(0, None, false, crate::eat::SICK_ALL);
+            self.make_sick(0, None, false, crate::action::eat::SICK_ALL);
         }
         self.display_state.update_status = true;
         if leaves {

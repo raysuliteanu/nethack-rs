@@ -194,7 +194,7 @@ impl Game {
             }
         }
         if has(SICK) {
-            use crate::eat::{SICK_NONVOMITABLE, SICK_VOMITABLE};
+            use crate::action::eat::{SICK_NONVOMITABLE, SICK_VOMITABLE};
             applies[FOOD_POISONED] = self.hero.sickness_type & SICK_VOMITABLE != 0;
             applies[TERMINALLY_ILL] = self.hero.sickness_type & SICK_NONVOMITABLE != 0;
         }

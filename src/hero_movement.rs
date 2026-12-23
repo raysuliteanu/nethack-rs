@@ -1149,7 +1149,7 @@ impl Game {
     /// C: hack.c:maybe_smudge_engr()
     fn maybe_smudge_engraving(&mut self, x1: i16, y1: i16, x2: i16, y2: i16) {
         if self.can_reach_floor(true) {
-            use crate::engrave::HEADSTONE;
+            use crate::action::engrave::HEADSTONE;
             if self
                 .engraving_at(x1, y1)
                 .is_some_and(|e| self.level.engravings[e].kind != HEADSTONE)
@@ -1666,7 +1666,7 @@ impl Game {
                 object,
                 hero.x,
                 hero.y,
-                crate::stairs_and_dropping::Breaker::HeroHolding,
+                crate::action::stairs_and_dropping::Breaker::HeroHolding,
             );
             if acid {
                 self.acid_hits_bars(x, y);
@@ -2562,7 +2562,7 @@ impl Game {
         }
         // Recalculate in case the boots have come off.
         if let Some(boots) = wears_boots(self) {
-            self.armor_off(crate::wear::ArmorSlot::Boots);
+            self.armor_off(crate::action::wear::ArmorSlot::Boots);
             self.off_message(boots);
         }
         self.hero.properties[LEVITATION].intrinsic -= 1;
@@ -2638,9 +2638,10 @@ impl Game {
                 Terrain::Corridor | Terrain::Room => FLOOR,
                 Terrain::Door => {
                     let door = self.cell_flags(x, y);
-                    const SHUT: u8 =
-                        crate::lock::D_CLOSED | crate::lock::D_LOCKED | crate::lock::D_TRAPPED;
-                    if door & crate::lock::D_ISOPEN != 0 {
+                    const SHUT: u8 = crate::action::lock::D_CLOSED
+                        | crate::action::lock::D_LOCKED
+                        | crate::action::lock::D_TRAPPED;
+                    if door & crate::action::lock::D_ISOPEN != 0 {
                         OPEN_DOOR
                     } else if door & SHUT != 0 {
                         SHUT_DOOR

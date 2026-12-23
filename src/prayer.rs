@@ -589,7 +589,7 @@ impl Game {
             }
             Trouble::Sick => {
                 self.you_feel("better.");
-                self.make_sick(0, None, false, crate::eat::SICK_ALL);
+                self.make_sick(0, None, false, crate::action::eat::SICK_ALL);
             }
             Trouble::Region => self.escape_region(),
             Trouble::LowHitPoints => self.god_heals_hero(),

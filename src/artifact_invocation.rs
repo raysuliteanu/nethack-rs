@@ -275,7 +275,7 @@ impl Game {
             }
         }
         if sick {
-            self.make_sick(0, None, false, crate::eat::SICK_ALL);
+            self.make_sick(0, None, false, crate::action::eat::SICK_ALL);
         }
         if slimed {
             self.make_slimed(0, None);
@@ -307,7 +307,7 @@ impl Game {
     fn invoke_charging(&mut self, object: ObjectId) -> i32 {
         let role = self.get_artifact(object).role;
         let Some(Chosen::Object(charged)) =
-            self.get_object("charge", crate::read::charge_ok, true, true)
+            self.get_object("charge", crate::action::read::charge_ok, true, true)
         else {
             self.objects.get_mut(object).age = 0;
             return ECMD_CANCEL;

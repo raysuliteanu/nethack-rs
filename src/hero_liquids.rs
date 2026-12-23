@@ -545,7 +545,7 @@ impl Game {
             self.print_message(&format!("{what} into flame!"));
             told += 1;
             self.instance_flags.in_lava_effects += 1; // (See above.)
-            self.armor_off(crate::wear::ArmorSlot::Boots);
+            self.armor_off(crate::action::wear::ArmorSlot::Boots);
             if self.objects.get(boots).id != protected {
                 self.use_up(boots);
             }

@@ -14,12 +14,12 @@
 //! Using tools (`apply.c`): the `a` command, jumping and rubbing.
 //! C: apply.c
 
+use crate::action::eat::{SICK_ALL, SICK_NONVOMITABLE};
 use crate::attributes::TIMEOUT;
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::display::{
     DISP_BEAM, DISP_END, glyph_is_invisible, glyph_is_map_symbol, glyph_map_symbol,
 };
-use crate::eat::{SICK_ALL, SICK_NONVOMITABLE};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::hurtling::walk_path;
@@ -1884,7 +1884,7 @@ impl Game {
         let ok = if known {
             touchstone_ok
         } else {
-            crate::stairs_and_dropping::any_object_ok
+            crate::action::stairs_and_dropping::any_object_ok
         };
         let Some(Chosen::Object(object)) =
             self.get_object(&format!("rub on the {stones}"), ok, false, true)

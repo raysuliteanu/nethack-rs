@@ -507,7 +507,7 @@ impl Game {
             }
             if resumes_play {
                 let text = Some("Resuming regular play.");
-                let arrival = crate::stairs_and_dropping::UTOTYPE_ATSTAIRS;
+                let arrival = crate::action::stairs_and_dropping::UTOTYPE_ATSTAIRS;
                 self.schedule_level_change(self.hero.came_from, arrival, text, None);
             }
             return crate::command::ECMD_OK;
@@ -544,7 +544,7 @@ impl Game {
         }
         // Cure impending doom of sickness hero won't have time to fix.
         if self.hero.properties[SICK].intrinsic & crate::attributes::TIMEOUT == 1 {
-            self.make_sick(0, None, false, crate::eat::SICK_ALL);
+            self.make_sick(0, None, false, crate::action::eat::SICK_ALL);
         }
         self.loop_state.can_move_message =
             Some("You survived that attempt on your life.".to_owned());

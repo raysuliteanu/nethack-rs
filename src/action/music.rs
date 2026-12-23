@@ -10,6 +10,7 @@
 //!
 //! C: music.c
 
+use crate::action::zap::D_NODOOR;
 use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::end_of_game::Killer;
 use crate::game::{Game, MonsterId, ObjectId};
@@ -20,7 +21,6 @@ use crate::monster_traits::Creature;
 use crate::object_names::{an, plural_suffix};
 use crate::tables::ids::*;
 use crate::trap::{TT_BURIEDBALL, TT_PIT, is_pit};
-use crate::zap::D_NODOOR;
 
 /// C: beats
 const DRUM_RIFFS: [&str; 8] = [

@@ -10,8 +10,8 @@
 //!
 //! C: quest.c
 
+use crate::action::stairs_and_dropping::{UTOTYPE_NONE, UTOTYPE_PORTAL};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::stairs_and_dropping::{UTOTYPE_NONE, UTOTYPE_PORTAL};
 use crate::tables::ids::*;
 
 /// The least alignment that starts the quest.

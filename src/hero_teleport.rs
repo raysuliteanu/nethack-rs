@@ -12,12 +12,12 @@
 //!
 //! C: teleport.c
 
+use crate::action::stairs_and_dropping::{UTOTYPE_NONE, UTOTYPE_PORTAL};
 use crate::dungeon::LevelAddress;
 use crate::game::{Game, ObjectId};
 use crate::level::{COLNO, Coord, ROWNO, RoomKind};
 use crate::monster_trap::{FORCETRAP, VIASITTING};
 use crate::new_hero::{KEEN, NO_SPELL};
-use crate::stairs_and_dropping::{UTOTYPE_NONE, UTOTYPE_PORTAL};
 use crate::tables::ids::*;
 use crate::teleport::is_on_map;
 use crate::trap::TT_BURIEDBALL;
@@ -856,7 +856,7 @@ impl Game {
             let text = Some("Resuming regular play.");
             self.schedule_level_change(
                 to,
-                crate::stairs_and_dropping::UTOTYPE_ATSTAIRS,
+                crate::action::stairs_and_dropping::UTOTYPE_ATSTAIRS,
                 text,
                 None,
             );

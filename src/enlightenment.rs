@@ -380,7 +380,7 @@ impl Game {
     /// C: insight.c:ustatusline()
     /// C: insight.c:piousness()
     pub fn report_hero_status(&mut self) {
-        use crate::eat::{SICK_NONVOMITABLE, SICK_VOMITABLE};
+        use crate::action::eat::{SICK_NONVOMITABLE, SICK_VOMITABLE};
         let mut info = String::new();
         if self.has_property(SICK) {
             info.push_str(", dying from");

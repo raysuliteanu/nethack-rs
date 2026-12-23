@@ -603,7 +603,7 @@ impl Game {
         };
         if in_sight {
             let name = self.your_object_name_capitalized(object);
-            let how = crate::zap::DESTROY_STRINGS[what][usize::from(quantity > 1)];
+            let how = crate::action::zap::DESTROY_STRINGS[what][usize::from(quantity > 1)];
             self.print_message(&format!("{name} {how}."));
         }
         self.burn_up(object);

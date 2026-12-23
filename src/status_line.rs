@@ -545,7 +545,7 @@ impl Game {
     /// The second status line as one text, for the dumplog.
     /// C: botl.c:do_statusline2()
     pub(crate) fn second_status_line(&mut self) -> String {
-        use crate::eat::{SICK_NONVOMITABLE, SICK_VOMITABLE};
+        use crate::action::eat::{SICK_NONVOMITABLE, SICK_VOMITABLE};
         let polymorphed = self.hero_polymorphed();
         let place = format!(
             "{}$:{:<2}",

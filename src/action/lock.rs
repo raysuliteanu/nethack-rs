@@ -211,7 +211,7 @@ impl Game {
                 self.level.cell_mut(door).expect("on the map").door_flags = D_NODOOR;
                 self.unblock_point(door.x, door.y);
                 if self.shop_room_at(door.x, door.y) != 0 {
-                    self.add_damage(door.x, door.y, crate::digging::SHOP_DOOR_COST);
+                    self.add_damage(door.x, door.y, crate::action::digging::SHOP_DOOR_COST);
                 }
                 self.update_location(door.x, door.y);
             } else {
@@ -1081,7 +1081,7 @@ impl Game {
                 self.body_part_trapped("door", true);
                 self.level.cell_mut(spot).expect("on the map").door_flags = D_NODOOR;
                 if self.shop_room_at(x, y) != 0 {
-                    self.add_damage(x, y, crate::digging::SHOP_DOOR_COST);
+                    self.add_damage(x, y, crate::action::digging::SHOP_DOOR_COST);
                 }
             } else {
                 self.level.cell_mut(spot).expect("on the map").door_flags = D_ISOPEN;

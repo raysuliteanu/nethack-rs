@@ -581,7 +581,7 @@ impl Game {
     /// Timed property `prop` runs out.
     /// C: timeout.c:nh_timeout()
     fn prop_times_out(&mut self, prop: u8, was_flying: bool) {
-        use crate::eat::{SICK_ALL, SICK_NONVOMITABLE};
+        use crate::action::eat::{SICK_ALL, SICK_NONVOMITABLE};
         use crate::end_of_game::{Death, DelayedKiller, Killer};
         use crate::tables::ids::*;
         match prop {
@@ -1111,7 +1111,7 @@ impl Game {
         let j = self.intrinsic_timeout_of(SICK);
         let i = j / 2;
         if (1..=3).contains(&i) && j % 2 != 0 {
-            let what = if self.hero.sickness_type & crate::eat::SICK_NONVOMITABLE == 0 {
+            let what = if self.hero.sickness_type & crate::action::eat::SICK_NONVOMITABLE == 0 {
                 "sickness"
             } else {
                 "illness"

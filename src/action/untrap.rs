@@ -10,6 +10,7 @@
 //!
 //! C: trap.c
 
+use crate::action::zap::{D_BROKEN, D_NODOOR};
 use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero_movement::{HVY_ENCUMBER, TEST_MOVE};
@@ -23,7 +24,6 @@ use crate::monster_trap::{FAILEDUNTRAP, NOWEBMSG};
 use crate::object_names::{ARM, FINGER, HAND, an};
 use crate::tables::ids::*;
 use crate::trap::is_pit;
-use crate::zap::{D_BROKEN, D_NODOOR};
 
 /// C: MAXULEV
 const MAX_EXPERIENCE_LEVEL: i32 = 30;

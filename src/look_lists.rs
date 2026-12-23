@@ -316,7 +316,7 @@ impl Game {
     /// The `#terrain` command.
     /// C: cmd.c:doterrain()
     pub fn terrain_command(&mut self) -> i32 {
-        use crate::detection::{TER_FULL, TER_MAP, TER_OBJ, TER_TRP};
+        use crate::action::detection::{TER_FULL, TER_MAP, TER_OBJ, TER_TRP};
         use crate::window_helpers::{
             MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, NO_COLOR, PICK_ONE,
         };

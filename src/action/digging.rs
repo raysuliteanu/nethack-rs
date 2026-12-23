@@ -1586,7 +1586,7 @@ impl Game {
         if terrain == Terrain::Fountain {
             self.fountain_gushes(false);
             // Force it to dry up.
-            self.set_door_flags(x, y, |flags| flags | crate::fountain::WARNED);
+            self.set_door_flags(x, y, |flags| flags | crate::action::fountain::WARNED);
             self.dry_up_fountain(x, y, by_hero);
         } else if terrain == Terrain::Sink {
             self.break_sink(x, y);

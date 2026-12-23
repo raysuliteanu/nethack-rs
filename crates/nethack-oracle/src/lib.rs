@@ -897,21 +897,23 @@ impl Oracle {
                 let start = ep.wrapping_add(1) as usize + i * e.engr_szeach as usize;
                 e.engr_txt[i] as usize - start
             };
-            level.engravings.push(nethack_rs::engrave::Engraving {
-                x: e.engr_x,
-                y: e.engr_y,
-                actual: text(0),
-                remembered: text(1),
-                pristine: text(2),
-                time: e.engr_time,
-                kind: e.engr_type,
-                guards_objects: e.guardobjects() != 0,
-                no_wipeout: e.nowipeout() != 0,
-                read: e.eread() != 0,
-                revealed: e.erevealed() != 0,
-                actual_skip: skip(0),
-                remembered_skip: skip(1),
-            });
+            level
+                .engravings
+                .push(nethack_rs::action::engrave::Engraving {
+                    x: e.engr_x,
+                    y: e.engr_y,
+                    actual: text(0),
+                    remembered: text(1),
+                    pristine: text(2),
+                    time: e.engr_time,
+                    kind: e.engr_type,
+                    guards_objects: e.guardobjects() != 0,
+                    no_wipeout: e.nowipeout() != 0,
+                    read: e.eread() != 0,
+                    revealed: e.erevealed() != 0,
+                    actual_skip: skip(0),
+                    remembered_skip: skip(1),
+                });
             ep = e.nxt_engr;
         }
 

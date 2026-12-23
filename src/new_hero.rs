@@ -2112,7 +2112,7 @@ impl Game {
         const WT_WOUNDEDLEG_REDUCT: i64 = 100;
         // Boots of levitation do not help until they are fully on.
         let saved_extrinsic = self.hero.properties[LEVITATION].extrinsic;
-        let boots_on = AfterMove::ArmorOn(crate::wear::ArmorSlot::Boots);
+        let boots_on = AfterMove::ArmorOn(crate::action::wear::ArmorSlot::Boots);
         if self.loop_state.after_move == Some(boots_on) && saved_extrinsic & W_ARMF != 0 {
             self.hero.properties[LEVITATION].extrinsic &= !W_ARMF;
             self.float_vs_flight();

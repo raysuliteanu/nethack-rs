@@ -885,7 +885,7 @@ impl crate::game::Game {
                                 text,
                                 None,
                                 0,
-                                crate::engrave::DUST,
+                                crate::action::engrave::DUST,
                             );
                             // Age it a little.
                             self.wipe_engraving_at(xx, yy - dy, 5, false);

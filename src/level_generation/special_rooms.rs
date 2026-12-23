@@ -626,7 +626,7 @@ impl Game {
             Some(text) => text.to_owned(),
             None => self.random_text_line("epitaph", crate::rumors::MD_PAD_RUMORS, false),
         };
-        self.make_engraving_at(x, y, &text, None, 0, crate::engrave::HEADSTONE);
+        self.make_engraving_at(x, y, &text, None, 0, crate::action::engrave::HEADSTONE);
     }
 
     /// Stocks a throne room, zoo, beehive, graveyard, barracks, leprechaun
@@ -883,7 +883,14 @@ impl Game {
             } else if self.inside_shop(spot_x, spot_y - 1) {
                 n += 1;
             }
-            self.make_engraving_at(m, n, "Closed for inventory", None, 0, crate::engrave::DUST);
+            self.make_engraving_at(
+                m,
+                n,
+                "Closed for inventory",
+                None,
+                0,
+                crate::action::engrave::DUST,
+            );
             let terrain = self
                 .level
                 .cell(Coord { x: m, y: n })

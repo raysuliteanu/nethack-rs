@@ -990,7 +990,7 @@ impl Game {
         const D_ISOPEN: u8 = 2;
         let reached = crate::hurtling::walk_path(hero, center, |x, y| {
             crate::teleport::is_on_map(x, y)
-                && (crate::zap::zap_position(self.terrain_at(x, y))
+                && (crate::action::zap::zap_position(self.terrain_at(x, y))
                     || (self.terrain_at(x, y) == Terrain::Door
                         && self.door_flags_at(x, y) & D_ISOPEN != 0))
         });

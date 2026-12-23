@@ -534,7 +534,7 @@ pub struct Level {
     pub traps: Vec<crate::trap::Trap>,
     /// The level's engravings, newest first.
     /// C: head_engr
-    pub engravings: Vec<crate::engrave::Engraving>,
+    pub engravings: Vec<crate::action::engrave::Engraving>,
     pub doors: Vec<Coord>,
     pub objects: Vec<LevelObject>,
     /// The first object at each location,

@@ -25,6 +25,7 @@
 //! C: polyself.c
 //! C: were.c
 
+use crate::action::wear::ArmorSlot;
 use crate::artifact_powers::DropUntouchable;
 use crate::combat::monster_fight::{ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_HIT};
 use crate::end_of_game::{Death, Killer};
@@ -37,7 +38,6 @@ use crate::monster_traits::Creature;
 use crate::object_names::{NECK, an, make_plural, the_unique_monster, verb_tense};
 use crate::tables::ids::*;
 use crate::trap::{TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB};
-use crate::wear::ArmorSlot;
 
 const NO_LONGER_RESISTANT: &str = "No longer petrify-resistant, you";
 
@@ -335,7 +335,7 @@ impl Game {
 
         self.hero.nutrition = self.rng.range(500, 500);
         if self.hero.properties[SICK].intrinsic != 0 {
-            self.make_sick(0, None, false, crate::eat::SICK_ALL);
+            self.make_sick(0, None, false, crate::action::eat::SICK_ALL);
         }
         if self.hero.properties[STONED].intrinsic != 0 {
             self.make_stoned(0, None, None);
@@ -946,7 +946,7 @@ impl Game {
             self.make_stoned(0, Some("You no longer seem to be petrifying."), None);
         }
         if self.resists_sickness() && self.hero.properties[SICK].intrinsic != 0 {
-            self.make_sick(0, None, false, crate::eat::SICK_ALL);
+            self.make_sick(0, None, false, crate::action::eat::SICK_ALL);
             self.you("no longer feel sick.");
         }
         if self.hero.properties[SLIMED].intrinsic != 0 {

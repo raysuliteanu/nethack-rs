@@ -928,7 +928,12 @@ impl Game {
         }
         let in_view = !self.blind() && seen;
         self.break_message(object, in_view);
-        self.break_object(object, x, y, crate::stairs_and_dropping::Breaker::Other)
+        self.break_object(
+            object,
+            x,
+            y,
+            crate::action::stairs_and_dropping::Breaker::Other,
+        )
     }
 
     /// `fragment` goes on by a square.
@@ -944,7 +949,7 @@ impl Game {
         };
         self.projectile_position = to;
         let blocked = !is_on_map(to.x, to.y)
-            || !crate::zap::zap_position(self.terrain_at(to.x, to.y))
+            || !crate::action::zap::zap_position(self.terrain_at(to.x, to.y))
             || self.closed_door(to.x, to.y);
         if blocked {
             self.projectile_position = fragment.at;

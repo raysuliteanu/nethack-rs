@@ -542,7 +542,7 @@ impl Game {
                     let what = self.simple_type_name(appearance as i16);
                     let what = self.the_upper(&what);
                     let color = self.object_types.types[appearance as usize].color;
-                    let color = crate::apply::OBJ_COLORS[color as usize];
+                    let color = crate::action::apply::OBJ_COLORS[color as usize];
                     self.print_monster_message(
                         Some(monster),
                         &format!("{what} seems a more vivid {color} than before."),

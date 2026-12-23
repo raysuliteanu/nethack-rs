@@ -10,6 +10,7 @@
 //! listed once, in C's order ([`crate::persistence::save_layout`]).
 //! C: sfstruct.c
 
+use crate::action::engrave::Engraving;
 use crate::action_context::{
     AchievementTracking, ActionContext, BookInfo, DigInfo, EngraveInfo, Lifelists, MealInfo,
     NovelTracking, ObjectSplit, PolearmInfo, TakeoffInfo, TinInfo, TributeInfo, WarningTypeInfo,
@@ -19,7 +20,6 @@ use crate::attributes::{Attributes, Property};
 use crate::ball_and_chain::BallOrder;
 use crate::dungeon::{Alignment, Dungeon, LevelAddress, LevelFlags};
 use crate::dungeon_init::{Branch, BranchType, PlacedLevel};
-use crate::engrave::Engraving;
 use crate::flags::Flags;
 use crate::game::{
     Hero, HeroAlignment, HeroEvents, HeroSpecialItems, MonsterId, MonsterVitals, ObjectId,
