@@ -699,7 +699,7 @@ impl Game {
 
     fn monsters_adjacent(&self, one: MonsterId, other: MonsterId) -> bool {
         let (a, d) = (self.monsters.get(one), self.monsters.get(other));
-        chebyshev_distance(a.position.x, a.position.y, d.position.x, d.position.y) <= 1
+        chebyshev_distance(a.position, d.position) <= 1
     }
 
     /// The hero sees monster `monster` come out of hiding in a fight.
@@ -1660,12 +1660,7 @@ impl Game {
         let (a, d) = (self.monsters.get(aggressor), self.monsters.get(defender));
         let bash = self.is_polearm(weapon)
             && ArtifactNumber(self.objects.get(weapon).artifact as i16) != ART_SNICKERSNEE
-            && crate::support::util::distance_squared(
-                a.position.x,
-                a.position.y,
-                d.position.x,
-                d.position.y,
-            ) <= 2;
+            && crate::support::util::distance_squared(a.position, d.position) <= 2;
         let ((name, verb), (his, other)) = self.in_call_order(
             |g| {
                 g.in_call_order(

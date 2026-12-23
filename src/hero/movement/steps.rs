@@ -1317,16 +1317,20 @@ impl Game {
                         if run == 1 || run == 3 || run == 8 {
                             // Distance to the spot being moved to.
                             let i = crate::support::util::distance_squared(
-                                x,
-                                y,
-                                hero_x + dx,
-                                hero_y + dy,
+                                Coord { x, y },
+                                Coord {
+                                    x: hero_x + dx,
+                                    y: hero_y + dy,
+                                },
                             );
                             if i > 2 {
                                 continue;
                             }
                             if boulder_corridors == 1
-                                && crate::support::util::distance_squared(x, y, x0, y0) != 1
+                                && crate::support::util::distance_squared(
+                                    Coord { x, y },
+                                    Coord { x: x0, y: y0 },
+                                ) != 1
                             {
                                 no_turn = 1;
                             }

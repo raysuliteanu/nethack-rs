@@ -489,12 +489,7 @@ impl Game {
         if t.is_animal() || t.mindless() {
             return None;
         }
-        let distance = distance_squared(
-            m.position.x,
-            m.position.y,
-            m.believed_hero_position.x,
-            m.believed_hero_position.y,
-        );
+        let distance = distance_squared(m.position, m.believed_hero_position);
         if !trying_to_flee && distance > 25 {
             return None;
         }
@@ -1466,7 +1461,13 @@ impl Game {
         let no_rays = saw(M_SEEN_REFL) || self.is_near_monster(monster, from_x, from_y);
         let helmet = self.which_armor(monster, W_ARMH);
         let hero = self.hero.position;
-        let adjacent = distance_squared(m.position.x, m.position.y, from_x, from_y) <= 2;
+        let adjacent = distance_squared(
+            m.position,
+            Coord {
+                x: from_x,
+                y: from_y,
+            },
+        ) <= 2;
         let mut found: Option<(ObjectTypeId, Offense, ObjectId)> = None;
         'items: for id in self.objects.object_chain(m.inventory) {
             let o = self.objects.get(id);
@@ -1592,7 +1593,7 @@ impl Game {
         let (dx, dy) = (target_x - m.position.x, target_y - m.position.y);
         if (dx, dy) == (0, 0)
             || !(dx == 0 || dy == 0 || dx.abs() == dy.abs())
-            || chebyshev_distance(dx, dy, 0, 0) >= BOLT_LIM
+            || chebyshev_distance(Coord { x: dx, y: dy }, Coord { x: 0, y: 0 }) >= BOLT_LIM
         {
             return false;
         }
@@ -1730,13 +1731,7 @@ impl Game {
         // We arbitrarily limit to times when a player is nearby for the same
         // reason as Junior Pac-Man doesn't have energizers eaten until you
         // can see them...
-        if distance_squared(
-            m.position.x,
-            m.position.y,
-            m.believed_hero_position.x,
-            m.believed_hero_position.y,
-        ) > 36
-        {
+        if distance_squared(m.position, m.believed_hero_position) > 36 {
             return None;
         }
         let is_shifter = m.shapeshifter_species != NON_PM;
@@ -2103,7 +2098,7 @@ impl Game {
             }
             let m = self.monsters.get(id);
             let distance =
-                crate::support::util::distance_squared(at_x, at_y, m.position.x, m.position.y);
+                crate::support::util::distance_squared(Coord { x: at_x, y: at_y }, m.position);
             if distance < reach {
                 self.noise_wakes_monster(id, distance < reach / 3);
             }

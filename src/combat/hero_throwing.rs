@@ -1980,7 +1980,7 @@ impl Game {
         // hard to hit at a distance.
         let m = self.monsters.get(monster);
         let (at, x, y) = (self.hero.position, m.position.x, m.position.y);
-        let distance = crate::support::util::chebyshev_distance(at.x, at.y, x, y);
+        let distance = crate::support::util::chebyshev_distance(at, Coord { x, y });
         bonus += (3 - distance).max(-4);
         // Gloves are a hindrance to proper use of bows.
         if let (Some(gloves), Some(weapon)) = (self.worn.gloves, self.worn.weapon)

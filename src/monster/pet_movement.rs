@@ -586,7 +586,8 @@ impl Game {
                     continue;
                 }
                 if kind < MANFOOD {
-                    let distance = |x, y| distance_squared(x, y, old_x, old_y);
+                    let distance =
+                        |x, y| distance_squared(Coord { x, y }, Coord { x: old_x, y: old_y });
                     if kind < goal.kind || distance(x, y) < distance(goal.x, goal.y) {
                         goal = PetGoal { x, y, kind };
                     }
@@ -767,9 +768,7 @@ impl Game {
         let dy = sign_of(i32::from(t.position.y - m.position.y)) as i16;
         let (mut x, mut y) = (t.position.x, t.position.y);
         let perceives = self.monster_type_of(monster).perceives();
-        for _ in chebyshev_distance(t.position.x, t.position.y, m.position.x, m.position.y)
-            ..=max_distance
-        {
+        for _ in chebyshev_distance(t.position, m.position)..=max_distance {
             x += dx;
             y += dy;
             // Off the map, or vision is blocked beyond.
@@ -833,7 +832,7 @@ impl Game {
                 return -5000;
             }
             // Is monster adjacent?
-            if chebyshev_distance(m.position.x, m.position.y, t.position.x, t.position.y) <= 1 {
+            if chebyshev_distance(m.position, t.position) <= 1 {
                 return -3000;
             }
             // Is the monster peaceful or tame?
@@ -1035,7 +1034,7 @@ impl Game {
         {
             // C works out here whether a ranged attack would do, with random
             // draws, but then skips the enemy all the same.
-            if distance_squared(m.position.x, m.position.y, o.position.x, o.position.y) > 2 {
+            if distance_squared(m.position, o.position) > 2 {
                 self.best_pet_target(monster, false);
             }
             return true;
@@ -1116,7 +1115,15 @@ impl Game {
             })
             .count() as i32;
         let better_with_displacing = self.should_displace(monster, &positions, goal.x, goal.y);
-        let distance_to_goal = |x: i16, y: i16| distance_squared(x, y, goal.x, goal.y);
+        let distance_to_goal = |x: i16, y: i16| {
+            distance_squared(
+                Coord { x, y },
+                Coord {
+                    x: goal.x,
+                    y: goal.y,
+                },
+            )
+        };
         let mut choices = 0;
         // Not chosen yet: it stays.
         let mut chosen: Option<(MonsterPosition, bool)> = None;
@@ -1211,7 +1218,7 @@ impl Game {
             // Thus, only run it if not leashed and >5 tiles away.
             let hero = self.hero.position;
             let m = self.monsters.get(monster);
-            if !leashed && chebyshev_distance(m.position.x, m.position.y, hero.x, hero.y) > 5 {
+            if !leashed && chebyshev_distance(m.position, hero) > 5 {
                 let track = m.track;
                 let k = if has_memory {
                     uncursed
@@ -1447,10 +1454,24 @@ impl Game {
         }
         let t = self.monster_type_of(monster);
         let rogue_level = self.topology.is_named(self.hero.level, "rogue");
-        let distance = distance_squared(x, y, goal_x, goal_y);
+        let distance = distance_squared(
+            Coord { x, y },
+            Coord {
+                x: goal_x,
+                y: goal_y,
+            },
+        );
         for i in x - 1..=x + 1 {
             for j in y - 1..=y + 1 {
-                if !is_on_map(i, j) || distance_squared(i, j, goal_x, goal_y) >= distance {
+                if !is_on_map(i, j)
+                    || distance_squared(
+                        Coord { x: i, y: j },
+                        Coord {
+                            x: goal_x,
+                            y: goal_y,
+                        },
+                    ) >= distance
+                {
                     continue;
                 }
                 if self.terrain_at(i, j).is_obstructed()

@@ -1378,10 +1378,8 @@ impl Game {
                 let m = self.monsters.get(monster);
                 let (x, y) = (m.position.x, m.position.y);
                 let range = crate::support::util::chebyshev_distance(
-                    x,
-                    y,
-                    m.believed_hero_position.x,
-                    m.believed_hero_position.y,
+                    Coord { x, y },
+                    m.believed_hero_position,
                 );
                 if self.vision.can_see_location(x, y) {
                     self.observe_object(object);
@@ -1669,7 +1667,9 @@ impl Game {
         }
         // Attack the player.
         let hero = self.hero.position;
-        if crate::support::util::chebyshev_distance(at_x, at_y, hero.x, hero.y) == 1 && !cursed {
+        if crate::support::util::chebyshev_distance(Coord { x: at_x, y: at_y }, hero) == 1
+            && !cursed
+        {
             self.drop_boulder_on_player(confused, true, true);
         }
     }

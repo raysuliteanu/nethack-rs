@@ -11,7 +11,7 @@
 //!
 //! C: priest.c
 
-use crate::dungeon::level::{ROOM_OFFSET, RoomKind, Terrain};
+use crate::dungeon::level::{Coord, ROOM_OFFSET, RoomKind, Terrain};
 use crate::game::{Game, MonsterId};
 use crate::monster::MinionInfo;
 use crate::monster::Monster;
@@ -304,8 +304,15 @@ impl Game {
             avoid = false;
         }
         let following = is_shopkeeper && self.shop_of(monster).following;
-        let distance =
-            |x: i16, y: i16| crate::support::util::distance_squared(x, y, goal_x, goal_y);
+        let distance = |x: i16, y: i16| {
+            crate::support::util::distance_squared(
+                Coord { x, y },
+                Coord {
+                    x: goal_x,
+                    y: goal_y,
+                },
+            )
+        };
         let (mut x, mut y, mut info) = (old_x, old_y, StepPermissions::empty());
         loop {
             let mut choices = 0;

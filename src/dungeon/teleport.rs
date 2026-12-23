@@ -679,7 +679,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
         let hero = self.hero.position;
-        let distance = crate::support::util::distance_squared(x, y, hero.x, hero.y);
+        let distance = crate::support::util::distance_squared(Coord { x, y }, hero);
         let near = if distance <= 2 {
             Some(" next to you")
         } else if distance <= CLOSE {
@@ -696,7 +696,7 @@ impl Game {
             let name = self.monster_name(monster);
             format!("You and {name} teleport together.")
         } else if reappears && (self.vision.could_see(x, y) || self.senses_monster(monster)) {
-            let before = crate::support::util::distance_squared(old.0, old.1, hero.x, hero.y);
+            let before = crate::support::util::distance_squared(Coord { x: old.0, y: old.1 }, hero);
             let place = near.unwrap_or(match distance.cmp(&before) {
                 std::cmp::Ordering::Equal => "",
                 std::cmp::Ordering::Less => " closer to you",

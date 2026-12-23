@@ -395,7 +395,13 @@ impl Game {
                 // If polymorphed hero is grabbing another victim, hero takes
                 // double damage.
                 if grabbed_at.is_some_and(|(cell_x, cell_y)| {
-                    crate::support::util::distance_squared(cell_x, cell_y, x, y) <= 2
+                    crate::support::util::distance_squared(
+                        Coord {
+                            x: cell_x,
+                            y: cell_y,
+                        },
+                        Coord { x, y },
+                    ) <= 2
                 }) {
                     hero_damage *= 2;
                 }

@@ -23,6 +23,8 @@
 //!
 //! C: hacklib.c
 
+use crate::dungeon::level::Coord;
+
 /// The size of NetHack's standard text buffers.
 /// C: BUFSZ
 pub const BUFSZ: usize = 256;
@@ -485,7 +487,9 @@ pub fn sign_of(n: i32) -> i32 {
 
 /// The number of moves between two points.
 /// C: hacklib.c:distmin()
-pub fn chebyshev_distance(x0: i16, y0: i16, x1: i16, y1: i16) -> i32 {
+pub fn chebyshev_distance(a: Coord, b: Coord) -> i32 {
+    let Coord { x: x0, y: y0 } = a;
+    let Coord { x: x1, y: y1 } = b;
     // C stores the deltas in coordxy.
     let dx = (i32::from(x0) - i32::from(x1)) as i16;
     let dy = (i32::from(y0) - i32::from(y1)) as i16;
@@ -494,7 +498,9 @@ pub fn chebyshev_distance(x0: i16, y0: i16, x1: i16, y1: i16) -> i32 {
 
 /// The squared Euclidean distance between two points.
 /// C: hacklib.c:dist2()
-pub fn distance_squared(x0: i16, y0: i16, x1: i16, y1: i16) -> i32 {
+pub fn distance_squared(a: Coord, b: Coord) -> i32 {
+    let Coord { x: x0, y: y0 } = a;
+    let Coord { x: x1, y: y1 } = b;
     let dx = i32::from((i32::from(x0) - i32::from(x1)) as i16);
     let dy = i32::from((i32::from(y0) - i32::from(y1)) as i16);
     dx * dx + dy * dy

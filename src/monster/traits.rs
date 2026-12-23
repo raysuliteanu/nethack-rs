@@ -743,12 +743,7 @@ impl Game {
             if t.is_animal() || t.mindless() || !t.has_eyes() || !m.can_see {
                 continue;
             }
-            if crate::support::util::distance_squared(
-                m.position.x,
-                m.position.y,
-                position.x,
-                position.y,
-            ) > max_distance
+            if crate::support::util::distance_squared(m.position, position) > max_distance
                 || !self.monster_sees_location(id, position.x, position.y)
             {
                 continue;

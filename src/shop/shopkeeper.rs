@@ -428,7 +428,7 @@ impl Game {
         if m.is_helpless()
             || (self.hero.shops[0] == self.shop_of(shopkeeper).shop_room as u8
                 && self.inside_shop(hero.x, hero.y))
-            || crate::support::util::distance_squared(m.position.x, m.position.y, x, y) >= 3
+            || crate::support::util::distance_squared(m.position, Coord { x, y }) >= 3
             // If it is the shopkeeper's position, you hit and anger them.
             || m.position == (Coord { x, y })
         {
@@ -690,7 +690,7 @@ impl Game {
             } else {
                 avoid = self.hero.shops[0] != 0 && self.distance_to_hero(goal.x, goal.y) > 8;
             }
-            let near_post = crate::support::util::distance_squared(x, y, goal.x, goal.y) < 3;
+            let near_post = crate::support::util::distance_squared(Coord { x, y }, goal) < 3;
             if ((robbed == 0 && bill_count == 0 && debit == 0) || avoid) && near_post {
                 if !bad_goods && !crate::support::util::shares_line(x, y, hero.x, hero.y) {
                     return SpecialMove::Stayed;
@@ -1561,12 +1561,7 @@ impl Game {
                 self.objects.get_mut(item).weight = weight;
                 if !catch_up {
                     let m = self.monsters.get(shopkeeper);
-                    let near = crate::support::util::distance_squared(
-                        at.x,
-                        at.y,
-                        m.position.x,
-                        m.position.y,
-                    ) <= 2;
+                    let near = crate::support::util::distance_squared(at, m.position) <= 2;
                     if self.can_see_monster(shopkeeper) && near {
                         let name = self.shopkeeper_name_upper(shopkeeper);
                         let what = self.a_simple_object_name(item);

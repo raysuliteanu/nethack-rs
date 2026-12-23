@@ -128,7 +128,7 @@ impl Game {
             let m = self.monsters.get(monster);
             if !m.is_dead()
                 && !(m.is_guard && m.position.x == 0)
-                && crate::support::util::distance_squared(m.position.x, m.position.y, x, y)
+                && crate::support::util::distance_squared(m.position, Coord { x, y })
                     <= range * range
                 && self.can_see_monster(monster)
             {

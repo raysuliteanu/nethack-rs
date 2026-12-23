@@ -12,6 +12,7 @@
 //!
 //! C: mon.c
 
+use crate::dungeon::level::Coord;
 use crate::dungeon::level::RoomKind;
 use crate::game::{Game, MonsterId};
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
@@ -101,7 +102,7 @@ impl Game {
             let m = self.monsters.get(id);
             if m.is_dead()
                 || (distance != 0
-                    && crate::support::util::distance_squared(m.position.x, m.position.y, x, y)
+                    && crate::support::util::distance_squared(m.position, Coord { x, y })
                         >= distance)
             {
                 continue;

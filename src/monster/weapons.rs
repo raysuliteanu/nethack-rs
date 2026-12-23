@@ -256,12 +256,7 @@ impl Game {
         let wielded = m.weapon;
         let welded = wielded.is_some_and(|w| self.is_welded_to_monster(w));
         let only_wielded = welded && m.weapon_check == NO_WEAPON_WANTED;
-        let distance = distance_squared(
-            m.position.x,
-            m.position.y,
-            m.believed_hero_position.x,
-            m.believed_hero_position.y,
-        );
+        let distance = distance_squared(m.position, m.believed_hero_position);
         let in_view = self.vision.could_see(m.position.x, m.position.y);
         let free_hands = !m.worn_mask.contains(W_ARMS);
         // Select polearms first; they do more damage and aren't expendable.

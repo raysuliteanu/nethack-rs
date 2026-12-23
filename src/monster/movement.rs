@@ -591,8 +591,13 @@ impl Game {
         let brave_gremlin = self.rng.below(5) == 0;
         let m = self.monsters.get(monster);
         let (believed_x, believed_y) = (m.believed_hero_position.x, m.believed_hero_position.y);
-        let in_range = distance_squared(m.position.x, m.position.y, believed_x, believed_y)
-            <= BOLT_LIM * BOLT_LIM;
+        let in_range = distance_squared(
+            m.position,
+            Coord {
+                x: believed_x,
+                y: believed_y,
+            },
+        ) <= BOLT_LIM * BOLT_LIM;
         let nearby = in_range && self.is_near_monster(monster, believed_x, believed_y);
         // It may be near where it thinks the hero is, but cannot see the
         // sanctuary or engraving where the hero really is.
@@ -860,12 +865,7 @@ impl Game {
         let m = self.monsters.get(monster).clone();
         if (!m.peaceful || self.conflict())
             && in_range
-            && distance_squared(
-                m.position.x,
-                m.position.y,
-                m.believed_hero_position.x,
-                m.believed_hero_position.y,
-            ) <= 8
+            && distance_squared(m.position, m.believed_hero_position) <= 8
             && t.has_attack_type(AT_WEAP)
         {
             // The scared check is necessary. Otherwise a monster that is one
@@ -903,7 +903,13 @@ impl Game {
             let m = self.monsters.get(monster);
             let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
             if m.special_attack_timeout == 0
-                && distance_squared(m.position.x, m.position.y, hero_x, hero_y) <= 49
+                && distance_squared(
+                    m.position,
+                    Coord {
+                        x: hero_x,
+                        y: hero_y,
+                    },
+                ) <= 49
             {
                 for attack in &t.attacks[..NATTK] {
                     if attack.kind == AT_MAGC
@@ -1158,7 +1164,13 @@ impl Game {
     ) -> bool {
         let (mut with, mut without): (Option<i32>, Option<i32>) = (None, None);
         for p in positions {
-            let distance = distance_squared(p.at.x, p.at.y, goal_x, goal_y);
+            let distance = distance_squared(
+                p.at,
+                Coord {
+                    x: goal_x,
+                    y: goal_y,
+                },
+            );
             let shortest = if self.monster_at_position(p.at.x, p.at.y).is_some()
                 && p.info.contains(ALLOW_MDISP)
                 && !p.info.contains(ALLOW_M)
@@ -1257,12 +1269,7 @@ impl Game {
     /// C: monmove.c:m_balks_at_approaching()
     fn balks_at_approaching(&mut self, approach: i32, monster: MonsterId) -> (i32, i32, i32) {
         let m = self.monsters.get(monster).clone();
-        let distance = distance_squared(
-            m.position.x,
-            m.position.y,
-            m.believed_hero_position.x,
-            m.believed_hero_position.y,
-        );
+        let distance = distance_squared(m.position, m.believed_hero_position);
         // Peaceful, far away, or can't see you.
         if m.peaceful || distance >= 5 * 5 || !self.monster_sees_hero(monster) {
             return (approach, 0, 0);
@@ -1417,12 +1424,8 @@ impl Game {
         let m = self.monsters.get(monster).clone();
         let t = self.monster_types[m.species.index()];
         let (old_x, old_y) = (m.position.x, m.position.y);
-        let hero_distance = chebyshev_distance(
-            m.believed_hero_position.x,
-            m.believed_hero_position.y,
-            old_x,
-            old_y,
-        );
+        let hero_distance =
+            chebyshev_distance(m.believed_hero_position, Coord { x: old_x, y: old_y });
         let mut radius = SEARCH_RADIUS;
         // Cut down the search radius if it thinks the hero is close.
         if hero_distance < SEARCH_RADIUS && !m.peaceful {
@@ -1442,7 +1445,7 @@ impl Game {
                 for y in low_y..=high_y {
                     if self.level.objects_at[x as usize * ROWNO + y as usize].is_none()
                         // Skip anything farther than what it found already.
-                        || radius < chebyshev_distance(old_x, old_y, x, y)
+                        || radius < chebyshev_distance(Coord { x: old_x, y: old_y }, Coord { x, y })
                         || !self.could_reach_item(monster, x, y)
                         // Hiders don't go where the hero sees them hide.
                         || (t.hides_under() && self.vision.can_see_location(x, y))
@@ -1494,7 +1497,8 @@ impl Game {
                             && self.monster_can_carry(monster, object) > 0)
                             || self.monster_would_eat_item(monster, object);
                         if wanted && self.can_touch_safely(monster, object) {
-                            radius = chebyshev_distance(old_x, old_y, x, y);
+                            radius =
+                                chebyshev_distance(Coord { x: old_x, y: old_y }, Coord { x, y });
                             let o = self.objects.get(object);
                             *goal = o.position;
                             if (goal.x, goal.y) == (old_x, old_y) {
@@ -1865,7 +1869,7 @@ impl Game {
             let lit = |x: i16, y: i16| self.level.cell(Coord { x, y }).is_ok_and(|c| c.lit);
             let should_see = self.vision.could_see(old_x, old_y)
                 && (lit(goal.x, goal.y) || !lit(old_x, old_y))
-                && distance_squared(old_x, old_y, goal.x, goal.y) <= 36;
+                && distance_squared(Coord { x: old_x, y: old_y }, goal) <= 36;
             let (disguise, as_what) = (self.hero.appearance_type, self.hero.appearance);
             let hero_mimics = |kind: ObjectTypeId| {
                 disguise == crate::monster::creation::APPEARANCE_OBJECT
@@ -1906,12 +1910,7 @@ impl Game {
                 i32::from(self.condensed_strength()) / 2 + 1
             };
             let m = self.monsters.get(monster);
-            let distance = chebyshev_distance(
-                m.position.x,
-                m.position.y,
-                m.believed_hero_position.x,
-                m.believed_hero_position.y,
-            );
+            let distance = chebyshev_distance(m.position, m.believed_hero_position);
             let in_line = self.monster_lined_up(monster) && distance <= reach;
             if approach != APPROACH_TOWARDS || !in_line {
                 // Monsters in combat won't pick stuff up, avoiding the
@@ -1935,12 +1934,7 @@ impl Game {
         if can_tunnel
             && t.needs_pick()
             && (!m.peaceful || self.conflict())
-            && distance_squared(
-                m.position.x,
-                m.position.y,
-                m.believed_hero_position.x,
-                m.believed_hero_position.y,
-            ) <= 8
+            && distance_squared(m.position, m.believed_hero_position) <= 8
         {
             can_tunnel = false;
         }
@@ -2079,7 +2073,7 @@ impl Game {
             // attack it.
             if let Some(intruder) = intruder
                 && intruder != monster
-                && distance_squared(m.position.x, m.position.y, x, y) <= 2
+                && distance_squared(m.position, Coord { x, y }) <= 2
             {
                 let i = self.monsters.get(intruder);
                 let on_head = i.position == (Coord { x, y });
@@ -2154,7 +2148,7 @@ impl Game {
         let count = positions.len() as i32;
         let track_count = MTSZ.min(positions.len().saturating_sub(1));
         let mut choices = 0;
-        let mut nearest = distance_squared(m.position.x, m.position.y, goal.x, goal.y);
+        let mut nearest = distance_squared(m.position, goal);
         // Allow monsters be shortsighted on some levels for balance.
         if !m.peaceful
             && self.level.short_sighted
@@ -2196,7 +2190,7 @@ impl Game {
                     }
                 }
             }
-            let distance = distance_squared(p.at.x, p.at.y, goal.x, goal.y);
+            let distance = distance_squared(p.at, goal);
             let nearer = distance < nearest;
             let wander = approach == APPROACH_ANYWHERE && {
                 choices += 1;

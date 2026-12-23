@@ -992,7 +992,7 @@ impl Game {
             .ball
             .is_some_and(|ball| self.objects.get(ball).location != crate::object::OBJ_FREE);
         let here = self.hero.position;
-        let step = crate::support::util::chebyshev_distance(here.x, here.y, new_x, new_y);
+        let step = crate::support::util::chebyshev_distance(here, Coord { x: new_x, y: new_y });
         let mut may_drag = how & MOVE_ALLOW_DRAG != 0
             && ball_active
             && self.near_capacity() <= crate::hero::movement::SLT_ENCUMBER
@@ -1002,7 +1002,10 @@ impl Game {
             let o = self.objects.get(ball);
             let (x, y) = (o.position.x, o.position.y);
             if !self.carried(ball)
-                && crate::support::util::chebyshev_distance(new_x, new_y, x, y) <= 2
+                && crate::support::util::chebyshev_distance(
+                    Coord { x: new_x, y: new_y },
+                    Coord { x, y },
+                ) <= 2
             {
                 ball_in_range = true; // Don't have to move the ball.
             } else if !may_drag {

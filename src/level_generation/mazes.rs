@@ -302,7 +302,7 @@ impl Game {
             let bad = x == st.x
                 || y == st.y
                 || (x - st.x).abs() == (y - st.y).abs()
-                || crate::support::util::chebyshev_distance(x, y, st.x, st.y) <= INVPOS_DISTANCE
+                || crate::support::util::chebyshev_distance(Coord { x, y }, st) <= INVPOS_DISTANCE
                 || terrain <= Terrain::Door
                 || self.level.occupied(Coord { x, y });
             if !bad {

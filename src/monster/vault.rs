@@ -939,8 +939,7 @@ impl Game {
                         continue;
                     };
                     let distance = self.distance_to_hero(spot.x, spot.y);
-                    let walk =
-                        |c: Coord| crate::support::util::distance_squared(c.x, c.y, from.x, from.y);
+                    let walk = |c: Coord| crate::support::util::distance_squared(c, from);
                     if distance < best_distance
                         || (distance == best_distance && walk(spot) < walk(best))
                     {

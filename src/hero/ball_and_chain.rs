@@ -59,11 +59,11 @@ pub(crate) struct ChainDrag {
 }
 
 fn near(a: Coord, b: Coord) -> i32 {
-    chebyshev_distance(a.x, a.y, b.x, b.y)
+    chebyshev_distance(a, b)
 }
 
 fn squared(a: Coord, b: Coord) -> i32 {
-    distance_squared(a.x, a.y, b.x, b.y)
+    distance_squared(a, b)
 }
 
 impl Game {

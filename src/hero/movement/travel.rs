@@ -12,6 +12,7 @@
 //! C: teleport.c
 
 use super::{DIRS_ORD, TEST_MOVE, TEST_TRAP, TEST_TRAV, TRAVP_GUESS, TRAVP_TRAVEL, TRAVP_VALID};
+use crate::dungeon::level::Coord;
 use crate::dungeon::level::Terrain;
 use crate::game::Game;
 
@@ -107,7 +108,16 @@ impl Game {
         // Travel to a reachable spot next to the hero uses normal moves.
         if (mode == TRAVP_TRAVEL || mode == TRAVP_VALID)
             && self.action_context.travel_first_step
-            && crate::support::util::distance_squared(here_x, here_y, travel_x, travel_y) <= 2
+            && crate::support::util::distance_squared(
+                Coord {
+                    x: here_x,
+                    y: here_y,
+                },
+                Coord {
+                    x: travel_x,
+                    y: travel_y,
+                },
+            ) <= 2
             && self.crawl_destination(travel_x, travel_y)
         {
             self.end_running(false);
@@ -244,27 +254,51 @@ impl Game {
             // Guessing: go to the best spot in the travel matrix.
             if mode == TRAVP_GUESS {
                 let (mut path_x, mut path_y) = (target_x, target_y);
-                let mut distance =
-                    crate::support::util::chebyshev_distance(hero_x, hero_y, target_x, target_y);
-                let mut best_distance =
-                    crate::support::util::distance_squared(hero_x, hero_y, target_x, target_y);
+                let mut distance = crate::support::util::chebyshev_distance(
+                    Coord {
+                        x: hero_x,
+                        y: hero_y,
+                    },
+                    Coord {
+                        x: target_x,
+                        y: target_y,
+                    },
+                );
+                let mut best_distance = crate::support::util::distance_squared(
+                    Coord {
+                        x: hero_x,
+                        y: hero_y,
+                    },
+                    Coord {
+                        x: target_x,
+                        y: target_y,
+                    },
+                );
                 let mut previous_travel = (COLNO * ROWNO) as i32;
                 for candidate_x in 1..COLNO as i16 {
                     for candidate_y in 0..ROWNO as i16 {
                         let travel_distance = travel[index(candidate_x, candidate_y)];
                         if self.vision.could_see(candidate_x, candidate_y) && travel_distance > 0 {
                             let next_distance = crate::support::util::chebyshev_distance(
-                                hero_x,
-                                hero_y,
-                                candidate_x,
-                                candidate_y,
+                                Coord {
+                                    x: hero_x,
+                                    y: hero_y,
+                                },
+                                Coord {
+                                    x: candidate_x,
+                                    y: candidate_y,
+                                },
                             );
                             if next_distance == distance && travel_distance < previous_travel {
                                 let new_distance = crate::support::util::distance_squared(
-                                    hero_x,
-                                    hero_y,
-                                    candidate_x,
-                                    candidate_y,
+                                    Coord {
+                                        x: hero_x,
+                                        y: hero_y,
+                                    },
+                                    Coord {
+                                        x: candidate_x,
+                                        y: candidate_y,
+                                    },
                                 );
                                 if new_distance < best_distance {
                                     // Prefer a non-zigzag path.
@@ -278,10 +312,14 @@ impl Game {
                                 path_y = candidate_y;
                                 distance = next_distance;
                                 best_distance = crate::support::util::distance_squared(
-                                    hero_x,
-                                    hero_y,
-                                    candidate_x,
-                                    candidate_y,
+                                    Coord {
+                                        x: hero_x,
+                                        y: hero_y,
+                                    },
+                                    Coord {
+                                        x: candidate_x,
+                                        y: candidate_y,
+                                    },
                                 );
                                 previous_travel = travel_distance;
                             }

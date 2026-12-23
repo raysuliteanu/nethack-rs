@@ -146,7 +146,7 @@ impl Game {
             };
             let m = self.monsters.get(pet);
             let at = m.position;
-            let before = crate::support::util::distance_squared(x, y, at.x, at.y);
+            let before = crate::support::util::distance_squared(Coord { x, y }, at);
             if self.distance_to_hero(at.x, at.y) <= before
                 || !self.hero_is_farther_than(at.x, at.y, 3)
             {

@@ -133,12 +133,7 @@ impl Game {
         if can_tunnel
             && t.needs_pick()
             && (!m.peaceful || self.conflict())
-            && crate::support::util::distance_squared(
-                m.position.x,
-                m.position.y,
-                m.believed_hero_position.x,
-                m.believed_hero_position.y,
-            ) <= 8
+            && crate::support::util::distance_squared(m.position, m.believed_hero_position) <= 8
         {
             // It needs its hands for a weapon.
             can_tunnel = false;
@@ -528,7 +523,7 @@ impl Game {
         for _ in 0..self.hero_track_count {
             index = if index == 0 { UTSZ - 1 } else { index - 1 };
             let spot = self.hero_track[index];
-            let distance = crate::support::util::chebyshev_distance(x, y, spot.x, spot.y);
+            let distance = crate::support::util::chebyshev_distance(Coord { x, y }, spot);
             if distance <= 1 {
                 return (distance != 0).then_some(spot);
             }
@@ -615,7 +610,7 @@ impl Game {
     /// C: mon.c:monnear()
     pub(crate) fn is_near_monster(&self, monster: MonsterId, x: i16, y: i16) -> bool {
         let m = self.monsters.get(monster);
-        let distance = crate::support::util::distance_squared(m.position.x, m.position.y, x, y);
+        let distance = crate::support::util::distance_squared(m.position, Coord { x, y });
         if distance == 2 && Self::cannot_move_diagonally(m.species) {
             return false;
         }

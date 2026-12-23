@@ -203,12 +203,7 @@ impl Game {
         self.monsters.get_mut(monster).strategy &= !STRAT_WAITMASK;
         if visible && self.monster_type_of(monster).humanoid() {
             self.monster_answers_hat(monster);
-        } else if crate::support::util::chebyshev_distance(
-            self.hero.position.x,
-            self.hero.position.y,
-            x,
-            y,
-        ) <= 1
+        } else if crate::support::util::chebyshev_distance(self.hero.position, Coord { x, y }) <= 1
             && !self.deaf()
             && self.monster_makes_noise(monster) != 0
         {

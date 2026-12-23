@@ -163,7 +163,13 @@ impl Game {
                     continue;
                 }
                 if self.accessible(x, y) && self.monster_at_position(x, y).is_none() {
-                    let distance = distance_squared(x, y, start.0, start.1);
+                    let distance = distance_squared(
+                        Coord { x, y },
+                        Coord {
+                            x: start.0,
+                            y: start.1,
+                        },
+                    );
                     if nearest < 0
                         || distance < nearest
                         || (distance == nearest && self.rng.below(2) != 0)
@@ -213,7 +219,7 @@ impl Game {
             self.update_location(x, y);
         }
         loop {
-            let mut best = distance_squared(x, y, to.0, to.1);
+            let mut best = distance_squared(Coord { x, y }, Coord { x: to.0, y: to.1 });
             let (mut next_x, mut next_y) = (x, y);
             for dx in -1..=1 {
                 for dy in -1..=1 {
@@ -222,7 +228,13 @@ impl Game {
                         && crate::dungeon::level::is_on_map(step_x, step_y)
                         && !self.level.is_stone_or_wall(step_x, step_y)
                     {
-                        let distance = distance_squared(step_x, step_y, to.0, to.1);
+                        let distance = distance_squared(
+                            Coord {
+                                x: step_x,
+                                y: step_y,
+                            },
+                            Coord { x: to.0, y: to.1 },
+                        );
                         if distance < best {
                             best = distance;
                             (next_x, next_y) = (step_x, step_y);

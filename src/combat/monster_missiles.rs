@@ -445,7 +445,13 @@ impl Game {
             }
             None => (m.believed_hero_position.x, m.believed_hero_position.y),
         };
-        let distance = chebyshev_distance(x, y, target_x, target_y);
+        let distance = chebyshev_distance(
+            Coord { x, y },
+            Coord {
+                x: target_x,
+                y: target_y,
+            },
+        );
         let count = self.volley_size(monster, object, weapon);
         let mut volley = Volley {
             count,
@@ -1183,8 +1189,14 @@ impl Game {
                 let m = self.monsters.get(monster);
                 let (monster_x, monster_y, weapon) = (m.position.x, m.position.y, m.weapon);
                 let hero = self.hero.position;
-                let mut chance =
-                    (3 - chebyshev_distance(hero.x, hero.y, monster_x, monster_y)).max(-4);
+                let mut chance = (3 - chebyshev_distance(
+                    hero,
+                    Coord {
+                        x: monster_x,
+                        y: monster_y,
+                    },
+                ))
+                .max(-4);
                 if self.monster_type_of(monster).is_elf() && self.object_skill(missile) == -P_BOW.0
                 {
                     chance += 1;
@@ -1382,12 +1394,26 @@ impl Game {
             t.position.y,
             m.weapon,
         );
-        let chance = (BOLT_RANGE - chebyshev_distance(x, y, target_x, target_y)).max(1);
+        let chance = (BOLT_RANGE
+            - chebyshev_distance(
+                Coord { x, y },
+                Coord {
+                    x: target_x,
+                    y: target_y,
+                },
+            ))
+        .max(1);
         if t.fleeing && self.rng.below(chance) != 0 {
             return false;
         }
         if self.ammo_and_launcher(object, weapon)
-            && distance_squared(x, y, target_x, target_y) > PET_MISSILE_RANGE
+            && distance_squared(
+                Coord { x, y },
+                Coord {
+                    x: target_x,
+                    y: target_y,
+                },
+            ) > PET_MISSILE_RANGE
         {
             return false; // Out of range.
         }
@@ -1442,7 +1468,13 @@ impl Game {
             m.believed_hero_position.y,
         );
         let weapon = m.weapon;
-        let range = distance_squared(x, y, believed_x, believed_y);
+        let range = distance_squared(
+            Coord { x, y },
+            Coord {
+                x: believed_x,
+                y: believed_y,
+            },
+        );
         let mut always = false;
         if self.is_polearm(object) {
             if Some(object) != weapon {
@@ -1468,10 +1500,17 @@ impl Game {
             return;
         }
         let h = &self.hero;
-        let retreating = chebyshev_distance(h.position.x, h.position.y, x, y)
-            > chebyshev_distance(h.previous_position.x, h.previous_position.y, x, y);
+        let retreating = chebyshev_distance(h.position, Coord { x, y })
+            > chebyshev_distance(h.previous_position, Coord { x, y });
         if retreating && !always {
-            let chance = BOLT_RANGE - chebyshev_distance(x, y, believed_x, believed_y);
+            let chance = BOLT_RANGE
+                - chebyshev_distance(
+                    Coord { x, y },
+                    Coord {
+                        x: believed_x,
+                        y: believed_y,
+                    },
+                );
             if self.rng.below(chance) != 0 {
                 return;
             }
@@ -1493,8 +1532,7 @@ impl Game {
         let damage = self.weapon_damage(weapon, Creature::Hero).max(1);
         let m = self.monsters.get(monster);
         let hero = self.hero.position;
-        let mut chance =
-            (3 - chebyshev_distance(hero.x, hero.y, m.position.x, m.position.y)).max(-4);
+        let mut chance = (3 - chebyshev_distance(hero, m.position)).max(-4);
         if self.creature_type(Creature::Hero).is_big() {
             chance += 1;
         }
@@ -1544,7 +1582,13 @@ impl Game {
             }
             None => (m.believed_hero_position.x, m.believed_hero_position.y),
         };
-        let distance = chebyshev_distance(x, y, target_x, target_y);
+        let distance = chebyshev_distance(
+            Coord { x, y },
+            Coord {
+                x: target_x,
+                y: target_y,
+            },
+        );
         if self.rng.below(BOLT_RANGE - distance) != 0 {
             self.free_object(venom);
             return false;
@@ -1601,7 +1645,7 @@ impl Game {
         // location; prevent it from throwing and zapping in that case.
         if (dx, dy) == (0, 0)
             || !(dx == 0 || dy == 0 || dx.abs() == dy.abs()) // Straight line or diagonal.
-            || chebyshev_distance(dx, dy, 0, 0) >= BOLT_LIM
+            || chebyshev_distance(Coord { x: dx, y: dy }, Coord { x: 0, y: 0 }) >= BOLT_LIM
         {
             return None;
         }

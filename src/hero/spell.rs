@@ -917,7 +917,7 @@ impl Game {
     /// C: spell.c:can_center_spell_location()
     fn can_center_spell(&self, x: i16, y: i16) -> bool {
         let hero = self.hero.position;
-        crate::support::util::chebyshev_distance(hero.x, hero.y, x, y) <= 10
+        crate::support::util::chebyshev_distance(hero, Coord { x, y }) <= 10
             && crate::dungeon::level::is_on_map(x, y)
             && self.vision.can_see_location(x, y)
             && self.terrain_at(x, y) > crate::dungeon::level::Terrain::DrawbridgeWall
@@ -971,7 +971,7 @@ impl Game {
         self.clear_window(messages);
         // The number of moves from hero to where the spell drops.
         let (x, y) = (center.x, center.y);
-        if crate::support::util::chebyshev_distance(hero.x, hero.y, x, y) > 10 {
+        if crate::support::util::chebyshev_distance(hero, Coord { x, y }) > 10 {
             self.print_message_the("spell dissipates over the distance!");
             return false;
         }

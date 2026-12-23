@@ -288,8 +288,7 @@ impl Game {
             None => (self.make_shown_object(x, y, glyph, mimic), true),
         };
         // An object next to the hero is seen up close.
-        if crate::support::util::distance_squared(x, y, self.hero.position.x, self.hero.position.y)
-            <= 2
+        if crate::support::util::distance_squared(Coord { x, y }, self.hero.position) <= 2
             && !self.blind()
             && !self.hallucination()
             && self.objects.get(object).location == crate::object::OBJ_FLOOR
@@ -754,8 +753,7 @@ impl Game {
         // An engulfed or submerged hero sees only next to themself; detection
         // shows some category, so it is mostly background.
         if looked
-            && (((self.hero.swallowed || submerged)
-                && chebyshev_distance(at.x, at.y, hero.x, hero.y) > 1)
+            && (((self.hero.swallowed || submerged) && chebyshev_distance(at, hero) > 1)
                 || (mode & (TER_DETECT | TER_MAP) == TER_DETECT
                     && glyph == self.map_symbol_glyph(S_stone)))
         {
