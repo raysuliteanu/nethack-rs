@@ -138,7 +138,7 @@ impl Game {
                 if terrain == Terrain::IronBars
                     && (damage_type == ZT_ACID || self.rng.below(10) == 0) =>
             {
-                const W_NONDIGGABLE: u8 = 8;
+                use crate::dungeon::level::W_NONDIGGABLE;
                 const SHOP_BARS_COST: i64 = 300;
                 let acid = damage_type == ZT_ACID;
                 let cell = self.level.cell(at).expect("on the map");

@@ -190,7 +190,7 @@ impl Game {
 
     /// C: hack.c:may_dig()
     pub(crate) fn may_dig(&self, x: i16, y: i16) -> bool {
-        const W_NONDIGGABLE: u8 = 0x08;
+        use crate::dungeon::level::W_NONDIGGABLE;
         let t = self.terrain_at(x, y);
         let flags = self
             .level

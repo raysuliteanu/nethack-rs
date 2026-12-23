@@ -2325,7 +2325,6 @@ impl Game {
                     y += dy;
                     continue;
                 };
-                const W_NONDIGGABLE: u8 = 0x08;
                 let flags = self.level.cell(at).expect("on the map").door_flags;
                 if flags & W_NONDIGGABLE == 0 {
                     if terrain.is_wall() && in_shop {

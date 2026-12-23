@@ -913,7 +913,7 @@ impl Game {
     /// can.
     /// C: mthrowu.c:hit_bars()
     pub(crate) fn acid_hits_bars(&mut self, x: i16, y: i16) {
-        const W_NONDIGGABLE: u8 = 8;
+        use crate::dungeon::level::W_NONDIGGABLE;
         let cell = self.level.cell(Coord { x, y }).expect("on the map");
         let dissolves = cell.door_flags & W_NONDIGGABLE == 0;
         if self.vision.can_see_location(x, y) && dissolves {

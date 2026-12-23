@@ -38,8 +38,6 @@ pub(crate) const DB_LAVA: u8 = 4;
 pub(crate) const DB_ICE: u8 = 8;
 pub(crate) const DB_FLOOR: u8 = 16;
 pub(crate) const DB_UNDER: u8 = 28;
-/// C: W_NONDIGGABLE
-const W_NONDIGGABLE: u8 = 8;
 
 /// Who is on the span or at the portcullis of a drawbridge that moves.
 /// C: struct entity
@@ -604,7 +602,7 @@ impl Game {
         let cell = self.level.cell_mut(portcullis).expect("on the map");
         cell.terrain = Terrain::DrawbridgeWall;
         cell.horizontal = matches!(direction, DB_NORTH | DB_SOUTH);
-        cell.door_flags = W_NONDIGGABLE;
+        cell.door_flags = crate::dungeon::level::W_NONDIGGABLE;
         self.bridge_affects_occupants(span, portcullis);
         if self.level.objects_at[cell_index(x, y)].is_some() && !self.deaf() {
             self.you_hear("smashing and crushing.");
