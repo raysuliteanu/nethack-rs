@@ -32,6 +32,17 @@ use crate::object::names::body_parts::LEG;
 use crate::object::names::grammar::{an, capitalized};
 use crate::tables::ids::*;
 
+/// The classes a saddle fits.
+/// C: steeds[]
+const STEEDS: [i8; 6] = [
+    S_QUADRUPED,
+    S_UNICORN,
+    S_ANGEL,
+    S_CENTAUR,
+    S_DRAGON,
+    S_JABBERWOCK,
+];
+
 /// C: BOTH_SIDES
 const BOTH_SIDES: i64 = W_RINGL | W_RINGR;
 
@@ -1088,5 +1099,47 @@ impl Game {
             return true;
         }
         false
+    }
+
+    /// Whether monster `monster` can wear a saddle.
+    /// C: steed.c:can_saddle()
+    pub fn can_saddle(&self, monster: MonsterId) -> bool {
+        let monster_type = self.monster_type_of(monster);
+        STEEDS.contains(&monster_type.symbol)
+            && monster_type.size >= MZ_MEDIUM
+            && (!monster_type.humanoid() || monster_type.symbol == S_CENTAUR)
+            && !monster_type.amorphous()
+            && !monster_type.noncorporeal()
+            && !monster_type.is_whirly()
+            && !monster_type.unsolid()
+    }
+
+    /// Puts `saddle`, or a new, fully identified one, on monster `monster`, if
+    /// it can wear one and has none.
+    /// C: steed.c:put_saddle_on_mon()
+    pub fn put_saddle_on_monster(
+        &mut self,
+        saddle: Option<crate::game::ObjectId>,
+        monster: MonsterId,
+    ) {
+        if !self.can_saddle(monster) || self.which_armor(monster, W_SADDLE).is_some() {
+            // C reports a saddle that would be orphaned with impossible().
+            return;
+        }
+        let saddle = match saddle {
+            Some(saddle) => saddle,
+            None => {
+                let saddle = self.make_object(SADDLE, true, false);
+                self.fully_identify_object(saddle);
+                saddle
+            }
+        };
+        assert!(!self.monster_pick_up(monster, saddle), "merged saddle?");
+        let m_id = self.monster(monster).id;
+        self.monster_mut(monster).worn_mask |= W_SADDLE;
+        let o = self.objects.get_mut(saddle);
+        o.worn_mask = W_SADDLE;
+        o.corpse_species = m_id as i32; // C `leashmon`
+        self.update_monster_extrinsics(monster, saddle, true, false);
     }
 }

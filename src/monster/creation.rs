@@ -1,13 +1,12 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from makemon.c, questpgr.c, priest.c,
-// sp_lev.c and steed.c. The Git history records each change and its date.
+// from 2026. This file is derived from makemon.c, questpgr.c, priest.c and
+// sp_lev.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2012.
 // Copyright 1991, M. Stephenson
 // Copyright (c) Izchak Miller, Steve Linhart, 1989.
 // Copyright (c) 1989 by Jean-Christophe Collet
-// Copyright (c) Kevin Hugo, 1998-1999.
 // NetHack may be freely redistributed.  See license for details.
 
 //! Monster creation (`makemon.c`): choosing monster types for the level, and
@@ -15,7 +14,7 @@
 //!
 //! C: makemon.c
 
-use crate::game::{Game, MonsterId};
+use crate::game::Game;
 use crate::support::util::sign_of;
 use crate::tables::MonsterType;
 use crate::tables::ids::*;
@@ -410,60 +409,5 @@ impl Game {
             || monster_type.mindless()
             || monster_type.symbol == S_GHOST
             || monster_type.symbol == S_KOP)
-    }
-}
-
-/// The classes a saddle fits.
-/// C: steeds[]
-const STEEDS: [i8; 6] = [
-    S_QUADRUPED,
-    S_UNICORN,
-    S_ANGEL,
-    S_CENTAUR,
-    S_DRAGON,
-    S_JABBERWOCK,
-];
-
-impl Game {
-    /// Whether monster `monster` can wear a saddle.
-    /// C: steed.c:can_saddle()
-    pub fn can_saddle(&self, monster: MonsterId) -> bool {
-        let monster_type = self.monster_type_of(monster);
-        STEEDS.contains(&monster_type.symbol)
-            && monster_type.size >= MZ_MEDIUM
-            && (!monster_type.humanoid() || monster_type.symbol == S_CENTAUR)
-            && !monster_type.amorphous()
-            && !monster_type.noncorporeal()
-            && !monster_type.is_whirly()
-            && !monster_type.unsolid()
-    }
-
-    /// Puts `saddle`, or a new, fully identified one, on monster `monster`, if
-    /// it can wear one and has none.
-    /// C: steed.c:put_saddle_on_mon()
-    pub fn put_saddle_on_monster(
-        &mut self,
-        saddle: Option<crate::game::ObjectId>,
-        monster: MonsterId,
-    ) {
-        if !self.can_saddle(monster) || self.which_armor(monster, W_SADDLE).is_some() {
-            // C reports a saddle that would be orphaned with impossible().
-            return;
-        }
-        let saddle = match saddle {
-            Some(saddle) => saddle,
-            None => {
-                let saddle = self.make_object(SADDLE, true, false);
-                self.fully_identify_object(saddle);
-                saddle
-            }
-        };
-        assert!(!self.monster_pick_up(monster, saddle), "merged saddle?");
-        let m_id = self.monster(monster).id;
-        self.monster_mut(monster).worn_mask |= W_SADDLE;
-        let o = self.objects.get_mut(saddle);
-        o.worn_mask = W_SADDLE;
-        o.corpse_species = m_id as i32; // C `leashmon`
-        self.update_monster_extrinsics(monster, saddle, true, false);
     }
 }
