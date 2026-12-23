@@ -1,0 +1,365 @@
+# Refactoring plan
+
+The port matches C ([porting-plan.md](porting-plan.md), all 12 phases). This
+plan restructures it without changing what it does, in Fowler's sense of
+refactoring: a change to the internal structure of software that makes it
+easier to understand and cheaper to modify without changing its observable
+behaviour. It replaces items 1 and 2 of "After parity" in the porting plan.
+
+Status: approved on 2026-12-22. Each numbered item below
+is a Tracker task in `nethack-rs`, labelled `refactor`.
+
+## Where the code stands
+
+Measured on 2026-12-22:
+
+| What | Now |
+| --- | --- |
+| Top-level modules in `src/` | 195 files and 5 directories (and `bin/`), 214,000 lines |
+| `Game` | about 315 fields; 233 `impl Game` blocks in 175 files |
+| Functions | about 6,600: 2,234 `pub`, 1,067 `pub(crate)`, 3,247 private |
+| Integer constants | about 2,200 outside `src/tables/`, and more in the generated `src/tables/ids.rs`, in C's macro families (`D_*`, `W_*`, `MM_*`, `G_*`, `BL_*`, ...) |
+| Integer `as` casts | about 3,960 |
+| Files over 3,000 lines | 9 (`object_names.rs` has 5,084) |
+| Verification code in the game package | 5 drivers in `src/bin/`, `StartupOptions` and the fixed clock (`startup.rs`), the RNG trace (`rng.rs`), `HeadlessWindowPort`, and `input_hook`, `end_hook`, `prompt_waits`, `supplies` and `saved_description` on `Game` |
+
+## Goals
+
+1. The game package holds the game and nothing that exists only to compare
+   it with C ([ADR 0013](adr/0013-separate-compatibility-verification.md)).
+2. A reader finds code by subject: a module tree in place of 195 flat files.
+3. The crate's public surface is what its users need, and no more.
+4. Types say what a value is: enums and flag sets for C's constant families,
+   newtypes for indices and coordinates, `Option` for C's "none" values.
+5. After that, in stage 2, the structure the game should have in Rust, free
+   of C's.
+
+Not goals: new features, fixes to bugs kept from C
+([upstream-bugs.md](upstream-bugs.md)), a new save format, faster code.
+A failure even if everything compiles: any difference from C that `just
+verify` or a nightly sweep can see, and any comparison weakened or baseline
+changed to make a refactoring pass.
+
+## The two stages
+
+**Stage 1 keeps the correspondence to C.** Function bodies keep their
+statements and their order, functions stay methods on `Game`
+([ADR 0004](adr/0004-game-state-model.md)), and every `C:` marker stays on
+the function that covers it. What changes is where code lives, what it is
+called, what can see it, and the types of its values. Stage 1 is planned in
+detail below.
+
+**Stage 2 lets the correspondence go.** `Game` is taken apart, functions are
+reshaped and the game may be split into crates. Stage 2 is outlined at the
+end; its plan is written when stage 1 is done, from the code as it is then.
+
+## Rules for every task
+
+- **Behaviour is fixed.** The expected outputs, the baselines, the oracle
+  patches and the sweeps' seeds do not change in a refactoring commit. If a
+  comparison fails, the commit is wrong.
+- **One kind of change per commit**: a move, a rename, a visibility change or
+  a type change, never two. A move commit changes paths and `mod`/`use`
+  lines only, so that its diff shows as renames. The one exception: a commit
+  that splits a file may make an item `pub(super)` when the split puts it
+  and its caller in different submodules.
+- **Verification per commit**: `just check`, then the sweep nearest the
+  change (for example `just save-sweep` for a type that is saved,
+  `just level-sweep` for level generation).
+- **Verification per phase**: `just verify` on macOS arm64, and on Linux
+  arm64 and x86-64 (`just linux`, `just linux-x86`, CI), before the phase's
+  exit task is ticked.
+- **Markers are conserved in stage 1.** `just port-coverage` reports the same
+  counts (4,825 of 5,392 with markers) before and after every commit. It
+  reads `src/` only, so a function that leaves the game package in phase 1
+  takes its marker out of the count: such a commit names each marker it
+  moves and says which function in `src/` still covers that C function.
+- **Same integers.** A newtype or enum wraps the integer type the field has
+  now. No width or signedness changes in stage 1: they change overflow and
+  comparison results.
+- **A type must hold every value C can put there.** A constant family
+  becomes an `enum` only if C never stores a value outside it (including in
+  a damaged or old save, and in the bugs kept from C). Otherwise it becomes
+  a newtype over the integer with associated constants, which holds any bit
+  pattern.
+- **Saved layouts do not move.** Conversions between a new type and its
+  saved integer are explicit, at the codec (`save_layout.rs`), and a value
+  that does not convert is a `SaveError`.
+- **No compatibility shims.** When a path or name changes, every user
+  changes with it (the oracle crates, fuzz targets, benches, scripts and
+  docs); no `pub use` at the old path.
+- **Commits** are `refactor:` (or `docs:`, `test:`, `chore:`), so the
+  changelog shows nothing, as it should. Each names its Tracker task.
+- **The working copy is shared.** Moves touch many files. A phase 2 move is
+  made when no other session has uncommitted work in the files it moves.
+
+## Who does the work
+
+One session orchestrates: it picks the next task, briefs a subagent, reviews
+what comes back, runs the phase's verification and commits to `main`.
+Subagents do the implementation, each in its own `jj` workspace. Most of the
+work is serial, because moves and renames touch the same files; where tasks
+touch separate files (the directories of phase 3, some families of phase 5)
+up to five subagents work at once. The global `AGENTS.md` says how to clean
+up after a workspace so that the Linux lanes still build.
+
+## Tools
+
+RustRover's MCP server is used where it can do the job:
+
+| Job | Tool |
+| --- | --- |
+| Renames (items, fields, modules) | `rename_refactoring`, then `build_project`; never search and replace |
+| Who uses an item, for visibility and for the verification inventory | `search_symbol`, `analyze_calls` (incoming) |
+| Problems after an edit | `get_file_problems`, `lint_files` |
+| Moving files | The server offers no move refactoring. Files move with `jj`, and `mod` and `use` paths are fixed from the compiler's errors and checked in the IDE |
+| The whole module graph | The server has no export of it. Task 0.2 first lists what `execute_tool` offers; if nothing fits, it uses an existing tool (`cargo-modules`, or rust-analyzer's SCIP index) before any script of our own |
+
+## Stage 1
+
+### Phase 0: baseline and analysis
+
+- **0.1 Baseline.** Run `just verify` on the three lanes at the starting
+  change and record the change ID, the `just port-coverage` counts and the
+  `just bench-compare` figures in this file. Performance is not behaviour,
+  but each phase exit reports it.
+- **0.2 Dependency graph.** Build the graph of which module uses which
+  (calls, types, constants) and add a section to this file with: the leaf
+  modules, the cycles, each module's fan-in and fan-out, and the methods of
+  `Game` that most modules call. It is used to check the tree in phase 2
+  against the code (a directory whose members hardly use one another is the
+  wrong grouping), to find the candidates for separate crates in stage 2,
+  and to order the visibility work.
+- **0.3 Verification inventory.** With the IDE's usage search, list every
+  item of the game package whose only users are the drivers, the oracle
+  crates, the fuzz crate or the benches, and every field and branch that
+  exists for them. The list is the scope of phase 1.
+- **0.4 Rules in `AGENTS.md`.** Add the rules above that outlast this plan
+  (one kind of change per commit, renames through the IDE) under a
+  "Refactoring" heading.
+
+### Phase 1: verification out of the game (ADR 0013)
+
+The target is the ADR's: the game package has no oracle-only fields,
+functions, binaries or `cfg` branches, and verification packages depend on
+the game, never the other way round.
+
+- **1.1 A verification package for the drivers.** Create
+  `crates/nethack-verification` (unpublished, a workspace member, not a
+  default member): a library for what the drivers share, and the programs
+  `replay`, `explore`, `dump_level`, `dump_levels` and `dump_dungeon`.
+  `nethack-oracle` and `nethack-fuzzing` stay packages of their own and
+  depend on it where they need the shared pieces. `data_archive` stays in
+  the game: `just install` uses it. Update the scripts and recipes that
+  build the drivers (`compare-*.sh`, `play-sweep.sh`, `bench-compare.sh`,
+  `linux-x86-games.sh`, the `cargo build --bins` recipes), add the package
+  to `just check` (which lints and tests the root and `nethack-fuzzing`
+  only), and correct ADR 0011's recorded location.
+- **1.2 Oracle startup.** `StartupOptions` is used by the drivers, the
+  oracle and fuzz crates, the benches, and the game's own unit tests
+  (`save_header.rs`, `lua.rs`), which cannot use a package that depends on
+  the game. So it is split. A constructor for a seeded game with given
+  options stays in the game, with no mention of the oracle (my call). The
+  `NETHACK_ORACLE_*` handling, the shim oracle's argument parsing, its
+  defaults (the player "Oracle", the fixed clock) move to the verification
+  library. `give_supplies()` moves too: `Game::read_input()` calls it now,
+  between the input hook and the key read, so the driver calls it at the
+  end of its input hook, and `Game::supplies` goes. The task shows that the
+  supplies arrive at the same point (`just supplied-sweep`,
+  `just item-sweep`).
+- **1.3 The RNG trace.** The game itself places the trace's marks
+  (`"begin newgame"` and the dungeon marks in `Game::new_game_prelude()`,
+  `"begin mklev"` and `"end mklev"` in `level_change.rs`). They become
+  C-agnostic events of the game ("a new game begins", "a level is being
+  made"), which an observer may listen to; ADR 0013 allows such interfaces
+  (my call). `GameRng` keeps a C-agnostic way to observe draws. The trace's
+  storage, the mapping of events to the oracle's labels and the C format
+  (`RngDraw`, the formatter) move out. The draws themselves must not change:
+  `just verify-oracle` and `just replay-sweep` after this task.
+- **1.4 Window capture.** The game keeps one headless port, because its own
+  unit tests, `Game::new()` and the dumplog (`Game::open_dump_log()` uses
+  one as a placeholder) need a port that is not a terminal (my call; the ADR
+  moves "oracle-only window capture", and this one is not oracle-only). The window trace in the shim oracle's format, and anything
+  in the port that exists only for the comparison, move out.
+- **1.5 Hooks and save description.** `input_hook` and `end_hook` are
+  C-agnostic and stay ([ADR 0011](adr/0011-blocking-input.md));
+  `prompt_waits`, which the game sets and only `explore` reads, is part of
+  that hook's protocol: it stays, or becomes an argument of the hook.
+  `saved_description` stops being a field of `Game`: the save codec gives
+  it to a caller that asks.
+- **1.6 Dump formats and the rest of the inventory.** Move the level and
+  dungeon dump formatters (`Level::dump()`, `Game::dump_level()`) and
+  whatever else 0.3 listed. They read fields from outside the game once
+  moved; the task lists what they read, so that 3.3 keeps those readable.
+- **1.7 Exit.** No item of the game package mentions the oracle except in
+  prose about C's behaviour (the Oracle of Delphi does not count). Update
+  `ARCHITECTURE.md` ("Crates and programs", "Hooks for verification") and
+  `oracle-workflow.md`. `just verify` on the three lanes.
+
+### Phase 2: the module tree
+
+The tree below is the proposal; 0.2 may move a module. Inside a directory
+the prefix goes (`monster_movement.rs` becomes `monster/movement.rs`), as
+`AGENTS.md` asks for members of a type. Each directory is one task and one
+or more move-only commits. `scripts/source-notices.py`, the doc links and
+the users in `crates/`, `fuzz/` and `benches/` (130 `use` lines) change in
+the same commit as the move. So does `gen_tables`
+(`crates/nethack-oracle`), which writes `src/option_defaults.rs` and the
+tables by path. A module with a directory of its own (`terminal/`,
+`status_line/`) moves with it.
+
+| Directory | Modules that move there |
+| --- | --- |
+| top level (stay) | `game`, `game_loop`, `flags`, `action_context`, `timer`, `rng`, `end_of_game` |
+| `support/` | `util`, `string_util`, `c_qsort`, `calendar`, `regular_expression` |
+| `program/` | `program_start`, `startup`, `unix`, `playground`, `configuration`, `system_options`, `version`, `mail`, `data_library` |
+| `options/` (exists) | `options`, `option_defaults` |
+| `interface/` | `window`, `window_helpers`, `terminal`, `message`, `status_line`, `menu_styles`, `pick_position`, `dump_log` |
+| `display/` | `display`, `vision`, `light`, `symbols`, `glyph_customization`, `colors` |
+| `command/` | `command`, `command_help`, `key_bindings`, `context_menus`, `item_actions`, `look`, `look_lists`, `enlightenment`, `chronicle`, `dungeon_overview`, `wizard_commands`, `wizard_reports` |
+| `hero/` | `new_hero`, `hero_selection`, `role`, `attributes`, `hero_movement`, `hero_teleport`, `hero_liquids`, `hero_traps`, `hurtling`, `polymorph`, `polymorph_abilities`, `lycanthropy`, `prayer`, `spell`, `steed`, `ball_and_chain`, `sitting`, `petrification` |
+| `combat/` | `hero_attack`, `hero_form_attacks`, `attack_effects`, `combat_damage`, `weapon`, `monster_attack`, `monster_fight`, `monster_weapons`, `monster_missiles`, `hero_throwing`, `engulfing`, `seduction`, `theft`, `explosions`, `rays`, `artifact_hits` |
+| `monster/` | `monster`, the other 17 `monster_*` modules, `slime_cures`, `shapechange`, `worm`, `player_monster`, `minions`, `wizard_of_yendor`, `revival`, `genocide`, `level_followers`, `pet`, `pet_attitude`, `pet_movement`, `priest`, `vault` |
+| `shop/` | `shopkeeper`, `shop_dealings`, `shop_goods` |
+| `object/` | `object`, `object_types`, `object_creation`, `object_names`, `discoveries`, `naming`, `erosion`, `container`, `inventory`, `pickup`, `worn`, `wishing`, `terrain_wishes`, `artifact`, `artifact_invocation`, `artifact_powers` |
+| `action/` | `apply`, `tools_on_monsters`, `eat`, `eat_non_food`, `potion`, `thrown_potion`, `read`, `write`, `zap`, `wand_effects`, `wear`, `wield`, `engrave`, `music`, `lock`, `kicking`, `digging`, `invocation`, `stairs_and_dropping`, `fountain`, `untrap`, `detect`, `detection` |
+| `dungeon/` | `dungeon`, `dungeon_init`, `level`, `level_change`, `teleport`, `trap`, `holding_traps`, `statue_traps`, `mines_and_boulders`, `drawbridge`, `ice`, `elemental_planes`, `region`, `sounds`, `quest` |
+| `level_generation/` | `level_generation`, `room_generation`, `corridor`, `cave_generation`, `maze_generation`, `special_level`, `special_rooms`, `rogue_level` |
+| `lua/` (exists) | `lua` |
+| `persistence/` | `save`, `restore`, `save_header`, `save_layout`, `save_structs`, `bones`, `score_file` |
+| `text/` | `rumors`, `tributes`, `quest_text` |
+| `tables/` (exists) | unchanged |
+
+- **2.1 to 2.17**: one task per directory that receives modules (the 15 new
+  ones, `options/` and `lua/`), leaves first by 0.2's graph (`support/`,
+  `persistence/`, `program/`, `interface/` early; `monster/`, `object/`,
+  `hero/`, `action/` last).
+- **2.18 Split the largest files.** Split each file over 3,000 lines into
+  submodules along its groups of C functions (`object_names.rs`, `zap.rs`,
+  `hero_movement.rs`, `apply.rs`, `display.rs`, `potion.rs`,
+  `monster_creation.rs`, `eat.rs`). Move-only, but for the `pub(super)`
+  exception above.
+- **2.19 Exit.** `ARCHITECTURE.md` describes the tree; `just naming-check`
+  and `just port-coverage` pass with unchanged counts; `just verify` on the
+  three lanes.
+
+### Phase 3: visibility
+
+After phase 1 the library's outside users are the program, the verification
+packages, the fuzz crate and the benches.
+
+- **3.1 Narrow `pub`.** One task per directory of phase 2. Each `pub` item
+  with no user outside the crate becomes `pub(crate)`, and with none
+  outside its directory `pub(super)` or private. The IDE's usage search
+  gives the users; the compiler confirms.
+- **3.2 Dead code.** Narrowing makes the compiler report items nothing
+  uses. List them. An item with a `C:` marker is ported C that nothing
+  reaches yet: it stays, with an `#[expect(dead_code)]` and the reason, so
+  the marker counts hold. Anything else unused is removed.
+- **3.3 Fields of `Game`.** ADR 0004 makes fields public within the crate,
+  and stage 1 keeps that. Fields that are `pub` and need only `pub(crate)`
+  are narrowed; the verification packages get accessors for what they
+  observe.
+- **3.4 Exit.** `just verify` on the three lanes.
+
+### Phase 4: names
+
+- **4.1 The deferred pairs.** The function pairs that
+  [naming-cleanup-questions.md](naming-cleanup-questions.md) left for after
+  parity (`make_room_grave()` and `make_grave()`, `make_level_corridors()`
+  and `Level::make_corridors()`, `set_terrain_of()`, `level_terrain_at()`):
+  merge each pair if the bodies allow it without reordering anything
+  random, otherwise name the two for their difference.
+- **4.2 Names after the move.** With the tree in place, review each
+  directory for names that repeat their path or no longer say what they
+  hold (`stairs_and_dropping`, `mines_and_boulders`, `detect` beside
+  `detection`). One task per directory, done at the same time as its 3.1
+  task or after it.
+- **4.3 C's integer aliases.** `Coordxy`, `XInt8` and `XInt16` (`lib.rs`)
+  are replaced by the newtypes of phase 5 or by the plain integer. It needs
+  those newtypes, so it is done in phase 5, before 5.4.
+- **4.4 Exit.** Every "Deferred to post-port" item is done or moved to
+  phase 5; `naming-cleanup-questions.md` is deleted when none is left.
+
+### Phase 5: types
+
+One task per family or type, smallest and least saved first. Each task
+states which rule above it follows (enum, or newtype over the integer) and
+why. Most of the families are in `src/tables/ids.rs`, which `gen_tables`
+writes from the compiled C tables: there the generator changes, so that it
+writes the typed constants and the table data that uses them, and the diff
+of the generated files is reviewed like any other (my call).
+
+- **5.1 Flag sets.** The bit-mask families become flag types: `W_*` (worn
+  slots), `MM_*` (`makemon()` flags), `G_*` (generation flags), `M1_*` to
+  `M3_*`, `MR_*`, `SPFX_*`, `ALLOW_*`, `SUPPRESS_*`, `PARANOID_*`. The first
+  task decides between the `bitflags` crate and a hand-written newtype
+  (I recommend `bitflags`: no proc macro, and its types hold unknown bits)
+  and records it as a Y-statement.
+- **5.2 Enumerations.** The families of alternatives become enums or
+  newtypes with constants: `D_*`, `BL_*`, `LR_*`, `MIGR_*`, `MS_*`,
+  `STRAT_*`, `CORPSTAT_*`, `TT_*`, `HL_*`, `MENU_*`, `LOG_*`, `P_*`, then
+  `AD_*` and `AT_*`. Game-vocabulary names (`PM_*`, `ART_*`, object names,
+  `S_*`) keep their spelling; they become constants of an index newtype in
+  5.3, not enums.
+- **5.3 Index newtypes.** Indices into the static tables and stores get the
+  types `ObjectId` and `MonsterId` already have: the monster species
+  (`PM_*`), the object type, the glyph, the artifact, the skill, the room
+  number. `seen_levels` is keyed by `LevelAddress`, not `(i16, i16)`.
+- **5.4 Coordinates.** `Coord` replaces `x, y` pairs in signatures (about
+  590 sites) where the C passes both together. Bodies keep their
+  arithmetic.
+- **5.5 `Option` for "none".** Fields and returns that use a sentinel
+  (`NON_PM`, `-1`, id `0`) become `Option` of the newtype, where C tests
+  only "is it none". Where C does arithmetic on the sentinel or stores
+  other out-of-range values, it stays an integer, with a comment that says
+  so.
+- **5.6 Exit.** The count of integer constants outside the tables and of
+  `as` casts, before and after, goes into this file; `just verify` on the
+  three lanes; `just bench-compare` shows no slowdown beyond noise.
+
+### Phase 6: the end of stage 1
+
+- **6.1** Update `README.md`, `ARCHITECTURE.md`, `CONTRIBUTING.md` and
+  "After parity" in the porting plan.
+- **6.2** Review stage 1 against the goals, and write the stage 2 plan from
+  the dependency graph, rebuilt on the new tree.
+
+## Stage 2 (outline)
+
+Stage 2 begins with an ADR that supersedes the parts of
+[0004](adr/0004-game-state-model.md) and of the porting rules that keep
+bodies in line with C. Matching C's behaviour, draw for draw and byte for
+byte, stays the rule; only the shape of the code is freed. What it is
+expected to cover:
+
+- **`Game` taken apart** into subsystems that own their state (the hero,
+  the level, the stores, messages, the dungeon), with functions that borrow
+  what they use and not the whole game.
+- **Crates** where the graph has real boundaries: the tables and plain
+  types, the engine, the tty port, the program.
+- **Functions reshaped**: long C functions split, `goto`-shaped control flow
+  and output parameters replaced, iterators over the id-linked lists in C's
+  order.
+- **Errors**: `Result` with `thiserror` types where C returns codes, and
+  where the port panics on what cannot happen.
+- **Tests**: unit tests of the subsystems, which a single `Game` makes
+  hard now.
+
+Decisions it has to make: what becomes of the `C:` markers,
+`just port-coverage` and `just naming-check` once bodies no longer line up
+with C; how a divergence is traced back to C without them; and whether C's
+fixed capacities and integer widths stay inside the game or only at the
+save codec.
+
+## Open points
+
+- 1.2 keeps a constructor for a seeded game in the game package, for its
+  tests and benches.
+- 1.3 adds C-agnostic events to the game where it places the oracle's trace
+  marks today.
+- 1.4 keeps a headless window port in the game package.
+- 5 changes the table generator so that the generated constants are typed.
+- 3.2 keeps ported functions that nothing calls, to conserve markers.
+- 5.1 recommends the `bitflags` crate, a new dependency.
+- The directory names in phase 2 are proposals.
