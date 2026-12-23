@@ -400,7 +400,7 @@ impl Game {
             if self.multi_turn < 0 {
                 break; // If knocked out or such.
             }
-            if i32::from(attack.kind) != AT_KICK {
+            if attack.kind != AT_KICK {
                 continue;
             }
             let roll = self.rng.roll(20);

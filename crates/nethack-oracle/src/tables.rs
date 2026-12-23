@@ -9,9 +9,9 @@ use std::ffi::{CStr, c_char};
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::tables::{
-    AlignmentChoice, Artifact, ArtifactEffects, ArtifactNumber, Attack, ClassSymbol, Command,
-    Gender, MonsterType, ObjectType, Race, Role, RoleAdvance, RoleName, ShopClass, ShopItemProb,
-    SymbolDef, SymbolParse,
+    AlignmentChoice, Artifact, ArtifactEffects, ArtifactNumber, Attack, AttackKind, ClassSymbol,
+    Command, Gender, MonsterType, ObjectType, Race, Role, RoleAdvance, RoleName, ShopClass,
+    ShopItemProb, SymbolDef, SymbolParse,
 };
 
 // Tables that no header declares, or declares without a size.
@@ -153,7 +153,7 @@ pub fn c_monsters() -> Vec<MonsterType> {
 
 fn attack(a: &c::attack) -> Attack {
     Attack {
-        kind: a.aatyp,
+        kind: AttackKind(a.aatyp),
         damage_type: a.adtyp,
         dice_count: a.damn,
         dice_sides: a.damd,
@@ -430,7 +430,7 @@ use IdType::*;
 
 /// The constants of typed families that stay integers, with their integer
 /// type: counts and C's `-1` wildcards, which are no value of the type.
-const UNTYPED_IDS: [(&str, &str); 1] = [("AFTER_LAST_ARTIFACT", "i16")];
+const UNTYPED_IDS: [(&str, &str); 2] = [("AFTER_LAST_ARTIFACT", "i16"), ("AT_ANY", "i32")];
 
 /// The C constants that `src/tables/ids.rs` defines: `(prefix in the
 /// bindings, Rust type, from globals.rs)`. Enum constants appear in the
@@ -461,7 +461,7 @@ const ID_FAMILIES: [(&str, IdType, bool); 46] = [
     ("MR_", Integer("u8"), true),
     ("MR2_", Integer("u16"), true),
     ("MZ_", Integer("u8"), true),
-    ("AT_", Integer("i32"), true),
+    ("AT_", Newtype("crate::tables::AttackKind"), true),
     ("AD_", Integer("i32"), true),
     ("G_", Integer("u16"), true),
     ("ONAME_", Integer("u32"), true),

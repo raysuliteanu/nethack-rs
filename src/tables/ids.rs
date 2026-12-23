@@ -16,6 +16,7 @@
 
 #![allow(non_upper_case_globals)] // C names, such as S_invisible
 use crate::tables::ArtifactNumber;
+use crate::tables::AttackKind;
 use crate::tables::ArtifactEffects;
 use crate::monster::MonsterCreationFlags;
 
@@ -1515,23 +1516,23 @@ pub const MZ_GIGANTIC: u8 = 7;
 
 // AT_*
 pub const AT_ANY: i32 = -1;
-pub const AT_NONE: i32 = 0;
-pub const AT_CLAW: i32 = 1;
-pub const AT_BITE: i32 = 2;
-pub const AT_KICK: i32 = 3;
-pub const AT_BUTT: i32 = 4;
-pub const AT_TUCH: i32 = 5;
-pub const AT_STNG: i32 = 6;
-pub const AT_HUGS: i32 = 7;
-pub const AT_SPIT: i32 = 10;
-pub const AT_ENGL: i32 = 11;
-pub const AT_BREA: i32 = 12;
-pub const AT_EXPL: i32 = 13;
-pub const AT_BOOM: i32 = 14;
-pub const AT_GAZE: i32 = 15;
-pub const AT_TENT: i32 = 16;
-pub const AT_WEAP: i32 = 254;
-pub const AT_MAGC: i32 = 255;
+pub const AT_NONE: AttackKind = AttackKind(0);
+pub const AT_CLAW: AttackKind = AttackKind(1);
+pub const AT_BITE: AttackKind = AttackKind(2);
+pub const AT_KICK: AttackKind = AttackKind(3);
+pub const AT_BUTT: AttackKind = AttackKind(4);
+pub const AT_TUCH: AttackKind = AttackKind(5);
+pub const AT_STNG: AttackKind = AttackKind(6);
+pub const AT_HUGS: AttackKind = AttackKind(7);
+pub const AT_SPIT: AttackKind = AttackKind(10);
+pub const AT_ENGL: AttackKind = AttackKind(11);
+pub const AT_BREA: AttackKind = AttackKind(12);
+pub const AT_EXPL: AttackKind = AttackKind(13);
+pub const AT_BOOM: AttackKind = AttackKind(14);
+pub const AT_GAZE: AttackKind = AttackKind(15);
+pub const AT_TENT: AttackKind = AttackKind(16);
+pub const AT_WEAP: AttackKind = AttackKind(254);
+pub const AT_MAGC: AttackKind = AttackKind(255);
 
 // AD_*
 pub const AD_ANY: i32 = -1;

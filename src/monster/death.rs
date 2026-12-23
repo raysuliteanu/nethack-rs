@@ -599,7 +599,7 @@ impl Game {
         }
         // Gas spores always explode upon death.
         for attack in &t.attacks {
-            if i32::from(attack.kind) != AT_BOOM {
+            if attack.kind != AT_BOOM {
                 continue;
             }
             let sides = i32::from(attack.dice_sides);
@@ -1266,7 +1266,7 @@ impl Game {
         }
         // For each "special" attack type give extra experience.
         for attack in &t.attacks {
-            experience += match i32::from(attack.kind) {
+            experience += match attack.kind {
                 AT_WEAP => 5,
                 AT_MAGC => 10,
                 kind if kind > AT_BUTT => 3,

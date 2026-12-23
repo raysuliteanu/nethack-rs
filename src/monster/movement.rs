@@ -887,7 +887,7 @@ impl Game {
             let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
             if m.special_attack_timeout == 0 && distance_squared(m.x, m.y, hero_x, hero_y) <= 49 {
                 for attack in &t.attacks[..NATTK] {
-                    if i32::from(attack.kind) == AT_MAGC
+                    if attack.kind == AT_MAGC
                         && matches!(i32::from(attack.damage_type), AD_SPEL | AD_CLRC)
                         && self.monster_casts_spell(monster, attack, false, false) & ATTACK_HIT != 0
                     {

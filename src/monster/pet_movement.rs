@@ -845,7 +845,7 @@ impl Game {
                 score += 10;
             }
             // Is the monster passive? Don't waste energy on it, if so.
-            if i32::from(target_type.attacks[0].kind) == AT_NONE {
+            if target_type.attacks[0].kind == AT_NONE {
                 score -= 1000;
             }
             // Even weak pets with breath attacks shouldn't take on very

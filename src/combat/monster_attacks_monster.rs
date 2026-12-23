@@ -29,6 +29,7 @@ use crate::object::names::grammar::possessive;
 use crate::support::util::chebyshev_distance;
 use crate::tables::ArtifactNumber;
 use crate::tables::Attack;
+use crate::tables::AttackKind;
 use crate::tables::ids::*;
 
 /// What came of an attack, as bits.
@@ -63,7 +64,7 @@ pub(crate) struct FightState {
     /// species, and which of its attacks if it was an unmodified one, with its
     /// type.
     /// C: gh.hitmsg_mid, gh.hitmsg_prev
-    pub(crate) last_hit: Option<(u32, i16, Option<usize>, u8)>,
+    pub(crate) last_hit: Option<(u32, i16, Option<usize>, AttackKind)>,
     /// The next swing of Cleaver goes clockwise.
     /// C: uhitm.c:hitum_cleave(), clockwise
     pub(crate) cleaves_clockwise: bool,
@@ -117,15 +118,15 @@ pub(super) struct ChosenAttack {
 /// The attacks of incubi and succubi if sysconf's SEDUCE is off.
 /// C: c_sa_no[]
 const ATTACKS_INSTEAD_OF_SEDUCTION: [Attack; NATTK] = {
-    const fn attack(kind: i32, damage_type: i32, dice_count: u8, dice_sides: u8) -> Attack {
+    const fn attack(kind: AttackKind, damage_type: i32, dice_count: u8, dice_sides: u8) -> Attack {
         Attack {
-            kind: kind as u8,
+            kind,
             damage_type: damage_type as u8,
             dice_count,
             dice_sides,
         }
     }
-    let none = attack(0, 0, 0, 0);
+    let none = attack(AT_NONE, 0, 0, 0);
     [
         attack(AT_CLAW, AD_PHYS, 1, 3),
         attack(AT_CLAW, AD_PHYS, 1, 3),
@@ -146,7 +147,7 @@ impl Game {
         {
             self.fight_state.far_noise = far;
             self.fight_state.noise_time = self.moves;
-            let what = if i32::from(attack.kind) == AT_EXPL {
+            let what = if attack.kind == AT_EXPL {
                 "an explosion"
             } else {
                 "some noises"
@@ -443,7 +444,7 @@ impl Game {
                 substituted = true;
             }
         }
-        let kind = i32::from(a.kind);
+        let kind = a.kind;
         let damage_type = i32::from(a.damage_type);
         let defends_hero = defender.is_hero();
         let a_monster = aggressor.monster().map(|m| self.monsters.get(m));
@@ -482,16 +483,16 @@ impl Game {
             // to 0. Likewise, polymorphers can't re-poly.
             let wimpy = a.dice_sides == 0; // Lichen, violet fungus.
             if matches!(damage_type, AD_ACID | AD_ELEC | AD_COLD | AD_FIRE) {
-                a.kind = AT_TUCH as u8;
+                a.kind = AT_TUCH;
             } else {
                 // Neither touch nor claw attacks.
-                a.kind = AT_CLAW as u8;
+                a.kind = AT_CLAW;
                 a.damage_type = AD_PHYS as u8;
             }
             a.dice_count = 1; // Relatively weak: 1d6.
             a.dice_sides = 6;
-            if wimpy && i32::from(a.kind) == AT_CLAW {
-                a.kind = AT_TUCH as u8;
+            if wimpy && a.kind == AT_CLAW {
+                a.kind = AT_TUCH;
                 a.dice_count = 0;
                 a.dice_sides = 0;
             }
@@ -499,8 +500,7 @@ impl Game {
             && let Some(m) = a_monster
             && kind == AT_WEAP
             && damage_type != AD_PHYS
-            && !(i32::from(t.attacks[1].kind) == AT_WEAP
-                && i32::from(t.attacks[1].damage_type) == AD_PHYS)
+            && !(t.attacks[1].kind == AT_WEAP && i32::from(t.attacks[1].damage_type) == AD_PHYS)
             && (m.cancelled || m.weapon.is_some_and(|w| self.overrides_weapon_attack(w)))
         {
             // Cancelled monsters, and those that wield something with an
@@ -632,7 +632,7 @@ impl Game {
                 )
                 .attack;
             if self.fight_state.skip_brain_eating
-                && i32::from(attack.kind) == AT_TENT
+                && attack.kind == AT_TENT
                 && i32::from(attack.damage_type) == AD_DRIN
             {
                 continue;
@@ -741,7 +741,7 @@ impl Game {
                 weapon,
             })
         };
-        let kind = i32::from(attack.kind);
+        let kind = attack.kind;
         match kind {
             AT_WEAP | AT_CLAW | AT_KICK | AT_BITE | AT_STNG | AT_TUCH | AT_BUTT | AT_TENT => {
                 let mut weapon = None;
@@ -950,8 +950,7 @@ impl Game {
         let tail = self.not_on_head;
         let damage_type = i32::from(attack.damage_type);
         if !(self.creature_type(defender).unsolid() || tail)
-            || !(i32::from(attack.kind) == AT_HUGS
-                || matches!(damage_type, AD_WRAP | AD_STCK | AD_DGST))
+            || !(attack.kind == AT_HUGS || matches!(damage_type, AD_WRAP | AD_STCK | AD_DGST))
         {
             return false;
         }
@@ -995,7 +994,7 @@ impl Game {
         weapon: Option<ObjectId>,
         die_roll: i32,
     ) -> i32 {
-        let kind = i32::from(attack.kind);
+        let kind = attack.kind;
         // C also counts claw attacks with a weapon, but passes none for them.
         let with_weapon = kind == AT_WEAP || (kind == AT_CLAW && weapon.is_some());
         let silver = weapon.filter(|&w| with_weapon && self.material(w) == SILVER);
@@ -1414,7 +1413,7 @@ impl Game {
     /// The worn items that protect an attacker's body part that it attacks
     /// with: none (0) or all (-1).
     /// C: mhitm.c:attk_protection()
-    pub(crate) fn attack_protection(kind: i32) -> i64 {
+    pub(crate) fn attack_protection(kind: AttackKind) -> i64 {
         match kind {
             // No defense needed.
             AT_NONE | AT_SPIT | AT_EXPL | AT_BOOM | AT_GAZE | AT_BREA | AT_MAGC => !0,
@@ -1438,7 +1437,7 @@ impl Game {
     ) -> i32 {
         let a_type = self.monster_type_of(aggressor);
         let d_type = self.monster_type_of(defender);
-        let kind = i32::from(attack.kind);
+        let kind = attack.kind;
         let damage_type = i32::from(attack.damage_type);
         let damage = self
             .rng
@@ -1704,7 +1703,7 @@ impl Game {
         let d_type = self.monster_type_of(defender);
         let a_type = self.monster_type_of(aggressor);
         let result = died | if hit { ATTACK_HIT } else { ATTACK_MISSED };
-        let Some(passive) = d_type.attacks.iter().find(|a| i32::from(a.kind) == AT_NONE) else {
+        let Some(passive) = d_type.attacks.iter().find(|a| a.kind == AT_NONE) else {
             return result; // No passive attacks.
         };
         let passive = *passive;

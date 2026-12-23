@@ -30,6 +30,7 @@ use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, capitalized, verb_tense};
 use crate::support::util::sign_of;
 use crate::tables::ArtifactNumber;
+use crate::tables::AttackKind;
 use crate::tables::ids::*;
 use crate::tables::{Attack, MonsterType};
 
@@ -712,7 +713,7 @@ impl Game {
     pub(crate) fn roll_to_hit(
         &mut self,
         monster: MonsterId,
-        attack_kind: i32,
+        attack_kind: AttackKind,
         weapon: Option<ObjectId>,
         first: bool,
     ) -> (i32, i32) {
@@ -812,7 +813,7 @@ impl Game {
             self.punches_twice()
         };
         self.fight_state.hand = u8::from(twice);
-        let kind = i32::from(attack.kind);
+        let kind = attack.kind;
         let (needed, penalty) = self.roll_to_hit(monster, kind, weapon, true);
         self.maybe_unparalyze_monster(monster);
         let roll = self.rng.roll(20);
@@ -886,7 +887,7 @@ impl Game {
                 continue;
             };
             let weapon = self.worn.weapon;
-            let kind = i32::from(attack.kind);
+            let kind = attack.kind;
             let (needed, penalty) = self.roll_to_hit(monster, kind, weapon, true);
             self.maybe_unparalyze_monster(monster);
             let roll = self.rng.roll(20);
@@ -2284,11 +2285,11 @@ impl Game {
         weapon: Option<ObjectId>,
         hit: bool,
         alive: bool,
-        kind: i32,
+        kind: AttackKind,
         weapon_destroyed: bool,
     ) {
         let t = self.monster_type_of(monster);
-        let Some(passive) = t.attacks.iter().find(|a| i32::from(a.kind) == AT_NONE) else {
+        let Some(passive) = t.attacks.iter().find(|a| a.kind == AT_NONE) else {
             return; // No passive attacks.
         };
         let passive = *passive;

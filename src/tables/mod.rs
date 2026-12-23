@@ -135,12 +135,17 @@ impl ObjectType {
     }
 }
 
+/// How a monster attacks (the `AT_*` constants in [`ids`]): `AT_NONE` ends a
+/// monster's attacks. Ordered, as C tests `AT_STNG <= kind < AT_WEAP`.
+/// C: attack.aatyp, AT_*
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct AttackKind(pub u8);
+
 /// One attack of a monster type; the original C type is `struct attack`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Attack {
-    /// The attack type (`AT_*`).
     /// C: aatyp
-    pub kind: u8,
+    pub kind: AttackKind,
     /// The damage type (`AD_*`).
     /// C: adtyp
     pub damage_type: u8,

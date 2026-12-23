@@ -20,6 +20,7 @@
 //!
 //! C: mondata.c
 
+use crate::tables::AttackKind;
 use crate::tables::ids::*;
 use crate::tables::{Attack, MONSTERS, MonsterType};
 
@@ -29,7 +30,7 @@ pub(crate) const NATTK: usize = 6;
 
 /// An attack that reaches beyond melee range.
 /// C macro: monattk.h:DISTANCE_ATTK_TYPE()
-fn distance_attack_type(attack_type: i32) -> bool {
+fn distance_attack_type(attack_type: AttackKind) -> bool {
     attack_type == AT_SPIT
         || attack_type == AT_BREA
         || attack_type == AT_MAGC
@@ -219,11 +220,13 @@ impl MonsterType {
     }
     /// C macro: mondata.h:digests()
     pub fn digests(&self) -> bool {
-        self.damage_type_from_attack(AD_DGST, AT_ENGL).is_some()
+        self.damage_type_from_attack(AD_DGST, Some(AT_ENGL))
+            .is_some()
     }
     /// C macro: mondata.h:enfolds()
     pub fn enfolds(&self) -> bool {
-        self.damage_type_from_attack(AD_WRAP, AT_ENGL).is_some()
+        self.damage_type_from_attack(AD_WRAP, Some(AT_ENGL))
+            .is_some()
     }
     /// C macro: mondata.h:slimeproof()
     pub fn slimeproof(&self) -> bool {
@@ -404,7 +407,7 @@ impl MonsterType {
     pub fn could_two_weapon(&self) -> bool {
         self.attacks[..3]
             .iter()
-            .filter(|a| i32::from(a.kind) == AT_WEAP)
+            .filter(|a| a.kind == AT_WEAP)
             .count()
             > 1
     }
@@ -620,17 +623,17 @@ impl MonsterType {
     /// C: mondata.c:attacktype_fordmg()
     pub(crate) fn attack_for_damage_type(
         &self,
-        attack_type: i32,
+        attack_type: AttackKind,
         damage_type: i32,
     ) -> Option<&Attack> {
         self.attacks.iter().find(|a| {
-            i32::from(a.kind) == attack_type
+            a.kind == attack_type
                 && (damage_type == AD_ANY || i32::from(a.damage_type) == damage_type)
         })
     }
 
     /// C: mondata.c:attacktype()
-    pub fn has_attack_type(&self, attack_type: i32) -> bool {
+    pub fn has_attack_type(&self, attack_type: AttackKind) -> bool {
         self.attack_for_damage_type(attack_type, AD_ANY).is_some()
     }
 
@@ -639,7 +642,7 @@ impl MonsterType {
     pub fn has_no_attacks(&self) -> bool {
         self.attacks
             .iter()
-            .all(|a| i32::from(a.kind) == AT_BOOM || a.kind == 0)
+            .all(|a| a.kind == AT_BOOM || a.kind == AT_NONE)
     }
 
     /// Whether the type turns into a stone golem when petrified, given
@@ -651,9 +654,7 @@ impl MonsterType {
 
     /// C: mondata.c:ranged_attk()
     pub fn has_ranged_attack(&self) -> bool {
-        self.attacks
-            .iter()
-            .any(|a| distance_attack_type(i32::from(a.kind)))
+        self.attacks.iter().any(|a| distance_attack_type(a.kind))
     }
 
     /// C: mondata.c:hates_silver()
@@ -723,23 +724,22 @@ impl MonsterType {
         }
     }
 
-    /// The first attack of type `attack_type` (any with `AT_ANY`) with damage type
-    /// `damage_type`.
+    /// The first attack of type `attack_type` (any with `None`, C's `AT_ANY`)
+    /// with damage type `damage_type`.
     /// C: mondata.c:dmgtype_fromattack()
     pub(crate) fn damage_type_from_attack(
         &self,
         damage_type: i32,
-        attack_type: i32,
+        attack_type: Option<AttackKind>,
     ) -> Option<&Attack> {
         self.attacks.iter().find(|a| {
-            i32::from(a.damage_type) == damage_type
-                && (attack_type == AT_ANY || i32::from(a.kind) == attack_type)
+            i32::from(a.damage_type) == damage_type && attack_type.is_none_or(|kind| a.kind == kind)
         })
     }
 
     /// C: mondata.c:dmgtype()
     pub fn has_damage_type(&self, damage_type: i32) -> bool {
-        self.damage_type_from_attack(damage_type, AT_ANY).is_some()
+        self.damage_type_from_attack(damage_type, None).is_some()
     }
 }
 
@@ -1171,8 +1171,8 @@ impl MonsterType {
         n += i32::from(self.armor_class < 0);
         n += i32::from(self.speed >= 18);
         for a in &self.attacks {
-            let at = i32::from(a.kind);
-            n += i32::from(at > 0);
+            let at = a.kind;
+            n += i32::from(at > AT_NONE);
             n += i32::from(at == AT_MAGC);
             n += i32::from(at == AT_WEAP && self.flags2 & M2_STRONG != 0);
             if at == AT_EXPL {
@@ -1218,10 +1218,10 @@ impl MonsterType {
     /// Whether this type has an attack that reaches beyond melee.
     /// C: mondata.c:mstrength_ranged_attk()
     fn strength_ranged_attack(&self) -> bool {
-        let attack_mask = (1 << AT_BREA) | (1 << AT_SPIT) | (1 << AT_GAZE);
+        let attack_mask = (1 << AT_BREA.0) | (1 << AT_SPIT.0) | (1 << AT_GAZE.0);
         self.attacks.iter().any(|a| {
-            let j = i32::from(a.kind);
-            j >= AT_WEAP || (j < 32 && attack_mask & (1 << j) != 0)
+            let j = a.kind;
+            j >= AT_WEAP || (j.0 < 32 && attack_mask & (1 << j.0) != 0)
         })
     }
 
@@ -1274,7 +1274,7 @@ impl MonsterType {
             PM_ICE_VORTEX | PM_GLASS_GOLEM => "melting",
             PM_STONE_GOLEM | PM_CLAY_GOLEM | PM_GOLD_GOLEM | PM_AIR_ELEMENTAL
             | PM_EARTH_ELEMENTAL | PM_DUST_VORTEX | PM_ENERGY_VORTEX => "heating up",
-            _ if i32::from(attack.kind) == AT_HUGS => "being roasted",
+            _ if attack.kind == AT_HUGS => "being roasted",
             _ => "on fire",
         }
     }

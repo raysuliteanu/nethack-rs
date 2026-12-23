@@ -73,8 +73,8 @@ impl Game {
                 .choose_attack(Creature::Hero, defender, i, previous)
                 .attack
                 .kind;
-            weapons += i32::from(i32::from(kind) == AT_WEAP);
-            claws += i32::from(matches!(i32::from(kind), AT_WEAP | AT_CLAW | AT_TUCH));
+            weapons += i32::from(kind == AT_WEAP);
+            claws += i32::from(matches!(kind, AT_WEAP | AT_CLAW | AT_TUCH));
         }
         let mut turn = FormTurn {
             many_claws: claws > 1,
@@ -102,7 +102,7 @@ impl Game {
                 .choose_attack(Creature::Hero, defender, i, previous)
                 .attack;
             if self.fight_state.skip_brain_eating
-                && i32::from(attack.kind) == AT_TENT
+                && attack.kind == AT_TENT
                 && i32::from(attack.damage_type) == AD_DRIN
             {
                 continue;
@@ -123,7 +123,7 @@ impl Game {
             if !cut {
                 let died = results[i] == ATTACK_DEFENDER_DIED;
                 let hit = died || results[i] != ATTACK_MISSED;
-                let kind = i32::from(attack.kind);
+                let kind = attack.kind;
                 self.monster_responds_to_hero(monster, turn.weapon, hit, !died, kind, false);
                 if self.attack_knocks_back(
                     Creature::Hero,
@@ -169,7 +169,7 @@ impl Game {
         turn: &mut FormTurn,
     ) -> Strike {
         let t = self.creature_type(Creature::Hero);
-        let kind = i32::from(attack.kind);
+        let kind = attack.kind;
         let armed = self.worn.weapon.is_some();
         let weapon_instead = !turn.weapon_used
             && match kind {
@@ -306,7 +306,7 @@ impl Game {
         attack: &Attack,
         turn: &mut FormTurn,
     ) -> Strike {
-        let kind = i32::from(attack.kind);
+        let kind = attack.kind;
         let (needed, penalty) = self.roll_to_hit(monster, kind, None, turn.first);
         turn.first = false;
         self.maybe_unparalyze_monster(monster);
@@ -557,7 +557,7 @@ impl Game {
         index: usize,
         turn: &mut FormTurn,
     ) -> Strike {
-        let kind = i32::from(attack.kind);
+        let kind = attack.kind;
         let (needed, _) = self.roll_to_hit(monster, kind, None, turn.first);
         turn.first = false;
         self.maybe_unparalyze_monster(monster);
@@ -678,7 +678,7 @@ impl Game {
         }
         let (x, y, tame) = (m.x, m.y, m.tameness != 0);
         // Troll killed by Trollsbane won't auto-revive.
-        if matches!(i32::from(attack.kind), AT_WEAP | AT_CLAW) {
+        if matches!(attack.kind, AT_WEAP | AT_CLAW) {
             self.corpses_never_revive = self.monster_type_of(monster).symbol == S_TROLL
                 && self.wields_artifact(ART_TROLLSBANE);
         }
@@ -776,7 +776,7 @@ impl Game {
             }
             AD_TLPT => self.form_teleports(monster, hit),
             AD_BLND => {
-                let kind = attack.kind.into();
+                let kind = attack.kind;
                 if self.can_blind(Some(Creature::Hero), Creature::Monster(monster), kind, None) {
                     if !self.blind() && self.monsters.get(monster).can_see {
                         self.form_target(monster, "is blinded.");
@@ -903,7 +903,7 @@ impl Game {
             hit.damage = 0;
         }
         hit.damage += hit.special_damage;
-        let kind = i32::from(attack.kind);
+        let kind = attack.kind;
         match kind {
             // Resolve_blow() has done the damage already.
             AT_WEAP => hit.damage = 0,
@@ -1100,7 +1100,7 @@ impl Game {
         if self.form_attack_negated(monster, false) || self.rng.below(8) != 0 {
             return;
         }
-        let what = match i32::from(attack.kind) {
+        let what = match attack.kind {
             AT_WEAP => {
                 if self
                     .worn
@@ -1286,7 +1286,7 @@ impl Game {
                 let name = self.monster_name(monster);
                 self.you(&format!("drown {name}..."));
                 hit.damage = self.monsters.get(monster).hit_points;
-            } else if i32::from(attack.kind) == AT_HUGS {
+            } else if attack.kind == AT_HUGS {
                 self.form_target(monster, "is being crushed.");
             }
         } else {
@@ -1633,7 +1633,7 @@ impl Game {
                 damage
             }
             AD_BLND => {
-                if self.can_blind(Some(Creature::Hero), creature, attack.kind.into(), None) {
+                if self.can_blind(Some(Creature::Hero), creature, attack.kind, None) {
                     if self.monsters.get(monster).can_see {
                         self.form_target(monster, "can't see in there!");
                     }

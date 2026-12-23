@@ -79,7 +79,7 @@ impl Game {
             };
             self.print_monster_message(Some(monster), &format!("{name} {how} you {manner}."));
         } else {
-            let kind = i32::from(attack.kind);
+            let kind = attack.kind;
             let mut mark = "!";
             let mut name = name;
             let verb = match kind {
@@ -198,7 +198,7 @@ impl Game {
         self.set_message_location(m.x, m.y);
         let image = if invisible { "invisible " } else { "" };
         let line = if unseen {
-            let swings = match i32::from(attack.kind) {
+            let swings = match attack.kind {
                 AT_BITE => "snaps",
                 AT_KICK => "kicks",
                 AT_STNG | AT_BUTT => "lunges",
@@ -551,7 +551,7 @@ impl Game {
             let previous = if index > 0 { results[index - 1] } else { 0 };
             let chosen =
                 self.choose_attack(Creature::Monster(monster), Creature::Hero, index, previous);
-            let kind = i32::from(chosen.attack.kind);
+            let kind = chosen.attack.kind;
             if (self.hero.swallowed && kind != AT_ENGL)
                 || (only_magic && kind != AT_MAGC)
                 || (self.fight_state.skip_brain_eating
@@ -652,7 +652,7 @@ impl Game {
         only_magic: &mut bool,
     ) -> Option<i32> {
         let attack = &chosen.attack;
-        let kind = i32::from(attack.kind);
+        let kind = attack.kind;
         let near = !situation.out_of_reach;
         let creature = Creature::Monster(monster);
         self.fight_state.attack_index = chosen.table_index;
@@ -1097,7 +1097,7 @@ impl Game {
     /// C: mhitu.c:u_slip_free()
     pub(super) fn hero_slips_free(&mut self, monster: MonsterId, attack: &Attack) -> bool {
         // Greased armor does not protect against AT_ENGL+AD_WRAP.
-        if i32::from(attack.kind) == AT_ENGL {
+        if attack.kind == AT_ENGL {
             return false;
         }
         let damage_type = i32::from(attack.damage_type);

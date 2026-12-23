@@ -9,8 +9,8 @@ use nethack_oracle_sys as c;
 use nethack_rs::monster::monster_type::{
     big_little_match, big_to_little, damage_type_seen_resistance, little_to_big, same_race,
 };
-use nethack_rs::tables::MONSTERS;
 use nethack_rs::tables::ids::{AD_ANY, AT_ANY, NUMMONS};
+use nethack_rs::tables::{AttackKind, MONSTERS};
 
 unsafe extern "C" {
     fn nhrs_verysmall(mndx: c_int) -> c_int;
@@ -311,7 +311,8 @@ fn mondata_functions_match_c() {
             for atyp in AT_ANY..=255 {
                 assert_eq!(
                     c::attacktype(ptr, atyp) != 0,
-                    rust.has_attack_type(atyp),
+                    // AT_ANY (-1) is no attack type, which no attack has.
+                    u8::try_from(atyp).is_ok_and(|kind| rust.has_attack_type(AttackKind(kind))),
                     "{context} attacktype {atyp}"
                 );
             }

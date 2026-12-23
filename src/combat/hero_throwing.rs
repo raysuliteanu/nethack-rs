@@ -1675,7 +1675,7 @@ impl Game {
             && self.can_blind(
                 Some(Creature::Hero),
                 Creature::Hero,
-                i32::from(AT_WEAP as u8),
+                AT_WEAP,
                 Some(object),
             ) {
             self.rng.roll(25)

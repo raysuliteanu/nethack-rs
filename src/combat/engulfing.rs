@@ -110,7 +110,7 @@ impl Game {
                 &format!("{name} unfolds and you are released!"),
             );
         } else {
-            let attack = t.attacks.iter().find(|a| i32::from(a.kind) == AT_ENGL);
+            let attack = t.attacks.iter().find(|a| a.kind == AT_ENGL);
             let blast = match attack.map(|a| i32::from(a.damage_type)) {
                 _ if !t.is_whirly() => " with a squelch",
                 Some(AD_ELEC) => " in a shower of sparks",
@@ -424,7 +424,7 @@ impl Game {
             return false;
         };
         let creature = Some(Creature::Monster(engulfer));
-        if !self.can_blind(creature, Creature::Hero, attack.kind.into(), None) {
+        if !self.can_blind(creature, Creature::Hero, attack.kind, None) {
             return false;
         }
         self.hero.swallow_turns += 1; // Make up for the engulfer's turn.
@@ -435,7 +435,7 @@ impl Game {
     /// C: mhitu.c:gulpmu()
     fn engulfer_blinds_hero(&mut self, monster: MonsterId, attack: &Attack, turns: i32) {
         let creature = Some(Creature::Monster(monster));
-        if !self.can_blind(creature, Creature::Hero, attack.kind.into(), None) {
+        if !self.can_blind(creature, Creature::Hero, attack.kind, None) {
             return;
         }
         let was_blinded = self.eyes_blinded();

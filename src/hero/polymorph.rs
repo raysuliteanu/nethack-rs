@@ -1636,7 +1636,7 @@ impl Game {
         let Some(passive) = form
             .attacks
             .iter()
-            .find(|a| matches!(i32::from(a.kind), AT_NONE | AT_BOOM))
+            .find(|a| matches!(a.kind, AT_NONE | AT_BOOM))
         else {
             return ATTACK_HIT;
         };
@@ -1698,7 +1698,7 @@ impl Game {
             return self.attacker_takes_damage(monster, 0);
         }
         match damage_type {
-            AD_PHYS if i32::from(passive.kind) == AT_BOOM => {
+            AD_PHYS if passive.kind == AT_BOOM => {
                 self.you("explode!");
                 self.return_to_own_form();
             }
@@ -1769,7 +1769,7 @@ impl Game {
         monster: MonsterId,
         attack: &crate::tables::Attack,
     ) -> i32 {
-        let protector = Self::attack_protection(i32::from(attack.kind));
+        let protector = Self::attack_protection(attack.kind);
         let m = self.monsters.get(monster);
         let mut worn = m.worn_mask;
         if m.weapon.is_some() {
@@ -2020,10 +2020,10 @@ impl Game {
             (
                 BLND_RES,
                 monster_type
-                    .damage_type_from_attack(AD_BLND, AT_EXPL)
+                    .damage_type_from_attack(AD_BLND, Some(AT_EXPL))
                     .is_some()
                     || monster_type
-                        .damage_type_from_attack(AD_BLND, AT_GAZE)
+                        .damage_type_from_attack(AD_BLND, Some(AT_GAZE))
                         .is_some(),
             ),
         ];

@@ -306,7 +306,7 @@ impl Game {
                 Creature::Monster(d) => {
                     let message = self.fight_state.visible
                         && self.can_spot_monster(d)
-                        && i32::from(attack.kind) != AT_ENGL;
+                        && attack.kind != AT_ENGL;
                     self.drain_monster_energy(d, message);
                 }
             }
@@ -759,7 +759,7 @@ impl Game {
     ) {
         match defender {
             Creature::Hero => {
-                let kind = i32::from(attack.kind);
+                let kind = attack.kind;
                 if self.can_blind(Some(Creature::Monster(aggressor)), defender, kind, None) {
                     if !self.blind() {
                         let name = self.monster_name_upper(aggressor);
@@ -786,7 +786,7 @@ impl Game {
         defender: MonsterId,
         attack: &Attack,
     ) {
-        let kind = i32::from(attack.kind);
+        let kind = attack.kind;
         let (a, d) = (Creature::Monster(aggressor), Creature::Monster(defender));
         if !self.can_blind(Some(a), d, kind, None) {
             return;
@@ -889,7 +889,7 @@ impl Game {
     /// What poisons: a weapon, a bite and so on.
     /// C: mhitu.c:mpoisons_subj()
     fn poisonous_part(&self, aggressor: MonsterId, attack: &Attack) -> &'static str {
-        match i32::from(attack.kind) {
+        match attack.kind {
             AT_WEAP => {
                 let weapon = self.monsters.get(aggressor).weapon;
                 // "Foo's attack was poisoned." is pretty lame, but at least it's
@@ -1276,7 +1276,7 @@ impl Game {
                     crate::end_of_game::Death::Drowned,
                     crate::end_of_game::Killer::An(&killer),
                 );
-            } else if i32::from(attack.kind) == AT_HUGS {
+            } else if attack.kind == AT_HUGS {
                 self.you("are being crushed.");
             }
         } else {
@@ -1791,7 +1791,7 @@ impl Game {
         attack: &Attack,
         result: &mut AttackResult,
     ) {
-        let kind = i32::from(attack.kind);
+        let kind = attack.kind;
         let holds = self.hero.stuck_to == Some(aggressor);
         if kind == AT_HUGS && !self.creature_type(Creature::Hero).sticks() {
             if self.hero.stuck_to.is_none() && self.rng.below(2) != 0 {
@@ -1911,7 +1911,7 @@ impl Game {
         attack: &Attack,
         result: &mut AttackResult,
     ) {
-        let kind = i32::from(attack.kind);
+        let kind = attack.kind;
         let seen = self.can_see_monster(aggressor) && self.can_see_monster(defender);
         let weapon = self
             .monsters
@@ -2776,10 +2776,7 @@ impl Game {
         }
         // Only certain attacks qualify for knockback.
         if i32::from(attack.damage_type) != AD_PHYS
-            || !matches!(
-                i32::from(attack.kind),
-                AT_CLAW | AT_KICK | AT_BUTT | AT_WEAP
-            )
+            || !matches!(attack.kind, AT_CLAW | AT_KICK | AT_BUTT | AT_WEAP)
         {
             return false;
         }

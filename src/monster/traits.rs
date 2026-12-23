@@ -23,6 +23,7 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::Monster;
 use crate::monster::monster_type::NATTK;
 use crate::tables::ArtifactNumber;
+use crate::tables::AttackKind;
 use crate::tables::MonsterType;
 use crate::tables::ids::*;
 
@@ -383,10 +384,10 @@ impl Game {
         // Yellow lights and Archons blind others, not themselves.
         let resists = blind_already
             || monster_type
-                .damage_type_from_attack(AD_BLND, AT_EXPL)
+                .damage_type_from_attack(AD_BLND, Some(AT_EXPL))
                 .is_some()
             || monster_type
-                .damage_type_from_attack(AD_BLND, AT_GAZE)
+                .damage_type_from_attack(AD_BLND, Some(AT_GAZE))
                 .is_some()
             || self.resists_blinding_by_artifact(creature);
         // Only the player can give it to a hero without such a reason.
@@ -416,7 +417,7 @@ impl Game {
         &mut self,
         attacker: Option<Creature>,
         defender: Creature,
-        attack_type: i32,
+        attack_type: AttackKind,
         object: Option<ObjectId>,
     ) -> bool {
         let is_hero = defender.is_hero();
@@ -590,7 +591,7 @@ impl Game {
             .iter()
             .filter(|a| {
                 matches!(
-                    i32::from(a.kind),
+                    a.kind,
                     AT_CLAW
                         | AT_BITE
                         | AT_KICK
@@ -606,7 +607,7 @@ impl Game {
             .count() as i32;
         let me = Creature::Monster(attacker);
         for a in &defender_type.attacks[..NATTK] {
-            if !matches!(i32::from(a.kind), AT_NONE | AT_BOOM) {
+            if !matches!(a.kind, AT_NONE | AT_BOOM) {
                 continue;
             }
             let mut damage = 0;

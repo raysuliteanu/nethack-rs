@@ -1412,7 +1412,7 @@ impl Game {
         let explosion = form
             .attacks
             .iter()
-            .find(|a| i32::from(a.kind) == crate::tables::ids::AT_EXPL)
+            .find(|a| a.kind == crate::tables::ids::AT_EXPL)
             .filter(|_| self.hero_polymorphed());
         let mut boulder = None;
         let solid;

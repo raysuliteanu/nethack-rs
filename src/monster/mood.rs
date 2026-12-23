@@ -468,7 +468,7 @@ impl Game {
                 .monster_type_of(monster)
                 .attacks
                 .into_iter()
-                .find(|a| i32::from(a.kind) == AT_GAZE);
+                .find(|a| a.kind == AT_GAZE);
             if let Some(gaze) = gaze {
                 self.monster_gazes_at_hero(monster, &gaze);
             }

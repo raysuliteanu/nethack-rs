@@ -275,7 +275,7 @@ impl Game {
         let t = self.creature_type(creature);
         let attack = match attack {
             Some(attack) => *attack,
-            None => match t.attacks.iter().find(|a| i32::from(a.kind) == AT_NONE) {
+            None => match t.attacks.iter().find(|a| a.kind == AT_NONE) {
                 Some(attack) => *attack,
                 None => return,
             },

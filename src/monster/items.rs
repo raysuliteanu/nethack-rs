@@ -1672,10 +1672,7 @@ impl Game {
         let attacks = self.monster_type_of(monster).attacks;
         let seen = self.monsters.get(monster).seen_resistances;
         attacks[..NATTK].iter().any(|attack| {
-            if !matches!(
-                i32::from(attack.kind),
-                AT_SPIT | AT_BREA | AT_MAGC | AT_GAZE
-            ) {
+            if !matches!(attack.kind, AT_SPIT | AT_BREA | AT_MAGC | AT_GAZE) {
                 return false;
             }
             let mut damage_type = i32::from(attack.damage_type);
