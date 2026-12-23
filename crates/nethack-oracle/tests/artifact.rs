@@ -12,6 +12,7 @@ use nethack_oracle::{Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
 use nethack_rs::game::Game;
 use nethack_rs::object::artifact::{artifact_name, find_artifact_by_name};
+use nethack_rs::tables::ArtifactEffects;
 use nethack_rs::tables::ids::{
     AFTER_LAST_ARTIFACT, LUCKSTONE, MAXOCLASSES, NROFARTIFACTS, NUM_OBJECTS, SPFX_LUCK,
 };
@@ -139,12 +140,12 @@ fn existence_and_discoveries_match_c() {
             let object = game.make_object(object_type, false, false);
             let object = game.make_artifact(object, 99, true);
             assert_same_draws(&draws, &rng_trace::take(&mut game.rng), "mk_artifact");
-            for abil in [SPFX_LUCK, 1, 2, 0x200, 0x4000] {
+            for abil in [SPFX_LUCK.bits(), 1, 2, 0x200, 0x4000] {
                 // SAFETY: c_obj is live.
                 let c_has = unsafe { c::spec_ability(c_obj, abil as _) } != 0;
                 assert_eq!(
                     c_has,
-                    game.has_special_ability(object, abil),
+                    game.has_special_ability(object, ArtifactEffects::from_bits_retain(abil)),
                     "spec_ability"
                 );
             }

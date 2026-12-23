@@ -69,30 +69,30 @@ impl Game {
     fn artifact_attack_applies(&mut self, artifact: &Artifact, creature: Creature) -> bool {
         let effects = artifact.special_effects;
         let damage_type = i32::from(artifact.attack.damage_type);
-        if effects & (SPFX_DBONUS | SPFX_ATTK) == 0 {
+        if !effects.intersects(SPFX_DBONUS | SPFX_ATTK) {
             return damage_type == AD_PHYS;
         }
         let t = self.creature_type(creature);
         let hero = creature.is_hero();
-        if effects & SPFX_DMONS != 0 {
+        if effects.contains(SPFX_DMONS) {
             t.index as u64 == artifact.target
-        } else if effects & SPFX_DCLAS != 0 {
+        } else if effects.contains(SPFX_DCLAS) {
             t.symbol as u64 == artifact.target
-        } else if effects & SPFX_DFLAG1 != 0 {
+        } else if effects.contains(SPFX_DFLAG1) {
             t.flags1 & artifact.target != 0
-        } else if effects & SPFX_DFLAG2 != 0 {
+        } else if effects.contains(SPFX_DFLAG2) {
             t.flags2 & artifact.target != 0
                 || (hero
                     && ((!self.hero_polymorphed()
                         && u64::from(self.race.self_mask as u32) & artifact.target != 0)
                         || (artifact.target & M2_WERE != 0 && self.hero.lycanthropy >= LOW_PM)))
-        } else if effects & SPFX_DALIGN != 0 {
+        } else if effects.contains(SPFX_DALIGN) {
             if hero {
                 self.hero.alignment.kind != artifact.alignment
             } else {
                 t.alignment == crate::game::A_NONE || t.alignment.signum() != artifact.alignment
             }
-        } else if effects & SPFX_ATTK != 0 {
+        } else if effects.contains(SPFX_ATTK) {
             if self.is_defended(creature, damage_type) {
                 return false;
             }
@@ -166,7 +166,7 @@ impl Game {
         self.material(object) == SILVER
             || self
                 .artifact_of(object)
-                .is_some_and(|a| a.special_effects & SPFX_DFLAG2 != 0 && a.target == M2_UNDEAD)
+                .is_some_and(|a| a.special_effects.contains(SPFX_DFLAG2) && a.target == M2_UNDEAD)
     }
 
     /// How much `object` adds to the chance to hit `creature`.
@@ -508,8 +508,8 @@ impl Game {
             return true;
         }
         self.artifact_of(object).is_some_and(|a| {
-            a.carried_special_effects & SPFX_PROTECT != 0
-                || (worn && a.special_effects & SPFX_PROTECT != 0)
+            a.carried_special_effects.contains(SPFX_PROTECT)
+                || (worn && a.special_effects.contains(SPFX_PROTECT))
         })
     }
 }

@@ -374,6 +374,17 @@ pub struct AlignmentChoice {
     pub value: i8,
 }
 
+bitflags::bitflags! {
+    /// What an artifact does when wielded or worn, or when carried: the
+    /// `SPFX_*` constants in [`ids`]. `SPFX_DBONUS` has several bits, which
+    /// say what [`Artifact::target`] holds.
+    /// C: spfx, SPFX_*
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+    pub struct ArtifactEffects: u64 {
+        const _ = !0;
+    }
+}
+
 /// An artifact as compiled in C `artilist[]`; the original C type is
 /// `struct artifact`. Entry 0 and the last entry are C's dummy entries.
 /// `init_artifacts()` changes a few entries for each game.
@@ -385,9 +396,9 @@ pub struct Artifact {
     /// C `spfx`, `cspfx`: special effects when wielded or worn, and when
     /// carried (`SPFX_*`); C `unsigned long`, 64-bit on every lane.
     /// C: spfx
-    pub special_effects: u64,
+    pub special_effects: ArtifactEffects,
     /// C: cspfx
-    pub carried_special_effects: u64,
+    pub carried_special_effects: ArtifactEffects,
     /// The monster type, class or flag it targets.
     /// C: mtype
     pub target: u64,

@@ -23,7 +23,7 @@ use crate::tables::ids::{
     ONAME_RANDOM, ONAME_SKIP_INVUPD, ONAME_VIA_DIP, ONAME_VIA_NAMING, ONAME_WISH, PM_KNIGHT,
     SPFX_LUCK, SPFX_NOGEN, SPFX_RESTR,
 };
-use crate::tables::{ALIGNS, ARTIFACTS, Artifact};
+use crate::tables::{ALIGNS, ARTIFACTS, Artifact, ArtifactEffects};
 
 /// The longest object or monster name, with its NUL.
 /// C: PL_PSIZ
@@ -240,7 +240,7 @@ impl Game {
             HALF_SPDAM => SPFX_HSPDAM,
             HALF_PHDAM => SPFX_HPHDAM,
             REFLECTING => SPFX_REFLECT,
-            _ => 0,
+            _ => SPFX_NONE,
         };
         let mut worn = W_ARMOR | W_AMUL | W_RING | W_TOOL | W_ART | W_ARTI;
         if self.hero.two_weapon {
@@ -263,9 +263,9 @@ impl Game {
                     && (i32::from(a.carried_defense.damage_type) == damage_type
                         || (i32::from(a.defense.damage_type) == damage_type
                             && o.worn_mask & !(W_ART | W_ARTI) != 0)))
-                    || (effect != 0
-                        && (a.carried_special_effects & effect == effect
-                            || (a.special_effects & effect == effect && o.worn_mask != 0)))
+                    || (!effect.is_empty()
+                        && (a.carried_special_effects.contains(effect)
+                            || (a.special_effects.contains(effect) && o.worn_mask != 0)))
                     // Sunsword.
                     || (Some(object) == self.worn.weapon
                         && p == BLND_RES
@@ -292,7 +292,7 @@ impl Game {
                 break;
             }
             if self.artifacts.states[m].exists
-                || a.special_effects & SPFX_NOGEN != 0
+                || a.special_effects.contains(SPFX_NOGEN)
                 || (a.gift_value > max_gift_value && a.role != role)
                 || (a.alignment != alignment && a.alignment != A_NONE)
                 // Avoid enemies' equipment.
@@ -360,7 +360,7 @@ impl Game {
             .take_while(|(_, a)| a.object_type != 0)
             .filter(|&(m, a)| {
                 !self.artifacts.states[m].exists
-                    && a.special_effects & SPFX_NOGEN == 0
+                    && !a.special_effects.contains(SPFX_NOGEN)
                     && !unique
                     && !(a.gift_value > max_gift_value && a.role != role)
                     && a.object_type == object_type
@@ -584,7 +584,7 @@ impl Game {
             }
             let artifact_name = skip_the(a.name.unwrap_or_default().as_bytes());
             if artifact_name == name {
-                return a.special_effects & (SPFX_NOGEN | SPFX_RESTR) != 0 || o.quantity > 1;
+                return a.special_effects.intersects(SPFX_NOGEN | SPFX_RESTR) || o.quantity > 1;
             }
         }
         false
@@ -592,11 +592,15 @@ impl Game {
 
     /// Whether artifact `object` has special ability `ability` (`SPFX_*`).
     /// C: artifact.c:spec_ability()
-    pub fn has_special_ability(&self, object: ObjectId, ability: u64) -> bool {
+    pub fn has_special_ability(&self, object: ObjectId, ability: ArtifactEffects) -> bool {
         let artifact_index = self.objects.get(object).artifact as i16;
         let is_artifact =
             artifact_index > 0 && artifact_index < crate::tables::ids::AFTER_LAST_ARTIFACT;
-        is_artifact && self.artifact_entry(object).special_effects & ability != 0
+        is_artifact
+            && self
+                .artifact_entry(object)
+                .special_effects
+                .intersects(ability)
     }
 
     /// Whether carrying `object` changes luck.
@@ -712,15 +716,15 @@ impl Game {
         use crate::tables::ids::*;
         let effects = artifact.special_effects;
         let t = self.monster_type_of(monster);
-        if effects & SPFX_DMONS != 0 {
+        if effects.contains(SPFX_DMONS) {
             t.index as u64 == artifact.target
-        } else if effects & SPFX_DCLAS != 0 {
+        } else if effects.contains(SPFX_DCLAS) {
             t.symbol as u64 == artifact.target
-        } else if effects & SPFX_DFLAG1 != 0 {
+        } else if effects.contains(SPFX_DFLAG1) {
             t.flags1 & artifact.target != 0
-        } else if effects & SPFX_DFLAG2 != 0 {
+        } else if effects.contains(SPFX_DFLAG2) {
             t.flags2 & artifact.target != 0
-        } else if effects & SPFX_DALIGN != 0 {
+        } else if effects.contains(SPFX_DALIGN) {
             t.alignment == A_NONE || t.alignment.signum() != artifact.alignment
         } else {
             false
@@ -741,12 +745,12 @@ impl Game {
         let artifact = *self.artifact_entry(object);
         let effects = artifact.special_effects;
         // All quest artifacts are self-willed.
-        let self_willed = effects & SPFX_INTEL != 0;
+        let self_willed = effects.contains(SPFX_INTEL);
         let bad_class = self_willed
             && ((artifact.role != NON_PM && artifact.role != self.role.species)
                 || (artifact.race != NON_PM && artifact.race != self.race.species));
         let alignment = self.hero.alignment;
-        let mut bad_alignment = effects & SPFX_RESTR != 0
+        let mut bad_alignment = effects.contains(SPFX_RESTR)
             && artifact.alignment != A_NONE
             && (artifact.alignment != alignment.kind || alignment.record < 0);
         // Weapons which attack specific categories of monsters are bad for
@@ -801,20 +805,20 @@ impl Game {
         use crate::tables::ids::*;
         let effects = artifact.special_effects;
         let t = self.creature_type(crate::monster::traits::Creature::Hero);
-        if effects & SPFX_DMONS != 0 {
+        if effects.contains(SPFX_DMONS) {
             t.index as u64 == artifact.target
-        } else if effects & SPFX_DCLAS != 0 {
+        } else if effects.contains(SPFX_DCLAS) {
             t.symbol as u64 == artifact.target
-        } else if effects & SPFX_DFLAG1 != 0 {
+        } else if effects.contains(SPFX_DFLAG1) {
             t.flags1 & artifact.target != 0
-        } else if effects & SPFX_DFLAG2 != 0 {
+        } else if effects.contains(SPFX_DFLAG2) {
             t.flags2 & artifact.target != 0
                 || (!self.hero_polymorphed()
                     && crate::monster::monster_type::race_mask(self.race.self_mask)
                         & artifact.target
                         != 0)
                 || (artifact.target & M2_WERE != 0 && self.hero.lycanthropy >= LOW_PM)
-        } else if effects & SPFX_DALIGN != 0 {
+        } else if effects.contains(SPFX_DALIGN) {
             self.hero.alignment.kind != artifact.alignment
         } else {
             false
@@ -836,7 +840,7 @@ impl Game {
         }
         let artifact = self.artifact_entry(object);
         // All quest artifacts are self-willed.
-        let self_willed = artifact.special_effects & SPFX_INTEL != 0;
+        let self_willed = artifact.special_effects.contains(SPFX_INTEL);
         let t = self.monster_type_of(monster);
         // Special monsters trying to take the Amulet, invocation tools or
         // quest item can touch anything except `spec_applies' artifacts.
@@ -845,7 +849,7 @@ impl Game {
             bad_class = self_willed
                 && artifact.role != crate::tables::ids::NON_PM
                 && number as usize != ART_EXCALIBUR;
-            bad_alignment = artifact.special_effects & SPFX_RESTR != 0
+            bad_alignment = artifact.special_effects.contains(SPFX_RESTR)
                 && artifact.alignment != A_NONE
                 && artifact.alignment != self.alignment_type_of(self.monsters.get(monster));
         }

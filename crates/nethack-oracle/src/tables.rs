@@ -9,8 +9,8 @@ use std::ffi::{CStr, c_char};
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::tables::{
-    AlignmentChoice, Artifact, Attack, ClassSymbol, Command, Gender, MonsterType, ObjectType, Race,
-    Role, RoleAdvance, RoleName, ShopClass, ShopItemProb, SymbolDef, SymbolParse,
+    AlignmentChoice, Artifact, ArtifactEffects, Attack, ClassSymbol, Command, Gender, MonsterType,
+    ObjectType, Race, Role, RoleAdvance, RoleName, ShopClass, ShopItemProb, SymbolDef, SymbolParse,
 };
 
 // Tables that no header declares, or declares without a size.
@@ -298,8 +298,8 @@ pub fn c_artifacts() -> Vec<Artifact> {
         .map(|a| Artifact {
             object_type: a.otyp,
             name: c_string(a.name),
-            special_effects: a.spfx,
-            carried_special_effects: a.cspfx,
+            special_effects: ArtifactEffects::from_bits_retain(a.spfx),
+            carried_special_effects: ArtifactEffects::from_bits_retain(a.cspfx),
             target: a.mtype,
             attack: attack(&a.attk),
             defense: attack(&a.defn),
@@ -458,7 +458,7 @@ const ID_FAMILIES: [(&str, IdType, bool); 46] = [
     ("AD_", Integer("i32"), true),
     ("G_", Integer("u16"), true),
     ("ONAME_", Integer("u32"), true),
-    ("SPFX_", Integer("u64"), true),
+    ("SPFX_", FlagSet("crate::tables::ArtifactEffects"), true),
     ("CORPSTAT_", Integer("i8"), true),
     ("MM_", FlagSet("crate::monster::MonsterCreationFlags"), true),
     ("GP_", FlagSet("crate::monster::MonsterCreationFlags"), true),

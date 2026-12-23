@@ -30,6 +30,16 @@ fn table<T: std::fmt::Debug>(name: &str, type_name: &str, entries: &[T]) -> Stri
     source
 }
 
+/// A flag set, by its type's name and its bits, that prints as the Rust
+/// expression for it (a flag set's `Debug` is not Rust).
+struct FlagSetSource(&'static str, u64);
+
+impl std::fmt::Debug for FlagSetSource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}::from_bits_retain({})", self.0, self.1)
+    }
+}
+
 /// A [`MonsterType`] that prints as the Rust expression for it, as its
 /// derived `Debug` does for the fields whose `Debug` is Rust.
 struct MonsterTypeSource<'a>(&'a MonsterType);
@@ -73,8 +83,14 @@ impl std::fmt::Debug for ArtifactSource<'_> {
         f.debug_struct("Artifact")
             .field("object_type", &a.object_type)
             .field("name", &a.name)
-            .field("special_effects", &a.special_effects)
-            .field("carried_special_effects", &a.carried_special_effects)
+            .field(
+                "special_effects",
+                &FlagSetSource("ArtifactEffects", a.special_effects.bits()),
+            )
+            .field(
+                "carried_special_effects",
+                &FlagSetSource("ArtifactEffects", a.carried_special_effects.bits()),
+            )
             .field("target", &a.target)
             .field("attack", &a.attack)
             .field("defense", &a.defense)

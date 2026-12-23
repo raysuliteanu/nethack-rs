@@ -15,6 +15,7 @@
 // NetHack may be freely redistributed.  See license for details.
 
 #![allow(non_upper_case_globals)] // C names, such as S_invisible
+use crate::tables::ArtifactEffects;
 use crate::monster::MonsterCreationFlags;
 
 // monnums_*
@@ -1612,36 +1613,36 @@ pub const ONAME_KNOW_ARTI: u32 = 256;
 pub const ONAME_SKIP_INVUPD: u32 = 512;
 
 // SPFX_*
-pub const SPFX_NONE: u64 = 0;
-pub const SPFX_NOGEN: u64 = 1;
-pub const SPFX_RESTR: u64 = 2;
-pub const SPFX_INTEL: u64 = 4;
-pub const SPFX_SPEAK: u64 = 8;
-pub const SPFX_SEEK: u64 = 16;
-pub const SPFX_WARN: u64 = 32;
-pub const SPFX_ATTK: u64 = 64;
-pub const SPFX_DEFN: u64 = 128;
-pub const SPFX_DRLI: u64 = 256;
-pub const SPFX_SEARCH: u64 = 512;
-pub const SPFX_BEHEAD: u64 = 1024;
-pub const SPFX_HALRES: u64 = 2048;
-pub const SPFX_ESP: u64 = 4096;
-pub const SPFX_STLTH: u64 = 8192;
-pub const SPFX_REGEN: u64 = 16384;
-pub const SPFX_EREGEN: u64 = 32768;
-pub const SPFX_HSPDAM: u64 = 65536;
-pub const SPFX_HPHDAM: u64 = 131072;
-pub const SPFX_TCTRL: u64 = 262144;
-pub const SPFX_LUCK: u64 = 524288;
-pub const SPFX_DMONS: u64 = 1048576;
-pub const SPFX_DCLAS: u64 = 2097152;
-pub const SPFX_DFLAG1: u64 = 4194304;
-pub const SPFX_DFLAG2: u64 = 8388608;
-pub const SPFX_DALIGN: u64 = 16777216;
-pub const SPFX_DBONUS: u64 = 32505856;
-pub const SPFX_XRAY: u64 = 33554432;
-pub const SPFX_REFLECT: u64 = 67108864;
-pub const SPFX_PROTECT: u64 = 134217728;
+pub const SPFX_NONE: ArtifactEffects = ArtifactEffects::from_bits_retain(0);
+pub const SPFX_NOGEN: ArtifactEffects = ArtifactEffects::from_bits_retain(1);
+pub const SPFX_RESTR: ArtifactEffects = ArtifactEffects::from_bits_retain(2);
+pub const SPFX_INTEL: ArtifactEffects = ArtifactEffects::from_bits_retain(4);
+pub const SPFX_SPEAK: ArtifactEffects = ArtifactEffects::from_bits_retain(8);
+pub const SPFX_SEEK: ArtifactEffects = ArtifactEffects::from_bits_retain(16);
+pub const SPFX_WARN: ArtifactEffects = ArtifactEffects::from_bits_retain(32);
+pub const SPFX_ATTK: ArtifactEffects = ArtifactEffects::from_bits_retain(64);
+pub const SPFX_DEFN: ArtifactEffects = ArtifactEffects::from_bits_retain(128);
+pub const SPFX_DRLI: ArtifactEffects = ArtifactEffects::from_bits_retain(256);
+pub const SPFX_SEARCH: ArtifactEffects = ArtifactEffects::from_bits_retain(512);
+pub const SPFX_BEHEAD: ArtifactEffects = ArtifactEffects::from_bits_retain(1024);
+pub const SPFX_HALRES: ArtifactEffects = ArtifactEffects::from_bits_retain(2048);
+pub const SPFX_ESP: ArtifactEffects = ArtifactEffects::from_bits_retain(4096);
+pub const SPFX_STLTH: ArtifactEffects = ArtifactEffects::from_bits_retain(8192);
+pub const SPFX_REGEN: ArtifactEffects = ArtifactEffects::from_bits_retain(16384);
+pub const SPFX_EREGEN: ArtifactEffects = ArtifactEffects::from_bits_retain(32768);
+pub const SPFX_HSPDAM: ArtifactEffects = ArtifactEffects::from_bits_retain(65536);
+pub const SPFX_HPHDAM: ArtifactEffects = ArtifactEffects::from_bits_retain(131072);
+pub const SPFX_TCTRL: ArtifactEffects = ArtifactEffects::from_bits_retain(262144);
+pub const SPFX_LUCK: ArtifactEffects = ArtifactEffects::from_bits_retain(524288);
+pub const SPFX_DMONS: ArtifactEffects = ArtifactEffects::from_bits_retain(1048576);
+pub const SPFX_DCLAS: ArtifactEffects = ArtifactEffects::from_bits_retain(2097152);
+pub const SPFX_DFLAG1: ArtifactEffects = ArtifactEffects::from_bits_retain(4194304);
+pub const SPFX_DFLAG2: ArtifactEffects = ArtifactEffects::from_bits_retain(8388608);
+pub const SPFX_DALIGN: ArtifactEffects = ArtifactEffects::from_bits_retain(16777216);
+pub const SPFX_DBONUS: ArtifactEffects = ArtifactEffects::from_bits_retain(32505856);
+pub const SPFX_XRAY: ArtifactEffects = ArtifactEffects::from_bits_retain(33554432);
+pub const SPFX_REFLECT: ArtifactEffects = ArtifactEffects::from_bits_retain(67108864);
+pub const SPFX_PROTECT: ArtifactEffects = ArtifactEffects::from_bits_retain(134217728);
 
 // CORPSTAT_*
 // Plain integers: they end up in an object's `special` (C `spe`), which

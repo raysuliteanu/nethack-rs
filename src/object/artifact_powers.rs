@@ -98,28 +98,28 @@ impl Game {
         for other in &others {
             effects &= !other.carried_special_effects;
         }
-        if effects & SPFX_SEARCH != 0 {
+        if effects.contains(SPFX_SEARCH) {
             set(self, SEARCHING);
         }
-        if effects & SPFX_HALRES != 0 {
+        if effects.contains(SPFX_HALRES) {
             // It sets the mask itself to get the display right.
             self.make_hallucinated(i64::from(!on), true, mask);
         }
-        if effects & SPFX_ESP != 0 {
+        if effects.contains(SPFX_ESP) {
             set(self, TELEPAT);
             self.recalculate_telepathy_range();
             self.see_monsters();
         }
-        if effects & SPFX_STLTH != 0 {
+        if effects.contains(SPFX_STLTH) {
             set(self, STEALTH);
         }
-        if effects & SPFX_REGEN != 0 {
+        if effects.contains(SPFX_REGEN) {
             set(self, REGENERATION);
         }
-        if effects & SPFX_TCTRL != 0 {
+        if effects.contains(SPFX_TCTRL) {
             set(self, TELEPORT_CONTROL);
         }
-        if effects & SPFX_WARN != 0 {
+        if effects.contains(SPFX_WARN) {
             if artifact.target != 0 {
                 set(self, WARN_OF_MON);
                 let warned = &mut self.action_context.warning_type.object;
@@ -133,23 +133,23 @@ impl Game {
                 set(self, WARNING);
             }
         }
-        if effects & SPFX_EREGEN != 0 {
+        if effects.contains(SPFX_EREGEN) {
             set(self, ENERGY_REGENERATION);
         }
-        if effects & SPFX_HSPDAM != 0 {
+        if effects.contains(SPFX_HSPDAM) {
             set(self, HALF_SPDAM);
         }
-        if effects & SPFX_HPHDAM != 0 {
+        if effects.contains(SPFX_HPHDAM) {
             set(self, HALF_PHDAM);
         }
-        if effects & SPFX_XRAY != 0 {
+        if effects.contains(SPFX_XRAY) {
             self.hero.xray_range = if on { 3 } else { -1 };
             self.vision.full_recalc = true;
         }
-        if effects & SPFX_REFLECT != 0 && mask & W_WEP != 0 {
+        if effects.contains(SPFX_REFLECT) && mask & W_WEP != 0 {
             set(self, REFLECTING);
         }
-        if effects & SPFX_PROTECT != 0 {
+        if effects.contains(SPFX_PROTECT) {
             set(self, PROTECTION);
         }
         if carrying && !on {
@@ -268,7 +268,8 @@ impl Game {
                     || (Self::is_container(o.kind) && o.contents.is_some())));
         let powers = self.is_artifact(object) && {
             let artifact = self.artifact_entry(object);
-            artifact.carried_defense.damage_type != 0 || artifact.carried_special_effects != 0
+            artifact.carried_defense.damage_type != 0
+                || !artifact.carried_special_effects.is_empty()
         };
         // It is giving a power that was invoked.
         let invoked = self.is_artifact(object) && {
@@ -343,7 +344,10 @@ impl Game {
     /// C: artifact.c:arti_speak()
     pub(crate) fn artifact_speaks(&mut self, object: ObjectId) -> i32 {
         if !self.is_artifact(object)
-            || self.artifact_entry(object).special_effects & SPFX_SPEAK == 0
+            || !self
+                .artifact_entry(object)
+                .special_effects
+                .contains(SPFX_SPEAK)
         {
             return ECMD_OK;
         }
