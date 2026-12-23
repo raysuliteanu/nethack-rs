@@ -152,7 +152,7 @@ impl Game {
             )
             .unwrap_or_else(|| "ring".to_owned());
         self.make_known(RIN_ADORNMENT);
-        self.y_n(&format!("{prefix}{name}{question}")) != b'n'
+        self.ask_yes_or_no(&format!("{prefix}{name}{question}")) != b'n'
     }
 
     /// Succubus `monster`, called `who`, takes rings of adornment.
@@ -353,7 +353,7 @@ impl Game {
             } else {
                 "sweetheart"
             };
-            if self.y_n(&format!("\"Shall I remove your {name}, {dear}?\"")) == b'n' {
+            if self.ask_yes_or_no(&format!("\"Shall I remove your {name}, {dear}?\"")) == b'n' {
                 return;
             }
         } else {

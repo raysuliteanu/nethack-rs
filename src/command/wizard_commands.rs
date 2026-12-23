@@ -921,7 +921,7 @@ impl Game {
                     name(self, other),
                     name(self, wanted)
                 );
-                if self.y_n(&question) == b'y' {
+                if self.ask_yes_or_no(&question) == b'y' {
                     species = Some(wanted);
                 }
             }

@@ -154,13 +154,13 @@ impl Default for ConditionState {
 /// C: cond_idx[]
 /// C: botl.c:cond_cmp()
 pub(in crate::interface) fn conditions_by_rank() -> [usize; CONDITION_COUNT] {
-    let mut order = conditions_by_name();
+    let mut order = conditions_in_name_order();
     order.sort_by_key(|&at| CONDITIONS[at].ranking);
     order
 }
 
 /// C: botl.c:menualpha_cmp()
-fn conditions_by_name() -> [usize; CONDITION_COUNT] {
+fn conditions_in_name_order() -> [usize; CONDITION_COUNT] {
     let mut order = std::array::from_fn(|at| at);
     order.sort_by_key(|&at: &usize| CONDITIONS[at].option.to_ascii_lowercase());
     order
@@ -310,7 +310,7 @@ impl Game {
             let order = if state.sorts_by_ranking {
                 conditions_by_rank()
             } else {
-                conditions_by_name()
+                conditions_in_name_order()
             };
             let change = format!(
                 "change sort order from \"{}\" to \"{}\"",

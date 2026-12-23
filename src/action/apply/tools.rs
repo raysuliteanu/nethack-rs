@@ -1504,7 +1504,7 @@ impl Game {
                 self.you(&format!("aren't very skilled at reaching from {name}."));
                 let name = self.trap_name(trap_type as u8, false);
                 let name = self.the(&name);
-                if self.y_n(&format!("Continue your attempt to set {name}?")) != b'y' {
+                if self.ask_yes_or_no(&format!("Continue your attempt to set {name}?")) != b'y' {
                     self.loop_state.trap_setting.object = None;
                     return;
                 }

@@ -179,7 +179,7 @@ impl Game {
                 }
                 self.objects.get_mut(container).trap_known = true;
             }
-            if self.y_n("Do you want to try to disarm it?") == b'y' {
+            if self.ask_yes_or_no("Do you want to try to disarm it?") == b'y' {
                 let (what, locked) = if let Some(container) = work.container {
                     let o = self.objects.get_mut(container);
                     o.trapped = false;

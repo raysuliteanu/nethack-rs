@@ -495,7 +495,9 @@ impl Game {
                 }
             }
             Choice::Artifacts => {
-                if self.wizard_mode && self.y_n("Dump information about all artifacts?") == b'y' {
+                if self.wizard_mode
+                    && self.ask_yes_or_no("Dump information about all artifacts?") == b'y'
+                {
                     self.list_all_artifacts(window);
                 } else if self.artifacts.discovered[0] == 0 {
                     missing = Some("artifacts".to_owned());

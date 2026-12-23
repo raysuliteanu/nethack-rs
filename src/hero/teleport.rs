@@ -161,7 +161,7 @@ impl Game {
         {
             self.you_feel("disoriented for a moment.");
             // This doesn't reveal that the scroll is one of teleportation.
-            if !self.wizard_mode || self.y_n("Override?") != b'y' {
+            if !self.wizard_mode || self.ask_yes_or_no("Override?") != b'y' {
                 return;
             }
         }
@@ -319,7 +319,7 @@ impl Game {
         if let Some(t) = trap {
             match i32::from(self.level.traps[t].kind) {
                 LEVEL_TELEP => {
-                    if self.y_n("There is a level teleporter here. Trigger it?") == b'y' {
+                    if self.ask_yes_or_no("There is a level teleporter here. Trigger it?") == b'y' {
                         self.level_teleporter_moves_hero(t, FORCETRAP);
                         return ECMD_TIME;
                     }
@@ -330,7 +330,7 @@ impl Game {
                     let mut jumps = true;
                     if once {
                         self.print_message("This is a vault teleport, usable once only.");
-                        jumps = self.y_n("Jump in?") != b'n';
+                        jumps = self.ask_yes_or_no("Jump in?") != b'n';
                     }
                     if jumps {
                         if once {

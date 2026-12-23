@@ -492,7 +492,7 @@ impl Game {
     /// C: end.c:done2()
     pub(crate) fn quit_command(&mut self) -> i32 {
         let resumes_play = self.hero.level.dungeon == self.topology.special_dungeons.tutorial
-            && self.y_n("Switch from the tutorial back to regular play?") == b'y';
+            && self.ask_yes_or_no("Switch from the tutorial back to regular play?") == b'y';
         if resumes_play || !self.ask_if(PARANOID_QUIT, "Really quit without saving?") {
             let messages = self.windows.message;
             self.clear_window(messages);

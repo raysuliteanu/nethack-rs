@@ -118,7 +118,7 @@ impl Game {
                 self.observe_object(tin);
                 self.objects.get_mut(tin).known = true;
             }
-            if !eats_metal && self.y_n("Eat it?") == b'n' {
+            if !eats_metal && self.ask_yes_or_no("Eat it?") == b'n' {
                 if self.flags.verbose {
                     self.you("discard the open tin.");
                 }
@@ -194,7 +194,7 @@ impl Game {
         if !eats_metal {
             self.print_message(&format!("It smells like {what}."));
         }
-        if !eats_metal && self.y_n("Eat it?") == b'n' {
+        if !eats_metal && self.ask_yes_or_no("Eat it?") == b'n' {
             if self.flags.verbose {
                 self.you("discard the open tin.");
             }

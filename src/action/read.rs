@@ -379,7 +379,8 @@ impl Game {
         if object_type == SCR_MAIL
             && self.hero.conduct.literate == 0
             && self.objects.get(scroll).special == 0
-            && self.y_n("Reading mail will violate \"illiterate\" conduct.  Read anyway?") != b'y'
+            && self.ask_yes_or_no("Reading mail will violate \"illiterate\" conduct.  Read anyway?")
+                != b'y'
         {
             return ECMD_OK;
         }

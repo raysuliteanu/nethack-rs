@@ -221,7 +221,7 @@ impl Game {
         if self.topology.is_named(self.hero.level, "valley") && !self.hero.events.gehennom_entered {
             self.you("are standing at the gate to Gehennom.");
             self.print_message("Unspeakable cruelty and harm lurk down there.");
-            if self.y_n("Are you sure you want to enter?") != b'y' {
+            if self.ask_yes_or_no("Are you sure you want to enter?") != b'y' {
                 return ECMD_OK;
             }
             self.print_message("So be it.");

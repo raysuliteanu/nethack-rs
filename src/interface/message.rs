@@ -67,7 +67,7 @@ pub(crate) struct MessageState {
     /// Where the next message happens, for the
     /// `accessiblemsg` option (off by default, so only kept).
     /// C: a11y.msg_loc
-    pub(crate) message_location: crate::dungeon::level::Coord,
+    pub(crate) location: crate::dungeon::level::Coord,
     /// Messages start with where they happen (the `accessiblemsg` option).
     /// C: a11y.accessiblemsg
     pub(crate) tells_locations: bool,
@@ -136,7 +136,7 @@ impl Game {
     /// C: pline.c:pline()
     /// C: pline.c:vpline()
     pub(crate) fn print_message(&mut self, line: &str) {
-        let at = std::mem::take(&mut self.message_state.message_location);
+        let at = std::mem::take(&mut self.message_state.location);
         if self.message_state.tells_locations
             && !line.is_empty()
             && crate::dungeon::level::is_on_map(at.x, at.y)
@@ -220,13 +220,13 @@ impl Game {
         }
         spot.x += self.hero.position.x;
         spot.y += self.hero.position.y;
-        self.message_state.message_location = spot;
+        self.message_state.location = spot;
     }
 
     /// Sets where the next message happens.
     /// C: pline.c:set_msg_xy()
     pub(crate) fn set_message_location(&mut self, x: i16, y: i16) {
-        self.message_state.message_location = crate::dungeon::level::Coord { x, y };
+        self.message_state.location = crate::dungeon::level::Coord { x, y };
     }
 
     /// [`Game::print_message`] for something in direction `direction`.
@@ -556,12 +556,12 @@ mod tests {
         game.hero.position = crate::dungeon::level::Coord { x: 10, y: 5 };
         game.set_message_direction(2);
         assert_eq!(
-            game.message_state.message_location,
+            game.message_state.location,
             crate::dungeon::level::Coord { x: 10, y: 4 }
         );
         game.print_message("x");
         assert_eq!(
-            game.message_state.message_location,
+            game.message_state.location,
             crate::dungeon::level::Coord { x: 0, y: 0 }
         );
     }

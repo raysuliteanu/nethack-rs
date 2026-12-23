@@ -379,7 +379,7 @@ impl Game {
                 let zorkmids = self.currency(major_cost);
                 let query =
                     format!("\"Then dost thou desire a major one?\" ({major_cost} {zorkmids})");
-                if self.y_n(&query) != b'y' {
+                if self.ask_yes_or_no(&query) != b'y' {
                     return ECMD_OK;
                 }
                 money.min(major_cost)

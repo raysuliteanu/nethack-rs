@@ -2333,7 +2333,7 @@ impl Game {
         }
         // The chance goes down as the number of artifacts goes up.
         let gives = if self.wizard_mode {
-            self.y_n("Gift an artifact?") == b'y'
+            self.ask_yes_or_no("Gift an artifact?") == b'y'
         } else {
             self.rng.below(6 + 2 * self.hero.gifts * count) == 0
         };

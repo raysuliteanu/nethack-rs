@@ -462,7 +462,7 @@ impl Game {
                 let name = self.spell_name(book_type);
                 self.you(&format!("know \"{name}\" quite well already."));
                 self.make_known(book_type);
-                if self.y_n("Refresh your memory anyway?") == b'n' {
+                if self.ask_yes_or_no("Refresh your memory anyway?") == b'n' {
                     return false;
                 }
             }
@@ -486,7 +486,7 @@ impl Game {
                         let very = if read_ability < 12 { "very " } else { "" };
                         let query =
                             format!("This spellbook is {very}difficult to comprehend.  Continue?");
-                        if self.y_n(&query) != b'y' {
+                        if self.ask_yes_or_no(&query) != b'y' {
                             self.objects.get_mut(book).in_use = false;
                             return true;
                         }

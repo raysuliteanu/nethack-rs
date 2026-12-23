@@ -760,7 +760,7 @@ impl Game {
     }
 
     /// C macro: hack.h:y_n()
-    pub(crate) fn y_n(&mut self, query: &str) -> u8 {
+    pub(crate) fn ask_yes_or_no(&mut self, query: &str) -> u8 {
         self.ask_yes_no(query, "yn", b'n', true)
     }
 

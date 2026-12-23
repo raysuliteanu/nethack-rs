@@ -100,7 +100,7 @@ impl Game {
             } else {
                 into.to_owned()
             };
-            if self.y_n(&format!("Dip {name} into the {into}?")) == b'y' {
+            if self.ask_yes_or_no(&format!("Dip {name} into the {into}?")) == b'y' {
                 self.dip_here(chosen, &into);
                 return ECMD_TIME;
             }

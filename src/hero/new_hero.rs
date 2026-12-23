@@ -1482,7 +1482,7 @@ impl Game {
         let picks = self.select_menu(window, PICK_ONE);
         let rerolls = match picks.as_deref().and_then(<[_]>::first) {
             Some(pick) => pick.line == 1,
-            None => self.y_n("Reroll this character?") == b'y',
+            None => self.ask_yes_or_no("Reroll this character?") == b'y',
         };
         self.destroy_window(window);
         if rerolls {

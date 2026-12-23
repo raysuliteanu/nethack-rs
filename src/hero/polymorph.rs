@@ -842,7 +842,7 @@ impl Game {
         if controllable {
             // C names the gender that the player typed, if any.
             let name = self.monster_types[species as usize].names[2].expect("a name");
-            if self.y_n(&format!("Become {}?", an(name))) != b'y' {
+            if self.ask_yes_or_no(&format!("Become {}?", an(name))) != b'y' {
                 return Settled::Cancelled;
             }
         }

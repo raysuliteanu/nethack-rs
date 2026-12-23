@@ -241,7 +241,7 @@ pub(super) fn condition_names(mask: u64) -> String {
 
 /// The conditions that `name` names, or 0.
 /// C: botl.c:match_str2conditionbitmask()
-fn conditions_by_name(name: &str) -> u64 {
+fn condition_mask_for_name(name: &str) -> u64 {
     if name.is_empty() {
         return 0;
     }
@@ -804,7 +804,7 @@ impl Game {
         while !part(at).is_empty() {
             let mut mask = 0;
             for name in split_parts(part(at)).unwrap_or_default() {
-                let named = conditions_by_name(name);
+                let named = condition_mask_for_name(name);
                 if named == 0 {
                     self.config_error(&format!("Unknown condition '{name}'"));
                     return false;

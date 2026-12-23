@@ -101,7 +101,7 @@ impl Game {
         }
         if !special
             && self.rng.below(3) == 0
-            && (!self.wizard_mode || self.y_n("Analyze throne?") == b'y')
+            && (!self.wizard_mode || self.ask_yes_or_no("Analyze throne?") == b'y')
         {
             // May have teleported.
             self.throne_disappears(x, y);

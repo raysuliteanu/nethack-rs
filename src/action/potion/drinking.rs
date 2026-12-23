@@ -61,14 +61,14 @@ impl Game {
             // Is there a fountain to drink from here? Or a kitchen sink? Not as
             // low as floor level but similar restrictions apply.
             if here == Terrain::Fountain && self.can_reach_floor(false) {
-                if self.y_n("Drink from the fountain?") == b'y' {
+                if self.ask_yes_or_no("Drink from the fountain?") == b'y' {
                     self.drink_from_fountain();
                     return ECMD_TIME;
                 }
                 self.loop_state.allow_other_choice = true;
             }
             if here == Terrain::Sink && self.can_reach_floor(false) {
-                if self.y_n("Drink from the sink?") == b'y' {
+                if self.ask_yes_or_no("Drink from the sink?") == b'y' {
                     self.drink_from_sink();
                     return ECMD_TIME;
                 }
@@ -76,7 +76,7 @@ impl Game {
             }
             // Or are you surrounded by water?
             if self.underwater() && !self.hero.swallowed {
-                if self.y_n("Drink the water around you?") == b'y' {
+                if self.ask_yes_or_no("Drink the water around you?") == b'y' {
                     self.print_message("Do you know what lives in this water?");
                     return ECMD_TIME;
                 }

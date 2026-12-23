@@ -351,7 +351,7 @@ impl Game {
                         "attack"
                     };
                     let name = self.monster_name(monster);
-                    if self.y_n(&format!("Really {how} {name}?")) != b'y' {
+                    if self.ask_yes_or_no(&format!("Really {how} {name}?")) != b'y' {
                         continue;
                     }
                 }

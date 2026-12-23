@@ -212,7 +212,7 @@ impl Game {
         if !is_on_map(x, y) {
             return ECMD_CANCEL;
         }
-        let force = self.wizard_mode && self.y_n("Force the mount to succeed?") == b'y';
+        let force = self.wizard_mode && self.ask_yes_or_no("Force the mount to succeed?") == b'y';
         let monster = self.monster_at_position(x, y);
         if self.mount_steed(monster, force) {
             ECMD_TIME
@@ -256,7 +256,7 @@ impl Game {
             // with C).
             let both = self.hero.properties[WOUNDED_LEGS].intrinsic & BOTH_SIDES == BOTH_SIDES;
             let s = if both { "s" } else { "" };
-            if self.y_n(&format!("Heal your leg{s}?")) != b'y' {
+            if self.ask_yes_or_no(&format!("Heal your leg{s}?")) != b'y' {
                 return false;
             }
             self.heal_legs(0);

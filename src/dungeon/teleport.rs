@@ -459,7 +459,7 @@ impl Game {
                 }
             };
             let query = format!("<{x},{y}> is not considered viable; force anyway?");
-            if is_good || self.y_n(&query) == b'y' {
+            if is_good || self.ask_yes_or_no(&query) == b'y' {
                 return Some(spot);
             }
         }

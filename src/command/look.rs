@@ -1548,7 +1548,7 @@ impl Game {
         const START: &str = "More info about \"";
         let room = crate::interface::window_helpers::QBUFSZ - 1 - (START.len() + 2);
         let what: String = what.chars().take(room).collect();
-        self.y_n(&format!("{START}{what}\"?")) == b'y'
+        self.ask_yes_or_no(&format!("{START}{what}\"?")) == b'y'
     }
 }
 

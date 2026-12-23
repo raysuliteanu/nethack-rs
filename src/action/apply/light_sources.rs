@@ -195,7 +195,7 @@ impl Game {
         };
         let name = self.your_object_name(object);
         let to = self.your_object_name(holder);
-        if self.y_n(&format!("Attach {name} to {to}?")) == b'n' {
+        if self.ask_yes_or_no(&format!("Attach {name} to {to}?")) == b'n' {
             self.use_lamp(object);
             return;
         }
