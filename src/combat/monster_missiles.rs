@@ -1570,4 +1570,61 @@ impl Game {
     pub(super) fn monster_spits_at_hero(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
         i32::from(self.monster_spits(monster, attack, None))
     }
+
+    /// The offset from (`from_x`, `from_y`) to (`target_x`, `target_y`) if they are in line and
+    /// near enough for a missile. `boulders` says what boulders do: 0 block,
+    /// 1 are ignored, 2 may block.
+    /// C: mthrowu.c:linedup()
+    pub(crate) fn line_to(
+        &mut self,
+        target_x: i16,
+        target_y: i16,
+        from_x: i16,
+        from_y: i16,
+        boulders: i32,
+    ) -> Option<(i16, i16)> {
+        let (dx, dy) = (target_x - from_x, target_y - from_y);
+        // Sometimes displacement makes a monster think that you're at its own
+        // location; prevent it from throwing and zapping in that case.
+        if (dx, dy) == (0, 0)
+            || !(dx == 0 || dy == 0 || dx.abs() == dy.abs()) // Straight line or diagonal.
+            || chebyshev_distance(dx, dy, 0, 0) >= BOLT_LIM
+        {
+            return None;
+        }
+        let clear = if self.hero_at(target_x, target_y) {
+            self.vision.could_see(from_x, from_y)
+        } else {
+            self.vision.clear_path(
+                i32::from(target_x),
+                i32::from(target_y),
+                i32::from(from_x),
+                i32::from(from_y),
+            )
+        };
+        if clear {
+            return Some((dx, dy));
+        }
+        // Don't have line of sight, but might still be lined up if that lack
+        // of sight is due solely to boulders.
+        if boulders == 0 {
+            return None;
+        }
+        let (step_x, step_y) = (dx.signum(), dy.signum());
+        let (mut x, mut y, mut boulder_spots) = (from_x, from_y, 0);
+        loop {
+            // <bx,by> is guaranteed to eventually converge with <ax,ay>.
+            x += step_x;
+            y += step_y;
+            if self.blocks_missiles(x, y) {
+                return None;
+            }
+            boulder_spots += i32::from(self.object_kind_at(BOULDER, x, y));
+            if (x, y) == (target_x, target_y) {
+                break;
+            }
+        }
+        // Reached target position without encountering obstacle.
+        (boulders == 1 || self.rng.below(2 + boulder_spots) < 2).then_some((dx, dy))
+    }
 }
