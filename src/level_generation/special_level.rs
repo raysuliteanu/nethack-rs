@@ -326,11 +326,11 @@ impl Game {
         }
         for _ in 0..self.rng.below(2) {
             let spot = self.random_maze_spot(DRY);
-            self.make_monster(Some(PM_MINOTAUR), spot.x, spot.y, NO_MM_FLAGS);
+            self.make_monster(Some(PM_MINOTAUR), spot, NO_MM_FLAGS);
         }
         for _ in 0..self.rng.roll(12 * map_fraction / 100) {
             let spot = self.random_maze_spot(DRY);
-            self.make_monster(None, spot.x, spot.y, NO_MM_FLAGS);
+            self.make_monster(None, spot, NO_MM_FLAGS);
         }
         for _ in 0..self.rng.below(15 * map_fraction / 100) {
             let spot = self.random_maze_spot(DRY);
@@ -1066,8 +1066,7 @@ impl Game {
             // makemon without rndmonst() might make a group.
             if let Some(w) = self.make_monster(
                 Some(Species(old_species as i16)),
-                0,
-                0,
+                Coord { x: 0, y: 0 },
                 MM_NOCOUNTBIRTH | MM_NOMSG,
             ) {
                 if !self.resists_element(w, STONE_RES) && !self.poly_when_stoned_now(old_species) {

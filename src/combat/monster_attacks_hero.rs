@@ -255,7 +255,13 @@ impl Game {
         self.projectile_position = self.hero.position;
         self.not_on_head = false;
         AttackSituation {
-            out_of_reach: !self.is_near_monster(monster, believed_x, believed_y),
+            out_of_reach: !self.is_near_monster(
+                monster,
+                Coord {
+                    x: believed_x,
+                    y: believed_y,
+                },
+            ),
             found_hero: self.hero_at(believed_x, believed_y),
             seen: self.can_see_monster(monster),
         }

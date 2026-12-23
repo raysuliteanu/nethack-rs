@@ -151,7 +151,7 @@ impl Game {
             {
                 continue;
             }
-            self.make_monster(Some(species), at.x, at.y, NO_MINVENT);
+            self.make_monster(Some(species), at, NO_MINVENT);
         }
         self.level.graveyard = true; // Reduced chance for undead corpse.
     }
@@ -251,8 +251,8 @@ impl Game {
         // First maybe place a dangerous adversary.
         if self.rng.below(3) == 0 {
             let adversary = self
-                .make_monster(Some(PM_MASTER_LICH), x, y, NO_MINVENT)
-                .or_else(|| self.make_monster(Some(PM_NALFESHNEE), x, y, NO_MINVENT));
+                .make_monster(Some(PM_MASTER_LICH), Coord { x, y }, NO_MINVENT)
+                .or_else(|| self.make_monster(Some(PM_NALFESHNEE), Coord { x, y }, NO_MINVENT));
             if let Some(adversary) = adversary {
                 self.monsters.get_mut(adversary).peaceful = false;
                 self.set_malign(adversary);

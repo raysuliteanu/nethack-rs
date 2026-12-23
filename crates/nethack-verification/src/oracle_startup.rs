@@ -322,7 +322,7 @@ fn supply_steed(game: &mut Game, name: &str) {
         return;
     }
     let at = game.hero.position;
-    if let Some(steed) = game.make_monster(Some(species), at.x, at.y, NO_MM_FLAGS) {
+    if let Some(steed) = game.make_monster(Some(species), at, NO_MM_FLAGS) {
         game.tame_monster(steed, None, false);
         if game.can_saddle(steed)
             && game
@@ -393,7 +393,7 @@ pub fn give_supplies(game: &mut Game, supplies: &str) {
             let species = nethack_rs::monster::monster_type::name_to_monster(monster, None);
             if species != NON_PM {
                 let at = game.hero.position;
-                game.make_monster(Some(species), at.x, at.y, NO_MM_FLAGS);
+                game.make_monster(Some(species), at, NO_MM_FLAGS);
             }
         } else if let Wish::Object(object) = game
             .read_object_name(Some(name.as_bytes()))

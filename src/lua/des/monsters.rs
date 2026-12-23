@@ -388,11 +388,11 @@ fn create_monster(
             4 => 1,
             mask => mask as i8 - 2,
         };
-        game.make_roamer(species, alignment, x, y, m.peaceful != 0)
+        game.make_roamer(species, alignment, Coord { x, y }, m.peaceful != 0)
     } else if (PM_ARCHEOLOGIST..=PM_WIZARD).contains(&m.id) {
         game.make_player_monster(m.id, x, y, false)
     } else {
-        game.make_monster(species, x, y, m.creation_flags)
+        game.make_monster(species, Coord { x, y }, m.creation_flags)
     };
     let Some(monster) = made else {
         return Ok(());

@@ -343,7 +343,7 @@ impl Game {
     /// C: shk.c:home_shk()
     pub(super) fn send_shopkeeper_home(&mut self, shopkeeper: MonsterId, dismiss_kops: bool) {
         let at = self.shop_of(shopkeeper).usual_position;
-        self.move_monster_to(shopkeeper, at.x, at.y, RLOC_NOMSG);
+        self.move_monster_to(shopkeeper, at, RLOC_NOMSG);
         self.level.has_shop = true;
         if dismiss_kops {
             self.dismiss_kops(true);
@@ -435,8 +435,11 @@ impl Game {
             return None;
         }
         let in_the_way = self.monster_at_position(x, y).is_some();
-        if self.move_monster_to(shopkeeper, x, y, crate::dungeon::teleport::RLOC_NOMSG)
-            && in_the_way
+        if self.move_monster_to(
+            shopkeeper,
+            Coord { x, y },
+            crate::dungeon::teleport::RLOC_NOMSG,
+        ) && in_the_way
             && !self.deaf()
             && !self.is_mute(shopkeeper)
         {
@@ -626,7 +629,7 @@ impl Game {
             for _ in 0..count {
                 if let Some(place) = self.nearby_position(at, kop) {
                     at = place;
-                    self.make_monster(Some(kop), at.x, at.y, MM_NOMSG);
+                    self.make_monster(Some(kop), at, MM_NOMSG);
                 }
             }
         }
@@ -702,15 +705,8 @@ impl Game {
             }
         }
         let in_shop = self.in_own_shop(shopkeeper);
-        let result = self.move_special_monster(
-            shopkeeper,
-            in_shop,
-            approach,
-            hero_on_door,
-            avoid,
-            goal.x,
-            goal.y,
-        );
+        let result =
+            self.move_special_monster(shopkeeper, in_shop, approach, hero_on_door, avoid, goal);
         if result == SpecialMove::Moved {
             self.after_shopkeeper_move(shopkeeper);
         }
@@ -1819,7 +1815,7 @@ impl Game {
                     // C also sleeps for a second.
                 }
             }
-            self.move_monster_to(shopkeeper, at.x, at.y, RLOC_MSG);
+            self.move_monster_to(shopkeeper, at, RLOC_MSG);
         }
         let funds = self.money_count() + self.shop_of(shopkeeper).credit;
         if (!self.is_within_hero_distance(at.x, at.y, 1) && !in_shop)

@@ -604,7 +604,7 @@ impl Game {
         self.place_monster(monster, x, y); // Put monster down.
         self.update_monster_regions(monster);
         if self.monsters.get(monster).worm_number != 0 {
-            self.place_worm_tail_randomly(monster, x, y); // Now put down tail.
+            self.place_worm_tail_randomly(monster, Coord { x, y }); // Now put down tail.
         }
         if self.hero.stuck_to == Some(monster) {
             if self.hero.swallowed {

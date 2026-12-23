@@ -32,6 +32,7 @@ use crate::combat::monster_attacks_monster::{
     ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_HIT,
 };
 use crate::display::light::{LS_MONSTER, LightId};
+use crate::dungeon::level::Coord;
 use crate::dungeon::trap::{TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
@@ -1633,7 +1634,11 @@ impl Game {
             return None;
         }
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        let clone = self.make_monster(Some(species), x, y, NO_MINVENT | MM_EDOG | MM_NOMSG)?;
+        let clone = self.make_monster(
+            Some(species),
+            Coord { x, y },
+            NO_MINVENT | MM_EDOG | MM_NOMSG,
+        )?;
         self.monsters.get_mut(clone).cloned = true;
         let name = self.player_name.clone();
         self.name_monster(clone, &name);

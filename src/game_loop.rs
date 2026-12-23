@@ -724,7 +724,7 @@ impl Game {
             70
         };
         if self.rng.below(n) == 0 {
-            self.make_monster(None, 0, 0, crate::tables::ids::NO_MM_FLAGS);
+            self.make_monster(None, Coord { x: 0, y: 0 }, crate::tables::ids::NO_MM_FLAGS);
         }
     }
 

@@ -408,7 +408,7 @@ impl Game {
         } else {
             PM_IMP
         };
-        let Some(demon) = self.make_monster(Some(species), x, y, MM_NOMSG) else {
+        let Some(demon) = self.make_monster(Some(species), Coord { x, y }, MM_NOMSG) else {
             return;
         };
         if self.can_spot_monster(demon) {

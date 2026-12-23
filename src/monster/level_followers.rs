@@ -56,7 +56,7 @@ impl Game {
             let steed = self.hero.steed == Some(monster);
             let (leashed, waiting) = (m.leashed, m.strategy.intersects(STRAT_WAITFORU));
             let able = !m.is_helpless();
-            let follows = ((self.is_near_monster(monster, hero.x, hero.y)
+            let follows = ((self.is_near_monster(monster, hero)
                 && self.is_level_follower(monster))
                 // The wiz will level t-port from anywhere to chase the amulet.
                 || (self.hero.special_items.amulet && self.monsters.get(monster).is_wizard))
@@ -321,7 +321,7 @@ impl Game {
         let m = self.monsters.get_mut(monster);
         m.position = Coord { x: 0, y: how.y };
         let placed = if at.x != 0 {
-            self.move_monster_near(monster, at.x, at.y, RLOC_NOMSG)
+            self.move_monster_near(monster, at, RLOC_NOMSG)
         } else {
             self.relocate_monster_with(monster, RLOC_NOMSG)
         };
@@ -363,16 +363,11 @@ impl Game {
         self.failed_arrivals_wait(failed)
     }
 
-    /// Moves `monster` to (`x`, `y`), or near it if that is no good place,
+    /// Moves `monster` to `at`, or near it if that is no good place,
     /// after moving any monster there away; false if there is no room.
     /// C: mon.c:mnearto()
-    pub(crate) fn move_monster_to(
-        &mut self,
-        monster: MonsterId,
-        x: i16,
-        y: i16,
-        flags: u32,
-    ) -> bool {
+    pub(crate) fn move_monster_to(&mut self, monster: MonsterId, at: Coord, flags: u32) -> bool {
+        let Coord { x, y } = at;
         let other = self.monster_at_position(x, y);
         if other == Some(monster) {
             return true;
@@ -384,24 +379,19 @@ impl Game {
             m.position = Coord { x: 0, y: 0 };
             m.state |= crate::monster::MON_OFFMAP;
         }
-        let moved = self.move_monster_near(monster, x, y, flags);
+        let moved = self.move_monster_near(monster, Coord { x, y }, flags);
         if let Some(other) = other
-            && (!moved || !self.move_monster_near(other, x, y, flags))
+            && (!moved || !self.move_monster_near(other, Coord { x, y }, flags))
         {
             self.deal_with_overcrowding(other);
         }
         moved
     }
 
-    /// Moves `monster` to (`x`, `y`) or near it; false if there is no room.
+    /// Moves `monster` to `at` or near it; false if there is no room.
     /// C: mon.c:mnearto(), leaving any monster there alone
-    pub(super) fn move_monster_near(
-        &mut self,
-        monster: MonsterId,
-        x: i16,
-        y: i16,
-        flags: u32,
-    ) -> bool {
+    pub(super) fn move_monster_near(&mut self, monster: MonsterId, at: Coord, flags: u32) -> bool {
+        let Coord { x, y } = at;
         let m = self.monsters.get(monster).clone();
         if m.position == (Coord { x, y }) && self.monster_at_position(x, y) == Some(monster) {
             return true;

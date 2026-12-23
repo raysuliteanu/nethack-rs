@@ -138,7 +138,7 @@ impl Game {
                 // Statues of unique monsters from bones or wishing, and quest
                 // guards from other roles.
                 flags |= MM_NOCOUNTBIRTH | MM_ADJACENTOK;
-                let monster = self.make_monster(Some(PM_DOPPELGANGER), x, y, flags);
+                let monster = self.make_monster(Some(PM_DOPPELGANGER), Coord { x, y }, flags);
                 // If hero has protection from shape changers, it can't.
                 if let Some(m) = monster
                     && self.monsters.get(m).shapeshifter_species >= LOW_PM
@@ -150,7 +150,7 @@ impl Game {
                 if spell {
                     flags |= MM_ADJACENTOK;
                 }
-                self.make_monster(Some(form), x, y, flags)
+                self.make_monster(Some(form), Coord { x, y }, flags)
             }
         };
         let Some(monster) = monster else {

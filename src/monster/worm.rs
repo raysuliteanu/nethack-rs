@@ -89,7 +89,7 @@ impl Game {
             };
             let Coord { x, y } = segment(self);
             if x != 0 {
-                self.clear_worm_segment(x, y);
+                self.clear_worm_segment(Coord { x, y });
                 if let Some(segments) = self.level.worms.segments[worm_number].as_mut() {
                     segments[i].x = 0;
                 }
@@ -105,7 +105,7 @@ impl Game {
         {
             let end = segments.remove(0);
             if end.x != 0 {
-                self.clear_worm_segment(end.x, end.y);
+                self.clear_worm_segment(end);
             }
         }
     }
@@ -203,10 +203,11 @@ impl Game {
         false
     }
 
-    /// Which segment of long worm `worm` is at (`x`, `y`), counted from the
+    /// Which segment of long worm `worm` is at `at`, counted from the
     /// head; 0 if none is.
     /// C: worm.c:wseg_at()
-    pub(crate) fn worm_segment_at(&self, worm: MonsterId, x: i16, y: i16) -> i32 {
+    pub(crate) fn worm_segment_at(&self, worm: MonsterId, at: Coord) -> i32 {
+        let Coord { x, y } = at;
         let number = self.monsters.get(worm).worm_number as usize;
         if number == 0 || self.monster_at_position(x, y) != Some(worm) {
             return 0;
@@ -231,7 +232,7 @@ impl Game {
         if let Some(segs) = self.level.worms.segments[worm_number].take() {
             for segment in segs {
                 if segment.x != 0 {
-                    self.clear_worm_segment(segment.x, segment.y);
+                    self.clear_worm_segment(segment);
                 }
             }
         }
@@ -267,12 +268,13 @@ impl Game {
             .is_some_and(|segs| segs.iter().any(|c| self.vision.can_see_location(c.x, c.y)))
     }
 
-    /// Long worm `worm` is hit at (`x`, `y`), where it may be cut, more easily
+    /// Long worm `worm` is hit at `at`, where it may be cut, more easily
     /// if `cuts`: by a blade or axe.
     /// C: worm.c:cutworm()
     /// C: worm.c:toss_wsegs()
     /// C: worm.c:place_wsegs()
-    pub(crate) fn cut_worm(&mut self, worm: MonsterId, x: i16, y: i16, cuts: bool) {
+    pub(crate) fn cut_worm(&mut self, worm: MonsterId, at: Coord, cuts: bool) {
+        let Coord { x, y } = at;
         let w = self.monsters.get(worm);
         let number = w.worm_number as usize;
         if number == 0 || w.position == (Coord { x, y }) {
@@ -325,7 +327,7 @@ impl Game {
             }
             for segment in tail {
                 if segment.x != 0 {
-                    self.clear_worm_segment(segment.x, segment.y);
+                    self.clear_worm_segment(segment);
                 }
             }
             let w = self.monsters.get_mut(worm);
@@ -390,8 +392,9 @@ impl Game {
         }
     }
 
-    /// A worm segment at (`x`, `y`) is gone.
-    fn clear_worm_segment(&mut self, x: i16, y: i16) {
+    /// A worm segment at `at` is gone.
+    fn clear_worm_segment(&mut self, at: Coord) {
+        let Coord { x, y } = at;
         self.level.monster_at[crate::dungeon::level::cell_index(x, y)] = None;
         self.update_location(x, y);
     }
@@ -463,13 +466,14 @@ impl Game {
         None
     }
 
-    /// Lays long worm `worm`'s tail out from (`x`, `y`) in random
+    /// Lays long worm `worm`'s tail out from `at` in random
     /// directions, dropping the segments there is no room for.
     ///
     /// C reports a worm number without a tail with impossible().
     /// C: worm.c:place_worm_tail_randomly()
     /// C: worm.c:toss_wsegs()
-    pub(crate) fn place_worm_tail_randomly(&mut self, worm: MonsterId, x: i16, y: i16) {
+    pub(crate) fn place_worm_tail_randomly(&mut self, worm: MonsterId, at: Coord) {
+        let Coord { x, y } = at;
         let m = self.monsters.get(worm);
         let worm_number = m.worm_number as usize;
         let (monster_x, monster_y) = (m.position.x, m.position.y);

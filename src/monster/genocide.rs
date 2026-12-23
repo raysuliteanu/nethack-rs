@@ -435,7 +435,7 @@ impl Game {
         if !unique && !flags(self).intersects(G_GENOD | G_EXTINCT) {
             let at = self.hero.position;
             for _ in 0..self.rng.range(3, 4) {
-                let made = self.make_monster(Some(species), at.x, at.y, NO_MINVENT | MM_NOMSG);
+                let made = self.make_monster(Some(species), at, NO_MINVENT | MM_NOMSG);
                 if made.is_none() {
                     break;
                 }

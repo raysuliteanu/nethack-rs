@@ -12,6 +12,7 @@
 //!
 //! C: dog.c
 
+use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::tables::Species;
@@ -96,7 +97,14 @@ impl Game {
             }
         }
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let monster = self.make_monster(Some(pet_type), hero_x, hero_y, MM_EDOG | NO_MINVENT)?;
+        let monster = self.make_monster(
+            Some(pet_type),
+            Coord {
+                x: hero_x,
+                y: hero_y,
+            },
+            MM_EDOG | NO_MINVENT,
+        )?;
 
         if self.action_context.starting_pet_id == 0 {
             self.action_context.starting_pet_id = self.monsters.get(monster).id;
@@ -177,7 +185,7 @@ impl Game {
                 _ => NO_MM_FLAGS,
             };
             let flags = MM_EDOG | MM_IGNOREWATER | NO_MINVENT | MM_NOMSG | gender;
-            made = self.make_monster(Some(species), x, y, flags);
+            made = self.make_monster(Some(species), Coord { x, y }, flags);
             if object.is_some() {
                 if let Some(monster) = made {
                     // An Angel may be made as a minion of random allegiance,

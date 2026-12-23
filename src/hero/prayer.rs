@@ -2517,7 +2517,7 @@ impl Game {
             };
             let demon = self
                 .random_demon_lord(altar)
-                .and_then(|species| self.make_monster(Some(species), x, y, MM_NOMSG));
+                .and_then(|species| self.make_monster(Some(species), Coord { x, y }, MM_NOMSG));
             if let Some(demon) = demon {
                 let mut name = self.a_monster_name(demon);
                 if name.eq_ignore_ascii_case("it") {

@@ -714,7 +714,7 @@ impl Game {
             }
         }
         let hero = self.hero.position;
-        if let Some(demon) = self.make_monster(Some(species), hero.x, hero.y, NO_MM_FLAGS) {
+        if let Some(demon) = self.make_monster(Some(species), hero, NO_MM_FLAGS) {
             self.tame_monster(demon, None, false);
         }
         self.exercise(A_WIS, true);

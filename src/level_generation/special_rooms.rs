@@ -331,14 +331,28 @@ impl Game {
                             } else {
                                 PM_ELECTRIC_EEL
                             };
-                            self.make_monster(Some(eel), spot_x, spot_y, NO_MM_FLAGS);
+                            self.make_monster(
+                                Some(eel),
+                                Coord {
+                                    x: spot_x,
+                                    y: spot_y,
+                                },
+                                NO_MM_FLAGS,
+                            );
                             eel_count += 1;
                         }
                     } else if self.rng.below(4) == 0 {
                         // Swamps tend to be moldy.
                         let fungus =
                             self.random_species_of_class(S_FUNGUS, GenerationFlags::empty());
-                        self.make_monster(fungus, spot_x, spot_y, NO_MM_FLAGS);
+                        self.make_monster(
+                            fungus,
+                            Coord {
+                                x: spot_x,
+                                y: spot_y,
+                            },
+                            NO_MM_FLAGS,
+                        );
                     }
                 }
             }
@@ -412,7 +426,14 @@ impl Game {
             // Insurance.
             self.relocate_monster(m);
         }
-        let Some(priest) = self.make_monster(Some(primary), spot_x, spot_y, MM_EPRI) else {
+        let Some(priest) = self.make_monster(
+            Some(primary),
+            Coord {
+                x: spot_x,
+                y: spot_y,
+            },
+            MM_EPRI,
+        ) else {
             return;
         };
         let altar_mask = self.level.cell(shrine).expect("in the room").door_flags;
@@ -580,7 +601,7 @@ impl Game {
         } else {
             PM_GNOME_RULER
         };
-        if let Some(monster) = self.make_monster(Some(species), x, y, NO_MM_FLAGS) {
+        if let Some(monster) = self.make_monster(Some(species), Coord { x, y }, NO_MM_FLAGS) {
             let m = self.monsters.get_mut(monster);
             m.sleeping = true;
             m.peaceful = false;
@@ -731,9 +752,14 @@ impl Game {
                     K::Anthole => self.anthole_monster(),
                     _ => None,
                 };
-                if let Some(monster) =
-                    self.make_monster(monster_type, spot_x, spot_y, MM_ASLEEP | MM_NOGRP)
-                {
+                if let Some(monster) = self.make_monster(
+                    monster_type,
+                    Coord {
+                        x: spot_x,
+                        y: spot_y,
+                    },
+                    MM_ASLEEP | MM_NOGRP,
+                ) {
                     self.monsters.get_mut(monster).sleeping = true;
                     if kind == K::Court && self.monsters.get(monster).peaceful {
                         self.monsters.get_mut(monster).peaceful = false;
@@ -1089,7 +1115,7 @@ impl Game {
             // Insurance.
             self.relocate_monster(m);
         }
-        let keeper = self.make_monster(Some(PM_SHOPKEEPER), spot.x, spot.y, MM_ESHK)?;
+        let keeper = self.make_monster(Some(PM_SHOPKEEPER), spot, MM_ESHK)?;
         let room_number = self.level.room_no(reference);
         let shop_type = i32::from(self.level.room(reference).kind as u8);
         let shop_door = self.level.doors[door_index];
@@ -1244,7 +1270,14 @@ impl Game {
             && let Some(monster_type) =
                 self.random_species_of_class(S_MIMIC, GenerationFlags::empty())
             && self
-                .make_monster(Some(monster_type), spot_x, spot_y, NO_MM_FLAGS)
+                .make_monster(
+                    Some(monster_type),
+                    Coord {
+                        x: spot_x,
+                        y: spot_y,
+                    },
+                    NO_MM_FLAGS,
+                )
                 .is_some()
         {
             return;

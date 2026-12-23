@@ -616,7 +616,7 @@ impl Game {
                 self.init_worm(monster, segments);
                 let m = self.monsters.get(monster);
                 let (x, y) = (m.position.x, m.position.y);
-                self.place_worm_tail_randomly(monster, x, y);
+                self.place_worm_tail_randomly(monster, Coord { x, y });
             }
         }
         // Never seen in present shape; newsym() may change it right back.
@@ -866,7 +866,9 @@ impl Game {
         }
         let m = self.monsters.get(monster);
         let (x, y) = (m.believed_hero_position.x, m.believed_hero_position.y);
-        if !m.peaceful && self.is_scary_square(x, y, monster) && self.is_near_monster(monster, x, y)
+        if !m.peaceful
+            && self.is_scary_square(x, y, monster)
+            && self.is_near_monster(monster, Coord { x, y })
         {
             let turns = self.rng.range(9, 2); // 2..10 turns
             self.monster_flees(monster, turns, true, true);

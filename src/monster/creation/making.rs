@@ -137,9 +137,14 @@ impl Game {
             if let Some(spot) = self.nearby_position_with_flags(monster_x, monster_y, data, flags) {
                 monster_x = spot.x;
                 monster_y = spot.y;
-                if let Some(new) =
-                    self.make_monster(Some(data), monster_x, monster_y, flags | MM_NOGRP)
-                {
+                if let Some(new) = self.make_monster(
+                    Some(data),
+                    Coord {
+                        x: monster_x,
+                        y: monster_y,
+                    },
+                    flags | MM_NOGRP,
+                ) {
                     let m = self.monster_mut(new);
                     m.peaceful = false;
                     m.deserves_retaliation = false;
@@ -592,15 +597,15 @@ impl Game {
     }
 
     /// Makes a monster of type `monster_type` (a random one for the level with
-    /// `None`) at (`x`, `y`) (anywhere with (0, 0)), with `MM_*` flags.
+    /// `None`) at `at` (anywhere with (0, 0)), with `MM_*` flags.
     /// C: makemon.c:makemon()
     pub fn make_monster(
         &mut self,
         monster_type: Option<Species>,
-        x: i16,
-        y: i16,
+        at: Coord,
         creation_flags: MonsterCreationFlags,
     ) -> Option<MonsterId> {
+        let Coord { x, y } = at;
         let any_monster = monster_type.is_none();
         let at_hero = self.hero_at(x, y);
         let mut allow_inventory = !creation_flags.contains(NO_MINVENT);
@@ -925,7 +930,7 @@ impl Game {
                 };
                 self.init_worm(monster, segs);
                 if self.count_worm_segments(monster) != 0 {
-                    self.place_worm_tail_randomly(monster, x, y);
+                    self.place_worm_tail_randomly(monster, Coord { x, y });
                 }
             }
         }

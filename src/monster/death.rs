@@ -567,11 +567,11 @@ impl Game {
             match (self.rng.roll(5), stairs) {
                 (1, Some(at)) => {
                     // Returns near the stairs.
-                    self.make_monster(Some(species), at.x, at.y, NO_MM_FLAGS);
+                    self.make_monster(Some(species), at, NO_MM_FLAGS);
                 }
                 (1 | 2, _) => {
                     // Randomly.
-                    self.make_monster(Some(species), 0, 0, NO_MM_FLAGS);
+                    self.make_monster(Some(species), Coord { x: 0, y: 0 }, NO_MM_FLAGS);
                 }
                 _ => {}
             }

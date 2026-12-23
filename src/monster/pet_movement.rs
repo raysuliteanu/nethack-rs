@@ -671,7 +671,7 @@ impl Game {
 
         // The hero is out of its sight: follow the trail, or look for a way.
         if (goal.x, goal.y) == (hero_x, hero_y) && !in_sight {
-            let trail = self.hero_trail_near(old_x, old_y);
+            let trail = self.hero_trail_near(Coord { x: old_x, y: old_y });
             let previous = memory.map(|p| p.previous_goal).filter(|p| p.x != 0);
             let mut new_previous = None;
             if let Some(spot) = trail {
@@ -1114,7 +1114,14 @@ impl Game {
                     && !self.cursed_object_at(p.at.x, p.at.y)
             })
             .count() as i32;
-        let better_with_displacing = self.should_displace(monster, &positions, goal.x, goal.y);
+        let better_with_displacing = self.should_displace(
+            monster,
+            &positions,
+            Coord {
+                x: goal.x,
+                y: goal.y,
+            },
+        );
         let distance_to_goal = |x: i16, y: i16| {
             distance_squared(
                 Coord { x, y },
@@ -1152,11 +1159,11 @@ impl Game {
                 if after {
                     return MonsterMove::Nothing; // Hit only once each move.
                 }
-                return self.pet_fights(monster, other, x, y);
+                return self.pet_fights(monster, other, Coord { x, y });
             }
             if let Some(other) = here.filter(|_| p.info.contains(ALLOW_MDISP))
                 && better_with_displacing
-                && !self.is_undesirable_displacement(monster, x, y)
+                && !self.is_undesirable_displacement(monster, Coord { x, y })
             {
                 let result = self.displace_monster(monster, other, false);
                 return if result & ATTACK_DEFENDER_DIED != 0 {
@@ -1165,7 +1172,8 @@ impl Game {
                     MonsterMove::Nothing
                 };
             }
-            if self.avoids_kicked_location(monster, x, y) || self.avoids_sokoban_push(monster, x, y)
+            if self.avoids_kicked_location(monster, Coord { x, y })
+                || self.avoids_sokoban_push(monster, x, y)
             {
                 continue;
             }
@@ -1265,9 +1273,10 @@ impl Game {
         self.finish_pet_move(monster, chosen, meal)
     }
 
-    /// Pet `monster` attacks `other` at (`x`, `y`), which may strike back.
+    /// Pet `monster` attacks `other` at `at`, which may strike back.
     /// C: dogmove.c:dog_move()
-    fn pet_fights(&mut self, monster: MonsterId, other: MonsterId, x: i16, y: i16) -> MonsterMove {
+    fn pet_fights(&mut self, monster: MonsterId, other: MonsterId, at: Coord) -> MonsterMove {
+        let Coord { x, y } = at;
         let o = self.monsters.get(other);
         let on_head = o.position == (Coord { x, y });
         self.projectile_position = Coord { x, y };
@@ -1285,7 +1294,7 @@ impl Game {
             let (monster_x, monster_y) = (m.position.x, m.position.y);
             if !self.is_scary_square(monster_x, monster_y, other)
                 // Monnear check needed: long worms hit on tail.
-                && self.is_near_monster(other, monster_x, monster_y)
+                && self.is_near_monster(other, Coord { x: monster_x, y: monster_y })
             {
                 self.projectile_position = Coord {
                     x: monster_x,
@@ -1337,7 +1346,7 @@ impl Game {
         if !self.monster_crosses_regions(monster, p.at.x, p.at.y) {
             return MonsterMove::Moved;
         }
-        if self.wields_digging_tool(monster, p.at.x, p.at.y) {
+        if self.wields_digging_tool(monster, p.at) {
             return MonsterMove::Nothing;
         }
         // Insert a worm_move() if worms ever begin to eat things.
@@ -1375,7 +1384,7 @@ impl Game {
                 &format!("{name} {verb} reluctantly {onto} {what}."),
             );
         }
-        self.add_monster_track(monster, old_x, old_y);
+        self.add_monster_track(monster, Coord { x: old_x, y: old_y });
         // We have to know if the pet's going to do a combined eat and move
         // before moving it, but it can't eat until after being moved. Thus the
         // `meal`.

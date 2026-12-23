@@ -935,7 +935,10 @@ impl Game {
             } else {
                 PM_XORN
             };
-            if self.make_monster(Some(species), x, y, MM_NOMSG).is_some() {
+            if self
+                .make_monster(Some(species), Coord { x, y }, MM_NOMSG)
+                .is_some()
+            {
                 self.print_message_the("debris from your digging comes to life!");
             }
         }
@@ -1576,7 +1579,7 @@ impl Game {
                 }
                 let class = if zombie { S_ZOMBIE } else { S_MUMMY };
                 let species = self.random_species_of_class(class, GenerationFlags::empty());
-                self.make_monster(species, x, y, MM_NOMSG);
+                self.make_monster(species, Coord { x, y }, MM_NOMSG);
             }
             _ => self.print_message_the("grave is unoccupied.  Strange..."),
         }

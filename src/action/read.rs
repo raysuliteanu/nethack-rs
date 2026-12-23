@@ -1366,7 +1366,7 @@ impl Game {
             {
                 at = wet;
             }
-            let Some(monster) = self.make_monster(monster_type, at.x, at.y, NO_MM_FLAGS) else {
+            let Some(monster) = self.make_monster(monster_type, at, NO_MM_FLAGS) else {
                 continue;
             };
             let undisguised = matches!(
@@ -2058,9 +2058,11 @@ impl Game {
         // Surround with cancelled tame lights which won't explode.
         let mut any_seen = false;
         for _ in 0..light_count {
-            let Some(light) =
-                self.make_monster(Some(species), x, y, MM_EDOG | NO_MINVENT | MM_NOMSG)
-            else {
+            let Some(light) = self.make_monster(
+                Some(species),
+                Coord { x, y },
+                MM_EDOG | NO_MINVENT | MM_NOMSG,
+            ) else {
                 continue;
             };
             self.init_pet_memory(light, true);

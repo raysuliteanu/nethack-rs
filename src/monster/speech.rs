@@ -83,9 +83,10 @@ impl Game {
         self.species_shown_at(m.position) == Some(PM_GECKO)
     }
 
-    /// The monster at (`x`, `y`) if it could notice the hero there.
+    /// The monster at `at` if it could notice the hero there.
     /// C: sounds.c:responsive_mon_at()
-    fn responsive_monster_at(&self, x: i16, y: i16) -> Option<MonsterId> {
+    fn responsive_monster_at(&self, at: Coord) -> Option<MonsterId> {
+        let Coord { x, y } = at;
         self.monster_at_position(x, y).filter(|&monster| {
             let m = self.monsters.get(monster);
             let t = self.monster_type_of(monster);
@@ -170,7 +171,7 @@ impl Game {
             }
             let answers = range == 1
                 && monster.is_some_and(|m| !self.monster_type_of(m).is_silent())
-                && self.responsive_monster_at(x, y).is_some();
+                && self.responsive_monster_at(Coord { x, y }).is_some();
             if visible
                 || unseen
                 || (statue && self.hallucination())
@@ -190,7 +191,7 @@ impl Game {
             self.print_message("Nothing happens.");
             return true;
         };
-        if self.responsive_monster_at(x, y).is_none() {
+        if self.responsive_monster_at(Coord { x, y }).is_none() {
             if visible {
                 let name = self.monster_name_upper(monster);
                 self.print_message(&format!("{name} seems not to notice you."));

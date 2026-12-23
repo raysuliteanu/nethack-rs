@@ -180,9 +180,7 @@ impl Game {
         }
         let hero = self.hero.position;
         for _ in 0..count {
-            if let Some(snake) =
-                self.make_monster(Some(PM_WATER_MOCCASIN), hero.x, hero.y, MM_NOMSG)
-            {
+            if let Some(snake) = self.make_monster(Some(PM_WATER_MOCCASIN), hero, MM_NOMSG) {
                 self.newcomer_meets_trap(snake);
             }
         }
@@ -195,7 +193,7 @@ impl Game {
             return;
         }
         let hero = self.hero.position;
-        let Some(demon) = self.make_monster(Some(PM_WATER_DEMON), hero.x, hero.y, MM_NOMSG) else {
+        let Some(demon) = self.make_monster(Some(PM_WATER_DEMON), hero, MM_NOMSG) else {
             return;
         };
         if self.blind() {
@@ -223,7 +221,7 @@ impl Game {
         let nymph = if self.species_is_gone(PM_WATER_NYMPH) {
             None
         } else {
-            self.make_monster(Some(PM_WATER_NYMPH), hero.x, hero.y, MM_NOMSG)
+            self.make_monster(Some(PM_WATER_NYMPH), hero, MM_NOMSG)
         };
         if let Some(nymph) = nymph {
             if self.blind() {
@@ -731,9 +729,7 @@ impl Game {
             3 => {
                 if self.species_is_gone(PM_SEWER_RAT) {
                     self.print_message_the("sink seems quite dirty.");
-                } else if let Some(rat) =
-                    self.make_monster(Some(PM_SEWER_RAT), hero.x, hero.y, MM_NOMSG)
-                {
+                } else if let Some(rat) = self.make_monster(Some(PM_SEWER_RAT), hero, MM_NOMSG) {
                     let what = if self.blind() || !self.can_spot_monster(rat) {
                         "something squirmy".to_owned()
                     } else {
@@ -761,7 +757,7 @@ impl Game {
                 self.print_message_the(&format!("{water} moves as though of its own will!"));
                 if self.species_is_gone(PM_WATER_ELEMENTAL)
                     || self
-                        .make_monster(Some(PM_WATER_ELEMENTAL), hero.x, hero.y, MM_NOMSG)
+                        .make_monster(Some(PM_WATER_ELEMENTAL), hero, MM_NOMSG)
                         .is_none()
                 {
                     self.print_message("But it quiets down.");

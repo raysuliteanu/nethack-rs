@@ -301,8 +301,14 @@ impl Game {
         let Some(stop) = self.mail_daemon_stop(start) else {
             return;
         };
-        let Some(daemon) = self.make_monster(Some(PM_MAIL_DAEMON), start.0, start.1, NO_MM_FLAGS)
-        else {
+        let Some(daemon) = self.make_monster(
+            Some(PM_MAIL_DAEMON),
+            Coord {
+                x: start.0,
+                y: start.1,
+            },
+            NO_MM_FLAGS,
+        ) else {
             return;
         };
         if self.rush_mail_daemon(daemon, stop) {

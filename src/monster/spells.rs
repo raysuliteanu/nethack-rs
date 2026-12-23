@@ -884,8 +884,7 @@ impl Game {
                 return;
             };
             if let Some(kind) = self.random_species_of_class(class, GenerationFlags::empty())
-                && let Some(made) =
-                    self.make_monster(Some(kind), spot.x, spot.y, MM_ANGRY | MM_NOMSG)
+                && let Some(made) = self.make_monster(Some(kind), spot, MM_ANGRY | MM_NOMSG)
             {
                 success = true;
                 let m = self.monsters.get_mut(made);
@@ -1046,37 +1045,35 @@ impl Game {
                 }
                 // This honors genocide but overrides extinction; it ignores
                 // inside-hell-only & outside-hell-only.
-                let made =
-                    if let Some(made) = self.make_monster(Some(species), spot.x, spot.y, flags) {
-                        let m = self.monsters.get_mut(made);
-                        m.sleeping = false;
-                        m.peaceful = false;
-                        m.tameness = 0;
-                        self.set_malign(made);
-                        Some(made)
-                    } else {
-                        // Random monster to substitute for geno'd selection;
-                        // unlike direct choice, not forced to be hostile; limit
-                        // spellcasters to inhibit chain summoning.
-                        self.make_monster(None, spot.x, spot.y, flags)
-                            .filter(|&made| {
-                                let t = self.monster_type_of(made);
-                                let odds = if self.topology.in_endgame(self.hero.level) {
-                                    3
-                                } else {
-                                    7
-                                };
-                                let chains = hardest > 0
-                                    && i32::from(t.difficulty) >= hardest
-                                    && self.rng.below(odds) != 0
-                                    && t.has_attack_type(AT_MAGC);
-                                if chains || enemies(t.symbol) {
-                                    self.unmake_monster(made);
-                                    return false;
-                                }
-                                true
-                            })
-                    };
+                let made = if let Some(made) = self.make_monster(Some(species), spot, flags) {
+                    let m = self.monsters.get_mut(made);
+                    m.sleeping = false;
+                    m.peaceful = false;
+                    m.tameness = 0;
+                    self.set_malign(made);
+                    Some(made)
+                } else {
+                    // Random monster to substitute for geno'd selection;
+                    // unlike direct choice, not forced to be hostile; limit
+                    // spellcasters to inhibit chain summoning.
+                    self.make_monster(None, spot, flags).filter(|&made| {
+                        let t = self.monster_type_of(made);
+                        let odds = if self.topology.in_endgame(self.hero.level) {
+                            3
+                        } else {
+                            7
+                        };
+                        let chains = hardest > 0
+                            && i32::from(t.difficulty) >= hardest
+                            && self.rng.below(odds) != 0
+                            && t.has_attack_type(AT_MAGC);
+                        if chains || enemies(t.symbol) {
+                            self.unmake_monster(made);
+                            return false;
+                        }
+                        true
+                    })
+                };
                 let Some(made) = made else { continue };
                 let t = self.monster_type_of(made);
                 // If creating an arch-lich or Archon, further directly selected

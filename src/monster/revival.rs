@@ -149,7 +149,7 @@ impl Game {
             | MM_NOTAIL
             | MM_NOMSG
             | if near { MM_ADJACENTOK } else { NO_MM_FLAGS };
-        let id = self.make_monster(Some(old.species), position.x, position.y, flags)?;
+        let id = self.make_monster(Some(old.species), position, flags)?;
         // Heal the monster; lower than normal level might come from its being
         // level drained before finally killed; give a chance to restore some
         // levels so that trolls and Riders can't be drained to level 0 and
@@ -302,7 +302,7 @@ impl Game {
         let monster =
             if let Some(other) = revives_as_other(&self.monster_types, species, true, has_traits) {
                 // Make a zombie or doppelganger instead.
-                let monster = self.make_monster(Some(other), x, y, flags)?;
+                let monster = self.make_monster(Some(other), Coord { x, y }, flags)?;
                 // Skip ghost handling.
                 self.forget_corpse_identity(corpse);
                 if self.monsters.get(monster).shapeshifter_species == PM_DOPPELGANGER {
@@ -322,7 +322,7 @@ impl Game {
                 }
                 monster
             } else {
-                self.make_monster(Some(species), x, y, flags | MM_NOCOUNTBIRTH)?
+                self.make_monster(Some(species), Coord { x, y }, flags | MM_NOCOUNTBIRTH)?
             };
         // Hiders shouldn't already be re-hidden when they revive.
         if std::mem::take(&mut self.monsters.get_mut(monster).undetected) {
@@ -759,8 +759,7 @@ impl Game {
                         .and_then(|c| {
                             self.make_monster(
                                 Some(Species(species as i16)),
-                                c.x,
-                                c.y,
+                                c,
                                 NO_MINVENT | MM_NOMSG,
                             )
                         });

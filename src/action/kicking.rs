@@ -1547,9 +1547,7 @@ impl Game {
                 if let Some(near) = self.nearby_position(at, PM_KILLER_BEE) {
                     at = near;
                     let flags = MM_ANGRY | MM_NOMSG;
-                    made |= self
-                        .make_monster(Some(PM_KILLER_BEE), at.x, at.y, flags)
-                        .is_some();
+                    made |= self.make_monster(Some(PM_KILLER_BEE), at, flags).is_some();
                 }
             }
             if made {
@@ -1585,7 +1583,7 @@ impl Game {
             } else if !self.deaf() {
                 self.you_hear("a gushing sound.");
             }
-            self.make_monster(Some(PM_BLACK_PUDDING), x, y, MM_NOMSG);
+            self.make_monster(Some(PM_BLACK_PUDDING), Coord { x, y }, MM_NOMSG);
             self.exercise(A_DEX, true);
             self.update_location(x, y);
             self.set_door_flags(x, y, |flags| flags | SINK_PUDDING_CAME);
@@ -1603,7 +1601,7 @@ impl Game {
             let male = gender == 1 || (gender == 2 && self.rng.below(2) != 0);
             let flags = MM_NOMSG | if male { MM_MALE } else { MM_FEMALE };
             if self
-                .make_monster(Some(PM_AMOROUS_DEMON), x, y, flags)
+                .make_monster(Some(PM_AMOROUS_DEMON), Coord { x, y }, flags)
                 .is_some()
             {
                 self.update_location(x, y);

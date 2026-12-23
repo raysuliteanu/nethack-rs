@@ -346,7 +346,7 @@ impl Game {
         let monster = if (LOW_PM.0..NUMMONS).contains(&rises_as) {
             // Give possessions to the monster.
             self.making_level = true; // Use <u.ux,u.uy> as-is.
-            let monster = self.make_monster(Some(Species(rises_as)), x, y, NO_MINVENT);
+            let monster = self.make_monster(Some(Species(rises_as)), Coord { x, y }, NO_MINVENT);
             self.making_level = false;
             let Some(monster) = monster else {
                 // Arise-type might have been genocided.
@@ -379,7 +379,7 @@ impl Game {
             self.drop_upon_death(None, None, x, y);
             // Trick makemon() into allowing monster creation on your location.
             self.making_level = true;
-            let ghost = self.make_monster(Some(PM_GHOST), x, y, MM_NONAME);
+            let ghost = self.make_monster(Some(PM_GHOST), Coord { x, y }, MM_NONAME);
             self.making_level = false;
             let Some(ghost) = ghost else {
                 return false;

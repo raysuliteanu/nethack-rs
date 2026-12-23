@@ -872,7 +872,7 @@ impl Game {
                 .level
                 .random_room_free_spot(current_room, &mut self.rng);
             if found
-                && let Some(sleeper) = self.make_monster(None, spot.x, spot.y, MM_NOGRP)
+                && let Some(sleeper) = self.make_monster(None, spot, MM_NOGRP)
                 && self.monsters.get(sleeper).species == PM_GIANT_SPIDER
                 && !self.level.occupied(spot)
             {
@@ -1461,12 +1461,7 @@ impl crate::level_generation::corridor::CorridorHooks for Game {
         self.with_level_and_rng(level, rng, |game| {
             let monster_type =
                 game.random_species_of_class(crate::tables::ids::S_MIMIC, GenerationFlags::empty());
-            let mimic = game.make_monster(
-                monster_type,
-                position.x,
-                position.y,
-                crate::tables::ids::NO_MM_FLAGS,
-            );
+            let mimic = game.make_monster(monster_type, position, crate::tables::ids::NO_MM_FLAGS);
             if let Some(mimic) = mimic {
                 game.set_mimic_appearance(mimic);
             }

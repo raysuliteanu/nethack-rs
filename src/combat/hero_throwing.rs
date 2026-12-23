@@ -2078,7 +2078,7 @@ impl Game {
             && self.monsters.get(monster).worm_number != 0
         {
             let at = self.projectile_position;
-            self.cut_worm(monster, at.x, at.y, chops);
+            self.cut_worm(monster, at, chops);
         }
         self.exercise(A_DEX, true);
         // If the hit swallowed the object up, or it was the last of a glob...
@@ -2224,7 +2224,7 @@ impl Game {
             self.monster_pick_up(monster, object);
         } else {
             let hero = self.hero.position;
-            let near = self.is_near_monster(monster, hero.x, hero.y);
+            let near = self.is_near_monster(monster, hero);
             self.finish_quest(Some(object)); // Acknowledge quest completion.
             let who = self.monster_name_or_someone_upper(monster);
             let how = if near { "hands" } else { "tosses" };

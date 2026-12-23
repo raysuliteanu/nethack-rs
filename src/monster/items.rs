@@ -184,7 +184,7 @@ impl Game {
                 };
                 self.report_quaffing(monster, object);
                 self.monster_uses_up(monster, object);
-                let guest = self.make_monster(Some(species), spot.x, spot.y, MM_NOMSG);
+                let guest = self.make_monster(Some(species), spot, MM_NOMSG);
                 self.bottled_monster_appears(monster, species, guest, seen);
                 return Mishap::TookTurn;
             }
@@ -913,7 +913,7 @@ impl Game {
                     return false;
                 };
                 self.monster_zaps_wand(monster, wand, false);
-                let made = self.make_monster(None, spot.x, spot.y, NO_MM_FLAGS);
+                let made = self.make_monster(None, spot, NO_MM_FLAGS);
                 if made.is_some_and(|m| self.can_spot_monster(m)) && object_seen {
                     self.make_known(WAN_CREATE_MONSTER);
                 }
@@ -1002,7 +1002,7 @@ impl Game {
             let Some(spot) = self.nearby_position(Coord { x, y }, place_for) else {
                 break;
             };
-            let made = self.make_monster(species, spot.x, spot.y, NO_MM_FLAGS);
+            let made = self.make_monster(species, spot, NO_MM_FLAGS);
             known |= made.is_some_and(|m| self.can_spot_monster(m));
         }
         // The only case where we don't use oseen. For wands, you have to be
@@ -1408,9 +1408,10 @@ impl Game {
         })
     }
 
-    /// Whether monster `monster` wants what lies at (`x`, `y`).
+    /// Whether monster `monster` wants what lies at `at`.
     /// C: muse.c:mon_likes_objpile_at()
-    fn likes_objects_at(&self, monster: MonsterId, x: i16, y: i16) -> bool {
+    fn likes_objects_at(&self, monster: MonsterId, at: Coord) -> bool {
+        let Coord { x, y } = at;
         if !is_on_map(x, y) {
             return false;
         }
@@ -1458,7 +1459,14 @@ impl Game {
         }
         let (from_x, from_y) = (m.believed_hero_position.x, m.believed_hero_position.y);
         let saw = |bit: u64| m.seen_resistances & bit != 0;
-        let no_rays = saw(M_SEEN_REFL) || self.is_near_monster(monster, from_x, from_y);
+        let no_rays = saw(M_SEEN_REFL)
+            || self.is_near_monster(
+                monster,
+                Coord {
+                    x: from_x,
+                    y: from_y,
+                },
+            );
         let helmet = self.which_armor(monster, W_ARMH);
         let hero = self.hero.position;
         let adjacent = distance_squared(
@@ -1536,7 +1544,7 @@ impl Game {
                     && (self.is_scary_square(hero.x, hero.y, monster)
                         || (self.hero_behind_chokepoint(monster)
                             && self.has_hostile_neighbor(monster))
-                        || self.likes_objects_at(monster, hero.x, hero.y)
+                        || self.likes_objects_at(monster, hero)
                         || self.stairway_at(hero.x, hero.y).is_some())
             );
             consider!(POT_PARALYSIS, Offense::Potion, self.multi_turn >= 0);

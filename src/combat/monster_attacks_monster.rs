@@ -250,7 +250,7 @@ impl Game {
             }
             let o = self.monsters.get(other);
             let (x, y) = (o.position.x, o.position.y);
-            if other == monster || o.is_dead() || !self.is_near_monster(monster, x, y) {
+            if other == monster || o.is_dead() || !self.is_near_monster(monster, Coord { x, y }) {
                 continue;
             }
             if !self.hero.swallowed && self.hero.stuck_to == Some(monster) {
@@ -380,7 +380,13 @@ impl Game {
         self.place_monster(aggressor, to_x, to_y); // Put down at target spot.
         self.place_monster(defender, from_x, from_y);
         if self.monsters.get(defender).worm_number != 0 {
-            self.place_worm_tail_randomly(defender, from_x, from_y);
+            self.place_worm_tail_randomly(
+                defender,
+                Coord {
+                    x: from_x,
+                    y: from_y,
+                },
+            );
         }
         self.update_monster_regions(aggressor);
         self.update_monster_regions(defender);
@@ -890,7 +896,7 @@ impl Game {
             }
             AT_BREA | AT_SPIT => {
                 let d = self.monsters.get(defender);
-                if self.is_near_monster(aggressor, d.position.x, d.position.y) {
+                if self.is_near_monster(aggressor, d.position) {
                     return made(ATTACK_MISSED, false, false, None);
                 }
                 // 'range' is true, so this is a ranged attack.

@@ -334,11 +334,11 @@ impl Game {
         }
         for _ in 0..self.rng.below(3) {
             let start = self.random_maze_position();
-            self.make_monster(Some(PM_MINOTAUR), start.x, start.y, NO_MM_FLAGS);
+            self.make_monster(Some(PM_MINOTAUR), start, NO_MM_FLAGS);
         }
         for _ in 0..self.rng.range(5, 7) {
             let start = self.random_maze_position();
-            self.make_monster(None, start.x, start.y, NO_MM_FLAGS);
+            self.make_monster(None, start, NO_MM_FLAGS);
         }
         for _ in 0..self.rng.range(6, 7) {
             let start = self.random_maze_position();
@@ -588,7 +588,9 @@ impl Game {
         // C's upstart() capitalizes the gang's name in place from here on.
         crate::support::util::capitalize_first(&mut gang);
         // The gang's leader.
-        if let Some(monster) = self.make_monster(Some(PM_ORC_CAPTAIN), 0, 0, MM_NONAME) {
+        if let Some(monster) =
+            self.make_monster(Some(PM_ORC_CAPTAIN), Coord { x: 0, y: 0 }, MM_NONAME)
+        {
             self.name_monster(monster, &String::from_utf8_lossy(&gang));
             self.monsters.get_mut(monster).peaceful = false;
             self.set_malign(monster);
@@ -620,7 +622,7 @@ impl Game {
                 (self.rng.below(i32::from(PM_ORC_SHAMAN.0 - PM_ORC.0) + 1) + i32::from(PM_ORC.0))
                     as i16,
             );
-            if let Some(monster) = self.make_monster(Some(kind), 0, 0, MM_NONAME) {
+            if let Some(monster) = self.make_monster(Some(kind), Coord { x: 0, y: 0 }, MM_NONAME) {
                 self.shiny_orc_stuff(monster);
                 self.migrate_orc(monster, 0);
             }

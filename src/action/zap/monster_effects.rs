@@ -686,7 +686,7 @@ impl Game {
             if count == 0 {
                 add(true, "single segment");
             } else {
-                let which = self.worm_segment_at(monster, at.x, at.y);
+                let which = self.worm_segment_at(monster, at);
                 let ordinal = crate::support::util::ordinal_suffix(which);
                 add(true, &format!("{which}{ordinal} of {} segments", count + 1));
             }

@@ -86,18 +86,19 @@ impl Game {
     pub(crate) fn wake_nearby_monsters(&mut self, pet_call: bool) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let distance = self.hero.experience_level * 20;
-        self.wake_monsters_within(x, y, distance, pet_call);
+        self.wake_monsters_within(Coord { x, y }, distance, pet_call);
     }
 
     /// Wakes the monsters within squared `distance` of (`x`, `y`), or all of
     /// them for 0.
     /// C: mon.c:wake_nearto()
     pub(crate) fn wake_monsters_near(&mut self, x: i16, y: i16, distance: i32) {
-        self.wake_monsters_within(x, y, distance, false);
+        self.wake_monsters_within(Coord { x, y }, distance, false);
     }
 
     /// C: mon.c:wake_nearto_core()
-    fn wake_monsters_within(&mut self, x: i16, y: i16, distance: i32, pet_call: bool) {
+    fn wake_monsters_within(&mut self, at: Coord, distance: i32, pet_call: bool) {
+        let Coord { x, y } = at;
         for id in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(id);
             if m.is_dead()
@@ -463,7 +464,7 @@ impl Game {
                         PM_PURPLE_WORM
                     })
                 };
-                self.make_monster(species, 0, 0, NO_MM_FLAGS);
+                self.make_monster(species, Coord { x: 0, y: 0 }, NO_MM_FLAGS);
             }
             self.aggravate();
         }

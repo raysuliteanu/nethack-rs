@@ -268,7 +268,7 @@ impl Game {
     }
 
     /// Moves a shopkeeper, guard or priest from (`old_x`, `old_y`) towards
-    /// (`goal_x`, `goal_y`) if `approach`, staying out of the hero's line if
+    /// `goal` if `approach`, staying out of the hero's line if
     /// `avoid`.
     /// C: priest.c:move_special()
     #[allow(clippy::too_many_arguments)] // C's own parameters
@@ -279,9 +279,12 @@ impl Game {
         approach: bool,
         hero_on_door: bool,
         avoid: bool,
-        goal_x: i16,
-        goal_y: i16,
+        goal: Coord,
     ) -> SpecialMove {
+        let Coord {
+            x: goal_x,
+            y: goal_y,
+        } = goal;
         let m = self.monsters.get(monster);
         let (old_x, old_y) = (m.position.x, m.position.y);
         let (is_shopkeeper, is_priest) = (m.is_shopkeeper, m.is_priest);
@@ -384,7 +387,13 @@ impl Game {
         if !self.monsters.get(priest).peaceful
             || (self.conflict() && !self.resists_conflict(priest))
         {
-            if self.is_near_monster(priest, hero_x, hero_y) {
+            if self.is_near_monster(
+                priest,
+                Coord {
+                    x: hero_x,
+                    y: hero_y,
+                },
+            ) {
                 if self.hero_displaced() {
                     let name = self.monster_name(priest);
                     self.your(&format!("displaced image doesn't fool {name}!"));
@@ -403,7 +412,17 @@ impl Game {
         } else if self.hero_invisible() {
             avoid = false;
         }
-        self.move_special_monster(priest, false, true, false, avoid, goal_x, goal_y)
+        self.move_special_monster(
+            priest,
+            false,
+            true,
+            false,
+            avoid,
+            Coord {
+                x: goal_x,
+                y: goal_y,
+            },
+        )
     }
 
     /// The hero enters a temple, which its priest, or the lack of one, lets
@@ -535,7 +554,14 @@ impl Game {
             return;
         }
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let Some(ghost) = self.make_monster(Some(PM_GHOST), hero_x, hero_y, MM_NOMSG) else {
+        let Some(ghost) = self.make_monster(
+            Some(PM_GHOST),
+            Coord {
+                x: hero_x,
+                y: hero_y,
+            },
+            MM_NOMSG,
+        ) else {
             return;
         };
         let born = self.monster_vitals[PM_GHOST.index()].born;

@@ -185,7 +185,7 @@ impl Game {
                 self.throne_speaks(&format!("Thine audience hath been summoned, {title}!"));
                 for _ in 0..count {
                     let species = self.court_monster();
-                    self.make_monster(species, x, y, NO_MM_FLAGS);
+                    self.make_monster(species, Coord { x, y }, NO_MM_FLAGS);
                 }
             }
             8 => {

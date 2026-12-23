@@ -267,7 +267,7 @@ impl Game {
                     }
                 }
                 Carried::Monster(monster) => {
-                    if !self.move_monster_to(monster, x, y, RLOC_NOMSG) {
+                    if !self.move_monster_to(monster, Coord { x, y }, RLOC_NOMSG) {
                         self.monster_crowds_out_another(monster);
                     }
                 }

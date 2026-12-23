@@ -431,10 +431,7 @@ impl Game {
     /// C: potion.c:ghost_from_bottle()
     pub(super) fn ghost_appears(&mut self) {
         let at = self.hero.position;
-        if self
-            .make_monster(Some(PM_GHOST), at.x, at.y, MM_NOMSG)
-            .is_none()
-        {
+        if self.make_monster(Some(PM_GHOST), at, MM_NOMSG).is_none() {
             self.print_message("This bottle turns out to be empty.");
             return;
         }
@@ -462,7 +459,7 @@ impl Game {
     /// C: potion.c:djinni_from_bottle()
     pub(in crate::action) fn djinni_appears(&mut self, object: ObjectId) {
         let at = self.hero.position;
-        let Some(djinni) = self.make_monster(Some(PM_DJINNI), at.x, at.y, MM_NOMSG) else {
+        let Some(djinni) = self.make_monster(Some(PM_DJINNI), at, MM_NOMSG) else {
             self.print_message("It turns out to be empty.");
             return;
         };
@@ -523,7 +520,7 @@ impl Game {
                 .flags
                 .intersects(G_GENOD | G_EXTINCT)
         {
-            self.make_monster(Some(PM_ERINYS), at.x, at.y, MM_ADJACENTOK | MM_NOWAIT);
+            self.make_monster(Some(PM_ERINYS), at, MM_ADJACENTOK | MM_NOWAIT);
             made += 1;
         }
     }

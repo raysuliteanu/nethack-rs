@@ -721,7 +721,7 @@ impl Game {
         let (x, y) = (o.position.x, o.position.y);
         // A genocided golem leaves room for anything.
         let born = (!self.genocided(species)).then_some(species);
-        let golem = self.make_monster(born, x, y, MM_NOMSG);
+        let golem = self.make_monster(born, Coord { x, y }, MM_NOMSG);
         let mut min_weight = self.monster_types[species.index()].corpse_weight as i32;
         for object in pile {
             if min_weight <= 0 {
@@ -1155,7 +1155,7 @@ impl Game {
             } else {
                 species
             };
-            let born = self.make_monster(Some(form), x, y, NO_MINVENT | MM_NOMSG);
+            let born = self.make_monster(Some(form), Coord { x, y }, NO_MINVENT | MM_NOMSG);
             if let Some(born) = born {
                 let o = self.objects.get(object);
                 let (timed, carried) = (o.timer_count != 0, self.carried(object));

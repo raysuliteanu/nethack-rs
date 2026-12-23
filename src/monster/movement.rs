@@ -124,12 +124,12 @@ impl Game {
         false
     }
 
-    /// Remembers (`x`, `y`) as where monster `monster` has just been.
+    /// Remembers `at` as where monster `monster` has just been.
     /// C: monmove.c:mon_track_add()
-    pub(super) fn add_monster_track(&mut self, monster: MonsterId, x: i16, y: i16) {
+    pub(super) fn add_monster_track(&mut self, monster: MonsterId, at: Coord) {
         let m = self.monsters.get_mut(monster);
         m.track.copy_within(..MTSZ - 1, 1);
-        m.track[0] = Coord { x, y };
+        m.track[0] = at;
     }
 
     /// C: monmove.c:mon_track_clear()
@@ -266,8 +266,8 @@ impl Game {
     fn check_quest_status(&mut self, monster: MonsterId) {
         if self.monster_type_of(monster).sound == MS_NEMESIS {
             let hero = self.hero.position;
-            self.quest_status.in_battle = !self.monsters.get(monster).is_helpless()
-                && self.is_near_monster(monster, hero.x, hero.y);
+            self.quest_status.in_battle =
+                !self.monsters.get(monster).is_helpless() && self.is_near_monster(monster, hero);
         }
     }
 
@@ -598,7 +598,14 @@ impl Game {
                 y: believed_y,
             },
         ) <= BOLT_LIM * BOLT_LIM;
-        let nearby = in_range && self.is_near_monster(monster, believed_x, believed_y);
+        let nearby = in_range
+            && self.is_near_monster(
+                monster,
+                Coord {
+                    x: believed_x,
+                    y: believed_y,
+                },
+            );
         // It may be near where it thinks the hero is, but cannot see the
         // sanctuary or engraving where the hero really is.
         let m = self.monsters.get(monster);
@@ -754,7 +761,7 @@ impl Game {
                 self.update_location(x, y);
             }
             let hero = self.hero.position;
-            if talks && self.is_near_monster(monster, hero.x, hero.y) {
+            if talks && self.is_near_monster(monster, hero) {
                 // Give the leaders a chance to speak.
                 self.quest_monster_talks(monster);
             }
@@ -1152,29 +1159,22 @@ impl Game {
         false
     }
 
-    /// Whether monster `monster` gets closer to (`goal_x`, `goal_y`) by pushing
+    /// Whether monster `monster` gets closer to `goal` by pushing
     /// another monster aside than by any other of `positions`.
     /// C: monmove.c:should_displace()
     pub(super) fn should_displace(
         &mut self,
         monster: MonsterId,
         positions: &[MonsterPosition],
-        goal_x: i16,
-        goal_y: i16,
+        goal: Coord,
     ) -> bool {
         let (mut with, mut without): (Option<i32>, Option<i32>) = (None, None);
         for p in positions {
-            let distance = distance_squared(
-                p.at,
-                Coord {
-                    x: goal_x,
-                    y: goal_y,
-                },
-            );
+            let distance = distance_squared(p.at, goal);
             let shortest = if self.monster_at_position(p.at.x, p.at.y).is_some()
                 && p.info.contains(ALLOW_MDISP)
                 && !p.info.contains(ALLOW_M)
-                && !self.is_undesirable_displacement(monster, p.at.x, p.at.y)
+                && !self.is_undesirable_displacement(monster, p.at)
             {
                 &mut with
             } else {
@@ -1190,9 +1190,10 @@ impl Game {
     }
 
     /// Whether monster `monster` takes the turn to wield a tool to dig into
-    /// (`x`, `y`).
+    /// `at`.
     /// C: monmove.c:m_digweapon_check()
-    pub(super) fn wields_digging_tool(&mut self, monster: MonsterId, x: i16, y: i16) -> bool {
+    pub(super) fn wields_digging_tool(&mut self, monster: MonsterId, at: Coord) -> bool {
+        let Coord { x, y } = at;
         let t = self.monster_type_of(monster);
         let weapon = self.monsters.get(monster).weapon;
         let rogue_level = self.topology.is_named(self.hero.level, "rogue");
@@ -1379,7 +1380,8 @@ impl Game {
     /// Whether peaceful monster `monster` keeps out of the way of the hero's
     /// kick.
     /// C: monmove.c:m_avoid_kicked_loc()
-    pub(super) fn avoids_kicked_location(&self, monster: MonsterId, x: i16, y: i16) -> bool {
+    pub(super) fn avoids_kicked_location(&self, monster: MonsterId, at: Coord) -> bool {
+        let Coord { x, y } = at;
         let m = self.monsters.get(monster);
         let kicked = self.loop_state.kicked_location;
         (m.peaceful || m.tameness != 0)
@@ -1896,7 +1898,7 @@ impl Game {
             (approach, range_min, range_max) = self.balks_at_approaching(approach, monster);
             if !should_see
                 && self.can_track(&t)
-                && let Some(spot) = self.hero_trail_near(old_x, old_y)
+                && let Some(spot) = self.hero_trail_near(Coord { x: old_x, y: old_y })
             {
                 goal = spot;
             }
@@ -1978,7 +1980,7 @@ impl Game {
         if !self.hero_at(x, y) && self.is_stuck_to_hero(monster) {
             return MonsterMove::Done;
         }
-        if self.wields_digging_tool(monster, x, y) {
+        if self.wields_digging_tool(monster, Coord { x, y }) {
             return MonsterMove::Done;
         }
         // If ALLOW_U is set, we are assuming that we're moving into a
@@ -2030,7 +2032,7 @@ impl Game {
             self.worm_moves(monster);
         }
         self.maybe_unhide_at(x, y);
-        self.add_monster_track(monster, old_x, old_y);
+        self.add_monster_track(monster, Coord { x: old_x, y: old_y });
         self.after_monster_move(
             monster,
             old_x,
@@ -2166,13 +2168,13 @@ impl Game {
         let avoid = t.is_unicorn()
             && self.no_teleport_level(monster)
             && positions.iter().any(|p| !p.info.contains(NOTONL));
-        let better_with_displacing = self.should_displace(monster, positions, goal.x, goal.y);
+        let better_with_displacing = self.should_displace(monster, positions, goal);
         let mut chosen: Option<MonsterPosition> = None;
         'positions: for p in positions {
             if avoid && p.info.contains(NOTONL) {
                 continue;
             }
-            if self.avoids_kicked_location(monster, p.at.x, p.at.y) {
+            if self.avoids_kicked_location(monster, p.at) {
                 continue;
             }
             if self.monster_at_position(p.at.x, p.at.y).is_some()
@@ -2281,15 +2283,11 @@ impl Game {
         }
     }
 
-    /// Whether monster `monster` should not push what is at (`x`, `y`) aside to
+    /// Whether monster `monster` should not push what is at `at` aside to
     /// go there.
     /// C: monmove.c:undesirable_disp()
-    pub(super) fn is_undesirable_displacement(
-        &mut self,
-        monster: MonsterId,
-        x: i16,
-        y: i16,
-    ) -> bool {
+    pub(super) fn is_undesirable_displacement(&mut self, monster: MonsterId, at: Coord) -> bool {
+        let Coord { x, y } = at;
         let m = self.monsters.get(monster);
         let is_pet = m.tameness != 0 && !m.is_minion;
         let (monster_x, monster_y) = (m.position.x, m.position.y);

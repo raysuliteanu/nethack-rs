@@ -9,6 +9,7 @@
 //!
 //! C: mplayer.c
 
+use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId};
 use crate::tables::ObjectTypeId;
 use crate::tables::Species;
@@ -75,7 +76,7 @@ impl Game {
         }
         let special = special && self.topology.in_endgame(self.hero.level);
         let flags = if special { MM_NOMSG } else { NO_MM_FLAGS };
-        let monster = self.make_monster(Some(monster_type), x, y, flags)?;
+        let monster = self.make_monster(Some(monster_type), Coord { x, y }, flags)?;
         let (level, hit_points) = if special {
             let level = self.rng.range(16, 15);
             (level, self.rng.dice(level, 10) + 30 + self.rng.roll(30))

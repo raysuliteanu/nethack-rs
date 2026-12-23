@@ -955,7 +955,7 @@ impl Game {
                 flags |= MM_MINVIS;
             }
             let hero = self.hero.position;
-            let Some(monster) = self.make_monster(species, hero.x, hero.y, flags) else {
+            let Some(monster) = self.make_monster(species, hero, flags) else {
                 // Quit trying if creation failed and is going to repeat.
                 if request.class.is_none() && !request.random {
                     break;
@@ -1040,7 +1040,7 @@ impl Game {
         for _ in 0..wanted.unsigned_abs().min(most) {
             let monster = if wanted > 0 {
                 let species = self.random_species();
-                self.make_monster(species, 0, 0, MM_NOMSG)
+                self.make_monster(species, Coord { x: 0, y: 0 }, MM_NOMSG)
             } else {
                 self.level.monsters
             };

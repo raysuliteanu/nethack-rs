@@ -11,6 +11,7 @@
 //!
 //! C: were.c
 
+use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId};
 use crate::monster::names::species_name;
 use crate::monster::pet_movement::FULL_MOON;
@@ -189,7 +190,14 @@ impl Game {
                 _ => continue,
             };
             let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-            let made = self.make_monster(Some(animal), hero_x, hero_y, NO_MM_FLAGS);
+            let made = self.make_monster(
+                Some(animal),
+                Coord {
+                    x: hero_x,
+                    y: hero_y,
+                },
+                NO_MM_FLAGS,
+            );
             if let Some(made) = made {
                 total += 1;
                 if self.can_see_monster(made) {

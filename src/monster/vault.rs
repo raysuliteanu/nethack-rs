@@ -187,7 +187,7 @@ impl Game {
             let Coord { x, y } = spot.position;
             let hero = self.hero.position;
             let dead = self.monsters.get(guard).is_dead();
-            if (dead || !self.in_guard_corridor(guard, hero.x, hero.y)) && info.done {
+            if (dead || !self.in_guard_corridor(guard, hero)) && info.done {
                 force_show = true;
             }
             let ball_here = self.worn.ball.is_some_and(|ball| {
@@ -309,11 +309,11 @@ impl Game {
     }
 
     /// C: vault.c:in_fcorridor()
-    fn in_guard_corridor(&self, guard: MonsterId, x: i16, y: i16) -> bool {
+    fn in_guard_corridor(&self, guard: MonsterId, at: Coord) -> bool {
         let info = self.guard_info(guard);
         info.corridor[info.corridor_start.min(info.corridor.len())..]
             .iter()
-            .any(|spot| spot.position == Coord { x, y })
+            .any(|spot| spot.position == at)
     }
 
     /// The vault guard of this level, perhaps parked off the map, or brought
@@ -404,7 +404,7 @@ impl Game {
             // Outside the corridor, the guard has an extra move to deliver
             // messages and to teleport out of the corridor and remove it.
             let hero = self.hero.position;
-            if !self.in_guard_corridor(guard, hero.x, hero.y) {
+            if !self.in_guard_corridor(guard, hero) {
                 self.move_guard(guard);
             }
         }
@@ -433,7 +433,7 @@ impl Game {
                     if let Some(guard) = guard {
                         let m = self.monsters.get(guard);
                         if (x, y) == (m.position.x, m.position.y)
-                            || (m.is_guard && self.in_guard_corridor(guard, x, y))
+                            || (m.is_guard && self.in_guard_corridor(guard, Coord { x, y }))
                         {
                             continue;
                         }
@@ -484,8 +484,7 @@ impl Game {
             return;
         };
         // Make something interesting happen.
-        let Some(guard) = self.make_monster(Some(PM_GUARD), door.x, door.y, MM_EGD | MM_NOMSG)
-        else {
+        let Some(guard) = self.make_monster(Some(PM_GUARD), door, MM_EGD | MM_NOMSG) else {
             return;
         };
         let here = self.hero.level;
@@ -826,7 +825,7 @@ impl Game {
                     && self.gold_at(x, y).is_none()
                     && !self.object_kind_at(ROCK, x, y)
                     && !self.object_kind_at(BOULDER, x, y);
-                if intact || self.in_guard_corridor(guard, x, y) {
+                if intact || self.in_guard_corridor(guard, Coord { x, y }) {
                     continue;
                 }
                 if let Some(monster) = self.monster_at_position(x, y)
@@ -875,7 +874,7 @@ impl Game {
         if moved_gold || fixed {
             let m = self.monsters.get(guard);
             let (x, y) = (m.position.x, m.position.y);
-            if self.in_guard_corridor(guard, x, y) || self.vision.can_see_location(x, y) {
+            if self.in_guard_corridor(guard, Coord { x, y }) || self.vision.can_see_location(x, y) {
                 let name = self.monster_name_never_it_upper(guard);
                 self.print_message(&format!("{name} whispers an incantation."));
             } else {
@@ -890,9 +889,10 @@ impl Game {
         }
     }
 
-    /// `guard` moves whoever is at (`x`, `y`) out of the way.
+    /// `guard` moves whoever is at `at` out of the way.
     /// C: vault.c:gd_mv_monaway()
-    fn guard_clears_way(&mut self, guard: MonsterId, x: i16, y: i16) {
+    fn guard_clears_way(&mut self, guard: MonsterId, at: Coord) {
+        let Coord { x, y } = at;
         let Some(monster) = self.monster_at_position(x, y).filter(|&m| m != guard) else {
             return;
         };
@@ -958,7 +958,7 @@ impl Game {
             self.monster_picks_up_gold(guard);
         } else {
             // Just for insurance: make room for the guard.
-            self.guard_clears_way(guard, at.x, at.y);
+            self.guard_clears_way(guard, at);
             if seen {
                 self.shift_guard(guard, at);
             }
@@ -995,9 +995,7 @@ impl Game {
         self.restore_vault_walls(guard);
         self.remove_corridor_and_guard(guard);
         let hero = self.hero.position;
-        if !dead
-            && (self.in_guard_corridor(guard, hero.x, hero.y) || self.vision.can_see_location(x, y))
-        {
+        if !dead && (self.in_guard_corridor(guard, hero) || self.vision.can_see_location(x, y)) {
             if !told && sees_guard {
                 let name = self.monster_name_never_it(guard);
                 self.print_message(&format!("Suddenly, {name} disappears."));
@@ -1066,17 +1064,17 @@ impl Game {
         if !peaceful {
             if !hero_in_vault
                 && (guard_in_vault
-                    || (self.in_guard_corridor(guard, x, y)
-                        && !self.in_guard_corridor(guard, hero.x, hero.y)))
+                    || (self.in_guard_corridor(guard, Coord { x, y })
+                        && !self.in_guard_corridor(guard, hero)))
             {
                 self.relocate_monster_with(guard, RLOC_MSG);
                 self.restore_vault_walls(guard);
                 let m = self.monsters.get(guard);
-                if !self.in_guard_corridor(guard, m.position.x, m.position.y) {
+                if !self.in_guard_corridor(guard, m.position) {
                     self.clear_guard_corridor(guard, true);
                 }
                 self.announce_angry_guard(guard);
-            } else if !self.in_guard_corridor(guard, x, y) {
+            } else if !self.in_guard_corridor(guard, Coord { x, y }) {
                 self.clear_guard_corridor(guard, true);
             }
             return SpecialMove::Ordinary;
@@ -1210,11 +1208,11 @@ impl Game {
         let m = self.monsters.get(guard);
         let (x, y) = (m.position.x, m.position.y);
         let hero = self.hero.position;
-        let hero_in_corridor = self.in_guard_corridor(guard, hero.x, hero.y);
+        let hero_in_corridor = self.in_guard_corridor(guard, hero);
         let info = self.guard_info(guard);
         let first = info.corridor[0];
         if info.corridor.len() > 2
-            && self.in_guard_corridor(guard, x, y)
+            && self.in_guard_corridor(guard, Coord { x, y })
             && !info.done
             && !hero_in_corridor
             && self.terrain_at(first.position.x, first.position.y) == first.terrain
@@ -1269,7 +1267,13 @@ impl Game {
                 if terrain == Terrain::Stone
                     || terrain.is_wall()
                     || terrain.is_pool_type()
-                    || self.in_guard_corridor(guard, near_x, near_y)
+                    || self.in_guard_corridor(
+                        guard,
+                        Coord {
+                            x: near_x,
+                            y: near_y,
+                        },
+                    )
                     || !self
                         .level
                         .in_rooms(near_x, near_y, Some(RoomKind::Vault))
@@ -1293,7 +1297,13 @@ impl Game {
                     self.delete_engraving_at(near_x, near_y);
                     self.guard_opens_spot(guard, to, terrain);
                 }
-                self.guard_clears_way(guard, near_x, near_y);
+                self.guard_clears_way(
+                    guard,
+                    Coord {
+                        x: near_x,
+                        y: near_y,
+                    },
+                );
                 return self.guard_leaves(guard, false, false);
             }
         }
@@ -1314,7 +1324,7 @@ impl Game {
             self.print_message(&format!("{name}, confused, disappears."));
             return self.guard_leaves(guard, false, true);
         };
-        self.guard_clears_way(guard, to.x, to.y);
+        self.guard_clears_way(guard, to);
         self.guard_info_mut(guard).last_position = from;
         self.take_monster_off_map(x, y);
         self.place_monster(guard, to.x, to.y);

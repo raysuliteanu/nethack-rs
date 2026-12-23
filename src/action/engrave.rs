@@ -925,7 +925,7 @@ impl Game {
             .cell_mut(crate::dungeon::level::Coord { x, y })
             .expect("a grave");
         cell.horizontal = true;
-        self.make_monster(Some(PM_GHOUL), x, y, NO_MM_FLAGS);
+        self.make_monster(Some(PM_GHOUL), Coord { x, y }, NO_MM_FLAGS);
         self.exercise(A_WIS, false);
     }
 

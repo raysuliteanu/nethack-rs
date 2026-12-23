@@ -2,6 +2,7 @@
 //! monster list (with groups), each monster's inventory and worn armor,
 //! the RNG draws, the timers, light sources, artifacts and counters.
 
+use nethack_rs::dungeon::level::Coord;
 use std::path::Path;
 
 use nethack_oracle::tables::c_artiexist;
@@ -178,7 +179,7 @@ fn makemon_types(role: &str, types: &[i16]) -> usize {
                 c::makemon(mons.add(species as usize), 0, 0, NO_MM_FLAGS.bits())
             });
             rng_trace::start(&mut game.rng);
-            game.make_monster(Some(Species(species)), 0, 0, NO_MM_FLAGS);
+            game.make_monster(Some(Species(species)), Coord { x: 0, y: 0 }, NO_MM_FLAGS);
             assert_same_draws(&c_draws, &rng_trace::take(&mut game.rng), &context);
             assert_same_state(&mut game, &context);
         }
@@ -262,7 +263,7 @@ fn makemon_matches_c_for_random_monsters_every_role() {
             let (_, c_draws) =
                 oracle.call(|| unsafe { c::makemon(std::ptr::null_mut(), 0, 0, flags.bits()) });
             rng_trace::start(&mut game.rng);
-            game.make_monster(None, 0, 0, flags);
+            game.make_monster(None, Coord { x: 0, y: 0 }, flags);
             assert_same_draws(&c_draws, &rng_trace::take(&mut game.rng), &context);
             assert_same_state(&mut game, &context);
         }
@@ -315,7 +316,7 @@ fn makemon_matches_c_for_candles() {
                 c::makemon(mons.add(PM_GNOME.index()), 0, 0, NO_MM_FLAGS.bits())
             });
             rng_trace::start(&mut game.rng);
-            game.make_monster(Some(PM_GNOME), 0, 0, NO_MM_FLAGS);
+            game.make_monster(Some(PM_GNOME), Coord { x: 0, y: 0 }, NO_MM_FLAGS);
             assert_same_draws(&c_draws, &rng_trace::take(&mut game.rng), &context);
             assert_same_state(&mut game, &context);
         }

@@ -1059,7 +1059,7 @@ impl Game {
         self.display_state.update_status = true;
         let hero = self.hero.position;
         for _ in 0..count {
-            self.make_monster(None, hero.x, hero.y, NO_MM_FLAGS);
+            self.make_monster(None, hero, NO_MM_FLAGS);
         }
         // Roar: wake monsters in vicinity, after placing trap-created ones.
         self.wake_monsters_near(hero.x, hero.y, 7 * 7);

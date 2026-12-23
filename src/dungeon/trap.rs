@@ -351,7 +351,7 @@ impl Game {
         let trap = self.make_trap(m, kind);
         let kind = trap.map_or(NO_TRAP, |index| i32::from(self.level.traps[index].kind));
         if kind == WEB && flags & MKTRAP_NOSPIDERONWEB == 0 {
-            self.make_monster(Some(PM_GIANT_SPIDER), m.x, m.y, NO_MM_FLAGS);
+            self.make_monster(Some(PM_GIANT_SPIDER), m, NO_MM_FLAGS);
         }
         if let Some(index) = trap
             && flags & MKTRAP_SEEN != 0
@@ -1065,8 +1065,7 @@ impl Game {
         );
         let Some(temporary) = self.make_monster(
             Some(Species(monster as i16)),
-            0,
-            0,
+            Coord { x: 0, y: 0 },
             MM_NOCOUNTBIRTH | MM_NOMSG,
         ) else {
             // "Should never happen", but does with debug_mongen.

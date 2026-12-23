@@ -993,7 +993,7 @@ impl Game {
                 self.hero.conduct.weapon_hits = weapon_hits;
             }
             if self.monsters.get(monster).worm_number != 0 && *hit {
-                self.cut_worm(monster, at.x, at.y, cuts);
+                self.cut_worm(monster, at, cuts);
             }
         }
         alive
@@ -2423,7 +2423,7 @@ impl Game {
             return;
         }
         let hero = self.hero.position;
-        let near = self.is_near_monster(monster, hero.x, hero.y);
+        let near = self.is_near_monster(monster, hero);
         match damage_type {
             AD_PLYS => self.monster_paralyzes_attacker(monster, damage),
             AD_COLD if near => {

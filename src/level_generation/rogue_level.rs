@@ -368,7 +368,7 @@ impl Game {
         let room = crate::dungeon::level::RoomRef::Room(self.rng.below(room_count as i32) as usize);
         let x = self.level.random_x(room, &mut self.rng);
         let y = self.level.random_y(room, &mut self.rng);
-        let Some(ghost) = self.make_monster(Some(PM_GHOST), x, y, NO_MM_FLAGS) else {
+        let Some(ghost) = self.make_monster(Some(PM_GHOST), Coord { x, y }, NO_MM_FLAGS) else {
             return;
         };
         self.monsters.get_mut(ghost).sleeping = true;

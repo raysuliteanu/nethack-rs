@@ -338,8 +338,7 @@ impl Game {
     fn go_near_or_stay(&mut self, monster: MonsterId, to: Coord) {
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
-        if self.no_teleport_level(monster) || !self.move_monster_near(monster, to.x, to.y, RLOC_MSG)
-        {
+        if self.no_teleport_level(monster) || !self.move_monster_near(monster, to, RLOC_MSG) {
             self.relocate_monster_to(monster, Coord { x, y }); // No room? Stay put.
         }
     }
@@ -361,7 +360,7 @@ impl Game {
             Strategy::Hero(prize) | Strategy::Floor(prize) | Strategy::Monster(prize) => {
                 let no_teleport = self.no_teleport_level(monster);
                 if !is_on_map(goal.x, goal.y)
-                    || (no_teleport && !self.is_near_monster(monster, goal.x, goal.y))
+                    || (no_teleport && !self.is_near_monster(monster, goal))
                 {
                     return;
                 }
@@ -370,8 +369,7 @@ impl Game {
                     self.go_near_or_stay(monster, goal);
                 } else if matches!(strategy, Strategy::Floor(_)) {
                     self.covetous_takes(monster, prize, goal);
-                } else if no_teleport || !self.move_monster_near(monster, goal.x, goal.y, RLOC_MSG)
-                {
+                } else if no_teleport || !self.move_monster_near(monster, goal, RLOC_MSG) {
                     // A monster has it: no room to 'port beside it.
                     if !no_teleport {
                         let m = self.monsters.get(monster);
@@ -404,7 +402,7 @@ impl Game {
             }
         } else if let Some(stairs) = stairs.filter(|&s| s != Coord { x, y })
             && !self.no_teleport_level(monster)
-            && !self.move_monster_to(monster, stairs.x, stairs.y, RLOC_MSG)
+            && !self.move_monster_to(monster, stairs, RLOC_MSG)
         {
             // Couldn't move to the target spot for some reason, so stay.
             self.relocate_monster_to(monster, Coord { x, y });
@@ -471,8 +469,7 @@ impl Game {
     /// C: wizard.c:clonewiz()
     pub(super) fn clone_wizard(&mut self) {
         let hero = self.hero.position;
-        let Some(double) = self.make_monster(Some(PM_WIZARD_OF_YENDOR), hero.x, hero.y, MM_NOWAIT)
-        else {
+        let Some(double) = self.make_monster(Some(PM_WIZARD_OF_YENDOR), hero, MM_NOWAIT) else {
             return;
         };
         let m = self.monsters.get_mut(double);
@@ -500,7 +497,7 @@ impl Game {
         let (verb, wizard) = if self.action_context.wizard_count == 0 {
             // Make a new Wizard.
             let hero = self.hero.position;
-            let wizard = self.make_monster(Some(PM_WIZARD_OF_YENDOR), hero.x, hero.y, MM_NOWAIT);
+            let wizard = self.make_monster(Some(PM_WIZARD_OF_YENDOR), hero, MM_NOWAIT);
             if let Some(wizard) = wizard {
                 // He is subject to repeated killing like a revived corpse.
                 self.monsters.get_mut(wizard).revived = true;

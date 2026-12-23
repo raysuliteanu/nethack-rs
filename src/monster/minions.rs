@@ -188,8 +188,7 @@ impl Game {
         let mut came = false;
         let hero = self.hero.position;
         while count > 0 {
-            if let Some(made) = self.make_monster(Some(species), hero.x, hero.y, MM_EMIN | MM_NOMSG)
-            {
+            if let Some(made) = self.make_monster(Some(species), hero, MM_EMIN | MM_NOMSG) {
                 came = true;
                 // An angel's alignment should match the summoner.
                 if species == PM_ANGEL {
@@ -270,7 +269,7 @@ impl Game {
             PM_SHOPKEEPER | PM_GUARD | PM_ALIGNED_CLERIC | PM_HIGH_CLERIC
         );
         let flags = if plain { MM_NOMSG } else { MM_EMIN | MM_NOMSG };
-        let Some(minion) = self.make_monster(Some(species), hero.x, hero.y, flags) else {
+        let Some(minion) = self.make_monster(Some(species), hero, flags) else {
             return;
         };
         if !plain {
@@ -529,7 +528,7 @@ impl Game {
         for _ in 0..self.rng.range(3, 2) {
             if let Some(at) = self.nearby_position(hero, PM_ANGEL) {
                 let alignment = self.hero.alignment.kind;
-                self.make_roamer(Some(PM_ANGEL), alignment, at.x, at.y, false);
+                self.make_roamer(Some(PM_ANGEL), alignment, at, false);
             }
         }
     }
@@ -564,7 +563,7 @@ impl Game {
         let alignment = self.hero.alignment.kind;
         let Some(angel) = self
             .nearby_position(hero, PM_ANGEL)
-            .and_then(|at| self.make_roamer(Some(PM_ANGEL), alignment, at.x, at.y, true))
+            .and_then(|at| self.make_roamer(Some(PM_ANGEL), alignment, at, true))
         else {
             return;
         };

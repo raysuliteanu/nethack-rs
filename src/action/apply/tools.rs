@@ -301,7 +301,7 @@ impl Game {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let (mut made, mut seen) = (0, 0);
         for _ in 0..created_count {
-            let Some(monster) = self.make_monster(None, x, y, NO_MM_FLAGS) else {
+            let Some(monster) = self.make_monster(None, Coord { x, y }, NO_MM_FLAGS) else {
                 continue;
             };
             made += 1;
@@ -1147,7 +1147,7 @@ impl Game {
         {
             let species = self.random_species_of_class(S_NYMPH, GenerationFlags::empty());
             let (x, y) = (self.hero.position.x, self.hero.position.y);
-            let nymph = self.make_monster(species, x, y, NO_MINVENT | MM_NOMSG);
+            let nymph = self.make_monster(species, Coord { x, y }, NO_MINVENT | MM_NOMSG);
             if let Some(nymph) = nymph {
                 let name = self.a_monster_name(nymph);
                 self.you(&format!("summon {name}!"));

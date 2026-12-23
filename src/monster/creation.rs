@@ -14,6 +14,7 @@
 //!
 //! C: makemon.c
 
+use crate::dungeon::level::Coord;
 use crate::game::{A_LAWFUL, A_NEUTRAL, A_NONE, Game};
 use crate::support::util::sign_of;
 use crate::tables::MonsterSound;
@@ -367,17 +368,21 @@ impl Game {
         &mut self,
         monster_type: Option<Species>,
         alignment: i8,
-        x: i16,
-        y: i16,
+        at: Coord,
         peaceful: bool,
     ) -> Option<crate::game::MonsterId> {
+        let Coord { x, y } = at;
         use crate::tables::ids::{MM_ADJACENTOK, MM_EMIN, MM_NOMSG};
         let coaligned = self.hero.alignment.kind == alignment;
         if let Some(m) = self.monster_at_position(x, y) {
             // Insurance.
             self.relocate_monster(m);
         }
-        let roamer = self.make_monster(monster_type, x, y, MM_ADJACENTOK | MM_EMIN | MM_NOMSG)?;
+        let roamer = self.make_monster(
+            monster_type,
+            Coord { x, y },
+            MM_ADJACENTOK | MM_EMIN | MM_NOMSG,
+        )?;
         let m = self.monsters.get_mut(roamer);
         let minion_info = m
             .extensions

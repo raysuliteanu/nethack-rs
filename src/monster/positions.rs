@@ -495,7 +495,12 @@ impl Game {
             x: next_x,
             y: next_y,
         }) {
-            if self.is_fixed_teleport_trap(trap) && self.hero_passed(next_x, next_y) {
+            if self.is_fixed_teleport_trap(trap)
+                && self.hero_passed(Coord {
+                    x: next_x,
+                    y: next_y,
+                })
+            {
                 info |= ALLOW_TRAPS;
             } else if !self.trap_is_harmless(monster, trap) {
                 let kind = i32::from(self.level.traps[trap].kind);
@@ -508,22 +513,22 @@ impl Game {
         Some(info)
     }
 
-    /// Whether the hero's trail crosses (`x`, `y`).
+    /// Whether the hero's trail crosses `at`.
     /// C: track.c:hastrack()
-    fn hero_passed(&self, x: i16, y: i16) -> bool {
-        self.hero_track[..self.hero_track_count as usize].contains(&Coord { x, y })
+    fn hero_passed(&self, at: Coord) -> bool {
+        self.hero_track[..self.hero_track_count as usize].contains(&at)
     }
 
-    /// The spot on the hero's trail, newest first, next to (`x`, `y`), unless
-    /// the trail's newest spot near there is (`x`, `y`) itself.
+    /// The spot on the hero's trail, newest first, next to `at`, unless
+    /// the trail's newest spot near there is `at` itself.
     /// C: track.c:gettrack()
-    pub(super) fn hero_trail_near(&self, x: i16, y: i16) -> Option<Coord> {
+    pub(super) fn hero_trail_near(&self, at: Coord) -> Option<Coord> {
         use crate::game_loop::UTSZ;
         let mut index = self.hero_track_index as usize;
         for _ in 0..self.hero_track_count {
             index = if index == 0 { UTSZ - 1 } else { index - 1 };
             let spot = self.hero_track[index];
-            let distance = crate::support::util::chebyshev_distance(Coord { x, y }, spot);
+            let distance = crate::support::util::chebyshev_distance(at, spot);
             if distance <= 1 {
                 return (distance != 0).then_some(spot);
             }
@@ -606,11 +611,11 @@ impl Game {
         }
     }
 
-    /// Whether monster `monster` is close enough to (`x`, `y`) to attack it.
+    /// Whether monster `monster` is close enough to `at` to attack it.
     /// C: mon.c:monnear()
-    pub(crate) fn is_near_monster(&self, monster: MonsterId, x: i16, y: i16) -> bool {
+    pub(crate) fn is_near_monster(&self, monster: MonsterId, at: Coord) -> bool {
         let m = self.monsters.get(monster);
-        let distance = crate::support::util::distance_squared(m.position, Coord { x, y });
+        let distance = crate::support::util::distance_squared(m.position, at);
         if distance == 2 && Self::cannot_move_diagonally(m.species) {
             return false;
         }
