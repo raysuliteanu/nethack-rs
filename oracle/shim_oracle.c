@@ -525,7 +525,7 @@ next_input(const char *event_name)
 
 /* With NETHACK_ORACLE_PROMPTS set, prompts and menus take their answers
    from the keystroke script instead of fixed defaults. Keep the answering
-   rules in sync with nethack_rs::window::HeadlessWindowPort. */
+   rules in sync with nethack_rs::interface::window::HeadlessWindowPort. */
 static int
 scripted_prompts(void)
 {
