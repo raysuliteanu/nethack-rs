@@ -15,6 +15,7 @@
 //!
 //! C: pline.c
 
+use crate::command::chronicle::ChronicleEvents;
 use crate::game::Game;
 use crate::interface::window::TextAttribute;
 
@@ -78,7 +79,7 @@ pub(crate) struct MessageState {
     /// The major events of the game (`#chronicle`), each
     /// with its `LL_*` flags and turn.
     /// C: gg.gamelog
-    pub(crate) game_log: Vec<(i64, i64, String)>,
+    pub(crate) game_log: Vec<(ChronicleEvents, i64, String)>,
 }
 
 /// C `BUFSZ - 1` truncation: the start and the last three characters,
@@ -317,7 +318,7 @@ impl Game {
     /// Adds `s` to the game's chronicle with flags `log_flags` at turn
     /// `log_time`.
     /// C: pline.c:gamelog_add()
-    pub(crate) fn game_log_add(&mut self, log_flags: i64, log_time: i64, s: &str) {
+    pub(crate) fn game_log_add(&mut self, log_flags: ChronicleEvents, log_time: i64, s: &str) {
         self.message_state
             .game_log
             .push((log_flags, log_time, s.to_owned()));
@@ -325,7 +326,7 @@ impl Game {
 
     /// Records a major event in the chronicle and the live log.
     /// C: pline.c:livelog_printf()
-    pub(crate) fn live_log(&mut self, ll_type: i64, line: &str) {
+    pub(crate) fn live_log(&mut self, ll_type: ChronicleEvents, line: &str) {
         let mut b = line.as_bytes().to_vec();
         b.truncate(BUFSZ * 2 - 1);
         let text = String::from_utf8_lossy(&b).into_owned();

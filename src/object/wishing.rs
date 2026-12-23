@@ -121,7 +121,7 @@ impl Game {
     /// The hero makes a wish.
     /// C: zap.c:makewish()
     pub(crate) fn make_wish(&mut self) {
-        use crate::command::chronicle::{LOG_ARTIFACT, LOG_CONDUCT, LOG_WISH};
+        use crate::command::chronicle::{ChronicleEvents, LOG_ARTIFACT, LOG_CONDUCT, LOG_WISH};
         let artifact_wishes = self.hero.conduct.artifact_wishes;
         self.action_context.resume_wish = false;
         if self.flags.verbose {
@@ -186,7 +186,11 @@ impl Game {
         let name = self.full_object_name(object);
         let wish = format!("\"{text}\", got \"{name}\"");
         let wished_for_artifact = artifact_wishes < self.hero.conduct.artifact_wishes;
-        let artifact = if wished_for_artifact { LOG_ARTIFACT } else { 0 };
+        let artifact = if wished_for_artifact {
+            LOG_ARTIFACT
+        } else {
+            ChronicleEvents::empty()
+        };
         let his = self.hero_his();
         let (flags, event) = if self.first_breach(|c| &mut c.wishes) {
             (LOG_CONDUCT, format!("made {his} first wish - {wish}"))
@@ -194,7 +198,7 @@ impl Game {
             let event = format!("made {his} first artifact wish - {wish}");
             (LOG_CONDUCT, event)
         } else {
-            (0, format!("wished for {wish}"))
+            (ChronicleEvents::empty(), format!("wished for {wish}"))
         };
         self.live_log(LOG_WISH | artifact | flags, &event);
         let fatal = self.hand_is_petrified_by(object);

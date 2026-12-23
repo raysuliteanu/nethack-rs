@@ -25,6 +25,7 @@
 //! Reading levels and games back from level files, bones and the save file.
 //! C: restore.c
 
+use crate::command::chronicle::ChronicleEvents;
 use crate::display::light::{LS_OBJECT, LightId, LightSource};
 use crate::dungeon::level::{COLNO, Coord, ROWNO, Room, Stairway, Terrain, cell_index};
 use crate::game::{Game, Hero, MonsterId, MonsterVitals, ObjectId, Restoring};
@@ -1198,7 +1199,11 @@ impl Game {
                 size @ 0..512 => {
                     let text = reader.text(size as usize)?;
                     let entry = reader.structure(SavedLogEntry::default())?;
-                    self.game_log_add(entry.flags, entry.turn, &text);
+                    self.game_log_add(
+                        ChronicleEvents::from_bits_retain(entry.flags),
+                        entry.turn,
+                        &text,
+                    );
                 }
                 _ => return Err(SaveError::Invalid("logged event")),
             }

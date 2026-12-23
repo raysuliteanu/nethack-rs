@@ -1080,8 +1080,10 @@ impl Game {
             crate::object::artifact::artifact_name(&self.artifacts.list, i32::from(sword));
         let in_hand = alignment != A_LAWFUL && self.wields_artifact(sword);
         let exists = alignment != A_LAWFUL && self.exist_artifact(sword_kind, sword_name);
-        use crate::command::chronicle::{LOG_ARTIFACT, LOG_DIVINE_GIFT, LOG_SPOILER};
-        const ARTIFACT_GIFT: i64 = LOG_DIVINE_GIFT | LOG_ARTIFACT;
+        use crate::command::chronicle::{
+            ChronicleEvents, LOG_ARTIFACT, LOG_DIVINE_GIFT, LOG_SPOILER,
+        };
+        const ARTIFACT_GIFT: ChronicleEvents = LOG_DIVINE_GIFT.union(LOG_ARTIFACT);
         let god = self.hero_god_name();
         match alignment {
             A_LAWFUL => {

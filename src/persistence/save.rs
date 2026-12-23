@@ -843,7 +843,10 @@ impl Game {
         for &(flags, turn, ref text) in &self.message_state.game_log {
             writer.i32(text.len() as i32);
             writer.bytes(text.as_bytes());
-            writer.structure(&mut SavedLogEntry { turn, flags });
+            writer.structure(&mut SavedLogEntry {
+                turn,
+                flags: flags.bits(),
+            });
         }
         writer.end_of_list();
         let variables = self.core_variables();

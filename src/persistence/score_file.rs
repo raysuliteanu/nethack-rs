@@ -12,6 +12,7 @@
 //! the game write them too, also at the same time.
 //! C: topten.c
 
+use crate::command::chronicle::ChronicleEvents;
 use crate::dungeon::level::COLNO;
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
@@ -949,8 +950,8 @@ impl Game {
     /// Adds event `text` to the live log, if the system's administrator wants
     /// to know of events of type `kind`.
     /// C: files.c:livelog_add()
-    pub(crate) fn write_live_log(&mut self, kind: i64, text: &str) {
-        let kind = kind & self.live_log_kinds;
+    pub(crate) fn write_live_log(&mut self, kind: ChronicleEvents, text: &str) {
+        let kind = kind.bits() & self.live_log_kinds;
         if kind == 0 {
             return;
         }

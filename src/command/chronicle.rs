@@ -18,59 +18,69 @@ use crate::interface::window::{TextAttribute, WindowKind};
 use crate::monster::names::{Article, EXACT_NAME};
 use crate::monster::pet::Conduct;
 
+bitflags::bitflags! {
+    /// The kinds of an event in the chronicle and the live log. Saved, and a
+    /// save can hold bits that the port does not name (C's `LL_DUMP_*`).
+    /// C: LL_*
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+    pub(crate) struct ChronicleEvents: i64 {
+        const _ = !0;
+    }
+}
+
 /// What the hero wished for.
 /// C: LL_WISH
-pub(crate) const LOG_WISH: i64 = 0x0001;
+pub(crate) const LOG_WISH: ChronicleEvents = ChronicleEvents::from_bits_retain(0x0001);
 /// Achievements.
 /// C: LL_ACHIEVE
-pub(crate) const LOG_ACHIEVEMENT: i64 = 0x0002;
+pub(crate) const LOG_ACHIEVEMENT: ChronicleEvents = ChronicleEvents::from_bits_retain(0x0002);
 /// Dealings with unique monsters.
 /// C: LL_UMONST
-pub(crate) const LOG_UNIQUE_MONSTER: i64 = 0x0004;
+pub(crate) const LOG_UNIQUE_MONSTER: ChronicleEvents = ChronicleEvents::from_bits_retain(0x0004);
 /// Gifts from a god.
 /// C: LL_DIVINEGIFT
-pub(crate) const LOG_DIVINE_GIFT: i64 = 0x0008;
+pub(crate) const LOG_DIVINE_GIFT: ChronicleEvents = ChronicleEvents::from_bits_retain(0x0008);
 /// C: LL_LIFESAVE
-pub(crate) const LOG_LIFE_SAVING: i64 = 0x0010;
+pub(crate) const LOG_LIFE_SAVING: ChronicleEvents = ChronicleEvents::from_bits_retain(0x0010);
 /// Conducts broken.
 /// C: LL_CONDUCT
-pub(crate) const LOG_CONDUCT: i64 = 0x0020;
+pub(crate) const LOG_CONDUCT: ChronicleEvents = ChronicleEvents::from_bits_retain(0x0020);
 /// C: LL_ARTIFACT
-pub(crate) const LOG_ARTIFACT: i64 = 0x0040;
+pub(crate) const LOG_ARTIFACT: ChronicleEvents = ChronicleEvents::from_bits_retain(0x0040);
 /// C: LL_GENOCIDE
-pub(crate) const LOG_GENOCIDE: i64 = 0x0080;
+pub(crate) const LOG_GENOCIDE: ChronicleEvents = ChronicleEvents::from_bits_retain(0x0080);
 /// C: LL_KILLEDPET
-pub(crate) const LOG_KILLED_PET: i64 = 0x0100;
+pub(crate) const LOG_KILLED_PET: ChronicleEvents = ChronicleEvents::from_bits_retain(0x0100);
 /// C: LL_ALIGNMENT
-pub(crate) const LOG_ALIGNMENT: i64 = 0x0200;
+pub(crate) const LOG_ALIGNMENT: ChronicleEvents = ChronicleEvents::from_bits_retain(0x0200);
 /// C: LL_MINORAC
-pub(crate) const LOG_MINOR_ACHIEVEMENT: i64 = 0x1000;
+pub(crate) const LOG_MINOR_ACHIEVEMENT: ChronicleEvents = ChronicleEvents::from_bits_retain(0x1000);
 /// Tells what the hero does not know yet.
 /// C: LL_SPOILER
-pub(crate) const LOG_SPOILER: i64 = 0x2000;
+pub(crate) const LOG_SPOILER: ChronicleEvents = ChronicleEvents::from_bits_retain(0x2000);
 /// For the record of a finished game.
 /// C: LL_DUMP
-pub(crate) const LOG_DUMP: i64 = 0x4000;
+pub(crate) const LOG_DUMP: ChronicleEvents = ChronicleEvents::from_bits_retain(0x4000);
 /// C: LL_DEBUG
-pub(crate) const LOG_DEBUG: i64 = 0x8000;
+pub(crate) const LOG_DEBUG: ChronicleEvents = ChronicleEvents::from_bits_retain(0x8000);
 
 /// What the record of a finished game tells.
 /// C macro: insight.c:majorevent()
-const MAJOR_EVENTS: i64 = LOG_WISH
-    | LOG_ACHIEVEMENT
-    | LOG_UNIQUE_MONSTER
-    | LOG_DIVINE_GIFT
-    | LOG_LIFE_SAVING
-    | LOG_ARTIFACT
-    | LOG_GENOCIDE
-    | LOG_DUMP;
+const MAJOR_EVENTS: ChronicleEvents = LOG_WISH
+    .union(LOG_ACHIEVEMENT)
+    .union(LOG_UNIQUE_MONSTER)
+    .union(LOG_DIVINE_GIFT)
+    .union(LOG_LIFE_SAVING)
+    .union(LOG_ARTIFACT)
+    .union(LOG_GENOCIDE)
+    .union(LOG_DUMP);
 
-const MINOR_DUMPED: i64 = LOG_MINOR_ACHIEVEMENT | LOG_DUMP;
+const MINOR_DUMPED: ChronicleEvents = LOG_MINOR_ACHIEVEMENT.union(LOG_DUMP);
 
 /// How each achievement, from 1, is logged; none for those the log leaves out.
 /// The ranks, whose titles depend on the role, have no text here.
 /// C: achieve_msg
-const ACHIEVEMENT_EVENTS: [Option<(i64, &str)>; 32] = [
+const ACHIEVEMENT_EVENTS: [Option<(ChronicleEvents, &str)>; 32] = [
     None,
     Some((LOG_ACHIEVEMENT, "acquired the Bell of Opening")),
     Some((LOG_ACHIEVEMENT, "entered Gehennom")),
@@ -81,11 +91,14 @@ const ACHIEVEMENT_EVENTS: [Option<(i64, &str)>; 32] = [
     Some((LOG_ACHIEVEMENT, "entered the Elemental Planes")),
     Some((LOG_ACHIEVEMENT, "entered the Astral Plane")),
     Some((LOG_ACHIEVEMENT, "ascended")),
-    Some((LOG_ACHIEVEMENT | LOG_SPOILER, "acquired the Mines' End")),
-    Some((LOG_ACHIEVEMENT | LOG_SPOILER, "acquired the Sokoban")),
-    Some((LOG_ACHIEVEMENT | LOG_UNIQUE_MONSTER, "killed Medusa")),
-    Some((0, "hero was always blond, no, blind")),
-    Some((0, "hero never wore armor")),
+    Some((
+        LOG_ACHIEVEMENT.union(LOG_SPOILER),
+        "acquired the Mines' End",
+    )),
+    Some((LOG_ACHIEVEMENT.union(LOG_SPOILER), "acquired the Sokoban")),
+    Some((LOG_ACHIEVEMENT.union(LOG_UNIQUE_MONSTER), "killed Medusa")),
+    Some((ChronicleEvents::empty(), "hero was always blond, no, blind")),
+    Some((ChronicleEvents::empty(), "hero never wore armor")),
     Some((MINOR_DUMPED, "entered the Gnomish Mines")),
     Some((LOG_ACHIEVEMENT, "reached Mine Town")),
     Some((LOG_MINOR_ACHIEVEMENT, "entered a shop")),
@@ -136,9 +149,9 @@ impl Game {
             .iter()
             .filter(|(flags, _, _)| {
                 if game_over {
-                    flags & MAJOR_EVENTS != 0
+                    flags.intersects(MAJOR_EVENTS)
                 } else {
-                    self.wizard_mode || flags & LOG_SPOILER == 0
+                    self.wizard_mode || !flags.contains(LOG_SPOILER)
                 }
             })
             .map(|(_, turn, text)| format!("{turn:5}: {text}"))
