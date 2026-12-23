@@ -691,7 +691,7 @@ impl Game {
         // One chance only.
         self.monsters.get_mut(monster).strategy &= !crate::tables::ids::STRAT_APPEARMSG;
         let line = if self.hero.stuck_to == Some(monster)
-            && (hero.x, hero.y) != (self.hero.previous_x, self.hero.previous_y)
+            && (hero.x, hero.y) != (self.hero.previous_position.x, self.hero.previous_position.y)
         {
             let name = self.monster_name(monster);
             format!("You and {name} teleport together.")

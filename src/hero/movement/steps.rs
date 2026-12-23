@@ -313,8 +313,8 @@ impl Game {
     /// C: hack.c:domove_core()
     fn move_hero_to(&mut self, x: i16, y: i16, monster: Option<MonsterId>) {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        self.hero.previous_x = hero_x;
-        self.hero.previous_y = hero_y;
+        self.hero.previous_position.x = hero_x;
+        self.hero.previous_position.y = hero_y;
         self.projectile_position = crate::dungeon::level::Coord { x, y };
         let glyph = self.glyph_at(x, y);
         let mut displaces = false;
@@ -370,8 +370,8 @@ impl Game {
             && !self.swaps_with_pet(monster, x, y)
         {
             // Didn't move after all.
-            self.hero.position.x = self.hero.previous_x;
-            self.hero.position.y = self.hero.previous_y;
+            self.hero.position.x = self.hero.previous_position.x;
+            self.hero.position.y = self.hero.previous_position.y;
         }
         let (new_x, new_y) = (self.hero.position.x, self.hero.position.y);
         self.hero_on_new_position(new_x, new_y);
@@ -411,13 +411,13 @@ impl Game {
         {
             self.hero.appearance_type = crate::monster::creation::APPEARANCE_NOTHING;
         }
-        self.pull_on_leashes(self.hero.previous_x, self.hero.previous_y);
-        if self.hero.previous_x != new_x || self.hero.previous_y != new_y {
+        self.pull_on_leashes(self.hero.previous_position.x, self.hero.previous_position.y);
+        if self.hero.previous_position.x != new_x || self.hero.previous_position.y != new_y {
             // Let the caller know, so that it can smudge engravings.
             self.loop_state.move_succeeded |= self.move_attempt & (DOMOVE_RUSH | DOMOVE_WALK);
             self.hero.moved = true;
             // Clean the old position; vision_recalc() shows the new one.
-            let (x0, y0) = (self.hero.previous_x, self.hero.previous_y);
+            let (x0, y0) = (self.hero.previous_position.x, self.hero.previous_position.y);
             self.update_location(x0, y0);
             self.recalculate_vision(1);
             self.invocation_message();
@@ -768,7 +768,7 @@ impl Game {
             || crate::display::glyph_is_invisible(glyph)
             || crate::interface::pick_position::glyph_is_warning(glyph);
         let hero = self.hero.position;
-        let (old_x, old_y) = (self.hero.previous_x, self.hero.previous_y);
+        let (old_x, old_y) = (self.hero.previous_position.x, self.hero.previous_position.y);
         self.take_monster_off_map(hero.x, hero.y);
         self.place_monster(monster, old_x, old_y);
         self.update_location(hero.x, hero.y);
@@ -824,7 +824,7 @@ impl Game {
         use crate::monster::names::{Article, NameSuppression, SUPPRESS_SADDLE};
         use crate::tables::ids::BOULDER;
         const TOO_HEAVY: i32 = 600;
-        let (old_x, old_y) = (self.hero.previous_x, self.hero.previous_y);
+        let (old_x, old_y) = (self.hero.previous_position.x, self.hero.previous_position.y);
         // Upstream bug UB-036 (docs/upstream-bugs.md): bug-compatible with C,
         // which looks where the hero is going, not where the pet is.
         let with_boulder = self.object_kind_at(BOULDER, x, y);

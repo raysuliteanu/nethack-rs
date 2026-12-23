@@ -1046,7 +1046,7 @@ impl Game {
             WAN_TELEPORTATION | SPE_TELEPORT_AWAY => {
                 // You go together.
                 self.teleport_hero(None);
-                let (x, y) = (self.hero.previous_x, self.hero.previous_y);
+                let (x, y) = (self.hero.previous_position.x, self.hero.previous_position.y);
                 let controlled = self.has_property(TELEPORT_CONTROL) && !self.stunned();
                 if controlled || !self.vision.could_see(x, y) || self.distance_to_hero(x, y) >= 16 {
                     self.learn_wand(object);

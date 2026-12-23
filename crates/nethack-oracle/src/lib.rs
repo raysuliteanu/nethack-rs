@@ -388,8 +388,8 @@ impl Oracle {
         u.ushops_entered = hero.entered_shops.map(|c| c as _);
         u.ushops_left = hero.left_shops.map(|c| c as _);
         u.umovement = hero.movement;
-        u.ux0 = hero.previous_x;
-        u.uy0 = hero.previous_y;
+        u.ux0 = hero.previous_position.x;
+        u.uy0 = hero.previous_position.y;
         u.uexp = hero.experience;
         assert!(
             hero.stuck_to.is_none() && hero.steed.is_none(),
@@ -543,8 +543,7 @@ impl Oracle {
             entered_shops: u.ushops_entered.map(tables::c_char_byte),
             left_shops: u.ushops_left.map(tables::c_char_byte),
             movement: u.umovement,
-            previous_x: u.ux0,
-            previous_y: u.uy0,
+            previous_position: Coord { x: u.ux0, y: u.uy0 },
             experience: u.uexp,
             swallowed: u.uswallow() != 0,
             stuck_to: {
@@ -615,8 +614,7 @@ impl Oracle {
             polymorph_hit_points: u.mh,
             polymorph_max_hit_points: u.mhmax,
             god_anger: u.ugangr,
-            travel_x: u.tx,
-            travel_y: u.ty,
+            travel_goal: Coord { x: u.tx, y: u.ty },
             cleansed_at: u.ucleansed,
             score_experience: u.urexp,
             achievements: u.uachieved,

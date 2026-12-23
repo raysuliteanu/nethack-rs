@@ -457,7 +457,10 @@ impl Game {
         }
         // Hero is no longer on the map.
         let died_at = std::mem::replace(&mut self.hero.position, NOWHERE);
-        (self.hero.previous_x, self.hero.previous_y) = (died_at.x, died_at.y);
+        self.hero.previous_position = Coord {
+            x: died_at.x,
+            y: died_at.y,
+        };
         for x in 1..crate::dungeon::level::COLNO as i16 {
             for y in 0..crate::dungeon::level::ROWNO as i16 {
                 self.level.memory[crate::dungeon::level::cell_index(x, y)] = Default::default();
@@ -484,10 +487,7 @@ impl Game {
             who: format!("{}-{}", self.player_name, codes.join("-")),
             how: self.story_of_death(how, killer, true, HOW_LENGTH),
             when: yyyymmddhhmmss(&LocalTime::from_epoch(self.now)),
-            position: Coord {
-                x: self.hero.previous_x,
-                y: self.hero.previous_y,
-            },
+            position: self.hero.previous_position,
             known: false,
         };
         // The most recent comes first.

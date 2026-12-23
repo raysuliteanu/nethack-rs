@@ -328,8 +328,8 @@ impl Game {
             if self.hero.steed == Some(monster) {
                 // Steed is hurtling, move hero which will also move steed.
                 let hero = self.hero.position;
-                self.hero.previous_x = hero.x;
-                self.hero.previous_y = hero.y;
+                self.hero.previous_position.x = hero.x;
+                self.hero.previous_position.y = hero.y;
                 self.hero_on_new_position(x, y);
                 self.update_location(hero.x, hero.y); // Update old position.
                 self.recalculate_vision(0); // New location => different lines of sight.

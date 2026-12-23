@@ -127,8 +127,8 @@ impl Game {
         self.hero.undetected = false;
         self.steed_shares_position();
         if self.hero.level != self.hero.previous_level {
-            self.hero.previous_x = x;
-            self.hero.previous_y = y;
+            self.hero.previous_position.x = x;
+            self.hero.previous_position.y = y;
             self.map_location(x, y, false);
             // No terrain type.
             self.instance_flags.terrain_type = 37;

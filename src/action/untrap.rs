@@ -200,7 +200,10 @@ impl Game {
             return;
         }
         // Move hero and update map.
-        (self.hero.previous_x, self.hero.previous_y) = (hero.x, hero.y);
+        self.hero.previous_position = Coord {
+            x: hero.x,
+            y: hero.y,
+        };
         self.hero_on_new_position(x, y);
         self.hero.moved = true;
         self.update_location(hero.x, hero.y);

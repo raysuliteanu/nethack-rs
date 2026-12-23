@@ -103,7 +103,7 @@ impl Game {
             self.loop_state.travel_map = Some(vec![false; COLNO * ROWNO]);
         }
         let (here_x, here_y) = (self.hero.position.x, self.hero.position.y);
-        let (travel_x, travel_y) = (self.hero.travel_x, self.hero.travel_y);
+        let (travel_x, travel_y) = (self.hero.travel_goal.x, self.hero.travel_goal.y);
         // Travel to a reachable spot next to the hero uses normal moves.
         if (mode == TRAVP_TRAVEL || mode == TRAVP_VALID)
             && self.action_context.travel_first_step
@@ -208,7 +208,8 @@ impl Game {
                                     self.hero.dx = i32::from(x - hero_x);
                                     self.hero.dy = i32::from(y - hero_y);
                                     if mode == TRAVP_TRAVEL
-                                        && ((x == self.hero.travel_x && y == self.hero.travel_y)
+                                        && ((x == self.hero.travel_goal.x
+                                            && y == self.hero.travel_goal.y)
                                             || visited)
                                     {
                                         self.set_multi_turn(0);
@@ -290,8 +291,8 @@ impl Game {
                 if self.hero_at(path_x, path_y) {
                     // No guesses: just go in the general direction.
                     let (current_x, current_y) = (self.hero.position.x, self.hero.position.y);
-                    self.hero.dx = i32::from((self.hero.travel_x - current_x).signum());
-                    self.hero.dy = i32::from((self.hero.travel_y - current_y).signum());
+                    self.hero.dx = i32::from((self.hero.travel_goal.x - current_x).signum());
+                    self.hero.dy = i32::from((self.hero.travel_goal.y - current_y).signum());
                     let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
                     if self.test_move(current_x, current_y, dx, dy, TEST_MOVE) {
                         if let Some(map) = self.loop_state.travel_map.as_mut() {
@@ -319,7 +320,7 @@ impl Game {
     /// Whether travel could reach (`x`, `y`).
     /// C: hack.c:is_valid_travelpt()
     pub(crate) fn is_valid_travel_point(&mut self, x: i16, y: i16) -> bool {
-        let (target_x, target_y) = (self.hero.travel_x, self.hero.travel_y);
+        let (target_x, target_y) = (self.hero.travel_goal.x, self.hero.travel_goal.y);
         let glyph = self.glyph_at(x, y);
         if self.hero_at(x, y) {
             return true;
@@ -334,11 +335,11 @@ impl Game {
         {
             return false;
         }
-        self.hero.travel_x = x;
-        self.hero.travel_y = y;
+        self.hero.travel_goal.x = x;
+        self.hero.travel_goal.y = y;
         let result = self.find_travel_path(TRAVP_VALID);
-        self.hero.travel_x = target_x;
-        self.hero.travel_y = target_y;
+        self.hero.travel_goal.x = target_x;
+        self.hero.travel_goal.y = target_y;
         result
     }
 }

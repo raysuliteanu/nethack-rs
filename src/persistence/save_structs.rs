@@ -937,7 +937,7 @@ impl SavedLayout for Hero {
     fn fields(&mut self, f: &mut LayoutFields<'_>) {
         list!(f, self;
             coord: position; i32: dx, dy, dz;
-            i16: travel_x, travel_y, previous_x, previous_y;
+            i16: travel_goal.x, travel_goal.y, previous_position.x, previous_position.y;
             level_address: level, previous_level, destination_level;
         );
         converted!(f.u8(self.level_change_flags) as u8);

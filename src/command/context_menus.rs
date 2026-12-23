@@ -381,8 +381,8 @@ impl Game {
                     y: hero.y + far_y,
                 };
                 self.instance_flags.travel_destination = destination;
-                self.hero.travel_x = destination.x;
-                self.hero.travel_y = destination.y;
+                self.hero.travel_goal.x = destination.x;
+                self.hero.travel_goal.y = destination.y;
                 ("retravel", Answer::Nothing)
             }
             SpotAction::ThrowObject => {

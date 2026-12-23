@@ -753,8 +753,8 @@ impl Game {
             });
             if pool || hole {
                 let hero = self.hero.position;
-                self.hero.previous_x = hero.x;
-                self.hero.previous_y = hero.y;
+                self.hero.previous_position.x = hero.x;
+                self.hero.previous_position.y = hero.y;
                 self.hero.position = at;
                 if let Some(chain) = self.worn.chain {
                     self.move_object(chain, at.x, at.y);

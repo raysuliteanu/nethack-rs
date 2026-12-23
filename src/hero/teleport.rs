@@ -1013,8 +1013,8 @@ impl Game {
         let was_swallowed = self.hero.swallowed;
         self.set_hero_stuck_to(None);
         let (x0, y0) = (self.hero.position.x, self.hero.position.y);
-        self.hero.previous_x = x0;
-        self.hero.previous_y = y0;
+        self.hero.previous_position.x = x0;
+        self.hero.previous_position.y = y0;
         let you = &self.monster_types[self.hero.current_species.index()];
         let is_mimic = you.symbol == crate::tables::ids::S_MIMIC;
         if !self.hero_hide_under() && is_mimic {
@@ -1050,7 +1050,7 @@ impl Game {
         // old position if allow_drag is true.
         self.hero_on_new_position(new_x, new_y);
         // While the hero is changing levels, that also changed these.
-        let (x0, y0) = (self.hero.previous_x, self.hero.previous_y);
+        let (x0, y0) = (self.hero.previous_position.x, self.hero.previous_position.y);
         self.fill_pit(x0, y0);
         if ball_active && self.chain_is_free() {
             self.place_ball_and_chain(); // Put it back if it was taken off map.

@@ -201,7 +201,7 @@ impl Game {
         use crate::hero::attributes::TIMEOUT;
         use crate::tables::ids::{I_SPECIAL, LEVITATION};
         let (mut pick, mut trap) = (pick, trap);
-        let (x0, y0) = (self.hero.previous_x, self.hero.previous_y);
+        let (x0, y0) = (self.hero.previous_position.x, self.hero.previous_position.y);
         if spot_terrain != self.terrain_at(x0, y0) || self.instance_flags.terrain_type == MAX_TYPE {
             self.switch_terrain();
         }

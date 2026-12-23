@@ -935,8 +935,8 @@ impl Game {
                 // same spot where this move started.
                 if (i32::from(x) + dx, i32::from(y) + dy)
                     != (
-                        i32::from(self.hero.previous_x),
-                        i32::from(self.hero.previous_y),
+                        i32::from(self.hero.previous_position.x),
+                        i32::from(self.hero.previous_position.y),
                     )
                 {
                     self.hurtle(dx, dy, 1, false);

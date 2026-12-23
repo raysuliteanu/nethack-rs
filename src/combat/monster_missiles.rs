@@ -1458,7 +1458,7 @@ impl Game {
         }
         let h = &self.hero;
         let retreating = chebyshev_distance(h.position.x, h.position.y, x, y)
-            > chebyshev_distance(h.previous_x, h.previous_y, x, y);
+            > chebyshev_distance(h.previous_position.x, h.previous_position.y, x, y);
         if retreating && !always {
             let chance = BOLT_RANGE - chebyshev_distance(x, y, believed_x, believed_y);
             if self.rng.below(chance) != 0 {

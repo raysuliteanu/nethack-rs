@@ -851,8 +851,7 @@ impl Game {
             let hero = self.hero.position;
             if in_area(hero.x, hero.y) {
                 flip_coord(&mut self.hero.position);
-                (self.hero.previous_x, self.hero.previous_y) =
-                    (self.hero.position.x, self.hero.position.y);
+                self.hero.previous_position = self.hero.position;
             }
             if ball_lifted {
                 self.place_ball_and_chain();

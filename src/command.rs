@@ -25,6 +25,7 @@ pub(crate) mod naming;
 pub(crate) mod wizard_commands;
 mod wizard_reports;
 
+use crate::dungeon::level::Coord;
 use crate::game::Game;
 pub(crate) use crate::interface::key_bindings::KeyBindings;
 use crate::interface::key_bindings::{SpecialKey, command_info};
@@ -462,8 +463,8 @@ impl Game {
             }
         }
         self.instance_flags.travel_destination = destination;
-        self.hero.travel_x = destination.x;
-        self.hero.travel_y = destination.y;
+        self.hero.travel_goal.x = destination.x;
+        self.hero.travel_goal.y = destination.y;
         self.travel_target()
     }
 
@@ -1404,7 +1405,10 @@ impl Game {
         }
         if x.abs() > 1 || y.abs() > 1 {
             self.instance_flags.travel_destination = click;
-            (self.hero.travel_x, self.hero.travel_y) = (click.x, click.y);
+            self.hero.travel_goal = Coord {
+                x: click.x,
+                y: click.y,
+            };
             self.queue_command("retravel");
             return ECMD_OK;
         }

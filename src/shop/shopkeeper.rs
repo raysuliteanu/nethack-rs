@@ -890,7 +890,7 @@ impl Game {
     pub(crate) fn hero_left_shop(&mut self, left: &[u8], new_level: bool) {
         let hero = self.hero.position;
         let edge = |g: &Game, x: i16, y: i16| g.level.cell(Coord { x, y }).is_ok_and(|c| c.edge);
-        let (old_x, old_y) = (self.hero.previous_x, self.hero.previous_y);
+        let (old_x, old_y) = (self.hero.previous_position.x, self.hero.previous_position.y);
         let was_on_edge = edge(self, old_x, old_y);
         if left.is_empty() && (!edge(self, hero.x, hero.y) || was_on_edge) {
             return;
@@ -1049,7 +1049,11 @@ impl Game {
             let hero = self.hero.position;
             if !known_empty
                 && shops(self, hero.x, hero.y)
-                    != shops(self, self.hero.previous_x, self.hero.previous_y)
+                    != shops(
+                        self,
+                        self.hero.previous_position.x,
+                        self.hero.previous_position.y,
+                    )
             {
                 self.report_deserted_shop(room);
             }

@@ -703,7 +703,11 @@ impl Game {
     /// C: monmove.c:m_postmove_effect()
     fn creature_leaves_trail(&mut self, creature: Creature) {
         let (x, y, cancelled) = match creature {
-            Creature::Hero => (self.hero.previous_x, self.hero.previous_y, false),
+            Creature::Hero => (
+                self.hero.previous_position.x,
+                self.hero.previous_position.y,
+                false,
+            ),
             Creature::Monster(id) => {
                 let m = self.monsters.get(id);
                 (m.x, m.y, m.cancelled)
@@ -1598,8 +1602,8 @@ impl Game {
             let (x, y) = (m.x, m.y);
             if self.is_engulfing_hero(monster) && (x, y) != (old_x, old_y) {
                 // If the monster moved, then update the hero's position.
-                self.hero.previous_x = self.hero.position.x;
-                self.hero.previous_y = self.hero.position.y;
+                self.hero.previous_position.x = self.hero.position.x;
+                self.hero.previous_position.y = self.hero.position.y;
                 self.hero_on_new_position(x, y);
                 self.swallowed(false);
             } else {

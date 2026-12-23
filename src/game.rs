@@ -239,10 +239,8 @@ pub struct Hero {
     /// C: gy.youmonst.data
     pub form_speed: i32,
     /// The hero's previous position.
-    /// C: u.ux0
-    pub previous_x: i16,
-    /// C: u.uy0
-    pub previous_y: i16,
+    /// C: u.ux0, u.uy0
+    pub previous_position: Coord,
     /// Experience points.
     /// C: u.uexp
     pub experience: i64,
@@ -362,10 +360,8 @@ pub struct Hero {
     /// C: u.ugifts
     pub gifts: i32,
     /// Where travel goes.
-    /// C: u.tx
-    pub travel_x: i16,
-    /// C: u.ty
-    pub travel_y: i16,
+    /// C: u.tx, u.ty
+    pub travel_goal: Coord,
     /// When the hero was last cured of lycanthropy.
     /// C: u.ucleansed
     pub cleansed_at: i64,

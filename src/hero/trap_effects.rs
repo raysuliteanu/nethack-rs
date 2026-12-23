@@ -86,10 +86,7 @@ impl Game {
         } else {
             "a"
         };
-        let from = self.trap_at(Coord {
-            x: self.hero.previous_x,
-            y: self.hero.previous_y,
-        });
+        let from = self.trap_at(self.hero.previous_position);
         let joined_pit = self.enters_joined_pit(trap, from);
         let adjacent_pit = self.enters_adjacent_pit(trap, from);
         if self.sokoban_rules() && (is_pit(kind) || is_hole(kind)) {
@@ -549,10 +546,7 @@ impl Game {
             }
             return;
         }
-        let from = self.trap_at(Coord {
-            x: self.hero.previous_x,
-            y: self.hero.previous_y,
-        });
+        let from = self.trap_at(self.hero.previous_position);
         let joined = self.enters_joined_pit(trap, from);
         let adjacent = self.enters_adjacent_pit(trap, from);
         let mut deliberate = false;

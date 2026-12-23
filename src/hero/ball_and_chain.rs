@@ -693,7 +693,7 @@ impl Game {
         // Now check again in case it died.
         if self.monster_at_position(chain_at.x, chain_at.y).is_none() {
             self.hero.position = self.object_position(chain);
-            self.update_location(self.hero.previous_x, self.hero.previous_y);
+            self.update_location(self.hero.previous_position.x, self.hero.previous_position.y);
         }
         self.set_multi_turn(0);
         drag.moved = BC_BALL;
@@ -722,8 +722,8 @@ impl Game {
         if self.hero.trap_turns != 0 && !matches!(self.hero.trap_type, TT_INFLOOR | TT_BURIEDBALL) {
             self.ball_pulls_hero_out_of_trap();
         }
-        self.hero.previous_x = self.hero.position.x;
-        self.hero.previous_y = self.hero.position.y;
+        self.hero.previous_position.x = self.hero.position.x;
+        self.hero.previous_position.y = self.hero.position.y;
         let falls_in = !self.levitation()
             && self.monster_at_position(x, y).is_none()
             && self.hero.trap_turns == 0
@@ -761,7 +761,7 @@ impl Game {
         if self.blind() {
             self.hero.ball_order = self.find_ball_order();
         }
-        let (old_x, old_y) = (self.hero.previous_x, self.hero.previous_y);
+        let (old_x, old_y) = (self.hero.previous_position.x, self.hero.previous_position.y);
         self.update_location(old_x, old_y); // Clean up old position.
         if !self.hero_at(old_x, old_y) {
             self.spot_effects(true);
