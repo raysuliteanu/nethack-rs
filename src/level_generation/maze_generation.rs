@@ -12,9 +12,9 @@
 //!
 //! C: mkmaze.c
 
+use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::game::Game;
 use crate::game::MonsterId;
-use crate::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::tables::ids::{
     BOULDER, C_RATION, CORPSE, EGG, FOOD_CLASS, GAUNTLETS_OF_DEXTERITY, GEM_CLASS, GOLD_PIECE,
     K_RATION, LEATHER_GLOVES, LEMBAS_WAFER, LONG_SWORD, M2_ORC, MM_NONAME, NO_MM_FLAGS,
@@ -72,7 +72,7 @@ impl Game {
             && y >= 2
             && x < self.maze_max_x
             && y < self.maze_max_y
-            && crate::teleport::is_on_map(x, y)
+            && crate::dungeon::teleport::is_on_map(x, y)
     }
 
     /// Opens a wall at random next to dead ends.
@@ -176,7 +176,10 @@ impl Game {
         self.maze_max_y = saved_max_y;
         // Scale the maze up if needed.
         if scale > 2 {
-            let mut open_map = vec![vec![Terrain::Stone; crate::level::ROWNO]; crate::level::COLNO];
+            let mut open_map = vec![
+                vec![Terrain::Stone; crate::dungeon::level::ROWNO];
+                crate::dungeon::level::COLNO
+            ];
             for x in 1..self.maze_max_x {
                 for y in 1..self.maze_max_y {
                     open_map[x as usize][y as usize] = self.level_terrain_at(x, y);
@@ -351,7 +354,7 @@ impl Game {
             self.make_gold(0, start.x, start.y);
         }
         for _ in 0..self.rng.range(6, 7) {
-            self.make_random_trap(0, crate::trap::MKTRAP_MAZEFLAG, None, None);
+            self.make_random_trap(0, crate::dungeon::trap::MKTRAP_MAZEFLAG, None, None);
         }
     }
 
@@ -672,7 +675,7 @@ impl Game {
         for x in 1..COLNO as i16 {
             for y in 0..ROWNO as i16 {
                 // The hero remembers the whole level as water or air.
-                self.level.memory[crate::level::cell_index(x, y)].glyph = glyph as _;
+                self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph = glyph as _;
                 let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
                 if cell.terrain == Terrain::Stone {
                     cell.terrain = terrain;
@@ -714,9 +717,9 @@ impl Game {
         }
         let dx = (1 - self.rng.below(3)) as i8;
         let dy = (1 - self.rng.below(3)) as i8;
-        let mut padded_mask = [0; crate::level::MAX_BMASK + 2];
+        let mut padded_mask = [0; crate::dungeon::level::MAX_BMASK + 2];
         padded_mask[..mask.len()].copy_from_slice(mask);
-        self.level.bubbles.push(crate::level::Bubble {
+        self.level.bubbles.push(crate::dungeon::level::Bubble {
             x,
             y,
             dx,
@@ -736,7 +739,7 @@ impl Game {
         mut dx: i16,
         mut dy: i16,
         initial: bool,
-        cargo: Vec<crate::elemental_planes::Cargo>,
+        cargo: Vec<crate::dungeon::elemental_planes::Cargo>,
     ) {
         let water = self.topology.is_named(self.hero.level, "water");
         // While a game is saved or restored, the level may be neither.

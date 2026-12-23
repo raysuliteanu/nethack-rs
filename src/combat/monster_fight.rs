@@ -15,9 +15,10 @@
 //! C: mhitm.c
 
 use crate::combat::attack_effects::AttackResult;
+use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::trap::is_pit;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::NORMAL_SPEED;
-use crate::level::{Coord, Terrain};
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::monster::death::possessive;
 use crate::monster::monster_type::NATTK;
@@ -28,7 +29,6 @@ use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionType};
 use crate::support::util::chebyshev_distance;
 use crate::tables::Attack;
 use crate::tables::ids::*;
-use crate::trap::is_pit;
 
 /// What came of an attack, as bits.
 /// C: M_ATTK_MISS
@@ -542,7 +542,7 @@ impl Game {
     pub fn is_trapped_in_pit(&self, creature: Creature) -> bool {
         let trapped = match creature {
             Creature::Hero => {
-                self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_PIT
+                self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_PIT
             }
             Creature::Monster(m) => self.monsters.get(m).trapped,
         };

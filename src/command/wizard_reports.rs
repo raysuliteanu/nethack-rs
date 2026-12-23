@@ -28,14 +28,14 @@ use crate::display::light::{LS_MONSTER, LS_OBJECT, LightId};
 use crate::display::symbols::GraphicsSet;
 use crate::display::vision::{COULD_SEE, IN_SIGHT, TEMP_LIT};
 use crate::dungeon::LevelAddress;
-use crate::dungeon_init::BranchType;
+use crate::dungeon::init::BranchType;
+use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_NONE, PICK_ONE,
 };
-use crate::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::monster::monster_type::NEUTRAL;
 use crate::object::names::plural_suffix;
 use crate::tables::ids::*;
@@ -615,7 +615,7 @@ impl Game {
         let win = self.window.create_window(WindowKind::Menu);
         self.list_dungeon(win, None);
         let mut lines = Vec::new();
-        let floating = |b: &&crate::dungeon_init::Branch| {
+        let floating = |b: &&crate::dungeon::init::Branch| {
             usize::try_from(b.end1.dungeon).is_ok_and(|d| d >= self.topology.dungeons.len())
         };
         for branch in self.topology.connections.iter().filter(floating) {

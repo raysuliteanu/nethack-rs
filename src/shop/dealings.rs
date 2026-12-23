@@ -13,9 +13,9 @@
 //! C: shk.c
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::dungeon::level::{Coord, RoomKind};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::interface::window::{TextAttribute, WindowKind};
-use crate::level::{Coord, RoomKind};
 use crate::monster::death::possessive;
 use crate::monster::names::Article;
 use crate::monster::{BILLSZ, BillState};
@@ -1999,7 +1999,7 @@ impl Game {
         let shopkeeper = self
             .shopkeeper_of(self.shop_room_at(x, y))
             .filter(|&shopkeeper| self.in_his_shop(shopkeeper))?;
-        let pile = self.level.objects_at[crate::level::cell_index(x, y)];
+        let pile = self.level.objects_at[crate::dungeon::level::cell_index(x, y)];
         let object = self
             .objects
             .next_here_chain(pile)

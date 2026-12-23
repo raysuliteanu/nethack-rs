@@ -13,6 +13,7 @@
 //! C: pickup.c
 
 use crate::command::{ECMD_OK, ECMD_TIME};
+use crate::dungeon::level::{Coord, Terrain};
 use crate::game::{Game, ObjectId};
 use crate::hero::movement::{EXT_ENCUMBER, HVY_ENCUMBER, MOD_ENCUMBER, SLT_ENCUMBER};
 use crate::interface::menu_styles::{ChosenClasses, ClassAnswer};
@@ -21,7 +22,6 @@ use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SKIPINVERT, NO_COLOR, PICK_ANY,
     PICK_ONE,
 };
-use crate::level::{Coord, Terrain};
 use crate::tables::DEF_OC_SYMS;
 use crate::tables::ids::*;
 
@@ -240,7 +240,7 @@ impl Game {
                 return false;
             }
         }
-        if self.level.objects_at[crate::level::cell_index(hero_x, hero_y)].is_none() {
+        if self.level.objects_at[crate::dungeon::level::cell_index(hero_x, hero_y)].is_none() {
             let cell = *self
                 .level
                 .cell(Coord {
@@ -275,7 +275,7 @@ impl Game {
             y: hero_y,
         });
         let trap_type = trap.map(|t| i32::from(self.level.traps[t].kind));
-        if !self.can_reach_floor(trap_type.is_some_and(crate::trap::is_pit)) {
+        if !self.can_reach_floor(trap_type.is_some_and(crate::dungeon::trap::is_pit)) {
             if trap.is_some_and(|t| self.hero_teeters_at_pit(t)) {
                 self.you("cannot reach the bottom of the pit.");
             } else if self.rides_unskilled() {
@@ -383,7 +383,7 @@ impl Game {
         self.loop_state.decor_levitate_override = false;
         let Coord { x, y } = self.hero.position;
         let terrain = self.terrain_at(x, y);
-        self.level.memory[crate::level::cell_index(x, y)].last_seen_terrain = terrain;
+        self.level.memory[crate::dungeon::level::cell_index(x, y)].last_seen_terrain = terrain;
     }
 
     /// Picks up what is at the hero's spot: automatically when the hero
@@ -404,7 +404,7 @@ impl Game {
             return self.pick_up_from(head, false, autopickup, count);
         }
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let index = crate::level::cell_index(hero_x, hero_y);
+        let index = crate::dungeon::level::cell_index(hero_x, hero_y);
         let object_here = self.level.objects_at[index].is_some();
         // No autopickup on a no-pick move, with nothing here, or in a pool.
         if autopickup
@@ -423,7 +423,8 @@ impl Game {
             x: hero_x,
             y: hero_y,
         });
-        let pit = t.is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].kind)));
+        let pit =
+            t.is_some_and(|t| crate::dungeon::trap::is_pit(i32::from(self.level.traps[t].kind)));
         if !self.can_reach_floor(pit) {
             self.describe_decor();
             if (self.multi_turn != 0 && self.action_context.run_mode == 0)
@@ -670,7 +671,7 @@ impl Game {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let count = self
             .object_list(
-                self.level.objects_at[crate::level::cell_index(hero_x, hero_y)],
+                self.level.objects_at[crate::dungeon::level::cell_index(hero_x, hero_y)],
                 true,
             )
             .into_iter()

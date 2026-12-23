@@ -8,9 +8,9 @@ use nethack_oracle_sys as cc;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::action_context::*;
 use nethack_rs::dungeon::LevelAddress;
+use nethack_rs::dungeon::level::Coord;
 use nethack_rs::flags::*;
 use nethack_rs::game::{MonsterId, ObjectId};
-use nethack_rs::level::Coord;
 
 use crate::tables::c_char_value;
 

@@ -16,8 +16,8 @@
 //!
 //! C: mon.c
 
+use crate::dungeon::level::{Coord, ROWNO, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::{Coord, ROWNO, Terrain};
 use crate::monster::names::{
     AUGMENT_IT, Article, SUPPRESS_HALLUCINATION, SUPPRESS_INVISIBLE, SUPPRESS_IT, SUPPRESS_NAME,
     SUPPRESS_SADDLE, species_name,
@@ -567,7 +567,7 @@ impl Game {
         }
         // Dead monsters have "achieved" something in the log.
         self.log_monster_death(monster, species);
-        let remembered = self.level.memory[crate::level::cell_index(x, y)].glyph;
+        let remembered = self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph;
         if crate::display::glyph_is_invisible(remembered) {
             self.unmap_object(x, y);
         }
@@ -756,7 +756,7 @@ impl Game {
             .object_kind_id_at(if makes_statue { STATUE } else { ROCK }, x, y)
             .unwrap_or(remains);
         // Mondead() already does this, but we must do it before the newsym.
-        let remembered = self.level.memory[crate::level::cell_index(x, y)].glyph;
+        let remembered = self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph;
         if crate::display::glyph_is_invisible(remembered) {
             self.unmap_object(x, y);
         }
@@ -1006,7 +1006,7 @@ impl Game {
         let in_pit = self.monsters.get(monster).trapped
             && self
                 .trap_at(Coord { x, y })
-                .is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].kind)));
+                .is_some_and(|t| crate::dungeon::trap::is_pit(i32::from(self.level.traps[t].kind)));
         if in_pit {
             if self.object_kind_at(BOULDER, x, y) {
                 // Prevent corpses/treasure being created "on top" of the
@@ -1515,7 +1515,7 @@ impl Game {
     pub fn fill_pit(&mut self, x: i16, y: i16) {
         let pit = self.trap_at(Coord { x, y }).is_some_and(|t| {
             let kind = i32::from(self.level.traps[t].kind);
-            crate::trap::is_pit(kind) || crate::trap::is_hole(kind)
+            crate::dungeon::trap::is_pit(kind) || crate::dungeon::trap::is_hole(kind)
         });
         if pit && let Some(boulder) = self.object_kind_id_at(BOULDER, x, y) {
             self.extract_object(boulder);

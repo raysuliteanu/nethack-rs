@@ -190,8 +190,8 @@ impl Game {
         let (kind, record) = (self.hero.alignment.kind, self.hero.alignment.record);
         if kind != original {
             let (now, then) = (
-                crate::quest_text::alignment_text(kind),
-                crate::quest_text::alignment_text(original),
+                crate::dungeon::quest_text::alignment_text(kind),
+                crate::dungeon::quest_text::alignment_text(original),
             );
             self.you(&format!("are currently {now} instead of {then}."));
         } else if self.hero.base_alignments[0] != original {

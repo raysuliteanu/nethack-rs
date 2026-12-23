@@ -19,8 +19,8 @@
 /// C: soundprocs
 pub(crate) const SOUND_LIBRARY: &str = "nosound";
 
+use crate::dungeon::level::{Coord, ROOM_OFFSET, RoomKind, Terrain};
 use crate::game::{Game, MonsterId};
-use crate::level::{Coord, ROOM_OFFSET, RoomKind, Terrain};
 use crate::object::names::{HAIR, HEAD, NECK, verb_tense};
 use crate::tables::ids::{MS_ANIMAL, PM_ORACLE, S_ANT};
 
@@ -383,7 +383,7 @@ impl Game {
                     .subrooms
                     .iter()
                     .position(|r| matches(r.kind))
-                    .map(|i| crate::level::SUBROOM_BASE + i)
+                    .map(|i| crate::dungeon::level::SUBROOM_BASE + i)
             })
     }
 }
@@ -402,7 +402,7 @@ impl Game {
         let Some(room) = self.search_special(None) else {
             return;
         };
-        let room = room as u8 + crate::level::ROOM_OFFSET;
+        let room = room as u8 + crate::dungeon::level::ROOM_OFFSET;
         let Some(shopkeeper) = self
             .shop_resident(room)
             .filter(|&shopkeeper| self.in_his_shop(shopkeeper))
@@ -430,8 +430,8 @@ impl Game {
         while strikes <= 64 {
             let mut tries = 0;
             let from = loop {
-                let x = self.rng.roll(crate::level::COLNO as i32 - 1) as i16;
-                let y = self.rng.below(crate::level::ROWNO as i32) as i16;
+                let x = self.rng.roll(crate::dungeon::level::COLNO as i32 - 1) as i16;
+                let y = self.rng.below(crate::dungeon::level::ROWNO as i32) as i16;
                 tries += 1;
                 if tries >= 100 {
                     break None;

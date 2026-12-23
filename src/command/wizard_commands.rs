@@ -20,6 +20,7 @@
 
 use crate::command::wizard_reports::TIMED_PROPERTIES;
 use crate::command::{ECMD_CANCEL, ECMD_OK};
+use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId};
 use crate::hero::attributes::TIMEOUT;
@@ -27,7 +28,6 @@ use crate::interface::window::{TextAttribute, WindowKind};
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_ANY, PICK_ONE,
 };
-use crate::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::monster::items::{MIGR_EXACT_XY, MIGR_RANDOM};
 use crate::monster::names::{Article, SUPPRESS_HALLUCINATION, SUPPRESS_IT, SUPPRESS_SADDLE};
 use crate::object::names::{ARM, capitalized, plural_suffix};
@@ -413,13 +413,13 @@ impl Game {
     pub(crate) fn bury_command(&mut self) -> i32 {
         let hero = self.hero.position;
         let pile = |g: &Self, x, y| {
-            let top = g.level.objects_at[crate::level::cell_index(x, y)];
+            let top = g.level.objects_at[crate::dungeon::level::cell_index(x, y)];
             std::iter::successors(top, |&o| g.objects.get(o).next_here).count()
         };
         let (mut before, mut after) = (0, 0);
         for x in hero.x - 1..=hero.x + 1 {
             for y in hero.y - 1..=hero.y + 1 {
-                if crate::teleport::is_on_map(x, y) {
+                if crate::dungeon::teleport::is_on_map(x, y) {
                     before += pile(self, x, y);
                     self.bury_objects(x, y);
                     after += pile(self, x, y);
@@ -989,7 +989,7 @@ impl Game {
         }
         if request.hidden {
             let t = self.monster_type_of(monster);
-            let covered = self.level.objects_at[crate::level::cell_index(x, y)].is_some();
+            let covered = self.level.objects_at[crate::dungeon::level::cell_index(x, y)].is_some();
             if (t.is_hider() && t.symbol != S_MIMIC)
                 || (t.hides_under() && covered)
                 || (t.symbol == S_EEL && self.is_pool(x, y))

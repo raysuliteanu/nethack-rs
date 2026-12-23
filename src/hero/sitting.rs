@@ -12,15 +12,17 @@
 //! C: sit.c
 
 use crate::command::item_actions::plural;
+use crate::dungeon::level::{Coord, Terrain, cell_index};
+use crate::dungeon::trap::{
+    TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB, is_hole,
+};
 use crate::end_of_game::Killer;
 use crate::game::Game;
-use crate::level::{Coord, Terrain, cell_index};
 use crate::monster::genocide::Genocide;
 use crate::monster::traits::Creature;
 use crate::monster::trap::VIASITTING;
 use crate::object::names::{EYE, FOOT, HEAD};
 use crate::tables::ids::*;
-use crate::trap::{TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB, is_hole};
 
 const ECMD_OK: i32 = crate::command::ECMD_OK;
 const ECMD_TIME: i32 = crate::command::ECMD_TIME;

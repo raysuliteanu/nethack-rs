@@ -107,7 +107,7 @@ impl Game {
                 self.put_saddle_on_monster(None, monster);
             }
             let m = self.monsters.get(monster);
-            self.projectile_position = crate::level::Coord { x: m.x, y: m.y };
+            self.projectile_position = crate::dungeon::level::Coord { x: m.x, y: m.y };
             self.not_on_head = false;
             let photo = self.carrying(EXPENSIVE_CAMERA).is_some();
             self.see_monster_close_up(monster, photo);
@@ -266,7 +266,7 @@ impl Game {
             pet_memory.drop_distance = 10000;
             pet_memory.training = charisma;
             pet_memory.whistle_time = 0;
-            pet_memory.previous_goal = crate::level::Coord { x: -1, y: -1 };
+            pet_memory.previous_goal = crate::dungeon::level::Coord { x: -1, y: -1 };
             pet_memory.abuse = 0;
             pet_memory.revivals = 0;
             pet_memory.max_hit_points_penalty = 0;
@@ -339,7 +339,7 @@ impl Game {
 
     /// Moves monster `monster` next to the hero, without a message.
     pub fn move_monster_next_to(&mut self, monster: MonsterId) {
-        self.move_monster_next_to_with(monster, crate::teleport::RLOC_NOMSG);
+        self.move_monster_next_to_with(monster, crate::dungeon::teleport::RLOC_NOMSG);
     }
 
     /// The first object of type `object_type` in the hero's inventory.

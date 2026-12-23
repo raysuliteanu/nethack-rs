@@ -13,9 +13,9 @@
 //! C: engrave.c
 
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
+use crate::dungeon::level::Terrain;
 use crate::game::{Game, ObjectId};
 use crate::interface::message::BUFSZ;
-use crate::level::Terrain;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::capitalized;
 use crate::tables::ids::*;
@@ -461,7 +461,7 @@ impl Game {
     /// What the hero would call the ground at (`x`, `y`).
     /// C: dungeon.c:surface()
     pub fn surface(&mut self, x: i16, y: i16) -> &'static str {
-        use crate::level::Terrain;
+        use crate::dungeon::level::Terrain;
         let terrain = self.surface_at(x, y);
         if let Some(engulfer) = self.hero.stuck_to
             && self.hero.swallowed
@@ -503,7 +503,7 @@ impl Game {
             .level
             .stairs
             .iter()
-            .any(|s| s.position == crate::level::Coord { x, y })
+            .any(|s| s.position == crate::dungeon::level::Coord { x, y })
         {
             "stairs"
         } else if terrain.is_wall() || terrain == Terrain::SecretDoor {
@@ -974,7 +974,7 @@ impl Game {
         // In a grave, C's `disturbed` is the same bit as `horizontal`.
         let cell = self
             .level
-            .cell_mut(crate::level::Coord { x, y })
+            .cell_mut(crate::dungeon::level::Coord { x, y })
             .expect("a grave");
         cell.horizontal = true;
         self.make_monster(Some(PM_GHOUL), x, y, NO_MM_FLAGS);
@@ -1290,8 +1290,8 @@ impl Game {
             if tries < 0 {
                 return;
             }
-            let spot_x = self.rng.below(crate::level::COLNO as i32 - 3) as i16 + 2;
-            let spot_y = self.rng.below(crate::level::ROWNO as i32) as i16;
+            let spot_x = self.rng.below(crate::dungeon::level::COLNO as i32 - 3) as i16 + 2;
+            let spot_y = self.rng.below(crate::dungeon::level::ROWNO as i32) as i16;
             if self.engraving_at(spot_x, spot_y).is_none()
                 && self.good_position(spot_x, spot_y, None, 0)
             {

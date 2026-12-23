@@ -81,8 +81,8 @@ impl Region {
     pub fn new() -> Self {
         Self {
             bounding_box: Rect {
-                low_x: crate::level::COLNO as i16,
-                low_y: crate::level::ROWNO as i16,
+                low_x: crate::dungeon::level::COLNO as i16,
+                low_y: crate::dungeon::level::ROWNO as i16,
                 high_x: 0,
                 high_y: 0,
             },
@@ -156,7 +156,7 @@ impl Game {
     /// way than walking.
     /// C: region.c:update_player_regions()
     pub fn update_hero_regions(&mut self) {
-        let crate::level::Coord { x, y } = self.hero.position;
+        let crate::dungeon::level::Coord { x, y } = self.hero.position;
         for region in &mut self.level.regions {
             if !region.attached_to_hero && region.contains(x, y) {
                 region.player_flags |= REG_HERO_INSIDE;
@@ -239,7 +239,7 @@ impl Game {
         self.level.regions.push(region.clone());
         for x in b.low_x..=b.high_x {
             for y in b.low_y..=b.high_y {
-                if !crate::teleport::is_on_map(x, y) {
+                if !crate::dungeon::teleport::is_on_map(x, y) {
                     continue;
                 }
                 let inside = region.contains(x, y);
@@ -255,7 +255,7 @@ impl Game {
                     continue;
                 }
                 if let Some(monster) =
-                    self.level.monster_at[x as usize * crate::level::ROWNO + y as usize]
+                    self.level.monster_at[x as usize * crate::dungeon::level::ROWNO + y as usize]
                 {
                     let id = self.monsters.get(monster).id;
                     // A long worm is listed once, however many segments
@@ -544,14 +544,14 @@ impl Game {
         let spots = region.spots();
         let underwater = std::mem::take(&mut self.hero.underwater);
         for &(x, y) in &spots {
-            if crate::teleport::is_on_map(x, y) && self.does_block(x, y) == 0 {
+            if crate::dungeon::teleport::is_on_map(x, y) && self.does_block(x, y) == 0 {
                 self.unblock_point(x, y);
             }
         }
         self.hero.underwater = underwater;
         if !self.blind() {
             for &(x, y) in &spots {
-                if crate::teleport::is_on_map(x, y) && self.vision.can_see_location(x, y) {
+                if crate::dungeon::teleport::is_on_map(x, y) && self.vision.can_see_location(x, y) {
                     self.update_location(x, y);
                 }
             }

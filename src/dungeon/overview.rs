@@ -12,12 +12,12 @@
 //! C: dungeon.c
 
 use crate::dungeon::LevelAddress;
-use crate::dungeon_init::BranchType;
+use crate::dungeon::init::BranchType;
+use crate::dungeon::level::{COLNO, Coord, ROOM_OFFSET, ROWNO, RoomKind, Terrain};
 use crate::end_of_game::Death;
 use crate::game::Game;
 use crate::interface::window::{WindowId, WindowKind};
 use crate::interface::window_helpers::{MENU_BEHAVE_STANDARD, PICK_NONE, PICK_ONE};
-use crate::level::{COLNO, Coord, ROOM_OFFSET, ROWNO, RoomKind, Terrain};
 use crate::object::names::{an, capitalized, plural_suffix};
 use crate::persistence::save_layout::{
     LayoutFields, SaveError, SaveReader, SaveWriter, SavedLayout,
@@ -256,7 +256,7 @@ impl Game {
         }
         for x in 1..COLNO as i16 {
             for y in 0..ROWNO as i16 {
-                let index = crate::level::cell_index(x, y);
+                let index = crate::dungeon::level::cell_index(x, y);
                 match self.level.memory[index].last_seen_terrain {
                     Terrain::Tree => count_one(&mut features.trees),
                     Terrain::Fountain => count_one(&mut features.fountains),
@@ -332,7 +332,7 @@ impl Game {
         // guarantee of either a grave or a ghost.
         seen.known_bones = false;
         for dead in &mut seen.dead_heroes {
-            let at = crate::level::cell_index(dead.position.x, dead.position.y);
+            let at = crate::dungeon::level::cell_index(dead.position.x, dead.position.y);
             if self.level.memory[at].last_seen_terrain != Terrain::Stone {
                 dead.known = true;
                 seen.known_bones = true;

@@ -15,8 +15,8 @@
 //!
 //! C: shk.c
 
+use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::Coord;
 use crate::monster::death::possessive;
 use crate::monster::traits::Creature;
 use crate::monster::{BILLSZ, BillEntry, BillState};
@@ -131,7 +131,7 @@ impl Game {
         let mut default = None;
         for room in self
             .level
-            .in_rooms(x, y, Some(crate::level::RoomKind::Shop))
+            .in_rooms(x, y, Some(crate::dungeon::level::RoomKind::Shop))
         {
             if let Some(shopkeeper) = self.shopkeeper_of(room) {
                 if self.bill_index(object, shopkeeper).is_some() {
@@ -262,7 +262,8 @@ impl Game {
     /// C: shknam.c:saleable()
     pub fn is_saleable(&self, shopkeeper: MonsterId, object: ObjectId) -> bool {
         const VEGETARIAN_CLASS: i32 = MAXOCLASSES as i32 + 1;
-        let kind = self.shop_of(shopkeeper).shop_type - crate::level::RoomKind::Shop as i32;
+        let kind =
+            self.shop_of(shopkeeper).shop_type - crate::dungeon::level::RoomKind::Shop as i32;
         let shop = &SHTYPES[kind as usize];
         if shop.symbol == RANDOM_CLASS {
             return true;

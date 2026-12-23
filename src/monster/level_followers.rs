@@ -16,14 +16,14 @@
 //! C: mon.c
 
 use crate::dungeon::LevelAddress;
+use crate::dungeon::level::{COLNO, Coord, ROWNO};
+use crate::dungeon::teleport::{RLOC_NOMSG, is_on_map};
 use crate::game::{Game, MonsterId};
-use crate::level::{COLNO, Coord, ROWNO};
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::monster::items::*;
 use crate::monster::movement::NO_TRAP_FLAGS;
 use crate::monster::{MON_LIMBO, MON_MIGRATING};
 use crate::tables::ids::*;
-use crate::teleport::{RLOC_NOMSG, is_on_map};
 
 /// C: MON_STILL_ARRIVING
 const MON_STILL_ARRIVING: i64 = 0x100;
@@ -605,8 +605,8 @@ impl Game {
             let (x, y, undetected) = (m.x, m.y, m.undetected);
             // A guard who is away waits in the map's unused corner.
             if x < 0
-                || x >= crate::level::COLNO as i16
-                || !(0..crate::level::ROWNO as i16).contains(&y)
+                || x >= crate::dungeon::level::COLNO as i16
+                || !(0..crate::dungeon::level::ROWNO as i16).contains(&y)
             {
                 return Err(crate::persistence::save_layout::SaveError::Invalid(
                     "place of a monster",

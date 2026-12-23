@@ -196,7 +196,7 @@ fn wrapped_names(names: &[&str]) -> Vec<String> {
     let mut lines = Vec::new();
     let mut line = String::new();
     for name in names {
-        if line.len() + name.len() + 2 > crate::level::COLNO - 2 {
+        if line.len() + name.len() + 2 > crate::dungeon::level::COLNO - 2 {
             lines.push(std::mem::take(&mut line));
         }
         line.push_str(name);

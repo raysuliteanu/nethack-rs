@@ -12,10 +12,10 @@
 //! the game write them too, also at the same time.
 //! C: topten.c
 
+use crate::dungeon::level::COLNO;
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::role::{race_from_name, role_from_name};
-use crate::level::COLNO;
 use crate::program::playground::{Playground, user_id};
 use crate::support::calendar::{LocalTime, yyyymmdd};
 use crate::tables::ids::*;

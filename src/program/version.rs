@@ -18,9 +18,9 @@
 //! C: mdlib.c
 
 use crate::command::ECMD_OK;
+use crate::dungeon::level::COLNO;
 use crate::game::Game;
 use crate::interface::window::{TextAttribute, WindowKind};
-use crate::level::COLNO;
 
 /// The version of NetHack that the port plays as.
 /// C: nomakedefs.version_string

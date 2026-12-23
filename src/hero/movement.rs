@@ -20,9 +20,9 @@
 //!
 //! C: hack.c
 
+use crate::dungeon::level::{ROOM_OFFSET, RoomKind, Terrain};
 use crate::game::{Game, MonsterId};
 use crate::game_loop::AfterMove;
-use crate::level::{ROOM_OFFSET, RoomKind, Terrain};
 
 /// The hero's load, from none to too much to move.
 /// C: UNENCUMBERED, OVERLOADED
@@ -237,7 +237,7 @@ impl Game {
         if self.level.has_town
             && !self.action_context.achievements.minetown_reached
             && self.topology.in_mines(self.hero.level)
-            && self.level.in_town(crate::level::Coord {
+            && self.level.in_town(crate::dungeon::level::Coord {
                 x: hero_x,
                 y: hero_y,
             })
@@ -361,7 +361,7 @@ impl Game {
                     if m.is_dead()
                         || self
                             .level
-                            .cell(crate::level::Coord { x: m.x, y: m.y })
+                            .cell(crate::dungeon::level::Coord { x: m.x, y: m.y })
                             .map_or(true, |cell| usize::from(cell.room_no) != room_number)
                     {
                         continue;
@@ -402,7 +402,7 @@ impl Game {
                     && (!room.irregular
                         || self
                             .level
-                            .cell(crate::level::Coord { x, y })
+                            .cell(crate::dungeon::level::Coord { x, y })
                             .is_ok_and(|c| {
                                 !c.edge
                                     && usize::from(c.room_no)
@@ -649,14 +649,14 @@ impl Game {
     /// The terrain at (`x`, `y`).
     pub fn terrain_at(&self, x: i16, y: i16) -> Terrain {
         self.level
-            .cell(crate::level::Coord { x, y })
+            .cell(crate::dungeon::level::Coord { x, y })
             .map_or(Terrain::Stone, |c| c.terrain)
     }
 
     /// A doorway with no door or a broken one.
     /// C: hack.c:doorless_door()
     pub fn doorless_door(&self, x: i16, y: i16) -> bool {
-        let Ok(cell) = self.level.cell(crate::level::Coord { x, y }) else {
+        let Ok(cell) = self.level.cell(crate::dungeon::level::Coord { x, y }) else {
             return false;
         };
         if cell.terrain != Terrain::Door {
@@ -681,7 +681,7 @@ impl Game {
     /// C: shk.c:block_entry()
     fn block_entry(&mut self, x: i16, y: i16) -> bool {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let here = self.level.cell(crate::level::Coord {
+        let here = self.level.cell(crate::dungeon::level::Coord {
             x: hero_x,
             y: hero_y,
         });
@@ -707,7 +707,7 @@ impl Game {
         let t = self.terrain_at(x, y);
         let flags = self
             .level
-            .cell(crate::level::Coord { x, y })
+            .cell(crate::dungeon::level::Coord { x, y })
             .map_or(0, |c| c.door_flags);
         !((t <= Terrain::DrawbridgeWall || t == Terrain::Tree) && flags & W_NONDIGGABLE != 0)
     }
@@ -748,12 +748,12 @@ impl Game {
         let x = hero_x + dx;
         let y = hero_y + dy;
         self.action_context.door_opened = false;
-        if !crate::teleport::is_on_map(x, y) {
+        if !crate::dungeon::teleport::is_on_map(x, y) {
             return false;
         }
         let location = *self
             .level
-            .cell(crate::level::Coord { x, y })
+            .cell(crate::dungeon::level::Coord { x, y })
             .expect("on the map");
         let mut test_diagonal = false;
         if location.terrain.is_obstructed() || location.terrain == Terrain::IronBars {
@@ -965,7 +965,7 @@ impl Game {
         }
         // A travel path that crosses no known trap and no water or lava.
         if self.action_context.run_mode == 8 && mode != DO_MOVE && !self.hero_at(x, y) {
-            let at = crate::level::Coord { x, y };
+            let at = crate::dungeon::level::Coord { x, y };
             if let Some(t) = self.trap_at(at) {
                 let trap = &self.level.traps[t];
                 if trap.seen && i32::from(trap.kind) != crate::tables::ids::VIBRATING_SQUARE {
@@ -1117,7 +1117,7 @@ impl Game {
         } else {
             SLT_ENCUMBER
         };
-        if crate::teleport::is_on_map(x, y)
+        if crate::dungeon::teleport::is_on_map(x, y)
             && !self.is_pool(x, y)
             && !self.is_water_plane(self.hero.level)
             && self.near_capacity() > most
@@ -1143,7 +1143,7 @@ impl Game {
             self.hero_pushes_bubble();
         }
         self.move_attempt = 0;
-        self.loop_state.kicked_location = crate::level::Coord { x: 0, y: 0 };
+        self.loop_state.kicked_location = crate::dungeon::level::Coord { x: 0, y: 0 };
     }
 
     /// C: hack.c:maybe_smudge_engr()
@@ -1199,7 +1199,7 @@ impl Game {
 
     /// C: hack.c:move_out_of_bounds()
     fn move_out_of_bounds(&mut self, x: i16, y: i16) -> bool {
-        if !crate::teleport::is_on_map(x, y) {
+        if !crate::dungeon::teleport::is_on_map(x, y) {
             if self.action_context.force_fight {
                 return self.move_fight_empty(x, y);
             }
@@ -1209,9 +1209,9 @@ impl Game {
                 if dx != 0 && dy != 0 {
                     // Only as far as possible diagonally in the very
                     // corner; else whichever direction is at its limit.
-                    if crate::teleport::is_on_map(x, hero_y) {
+                    if crate::dungeon::teleport::is_on_map(x, hero_y) {
                         dx = 0;
-                    } else if crate::teleport::is_on_map(hero_x, y) {
+                    } else if crate::dungeon::teleport::is_on_map(hero_x, y) {
                         dy = 0;
                     }
                 }
@@ -1296,7 +1296,9 @@ impl Game {
             self.confused_direction(true);
             let x = self.hero.position.x + self.hero.dx as i16;
             let y = self.hero.position.y + self.hero.dy as i16;
-            if crate::teleport::is_on_map(x, y) && !self.bad_rock(self.hero.current_species, x, y) {
+            if crate::dungeon::teleport::is_on_map(x, y)
+                && !self.bad_rock(self.hero.current_species, x, y)
+            {
                 return false;
             }
         }
@@ -1380,7 +1382,7 @@ impl Game {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         self.hero.previous_x = hero_x;
         self.hero.previous_y = hero_y;
-        self.projectile_position = crate::level::Coord { x, y };
+        self.projectile_position = crate::dungeon::level::Coord { x, y };
         let glyph = self.glyph_at(x, y);
         let mut displaces = false;
         if let Some(monster) = monster {
@@ -1398,7 +1400,7 @@ impl Game {
         }
         let location = self
             .level
-            .cell(crate::level::Coord { x, y })
+            .cell(crate::dungeon::level::Coord { x, y })
             .expect("on the map")
             .terrain;
         if !displaces && !self.may_step_to(x, y, location) {
@@ -1595,10 +1597,12 @@ impl Game {
                 self.hero_hits_bars(weapon, x, y);
                 return false;
             }
-            let web = self.trap_at(crate::level::Coord { x, y }).filter(|&t| {
-                let trap = &self.level.traps[t];
-                trap.seen && i32::from(trap.kind) == crate::tables::ids::WEB
-            });
+            let web = self
+                .trap_at(crate::dungeon::level::Coord { x, y })
+                .filter(|&t| {
+                    let trap = &self.level.traps[t];
+                    trap.seen && i32::from(trap.kind) == crate::tables::ids::WEB
+                });
             if let Some(web) = web {
                 self.hero_cuts_web(web);
                 return false;
@@ -1893,24 +1897,25 @@ impl Game {
         // Seemimic/newsym should be done before moving hero, otherwise the
         // display code will draw the hero here before we possibly cancel the
         // swap below.
-        self.hero.position = crate::level::Coord { x: old_x, y: old_y };
+        self.hero.position = crate::dungeon::level::Coord { x: old_x, y: old_y };
         self.monsters.get_mut(monster).undetected = false;
         if self.monsters.get(monster).appearance_kind()
             != crate::monster::creation::APPEARANCE_NOTHING
         {
             self.reveal_mimic(monster);
         }
-        self.hero.position = crate::level::Coord { x, y }; // Resume swapping positions.
+        self.hero.position = crate::dungeon::level::Coord { x, y }; // Resume swapping positions.
         let t = self.monster_type_of(monster);
         let trap = self
-            .trap_at(crate::level::Coord { x, y })
+            .trap_at(crate::dungeon::level::Coord { x, y })
             .filter(|_| self.monsters.get(monster).trapped);
         if trap.is_none() {
             self.monsters.get_mut(monster).trapped = false;
         }
         let trapped = trap.is_some();
-        let in_pit =
-            trap.is_some_and(|trap| crate::trap::is_pit(i32::from(self.level.traps[trap].kind)));
+        let in_pit = trap.is_some_and(|trap| {
+            crate::dungeon::trap::is_pit(i32::from(self.level.traps[trap].kind))
+        });
         if in_pit && self.object_kind_at(BOULDER, x, y) {
             // Can't swap places with pet pinned in a pit by a boulder.
             return false;
@@ -1953,7 +1958,7 @@ impl Game {
             let m = m.clone();
             !self.good_position(old_x, old_y, Some(&m), 0)
                 || self
-                    .trap_at(crate::level::Coord { x: old_x, y: old_y })
+                    .trap_at(crate::dungeon::level::Coord { x: old_x, y: old_y })
                     .is_some()
                 || fixed
         } {
@@ -2073,7 +2078,7 @@ impl Game {
             && !self.confusion()
             && reckless
             && let Some(trap) = self
-                .trap_at(crate::level::Coord { x, y })
+                .trap_at(crate::dungeon::level::Coord { x, y })
                 .filter(|&t| self.level.traps[t].seen)
         {
             let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
@@ -2139,7 +2144,7 @@ impl Game {
     /// `msg`.
     /// C: hack.c:avoid_moving_on_trap()
     fn avoid_moving_on_trap(&mut self, x: i16, y: i16, msg: bool) -> bool {
-        let Some(t) = self.trap_at(crate::level::Coord { x, y }) else {
+        let Some(t) = self.trap_at(crate::dungeon::level::Coord { x, y }) else {
             return false;
         };
         let trap = &self.level.traps[t];
@@ -2173,7 +2178,7 @@ impl Game {
         {
             return false;
         }
-        let at = crate::level::Coord { x, y };
+        let at = crate::dungeon::level::Coord { x, y };
         if !(pool || lava) || self.level.seen_angles_at(at) == 0 {
             return false;
         }
@@ -2197,7 +2202,10 @@ impl Game {
         if new_terrain != self.hero_simple_floor_type(hero_x, hero_y)
             && !self.stunned()
             && !self.confusion()
-            && self.level.seen_angles_at(crate::level::Coord { x, y }) != 0
+            && self
+                .level
+                .seen_angles_at(crate::dungeon::level::Coord { x, y })
+                != 0
             && (self.is_pool(x, y) || self.is_lava(x, y) || liquid_wall)
             && ((self.is_pool(x, y) && !self.known_water_walking())
                 || (self.is_lava(x, y)
@@ -2256,12 +2264,14 @@ impl Game {
                 continue;
             }
             let inside = region.contains(x, y);
-            let hero_inside = region.player_flags & crate::region::REG_HERO_INSIDE != 0;
+            let hero_inside = region.player_flags & crate::dungeon::region::REG_HERO_INSIDE != 0;
             assert!(
-                (inside && !hero_inside && region.can_enter_callback == crate::region::NO_CALLBACK)
+                (inside
+                    && !hero_inside
+                    && region.can_enter_callback == crate::dungeon::region::NO_CALLBACK)
                     || (!inside
                         && hero_inside
-                        && region.can_leave_callback == crate::region::NO_CALLBACK)
+                        && region.can_leave_callback == crate::dungeon::region::NO_CALLBACK)
                     || inside == hero_inside,
                 "no region checks who enters or leaves"
             );
@@ -2271,11 +2281,11 @@ impl Game {
                 continue;
             }
             let inside = region.contains(x, y);
-            let hero_inside = region.player_flags & crate::region::REG_HERO_INSIDE != 0;
+            let hero_inside = region.player_flags & crate::dungeon::region::REG_HERO_INSIDE != 0;
             if hero_inside && !inside {
-                region.player_flags &= !crate::region::REG_HERO_INSIDE;
+                region.player_flags &= !crate::dungeon::region::REG_HERO_INSIDE;
                 assert!(
-                    region.leave_callback == crate::region::NO_CALLBACK,
+                    region.leave_callback == crate::dungeon::region::NO_CALLBACK,
                     "no region acts on who leaves"
                 );
             }
@@ -2285,11 +2295,11 @@ impl Game {
                 continue;
             }
             let inside = region.contains(x, y);
-            let hero_inside = region.player_flags & crate::region::REG_HERO_INSIDE != 0;
+            let hero_inside = region.player_flags & crate::dungeon::region::REG_HERO_INSIDE != 0;
             if !hero_inside && inside {
-                region.player_flags |= crate::region::REG_HERO_INSIDE;
+                region.player_flags |= crate::dungeon::region::REG_HERO_INSIDE;
                 assert!(
-                    region.enter_callback == crate::region::NO_CALLBACK,
+                    region.enter_callback == crate::dungeon::region::NO_CALLBACK,
                     "no region acts on who enters"
                 );
             }
@@ -2339,14 +2349,14 @@ impl Game {
     pub(crate) fn hero_hide_under(&mut self) -> bool {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let you = &self.monster_types[self.hero.current_species as usize];
-        let at = crate::level::Coord { x, y };
+        let at = crate::dungeon::level::Coord { x, y };
         // Not while holding or held, trapped, or at a trap that isn't a
         // pit.
         // Holding or being held does not matter to the hero.
         let undetected = if self.hero.trap_turns != 0
             || self
                 .trap_at(at)
-                .is_some_and(|t| !crate::trap::is_pit(i32::from(self.level.traps[t].kind)))
+                .is_some_and(|t| !crate::dungeon::trap::is_pit(i32::from(self.level.traps[t].kind)))
         {
             false
         } else if you.symbol == crate::tables::ids::S_EEL {
@@ -2355,7 +2365,7 @@ impl Game {
                 && !self.topology.is_named(self.hero.level, "water")
                 && (!self.underwater() || !self.vision.could_see(x, y))
         } else if you.hides_under()
-            && let Some(top) = self.level.objects_at[crate::level::cell_index(x, y)]
+            && let Some(top) = self.level.objects_at[crate::dungeon::level::cell_index(x, y)]
             && self.can_hide_under_object(top)
             && !(self.is_pool(x, y) || self.is_lava(x, y))
         {
@@ -2381,7 +2391,7 @@ impl Game {
     /// C: hack.c:spoteffects()
     pub fn spot_effects(&mut self, pick: bool) {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let at = crate::level::Coord {
+        let at = crate::dungeon::level::Coord {
             x: hero_x,
             y: hero_y,
         };
@@ -2415,7 +2425,7 @@ impl Game {
         arriving.depth -= 1;
         if arriving.depth == 0 {
             arriving.terrain = None;
-            arriving.at = crate::level::Coord::default();
+            arriving.at = crate::dungeon::level::Coord::default();
         }
     }
 
@@ -2459,7 +2469,7 @@ impl Game {
             let kind = trap.map(|t| self.level.traps[t].kind);
             // If not a pit, pick up before triggering trap. If pit, trigger
             // trap before picking up.
-            let pit = kind.is_some_and(|k| crate::trap::is_pit(i32::from(k)));
+            let pit = kind.is_some_and(|k| crate::dungeon::trap::is_pit(i32::from(k)));
             if pick && !pit {
                 self.pickup(1);
             }
@@ -2528,7 +2538,7 @@ impl Game {
             self.exercise(A_DEX, false);
             self.self_touch(); // "Falling, you"
             let hero = self.hero.position;
-            let pile = self.level.objects_at[crate::level::cell_index(hero.x, hero.y)];
+            let pile = self.level.objects_at[crate::dungeon::level::cell_index(hero.x, hero.y)];
             for object in self.objects.next_here_chain(pile) {
                 if self.is_weapon_or_tool(object) {
                     let name = self.full_object_name(object);
@@ -2631,7 +2641,7 @@ impl Game {
         const WATER_WALL: i32 = 46;
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let is_at = |name| self.topology.is_named(self.hero.level, name);
-        let at = crate::level::cell_index(x, y);
+        let at = crate::dungeon::level::cell_index(x, y);
         let seen = self.level.memory[at].last_seen_terrain;
         let kind = if self.underwater() {
             SUBMERGED
@@ -2693,7 +2703,7 @@ impl Game {
         'outer: for x in hero_x - 1..=hero_x + 1 {
             for y in hero_y - 1..=hero_y + 1 {
                 let in_front = x == hero_x + dx && y == hero_y + dy;
-                if !crate::teleport::is_on_map(x, y) || self.hero_at(x, y) {
+                if !crate::dungeon::teleport::is_on_map(x, y) || self.hero_at(x, y) {
                     continue;
                 }
                 // Grid bugs ignore diagonals.
@@ -2884,8 +2894,8 @@ impl Game {
         let boulder_y = self.hero.position.y + self.hero.dy as i16;
         let result = self.move_boulder_core(boulder_x, boulder_y);
         // As C's `moverock_done()`: normal xname() for the boulders again.
-        let head =
-            self.level.objects_at[boulder_x as usize * crate::level::ROWNO + boulder_y as usize];
+        let head = self.level.objects_at
+            [boulder_x as usize * crate::dungeon::level::ROWNO + boulder_y as usize];
         for o in self.objects.next_here_chain(head) {
             if self.objects.get(o).kind == crate::tables::ids::BOULDER {
                 // C `next_boulder`, which shares `corpse_species`.
@@ -2901,8 +2911,8 @@ impl Game {
         boulder_x: i16,
         boulder_y: i16,
     ) -> Option<crate::game::ObjectId> {
-        let head =
-            self.level.objects_at[boulder_x as usize * crate::level::ROWNO + boulder_y as usize];
+        let head = self.level.objects_at
+            [boulder_x as usize * crate::dungeon::level::ROWNO + boulder_y as usize];
         self.objects
             .next_here_chain(head)
             .into_iter()
@@ -2929,7 +2939,7 @@ impl Game {
             // Make sure the boulder shows as the top object.
             if Some(object)
                 != self.level.objects_at
-                    [boulder_x as usize * crate::level::ROWNO + boulder_y as usize]
+                    [boulder_x as usize * crate::dungeon::level::ROWNO + boulder_y as usize]
             {
                 self.move_object(object, boulder_x, boulder_y);
             }
@@ -2979,7 +2989,7 @@ impl Game {
                 return self.cannot_push(object, boulder_x, boulder_y);
             }
             let (dx, dy) = (self.hero.dx, self.hero.dy);
-            if crate::teleport::is_on_map(beyond_x, beyond_y)
+            if crate::dungeon::teleport::is_on_map(beyond_x, beyond_y)
                 && !self.terrain_at(beyond_x, beyond_y).is_obstructed()
                 && self.terrain_at(beyond_x, beyond_y) != Terrain::IronBars
                 && (self.terrain_at(beyond_x, beyond_y) != Terrain::Door
@@ -2987,7 +2997,7 @@ impl Game {
                     || self.doorless_door(beyond_x, beyond_y))
                 && !self.object_kind_at(BOULDER, beyond_x, beyond_y)
             {
-                let beyond_trap = self.trap_at(crate::level::Coord {
+                let beyond_trap = self.trap_at(crate::dungeon::level::Coord {
                     x: beyond_x,
                     y: beyond_y,
                 });
@@ -3056,7 +3066,8 @@ impl Game {
     /// C: hack.c:moverock_core()
     fn monster_blocks_boulder(&self, monster: MonsterId, trap: Option<usize>) -> bool {
         let in_pit = self.monsters.get(monster).trapped
-            && trap.is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].kind)));
+            && trap
+                .is_some_and(|t| crate::dungeon::trap::is_pit(i32::from(self.level.traps[t].kind)));
         !self.monster_type_of(monster).noncorporeal() && !in_pit
     }
 
@@ -3111,9 +3122,9 @@ impl Game {
         from: (i16, i16),
         costly: bool,
     ) -> BoulderInTrap {
-        use crate::mines_and_boulders::Launch;
+        use crate::dungeon::mines_and_boulders::Launch;
         use crate::tables::ids::*;
-        let crate::level::Coord { x, y } = self.level.traps[trap].position;
+        let crate::dungeon::level::Coord { x, y } = self.level.traps[trap].position;
         match i32::from(self.level.traps[trap].kind) {
             LANDMINE => {
                 if self.rng.below(10) == 0 {
@@ -3179,9 +3190,9 @@ impl Game {
                 self.bury_objects(x, y);
                 let cell = self
                     .level
-                    .cell_mut(crate::level::Coord { x, y })
+                    .cell_mut(crate::dungeon::level::Coord { x, y })
                     .expect("on the map");
-                cell.door_flags &= !crate::level::W_NONDIGGABLE;
+                cell.door_flags &= !crate::dungeon::level::W_NONDIGGABLE;
                 cell.can_dig = true;
                 if self.vision.can_see_location(x, y) {
                     self.update_location(x, y);
@@ -3239,7 +3250,7 @@ impl Game {
                 );
                 let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
                 let mut to = (x, y);
-                while crate::teleport::is_on_map(to.0 + dx, to.1 + dy) {
+                while crate::dungeon::teleport::is_on_map(to.0 + dx, to.1 + dy) {
                     to = (to.0 + dx, to.1 + dy);
                     if to == first || to == second {
                         break;
@@ -3248,7 +3259,7 @@ impl Game {
                 let what = self.the_object_with_verb(boulder, Some("suddenly roll"));
                 self.print_message(&format!("{what} away from you!"));
                 self.feel_trap(trap);
-                let at = |(x, y)| crate::level::Coord { x, y };
+                let at = |(x, y)| crate::dungeon::level::Coord { x, y };
                 self.roll_boulder(at(from), at(to), Launch::Known);
             }
             _ => return BoulderInTrap::Unaffected,
@@ -3299,7 +3310,7 @@ impl Game {
         self.loop_state.boulder_push_time = self.moves;
         // Move the boulder after the message.
         if crate::display::glyph_is_invisible(
-            self.level.memory[crate::level::cell_index(beyond_x, beyond_y)].glyph,
+            self.level.memory[crate::dungeon::level::cell_index(beyond_x, beyond_y)].glyph,
         ) {
             self.unmap_object(beyond_x, beyond_y);
         }
@@ -3429,7 +3440,7 @@ impl Game {
     pub(crate) fn revive_nasty(&mut self, x: i16, y: i16, message: Option<&str>) -> bool {
         use crate::tables::ids::{CORPSE, PM_WIZARD_OF_YENDOR};
         let mut revived = false;
-        let head = self.level.objects_at[x as usize * crate::level::ROWNO + y as usize];
+        let head = self.level.objects_at[x as usize * crate::dungeon::level::ROWNO + y as usize];
         for corpse in self.objects.next_here_chain(head) {
             let object = self.objects.get(corpse);
             let species = object.corpse_species;
@@ -3486,7 +3497,7 @@ impl Game {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ArrivalGuard {
     depth: i32,
-    at: crate::level::Coord,
+    at: crate::dungeon::level::Coord,
     terrain: Option<Terrain>,
     /// The kind of the trap that is going off.
     trap: Option<u8>,
@@ -3507,7 +3518,7 @@ impl Game {
     /// `over_liquid`.
     /// C: teleport.c:goodpos(), for the hero.
     pub(crate) fn hero_good_position(&mut self, x: i16, y: i16, over_liquid: bool) -> bool {
-        if !crate::teleport::is_on_map(x, y) {
+        if !crate::dungeon::teleport::is_on_map(x, y) {
             return false;
         }
         if self.monster_at_position(x, y).is_some() {
@@ -3585,7 +3596,7 @@ impl Game {
     /// knows of. True if a path was found.
     /// C: hack.c:findtravelpath()
     fn find_travel_path(&mut self, mode: i32) -> bool {
-        use crate::level::{COLNO, ROWNO};
+        use crate::dungeon::level::{COLNO, ROWNO};
         if self.loop_state.travel_map.is_none() {
             self.loop_state.travel_map = Some(vec![false; COLNO * ROWNO]);
         }
@@ -3609,7 +3620,8 @@ impl Game {
                     self.hero.dx = i32::from(travel_x - here_x);
                     self.hero.dy = i32::from(travel_y - here_y);
                     self.set_multi_turn(0);
-                    self.instance_flags.travel_destination = crate::level::Coord { x: 0, y: 0 };
+                    self.instance_flags.travel_destination =
+                        crate::dungeon::level::Coord { x: 0, y: 0 };
                 }
                 return true;
             }
@@ -3657,7 +3669,7 @@ impl Game {
                         let next_y = y + i16::from(crate::command::YDIR[d]);
                         // Guessing leaves out spots that would never be
                         // picked as a guess, so travel doesn't dither.
-                        if !crate::teleport::is_on_map(next_x, next_y)
+                        if !crate::dungeon::teleport::is_on_map(next_x, next_y)
                             || (mode == TRAVP_GUESS && !self.vision.could_see(next_x, next_y))
                         {
                             continue;
@@ -3678,7 +3690,7 @@ impl Game {
                             }
                         }
                         if self.test_move(x, y, next_x - x, next_y - y, TEST_TRAV)
-                            && (self.level.seen_angles_at(crate::level::Coord {
+                            && (self.level.seen_angles_at(crate::dungeon::level::Coord {
                                 x: next_x,
                                 y: next_y,
                             }) != 0
@@ -3705,7 +3717,7 @@ impl Game {
                                             self.you("stop, unsure which way to go.");
                                         } else {
                                             self.instance_flags.travel_destination =
-                                                crate::level::Coord { x: 0, y: 0 };
+                                                crate::dungeon::level::Coord { x: 0, y: 0 };
                                         }
                                     }
                                     let (path_x, path_y) =
@@ -3810,10 +3822,13 @@ impl Game {
         if self.hero_at(x, y) {
             return true;
         }
-        if crate::teleport::is_on_map(x, y)
+        if crate::dungeon::teleport::is_on_map(x, y)
             && crate::display::glyph_is_map_symbol(glyph)
             && crate::display::glyph_map_symbol(glyph) == crate::tables::ids::S_stone
-            && self.level.seen_angles_at(crate::level::Coord { x, y }) == 0
+            && self
+                .level
+                .seen_angles_at(crate::dungeon::level::Coord { x, y })
+                == 0
         {
             return false;
         }
@@ -3899,7 +3914,7 @@ impl Game {
     /// C: hack.c:domove_fight_empty()
     fn move_fight_empty(&mut self, x: i16, y: i16) -> bool {
         use crate::tables::ids::{BOULDER, STATUE};
-        let off_edge = !crate::teleport::is_on_map(x, y);
+        let off_edge = !crate::dungeon::teleport::is_on_map(x, y);
         let glyph = if off_edge {
             crate::display::GLYPH_UNEXPLORED
         } else {
@@ -3925,7 +3940,8 @@ impl Game {
         } else {
             solid = !self.accessible(x, y) || self.terrain_at(x, y).is_furniture();
             let at = |g: &Self, object_type: i16| {
-                let head = g.level.objects_at[x as usize * crate::level::ROWNO + y as usize];
+                let head =
+                    g.level.objects_at[x as usize * crate::dungeon::level::ROWNO + y as usize];
                 g.objects
                     .next_here_chain(head)
                     .into_iter()
@@ -3968,7 +3984,10 @@ impl Game {
                     "nothing".to_owned()
                 }
             } else if solid {
-                if self.level.seen_angles_at(crate::level::Coord { x, y }) != 0
+                if self
+                    .level
+                    .seen_angles_at(crate::dungeon::level::Coord { x, y })
+                    != 0
                     || terrain <= Terrain::DrawbridgeWall
                     || matches!(terrain, Terrain::SecretDoor | Terrain::SecretCorridor)
                 {

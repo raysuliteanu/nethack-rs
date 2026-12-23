@@ -9,7 +9,7 @@
 
 //! Corridor and door generation.
 
-use crate::level::{COLNO, Coord, Level, ObjectKind, ROOM_OFFSET, ROWNO, Room, Terrain};
+use crate::dungeon::level::{COLNO, Coord, Level, ObjectKind, ROOM_OFFSET, ROWNO, Room, Terrain};
 use crate::rng::GameRng;
 
 /// How much C's room for doors grows at a time.
@@ -49,7 +49,7 @@ struct LevelOneHooks;
 impl CorridorHooks for LevelOneHooks {
     fn boulder(&mut self, level: &mut Level, rng: &mut GameRng, position: Coord) {
         rng.roll(2);
-        level.objects.push(crate::level::LevelObject {
+        level.objects.push(crate::dungeon::level::LevelObject {
             kind: ObjectKind::Boulder,
             position,
         });
@@ -597,7 +597,11 @@ impl Level {
         hooks: &mut dyn CorridorHooks,
     ) {
         let is_shop_door = !self
-            .in_rooms(position.x, position.y, Some(crate::level::RoomKind::Shop))
+            .in_rooms(
+                position.x,
+                position.y,
+                Some(crate::dungeon::level::RoomKind::Shop),
+            )
             .is_empty();
         let cell = self.cell_mut(position).expect("door position in bounds");
         // Avoid secret doors on already made doors.
@@ -645,12 +649,12 @@ impl Level {
                 cell.door_flags |= D_TRAPPED;
             }
         }
-        self.add_door_record(crate::level::RoomRef::Room(room_index), position);
+        self.add_door_record(crate::dungeon::level::RoomRef::Room(room_index), position);
     }
 
     /// C: mklev.c:add_door()
     /// C: mklev.c:alloc_doors()
-    fn add_door_record(&mut self, reference: crate::level::RoomRef, position: Coord) {
+    fn add_door_record(&mut self, reference: crate::dungeon::level::RoomRef, position: Coord) {
         if self.doors.len() >= self.door_room {
             self.door_room += DOOR_ROOM_INCREMENT;
         }
@@ -667,7 +671,7 @@ impl Level {
         self.doors.insert(first_door, position);
         self.room_mut(reference).first_door = first_door;
         for (index, other) in self.rooms.iter_mut().enumerate() {
-            if crate::level::RoomRef::Room(index) != reference
+            if crate::dungeon::level::RoomRef::Room(index) != reference
                 && other.door_count > 0
                 && other.first_door >= first_door
             {
@@ -675,7 +679,7 @@ impl Level {
             }
         }
         for (index, other) in self.subrooms.iter_mut().enumerate() {
-            if crate::level::RoomRef::Subroom(index) != reference
+            if crate::dungeon::level::RoomRef::Subroom(index) != reference
                 && other.door_count > 0
                 && other.first_door >= first_door
             {
@@ -686,7 +690,7 @@ impl Level {
 
     /// Whether `position` is just outside `room`, next to its interior.
     /// C: sp_lev.c:shared_with_room()
-    fn shared_with_room(&self, position: Coord, reference: crate::level::RoomRef) -> bool {
+    fn shared_with_room(&self, position: Coord, reference: crate::dungeon::level::RoomRef) -> bool {
         let room_no = self.room_no(reference);
         let room = self.room(reference);
         let Ok(cell) = self.cell(position) else {
@@ -707,7 +711,11 @@ impl Level {
     }
 
     /// C: sp_lev.c:maybe_add_door()
-    pub(crate) fn maybe_add_door(&mut self, position: Coord, reference: crate::level::RoomRef) {
+    pub(crate) fn maybe_add_door(
+        &mut self,
+        position: Coord,
+        reference: crate::dungeon::level::RoomRef,
+    ) {
         let room_no = self.room_no(reference);
         let room = self.room(reference);
         let inside = !room.irregular && room.contains(position.x, position.y);
@@ -723,7 +731,7 @@ impl Level {
     }
 
     /// C: sp_lev.c:add_doors_to_room()
-    pub(crate) fn add_doors_to_room(&mut self, reference: crate::level::RoomRef) {
+    pub(crate) fn add_doors_to_room(&mut self, reference: crate::dungeon::level::RoomRef) {
         let room = self.room(reference).clone();
         for x in room.low_x - 1..=room.high_x + 1 {
             for y in room.low_y - 1..=room.high_y + 1 {
@@ -737,7 +745,7 @@ impl Level {
             }
         }
         for subroom in room.subrooms {
-            self.add_doors_to_room(crate::level::RoomRef::Subroom(subroom));
+            self.add_doors_to_room(crate::dungeon::level::RoomRef::Subroom(subroom));
         }
     }
 }
@@ -751,7 +759,7 @@ impl Level {
         [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
             .into_iter()
             .any(|(x, y)| {
-                crate::teleport::is_on_map(x, y)
+                crate::dungeon::teleport::is_on_map(x, y)
                     && self
                         .cell(Coord { x, y })
                         .is_ok_and(|cell| !cell.edge && cell.room_no == room_number)
@@ -771,7 +779,7 @@ impl Level {
         let far_door = self.find_door_position(room_index, &room, direction, rng)?;
         let (xx, yy) = (far_door.x, far_door.y);
         let terrain = |y: i16| {
-            crate::teleport::is_on_map(xx, y)
+            crate::dungeon::teleport::is_on_map(xx, y)
                 .then(|| self.cell(Coord { x: xx, y }).expect("isok").terrain)
         };
         let ok = terrain(yy + dy) == Some(Terrain::Stone)
@@ -852,7 +860,7 @@ impl crate::game::Game {
         for _ in 0..8 {
             let room_index = self.rng.below(self.level.rooms.len() as i32) as usize;
             let room = &self.level.rooms[room_index];
-            if room.kind != crate::level::RoomKind::Ordinary {
+            if room.kind != crate::dungeon::level::RoomKind::Ordinary {
                 continue;
             }
             if room.door_count == 1 && self.rng.below(5) != 0 {

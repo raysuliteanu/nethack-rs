@@ -34,7 +34,7 @@ with `//! C: file.c` lines for the C files it covers, and each function has
 options file and `NETHACKOPTIONS` (`program/configuration.rs`, `options.rs`,
 `options/`), the playground and its lock (`program/playground.rs`), signals,
 then either restoring a saved game (`persistence/restore.rs`) or a new one
-(`hero/new_hero.rs`, `dungeon_init.rs`), and the move loop (`game_loop.rs`).
+(`hero/new_hero.rs`, `dungeon/init.rs`), and the move loop (`game_loop.rs`).
 Each turn the loop runs monsters and timers, then reads a command
 (`command.rs`, `interface/key_bindings.rs`) and dispatches it to the module
 of that action (`hero/movement.rs`, `action/eat.rs`, `action/zap.rs`,
@@ -44,9 +44,9 @@ of that action (`hero/movement.rs`, `action/eat.rs`, `action/zap.rs`,
 ## The game's state
 
 One `Game` value (`game.rs`) owns everything that C keeps in globals: the
-hero (`Hero`), flags, the current level (`Level`, `level.rs`), the dungeon's
-topology (`dungeon.rs`), the RNG, the object and monster stores, timers,
-light sources, the message state and the window port
+hero (`Hero`), flags, the current level (`Level`, `dungeon/level.rs`), the
+dungeon's topology (`dungeon.rs`), the RNG, the object and monster stores,
+timers, light sources, the message state and the window port
 ([ADR 0004](adr/0004-game-state-model.md)). Ported functions are methods on
 `Game` and take `&mut self`, so their bodies read like the C.
 

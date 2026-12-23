@@ -14,9 +14,9 @@
 //!
 //! C: timeout.c
 
+use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
-use crate::level::Coord;
 
 /// What a timer does when it goes off.
 /// C: enum timeout_types
@@ -1146,7 +1146,7 @@ impl Game {
         }
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let wet = self.is_pool(x, y) || self.is_lava(x, y);
-        if self.terrain_at(x, y) < crate::level::Terrain::Door && !wet {
+        if self.terrain_at(x, y) < crate::dungeon::level::Terrain::Door && !wet {
             return;
         }
         let t = self.intrinsic_timeout_of(LEVITATION);
@@ -1196,7 +1196,7 @@ impl Game {
     /// C: mkobj.c:shrink_glob()
     /// C: eat.c:eating_glob()
     fn shrink_glob(&mut self, object: ObjectId, expired: i64) {
-        use crate::ice::OnIce;
+        use crate::dungeon::ice::OnIce;
         use crate::object::{OBJ_CONTAINED, OBJ_FLOOR, OBJ_INVENT};
         let on_ice = self.object_on_ice(object);
         let container = self
@@ -1407,7 +1407,7 @@ impl Game {
         let mimic = t.symbol == crate::tables::ids::S_MIMIC;
         let mut hidden = (m.invisible && !self.see_invisible())
             || (mimic && m.appearance_kind() != crate::monster::creation::APPEARANCE_NOTHING);
-        let shelter = self.level.objects_at[crate::level::cell_index(m.x, m.y)];
+        let shelter = self.level.objects_at[crate::dungeon::level::cell_index(m.x, m.y)];
         let mut vanishes = String::new();
         if m.undetected {
             if t.hides_under()
@@ -1524,7 +1524,7 @@ impl Game {
         if on_floor {
             // A hiding monster may be exposed.
             if let Some(monster) = self.monster_at_position(x, y)
-                && self.level.objects_at[crate::level::cell_index(x, y)].is_none()
+                && self.level.objects_at[crate::dungeon::level::cell_index(x, y)].is_none()
                 && self.monster_type_of(monster).hides_under()
             {
                 self.monsters.get_mut(monster).undetected = false;

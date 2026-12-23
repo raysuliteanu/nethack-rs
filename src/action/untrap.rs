@@ -13,9 +13,10 @@
 use crate::action::zap::{D_BROKEN, D_NODOOR};
 use crate::command::item_actions::plural;
 use crate::command::{ECMD_OK, ECMD_TIME};
+use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::trap::is_pit;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::movement::{HVY_ENCUMBER, TEST_MOVE};
-use crate::level::{Coord, Terrain};
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::monster::death::DismountReason;
 use crate::monster::traits::Creature;
@@ -23,7 +24,6 @@ use crate::monster::trap::{FAILEDUNTRAP, NOWEBMSG};
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::{ARM, FINGER, HAND, an};
 use crate::tables::ids::*;
-use crate::trap::is_pit;
 
 /// C: MAXULEV
 const MAX_EXPERIENCE_LEVEL: i32 = 30;
@@ -658,14 +658,14 @@ impl Game {
         let x = self.hero.position.x + self.hero.dx as i16;
         let y = self.hero.position.y + self.hero.dy as i16;
         let at = Coord { x, y };
-        if !crate::teleport::is_on_map(x, y) {
+        if !crate::dungeon::teleport::is_on_map(x, y) {
             self.print_message_the("perils lurking there are beyond your grasp.");
             return false;
         }
         let trap = self.trap_at(at).filter(|&t| self.level.traps[t].seen);
         let here = self.hero_at(x, y);
         // Are there one or more containers here?
-        let index = crate::level::cell_index(x, y);
+        let index = crate::dungeon::level::cell_index(x, y);
         let boxes = if here {
             let pile = self.objects.next_here_chain(self.level.objects_at[index]);
             pile.into_iter()

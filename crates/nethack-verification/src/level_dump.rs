@@ -5,8 +5,8 @@ use std::fmt::Write as _;
 
 use nethack_rs::Coordxy;
 use nethack_rs::dungeon::LevelAddress;
+use nethack_rs::dungeon::level::{COLNO, Coord, Level, ObjectKind, ROWNO, Terrain};
 use nethack_rs::game::Game;
-use nethack_rs::level::{COLNO, Coord, Level, ObjectKind, ROWNO, Terrain};
 
 /// The level in the text format of the C oracle's level dump, with the
 /// level's own objects.

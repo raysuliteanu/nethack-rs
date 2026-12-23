@@ -16,19 +16,19 @@ use crate::command::{
     ECMD_CANCEL, ECMD_OK, MOVE_CMDS, MV_WALK, QueuedCommand, XDIR, YDIR, direction_from_delta,
 };
 use crate::display::{GLYPH_UNEXPLORED, object_glyph};
+use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain, cell_index};
+use crate::dungeon::teleport::is_on_map;
 use crate::game::Game;
 use crate::hero::movement::TEST_MOVE;
 use crate::interface::pick_position::{GFILTER_VIEW, GLOC_INTERESTING};
 use crate::interface::window::WindowKind;
 use crate::interface::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_ONE};
-use crate::level::{COLNO, Coord, ROWNO, Terrain, cell_index};
 use crate::lua::selection::Selection;
 use crate::monster::names::{Article, SUPPRESS_SADDLE};
 use crate::monster::positions::{D_CLOSED, D_ISOPEN, D_LOCKED};
 use crate::tables::ids::{
     BOULDER, CREDIT_CARD, FOOD_CLASS, LOCK_PICK, SADDLE, SKELETON_KEY, VIBRATING_SQUARE,
 };
-use crate::teleport::is_on_map;
 
 /// The mouse buttons, as bits.
 /// C: CLICK_1

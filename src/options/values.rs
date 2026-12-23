@@ -2006,7 +2006,7 @@ impl Game {
             O::MentionDecor => self.instance_flags.previous_decor = 0,
             O::RestOnSpace => self.update_rest_on_space(),
             O::Accessiblemsg => {
-                self.message_state.message_location = crate::level::Coord { x: 0, y: 0 };
+                self.message_state.message_location = crate::dungeon::level::Coord { x: 0, y: 0 };
             }
             _ => {}
         }
@@ -2237,7 +2237,7 @@ impl Game {
             }
             O::ScrollAmount => return or_default(session.wc_scroll_amount, DEFAULT),
             O::ScrollMargin => return or_default(session.wc_scroll_margin, DEFAULT),
-            O::Soundlib => crate::sounds::SOUND_LIBRARY,
+            O::Soundlib => crate::dungeon::sounds::SOUND_LIBRARY,
             O::Sortdiscoveries => return self.discoveries_order_text(for_file),
             O::Sortloot => LOOT_SORTS
                 .into_iter()

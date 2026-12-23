@@ -211,10 +211,10 @@ fn assert_level_matches_c_as(
         let mut d = (*(&raw const g::svl)).level.damagelist;
         while !d.is_null() {
             let x = &*d;
-            list.push(nethack_rs::level::Damage {
+            list.push(nethack_rs::dungeon::level::Damage {
                 when: x.when,
                 cost: x.cost,
-                place: nethack_rs::level::Coord {
+                place: nethack_rs::dungeon::level::Coord {
                     x: x.place.x,
                     y: x.place.y,
                 },
@@ -235,10 +235,10 @@ fn assert_level_matches_c_as(
             // mk_bubble() copies only the width, height and rows, leaving
             // the rest of a short bubble's mask uninitialized; nothing reads
             // it.
-            let mut bm = [0; nethack_rs::level::MAX_BMASK + 2];
+            let mut bm = [0; nethack_rs::dungeon::level::MAX_BMASK + 2];
             let used = usize::from(x.bm[1]) + 2;
             bm[..used].copy_from_slice(&x.bm[..used]);
-            list.push(nethack_rs::level::Bubble {
+            list.push(nethack_rs::dungeon::level::Bubble {
                 x: x.x,
                 y: x.y,
                 dx: x.dx,

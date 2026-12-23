@@ -10,8 +10,8 @@
 //!
 //! C: trap.c
 
+use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::Coord;
 use crate::object::OBJ_INVENT;
 use crate::object::names::capitalized;
 use crate::tables::ids::*;
@@ -53,7 +53,7 @@ impl Game {
             AnimationCause::Trap
         };
         self.delete_trap(trap);
-        let head = self.level.objects_at[crate::level::cell_index(at.x, at.y)];
+        let head = self.level.objects_at[crate::dungeon::level::cell_index(at.x, at.y)];
         let statues: Vec<_> = self
             .objects
             .next_here_chain(head)
@@ -225,7 +225,7 @@ impl Game {
         if self.hero_at(x, y)
             && self.hero_polymorphed()
             && self.monster_types[self.hero.current_species as usize].hides_under()
-            && self.level.objects_at[crate::level::cell_index(x, y)].is_none()
+            && self.level.objects_at[crate::dungeon::level::cell_index(x, y)].is_none()
         {
             self.hero.undetected = false;
         }

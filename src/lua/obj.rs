@@ -532,7 +532,7 @@ unsafe extern "C" fn obj_at_location(state: *mut ffi::lua_State) -> c_int {
             let y = ffi::luaL_checkinteger(state, 2) as i16;
             let (x, y) = to_absolute_coord(game, x, y);
             ffi::lua_settop(state, -3);
-            let top = game.level.objects_at[x as usize * crate::level::ROWNO + y as usize];
+            let top = game.level.objects_at[x as usize * crate::dungeon::level::ROWNO + y as usize];
             push_obj(state, game, top);
         }
         1
@@ -773,7 +773,7 @@ unsafe extern "C" fn obj_bury(state: *mut ffi::lua_State) -> c_int {
             };
             let mut gone = false;
             if let (Some(object), Some((x, y))) = (object, at)
-                && crate::teleport::is_on_map(x, y)
+                && crate::dungeon::teleport::is_on_map(x, y)
             {
                 let o = game.objects.get_mut(object);
                 (o.x, o.y) = (x, y);

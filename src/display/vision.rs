@@ -21,8 +21,8 @@
 //! C: vision.c
 //! C: display.c
 
+use crate::dungeon::level::{COLNO, ROWNO, Terrain};
 use crate::game::Game;
-use crate::level::{COLNO, ROWNO, Terrain};
 use crate::tables::ids::*;
 
 /// The could-see bits of one position.
@@ -189,7 +189,7 @@ impl Vision {
     /// Whether something blocks sight at (`x`, `y`), for sanity checks.
     /// C: vision.c:get_viz_clear()
     pub fn clear_map(&self, x: i16, y: i16) -> bool {
-        crate::teleport::is_on_map(x, y) && self.clear[y as usize][x as usize] == 0
+        crate::dungeon::teleport::is_on_map(x, y) && self.clear[y as usize][x as usize] == 0
     }
 
     /// The one-time setup: both tables empty, the first one current.
@@ -955,7 +955,7 @@ impl Game {
     pub fn does_block(&self, x: i16, y: i16) -> i32 {
         let cell = *self
             .level
-            .cell(crate::level::Coord { x, y })
+            .cell(crate::dungeon::level::Coord { x, y })
             .expect("a map position");
         const D_CLOSED: u8 = 0x04;
         const D_LOCKED: u8 = 0x08;
@@ -1016,7 +1016,7 @@ impl Game {
         let mut blocks = [[false; COLNO]; ROWNO];
         for (y, row) in blocks.iter_mut().enumerate() {
             for (x, b) in row.iter_mut().enumerate().skip(1) {
-                let position = crate::level::Coord {
+                let position = crate::dungeon::level::Coord {
                     x: x as i16,
                     y: y as i16,
                 };
@@ -1145,7 +1145,9 @@ impl Game {
                 let low_column = (hero_x - 1).max(1);
                 for row in hero_y - 1..=hero_y + 1 {
                     for column in low_column..=hero_x + 1 {
-                        if !crate::teleport::is_on_map(column, row) || !self.is_pool(column, row) {
+                        if !crate::dungeon::teleport::is_on_map(column, row)
+                            || !self.is_pool(column, row)
+                        {
                             continue;
                         }
                         let t = &mut self.vision.tables[next];
@@ -1199,7 +1201,7 @@ impl Game {
                         for column in start..=stop {
                             let old_row_value = self.vision.tables[next].rows[r][column as usize];
                             self.vision.tables[next].rows[r][column as usize] |= IN_SIGHT;
-                            let position = crate::level::Coord {
+                            let position = crate::dungeon::level::Coord {
                                 x: column as i16,
                                 y: row as i16,
                             };
@@ -1282,7 +1284,7 @@ impl Game {
                 let next_v = self.vision.tables[next].rows[row][c];
                 let old_v = self.vision.tables[old].rows[row][c];
                 let angles = SEENV_MATRIX[row_angle][column_angle];
-                let position = crate::level::Coord {
+                let position = crate::dungeon::level::Coord {
                     x: column,
                     y: row as i16,
                 };
@@ -1310,7 +1312,7 @@ impl Game {
                         let far_y = (row as i32 + dy) as usize;
                         let flit = self
                             .level
-                            .cell(crate::level::Coord {
+                            .cell(crate::dungeon::level::Coord {
                                 x: far_x as i16,
                                 y: far_y as i16,
                             })
@@ -1360,12 +1362,12 @@ impl Game {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let here = *self
             .level
-            .cell(crate::level::Coord {
+            .cell(crate::dungeon::level::Coord {
                 x: hero_x,
                 y: hero_y,
             })
             .expect("the hero is on the map");
-        let room_index = i32::from(here.room_no) - i32::from(crate::level::ROOM_OFFSET);
+        let room_index = i32::from(here.room_no) - i32::from(crate::dungeon::level::ROOM_OFFSET);
         if room_index >= 0 {
             let room = self.level.rooms[room_index as usize].clone();
             for cell_y in room.low_y - 1..=room.high_y + 1 {
@@ -1500,11 +1502,11 @@ impl Game {
 
     fn set_level_seen_angles(&mut self, x: i16, y: i16, angles: u8) {
         self.level
-            .set_seen_angles(crate::level::Coord { x, y }, angles);
+            .set_seen_angles(crate::dungeon::level::Coord { x, y }, angles);
     }
 
     fn or_seen_angles(&mut self, x: i16, y: i16, angles: u8) {
-        let position = crate::level::Coord { x, y };
+        let position = crate::dungeon::level::Coord { x, y };
         let old = self.level.seen_angles_at(position);
         self.level.set_seen_angles(position, old | angles);
     }

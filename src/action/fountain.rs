@@ -14,10 +14,10 @@
 
 use crate::command::enlightenment::LookedAt;
 use crate::command::item_actions::plural;
+use crate::dungeon::level::{Coord, Terrain};
 use crate::end_of_game::Killer;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
-use crate::level::{Coord, Terrain};
 use crate::monster::movement::NO_TRAP_FLAGS;
 use crate::monster::traits::Creature;
 use crate::object::erosion::ErosionOutcome;
@@ -138,7 +138,7 @@ impl Game {
         if self.hero.trap_turns != 0
             && matches!(
                 self.hero.trap_type,
-                crate::trap::TT_INFLOOR | crate::trap::TT_LAVA
+                crate::dungeon::trap::TT_INFLOOR | crate::dungeon::trap::TT_LAVA
             )
         {
             // When stuck in floor (not possible at fountain or sink location,
@@ -287,7 +287,7 @@ impl Game {
         self.level.cell_mut(at).expect("on the map").door_flags = 0;
         // No kelp!
         self.delete_engraving_at(x, y);
-        let pile = self.level.objects_at[crate::level::cell_index(x, y)];
+        let pile = self.level.objects_at[crate::dungeon::level::cell_index(x, y)];
         self.water_damage_chain(pile, true);
         if let Some(monster) = self.monster_at_position(x, y) {
             self.monster_in_liquid(monster);
@@ -1016,7 +1016,7 @@ impl Game {
     /// place.
     /// C: do.c:teleport_sink()
     fn teleport_sink(&mut self) -> bool {
-        use crate::level::{COLNO, ROWNO};
+        use crate::dungeon::level::{COLNO, ROWNO};
         let hero = self.hero.position;
         for _ in 0..200 {
             let x = 1 + self.rng.roll(COLNO as i32 - 3) as i16;
@@ -1154,7 +1154,7 @@ impl Game {
             RIN_HUNGER => {
                 let mut tells = false;
                 let hero = self.hero.position;
-                let pile = self.level.objects_at[crate::level::cell_index(hero.x, hero.y)];
+                let pile = self.level.objects_at[crate::dungeon::level::cell_index(hero.x, hero.y)];
                 for object in self.objects.next_here_chain(pile) {
                     if Some(object) == self.worn.ball
                         || Some(object) == self.worn.chain

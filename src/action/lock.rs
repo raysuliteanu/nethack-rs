@@ -16,10 +16,10 @@
 //! C: trap.c
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::dungeon::level::{Coord, Terrain};
 use crate::flags::{AUTOUNLOCK_APPLY_KEY, AUTOUNLOCK_KICK, AUTOUNLOCK_UNTRAP};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::OccupationAction;
-use crate::level::{Coord, Terrain};
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::object::OBJ_FLOOR;
 use crate::object::names::{FINGER, an, capitalized};
@@ -552,7 +552,7 @@ impl Game {
             return Err(true);
         }
         let mut any = false;
-        let index = crate::level::cell_index(x, y);
+        let index = crate::dungeon::level::cell_index(x, y);
         for object in self.objects.next_here_chain(self.level.objects_at[index]) {
             // In case of automatic unlocking, act on the container directly.
             let o = self.objects.get(object);
@@ -671,7 +671,7 @@ impl Game {
         let Coord { x, y } = at;
         let kind = self.objects.get(tool).kind;
         // Not the hero's location; pick the lock in an adjacent door.
-        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_PIT {
+        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_PIT {
             self.you_cant("reach over the edge of the pit.");
             return Err(false);
         }
@@ -807,7 +807,7 @@ impl Game {
         }
         let x = self.hero.position.x + self.hero.dx as i16;
         let y = self.hero.position.y + self.hero.dy as i16;
-        if crate::teleport::is_on_map(x, y) {
+        if crate::dungeon::teleport::is_on_map(x, y) {
             return Some(Coord { x, y });
         }
         if let Some(complaint) = complaint {
@@ -872,7 +872,7 @@ impl Game {
         }
         // A lock is made only for the honest man, the thief will break it.
         self.loop_state.lock_work.container = None;
-        let index = crate::level::cell_index(x, y);
+        let index = crate::dungeon::level::cell_index(x, y);
         for object in self.objects.next_here_chain(self.level.objects_at[index]) {
             let o = self.objects.get(object);
             if !matches!(o.kind, LARGE_BOX | CHEST) {
@@ -943,7 +943,7 @@ impl Game {
 
     /// Whether the hero learns something about (`x`, `y`) by feeling there.
     fn learns_by_feeling(&mut self, x: i16, y: i16) -> bool {
-        let index = crate::level::cell_index(x, y);
+        let index = crate::dungeon::level::cell_index(x, y);
         let glyph = self.level.memory[index].glyph;
         self.note_level_features();
         let seen = self.level.memory[index].last_seen_terrain;
@@ -972,7 +972,8 @@ impl Game {
             return ECMD_OK;
         }
         let hero = self.hero.position;
-        let in_pit = self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_PIT;
+        let in_pit =
+            self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_PIT;
         let spot = match at {
             Some(at) => at,
             None => {
@@ -1005,7 +1006,7 @@ impl Game {
             result = ECMD_TIME;
         }
         {
-            let index = crate::level::cell_index(x, y);
+            let index = crate::dungeon::level::cell_index(x, y);
             let glyph = self.level.memory[index].glyph;
             self.note_level_features();
             let seen = self.level.memory[index].last_seen_terrain;
@@ -1132,7 +1133,7 @@ impl Game {
             return true;
         }
         if disguise == Some(APPEARANCE_OBJECT)
-            || self.level.objects_at[crate::level::cell_index(x, y)].is_some()
+            || self.level.objects_at[crate::dungeon::level::cell_index(x, y)].is_some()
         {
             if !quietly {
                 self.print_message("Something's in the way.");
@@ -1150,7 +1151,7 @@ impl Game {
             self.you_cant("close anything -- you have no hands!");
             return ECMD_OK;
         }
-        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_PIT {
+        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_PIT {
             self.you_cant("reach over the edge of the pit.");
             return ECMD_OK;
         }
@@ -1164,7 +1165,7 @@ impl Game {
             return ECMD_TIME;
         }
         let see = if self.blind() { "feel" } else { "see" };
-        if !crate::teleport::is_on_map(x, y) {
+        if !crate::dungeon::teleport::is_on_map(x, y) {
             self.you(&format!("{see} no door there."));
             return result;
         }
@@ -1492,7 +1493,7 @@ impl Game {
         // and Rider corpses will remain intact); usually the chest will be
         // destroyed too, but not if it is being carried.
         let mut gone = false;
-        let index = crate::level::cell_index(x, y);
+        let index = crate::dungeon::level::cell_index(x, y);
         for object in self.objects.next_here_chain(self.level.objects_at[index]) {
             if shopkeeper.is_some() {
                 loss += self.steal_from_shop(object, x, y, peaceful, true);

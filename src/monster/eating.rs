@@ -11,8 +11,8 @@
 //!
 //! C: mon.c
 
+use crate::dungeon::level::{ROWNO, RoomKind};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::{ROWNO, RoomKind};
 use crate::monster::movement::MonsterMeal;
 use crate::monster::traits::Creature;
 use crate::object::names::make_plural;
@@ -74,7 +74,9 @@ impl Game {
         let m = self.monsters.get(monster);
         let (x, y) = (m.x, m.y);
         let engulfs = m.species == PM_GELATINOUS_CUBE;
-        if self.objects.get(container).contents.is_none() || !crate::teleport::is_on_map(x, y) {
+        if self.objects.get(container).contents.is_none()
+            || !crate::dungeon::teleport::is_on_map(x, y)
+        {
             return;
         }
         if !engulfs && self.vision.can_see_location(x, y) {
@@ -741,7 +743,7 @@ impl Game {
         {
             let room = self
                 .level
-                .cell(crate::level::Coord { x, y })
+                .cell(crate::dungeon::level::Coord { x, y })
                 .map_or(0, |c| c.room_no);
             let hero = self.hero.position;
             if self

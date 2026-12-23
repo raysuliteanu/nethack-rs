@@ -119,10 +119,10 @@ impl Game {
     /// C: dungeon.c:u_on_newpos()
     pub fn hero_on_new_position(&mut self, x: i16, y: i16) {
         assert!(
-            crate::teleport::is_on_map(x, y),
+            crate::dungeon::teleport::is_on_map(x, y),
             "u_on_newpos: trying to place hero off map <{x},{y}>"
         );
-        self.hero.position = crate::level::Coord { x, y };
+        self.hero.position = crate::dungeon::level::Coord { x, y };
         self.clip_around(x, y);
         self.hero.undetected = false;
         self.steed_shares_position();
@@ -155,7 +155,9 @@ impl Game {
         }
         let position = self.hero.position;
         let terrain = self.level.cell(position).expect("on the map").terrain;
-        if terrain != crate::level::Terrain::Corridor && terrain != crate::level::Terrain::Room {
+        if terrain != crate::dungeon::level::Terrain::Corridor
+            && terrain != crate::dungeon::level::Terrain::Room
+        {
             return;
         }
         let buried_here = self

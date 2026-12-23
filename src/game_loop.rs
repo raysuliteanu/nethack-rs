@@ -249,10 +249,10 @@ impl Game {
         let adrift = self.hero.alignment.kind != current;
         let mut buf = String::new();
         if adrift {
-            let alignment = crate::quest_text::alignment_text(self.hero.alignment.kind);
+            let alignment = crate::dungeon::quest_text::alignment_text(self.hero.alignment.kind);
             buf = format!(" adrift {alignment}");
         } else if new_game || original != current {
-            buf = format!(" {}", crate::quest_text::alignment_text(current));
+            buf = format!(" {}", crate::dungeon::quest_text::alignment_text(current));
         }
         const ROLE_MALE: i16 = 0x1000;
         const ROLE_FEMALE: i16 = 0x2000;
@@ -336,7 +336,7 @@ impl Game {
         }
         self.display_state.redraw_status = true;
         if resuming {
-            let crate::level::Coord { x, y } = self.hero.position;
+            let crate::dungeon::level::Coord { x, y } = self.hero.position;
             self.read_engraving_at(x, y); // Subset of pickup().
             self.catch_up_shop_repairs();
         }
@@ -439,7 +439,7 @@ impl Game {
                 // On average again 30 turns from now.
                 self.action_context.seer_turn = self.moves + i64::from(self.rng.range(31, 15));
             }
-            if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_LAVA {
+            if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_LAVA {
                 self.sink_into_lava();
             } else if !self.hero.moved {
                 // When/if hero escapes from lava, he can't just stay there.
@@ -518,7 +518,7 @@ impl Game {
                 return;
             }
             if self.action_context.multi_turn_move {
-                if self.multi_turn < crate::level::COLNO as i32 {
+                if self.multi_turn < crate::dungeon::level::COLNO as i32 {
                     self.multi_turn -= 1;
                     if self.multi_turn == 0 {
                         self.end_running(true);
@@ -957,7 +957,7 @@ impl Game {
     pub fn init_hero_track(&mut self) {
         self.hero_track_count = 0;
         self.hero_track_index = 0;
-        self.hero_track = [crate::level::Coord { x: 0, y: 0 }; UTSZ];
+        self.hero_track = [crate::dungeon::level::Coord { x: 0, y: 0 }; UTSZ];
     }
 }
 
@@ -1043,7 +1043,7 @@ pub struct LoopState {
     /// Where the player clicked, or looked through a menu; not on the map if
     /// nowhere.
     /// C: gc.clicklook_cc
-    pub click_position: crate::level::Coord,
+    pub click_position: crate::dungeon::level::Coord,
     /// The parameter that the key typed last gives its command.
     /// C: gc.cmd_bind->param
     pub command_parameter: Option<String>,
@@ -1095,7 +1095,7 @@ pub struct LoopState {
     /// C: gd.domove_succeeded
     pub move_succeeded: i64,
     /// C: gk.kickedloc
-    pub kicked_location: crate::level::Coord,
+    pub kicked_location: crate::dungeon::level::Coord,
     /// C: gi.in_doagain
     pub repeating_command: bool,
     /// Oldest first: what `^A` repeats (`CQ_REPEAT`), and commands to run
@@ -1132,13 +1132,13 @@ pub struct LoopState {
     pub first_sale: bool,
     /// Who takes the dead hero's things, and where they put them.
     /// C: gr.repo
-    pub repossessor: Option<(crate::game::MonsterId, crate::level::Coord)>,
+    pub repossessor: Option<(crate::game::MonsterId, crate::dungeon::level::Coord)>,
     /// The lock that the hero works on.
     /// C: gx.xlock
     pub lock_work: crate::action::lock::LockWork,
     /// The boulder that is rolling, and where it started.
     /// C: gl.launchplace
-    pub rolling_boulder: Option<(crate::game::ObjectId, crate::level::Coord)>,
+    pub rolling_boulder: Option<(crate::game::ObjectId, crate::dungeon::level::Coord)>,
     /// The hero has been told that they hit what they dig.
     /// C: gd.did_dig_msg
     pub did_dig_message: bool,
@@ -1225,7 +1225,7 @@ pub struct LoopState {
     pub acid_booms: Option<(u32, u32)>,
     /// Where `erode_object()` takes the object to be.
     /// C: gb.bhitpos
-    pub erode_spot: Option<crate::level::Coord>,
+    pub erode_spot: Option<crate::dungeon::level::Coord>,
     /// Whether `eat_ok()` and `drink_ok()` let the hero choose something
     /// else.
     /// C: getobj_else

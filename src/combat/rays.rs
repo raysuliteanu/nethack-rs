@@ -27,9 +27,10 @@ use crate::combat::monster_fight::{ATTACK_HIT, ATTACK_MISSED};
 use crate::combat::monster_missiles::exclamation;
 use crate::command::item_actions::plural;
 use crate::display::{DISP_BEAM, DISP_CHANGE, DISP_END, zap_direction_glyph};
+use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::teleport::RLOC_MSG;
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::{Coord, Terrain};
 use crate::monster::items::{Mishap, Offense};
 use crate::monster::names::species_name;
 use crate::monster::traits::Creature;
@@ -37,7 +38,6 @@ use crate::object::erosion::ErosionType;
 use crate::object::names::{ARM, EYE, an, the_unique_monster};
 use crate::tables::Attack;
 use crate::tables::ids::*;
-use crate::teleport::RLOC_MSG;
 
 /// The hero's fireball.
 /// C: ZT_SPELL(ZT_FIRE)
@@ -132,7 +132,7 @@ impl Game {
 
     /// The terrain at (`x`, `y`), off the map stone.
     fn terrain_or_stone(&self, x: i16, y: i16) -> Terrain {
-        if crate::teleport::is_on_map(x, y) {
+        if crate::dungeon::teleport::is_on_map(x, y) {
             self.terrain_at(x, y)
         } else {
             Terrain::Stone
@@ -177,7 +177,7 @@ impl Game {
             x += dx as i16;
             y += dy as i16;
             let came_in_sight = |g: &Game| {
-                crate::teleport::is_on_map(last_x, last_y)
+                crate::dungeon::teleport::is_on_map(last_x, last_y)
                     && g.vision.can_see_location(last_x, last_y)
             };
             let mut bounces = self.terrain_or_stone(x, y) == Terrain::Stone;
@@ -1302,7 +1302,7 @@ impl Game {
             // debris of a drawbridge; as in C, it goes on from there.
             let from = self.projectile_position;
             let (x, y) = (from.x + dx, from.y + dy);
-            if !crate::teleport::is_on_map(x, y) {
+            if !crate::dungeon::teleport::is_on_map(x, y) {
                 break;
             }
             self.projectile_position = Coord { x, y };
@@ -1318,7 +1318,7 @@ impl Game {
             }
             let Coord { x, y } = self.projectile_position;
             let mut hit = 0;
-            let index = crate::level::cell_index(x, y);
+            let index = crate::dungeon::level::cell_index(x, y);
             // Hitting an object can move it down the pile, to be hit again.
             let mut next = self.level.objects_at[index];
             while let Some(object) = next {
@@ -1445,7 +1445,7 @@ impl Game {
                 // For consistency with zap.c, don't identify.
                 let m = self.monsters.get(target);
                 let (x, y, priest) = (m.x, m.y, m.is_priest);
-                let temple = crate::level::RoomKind::Temple;
+                let temple = crate::dungeon::level::RoomKind::Temple;
                 if priest && !self.level.in_rooms(x, y, Some(temple)).is_empty() {
                     if self.vision.can_see_location(x, y) {
                         let name = self.monster_name_upper(target);

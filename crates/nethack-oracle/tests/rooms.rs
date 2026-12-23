@@ -6,8 +6,8 @@ use nethack_oracle::{Oracle, assert_same_draws, assert_same_level};
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::dungeon::LevelAddress;
+use nethack_rs::dungeon::level::{Level, Room};
 use nethack_rs::game::Game;
-use nethack_rs::level::{Level, Room};
 use nethack_rs::rng::GameRng;
 use nethack_verification::rng_trace;
 

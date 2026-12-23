@@ -11,8 +11,8 @@
 //! (`worm_number`) and a chain of segments behind its head.
 //! C: worm.c
 
+use crate::dungeon::level::{COLNO, Coord, ROWNO};
 use crate::game::{Game, MonsterId};
-use crate::level::{COLNO, Coord, ROWNO};
 
 /// The most long worms a level can hold, plus one.
 /// C: MAX_NUM_WORMS
@@ -125,7 +125,8 @@ impl Game {
         // Place a segment at the old head.
         let old_head = *segments.last().expect("the head's own segment");
         segments.push(head);
-        self.level.monster_at[crate::level::cell_index(old_head.x, old_head.y)] = Some(worm);
+        self.level.monster_at[crate::dungeon::level::cell_index(old_head.x, old_head.y)] =
+            Some(worm);
         self.update_location(old_head.x, old_head.y);
         let grows_at = self.level.worms.grow_time[number];
         if grows_at > self.moves {
@@ -307,13 +308,13 @@ impl Game {
         let mut clone = None;
         if new_number != 0 {
             // Clone_mon() puts the new head here.
-            self.level.monster_at[crate::level::cell_index(x, y)] = None;
+            self.level.monster_at[crate::dungeon::level::cell_index(x, y)] = None;
             clone = self.clone_monster(worm, x, y);
         }
         let by_monster = self.action_context.monster_moving;
         let Some(clone) = clone else {
             // Sometimes the tail end dies.
-            self.level.monster_at[crate::level::cell_index(x, y)] = Some(worm);
+            self.level.monster_at[crate::dungeon::level::cell_index(x, y)] = Some(worm);
             let name = self.monster_name(worm);
             if !by_monster {
                 self.you(&format!("cut part of the tail off of {name}."));
@@ -352,7 +353,8 @@ impl Game {
         let mut tail = tail;
         let head = tail.pop().expect("the segment that was hit");
         for segment in &tail {
-            self.level.monster_at[crate::level::cell_index(segment.x, segment.y)] = Some(clone);
+            self.level.monster_at[crate::dungeon::level::cell_index(segment.x, segment.y)] =
+                Some(clone);
         }
         let n = self.monsters.get(clone);
         tail.push(Coord { x: n.x, y: n.y });
@@ -382,13 +384,14 @@ impl Game {
         // Head segment is co-located with worm itself.
         *last = head;
         for segment in tail {
-            self.level.monster_at[crate::level::cell_index(segment.x, segment.y)] = Some(worm);
+            self.level.monster_at[crate::dungeon::level::cell_index(segment.x, segment.y)] =
+                Some(worm);
         }
     }
 
     /// A worm segment at (`x`, `y`) is gone.
     fn clear_worm_segment(&mut self, x: i16, y: i16) {
-        self.level.monster_at[crate::level::cell_index(x, y)] = None;
+        self.level.monster_at[crate::dungeon::level::cell_index(x, y)] = None;
         self.update_location(x, y);
     }
 

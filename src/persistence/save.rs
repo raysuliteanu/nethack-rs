@@ -24,8 +24,8 @@
 //! C: save.c
 
 use crate::display::light::{LightId, LightSource};
+use crate::dungeon::level::{COLNO, Coord, ROWNO, Room, cell_index};
 use crate::game::{Game, MonsterId, ObjectId, Restoring};
-use crate::level::{COLNO, Coord, ROWNO, Room, cell_index};
 use crate::monster::Monster;
 use crate::object::{OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_MINVENT, Object};
 use crate::persistence::save_layout::{SaveWriter, SavedLayout};
@@ -472,7 +472,7 @@ impl Game {
             }
             writer.structure(&mut trap);
         }
-        writer.bytes(&[0; crate::trap::TRAP_C_SIZE]);
+        writer.bytes(&[0; crate::dungeon::trap::TRAP_C_SIZE]);
         self.save_objects(writer, self.level.floor_objects, free);
         self.save_objects(writer, self.level.buried_objects, free);
         self.save_objects(writer, self.bill_objects, free);
@@ -505,7 +505,7 @@ impl Game {
             self.bill_objects = None;
             // C then clears the level structures and zeroes the rooms
             // (UB-020); the port's next level starts from a new `Level`.
-            self.level = crate::level::Level::default();
+            self.level = crate::dungeon::level::Level::default();
         }
     }
 
@@ -532,7 +532,7 @@ impl Game {
         }
         self.init_hero_track();
         // See `save_level()`.
-        self.level = crate::level::Level::default();
+        self.level = crate::dungeon::level::Level::default();
     }
 
     /// Writes the rooms, each followed by its subrooms.

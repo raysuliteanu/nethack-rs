@@ -29,10 +29,10 @@ use std::sync::Mutex;
 
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals::{self as g, MAX_SUBROOMS, MAXNROFROOMS};
-use nethack_rs::game::{Game, Hero};
-use nethack_rs::level::{
+use nethack_rs::dungeon::level::{
     COLNO, Cell, Coord, Level, LevelObject, ObjectKind, ROWNO, Room, RoomKind, Stairway, Terrain,
 };
+use nethack_rs::game::{Game, Hero};
 use nethack_verification::rng_trace::RngDraw;
 
 /// C functions declared `staticfn` in their source file, so missing from the
@@ -972,7 +972,7 @@ impl Oracle {
                 unsafe { std::slice::from_raw_parts((&raw const trap.vl).cast::<u8>(), 4) }
                     .try_into()
                     .expect("vlaunchinfo is four bytes");
-            level.traps.push(nethack_rs::trap::Trap {
+            level.traps.push(nethack_rs::dungeon::trap::Trap {
                 position: Coord {
                     x: trap.tx,
                     y: trap.ty,

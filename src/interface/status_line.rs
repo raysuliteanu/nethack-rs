@@ -395,7 +395,7 @@ impl Game {
             return name.clone();
         }
         if self.topology.in_endgame(level) {
-            let plane = crate::dungeon_overview::endgame_level_name(depth);
+            let plane = crate::dungeon::overview::endgame_level_name(depth);
             // Just keep the element.
             return if with_branch {
                 plane
@@ -1084,7 +1084,7 @@ fn same_rule(first: Option<&Rc<HighlightRule>>, second: Option<&Rc<HighlightRule
 /// field keeps its separating space when it is empty, as in C.
 /// C: botl.c:do_statusline2()
 fn second_status_layout(parts: [&str; 6]) -> String {
-    use crate::level::COLNO;
+    use crate::dungeon::level::COLNO;
     let [place, health, experience, time, conditions, version] = parts;
     let width = place.len() + health.len() + conditions.len() + 3;
     let line = if width + experience.len() + time.len() + version.len() < COLNO {

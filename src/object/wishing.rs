@@ -10,9 +10,9 @@
 //!
 //! C: zap.c, potion.c
 
+use crate::dungeon::level::Terrain;
 use crate::game::{Game, MonsterId};
 use crate::interface::window::{TextAttribute, WindowKind};
-use crate::level::Terrain;
 use crate::object::names::Wish;
 use crate::tables::ids::*;
 

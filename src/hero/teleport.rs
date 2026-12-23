@@ -14,13 +14,13 @@
 
 use crate::action::stairs_and_dropping::{UTOTYPE_NONE, UTOTYPE_PORTAL};
 use crate::dungeon::LevelAddress;
+use crate::dungeon::level::{COLNO, Coord, ROWNO, RoomKind};
+use crate::dungeon::teleport::is_on_map;
+use crate::dungeon::trap::TT_BURIEDBALL;
 use crate::game::{Game, ObjectId};
 use crate::hero::new_hero::{KEEN, NO_SPELL};
-use crate::level::{COLNO, Coord, ROWNO, RoomKind};
 use crate::monster::trap::{FORCETRAP, VIASITTING};
 use crate::tables::ids::*;
-use crate::teleport::is_on_map;
-use crate::trap::TT_BURIEDBALL;
 
 /// C: shudder_for_moment[]
 const SHUDDER: &str = "shudder for a moment.";
@@ -65,7 +65,7 @@ impl Game {
         {
             let x = x + self.rng.below(3) as i16 - 1;
             let y = y + self.rng.below(3) as i16 - 1;
-            if crate::teleport::is_on_map(x, y) && self.teleport_ok(x, y, false) {
+            if crate::dungeon::teleport::is_on_map(x, y) && self.teleport_ok(x, y, false) {
                 self.teleport_hero_to(x, y, MOVE_TELEPORT);
             }
         }
@@ -77,7 +77,8 @@ impl Game {
     fn teleport_ok(&mut self, x: i16, y: i16, trap_ok: bool) -> bool {
         if !trap_ok && let Some(trap) = self.trap_at(Coord { x, y }) {
             let kind = i32::from(self.level.traps[trap].kind);
-            let over_hole = (crate::trap::is_pit(kind) || crate::trap::is_hole(kind))
+            let over_hole = (crate::dungeon::trap::is_pit(kind)
+                || crate::dungeon::trap::is_hole(kind))
                 && (self.levitation() || self.flying());
             if kind != VIBRATING_SQUARE && !over_hole {
                 return false;

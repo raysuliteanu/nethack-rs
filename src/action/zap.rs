@@ -23,8 +23,8 @@ use crate::combat::explosions::{BlastLook, BlastSource};
 use crate::command::item_actions::plural;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::display::{DISP_BEAM, DISP_END};
+use crate::dungeon::level::{Coord, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::{Coord, Terrain};
 use crate::monster::traits::Creature;
 use crate::object::erosion::{EF_GREASE, ErosionOutcome, ErosionType};
 use crate::object::inventory::{Chosen, ObjectSuitability};
@@ -462,7 +462,7 @@ impl Game {
                     }
                     found[3] += 1;
                 }
-                let marker = g.level.memory[crate::level::cell_index(x, y)].glyph;
+                let marker = g.level.memory[crate::dungeon::level::cell_index(x, y)].glyph;
                 if crate::display::glyph_is_invisible(marker) {
                     kept_unseen += 1;
                 } else if !g.can_spot_monster(monster) {
@@ -558,7 +558,7 @@ impl Game {
     /// C: detect.c:foundone()
     fn found_one(&mut self, x: i16, y: i16, glyph: i32) {
         if crate::display::glyph_is_map_symbol(glyph) {
-            self.level.memory[crate::level::cell_index(x, y)].seen_angles = 0xff;
+            self.level.memory[crate::dungeon::level::cell_index(x, y)].seen_angles = 0xff;
         }
         let blind = self.blind();
         let save = self.vision.vision_array(x, y);
@@ -1378,7 +1378,7 @@ impl Game {
                     let ceiling = self.ceiling(x, y);
                     self.you(&format!("probe towards the {ceiling}."));
                 } else {
-                    let index = crate::level::cell_index(x, y);
+                    let index = crate::dungeon::level::cell_index(x, y);
                     self.note_level_features();
                     let remembered = self.level.memory[index].last_seen_terrain;
                     found = self.beam_hit_pile(object, x, y, dz) != 0;
@@ -1470,7 +1470,7 @@ impl Game {
                 } else if dz < 0 {
                     let face = self.body_part(FACE);
                     self.print_message(&format!("Blood drips on your {face}."));
-                } else if self.level.objects_at[crate::level::cell_index(x, y)].is_none() {
+                } else if self.level.objects_at[crate::dungeon::level::cell_index(x, y)].is_none() {
                     let engraved = self.engraving_at(x, y).is_some_and(|e| {
                         self.level.engravings[e].kind == crate::action::engrave::ENGRAVE
                     });
@@ -1497,7 +1497,7 @@ impl Game {
         if dz < 0
             && self.hero.undetected
             && you.hides_under()
-            && let Some(top) = self.level.objects_at[crate::level::cell_index(x, y)]
+            && let Some(top) = self.level.objects_at[crate::dungeon::level::cell_index(x, y)]
             && self.beam_hit_object(top, object) != 0
         {
             self.hero_hide_under();
@@ -1594,13 +1594,13 @@ impl Game {
             // debris of a drawbridge; as in C, it goes on from there.
             let from = self.projectile_position;
             let (x, y) = (from.x + dx as i16, from.y + dy as i16);
-            if !crate::teleport::is_on_map(x, y) {
+            if !crate::dungeon::teleport::is_on_map(x, y) {
                 break;
             }
             self.projectile_position = Coord { x, y };
             self.zap_map(x, y, object);
             let terrain = self.terrain_at(x, y);
-            let remembered_glyph = self.level.memory[crate::level::cell_index(x, y)].glyph;
+            let remembered_glyph = self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph;
             if let Some(monster) = self.monster_at_position(x, y) {
                 if self.zap_hits_monster(monster, object) {
                     return;
@@ -1726,7 +1726,7 @@ impl Game {
             }
         }
         if object_type == WAN_PROBING {
-            let index = crate::level::cell_index(x, y);
+            let index = crate::dungeon::level::cell_index(x, y);
             let old_terrain = self.level.memory[index].last_seen_terrain;
             let old_glyph = self.glyph_at(x, y);
             self.show_map_spot(x, y, false);
@@ -1785,7 +1785,7 @@ impl Game {
             return;
         }
         let at = Coord { x, y };
-        let index = crate::level::cell_index(x, y);
+        let index = crate::dungeon::level::cell_index(x, y);
         self.level.memory[index].seen_angles = 0xff;
         if self.terrain_at(x, y) == Terrain::SecretCorridor {
             self.level.cell_mut(at).expect("on the map").terrain = Terrain::Corridor;
@@ -1815,8 +1815,8 @@ impl Game {
         }
         // Possibly update #overview.
         let room = self.level.cell(at).expect("on the map").room_no;
-        if !confused && room >= crate::level::ROOM_OFFSET {
-            self.note_room(usize::from(room - crate::level::ROOM_OFFSET));
+        if !confused && room >= crate::dungeon::level::ROOM_OFFSET {
+            self.note_room(usize::from(room - crate::dungeon::level::ROOM_OFFSET));
         }
     }
 
@@ -1825,7 +1825,7 @@ impl Game {
     /// C: zap.c:bhitpile()
     /// C: mkobj.c:recreate_pile_at()
     pub(crate) fn beam_hit_pile(&mut self, wand: ObjectId, x: i16, y: i16, dz: i32) -> i32 {
-        let index = crate::level::cell_index(x, y);
+        let index = crate::dungeon::level::cell_index(x, y);
         if self.level.objects_at[index].is_none() {
             return 0;
         }
@@ -1932,7 +1932,8 @@ impl Game {
                     }
                     if self.object_shudders(object) {
                         let hero = self.hero.position;
-                        let top = self.level.objects_at[crate::level::cell_index(hero.x, hero.y)];
+                        let top = self.level.objects_at
+                            [crate::dungeon::level::cell_index(hero.x, hero.y)];
                         let you = &self.monster_types[self.hero.current_species as usize];
                         let cover =
                             top == Some(object) && self.hero.undetected && you.hides_under();
@@ -2332,8 +2333,8 @@ impl Game {
         };
         let mut try_limit = 4000;
         let (x, y) = loop {
-            let x = self.rng.range(crate::level::COLNO as i32 - 3, 2) as i16;
-            let y = self.rng.below(crate::level::ROWNO as i32) as i16;
+            let x = self.rng.range(crate::dungeon::level::COLNO as i32 - 3, 2) as i16;
+            let y = self.rng.below(crate::dungeon::level::ROWNO as i32) as i16;
             try_limit -= 1;
             if try_limit == 0 || (self.good_position(x, y, None, 0) && allowed(self, x, y)) {
                 break (x, y);
@@ -2904,7 +2905,7 @@ impl Game {
             let mut head = self.level.floor_objects;
             self.extract_from_chain(object, &mut head);
             self.level.floor_objects = head;
-            let index = crate::level::cell_index(x, y);
+            let index = crate::dungeon::level::cell_index(x, y);
             let mut head = self.level.objects_at[index];
             self.extract_next_here(object, &mut head);
             self.level.objects_at[index] = head;
@@ -2927,7 +2928,7 @@ impl Game {
             self.animate_statue(
                 object,
                 Coord { x, y },
-                crate::statue_traps::AnimationCause::Spell,
+                crate::dungeon::statue_traps::AnimationCause::Spell,
             )
             .ok()
         } else {
@@ -3086,7 +3087,7 @@ impl Game {
             return;
         }
         let from_pit = self.hero.trap_turns != 0
-            && self.hero.trap_type == crate::trap::TT_PIT
+            && self.hero.trap_type == crate::dungeon::trap::TT_PIT
             && self.trap_at(self.hero.position).is_some();
         let maze_dig = self.level.is_maze && !self.topology.is_named(hero_level, "earth");
         let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
@@ -3097,7 +3098,7 @@ impl Game {
         self.temporary_glyph_at(DISP_BEAM, glyph as i16);
         loop {
             dig_depth -= 1;
-            if dig_depth < 0 || !crate::teleport::is_on_map(x, y) {
+            if dig_depth < 0 || !crate::dungeon::teleport::is_on_map(x, y) {
                 break;
             }
             let at = Coord { x, y };
@@ -3251,8 +3252,9 @@ impl Game {
         // Whether the ray could go on from (`x`, `y`), past it to
         // (`x2`, `y2`).
         let open = |g: &Game, x: i16, y: i16, x2: i16, y2: i16| {
-            let passes =
-                |x, y| crate::teleport::is_on_map(x, y) && zap_position(g.terrain_at(x, y));
+            let passes = |x, y| {
+                crate::dungeon::teleport::is_on_map(x, y) && zap_position(g.terrain_at(x, y))
+            };
             passes(x, y) && !g.closed_door(x, y) && (g.terrain_at(x, y).is_room() || passes(x2, y2))
         };
         let mut bounce = 0;
@@ -3495,7 +3497,7 @@ impl Game {
                 }
             }
         }
-        let objects = self.level.objects_at[crate::level::cell_index(x, y)].is_some();
+        let objects = self.level.objects_at[crate::dungeon::level::cell_index(x, y)].is_some();
         if objects
             && damage_type == ZT_FIRE
             && self.burn_floor_objects(x, y, false, kind > 0)
@@ -3535,7 +3537,8 @@ impl Game {
         if !water_level {
             let size = self.rng.roll(5);
             self.create_gas_cloud(x, y, size, 0); // No damage.
-            enveloped = self.instance_flags.last_msg == crate::region::PLNMSG_ENVELOPED_IN_GAS;
+            enveloped =
+                self.instance_flags.last_msg == crate::dungeon::region::PLNMSG_ENVELOPED_IN_GAS;
         }
         let pool = self.terrain_at(x, y) == Terrain::Pool;
         let mut trap = None;
@@ -3604,8 +3607,9 @@ impl Game {
             return 1000; // Stop.
         }
         let body = self.water_body_name(x, y);
-        let wall =
-            |g: &Self, y: i16| crate::teleport::is_on_map(x, y) && g.terrain_at(x, y).is_wall();
+        let wall = |g: &Self, y: i16| {
+            crate::dungeon::teleport::is_on_map(x, y) && g.terrain_at(x, y).is_wall()
+        };
         let vertical = wall(self, y - 1) || wall(self, y + 1);
         let cell = self.level.cell_mut(at).expect("on the map");
         if terrain == Terrain::DrawbridgeUp {
@@ -3629,8 +3633,8 @@ impl Game {
                 self.level.fix_wall_spines(
                     (x - 1).max(0),
                     (y - 1).max(0),
-                    (x + 1).min(crate::level::COLNO as i16 - 1),
-                    (y + 1).min(crate::level::ROWNO as i16 - 1),
+                    (x + 1).min(crate::dungeon::level::COLNO as i16 - 1),
+                    (y + 1).min(crate::dungeon::level::ROWNO as i16 - 1),
                 );
             }
         }
@@ -3656,13 +3660,15 @@ impl Game {
                 self.hero.undetected = false;
                 self.redraw_screen();
                 self.vision.full_recalc = true;
-            } else if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_LAVA {
+            } else if self.hero.trap_turns != 0
+                && self.hero.trap_type == crate::dungeon::trap::TT_LAVA
+            {
                 if self.has_property(PASSES_WALLS) {
                     self.you("pass through the now-solid rock.");
                     self.free_hero_from_trap(true);
                 } else {
                     let turns = self.rng.range(50, 20);
-                    self.set_hero_trapped(turns as u32, crate::trap::TT_INFLOOR);
+                    self.set_hero_trapped(turns as u32, crate::dungeon::trap::TT_INFLOOR);
                     self.you("are firmly stuck in the cooling rock.");
                 }
             }
@@ -3715,7 +3721,7 @@ impl Game {
         with_message: bool,
         by_hero: bool,
     ) -> bool {
-        let index = crate::level::cell_index(x, y);
+        let index = crate::dungeon::level::cell_index(x, y);
         let here = self.hero_at(x, y);
         let mut burned = false;
         for object in self.objects.next_here_chain(self.level.objects_at[index]) {

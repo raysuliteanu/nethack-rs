@@ -3,8 +3,8 @@
 
 use std::fmt::Write as _;
 
+use nethack_rs::dungeon::init::{BranchType, LEVEL_NAMES};
 use nethack_rs::dungeon::{Alignment, DungeonTopology};
-use nethack_rs::dungeon_init::{BranchType, LEVEL_NAMES};
 
 /// Stable text representation used by the C/Rust differential test.
 pub fn dump_dungeon(topology: &DungeonTopology) -> String {

@@ -5,8 +5,8 @@ use std::ffi::{CStr, c_char};
 
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
+use nethack_rs::dungeon::level::Coord;
 use nethack_rs::game::{MonsterId, ObjectId};
-use nethack_rs::level::Coord;
 use nethack_rs::monster::{MinionInfo, Monster, MonsterExtensions};
 use nethack_rs::object::{OBJ_CONTAINED, OBJ_FLOOR, OBJ_MINVENT, Object, ObjectExtensions};
 
@@ -379,14 +379,14 @@ pub fn c_timers() -> (Vec<nethack_rs::timer::Timer>, u64) {
 }
 
 /// C's exclusion zones (`sve.exclusion_zones`), newest first.
-pub fn c_exclusion_zones() -> Vec<nethack_rs::level::ExclusionZone> {
+pub fn c_exclusion_zones() -> Vec<nethack_rs::dungeon::level::ExclusionZone> {
     let mut zones = Vec::new();
     // SAFETY: the oracle owns the C globals; the list links live zones.
     unsafe {
         let mut ez = (*(&raw const g::sve)).exclusion_zones;
         while !ez.is_null() {
             let z = &*ez;
-            zones.push(nethack_rs::level::ExclusionZone {
+            zones.push(nethack_rs::dungeon::level::ExclusionZone {
                 zone_type: z.zonetype,
                 low_x: z.lx,
                 low_y: z.ly,
@@ -400,7 +400,7 @@ pub fn c_exclusion_zones() -> Vec<nethack_rs::level::ExclusionZone> {
 }
 
 /// C's regions (`gr.regions`), in order.
-pub fn c_regions() -> Vec<nethack_rs::region::Region> {
+pub fn c_regions() -> Vec<nethack_rs::dungeon::region::Region> {
     use nethack_rs::level_generation::room_generation::Rect;
     let rect = |r: &c::NhRect| Rect {
         low_x: r.lx,
@@ -420,7 +420,7 @@ pub fn c_regions() -> Vec<nethack_rs::region::Region> {
                     r.enter_msg.is_null() && r.leave_msg.is_null(),
                     "regions with messages are not ported"
                 );
-                nethack_rs::region::Region {
+                nethack_rs::dungeon::region::Region {
                     bounding_box: rect(&r.bounding_box),
                     rects: (0..r.nrects as usize)
                         .map(|j| rect(&*r.rects.add(j)))

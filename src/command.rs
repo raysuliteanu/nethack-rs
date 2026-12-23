@@ -360,7 +360,9 @@ impl Game {
                 } else if self.move_attempt & DOMOVE_RUSH != 0 {
                     if first_time {
                         if self.multi_turn == 0 {
-                            self.multi_turn = crate::level::COLNO.max(crate::level::ROWNO) as i32;
+                            self.multi_turn = crate::dungeon::level::COLNO
+                                .max(crate::dungeon::level::ROWNO)
+                                as i32;
                         }
                         self.hero.running_turn = 0;
                     }
@@ -382,7 +384,7 @@ impl Game {
                 self.action_context.hero_moved = true;
                 if command_info(prefix_text).name != "kick" {
                     // So pets need not avoid the kicked spot.
-                    self.loop_state.kicked_location = crate::level::Coord { x: 0, y: 0 };
+                    self.loop_state.kicked_location = crate::dungeon::level::Coord { x: 0, y: 0 };
                 }
             }
             return;
@@ -468,13 +470,13 @@ impl Game {
     /// C: cmd.c:dotravel_target()
     pub(crate) fn travel_target(&mut self) -> i32 {
         let destination = self.instance_flags.travel_destination;
-        if !crate::teleport::is_on_map(destination.x, destination.y) {
+        if !crate::dungeon::teleport::is_on_map(destination.x, destination.y) {
             // <0,0>, set when travel reaches its destination.
             self.print_message("No travel destination set.");
             return ECMD_OK;
         } else if self.hero_at(destination.x, destination.y) {
             self.you("are already here.");
-            self.instance_flags.travel_destination = crate::level::Coord { x: 0, y: 0 };
+            self.instance_flags.travel_destination = crate::dungeon::level::Coord { x: 0, y: 0 };
             return ECMD_OK;
         }
         self.instance_flags.location_travel_mode = false;
@@ -484,7 +486,7 @@ impl Game {
         self.action_context.no_pickup = true;
         self.move_attempt |= DOMOVE_RUSH;
         if self.multi_turn == 0 {
-            self.multi_turn = crate::level::COLNO.max(crate::level::ROWNO) as i32;
+            self.multi_turn = crate::dungeon::level::COLNO.max(crate::dungeon::level::ROWNO) as i32;
         }
         self.hero.running_turn = 0;
         self.action_context.multi_turn_move = true;
@@ -1257,7 +1259,7 @@ impl Game {
                 crate::interface::window_helpers::MENU_BEHAVE_STANDARD,
             );
             // Two lines of heading and one of prompt.
-            let one_per_line = choices.len() < crate::level::ROWNO - 3;
+            let one_per_line = choices.len() < crate::dungeon::level::ROWNO - 3;
             let mut letters = Vec::new();
             let mut line = String::new();
             let mut previous = 0;
@@ -1342,7 +1344,7 @@ impl Game {
             };
         }
         if let Input::Click { .. } = input {
-            self.loop_state.click_position = crate::level::Coord { x: -1, y: -1 };
+            self.loop_state.click_position = crate::dungeon::level::Coord { x: -1, y: -1 };
         }
         input
     }
@@ -1356,7 +1358,7 @@ impl Game {
     /// Puts the command that mouse button `button` runs in the queue.
     /// C: cmd.c:click_to_cmd()
     fn click_to_command(&mut self, x: i16, y: i16, button: usize) {
-        self.loop_state.click_position = crate::level::Coord { x, y };
+        self.loop_state.click_position = crate::dungeon::level::Coord { x, y };
         if let Some(command) = self.key_bindings.mouse_buttons[button - 1] {
             self.queue_command(command_info(command).name);
         }
@@ -1375,7 +1377,7 @@ impl Game {
     /// C: stairs.c:On_stairs_up()
     /// C: stairs.c:On_stairs_dn()
     fn mouse_command(&mut self) -> i32 {
-        use crate::level::Terrain;
+        use crate::dungeon::level::Terrain;
         let click = self.loop_state.click_position;
         let hero = self.hero.position;
         let (mut x, mut y) = (i32::from(click.x - hero.x), i32::from(click.y - hero.y));
@@ -1430,7 +1432,7 @@ impl Game {
             return ECMD_OK;
         };
         let mut name = MOVE_CMDS[direction][MV_WALK];
-        if self.level.monster_at[crate::level::cell_index(click.x, click.y)].is_none()
+        if self.level.monster_at[crate::dungeon::level::cell_index(click.x, click.y)].is_none()
             && !self.test_move(
                 hero.x,
                 hero.y,

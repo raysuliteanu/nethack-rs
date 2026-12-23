@@ -19,6 +19,7 @@
 //! C: invent.c
 
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK};
+use crate::dungeon::level::{Coord, Terrain};
 use crate::flags::{MENU_FULL, MENU_PARTIAL};
 use crate::game::{Game, ObjectId};
 use crate::interface::window::{TextAttribute, WindowId};
@@ -26,7 +27,6 @@ use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SKIPINVERT, NO_COLOR, PICK_ANY,
     PICK_NONE, PICK_ONE,
 };
-use crate::level::{Coord, Terrain};
 use crate::object::names::{an, verb_tense};
 use crate::tables::DEFSYMS;
 use crate::tables::ids::*;
@@ -1783,7 +1783,7 @@ impl Game {
                     ""
                 },
                 self.alignment_god_name(align),
-                crate::quest_text::alignment_text(align)
+                crate::dungeon::quest_text::alignment_text(align)
             ));
         } else if let Some(stairway) = stairway {
             dungeon_feature = Some(self.stairs_description(stairway, true));
@@ -1808,7 +1808,11 @@ impl Game {
     /// or "stairs", or "ladder", up or down, and where to.
     /// C: stairs.c:stairs_description()
     /// C: stairs.c:known_branch_stairs()
-    pub fn stairs_description(&self, stairway: &crate::level::Stairway, staircase: bool) -> String {
+    pub fn stairs_description(
+        &self,
+        stairway: &crate::dungeon::level::Stairway,
+        staircase: bool,
+    ) -> String {
         let destination = stairway.destination;
         let stairs = if stairway.is_ladder {
             "ladder"
@@ -1889,7 +1893,8 @@ impl Game {
             }
         }
 
-        let object = self.level.objects_at[hero_x as usize * crate::level::ROWNO + hero_y as usize];
+        let object =
+            self.level.objects_at[hero_x as usize * crate::dungeon::level::ROWNO + hero_y as usize];
         let underwater = self.underwater();
         let dungeon_feature = self
             .feature_at(hero_x, hero_y)
@@ -1933,7 +1938,7 @@ impl Game {
                     x: hero_x,
                     y: hero_y,
                 })
-                .is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].kind)));
+                .is_some_and(|t| crate::dungeon::trap::is_pit(i32::from(self.level.traps[t].kind)));
             if !self.can_reach_floor(pit) {
                 self.print_message("But you can't reach it!");
                 return ECMD_OK;

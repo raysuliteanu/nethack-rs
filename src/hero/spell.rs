@@ -12,6 +12,7 @@
 //! C: spell.c
 
 use crate::command::{ECMD_FAIL, ECMD_OK, ECMD_TIME, QueuedCommand};
+use crate::dungeon::level::{Coord, Terrain};
 use crate::game::{Game, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::hero::new_hero::{KEEN, MAXSPELL, NO_SPELL, Spell};
@@ -19,7 +20,6 @@ use crate::interface::window::WindowKind;
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, PICK_NONE, PICK_ONE,
 };
-use crate::level::{Coord, Terrain};
 use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionType};
 use crate::object::names::{FACE, HEAD, an};
 use crate::tables::ids::*;
@@ -747,7 +747,7 @@ impl Game {
             if spell_protection != 0 {
                 self.print_message_the(&format!("{golden} haze around you becomes more dense."));
             } else {
-                use crate::level::Terrain;
+                use crate::dungeon::level::Terrain;
                 let terrain = self.terrain_at(self.hero.position.x, self.hero.position.y);
                 let engulfer = self.hero.stuck_to.filter(|_| self.hero.swallowed);
                 let atmosphere = if let Some(engulfer) = engulfer {
@@ -915,9 +915,9 @@ impl Game {
     fn can_center_spell(&self, x: i16, y: i16) -> bool {
         let hero = self.hero.position;
         crate::support::util::chebyshev_distance(hero.x, hero.y, x, y) <= 10
-            && crate::teleport::is_on_map(x, y)
+            && crate::dungeon::teleport::is_on_map(x, y)
             && self.vision.can_see_location(x, y)
-            && self.terrain_at(x, y) > crate::level::Terrain::DrawbridgeWall
+            && self.terrain_at(x, y) > crate::dungeon::level::Terrain::DrawbridgeWall
     }
 
     /// Marks where a spell can be centered, or stops marking it.
@@ -944,7 +944,7 @@ impl Game {
     /// C: spell.c:throwspell()
     /// C: spell.c:spell_aim_step()
     fn aim_spell(&mut self) -> bool {
-        use crate::level::Terrain;
+        use crate::dungeon::level::Terrain;
         if self.hero.underwater {
             self.print_message("You're joking!  In this weather?");
             return false;
@@ -990,7 +990,7 @@ impl Game {
         // Stop at what blocks it on the way.
         const D_ISOPEN: u8 = 2;
         let reached = crate::hero::hurtling::walk_path(hero, center, |x, y| {
-            crate::teleport::is_on_map(x, y)
+            crate::dungeon::teleport::is_on_map(x, y)
                 && (crate::action::zap::zap_position(self.terrain_at(x, y))
                     || (self.terrain_at(x, y) == Terrain::Door
                         && self.door_flags_at(x, y) & D_ISOPEN != 0))
@@ -1029,9 +1029,9 @@ impl Game {
             self.hero.dx = center_x + self.rng.roll(3) - 2;
             self.hero.dy = center_y + self.rng.roll(3) - 2;
             let (x, y) = (self.hero.dx as i16, self.hero.dy as i16);
-            if !crate::teleport::is_on_map(x, y)
+            if !crate::dungeon::teleport::is_on_map(x, y)
                 || !self.vision.can_see_location(x, y)
-                || self.terrain_at(x, y) <= crate::level::Terrain::DrawbridgeWall
+                || self.terrain_at(x, y) <= crate::dungeon::level::Terrain::DrawbridgeWall
                 || self.hero.swallowed
             {
                 // Spell is reflected back to center.
@@ -1180,7 +1180,9 @@ impl Game {
                 );
                 zap.x += i16::from(dx);
                 zap.y += i16::from(dy);
-                if q.len() >= CHAIN_LIGHTNING_LIMIT || !crate::teleport::is_on_map(zap.x, zap.y) {
+                if q.len() >= CHAIN_LIGHTNING_LIMIT
+                    || !crate::dungeon::teleport::is_on_map(zap.x, zap.y)
+                {
                     return;
                 }
                 let terrain = g.terrain_at(zap.x, zap.y);

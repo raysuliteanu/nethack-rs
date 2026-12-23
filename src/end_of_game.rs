@@ -556,7 +556,7 @@ impl Game {
             "attempting to cheat Death"
         };
         self.loop_state.multi_reason = Some(doing.to_owned());
-        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_LAVA {
+        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_LAVA {
             self.free_hero_from_trap(false);
         }
         self.display_state.update_status = true;
@@ -848,7 +848,7 @@ impl Game {
         }
         let hero = self.hero.position;
         let (mut x, mut y) = (hero.x + self.hero.dx as i16, hero.y + self.hero.dy as i16);
-        if !crate::teleport::is_on_map(x, y) || !self.accessible(x, y) {
+        if !crate::dungeon::teleport::is_on_map(x, y) || !self.accessible(x, y) {
             (x, y) = (hero.x, hero.y);
         }
         let missiles = [

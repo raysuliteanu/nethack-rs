@@ -895,8 +895,8 @@ impl LuaState {
     fn initialize_constants_table(&mut self) {
         use crate::tables::ids::{FIRST_OBJECT, LOW_PM, NUM_OBJECTS, NUMMONS};
         let consts: [(&std::ffi::CStr, i64); 8] = [
-            (c"COLNO", crate::level::COLNO as i64),
-            (c"ROWNO", crate::level::ROWNO as i64),
+            (c"COLNO", crate::dungeon::level::COLNO as i64),
+            (c"ROWNO", crate::dungeon::level::ROWNO as i64),
             (c"NUMMONS", i64::from(NUMMONS)),
             (c"LOW_PM", i64::from(LOW_PM)),
             (c"HIGH_PM", i64::from(NUMMONS) - 1),
@@ -1511,7 +1511,7 @@ unsafe extern "C" fn start_timer_at_callback(state: *mut ffi::lua_State) -> i32 
             let when = ffi::luaL_checkinteger(state, 4);
             let game = game_from_upvalue(state);
             let position = des::absolute_coord(&*game, x, y);
-            if crate::teleport::is_on_map(position.x, position.y) {
+            if crate::dungeon::teleport::is_on_map(position.x, position.y) {
                 let arg = crate::timer::TimerArg::Location(position);
                 (*game).stop_timer(crate::timer::MELT_ICE_AWAY, arg);
                 (*game).start_timer(

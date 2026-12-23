@@ -33,7 +33,7 @@ pub(crate) const GUSH_OF_WATER: &str = "A gush of water hits";
 
 /// The note that squeaky board `trap` plays, with its article.
 /// C: trap.c:trapnote()
-pub(crate) fn squeak(trap: &crate::trap::Trap) -> String {
+pub(crate) fn squeak(trap: &crate::dungeon::trap::Trap) -> String {
     an(NOTES[trap.launch_info[0] as usize])
 }
 
@@ -629,7 +629,7 @@ impl Game {
         let t = &self.level.traps[trap];
         let (once, fixed) = (t.once, t.launch);
         if once {
-            let vault = self.search_special(Some(crate::level::RoomKind::Vault));
+            let vault = self.search_special(Some(crate::dungeon::level::RoomKind::Vault));
             let spot = vault.and_then(|room| {
                 self.level
                     .random_room_free_spot_by_index(room, &mut self.rng)
@@ -643,12 +643,17 @@ impl Game {
             } else {
                 self.relocate_monster(monster);
             }
-        } else if crate::teleport::is_on_map(fixed.x, fixed.y) {
+        } else if crate::dungeon::teleport::is_on_map(fixed.x, fixed.y) {
             // It just doesn't work onto the hero's or another monster's spot.
             if self.monster_at_position(fixed.x, fixed.y).is_none()
                 && !self.hero_at(fixed.x, fixed.y)
             {
-                self.relocate_monster_to_with(monster, fixed.x, fixed.y, crate::teleport::RLOC_MSG);
+                self.relocate_monster_to_with(
+                    monster,
+                    fixed.x,
+                    fixed.y,
+                    crate::dungeon::teleport::RLOC_MSG,
+                );
             }
         } else {
             self.relocate_monster(monster);

@@ -628,7 +628,7 @@ impl Game {
     pub fn object_here(&self, object: ObjectId) -> bool {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         self.objects
-            .next_here_chain(self.level.objects_at[crate::level::cell_index(x, y)])
+            .next_here_chain(self.level.objects_at[crate::dungeon::level::cell_index(x, y)])
             .contains(&object)
     }
 
@@ -2473,7 +2473,7 @@ impl Game {
         let Some(object) = food else {
             let hero = self.hero.position;
             if self.still_chewing(hero.x, hero.y)
-                && self.terrain_at(hero.x, hero.y) == crate::level::Terrain::IronBars
+                && self.terrain_at(hero.x, hero.y) == crate::dungeon::level::Terrain::IronBars
             {
                 self.you("pause to swallow.");
             }
@@ -2796,7 +2796,7 @@ impl Game {
     /// they are: the choice, if it ends there.
     /// C: eat.c:floorfood()
     fn offer_floor_metal(&mut self) -> Option<Option<ObjectId>> {
-        use crate::trap::TT_BEARTRAP;
+        use crate::dungeon::trap::TT_BEARTRAP;
         let hero = self.hero.position;
         let bear_trap = self.trap_at(hero).filter(|&trap| {
             let t = &self.level.traps[trap];
@@ -2826,8 +2826,9 @@ impl Game {
                 _ => self.loop_state.allow_other_choice = true,
             }
         }
-        if self.terrain_at(hero.x, hero.y) == crate::level::Terrain::IronBars {
-            let tough = self.door_flags_at(hero.x, hero.y) & crate::level::W_NONDIGGABLE != 0;
+        if self.terrain_at(hero.x, hero.y) == crate::dungeon::level::Terrain::IronBars {
+            let tough =
+                self.door_flags_at(hero.x, hero.y) & crate::dungeon::level::W_NONDIGGABLE != 0;
             if tough || self.hero.nutrition > 1500 {
                 let why = if tough { "cannot" } else { "are too full to" };
                 self.print_message(&format!("There are iron bars here but you {why} eat them."));
@@ -2875,7 +2876,7 @@ impl Game {
         let feeding = !tin && !offering;
         self.loop_state.allow_other_choice = false;
         let t = self.creature_type(Creature::Hero);
-        let crate::level::Coord { x, y } = self.hero.position;
+        let crate::dungeon::level::Coord { x, y } = self.hero.position;
         // If we can't touch floor objects then use invent food only; same when
         // over water or lava, since what is there is out of sight.
         let over_liquid = self.is_pool_or_lava(x, y)
@@ -2895,7 +2896,7 @@ impl Game {
             }
             for object in self
                 .objects
-                .next_here_chain(self.level.objects_at[crate::level::cell_index(x, y)])
+                .next_here_chain(self.level.objects_at[crate::dungeon::level::cell_index(x, y)])
             {
                 let ok = if offering {
                     self.objects.get(object).kind == CORPSE
@@ -2994,7 +2995,7 @@ impl Game {
         }
         let hero = self.hero.position;
         // Vomiting on an altar is, all things considered, rather impolite.
-        if self.terrain_at(hero.x, hero.y) == crate::level::Terrain::Altar {
+        if self.terrain_at(hero.x, hero.y) == crate::dungeon::level::Terrain::Altar {
             self.altar_wrath(hero.x, hero.y);
         }
         // Stomach acid is stronger than normal.

@@ -5,15 +5,15 @@ use std::collections::BTreeMap;
 
 use nethack_oracle_sys as c;
 use nethack_rs::display::light::{LS_OBJECT, LightId, LightSource};
+use nethack_rs::dungeon::init::{Branch, BranchType, PlacedLevel};
+use nethack_rs::dungeon::level::{Bubble, Coord, Damage, Level, Room, Stairway};
+use nethack_rs::dungeon::trap::Trap;
 use nethack_rs::dungeon::{Dungeon, DungeonDefinition, DungeonTopology, LevelAddress, LevelFlags};
-use nethack_rs::dungeon_init::{Branch, BranchType, PlacedLevel};
 use nethack_rs::game::{Hero, MonsterVitals, ObjectId};
-use nethack_rs::level::{Bubble, Coord, Damage, Level, Room, Stairway};
 use nethack_rs::object::artifact::ArtifactState;
 use nethack_rs::persistence::save_layout::{SavedLayout, field_offsets};
 use nethack_rs::persistence::save_structs::*;
 use nethack_rs::timer::{TIMER_LEVEL, Timer, TimerArg};
-use nethack_rs::trap::Trap;
 
 /// The offset of every field of C struct `name`, from the checks that bindgen
 /// generates, which leave out bit-fields.
@@ -160,7 +160,7 @@ fn field_lists_match_the_c_headers() {
     assert_eq!(ArtifactState::SIZE, size_of::<c::arti_info>());
     assert_eq!(LevelFlags::SIZE, size_of::<c::d_flags>());
     field_offsets(&mut ArtifactState::default());
-    nethack_rs::dungeon_overview::check_saved_sizes(
+    nethack_rs::dungeon::overview::check_saved_sizes(
         size_of::<c::mapseen_feat>(),
         size_of::<c::mapseen_flags>(),
         size_of::<c::mapseen_rooms>(),

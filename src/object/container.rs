@@ -15,6 +15,7 @@
 //! C: pickup.c
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::dungeon::level::Terrain;
 use crate::flags::{AUTOUNLOCK_APPLY_KEY, AUTOUNLOCK_FORCE, AUTOUNLOCK_UNTRAP};
 use crate::flags::{MENU_FULL, MENU_PARTIAL, MENU_TRADITIONAL};
 use crate::game::{Game, ObjectId};
@@ -25,7 +26,6 @@ use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, NO_COLOR, PICK_ANY,
     PICK_ONE, QBUFSZ,
 };
-use crate::level::Terrain;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::{capitalized, verb_tense};
 use crate::object::pickup::{ALL_TYPES_SELECTED, CategoryFlags, LOST_DROPPED, ObjectListFlags};
@@ -102,7 +102,7 @@ impl Game {
     /// C: pickup.c:container_at()
     pub(crate) fn containers_at(&self, x: i16, y: i16) -> Vec<ObjectId> {
         self.objects
-            .next_here_chain(self.level.objects_at[crate::level::cell_index(x, y)])
+            .next_here_chain(self.level.objects_at[crate::dungeon::level::cell_index(x, y)])
             .into_iter()
             .filter(|&o| Self::is_container(self.objects.get(o).kind))
             .collect()
@@ -143,7 +143,7 @@ impl Game {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let pit = self
             .trap_at(self.hero.position)
-            .is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].kind)));
+            .is_some_and(|t| crate::dungeon::trap::is_pit(i32::from(self.level.traps[t].kind)));
         if !self.can_reach_floor(pit) {
             if self.rides_unskilled() {
                 self.rider_cant_reach(); // Not skilled enough to reach.
@@ -216,7 +216,7 @@ impl Game {
             return true;
         }
         self.drop_carried(gold);
-        let head = self.level.objects_at[crate::level::cell_index(x, y)];
+        let head = self.level.objects_at[crate::dungeon::level::cell_index(x, y)];
         let here = self.objects.next_here_chain(head);
         if here
             .iter()
@@ -396,7 +396,8 @@ impl Game {
     fn is_monster_beside(&self, x: i16, y: i16) -> bool {
         (x - 1..=x + 1).any(|x| {
             (y - 1..=y + 1).any(|y| {
-                crate::teleport::is_on_map(x, y) && self.monster_at_position(x, y).is_some()
+                crate::dungeon::teleport::is_on_map(x, y)
+                    && self.monster_at_position(x, y).is_some()
             })
         })
     }

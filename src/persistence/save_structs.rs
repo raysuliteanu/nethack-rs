@@ -16,8 +16,12 @@ use crate::action_context::{
     NovelTracking, ObjectSplit, PolearmInfo, TakeoffInfo, TinInfo, TributeInfo, WarningTypeInfo,
 };
 use crate::display::light::{LS_MONSTER, LS_OBJECT, LightId, LightSource};
+use crate::dungeon::init::{Branch, BranchType, PlacedLevel};
+use crate::dungeon::level::{
+    Bubble, Cell, Coord, Damage, Level, MapMemory, Room, RoomKind, Stairway, Terrain,
+};
+use crate::dungeon::trap::{TRAP_C_SIZE, Trap};
 use crate::dungeon::{Alignment, Dungeon, LevelAddress, LevelFlags};
-use crate::dungeon_init::{Branch, BranchType, PlacedLevel};
 use crate::flags::Flags;
 use crate::game::{
     Hero, HeroAlignment, HeroEvents, HeroSpecialItems, MonsterId, MonsterVitals, ObjectId,
@@ -26,9 +30,6 @@ use crate::hero::attributes::{Attributes, Property};
 use crate::hero::ball_and_chain::BallOrder;
 use crate::hero::new_hero::{RoleplayOptions, Skill, Spell};
 use crate::hero::role::QuestStatus;
-use crate::level::{
-    Bubble, Cell, Coord, Damage, Level, MapMemory, Room, RoomKind, Stairway, Terrain,
-};
 use crate::level_generation::room_generation::Rect;
 use crate::level_generation::special_level::DestinationArea;
 use crate::monster::pet::Conduct;
@@ -43,7 +44,6 @@ use crate::object::types::{ObjectTypes, QuotedPrices};
 use crate::object::{OBJ_C_SIZE, Object};
 use crate::persistence::save_layout::{LayoutFields, SavedLayout};
 use crate::timer::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, Timer, TimerArg};
-use crate::trap::{TRAP_C_SIZE, Trap};
 
 /// The hero's monster id.
 /// C: gy.youmonst.m_id

@@ -15,22 +15,22 @@
 
 use crate::command::item_actions::plural;
 use crate::command::{ECMD_OK, ECMD_TIME};
+use crate::dungeon::level::{Coord, Terrain, cell_index};
+use crate::dungeon::quest_text::alignment_text;
+use crate::dungeon::teleport::is_on_map;
+use crate::dungeon::trap::{TT_BURIEDBALL, TT_LAVA};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::hero::movement::{EXT_ENCUMBER, HVY_ENCUMBER};
 use crate::hero::spell::SpellKnowledge;
-use crate::level::{Coord, Terrain, cell_index};
 use crate::monster::death::{XKILL_NOCONDUCT, XKILL_NOCORPSE, XKILL_NOMSG, possessive};
 use crate::monster::revival::PLNMSG_OBJ_GLOWS;
 use crate::monster::traits::Creature;
 use crate::object::names::{
     CXN_ARTICLE, EYE, FOOT, STOMACH, an, an_upper, capitalized, verb_tense,
 };
-use crate::quest_text::alignment_text;
 use crate::tables::ids::*;
-use crate::teleport::is_on_map;
-use crate::trap::{TT_BURIEDBALL, TT_LAVA};
 
 const A_NONE: i8 = -128;
 const A_CHAOTIC: i8 = -1;
@@ -1648,8 +1648,11 @@ impl Game {
                 self.revive(corpse, true);
             }
             Some(statue) => {
-                let _ =
-                    self.animate_statue(statue, hero, crate::statue_traps::AnimationCause::Spell);
+                let _ = self.animate_statue(
+                    statue,
+                    hero,
+                    crate::dungeon::statue_traps::AnimationCause::Spell,
+                );
             }
             None => {}
         }

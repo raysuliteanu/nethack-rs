@@ -17,8 +17,8 @@
 //! C: mklev.c
 
 use crate::display::vision::{COULD_SEE, IN_SIGHT};
+use crate::dungeon::level::{Coord, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::{Coord, Terrain};
 use crate::object::names::{FOOT, SPINE};
 use crate::tables::ids::*;
 
@@ -100,7 +100,8 @@ impl Game {
             if self.worn.chain.is_some() {
                 self.unpunish();
                 opened = 1;
-            } else if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_BURIEDBALL
+            } else if self.hero.trap_turns != 0
+                && self.hero.trap_type == crate::dungeon::trap::TT_BURIEDBALL
             {
                 self.buried_ball_to_freedom();
                 opened = 1;
@@ -297,7 +298,7 @@ impl Game {
     /// Whether (`x`, `y`) is a wall that the invocation would bring down.
     /// C: mklev.c:mkinvk_check_wall()
     fn invocation_breaks_wall(&self, x: i16, y: i16) -> bool {
-        crate::teleport::is_on_map(x, y) && {
+        crate::dungeon::teleport::is_on_map(x, y) && {
             let terrain = self.terrain_at(x, y);
             terrain <= Terrain::DrawbridgeWall || terrain == Terrain::IronBars
         }
@@ -354,7 +355,7 @@ impl Game {
 
         // Any trap hero is stuck in will be going away now.
         if self.hero.trap_turns != 0 {
-            if self.hero.trap_type == crate::trap::TT_BURIEDBALL {
+            if self.hero.trap_type == crate::dungeon::trap::TT_BURIEDBALL {
                 self.buried_ball_to_punishment();
             }
             self.free_hero_from_trap(false);
@@ -405,7 +406,7 @@ impl Game {
         }
 
         // Fake out saved state.
-        let memory = &mut self.level.memory[crate::level::cell_index(x, y)];
+        let memory = &mut self.level.memory[crate::dungeon::level::cell_index(x, y)];
         memory.seen_angles = 0;
         memory.was_lit = true;
         let cell = self.level.cell_mut(at).expect("on the map");

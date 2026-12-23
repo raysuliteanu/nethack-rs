@@ -26,9 +26,9 @@
 
 use std::path::Path;
 
+use crate::dungeon::level::{Coord, Level, LevelError};
 use crate::dungeon::{DungeonError, DungeonTopology, LevelAddress};
 use crate::hero::role::{NUM_ROLES, QuestStatus, RoleFilter};
-use crate::level::{Coord, Level, LevelError};
 use crate::lua::LuaEngine;
 use crate::monster::MonsterStore;
 use crate::object::ObjectStore;
@@ -667,7 +667,7 @@ pub struct Game {
     pub pet_name_used: i32,
     /// Where a thrown, zapped or kicked thing is now.
     /// C: gb.bhitpos
-    pub projectile_position: crate::level::Coord,
+    pub projectile_position: crate::dungeon::level::Coord,
     /// An attack hit a long worm's tail, not its head.
     /// C: gn.notonhead
     pub not_on_head: bool,
@@ -686,7 +686,7 @@ pub struct Game {
     pub defer_see_monsters: bool,
     /// The hero's trail.
     /// C: utrack
-    pub hero_track: [crate::level::Coord; crate::game_loop::UTSZ],
+    pub hero_track: [crate::dungeon::level::Coord; crate::game_loop::UTSZ],
     /// C: utcnt
     pub hero_track_count: i32,
     /// C: utpnt
@@ -702,7 +702,7 @@ pub struct Game {
     /// What the hero knows of the levels they have been on, by dungeon and
     /// level.
     /// C: svm.mapseenchn
-    pub seen_levels: std::collections::BTreeMap<(i16, i16), crate::dungeon_overview::SeenLevel>,
+    pub seen_levels: std::collections::BTreeMap<(i16, i16), crate::dungeon::overview::SeenLevel>,
     /// `input_hook` is being called because the window port's input ended
     /// inside a prompt.
     pub prompt_waits: bool,
@@ -784,7 +784,7 @@ pub struct Game {
     pub wizard_mode: bool,
     /// The room whose contents callback is running.
     /// C: gc.coder->croom
-    pub current_room: Option<crate::level::RoomRef>,
+    pub current_room: Option<crate::dungeon::level::RoomRef>,
     /// A corpse being made may rise as a zombie.
     /// C: gz.zombify
     pub zombify: bool,
@@ -861,7 +861,7 @@ pub struct Game {
     /// A teleport trap destination a level script gave,
     /// relative to the map being placed.
     /// C: gl.launchplace
-    pub launch_place: crate::level::Coord,
+    pub launch_place: crate::dungeon::level::Coord,
     /// Where the oracles that the hero has not heard are in their file, once
     /// that has been read; the special one comes first.
     /// C: svo.oracle_loc, svo.oracle_cnt, go.oracle_flg
@@ -985,7 +985,7 @@ pub struct Game {
     pub saved_file_hook: Option<SavedFileHook>,
     /// Where the vibrating square is.
     /// C: svi.inv_pos
-    pub invocation_position: crate::level::Coord,
+    pub invocation_position: crate::dungeon::level::Coord,
     /// The save file was converted by C's `sfctool`.
     /// C: gc.converted_savefile_loaded
     pub converted_save_loaded: bool,
@@ -1065,13 +1065,13 @@ impl Game {
             cat_name: String::new(),
             horse_name: String::new(),
             pet_name_used: 0,
-            projectile_position: crate::level::Coord { x: 0, y: 0 },
+            projectile_position: crate::dungeon::level::Coord { x: 0, y: 0 },
             not_on_head: false,
             now: 0,
             last_encumbrance: 0,
             donning_initial_gear: false,
             defer_see_monsters: false,
-            hero_track: [crate::level::Coord { x: 0, y: 0 }; crate::game_loop::UTSZ],
+            hero_track: [crate::dungeon::level::Coord { x: 0, y: 0 }; crate::game_loop::UTSZ],
             hero_track_count: 0,
             hero_track_index: 0,
             window: Box::new(crate::interface::window::HeadlessWindowPort::new()),
@@ -1133,10 +1133,10 @@ impl Game {
             data_dir: std::path::PathBuf::from(crate::REFERENCE_DAT_DIR),
             data_files: std::collections::HashMap::new(),
             made_branch: false,
-            launch_place: crate::level::Coord { x: 0, y: 0 },
+            launch_place: crate::dungeon::level::Coord { x: 0, y: 0 },
             oracle_offsets: None,
-            maze_max_x: (crate::level::COLNO as i16 - 1) & !1,
-            maze_max_y: (crate::level::ROWNO as i16 - 1) & !1,
+            maze_max_x: (crate::dungeon::level::COLNO as i16 - 1) & !1,
+            maze_max_y: (crate::dungeon::level::ROWNO as i16 - 1) & !1,
             align_shift_cache: None,
             multi_turn: 0,
             command_count: 0,
@@ -1180,7 +1180,7 @@ impl Game {
             customization_complaints: 0,
             last_killer: Default::default(),
             saved_file_hook: None,
-            invocation_position: crate::level::Coord { x: 0, y: 0 },
+            invocation_position: crate::dungeon::level::Coord { x: 0, y: 0 },
             converted_save_loaded: false,
             level_left_at: 0,
             bones_fruits: Vec::new(),
@@ -1319,7 +1319,7 @@ impl Game {
 #[cfg(all(test, not(miri)))]
 mod tests {
     use super::*;
-    use crate::level::{Room, Terrain};
+    use crate::dungeon::level::{Room, Terrain};
 
     #[test]
     fn first_level_continues_the_rng_stream_after_dungeon_init() {
@@ -1340,12 +1340,12 @@ mod tests {
         assert!(
             trace[..100]
                 .iter()
-                .all(|draw| draw.2.file() != "src/level.rs")
+                .all(|draw| draw.2.file() != "src/dungeon/level.rs")
         );
         assert!(
             trace[100..]
                 .iter()
-                .all(|draw| draw.2.file() == "src/level.rs")
+                .all(|draw| draw.2.file() == "src/dungeon/level.rs")
         );
 
         assert_eq!(

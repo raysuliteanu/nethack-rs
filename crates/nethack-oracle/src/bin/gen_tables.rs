@@ -148,7 +148,7 @@ fn write_option_defaults(src: &Path) -> std::io::Result<()> {
          use crate::dungeon::LevelAddress;\n\
          use crate::flags::*;\n\
          use crate::game::{{MonsterId, ObjectId}};\n\
-         use crate::level::Coord;\n\n{}\n{}\n{}\n{}",
+         use crate::dungeon::level::Coord;\n\n{}\n{}\n{}\n{}",
         function("flags", "Flags", &c_flags()),
         function("iflags", "InstanceFlags", &c_iflags()),
         function("context", "ActionContext", &c_context()),

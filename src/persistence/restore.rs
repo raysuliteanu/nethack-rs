@@ -26,8 +26,8 @@
 //! C: restore.c
 
 use crate::display::light::{LS_OBJECT, LightId, LightSource};
+use crate::dungeon::level::{COLNO, Coord, ROWNO, Room, Stairway, Terrain, cell_index};
 use crate::game::{Game, Hero, MonsterId, MonsterVitals, ObjectId, Restoring};
-use crate::level::{COLNO, Coord, ROWNO, Room, Stairway, Terrain, cell_index};
 use crate::monster::{Monster, MonsterExtensions};
 use crate::object::names::Fruit;
 use crate::object::{OBJ_CONTAINED, OBJ_FREE, OBJ_MINVENT, Object};
@@ -505,7 +505,7 @@ impl Game {
             subrooms[at] = room;
         }
         let rooms = reader.count()?;
-        if rooms > crate::level::MAX_ROOMS {
+        if rooms > crate::dungeon::level::MAX_ROOMS {
             return Err(SaveError::Invalid("number of rooms"));
         }
         let (mut subrooms, mut count) = (Vec::new(), 0);
@@ -522,7 +522,7 @@ impl Game {
                 },
             );
         }
-        if count > crate::level::MAX_ROOMS {
+        if count > crate::dungeon::level::MAX_ROOMS {
             return Err(SaveError::Invalid("number of subrooms"));
         }
         self.level.subrooms = subrooms;
@@ -587,7 +587,7 @@ impl Game {
         let count = reader.count()?;
         self.level.regions.clear();
         for _ in 0..count {
-            let mut region = crate::region::Region::new();
+            let mut region = crate::dungeon::region::Region::new();
             region.bounding_box = reader.structure(blank)?;
             for _ in 0..reader.i16()? {
                 region.rects.push(reader.structure(blank)?);
@@ -616,8 +616,8 @@ impl Game {
             region.player_flags = reader.u32()?;
             if bones {
                 // They were about the old hero.
-                region.player_flags &= !crate::region::REG_HERO_INSIDE;
-                region.player_flags |= crate::region::REG_NOT_HEROS;
+                region.player_flags &= !crate::dungeon::region::REG_HERO_INSIDE;
+                region.player_flags |= crate::dungeon::region::REG_NOT_HEROS;
             }
             for _ in 0..reader.i16()? {
                 region.monsters.push(reader.u32()?);
@@ -662,12 +662,12 @@ impl Game {
             *bound = i16::try_from(wide).map_err(|_| SaveError::Invalid("water level"))?;
         }
         for index in 0..count {
-            let bubble = reader.structure(crate::level::Bubble {
+            let bubble = reader.structure(crate::dungeon::level::Bubble {
                 x: 0,
                 y: 0,
                 dx: 0,
                 dy: 0,
-                bitmap: [0; crate::level::MAX_BMASK + 2],
+                bitmap: [0; crate::dungeon::level::MAX_BMASK + 2],
             })?;
             let (right, bottom) = (
                 bubble.x + i16::from(bubble.bitmap[0]),
@@ -677,7 +677,7 @@ impl Game {
                 || bubble.y < 0
                 || right > COLNO as i16
                 || bottom > ROWNO as i16
-                || usize::from(bubble.bitmap[1]) > crate::level::MAX_BMASK
+                || usize::from(bubble.bitmap[1]) > crate::dungeon::level::MAX_BMASK
             {
                 return Err(SaveError::Invalid("bubble"));
             }
@@ -731,7 +731,7 @@ impl Game {
                 self.report_trickery(&why);
             }
         }
-        self.level = crate::level::Level::default();
+        self.level = crate::dungeon::level::Level::default();
         self.level.dead_heroes = reader.dead_heroes()?;
         for x in 0..COLNO as i16 {
             for y in 0..ROWNO as i16 {
@@ -795,7 +795,7 @@ impl Game {
         self.level.monsters = self.restore_monsters(reader, source)?;
         self.restore_worms(reader)?;
         loop {
-            let mut trap = reader.structure(crate::trap::Trap {
+            let mut trap = reader.structure(crate::dungeon::trap::Trap {
                 position: NOWHERE,
                 destination: here,
                 launch: NOWHERE,
@@ -820,7 +820,7 @@ impl Game {
         self.restore_engravings(reader)?;
         self.restore_level_monsters(elapsed, source)?;
         for _ in 0..reader.count()? {
-            let mut damage = reader.structure(crate::level::Damage {
+            let mut damage = reader.structure(crate::dungeon::level::Damage {
                 when: 0,
                 cost: 0,
                 place: NOWHERE,
@@ -833,7 +833,7 @@ impl Game {
         self.restore_regions(reader, source)?;
         self.restore_bubbles(reader)?;
         for _ in 0..reader.count()? {
-            let zone = crate::level::ExclusionZone {
+            let zone = crate::dungeon::level::ExclusionZone {
                 zone_type: reader.i16()?,
                 low_x: reader.i16()?,
                 low_y: reader.i16()?,
@@ -872,7 +872,7 @@ impl Game {
             let object = self.objects.get_mut(id);
             object.location = OBJ_FREE;
             object.next = None;
-            if !crate::teleport::is_on_map(object.x, object.y) {
+            if !crate::dungeon::teleport::is_on_map(object.x, object.y) {
                 return Err(SaveError::Invalid("place of an object"));
             }
         }
@@ -930,7 +930,7 @@ impl Game {
                 } else {
                     branch.end1
                 };
-                if branch.kind == crate::dungeon_init::BranchType::Portal {
+                if branch.kind == crate::dungeon::init::BranchType::Portal {
                     let traps = &mut self.level.traps;
                     traps
                         .iter_mut()
@@ -1239,8 +1239,8 @@ impl Game {
 
     /// C: dungeon.c:restore_dungeon()
     fn restore_dungeon(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
+        use crate::dungeon::init::{Branch, BranchType, PlacedLevel};
         use crate::dungeon::{Dungeon, DungeonDefinition, LevelDefinition, LevelFlags};
-        use crate::dungeon_init::{Branch, BranchType, PlacedLevel};
 
         let nowhere = crate::dungeon::LevelAddress::default();
         self.topology = Default::default();

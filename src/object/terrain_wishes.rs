@@ -11,9 +11,9 @@
 //! C: objnam.c
 
 use crate::action::lock::{D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED};
-use crate::drawbridge::{DB_FLOOR, DB_ICE, DB_LAVA, DB_MOAT, DB_UNDER};
+use crate::dungeon::drawbridge::{DB_FLOOR, DB_ICE, DB_LAVA, DB_MOAT, DB_UNDER};
+use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain, W_NONDIGGABLE, W_NONPASSWALL};
 use crate::game::Game;
-use crate::level::{COLNO, Coord, ROWNO, Terrain, W_NONDIGGABLE, W_NONPASSWALL};
 use crate::object::names::{an, an_upper, capitalized, starts_with_ignore_case};
 use crate::tables::ids::*;
 
@@ -68,7 +68,7 @@ impl Game {
     fn wish_for_trap(&mut self, kind: i32) {
         let wanted = self.trap_name(kind as u8, true);
         // Avoid stupid mistakes.
-        let hole = crate::trap::is_hole(kind);
+        let hole = crate::dungeon::trap::is_hole(kind);
         let kind = if hole && !self.can_fall_through(self.hero.level) {
             ROCKTRAP
         } else {
@@ -148,7 +148,7 @@ impl Game {
             };
             let mask = crate::lua::des::alignment_to_mask(alignment) as u8;
             self.put_wished_terrain(Terrain::Altar, mask);
-            let what = an_upper(crate::quest_text::alignment_text(alignment));
+            let what = an_upper(crate::dungeon::quest_text::alignment_text(alignment));
             self.print_message(&format!("{what} altar."));
         } else if is("grave") || is("headstone") {
             self.make_grave(hero.x, hero.y, None);
@@ -177,7 +177,8 @@ impl Game {
             return Some(self.wish_for_door(is("secret door"), wish));
         } else if is("wall") && (text.len() == 4 || text[text.len() - 5] == b' ') {
             let above_or_below = [hero.y - 1, hero.y + 1].into_iter().any(|y| {
-                crate::teleport::is_on_map(hero.x, y) && self.terrain_at(hero.x, y).is_wall()
+                crate::dungeon::teleport::is_on_map(hero.x, y)
+                    && self.terrain_at(hero.x, y).is_wall()
             });
             let wall = if above_or_below {
                 Terrain::VerticalWall
@@ -209,7 +210,7 @@ impl Game {
     }
 
     /// The hero's own place on the map.
-    fn wished_cell(&mut self) -> &mut crate::level::Cell {
+    fn wished_cell(&mut self) -> &mut crate::dungeon::level::Cell {
         let hero = self.hero.position;
         self.level.cell_mut(hero).expect("the hero is on the map")
     }
@@ -262,7 +263,7 @@ impl Game {
             self.hero.properties[HALLUC_RES].extrinsic = saved;
             self.print_message(&format!("{}.", an_upper(&water)));
         }
-        let pile = self.level.objects_at[crate::level::cell_index(hero.x, hero.y)];
+        let pile = self.level.objects_at[crate::dungeon::level::cell_index(hero.x, hero.y)];
         self.water_damage_chain(pile, true);
     }
 
@@ -289,7 +290,7 @@ impl Game {
                 self.pool_effects(false);
             }
         }
-        let pile = self.level.objects_at[crate::level::cell_index(hero.x, hero.y)];
+        let pile = self.level.objects_at[crate::dungeon::level::cell_index(hero.x, hero.y)];
         self.fire_damage_chain(pile, true, true, hero.x, hero.y);
     }
 
@@ -460,7 +461,7 @@ impl Game {
             self.redraw_screen();
         } else {
             if self.hero.trap_turns != 0
-                && self.hero.trap_type == crate::trap::TT_LAVA
+                && self.hero.trap_type == crate::dungeon::trap::TT_LAVA
                 && !self.is_lava(hero.x, hero.y)
             {
                 self.free_hero_from_trap(false);

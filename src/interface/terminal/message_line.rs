@@ -14,9 +14,9 @@
 //! C: getline.c
 
 use super::{BASE, CTRL_P, ESC, Kind, MORE, QUIT_KEYS, TerminalWindowPort, TopLine};
+use crate::dungeon::level::COLNO;
 use crate::interface::window::TextAttribute;
 use crate::interface::window_helpers::prompt_text;
-use crate::level::COLNO;
 
 /// The longest message.
 /// C: TBUFSZ

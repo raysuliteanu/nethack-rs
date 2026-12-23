@@ -10,12 +10,12 @@
 //!
 //! C: steal.c
 
+use crate::dungeon::teleport::RLOC_MSG;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::AfterMove;
 use crate::monster::traits::Creature;
 use crate::object::names::FOOT;
 use crate::tables::ids::*;
-use crate::teleport::RLOC_MSG;
 
 /// C: PLNMSG_MON_TAKES_OFF_ITEM
 const PLNMSG_MON_TAKES_OFF_ITEM: i32 = 11;
@@ -55,7 +55,7 @@ impl Game {
     pub fn monster_steals_gold(&mut self, monster: MonsterId) {
         let hero = self.hero.position;
         // Look for gold on the floor.
-        let index = crate::level::cell_index(hero.x, hero.y);
+        let index = crate::dungeon::level::cell_index(hero.x, hero.y);
         let on_floor = self
             .objects
             .next_here_chain(self.level.objects_at[index])
@@ -318,7 +318,7 @@ impl Game {
             return Theft::Leaves(None);
         }
         if self.hero.trap_turns != 0
-            && self.hero.trap_type == crate::trap::TT_BURIEDBALL
+            && self.hero.trap_type == crate::dungeon::trap::TT_BURIEDBALL
             && !monkey
             && self.rng.below(4) == 0
         {
@@ -681,7 +681,7 @@ impl Game {
         let who = self.monster_name_or_someone_upper(monster);
         self.print_message(&format!("{who} steals {what}!"));
         if self.monster_type_of(monster).can_teleport() && !self.teleport_restricted(monster) {
-            self.relocate_monster_with(monster, crate::teleport::RLOC_MSG);
+            self.relocate_monster_with(monster, crate::dungeon::teleport::RLOC_MSG);
         }
         self.encumbrance_message();
     }

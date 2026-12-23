@@ -17,16 +17,16 @@
 //!
 //! C: muse.c
 
+use crate::dungeon::level::{Coord, RoomKind, Terrain};
+use crate::dungeon::teleport::{RLOC_MSG, is_on_map};
+use crate::dungeon::trap::{is_hole, is_pit};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::{Coord, RoomKind, Terrain};
 use crate::monster::monster_type::NATTK;
 use crate::monster::traits::Creature;
 use crate::object::names::{HAND, an};
 use crate::object::worn::MFAST;
 use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::ids::*;
-use crate::teleport::{RLOC_MSG, is_on_map};
-use crate::trap::{is_hole, is_pit};
 
 /// How a migrating monster arrives.
 /// C: MIGR_RANDOM
@@ -610,7 +610,7 @@ impl Game {
             // Monsters digging in Sokoban can ruin things.
             && !self.sokoban_rules()
             // Digging wouldn't be effective; assume they know that.
-            && self.door_flags_at(m.x, m.y) & crate::level::W_NONDIGGABLE == 0
+            && self.door_flags_at(m.x, m.y) & crate::dungeon::level::W_NONDIGGABLE == 0
             && !(self.topology.is_bottom_level(self.hero.level)
                 || self.topology.in_endgame(self.hero.level))
             && !(terrain == Terrain::Ice || self.is_pool(m.x, m.y) || self.is_lava(m.x, m.y))
@@ -1443,7 +1443,7 @@ impl Game {
         if !is_on_map(x, y) {
             return false;
         }
-        let here = self.level.objects_at[crate::level::cell_index(x, y)];
+        let here = self.level.objects_at[crate::dungeon::level::cell_index(x, y)];
         let pile = self.objects.next_here_chain(here);
         // A pile of 3 or more is worth a look whatever it is.
         pile.len() >= 3 || pile.iter().any(|&o| self.monster_wants_item(monster, o))

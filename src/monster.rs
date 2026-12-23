@@ -54,8 +54,8 @@ pub mod worm;
 use std::collections::HashMap;
 
 use crate::Coordxy;
+use crate::dungeon::level::Coord;
 use crate::game::{MonsterId, ObjectId};
-use crate::level::Coord;
 
 /// The size of `struct monst` on the 64-bit lanes; the oracle tests record
 /// every field's offset for the save codec.
@@ -570,8 +570,9 @@ impl crate::game::Game {
         // To prevent an infinite relobj-flooreffects-hmon-killed loop.
         self.monsters.get_mut(id).trapped = false;
         self.unstick_monster(id);
-        let index = crate::level::cell_index(x, y);
-        let on_map = crate::teleport::is_on_map(x, y) && self.level.monster_at[index] == Some(id);
+        let index = crate::dungeon::level::cell_index(x, y);
+        let on_map =
+            crate::dungeon::teleport::is_on_map(x, y) && self.level.monster_at[index] == Some(id);
         // A vault guard might be at (0, 0).
         if self.level.monster_at[0] == Some(id) {
             self.level.monster_at[0] = None;
@@ -716,15 +717,15 @@ impl crate::game::Game {
         m.state |= MON_MIGRATING;
         m.worm_number = num_segs;
         m.last_move = moves;
-        m.track[2] = crate::level::Coord {
+        m.track[2] = crate::dungeon::level::Coord {
             x: hero_level.dungeon,
             y: hero_level.level,
         };
-        m.track[1] = crate::level::Coord {
+        m.track[1] = crate::dungeon::level::Coord {
             x: place.map_or(monster_x, |p| p.x),
             y: place.map_or(monster_y, |p| p.y),
         };
-        m.track[0] = crate::level::Coord {
+        m.track[0] = crate::dungeon::level::Coord {
             x: arrival_kind,
             y: position_flags,
         };
@@ -791,7 +792,7 @@ mod tests {
         });
         game.level.monsters = Some(MonsterId(2));
         game.instance_flags.monsters_to_purge = 1;
-        let square = crate::level::cell_index(18, 15);
+        let square = crate::dungeon::level::cell_index(18, 15);
         game.level.monster_at[square] = Some(MonsterId(2));
         game.free_dead_monsters();
         assert_eq!(game.level.monster_at[square], None);

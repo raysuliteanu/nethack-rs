@@ -9,8 +9,8 @@ use nethack_oracle::things::{c_lights, c_nmon_chain, c_nobj_chain, c_timers};
 use nethack_oracle::{Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
+use nethack_rs::dungeon::level::Level;
 use nethack_rs::game::Game;
-use nethack_rs::level::Level;
 use nethack_rs::rng::GameRng;
 use nethack_rs::tables::MONSTERS;
 use nethack_rs::tables::ids::{NO_MM_FLAGS, NUMMONS, PM_LONG_WORM};
@@ -95,12 +95,13 @@ fn assert_same_state(game: &mut Game, context: &str) {
         cmon = next;
     }
     // Every map position's monster, which shows where worm tails lie.
-    for x in 0..nethack_rs::level::COLNO {
-        for y in 0..nethack_rs::level::ROWNO {
+    for x in 0..nethack_rs::dungeon::level::COLNO {
+        for y in 0..nethack_rs::dungeon::level::ROWNO {
             // SAFETY: as above.
             let c_at = unsafe { (*(&raw const g::svl)).level.monsters[x][y] };
             let c_id = (!c_at.is_null()).then(|| unsafe { (*c_at).m_id });
-            let rust_id = game.level.monster_at[x * nethack_rs::level::ROWNO + y].map(|m| m.0);
+            let rust_id =
+                game.level.monster_at[x * nethack_rs::dungeon::level::ROWNO + y].map(|m| m.0);
             assert_eq!(c_id, rust_id, "{context}: monster at ({x}, {y})");
         }
     }

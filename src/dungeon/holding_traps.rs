@@ -12,13 +12,13 @@
 //!
 //! C: trap.c
 
+use crate::dungeon::trap::{
+    TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB, is_hole, is_pit,
+};
 use crate::game::Game;
 use crate::monster::trap::FORCETRAP;
 use crate::tables::DEFSYMS;
 use crate::tables::ids::*;
-use crate::trap::{
-    TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB, is_hole, is_pit,
-};
 
 impl Game {
     /// What holds the hero, or their steed, lets go: whether something did.
@@ -155,7 +155,7 @@ impl Game {
         const PICK_NONE: i32 = 0;
         let mut below = 0;
         let mut under_what = "here";
-        let pile = self.level.objects_at[crate::level::cell_index(x, y)];
+        let pile = self.level.objects_at[crate::dungeon::level::cell_index(x, y)];
         if self.is_pool_or_lava(x, y)
             && !self.underwater()
             && let Some(top) = pile

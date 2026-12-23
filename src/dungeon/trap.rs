@@ -15,8 +15,8 @@
 //! C: trap.c
 
 use crate::dungeon::LevelAddress;
+use crate::dungeon::level::{Coord, Terrain};
 use crate::game::Game;
-use crate::level::{Coord, Terrain};
 use crate::tables::ids::{
     ACID_VENOM, AMULET_OF_YENDOR, ARMOR_CLASS, ARROW, ARROW_TRAP, BEAR_TRAP, BELL_OF_OPENING,
     BLINDING_VENOM, BOULDER, CANDELABRUM_OF_INVOCATION, CORPSE, CORPSTAT_INIT, CORPSTAT_NONE,
@@ -161,7 +161,7 @@ impl Game {
         let t = &self.level.traps[trap];
         i32::from(t.kind) == TELEP_TRAP
             // C `teledest` shares `launch`.
-            && crate::teleport::is_on_map(t.launch.x, t.launch.y)
+            && crate::dungeon::teleport::is_on_map(t.launch.x, t.launch.y)
     }
 
     /// Makes a trap of type `count` (or a random type for 0) at `boulder_spot`, or at a
@@ -171,7 +171,7 @@ impl Game {
         &mut self,
         count: i32,
         flags: u32,
-        current_room: Option<crate::level::RoomRef>,
+        current_room: Option<crate::dungeon::level::RoomRef>,
         boulder_spot: Option<Coord>,
     ) {
         let difficulty = self.level_difficulty();
@@ -348,7 +348,7 @@ impl Game {
                 let door_or_wall = level.terrain == Terrain::Door || level.terrain.is_wall();
                 if !self
                     .level
-                    .in_rooms(x, y, Some(crate::level::RoomKind::Shop))
+                    .in_rooms(x, y, Some(crate::dungeon::level::RoomKind::Shop))
                     .is_empty()
                     && (is_hole(terrain) || door_or_wall)
                 {
@@ -364,7 +364,7 @@ impl Game {
                     // Bridge is closed and we're putting a hole or pit at the
                     // span spot; terrain becomes room floor even if it was
                     // moat, lava, or ice.
-                    use crate::drawbridge::{DB_FLOOR, DB_ICE, DB_UNDER};
+                    use crate::dungeon::drawbridge::{DB_FLOOR, DB_ICE, DB_UNDER};
                     self.set_door_flags(x, y, |flags| flags & !DB_UNDER | DB_FLOOR);
                     if level.door_flags & DB_UNDER == DB_ICE {
                         // Frozen corpses resume rotting, no more ice to melt
@@ -392,9 +392,14 @@ impl Game {
                 self.unearth_objects(x, y);
                 self.recalculate_block_point(x, y);
             }
-            TELEP_TRAP if crate::teleport::is_on_map(self.launch_place.x, self.launch_place.y) => {
+            TELEP_TRAP
+                if crate::dungeon::teleport::is_on_map(
+                    self.launch_place.x,
+                    self.launch_place.y,
+                ) =>
+            {
                 // C `teledest` is `launch`.
-                trap.launch = crate::level::Coord {
+                trap.launch = crate::dungeon::level::Coord {
                     x: self.map_origin_x + self.launch_place.x,
                     y: self.map_origin_y + self.launch_place.y,
                 };
@@ -724,7 +729,7 @@ impl Game {
             x: position.x + self.launch_place.x,
             y: position.y + self.launch_place.y,
         };
-        let given = crate::teleport::is_on_map(boulder_at.x, boulder_at.y)
+        let given = crate::dungeon::teleport::is_on_map(boulder_at.x, boulder_at.y)
             && self
                 .line_to(position.x, position.y, boulder_at.x, boulder_at.y, 1)
                 .is_some();
@@ -747,11 +752,11 @@ impl Game {
             let target_is_water = self.level.cell(target).is_ok_and(|cell| {
                 matches!(
                     cell.terrain,
-                    crate::level::Terrain::Pool
-                        | crate::level::Terrain::Moat
-                        | crate::level::Terrain::Water
-                        | crate::level::Terrain::LavaPool
-                        | crate::level::Terrain::LavaWall
+                    crate::dungeon::level::Terrain::Pool
+                        | crate::dungeon::level::Terrain::Moat
+                        | crate::dungeon::level::Terrain::Water
+                        | crate::dungeon::level::Terrain::LavaPool
+                        | crate::dungeon::level::Terrain::LavaWall
                 )
             });
             let forward = !target_is_water && self.is_clear_path(position, distance, dx, dy);
@@ -794,8 +799,9 @@ impl Game {
             let Ok(cell) = self.level.cell(position) else {
                 return false;
             };
-            if cell.terrain < crate::level::Terrain::Pool
-                || (cell.terrain == crate::level::Terrain::Door && cell.door_flags & 0x0c != 0)
+            if cell.terrain < crate::dungeon::level::Terrain::Pool
+                || (cell.terrain == crate::dungeon::level::Terrain::Door
+                    && cell.door_flags & 0x0c != 0)
             {
                 return false;
             }
@@ -977,7 +983,7 @@ impl Game {
             // Only a real shop entrance is repaired.
             let entrance = self
                 .level
-                .in_rooms(x, y, Some(crate::level::RoomKind::Shop))
+                .in_rooms(x, y, Some(crate::dungeon::level::RoomKind::Shop))
                 .into_iter()
                 .filter_map(|room| self.shop_resident(room))
                 .any(|shopkeeper| self.shop_of(shopkeeper).door == Coord { x, y });
@@ -998,7 +1004,7 @@ impl Game {
         }
         self.level.damage.insert(
             0,
-            crate::level::Damage {
+            crate::dungeon::level::Damage {
                 when: moves,
                 cost,
                 place: Coord { x, y },

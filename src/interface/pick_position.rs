@@ -20,6 +20,7 @@ use crate::command::{
     MV_RUN, MV_RUSH, MV_WALK, command_function, direction_from_delta, visible_control,
 };
 use crate::display::{glyph_is_map_symbol, glyph_map_symbol};
+use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::game::Game;
 use crate::interface::key_bindings::SpecialKey;
 use crate::interface::message::{NO_CURS_ON_U, OVERRIDE_MSGTYPE, SUPPRESS_HISTORY};
@@ -27,7 +28,6 @@ use crate::interface::window::{Input, TextAttribute, WindowId, WindowKind};
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE,
 };
-use crate::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::tables::DEFSYMS;
 use crate::tables::ids::*;
 
@@ -651,7 +651,7 @@ impl Game {
             .terrain;
         let start = if here == Terrain::Door {
             let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
-            ((dx != 0 || dy != 0) && crate::teleport::is_on_map(hero_x + dx, hero_y + dy))
+            ((dx != 0 || dy != 0) && crate::dungeon::teleport::is_on_map(hero_x + dx, hero_y + dy))
                 .then_some((hero_x + dx, hero_y + dy))
         } else {
             Some((hero_x, hero_y))
@@ -671,7 +671,7 @@ impl Game {
             // set it marks does not depend on the order it visits spots.
             let mut stack = vec![(start_x, start_y)];
             while let Some((x, y)) = stack.pop() {
-                if !crate::teleport::is_on_map(x, y)
+                if !crate::dungeon::teleport::is_on_map(x, y)
                     || map[x as usize][y as usize]
                     || !matches(x, y)
                 {
@@ -714,7 +714,8 @@ impl Game {
         }
         if self.instance_flags.location_filter == GFILTER_AREA {
             let same = |x: i16, y: i16| {
-                crate::teleport::is_on_map(x, y) && area.is_some_and(|a| a[x as usize][y as usize])
+                crate::dungeon::teleport::is_on_map(x, y)
+                    && area.is_some_and(|a| a[x as usize][y as usize])
             };
             if !same(x, y)
                 && !same(x - 1, y)
@@ -732,8 +733,8 @@ impl Game {
             u32::MAX
         };
         let unexplored = |x: i16, y: i16| {
-            crate::teleport::is_on_map(x, y)
-                && self.level.memory[crate::level::cell_index(x, y)].glyph
+            crate::dungeon::teleport::is_on_map(x, y)
+                && self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph
                     == crate::display::GLYPH_UNEXPLORED
                 && self.level.seen_angles_at(Coord { x, y }) == 0
         };
@@ -1008,7 +1009,7 @@ impl Game {
                     COLNO as i16 - 1
                 };
                 for map_x in low_x..=high_x {
-                    let index = crate::level::cell_index(map_x, map_y);
+                    let index = crate::dungeon::level::cell_index(map_x, map_y);
                     let found = matches(self.glyph_at(map_x, map_y))
                         || (self.level.hero_memory
                             && self.instance_flags.terrain_mode == 0
@@ -1163,7 +1164,7 @@ impl Game {
             }
             if c == 0 {
                 let (x, y) = clicked.unwrap_or((-1, -1));
-                if !crate::teleport::is_on_map(x, y) {
+                if !crate::dungeon::teleport::is_on_map(x, y) {
                     continue;
                 }
                 (cursor_x, cursor_y) = (x, y);
@@ -1186,9 +1187,9 @@ impl Game {
                 let (dx, dy) = if self.instance_flags.location_move_skip {
                     let glyph = self.glyph_at(cursor_x, cursor_y);
                     let (mut dx, mut dy) = (saved_dx, saved_dy);
-                    while crate::teleport::is_on_map(cursor_x + dx, cursor_y + dy)
+                    while crate::dungeon::teleport::is_on_map(cursor_x + dx, cursor_y + dy)
                         && glyph == self.glyph_at(cursor_x + dx, cursor_y + dy)
-                        && crate::teleport::is_on_map(
+                        && crate::dungeon::teleport::is_on_map(
                             cursor_x + dx + saved_dx,
                             cursor_y + dy + saved_dy,
                         )

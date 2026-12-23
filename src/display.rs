@@ -37,9 +37,9 @@ use crate::display::symbols::{
     SYM_OFF_O, SYM_OFF_P, SYM_OFF_W, SYM_OFF_X, SYM_PET_OVERRIDE, SYM_UNEXPLORED, SymbolHandling,
 };
 use crate::display::vision::{SV0, SV1, SV2, SV3, SV4, SV5, SV6, SV7};
-use crate::drawbridge::{DB_ICE, DB_LAVA, DB_MOAT, DB_UNDER};
+use crate::dungeon::drawbridge::{DB_ICE, DB_LAVA, DB_MOAT, DB_UNDER};
+use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::object::OBJ_FLOOR;
 use crate::tables::DEFSYMS;
 use crate::tables::ids::*;
@@ -606,7 +606,7 @@ impl Game {
     /// C: svl.level.flags.hero_memory
     pub(crate) fn remember_glyph(&mut self, x: i16, y: i16, glyph: i32) {
         if self.level.hero_memory {
-            self.level.memory[crate::level::cell_index(x, y)].glyph = glyph;
+            self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph = glyph;
         }
     }
 
@@ -628,7 +628,7 @@ impl Game {
         {
             terrain = map_symbol_terrain(self.monsters.get(m).appearance);
         }
-        self.level.memory[crate::level::cell_index(x, y)].last_seen_terrain = terrain;
+        self.level.memory[crate::dungeon::level::cell_index(x, y)].last_seen_terrain = terrain;
     }
 
     /// The visible gas cloud at (`x`, `y`), if any.
@@ -963,7 +963,7 @@ impl Game {
         if self.making_level {
             return;
         }
-        if !crate::teleport::is_on_map(x, y) {
+        if !crate::dungeon::teleport::is_on_map(x, y) {
             // Column 0 is invalid, but it's often used as a flag.
             if x != 0 {
                 let (text, offset) = glyph_kind(glyph);
@@ -1228,7 +1228,7 @@ impl Game {
 /// Reports a T wall whose seen angles make no sense. C reports it with
 /// `impossible()` and goes on; no consistent level can get here.
 /// C: display.c:t_warn()
-fn warn_of_bad_wall(level: &crate::level::Cell) {
+fn warn_of_bad_wall(level: &crate::dungeon::level::Cell) {
     let wall_name = match level.terrain {
         Terrain::TUpWall => "tuwall",
         Terrain::TLeftWall => "tlwall",
@@ -1267,7 +1267,7 @@ fn altar_to_glyph(altar_mask: u8) -> i32 {
 /// Which wall symbol a wall shows, from the angles it was seen from and
 /// its wall mode.
 /// C: display.c:wall_angle()
-fn wall_angle(cell: &crate::level::Cell, seen_angles: u8) -> Result<u32, String> {
+fn wall_angle(cell: &crate::dungeon::level::Cell, seen_angles: u8) -> Result<u32, String> {
     let only = |angles: u8, bits: u8| angles & bits != 0 && angles & !bits == 0;
     let mode = cell.door_flags & WM_MASK;
     let mut seen_angles = seen_angles;
@@ -1916,7 +1916,7 @@ impl Game {
                 glyph = self.map_symbol_glyph(S_corr);
             }
         }
-        let index = crate::level::cell_index(x, y);
+        let index = crate::dungeon::level::cell_index(x, y);
         let remembered = self.level.memory[index].glyph;
         if self.level.hero_memory
             && (remembered == GLYPH_UNEXPLORED || glyph_is_map_symbol(remembered))
@@ -2016,7 +2016,7 @@ impl Game {
             } else {
                 glyph
             };
-            self.level.memory[crate::level::cell_index(x, y)].glyph = remembered;
+            self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph = remembered;
         }
         if show {
             self.show_glyph(x, y, glyph);
@@ -2035,8 +2035,8 @@ impl Game {
     /// Forgets a remembered unseen monster at (`x`, `y`), if any.
     /// C: display.c:unmap_invisible()
     pub fn unmap_invisible(&mut self, x: i16, y: i16) -> bool {
-        if crate::teleport::is_on_map(x, y)
-            && glyph_is_invisible(self.level.memory[crate::level::cell_index(x, y)].glyph)
+        if crate::dungeon::teleport::is_on_map(x, y)
+            && glyph_is_invisible(self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph)
         {
             self.unmap_object(x, y);
             self.update_location(x, y);
@@ -2053,7 +2053,7 @@ impl Game {
             return;
         }
         let position = Coord { x, y };
-        let index = crate::level::cell_index(x, y);
+        let index = crate::dungeon::level::cell_index(x, y);
         if let Some(t) = self.trap_at(position)
             && self.level.traps[t].seen
             && !self.covers_objects(x, y)
@@ -2135,7 +2135,7 @@ impl Game {
     /// unseen monster there.
     /// C: display.c:show_mon_or_warn()
     fn show_monster_or_warning(&mut self, x: i16, y: i16, monster_glyph: i32) {
-        if glyph_is_invisible(self.level.memory[crate::level::cell_index(x, y)].glyph) {
+        if glyph_is_invisible(self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph) {
             self.unmap_object(x, y);
             if self.vision.can_see_location(x, y)
                 && let Some(o) = self.visible_object_at(x, y)
@@ -2168,7 +2168,7 @@ impl Game {
                 APPEARANCE_FURNITURE => {
                     let symbol = m.appearance;
                     let glyph = self.map_symbol_glyph(symbol);
-                    let index = crate::level::cell_index(x, y);
+                    let index = crate::dungeon::level::cell_index(x, y);
                     self.level.memory[index].glyph = glyph;
                     if !sensed {
                         self.show_glyph(x, y, glyph);
@@ -2298,7 +2298,9 @@ impl Game {
                 return true;
             }
         }
-        glyph_is_invisible(self.level.memory[crate::level::cell_index(monster_x, monster_y)].glyph)
+        glyph_is_invisible(
+            self.level.memory[crate::dungeon::level::cell_index(monster_x, monster_y)].glyph,
+        )
     }
 
     /// Redraws (`x`, `y`) by touch if the hero is blind, else by sight.
@@ -2317,11 +2319,11 @@ impl Game {
     /// C: display.c:set_seenv()
     /// C: engrave.c:engr_can_be_felt()
     pub fn feel_location(&mut self, x: i16, y: i16) {
-        if self.suppress_map_output() || !crate::teleport::is_on_map(x, y) {
+        if self.suppress_map_output() || !crate::dungeon::teleport::is_on_map(x, y) {
             return;
         }
         let position = Coord { x, y };
-        let index = crate::level::cell_index(x, y);
+        let index = crate::dungeon::level::cell_index(x, y);
         if glyph_is_invisible(self.level.memory[index].glyph)
             && self.monster_at_position(x, y).is_some()
         {
@@ -2494,7 +2496,7 @@ impl Game {
         if self.suppress_map_output() {
             return;
         }
-        if !crate::teleport::is_on_map(x, y) {
+        if !crate::dungeon::teleport::is_on_map(x, y) {
             let problem = format!("newsym: attempting screen update for <{x},{y}>");
             // Misuse of column 0 is less severe.
             assert!(x == 0 && (0..ROWNO as i16).contains(&y), "{problem}");
@@ -2515,7 +2517,7 @@ impl Game {
             return;
         }
         let position = Coord { x, y };
-        let index = crate::level::cell_index(x, y);
+        let index = crate::dungeon::level::cell_index(x, y);
         if self.vision.can_see_location(x, y) {
             let region = self.visible_region_at(x, y);
             let lit = self.level.cell(position).expect("on the map").lit;
@@ -2726,7 +2728,7 @@ impl Game {
                 self.display_statics.temporary_glyphs.pop();
             }
             _ => {
-                if !crate::teleport::is_on_map(x, y) {
+                if !crate::dungeon::teleport::is_on_map(x, y) {
                     return;
                 }
                 let style = temporary.style;
@@ -2797,7 +2799,7 @@ impl Game {
         let glyph = [
             temporary,
             if self.level.hero_memory {
-                self.level.memory[crate::level::cell_index(x, y)].glyph
+                self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph
             } else {
                 self.back_to_glyph(x, y)
             },
@@ -2833,7 +2835,7 @@ impl Game {
             let last = self.display_statics.swallow_last;
             for y in last.y - 1..=last.y + 1 {
                 for x in last.x - 1..=last.x + 1 {
-                    if crate::teleport::is_on_map(x, y) {
+                    if crate::dungeon::teleport::is_on_map(x, y) {
                         self.show_glyph(x, y, GLYPH_UNEXPLORED);
                     }
                 }
@@ -2846,9 +2848,9 @@ impl Game {
         let swallower =
             self.monster_types[self.monsters.get(stuck).species as usize].species_index_of();
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let left_ok = crate::teleport::is_on_map(hero_x - 1, hero_y);
-        let right_ok = crate::teleport::is_on_map(hero_x + 1, hero_y);
-        if crate::teleport::is_on_map(hero_x, hero_y - 1) {
+        let left_ok = crate::dungeon::teleport::is_on_map(hero_x - 1, hero_y);
+        let right_ok = crate::dungeon::teleport::is_on_map(hero_x + 1, hero_y);
+        if crate::dungeon::teleport::is_on_map(hero_x, hero_y - 1) {
             if left_ok {
                 let g = self.swallow_to_glyph(swallower, S_sw_tl);
                 self.show_glyph(hero_x - 1, hero_y - 1, g);
@@ -2869,7 +2871,7 @@ impl Game {
             let g = self.swallow_to_glyph(swallower, S_sw_mr);
             self.show_glyph(hero_x + 1, hero_y, g);
         }
-        if crate::teleport::is_on_map(hero_x, hero_y + 1) {
+        if crate::dungeon::teleport::is_on_map(hero_x, hero_y + 1) {
             if left_ok {
                 let g = self.swallow_to_glyph(swallower, S_sw_bl);
                 self.show_glyph(hero_x - 1, hero_y + 1, g);
@@ -2904,7 +2906,7 @@ impl Game {
             let last = self.display_statics.water_last;
             for y in last.y - 1..=last.y + 1 {
                 for x in last.x - 1..=last.x + 1 {
-                    if crate::teleport::is_on_map(x, y) {
+                    if crate::dungeon::teleport::is_on_map(x, y) {
                         self.show_glyph(x, y, GLYPH_UNEXPLORED);
                     }
                 }
@@ -2913,7 +2915,7 @@ impl Game {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         for x in hero_x - 1..=hero_x + 1 {
             for y in hero_y - 1..=hero_y + 1 {
-                if crate::teleport::is_on_map(x, y)
+                if crate::dungeon::teleport::is_on_map(x, y)
                     && (self.is_pool(x, y) || self.is_lava(x, y) || self.is_ice(x, y))
                 {
                     if self.blind() && !self.hero_at(x, y) {
@@ -3060,7 +3062,7 @@ impl Game {
         let near_distance = i32::from(r * r) * 2 - i32::from(r);
         for near_y in y - r..=y + r {
             for near_x in x - r..=x + r {
-                if !crate::teleport::is_on_map(near_x, near_y) {
+                if !crate::dungeon::teleport::is_on_map(near_x, near_y) {
                     continue;
                 }
                 let Some(object) = self.visible_object_at(near_x, near_y) else {
@@ -3075,7 +3077,8 @@ impl Game {
                     continue;
                 }
                 self.observe_object(object);
-                let glyph = self.level.memory[crate::level::cell_index(near_x, near_y)].glyph;
+                let glyph =
+                    self.level.memory[crate::dungeon::level::cell_index(near_x, near_y)].glyph;
                 if glyph_is_generic_object(glyph) {
                     self.update_location_forced(near_x, near_y);
                 }
@@ -3137,7 +3140,7 @@ impl Game {
             }
             for x in 1..COLNO as i16 {
                 for y in 0..ROWNO as i16 {
-                    let glyph = self.level.memory[crate::level::cell_index(x, y)].glyph;
+                    let glyph = self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph;
                     self.show_glyph(x, y, glyph);
                 }
             }
@@ -3178,7 +3181,7 @@ impl Game {
         for x in 1..COLNO as i16 {
             for y in 0..ROWNO as i16 {
                 let position = Coord { x, y };
-                let index = crate::level::cell_index(x, y);
+                let index = crate::dungeon::level::cell_index(x, y);
                 let was_lit = self.level.was_lit_at(position);
                 let can_see = self.vision.can_see_location(x, y);
                 let seen_angles = self.level.seen_angles_at(position);

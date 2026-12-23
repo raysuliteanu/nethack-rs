@@ -21,13 +21,13 @@ use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::display::{
     DISP_BEAM, DISP_END, glyph_is_invisible, glyph_is_map_symbol, glyph_map_symbol,
 };
+use crate::dungeon::level::{Coord, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::hero::attributes::TIMEOUT;
 use crate::hero::hurtling::walk_path;
 use crate::interface::window::WindowKind;
 use crate::interface::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_ONE};
-use crate::level::{Coord, Terrain};
 use crate::monster::traits::Creature;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::{FACE, FOOT, HAND, HEAD, LEG, NOSE, an, plural_suffix, verb_tense};
@@ -130,7 +130,7 @@ fn touchstone_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
 
 /// C: apply.c:get_valid_jump_position()
 fn get_valid_jump_position(game: &Game, x: i16, y: i16) -> bool {
-    crate::teleport::is_on_map(x, y)
+    crate::dungeon::teleport::is_on_map(x, y)
         && (game.terrain_at(x, y) >= Terrain::Door || game.has_property(PASSES_WALLS))
         && game
             .jump_obstacle(x, y, game.loop_state.jumping_is_magic)
@@ -149,7 +149,7 @@ fn glyph_is_polearm_target(glyph: i32) -> bool {
 
 /// C: apply.c:get_valid_polearm_position()
 fn get_valid_polearm_position(game: &Game, x: i16, y: i16) -> bool {
-    if !crate::teleport::is_on_map(x, y) {
+    if !crate::dungeon::teleport::is_on_map(x, y) {
         return false;
     }
     let (min, max) = game.loop_state.polearm_range;
@@ -165,7 +165,7 @@ fn display_polearm_positions(game: &mut Game, on_off: bool) {
 
 /// C: apply.c:can_grapple_location()
 fn can_grapple_location(game: &Game, x: i16, y: i16) -> bool {
-    crate::teleport::is_on_map(x, y)
+    crate::dungeon::teleport::is_on_map(x, y)
         && game.vision.can_see_location(x, y)
         && game.distance_to_hero(x, y) <= game.grapple_range()
 }
@@ -690,7 +690,7 @@ impl Game {
             let x = hero.x + i16::from(crate::command::XDIR[direction]);
             let y = hero.y + i16::from(crate::command::YDIR[direction]);
             self.projectile_position = Coord { x, y };
-            if !crate::teleport::is_on_map(x, y) {
+            if !crate::dungeon::teleport::is_on_map(x, y) {
                 continue;
             }
             if kind == WAN_DIGGING {
@@ -708,7 +708,9 @@ impl Game {
             if !at_hero && let Some(monster) = self.monster_at_position(x, y) {
                 self.zap_hits_monster(monster, wand);
             }
-            if affects_objects && self.level.objects_at[crate::level::cell_index(x, y)].is_some() {
+            if affects_objects
+                && self.level.objects_at[crate::dungeon::level::cell_index(x, y)].is_some()
+            {
                 self.beam_hit_pile(wand, x, y, 0);
                 self.update_status_if_needed(); // Potion effects.
             }
@@ -980,7 +982,7 @@ impl Game {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let (dx, dy, dz) = (self.hero.dx, self.hero.dy, self.hero.dz);
         let (target_x, target_y) = (hero_x + dx as i16, hero_y + dy as i16);
-        if !crate::teleport::is_on_map(target_x, target_y) {
+        if !crate::dungeon::teleport::is_on_map(target_x, target_y) {
             self.you("miss.");
             return ECMD_OK;
         }
@@ -1024,7 +1026,7 @@ impl Game {
             }
         } else if dz > 0 || (dx == 0 && dy == 0) {
             if self.levitation() || self.flying() || self.hero.steed.is_some() {
-                let top = self.level.objects_at[crate::level::cell_index(hero_x, hero_y)];
+                let top = self.level.objects_at[crate::dungeon::level::cell_index(hero_x, hero_y)];
                 if let Some(top) = top {
                     let o = self.objects.get(top);
                     let horse = [PM_PONY, PM_HORSE, PM_WARHORSE].map(i32::from);
@@ -1063,7 +1065,7 @@ impl Game {
             let hand = self.body_part(HAND);
             self.print_message_the(&format!("bullwhip slips out of your {hand}."));
             self.drop_carried(object);
-        } else if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_PIT {
+        } else if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_PIT {
             return self.whip_out_of_pit(
                 target,
                 Coord {
@@ -1156,7 +1158,7 @@ impl Game {
             let spotted = self.can_spot_monster(monster);
             if spotted
                 || !glyph_is_invisible(
-                    self.level.memory[crate::level::cell_index(at.x, at.y)].glyph,
+                    self.level.memory[crate::dungeon::level::cell_index(at.x, at.y)].glyph,
                 )
             {
                 let who = if spotted {
@@ -1379,7 +1381,7 @@ impl Game {
         }
         match to_hit {
             1 => {
-                let top = self.level.objects_at[crate::level::cell_index(spot.x, spot.y)];
+                let top = self.level.objects_at[crate::dungeon::level::cell_index(spot.x, spot.y)];
                 if let Some(top) = top {
                     self.you(&format!("snag an object from the {surface}!"));
                     self.pickup_object(top, 1, false);
@@ -2195,7 +2197,7 @@ impl Game {
             return result;
         }
         let (target_x, target_y) = (hero_x + self.hero.dx as i16, hero_y + self.hero.dy as i16);
-        if !crate::teleport::is_on_map(target_x, target_y) {
+        if !crate::dungeon::teleport::is_on_map(target_x, target_y) {
             self.you_hear("a faint typing noise.");
             return ECMD_OK;
         }
@@ -2239,9 +2241,9 @@ impl Game {
     /// which the hero does.
     /// C: apply.c:its_dead()
     fn its_dead(&mut self, target_x: i16, target_y: i16, result: &mut i32) -> bool {
-        let pile = self
-            .objects
-            .next_here_chain(self.level.objects_at[crate::level::cell_index(target_x, target_y)]);
+        let pile = self.objects.next_here_chain(
+            self.level.objects_at[crate::dungeon::level::cell_index(target_x, target_y)],
+        );
         let reaches = self.can_reach_floor(true);
         let tiny = |g: &Game, o: ObjectId| {
             g.monster_types[g.objects.get(o).corpse_species as usize].size == MZ_TINY
@@ -2896,7 +2898,7 @@ impl Game {
             if !self.jump_out_of_trap() {
                 return ECMD_TIME;
             }
-            if self.hero.trap_type == crate::trap::TT_LAVA {
+            if self.hero.trap_type == crate::dungeon::trap::TT_LAVA {
                 spot = self.hero.position;
             }
             self.free_hero_from_trap(true);
@@ -2944,7 +2946,9 @@ impl Game {
     /// The hero jumps out of the trap they are in; false if it holds.
     /// C: apply.c:jump()
     fn jump_out_of_trap(&mut self) -> bool {
-        use crate::trap::{TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB};
+        use crate::dungeon::trap::{
+            TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB,
+        };
         const LEFT_SIDE: i64 = W_RINGL;
         const RIGHT_SIDE: i64 = W_RINGR;
         let trap_type = self.hero.trap_type;
@@ -3036,7 +3040,7 @@ impl Game {
         if distance > if magic != 0 { 6 + magic * 3 } else { 9 } {
             return Some("Too far!");
         }
-        if !crate::teleport::is_on_map(x, y) {
+        if !crate::dungeon::teleport::is_on_map(x, y) {
             return Some("You cannot jump there!");
         }
         if !self.vision.can_see_location(x, y) {
@@ -3241,7 +3245,7 @@ impl Game {
             return Some("don't have enough room in here.");
         }
         let monster_type = &self.monster_types[self.objects.get(object).corpse_species as usize];
-        if !crate::teleport::is_on_map(x, y) {
+        if !crate::dungeon::teleport::is_on_map(x, y) {
             return Some("cannot put the figurine there.");
         }
         let terrain = self.terrain_at(x, y);

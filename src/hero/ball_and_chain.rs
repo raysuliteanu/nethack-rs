@@ -15,17 +15,17 @@
 
 use crate::combat::hero_attack::BlowKind;
 use crate::combat::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
+use crate::dungeon::level::{Coord, Terrain, cell_index};
+use crate::dungeon::trap::{
+    TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB, is_hole, is_pit,
+};
 use crate::end_of_game::Killer;
 use crate::game::{Game, ObjectId};
 use crate::hero::movement::SLT_ENCUMBER;
-use crate::level::{Coord, Terrain, cell_index};
 use crate::object::names::{HEAD, LEG};
 use crate::object::{OBJ_FLOOR, OBJ_FREE};
 use crate::support::util::{chebyshev_distance, distance_squared};
 use crate::tables::ids::*;
-use crate::trap::{
-    TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB, is_hole, is_pit,
-};
 
 /// Bits of `Hero::ball_and_chain_felt` and [`ChainDrag::moved`].
 /// C: BC_BALL

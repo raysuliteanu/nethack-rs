@@ -22,10 +22,10 @@
 
 use crate::action::eat::SICK_ALL;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::dungeon::level::{RoomKind, Terrain};
 use crate::end_of_game::{DelayedKiller, Killer};
 use crate::game::{Game, ObjectId};
 use crate::hero::attributes::TIMEOUT;
-use crate::level::{RoomKind, Terrain};
 use crate::monster::traits::Creature;
 use crate::object::erosion::{EF_GREASE, ErosionOutcome, ErosionType};
 use crate::object::inventory::{Chosen, ObjectSuitability};
@@ -653,7 +653,7 @@ impl Game {
         self.display_state.update_status = true;
         self.hero.alignment.kind = new;
         let hallucinating = self.hallucination();
-        let adjective = crate::quest_text::alignment_text(new);
+        let adjective = crate::dungeon::quest_text::alignment_text(new);
         if helm_on {
             self.adjust_alignment(-7);
             let how = if hallucinating { "wildly" } else { "briefly" };
@@ -687,7 +687,7 @@ impl Game {
         let old = self.hero.alignment.kind;
         self.hero.divine_protection = 0; // Lose divine protection.
         self.display_state.update_status = true;
-        let adjective = crate::quest_text::alignment_text(new);
+        let adjective = crate::dungeon::quest_text::alignment_text(new);
         let text = format!("permanently converted to {adjective}");
         self.live_log(crate::command::chronicle::LOG_ALIGNMENT, &text);
         self.hero.base_alignments[0] = new;
@@ -868,8 +868,8 @@ impl Game {
     /// The hero, held by a trap, starts to levitate.
     /// C: trap.c:float_up()
     fn trap_holds_floating_hero(&mut self) {
+        use crate::dungeon::trap::{TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT};
         use crate::object::names::LEG;
-        use crate::trap::{TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT};
         let leg = self.body_part(LEG);
         match self.hero.trap_type {
             TT_PIT => {
@@ -893,7 +893,7 @@ impl Game {
                     self.buried_ball_near(self.hero.position)
                         .map_or(self.hero.position, |ball| {
                             let o = self.objects.get(ball);
-                            crate::level::Coord { x: o.x, y: o.y }
+                            crate::dungeon::level::Coord { x: o.x, y: o.y }
                         });
                 let what = if self.terrain_at(at.x, at.y).is_room() {
                     "floor"
@@ -917,8 +917,8 @@ impl Game {
     /// `extrinsic_mask` (extrinsic): whether the hero came down.
     /// C: trap.c:float_down()
     pub fn float_down(&mut self, intrinsic_mask: i64, extrinsic_mask: i64) -> bool {
+        use crate::dungeon::trap::{TT_BEARTRAP, TT_BURIEDBALL, TT_LAVA, TT_WEB, is_hole, is_pit};
         use crate::monster::movement::NO_TRAP_FLAGS;
-        use crate::trap::{TT_BEARTRAP, TT_BURIEDBALL, TT_LAVA, TT_WEB, is_hole, is_pit};
         self.hero.properties[LEVITATION].intrinsic &= !intrinsic_mask;
         self.hero.properties[LEVITATION].extrinsic &= !extrinsic_mask;
         if self.levitation() {
@@ -974,7 +974,7 @@ impl Game {
             .filter(|&ball| !self.carried(ball))
             .map(|ball| {
                 let o = self.objects.get(ball);
-                crate::level::Coord { x: o.x, y: o.y }
+                crate::dungeon::level::Coord { x: o.x, y: o.y }
             })
             .filter(|at| self.monster_at_position(at.x, at.y).is_none());
         let mut trap = None;
@@ -1743,8 +1743,8 @@ impl Game {
                 self.rng.below(100) + 100
             };
             self.increment_intrinsic_timeout(DETECT_MONSTERS, i64::from(more));
-            for x in 1..crate::level::COLNO as i16 {
-                for y in 0..crate::level::ROWNO as i16 {
+            for x in 1..crate::dungeon::level::COLNO as i16 {
+                for y in 0..crate::dungeon::level::ROWNO as i16 {
                     self.unmap_invisible(x, y);
                     if self.monster_at_position(x, y).is_some() {
                         feedback.unidentified = 0;

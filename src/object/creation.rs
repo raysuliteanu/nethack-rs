@@ -1545,7 +1545,7 @@ impl Game {
             OBJ_FREE,
             "place_object: obj not free"
         );
-        let index = x as usize * crate::level::ROWNO + y as usize;
+        let index = x as usize * crate::dungeon::level::ROWNO + y as usize;
         let mut top = self.level.objects_at[index];
         self.object_no_longer_held(object);
         let object_type = self.object(object).kind;
@@ -1594,7 +1594,7 @@ impl Game {
     /// is temporarily moved out to drive corridor generation.
     pub(crate) fn place_corridor_boulder(
         &mut self,
-        level: &mut crate::level::Level,
+        level: &mut crate::dungeon::level::Level,
         object: ObjectId,
         x: i16,
         y: i16,
@@ -1606,7 +1606,7 @@ impl Game {
         );
         assert_eq!(self.object(object).kind, BOULDER);
         assert_eq!(self.object(object).timer_count, 0);
-        let index = x as usize * crate::level::ROWNO + y as usize;
+        let index = x as usize * crate::dungeon::level::ROWNO + y as usize;
         let top = level.objects_at[index];
         self.object_no_longer_held(object);
         self.object_mut(object).next_here = top;
@@ -1618,20 +1618,20 @@ impl Game {
         o.location = OBJ_FLOOR;
         o.next = floor_object;
         level.floor_objects = Some(object);
-        level.objects.push(crate::level::LevelObject {
-            kind: crate::level::ObjectKind::Boulder,
-            position: crate::level::Coord { x, y },
+        level.objects.push(crate::dungeon::level::LevelObject {
+            kind: crate::dungeon::level::ObjectKind::Boulder,
+            position: crate::dungeon::level::Coord { x, y },
         });
     }
 
     /// Whether (`x`, `y`) is ice, or a raised drawbridge over ice.
     /// C: dbridge.c:is_ice()
     pub fn is_ice(&self, x: i16, y: i16) -> bool {
-        let Ok(cell) = self.level.cell(crate::level::Coord { x, y }) else {
+        let Ok(cell) = self.level.cell(crate::dungeon::level::Coord { x, y }) else {
             return false;
         };
-        cell.terrain == crate::level::Terrain::Ice
-            || (cell.terrain == crate::level::Terrain::DrawbridgeUp
+        cell.terrain == crate::dungeon::level::Terrain::Ice
+            || (cell.terrain == crate::dungeon::level::Terrain::DrawbridgeUp
                 && cell.door_flags & DB_UNDER == DB_ICE)
     }
 
@@ -1639,7 +1639,7 @@ impl Game {
     /// buried there with `do_buried`, for the ice there coming or going.
     /// C: mkobj.c:obj_ice_effects()
     pub fn object_ice_effects(&mut self, x: i16, y: i16, do_buried: bool) {
-        let here = self.level.objects_at[x as usize * crate::level::ROWNO + y as usize];
+        let here = self.level.objects_at[x as usize * crate::dungeon::level::ROWNO + y as usize];
         for object in self.objects.next_here_chain(here) {
             if self.objects.get(object).timer_count != 0 {
                 self.object_timer_checks(object, x, y, 0);
@@ -1727,7 +1727,7 @@ impl Game {
     pub fn remove_object(&mut self, object: ObjectId) {
         let o = self.object(object);
         assert_eq!(o.location, OBJ_FLOOR, "remove_object: not on floor");
-        let index = o.x as usize * crate::level::ROWNO + o.y as usize;
+        let index = o.x as usize * crate::dungeon::level::ROWNO + o.y as usize;
         let mut head = self.level.objects_at[index];
         self.extract_next_here(object, &mut head);
         self.level.objects_at[index] = head;
@@ -2161,7 +2161,7 @@ impl Game {
     /// C: invent.c:stackobj()
     pub fn stack_object(&mut self, object: ObjectId) {
         let position = self.object(object);
-        let index = position.x as usize * crate::level::ROWNO + position.y as usize;
+        let index = position.x as usize * crate::dungeon::level::ROWNO + position.y as usize;
         for other in self.objects.next_here_chain(self.level.objects_at[index]) {
             if other != object && self.merged(object, other).is_some() {
                 break;
@@ -2314,7 +2314,7 @@ impl Game {
         match o.location {
             OBJ_FLOOR => {
                 repoint(&mut self.level.floor_objects);
-                let index = o.x as usize * crate::level::ROWNO + o.y as usize;
+                let index = o.x as usize * crate::dungeon::level::ROWNO + o.y as usize;
                 let pile = self.level.objects_at[index];
                 if let Some(previous) = self
                     .objects
@@ -2673,7 +2673,7 @@ impl Game {
     /// The gold on the floor at (`x`, `y`), if any.
     /// C: invent.c:g_at()
     pub fn gold_at(&self, x: i16, y: i16) -> Option<ObjectId> {
-        let index = x as usize * crate::level::ROWNO + y as usize;
+        let index = x as usize * crate::dungeon::level::ROWNO + y as usize;
         self.objects
             .next_here_chain(self.level.objects_at[index])
             .into_iter()

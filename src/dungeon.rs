@@ -11,9 +11,26 @@
 //! This transfers Lua data and applies dungeon inclusion and level-count
 //! rolls. Special-level placement and branch-depth resolution are later stages.
 
+pub mod drawbridge;
+pub mod elemental_planes;
+pub mod holding_traps;
+pub mod ice;
+pub mod init;
+pub mod level;
+pub mod level_change;
+pub mod mines_and_boulders;
+pub mod overview;
+pub mod quest;
+pub mod quest_text;
+pub mod region;
+pub mod sounds;
+pub mod statue_traps;
+pub mod teleport;
+pub mod trap;
+
 use std::collections::BTreeMap;
 
-use crate::dungeon_init::{Branch, PlacedLevel, SpecialDungeons};
+use crate::dungeon::init::{Branch, PlacedLevel, SpecialDungeons};
 use crate::lua::{LuaEngine, LuaError};
 use crate::rng::GameRng;
 

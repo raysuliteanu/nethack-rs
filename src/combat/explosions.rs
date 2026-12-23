@@ -12,9 +12,10 @@
 //!
 //! C: explode.c
 
+use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::teleport::is_on_map;
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::{Coord, Terrain};
 use crate::monster::creation::APPEARANCE_NOTHING;
 use crate::monster::death::{
     XKILL_GIVEMSG, XKILL_NOCONDUCT, XKILL_NOCORPSE, XKILL_NOMSG, possessive,
@@ -23,7 +24,6 @@ use crate::monster::names::species_name;
 use crate::monster::traits::Creature;
 use crate::tables::Attack;
 use crate::tables::ids::*;
-use crate::teleport::is_on_map;
 
 /// What explodes.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -776,7 +776,7 @@ impl Game {
             (0, 1),
             (-1, 1),
         ];
-        let index = crate::level::cell_index(from_x, from_y);
+        let index = crate::dungeon::level::cell_index(from_x, from_y);
         let shopkeeper = self
             .shopkeeper_of(self.shop_room_at(from_x, from_y))
             .filter(|_| self.is_costly_spot(from_x, from_y));

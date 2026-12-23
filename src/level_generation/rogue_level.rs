@@ -12,8 +12,8 @@
 //!
 //! C: extralev.c
 
+use crate::dungeon::level::{Coord, Terrain};
 use crate::game::Game;
-use crate::level::{Coord, Terrain};
 use crate::tables::ids::{
     ARROW, BOW, FAKE_AMULET_OF_YENDOR, FOOD_RATION, MACE, NO_MM_FLAGS, PLATE_MAIL, PM_GHOST,
     RING_MAIL, TWO_HANDED_SWORD,
@@ -365,7 +365,7 @@ impl Game {
         if room_count == 0 {
             return;
         }
-        let room = crate::level::RoomRef::Room(self.rng.below(room_count as i32) as usize);
+        let room = crate::dungeon::level::RoomRef::Room(self.rng.below(room_count as i32) as usize);
         let x = self.level.random_x(room, &mut self.rng);
         let y = self.level.random_y(room, &mut self.rng);
         let Some(ghost) = self.make_monster(Some(PM_GHOST), x, y, NO_MM_FLAGS) else {

@@ -10,8 +10,8 @@
 //!
 //! C: mkmap.c
 
+use crate::dungeon::level::{COLNO, Coord, Level, ROWNO, Room, Terrain};
 use crate::game::Game;
-use crate::level::{COLNO, Coord, Level, ROWNO, Room, Terrain};
 
 /// The area a map fills.
 /// C: HEIGHT, WIDTH
@@ -260,7 +260,7 @@ impl Game {
                     room.irregular = true;
                     room.first_door = self.level.doors.len();
                     self.level.rooms.push(room);
-                    if self.level.rooms.len() >= crate::level::MAX_ROOMS * 2 {
+                    if self.level.rooms.len() >= crate::dungeon::level::MAX_ROOMS * 2 {
                         break 'joinm;
                     }
                 } else {
@@ -286,8 +286,8 @@ impl Game {
         // Join the areas; they are already in order.
         let (mut current_room, mut second_room) = (0, 1);
         while second_room < self.level.rooms.len() {
-            let a = crate::level::RoomRef::Room(current_room);
-            let b = crate::level::RoomRef::Room(second_room);
+            let a = crate::dungeon::level::RoomRef::Room(current_room);
+            let b = crate::dungeon::level::RoomRef::Room(second_room);
             let (ok_a, mut first_spot) = self.level.random_room_spot(a, &mut self.rng);
             let (ok_b, mut second_spot) = if ok_a {
                 self.level.random_room_spot(b, &mut self.rng)

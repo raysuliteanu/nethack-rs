@@ -18,8 +18,8 @@ use crate::combat::monster_fight::{
     ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_DEFENDER_DIED, ATTACK_HIT, ATTACK_MISSED,
     ChosenAttack,
 };
+use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::Coord;
 use crate::monster::death::{XKILL_NOMSG, possessive};
 use crate::monster::monster_type::NATTK;
 use crate::monster::movement::{NEED_HTH_WEAPON, NEED_WEAPON};
@@ -271,7 +271,8 @@ impl Game {
             if !seen {
                 self.print_message("It tries to move where you are hiding.");
             } else {
-                let object = self.level.objects_at[crate::level::cell_index(hero.x, hero.y)];
+                let object =
+                    self.level.objects_at[crate::dungeon::level::cell_index(hero.x, hero.y)];
                 // The message is directed at the monster, which makes "laid by
                 // you" wrong.
                 let laid = object.filter(|&o| self.objects.get(o).kind == EGG);
@@ -987,7 +988,7 @@ impl Game {
         }
         let m = self.monsters.get(monster);
         let (x, y) = (m.x, m.y);
-        if let Some(object) = self.level.objects_at[crate::level::cell_index(x, y)] {
+        if let Some(object) = self.level.objects_at[crate::dungeon::level::cell_index(x, y)] {
             let what = if self.blind() && !self.objects.get(object).description_known {
                 "something".to_owned()
             } else if self.is_pool(x, y) && !self.underwater() {

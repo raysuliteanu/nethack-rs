@@ -178,11 +178,11 @@ fn unused_des_functions_match_c() {
         );
         // The script did something with each function.
         let cells: Vec<_> = (1..80)
-            .flat_map(|x| (0..21).map(move |y| nethack_rs::level::Coord { x, y }))
+            .flat_map(|x| (0..21).map(move |y| nethack_rs::dungeon::level::Coord { x, y }))
             .map(|c| *rust.level.cell(c).expect("on the map"))
             .collect();
         let count = |t| cells.iter().filter(|c| c.terrain == t).count();
-        use nethack_rs::level::Terrain;
+        use nethack_rs::dungeon::level::Terrain;
         assert!(count(Terrain::Grave) >= 2, "{context}: graves");
         assert!(
             count(Terrain::Corridor) + count(Terrain::SecretCorridor) > 0,

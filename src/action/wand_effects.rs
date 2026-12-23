@@ -17,8 +17,9 @@
 //! C: zap.c
 
 use crate::combat::monster_missiles::exclamation;
+use crate::dungeon::level::Coord;
+use crate::dungeon::teleport::RLOC_MSG;
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::Coord;
 use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
@@ -29,7 +30,6 @@ use crate::monster::trap::FORCETRAP;
 use crate::object::names::{an, capitalized};
 use crate::object::worn::{MFAST, MSLOW};
 use crate::tables::ids::*;
-use crate::teleport::RLOC_MSG;
 
 /// What a zap did to a monster, beyond its own effect.
 #[derive(Clone, Copy, Debug)]
@@ -757,7 +757,7 @@ impl Game {
             crate::monster::names::SUPPRESS_IT | crate::monster::names::SUPPRESS_INVISIBLE,
             false,
         );
-        let alignment = crate::quest_text::alignment_text(self.alignment_type_of(&m));
+        let alignment = crate::dungeon::quest_text::alignment_text(self.alignment_type_of(&m));
         let size = size_name(t.size);
         let armor_class = self.monster_armor_class(monster);
         self.print_message(&format!(
@@ -778,7 +778,7 @@ impl Game {
         let (x, y) = (m.x, m.y);
         // The remembered glyph, not what is shown, which is the monster.
         let glyph = if self.level.hero_memory {
-            self.level.memory[crate::level::cell_index(x, y)].glyph
+            self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph
         } else {
             self.glyph_at(x, y)
         };
@@ -835,7 +835,8 @@ impl Game {
             // At present, the hero must be next to the monster.
             let r = self.hero.xray_range.max(1);
             if how.region || self.distance_to_hero(x, y) <= r * (r + 1) {
-                let poison = self.level.regions[region].glyph == crate::region::GLYPH_POISONCLOUD;
+                let poison =
+                    self.level.regions[region].glyph == crate::dungeon::region::GLYPH_POISONCLOUD;
                 let gas = if poison { "poison gas" } else { "vapor" };
                 text.push_str(&format!(", in a cloud of {gas}"));
             }
@@ -1014,7 +1015,7 @@ impl Game {
     pub fn hero_teleports_monster(&mut self, monster: MonsterId, verbosely: bool) -> bool {
         let m = self.monsters.get(monster);
         let (x, y, is_priest) = (m.x, m.y, m.is_priest);
-        let temple = Some(crate::level::RoomKind::Temple);
+        let temple = Some(crate::dungeon::level::RoomKind::Temple);
         if self.level.stasis_until >= self.moves {
             if verbosely {
                 let name = self.monster_name(monster);

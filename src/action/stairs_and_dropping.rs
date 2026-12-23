@@ -23,11 +23,11 @@
 
 use crate::command::{ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::LevelAddress;
+use crate::dungeon::level::{Coord, Terrain};
 use crate::flags::{MENU_COMBINATION, MENU_FULL, MENU_PARTIAL, MENU_TRADITIONAL};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::interface::menu_styles::{ClassChoice, Task};
 use crate::interface::window_helpers::PICK_ANY;
-use crate::level::{Coord, Terrain};
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
 use crate::shop::dealings::SellMode;
@@ -74,7 +74,7 @@ impl Game {
         self.level
             .stairs
             .iter()
-            .position(|s| s.position == crate::level::Coord { x, y })
+            .position(|s| s.position == crate::dungeon::level::Coord { x, y })
     }
 
     /// The stairway (or ladder, with `is_ladder`) leading to `from_level`.
@@ -157,7 +157,8 @@ impl Game {
             }
             if level.blocked == 0 && self.blind() {
                 // Does not give away stairs the hero does not know of.
-                let glyph = self.level.memory[crate::level::cell_index(hero_x, hero_y)].glyph;
+                let glyph =
+                    self.level.memory[crate::dungeon::level::cell_index(hero_x, hero_y)].glyph;
                 let shown = crate::display::glyph_map_symbol(glyph);
                 stairs_down &= shown == S_dnstair;
                 ladder_down &= shown == S_dnladder;
@@ -196,7 +197,7 @@ impl Game {
                     self.pool_effects(false);
                 } else {
                     self.pickup(1);
-                    if let Some(trap) = self.trap_at(crate::level::Coord {
+                    if let Some(trap) = self.trap_at(crate::dungeon::level::Coord {
                         x: hero_x,
                         y: hero_y,
                     }) {
@@ -210,7 +211,7 @@ impl Game {
             return ECMD_TIME;
         }
         if !stairs_down && !ladder_down {
-            let trap = self.trap_at(crate::level::Coord {
+            let trap = self.trap_at(crate::dungeon::level::Coord {
                 x: hero_x,
                 y: hero_y,
             });
@@ -265,7 +266,7 @@ impl Game {
             return ECMD_TIME;
         }
         // "Up" to get out of a pit...
-        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_PIT {
+        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_PIT {
             self.climb_out_of_pit();
             return ECMD_TIME;
         }
@@ -548,7 +549,7 @@ impl Game {
         }
         self.run_core_callbacks(crate::lua::core_state::NHCB_LVL_LEAVE, "goto_level");
         // Tethered movement makes level change while trapped feasible.
-        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_BURIEDBALL {
+        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_BURIEDBALL {
             self.buried_ball_to_punishment(); // Before we leave the old level.
         }
         // Writing the current level flushes output before writing.
@@ -557,7 +558,7 @@ impl Game {
         // lock stays.
         self.abandon_lock_of(None);
         self.loop_state.trap_setting.object = None;
-        self.instance_flags.travel_destination = crate::level::Coord { x: 0, y: 0 };
+        self.instance_flags.travel_destination = crate::dungeon::level::Coord { x: 0, y: 0 };
         self.action_context.polearm.hit_monster = None;
         if falling {
             // Only a trap door or hole.
@@ -1658,7 +1659,8 @@ impl Game {
         let trap = self
             .trap_at(Coord { x, y })
             .map(|t| i32::from(self.level.traps[t].kind));
-        let pit_or_hole = trap.is_some_and(|t| crate::trap::is_pit(t) || crate::trap::is_hole(t));
+        let pit_or_hole = trap
+            .is_some_and(|t| crate::dungeon::trap::is_pit(t) || crate::dungeon::trap::is_hole(t));
         let here = self.hero_at(x, y);
         let o = self.objects.get(object);
         let (kind, class, globby, blessed) = (o.kind, o.class, o.globby, o.blessed);
@@ -1695,7 +1697,7 @@ impl Game {
                 .filter(|&t| self.hero_teeters_at_pit(t) || self.hero_escaped_shaft(t))
         {
             let t = &self.level.traps[trap];
-            if !crate::trap::is_pit(i32::from(t.kind)) {
+            if !crate::dungeon::trap::is_pit(i32::from(t.kind)) {
                 return self.ship_object(object, x, y, false);
             }
             let whose = if t.made_by_hero { "your" } else { "the" };
@@ -1719,7 +1721,7 @@ impl Game {
                 glob = merged;
             }
         } else if self.action_context.monster_moving
-            && self.terrain_at(x, y) == crate::level::Terrain::Altar
+            && self.terrain_at(x, y) == crate::dungeon::level::Terrain::Altar
             && self.vision.can_see_location(x, y)
         {
             self.altar_object(object);
@@ -1727,7 +1729,7 @@ impl Game {
             && self.level.temperature > 0
             && matches!(
                 self.terrain_at(x, y),
-                crate::level::Terrain::Room | crate::level::Terrain::Corridor
+                crate::dungeon::level::Terrain::Room | crate::dungeon::level::Terrain::Corridor
             )
         {
             return self.potion_lands_on_hot_ground(object, x, y, kind, blessed, was_hero_s);
@@ -1859,7 +1861,7 @@ impl Game {
         if fills {
             let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
             if terrain == Terrain::DrawbridgeUp {
-                use crate::drawbridge::{DB_FLOOR, DB_UNDER};
+                use crate::dungeon::drawbridge::{DB_FLOOR, DB_UNDER};
                 cell.door_flags &= !DB_UNDER; // Clear lava.
                 cell.door_flags |= DB_FLOOR;
             } else {
@@ -2019,7 +2021,7 @@ impl Game {
     ) -> Option<ObjectId> {
         // Check under our "feet" first.
         let kind = self.objects.get(object).kind;
-        let here = self.level.objects_at[crate::level::cell_index(x, y)];
+        let here = self.level.objects_at[crate::dungeon::level::cell_index(x, y)];
         let found = self.objects.next_here_chain(here).into_iter().find(|&o| {
             o != object && self.objects.get(o).kind == kind && self.mergeable(o, object)
         });
@@ -2032,7 +2034,7 @@ impl Game {
         for i in 0..3 {
             for j in 0..3 {
                 let (from_x, from_y) = (x - dx + i * dx, y - dy + j * dy);
-                if crate::teleport::is_on_map(from_x, from_y)
+                if crate::dungeon::teleport::is_on_map(from_x, from_y)
                     && (from_x, from_y) != (x, y)
                     && let Some(found) = self.mergeable_object_near(object, from_x, from_y, false)
                 {
@@ -2444,7 +2446,7 @@ impl Game {
         }
         // A hole will always be flagged as seen; a trap door might or might not.
         let trap = &self.level.traps[self.trap_at(Coord { x, y })?];
-        if trap.seen && crate::trap::is_hole(i32::from(trap.kind)) {
+        if trap.seen && crate::dungeon::trap::is_hole(i32::from(trap.kind)) {
             // Things fall one level, however deep the shaft is for the hero.
             let topology = &self.topology;
             let to = if topology.is_named(hero_level, "castle") {
@@ -2481,7 +2483,7 @@ impl Game {
         let no_drop = ball_or_chain || (fall.how != MIGR_LADDER_UP && self.rng.below(3) != 0);
         let mut chain_there = false;
         let mut n = 0;
-        let here = self.level.objects_at[crate::level::cell_index(x, y)];
+        let here = self.level.objects_at[crate::dungeon::level::cell_index(x, y)];
         for o in self.objects.next_here_chain(here) {
             if Some(o) == self.worn.chain {
                 chain_there = true;
@@ -2495,7 +2497,7 @@ impl Game {
         if self.objects.get(object).kind == BOULDER
             && self
                 .trap_at(Coord { x, y })
-                .is_some_and(|t| crate::trap::is_hole(i32::from(self.level.traps[t].kind)))
+                .is_some_and(|t| crate::dungeon::trap::is_hole(i32::from(self.level.traps[t].kind)))
         {
             if impact {
                 self.impact_drop(Some(object), x, y, None);
@@ -2631,7 +2633,7 @@ impl Game {
         y: i16,
         with_hero_to: Option<i16>,
     ) {
-        let head = self.level.objects_at[crate::level::cell_index(x, y)];
+        let head = self.level.objects_at[crate::dungeon::level::cell_index(x, y)];
         let Some(mut fall) = head.and_then(|_| self.down_gate(x, y)) else {
             return;
         };

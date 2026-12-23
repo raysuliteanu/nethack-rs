@@ -490,7 +490,7 @@ impl Game {
                 p.revivals += 1;
                 p.killed_by_hero = false;
                 p.abuse = 0;
-                p.previous_goal = crate::level::Coord { x: -1, y: -1 };
+                p.previous_goal = crate::dungeon::level::Coord { x: -1, y: -1 };
                 if was_dead || p.hungry_time < moves + 500 {
                     p.hungry_time = moves + 500;
                 }

@@ -12,15 +12,15 @@
 //! C: polyself.c
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::trap::{TT_BURIEDBALL, TT_PIT};
 use crate::end_of_game::{Death, Killer};
 use crate::game::Game;
-use crate::level::{Coord, Terrain};
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_NOTHING, APPEARANCE_OBJECT};
 use crate::monster::death::possessive;
 use crate::monster::traits::Creature;
 use crate::object::names::an;
 use crate::tables::ids::*;
-use crate::trap::{TT_BURIEDBALL, TT_PIT};
 
 /// What a web in a shop costs the hero.
 /// C: SHOP_WEB_COST
@@ -540,7 +540,7 @@ impl Game {
     /// C: polyself.c:dohide()
     fn cannot_hide_under_pile(&mut self) -> Option<i32> {
         let Coord { x, y } = self.hero.position;
-        let top = self.level.objects_at[crate::level::cell_index(x, y)];
+        let top = self.level.objects_at[crate::dungeon::level::cell_index(x, y)];
         let Some(top) = top else {
             self.there("is nothing to hide under here.");
             return Some(ECMD_OK);

@@ -16,8 +16,10 @@
 //! C: shk.c
 //! C: shknam.c
 
+use crate::dungeon::level::{Coord, Damage, ROOM_OFFSET, RoomKind, Terrain};
+use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG};
+use crate::dungeon::trap::TT_PIT;
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::{Coord, Damage, ROOM_OFFSET, RoomKind, Terrain};
 use crate::monster::death::possessive;
 use crate::monster::positions::{D_BROKEN, D_CLOSED};
 use crate::monster::priest::SpecialMove;
@@ -26,8 +28,6 @@ use crate::monster::{BillState, ShopkeeperInfo};
 use crate::object::names::{EYE, HAND};
 use crate::tables::SHTYPES;
 use crate::tables::ids::*;
-use crate::teleport::{RLOC_MSG, RLOC_NOMSG};
-use crate::trap::TT_PIT;
 
 /// C: angrytexts[]
 const ANGRY_TEXTS: [&str; 3] = ["quite upset", "ticked off", "furious"];
@@ -265,7 +265,7 @@ impl Game {
             .expect("a shop has a room");
         for x in bounds.0..=bounds.2 {
             for y in bounds.1..=bounds.3 {
-                let pile = self.level.objects_at[crate::level::cell_index(x, y)];
+                let pile = self.level.objects_at[crate::dungeon::level::cell_index(x, y)];
                 for object in self.objects.next_here_chain(pile) {
                     self.objects.get_mut(object).no_charge = false;
                 }
@@ -431,7 +431,7 @@ impl Game {
             return None;
         }
         let in_the_way = self.monster_at_position(x, y).is_some();
-        if self.move_monster_to(shopkeeper, x, y, crate::teleport::RLOC_NOMSG)
+        if self.move_monster_to(shopkeeper, x, y, crate::dungeon::teleport::RLOC_NOMSG)
             && in_the_way
             && !self.deaf()
             && !self.is_mute(shopkeeper)
@@ -1564,7 +1564,7 @@ impl Game {
     /// C: shk.c:litter_newsyms()
     fn clear_litter(&mut self, shopkeeper: MonsterId, x: i16, y: i16) -> Vec<(i16, i16)> {
         let room = self.shop_of(shopkeeper).shop_room as u8;
-        let pile = |g: &Game| g.level.objects_at[crate::level::cell_index(x, y)];
+        let pile = |g: &Game| g.level.objects_at[crate::dungeon::level::cell_index(x, y)];
         if pile(self).is_none() || self.terrain_at(x, y).is_room() {
             return Vec::new();
         }
@@ -1573,7 +1573,7 @@ impl Game {
             .map(|i| {
                 let (near_x, near_y) = (x + i % 3 - 1, y + i / 3 - 1);
                 let open = i != 4
-                    && crate::teleport::is_on_map(near_x, near_y)
+                    && crate::dungeon::teleport::is_on_map(near_x, near_y)
                     && self.terrain_at(near_x, near_y) >= Terrain::Pool;
                 let inside = open && self.shop_room_inside(near_x, near_y) == room;
                 (near_x, near_y, open, inside)
@@ -1706,7 +1706,8 @@ impl Game {
         let in_shop = self.hero.shops[0] != 0;
         let mut found: Option<(MonsterId, Coord)> = None;
         let mut cost = 0;
-        let mut nearest_keeper = (crate::level::ROWNO.pow(2) + crate::level::COLNO.pow(2)) as i32;
+        let mut nearest_keeper =
+            (crate::dungeon::level::ROWNO.pow(2) + crate::dungeon::level::COLNO.pow(2)) as i32;
         let mut nearest_damage = nearest_keeper;
         let mut picks = 0;
         for damage in self.level.damage.clone() {
@@ -1898,7 +1899,7 @@ impl Game {
     /// C: shk.c:costly_adjacent()
     pub fn is_costly_adjacent(&self, shopkeeper: MonsterId, x: i16, y: i16) -> bool {
         self.in_his_shop(shopkeeper)
-            && crate::teleport::is_on_map(x, y)
+            && crate::dungeon::teleport::is_on_map(x, y)
             && (self.level.cell(Coord { x, y }).is_ok_and(|c| c.edge)
                 || self.shop_of(shopkeeper).usual_position == Coord { x, y })
     }

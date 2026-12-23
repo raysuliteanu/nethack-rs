@@ -16,18 +16,18 @@
 
 use crate::combat::monster_attack::RIGHT_SIDE;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME, MV_WALK, direction_from_delta};
+use crate::dungeon::level::{Coord, RoomKind, Terrain, W_NONDIGGABLE, cell_index};
+use crate::dungeon::trap::{TT_BURIEDBALL, TT_INFLOOR, TT_PIT, is_hole, is_pit};
 use crate::end_of_game::Killer;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::hero::traps::TT_WEB;
-use crate::level::{Coord, RoomKind, Terrain, W_NONDIGGABLE, cell_index};
 use crate::monster::items::MIGR_RANDOM;
 use crate::monster::positions::{D_BROKEN, D_NODOOR, D_TRAPPED};
 use crate::monster::traits::Creature;
 use crate::monster::trap::{FORCEBUNGLE, FORCETRAP};
 use crate::object::names::{FOOT, an};
 use crate::tables::ids::*;
-use crate::trap::{TT_BURIEDBALL, TT_INFLOOR, TT_PIT, is_hole, is_pit};
 
 /// C: SHOP_PIT_COST
 const SHOP_PIT_COST: i64 = 100;
@@ -208,7 +208,7 @@ impl Game {
     /// C: dig.c:dig_typ()
     fn dig_target(&self, tool: ObjectId, x: i16, y: i16) -> Option<DigTarget> {
         let axe = self.is_axe(tool);
-        if !crate::teleport::is_on_map(x, y) || (!self.is_pick(tool) && !axe) {
+        if !crate::dungeon::teleport::is_on_map(x, y) || (!self.is_pick(tool) && !axe) {
             return None;
         }
         let terrain = self.terrain_at(x, y);
@@ -332,7 +332,7 @@ impl Game {
         self.confused_direction(false);
         let x = self.hero.position.x + self.hero.dx as i16;
         let y = self.hero.position.y + self.hero.dy as i16;
-        if !crate::teleport::is_on_map(x, y) {
+        if !crate::dungeon::teleport::is_on_map(x, y) {
             self.print_message("Clash!");
             return;
         }
@@ -958,8 +958,9 @@ impl Game {
             return true;
         }
         (hero.x - 2..=hero.x + 2).any(|x| {
-            (hero.y - 1..=hero.y + 1)
-                .any(|y| crate::teleport::is_on_map(x, y) && self.level.was_lit_at(Coord { x, y }))
+            (hero.y - 1..=hero.y + 1).any(|y| {
+                crate::dungeon::teleport::is_on_map(x, y) && self.level.was_lit_at(Coord { x, y })
+            })
         })
     }
 
@@ -1010,7 +1011,7 @@ impl Game {
     /// C: dig.c:mkcavepos()
     fn change_cave_place(&mut self, at: Coord, was_lit: bool, collapses: bool) {
         let Coord { x, y } = at;
-        if !crate::teleport::is_on_map(x, y) {
+        if !crate::dungeon::teleport::is_on_map(x, y) {
             return;
         }
         let terrain = self.terrain_at(x, y);
@@ -1023,7 +1024,7 @@ impl Game {
             if let Some(monster) = self.monster_at_position(x, y)
                 && !self.monster_type_of(monster).passes_walls()
             {
-                self.relocate_monster_with(monster, crate::teleport::RLOC_NOMSG);
+                self.relocate_monster_with(monster, crate::dungeon::teleport::RLOC_NOMSG);
             }
         } else if terrain == Terrain::Room {
             return;
@@ -1319,8 +1320,8 @@ impl Game {
     /// C: dig.c:fillholetyp()
     pub(crate) fn hole_filling(&mut self, x: i16, y: i16, always: bool) -> Terrain {
         let (mut pools, mut moats, mut lavas) = (0, 0, 0);
-        for near_x in (x - 1).max(1)..=(x + 1).min(crate::level::COLNO as i16 - 1) {
-            for near_y in (y - 1).max(0)..=(y + 1).min(crate::level::ROWNO as i16 - 1) {
+        for near_x in (x - 1).max(1)..=(x + 1).min(crate::dungeon::level::COLNO as i16 - 1) {
+            for near_y in (y - 1).max(0)..=(y + 1).min(crate::dungeon::level::ROWNO as i16 - 1) {
                 if self.is_moat(near_x, near_y) {
                     moats += 1;
                 } else if self.is_pool(near_x, near_y) {
@@ -1357,7 +1358,7 @@ impl Game {
     /// Where ice was, objects and timers no longer depend on it.
     /// C: hack.c:spot_checks()
     pub(crate) fn check_former_ice(&mut self, at: Coord, old_terrain: Terrain) {
-        use crate::drawbridge::{DB_ICE, DB_UNDER};
+        use crate::dungeon::drawbridge::{DB_ICE, DB_UNDER};
         let Coord { x, y } = at;
         let terrain = self.terrain_at(x, y);
         let gone = match old_terrain {
@@ -1471,7 +1472,7 @@ impl Game {
             Terrain::DrawbridgeUp => {
                 // Must be floor or ice, other cases handled above. Dig "pit" and
                 // let fluid flow in (if possible).
-                use crate::drawbridge::{DB_LAVA, DB_MOAT, DB_UNDER};
+                use crate::dungeon::drawbridge::{DB_LAVA, DB_MOAT, DB_UNDER};
                 let filling = self.hole_filling(x, y, false);
                 if filling == Terrain::Room {
                     self.report_floor_too_hard(at);
@@ -1692,7 +1693,10 @@ impl Game {
                 altar = crate::monster::priest::altar_alignment(
                     self.altar_mask_at(x, y) & !crate::display::AM_SANCTUM,
                 );
-                format!("{} {what}", crate::quest_text::alignment_text(altar))
+                format!(
+                    "{} {what}",
+                    crate::dungeon::quest_text::alignment_text(altar)
+                )
             } else {
                 what.to_owned()
             }

@@ -67,7 +67,7 @@ pub struct MessageState {
     /// Where the next message happens, for the
     /// `accessiblemsg` option (off by default, so only kept).
     /// C: a11y.msg_loc
-    pub message_location: crate::level::Coord,
+    pub message_location: crate::dungeon::level::Coord,
     /// Messages start with where they happen (the `accessiblemsg` option).
     /// C: a11y.accessiblemsg
     pub tells_locations: bool,
@@ -139,7 +139,7 @@ impl Game {
         let at = std::mem::take(&mut self.message_state.message_location);
         if self.message_state.tells_locations
             && !line.is_empty()
-            && crate::teleport::is_on_map(at.x, at.y)
+            && crate::dungeon::teleport::is_on_map(at.x, at.y)
         {
             let mode = match self.instance_flags.position_coordinates as u8 {
                 crate::interface::pick_position::GPCOORDS_NONE => {
@@ -210,10 +210,10 @@ impl Game {
     pub fn set_message_direction(&mut self, direction: usize) {
         const XDIR: [i16; 10] = [-1, -1, 0, 1, 1, 1, 0, -1, 0, 0];
         const YDIR: [i16; 10] = [0, -1, -1, -1, 0, 1, 1, 1, 0, 0];
-        let mut spot = crate::level::Coord { x: 0, y: 0 };
+        let mut spot = crate::dungeon::level::Coord { x: 0, y: 0 };
         // As C's `dirtocoord()`, for a valid direction.
         if direction < XDIR.len() {
-            spot = crate::level::Coord {
+            spot = crate::dungeon::level::Coord {
                 x: XDIR[direction],
                 y: YDIR[direction],
             };
@@ -226,7 +226,7 @@ impl Game {
     /// Sets where the next message happens.
     /// C: pline.c:set_msg_xy()
     pub fn set_message_location(&mut self, x: i16, y: i16) {
-        self.message_state.message_location = crate::level::Coord { x, y };
+        self.message_state.message_location = crate::dungeon::level::Coord { x, y };
     }
 
     /// [`Game::print_message`] for something in direction `direction`.
@@ -547,16 +547,16 @@ mod tests {
     #[test]
     fn message_locations_reset_after_each_message() {
         let (mut game, _log) = game_with_port();
-        game.hero.position = crate::level::Coord { x: 10, y: 5 };
+        game.hero.position = crate::dungeon::level::Coord { x: 10, y: 5 };
         game.set_message_direction(2);
         assert_eq!(
             game.message_state.message_location,
-            crate::level::Coord { x: 10, y: 4 }
+            crate::dungeon::level::Coord { x: 10, y: 4 }
         );
         game.print_message("x");
         assert_eq!(
             game.message_state.message_location,
-            crate::level::Coord { x: 0, y: 0 }
+            crate::dungeon::level::Coord { x: 0, y: 0 }
         );
     }
 

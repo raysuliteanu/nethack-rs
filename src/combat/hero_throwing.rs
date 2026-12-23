@@ -17,9 +17,9 @@ use crate::combat::hero_attack::BlowKind;
 use crate::combat::monster_missiles::Volley;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME, XDIR, YDIR};
 use crate::display::{BACKTRACK, DISP_CHANGE, DISP_END, DISP_FLASH, DISP_TETHER};
+use crate::dungeon::level::{Coord, Terrain};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::{Coord, Terrain};
 use crate::monster::traits::Creature;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::{ARM, CXN_PFX_THE, FACE, FOOT, HAND, HEAD, an};
@@ -553,7 +553,7 @@ impl Game {
         let mut at = self.projectile_position;
         loop {
             (at.x, at.y) = (at.x - dx, at.y - dy);
-            if !crate::teleport::is_on_map(at.x, at.y) || at == hero {
+            if !crate::dungeon::teleport::is_on_map(at.x, at.y) || at == hero {
                 break;
             }
             self.temporary_glyph_at(at.x, at.y);
@@ -872,7 +872,7 @@ impl Game {
             range = range.min(crate::support::util::integer_sqrt(tether));
         } else if is_ball
             && self.hero.trap_turns != 0
-            && self.hero.trap_type == crate::trap::TT_INFLOOR
+            && self.hero.trap_type == crate::dungeon::trap::TT_INFLOOR
         {
             range = 1;
         }
@@ -1080,7 +1080,7 @@ impl Game {
             let shop = self.hero.shops[0];
             let rooms = self
                 .level
-                .in_rooms(m.x, m.y, Some(crate::level::RoomKind::Shop));
+                .in_rooms(m.x, m.y, Some(crate::dungeon::level::RoomKind::Shop));
             if !self.inside_shop(hero.x, hero.y) || !rooms.contains(&shop) {
                 self.shopkeeper_pursues(monster);
             }
@@ -1136,7 +1136,7 @@ impl Game {
             let range = i32::from(self.condensed_strength()) / 2 - weight / 40;
             // See if the gold has a place to move into.
             let (x, y) = (hero.x + dx as i16, hero.y + dy as i16);
-            if !crate::teleport::is_on_map(x, y)
+            if !crate::dungeon::teleport::is_on_map(x, y)
                 || self.terrain_at(x, y).is_obstructed()
                 || self.closed_door(x, y)
             {
@@ -1240,7 +1240,7 @@ impl Game {
                 y: at.y + dy,
             };
             let Coord { x, y } = at;
-            if !crate::teleport::is_on_map(x, y) {
+            if !crate::dungeon::teleport::is_on_map(x, y) {
                 at = previous;
                 break;
             }
@@ -1361,7 +1361,7 @@ impl Game {
             }
             if kicked {
                 let on_pile = class == COIN_CLASS
-                    && self.level.objects_at[crate::level::cell_index(x, y)].is_some();
+                    && self.level.objects_at[crate::dungeon::level::cell_index(x, y)].is_some();
                 if on_pile || {
                     let costly = self.is_costly_spot(x, y);
                     self.ship_object(object, x, y, costly)
@@ -1376,7 +1376,7 @@ impl Game {
             }
             // 'I' present but no monster: erase; do this before showing the
             // object.
-            let remembered = self.level.memory[crate::level::cell_index(x, y)].glyph;
+            let remembered = self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph;
             if crate::display::glyph_is_invisible(remembered) && self.vision.can_see_location(x, y)
             {
                 self.unmap_object(x, y);
@@ -1448,7 +1448,7 @@ impl Game {
         self.sokoban_rules()
             && self.trap_at(at).is_some_and(|t| {
                 let kind = i32::from(self.level.traps[t].kind);
-                crate::trap::is_pit(kind) || crate::trap::is_hole(kind)
+                crate::dungeon::trap::is_pit(kind) || crate::dungeon::trap::is_hole(kind)
             })
     }
 
@@ -1530,7 +1530,7 @@ impl Game {
             };
             self.projectile_position = at;
             let Coord { x, y } = at;
-            if !crate::teleport::is_on_map(x, y) {
+            if !crate::dungeon::teleport::is_on_map(x, y) {
                 self.projectile_position = previous;
                 break;
             }
@@ -2270,7 +2270,7 @@ impl Game {
             self.print_message(&text);
         }
         if !self.teleport_restricted(monster) {
-            self.relocate_monster_with(monster, crate::teleport::RLOC_MSG);
+            self.relocate_monster_with(monster, crate::dungeon::teleport::RLOC_MSG);
         }
         taken
     }

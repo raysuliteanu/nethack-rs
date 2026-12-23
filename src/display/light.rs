@@ -94,7 +94,7 @@ impl Game {
     pub fn show_transient_light(&mut self, x: i16, y: i16) {
         if self
             .level
-            .cell(crate::level::Coord { x, y })
+            .cell(crate::dungeon::level::Coord { x, y })
             .expect("on the map")
             .lit
         {

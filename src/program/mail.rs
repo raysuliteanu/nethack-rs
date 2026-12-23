@@ -119,7 +119,7 @@ impl Game {
         for anywhere in [false, true] {
             let mut start = None;
             let mut farthest = -1;
-            for row in 0..crate::level::ROWNO {
+            for row in 0..crate::dungeon::level::ROWNO {
                 let (left, right) = self.vision.row_bounds(row);
                 if left >= right {
                     continue;
@@ -158,7 +158,7 @@ impl Game {
         let mut nearest = -1;
         for x in hero_x - 1..=hero_x + 1 {
             for y in hero_y - 1..=hero_y + 1 {
-                if !crate::teleport::is_on_map(x, y) || self.hero_at(x, y) {
+                if !crate::dungeon::teleport::is_on_map(x, y) || self.hero_at(x, y) {
                     continue;
                 }
                 if self.accessible(x, y) && self.monster_at_position(x, y).is_none() {
@@ -194,7 +194,8 @@ impl Game {
     fn put_back(&mut self, monster: MonsterId, x: i16, y: i16) {
         let m = self.monsters.get(monster);
         if m.x != x || m.y != y {
-            self.level.monster_at[x as usize * crate::level::ROWNO + y as usize] = Some(monster);
+            self.level.monster_at[x as usize * crate::dungeon::level::ROWNO + y as usize] =
+                Some(monster);
         } else {
             self.place_monster(monster, x, y);
         }
@@ -217,7 +218,7 @@ impl Game {
                 for dy in -1..=1 {
                     let (step_x, step_y) = (x + dx, y + dy);
                     if (dx != 0 || dy != 0)
-                        && crate::teleport::is_on_map(step_x, step_y)
+                        && crate::dungeon::teleport::is_on_map(step_x, step_y)
                         && !self.level.is_stone_or_wall(step_x, step_y)
                     {
                         let distance = distance_squared(step_x, step_y, to.0, to.1);

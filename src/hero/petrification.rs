@@ -20,9 +20,9 @@
 //! C: wield.c
 //! C: invent.c
 
+use crate::dungeon::level::cell_index;
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::cell_index;
 use crate::monster::names::species_name;
 use crate::monster::traits::Creature;
 use crate::object::names::{CXN_ARTICLE, CXN_PFX_THE, CXN_SINGULAR, HAND, an};

@@ -350,8 +350,8 @@ impl Game {
             },
         );
         put(self, "");
-        while let Some(line) =
-            read_line(&file, &mut position, crate::level::COLNO).filter(|line| line != b"---\n")
+        while let Some(line) = read_line(&file, &mut position, crate::dungeon::level::COLNO)
+            .filter(|line| line != b"---\n")
         {
             let line = line.strip_suffix(b"\n").unwrap_or(&line);
             put(self, &String::from_utf8_lossy(&xor_crypt(line)));

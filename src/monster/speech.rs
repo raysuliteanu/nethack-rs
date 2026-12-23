@@ -13,8 +13,8 @@
 //! C: sounds.c
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::dungeon::level::Terrain;
 use crate::game::{Game, MonsterId};
-use crate::level::Terrain;
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::monster::traits::Creature;
 use crate::object::names::{BLOOD, an};
@@ -135,7 +135,9 @@ impl Game {
         for range in 1..=BOLT_LIM + 1 {
             x += dx;
             y += dy;
-            if !crate::teleport::is_on_map(x, y) || (range > 1 && !self.vision.could_see(x, y)) {
+            if !crate::dungeon::teleport::is_on_map(x, y)
+                || (range > 1 && !self.vision.could_see(x, y))
+            {
                 // Switch back to the place of the previous monster.
                 x -= dx;
                 y -= dy;
@@ -171,7 +173,7 @@ impl Game {
                 || (statue && self.hallucination())
                 || answers
                 || !(self.accessible(x, y)
-                    || self.terrain_at(x, y) == crate::level::Terrain::IronBars)
+                    || self.terrain_at(x, y) == crate::dungeon::level::Terrain::IronBars)
             {
                 break;
             }
@@ -314,7 +316,7 @@ impl Game {
         }
         let x = hero.x + self.hero.dx as i16;
         let y = hero.y + self.hero.dy as i16;
-        if !crate::teleport::is_on_map(x, y) {
+        if !crate::dungeon::teleport::is_on_map(x, y) {
             return ECMD_OK;
         }
         let monster = self.monster_at_position(x, y);
@@ -405,7 +407,7 @@ impl Game {
         // wall; IS_WALL() test excludes solid rock even when that serves as a
         // wall bordering a corridor.
         if self.blind()
-            && !self.level.memory[crate::level::cell_index(x, y)]
+            && !self.level.memory[crate::dungeon::level::cell_index(x, y)]
                 .last_seen_terrain
                 .is_wall()
         {
@@ -891,7 +893,7 @@ impl Game {
         } else if !m.can_see {
             says("I can't see!")
         } else if m.trapped {
-            if let Some(trap) = self.trap_at(crate::level::Coord { x: m.x, y: m.y }) {
+            if let Some(trap) = self.trap_at(crate::dungeon::level::Coord { x: m.x, y: m.y }) {
                 self.level.traps[trap].seen = true;
             }
             says("I'm trapped!")

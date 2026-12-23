@@ -11,8 +11,8 @@
 
 use crate::combat::explosions::{BlastLook, BlastSource};
 use crate::combat::monster_missiles::exclamation;
+use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::Coord;
 use crate::monster::death::{XKILL_NOCONDUCT, XKILL_NOMSG, possessive};
 use crate::monster::traits::Creature;
 use crate::monster::trap::FORCETRAP;
@@ -71,7 +71,7 @@ impl Game {
             let mut spots = Vec::new();
             for x in x - 1..=x + 1 {
                 for y in y - 1..=y + 1 {
-                    if crate::teleport::is_on_map(x, y)
+                    if crate::dungeon::teleport::is_on_map(x, y)
                         && self.accessible(x, y)
                         && self.monster_at_position(x, y).is_none()
                         && !self.hero_at(x, y)

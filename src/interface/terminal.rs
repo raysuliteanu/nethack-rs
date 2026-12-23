@@ -40,6 +40,7 @@ use crate::display::{
     GLYPH_UNEXPLORED, GlyphBuffer, GlyphInfo, MG_BW_ENGR, MG_BW_ICE, MG_BW_LAVA, MG_BW_SINK,
     MG_DETECT, MG_FEMALE, MG_OBJPILE, MG_PET,
 };
+use crate::dungeon::level::{COLNO, ROWNO};
 use crate::flags::ColorAttr;
 use crate::interface::colors::BASIC_COLOR;
 use crate::interface::status_line::ConditionStyles;
@@ -48,7 +49,6 @@ use crate::interface::window::{
     WindowPort,
 };
 use crate::interface::window_helpers::NO_COLOR;
-use crate::level::{COLNO, ROWNO};
 use capabilities::{Capabilities, sequence};
 use menus::MenuItem;
 use modes::Modes;

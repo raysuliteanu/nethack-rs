@@ -16,8 +16,8 @@
 
 use crate::combat::monster_fight::{ATTACK_DEFENDER_DIED, ATTACK_HIT};
 use crate::combat::monster_missiles::exclamation;
+use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::Coord;
 use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
@@ -123,7 +123,7 @@ impl Game {
             let refuses = refuses
                 || self
                     .level
-                    .in_rooms(x, y, Some(crate::level::RoomKind::Shop))
+                    .in_rooms(x, y, Some(crate::dungeon::level::RoomKind::Shop))
                     .into_iter()
                     .any(|room| {
                         self.shop_resident(room)
@@ -229,9 +229,9 @@ impl Game {
         if self.action_context.force_fight
             && !self.monsters.get(monster).is_dead()
             && !self.can_spot_monster(monster)
-            && crate::teleport::is_on_map(x, y)
+            && crate::dungeon::teleport::is_on_map(x, y)
             && !crate::display::glyph_is_invisible(
-                self.level.memory[crate::level::cell_index(x, y)].glyph,
+                self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph,
             )
             && !self.is_engulfing_hero(monster)
         {
@@ -409,7 +409,7 @@ impl Game {
         let (x, y, tame) = (m.x, m.y, m.tameness != 0);
         let name = self.monster_name_called(monster);
         let unseen = name == "it";
-        let top = self.level.objects_at[crate::level::cell_index(x, y)];
+        let top = self.level.objects_at[crate::dungeon::level::cell_index(x, y)];
         if !self.blind() && self.hallucination() {
             let kind = if tame { "tame" } else { "wild" };
             let (what, how) = if unseen {
@@ -451,7 +451,7 @@ impl Game {
         // it's no longer concealed.
         if !self.can_spot_monster(monster)
             && !crate::display::glyph_is_invisible(
-                self.level.memory[crate::level::cell_index(x, y)].glyph,
+                self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph,
             )
         {
             self.map_invisible(x, y);
@@ -885,7 +885,7 @@ impl Game {
                 hero.x + i16::from(crate::command::XDIR[i]),
                 hero.y + i16::from(crate::command::YDIR[i]),
             );
-            if !crate::teleport::is_on_map(x, y) {
+            if !crate::dungeon::teleport::is_on_map(x, y) {
                 continue;
             }
             let Some(monster) = self.monster_at_position(x, y) else {
@@ -898,7 +898,7 @@ impl Game {
             self.maybe_unparalyze_monster(monster);
             let roll = self.rng.roll(20);
             let mut hit = needed > roll;
-            self.projectile_position = crate::level::Coord { x, y };
+            self.projectile_position = crate::dungeon::level::Coord { x, y };
             let m = self.monsters.get(monster);
             self.not_on_head = (m.x, m.y) != (x, y);
             self.hero_lands_blow(monster, weapon, &mut hit, needed + penalty, attack, roll);

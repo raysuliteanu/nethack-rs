@@ -1822,11 +1822,11 @@ impl Game {
                 if self.hero.trap_turns != 0 {
                     let foot = self.body_part(crate::object::names::FOOT);
                     let message = match self.hero.trap_type {
-                        crate::trap::TT_BEARTRAP => format!("Your {foot} is trapped!"),
-                        crate::trap::TT_INFLOOR | crate::trap::TT_LAVA => {
+                        crate::dungeon::trap::TT_BEARTRAP => format!("Your {foot} is trapped!"),
+                        crate::dungeon::trap::TT_INFLOOR | crate::dungeon::trap::TT_LAVA => {
                             return Err(WearProblem::StuckFeet);
                         }
-                        crate::trap::TT_BURIEDBALL => {
+                        crate::dungeon::trap::TT_BURIEDBALL => {
                             let leg = self.body_part(crate::object::names::LEG);
                             format!("Your {leg} is attached to the buried ball!")
                         }
@@ -2209,7 +2209,7 @@ impl Game {
                 ));
                 return;
             }
-            if self.hero.trap_type == crate::trap::TT_INFLOOR {
+            if self.hero.trap_type == crate::dungeon::trap::TT_INFLOOR {
                 let feet = plural(foot);
                 let hero = self.hero.position;
                 let surface = self.surface(hero.x, hero.y);

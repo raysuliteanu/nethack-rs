@@ -3,9 +3,9 @@
 //! the move loop, and the supplies that a replay's hero is given before the
 //! first command. It builds on the game's own [`StartupOptions`].
 
+use nethack_rs::dungeon::level::{Coord, Terrain};
 use nethack_rs::game::{Game, NewGameError};
 use nethack_rs::interface::window::{HeadlessWindowPort, WindowPort};
-use nethack_rs::level::{Coord, Terrain};
 use nethack_rs::object::names::Wish;
 use nethack_rs::program::startup::StartupOptions;
 use nethack_rs::rng::RngObserver;
@@ -231,7 +231,7 @@ fn supply_spot(game: &Game) -> Option<Coord> {
         })
         .find(|&at| {
             at != hero
-                && nethack_rs::teleport::is_on_map(at.x, at.y)
+                && nethack_rs::dungeon::teleport::is_on_map(at.x, at.y)
                 && game.terrain_at(at.x, at.y) == Terrain::Room
                 && game.trap_at(at).is_none()
         })

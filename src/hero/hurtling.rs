@@ -10,8 +10,8 @@
 //!
 //! C: dothrow.c
 
+use crate::dungeon::level::{Coord, Terrain};
 use crate::game::{Game, MonsterId};
-use crate::level::{Coord, Terrain};
 use crate::monster::traits::Creature;
 use crate::object::names::an;
 use crate::tables::ids::*;
@@ -62,7 +62,7 @@ impl Game {
     /// C: dothrow.c:hurtle_step()
     /// C: dothrow.c:hurtle_jump()
     pub fn hurtle_step(&mut self, range: &mut i32, x: i16, y: i16, jumping: bool) -> bool {
-        if !crate::teleport::is_on_map(x, y) {
+        if !crate::dungeon::teleport::is_on_map(x, y) {
             self.you_feel("the spirits holding you back.");
             return false;
         }
@@ -170,8 +170,8 @@ impl Game {
         }
         if let Some(t) = self.trap_at(at).filter(|_| !stopping_short) {
             let trap_type = self.level.traps[t].kind;
-            let pit_or_hole = crate::trap::is_pit(i32::from(trap_type))
-                || crate::trap::is_hole(i32::from(trap_type));
+            let pit_or_hole = crate::dungeon::trap::is_pit(i32::from(trap_type))
+                || crate::dungeon::trap::is_hole(i32::from(trap_type));
             match i32::from(trap_type) {
                 MAGIC_PORTAL => {
                     self.trigger_trap(t, 0);
@@ -246,7 +246,7 @@ impl Game {
     /// Whether monster `monster` can be pushed to (`x`, `y`).
     /// C: dothrow.c:will_hurtle()
     pub fn monster_can_hurtle(&mut self, monster: MonsterId, x: i16, y: i16) -> bool {
-        if !crate::teleport::is_on_map(x, y) {
+        if !crate::dungeon::teleport::is_on_map(x, y) {
             return false;
         }
         let m = self.monsters.get(monster).clone();
@@ -322,7 +322,7 @@ impl Game {
     /// C: dothrow.c:mhurtle_step()
     fn monster_hurtle_step(&mut self, monster: MonsterId, x: i16, y: i16) -> bool {
         use crate::monster::movement::TrapResult;
-        if !crate::teleport::is_on_map(x, y) {
+        if !crate::dungeon::teleport::is_on_map(x, y) {
             return false;
         }
         if self.monster_can_hurtle(monster, x, y) && self.monster_crosses_regions(monster, x, y) {
@@ -428,10 +428,10 @@ impl Game {
         if self.hero.trap_turns != 0 {
             let hero = self.hero.position;
             let what = match self.hero.trap_type {
-                crate::trap::TT_WEB => "web",
-                crate::trap::TT_LAVA => self.hallucination_liquid("lava"),
-                crate::trap::TT_INFLOOR => self.surface(hero.x, hero.y),
-                crate::trap::TT_BURIEDBALL => "buried ball",
+                crate::dungeon::trap::TT_WEB => "web",
+                crate::dungeon::trap::TT_LAVA => self.hallucination_liquid("lava"),
+                crate::dungeon::trap::TT_INFLOOR => self.surface(hero.x, hero.y),
+                crate::dungeon::trap::TT_BURIEDBALL => "buried ball",
                 _ => "trap",
             };
             self.you(&format!("are anchored by the {what}."));

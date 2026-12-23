@@ -816,7 +816,8 @@ impl Game {
         m.x = x;
         m.y = y;
         m.state = crate::monster::MON_FLOOR;
-        self.level.monster_at[x as usize * crate::level::ROWNO + y as usize] = Some(monster);
+        self.level.monster_at[x as usize * crate::dungeon::level::ROWNO + y as usize] =
+            Some(monster);
     }
 
     /// Gives free object `object` to monster `monster`; true if it merged into a
@@ -2096,7 +2097,7 @@ impl Game {
                     let m = self.monster(monster);
                     let lit = self
                         .level
-                        .cell(crate::level::Coord { x: m.x, y: m.y })
+                        .cell(crate::dungeon::level::Coord { x: m.x, y: m.y })
                         .is_ok_and(|c| c.lit);
                     if !self.monster_pick_up(monster, object) && !lit {
                         self.begin_burn(object, false);
@@ -2182,14 +2183,14 @@ impl Game {
         let (monster_x, monster_y) = (m.x, m.y);
         let cell = self
             .level
-            .cell(crate::level::Coord {
+            .cell(crate::dungeon::level::Coord {
                 x: monster_x,
                 y: monster_y,
             })
             .copied()
             .expect("mimic on the map");
         let terrain = cell.terrain;
-        let room_number = i32::from(cell.room_no) - i32::from(crate::level::ROOM_OFFSET);
+        let room_number = i32::from(cell.room_no) - i32::from(crate::dungeon::level::ROOM_OFFSET);
         let room_kind = if room_number >= 0 {
             self.level
                 .room_by_c_index(room_number as usize)
@@ -2198,11 +2199,11 @@ impl Game {
             0
         };
         let rogue = self.topology.is_named(self.hero.level, "rogue");
-        let index = monster_x as usize * crate::level::ROWNO + monster_y as usize;
+        let index = monster_x as usize * crate::dungeon::level::ROWNO + monster_y as usize;
         let object_here = self.level.objects_at[index];
-        let is_wall = terrain != crate::level::Terrain::Stone
-            && terrain <= crate::level::Terrain::DrawbridgeWall;
-        use crate::level::Terrain as T;
+        let is_wall = terrain != crate::dungeon::level::Terrain::Stone
+            && terrain <= crate::dungeon::level::Terrain::DrawbridgeWall;
+        use crate::dungeon::level::Terrain as T;
         let (appearance_type, appear): (u8, u32);
         let mut shape_symbol: Option<i8> = None;
         if let Some(object_id) = object_here {
@@ -2216,7 +2217,7 @@ impl Game {
             appearance_type = APPEARANCE_FURNITURE;
             let left = if monster_x != 0 {
                 self.level
-                    .cell(crate::level::Coord {
+                    .cell(crate::dungeon::level::Coord {
                         x: monster_x - 1,
                         y: monster_y,
                     })
@@ -2250,7 +2251,7 @@ impl Game {
             appear = STATUE as u32;
         } else if room_number < 0
             && self
-                .trap_at(crate::level::Coord {
+                .trap_at(crate::dungeon::level::Coord {
                     x: monster_x,
                     y: monster_y,
                 })
@@ -2430,12 +2431,14 @@ impl Game {
         let mut place = None;
         let mut verb = None;
         // No hiding while trapped, or on any trap but a pit.
-        let on_trap = self.trap_at(crate::level::Coord { x, y }).is_some_and(|t| {
-            !matches!(
-                i32::from(self.level.traps[t].kind),
-                crate::tables::ids::PIT | crate::tables::ids::SPIKED_PIT
-            )
-        });
+        let on_trap = self
+            .trap_at(crate::dungeon::level::Coord { x, y })
+            .is_some_and(|t| {
+                !matches!(
+                    i32::from(self.level.traps[t].kind),
+                    crate::tables::ids::PIT | crate::tables::ids::SPIKED_PIT
+                )
+            });
         if self.hero.stuck_to == Some(monster) || m.trapped || on_trap {
             // Can't hide if holding you or held by you either.
         } else if monster_type.symbol == S_EEL {
@@ -2449,7 +2452,7 @@ impl Game {
                 verb = Some("dive");
             }
         } else if monster_type.hides_under() {
-            let index = crate::level::cell_index(x, y);
+            let index = crate::dungeon::level::cell_index(x, y);
             if let Some(top) = self.level.objects_at[index]
                 && self.can_hide_under_object(top)
                 && (m.tameness == 0 || !self.cursed_object_at(x, y))
@@ -2497,8 +2500,8 @@ impl Game {
         // Can't hide in, on or under traps (except pits) even when there is an
         // object here.
         if self
-            .trap_at(crate::level::Coord { x: o.x, y: o.y })
-            .is_some_and(|t| !crate::trap::is_pit(i32::from(self.level.traps[t].kind)))
+            .trap_at(crate::dungeon::level::Coord { x: o.x, y: o.y })
+            .is_some_and(|t| !crate::dungeon::trap::is_pit(i32::from(self.level.traps[t].kind)))
         {
             return false;
         }
@@ -2526,7 +2529,7 @@ impl Game {
 
     /// C: dogmove.c:cursed_object_at()
     pub(crate) fn cursed_object_at(&self, x: i16, y: i16) -> bool {
-        let head = self.level.objects_at[x as usize * crate::level::ROWNO + y as usize];
+        let head = self.level.objects_at[x as usize * crate::dungeon::level::ROWNO + y as usize];
         self.objects
             .next_here_chain(head)
             .into_iter()
@@ -2568,18 +2571,18 @@ impl Game {
         &mut self,
         monster: Option<&crate::monster::Monster>,
         flags: u32,
-    ) -> Option<crate::level::Coord> {
+    ) -> Option<crate::dungeon::level::Coord> {
         let mut flags = flags | GP_AVOID_MONPOS;
         let (mut near_x, mut near_y);
         let mut tries = 0;
         loop {
-            near_x = self.rng.range(crate::level::COLNO as i32 - 3, 2) as i16;
-            near_y = self.rng.below(crate::level::ROWNO as i32) as i16;
+            near_x = self.rng.range(crate::dungeon::level::COLNO as i32 - 3, 2) as i16;
+            near_y = self.rng.below(crate::dungeon::level::ROWNO as i32) as i16;
             let in_sight = !self.making_level && self.vision.can_see_location(near_x, near_y);
             let good = !in_sight && self.good_position(near_x, near_y, monster, flags);
             tries += 1;
             if good {
-                return Some(crate::level::Coord {
+                return Some(crate::dungeon::level::Coord {
                     x: near_x,
                     y: near_y,
                 });
@@ -2598,17 +2601,17 @@ impl Game {
             if side == 0 {
                 flags &= !GP_CHECKSCARY;
             }
-            for dx in 0..crate::level::COLNO as i32 {
-                for dy in 0..crate::level::ROWNO as i32 {
-                    let x = ((dx + offset_x) % (crate::level::COLNO as i32 - 1)) + 1;
-                    let y = ((dy + offset_y) % (crate::level::ROWNO as i32 - 1)) + 1;
+            for dx in 0..crate::dungeon::level::COLNO as i32 {
+                for dy in 0..crate::dungeon::level::ROWNO as i32 {
+                    let x = ((dx + offset_x) % (crate::dungeon::level::COLNO as i32 - 1)) + 1;
+                    let y = ((dy + offset_y) % (crate::dungeon::level::ROWNO as i32 - 1)) + 1;
                     // C's fallback below starts from the last one tried.
                     (near_x, near_y) = (x as i16, y as i16);
                     if side == 0 && self.vision.can_see_location(near_x, near_y) {
                         continue;
                     }
                     if self.good_position(x as i16, y as i16, monster, flags) {
-                        return Some(crate::level::Coord {
+                        return Some(crate::dungeon::level::Coord {
                             x: x as i16,
                             y: y as i16,
                         });
@@ -2627,7 +2630,7 @@ impl Game {
                     }
                 }
                 if self.good_position(near_x, near_y, monster, flags) {
-                    return Some(crate::level::Coord {
+                    return Some(crate::dungeon::level::Coord {
                         x: near_x,
                         y: near_y,
                     });
@@ -2689,7 +2692,7 @@ impl Game {
             x = spot.x;
             y = spot.y;
         }
-        if !crate::teleport::is_on_map(x, y) {
+        if !crate::dungeon::teleport::is_on_map(x, y) {
             return None;
         }
         if self.monster_at_position(x, y).is_some() {

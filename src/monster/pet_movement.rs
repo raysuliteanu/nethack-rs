@@ -12,8 +12,9 @@
 //! C: dogmove.c
 
 use crate::combat::monster_fight::{ATTACK_AGGRESSOR_DIED, ATTACK_DEFENDER_DIED, ATTACK_HIT};
+use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
+use crate::dungeon::teleport::is_on_map;
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
@@ -27,7 +28,6 @@ use crate::monster::{MTSZ, PetMemory};
 use crate::object::names::{an, verb_tense};
 use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::ids::*;
-use crate::teleport::is_on_map;
 
 /// C: FULL_MOON
 pub const FULL_MOON: i32 = 4;
@@ -1331,7 +1331,7 @@ impl Game {
             // Describe top item of pile, not necessarily cursed item itself;
             // don't use glyph_at() here--it would return the pet but we want
             // to know whether an object is remembered at this map location.
-            let remembered = self.level.memory[crate::level::cell_index(p.x, p.y)].glyph;
+            let remembered = self.level.memory[crate::dungeon::level::cell_index(p.x, p.y)].glyph;
             let object = if !self.hallucination()
                 && self.level.hero_memory
                 && crate::interface::pick_position::glyph_is_object(remembered)

@@ -14,14 +14,14 @@
 //! C: vault.c
 
 use crate::dungeon::LevelAddress;
+use crate::dungeon::level::{Coord, ROOM_OFFSET, RoomKind, Terrain};
+use crate::dungeon::teleport::{RLOC_ERR, RLOC_MSG, RLOC_NOMSG, is_on_map};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::movement::RoomString;
-use crate::level::{Coord, ROOM_OFFSET, RoomKind, Terrain};
 use crate::monster::creation::{APPEARANCE_NOTHING, APPEARANCE_OBJECT};
 use crate::monster::priest::SpecialMove;
 use crate::object::names::{an, capitalized};
 use crate::tables::ids::*;
-use crate::teleport::{RLOC_ERR, RLOC_MSG, RLOC_NOMSG, is_on_map};
 
 /// Turns in a vault before a guard comes.
 /// C: VAULT_GUARD_TIME

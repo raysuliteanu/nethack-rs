@@ -17,9 +17,10 @@
 //!
 //! C: mon.c
 
+use crate::dungeon::level::{Coord, ROWNO, Terrain};
+use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG, is_on_map};
 use crate::game::{Game, MonsterId};
 use crate::game_loop::NORMAL_SPEED;
-use crate::level::{Coord, ROWNO, Terrain};
 use crate::monster::MON_MIGRATING;
 use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
@@ -28,7 +29,6 @@ use crate::monster::death::XKILL_NOMSG;
 use crate::monster::traits::Creature;
 use crate::support::util::distance_squared;
 use crate::tables::ids::*;
-use crate::teleport::{RLOC_MSG, RLOC_NOMSG, is_on_map};
 
 impl Game {
     /// Lets each monster with enough movement act; true if any could.
@@ -430,9 +430,9 @@ impl Game {
         }
         // Can't hide while trapped, except in pits.
         let held = m.trapped
-            && self
-                .trap_at(Coord { x: m.x, y: m.y })
-                .is_some_and(|t| !crate::trap::is_pit(i32::from(self.level.traps[t].kind)));
+            && self.trap_at(Coord { x: m.x, y: m.y }).is_some_and(|t| {
+                !crate::dungeon::trap::is_pit(i32::from(self.level.traps[t].kind))
+            });
         if held
             || (t.ceiling_hider() && !self.has_ceiling(self.hero.level))
             || (self.senses_monster(monster) && self.monster_next_to_hero(monster))

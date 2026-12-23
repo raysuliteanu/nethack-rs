@@ -13,6 +13,7 @@
 
 use crate::combat::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
 use crate::command::item_actions::plural;
+use crate::dungeon::quest_text::alignment_text;
 use crate::end_of_game::{ACHIEVEMENT_AMULET, ACHIEVEMENT_ASCENDED};
 use crate::game::Game;
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
@@ -23,7 +24,6 @@ use crate::interface::window_helpers::{
 use crate::monster::names::{Article, SUPPRESS_HALLUCINATION, SUPPRESS_SADDLE};
 use crate::monster::traits::Creature;
 use crate::object::names::{an, capitalized, plural_suffix};
-use crate::quest_text::alignment_text;
 use crate::tables::ids::*;
 use crate::tables::{DEF_MONSYMS, GENDERS};
 
@@ -488,7 +488,7 @@ impl Game {
             0 => "nominally ",
             _ => "insufficiently ",
         };
-        let alignment = crate::quest_text::alignment_text(self.hero.alignment.kind);
+        let alignment = crate::dungeon::quest_text::alignment_text(self.hero.alignment.kind);
         let h = &self.hero;
         let (level, now, most) = if self.hero_polymorphed() {
             (
@@ -651,7 +651,7 @@ impl Game {
         let here = self.hero.level;
         let dungeon = self.topology.dungeon(here).definition.name.clone();
         let place = if self.topology.in_endgame(here) {
-            let plane = crate::dungeon_overview::endgame_level_name(self.topology.depth(here));
+            let plane = crate::dungeon::overview::endgame_level_name(self.topology.depth(here));
             let kind = if plane.starts_with("Plane") {
                 "Elemental "
             } else {
@@ -1110,7 +1110,7 @@ impl Game {
                 // Upstream bug UB-075 (docs/upstream-bugs.md): bug-compatible
                 // with C, which has no name for a steed that threw the hero.
                 let name = steed_name.as_deref().unwrap_or("(null)");
-                let anchored = self.hero.trap_type == crate::trap::TT_BURIEDBALL;
+                let anchored = self.hero.trap_type == crate::dungeon::trap::TT_BURIEDBALL;
                 let (who, are, were) = if anchored {
                     (format!("You and {name} "), "are ", "were ")
                 } else {
@@ -1311,13 +1311,13 @@ impl Game {
                 return format!("hiding in the {water}");
             }
         } else if you.hides_under() {
-            let top = self.level.objects_at[crate::level::cell_index(hero.x, hero.y)];
+            let top = self.level.objects_at[crate::dungeon::level::cell_index(hero.x, hero.y)];
             if let Some(top) = top {
                 return format!("hiding underneath {}", self.a_simple_object_name(top));
             }
         } else if you.is_clinger() || self.flying() {
             return format!("hiding on the {}", self.ceiling(hero.x, hero.y));
-        } else if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_PIT {
+        } else if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_PIT {
             let spiked = self
                 .trap_at(hero)
                 .is_some_and(|t| i32::from(self.level.traps[t].kind) == SPIKED_PIT);
@@ -1333,8 +1333,10 @@ impl Game {
     /// C: insight.c:trap_predicament()
     pub(crate) fn trap_predicament(&mut self, over: bool) -> String {
         match self.hero.trap_type {
-            crate::trap::TT_BURIEDBALL => return "tethered to something buried".to_owned(),
-            crate::trap::TT_LAVA => {
+            crate::dungeon::trap::TT_BURIEDBALL => {
+                return "tethered to something buried".to_owned();
+            }
+            crate::dungeon::trap::TT_LAVA => {
                 let lava = if over {
                     "lava"
                 } else {
@@ -1342,7 +1344,7 @@ impl Game {
                 };
                 return format!("sinking into {lava}");
             }
-            crate::trap::TT_INFLOOR => {
+            crate::dungeon::trap::TT_INFLOOR => {
                 let hero = self.hero.position;
                 let surface = self.surface(hero.x, hero.y);
                 return format!("stuck in {}", self.the(surface));

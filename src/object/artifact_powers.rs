@@ -15,9 +15,9 @@
 //! C: artifact.c
 
 use crate::command::{ECMD_OK, ECMD_TIME};
+use crate::dungeon::level::{Coord, Terrain};
 use crate::end_of_game::Killer;
 use crate::game::{Game, ObjectId};
-use crate::level::{Coord, Terrain};
 use crate::object::artifact::ArtifactTouch;
 use crate::tables::ids::*;
 

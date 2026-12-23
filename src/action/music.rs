@@ -12,15 +12,15 @@
 
 use crate::action::zap::D_NODOOR;
 use crate::command::{ECMD_OK, ECMD_TIME};
+use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
+use crate::dungeon::trap::{TT_BURIEDBALL, TT_PIT, is_pit};
 use crate::end_of_game::Killer;
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::monster::death::XKILL_NOMSG;
 use crate::monster::traits::Creature;
 use crate::object::names::{an, plural_suffix};
 use crate::tables::ids::*;
-use crate::trap::{TT_BURIEDBALL, TT_PIT, is_pit};
 
 /// C: beats
 const DRUM_RIFFS: [&str; 8] = [
@@ -371,7 +371,7 @@ impl Game {
                     return;
                 }
                 let alignment = crate::monster::priest::altar_alignment(mask);
-                let whose = crate::quest_text::alignment_text(alignment);
+                let whose = crate::dungeon::quest_text::alignment_text(alignment);
                 Some(format!("{whose} altar falls"))
             }
             _ => None,
@@ -783,7 +783,7 @@ impl Game {
         let nearby = |g: &Self| {
             for y in hero.y - 1..=hero.y + 1 {
                 for x in hero.x - 1..=hero.x + 1 {
-                    if crate::teleport::is_on_map(x, y)
+                    if crate::dungeon::teleport::is_on_map(x, y)
                         && let Some(span) = g.drawbridge_span(x, y)
                     {
                         return Some(span);

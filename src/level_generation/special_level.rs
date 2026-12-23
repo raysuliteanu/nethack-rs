@@ -19,8 +19,8 @@
 
 use std::path::Path;
 
+use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain, cell_index};
 use crate::game::Game;
-use crate::level::{COLNO, Coord, ROWNO, Terrain, cell_index};
 use crate::level_generation::LevelGenerationError;
 use crate::lua::LuaEngine;
 use crate::lua::selection::Selection;
@@ -181,7 +181,7 @@ impl Game {
         self.fixup_special()?;
         self.level_finalize_topology();
         for room in 0..self.level.rooms.len() {
-            self.fill_special_room(crate::level::RoomRef::Room(room))
+            self.fill_special_room(crate::dungeon::level::RoomRef::Room(room))
                 .expect("every kind of room is ported");
         }
         Ok(())
@@ -307,7 +307,9 @@ impl Game {
             let spot = self.random_maze_spot(DRY);
             if let Some(t) = self.trap_at(spot) {
                 let trap_type = i32::from(self.level.traps[t].kind);
-                if crate::trap::is_pit(trap_type) || crate::trap::is_hole(trap_type) {
+                if crate::dungeon::trap::is_pit(trap_type)
+                    || crate::dungeon::trap::is_hole(trap_type)
+                {
                     continue;
                 }
             }
@@ -329,7 +331,9 @@ impl Game {
             let spot = self.random_maze_spot(DRY);
             let mut tried_trap = self.random_trap_type();
             if self.object_kind_at(BOULDER, spot.x, spot.y) {
-                while crate::trap::is_pit(tried_trap) || crate::trap::is_hole(tried_trap) {
+                while crate::dungeon::trap::is_pit(tried_trap)
+                    || crate::dungeon::trap::is_hole(tried_trap)
+                {
                     tried_trap = self.random_trap_type();
                 }
             }
@@ -350,11 +354,13 @@ impl Game {
                 crate::lua::des::set_door_orientation(self, x, y);
                 for i in 0..self.level.rooms.len() {
                     self.level
-                        .maybe_add_door(Coord { x, y }, crate::level::RoomRef::Room(i));
+                        .maybe_add_door(Coord { x, y }, crate::dungeon::level::RoomRef::Room(i));
                     for m in 0..self.level.rooms[i].subrooms.len() {
                         let needle = self.level.rooms[i].subrooms[m];
-                        self.level
-                            .maybe_add_door(Coord { x, y }, crate::level::RoomRef::Subroom(needle));
+                        self.level.maybe_add_door(
+                            Coord { x, y },
+                            crate::dungeon::level::RoomRef::Subroom(needle),
+                        );
                     }
                 }
             }
@@ -430,7 +436,7 @@ impl Game {
     /// C: detect.c:premap_detect()
     /// C: detect.c:skip_premap_detect()
     fn premap_detect(&mut self) {
-        use crate::level::{W_NONDIGGABLE, W_NONPASSWALL};
+        use crate::dungeon::level::{W_NONDIGGABLE, W_NONPASSWALL};
         use crate::tables::ids::BOULDER;
         for x in 1..COLNO as i16 {
             for y in 0..ROWNO as i16 {
@@ -462,7 +468,7 @@ impl Game {
     /// Makes the walls the script did not set undiggable and impassable.
     /// C: sp_lev.c:solidify_map()
     fn solidify_map(&mut self) {
-        use crate::level::{W_NONDIGGABLE, W_NONPASSWALL};
+        use crate::dungeon::level::{W_NONDIGGABLE, W_NONPASSWALL};
         for x in 0..COLNO as i16 {
             for y in 0..ROWNO as i16 {
                 let marked = self.des_coder().script_set_locations[cell_index(x, y)];
@@ -575,7 +581,8 @@ impl Game {
                 continue;
             }
             let rolling = i32::from(t.kind) == crate::tables::ids::ROLLING_BOULDER_TRAP;
-            let conjoined_pit = crate::trap::is_pit(i32::from(t.kind)) && t.launch_info[0] != 0;
+            let conjoined_pit =
+                crate::dungeon::trap::is_pit(i32::from(t.kind)) && t.launch_info[0] != 0;
             let mut launch2 = Coord {
                 x: i16::from_le_bytes([t.launch_info[0], t.launch_info[1]]),
                 y: i16::from_le_bytes([t.launch_info[2], t.launch_info[3]]),
@@ -738,7 +745,7 @@ impl Game {
         }
         // Rooms and their subrooms, but not the subrooms of those: UB-082
         // (docs/upstream-bugs.md), bug-compatible with C.
-        let flip_room = |room: &mut crate::level::Room| {
+        let flip_room = |room: &mut crate::dungeon::level::Room| {
             if flips_y {
                 flip_pair(&mut room.low_y, &mut room.high_y, &flip_y);
             }
@@ -757,7 +764,7 @@ impl Game {
             flip_coord(d);
         }
         // The map, with what is on each spot.
-        let flip_drawbridge = |cell: &mut crate::level::Cell, vertical: bool| {
+        let flip_drawbridge = |cell: &mut crate::dungeon::level::Cell, vertical: bool| {
             const DB_DIR: u8 = 3;
             const DB_NORTH: u8 = 0;
             const DB_SOUTH: u8 = 1;
@@ -781,7 +788,7 @@ impl Game {
                 cell.door_flags = (cell.door_flags & !b) | a;
             }
         };
-        let swap = |level: &mut crate::level::Level,
+        let swap = |level: &mut crate::dungeon::level::Level,
                     (x, y): (i16, i16),
                     (new_x, new_y): (i16, i16),
                     vertical: bool| {
@@ -1072,7 +1079,7 @@ impl Game {
         // bug UB-022: bug-compatible with C, which draws them in the lane's
         // argument order.
         let random_position = |game: &mut Game| {
-            let r = crate::level::RoomRef::Room(0);
+            let r = crate::dungeon::level::RoomRef::Room(0);
             if crate::rng::C_ARGS_RIGHT_TO_LEFT {
                 let y = game.level.random_y(r, &mut game.rng);
                 (game.level.random_x(r, &mut game.rng), y)
@@ -1086,7 +1093,7 @@ impl Game {
         };
         for _ in 0..self.rng.roll(4) {
             // Separate statements in C, so always x first.
-            let r = crate::level::RoomRef::Room(0);
+            let r = crate::dungeon::level::RoomRef::Room(0);
             let x = self.level.random_x(r, &mut self.rng);
             let y = self.level.random_y(r, &mut self.rng);
             if self.good_position(x, y, None, 0) {
@@ -1154,7 +1161,7 @@ impl Game {
             .collect();
         for (Coord { x, y }, trap_type) in traps {
             let undestroyable = trap_type == MAGIC_PORTAL || trap_type == VIBRATING_SQUARE;
-            if (undestroyable || crate::trap::is_hole(trap_type)) && !overlay.get(x, y) {
+            if (undestroyable || crate::dungeon::trap::is_hole(trap_type)) && !overlay.get(x, y) {
                 overlay.flood_fill(self, x, y, true, flood_fill_accessible);
             }
         }
@@ -1191,7 +1198,7 @@ impl Game {
             SCR_TELEPORTATION,
             RIN_TELEPORTATION,
         ];
-        let on_map = crate::teleport::is_on_map;
+        let on_map = crate::dungeon::teleport::is_on_map;
         let mut second_overlay = Selection::default();
         second_overlay.flood_fill(self, new_x, new_y, true, flood_fill_accessible);
         let mut third_overlay = second_overlay.clone();
@@ -1249,7 +1256,7 @@ impl Game {
     /// walls in solid rock that ordinary wallification would remove.
     /// C: mkmaze.c:baalz_fixup()
     fn baalzebub_fixup(&mut self) {
-        use crate::level::W_NONDIGGABLE;
+        use crate::dungeon::level::W_NONDIGGABLE;
         let wall_info = |game: &Game, x: i16, y: i16| {
             game.level
                 .cell(Coord { x, y })
@@ -1309,18 +1316,18 @@ impl Game {
                             c.door_flags &= !W_NONDIGGABLE;
                         }
                     };
-                    if crate::teleport::is_on_map(x - 1, y)
+                    if crate::dungeon::teleport::is_on_map(x - 1, y)
                         && wall_info(self, x - 1, y) & W_NONDIGGABLE != 0
                     {
                         clear(self, x - 1, y);
-                        if crate::teleport::is_on_map(x - 2, y) {
+                        if crate::dungeon::teleport::is_on_map(x - 2, y) {
                             clear(self, x - 2, y);
                         }
-                    } else if crate::teleport::is_on_map(x + 1, y)
+                    } else if crate::dungeon::teleport::is_on_map(x + 1, y)
                         && wall_info(self, x + 1, y) & W_NONDIGGABLE != 0
                     {
                         clear(self, x + 1, y);
-                        if crate::teleport::is_on_map(x + 2, y) {
+                        if crate::dungeon::teleport::is_on_map(x + 2, y) {
                             clear(self, x + 2, y);
                         }
                     }

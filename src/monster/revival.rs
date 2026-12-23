@@ -19,15 +19,15 @@
 //! C: mkobj.c
 //! C: read.c
 
+use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::teleport::RLOC_NOMSG;
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::{Coord, Terrain};
 use crate::monster::names::Article;
 use crate::object::names::{CXN_NO_PFX, CXN_NORMAL, CXN_PFX_THE, CXN_SINGULAR, an, capitalized};
 use crate::object::{
     OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_INVENT, OBJ_MINVENT, ObjectExtensions,
 };
 use crate::tables::ids::*;
-use crate::teleport::RLOC_NOMSG;
 use crate::timer::{HATCH_EGG, REVIVE_MON, ROT_CORPSE, TIMER_OBJECT, TimerArg};
 
 /// C: PLNMSG_OBJ_GLOWS
@@ -75,7 +75,7 @@ impl Game {
     /// Whether a zombie buried at (`x`, `y`) can dig itself out.
     /// C: zap.c:zombie_can_dig()
     fn zombie_can_dig(&self, x: i16, y: i16) -> bool {
-        if !crate::teleport::is_on_map(x, y) || self.trap_at(Coord { x, y }).is_some() {
+        if !crate::dungeon::teleport::is_on_map(x, y) || self.trap_at(Coord { x, y }).is_some() {
             return false;
         }
         matches!(

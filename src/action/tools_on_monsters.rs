@@ -13,8 +13,9 @@
 //! C: apply.c
 
 use crate::command::{ECMD_OK, ECMD_TIME};
+use crate::dungeon::level::Coord;
+use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG, RLOC_NONE, is_on_map};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::Coord;
 use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
@@ -22,7 +23,6 @@ use crate::monster::death::XKILL_NOMSG;
 use crate::monster::movement::TrapResult;
 use crate::object::names::capitalized;
 use crate::tables::ids::*;
-use crate::teleport::{RLOC_MSG, RLOC_NOMSG, RLOC_NONE, is_on_map};
 
 /// The most pets on leashes at a time.
 /// C: MAXLEASHED
@@ -253,7 +253,7 @@ impl Game {
         let spotted = self.can_spot_monster(monster);
         let your = if spotted { "your " } else { "" };
         let on = self.objects.get(leash).corpse_species;
-        let shown = self.level.memory[crate::level::cell_index(x, y)].glyph;
+        let shown = self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph;
         let m = self.monsters.get(monster);
         let (id, at, species) = (m.id, (m.x, m.y), m.species);
         if !spotted && !crate::display::glyph_is_invisible(shown) {
@@ -528,7 +528,7 @@ impl Game {
     fn first_monster_in_line(&mut self) -> Option<MonsterId> {
         let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
         let (mut x, mut y) = (self.hero.position.x, self.hero.position.y);
-        for _ in 0..crate::level::COLNO {
+        for _ in 0..crate::dungeon::level::COLNO {
             x += dx;
             y += dy;
             if !is_on_map(x, y) {
@@ -679,7 +679,7 @@ impl Game {
         (c.x, c.y) = (hero.x, hero.y);
         let Coord { mut x, mut y } = hero;
         let mut target = None;
-        for _ in 0..crate::level::COLNO {
+        for _ in 0..crate::dungeon::level::COLNO {
             x += dx;
             y += dy;
             if !is_on_map(x, y) {
@@ -706,7 +706,7 @@ impl Game {
             if self.terrain_at(x, y).is_obstructed() || self.closed_door(x, y) {
                 break;
             }
-            let shown = self.level.memory[crate::level::cell_index(x, y)].glyph;
+            let shown = self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph;
             if crate::display::glyph_is_invisible(shown) && self.vision.can_see_location(x, y) {
                 self.unmap_object(x, y);
                 self.update_location(x, y);

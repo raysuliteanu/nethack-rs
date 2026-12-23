@@ -13,11 +13,13 @@
 //! C: steed.c
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME, N_DIRS, XDIR, YDIR, direction_from_delta};
+use crate::dungeon::level::Coord;
+use crate::dungeon::teleport::{RLOC_ERR, RLOC_NOMSG, is_on_map};
+use crate::dungeon::trap::{TT_BEARTRAP, TT_PIT, TT_WEB};
 use crate::end_of_game::Killer;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::movement::{SLT_ENCUMBER, TEST_MOVE};
 use crate::hero::teleport::MOVE_ALLOW_DRAG;
-use crate::level::Coord;
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::monster::death::DismountReason;
 use crate::monster::movement::NO_TRAP_FLAGS;
@@ -27,8 +29,6 @@ use crate::monster::names::{
 use crate::monster::traits::Creature;
 use crate::object::names::{LEG, an, capitalized};
 use crate::tables::ids::*;
-use crate::teleport::{RLOC_ERR, RLOC_NOMSG, is_on_map};
-use crate::trap::{TT_BEARTRAP, TT_PIT, TT_WEB};
 
 /// C: BOTH_SIDES
 const BOTH_SIDES: i64 = W_RINGL | W_RINGR;

@@ -422,7 +422,7 @@ impl Game {
             let (x, y) = (m.x, m.y);
             let t = self.monster_type_of(monster);
             if m.is_dead()
-                || !crate::teleport::is_on_map(x, y)
+                || !crate::dungeon::teleport::is_on_map(x, y)
                 || (!t.is_demon() && t.symbol != S_IMP)
                 || !self.vision.could_see(x, y)
                 || t.sound == MS_NEMESIS
@@ -608,8 +608,9 @@ impl Game {
             let here = self.hero.position;
             for x in here.x - 1..=here.x + 1 {
                 for y in here.y - 1..=here.y + 1 {
-                    traps +=
-                        i32::from(crate::teleport::is_on_map(x, y) && self.hidden_trap_at(x, y));
+                    traps += i32::from(
+                        crate::dungeon::teleport::is_on_map(x, y) && self.hidden_trap_at(x, y),
+                    );
                 }
             }
             if traps != self.loop_state.master_key_trap_warn_count {
@@ -626,16 +627,16 @@ impl Game {
     /// C: artifact.c:count_surround_traps()
     fn hidden_trap_at(&self, x: i16, y: i16) -> bool {
         const D_TRAPPED: u8 = 0x10;
-        let at = crate::level::Coord { x, y };
+        let at = crate::dungeon::level::Coord { x, y };
         if crate::display::glyph_is_trap(self.glyph_at(x, y)) {
             return false;
         }
         self.trap_at(at).is_some()
-            || (self.terrain_at(x, y) == crate::level::Terrain::Door
+            || (self.terrain_at(x, y) == crate::dungeon::level::Terrain::Door
                 && self.level.cell(at).expect("on the map").door_flags & D_TRAPPED != 0)
             || self
                 .objects
-                .next_here_chain(self.level.objects_at[crate::level::cell_index(x, y)])
+                .next_here_chain(self.level.objects_at[crate::dungeon::level::cell_index(x, y)])
                 .into_iter()
                 .any(|o| {
                     let o = self.objects.get(o);

@@ -11,11 +11,11 @@
 //!
 //! C: trap.c
 
+use crate::dungeon::level::Coord;
+use crate::dungeon::trap::{is_floor_triggered, is_hole, is_pit};
 use crate::game::{Game, MonsterId};
-use crate::level::Coord;
 use crate::monster::movement::TrapResult;
 use crate::tables::ids::*;
-use crate::trap::{is_floor_triggered, is_hole, is_pit};
 
 /// C: FORCETRAP, in the flags of [`Game::trigger_monster_trap`].
 pub const FORCETRAP: u32 = 0x01;

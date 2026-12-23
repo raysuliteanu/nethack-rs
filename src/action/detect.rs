@@ -15,11 +15,11 @@
 //! C: do.c
 
 use crate::command::{ECMD_OK, ECMD_TIME};
+use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::teleport::is_on_map;
 use crate::game::{Game, MonsterId};
-use crate::level::{Coord, Terrain};
 use crate::tables::DEFSYMS;
 use crate::tables::ids::*;
-use crate::teleport::is_on_map;
 
 /// C: halu_trapnames[]
 const HALU_TRAPNAMES: [&str; 62] = [
@@ -245,7 +245,7 @@ impl Game {
         if !found {
             return HiddenMonster::NotHidden;
         }
-        let remembered = self.level.memory[crate::level::cell_index(x, y)].glyph;
+        let remembered = self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph;
         if !self.can_spot_monster(monster) && crate::display::glyph_is_invisible(remembered) {
             // Found invisible monster in a square which already has an 'I' in
             // it. Logically, this should still take time and lead to
@@ -320,7 +320,7 @@ impl Game {
         let trap_glyph = self.map_symbol_glyph(S_arrow_trap + u32::from(trap_type) - 1);
         let mut cleared = false;
         if self.hallucination()
-            || self.level.memory[crate::level::cell_index(x, y)].glyph != trap_glyph
+            || self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph != trap_glyph
         {
             // Too much clutter to see the find otherwise.
             self.clear_screen();

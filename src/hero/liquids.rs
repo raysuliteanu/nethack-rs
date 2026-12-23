@@ -16,17 +16,17 @@
 
 use crate::command::{XDIR, YDIR};
 use crate::dungeon::LevelAddress;
+use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::trap::TT_LAVA;
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, ObjectId};
 use crate::hero::movement::{SLT_ENCUMBER, UNENCUMBERED};
 use crate::hero::teleport::{MOVE_ALLOW_DRAG, MOVE_TELEPORT};
 use crate::interface::message::PLNMSG_BACK_ON_GROUND;
-use crate::level::{Coord, Terrain};
 use crate::monster::death::DismountReason;
 use crate::monster::traits::Creature;
 use crate::object::names::an;
 use crate::tables::ids::*;
-use crate::trap::TT_LAVA;
 
 /// C: lava_killer[]
 const LAVA_KILLER: Killer = Killer::By("molten lava");
@@ -239,7 +239,8 @@ impl Game {
         self.instance_flags.last_msg = PLNMSG_BACK_ON_GROUND; // For describe_decor().
         // Feedback just disclosed this.
         self.update_last_seen_terrain(hero.x, hero.y);
-        let seen = self.level.memory[crate::level::cell_index(hero.x, hero.y)].last_seen_terrain;
+        let seen =
+            self.level.memory[crate::dungeon::level::cell_index(hero.x, hero.y)].last_seen_terrain;
         self.instance_flags.previous_decor = seen as i8;
     }
 

@@ -15,12 +15,12 @@
 //! C: iactions.c
 
 use crate::command::{ECMD_OK, QueuedCommand};
+use crate::dungeon::level::Terrain;
 use crate::game::{Game, ObjectId};
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE,
 };
-use crate::level::Terrain;
 use crate::object::inventory::ObjectSuitability;
 use crate::object::names::{HAND, an, make_plural};
 use crate::object::naming::{call_ok, name_ok};

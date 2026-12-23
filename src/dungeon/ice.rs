@@ -12,8 +12,8 @@
 //! C: zap.c
 //! C: trap.c
 
+use crate::dungeon::level::{Coord, Terrain};
 use crate::game::{Game, ObjectId};
-use crate::level::{Coord, Terrain};
 use crate::object::{OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR};
 use crate::tables::ids::{
     BEAR_TRAP, BEARTRAP, BOULDER, LAND_MINE, LANDMINE, MAGIC_PORTAL, VIBRATING_SQUARE,
@@ -63,7 +63,7 @@ impl Game {
             cell.terrain,
             Terrain::DrawbridgeUp | Terrain::DrawbridgeDown
         ) {
-            cell.door_flags &= !crate::drawbridge::DB_ICE; // Revert to moat.
+            cell.door_flags &= !crate::dungeon::drawbridge::DB_ICE; // Revert to moat.
         } else {
             // The ice remembers what it covers.
             cell.terrain = if cell.door_flags == crate::level_generation::cave_generation::ICED_POOL

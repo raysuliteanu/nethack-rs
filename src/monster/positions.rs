@@ -13,8 +13,8 @@
 //!
 //! C: mon.c
 
+use crate::dungeon::level::{COLNO, Coord, ROWNO, RoomKind, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::{COLNO, Coord, ROWNO, RoomKind, Terrain};
 use crate::monster::traits::Creature;
 use crate::tables::ids::*;
 
@@ -317,7 +317,7 @@ impl Game {
                     }
                     if terrain == Terrain::IronBars
                         && (flags & ALLOW_BARS == 0
-                            || (cell_flags & crate::level::W_NONDIGGABLE != 0
+                            || (cell_flags & crate::dungeon::level::W_NONDIGGABLE != 0
                                 && (t.has_damage_type(AD_RUST) || t.has_damage_type(AD_CORR))))
                     {
                         continue;

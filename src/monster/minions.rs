@@ -12,6 +12,7 @@
 //!
 //! C: minion.c
 
+use crate::dungeon::teleport::RLOC_MSG;
 use crate::game::{Game, MonsterId};
 use crate::monster::names::{Article, EXACT_NAME};
 use crate::monster::traits::Creature;
@@ -19,7 +20,6 @@ use crate::object::artifact::A_NONE;
 use crate::object::names::plural_suffix;
 use crate::tables::MonsterType;
 use crate::tables::ids::*;
-use crate::teleport::RLOC_MSG;
 
 /// The four basic elementals.
 /// C: elementals

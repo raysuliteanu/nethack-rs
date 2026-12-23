@@ -433,7 +433,7 @@ pub struct Stairway {
 pub const MAX_BMASK: usize = 4;
 
 /// A bubble of air in the Plane of Water, or a cloud in the Plane of Air.
-/// What C keeps in `cons` while it moves is `crate::elemental_planes::Cargo`.
+/// What C keeps in `cons` while it moves is `crate::dungeon::elemental_planes::Cargo`.
 /// C: struct bubble
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Bubble {
@@ -531,7 +531,7 @@ pub struct Level {
     pub stairs: Vec<Stairway>,
     /// Newest first.
     /// C: gf.ftrap
-    pub traps: Vec<crate::trap::Trap>,
+    pub traps: Vec<crate::dungeon::trap::Trap>,
     /// The level's engravings, newest first.
     /// C: head_engr
     pub engravings: Vec<crate::action::engrave::Engraving>,
@@ -612,7 +612,7 @@ pub struct Level {
     pub exclusion_zones: Vec<ExclusionZone>,
     /// Gas clouds and other areas with effects.
     /// C: gr.regions
-    pub regions: Vec<crate::region::Region>,
+    pub regions: Vec<crate::dungeon::region::Region>,
     /// How many regions C has room for in its list, which only `#stats` tells.
     /// C: gm.max_regions
     pub region_room: usize,
@@ -1098,7 +1098,7 @@ impl Level {
             let (found, position) = self.random_room_spot(reference, rng);
             last = position;
             let okay = found
-                && crate::teleport::is_on_map(position.x, position.y)
+                && crate::dungeon::teleport::is_on_map(position.x, position.y)
                 && !self.occupied(position)
                 && self.cell(position).is_ok_and(|cell| {
                     matches!(
@@ -1725,7 +1725,7 @@ impl Level {
     /// corridor, off the map), otherwise 0.
     /// C: display.c:check_pos()
     fn check_position(&self, x: i16, y: i16, which: u8) -> u8 {
-        if !crate::teleport::is_on_map(x, y) {
+        if !crate::dungeon::teleport::is_on_map(x, y) {
             return which;
         }
         let terrain = self.cell(Coord { x, y }).expect("isok").terrain;

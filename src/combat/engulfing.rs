@@ -13,16 +13,16 @@
 //! C: mhitu.c
 
 use crate::combat::monster_fight::{ATTACK_AGGRESSOR_DIED, ATTACK_HIT, ATTACK_MISSED};
+use crate::dungeon::level::Coord;
+use crate::dungeon::teleport::RLOC_NOMSG;
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
-use crate::level::Coord;
 use crate::monster::death::possessive;
 use crate::monster::names::species_name;
 use crate::monster::traits::Creature;
 use crate::tables::Attack;
 use crate::tables::ids::*;
-use crate::teleport::RLOC_NOMSG;
 
 /// How a monster looks whose gaze fails.
 /// C: gazemu(), reactions[]
@@ -299,7 +299,7 @@ impl Game {
         }
         let in_pit = self
             .trap_at(hero)
-            .is_some_and(|t| crate::trap::is_pit(i32::from(self.level.traps[t].kind)));
+            .is_some_and(|t| crate::dungeon::trap::is_pit(i32::from(self.level.traps[t].kind)));
         if in_pit && self.object_kind_at(BOULDER, hero.x, hero.y) {
             return false;
         }

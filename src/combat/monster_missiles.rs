@@ -20,8 +20,8 @@
 
 use crate::action::thrown_potion::PotionSource;
 use crate::display::{BACKTRACK, DISP_END, DISP_FLASH, DISP_TETHER};
+use crate::dungeon::level::{Coord, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::{Coord, Terrain};
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::monster::death::{XKILL_NOMSG, possessive};
 use crate::monster::movement::{NEED_RANGED_WEAPON, NEED_WEAPON};
@@ -792,7 +792,7 @@ impl Game {
     ) -> bool {
         let at = self.projectile_position;
         let (x, y) = (at.x + dx, at.y + dy);
-        if !crate::teleport::is_on_map(x, y)
+        if !crate::dungeon::teleport::is_on_map(x, y)
             || self.terrain_at(x, y).is_obstructed()
             || self.closed_door(x, y)
         {

@@ -22,8 +22,9 @@ use crate::combat::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
 use crate::combat::monster_fight::{
     ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_DEFENDER_DIED, ATTACK_HIT, ATTACK_MISSED,
 };
+use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG, is_on_map};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::{Coord, Terrain};
 use crate::monster::death::possessive;
 use crate::monster::traits::Creature;
 use crate::object::erosion::ErosionType;
@@ -32,7 +33,6 @@ use crate::object::worn::MSLOW;
 use crate::support::util::sign_of;
 use crate::tables::Attack;
 use crate::tables::ids::*;
-use crate::teleport::{RLOC_MSG, RLOC_NOMSG, is_on_map};
 
 /// What an attack that hit does.
 /// C: struct mhitm_data
@@ -2419,7 +2419,7 @@ impl Game {
                 };
                 self.print_message(&format!("{name} {how}."));
                 if !self.teleport_restricted(aggressor) {
-                    self.relocate_monster_with(aggressor, crate::teleport::RLOC_MSG);
+                    self.relocate_monster_with(aggressor, crate::dungeon::teleport::RLOC_MSG);
                 }
                 result.finish(ATTACK_AGGRESSOR_DONE);
                 return;

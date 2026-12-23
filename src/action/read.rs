@@ -18,10 +18,10 @@
 use crate::command::item_actions::plural;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::display::{DISP_BEAM, DISP_END};
+use crate::dungeon::level::{Coord, Terrain};
 use crate::game::{Game, ObjectId};
 use crate::interface::menu_styles::ClassChoice;
 use crate::interface::window_helpers::PICK_ANY;
-use crate::level::{Coord, Terrain};
 use crate::object::erosion::{EF_DESTROY, EF_PAY, ErosionOutcome, ErosionType};
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::{HAND, HEAD, an, verb_tense};
@@ -1816,7 +1816,7 @@ impl Game {
         if self.worn.ball.is_some() && !confused {
             self.unpunish();
         }
-        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_BURIEDBALL {
+        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_BURIEDBALL {
             self.buried_ball_to_freedom();
             let leg = self.body_part(crate::object::names::LEG);
             self.print_message_the(&format!("clasp on your {leg} vanishes."));
@@ -2382,7 +2382,7 @@ impl Game {
         if !scroll_cursed {
             for x in hero_x - 1..=hero_x + 1 {
                 for y in hero_y - 1..=hero_y + 1 {
-                    if !crate::teleport::is_on_map(x, y) || (x, y) == (hero_x, hero_y) {
+                    if !crate::dungeon::teleport::is_on_map(x, y) || (x, y) == (hero_x, hero_y) {
                         continue;
                     }
                     if self.boulder_can_fall(x, y) {
@@ -2421,7 +2421,7 @@ impl Game {
     /// Whether a boulder can fall at (`x`, `y`).
     /// C: read.c:seffect_earth()
     pub(crate) fn boulder_can_fall(&self, x: i16, y: i16) -> bool {
-        crate::teleport::is_on_map(x, y) && !self.closed_door(x, y) && {
+        crate::dungeon::teleport::is_on_map(x, y) && !self.closed_door(x, y) && {
             let terrain = self.terrain_at(x, y);
             !terrain.is_obstructed() && !matches!(terrain, Terrain::Air | Terrain::Cloud)
         }
@@ -2728,7 +2728,7 @@ impl Game {
     /// C: read.c:valid_cloud_pos()
     /// C macro: rm.h:ACCESSIBLE()
     pub fn valid_cloud_position(&self, x: i16, y: i16) -> bool {
-        crate::teleport::is_on_map(x, y) && {
+        crate::dungeon::teleport::is_on_map(x, y) && {
             // As C's `ACCESSIBLE()`, which closed doors are too.
             self.terrain_at(x, y) >= Terrain::Door || self.is_pool(x, y) || self.is_lava(x, y)
         }

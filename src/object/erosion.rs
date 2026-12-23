@@ -12,8 +12,8 @@
 //!
 //! C: trap.c
 
+use crate::dungeon::level::Coord;
 use crate::game::{Game, ObjectId};
-use crate::level::Coord;
 use crate::monster::death::possessive;
 use crate::object::names::verb_tense;
 use crate::shop::goods::Alteration;

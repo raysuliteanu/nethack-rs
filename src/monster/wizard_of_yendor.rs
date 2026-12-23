@@ -11,12 +11,12 @@
 //!
 //! C: wizard.c
 
+use crate::dungeon::level::Coord;
+use crate::dungeon::teleport::{RLOC_MSG, is_on_map};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::Coord;
 use crate::monster::creation::APPEARANCE_MONSTER;
 use crate::monster::items::MIGR_WITH_HERO;
 use crate::tables::ids::*;
-use crate::teleport::{RLOC_MSG, is_on_map};
 
 /// What the Wizard's double poses as.
 /// C: wizapp

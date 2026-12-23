@@ -17,8 +17,8 @@ use std::ffi::{CStr, c_int};
 
 use super::ffi;
 use super::{LUA_TSTRING, LUA_TTABLE, raise_error};
+use crate::dungeon::level::{COLNO, ROWNO, RoomKind, Terrain};
 use crate::game::Game;
-use crate::level::{COLNO, ROWNO, RoomKind, Terrain};
 use crate::level_generation::room_generation::RoomSpec;
 use crate::tables::ids::{CORPSE, LOW_PM, NO_MM_FLAGS, NUMMONS, STATUE, STRAT_WAITFORU};
 
@@ -140,7 +140,7 @@ impl ScriptCoord {
 
 /// The room whose contents are being made, for a `get_location()` call.
 /// C: gc.coder->croom
-fn script_current_room(game: &Game) -> Option<crate::level::RoomRef> {
+fn script_current_room(game: &Game) -> Option<crate::dungeon::level::RoomRef> {
     game.current_room
 }
 
@@ -149,7 +149,7 @@ fn script_current_room(game: &Game) -> Option<crate::level::RoomRef> {
 pub(crate) fn is_ok_location(game: &Game, x: i16, y: i16, humidity: i32) -> bool {
     let terrain = game
         .level
-        .cell(crate::level::Coord { x, y })
+        .cell(crate::dungeon::level::Coord { x, y })
         .expect("get_location() keeps to the map")
         .terrain;
     if game.topology.is_named(game.hero.level, "water") {
@@ -190,7 +190,7 @@ fn get_location(
     x: &mut i16,
     y: &mut i16,
     humidity: i32,
-    current_room: Option<crate::level::RoomRef>,
+    current_room: Option<crate::dungeon::level::RoomRef>,
 ) {
     let (map_x, map_y, span_x, span_y) = if let Some(current_room) = current_room {
         let room = game.level.room(current_room);
@@ -247,7 +247,7 @@ fn get_location(
             }
         }
     }
-    if humidity & ANY_LOC == 0 && !crate::teleport::is_on_map(*x, *y) {
+    if humidity & ANY_LOC == 0 && !crate::dungeon::teleport::is_on_map(*x, *y) {
         if humidity & NO_LOC_WARN == 0 {
             (*x, *y) = (game.maze_max_x, game.maze_max_y);
         } else {
@@ -261,7 +261,7 @@ fn get_location(
 pub(super) fn location_coord(
     game: &mut Game,
     humidity: i32,
-    room: Option<crate::level::RoomRef>,
+    room: Option<crate::dungeon::level::RoomRef>,
     coordinate: ScriptCoord,
 ) -> (i16, i16) {
     let (mut x, mut y, flags, is_random) = match coordinate {
@@ -283,15 +283,15 @@ pub(super) fn location_coord(
 
 /// A script coordinate relative to the room or map being made.
 /// C: sp_lev.c:cvt_to_abscoord()
-pub(super) fn absolute_coord(game: &Game, x: i16, y: i16) -> crate::level::Coord {
+pub(super) fn absolute_coord(game: &Game, x: i16, y: i16) -> crate::dungeon::level::Coord {
     if let Some(room) = game.current_room {
         let room = game.level.room(room);
-        crate::level::Coord {
+        crate::dungeon::level::Coord {
             x: x + room.low_x,
             y: y + room.low_y,
         }
     } else {
-        crate::level::Coord {
+        crate::dungeon::level::Coord {
             x: x + game.map_origin_x,
             y: y + game.map_origin_y,
         }
@@ -431,7 +431,7 @@ unsafe fn set_string(state: *mut ffi::lua_State, name: &CStr, value: &CStr) {
 unsafe fn push_room_table(
     state: *mut ffi::lua_State,
     game: &Game,
-    reference: crate::level::RoomRef,
+    reference: crate::dungeon::level::RoomRef,
 ) {
     let room = game.level.room(reference);
     unsafe {
@@ -467,7 +467,7 @@ unsafe fn push_size_table(state: *mut ffi::lua_State, width: i16, height: i16) {
 /// C: sp_lev.c:update_croom()
 unsafe fn call_room_contents(
     state: *mut ffi::lua_State,
-    reference: crate::level::RoomRef,
+    reference: crate::dungeon::level::RoomRef,
 ) -> c_int {
     unsafe {
         let game = game(state);
@@ -818,7 +818,7 @@ unsafe extern "C" fn des_map(state: *mut ffi::lua_State) -> c_int {
                             };
                         }
                     }
-                    if !crate::teleport::is_on_map(x, y) {
+                    if !crate::dungeon::teleport::is_on_map(x, y) {
                         return raise_error(
                             state,
                             "Map requires either x,y or halign,valign params",
@@ -894,12 +894,12 @@ unsafe extern "C" fn des_map(state: *mut ffi::lua_State) -> c_int {
                     );
                     for yy in start_y - 1..end_y + 1 {
                         for xx in start_x - 1..end_x + 1 {
-                            let placement_valid = if !crate::teleport::is_on_map(xx, yy) {
+                            let placement_valid = if !crate::dungeon::teleport::is_on_map(xx, yy) {
                                 false
                             } else {
                                 let cell = game
                                     .level
-                                    .cell(crate::level::Coord { x: xx, y: yy })
+                                    .cell(crate::dungeon::level::Coord { x: xx, y: yy })
                                     .expect("isok");
                                 if yy < start_y
                                     || yy >= start_y + game.map_height
@@ -942,14 +942,14 @@ unsafe extern "C" fn des_map(state: *mut ffi::lua_State) -> c_int {
                         }
                         let cell = game
                             .level
-                            .cell_mut(crate::level::Coord { x: xx, y: yy })
+                            .cell_mut(crate::dungeon::level::Coord { x: xx, y: yy })
                             .expect("map in bounds");
                         cell.door_flags = 0;
                         cell.horizontal = false;
                         cell.room_no = 0;
                         cell.edge = false;
-                        game.des_coder().script_set_locations[crate::level::cell_index(xx, yy)] =
-                            true;
+                        game.des_coder().script_set_locations
+                            [crate::dungeon::level::cell_index(xx, yy)] = true;
                         chosen.set(xx, yy, true);
                         game.selection_set_terrain(xx, yy, map_terrain, i8::from(lit));
                     }
@@ -1025,7 +1025,11 @@ unsafe extern "C" fn des_replace_terrain(state: *mut ffi::lua_State) -> c_int {
                 }
             }
             let chance = i32::from(table_int(state, c"chance", 100));
-            let to_lit = table_int(state, c"lit", i16::from(crate::level::SET_LIT_NOCHANGE)) as i8;
+            let to_lit = table_int(
+                state,
+                c"lit",
+                i16::from(crate::dungeon::level::SET_LIT_NOCHANGE),
+            ) as i8;
             let mut x1 = table_int(state, c"x1", -1);
             let mut y1 = table_int(state, c"y1", -1);
             let mut x2 = table_int(state, c"x2", -1);
@@ -1078,7 +1082,7 @@ unsafe extern "C" fn des_replace_terrain(state: *mut ffi::lua_State) -> c_int {
                     } else {
                         let terrain = game
                             .level
-                            .cell(crate::level::Coord { x, y })
+                            .cell(crate::dungeon::level::Coord { x, y })
                             .expect("selection in bounds")
                             .terrain;
                         (from_terrain == MATCH_WALL && terrain <= Terrain::DrawbridgeWall)
@@ -1104,12 +1108,12 @@ pub(super) fn map_fragment_match(game: &Game, map_fragment: &MapFragment, x: i16
             );
             let level_char = game
                 .level
-                .cell(crate::level::Coord {
+                .cell(crate::dungeon::level::Coord {
                     x: x + relative_x,
                     y: y + relative_y,
                 })
                 .ok()
-                .filter(|_| crate::teleport::is_on_map(x + relative_x, y + relative_y))
+                .filter(|_| crate::dungeon::teleport::is_on_map(x + relative_x, y + relative_y))
                 .map_or(Terrain::Stone, |cell| cell.terrain);
             if !match_map_types(map_char, level_char) {
                 return false;
@@ -1151,7 +1155,7 @@ unsafe extern "C" fn des_region(state: *mut ffi::lua_State) -> c_int {
                 for (x, y) in chosen.iterate() {
                     let cell = game
                         .level
-                        .cell_mut(crate::level::Coord { x, y })
+                        .cell_mut(crate::dungeon::level::Coord { x, y })
                         .expect("isok");
                     cell.lit = matches!(cell.terrain, Terrain::LavaPool | Terrain::LavaWall) || lit;
                 }
@@ -1185,14 +1189,14 @@ unsafe extern "C" fn des_region(state: *mut ffi::lua_State) -> c_int {
                 && !irregular
                 && !do_arrival_room
                 && !game.making_themed_rooms;
-            if room_not_needed || game.level.rooms.len() >= crate::level::MAX_ROOMS {
+            if room_not_needed || game.level.rooms.len() >= crate::dungeon::level::MAX_ROOMS {
                 // C reports a full room list with impossible().
                 light_region(game, lit, dx1, dy1, dx2, dy2);
                 return 0;
             }
 
             let room_index = game.level.rooms.len();
-            let reference = crate::level::RoomRef::Room(room_index);
+            let reference = crate::dungeon::level::RoomRef::Room(room_index);
             if irregular {
                 let mut bounds = crate::level_generation::room_generation::Rect {
                     low_x: dx1,
@@ -1257,7 +1261,7 @@ fn light_region(game: &mut Game, lit: bool, x1: i16, y1: i16, x2: i16, y2: i16) 
         for y in low_y..=high_y {
             let cell = game
                 .level
-                .cell_mut(crate::level::Coord { x, y })
+                .cell_mut(crate::dungeon::level::Coord { x, y })
                 .expect("region in bounds");
             cell.lit = matches!(cell.terrain, Terrain::LavaPool | Terrain::LavaWall) || lit;
         }
@@ -1628,7 +1632,7 @@ unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int {
 fn create_object(
     game: &mut Game,
     o: &ScriptObject,
-    room: Option<crate::level::RoomRef>,
+    room: Option<crate::dungeon::level::RoomRef>,
 ) -> Result<Option<crate::game::ObjectId>, &'static str> {
     use crate::tables::ids::{COIN_CLASS, MAXOCLASSES, NON_PM, ONAME_LEVEL_DEF, RANDOM_CLASS};
     let named = o.name.is_some();
@@ -1888,7 +1892,7 @@ unsafe extern "C" fn des_door(state: *mut ffi::lua_State) -> c_int {
             } else {
                 let room = script_current_room(game);
                 let (x, y) = location_coord(game, ANY_LOC, room, ScriptCoord::pack(x, y));
-                if !crate::teleport::is_on_map(x, y) {
+                if !crate::dungeon::teleport::is_on_map(x, y) {
                     return raise_error(state, "door coord not ok");
                 }
                 selection_set_door(game, x, y, door_flags);
@@ -1905,7 +1909,7 @@ fn create_door(
     mut mask: i32,
     position: i16,
     wall: i32,
-    broom: crate::level::RoomRef,
+    broom: crate::dungeon::level::RoomRef,
 ) {
     if mask == -1 {
         // Is it a locked door, closed, or a doorway?
@@ -1937,10 +1941,10 @@ fn create_door(
     }
     let room = game.level.room(broom).clone();
     let obstructed = |game: &Game, x: i16, y: i16| {
-        !crate::teleport::is_on_map(x, y)
+        !crate::dungeon::teleport::is_on_map(x, y)
             || game
                 .level
-                .cell(crate::level::Coord { x, y })
+                .cell(crate::dungeon::level::Coord { x, y })
                 .expect("isok")
                 .terrain
                 .is_obstructed()
@@ -1998,7 +2002,7 @@ fn create_door(
                 }
             }
         }
-        if game.level.door_ok(crate::level::Coord { x, y }) {
+        if game.level.door_ok(crate::dungeon::level::Coord { x, y }) {
             placed = true;
             break;
         }
@@ -2018,14 +2022,14 @@ fn create_door(
     // C's levl[][].doormask is a 5-bit field, which drops D_SECRET from a
     // "secret" door's mask; finding the door closes it.
     game.level
-        .cell_mut(crate::level::Coord { x, y })
+        .cell_mut(crate::dungeon::level::Coord { x, y })
         .expect("set above")
         .door_flags = (mask & 0x1f) as u8;
 }
 
 /// C: sp_lev.c:sel_set_door()
 fn selection_set_door(game: &mut Game, x: i16, y: i16, mut door_flags: i32) {
-    let position = crate::level::Coord { x, y };
+    let position = crate::dungeon::level::Coord { x, y };
     let cell = game.level.cell_mut(position).expect("isok");
     if !matches!(cell.terrain, Terrain::Door | Terrain::SecretDoor) {
         cell.terrain = if door_flags & D_SECRET != 0 {
@@ -2048,9 +2052,9 @@ fn selection_set_door(game: &mut Game, x: i16, y: i16, mut door_flags: i32) {
 /// C: sp_lev.c:set_door_orientation()
 pub(crate) fn set_door_orientation(game: &mut Game, x: i16, y: i16) {
     let terrain = |x: i16, y: i16| {
-        crate::teleport::is_on_map(x, y).then(|| {
+        crate::dungeon::teleport::is_on_map(x, y).then(|| {
             game.level
-                .cell(crate::level::Coord { x, y })
+                .cell(crate::dungeon::level::Coord { x, y })
                 .expect("isok")
                 .terrain
         })
@@ -2077,7 +2081,7 @@ pub(crate) fn set_door_orientation(game: &mut Game, x: i16, y: i16) {
         );
     }
     game.level
-        .cell_mut(crate::level::Coord { x, y })
+        .cell_mut(crate::dungeon::level::Coord { x, y })
         .expect("isok")
         .horizontal = (wall_left || wall_right) && !(wall_up && wall_down);
 }
@@ -2371,7 +2375,7 @@ pub(crate) fn monster_humidity(game: &Game, monster_type: Option<i16>) -> i32 {
 fn create_monster(
     game: &mut Game,
     m: &ScriptMonster,
-    room: Option<crate::level::RoomRef>,
+    room: Option<crate::dungeon::level::RoomRef>,
 ) -> Result<(), &'static str> {
     use crate::tables::ids::{G_EXTINCT, G_GONE, G_NOGEN, G_UNIQ, PM_ARCHEOLOGIST, PM_WIZARD};
     let class = if m.class >= 0 {
@@ -2432,7 +2436,9 @@ fn create_monster(
         (x, y) = (spot.x, spot.y);
     }
     if let Some(room) = room
-        && !game.level.inside_ref(room, crate::level::Coord { x, y })
+        && !game
+            .level
+            .inside_ref(room, crate::dungeon::level::Coord { x, y })
     {
         return Ok(());
     }
@@ -2662,7 +2668,7 @@ fn create_altar(
     coordinate: ScriptCoord,
     script_mask: i32,
     shrine: i32,
-    room: Option<crate::level::RoomRef>,
+    room: Option<crate::dungeon::level::RoomRef>,
 ) -> Result<(), &'static str> {
     const AM_SHRINE: u8 = 0x08;
     const AM_SANCTUM: u8 = 0x10;
@@ -2674,7 +2680,7 @@ fn create_altar(
         (x, y) = free_room_location(game, room, coordinate);
         room_is_temple = game.level.room(room).kind == RoomKind::Temple;
         index = Some(usize::from(
-            game.level.room_no(room) - crate::level::ROOM_OFFSET,
+            game.level.room_no(room) - crate::dungeon::level::ROOM_OFFSET,
         ));
     } else {
         (x, y) = location_coord(game, DRY, room, coordinate);
@@ -2686,7 +2692,9 @@ fn create_altar(
             .unwrap_or(0);
         room_is_temple = special_room != 0;
         if special_room != 0 {
-            index = Some(usize::from(special_room - crate::level::ROOM_OFFSET));
+            index = Some(usize::from(
+                special_room - crate::dungeon::level::ROOM_OFFSET,
+            ));
         }
     }
     // Check for existing features.
@@ -2694,7 +2702,7 @@ fn create_altar(
         return Ok(());
     }
     let altar_mask = script_alignment_mask(game, script_mask)?;
-    let position = crate::level::Coord { x, y };
+    let position = crate::dungeon::level::Coord { x, y };
     game.level.cell_mut(position).expect("set above").door_flags = altar_mask as u8;
     if !room_is_temple || shrine == 0 {
         return Ok(());
@@ -2819,7 +2827,7 @@ unsafe extern "C" fn des_drawbridge(state: *mut ffi::lua_State) -> c_int {
             ScriptCoord::pack(script_x, script_y),
         );
         // C tests the script's coordinates.
-        if !crate::teleport::is_on_map(script_x, script_y) {
+        if !crate::dungeon::teleport::is_on_map(script_x, script_y) {
             return raise_error(state, "drawbridge coord not ok");
         }
         if db_open == -1 {
@@ -2829,7 +2837,7 @@ unsafe extern "C" fn des_drawbridge(state: *mut ffi::lua_State) -> c_int {
         // impossible() and made west.
         let lava = game
             .level
-            .cell(crate::level::Coord { x, y })
+            .cell(crate::dungeon::level::Coord { x, y })
             .expect("isok")
             .terrain
             == Terrain::LavaPool;
@@ -2841,13 +2849,13 @@ unsafe extern "C" fn des_drawbridge(state: *mut ffi::lua_State) -> c_int {
         };
         let wall = game
             .level
-            .cell(crate::level::Coord { x: x2, y: y2 })
+            .cell(crate::dungeon::level::Coord { x: x2, y: y2 })
             .expect("on the map")
             .terrain;
         if wall != Terrain::Stone && wall <= Terrain::DrawbridgeWall {
             let (a, b) = (
-                crate::level::Coord { x, y },
-                crate::level::Coord { x: x2, y: y2 },
+                crate::dungeon::level::Coord { x, y },
+                crate::dungeon::level::Coord { x: x2, y: y2 },
             );
             if db_open != 0 {
                 game.level.cell_mut(a).expect("isok").terrain = Terrain::DrawbridgeDown;
@@ -2859,7 +2867,7 @@ unsafe extern "C" fn des_drawbridge(state: *mut ffi::lua_State) -> c_int {
                 let c = game.level.cell_mut(b).expect("on the map");
                 c.terrain = Terrain::DrawbridgeWall;
                 // Drawbridges are non-diggable.
-                c.door_flags = crate::level::W_NONDIGGABLE;
+                c.door_flags = crate::dungeon::level::W_NONDIGGABLE;
             }
             game.level.cell_mut(a).expect("isok").horizontal = !horizontal;
             game.level.cell_mut(b).expect("on the map").horizontal = horizontal;
@@ -2871,7 +2879,7 @@ unsafe extern "C" fn des_drawbridge(state: *mut ffi::lua_State) -> c_int {
             }
         }
         // C reports a failure with impossible().
-        game.des_coder().script_set_locations[crate::level::cell_index(x, y)] = true;
+        game.des_coder().script_set_locations[crate::dungeon::level::cell_index(x, y)] = true;
         0
     })
 }
@@ -2964,7 +2972,7 @@ unsafe extern "C" fn des_teleport_region(state: *mut ffi::lua_State) -> c_int {
 fn selection_set_wall_property(game: &mut Game, x: i16, y: i16, prop: u8) {
     let cell = game
         .level
-        .cell_mut(crate::level::Coord { x, y })
+        .cell_mut(crate::dungeon::level::Coord { x, y })
         .expect("isok");
     if cell.terrain <= Terrain::DrawbridgeWall
         || cell.terrain == Terrain::Tree
@@ -3010,7 +3018,10 @@ unsafe extern "C" fn des_wall_property(state: *mut ffi::lua_State) -> c_int {
         c"nonpasswall".as_ptr(),
         std::ptr::null(),
     ];
-    const WPROP2I: [u8; 2] = [crate::level::W_NONDIGGABLE, crate::level::W_NONPASSWALL];
+    const WPROP2I: [u8; 2] = [
+        crate::dungeon::level::W_NONDIGGABLE,
+        crate::dungeon::level::W_NONPASSWALL,
+    ];
     super::guard(state, || unsafe {
         game(state).des_coder();
         check_param_table(state);
@@ -3047,8 +3058,8 @@ unsafe extern "C" fn des_wall_property(state: *mut ffi::lua_State) -> c_int {
 
 /// C: sp_lev.c:set_wall_property()
 fn set_wall_property(game: &mut Game, x1: i16, y1: i16, x2: i16, y2: i16, prop: u8) {
-    let (x1, x2) = (x1.max(1), x2.min(crate::level::COLNO as i16 - 1));
-    let (y1, y2) = (y1.max(0), y2.min(crate::level::ROWNO as i16 - 1));
+    let (x1, x2) = (x1.max(1), x2.min(crate::dungeon::level::COLNO as i16 - 1));
+    let (y1, y2) = (y1.max(0), y2.min(crate::dungeon::level::ROWNO as i16 - 1));
     for y in y1..=y2 {
         for x in x1..=x2 {
             selection_set_wall_property(game, x, y, prop);
@@ -3120,7 +3131,7 @@ fn create_corridor(game: &mut Game, source: (i32, i32, i32), destination: (i32, 
         return;
     };
     // Just outside each door.
-    let step = |c: &mut crate::level::Coord, wall: i32| match wall {
+    let step = |c: &mut crate::dungeon::level::Coord, wall: i32| match wall {
         W_NORTH => c.y -= 1,
         W_SOUTH => c.y += 1,
         W_WEST => c.x -= 1,
@@ -3146,7 +3157,12 @@ fn create_corridor(game: &mut Game, source: (i32, i32, i32), destination: (i32, 
 
 /// The `count`th door (from 0) in wall `wall` of room `room`.
 /// C: sp_lev.c:search_door()
-fn search_door(game: &Game, room: usize, wall: i32, mut count: i32) -> Option<crate::level::Coord> {
+fn search_door(
+    game: &Game,
+    room: usize,
+    wall: i32,
+    mut count: i32,
+) -> Option<crate::dungeon::level::Coord> {
     let r = &game.level.rooms[room];
     let (dx, dy, mut xx, mut yy) = match wall {
         W_SOUTH => (1, 0, r.low_x, r.high_y + 1),
@@ -3158,12 +3174,12 @@ fn search_door(game: &Game, room: usize, wall: i32, mut count: i32) -> Option<cr
     while xx <= r.high_x + 1 && yy <= r.high_y + 1 {
         let t = game
             .level
-            .cell(crate::level::Coord { x: xx, y: yy })
+            .cell(crate::dungeon::level::Coord { x: xx, y: yy })
             .expect("by the room")
             .terrain;
         if t == Terrain::Door || t == Terrain::SecretDoor {
             if count <= 0 {
-                return Some(crate::level::Coord { x: xx, y: yy });
+                return Some(crate::dungeon::level::Coord { x: xx, y: yy });
             }
             count -= 1;
         }
@@ -3197,10 +3213,13 @@ unsafe extern "C" fn des_grave(state: *mut ffi::lua_State) -> c_int {
         let game = game(state);
         let room = script_current_room(game);
         let (x, y) = location_coord(game, DRY, room, ScriptCoord::from_script(x, y));
-        if crate::teleport::is_on_map(x, y) && game.trap_at(crate::level::Coord { x, y }).is_none()
+        if crate::dungeon::teleport::is_on_map(x, y)
+            && game
+                .trap_at(crate::dungeon::level::Coord { x, y })
+                .is_none()
         {
             game.level
-                .cell_mut(crate::level::Coord { x, y })
+                .cell_mut(crate::dungeon::level::Coord { x, y })
                 .expect("isok")
                 .terrain = Terrain::Grave;
             game.make_grave(x, y, text.as_deref());
@@ -3234,14 +3253,14 @@ unsafe extern "C" fn des_mineralize(state: *mut ffi::lua_State) -> c_int {
 /// C: sp_lev.c:lspo_non_diggable()
 unsafe extern "C" fn des_non_diggable(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || unsafe {
-        set_wall_property_in_selection(state, crate::level::W_NONDIGGABLE)
+        set_wall_property_in_selection(state, crate::dungeon::level::W_NONDIGGABLE)
     })
 }
 
 /// C: sp_lev.c:lspo_non_passwall()
 unsafe extern "C" fn des_non_passwall(state: *mut ffi::lua_State) -> c_int {
     super::guard(state, || unsafe {
-        set_wall_property_in_selection(state, crate::level::W_NONPASSWALL)
+        set_wall_property_in_selection(state, crate::dungeon::level::W_NONPASSWALL)
     })
 }
 
@@ -3304,7 +3323,7 @@ unsafe extern "C" fn des_maze_walk(state: *mut ffi::lua_State) -> c_int {
             let room = script_current_room(game);
             let (mut x, mut y) =
                 location_coord(game, ANY_LOC, room, ScriptCoord::pack(script_x, script_y));
-            if !crate::teleport::is_on_map(x, y) {
+            if !crate::dungeon::teleport::is_on_map(x, y) {
                 return raise_error(state, "mazewalk coord not ok");
             }
             if feature_kind < 1 {
@@ -3330,14 +3349,14 @@ unsafe extern "C" fn des_maze_walk(state: *mut ffi::lua_State) -> c_int {
             let set = |game: &mut Game, x: i16, y: i16| {
                 let cell = game
                     .level
-                    .cell_mut(crate::level::Coord { x, y })
+                    .cell_mut(crate::dungeon::level::Coord { x, y })
                     .expect("on the map");
                 cell.terrain = feature_kind;
                 cell.door_flags = 0;
             };
             if game
                 .level
-                .cell(crate::level::Coord { x, y })
+                .cell(crate::dungeon::level::Coord { x, y })
                 .expect("on the map")
                 .terrain
                 != Terrain::Door
@@ -3585,23 +3604,24 @@ unsafe fn create_stairway(state: *mut ffi::lua_State, using_ladder: bool) -> c_i
         let room = script_current_room(game);
         let (x, y) = location_coord(game, DRY, room, ScriptCoord::from_script(x, y));
         game.des_coder().stair_locations = false;
-        if let Some(t) = game.trap_at(crate::level::Coord { x, y }) {
+        if let Some(t) = game.trap_at(crate::dungeon::level::Coord { x, y }) {
             game.level.traps.remove(t);
         }
-        game.des_coder().script_set_locations[crate::level::cell_index(x, y)] = true;
+        game.des_coder().script_set_locations[crate::dungeon::level::cell_index(x, y)] = true;
         if using_ladder {
             let hero_level = game.hero.level;
             let destination = crate::dungeon::LevelAddress {
                 level: hero_level.level + if up { -1 } else { 1 },
                 ..hero_level
             };
-            let position = crate::level::Coord { x, y };
-            game.level.cell_mut(position).expect("isok").terrain = crate::level::Terrain::Ladder;
+            let position = crate::dungeon::level::Coord { x, y };
+            game.level.cell_mut(position).expect("isok").terrain =
+                crate::dungeon::level::Terrain::Ladder;
             game.level.stairway_add(position, up, true, destination);
             game.level.cell_mut(position).expect("isok").door_flags = if up {
-                crate::level::LA_UP
+                crate::dungeon::level::LA_UP
             } else {
-                crate::level::LA_DOWN
+                crate::dungeon::level::LA_DOWN
             };
         } else {
             game.place_stairs(x, y, up, !random);
@@ -3648,7 +3668,7 @@ unsafe extern "C" fn des_exclusion(state: *mut ffi::lua_State) -> c_int {
                 location_coord(game, ANY_LOC | NO_LOC_WARN, room, ScriptCoord::pack(x2, y2));
             game.level.exclusion_zones.insert(
                 0,
-                crate::level::ExclusionZone {
+                crate::dungeon::level::ExclusionZone {
                     zone_type: zone_kind,
                     low_x: left_x,
                     low_y: top_y,
@@ -3791,10 +3811,10 @@ unsafe extern "C" fn des_feature(state: *mut ffi::lua_State) -> c_int {
             let room = script_current_room(game);
             (x, y) = location_coord(game, humidity, room, coordinate);
             // As C's `sel_set_feature()`, which does not recount fountains.
-            if crate::teleport::is_on_map(x, y) {
+            if crate::dungeon::teleport::is_on_map(x, y) {
                 let cell = game
                     .level
-                    .cell_mut(crate::level::Coord { x, y })
+                    .cell_mut(crate::dungeon::level::Coord { x, y })
                     .expect("isok");
                 if !(Terrain::Stairs..=Terrain::Altar).contains(&cell.terrain) {
                     cell.terrain = kind;
@@ -3802,7 +3822,7 @@ unsafe extern "C" fn des_feature(state: *mut ffi::lua_State) -> c_int {
             }
             if game
                 .level
-                .cell(crate::level::Coord { x, y })
+                .cell(crate::dungeon::level::Coord { x, y })
                 .ok()
                 .map(|c| c.terrain)
                 != Some(kind)
@@ -3826,7 +3846,7 @@ unsafe extern "C" fn des_feature(state: *mut ffi::lua_State) -> c_int {
                     }
                     let cell = game
                         .level
-                        .cell_mut(crate::level::Coord { x, y })
+                        .cell_mut(crate::dungeon::level::Coord { x, y })
                         .expect("isok");
                     if value != 0 {
                         cell.door_flags |= flag;
@@ -3851,7 +3871,7 @@ unsafe extern "C" fn des_terrain(state: *mut ffi::lua_State) -> c_int {
             let mut chosen = None;
             let (mut x, mut y) = (0, 0);
             let terrain_name;
-            let mut terrain_lit = crate::level::SET_LIT_NOCHANGE;
+            let mut terrain_lit = crate::dungeon::level::SET_LIT_NOCHANGE;
             if argument_count == 1 {
                 check_param_table(state);
                 (x, y) = table_position(state);
@@ -3861,8 +3881,11 @@ unsafe extern "C" fn des_terrain(state: *mut ffi::lua_State) -> c_int {
                     ffi::lua_settop(state, -2);
                 }
                 terrain_name = table_map_char(state, c"typ");
-                terrain_lit =
-                    table_int(state, c"lit", i16::from(crate::level::SET_LIT_NOCHANGE)) as i8;
+                terrain_lit = table_int(
+                    state,
+                    c"lit",
+                    i16::from(crate::dungeon::level::SET_LIT_NOCHANGE),
+                ) as i8;
             } else if argument_count == 2
                 && ffi::lua_type(state, 1) == LUA_TTABLE
                 && ffi::lua_type(state, 2) == LUA_TSTRING
@@ -3901,7 +3924,7 @@ unsafe extern "C" fn des_terrain(state: *mut ffi::lua_State) -> c_int {
             } else {
                 let room = script_current_room(game);
                 let (x, y) = location_coord(game, ANY_LOC, room, ScriptCoord::pack(x, y));
-                if !crate::teleport::is_on_map(x, y) {
+                if !crate::dungeon::teleport::is_on_map(x, y) {
                     return raise_error(state, "terrain coord not ok");
                 }
                 game.selection_set_terrain(x, y, terrain_name, terrain_lit);
@@ -3993,7 +4016,8 @@ unsafe extern "C" fn des_trap(state: *mut ffi::lua_State) -> c_int {
                     ffi::lua_getfield(state, -1, field.as_ptr());
                     if ffi::lua_type(state, -1) == LUA_TTABLE {
                         let (low_x, low_y) = table_coord_at(state, -1).unwrap_or((-1, -1));
-                        game(state).launch_place = crate::level::Coord { x: low_x, y: low_y };
+                        game(state).launch_place =
+                            crate::dungeon::level::Coord { x: low_x, y: low_y };
                     }
                     ffi::lua_settop(state, -2);
                 }
@@ -4014,7 +4038,7 @@ unsafe extern "C" fn des_trap(state: *mut ffi::lua_State) -> c_int {
                 ScriptCoord::from_script(x, y),
                 room,
             );
-            game.launch_place = crate::level::Coord { x: 0, y: 0 };
+            game.launch_place = crate::dungeon::level::Coord { x: 0, y: 0 };
         }
         0
     })
@@ -4028,9 +4052,11 @@ fn create_trap(
     seen: bool,
     no_victim: bool,
     coordinate: ScriptCoord,
-    room: Option<crate::level::RoomRef>,
+    room: Option<crate::dungeon::level::RoomRef>,
 ) {
-    use crate::trap::{MKTRAP_MAZEFLAG, MKTRAP_NOSPIDERONWEB, MKTRAP_NOVICTIM, MKTRAP_SEEN};
+    use crate::dungeon::trap::{
+        MKTRAP_MAZEFLAG, MKTRAP_NOSPIDERONWEB, MKTRAP_NOVICTIM, MKTRAP_SEEN,
+    };
     if trap_type == crate::tables::ids::VIBRATING_SQUARE {
         let position = game.pick_vibrating_square_location();
         game.make_trap(position, crate::tables::ids::VIBRATING_SQUARE);
@@ -4044,7 +4070,7 @@ fn create_trap(
             let (x, y) = location_coord(game, DRY, room, coordinate);
             let terrain = game
                 .level
-                .cell(crate::level::Coord { x, y })
+                .cell(crate::dungeon::level::Coord { x, y })
                 .expect("get_location() keeps to the map")
                 .terrain;
             if !matches!(terrain, Terrain::Stairs | Terrain::Ladder) {
@@ -4066,19 +4092,24 @@ fn create_trap(
     if no_victim {
         flags |= MKTRAP_NOVICTIM;
     }
-    game.make_random_trap(trap_type, flags, None, Some(crate::level::Coord { x, y }));
+    game.make_random_trap(
+        trap_type,
+        flags,
+        None,
+        Some(crate::dungeon::level::Coord { x, y }),
+    );
 }
 
 /// A room floor spot for a script coordinate, retrying random ones.
 /// C: sp_lev.c:get_free_room_loc()
 fn free_room_location(
     game: &mut Game,
-    room: crate::level::RoomRef,
+    room: crate::dungeon::level::RoomRef,
     coordinate: ScriptCoord,
 ) -> (i16, i16) {
     let is_room = |game: &Game, x, y| {
         game.level
-            .cell(crate::level::Coord { x, y })
+            .cell(crate::dungeon::level::Coord { x, y })
             .is_ok_and(|cell| cell.terrain == Terrain::Room)
     };
     let (mut try_x, mut try_y) = location_coord(game, DRY, Some(room), coordinate);
@@ -4102,7 +4133,7 @@ fn room_location(
     game: &mut Game,
     mut x: i16,
     mut y: i16,
-    current_room: crate::level::RoomRef,
+    current_room: crate::dungeon::level::RoomRef,
 ) -> (i16, i16) {
     if x < 0 && y < 0 {
         let (found, c) = game.level.random_room_spot(current_room, &mut game.rng);

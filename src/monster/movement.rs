@@ -15,8 +15,9 @@
 //! C: monmove.c
 
 use crate::combat::monster_fight::{ATTACK_AGGRESSOR_DIED, ATTACK_DEFENDER_DIED, ATTACK_HIT};
+use crate::dungeon::level::{COLNO, Coord, ROWNO, RoomKind, Terrain};
+use crate::dungeon::teleport::{RLOC_MSG, is_on_map};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::{COLNO, Coord, ROWNO, RoomKind, Terrain};
 use crate::monster::MTSZ;
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::monster::monster_type::NATTK;
@@ -26,7 +27,6 @@ use crate::monster::traits::Creature;
 use crate::object::names::{ARM, HEAD, an, capitalized, make_plural};
 use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::ids::*;
-use crate::teleport::{RLOC_MSG, is_on_map};
 
 /// What weapon a monster wants (`Monster::weapon_check`).
 /// C: enum wpn_chk_flags
@@ -1542,7 +1542,7 @@ impl Game {
                     return MonsterMove::Died;
                 }
             } else if terrain == Terrain::IronBars {
-                let diggable = self.door_flags_at(x, y) & crate::level::W_NONDIGGABLE == 0;
+                let diggable = self.door_flags_at(x, y) & crate::dungeon::level::W_NONDIGGABLE == 0;
                 if diggable
                     && (t.has_damage_type(AD_RUST)
                         || t.has_damage_type(AD_CORR)

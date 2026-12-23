@@ -20,8 +20,8 @@
 //! C: dbridge.c
 //! C: monmove.c
 
+use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::game::{Game, ObjectId};
-use crate::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::monster::Monster;
 use crate::tables::ids::*;
 
@@ -63,7 +63,7 @@ impl Game {
         } else {
             None
         };
-        if self.hero.trap_type == crate::trap::TT_BURIEDBALL {
+        if self.hero.trap_type == crate::dungeon::trap::TT_BURIEDBALL {
             self.buried_ball_to_punishment(); // Unearth it.
         }
         // If they have to move the ball, then drag it if distance is 1 and
@@ -159,7 +159,7 @@ impl Game {
         if let Some(guard) = vault_guard
             && self
                 .level
-                .in_rooms(new_x, new_y, Some(crate::level::RoomKind::Vault))
+                .in_rooms(new_x, new_y, Some(crate::dungeon::level::RoomKind::Vault))
                 .is_empty()
         {
             let rooms = std::mem::take(&mut self.hero.rooms);
@@ -660,7 +660,7 @@ impl Game {
         shopkeeper_info.shop_level == self.hero.level
             && self
                 .level
-                .in_rooms(m.x, m.y, Some(crate::level::RoomKind::Shop))
+                .in_rooms(m.x, m.y, Some(crate::dungeon::level::RoomKind::Shop))
                 .contains(&(shopkeeper_info.shop_room as u8))
     }
 
@@ -683,7 +683,7 @@ impl Game {
         };
         let temple = self
             .level
-            .in_rooms(m.x, m.y, Some(crate::level::RoomKind::Temple))
+            .in_rooms(m.x, m.y, Some(crate::dungeon::level::RoomKind::Temple))
             .first()
             .copied()
             .unwrap_or(0);
@@ -693,7 +693,9 @@ impl Game {
         let Ok(level) = self.level.cell(priest_info.shrine_position) else {
             return false;
         };
-        if level.terrain != crate::level::Terrain::Altar || level.door_flags & AM_SHRINE == 0 {
+        if level.terrain != crate::dungeon::level::Terrain::Altar
+            || level.door_flags & AM_SHRINE == 0
+        {
             return false;
         }
         let align = match level.door_flags & !AM_SHRINE & 7 {
@@ -999,7 +1001,7 @@ impl Game {
             if self.monsters.get(monster).worm_number != 0 {
                 self.remove_worm(monster);
             } else {
-                self.level.monster_at[crate::level::cell_index(old_x, old_y)] = None;
+                self.level.monster_at[crate::dungeon::level::cell_index(old_x, old_y)] = None;
                 self.update_location(old_x, old_y); // Update old location.
             }
         }

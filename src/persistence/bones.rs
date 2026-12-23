@@ -17,9 +17,9 @@
 //! C: bones.c
 //! C: end.c
 
+use crate::dungeon::level::{Coord, ROOM_OFFSET, RoomKind, Terrain};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::{Coord, ROOM_OFFSET, RoomKind, Terrain};
 use crate::monster::RemnantInfo;
 use crate::persistence::restore::{DEFUNCT_MONSTER, LevelSource};
 use crate::persistence::save::GAME_ID_SIZE;
@@ -110,7 +110,9 @@ impl Game {
         let mut count = 0;
         for near_x in x - 1..=x + 1 {
             for near_y in y - 1..=y + 1 {
-                if !crate::teleport::is_on_map(near_x, near_y) || self.hero_at(near_x, near_y) {
+                if !crate::dungeon::teleport::is_on_map(near_x, near_y)
+                    || self.hero_at(near_x, near_y)
+                {
                     continue;
                 }
                 let Some(monster) = self.monster_at_position(near_x, near_y) else {
@@ -239,7 +241,7 @@ impl Game {
         // got the one-time welcome message, converting it into an ordinary
         // room, or she got teleported out, or both. Try to put her back inside
         // her room, if necessary, and restore its type.
-        let rooms = 0..crate::level::SUBROOM_BASE + self.level.subrooms.len();
+        let rooms = 0..crate::dungeon::level::SUBROOM_BASE + self.level.subrooms.len();
         let was_delphi = |&r: &usize| {
             let room = self.level.room_by_c_index(r);
             room.is_some_and(|r| r.original_kind == delphi)
@@ -453,9 +455,9 @@ impl Game {
         // Hero is no longer on the map.
         let died_at = std::mem::replace(&mut self.hero.position, NOWHERE);
         (self.hero.previous_x, self.hero.previous_y) = (died_at.x, died_at.y);
-        for x in 1..crate::level::COLNO as i16 {
-            for y in 0..crate::level::ROWNO as i16 {
-                self.level.memory[crate::level::cell_index(x, y)] = Default::default();
+        for x in 1..crate::dungeon::level::COLNO as i16 {
+            for y in 0..crate::dungeon::level::ROWNO as i16 {
+                self.level.memory[crate::dungeon::level::cell_index(x, y)] = Default::default();
             }
         }
     }

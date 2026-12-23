@@ -188,7 +188,10 @@ impl Game {
             return self.form_uses_weapon(monster, attack, previous, turn);
         }
         match kind {
-            AT_KICK if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_PIT => {
+            AT_KICK
+                if self.hero.trap_turns != 0
+                    && self.hero.trap_type == crate::dungeon::trap::TT_PIT =>
+            {
                 Strike::Skipped
             }
             AT_CLAW | AT_TUCH | AT_KICK | AT_BITE | AT_STNG | AT_BUTT | AT_TENT => {

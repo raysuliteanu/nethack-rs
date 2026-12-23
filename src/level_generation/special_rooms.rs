@@ -22,8 +22,8 @@
 //! C: shknam.c
 //! C: priest.c
 
+use crate::dungeon::level::{Coord, ROOM_OFFSET, RoomKind, Terrain};
 use crate::game::{Game, MonsterId};
-use crate::level::{Coord, ROOM_OFFSET, RoomKind, Terrain};
 use crate::level_generation::FILL_NORMAL;
 use crate::tables::SHTYPES;
 use crate::tables::ids::{
@@ -67,7 +67,7 @@ const SHK_TOOLS: usize = 8;
 const SHK_LIGHT: usize = 11;
 
 /// C: mkroom.c:isbig()
-fn is_big_room(room: &crate::level::Room) -> bool {
+fn is_big_room(room: &crate::dungeon::level::Room) -> bool {
     (room.high_x - room.low_x + 1) * (room.high_y - room.low_y + 1) > 20
 }
 
@@ -190,7 +190,7 @@ impl Game {
         self.level.rooms[index].kind =
             RoomKind::from_c(RoomKind::Shop as u8 + i as u8).expect("a shop type");
         self.level
-            .topologize_by_reference(crate::level::RoomRef::Room(index));
+            .topologize_by_reference(crate::dungeon::level::RoomRef::Room(index));
         self.level.rooms[index].fill = FILL_NORMAL;
     }
 
@@ -280,7 +280,7 @@ impl Game {
         (-1..=1).any(|dx| {
             (-1..=1).any(|dy| {
                 let (x, y) = (spot_x + dx, spot_y + dy);
-                crate::teleport::is_on_map(x, y)
+                crate::dungeon::teleport::is_on_map(x, y)
                     && matches!(
                         self.level.cell(Coord { x, y }).expect("isok").terrain,
                         Terrain::Door | Terrain::SecretDoor
@@ -314,7 +314,7 @@ impl Game {
                     if cell.terrain < Terrain::Room || cell.room_no != room_number {
                         continue;
                     }
-                    let index = spot_x as usize * crate::level::ROWNO + spot_y as usize;
+                    let index = spot_x as usize * crate::dungeon::level::ROWNO + spot_y as usize;
                     if self.level.objects_at[index].is_some()
                         || self.level.monster_at[index].is_some()
                         || self.trap_at(position).is_some()
@@ -632,8 +632,8 @@ impl Game {
     /// Stocks a throne room, zoo, beehive, graveyard, barracks, leprechaun
     /// hall, cockatrice nest or anthole with its monsters and treasure.
     /// C: mkroom.c:fill_zoo()
-    pub fn fill_zoo(&mut self, reference: crate::level::RoomRef) {
-        use crate::level::RoomKind as K;
+    pub fn fill_zoo(&mut self, reference: crate::dungeon::level::RoomRef) {
+        use crate::dungeon::level::RoomKind as K;
         let shop_room = self.level.room(reference).clone();
         let kind = shop_room.kind;
         let room_number = self.level.room_no(reference);
@@ -852,7 +852,7 @@ impl Game {
     /// and wares.
     /// C: shknam.c:stock_room()
     /// C: shk.c:shop_keeper()
-    pub fn stock_room(&mut self, shop_index: usize, reference: crate::level::RoomRef) {
+    pub fn stock_room(&mut self, shop_index: usize, reference: crate::dungeon::level::RoomRef) {
         let room_number = self.level.room_no(reference);
         // First, try to place a shopkeeper in the room.
         let Some(door_index) = self.init_shopkeeper(shop_index, reference) else {
@@ -975,7 +975,7 @@ impl Game {
     /// C: shknam.c:stock_room_goodpos()
     fn stock_room_good_position(
         &self,
-        shop_room: &crate::level::Room,
+        shop_room: &crate::dungeon::level::Room,
         room_number: u8,
         door_index: usize,
         spot_x: i16,
@@ -1041,14 +1041,14 @@ impl Game {
     /// The door of shop room `reference` a shopkeeper can stand inside: its
     /// index in `Level::doors` and the shopkeeper's spot.
     /// C: shknam.c:good_shopdoor()
-    fn good_shop_door(&self, reference: crate::level::RoomRef) -> Option<(usize, Coord)> {
+    fn good_shop_door(&self, reference: crate::dungeon::level::RoomRef) -> Option<(usize, Coord)> {
         let shop_room = self.level.room(reference);
         let room_number = self.level.room_no(reference);
         for door_index in shop_room.first_door..shop_room.first_door + shop_room.door_count {
             let Coord { mut x, mut y } = self.level.doors[door_index];
             if shop_room.irregular {
                 let in_room = |x: i16, y: i16| {
-                    crate::teleport::is_on_map(x, y)
+                    crate::dungeon::teleport::is_on_map(x, y)
                         && self
                             .level
                             .cell(Coord { x, y })
@@ -1086,7 +1086,7 @@ impl Game {
     fn init_shopkeeper(
         &mut self,
         shop_index: usize,
-        reference: crate::level::RoomRef,
+        reference: crate::dungeon::level::RoomRef,
     ) -> Option<usize> {
         let (door_index, spot) = self.good_shop_door(reference)?;
         if let Some(m) = self.monster_at_position(spot.x, spot.y) {
@@ -1355,7 +1355,7 @@ impl Game {
     }
 }
 
-impl crate::level::Level {
+impl crate::dungeon::level::Level {
     /// The C room numbers of the rooms (of kind `kind_wanted`, or any; any
     /// shop for `Shop`) that (`x`, `y`) is in or on the wall of, in C's
     /// order.
@@ -1387,7 +1387,7 @@ impl crate::level::Level {
         let (mut min_x, mut max_x) = (x - 1, x + 1);
         if x < 1 {
             min_x += step;
-        } else if x >= crate::level::COLNO as i16 {
+        } else if x >= crate::dungeon::level::COLNO as i16 {
             max_x -= step;
         }
         let mut min_y = y - 1;
@@ -1395,7 +1395,7 @@ impl crate::level::Level {
         if min_y < 0 {
             min_y += step;
             max_y_offset -= step;
-        } else if min_y + max_y_offset >= crate::level::ROWNO as i16 {
+        } else if min_y + max_y_offset >= crate::dungeon::level::ROWNO as i16 {
             max_y_offset -= step;
         }
         let mut x = min_x;

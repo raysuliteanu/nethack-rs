@@ -16,10 +16,10 @@
 
 use crate::command::ECMD_OK;
 use crate::display::NO_GLYPH;
+use crate::dungeon::level::{Coord, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::interface::pick_position::{LOOK_ONCE, LOOK_QUICK, LOOK_VERBOSE, glyph_is_object};
 use crate::interface::window::TextAttribute;
-use crate::level::{Coord, Terrain};
 use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
     APPEARANCE_SEEN_CLOSE,
@@ -203,7 +203,7 @@ impl Game {
             ", hiding".to_owned()
         };
         let cloud = match self.visible_region_at(self.hero.position.x, self.hero.position.y) {
-            Some(r) if self.level.regions[r].glyph == crate::region::GLYPH_POISONCLOUD => {
+            Some(r) if self.level.regions[r].glyph == crate::dungeon::region::GLYPH_POISONCLOUD => {
                 ", in a cloud of poison gas"
             }
             Some(_) => ", in a cloud of vapor",
@@ -263,7 +263,7 @@ impl Game {
         };
         let mut object = at(
             self,
-            self.level.objects_at[x as usize * crate::level::ROWNO + y as usize],
+            self.level.objects_at[x as usize * crate::dungeon::level::ROWNO + y as usize],
         );
         if object.is_none() {
             object = self
@@ -671,9 +671,9 @@ impl Game {
                     let whose = if astral && !next_to_hero && high {
                         "aligned"
                     } else {
-                        crate::quest_text::alignment_text(crate::monster::priest::altar_alignment(
-                            mask,
-                        ))
+                        crate::dungeon::quest_text::alignment_text(
+                            crate::monster::priest::altar_alignment(mask),
+                        )
                     };
                     format!("{whose} {}altar", if high { "high " } else { "" })
                 }
@@ -1181,7 +1181,7 @@ impl Game {
     /// The name of the water, lava or ice at (`x`, `y`).
     /// C: pager.c:waterbody_name()
     pub fn water_body_name(&mut self, x: i16, y: i16) -> String {
-        if !crate::teleport::is_on_map(x, y) {
+        if !crate::dungeon::teleport::is_on_map(x, y) {
             return "drink".to_owned();
         }
         self.water_body_name_as(self.surface_at(x, y))

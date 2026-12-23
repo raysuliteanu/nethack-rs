@@ -449,7 +449,7 @@ impl Game {
     /// Makes `count` player monsters, if there is room.
     /// C: mplayer.c:create_mplayers()
     pub(crate) fn make_player_monsters(&mut self, count: i32, special: bool) {
-        use crate::level::{COLNO, ROWNO};
+        use crate::dungeon::level::{COLNO, ROWNO};
         for _ in 0..count {
             let species = self.rng.range(
                 i32::from(PM_WIZARD - PM_ARCHEOLOGIST + 1),

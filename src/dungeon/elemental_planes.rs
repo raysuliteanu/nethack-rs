@@ -14,10 +14,10 @@
 //! C: mkmaze.c
 //! C: mon.c
 
+use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
+use crate::dungeon::teleport::RLOC_NOMSG;
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::tables::ids::*;
-use crate::teleport::RLOC_NOMSG;
 
 /// What a bubble carries along as it moves.
 /// C: struct container
@@ -80,7 +80,7 @@ impl Game {
                     self.in_call_order(|g| g.rng.range(10, least_size), |g| g.rng.range(10, 5));
                 self.create_gas_cloud(x, y, size, damage);
                 if let Some(cloud) = self.level.regions.last_mut() {
-                    cloud.player_flags |= crate::region::REG_NOT_HEROS;
+                    cloud.player_flags |= crate::dungeon::region::REG_NOT_HEROS;
                 }
                 sound = true;
                 loud |= self.distance_to_hero(x, y) < 15;
@@ -119,12 +119,12 @@ impl Game {
         let mut cargo = Vec::new();
         for at in self.bubble_places(index) {
             let Coord { x, y } = at;
-            if !crate::teleport::is_on_map(x, y) {
+            if !crate::dungeon::teleport::is_on_map(x, y) {
                 self.impossible(&format!("movebubbles: bad pos ({x},{y})"));
                 continue;
             }
             // Pick up objects, monsters, hero, and traps.
-            let cell = crate::level::cell_index(x, y);
+            let cell = crate::dungeon::level::cell_index(x, y);
             let mut objects = self.objects.next_here_chain(self.level.objects_at[cell]);
             if !objects.is_empty() {
                 for &object in &objects {
@@ -164,9 +164,9 @@ impl Game {
     fn reset_place(&mut self, at: Coord, terrain: Terrain, glyph: i32, lit: bool) {
         self.level.set_seen_angles(at, 0);
         self.level.set_was_lit(at, false);
-        self.level.memory[crate::level::cell_index(at.x, at.y)].glyph = glyph as _;
+        self.level.memory[crate::dungeon::level::cell_index(at.x, at.y)].glyph = glyph as _;
         let cell = self.level.cell_mut(at).expect("on the map");
-        *cell = crate::level::Cell {
+        *cell = crate::dungeon::level::Cell {
             terrain,
             lit,
             ..Default::default()
@@ -305,8 +305,9 @@ impl Game {
             return; // Natural swimmers have advantage.
         }
         let Coord { x, y } = self.hero.position;
-        let blocked =
-            |g: &Self, x: i16, y: i16| !crate::teleport::is_on_map(x, y) || !g.is_pool(x, y);
+        let blocked = |g: &Self, x: i16, y: i16| {
+            !crate::dungeon::teleport::is_on_map(x, y) || !g.is_pool(x, y)
+        };
         if self.hero.dx != 0 && self.rng.below(if self.hero.dy == 0 { 3 } else { 6 }) == 0 {
             // 1/3 chance or half that: cancel delta x and choose an arbitrary
             // delta y value.

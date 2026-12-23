@@ -12,8 +12,8 @@
 //! C: trap.c
 
 use crate::combat::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
+use crate::dungeon::level::{Coord, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::{Coord, Terrain};
 use crate::monster::movement::TrapResult;
 use crate::monster::traits::Creature;
 use crate::monster::trap::{FAILEDUNTRAP, FORCEBUNGLE, FORCETRAP};
@@ -387,7 +387,7 @@ impl Game {
                 x: at.x + dx,
                 y: at.y + dy,
             };
-            if !crate::teleport::is_on_map(next.x, next.y) {
+            if !crate::dungeon::teleport::is_on_map(next.x, next.y) {
                 to = at;
                 break;
             }
@@ -449,7 +449,7 @@ impl Game {
                 x: at.x + dx,
                 y: at.y + dy,
             };
-            if distance > 0 && crate::teleport::is_on_map(ahead.x, ahead.y) {
+            if distance > 0 && crate::dungeon::teleport::is_on_map(ahead.x, ahead.y) {
                 let terrain = self.terrain_at(ahead.x, ahead.y);
                 if terrain == Terrain::IronBars {
                     to = at; // Object stops here.
@@ -569,7 +569,7 @@ impl Game {
             x: x + step.0,
             y: y + step.1,
         };
-        let blocked = !crate::teleport::is_on_map(ahead.x, ahead.y)
+        let blocked = !crate::dungeon::teleport::is_on_map(ahead.x, ahead.y)
             || distance == 0
             || self.terrain_at(ahead.x, ahead.y).is_obstructed();
         let how = match (self.vision.can_see_location(x, y), blocked) {

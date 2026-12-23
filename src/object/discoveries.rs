@@ -255,7 +255,7 @@ impl Game {
         for &m in &found {
             let a = self.artifacts.list[m as usize];
             let name = crate::object::artifact::artifact_name(&self.artifacts.list, m.into());
-            let alignment = match crate::quest_text::alignment_text(a.alignment) {
+            let alignment = match crate::dungeon::quest_text::alignment_text(a.alignment) {
                 "unaligned" => "non-aligned",
                 alignment => alignment,
             };

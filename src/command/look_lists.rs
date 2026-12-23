@@ -14,13 +14,13 @@
 
 use crate::command::{ECMD_CANCEL, ECMD_OK};
 use crate::display::{glyph_is_invisible, glyph_is_map_symbol, glyph_is_monster, glyph_is_trap};
+use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::game::Game;
 use crate::interface::pick_position::{
     GPCOORDS_COMPASS, GPCOORDS_MAP, GPCOORDS_NONE, GPCOORDS_SCREEN, glyph_is_object,
     glyph_is_warning,
 };
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
-use crate::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::object::names::{an, capitalized};
 use crate::tables::DEF_WARNSYMS;
 use crate::tables::ids::*;
@@ -210,7 +210,7 @@ impl Game {
         let mut any = false;
         for at in self.places_to_look_at(nearby) {
             let Coord { x, y } = at;
-            let index = crate::level::cell_index(x, y);
+            let index = crate::dungeon::level::cell_index(x, y);
             let remembered = self.level.memory[index];
             // This won't find remembered engravings which aren't there any
             // more (or remembered traps, for look_traps()).
@@ -290,7 +290,7 @@ impl Game {
                 // If the hero is at the trap: only what is above or below.
                 self.level.traps[trap].seen
                     && match self.hero.dz {
-                        ..0 => !crate::trap::is_hole(kind),
+                        ..0 => !crate::dungeon::trap::is_hole(kind),
                         0 => true,
                         _ => kind != ROCKTRAP,
                     }

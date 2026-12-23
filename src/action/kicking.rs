@@ -17,9 +17,9 @@ use crate::combat::hero_throwing::Flight;
 use crate::combat::monster_attack::RIGHT_SIDE;
 use crate::combat::monster_fight::{ATTACK_DEFENDER_DIED, ATTACK_MISSED};
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
+use crate::dungeon::level::{Coord, LA_DOWN, Terrain};
 use crate::end_of_game::Killer;
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::level::{Coord, LA_DOWN, Terrain};
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::monster::traits::Creature;
 use crate::object::names::{CXN_PFX_THE, FOOT, LEG, an_upper};
@@ -91,13 +91,13 @@ impl Game {
             self.your("slow motion kick doesn't hit anything.");
         } else if self.hero.trap_turns != 0 {
             match self.hero.trap_type {
-                crate::trap::TT_PIT => {
+                crate::dungeon::trap::TT_PIT => {
                     if self.has_property(PASSES_WALLS) {
                         return Some(false);
                     }
                     self.print_message("There's not enough room to kick down here.");
                 }
-                crate::trap::TT_WEB | crate::hero::traps::TT_BEARTRAP => {
+                crate::dungeon::trap::TT_WEB | crate::hero::traps::TT_BEARTRAP => {
                     let leg = self.body_part(LEG);
                     self.you_cant(&format!("move your {leg}!"));
                 }
@@ -160,7 +160,7 @@ impl Game {
             }
             return ECMD_TIME;
         }
-        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_PIT {
+        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_PIT {
             // Must pass through walls.
             self.you("kick at the side of the pit.");
             return ECMD_TIME;
@@ -171,9 +171,9 @@ impl Game {
             // Doors can be opened while levitating, so they must be reachable
             // for bracing purposes. Possible extension: allow bracing against
             // stuff on the side?
-            if crate::teleport::is_on_map(back_x, back_y) {
+            if crate::dungeon::teleport::is_on_map(back_x, back_y) {
                 let terrain = self.terrain_at(back_x, back_y);
-                let pile = self.level.objects_at[crate::level::cell_index(back_x, back_y)];
+                let pile = self.level.objects_at[crate::dungeon::level::cell_index(back_x, back_y)];
                 if !terrain.is_obstructed()
                     && terrain != Terrain::Door
                     && (!in_air || pile.is_none())
@@ -183,7 +183,7 @@ impl Game {
                 }
             }
         }
-        let on_map = crate::teleport::is_on_map(x, y);
+        let on_map = crate::dungeon::teleport::is_on_map(x, y);
         let monster = if on_map {
             self.monster_at_position(x, y)
         } else {
@@ -219,7 +219,7 @@ impl Game {
             self.you(&format!("splash some {liquid} around."));
             return ECMD_TIME;
         }
-        if let Some(object) = self.level.objects_at[crate::level::cell_index(x, y)]
+        if let Some(object) = self.level.objects_at[crate::dungeon::level::cell_index(x, y)]
             && (!self.levitation()
                 || in_air
                 || self.is_water_plane(self.hero.level)
@@ -759,7 +759,7 @@ impl Game {
         if let Some(trap) = self.trap_at(Coord { x, y }) {
             let t = &self.level.traps[trap];
             let trap_kind = i32::from(t.kind);
-            let pit = crate::trap::is_pit(trap_kind) && !self.has_property(PASSES_WALLS);
+            let pit = crate::dungeon::trap::is_pit(trap_kind) && !self.has_property(PASSES_WALLS);
             if pit || trap_kind == WEB {
                 if !t.seen {
                     self.find_trap(trap);
@@ -926,7 +926,7 @@ impl Game {
         }
         // See if the object has a place to move into.
         let (next_x, next_y) = (x + self.hero.dx as i16, y + self.hero.dy as i16);
-        if !crate::teleport::is_on_map(next_x, next_y)
+        if !crate::dungeon::teleport::is_on_map(next_x, next_y)
             || self.terrain_at(next_x, next_y).is_obstructed()
             || self.closed_door(next_x, next_y)
         {
@@ -1129,7 +1129,7 @@ impl Game {
         self.print_message("Ouch!  That hurts!");
         self.exercise(A_DEX, false);
         self.exercise(A_STR, false);
-        let mut at = crate::teleport::is_on_map(x, y).then_some(Coord { x, y });
+        let mut at = crate::dungeon::teleport::is_on_map(x, y).then_some(Coord { x, y });
         if at.is_some() {
             if self.blind() {
                 self.feel_location(x, y); // We know we hit it.

@@ -13,9 +13,12 @@
 //! C: trap.c
 
 use crate::combat::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
+use crate::dungeon::level::Coord;
+use crate::dungeon::trap::{
+    TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, is_floor_triggered, is_hole, is_pit,
+};
 use crate::end_of_game::Killer;
 use crate::game::{Game, ObjectId};
-use crate::level::Coord;
 use crate::monster::traits::Creature;
 use crate::monster::trap::{
     FAILEDUNTRAP, FORCEBUNGLE, FORCETRAP, HURTLING, NOWEBMSG, TOOKPLUNGE, VIASITTING,
@@ -23,9 +26,6 @@ use crate::monster::trap::{
 use crate::monster::trap_effects::{GUSH_OF_WATER, squeak};
 use crate::object::names::{ARM, FOOT, HEAD, LEG, SPINE, an};
 use crate::tables::ids::*;
-use crate::trap::{
-    TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, is_floor_triggered, is_hole, is_pit,
-};
 
 /// Whether one steps into a trap of `kind`, not onto it.
 /// C: trap.c:into_vs_onto()
@@ -980,7 +980,7 @@ impl Game {
                 let hero = self.hero.position;
                 for x in hero.x - 1..=hero.x + 1 {
                     for y in hero.y - 1..=hero.y + 1 {
-                        if crate::teleport::is_on_map(x, y)
+                        if crate::dungeon::teleport::is_on_map(x, y)
                             && let Some(monster) = self.monster_at_position(x, y)
                         {
                             self.tame_monster(monster, None, true);

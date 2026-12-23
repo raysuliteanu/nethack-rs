@@ -11,7 +11,7 @@
 
 //! Ordinary room generation and free-rectangle management.
 
-use crate::level::{
+use crate::dungeon::level::{
     COLNO, Coord, Level, LevelError, MAX_ROOMS, ROOM_OFFSET, ROWNO, Room, RoomKind, Terrain,
 };
 use crate::rng::GameRng;
@@ -290,8 +290,8 @@ impl Level {
         mut spec: RoomSpec,
         depth: i32,
         themed: bool,
-        parent: Option<crate::level::RoomRef>,
-    ) -> Result<Option<crate::level::RoomRef>, LevelError> {
+        parent: Option<crate::dungeon::level::RoomRef>,
+    ) -> Result<Option<crate::dungeon::level::RoomRef>, LevelError> {
         if spec.chance != 0 && rng.below(100) >= i32::from(spec.chance) {
             spec.kind = RoomKind::Ordinary;
         }
@@ -303,7 +303,7 @@ impl Level {
             else {
                 return Ok(None);
             };
-            Some(crate::level::RoomRef::Room(index))
+            Some(crate::dungeon::level::RoomRef::Room(index))
         };
         let Some(reference) = reference else {
             return Ok(None);
@@ -320,10 +320,10 @@ impl Level {
     fn create_subroom(
         &mut self,
         rng: &mut GameRng,
-        parent: crate::level::RoomRef,
+        parent: crate::dungeon::level::RoomRef,
         spec: RoomSpec,
         depth: i32,
-    ) -> Option<crate::level::RoomRef> {
+    ) -> Option<crate::dungeon::level::RoomRef> {
         let parent_room = self.room(parent).clone();
         let width = parent_room.high_x - parent_room.low_x + 1;
         let height = parent_room.high_y - parent_room.low_y + 1;
@@ -402,7 +402,7 @@ impl Level {
             fill: 0,
             needs_joining: true,
             irregular: false,
-            room_index: crate::level::MAX_ROOMS + 1 + index,
+            room_index: crate::dungeon::level::MAX_ROOMS + 1 + index,
             lit,
             door_count: 0,
             first_door: self.doors.len(),
@@ -412,7 +412,7 @@ impl Level {
         parent_room.subrooms.push(index);
         parent_room.irregular = true;
         self.wallify(left - 1, top - 1, right + 1, bottom + 1);
-        Some(crate::level::RoomRef::Subroom(index))
+        Some(crate::dungeon::level::RoomRef::Subroom(index))
     }
 
     /// Adds the metadata for an irregular region whose terrain already exists.
