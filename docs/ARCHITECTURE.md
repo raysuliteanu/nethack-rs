@@ -134,12 +134,14 @@ with the lane's program as C does.
 
 ## Hooks for verification
 
-The library has a few hooks that only the drivers use: `Game::input_hook`,
-called each time the game asks for a key (the replay driver ends the run
-there when its script is used up), `Game::end_hook` at the end of a game, the
-RNG trace, and `Game::saved_description`, which says which bytes of a save
-file carry meaning. `crates/nethack-fuzzing`, a verification package as [ADR 0013](adr/0013-separate-compatibility-verification.md) asks, holds the fuzz targets' entry points, the regression inputs' replay and `fuzz_seeds`, which makes the fuzzers' first inputs.
-Nothing in the program uses them.
+`Game` has a few hooks, general interfaces of the game that the program and
+the drivers each fill in: `Game::input_hook`, called each time the game is
+about to read a key (the program refreshes the clock there; the replay
+driver ends the run when its script is used up), `Game::end_hook` at the end
+of a game (the program exits there), and `Game::saved_file_hook`, called
+with the description of a save or bones file once it is written (which
+bytes carry meaning; the replay driver keeps the last one for the save
+comparisons). The RNG trace serves only the drivers. `crates/nethack-fuzzing`, a verification package as [ADR 0013](adr/0013-separate-compatibility-verification.md) asks, holds the fuzz targets' entry points, the regression inputs' replay and `fuzz_seeds`, which makes the fuzzers' first inputs.
 
 ## Bugs kept from C
 
