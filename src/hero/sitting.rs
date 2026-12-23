@@ -478,7 +478,9 @@ impl Game {
         });
         if let Some(object) = self.level.objects_at[cell_index(x, y)].filter(|_| !on_edge) {
             self.sit_on_object(object);
-        } else if trap.is_some() || (self.hero.trap_turns != 0 && self.hero.trap_type >= TT_LAVA) {
+        } else if trap.is_some()
+            || (self.hero.trap_turns != 0 && self.hero.trap_type.0 >= TT_LAVA.0)
+        {
             self.sit_in_trap(trap);
         } else if (self.underwater() || self.is_water_plane(self.hero.level)) && !t.eggs_in_water()
         {

@@ -183,7 +183,7 @@ pub struct Hero {
     /// C: u.utrap
     pub trap_turns: u32,
     /// C: u.utraptype
-    pub trap_type: u32,
+    pub trap_type: crate::dungeon::trap::HeroHold,
     /// The gold the hero started with.
     /// C: u.umoney0
     pub starting_gold: i64,

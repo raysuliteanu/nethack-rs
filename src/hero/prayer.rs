@@ -319,7 +319,7 @@ impl Game {
         let t = self.creature_type(Creature::Hero);
         let w = self.worn;
         let trap = (self.hero.trap_turns != 0).then_some(self.hero.trap_type);
-        let held_by = |kind: u32| trap == Some(kind);
+        let held_by = |kind: crate::dungeon::trap::HeroHold| trap == Some(kind);
         // Major troubles.
         if intrinsic(STONED) != 0 {
             return Some(Trouble::Stoned);

@@ -367,7 +367,7 @@ impl Oracle {
         u.uspellprot = hero.spell_protection;
         u.mcham = hero.vampire_species;
         u.utrap = hero.trap_turns;
-        u.utraptype = hero.trap_type;
+        u.utraptype = hero.trap_type.0;
         u.umoney0 = hero.starting_gold as _;
         u.twoweap = hero.two_weapon.into();
         for (to, from) in u.weapon_skills.iter_mut().zip(hero.weapon_skills.iter()) {
@@ -520,7 +520,7 @@ impl Oracle {
             shapeshifter_species: unsafe { (*(&raw const g::gy)).youmonst.cham },
             vampire_species: u.mcham,
             trap_turns: u.utrap,
-            trap_type: u.utraptype,
+            trap_type: nethack_rs::dungeon::trap::HeroHold(u.utraptype),
             starting_gold: u.umoney0,
             two_weapon: u.twoweap != 0,
             weapon_skills: nethack_rs::hero::new_hero::Skills(u.weapon_skills.map(|s| {

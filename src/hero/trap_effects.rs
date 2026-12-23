@@ -17,8 +17,8 @@ use crate::dungeon::level::Coord;
 use crate::dungeon::trap::Launch;
 use crate::dungeon::trap::TOWER_OF_FLAME;
 use crate::dungeon::trap::{
-    TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB, is_floor_triggered, is_hole,
-    is_pit,
+    HeroHold, TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_NONE, TT_PIT, TT_WEB,
+    is_floor_triggered, is_hole, is_pit,
 };
 use crate::end_of_game::Killer;
 use crate::game::{Game, ObjectId};
@@ -43,12 +43,12 @@ pub(crate) fn enters_into(kind: i32) -> bool {
 impl Game {
     /// The hero is held for `turns` by `kind` (`TT_*`), or free if 0.
     /// C: trap.c:set_utrap()
-    pub(crate) fn set_hero_trapped(&mut self, turns: u32, kind: u32) {
+    pub(crate) fn set_hero_trapped(&mut self, turns: u32, kind: HeroHold) {
         if (self.hero.trap_turns == 0) != (turns == 0) {
             self.display_state.update_status = true;
         }
         self.hero.trap_turns = turns;
-        self.hero.trap_type = if turns != 0 { kind } else { 0 };
+        self.hero.trap_type = if turns != 0 { kind } else { TT_NONE };
         self.float_vs_flight(); // Maybe block Lev and/or Fly.
     }
 
@@ -57,7 +57,7 @@ impl Game {
     /// C: trap.c:reset_utrap()
     pub(crate) fn free_hero_from_trap(&mut self, message: bool) {
         let (levitated, flew) = (self.levitation(), self.flying());
-        self.set_hero_trapped(0, 0);
+        self.set_hero_trapped(0, TT_NONE);
         if message {
             if !levitated && self.levitation() {
                 self.float_up();
@@ -1225,7 +1225,7 @@ impl Game {
             }
             _ => self.impossible(&format!(
                 "trapmove: stuck in unknown trap? ({})",
-                self.hero.trap_type
+                self.hero.trap_type.0
             )),
         }
         false

@@ -910,7 +910,10 @@ impl SavedLayout for Hero {
         list!(f, self;
             level_address: came_from; bool: moved;
             i32: running_turn, experience_level, max_experience_level, peak_experience_level;
-            u32: trap_turns, trap_type;
+            u32: trap_turns;
+        );
+        f.u32(&mut self.trap_type.0);
+        list!(f, self;
             bytes: rooms, previous_rooms, entered_rooms, shops, previous_shops,
                 entered_shops, left_shops;
             i32: nutrition; u32: hunger_state;

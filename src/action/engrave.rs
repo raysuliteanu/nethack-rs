@@ -187,8 +187,10 @@ impl Game {
                 || trap.kind == crate::tables::ids::SPIKED_PIT as u8;
             let is_hole = trap.kind == crate::tables::ids::HOLE as u8
                 || trap.kind == crate::tables::ids::TRAPDOOR as u8;
-            let teetering =
-                is_pit && trap.seen && !(self.hero.trap_turns != 0 && self.hero.trap_type == 2);
+            let teetering = is_pit
+                && trap.seen
+                && !(self.hero.trap_turns != 0
+                    && self.hero.trap_type == crate::dungeon::trap::TT_PIT);
             if teetering || (is_hole && trap.seen) {
                 return false;
             }

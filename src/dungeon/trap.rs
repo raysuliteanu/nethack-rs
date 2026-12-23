@@ -198,14 +198,28 @@ pub(crate) fn is_floor_triggered(kind: i32) -> bool {
     )
 }
 
-/// What the hero is stuck in.
+/// What holds the hero in place, in `Hero::trap_type`. A newtype over the
+/// saved `u32` rather than an enum, so that it holds whatever a save file
+/// has there.
 /// C: enum utraptypes
-pub(crate) const TT_BEARTRAP: u32 = 1;
-pub(crate) const TT_PIT: u32 = 2;
-pub(crate) const TT_WEB: u32 = 3;
-pub(crate) const TT_LAVA: u32 = 4;
-pub(crate) const TT_INFLOOR: u32 = 5;
-pub(crate) const TT_BURIEDBALL: u32 = 6;
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct HeroHold(pub u32);
+
+/// Nothing holds the hero.
+/// C: TT_NONE
+pub const TT_NONE: HeroHold = HeroHold(0);
+/// C: TT_BEARTRAP
+pub const TT_BEARTRAP: HeroHold = HeroHold(1);
+/// C: TT_PIT
+pub const TT_PIT: HeroHold = HeroHold(2);
+/// C: TT_WEB
+pub const TT_WEB: HeroHold = HeroHold(3);
+/// C: TT_LAVA
+pub const TT_LAVA: HeroHold = HeroHold(4);
+/// C: TT_INFLOOR
+pub const TT_INFLOOR: HeroHold = HeroHold(5);
+/// C: TT_BURIEDBALL
+pub const TT_BURIEDBALL: HeroHold = HeroHold(6);
 
 /// C macro: trap.h:is_pit()
 pub(crate) fn is_pit(trap_type: i32) -> bool {
