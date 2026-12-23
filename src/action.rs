@@ -3,7 +3,6 @@
 //! digging, searching and the like.
 
 pub(crate) mod apply;
-mod detect;
 pub(crate) mod detection;
 mod digging;
 pub(crate) mod drop;
@@ -17,6 +16,7 @@ pub(crate) mod lock;
 mod music;
 mod potion;
 pub(crate) mod read;
+mod search;
 pub(crate) mod stairs;
 pub(crate) mod thrown_potion;
 mod tools_on_monsters;
