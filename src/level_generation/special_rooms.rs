@@ -990,18 +990,6 @@ impl Game {
         cell.terrain >= Terrain::Room
     }
 
-    /// Whether (`x`, `y`) is in a shop, not on its wall.
-    /// C: shk.c:inside_shop()
-    pub(crate) fn inside_shop(&self, x: i16, y: i16) -> bool {
-        let cell = self.level.cell(Coord { x, y }).expect("on the map");
-        cell.room_no >= ROOM_OFFSET
-            && !cell.edge
-            && self
-                .level
-                .room_by_c_index(usize::from(cell.room_no - ROOM_OFFSET))
-                .is_some_and(|room| room.kind >= RoomKind::Shop)
-    }
-
     /// Turns the secret door at `position` into a closed (or locked) door.
     /// C: detect.c:cvt_sdoor_to_door()
     pub(crate) fn secret_door_to_door(&mut self, position: Coord) {

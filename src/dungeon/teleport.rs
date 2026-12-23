@@ -1,6 +1,6 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from teleport.c, monmove.c, mon.c, engrave.c
-// and shk.c. The Git history records each change and its date.
+// from 2026. This file is derived from teleport.c, monmove.c, mon.c and
+// engrave.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2011.
@@ -301,24 +301,6 @@ use crate::game::MonsterId;
 use crate::tables::MonsterType;
 
 impl Game {
-    /// C: shk.c:inhishop()
-    pub(crate) fn in_his_shop(&self, shopkeeper: MonsterId) -> bool {
-        self.monster_in_his_shop(self.monsters.get(shopkeeper))
-    }
-
-    /// C: shk.c:inhishop(), for a monster by value.
-    pub(crate) fn monster_in_his_shop(&self, m: &Monster) -> bool {
-        let Some(shopkeeper_info) = m.extensions.as_ref().and_then(|x| x.shopkeeper.as_ref())
-        else {
-            return false;
-        };
-        shopkeeper_info.shop_level == self.hero.level
-            && self
-                .level
-                .in_rooms(m.x, m.y, Some(crate::dungeon::level::RoomKind::Shop))
-                .contains(&(shopkeeper_info.shop_room as u8))
-    }
-
     /// Whether a monster may teleport between `(x1, y1)` and `(x2, y2)`
     /// given the level's restricted arrival areas.
     /// C: teleport.c:tele_jump_ok()

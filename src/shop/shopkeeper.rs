@@ -20,6 +20,7 @@ use crate::dungeon::level::{Coord, Damage, ROOM_OFFSET, RoomKind, Terrain};
 use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG};
 use crate::dungeon::trap::TT_PIT;
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::monster::Monster;
 use crate::monster::positions::{D_BROKEN, D_CLOSED};
 use crate::monster::priest::SpecialMove;
 use crate::monster::traits::Creature;
@@ -1910,5 +1911,35 @@ impl Game {
     fn is_within_hero_distance(&self, x: i16, y: i16, n: i16) -> bool {
         let hero = self.hero.position;
         (hero.x - x).abs() <= n && (hero.y - y).abs() <= n
+    }
+
+    /// C: shk.c:inhishop()
+    pub(crate) fn in_his_shop(&self, shopkeeper: MonsterId) -> bool {
+        self.monster_in_his_shop(self.monsters.get(shopkeeper))
+    }
+
+    /// C: shk.c:inhishop(), for a monster by value.
+    pub(crate) fn monster_in_his_shop(&self, m: &Monster) -> bool {
+        let Some(shopkeeper_info) = m.extensions.as_ref().and_then(|x| x.shopkeeper.as_ref())
+        else {
+            return false;
+        };
+        shopkeeper_info.shop_level == self.hero.level
+            && self
+                .level
+                .in_rooms(m.x, m.y, Some(crate::dungeon::level::RoomKind::Shop))
+                .contains(&(shopkeeper_info.shop_room as u8))
+    }
+
+    /// Whether (`x`, `y`) is in a shop, not on its wall.
+    /// C: shk.c:inside_shop()
+    pub(crate) fn inside_shop(&self, x: i16, y: i16) -> bool {
+        let cell = self.level.cell(Coord { x, y }).expect("on the map");
+        cell.room_no >= ROOM_OFFSET
+            && !cell.edge
+            && self
+                .level
+                .room_by_c_index(usize::from(cell.room_no - ROOM_OFFSET))
+                .is_some_and(|room| room.kind >= RoomKind::Shop)
     }
 }
