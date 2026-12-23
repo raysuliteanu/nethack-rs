@@ -1,9 +1,10 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from mon.c, dungeon.c and track.c. The Git
-// history records each change and its date.
+// from 2026. This file is derived from mon.c, steed.c, dungeon.c and track.c.
+// The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Derek S. Ray, 2015.
+// Copyright (c) Kevin Hugo, 1998-1999.
 // Copyright (c) Robert Patrick Rankin, 2012.
 // Copyright (c) Kenneth Lorber, Kensington, Maryland, 2015.
 // NetHack may be freely redistributed.  See license for details.
@@ -12,6 +13,7 @@
 //! get there.
 //!
 //! C: mon.c
+//! C: steed.c
 
 use crate::dungeon::level::{COLNO, Coord, ROWNO, RoomKind, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
@@ -631,5 +633,18 @@ impl Game {
             S_LICH => true,
             _ => false,
         }
+    }
+
+    /// Puts monster `monster` at (`x`, `y`) on the map.
+    ///
+    /// C reports a bad position or an occupied one with impossible().
+    /// C: steed.c:place_monster()
+    pub(crate) fn place_monster(&mut self, monster: crate::game::MonsterId, x: i16, y: i16) {
+        let m = self.monster_mut(monster);
+        m.x = x;
+        m.y = y;
+        m.state = crate::monster::MON_FLOOR;
+        self.level.monster_at[x as usize * crate::dungeon::level::ROWNO + y as usize] =
+            Some(monster);
     }
 }

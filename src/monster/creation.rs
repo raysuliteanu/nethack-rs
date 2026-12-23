@@ -1,17 +1,17 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from makemon.c, questpgr.c, steed.c,
-// priest.c, worn.c, do_wear.c, sp_lev.c, teleport.c, mon.c and light.c. The
-// Git history records each change and its date.
+// from 2026. This file is derived from makemon.c, questpgr.c, priest.c,
+// worn.c, do_wear.c, sp_lev.c, teleport.c, mon.c, steed.c and light.c. The Git
+// history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2012.
 // Copyright 1991, M. Stephenson
-// Copyright (c) Kevin Hugo, 1998-1999.
 // Copyright (c) Izchak Miller, Steve Linhart, 1989.
 // Copyright (c) Robert Patrick Rankin, 2013.
 // Copyright (c) 1989 by Jean-Christophe Collet
 // Copyright (c) Robert Patrick Rankin, 2011.
 // Copyright (c) Derek S. Ray, 2015.
+// Copyright (c) Kevin Hugo, 1998-1999.
 // Copyright (c) Dean Luick, 1994
 // NetHack may be freely redistributed.  See license for details.
 
@@ -262,19 +262,6 @@ impl Game {
             alignment_strength
         };
         self.monster_mut(monster).alignment = malign as i8;
-    }
-
-    /// Puts monster `monster` at (`x`, `y`) on the map.
-    ///
-    /// C reports a bad position or an occupied one with impossible().
-    /// C: steed.c:place_monster()
-    pub(crate) fn place_monster(&mut self, monster: crate::game::MonsterId, x: i16, y: i16) {
-        let m = self.monster_mut(monster);
-        m.x = x;
-        m.y = y;
-        m.state = crate::monster::MON_FLOOR;
-        self.level.monster_at[x as usize * crate::dungeon::level::ROWNO + y as usize] =
-            Some(monster);
     }
 
     /// Gives monster `monster` a new object of type `object_type`, suited to it; the
