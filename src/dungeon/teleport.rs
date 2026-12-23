@@ -172,12 +172,6 @@ impl Game {
         self.notice_all_monsters(true);
     }
 
-    pub(crate) fn terrain(&self, x: i16, y: i16) -> Terrain {
-        self.level
-            .cell(Coord { x, y })
-            .map_or(Terrain::Stone, |c| c.terrain)
-    }
-
     /// The monster at (`x`, `y`).
     /// C macro: rm.h:m_at()
     pub fn monster_at_position(&self, x: i16, y: i16) -> Option<crate::game::MonsterId> {
@@ -197,7 +191,7 @@ impl Game {
         if !is_on_map(x, y) {
             return false;
         }
-        let terrain = self.terrain(x, y);
+        let terrain = self.terrain_at(x, y);
         !self.topology.is_named(self.hero.level, "juiblex")
             && (terrain == Terrain::Moat
                 || (terrain == Terrain::DrawbridgeUp
@@ -209,7 +203,7 @@ impl Game {
         if !is_on_map(x, y) {
             return false;
         }
-        let terrain = self.terrain(x, y);
+        let terrain = self.terrain_at(x, y);
         matches!(terrain, Terrain::Pool | Terrain::Moat | Terrain::Water) || self.is_moat(x, y)
     }
 
@@ -218,26 +212,27 @@ impl Game {
         if !is_on_map(x, y) {
             return false;
         }
-        let terrain = self.terrain(x, y);
+        let terrain = self.terrain_at(x, y);
         matches!(terrain, Terrain::LavaPool | Terrain::LavaWall)
             || (terrain == Terrain::DrawbridgeUp && self.door_flags_at(x, y) & DB_UNDER == DB_LAVA)
     }
 
     /// C: dbridge.c:is_waterwall()
     pub(crate) fn is_water_wall(&self, x: i16, y: i16) -> bool {
-        is_on_map(x, y) && self.terrain(x, y) == Terrain::Water
+        is_on_map(x, y) && self.terrain_at(x, y) == Terrain::Water
     }
 
     /// C: monmove.c:closed_door()
     pub(crate) fn closed_door(&self, x: i16, y: i16) -> bool {
-        self.terrain(x, y) == Terrain::Door && self.door_flags_at(x, y) & (D_LOCKED | D_CLOSED) != 0
+        self.terrain_at(x, y) == Terrain::Door
+            && self.door_flags_at(x, y) & (D_LOCKED | D_CLOSED) != 0
     }
 
     /// The terrain, or what is under a raised drawbridge.
     /// C macro: rm.h:SURFACE_AT()
     /// C: dbridge.c:db_under_typ()
     pub(crate) fn surface_at(&self, x: i16, y: i16) -> Terrain {
-        let terrain = self.terrain(x, y);
+        let terrain = self.terrain_at(x, y);
         if terrain != Terrain::DrawbridgeUp {
             return terrain;
         }
@@ -257,7 +252,7 @@ impl Game {
 
     /// C: hack.c:may_passwall()
     pub(crate) fn may_pass_wall(&self, x: i16, y: i16) -> bool {
-        !(self.terrain(x, y) <= Terrain::DrawbridgeWall
+        !(self.terrain_at(x, y) <= Terrain::DrawbridgeWall
             && self.door_flags_at(x, y) & W_NONPASSWALL != 0)
     }
 
@@ -305,7 +300,7 @@ impl Game {
         if m.symbol == S_HUMAN || m.symbol == S_ANGEL || m.is_rider() || m.unique_corpse_statue() {
             return false;
         }
-        if self.terrain(x, y) == Terrain::Altar && m.symbol == S_VAMPIRE {
+        if self.terrain_at(x, y) == Terrain::Altar && m.symbol == S_VAMPIRE {
             return true;
         }
         if self.object_kind_at(SCR_SCARE_MONSTER, x, y) {
@@ -392,7 +387,7 @@ impl Game {
         if by_sound {
             return true;
         }
-        if self.terrain(x, y) == Terrain::Altar
+        if self.terrain_at(x, y) == Terrain::Altar
             && (monster_type.symbol == S_VAMPIRE || monster.is_vampire_shapeshifter())
         {
             return true;
@@ -568,7 +563,7 @@ impl Game {
                     }
                     let (x16, y16) = (x as i16, y as i16);
                     if (skip_monsters && self.monster_at_position(x16, y16).is_some())
-                        || (skip_inaccessible && self.terrain(x16, y16) < Terrain::Pool)
+                        || (skip_inaccessible && self.terrain_at(x16, y16) < Terrain::Pool)
                     {
                         continue;
                     }

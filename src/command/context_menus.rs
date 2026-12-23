@@ -201,7 +201,7 @@ impl Game {
     /// C: cmd.c:there_cmd_menu_self()
     fn add_actions_here(&mut self, choices: &mut Choices) {
         let Coord { x, y } = self.hero.position;
-        let terrain = self.terrain(x, y);
+        let terrain = self.terrain_at(x, y);
         let mut add = |action: SpotAction, text: &str| choices.push((action, text.to_owned()));
         let reach = self.can_reach_floor(false);
         if reach && terrain == Terrain::Fountain {
@@ -279,7 +279,7 @@ impl Game {
         click: i32,
         choices: &mut Choices,
     ) -> Option<SpotAction> {
-        let (terrain, door) = (self.terrain(x, y), self.door_flags_at(x, y));
+        let (terrain, door) = (self.terrain_at(x, y), self.door_flags_at(x, y));
         let mut add = |action: SpotAction, text: &str| choices.push((action, text.to_owned()));
         if terrain == Terrain::Door {
             if door & (D_CLOSED | D_LOCKED) != 0 {
@@ -504,7 +504,7 @@ impl Game {
         let old_filter = self.instance_flags.location_filter;
         let old_locations = self.message_state.tells_locations;
         self.message_state.tells_locations = true;
-        let terrain = self.terrain(hero.x, hero.y);
+        let terrain = self.terrain_at(hero.x, hero.y);
         // Next to a corridor or in a doorway, mention corridors.
         let mention_corridors = matches!(terrain, Terrain::Corridor | Terrain::Door);
         if terrain == Terrain::Door {
@@ -512,7 +512,7 @@ impl Game {
             for direction in (0..crate::command::N_DIRS).step_by(2) {
                 let x = hero.x + i16::from(XDIR[direction]);
                 let y = hero.y + i16::from(YDIR[direction]);
-                if is_on_map(x, y) && self.terrain(x, y).is_room() {
+                if is_on_map(x, y) && self.terrain_at(x, y).is_room() {
                     self.describe_known_room(x, y);
                 }
             }
@@ -550,7 +550,7 @@ impl Game {
     fn describe_known_room(&mut self, x: i16, y: i16) {
         let mut area = Selection::default();
         area.flood_fill(self, x, y, true, |game, x, y| {
-            let terrain = game.terrain(x, y);
+            let terrain = game.terrain_at(x, y);
             !(terrain <= Terrain::DrawbridgeWall
                 || matches!(
                     terrain,
