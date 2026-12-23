@@ -1315,7 +1315,7 @@ impl Game {
                 } else {
                     self.print_message("Crash!  You kick open a secret passage!");
                     self.exercise(A_DEX, true);
-                    self.set_terrain(x, y, Terrain::Corridor);
+                    self.level.set_terrain_of(x, y, Terrain::Corridor);
                     self.feel_or_update_location(x, y); // We know it's gone.
                     self.unblock_point(x, y); // Vision.
                 }
@@ -1357,13 +1357,6 @@ impl Game {
         }
     }
 
-    fn set_terrain(&mut self, x: i16, y: i16, terrain: Terrain) {
-        self.level
-            .cell_mut(Coord { x, y })
-            .expect("on the map")
-            .terrain = terrain;
-    }
-
     /// The hero kicks open, or at least uncovers, a secret door.
     /// C: dokick.c:kick_nondoor()
     fn kick_reveals_door(&mut self, x: i16, y: i16) {
@@ -1396,7 +1389,7 @@ impl Game {
         let looted = self.door_flags_at(x, y) != 0;
         if (luck < 0 || looted) && self.rng.below(3) == 0 {
             self.set_door_flags(x, y, |_| 0); // Don't leave loose ends.
-            self.set_terrain(x, y, Terrain::Room);
+            self.level.set_terrain_of(x, y, Terrain::Room);
             let gold = self.rng.roll(200);
             self.make_gold(gold.into(), x, y);
             if self.blind() {

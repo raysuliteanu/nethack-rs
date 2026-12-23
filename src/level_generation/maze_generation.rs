@@ -35,13 +35,6 @@ fn maze_move(x: &mut i16, y: &mut i16, direction: usize) {
 }
 
 impl Game {
-    fn set_level_terrain(&mut self, x: i16, y: i16, terrain: Terrain) {
-        self.level
-            .cell_mut(Coord { x, y })
-            .expect("on the map")
-            .terrain = terrain;
-    }
-
     /// Whether the maze can grow two steps from (`x`, `y`) in `direction`.
     /// C: mkmaze.c:okay()
     fn maze_step_ok(&self, mut x: i16, mut y: i16, direction: usize) -> bool {
@@ -109,7 +102,7 @@ impl Game {
                         open_directions[self.rng.below(open_directions.len() as i32) as usize];
                     let (mut dx, mut dy) = (x, y);
                     maze_move(&mut dx, &mut dy, direction);
-                    self.set_level_terrain(dx, dy, terrain);
+                    self.level.set_terrain_of(dx, dy, terrain);
                 }
             }
         }
@@ -141,7 +134,7 @@ impl Game {
         if self.level.corridor_maze {
             for x in 2..width_step {
                 for y in 2..height_step {
-                    self.set_level_terrain(x, y, Terrain::Stone);
+                    self.level.set_terrain_of(x, y, Terrain::Stone);
                 }
             }
         } else {
@@ -152,7 +145,7 @@ impl Game {
                     } else {
                         Terrain::HorizontalWall
                     };
-                    self.set_level_terrain(x, y, terrain);
+                    self.level.set_terrain_of(x, y, terrain);
                 }
             }
         }
@@ -204,7 +197,7 @@ impl Game {
                             if cell_x + dx >= self.maze_max_x || cell_y + dy >= self.maze_max_y {
                                 break;
                             }
-                            self.set_level_terrain(
+                            self.level.set_terrain_of(
                                 cell_x + dx,
                                 cell_y + dy,
                                 open_map[x as usize][y as usize],
@@ -243,7 +236,7 @@ impl Game {
             }
             let direction = dirs[self.rng.below(dirs.len() as i32) as usize];
             maze_move(&mut x, &mut y, direction);
-            self.set_level_terrain(x, y, terrain);
+            self.level.set_terrain_of(x, y, terrain);
             maze_move(&mut x, &mut y, direction);
             self.walk_from(x, y, Some(terrain));
         }

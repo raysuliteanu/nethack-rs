@@ -60,7 +60,7 @@ impl Level {
         self.cell(Coord { x, y }).expect("on the map").terrain
     }
 
-    fn set_terrain_of(&mut self, x: i16, y: i16, terrain: Terrain) {
+    pub(crate) fn set_terrain_of(&mut self, x: i16, y: i16, terrain: Terrain) {
         self.cell_mut(Coord { x, y }).expect("on the map").terrain = terrain;
     }
 
