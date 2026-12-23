@@ -38,6 +38,13 @@ use crate::rng::GameRng;
 pub const COLNO: usize = 80;
 pub const ROWNO: usize = 21;
 /// `roomno - ROOM_OFFSET` is the room's index in C `svr.rooms`.
+///
+/// Room numbers stay plain integers rather than a newtype: they live in four
+/// forms (a cell's `u8`, the hero's `[u8; 5]` room strings, `Vec<u8>` lists
+/// and the `i8` of priest and shopkeeper records), and some 45 sites add,
+/// subtract or compare `ROOM_OFFSET` unchecked, as C does. A newtype would
+/// need `.0` at each of those and a conversion at every crossing between the
+/// forms, and would check nothing.
 /// C: ROOMOFFSET
 pub(crate) const ROOM_OFFSET: u8 = 3;
 /// A stairway's direction, which C stores in the location's flags
