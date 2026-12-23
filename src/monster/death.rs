@@ -17,8 +17,8 @@
 use crate::dungeon::level::{Coord, ROWNO};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::names::{
-    AUGMENT_IT, Article, SUPPRESS_HALLUCINATION, SUPPRESS_INVISIBLE, SUPPRESS_IT, SUPPRESS_NAME,
-    SUPPRESS_SADDLE, species_name,
+    AUGMENT_IT, Article, NameSuppression, SUPPRESS_HALLUCINATION, SUPPRESS_INVISIBLE, SUPPRESS_IT,
+    SUPPRESS_NAME, SUPPRESS_SADDLE, species_name,
 };
 use crate::monster::positions::{D_NODOOR, D_TRAPPED};
 use crate::monster::traits::Creature;
@@ -990,7 +990,7 @@ impl Game {
                 let (article, suppress) = if named {
                     (Article::None, SUPPRESS_SADDLE)
                 } else {
-                    (Article::The, 0)
+                    (Article::The, NameSuppression::empty())
                 };
                 self.monster_name_with(monster, article, Some("poor"), suppress, false)
             };

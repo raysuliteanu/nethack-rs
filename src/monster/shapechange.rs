@@ -16,7 +16,7 @@
 //! C: mon.c
 
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::monster::names::{Article, SUPPRESS_SADDLE};
+use crate::monster::names::{Article, NameSuppression, SUPPRESS_SADDLE};
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::capitalized;
 use crate::object::names::grammar::possessive;
@@ -520,7 +520,7 @@ impl Game {
         let saddle = if self.monster_given_name(monster).is_some() {
             SUPPRESS_SADDLE
         } else {
-            0
+            NameSuppression::empty()
         };
         let engulfer_name = self.monster_name_with(monster, Article::The, None, saddle, false);
 
@@ -766,7 +766,8 @@ impl Game {
             } else {
                 Article::A
             };
-            let name = self.monster_name_with(monster, article, None, 0, false);
+            let name =
+                self.monster_name_with(monster, article, None, NameSuppression::empty(), false);
             format!("{} appears!", capitalized(name))
         };
         self.print_monster_message(Some(monster), &text);

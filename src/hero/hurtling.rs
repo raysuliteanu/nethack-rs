@@ -208,7 +208,7 @@ impl Game {
     /// The hero, flying through the air, runs into `monster` at (`x`, `y`).
     /// C: dothrow.c:hurtle_step()
     fn hero_bumps_into(&mut self, monster: MonsterId, x: i16, y: i16) {
-        use crate::monster::names::{AUGMENT_IT, Article, SUPPRESS_SADDLE};
+        use crate::monster::names::{AUGMENT_IT, Article, NameSuppression, SUPPRESS_SADDLE};
         let shown = self.glyph_at(x, y);
         let shown =
             crate::display::glyph_is_monster(shown) || shown == crate::display::GLYPH_INVISIBLE;
@@ -216,7 +216,7 @@ impl Game {
         let saddle = if self.monster_given_name(monster).is_some() {
             SUPPRESS_SADDLE
         } else {
-            0
+            NameSuppression::empty()
         };
         // Yields "someone" or "something" instead of "it" for unseen monster.
         let name = self.monster_name_with(monster, Article::A, None, saddle | AUGMENT_IT, false);

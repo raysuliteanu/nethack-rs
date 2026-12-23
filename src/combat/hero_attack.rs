@@ -519,7 +519,7 @@ impl Game {
                 monster,
                 crate::monster::names::Article::A,
                 Some("sleeping"),
-                0,
+                crate::monster::names::NameSuppression::empty(),
                 false,
             )
         } else {

@@ -236,11 +236,11 @@ impl Game {
         }
         if seen {
             let name = if self.monsters.get(monster).tameness != 0 {
-                use crate::monster::names::{Article, SUPPRESS_SADDLE};
+                use crate::monster::names::{Article, NameSuppression, SUPPRESS_SADDLE};
                 let suppress = if self.monster_has_given_name(monster) {
                     SUPPRESS_SADDLE
                 } else {
-                    0
+                    NameSuppression::empty()
                 };
                 self.monster_name_with(monster, Article::The, Some("poor"), suppress, false)
             } else {

@@ -18,7 +18,7 @@ use crate::dungeon::level::{Coord, RoomKind};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::monster::body_parts::{ARM, HEAD};
-use crate::monster::names::Article;
+use crate::monster::names::{Article, NameSuppression};
 use crate::monster::{BILLSZ, BillState};
 use crate::object::names::grammar::possessive;
 use crate::object::{OBJ_CONTAINED, OBJ_ONBILL};
@@ -689,7 +689,13 @@ impl Game {
             let (name, him) = self.in_call_order(
                 |g| {
                     if g.can_spot_monster(shopkeeper) {
-                        g.monster_name_with(shopkeeper, Article::The, Some("angry"), 0, false)
+                        g.monster_name_with(
+                            shopkeeper,
+                            Article::The,
+                            Some("angry"),
+                            NameSuppression::empty(),
+                            false,
+                        )
                     } else {
                         g.shopkeeper_name(shopkeeper)
                     }

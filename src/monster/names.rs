@@ -30,18 +30,30 @@ pub(crate) enum Article {
     Your,
 }
 
-/// What to leave out of a monster's name, as C's `SUPPRESS_*` bits.
+bitflags::bitflags! {
+    /// What to leave out of a monster's name, as C's `SUPPRESS_*` bits.
+    /// C: x_monnam() suppress
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+    pub(crate) struct NameSuppression: u32 {
+        const _ = !0;
+    }
+}
+
 /// C: SUPPRESS_IT
-pub(crate) const SUPPRESS_IT: u32 = 0x01;
-pub(crate) const SUPPRESS_INVISIBLE: u32 = 0x02;
-pub(crate) const SUPPRESS_HALLUCINATION: u32 = 0x04;
-pub(crate) const SUPPRESS_SADDLE: u32 = 0x08;
-const SUPPRESS_MAPPEARANCE: u32 = 0x10;
+pub(crate) const SUPPRESS_IT: NameSuppression = NameSuppression::from_bits_retain(0x01);
+pub(crate) const SUPPRESS_INVISIBLE: NameSuppression = NameSuppression::from_bits_retain(0x02);
+pub(crate) const SUPPRESS_HALLUCINATION: NameSuppression = NameSuppression::from_bits_retain(0x04);
+pub(crate) const SUPPRESS_SADDLE: NameSuppression = NameSuppression::from_bits_retain(0x08);
+const SUPPRESS_MAPPEARANCE: NameSuppression = NameSuppression::from_bits_retain(0x10);
 /// Everything above: the monster's exact name.
-pub(crate) const EXACT_NAME: u32 = 0x1F;
-pub(crate) const SUPPRESS_NAME: u32 = 0x20;
+pub(crate) const EXACT_NAME: NameSuppression = SUPPRESS_IT
+    .union(SUPPRESS_INVISIBLE)
+    .union(SUPPRESS_HALLUCINATION)
+    .union(SUPPRESS_SADDLE)
+    .union(SUPPRESS_MAPPEARANCE);
+pub(crate) const SUPPRESS_NAME: NameSuppression = NameSuppression::from_bits_retain(0x20);
 /// Use "someone" or "something" instead of "it".
-pub(crate) const AUGMENT_IT: u32 = 0x40;
+pub(crate) const AUGMENT_IT: NameSuppression = NameSuppression::from_bits_retain(0x40);
 
 /// How [`Game::pronoun_gender`] treats a monster that is not seen.
 /// C: PRONOUN_NORMAL
@@ -103,7 +115,7 @@ impl Game {
         monster: MonsterId,
         article: Article,
         adjective: Option<&str>,
-        suppress: u32,
+        suppress: NameSuppression,
         called: bool,
     ) -> String {
         let mut article = article;
@@ -126,21 +138,21 @@ impl Game {
             article = Article::The;
             suppress |= SUPPRESS_INVISIBLE;
         }
-        let do_hallu = self.hallucination() && suppress & SUPPRESS_HALLUCINATION == 0;
-        let show_invisible = invisible && suppress & SUPPRESS_INVISIBLE == 0;
+        let do_hallu = self.hallucination() && !suppress.contains(SUPPRESS_HALLUCINATION);
+        let show_invisible = invisible && !suppress.contains(SUPPRESS_INVISIBLE);
         let do_it = !self.can_spot_monster(monster)
             && article != Article::Your
             && !game_over
             && self.hero.steed != Some(monster)
             && !self.is_engulfing_hero(monster)
-            && suppress & SUPPRESS_IT == 0;
-        let do_saddle = suppress & SUPPRESS_SADDLE == 0;
-        let use_appearance = appears_as_monster && suppress & SUPPRESS_MAPPEARANCE == 0;
-        let do_exact = suppress & EXACT_NAME == EXACT_NAME;
-        let do_name = suppress & SUPPRESS_NAME == 0 || monster_type.type_is_proper_name();
+            && !suppress.contains(SUPPRESS_IT);
+        let do_saddle = !suppress.contains(SUPPRESS_SADDLE);
+        let use_appearance = appears_as_monster && !suppress.contains(SUPPRESS_MAPPEARANCE);
+        let do_exact = suppress.contains(EXACT_NAME);
+        let do_name = !suppress.contains(SUPPRESS_NAME) || monster_type.type_is_proper_name();
 
         if do_it {
-            if suppress & AUGMENT_IT == 0 {
+            if !suppress.contains(AUGMENT_IT) {
                 return "it".to_owned();
             }
             let someone = if do_hallu {
@@ -252,11 +264,11 @@ impl Game {
         }
     }
 
-    fn suppress_saddle_if_named(&self, monster: MonsterId) -> u32 {
+    fn suppress_saddle_if_named(&self, monster: MonsterId) -> NameSuppression {
         if self.monster_has_given_name(monster) {
             SUPPRESS_SADDLE
         } else {
-            0
+            NameSuppression::empty()
         }
     }
 
@@ -402,7 +414,7 @@ impl Game {
             };
             return format!("{the}{title}");
         }
-        self.monster_name_with(monster, article, None, 0, true)
+        self.monster_name_with(monster, article, None, NameSuppression::empty(), true)
     }
 
     /// The name of `monster` as the object of `other`'s action: "itself"

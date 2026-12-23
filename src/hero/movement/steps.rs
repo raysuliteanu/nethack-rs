@@ -817,7 +817,7 @@ impl Game {
     /// C: hack.c:domove_swap_with_pet()
     fn swaps_with_pet(&mut self, monster: MonsterId, x: i16, y: i16) -> bool {
         use crate::monster::movement::{NO_TRAP_FLAGS, TrapResult};
-        use crate::monster::names::{Article, SUPPRESS_SADDLE};
+        use crate::monster::names::{Article, NameSuppression, SUPPRESS_SADDLE};
         use crate::tables::ids::BOULDER;
         const TOO_HEAVY: i32 = 600;
         let (old_x, old_y) = (self.hero.previous_x, self.hero.previous_y);
@@ -925,7 +925,11 @@ impl Game {
             monster,
             article,
             (peaceful && !tame).then_some("peaceful"),
-            if named { SUPPRESS_SADDLE } else { 0 },
+            if named {
+                SUPPRESS_SADDLE
+            } else {
+                NameSuppression::empty()
+            },
             false,
         );
         let how = if peaceful {

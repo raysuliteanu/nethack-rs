@@ -1102,7 +1102,13 @@ impl Game {
                 } else {
                     (crate::monster::names::Article::A, '!')
                 };
-                let name = self.monster_name_with(monster, article, None, 0, false);
+                let name = self.monster_name_with(
+                    monster,
+                    article,
+                    None,
+                    crate::monster::names::NameSuppression::empty(),
+                    false,
+                );
                 self.print_message(&format!("That {what} is really {name}{end}"));
                 noticed = true;
             }

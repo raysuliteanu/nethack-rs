@@ -1020,7 +1020,7 @@ impl Game {
             guard,
             crate::monster::names::Article::A,
             Some("angry"),
-            0,
+            crate::monster::names::NameSuppression::empty(),
             false,
         );
         self.you(&if self.hero_is_farther_than(x, y, 2) {

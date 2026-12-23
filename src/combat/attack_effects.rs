@@ -2459,8 +2459,13 @@ impl Game {
         if let Some(object) = loot {
             // Make a special x_monnam() call that never omits the saddle, and
             // save it for later messages.
-            let other =
-                self.monster_name_with(d, crate::monster::names::Article::The, None, 0, false);
+            let other = self.monster_name_with(
+                d,
+                crate::monster::names::Article::The,
+                None,
+                crate::monster::names::NameSuppression::empty(),
+                false,
+            );
             if self.hero.steed == Some(d) && self.which_armor(d, W_SADDLE) == Some(object) {
                 // "You can no longer ride <steed>."
                 self.dismount(crate::monster::death::DismountReason::Polymorph);

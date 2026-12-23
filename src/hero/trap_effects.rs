@@ -1468,7 +1468,7 @@ impl Game {
             monster,
             crate::monster::names::Article::A,
             Some("falling"),
-            0,
+            crate::monster::names::NameSuppression::empty(),
             true,
         );
         if misses {

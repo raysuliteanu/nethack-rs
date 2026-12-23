@@ -83,7 +83,7 @@ impl Game {
     /// C: hack.c:notice_mon()
     pub(crate) fn notice_monster(&mut self, monster: MonsterId) {
         use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
-        use crate::monster::names::{Article, SUPPRESS_SADDLE};
+        use crate::monster::names::{Article, NameSuppression, SUPPRESS_SADDLE};
         let state = self.accessibility;
         if !state.monster_notices || state.notices_blocked != 0 {
             return;
@@ -123,7 +123,11 @@ impl Game {
             "notice"
         };
         let adjective = is_peaceful.then_some("peaceful");
-        let suppress = if has_name { SUPPRESS_SADDLE } else { 0 };
+        let suppress = if has_name {
+            SUPPRESS_SADDLE
+        } else {
+            NameSuppression::empty()
+        };
         let name = self.monster_name_with(monster, article, adjective, suppress, false);
         self.you(&format!("{verb} {name}."));
     }

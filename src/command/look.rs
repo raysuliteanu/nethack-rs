@@ -422,7 +422,7 @@ impl Game {
                 monster,
                 crate::monster::names::Article::None,
                 None,
-                0,
+                crate::monster::names::NameSuppression::empty(),
                 true,
             );
             let m = self.monsters.get(monster);
