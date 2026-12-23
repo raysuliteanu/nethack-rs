@@ -103,56 +103,11 @@ them reported.
   the end of the string.
 - **Port:** only the reachable `pmatch()` and `pmatchi()` are ported.
 
-### UB-009: `makemon()` gives an `MM_EMIN` minion a `parentmid` of 0
-
-- **Where:** `src/makemon.c`, `makemon()`, and `src/minion.c`, `newemin()`.
-- **Bug:** with `MM_EMIN`, `makemon()` calls `newemin()` before it assigns
-  `mtmp->m_id`, and `newemin()` copies `m_id` into `emin->parentmid`, so the
-  field is 0. An aligned cleric or Angel that `makemon()` finds without an
-  extension, and gives one only after the id, gets the right value.
-- **Symptom:** `parentmid`, meant to detect a minion record clobbered by
-  another monster's, is useless for minions summoned with `MM_EMIN`.
-- **Fix:** assign `m_id` before creating the extensions.
-- **Port:** bug-compatible; the `MM_EMIN` path leaves `parentmid` at 0.
-  `MM_EPRI` and `MM_ESHK` have the same bug (`newepri()` and `neweshk()`
-  also run before the id is assigned), so temple priests and shopkeepers
-  get a `parentmid` of 0 too. So does `MM_EDOG` (`newedog()`, `dog.c`), which
-  `makedog()` passes for the starting pet: its `edog->parentmid` is 0. So
-  do vault guards: `MM_EGD` calls `newegd()` before the id too.
-
-### UB-011: niche corpses are always female and skip object initialization
-
-- **Where:** `src/mklev.c`, `makeniche()`.
-- **Bug:** the corpse behind iron bars in an inaccessible niche is made with
-  `mkcorpstat(CORPSE, (struct monst *) 0, mkclass(S_HUMAN, 0), xx, yy + dy,
-  TRUE)`. The last argument is a set of `CORPSTAT_*` flags, not a boolean;
-  `TRUE` is 1, `CORPSTAT_FEMALE`, where `CORPSTAT_INIT` (8) was evidently
-  meant.
-- **Symptom:** the corpse is always female, and `mksobj()` skips
-  `mksobj_init()`, which changes the random draws. It is not left
-  uninitialized: `mksobj()` still gives it a species and its timers, and
-  `mkcorpstat()` sets the species asked for and fixes up the weight.
-- **Fix:** pass `CORPSTAT_INIT`.
-- **Port:** bug-compatible; `makeniche()` passes `CORPSTAT_FEMALE`.
-
 ### ~~UB-012: health food stores can stock meat corpses~~
 
 Withdrawn: not a bug. `veggy_item()` does let corpses into `shkveg()`'s
 list, but `shkveg()` picks by `oc_prob`, and a corpse's is 0 in
 `objects.h`, so the pick never lands on one.
-
-### UB-013: mimics posing as eggs keep unhatchable monster types
-
-- **Where:** `src/makemon.c`, `set_mimic_sym()`.
-- **Bug:** for an egg appearance it tests `!can_be_hatched(mndx)`, but
-  `can_be_hatched()` returns `NON_PM` (-1, which is true) for a type that
-  cannot hatch and the type itself otherwise. The test is only true for
-  monster 0, the giant ant.
-- **Symptom:** a mimic posing as an egg keeps a random monster type that
-  usually cannot hatch, where a generic egg was meant; only the egg's
-  description shows it.
-- **Fix:** test `can_be_hatched(mndx) == NON_PM`.
-- **Port:** bug-compatible; the port tests for a result of 0.
 
 ### UB-015: the fruit option can name the fruit after a real food
 
@@ -173,22 +128,6 @@ list, but `shkveg()` picks by `oc_prob`, and a corpse's is 0 in
 - **Port:** the port does not read the fruit option yet and starts with
   the default fruit, "slime mold", which the check would not change
   either. Reading the option must keep the name as is.
-
-### UB-017: mimic boulders are never moved off traps
-
-- **Where:** `src/sp_lev.c`, `create_monster()`.
-- **Bug:** for a mimic appearing as a boulder at a random spot, C retries
-  the spot when `m_bad_boulder_spot()` finds a trap, a boulder or a closed
-  door there, but only `if (m->x < 0)`. A few lines earlier the function
-  has already set `m->x = mtmp->mx`, the mimic's position on the map,
-  which is never negative, so the retry never runs.
-- **Reproduction:** Sokoban's top level (`soko1-2.lua`) places two giant
-  mimics as boulders at random; with the oracle, seed 2 puts one on a
-  hole, and C leaves it there without drawing for a new spot.
-- **Symptom:** mimic boulders can sit on Sokoban holes and other traps.
-- **Fix:** test the script's coordinate (`m->coord` is random) instead of
-  `m->x`, or save it before overwriting `m->x`.
-- **Port:** bug-compatible; the port does not retry.
 
 ### ~~UB-019: the first Baalzebub's lair of a game misses a wall fix-up~~
 
@@ -272,21 +211,6 @@ fix-up working.
 - **Port:** bug-compatible. `Engraving::unskip_spaces()` puts the spaces
   back where C saves the current level.
 
-### UB-024: entering an empty shop compares pointers into one buffer
-
-- **Where:** `src/shk.c`, `u_entered_shop()`.
-- **Bug:** `in_rooms(u.ux, u.uy, SHOPBASE) != in_rooms(u.ux0, u.uy0,
-  SHOPBASE)` means to ask whether the hero's old and new spots are in
-  different shops, but `in_rooms()` returns a pointer into its one static
-  buffer. The pointers differ only when the two spots are in a different
-  number of shops, so moving from one shopkeeper-less shop straight into
-  another gives no message.
-- **Reproduction:** by reading the code.
-- **Symptom:** "This shop is deserted." can be missing.
-- **Fix:** copy the first result before the second call, and compare the
-  strings.
-- **Port:** bug-compatible: `Game::hero_entered_shop()` compares the counts.
-
 ### UB-027: slippery fingers update the status line backwards
 
 - **Where:** `src/potion.c`, `make_glib()`.
@@ -342,20 +266,6 @@ fix-up working.
 - **Fix:** compute the hero's glyph before changing `gy.youmonst.data`.
 - **Port:** bug-compatible: `Game::query_object_list()`.
 
-### UB-040: entering a throne room or zoo wakes the wrong room's monsters
-
-- **Where:** `src/hack.c`, `check_special_room()`.
-- **Bug:** after the message for a court, swamp, morgue or zoo, monsters in
-  the room are to wake up now and then. The loop compares `roomno`, an index
-  into `svr.rooms[]`, with `levl[x][y].roomno`, which is `ROOMOFFSET` (3)
-  higher.
-- **Reproduction:** enter a zoo that is room 0 without stealth: its monsters
-  stay asleep, while sleeping monsters in corridors get the chance to wake
-  up. Entering room 3 or later wakes monsters of the room three before it.
-- **Symptom:** the inhabitants don't notice the hero's arrival.
-- **Fix:** compare with `roomno + ROOMOFFSET`.
-- **Port:** bug-compatible: `Game::check_special_room()`.
-
 ### UB-041: gaining a level in another form gives its hit points nothing
 
 - **Where:** `src/exper.c`, `pluslvl()`.
@@ -380,18 +290,6 @@ fix-up working.
 - **Symptom:** "The nymph quaffs a burning potion of oil" ends abruptly.
 - **Fix:** add the period.
 - **Port:** bug-compatible: `Game::monster_drinks_burning_oil()`.
-
-### UB-044: a blessed potion of polymorph draws its time limit twice
-
-- **Where:** `src/potion.c`, `peffect_polymorph()`.
-- **Bug:** `u.mtimedone = min(u.mtimedone, rn2(15) + 10)` passes a random draw
-  to the `min()` macro, which evaluates it once to compare and again for the
-  result.
-- **Reproduction:** drink a blessed potion of polymorph in your own form.
-- **Symptom:** two draws in the RNG trace; the new time can be longer than the
-  one that was compared, and even longer than the old time.
-- **Fix:** draw into a variable first.
-- **Port:** bug-compatible: `Game::potion_effects()`.
 
 ### UB-046: a vault guard who leaves the map is redrawn at <0,0>
 
@@ -520,22 +418,6 @@ fix-up working.
 - **Fix:** copy to `givenname`, as is done for " called ".
 - **Port:** bug-compatible: `Game::look_up_names()`.
 
-### UB-061: a question during queued commands swallows one of them
-
-- **Where:** `src/windows.c`, `getlin()`.
-- **Bug:** it answers from the queue of canned commands, but takes an entry out
-  of the queue before finding that it is no key. Any question that comes up
-  between two queued commands, such as naming a potion that a monster drank,
-  loses the next command and leaves the rest.
-- **Reproduction:** as a samurai wielding the short sword with the bow in the
-  pack, fire (`f`) while a monster that just became visible quaffs an unknown
-  potion, and answer "Call a dark potion:".
-- **Symptom:** "wield" is lost, its argument is taken as a key to run, and the
-  next command that needs a direction says "getdir: command queue had no dir?
-  Program in disorder!".
-- **Fix:** look with `cmdq_peek()` and take out only keys.
-- **Port:** bug-compatible: `Game::ask_line()`.
-
 ### UB-062: the Staff of Aesculapius says "You feel better." twice
 
 - **Where:** `src/artifact.c`, `invoke_healing()`.
@@ -622,17 +504,6 @@ fix-up working.
 - **Fix:** pass "?" as the suffix.
 - **Port:** bug-compatible: `Game::untrap()`.
 
-### UB-071: force-fighting marks the wrong spot after the hero is teleported
-
-- **Where:** `src/uhitm.c`, `do_attack()`, at `atk_done`.
-- **Bug:** the marker of an unseen monster goes at `u.ux + u.dx`,
-  `u.uy + u.dy`, though the attack may have moved the hero.
-- **Reproduction:** `F` against a monster whose reaction, or a trap, teleports
-  the hero out of its sight.
-- **Symptom:** an `I` appears next to the hero, where nothing is.
-- **Fix:** use the spot that was attacked.
-- **Port:** bug-compatible: `Game::hero_attacks()`.
-
 ### UB-072: probing a trapped box calls it "trapped trapped"
 
 - **Where:** `src/invent.c`, `cinv_doname()`, `cinv_ansimpleoname()`.
@@ -649,19 +520,6 @@ fix-up working.
   `cinv_doname()`. The backwards `strncmp()` tests in `cinv_ansimpleoname()`
   remain; report only those.
 - **Port:** bug-compatible: `Game::probed_container_name()`.
-
-### UB-073: the hero is asked about level teleporters that can't work
-
-- **Where:** `src/trap.c`, `immune_to_trap()`.
-- **Bug:** for the hero it calls `mon_has_amulet(&gy.youmonst)`, which looks in
-  `youmonst.minvent`; the hero's things are in `gi.invent`, so it never finds the
-  Amulet.
-- **Reproduction:** with the Amulet of Yendor and `paranoid_confirmation:trap`,
-  walk onto a known level teleporter or teleportation trap.
-- **Symptom:** "Really step into that level teleporter?", though it has no effect
-  on who carries the Amulet.
-- **Fix:** test `u.uhave.amulet` for the hero.
-- **Port:** bug-compatible: `Game::hero_is_clearly_immune_to_trap()`.
 
 ### UB-074: a lone thing in use has no heading
 
@@ -926,6 +784,158 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
 ## Reported
 
 Move an entry here with a link to its report once it is filed.
+
+### UB-013: mimics posing as eggs keep unhatchable monster types
+
+- **Where:** `src/makemon.c`, `set_mimic_sym()`.
+- **Bug:** for an egg appearance it tests `!can_be_hatched(mndx)`, but
+  `can_be_hatched()` returns `NON_PM` (-1, which is true) for a type that
+  cannot hatch and the type itself otherwise. The test is only true for
+  monster 0, the giant ant.
+- **Symptom:** a mimic posing as an egg keeps a random monster type that
+  usually cannot hatch, where a generic egg was meant; only the egg's
+  description shows it.
+- **Fix:** test `can_be_hatched(mndx) == NON_PM`.
+- **Reported:** 2026-12-23, [NetHack#1853](https://github.com/NetHack/NetHack/issues/1853).
+- **Port:** bug-compatible; the port tests for a result of 0.
+
+### UB-017: mimic boulders are never moved off traps
+
+- **Where:** `src/sp_lev.c`, `create_monster()`.
+- **Bug:** for a mimic appearing as a boulder at a random spot, C retries
+  the spot when `m_bad_boulder_spot()` finds a trap, a boulder or a closed
+  door there, but only `if (m->x < 0)`. A few lines earlier the function
+  has already set `m->x = mtmp->mx`, the mimic's position on the map,
+  which is never negative, so the retry never runs.
+- **Reproduction:** Sokoban's top level (`soko1-2.lua`) places two giant
+  mimics as boulders at random; with the oracle, seed 2 puts one on a
+  hole, and C leaves it there without drawing for a new spot.
+- **Symptom:** mimic boulders can sit on Sokoban holes and other traps.
+- **Fix:** test the script's coordinate (`m->coord` is random) instead of
+  `m->x`, or save it before overwriting `m->x`.
+- **Reported:** 2026-12-23, [NetHack#1854](https://github.com/NetHack/NetHack/issues/1854).
+- **Port:** bug-compatible; the port does not retry.
+
+### UB-011: niche corpses are always female and skip object initialization
+
+- **Where:** `src/mklev.c`, `makeniche()`.
+- **Bug:** the corpse behind iron bars in an inaccessible niche is made with
+  `mkcorpstat(CORPSE, (struct monst *) 0, mkclass(S_HUMAN, 0), xx, yy + dy,
+  TRUE)`. The last argument is a set of `CORPSTAT_*` flags, not a boolean;
+  `TRUE` is 1, `CORPSTAT_FEMALE`, where `CORPSTAT_INIT` (8) was evidently
+  meant.
+- **Symptom:** the corpse is always female, and `mksobj()` skips
+  `mksobj_init()`, which changes the random draws. It is not left
+  uninitialized: `mksobj()` still gives it a species and its timers, and
+  `mkcorpstat()` sets the species asked for and fixes up the weight.
+- **Fix:** pass `CORPSTAT_INIT`.
+- **Reported:** 2026-12-23, [NetHack#1855](https://github.com/NetHack/NetHack/issues/1855).
+- **Port:** bug-compatible; `makeniche()` passes `CORPSTAT_FEMALE`.
+
+### UB-009: `makemon()` gives an `MM_EMIN` minion a `parentmid` of 0
+
+- **Where:** `src/makemon.c`, `makemon()`, and `src/minion.c`, `newemin()`.
+- **Bug:** with `MM_EMIN`, `makemon()` calls `newemin()` before it assigns
+  `mtmp->m_id`, and `newemin()` copies `m_id` into `emin->parentmid`, so the
+  field is 0. An aligned cleric or Angel that `makemon()` finds without an
+  extension, and gives one only after the id, gets the right value.
+- **Symptom:** `parentmid`, meant to detect a minion record clobbered by
+  another monster's, is useless for minions summoned with `MM_EMIN`.
+- **Fix:** assign `m_id` before creating the extensions.
+- **Reported:** 2026-12-23, [NetHack#1856](https://github.com/NetHack/NetHack/issues/1856).
+- **Port:** bug-compatible; the `MM_EMIN` path leaves `parentmid` at 0.
+  `MM_EPRI` and `MM_ESHK` have the same bug (`newepri()` and `neweshk()`
+  also run before the id is assigned), so temple priests and shopkeepers
+  get a `parentmid` of 0 too. So does `MM_EDOG` (`newedog()`, `dog.c`), which
+  `makedog()` passes for the starting pet: its `edog->parentmid` is 0. So
+  do vault guards: `MM_EGD` calls `newegd()` before the id too.
+
+### UB-024: entering an empty shop compares pointers into one buffer
+
+- **Where:** `src/shk.c`, `u_entered_shop()`.
+- **Bug:** `in_rooms(u.ux, u.uy, SHOPBASE) != in_rooms(u.ux0, u.uy0,
+  SHOPBASE)` means to ask whether the hero's old and new spots are in
+  different shops, but `in_rooms()` returns a pointer into its one static
+  buffer. The pointers differ only when the two spots are in a different
+  number of shops, so moving from one shopkeeper-less shop straight into
+  another gives no message.
+- **Reproduction:** by reading the code.
+- **Symptom:** "This shop is deserted." can be missing.
+- **Fix:** copy the first result before the second call, and compare the
+  strings.
+- **Reported:** 2026-12-23, [NetHack#1857](https://github.com/NetHack/NetHack/issues/1857).
+- **Port:** bug-compatible: `Game::hero_entered_shop()` compares the counts.
+
+### UB-040: entering a throne room or zoo wakes the wrong room's monsters
+
+- **Where:** `src/hack.c`, `check_special_room()`.
+- **Bug:** after the message for a court, swamp, morgue or zoo, monsters in
+  the room are to wake up now and then. The loop compares `roomno`, an index
+  into `svr.rooms[]`, with `levl[x][y].roomno`, which is `ROOMOFFSET` (3)
+  higher.
+- **Reproduction:** enter a zoo that is room 0 without stealth: its monsters
+  stay asleep, while sleeping monsters in corridors get the chance to wake
+  up. Entering room 3 or later wakes monsters of the room three before it.
+- **Symptom:** the inhabitants don't notice the hero's arrival.
+- **Fix:** compare with `roomno + ROOMOFFSET`.
+- **Reported:** 2026-12-23, [NetHack#1858](https://github.com/NetHack/NetHack/issues/1858).
+- **Port:** bug-compatible: `Game::check_special_room()`.
+
+### UB-044: a blessed potion of polymorph draws its time limit twice
+
+- **Where:** `src/potion.c`, `peffect_polymorph()`.
+- **Bug:** `u.mtimedone = min(u.mtimedone, rn2(15) + 10)` passes a random draw
+  to the `min()` macro, which evaluates it once to compare and again for the
+  result.
+- **Reproduction:** drink a blessed potion of polymorph in your own form.
+- **Symptom:** two draws in the RNG trace; the new time can be longer than the
+  one that was compared, and even longer than the old time.
+- **Fix:** draw into a variable first.
+- **Reported:** 2026-12-23, [NetHack#1859](https://github.com/NetHack/NetHack/issues/1859).
+- **Port:** bug-compatible: `Game::potion_effects()`.
+
+### UB-071: force-fighting marks the wrong spot after the hero is teleported
+
+- **Where:** `src/uhitm.c`, `do_attack()`, at `atk_done`.
+- **Bug:** the marker of an unseen monster goes at `u.ux + u.dx`,
+  `u.uy + u.dy`, though the attack may have moved the hero.
+- **Reproduction:** `F` against a monster whose reaction, or a trap, teleports
+  the hero out of its sight.
+- **Symptom:** an `I` appears next to the hero, where nothing is.
+- **Fix:** use the spot that was attacked.
+- **Reported:** 2026-12-23, [NetHack#1860](https://github.com/NetHack/NetHack/issues/1860).
+- **Port:** bug-compatible: `Game::hero_attacks()`.
+
+### UB-073: the hero is asked about level teleporters that can't work
+
+- **Where:** `src/trap.c`, `immune_to_trap()`.
+- **Bug:** for the hero it calls `mon_has_amulet(&gy.youmonst)`, which looks in
+  `youmonst.minvent`; the hero's things are in `gi.invent`, so it never finds the
+  Amulet.
+- **Reproduction:** with the Amulet of Yendor and `paranoid_confirmation:trap`,
+  walk onto a known level teleporter or teleportation trap.
+- **Symptom:** "Really step into that level teleporter?", though it has no effect
+  on who carries the Amulet.
+- **Fix:** test `u.uhave.amulet` for the hero.
+- **Reported:** 2026-12-23, [NetHack#1861](https://github.com/NetHack/NetHack/issues/1861).
+- **Port:** bug-compatible: `Game::hero_is_clearly_immune_to_trap()`.
+
+### UB-061: a question during queued commands swallows one of them
+
+- **Where:** `src/windows.c`, `getlin()`.
+- **Bug:** it answers from the queue of canned commands, but takes an entry out
+  of the queue before finding that it is no key. Any question that comes up
+  between two queued commands, such as naming a potion that a monster drank,
+  loses the next command and leaves the rest.
+- **Reproduction:** as a samurai wielding the short sword with the bow in the
+  pack, fire (`f`) while a monster that just became visible quaffs an unknown
+  potion, and answer "Call a dark potion:".
+- **Symptom:** "wield" is lost, its argument is taken as a key to run, and the
+  next command that needs a direction says "getdir: command queue had no dir?
+  Program in disorder!".
+- **Fix:** look with `cmdq_peek()` and take out only keys.
+- **Reported:** 2026-12-23, [NetHack#1862](https://github.com/NetHack/NetHack/issues/1862).
+- **Port:** bug-compatible: `Game::ask_line()`.
 
 ### UB-035: a monster burning up changes the rest of the explosion
 

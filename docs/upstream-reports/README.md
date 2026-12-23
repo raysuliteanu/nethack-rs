@@ -76,16 +76,16 @@ When a report is filed, put its link in the table, and move the entries to
 | day-04 | [UB-054](day-04/UB-054.md) | Sitting in water never wets the boots | 2026-12-22, [#1849](https://github.com/NetHack/NetHack/issues/1849) |
 | day-04 | [UB-055](day-04/UB-055.md) | A demon cannot pray to a chaotic god | 2026-12-22, [#1850](https://github.com/NetHack/NetHack/issues/1850) |
 | day-04 | [UB-063](day-04/UB-063.md) | Demonbane may banish a demon to the Castle | 2026-12-22, [#1851](https://github.com/NetHack/NetHack/issues/1851) |
-| day-05 | [UB-013](day-05/UB-013.md) | Mimics posing as eggs keep unhatchable monster types | |
-| day-05 | [UB-017](day-05/UB-017.md) | Mimic boulders are never moved off traps | |
-| day-05 | [UB-011](day-05/UB-011.md) | Niche corpses are always female and skip object initialization | |
-| day-05 | [UB-009](day-05/UB-009.md) | makemon() gives an MM_EMIN minion a parentmid of 0 | |
-| day-05 | [UB-024](day-05/UB-024.md) | Entering an empty shop compares pointers into one buffer | |
-| day-05 | [UB-040](day-05/UB-040.md) | Entering a throne room or zoo wakes the wrong room's monsters | |
-| day-05 | [UB-044](day-05/UB-044.md) | A blessed potion of polymorph draws its time limit twice | |
-| day-05 | [UB-071](day-05/UB-071.md) | Force-fighting marks the wrong spot after the hero is teleported | |
-| day-05 | [UB-073](day-05/UB-073.md) | The hero is asked about level teleporters that can't work | |
-| day-05 | [UB-061](day-05/UB-061.md) | A question during queued commands swallows one of them | |
+| day-05 | [UB-013](day-05/UB-013.md) | Mimics posing as eggs keep unhatchable monster types | 2026-12-23, [#1853](https://github.com/NetHack/NetHack/issues/1853) |
+| day-05 | [UB-017](day-05/UB-017.md) | Mimic boulders are never moved off traps | 2026-12-23, [#1854](https://github.com/NetHack/NetHack/issues/1854) |
+| day-05 | [UB-011](day-05/UB-011.md) | Niche corpses are always female and skip object initialization | 2026-12-23, [#1855](https://github.com/NetHack/NetHack/issues/1855) |
+| day-05 | [UB-009](day-05/UB-009.md) | makemon() gives an MM_EMIN minion a parentmid of 0 | 2026-12-23, [#1856](https://github.com/NetHack/NetHack/issues/1856) |
+| day-05 | [UB-024](day-05/UB-024.md) | Entering an empty shop compares pointers into one buffer | 2026-12-23, [#1857](https://github.com/NetHack/NetHack/issues/1857) |
+| day-05 | [UB-040](day-05/UB-040.md) | Entering a throne room or zoo wakes the wrong room's monsters | 2026-12-23, [#1858](https://github.com/NetHack/NetHack/issues/1858) |
+| day-05 | [UB-044](day-05/UB-044.md) | A blessed potion of polymorph draws its time limit twice | 2026-12-23, [#1859](https://github.com/NetHack/NetHack/issues/1859) |
+| day-05 | [UB-071](day-05/UB-071.md) | Force-fighting marks the wrong spot after the hero is teleported | 2026-12-23, [#1860](https://github.com/NetHack/NetHack/issues/1860) |
+| day-05 | [UB-073](day-05/UB-073.md) | The hero is asked about level teleporters that can't work | 2026-12-23, [#1861](https://github.com/NetHack/NetHack/issues/1861) |
+| day-05 | [UB-061](day-05/UB-061.md) | A question during queued commands swallows one of them | 2026-12-23, [#1862](https://github.com/NetHack/NetHack/issues/1862) |
 | day-06 | [UB-027](day-06/UB-027.md) | Slippery fingers update the status line backwards | |
 | day-06 | [UB-038](day-06/UB-038.md) | A cancelled Medusa never "doesn't look all that ugly" | |
 | day-06 | [UB-039](day-06/UB-039.md) | Looking around inside an engulfer shows the hero as the engulfer | |
