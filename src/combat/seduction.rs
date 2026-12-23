@@ -58,7 +58,7 @@ impl Game {
 
     /// `monster` seduces the hero; false if it doesn't feel like it.
     /// C: mhitu.c:doseduce()
-    pub fn monster_seduces_hero(&mut self, monster: MonsterId) -> bool {
+    pub(crate) fn monster_seduces_hero(&mut self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
         let (cancelled, tired) = (m.cancelled, m.special_attack_timeout != 0);
         // Otherwise an incubus.
@@ -564,7 +564,7 @@ impl Game {
     /// The hero loses an ability that they had by themselves, if they have one
     /// of those tried: which, or 0.
     /// C: sit.c:attrcurse()
-    pub fn lose_random_intrinsic(&mut self) -> u8 {
+    pub(crate) fn lose_random_intrinsic(&mut self) -> u8 {
         /// C: INTRINSIC
         const INTRINSIC: i64 = 0x0700_0000;
         const ABILITIES: [u8; 11] = [

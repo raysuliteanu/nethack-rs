@@ -37,7 +37,7 @@ const LAWFUL: i8 = 1;
 /// How the hero hits with something.
 /// C: enum hmon_atkmode_types
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum BlowKind {
+pub(crate) enum BlowKind {
     /// C: HMON_MELEE
     Melee,
     /// C: HMON_THROWN
@@ -100,7 +100,7 @@ impl Game {
     /// The hero attacks `monster`, or stops for it; false if they may move
     /// into its place after all.
     /// C: uhitm.c:do_attack()
-    pub fn hero_attacks(&mut self, monster: MonsterId) -> bool {
+    pub(crate) fn hero_attacks(&mut self, monster: MonsterId) -> bool {
         // This section of code provides protection against accidentally hitting
         // peaceful (like '@') and tame (like 'd') monsters.
         let t = self.monster_type_of(monster);
@@ -434,7 +434,7 @@ impl Game {
 
     /// The hero bumps into what turns out to be a mimic.
     /// C: uhitm.c:stumble_onto_mimic()
-    pub fn stumble_onto_mimic(&mut self, monster: MonsterId) {
+    pub(crate) fn stumble_onto_mimic(&mut self, monster: MonsterId) {
         self.report_mimic(monster, true);
         self.reveal_mimic(monster);
         let m = self.monsters.get(monster);
@@ -546,7 +546,7 @@ impl Game {
     /// It is unchivalrous for knights to attack the defenseless or from
     /// behind, and for samurai to attack the peaceful.
     /// C: uhitm.c:check_caitiff()
-    pub fn check_dishonor(&mut self, monster: MonsterId) {
+    pub(crate) fn check_dishonor(&mut self, monster: MonsterId) {
         if self.hero.alignment.record <= -10 {
             return;
         }
@@ -570,7 +570,7 @@ impl Game {
     /// The hero's bonus to hit for strength, dexterity and inexperience.
     /// C: weapon.c:abon()
     /// C macro: attrib.h:STR18()
-    pub fn attribute_to_hit_bonus(&self) -> i32 {
+    pub(crate) fn attribute_to_hit_bonus(&self) -> i32 {
         if self.hero_polymorphed() {
             return self.adjusted_level(&self.creature_type(Creature::Hero)) - 3;
         }
@@ -628,7 +628,7 @@ impl Game {
 
     /// The hero's bonus to hit with `weapon`, for skill.
     /// C: weapon.c:weapon_hit_bonus()
-    pub fn skill_to_hit_bonus(&self, weapon: Option<ObjectId>) -> i32 {
+    pub(super) fn skill_to_hit_bonus(&self, weapon: Option<ObjectId>) -> i32 {
         let (skill, level) = self.fighting_skill(weapon);
         let mut bonus = if skill == P_NONE {
             0
@@ -673,7 +673,7 @@ impl Game {
 
     /// The hero's bonus to damage with `weapon`, for skill.
     /// C: weapon.c:weapon_dam_bonus()
-    pub fn skill_damage_bonus(&self, weapon: Option<ObjectId>) -> i32 {
+    fn skill_damage_bonus(&self, weapon: Option<ObjectId>) -> i32 {
         let (skill, level) = self.fighting_skill(weapon);
         let mut bonus = if skill == P_NONE {
             0
@@ -717,7 +717,7 @@ impl Game {
     /// part of it that a monk loses for wearing a suit. `first` is for the
     /// first attack of the turn.
     /// C: uhitm.c:find_roll_to_hit()
-    pub fn roll_to_hit(
+    pub(crate) fn roll_to_hit(
         &mut self,
         monster: MonsterId,
         attack_kind: i32,
@@ -781,7 +781,7 @@ impl Game {
 
     /// Adjust vs. monster state: an attack may free `monster` from paralysis.
     /// C: uhitm.c:mon_maybe_unparalyze()
-    pub fn maybe_unparalyze_monster(&mut self, monster: MonsterId) {
+    pub(crate) fn maybe_unparalyze_monster(&mut self, monster: MonsterId) {
         if !self.monsters.get(monster).can_move && self.rng.below(10) == 0 {
             let m = self.monsters.get_mut(monster);
             m.can_move = true;
@@ -932,7 +932,7 @@ impl Game {
     /// The hero's blow at `monster` with `weapon` lands if `hit`; true if the
     /// monster lives. `needed` is what would have hit without a penalty.
     /// C: uhitm.c:known_hitum()
-    pub(crate) fn hero_lands_blow(
+    pub(super) fn hero_lands_blow(
         &mut self,
         monster: MonsterId,
         weapon: Option<ObjectId>,
@@ -1028,7 +1028,7 @@ impl Game {
 
     /// The hero hits `monster` with `object`, or bare hands; true if it lives.
     /// C: uhitm.c:hmon()
-    pub fn hero_hits_monster(
+    pub(crate) fn hero_hits_monster(
         &mut self,
         monster: MonsterId,
         object: Option<ObjectId>,
@@ -1335,7 +1335,7 @@ impl Game {
     /// The bonus of gloves, or else of silver rings on the given hands, and
     /// which of those hurt `monster`.
     /// C: weapon.c:special_dmgval(), for the hero's hands
-    pub(crate) fn glove_or_ring_damage(
+    pub(super) fn glove_or_ring_damage(
         &mut self,
         monster: MonsterId,
         left: bool,
@@ -2282,7 +2282,7 @@ impl Game {
     /// `monster`'s passive attack answers the hero's blow of `kind` with
     /// `weapon`, which `hit` or not and left it `alive` or not.
     /// C: uhitm.c:passive()
-    pub fn monster_responds_to_hero(
+    pub(crate) fn monster_responds_to_hero(
         &mut self,
         monster: MonsterId,
         weapon: Option<ObjectId>,

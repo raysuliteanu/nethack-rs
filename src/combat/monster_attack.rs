@@ -32,9 +32,9 @@ use crate::tables::ids::*;
 
 /// Which leg is hurt, in the extrinsic bits of `WOUNDED_LEGS`.
 /// C: LEFT_SIDE
-pub const LEFT_SIDE: i64 = W_RINGL;
+pub(crate) const LEFT_SIDE: i64 = W_RINGL;
 /// C: RIGHT_SIDE
-pub const RIGHT_SIDE: i64 = W_RINGR;
+pub(crate) const RIGHT_SIDE: i64 = W_RINGR;
 
 /// How a monster stands to the hero while it attacks.
 /// C: mhitu.c:calc_mattacku_vars()
@@ -52,7 +52,7 @@ struct AttackSituation {
 impl Game {
     /// Says that monster `monster` hits the hero with `attack`.
     /// C: mhitu.c:hitmsg()
-    pub fn report_hit(&mut self, monster: MonsterId, attack: &Attack) {
+    pub(super) fn report_hit(&mut self, monster: MonsterId, attack: &Attack) {
         let index = self.fight_state.attack_index;
         // Note: if opposite gender, "seductively"; if same gender,
         // "engagingly" for nymph, normal msg for others.
@@ -424,7 +424,7 @@ impl Game {
 
     /// Monster `monster` makes its attacks on the hero; true if it died.
     /// C: mhitu.c:mattacku()
-    pub fn monster_attacks_hero(&mut self, monster: MonsterId) -> bool {
+    pub(crate) fn monster_attacks_hero(&mut self, monster: MonsterId) -> bool {
         // Is it near you?  Affects your actions.
         let ranged = self.monster_distance_to_hero(monster) > 3;
         let mut situation = self.attack_situation(monster);
@@ -1038,7 +1038,7 @@ impl Game {
 
     /// The hero loses `damage` hit points to monster `monster`.
     /// C: mhitu.c:mdamageu()
-    pub fn monster_damages_hero(&mut self, monster: MonsterId, damage: i32) {
+    pub(crate) fn monster_damages_hero(&mut self, monster: MonsterId, damage: i32) {
         self.display_state.update_status = true;
         if self.hero_polymorphed() {
             self.hero.polymorph_hit_points -= damage;
@@ -1070,7 +1070,7 @@ impl Game {
 
     /// Disease of monster `monster`; false if the hero resists it.
     /// C: mhitu.c:diseasemu()
-    pub fn monster_infects_hero(&mut self, monster: MonsterId) -> bool {
+    pub(super) fn monster_infects_hero(&mut self, monster: MonsterId) -> bool {
         const SICK_NONVOMITABLE: u32 = 2;
         if self.resists_sickness() {
             self.you_feel("a slight illness.");
@@ -1092,7 +1092,7 @@ impl Game {
     /// Whether slippery clothing keeps monster `monster` from holding the
     /// hero.
     /// C: mhitu.c:u_slip_free()
-    pub fn hero_slips_free(&mut self, monster: MonsterId, attack: &Attack) -> bool {
+    pub(super) fn hero_slips_free(&mut self, monster: MonsterId, attack: &Attack) -> bool {
         // Greased armor does not protect against AT_ENGL+AD_WRAP.
         if i32::from(attack.kind) == AT_ENGL {
             return false;
@@ -1138,7 +1138,7 @@ impl Game {
 
     /// The hero loses intrinsic speed.
     /// C: mhitu.c:u_slow_down()
-    pub fn hero_slows_down(&mut self) {
+    pub(super) fn hero_slows_down(&mut self) {
         self.hero.properties[FAST].intrinsic = 0;
         if !self.has_property(FAST) {
             self.you("slow down.");
@@ -1151,7 +1151,7 @@ impl Game {
 
     /// Erodes a random piece of the hero's armor.
     /// C: uhitm.c:erode_armor(), for the hero
-    pub fn erode_hero_armor(&mut self, kind: ErosionType) {
+    pub(super) fn erode_hero_armor(&mut self, kind: ErosionType) {
         loop {
             let place = self.rng.below(5);
             let w = &self.worn;
@@ -1181,7 +1181,7 @@ impl Game {
 
     /// The hero loses `amount` magical energy.
     /// C: trap.c:drain_en()
-    pub fn drain_hero_energy(&mut self, amount: i32, maximum_already_drained: bool) {
+    pub(crate) fn drain_hero_energy(&mut self, amount: i32, maximum_already_drained: bool) {
         let mut mark = if maximum_already_drained { '!' } else { '.' };
         let what = if self.hero.max_energy < 1 {
             // Energy is completely gone.
@@ -1216,7 +1216,7 @@ impl Game {
 
     /// The hero's `side` leg is hurt for `turns` turns.
     /// C: do.c:set_wounded_legs()
-    pub fn set_wounded_legs(&mut self, side: i64, turns: i32) {
+    pub(crate) fn set_wounded_legs(&mut self, side: i64, turns: i32) {
         self.display_state.update_status = true;
         let legs = self.hero.properties[WOUNDED_LEGS];
         let wounded = legs.intrinsic != 0 || legs.extrinsic != 0;
@@ -1232,7 +1232,7 @@ impl Game {
 
     /// Monster `monster`'s `weapon` (or bite, or sting) poisons the hero;
     /// `fatal` is C's odds of the worst.
-    pub fn monster_poisons_hero(
+    pub(super) fn monster_poisons_hero(
         &mut self,
         monster: MonsterId,
         weapon: &str,
@@ -1252,7 +1252,7 @@ impl Game {
     /// The hero is poisoned by `reason`, which may kill as `killer` with odds
     /// of one in `fatal`, or never if 0. Thrown weapons are less deadly.
     /// C: attrib.c:poisoned()
-    pub fn hero_is_poisoned(
+    pub(crate) fn hero_is_poisoned(
         &mut self,
         reason: &str,
         attribute: usize,
@@ -1352,7 +1352,7 @@ impl Game {
     /// Kills monster `monster` after it has lost `damage` hit points to the
     /// hero's passive attack.
     /// C: mhitu.c:assess_dmg()
-    pub fn attacker_takes_damage(&mut self, monster: MonsterId, damage: i32) -> i32 {
+    pub(crate) fn attacker_takes_damage(&mut self, monster: MonsterId, damage: i32) -> i32 {
         let m = self.monsters.get_mut(monster);
         m.hit_points -= damage;
         if m.hit_points > 0 {

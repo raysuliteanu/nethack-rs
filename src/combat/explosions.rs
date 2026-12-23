@@ -27,7 +27,7 @@ use crate::tables::ids::*;
 
 /// What explodes.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum BlastSource<'a> {
+pub(crate) enum BlastSource<'a> {
     /// A spell, breath or anything else C gives no class.
     Magic,
     /// A wand of this type that breaks.
@@ -63,7 +63,7 @@ impl BlastSource<'_> {
 /// What an explosion looks like.
 /// C: enum explosion_types
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum BlastLook {
+pub(crate) enum BlastLook {
     Noxious,
     Magical,
     Fiery,
@@ -84,7 +84,7 @@ impl BlastLook {
 
     /// How an explosion that does `damage_type` looks.
     /// C: explode.c:adtyp_to_expltype()
-    pub(crate) fn of_damage(damage_type: i32) -> Self {
+    pub(super) fn of_damage(damage_type: i32) -> Self {
         match damage_type {
             AD_ELEC | AD_SPEL | AD_DREN | AD_ENCH => BlastLook::Magical,
             AD_COLD => BlastLook::Frosty,
@@ -96,9 +96,9 @@ impl BlastLook {
 
 /// The kind of an explosion that is only force.
 /// C: PHYS_EXPL_TYPE
-pub const FORCE_BLAST: i32 = -1;
+pub(crate) const FORCE_BLAST: i32 = -1;
 /// What C passes for a monster's or nobody's fireball.
-pub const MONSTER_FIREBALL: i32 = -11;
+pub(crate) const MONSTER_FIREBALL: i32 = -11;
 
 /// The direction type of wands that send a ray.
 /// C: RAY
@@ -173,7 +173,7 @@ impl Game {
     /// the middle dies by the hero's hand if `hero_aimed`.
     /// C: explode.c:explode()
     #[allow(clippy::too_many_arguments)] // C's parameters
-    pub fn explode(
+    pub(crate) fn explode(
         &mut self,
         x: i16,
         y: i16,
@@ -673,7 +673,7 @@ impl Game {
 
     /// Fire burns off what is turning the hero into slime.
     /// C: timeout.c:burn_away_slime()
-    pub fn burn_away_slime(&mut self) {
+    pub(crate) fn burn_away_slime(&mut self) {
         if self.hero.properties[SLIMED].intrinsic != 0 {
             self.make_slimed(0, Some("The slime that covers you is burned away!"));
         }
@@ -681,7 +681,7 @@ impl Game {
 
     /// Monster `monster` explodes with `attack`.
     /// C: explode.c:mon_explodes()
-    pub fn monster_explodes(&mut self, monster: MonsterId, attack: &Attack) {
+    pub(crate) fn monster_explodes(&mut self, monster: MonsterId, attack: &Attack) {
         let t = self.monster_type_of(monster);
         let (dice, sides) = (i32::from(attack.dice_count), i32::from(attack.dice_sides));
         let damage = if dice != 0 {
@@ -725,7 +725,7 @@ impl Game {
     /// Lit potion of oil `object` blows up at (`x`, `y`).
     /// C: explode.c:explode_oil()
     /// C: explode.c:splatter_burning_oil()
-    pub fn explode_oil(&mut self, object: ObjectId, x: i16, y: i16) {
+    pub(crate) fn explode_oil(&mut self, object: ObjectId, x: i16, y: i16) {
         const LOST_EXPLODING: u8 = 4;
         const SPELL_OF_FIRE: i32 = 11;
         let o = self.objects.get(object);
@@ -750,7 +750,7 @@ impl Game {
     /// Everything at (`from_x`, `from_y`) flies apart with `force`: it may
     /// break, and hit whoever is in its way.
     /// C: explode.c:scatter(), of a whole pile, with all its flags
-    pub fn scatter_objects(&mut self, from_x: i16, from_y: i16, force: i32) {
+    pub(crate) fn scatter_objects(&mut self, from_x: i16, from_y: i16, force: i32) {
         self.scatter(from_x, from_y, force, None, true);
     }
 

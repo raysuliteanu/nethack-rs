@@ -46,24 +46,24 @@ const PET_MISSILE_RANGE: i32 = 36;
 /// A volley of missiles in flight.
 /// C: struct multishot
 #[derive(Clone, Copy, Debug, Default)]
-pub struct Volley {
+pub(crate) struct Volley {
     /// How many there are; 0 for none.
     /// C: n
-    pub count: i32,
+    pub(crate) count: i32,
     /// Which of them is flying, from 1.
     /// C: i
-    pub index: i32,
+    pub(crate) index: i32,
     /// What they are, if the hero sees who sent them.
     /// C: o
-    pub kind: Option<i16>,
+    pub(crate) kind: Option<i16>,
     /// They were shot, not thrown.
     /// C: s
-    pub shot: bool,
+    pub(crate) shot: bool,
 }
 
 /// The end of a message about a blow that does `force` damage.
 /// C: zap.c:exclam()
-pub fn exclamation(force: i32) -> &'static str {
+pub(crate) fn exclamation(force: i32) -> &'static str {
     match force {
         ..0 => "?",
         0..=4 => ".",
@@ -72,7 +72,7 @@ pub fn exclamation(force: i32) -> &'static str {
 }
 
 /// C: hacklib.c:ordin()
-pub(crate) fn ordinal_suffix(n: i32) -> &'static str {
+pub(super) fn ordinal_suffix(n: i32) -> &'static str {
     match (n % 10, n % 100 / 10) {
         (_, 1) => "th",
         (1, _) => "st",
@@ -85,7 +85,7 @@ pub(crate) fn ordinal_suffix(n: i32) -> &'static str {
 impl Game {
     /// The name of missile `object`, as "the 2nd arrow" in a volley.
     /// C: objnam.c:mshot_xname()
-    pub fn missile_name(&mut self, object: ObjectId) -> String {
+    pub(super) fn missile_name(&mut self, object: ObjectId) -> String {
         let name = self.object_name(object);
         let volley = self.fight_state.volley;
         if volley.count > 1 && volley.kind == Some(self.objects.get(object).kind) {
@@ -108,7 +108,7 @@ impl Game {
     /// Whether something that flies with to-hit `level` hits the hero, for
     /// `damage`. `name` is what it is called, if not by `object`'s name.
     /// C: mthrowu.c:thitu()
-    pub fn missile_hits_hero(
+    pub(crate) fn missile_hits_hero(
         &mut self,
         level: i32,
         damage: i32,
@@ -187,14 +187,14 @@ impl Game {
     }
 
     /// C macro: obj.h:stone_missile()
-    pub(crate) fn is_stone_missile(&self, object: ObjectId) -> bool {
+    pub(super) fn is_stone_missile(&self, object: ObjectId) -> bool {
         matches!(self.material(object), GEMSTONE | MINERAL)
             && self.objects.get(object).class != RING_CLASS
     }
 
     /// Whether `object` breaks for having hit something.
     /// C: dothrow.c:should_mulch_missile()
-    pub fn missile_breaks(&mut self, object: ObjectId) -> bool {
+    pub(super) fn missile_breaks(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         let (kind, class, blessed, special) = (o.kind, o.class, o.blessed, i32::from(o.special));
         let t = &self.object_types.types[kind as usize];
@@ -267,7 +267,7 @@ impl Game {
 
     /// What touching `creature` does to `object`.
     /// C: uhitm.c:passive_obj()
-    pub fn defender_affects_object(
+    pub(super) fn defender_affects_object(
         &mut self,
         creature: Creature,
         object: ObjectId,
@@ -403,7 +403,12 @@ impl Game {
     }
 
     /// C: dothrow.c:multishot_class_bonus()
-    pub fn volley_bonus(&self, species: i16, object: ObjectId, launcher: Option<i16>) -> i32 {
+    pub(super) fn volley_bonus(
+        &self,
+        species: i16,
+        object: ObjectId,
+        launcher: Option<i16>,
+    ) -> i32 {
         let skill = self.object_skill(object);
         let samurai = self.objects.get(object).kind == YA && launcher == Some(YUMI);
         match species {
@@ -719,7 +724,7 @@ impl Game {
     /// Says that `what` hits or misses monster `monster`.
     /// C: zap.c:hit()
     /// C: zap.c:miss()
-    pub fn report_missile(&mut self, what: &str, monster: MonsterId, verb: &str, end: &str) {
+    pub(crate) fn report_missile(&mut self, what: &str, monster: MonsterId, verb: &str, end: &str) {
         let at = self.projectile_position;
         let known = self.flags.verbose
             && (self.vision.can_see_location(at.x, at.y)
@@ -738,7 +743,7 @@ impl Game {
     /// How much more likely `object` is to hit `monster`, which may notice it
     /// if `notices`.
     /// C: dothrow.c:omon_adj()
-    pub fn missile_adjustment(
+    pub(crate) fn missile_adjustment(
         &mut self,
         monster: MonsterId,
         object: ObjectId,
@@ -827,7 +832,7 @@ impl Game {
     /// Whether `object` is too big to fly between iron bars, or hits them
     /// `always`.
     /// C: mthrowu.c:hits_bars()
-    pub(crate) fn hits_bars(&self, object: ObjectId, always: bool) -> bool {
+    pub(super) fn hits_bars(&self, object: ObjectId, always: bool) -> bool {
         let o = self.objects.get(object);
         let (kind, class, species) = (o.kind, o.class, o.corpse_species);
         let bigger_than_tiny =
@@ -868,7 +873,7 @@ impl Game {
 
     /// Whether `object` does no harm when it hits.
     /// C: dothrow.c:harmless_missile()
-    pub(crate) fn is_harmless_missile(&self, object: ObjectId) -> bool {
+    pub(super) fn is_harmless_missile(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         match o.kind {
             SLING | EUCALYPTUS_LEAF | KELP_FROND | SPRIG_OF_WOLFSBANE | FORTUNE_COOKIE
@@ -980,7 +985,7 @@ impl Game {
     /// (`dx`, `dy`) for at most `range` squares.
     /// C: mthrowu.c:m_throw()
     #[allow(clippy::too_many_arguments)] // C's parameters
-    pub fn missile_flies(
+    pub(super) fn missile_flies(
         &mut self,
         monster: MonsterId,
         x: i16,
@@ -1374,7 +1379,11 @@ impl Game {
 
     /// Monster `thrower` throws or shoots something at `target`, if it can.
     /// C: mthrowu.c:thrwmm()
-    pub fn monster_throws_at_monster(&mut self, thrower: MonsterId, target: MonsterId) -> bool {
+    pub(super) fn monster_throws_at_monster(
+        &mut self,
+        thrower: MonsterId,
+        target: MonsterId,
+    ) -> bool {
         // Polearms won't be applied by monsters against other monsters.
         if self.needs_ranged_weapon(thrower) && self.monster_wields_item(thrower) {
             return false;
@@ -1421,7 +1430,7 @@ impl Game {
     /// The offset from monster `monster` to monster `target`, if they are in
     /// line.
     /// C: mthrowu.c:m_lined_up(), for a monster
-    pub(crate) fn line_to_monster(
+    pub(super) fn line_to_monster(
         &mut self,
         monster: MonsterId,
         target: MonsterId,
@@ -1433,7 +1442,7 @@ impl Game {
 
     /// Monster `monster` throws, shoots or applies a polearm at the hero.
     /// C: mthrowu.c:thrwmu()
-    pub fn monster_throws_at_hero(&mut self, monster: MonsterId) {
+    pub(super) fn monster_throws_at_hero(&mut self, monster: MonsterId) {
         if self.needs_ranged_weapon(monster) && self.monster_wields_item(monster) {
             return;
         }
@@ -1570,7 +1579,7 @@ impl Game {
     }
 
     /// C: mthrowu.c:spitmm()
-    pub fn monster_spits_at_monster(
+    pub(super) fn monster_spits_at_monster(
         &mut self,
         monster: MonsterId,
         attack: &Attack,
@@ -1580,7 +1589,7 @@ impl Game {
     }
 
     /// C: mthrowu.c:spitmu()
-    pub fn monster_spits_at_hero(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
+    pub(super) fn monster_spits_at_hero(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
         i32::from(self.monster_spits(monster, attack, None))
     }
 }

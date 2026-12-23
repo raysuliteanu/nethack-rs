@@ -37,18 +37,18 @@ use crate::tables::ids::*;
 /// What an attack that hit does.
 /// C: struct mhitm_data
 #[derive(Clone, Copy, Debug, Default)]
-pub struct AttackResult {
-    pub damage: i32,
+pub(super) struct AttackResult {
+    pub(crate) damage: i32,
     /// `ATTACK_*` bits.
     /// C: hitflags
-    pub flags: i32,
+    pub(crate) flags: i32,
     /// Part of the damage lowers the hero's maximum hit points.
     /// C: permdmg
-    pub permanent: bool,
+    pub(crate) permanent: bool,
     /// C: dieroll
-    pub die_roll: i32,
+    pub(crate) die_roll: i32,
     /// There is no more to do.
-    pub done: bool,
+    pub(crate) done: bool,
 }
 
 impl AttackResult {
@@ -120,7 +120,7 @@ impl Game {
     /// C: uhitm.c:mhitm_adtyping()
     /// C: uhitm.c:mhitm_ad_samu()
     /// C: uhitm.c:mhitm_ad_pest()
-    pub fn attack_has_effect(
+    pub(super) fn attack_has_effect(
         &mut self,
         aggressor: MonsterId,
         defender: Creature,
@@ -316,7 +316,7 @@ impl Game {
 
     /// Drains a monster's energy, so that it cannot use its magic for a while.
     /// C: mhitm.c:xdrainenergym()
-    pub fn drain_monster_energy(&mut self, monster: MonsterId, message: bool) {
+    pub(super) fn drain_monster_energy(&mut self, monster: MonsterId, message: bool) {
         let t = self.monster_type_of(monster);
         // Limit draining.
         if self.monsters.get(monster).special_attack_timeout < 20
@@ -483,7 +483,7 @@ impl Game {
 
     /// Shows and says that monster `monster`'s resistance protects it.
     /// C: mon.c:shieldeff_mon()
-    pub fn shield_monster(&mut self, monster: MonsterId) {
+    pub(crate) fn shield_monster(&mut self, monster: MonsterId) {
         let m = self.monsters.get(monster);
         let (x, y) = (m.x, m.y);
         self.shield_effect(x, y);
@@ -780,7 +780,7 @@ impl Game {
 
     /// Monster `aggressor` blinds `defender`, if it can.
     /// C: uhitm.c:mhitm_ad_blnd()
-    pub fn monster_blinds_monster(
+    pub(super) fn monster_blinds_monster(
         &mut self,
         aggressor: MonsterId,
         defender: MonsterId,
@@ -1341,7 +1341,7 @@ impl Game {
 
     /// Why the hero cannot move, for the disclosure of a death.
     /// C: uhitm.c:dynamic_multi_reason()
-    pub fn set_helpless_reason(&mut self, monster: MonsterId, verb: &str, by_gaze: bool) {
+    pub(super) fn set_helpless_reason(&mut self, monster: MonsterId, verb: &str, by_gaze: bool) {
         use crate::monster::names::{
             Article, SUPPRESS_HALLUCINATION, SUPPRESS_INVISIBLE, SUPPRESS_IT, SUPPRESS_NAME,
             SUPPRESS_SADDLE,
@@ -1741,7 +1741,7 @@ impl Game {
     /// Monster `monster` eats or drinks something that cures stoning, if it
     /// has it.
     /// C: muse.c:munstone()
-    pub fn monster_cures_stoning(&mut self, monster: MonsterId, by_hero: bool) -> bool {
+    pub(super) fn monster_cures_stoning(&mut self, monster: MonsterId, by_hero: bool) -> bool {
         if self.resists_stoning(Creature::Monster(monster)) {
             return false;
         }
@@ -2503,7 +2503,7 @@ impl Game {
     /// Whether an attack goes through a shade, with a message if `verbose`.
     /// C: uhitm.c:shade_miss()
     /// C: uhitm.c:shade_aware()
-    pub fn misses_shade(
+    pub(super) fn misses_shade(
         &mut self,
         aggressor: Creature,
         defender: Creature,
@@ -2663,7 +2663,7 @@ impl Game {
     /// Monster `aggressor` touches monster `defender`, which changes shape.
     /// Returns the damage that is still to be done.
     /// C: mhitm.c:mon_poly()
-    pub(crate) fn monster_polymorphs_monster(
+    pub(super) fn monster_polymorphs_monster(
         &mut self,
         aggressor: Creature,
         defender: MonsterId,
@@ -2754,7 +2754,7 @@ impl Game {
     /// Whether a blow of `aggressor`'s knocks `defender` back, or out of the
     /// saddle.
     /// C: uhitm.c:mhitm_knockback()
-    pub fn attack_knocks_back(
+    pub(super) fn attack_knocks_back(
         &mut self,
         aggressor: Creature,
         defender: Creature,
@@ -2975,7 +2975,7 @@ impl Game {
     }
 
     /// C macro: obj.h:is_flimsy()
-    pub fn is_flimsy(&self, object: ObjectId) -> bool {
+    pub(crate) fn is_flimsy(&self, object: ObjectId) -> bool {
         self.material(object) <= LEATHER || self.objects.get(object).kind == RUBBER_HOSE
     }
 

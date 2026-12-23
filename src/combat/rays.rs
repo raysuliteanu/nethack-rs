@@ -65,24 +65,24 @@ const BREATHS: [&str; 10] = [
 /// A ray about to fly.
 /// C: the parameters of dobuzz(), gb.buzzer and gc.current_wand
 #[derive(Clone, Copy, Debug)]
-pub struct Ray {
+pub(crate) struct Ray {
     /// Wands are 0 to 9, spells 10 to 19 and breath 20 to 29; monsters' are
     /// -30 to -39, -10 to -19 and -20 to -29.
-    pub kind: i32,
+    pub(crate) kind: i32,
     /// Its strength.
     /// C: nd
-    pub dice: i32,
-    pub from: Coord,
-    pub direction: (i32, i32),
+    pub(crate) dice: i32,
+    pub(crate) from: Coord,
+    pub(crate) direction: (i32, i32),
     /// Hits and misses out of sight are told of.
-    pub report_hits: bool,
-    pub report_misses: bool,
+    pub(crate) report_hits: bool,
+    pub(crate) report_misses: bool,
     /// It misses everyone.
-    pub misses: bool,
+    pub(crate) misses: bool,
     /// The monster that sent it.
-    pub shooter: Option<MonsterId>,
+    pub(crate) shooter: Option<MonsterId>,
     /// It comes from a horn.
-    pub from_horn: bool,
+    pub(crate) from_horn: bool,
 }
 
 /// What a ray does to a monster.
@@ -97,7 +97,7 @@ enum RayDamage {
 
 /// `kind` without who sent it: 0 to 29.
 /// C: zap.c:zaptype()
-pub fn ray_type(kind: i32) -> i32 {
+fn ray_type(kind: i32) -> i32 {
     if (-39..=-30).contains(&kind) {
         (kind + 30).abs()
     } else {
@@ -114,7 +114,7 @@ pub(crate) fn ray_of_damage(damage_type: i32) -> i32 {
 impl Game {
     /// The hero's ray of type `beam_type`, of `dice_count` dice.
     /// C: zap.c:ubuzz()
-    pub fn hero_buzz(&mut self, beam_type: i32, dice_count: i32) {
+    pub(crate) fn hero_buzz(&mut self, beam_type: i32, dice_count: i32) {
         self.ray_flies(Ray {
             kind: beam_type,
             dice: dice_count,
@@ -144,7 +144,7 @@ impl Game {
     /// `ray` flies and bounces about.
     /// C: zap.c:dobuzz()
     /// C: zap.c:buzz()
-    pub fn ray_flies(&mut self, ray: Ray) {
+    pub(crate) fn ray_flies(&mut self, ray: Ray) {
         let flash = ray_type(ray.kind);
         let damage_type = flash % 10;
         let by_hero = ray.kind >= 0;
@@ -995,7 +995,7 @@ impl Game {
 
     /// Spellcaster `monster` sends a ray at the hero from afar.
     /// C: mcastu.c:buzzmu()
-    pub fn monster_casts_ray(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
+    pub(super) fn monster_casts_ray(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
         // Don't print constant stream of curse messages for 'normal'
         // spellcasting monsters at range.
         let damage_type = i32::from(attack.damage_type);
@@ -1030,13 +1030,13 @@ impl Game {
 
     /// Monster `monster` breathes at the hero.
     /// C: mthrowu.c:breamu()
-    pub fn monster_breathes_at_hero(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
+    pub(super) fn monster_breathes_at_hero(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
         self.monster_breathes(monster, attack, None)
     }
 
     /// Monster `monster` breathes at monster `target`: whether it hit.
     /// C: mthrowu.c:breamm()
-    pub fn monster_breathes_at_monster(
+    pub(super) fn monster_breathes_at_monster(
         &mut self,
         monster: MonsterId,
         attack: &Attack,
@@ -1183,7 +1183,11 @@ impl Game {
     /// if it died, 2 if that was its move.
     /// C: muse.c:use_offensive()
     /// C: muse.c:buzz_force_miss()
-    pub fn use_offensive_item(&mut self, monster: MonsterId, item: (Offense, ObjectId)) -> i32 {
+    pub(super) fn use_offensive_item(
+        &mut self,
+        monster: MonsterId,
+        item: (Offense, ObjectId),
+    ) -> i32 {
         let (offense, object) = item;
         // Offensive potions are not drunk, they're thrown.
         if offense != Offense::Potion {
@@ -1500,7 +1504,7 @@ impl Game {
 
     /// Undead turning hits the hero.
     /// C: zap.c:unturn_you()
-    pub fn hero_is_unturned(&mut self) {
+    pub(crate) fn hero_is_unturned(&mut self) {
         self.unturn_dead(None); // Hit carried corpses and eggs.
         if self.creature_type(Creature::Hero).is_undead() {
             let more = if self.stunned() { "even more " } else { "" };
@@ -1566,7 +1570,7 @@ impl Game {
 
     /// Acid splashes on `object`, which may corrode, or fade.
     /// C: trap.c:acid_damage()
-    pub fn acid_damages(&mut self, object: ObjectId) {
+    pub(crate) fn acid_damages(&mut self, object: ObjectId) {
         use crate::object::erosion::{EF_GREASE, EF_VERBOSE};
         let o = self.objects.get(object);
         let (greased, kind, class) = (o.greased, o.kind, o.class);

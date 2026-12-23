@@ -60,7 +60,7 @@ enum Strike {
 impl Game {
     /// The hero, in another form, uses all its attacks on `monster`.
     /// C: uhitm.c:hmonas()
-    pub(crate) fn hero_attacks_in_form(&mut self, monster: MonsterId) {
+    pub(super) fn hero_attacks_in_form(&mut self, monster: MonsterId) {
         // Not used here but many of the attacks' effects need this.
         self.fight_state.visible =
             self.can_see_monster(monster) || self.monster_next_to_hero(monster);

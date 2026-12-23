@@ -64,7 +64,7 @@ const SKILL_NAMES: [&str; P_NUM_SKILLS as usize] = [
 impl Game {
     /// The hero's level of skill `skill`.
     /// C macro: skills.h:P_SKILL()
-    pub fn skill_level(&self, skill: i8) -> i8 {
+    pub(crate) fn skill_level(&self, skill: i8) -> i8 {
         self.hero.weapon_skills[skill as usize].skill as i8
     }
 
@@ -80,7 +80,7 @@ impl Game {
 
     /// The skill the hero fights with.
     /// C: weapon.c:uwep_skill_type()
-    pub fn wielded_weapon_skill_type(&self) -> i8 {
+    pub(crate) fn wielded_weapon_skill_type(&self) -> i8 {
         if self.hero.two_weapon {
             P_TWO_WEAPON_COMBAT
         } else {
@@ -227,7 +227,7 @@ impl Game {
 
     /// The `#enhance` command.
     /// C: weapon.c:enhance_weapon_skill()
-    pub fn enhance_weapon_skill(&mut self) -> i32 {
+    pub(crate) fn enhance_weapon_skill(&mut self) -> i32 {
         self.action_context.tips |= 1 << crate::interface::pick_position::TIP_ENHANCE;
         let without_practice =
             self.wizard_mode && self.y_n("Advance skills without practice?") == b'y';
@@ -308,7 +308,7 @@ impl Game {
 
     /// The hero's strength's bonus to damage.
     /// C: weapon.c:dbon()
-    pub fn strength_damage_bonus(&self) -> i32 {
+    pub(crate) fn strength_damage_bonus(&self) -> i32 {
         if self.hero_polymorphed() {
             return 0;
         }

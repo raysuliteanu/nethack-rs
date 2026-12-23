@@ -24,7 +24,7 @@ const LOST_STOLEN: u8 = 3;
 
 /// What became of an attempt to steal.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub enum Theft {
+pub(super) enum Theft {
     /// The thief died of it.
     ThiefDied,
     /// It failed, or is not over yet; the thief stays.
@@ -52,7 +52,7 @@ impl Game {
 
     /// Monster `monster` steals gold from the hero, or from under them.
     /// C: steal.c:stealgold()
-    pub fn monster_steals_gold(&mut self, monster: MonsterId) {
+    pub(super) fn monster_steals_gold(&mut self, monster: MonsterId) {
         let hero = self.hero.position;
         // Look for gold on the floor.
         let index = crate::dungeon::level::cell_index(hero.x, hero.y);
@@ -129,7 +129,7 @@ impl Game {
 
     /// The monster that the hero gives their armor to died.
     /// C: steal.c:thiefdead()
-    pub fn thief_is_dead(&mut self) {
+    pub(crate) fn thief_is_dead(&mut self) {
         // Hero is busy taking off an item of armor which takes multiple
         // turns.
         self.loop_state.thief_id = 0;
@@ -141,7 +141,7 @@ impl Game {
 
     /// Whether the hero is out, so that one can take what they wear.
     /// C: steal.c:unresponsive()
-    pub(crate) fn hero_is_unresponsive(&self) -> bool {
+    pub(super) fn hero_is_unresponsive(&self) -> bool {
         if self.multi_turn >= 0 {
             return false;
         }
@@ -156,7 +156,7 @@ impl Game {
 
     /// The hero has taken off the armor they were to give to a thief that died.
     /// C: steal.c:unstolenarm()
-    pub fn finish_keeping_armor(&mut self) {
+    pub(crate) fn finish_keeping_armor(&mut self) {
         let wanted = std::mem::take(&mut self.loop_state.stolen_object_id);
         let found = self
             .objects
@@ -171,7 +171,7 @@ impl Game {
 
     /// The hero has taken off armor for a thief, who takes it.
     /// C: steal.c:stealarm()
-    pub fn finish_giving_armor(&mut self) {
+    pub(crate) fn finish_giving_armor(&mut self) {
         let wanted = std::mem::take(&mut self.loop_state.stolen_object_id);
         let thief = std::mem::take(&mut self.loop_state.thief_id);
         if wanted == 0 || thief == 0 {
@@ -267,7 +267,7 @@ impl Game {
     /// `stolen` that they are taking off: how much longer that would have
     /// taken.
     /// C: do_wear.c:stop_donning()
-    pub fn stop_dressing(&mut self, stolen: Option<ObjectId>) -> i32 {
+    pub(crate) fn stop_dressing(&mut self, stolen: Option<ObjectId>) -> i32 {
         // At most one item will pass donning() test at any given time.
         let Some(object) = self
             .objects
@@ -446,7 +446,7 @@ impl Game {
 
     /// Monster `monster` steals something from the hero.
     /// C: steal.c:steal()
-    pub fn monster_steals(&mut self, monster: MonsterId) -> Theft {
+    pub(super) fn monster_steals(&mut self, monster: MonsterId) -> Theft {
         let monkey = self.monster_type_of(monster).is_animal();
         let seen = self.can_spot_monster(monster);
         let hero = self.hero.position;
@@ -638,7 +638,7 @@ impl Game {
 
     /// Monster `monster` steals the Amulet or another special item.
     /// C: steal.c:stealamulet()
-    pub fn monster_steals_special_item(&mut self, monster: MonsterId) {
+    pub(super) fn monster_steals_special_item(&mut self, monster: MonsterId) {
         let Some(target) = self.special_item_to_steal(monster) else {
             return;
         };
@@ -725,7 +725,7 @@ impl Game {
     /// Monster `monster`, a mimic say, may absorb `object` the hero touched it
     /// with.
     /// C: steal.c:maybe_absorb_item()
-    pub fn monster_may_absorb(
+    pub(crate) fn monster_may_absorb(
         &mut self,
         monster: MonsterId,
         object: ObjectId,
@@ -778,7 +778,7 @@ impl Game {
 
     /// `name`'s attack steals from the hero, and the thief runs off with it.
     /// C: uhitm.c:mhitm_ad_sedu()
-    pub(crate) fn thief_runs_off(&mut self, monster: MonsterId, what: Option<String>) {
+    pub(super) fn thief_runs_off(&mut self, monster: MonsterId, what: Option<String>) {
         let t = self.monster_type_of(monster);
         if !t.is_animal() {
             self.thief_vanishes(monster);

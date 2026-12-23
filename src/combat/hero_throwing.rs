@@ -136,7 +136,7 @@ impl Game {
 
     /// The `t` command.
     /// C: dothrow.c:dothrow()
-    pub fn throw_command(&mut self) -> i32 {
+    pub(crate) fn throw_command(&mut self) -> i32 {
         // Since some characters shoot multiple missiles at one time, allow user
         // to specify a count prefix for 'f' or 't' to limit number of items
         // thrown (to avoid possibly hitting something behind target after
@@ -226,7 +226,7 @@ impl Game {
 
     /// The `f` command.
     /// C: dothrow.c:dofire()
-    pub fn fire_command(&mut self) -> i32 {
+    pub(crate) fn fire_command(&mut self) -> i32 {
         let Some(limit) = self.may_throw() else {
             return ECMD_OK;
         };

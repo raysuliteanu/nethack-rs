@@ -40,7 +40,7 @@ const REACTIONS: [&str; 8] = [
 impl Game {
     /// Monster `monster` lets the engulfed hero out, saying so if `message`.
     /// C: mhitu.c:expels()
-    pub fn expel_hero(&mut self, monster: MonsterId, message: bool) {
+    pub(crate) fn expel_hero(&mut self, monster: MonsterId, message: bool) {
         self.display_state.update_status = true;
         if message {
             self.report_expulsion(monster);
@@ -124,7 +124,7 @@ impl Game {
 
     /// Monster `monster` engulfs the hero, or goes on hurting them inside it.
     /// C: mhitu.c:gulpmu()
-    pub fn monster_engulfs_hero(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
+    pub(super) fn monster_engulfs_hero(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
         let mut damage = self
             .rng
             .dice(attack.dice_count.into(), attack.dice_sides.into());
@@ -503,7 +503,7 @@ impl Game {
     /// Monster `monster` explodes with `attack`, at the hero if it
     /// `found_hero`.
     /// C: mhitu.c:explmu()
-    pub fn monster_explodes_at_hero(
+    pub(super) fn monster_explodes_at_hero(
         &mut self,
         monster: MonsterId,
         attack: &Attack,
@@ -602,7 +602,7 @@ impl Game {
 
     /// Monster `monster` gazes at the hero.
     /// C: mhitu.c:gazemu()
-    pub fn monster_gazes_at_hero(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
+    pub(crate) fn monster_gazes_at_hero(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
         let m = self.monsters.get(monster).clone();
         let level = i32::from(m.level);
         let meets = self.can_see_monster(monster) && self.vision.could_see(m.x, m.y) && m.can_see;

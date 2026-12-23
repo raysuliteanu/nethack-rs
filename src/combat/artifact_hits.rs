@@ -74,7 +74,7 @@ impl Game {
     /// `damage` and does what else it does, except that nobody loses hit
     /// points yet. True if it told of the hit.
     /// C: artifact.c:artifact_hit()
-    pub fn artifact_hits(
+    pub(super) fn artifact_hits(
         &mut self,
         attacker: Option<Creature>,
         defender: Creature,

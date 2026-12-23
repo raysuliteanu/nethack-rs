@@ -1,18 +1,18 @@
 //! Fighting: the hero and monsters attacking one another by hand, by missile,
 //! by ray or by explosion, and what their hits do.
 
-pub mod artifact_hits;
-pub mod attack_effects;
-pub mod damage;
-pub mod engulfing;
-pub mod explosions;
-pub mod hero_attack;
-pub mod hero_form_attacks;
-pub mod hero_throwing;
-pub mod monster_attack;
-pub mod monster_fight;
-pub mod monster_missiles;
-pub mod rays;
-pub mod seduction;
-pub mod theft;
-pub mod weapon;
+mod artifact_hits;
+mod attack_effects;
+mod damage;
+mod engulfing;
+pub(crate) mod explosions;
+pub(crate) mod hero_attack;
+mod hero_form_attacks;
+pub(crate) mod hero_throwing;
+pub(crate) mod monster_attack;
+pub(crate) mod monster_fight;
+pub(crate) mod monster_missiles;
+pub(crate) mod rays;
+mod seduction;
+mod theft;
+mod weapon;

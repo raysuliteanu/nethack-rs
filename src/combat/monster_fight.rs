@@ -32,85 +32,85 @@ use crate::tables::ids::*;
 
 /// What came of an attack, as bits.
 /// C: M_ATTK_MISS
-pub const ATTACK_MISSED: i32 = 0x0;
-pub const ATTACK_HIT: i32 = 0x1;
-pub const ATTACK_DEFENDER_DIED: i32 = 0x2;
-pub const ATTACK_AGGRESSOR_DIED: i32 = 0x4;
+pub(crate) const ATTACK_MISSED: i32 = 0x0;
+pub(crate) const ATTACK_HIT: i32 = 0x1;
+pub(crate) const ATTACK_DEFENDER_DIED: i32 = 0x2;
+pub(crate) const ATTACK_AGGRESSOR_DIED: i32 = 0x4;
 /// The aggressor is done with its turn.
-pub const ATTACK_AGGRESSOR_DONE: i32 = 0x8;
+pub(crate) const ATTACK_AGGRESSOR_DONE: i32 = 0x8;
 
 /// The last message told of a monster hiding.
 /// C: PLNMSG_HIDE_UNDER
-pub const PLNMSG_HIDE_UNDER: i32 = 10;
+pub(crate) const PLNMSG_HIDE_UNDER: i32 = 10;
 
 /// What C keeps in globals while monsters fight.
 #[derive(Clone, Debug, Default)]
-pub struct FightState {
+pub(crate) struct FightState {
     /// The hero sees the fight between two monsters.
     /// C: gv.vis
-    pub visible: bool,
+    pub(crate) visible: bool,
     /// No more tentacle attacks this time: there is no brain to eat.
     /// C: gs.skipdrin
-    pub skip_brain_eating: bool,
+    pub(crate) skip_brain_eating: bool,
     /// The last fight the hero heard was far away.
     /// C: gf.far_noise
-    pub far_noise: bool,
+    pub(crate) far_noise: bool,
     /// When the hero last heard a fight.
     /// C: gn.noisetime
-    pub noise_time: i64,
+    pub(crate) noise_time: i64,
     /// The last blow at the hero that was told of: the monster's id and
     /// species, and which of its attacks if it was an unmodified one, with its
     /// type.
     /// C: gh.hitmsg_mid, gh.hitmsg_prev
-    pub last_hit: Option<(u32, i16, Option<usize>, u8)>,
+    pub(crate) last_hit: Option<(u32, i16, Option<usize>, u8)>,
     /// The next swing of Cleaver goes clockwise.
     /// C: uhitm.c:hitum_cleave(), clockwise
-    pub cleaves_clockwise: bool,
+    pub(crate) cleaves_clockwise: bool,
     /// The last die roll of the attacks that a monster is making on the hero.
     /// C: mhitu.c:mattacku(), j
-    pub attack_roll: i32,
+    pub(crate) attack_roll: i32,
     /// The die roll of a weapon attack on the hero.
     /// C: gm.mhitu_dieroll
-    pub die_roll: i32,
+    pub(crate) die_roll: i32,
     /// Which of its type's attacks the monster is making on the hero.
-    pub attack_index: Option<usize>,
+    pub(crate) attack_index: Option<usize>,
     /// Stormbringer attacks a peaceful monster without asking.
     /// C: go.override_confirmation
-    pub bloodthirsty: bool,
+    pub(crate) bloodthirsty: bool,
     /// Which of two blows the hero makes: 0 for a single one.
     /// C: gt.twohits
-    pub hand: u8,
+    pub(crate) hand: u8,
     /// The missiles in flight.
     /// C: gm.m_shot
-    pub volley: crate::combat::monster_missiles::Volley,
+    pub(crate) volley: crate::combat::monster_missiles::Volley,
     /// The monster shooting at another, and the one it aims at.
     /// C: gm.marcher, gm.mtarget
-    pub archer: Option<MonsterId>,
-    pub missile_target: Option<MonsterId>,
+    pub(crate) archer: Option<MonsterId>,
+    pub(crate) missile_target: Option<MonsterId>,
     /// The hero was told that a missile missed.
     /// C: gm.mesg_given
-    pub missile_reported: bool,
+    pub(crate) missile_reported: bool,
     /// When the hero was last told of a weapon returning to a monster.
     /// C: do_not_annoy
-    pub return_reported: i64,
+    pub(crate) return_reported: i64,
     /// What a monster attacks the hero with.
     /// C: mon_currwep
-    pub weapon: Option<ObjectId>,
+    pub(crate) weapon: Option<ObjectId>,
     /// The hero saw the monster whose wand does something.
     /// C: gz.zap_oseen
-    pub zap_seen: bool,
+    pub(crate) zap_seen: bool,
     /// A monster is using an item, so that the hero is not to blame.
     /// C: gm.m_using
-    pub monster_uses_item: bool,
+    pub(crate) monster_uses_item: bool,
 }
 
 /// An attack a monster makes, perhaps changed from its type's.
 #[derive(Clone, Copy, Debug)]
-pub struct ChosenAttack {
-    pub attack: Attack,
+pub(super) struct ChosenAttack {
+    pub(crate) attack: Attack,
     /// Its place in the type's attacks, if it was not changed. C compares
     /// pointers.
-    pub table_index: Option<usize>,
+    pub(crate) table_index: Option<usize>,
 }
 
 /// The attacks of incubi and succubi if sysconf's SEDUCE is off.
@@ -221,7 +221,7 @@ impl Game {
     /// In a fit of conflict, monster `monster` attacks another next to it;
     /// true if it did something.
     /// C: mhitm.c:fightm()
-    pub fn fight_any_monster(&mut self, monster: MonsterId) -> bool {
+    pub(crate) fn fight_any_monster(&mut self, monster: MonsterId) -> bool {
         // Perhaps the monster will resist Conflict.
         if self.resists_conflict(monster) {
             return false;
@@ -288,7 +288,7 @@ impl Game {
     /// Monster `aggressor` moves `defender` out of its way and takes its
     /// place; what came of it, as `ATTACK_*` bits.
     /// C: mhitm.c:mdisplacem()
-    pub fn displace_monster(
+    pub(crate) fn displace_monster(
         &mut self,
         aggressor: MonsterId,
         defender: MonsterId,
@@ -404,7 +404,7 @@ impl Game {
 
     /// The hero feels what became of a pet out of sight.
     /// C: brief_feeling[]
-    pub fn have_feeling(&mut self, feeling: &str) {
+    pub(super) fn have_feeling(&mut self, feeling: &str) {
         self.you(&format!(
             "have a {feeling} feeling for a moment, then it passes."
         ));
@@ -412,7 +412,7 @@ impl Game {
 
     /// Whether monster `monster` turns into a stone golem instead of a statue.
     /// C: mondata.c:poly_when_stoned()
-    pub fn golem_when_stoned(&self, monster: MonsterId) -> bool {
+    pub(super) fn golem_when_stoned(&self, monster: MonsterId) -> bool {
         let genocided =
             u16::from(self.monster_vitals[PM_STONE_GOLEM as usize].flags) & G_GENOD != 0;
         self.monster_type_of(monster).poly_when_stoned(genocided)
@@ -421,7 +421,7 @@ impl Game {
     /// Attack number `index` of `aggressor` on `defender`, as it is in this
     /// case; `previous` is what came of the one before.
     /// C: mhitu.c:getmattk()
-    pub fn choose_attack(
+    pub(super) fn choose_attack(
         &self,
         aggressor: Creature,
         defender: Creature,
@@ -539,7 +539,7 @@ impl Game {
 
     /// Whether `creature` is in a pit, and cannot kick.
     /// C: mhitu.c:mtrapped_in_pit()
-    pub fn is_trapped_in_pit(&self, creature: Creature) -> bool {
+    pub(super) fn is_trapped_in_pit(&self, creature: Creature) -> bool {
         let trapped = match creature {
             Creature::Hero => {
                 self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_PIT
@@ -556,7 +556,11 @@ impl Game {
     /// Monster `aggressor` makes all its attacks on `defender`; what came of
     /// them, as `ATTACK_*` bits.
     /// C: mhitm.c:mattackm()
-    pub fn monster_attacks_monster(&mut self, aggressor: MonsterId, defender: MonsterId) -> i32 {
+    pub(crate) fn monster_attacks_monster(
+        &mut self,
+        aggressor: MonsterId,
+        defender: MonsterId,
+    ) -> i32 {
         let (a, d) = (self.monsters.get(aggressor), self.monsters.get(defender));
         if a.is_helpless() {
             return ATTACK_MISSED; // Mike@genat.
@@ -932,7 +936,12 @@ impl Game {
     /// Whether `aggressor` cannot hold `defender`, for being insubstantial or
     /// a worm's tail.
     /// C: mhitm.c:failed_grab()
-    pub fn grab_fails(&mut self, aggressor: Creature, defender: Creature, attack: &Attack) -> bool {
+    pub(super) fn grab_fails(
+        &mut self,
+        aggressor: Creature,
+        defender: Creature,
+        attack: &Attack,
+    ) -> bool {
         let tail = self.not_on_head;
         let damage_type = i32::from(attack.damage_type);
         if !(self.creature_type(defender).unsolid() || tail)
@@ -1180,7 +1189,7 @@ impl Game {
     /// Says what monster `monster` reflects something with, between `before`
     /// and `after`.
     /// C: muse.c:mon_reflects()
-    pub fn report_reflection(&mut self, monster: MonsterId, before: &str, after: &str) {
+    pub(crate) fn report_reflection(&mut self, monster: MonsterId, before: &str, after: &str) {
         let Some((what, known)) = self.monster_reflection(monster) else {
             return;
         };
@@ -1193,7 +1202,7 @@ impl Game {
 
     /// Whether `aggressor` can engulf `defender`, for size and surroundings.
     /// C: mhitm.c:engulf_target()
-    pub fn can_engulf(&self, aggressor: Creature, defender: Creature) -> bool {
+    pub(super) fn can_engulf(&self, aggressor: Creature, defender: Creature) -> bool {
         let (a_type, d_type) = (self.creature_type(aggressor), self.creature_type(defender));
         // Can't swallow something that's too big.
         if d_type.size >= MZ_HUGE || (a_type.size < d_type.size && !a_type.is_whirly()) {
@@ -1400,7 +1409,7 @@ impl Game {
     /// The worn items that protect an attacker's body part that it attacks
     /// with: none (0) or all (-1).
     /// C: mhitm.c:attk_protection()
-    pub fn attack_protection(kind: i32) -> i64 {
+    pub(crate) fn attack_protection(kind: i32) -> i64 {
         match kind {
             // No defense needed.
             AT_NONE | AT_SPIT | AT_EXPL | AT_BOOM | AT_GAZE | AT_BREA | AT_MAGC => !0,
@@ -1414,7 +1423,7 @@ impl Game {
 
     /// Monster `aggressor`'s attack hurts `defender`.
     /// C: mhitm.c:mdamagem()
-    pub fn monster_damages_monster(
+    fn monster_damages_monster(
         &mut self,
         aggressor: MonsterId,
         defender: MonsterId,
@@ -1543,7 +1552,7 @@ impl Game {
     /// Monster `monster` is put to sleep for `amount` turns, or for long if 0;
     /// `class` is that of the magic it can resist, if any. True if it works.
     /// C: mhitm.c:sleep_monst()
-    pub fn put_monster_to_sleep(
+    pub(crate) fn put_monster_to_sleep(
         &mut self,
         monster: MonsterId,
         amount: i32,
@@ -1585,7 +1594,7 @@ impl Game {
 
     /// Sleeping grabber `monster` releases its grip; doesn't affect engulfers.
     /// C: mhitm.c:slept_monst()
-    pub fn sleeper_lets_go(&mut self, monster: MonsterId) {
+    pub(crate) fn sleeper_lets_go(&mut self, monster: MonsterId) {
         if self.monsters.get(monster).is_helpless()
             && self.hero.stuck_to == Some(monster)
             && !self.creature_type(Creature::Hero).sticks()
@@ -1599,7 +1608,7 @@ impl Game {
 
     /// `object` has hit `defender`, which may rust, corrode or burn it.
     /// C: mhitm.c:rustm()
-    pub fn defender_damages_weapon(&mut self, defender: Creature, object: ObjectId) {
+    pub(super) fn defender_damages_weapon(&mut self, defender: Creature, object: ObjectId) {
         let t = self.creature_type(defender);
         // AD_ACID and AD_ENCH are handled in passivemm() and passiveum().
         let (kind, chance) = if t.has_damage_type(AD_CORR) {
@@ -1651,7 +1660,7 @@ impl Game {
 
     /// How a monster swings `weapon`.
     /// C: mhitu.c:mswings_verb()
-    pub fn swing_verb(&mut self, weapon: ObjectId, bash: bool) -> &'static str {
+    pub(super) fn swing_verb(&mut self, weapon: ObjectId, bash: bool) -> &'static str {
         const PIERCE: u8 = 1;
         let o = self.objects.get(weapon);
         let t = &self.object_types.types[o.kind as usize];
@@ -1884,7 +1893,7 @@ impl Game {
     /// Whether `aggressor`'s charms work on `defender`: 1 if so, 2 for a
     /// nymph's on her own sex.
     /// C: mhitu.c:could_seduce()
-    pub fn could_seduce(
+    pub(crate) fn could_seduce(
         &self,
         aggressor: Creature,
         defender: Creature,
@@ -1938,7 +1947,7 @@ impl Game {
 
     /// The hero's gender in the current form: 0 male, 1 female, 2 none.
     /// C: polyself.c:poly_gender()
-    pub fn hero_form_gender(&self) -> i32 {
+    pub(crate) fn hero_form_gender(&self) -> i32 {
         let t = self.creature_type(Creature::Hero);
         if t.is_neuter() || !t.humanoid() {
             2

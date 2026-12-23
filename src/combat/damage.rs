@@ -33,12 +33,12 @@ const IRON_BALL_WEIGHT_STEP: i32 = 160;
 impl Game {
     /// How eroded `object` is, the worse of its two kinds of erosion.
     /// C macro: obj.h:greatest_erosion()
-    pub fn greatest_erosion(&self, object: ObjectId) -> i32 {
+    pub(crate) fn greatest_erosion(&self, object: ObjectId) -> i32 {
         let o = self.objects.get(object);
         i32::from(o.erosion.max(o.corrosion))
     }
 
-    pub(crate) fn hates_blessings(&self, creature: Creature) -> bool {
+    pub(super) fn hates_blessings(&self, creature: Creature) -> bool {
         match creature {
             Creature::Hero => {
                 self.creature_type(creature).hates_blessings() || self.hero_is_shifted_vampire()
@@ -49,7 +49,7 @@ impl Game {
 
     /// Whether silver hurts `creature`.
     /// C: mondata.c:mon_hates_silver()
-    pub fn creature_hates_silver(&self, creature: Creature) -> bool {
+    pub(crate) fn creature_hates_silver(&self, creature: Creature) -> bool {
         match creature {
             Creature::Hero => {
                 self.creature_type(creature).hates_silver() || self.hero_is_shifted_vampire()
@@ -126,7 +126,7 @@ impl Game {
 
     /// The bonus to hit `creature` of artifact `object`.
     /// C: artifact.c:spec_abon()
-    pub fn artifact_to_hit_bonus(&mut self, object: ObjectId, creature: Creature) -> i32 {
+    pub(super) fn artifact_to_hit_bonus(&mut self, object: ObjectId, creature: Creature) -> i32 {
         match self.artifact_of(object) {
             // NO_ATTK has no dice.
             Some(a) if a.attack.dice_count != 0 && self.artifact_attack_applies(&a, creature) => {
@@ -139,7 +139,7 @@ impl Game {
     /// The bonus to damage of artifact `object` against `creature`, at least
     /// `damage` for those that double it; `None` if it does not apply.
     /// C: artifact.c:spec_dbon()
-    pub fn artifact_damage_bonus(
+    pub(super) fn artifact_damage_bonus(
         &mut self,
         object: ObjectId,
         creature: Creature,
@@ -168,7 +168,7 @@ impl Game {
 
     /// Whether `object` can hurt shades.
     /// C: artifact.c:shade_glare()
-    pub fn hurts_shades(&self, object: ObjectId) -> bool {
+    pub(super) fn hurts_shades(&self, object: ObjectId) -> bool {
         // Any silver object is effective, and non-silver artifacts with bonus
         // against undead.
         self.material(object) == SILVER
@@ -179,7 +179,7 @@ impl Game {
 
     /// How much `object` adds to the chance to hit `creature`.
     /// C: weapon.c:hitval()
-    pub fn weapon_to_hit(&mut self, object: ObjectId, creature: Creature) -> i32 {
+    pub(super) fn weapon_to_hit(&mut self, object: ObjectId, creature: Creature) -> i32 {
         let o = self.objects.get(object);
         let (kind, class, blessed, special) = (o.kind, o.class, o.blessed, i32::from(o.special));
         let is_artifact = o.artifact != 0;
@@ -219,7 +219,7 @@ impl Game {
 
     /// The damage that `object` does to `creature`.
     /// C: weapon.c:dmgval()
-    pub fn weapon_damage(&mut self, object: ObjectId, creature: Creature) -> i32 {
+    pub(crate) fn weapon_damage(&mut self, object: ObjectId, creature: Creature) -> i32 {
         let o = self.objects.get(object);
         let (kind, class, blessed, special) = (o.kind, o.class, o.blessed, i32::from(o.special));
         let (weight, is_artifact, lit) = (o.weight as i32, o.artifact != 0, o.lit);
@@ -313,7 +313,7 @@ impl Game {
     /// Erodes a random piece of armor of monster `monster`, or with nothing in
     /// the place drawn, perhaps another.
     /// C: uhitm.c:erode_armor()
-    pub fn erode_monster_armor(&mut self, monster: MonsterId, kind: ErosionType) {
+    pub(crate) fn erode_monster_armor(&mut self, monster: MonsterId, kind: ErosionType) {
         loop {
             let mask = match self.rng.below(5) {
                 0 => W_ARMH,
@@ -344,7 +344,7 @@ impl Game {
 
     /// The hero's spell does `damage`, more or less for their intelligence.
     /// C: zap.c:spell_damage_bonus()
-    pub fn spell_damage_with_bonus(&self, damage: i32) -> i32 {
+    pub(crate) fn spell_damage_with_bonus(&self, damage: i32) -> i32 {
         let intelligence = self.current_attribute(A_INT);
         let level = self.hero.experience_level;
         // Punish low intelligence before low level else low intelligence gets
@@ -363,7 +363,7 @@ impl Game {
 
     /// How much better the hero's spell `spell` hits.
     /// C: zap.c:spell_hit_bonus()
-    pub fn spell_to_hit_bonus(&self, spell: i16) -> i32 {
+    pub(crate) fn spell_to_hit_bonus(&self, spell: i16) -> i32 {
         let bonus = match self.skill_level(self.spell_skill_type(spell)) {
             P_ISRESTRICTED | P_UNSKILLED => -4,
             P_SKILLED => 2,
@@ -384,7 +384,7 @@ impl Game {
     /// Whether monster `monster` resists magic of class `class` (a wand,
     /// scroll, ...), which then does half of `damage`; it may die of it.
     /// C: zap.c:resist()
-    pub fn monster_resists(
+    pub(crate) fn monster_resists(
         &mut self,
         monster: MonsterId,
         class: i8,
@@ -435,7 +435,7 @@ impl Game {
 
     /// Fire, cold or electricity heals or slows a golem.
     /// C: mon.c:golemeffects()
-    pub fn golem_absorbs(&mut self, monster: MonsterId, damage_type: i32, damage: i32) {
+    pub(crate) fn golem_absorbs(&mut self, monster: MonsterId, damage_type: i32, damage: i32) {
         let m = self.monsters.get(monster);
         let (x, y, speed) = (m.x, m.y, m.speed);
         let (heal, slow) = match (m.species, damage_type) {
@@ -458,7 +458,7 @@ impl Game {
 
     /// How well `creature`'s armor protects from magical attacks, 0 to 3.
     /// C: mhitu.c:magic_negation()
-    pub fn magic_negation(&self, creature: Creature) -> i32 {
+    pub(crate) fn magic_negation(&self, creature: Creature) -> i32 {
         let species = self.creature_type(creature).index as i16;
         let hero = creature.is_hero();
         let protection = &self.hero.properties[PROTECTION];
