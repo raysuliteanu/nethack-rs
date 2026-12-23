@@ -29,7 +29,7 @@ use crate::tables::ids::*;
 /// Why an object changes for the worse.
 /// C: COST_CANCEL and others
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Alteration {
+pub(crate) enum Alteration {
     Cancel,
     Drain,
     Uncharge,
@@ -37,7 +37,9 @@ pub enum Alteration {
     Uncurse,
     Disenchant,
     Degrade,
+    #[expect(dead_code, reason = "a value of C's set that nothing makes yet")]
     Dilute,
+    #[expect(dead_code, reason = "a value of C's set that nothing makes yet")]
     Erase,
     Burn,
     Neutralize,
@@ -94,7 +96,7 @@ impl Game {
     /// Where `object` is on `shopkeeper`'s bill.
     /// C: shk.c:onbill()
     /// C: shk.c:onshopbill()
-    pub fn bill_index(&self, object: ObjectId, shopkeeper: MonsterId) -> Option<usize> {
+    pub(crate) fn bill_index(&self, object: ObjectId, shopkeeper: MonsterId) -> Option<usize> {
         let shop = self.shop_of(shopkeeper);
         shop.bill[..shop.bill_count as usize]
             .iter()
@@ -110,7 +112,7 @@ impl Game {
 
     /// What everything on `shopkeeper`'s bill costs.
     /// C: shk.c:addupbill()
-    pub fn bill_total(&self, shopkeeper: MonsterId) -> i64 {
+    pub(super) fn bill_total(&self, shopkeeper: MonsterId) -> i64 {
         let shop = self.shop_of(shopkeeper);
         shop.bill[..shop.bill_count as usize]
             .iter()
@@ -121,7 +123,7 @@ impl Game {
     /// Who owns `object`, which is at (`x`, `y`): the shopkeeper with it on
     /// their bill, or the first one whose shop it is in.
     /// C: shk.c:find_objowner()
-    pub fn owner_of(&mut self, object: ObjectId, x: i16, y: i16) -> Option<MonsterId> {
+    pub(crate) fn owner_of(&mut self, object: ObjectId, x: i16, y: i16) -> Option<MonsterId> {
         if self.objects.get(object).location == OBJ_ONBILL {
             return self
                 .shopkeepers(true)
@@ -145,14 +147,14 @@ impl Game {
 
     /// Whether `object` or something in it is unpaid for.
     /// C: shk.c:is_unpaid()
-    pub fn is_unpaid(&self, object: ObjectId) -> bool {
+    pub(crate) fn is_unpaid(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         o.unpaid || self.count_unpaid(o.contents) != 0
     }
 
     /// How many things from `head` on, and in them, are unpaid for.
     /// C: invent.c:count_unpaid()
-    pub fn count_unpaid(&self, head: Option<ObjectId>) -> usize {
+    pub(crate) fn count_unpaid(&self, head: Option<ObjectId>) -> usize {
         self.objects
             .object_chain(head)
             .into_iter()
@@ -183,7 +185,11 @@ impl Game {
     /// `shopkeeper`) things on the floor of another's shop.
     /// C: shk.c:clear_no_charge()
     /// C: shk.c:clear_no_charge_obj()
-    pub fn clear_no_charge(&mut self, shopkeeper: Option<MonsterId>, head: Option<ObjectId>) {
+    pub(super) fn clear_no_charge(
+        &mut self,
+        shopkeeper: Option<MonsterId>,
+        head: Option<ObjectId>,
+    ) {
         for object in self.objects.object_chain(head) {
             let o = self.objects.get(object);
             let (contents, no_charge, location) = (o.contents, o.no_charge, o.location);
@@ -226,7 +232,7 @@ impl Game {
 
     /// Everything is paid for, or written off: clears the bill.
     /// C: shk.c:setpaid()
-    pub fn settle_bill(&mut self, shopkeeper: Option<MonsterId>) {
+    pub(crate) fn settle_bill(&mut self, shopkeeper: Option<MonsterId>) {
         let (floor, buried) = (self.level.floor_objects, self.level.buried_objects);
         self.clear_unpaid(shopkeeper, self.inventory);
         self.clear_unpaid(shopkeeper, floor);
@@ -260,7 +266,7 @@ impl Game {
 
     /// Whether `shopkeeper`'s shop deals in things like `object`.
     /// C: shknam.c:saleable()
-    pub fn is_saleable(&self, shopkeeper: MonsterId, object: ObjectId) -> bool {
+    pub(super) fn is_saleable(&self, shopkeeper: MonsterId, object: ObjectId) -> bool {
         const VEGETARIAN_CLASS: i32 = MAXOCLASSES as i32 + 1;
         let kind =
             self.shop_of(shopkeeper).shop_type - crate::dungeon::level::RoomKind::Shop as i32;
@@ -388,7 +394,7 @@ impl Game {
 
     /// What one of `object` costs the hero.
     /// C: shk.c:get_cost()
-    pub fn selling_price(&self, object: ObjectId, shopkeeper: Option<MonsterId>) -> i64 {
+    pub(super) fn selling_price(&self, object: ObjectId, shopkeeper: Option<MonsterId>) -> i64 {
         let mut price = self.base_price(object, false);
         if price == 0 {
             price = 5;
@@ -451,7 +457,7 @@ impl Game {
 
     /// How many units of `object` to pay for: its count, or a glob's weight.
     /// C: shk.c:get_pricing_units()
-    pub(crate) fn pricing_units(&self, object: ObjectId) -> i64 {
+    pub(super) fn pricing_units(&self, object: ObjectId) -> i64 {
         let o = self.objects.get(object);
         if o.globby {
             let unit = i64::from(self.object_types.types[o.kind as usize].weight);
@@ -469,7 +475,7 @@ impl Game {
 
     /// What `shopkeeper` pays for `object`, all of it.
     /// C: shk.c:set_cost()
-    pub fn buying_price(&self, object: ObjectId, shopkeeper: MonsterId) -> i64 {
+    pub(super) fn buying_price(&self, object: ObjectId, shopkeeper: MonsterId) -> i64 {
         let mut price = self.pricing_units(object) * self.base_price(object, true);
         let (mut multiplier, mut divisor) = (1, 1);
         if self.wears_dunce_cap() || self.looks_gullible() {
@@ -505,7 +511,7 @@ impl Game {
     /// What is in `container` costs, or (with `to_sell`) is worth to
     /// `shopkeeper`.
     /// C: shk.c:contained_cost()
-    pub fn contents_price(
+    pub(crate) fn contents_price(
         &self,
         container: ObjectId,
         shopkeeper: MonsterId,
@@ -561,7 +567,7 @@ impl Game {
     /// What `object` costs, if it lies in the hero's shop or is in a container
     /// there, and whether it is free itself.
     /// C: shk.c:get_cost_of_shop_item()
-    pub fn shop_item_price(&mut self, object: ObjectId) -> Option<(i64, bool)> {
+    fn shop_item_price(&mut self, object: ObjectId) -> Option<(i64, bool)> {
         let o = self.objects.get(object);
         if self.hero.shops[0] == 0
             || o.class == COIN_CLASS
@@ -604,7 +610,7 @@ impl Game {
     /// What the bill says about `object`: for one, all of them, or with what
     /// is in it.
     /// C: shk.c:unpaid_cost()
-    pub fn unpaid_price(&mut self, object: ObjectId, price: UnpaidPrice) -> i64 {
+    pub(crate) fn unpaid_price(&mut self, object: ObjectId, price: UnpaidPrice) -> i64 {
         let mut amount = 0;
         let mut found = false;
         for room in self.hero_shops() {
@@ -637,7 +643,7 @@ impl Game {
     /// The price that the name of `object` ends with, if it is unpaid for or
     /// (`for_sale`) for sale.
     /// C: objnam.c:doname_base()
-    pub fn price_suffix(&mut self, object: ObjectId, for_sale: bool) -> String {
+    pub(crate) fn price_suffix(&mut self, object: ObjectId, for_sale: bool) -> String {
         let quantity = self.objects.get(object).quantity;
         let kind = self.objects.get(object).kind;
         if self.is_unpaid(object) {
@@ -667,7 +673,7 @@ impl Game {
     /// Remembers the price quoted for an object of type `kind`, to buy
     /// (`to_buy`) or to sell.
     /// C: shk.c:record_price_quote()
-    pub fn record_price_quote(&mut self, kind: i16, price: i64, to_buy: bool) {
+    pub(super) fn record_price_quote(&mut self, kind: i16, price: i64, to_buy: bool) {
         let seen = &mut self.object_types.quoted_prices[kind as usize];
         let range = if to_buy {
             &mut seen.to_buy
@@ -704,7 +710,7 @@ impl Game {
     /// Prices on bills change as the hero learns gem type `kind`, or forgets
     /// any (`None`).
     /// C: shk.c:gem_learned()
-    pub fn reprice_gems(&mut self, kind: Option<i16>) {
+    pub(crate) fn reprice_gems(&mut self, kind: Option<i16>) {
         for shopkeeper in self.shopkeepers(true) {
             // Bug-compatible with C (UB-032): an object that is not found
             // makes C look at the same entry again, for each entry left.
@@ -728,7 +734,7 @@ impl Game {
     /// Unpaid `object` got better or is known better: its price goes up, or
     /// with `price` is that.
     /// C: shk.c:alter_cost()
-    pub fn alter_price(&mut self, object: ObjectId, price: Option<i64>) {
+    pub(crate) fn alter_price(&mut self, object: ObjectId, price: Option<i64>) {
         // C never gets past a shopkeeper who does not bill the object (UB-034);
         // a hang has no behaviour to match.
         for shopkeeper in self.shopkeepers(true) {
@@ -748,7 +754,7 @@ impl Game {
     /// Whether `object` should go on the bill of `shopkeeper`, or of who keeps
     /// shop `room`, and whose that is.
     /// C: shk.c:billable()
-    pub fn can_bill(
+    pub(crate) fn can_bill(
         &mut self,
         shopkeeper: Option<MonsterId>,
         object: ObjectId,
@@ -890,7 +896,7 @@ impl Game {
     /// The hero takes `object` into their inventory (`in_inventory`) or uses
     /// it up: it goes on the bill, with a word about the price unless `silent`.
     /// C: shk.c:addtobill()
-    pub fn add_to_bill(
+    pub(crate) fn add_to_bill(
         &mut self,
         object: ObjectId,
         in_inventory: bool,
@@ -1062,7 +1068,7 @@ impl Game {
 
     /// Part `split` of unpaid stack `object` gets its own place on the bill.
     /// C: shk.c:splitbill()
-    pub fn split_bill(&mut self, object: ObjectId, split: ObjectId) {
+    pub(crate) fn split_bill(&mut self, object: ObjectId, split: ObjectId) {
         let Some(shopkeeper) = self.attending_shopkeeper() else {
             self.impossible("splitbill: no resident shopkeeper??");
             return;
@@ -1089,7 +1095,7 @@ impl Game {
 
     /// Whether unpaid `one` and `other` cost the same on the same bill.
     /// C: shk.c:same_price()
-    pub fn has_same_price(&self, one: ObjectId, other: ObjectId) -> bool {
+    pub(crate) fn has_same_price(&self, one: ObjectId, other: ObjectId) -> bool {
         // Look up the first object by finding shk whose bill it's on.
         let find = |object: ObjectId| {
             self.monsters
@@ -1139,7 +1145,7 @@ impl Game {
 
     /// Takes `object` and what is in it off `shopkeeper`'s bill.
     /// C: shk.c:subfrombill()
-    pub fn take_off_bill(&mut self, object: ObjectId, shopkeeper: MonsterId) {
+    pub(crate) fn take_off_bill(&mut self, object: ObjectId, shopkeeper: MonsterId) {
         self.take_one_off_bill(object, shopkeeper);
         for item in self.objects.object_chain(self.objects.get(object).contents) {
             if self.objects.get(item).class == COIN_CLASS {
@@ -1203,7 +1209,7 @@ impl Game {
     /// The hero takes `object` from (`x`, `y`) without paying: what it adds to
     /// their debt (if `peaceful`) or is stolen.
     /// C: shk.c:stolen_value()
-    pub fn steal_from_shop(
+    pub(crate) fn steal_from_shop(
         &mut self,
         object: ObjectId,
         x: i16,
@@ -1324,7 +1330,7 @@ impl Game {
     /// The hero's credit with `shopkeeper` goes towards `amount`: what is left
     /// to pay.
     /// C: shk.c:check_credit()
-    pub fn use_credit(&mut self, amount: i64, shopkeeper: MonsterId) -> i64 {
+    pub(super) fn use_credit(&mut self, amount: i64, shopkeeper: MonsterId) -> i64 {
         let credit = self.shop_of(shopkeeper).credit;
         if credit == 0 {
             amount
@@ -1341,7 +1347,7 @@ impl Game {
 
     /// The hero takes `amount` of the shop's gold at (`x`, `y`).
     /// C: shk.c:costly_gold()
-    pub fn owe_gold(&mut self, x: i16, y: i16, amount: i64, silent: bool) {
+    pub(crate) fn owe_gold(&mut self, x: i16, y: i16, amount: i64, silent: bool) {
         if !self.is_costly_spot(x, y) {
             return;
         }
@@ -1385,7 +1391,7 @@ impl Game {
 
     /// `object` is now worth more: if the hero has yet to pay for it, the
     /// bill goes up.
-    pub fn bill_higher_price(&mut self, object: ObjectId) {
+    pub(crate) fn bill_higher_price(&mut self, object: ObjectId) {
         if self.objects.get(object).unpaid {
             self.alter_price(object, None);
         }
@@ -1393,7 +1399,7 @@ impl Game {
 
     /// The hero spoils `object` in way `how`: if it is a shop's, they buy it.
     /// C: mkobj.c:costly_alteration()
-    pub fn pay_for_alteration(&mut self, object: ObjectId, how: Alteration) {
+    pub(crate) fn pay_for_alteration(&mut self, object: ObjectId, how: Alteration) {
         let o = self.objects.get(object);
         let (location, quantity, unpaid) = (o.location, o.quantity, o.unpaid);
         let mut place = (0, 0);
@@ -1449,7 +1455,7 @@ impl Game {
     /// The hero uses up `object`, or spoils it: a copy goes on the bill, and
     /// what is left is theirs.
     /// C: mkobj.c:bill_dummy_object()
-    pub fn bill_dummy_object(&mut self, object: ObjectId) {
+    pub(crate) fn bill_dummy_object(&mut self, object: ObjectId) {
         let mut cost = 0;
         if self.objects.get(object).unpaid {
             cost = self.unpaid_price(object, UnpaidPrice::One);
@@ -1476,7 +1482,7 @@ impl Game {
     /// another way: there is a fee.
     /// C: shk.c:check_unpaid_usage()
     /// C: shk.c:check_unpaid()
-    pub fn charge_for_use(&mut self, object: ObjectId, unusual: bool) {
+    pub(crate) fn charge_for_use(&mut self, object: ObjectId, unusual: bool) {
         let o = self.objects.get(object);
         let (kind, class) = (o.kind, o.class);
         if !o.unpaid
@@ -1582,7 +1588,7 @@ impl Game {
     /// possessive.
     /// C: shk.c:shk_owns()
     /// C: shk.c:mon_owns()
-    pub fn object_owner_name(&mut self, object: ObjectId) -> Option<String> {
+    pub(crate) fn object_owner_name(&mut self, object: ObjectId) -> Option<String> {
         let o = self.objects.get(object);
         let (unpaid, on_floor, no_charge) = (o.unpaid, o.location == OBJ_FLOOR, o.no_charge);
         let carrier = o.carrier.filter(|_| o.location == OBJ_MINVENT);
@@ -1600,7 +1606,7 @@ impl Game {
 
     /// How a bill calls `object`.
     /// C: objnam.c:paydoname()
-    pub fn billed_object_name(&mut self, object: ObjectId) -> String {
+    pub(super) fn billed_object_name(&mut self, object: ObjectId) -> String {
         let o = self.objects.get_mut(object);
         let contents_known = o.contents_known;
         let has_contents = o.contents.is_some();
@@ -1635,7 +1641,7 @@ impl Game {
     /// Tells of buying or selling `object`: `tell` gives the line for what it
     /// is called. The shopkeeper names what they deal in.
     /// C: shk.c:shk_names_obj()
-    pub fn shopkeeper_names_object(
+    pub(super) fn shopkeeper_names_object(
         &mut self,
         shopkeeper: MonsterId,
         object: ObjectId,
@@ -1672,7 +1678,8 @@ impl Game {
 
     /// A glob for sale or the hero's absorbs another: the bill follows.
     /// C: shk.c:globby_bill_fixup()
-    pub fn merge_globs_on_bill(&mut self, kept: ObjectId, absorbed: ObjectId) {
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn merge_globs_on_bill(&mut self, kept: ObjectId, absorbed: ObjectId) {
         let k = self.objects.get(kept);
         let on_floor = k.location == OBJ_FLOOR;
         let (x, y, kept_unpaid) = (k.x, k.y, k.unpaid);
@@ -1740,6 +1747,7 @@ impl Game {
     }
 
     /// C: shk.c:globby_bill_fixup()
+    #[expect(dead_code, reason = "ported from C, not called yet")]
     fn credit_donated_glob(&mut self, shopkeeper: MonsterId, name: &str, amount: i64) {
         let shop = self.shop_of_mut(shopkeeper);
         if shop.debit >= amount {
@@ -1772,7 +1780,11 @@ impl Game {
     /// `object`, freed while on a bill, stays to be paid for, or joins stack
     /// `merge` there.
     /// C: shk.c:obfree()
-    pub fn keep_for_bill(&mut self, object: ObjectId, merge: Option<ObjectId>) -> BillOutcome {
+    pub(crate) fn keep_for_bill(
+        &mut self,
+        object: ObjectId,
+        merge: Option<ObjectId>,
+    ) -> BillOutcome {
         let mut shopkeeper = None;
         if self.objects.get(object).unpaid {
             // Look for a shopkeeper who owns this object.
@@ -1818,7 +1830,7 @@ impl Game {
 
 /// What became of a freed object that might be on a shop's bill.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum BillOutcome {
+pub(crate) enum BillOutcome {
     NotOnBill,
     /// Its entry joined that of the stack it merged into.
     Merged,
@@ -1829,7 +1841,7 @@ pub enum BillOutcome {
 /// Which price of an unpaid object is asked for.
 /// C: COST_NOCONTENTS, COST_CONTENTS, COST_SINGLEOBJ
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum UnpaidPrice {
+pub(crate) enum UnpaidPrice {
     /// C: COST_NOCONTENTS
     Stack,
     /// C: COST_CONTENTS

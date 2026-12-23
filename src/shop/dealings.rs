@@ -27,7 +27,7 @@ use crate::tables::ids::*;
 /// How the hero comes to part with something in a shop.
 /// C: gs.sell_how
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum SellMode {
+pub(crate) enum SellMode {
     /// By accident, or otherwise without wanting to be asked.
     /// C: SELL_NORMAL
     #[default]
@@ -40,14 +40,14 @@ pub enum SellMode {
 
 /// The standing answers to a shopkeeper's offers.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct Selling {
+pub(crate) struct Selling {
     /// C: gs.sell_how
-    pub mode: SellMode,
+    pub(crate) mode: SellMode,
     /// The answer to every further offer, or 0.
     /// C: gs.sell_response
-    pub response: u8,
+    pub(crate) response: u8,
     /// C: ga.auto_credit
-    pub takes_credit: bool,
+    pub(crate) takes_credit: bool,
 }
 
 impl Default for Selling {
@@ -107,7 +107,7 @@ fn plural_s(n: i64) -> &'static str {
 impl Game {
     /// The hero gives `amount` of gold to `monster`.
     /// C: shk.c:money2mon()
-    pub fn pay_monster(&mut self, monster: MonsterId, amount: i64) {
+    pub(crate) fn pay_monster(&mut self, monster: MonsterId, amount: i64) {
         let Some(mut gold) = self
             .gold_in(self.inventory)
             .filter(|&gold| self.objects.get(gold).quantity >= amount)
@@ -127,7 +127,7 @@ impl Game {
 
     /// `monster` gives the hero `amount` of gold.
     /// C: shk.c:money2u()
-    pub fn paid_by_monster(&mut self, monster: MonsterId, amount: i64) {
+    pub(crate) fn paid_by_monster(&mut self, monster: MonsterId, amount: i64) {
         let head = self.monsters.get(monster).inventory;
         let Some(mut gold) = self
             .gold_in(head)
@@ -172,14 +172,14 @@ impl Game {
 
     /// The hero's credit, usage fees and debt for gold with `shopkeeper`.
     /// C: credit_snap[][]
-    pub fn credit_snapshot(&self, shopkeeper: MonsterId) -> [i64; 3] {
+    pub(crate) fn credit_snapshot(&self, shopkeeper: MonsterId) -> [i64; 3] {
         let shop = self.shop_of(shopkeeper);
         [shop.credit, shop.debit, shop.loan]
     }
 
     /// Says how the hero's account with `shopkeeper` changed since `before`.
     /// C: shk.c:credit_report()
-    pub fn report_credit_change(&mut self, shopkeeper: MonsterId, before: [i64; 3]) {
+    pub(crate) fn report_credit_change(&mut self, shopkeeper: MonsterId, before: [i64; 3]) {
         let now = self.credit_snapshot(shopkeeper);
         let (what, amount) = if now[0] < before[0] {
             ("credit has been reduced", before[0] - now[0])
@@ -197,7 +197,7 @@ impl Game {
     /// Says what the hero owes shopkeepers, or they owe the hero.
     /// C: shk.c:shopper_financial_report()
     /// C: shk.c:shop_debt()
-    pub fn report_shop_finances(&mut self) {
+    pub(crate) fn report_shop_finances(&mut self) {
         let hero = self.hero.position;
         let room = self.shop_room_inside(hero.x, hero.y);
         let mut here = self.shopkeeper_of(room);
@@ -409,7 +409,7 @@ impl Game {
 
     /// The `p` command: the hero pays their bill.
     /// C: shk.c:dopay()
-    pub fn pay_command(&mut self) -> i32 {
+    pub(crate) fn pay_command(&mut self) -> i32 {
         self.multi_turn = 0;
         // Find how many shk's there are, how many are in sight, and are you in
         // a shop room with one.
@@ -1141,7 +1141,7 @@ impl Game {
     /// The dead hero's shop debts: whether a shopkeeper takes all they have.
     /// `escaped` heroes get away with it; `quit` ones are not mourned.
     /// C: shk.c:paybill()
-    pub fn settle_debts_at_death(&mut self, escaped: bool, quit: bool) -> bool {
+    pub(crate) fn settle_debts_at_death(&mut self, escaped: bool, quit: bool) -> bool {
         if escaped {
             return false;
         }
@@ -1346,7 +1346,7 @@ impl Game {
     /// The hero gives `amount` to `shopkeeper`, towards their debt or as
     /// credit.
     /// C: shk.c:donate_gold()
-    pub fn donate_gold(&mut self, amount: i64, shopkeeper: MonsterId, selling: bool) {
+    pub(crate) fn donate_gold(&mut self, amount: i64, shopkeeper: MonsterId, selling: bool) {
         let shop = self.shop_of_mut(shopkeeper);
         if shop.debit >= amount {
             shop.loan = (shop.loan - amount).max(0);
@@ -1381,7 +1381,7 @@ impl Game {
 
     /// How the hero is asked about selling from now on.
     /// C: shk.c:sellobj_state()
-    pub fn set_sell_mode(&mut self, mode: SellMode) {
+    pub(crate) fn set_sell_mode(&mut self, mode: SellMode) {
         // If we're deliberately dropping something, there's no automatic
         // response to the shopkeeper's "want to sell" query; however, if we
         // accidentally drop anything, the shk will buy it/them without asking.
@@ -1471,7 +1471,7 @@ impl Game {
     /// The hero leaves `object` at (`x`, `y`), in a shop perhaps: the
     /// shopkeeper offers to buy it.
     /// C: shk.c:sellobj()
-    pub fn sell_object(&mut self, object: ObjectId, x: i16, y: i16) {
+    pub(crate) fn sell_object(&mut self, object: ObjectId, x: i16, y: i16) {
         if self.hero.shops[0] == 0 {
             return; // Do cheapest exclusion test first.
         }
@@ -1760,7 +1760,7 @@ impl Game {
 
     /// Whether the hero owes for things they used up.
     /// C: shk.c:doinvbill(), mode 0
-    pub fn owes_for_used_up(&mut self) -> bool {
+    pub(crate) fn owes_for_used_up(&mut self) -> bool {
         let Some(shopkeeper) = self.attending_shopkeeper() else {
             return false;
         };
@@ -1776,7 +1776,7 @@ impl Game {
 
     /// A line of a bill: `letter`, `text` and what it costs.
     /// C: invent.c:xprname(), with a cost
-    pub fn bill_line(&mut self, letter: char, text: &str, cost: i64) -> String {
+    fn bill_line(&mut self, letter: char, text: &str, cost: i64) -> String {
         let zorkmids = self.currency(cost);
         if self.instance_flags.menu_tab_sep {
             format!("{letter} - {text}\t{cost:>6} {zorkmids}")
@@ -1787,7 +1787,7 @@ impl Game {
 
     /// The `Ix` command: what the hero used up and still owes for.
     /// C: shk.c:doinvbill()
-    pub fn show_used_up_bill(&mut self) {
+    pub(crate) fn show_used_up_bill(&mut self) {
         let Some(shopkeeper) = self.attending_shopkeeper() else {
             self.impossible("doinvbill: no shopkeeper?");
             return;
@@ -1876,7 +1876,7 @@ impl Game {
 
     /// The `Iu` command: what the hero carries and has not paid for.
     /// C: invent.c:dounpaid()
-    pub fn show_unpaid(&mut self) {
+    pub(crate) fn show_unpaid(&mut self) {
         let carried = self.all_unpaid(self.inventory);
         let on_floor = self.count_unpaid(self.level.floor_objects);
         let buried = self.count_unpaid(self.level.buried_objects);
@@ -1995,7 +1995,7 @@ impl Game {
     /// The first thing for sale at (`x`, `y`), if the shopkeeper would tell its
     /// price.
     /// C: shk.c:shop_object()
-    pub fn priced_object_at(&mut self, x: i16, y: i16) -> Option<ObjectId> {
+    pub(crate) fn priced_object_at(&mut self, x: i16, y: i16) -> Option<ObjectId> {
         let shopkeeper = self
             .shopkeeper_of(self.shop_room_at(x, y))
             .filter(|&shopkeeper| self.in_his_shop(shopkeeper))?;
@@ -2011,7 +2011,7 @@ impl Game {
 
     /// The shopkeeper tells the prices of `first` and what lies below it.
     /// C: shk.c:price_quote()
-    pub fn quote_prices(&mut self, first: ObjectId) {
+    pub(crate) fn quote_prices(&mut self, first: ObjectId) {
         let hero = self.hero.position;
         let Some(shopkeeper) = self
             .shopkeeper_of(self.shop_room_inside(hero.x, hero.y))
@@ -2150,7 +2150,7 @@ impl Game {
 
     /// The hero chats with `shopkeeper`.
     /// C: shk.c:shk_chat()
-    pub fn chat_with_shopkeeper(&mut self, shopkeeper: MonsterId) {
+    pub(crate) fn chat_with_shopkeeper(&mut self, shopkeeper: MonsterId) {
         if !self.monsters.get(shopkeeper).is_shopkeeper {
             // The monster type is shopkeeper, but this one isn't actually a
             // shk, which could happen if someone wishes for a shopkeeper
@@ -2263,7 +2263,8 @@ impl Game {
 
     /// The shop's bill follows `shopkeeper`, who became another monster.
     /// C: shk.c:replshk()
-    pub fn shopkeeper_replaced(&mut self, old: MonsterId, new: MonsterId) {
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn shopkeeper_replaced(&mut self, old: MonsterId, new: MonsterId) {
         if self.in_his_shop(old) && self.hero.shops[0] == self.shop_of(old).shop_room as u8 {
             self.shop_of_mut(new).bill_state = BillState::Active;
         }

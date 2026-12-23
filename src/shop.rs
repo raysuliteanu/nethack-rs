@@ -1,5 +1,5 @@
 //! Shops: shopkeepers, buying, selling and the bill.
 
-pub mod dealings;
-pub mod goods;
-pub mod shopkeeper;
+pub(crate) mod dealings;
+pub(crate) mod goods;
+mod shopkeeper;
