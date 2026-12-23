@@ -862,11 +862,11 @@ impl Game {
                 self.delete_engraving_at(x, y);
                 // The message below tells that the walls are restored, so show
                 // it on the screen.
-                let seen = self.vision.vision_array(x, y);
+                let seen = self.vision.could_see_bits_at(x, y);
                 let all = crate::display::vision::IN_SIGHT | crate::display::vision::COULD_SEE;
-                self.vision.set_vision_array(x, y, all);
+                self.vision.set_could_see_bits_at(x, y, all);
                 self.update_location(x, y);
-                self.vision.set_vision_array(x, y, seen);
+                self.vision.set_could_see_bits_at(x, y, seen);
                 self.block_point(x, y);
                 fixed = true;
             }

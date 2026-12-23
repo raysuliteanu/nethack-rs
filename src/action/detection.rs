@@ -1253,10 +1253,10 @@ impl Game {
         };
         let mut shown = TER_DETECT | TER_MAP | TER_TRP | TER_OBJ;
         // If hero is engulfed, show engulfer at the hero's spot.
-        let vision = self.vision.vision_array(hero.x, hero.y);
+        let vision = self.vision.could_see_bits_at(hero.x, hero.y);
         if self.hero.swallowed {
             self.vision
-                .set_vision_array(hero.x, hero.y, vision | IN_SIGHT);
+                .set_could_see_bits_at(hero.x, hero.y, vision | IN_SIGHT);
         }
         let detects = self.hero.properties[DETECT_MONSTERS].extrinsic;
         self.hero.properties[DETECT_MONSTERS].extrinsic |= I_SPECIAL;
@@ -1323,7 +1323,7 @@ impl Game {
         }
         self.reconstrain_map();
         self.hero.properties[DETECT_MONSTERS].extrinsic = detects;
-        self.vision.set_vision_array(hero.x, hero.y, vision);
+        self.vision.set_could_see_bits_at(hero.x, hero.y, vision);
         // Replace monsters with remembered, unseen monsters, then run
         // see_monsters() to update visible ones and warned-of ones.
         for x in columns {

@@ -94,7 +94,7 @@ fn assert_same_vision(game: &Game, context: &str) {
             for x in 0..COLNO {
                 assert_eq!(
                     *row.add(x),
-                    game.vision.vision_array(x as i16, y as i16),
+                    game.vision.could_see_bits_at(x as i16, y as i16),
                     "{context}: viz_array[{y}][{x}]"
                 );
             }

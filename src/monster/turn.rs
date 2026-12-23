@@ -464,10 +464,10 @@ impl Game {
             return;
         }
         let (x, y) = (m.x, m.y);
-        let seen = self.vision.vision_array(x, y);
+        let seen = self.vision.could_see_bits_at(x, y);
         // Override vision, forcing hero to be unable to see monster's spot.
         let hidden = seen & !(crate::display::vision::IN_SIGHT | crate::display::vision::COULD_SEE);
-        self.vision.set_vision_array(x, y, hidden);
+        self.vision.set_could_see_bits_at(x, y, hidden);
         if t.is_hider() {
             self.hide_again(monster);
         }
@@ -475,7 +475,7 @@ impl Game {
         if t.symbol == S_MIMIC && self.monsters.get(monster).appearance_kind() == 0 {
             self.hide_again(monster);
         }
-        self.vision.set_vision_array(x, y, seen);
+        self.vision.set_could_see_bits_at(x, y, seen);
         if hides_under {
             self.hide_under(monster);
         }

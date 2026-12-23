@@ -421,7 +421,7 @@ impl Game {
         } else {
             COULD_SEE
         };
-        self.vision.set_vision_array(x, y, sight);
+        self.vision.set_could_see_bits_at(x, y, sight);
 
         match distance {
             // Fire traps.

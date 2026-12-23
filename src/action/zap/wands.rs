@@ -348,13 +348,14 @@ impl Game {
             self.level.memory[crate::dungeon::level::cell_index(x, y)].seen_angles = 0xff;
         }
         let blind = self.blind();
-        let save = self.vision.vision_array(x, y);
+        let save = self.vision.could_see_bits_at(x, y);
         if !blind {
             use crate::display::vision::{COULD_SEE, IN_SIGHT};
-            self.vision.set_vision_array(x, y, COULD_SEE | IN_SIGHT);
+            self.vision
+                .set_could_see_bits_at(x, y, COULD_SEE | IN_SIGHT);
         }
         self.update_location(x, y);
-        self.vision.set_vision_array(x, y, save);
+        self.vision.set_could_see_bits_at(x, y, save);
     }
 
     /// Casts spell `pseudo`, which works as a wand does.

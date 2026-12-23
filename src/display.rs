@@ -1055,15 +1055,15 @@ impl Game {
         if !self.flags.sparkle {
             count /= 2;
         }
-        let saved = self.vision.vision_array(x, y);
-        self.vision.set_vision_array(
+        let saved = self.vision.could_see_bits_at(x, y);
+        self.vision.set_could_see_bits_at(
             x,
             y,
             saved | crate::display::vision::IN_SIGHT | crate::display::vision::COULD_SEE,
         );
         let glyph = self.monster_glyph_at(monster, GLYPH_MON_MALE_OFF, GLYPH_MON_FEM_OFF);
         self.flash_glyph_at(x, y, glyph, count);
-        self.vision.set_vision_array(x, y, saved);
+        self.vision.set_could_see_bits_at(x, y, saved);
         self.update_location(x, y);
     }
 

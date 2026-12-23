@@ -150,29 +150,29 @@ impl Default for Vision {
 
 impl Vision {
     /// C: gv.viz_array[y][x]
-    pub fn vision_array(&self, x: i16, y: i16) -> CouldSeeBits {
+    pub fn could_see_bits_at(&self, x: i16, y: i16) -> CouldSeeBits {
         self.tables[self.current].rows[y as usize][x as usize]
     }
 
     /// Sets C `gv.viz_array[y][x]`.
-    pub(crate) fn set_vision_array(&mut self, x: i16, y: i16, seen: CouldSeeBits) {
+    pub(crate) fn set_could_see_bits_at(&mut self, x: i16, y: i16, seen: CouldSeeBits) {
         self.tables[self.current].rows[y as usize][x as usize] = seen;
     }
 
     /// C macro: vision.h:couldsee()
     pub(crate) fn could_see(&self, x: i16, y: i16) -> bool {
-        self.vision_array(x, y) & COULD_SEE != 0
+        self.could_see_bits_at(x, y) & COULD_SEE != 0
     }
 
     /// C macro: vision.h:cansee()
     pub fn can_see_location(&self, x: i16, y: i16) -> bool {
-        self.vision_array(x, y) & IN_SIGHT != 0
+        self.could_see_bits_at(x, y) & IN_SIGHT != 0
     }
 
     /// C macro: vision.h:templit()
     #[expect(dead_code, reason = "ported from C, not called yet")]
     fn temporarily_lit_at(&self, x: i16, y: i16) -> bool {
-        self.vision_array(x, y) & TEMP_LIT != 0
+        self.could_see_bits_at(x, y) & TEMP_LIT != 0
     }
 
     /// C: gv.viz_rmin[row], gv.viz_rmax[row]
@@ -1003,7 +1003,7 @@ impl Game {
     /// C: vision.c:block_point()
     pub(crate) fn block_point(&mut self, x: i16, y: i16) {
         self.vision.fill_point(y as usize, x as usize);
-        if self.vision.vision_array(x, y) != 0 {
+        if self.vision.could_see_bits_at(x, y) != 0 {
             self.vision.full_recalc = true;
         }
     }
@@ -1012,7 +1012,7 @@ impl Game {
     /// C: vision.c:unblock_point()
     pub(crate) fn unblock_point(&mut self, x: i16, y: i16) {
         self.vision.dig_point(y as usize, x as usize);
-        if self.vision.vision_array(x, y) != 0 {
+        if self.vision.could_see_bits_at(x, y) != 0 {
             self.vision.full_recalc = true;
         }
     }

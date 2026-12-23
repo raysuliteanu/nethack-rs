@@ -288,8 +288,9 @@ impl Game {
                 self.extract_object(boulder);
                 // To get the messages right, the pit is seen for now.
                 if !self.blind() {
-                    let seen = self.vision.vision_array(x, y) | crate::display::vision::IN_SIGHT;
-                    self.vision.set_vision_array(x, y, seen);
+                    let seen =
+                        self.vision.could_see_bits_at(x, y) | crate::display::vision::IN_SIGHT;
+                    self.vision.set_could_see_bits_at(x, y, seen);
                 }
                 if !self.floor_effects_with(boulder, x, y, "fall") {
                     self.place_object(boulder, x, y);

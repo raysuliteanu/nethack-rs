@@ -315,7 +315,7 @@ impl Game {
     /// the window port, for a port that erased them.
     /// C: display.c:row_refresh()
     #[expect(dead_code, reason = "ported from C, not called yet")]
-    fn row_refresh(&mut self, start: i16, stop: i16, y: i16) {
+    fn resend_row(&mut self, start: i16, stop: i16, y: i16) {
         let corner = self.glyph_buffer.borrow().rows[0][0];
         let force = corner.tty_char != NUL_GBUF.tty_char
             || corner.glyph_map.color != NUL_GBUF.glyph_map.color

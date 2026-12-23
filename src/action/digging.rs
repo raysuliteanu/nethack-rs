@@ -1049,7 +1049,7 @@ impl Game {
             Terrain::Room
         };
         // Short-circuit vision recalc.
-        self.vision.set_vision_array(
+        self.vision.set_could_see_bits_at(
             x,
             y,
             crate::display::vision::IN_SIGHT | crate::display::vision::COULD_SEE,

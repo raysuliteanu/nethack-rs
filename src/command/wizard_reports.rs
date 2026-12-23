@@ -237,7 +237,7 @@ impl Game {
         ];
         for y in 0..ROWNO as i16 {
             let row: String = (1..COLNO as i16)
-                .map(|x| match self.vision.vision_array(x, y) {
+                .map(|x| match self.vision.could_see_bits_at(x, y) {
                     _ if self.hero_at(x, y) => '@',
                     0 => ' ',
                     seen => char::from(b'0' + seen),
