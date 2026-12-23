@@ -692,7 +692,7 @@ impl Game {
             let how = if self.hallucination() {
                 "trippy"
             } else {
-                self.body_part(crate::object::names::body_parts::LIGHT_HEADED)
+                self.body_part(crate::monster::body_parts::LIGHT_HEADED)
             };
             self.you_feel(&format!("rather {how}."));
             let n = self.hero.properties[CONFUSION].intrinsic + i64::from(self.rng.dice(2, 4));
@@ -1385,7 +1385,7 @@ impl Game {
                 self.make_sick(0, None, true, SICK_VOMITABLE);
             }
             if self.hero.hunger_state >= FAINTING {
-                let stomach = self.body_part(crate::object::names::body_parts::STOMACH);
+                let stomach = self.body_part(crate::monster::body_parts::STOMACH);
                 self.your(&format!("{stomach} heaves convulsively!"));
             } else {
                 vomited = true;

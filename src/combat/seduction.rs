@@ -14,8 +14,8 @@
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::end_of_game::Killer;
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::monster::body_parts::{HAIR, HAND};
 use crate::monster::traits::Creature;
-use crate::object::names::body_parts::{HAIR, HAND};
 use crate::tables::ids::*;
 
 /// The armor slots that a seducer empties, from the outside.

@@ -28,9 +28,9 @@ use crate::interface::window::{TextAttribute, WindowKind};
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_ANY, PICK_ONE,
 };
+use crate::monster::body_parts::ARM;
 use crate::monster::items::{MIGR_EXACT_XY, MIGR_RANDOM};
 use crate::monster::names::{Article, SUPPRESS_HALLUCINATION, SUPPRESS_IT, SUPPRESS_SADDLE};
-use crate::object::names::body_parts::ARM;
 use crate::object::names::grammar::{capitalized, plural_suffix};
 use crate::tables::DEFSYMS;
 use crate::tables::ids::*;

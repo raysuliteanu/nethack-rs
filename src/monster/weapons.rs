@@ -13,12 +13,12 @@
 //! C: weapon.c
 
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::monster::body_parts::HAND;
 use crate::monster::movement::{
     NEED_AXE, NEED_HTH_WEAPON, NEED_PICK_AXE, NEED_PICK_OR_AXE, NEED_RANGED_WEAPON, NEED_WEAPON,
     NO_WEAPON_WANTED,
 };
 use crate::monster::traits::Creature;
-use crate::object::names::body_parts::HAND;
 use crate::support::util::distance_squared;
 use crate::tables::ids::*;
 

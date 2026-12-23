@@ -16,6 +16,7 @@
 //! C: monst.h
 //! C: mextra.h
 
+pub(crate) mod body_parts;
 pub(crate) mod creation;
 pub(crate) mod death;
 mod eating;

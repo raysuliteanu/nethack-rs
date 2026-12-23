@@ -20,9 +20,9 @@ use crate::dungeon::level::{Coord, Terrain};
 use crate::flags::{AUTOUNLOCK_APPLY_KEY, AUTOUNLOCK_KICK, AUTOUNLOCK_UNTRAP};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::OccupationAction;
+use crate::monster::body_parts::FINGER;
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::object::OBJ_FLOOR;
-use crate::object::names::body_parts::FINGER;
 use crate::object::names::grammar::{an, capitalized};
 use crate::shop::goods::Alteration;
 use crate::tables::ids::*;
@@ -1530,7 +1530,7 @@ impl Game {
     /// C: pickup.c:use_container()
     /// C: pickup.c:tipcontainer_checks()
     pub(crate) fn opening_springs_trap(&mut self, container: ObjectId, why: &str) -> bool {
-        let gone = self.chest_trap(container, crate::object::names::body_parts::HAND, false);
+        let gone = self.chest_trap(container, crate::monster::body_parts::HAND, false);
         // Even if the trap fails, you've used up this turn.
         if self.multi_turn >= 0 {
             // In case we didn't become paralyzed.

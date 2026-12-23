@@ -976,7 +976,7 @@ impl Game {
     /// C: trap.c:float_up()
     fn trap_holds_floating_hero(&mut self) {
         use crate::dungeon::trap::{TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT};
-        use crate::object::names::body_parts::LEG;
+        use crate::monster::body_parts::LEG;
         let leg = self.body_part(LEG);
         match self.hero.trap_type {
             TT_PIT => {

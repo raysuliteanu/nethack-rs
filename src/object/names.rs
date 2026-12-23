@@ -18,8 +18,6 @@ use crate::game::Game;
 use crate::support::util::compare_ignore_case;
 use crate::tables::ids::*;
 use grammar::make_singular;
-
-pub(crate) mod body_parts;
 pub(crate) mod formatting;
 pub mod grammar;
 pub mod wish_parsing;

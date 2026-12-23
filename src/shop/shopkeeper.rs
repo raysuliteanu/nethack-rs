@@ -21,11 +21,11 @@ use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG};
 use crate::dungeon::trap::TT_PIT;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::Monster;
+use crate::monster::body_parts::{EYE, HAND};
 use crate::monster::positions::{D_BROKEN, D_CLOSED};
 use crate::monster::priest::SpecialMove;
 use crate::monster::traits::Creature;
 use crate::monster::{BillState, ShopkeeperInfo};
-use crate::object::names::body_parts::{EYE, HAND};
 use crate::object::names::grammar::possessive;
 use crate::tables::SHTYPES;
 use crate::tables::ids::*;
@@ -1873,7 +1873,7 @@ impl Game {
                 |g| g.shopkeeper_his(shopkeeper),
             );
             let hand = self.monster_body_part(shopkeeper, HAND);
-            let neck = self.body_part(crate::object::names::body_parts::NECK);
+            let neck = self.body_part(crate::monster::body_parts::NECK);
             self.print_message(&format!("{name} lunges {his} {hand} toward your {neck}!"));
         }
         self.shopkeeper_pursues(shopkeeper);

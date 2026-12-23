@@ -19,11 +19,11 @@ use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain, cell_index};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::interface::pick_position::{glyph_is_object, glyph_is_warning};
+use crate::monster::body_parts::{FOOT, HEAD, NOSE, TOE};
 use crate::monster::names::{Article, SUPPRESS_SADDLE};
 use crate::monster::positions::D_TRAPPED;
 use crate::monster::traits::Creature;
 use crate::object::Object;
-use crate::object::names::body_parts::{FOOT, HEAD, NOSE, TOE};
 use crate::object::names::grammar::plural;
 use crate::tables::ids::*;
 

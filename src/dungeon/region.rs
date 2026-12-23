@@ -632,7 +632,7 @@ impl Game {
         }
         if !self.blind() {
             let eyes = crate::object::names::grammar::plural(
-                self.body_part(crate::object::names::body_parts::EYE),
+                self.body_part(crate::monster::body_parts::EYE),
             );
             self.your(&format!("{eyes} sting."));
             self.make_blinded(1, false);
@@ -644,9 +644,8 @@ impl Game {
             self.monsters_notice_resistance(crate::tables::ids::M_SEEN_POISON);
             return;
         }
-        let lungs = crate::object::names::grammar::plural(
-            self.body_part(crate::object::names::body_parts::LUNG),
-        );
+        let lungs =
+            crate::object::names::grammar::plural(self.body_part(crate::monster::body_parts::LUNG));
         self.print_message(&format!("Something is burning your {lungs}!"));
         self.you("cough and spit blood!");
         let hero = self.hero.position;

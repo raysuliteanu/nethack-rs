@@ -23,9 +23,9 @@
 use crate::dungeon::level::cell_index;
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::monster::body_parts::HAND;
 use crate::monster::names::species_name;
 use crate::monster::traits::Creature;
-use crate::object::names::body_parts::HAND;
 use crate::object::names::formatting::{CXN_ARTICLE, CXN_PFX_THE, CXN_SINGULAR};
 use crate::object::names::grammar::an;
 use crate::tables::ids::*;

@@ -21,9 +21,9 @@ use crate::dungeon::level::{Coord, Terrain};
 use crate::game::{Game, ObjectId};
 use crate::interface::menu_styles::ClassChoice;
 use crate::interface::window_helpers::PICK_ANY;
+use crate::monster::body_parts::{HAND, HEAD};
 use crate::object::erosion::{EF_DESTROY, EF_PAY, ErosionOutcome, ErosionType};
 use crate::object::inventory::{Chosen, ObjectSuitability};
-use crate::object::names::body_parts::{HAND, HEAD};
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, verb_tense};
 use crate::object::pickup::ObjectListFlags;
@@ -1819,7 +1819,7 @@ impl Game {
         }
         if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_BURIEDBALL {
             self.buried_ball_to_freedom();
-            let leg = self.body_part(crate::object::names::body_parts::LEG);
+            let leg = self.body_part(crate::monster::body_parts::LEG);
             self.print_message_the(&format!("clasp on your {leg} vanishes."));
         }
         self.update_inventory();
@@ -2119,7 +2119,7 @@ impl Game {
                 let t = self.monster_type_of(engulfer);
                 let how = if t.digests() {
                     let stomach =
-                        self.monster_body_part(engulfer, crate::object::names::body_parts::STOMACH);
+                        self.monster_body_part(engulfer, crate::monster::body_parts::STOMACH);
                     format!(
                         "{} {stomach} is lit.",
                         crate::object::names::grammar::possessive(&name)
@@ -2461,8 +2461,7 @@ impl Game {
                 }
             } else if engulfer.is_some() {
                 let whose = crate::object::names::grammar::possessive(&self.monster_name(monster));
-                let stomach =
-                    self.monster_body_part(monster, crate::object::names::body_parts::STOMACH);
+                let stomach = self.monster_body_part(monster, crate::monster::body_parts::STOMACH);
                 let head = self.body_part(HEAD);
                 self.you_hear(&format!(
                     "something hit {whose} {stomach} over your {head}!"

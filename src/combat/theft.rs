@@ -13,8 +13,8 @@
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::AfterMove;
+use crate::monster::body_parts::FOOT;
 use crate::monster::traits::Creature;
-use crate::object::names::body_parts::FOOT;
 use crate::tables::ids::*;
 
 /// C: PLNMSG_MON_TAKES_OFF_ITEM
@@ -755,9 +755,7 @@ impl Game {
                     "{name} pulls {what} away from you and absorbs {them}!"
                 ));
             } else {
-                let mut hands = self
-                    .body_part(crate::object::names::body_parts::HAND)
-                    .to_owned();
+                let mut hands = self.body_part(crate::monster::body_parts::HAND).to_owned();
                 if self.bimanual(object) {
                     hands = crate::object::names::grammar::plural(&hands);
                 }

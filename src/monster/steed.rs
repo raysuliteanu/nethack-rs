@@ -21,6 +21,7 @@ use crate::end_of_game::Killer;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::movement::{SLT_ENCUMBER, TEST_MOVE};
 use crate::hero::teleport::MOVE_ALLOW_DRAG;
+use crate::monster::body_parts::LEG;
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::monster::death::DismountReason;
 use crate::monster::movement::NO_TRAP_FLAGS;
@@ -28,7 +29,6 @@ use crate::monster::names::{
     Article, SUPPRESS_HALLUCINATION, SUPPRESS_INVISIBLE, SUPPRESS_IT, SUPPRESS_SADDLE,
 };
 use crate::monster::traits::Creature;
-use crate::object::names::body_parts::LEG;
 use crate::object::names::grammar::{an, capitalized};
 use crate::tables::ids::*;
 

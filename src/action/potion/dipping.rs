@@ -72,7 +72,7 @@ impl Game {
         let (name, short) = match chosen {
             Chosen::Hands => {
                 let hands = crate::object::names::grammar::plural(
-                    self.body_part(crate::object::names::body_parts::HAND),
+                    self.body_part(crate::monster::body_parts::HAND),
                 );
                 (format!("your {hands}"), "them")
             }
@@ -234,7 +234,7 @@ impl Game {
             return ECMD_OK;
         }
         let Chosen::Object(object) = dipped else {
-            let hand = self.body_part(crate::object::names::body_parts::HAND);
+            let hand = self.body_part(crate::monster::body_parts::HAND);
             self.you(&format!(
                 "can't fit your {hand} into the mouth of the bottle!"
             ));

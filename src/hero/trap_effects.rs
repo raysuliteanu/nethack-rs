@@ -21,12 +21,12 @@ use crate::dungeon::trap::{
 };
 use crate::end_of_game::Killer;
 use crate::game::{Game, ObjectId};
+use crate::monster::body_parts::{ARM, FOOT, HEAD, LEG, SPINE};
 use crate::monster::traits::Creature;
 use crate::monster::trap_effects::{
     FAILEDUNTRAP, FORCEBUNGLE, FORCETRAP, HURTLING, NOWEBMSG, TOOKPLUNGE, VIASITTING,
 };
 use crate::monster::trap_effects::{GUSH_OF_WATER, squeak};
-use crate::object::names::body_parts::{ARM, FOOT, HEAD, LEG, SPINE};
 use crate::object::names::grammar::an;
 use crate::tables::ids::*;
 

@@ -263,7 +263,7 @@ impl Game {
                 let what = self.object_name(object);
                 let what = self.the_upper(&what);
                 let name = crate::object::names::grammar::possessive(&self.monster_name(monster));
-                let hand = self.monster_body_part(monster, crate::object::names::body_parts::HAND);
+                let hand = self.monster_body_part(monster, crate::monster::body_parts::HAND);
                 let stops = self.object_tense(object, "stop");
                 self.print_message(&format!("{what} in {name} {hand} {stops} shining."));
             }

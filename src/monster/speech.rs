@@ -15,9 +15,9 @@
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::Terrain;
 use crate::game::{Game, MonsterId};
+use crate::monster::body_parts::BLOOD;
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::monster::traits::Creature;
-use crate::object::names::body_parts::BLOOD;
 use crate::object::names::grammar::an;
 use crate::tables::ids::*;
 

@@ -91,7 +91,7 @@ impl Game {
                         "This food really hits the spot!"
                     });
                 } else if self.hero.nutrition < 700 {
-                    let stomach = self.body_part(crate::object::names::body_parts::STOMACH);
+                    let stomach = self.body_part(crate::monster::body_parts::STOMACH);
                     self.print_message(&format!("This satiates your {stomach}!"));
                 }
             }

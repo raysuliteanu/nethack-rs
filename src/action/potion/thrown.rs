@@ -11,9 +11,9 @@
 //! C: potion.c
 
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::monster::body_parts::HEAD;
 use crate::monster::names::{Article, SUPPRESS_IT, SUPPRESS_SADDLE};
 use crate::monster::traits::Creature;
-use crate::object::names::body_parts::HEAD;
 use crate::object::names::grammar::possessive;
 use crate::tables::ids::*;
 

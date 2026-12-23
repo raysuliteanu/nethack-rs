@@ -743,7 +743,7 @@ impl Game {
             if self.has_property(WOUNDED_LEGS) {
                 // Both apply to steed instead of hero when mounted.
                 let legs = self.hero.properties[WOUNDED_LEGS].extrinsic & (W_RINGL | W_RINGR);
-                let leg = self.monster_body_part(monster, crate::object::names::body_parts::LEG);
+                let leg = self.monster_body_part(monster, crate::monster::body_parts::LEG);
                 let leg = if legs == W_RINGL | W_RINGR {
                     crate::object::names::grammar::plural(leg)
                 } else {

@@ -939,7 +939,7 @@ impl Game {
             Some(o) => self.your_object_name(o),
             None => format!(
                 "your {}",
-                self.body_part(crate::object::names::body_parts::FINGERTIP)
+                self.body_part(crate::monster::body_parts::FINGERTIP)
             ),
         };
         if !self.freehand()
@@ -1161,7 +1161,7 @@ impl Game {
             }
             None => format!(
                 "your {}",
-                self.body_part(crate::object::names::body_parts::FINGERTIP)
+                self.body_part(crate::monster::body_parts::FINGERTIP)
             ),
         };
         self.you(&format!("{engrave_verb} the {surface_name} with {with}."));

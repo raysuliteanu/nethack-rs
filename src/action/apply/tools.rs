@@ -32,9 +32,9 @@ use crate::dungeon::level::{Coord, Terrain};
 use crate::game::{Game, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::hero::attributes::TIMEOUT;
+use crate::monster::body_parts::{FACE, HAND, NOSE};
 use crate::monster::traits::Creature;
 use crate::object::inventory::Chosen;
-use crate::object::names::body_parts::{FACE, HAND, NOSE};
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, plural_suffix, verb_tense};
 use crate::tables::ids::*;
@@ -1015,8 +1015,7 @@ impl Game {
         } else if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
             if hero_sees_it {
                 let whose = crate::object::names::grammar::possessive(&self.monster_name(engulfer));
-                let stomach =
-                    self.monster_body_part(engulfer, crate::object::names::body_parts::STOMACH);
+                let stomach = self.monster_body_part(engulfer, crate::monster::body_parts::STOMACH);
                 self.you(&format!("reflect {whose} {stomach}."));
             }
         } else if self.underwater() {
@@ -1083,8 +1082,7 @@ impl Game {
             self.zap_yourself(object, true);
         } else if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
             let whose = crate::object::names::grammar::possessive(&self.monster_name(engulfer));
-            let stomach =
-                self.monster_body_part(engulfer, crate::object::names::body_parts::STOMACH);
+            let stomach = self.monster_body_part(engulfer, crate::monster::body_parts::STOMACH);
             self.you(&format!("take a picture of {whose} {stomach}."));
         } else if dz != 0 {
             let what = if dz > 0 {

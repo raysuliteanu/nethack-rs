@@ -18,7 +18,7 @@ pub(crate) const SOUND_LIBRARY: &str = "nosound";
 
 use crate::dungeon::level::{Coord, ROOM_OFFSET, RoomKind};
 use crate::game::{Game, MonsterId};
-use crate::object::names::body_parts::{HAIR, HEAD, NECK};
+use crate::monster::body_parts::{HAIR, HEAD, NECK};
 use crate::object::names::grammar::verb_tense;
 use crate::tables::ids::{MS_ANIMAL, PM_ORACLE, S_ANT};
 

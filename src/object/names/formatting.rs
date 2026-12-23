@@ -17,11 +17,11 @@
 //! C: rumors.c
 
 use super::JAPANESE_ITEMS;
-use super::body_parts::HAND;
 use super::grammar::{
     an, capitalized, just_an, make_plural, make_singular, plural_suffix, verb_tense,
 };
 use crate::game::{Game, ObjectId};
+use crate::monster::body_parts::HAND;
 use crate::monster::monster_type::{FEMALE, MALE, NEUTRAL};
 use crate::support::util::{compare_ignore_case_n, find_substring_ignore_case, lower_char};
 use crate::tables::ids::*;

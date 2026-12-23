@@ -16,8 +16,8 @@ use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::{Coord, Terrain};
 use crate::game::Game;
 use crate::hero::hurtling::walk_path;
+use crate::monster::body_parts::LEG;
 use crate::monster::traits::Creature;
-use crate::object::names::body_parts::LEG;
 use crate::object::names::grammar::plural;
 use crate::tables::ids::*;
 

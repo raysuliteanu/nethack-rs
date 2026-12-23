@@ -13,8 +13,8 @@
 
 use crate::game::{Game, ObjectId};
 use crate::hero::attributes::TIMEOUT;
+use crate::monster::body_parts::NECK;
 use crate::monster::traits::Creature;
-use crate::object::names::body_parts::NECK;
 use crate::object::names::grammar::{capitalized, verb_tense};
 use crate::tables::ids::*;
 

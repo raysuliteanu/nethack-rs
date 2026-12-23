@@ -1343,7 +1343,7 @@ impl Game {
         let o = self.objects.get(object);
         let (object_type, class) = (o.kind, o.class);
         if object_type == BOULDER && self.sokoban_rules() {
-            let hand = self.body_part(crate::object::names::body_parts::HAND);
+            let hand = self.body_part(crate::monster::body_parts::HAND);
             self.you(&format!("cannot get your {hand} around this boulder."));
             return -1;
         }

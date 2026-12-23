@@ -920,7 +920,7 @@ impl Game {
                     let name = self.monster_name_upper(cat);
                     self.print_message(&format!("{name} inside the box is still alive!"));
                 } else {
-                    let foot = self.body_part(crate::object::names::body_parts::FOOT);
+                    let foot = self.body_part(crate::monster::body_parts::FOOT);
                     self.you(&format!("think something brushed your {foot}."));
                 }
                 self.name_monster(cat, "Schroedinger's Cat");

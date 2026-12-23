@@ -1677,7 +1677,7 @@ impl Game {
     /// Says that welded `object` cannot be let go.
     /// What the hero's hand is called in their present form, or `both`.
     pub(crate) fn hands(&mut self, both: bool) -> String {
-        let hand = self.body_part(crate::object::names::body_parts::HAND);
+        let hand = self.body_part(crate::monster::body_parts::HAND);
         if both {
             crate::object::names::grammar::plural(hand)
         } else {

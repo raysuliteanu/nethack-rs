@@ -24,12 +24,12 @@ use crate::end_of_game::Killer;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::hero::trap_effects::TT_WEB;
+use crate::monster::body_parts::FOOT;
+use crate::monster::body_parts::HEAD;
 use crate::monster::items::MIGR_RANDOM;
 use crate::monster::positions::{D_BROKEN, D_NODOOR, D_TRAPPED};
 use crate::monster::traits::Creature;
 use crate::monster::trap_effects::{FORCEBUNGLE, FORCETRAP};
-use crate::object::names::body_parts::FOOT;
-use crate::object::names::body_parts::HEAD;
 use crate::object::names::grammar::an;
 use crate::tables::ids::*;
 
@@ -2219,7 +2219,7 @@ impl Game {
                     let whose =
                         crate::object::names::grammar::possessive(&self.monster_name(engulfer));
                     let stomach =
-                        self.monster_body_part(engulfer, crate::object::names::body_parts::STOMACH);
+                        self.monster_body_part(engulfer, crate::monster::body_parts::STOMACH);
                     self.you(&format!("pierce {whose} {stomach} wall!"));
                 }
                 let unique = t.generation_flags & G_UNIQ != 0;

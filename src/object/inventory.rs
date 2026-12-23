@@ -1261,7 +1261,7 @@ impl Game {
                         "bare"
                     };
                     let hands = crate::object::names::grammar::plural(
-                        self.body_part(crate::object::names::body_parts::HAND),
+                        self.body_part(crate::monster::body_parts::HAND),
                     );
                     (
                         crate::display::NO_GLYPH,
@@ -2143,7 +2143,7 @@ impl Game {
     /// C: invent.c:look_here()
     /// C: invent.c:display_minventory()
     fn look_inside_engulfer(&mut self, engulfer: crate::game::MonsterId) -> i32 {
-        use crate::object::names::body_parts::STOMACH;
+        use crate::monster::body_parts::STOMACH;
         let verb = if self.blind() { "feel" } else { "see" };
         let whose = crate::object::names::grammar::possessive(&self.monster_name(engulfer));
         let stomach = self.monster_body_part(engulfer, STOMACH);
@@ -2556,9 +2556,8 @@ impl Game {
     /// The hero's hands, as a choice for doing `action`.
     /// C: invent.c:getobj_hands_txt()
     fn get_object_hands_text(&mut self, action: &str) -> String {
-        let hands = crate::object::names::grammar::plural(
-            self.body_part(crate::object::names::body_parts::HAND),
-        );
+        let hands =
+            crate::object::names::grammar::plural(self.body_part(crate::monster::body_parts::HAND));
         match action {
             "grease" => format!(
                 "your {}",
@@ -2566,13 +2565,13 @@ impl Game {
                     "gloves".to_owned()
                 } else {
                     crate::object::names::grammar::plural(
-                        self.body_part(crate::object::names::body_parts::FINGER),
+                        self.body_part(crate::monster::body_parts::FINGER),
                     )
                 }
             ),
             "write with" => format!(
                 "your {}",
-                self.body_part(crate::object::names::body_parts::FINGERTIP)
+                self.body_part(crate::monster::body_parts::FINGERTIP)
             ),
             "wield" => format!(
                 "your {} {hands}{}",

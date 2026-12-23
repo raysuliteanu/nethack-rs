@@ -22,7 +22,7 @@ use crate::dungeon::trap::{
 use crate::end_of_game::Killer;
 use crate::game::{Game, ObjectId};
 use crate::hero::movement::SLT_ENCUMBER;
-use crate::object::names::body_parts::{HEAD, LEG};
+use crate::monster::body_parts::{HEAD, LEG};
 use crate::object::{OBJ_FLOOR, OBJ_FREE};
 use crate::support::util::{chebyshev_distance, distance_squared};
 use crate::tables::ids::*;

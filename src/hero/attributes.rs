@@ -343,7 +343,7 @@ impl Game {
             && property.extrinsic == 0
         {
             // C forgets the space before it (UB-056, bug-compatible with C).
-            let face = self.body_part(crate::object::names::body_parts::FACE);
+            let face = self.body_part(crate::monster::body_parts::FACE);
             return format!("due to goop covering your {face}");
         } else {
             return String::new();
@@ -1575,9 +1575,7 @@ impl Game {
         }
         if how != 2 && self.hero.steed.is_none() {
             let both = W_RINGL | W_RINGR;
-            let mut name = self
-                .body_part(crate::object::names::body_parts::LEG)
-                .to_owned();
+            let mut name = self.body_part(crate::monster::body_parts::LEG).to_owned();
             if legs.extrinsic & both == both {
                 name = plural(&name);
             }

@@ -21,8 +21,8 @@ use crate::interface::window::{TextAttribute, WindowKind};
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE,
 };
+use crate::monster::body_parts::HAND;
 use crate::object::inventory::ObjectSuitability;
-use crate::object::names::body_parts::HAND;
 use crate::object::names::grammar::an;
 use crate::object::names::grammar::plural;
 use crate::object::naming::{call_ok, name_ok};

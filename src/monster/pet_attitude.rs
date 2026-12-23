@@ -13,6 +13,7 @@
 //! C: dog.c
 
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::monster::body_parts::EYE;
 use crate::monster::death::DismountReason;
 use crate::monster::monster_type::same_race;
 use crate::monster::movement::{
@@ -21,7 +22,6 @@ use crate::monster::movement::{
 use crate::monster::pet_movement::FULL_MOON;
 use crate::monster::traits::Creature;
 use crate::monster::{MonsterExtensions, PetMemory};
-use crate::object::names::body_parts::EYE;
 use crate::tables::ids::*;
 
 impl Game {

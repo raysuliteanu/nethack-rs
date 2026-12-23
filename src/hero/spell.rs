@@ -19,8 +19,8 @@ use crate::interface::window::WindowKind;
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, PICK_NONE, PICK_ONE,
 };
+use crate::monster::body_parts::{FACE, HEAD};
 use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionType};
-use crate::object::names::body_parts::{FACE, HEAD};
 use crate::object::names::grammar::an;
 use crate::tables::ids::*;
 
@@ -422,7 +422,7 @@ impl Game {
             }
             if dullness > 0 {
                 let eyes = crate::object::names::grammar::plural(
-                    self.body_part(crate::object::names::body_parts::EYE),
+                    self.body_part(crate::monster::body_parts::EYE),
                 );
                 self.print_message(&format!(
                     "This book is so dull that you can't keep your {eyes} open."
