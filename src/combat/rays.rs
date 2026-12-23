@@ -18,6 +18,7 @@
 //! C: mthrowu.c
 //! C: mcastu.c
 
+use crate::action::zap::rays::FLASH_TYPES;
 use crate::action::zap::{
     ZT_ACID, ZT_COLD, ZT_DEATH, ZT_FIRE, ZT_LIGHTNING, ZT_MAGIC_MISSILE, ZT_POISON_GAS, ZT_SLEEP,
     zap_position,
@@ -40,6 +41,106 @@ use crate::object::names::grammar::an;
 use crate::object::names::grammar::plural;
 use crate::tables::Attack;
 use crate::tables::ids::*;
+
+/// C: hallublasts[]
+const HALLUBLASTS: [&str; 96] = [
+    "asteroids",
+    "beads",
+    "bubbles",
+    "butterflies",
+    "champagne",
+    "chaos",
+    "coins",
+    "cotton candy",
+    "crumbs",
+    "dark matter",
+    "darkness",
+    "data",
+    "dust specks",
+    "emoticons",
+    "emotions",
+    "entropy",
+    "flowers",
+    "foam",
+    "fog",
+    "gamma rays",
+    "gelatin",
+    "gemstones",
+    "ghosts",
+    "glass shards",
+    "glitter",
+    "good vibes",
+    "gravel",
+    "gravity",
+    "gravy",
+    "grawlixes",
+    "holy light",
+    "hornets",
+    "hot air",
+    "hyphens",
+    "hypnosis",
+    "infrared",
+    "insects",
+    "jargon",
+    "laser beams",
+    "leaves",
+    "lightening",
+    "logic gates",
+    "magma",
+    "marbles",
+    "mathematics",
+    "megabytes",
+    "metal shavings",
+    "metapatterns",
+    "meteors",
+    "mist",
+    "mud",
+    "music",
+    "nanites",
+    "needles",
+    "noise",
+    "nostalgia",
+    "oil",
+    "paint",
+    "photons",
+    "pixels",
+    "plasma",
+    "polarity",
+    "powder",
+    "powerups",
+    "prismatic light",
+    "pure logic",
+    "purple",
+    "radio waves",
+    "rainbows",
+    "rock music",
+    "rocket fuel",
+    "rope",
+    "sadness",
+    "salt",
+    "sand",
+    "scrolls",
+    "sludge",
+    "smileys",
+    "snowflakes",
+    "sparkles",
+    "specularity",
+    "spores",
+    "stars",
+    "steam",
+    "tetrahedrons",
+    "text",
+    "the past",
+    "tornadoes",
+    "toxic waste",
+    "ultraviolet light",
+    "viruses",
+    "water",
+    "waveforms",
+    "wind",
+    "X-rays",
+    "zorkmids",
+];
 
 /// The hero's fireball.
 /// C: ZT_SPELL(ZT_FIRE)
@@ -1606,6 +1707,109 @@ impl Game {
         } else {
             self.erode_object(object, None, ErosionType::Corrode, EF_GREASE | EF_VERBOSE);
         }
+    }
+
+    /// What a ray of type `beam_type` is called.
+    /// C: zap.c:flash_str()
+    pub(crate) fn flash_text(&mut self, beam_type: i32) -> String {
+        if self.hallucination() {
+            format!("blast of {}", self.hallucinatory_blast())
+        } else {
+            FLASH_TYPES[beam_type as usize].to_owned()
+        }
+    }
+
+    /// What a hallucinating hero takes a ray for.
+    /// C: mthrowu.c:rnd_hallublast()
+    pub(crate) fn hallucinatory_blast(&mut self) -> &'static str {
+        HALLUBLASTS[self.rng.below(HALLUBLASTS.len() as i32) as usize]
+    }
+
+    /// Whether a ray hits something with armor class `armor_class`; it is that of the
+    /// hero's spell `spell`, or 0.
+    /// C: zap.c:zap_hit()
+    pub(crate) fn zap_hit(&mut self, armor_class: i32, spell: i16) -> bool {
+        let chance = self.rng.below(20);
+        let bonus = if spell != 0 {
+            self.spell_to_hit_bonus(spell)
+        } else {
+            0
+        };
+        // Small chance for naked target to avoid being hit.
+        if chance == 0 {
+            return self.rng.roll(10) < armor_class + bonus;
+        }
+        // C macro: AC_VALUE()
+        let armor_class = if armor_class >= 0 {
+            armor_class
+        } else {
+            -self.rng.roll(-armor_class)
+        };
+        3 - chance < armor_class + bonus
+    }
+
+    /// The direction a ray going (`dx`, `dy`) bounces off (`start_x`, `start_y`).
+    /// C: zap.c:bounce_dir()
+    pub(crate) fn bounce_direction(
+        &mut self,
+        start_x: i16,
+        start_y: i16,
+        dx: i32,
+        dy: i32,
+        bounces_back: i32,
+    ) -> (i32, i32) {
+        if dx == 0 || dy == 0 || self.rng.below(bounces_back) == 0 {
+            return (-dx, -dy);
+        }
+        let (last_x, last_y) = (start_x - dx as i16, start_y - dy as i16);
+        // Whether the ray could go on from (`x`, `y`), past it to
+        // (`x2`, `y2`).
+        let open = |g: &Game, x: i16, y: i16, x2: i16, y2: i16| {
+            let passes =
+                |x, y| crate::dungeon::level::is_on_map(x, y) && zap_position(g.terrain_at(x, y));
+            passes(x, y) && !g.closed_door(x, y) && (g.terrain_at(x, y).is_room() || passes(x2, y2))
+        };
+        let mut bounce = 0;
+        if open(self, start_x, last_y, start_x + dx as i16, last_y) {
+            bounce = 1;
+        }
+        if open(self, last_x, start_y, last_x, start_y + dy as i16)
+            && (bounce == 0 || self.rng.below(2) != 0)
+        {
+            bounce = 2;
+        }
+        match bounce {
+            0 => (-dx, -dy),
+            1 => (dx, -dy),
+            _ => (-dx, dy),
+        }
+    }
+
+    /// Whether something of the hero's reflects an attack; says so between
+    /// `before` and `after`.
+    /// C: muse.c:ureflects()
+    pub(crate) fn hero_reflects(&mut self, before: &str, after: &str) -> bool {
+        // Check from outermost to innermost objects.
+        let from = self.hero.properties[REFLECTING].extrinsic;
+        let (what, kind) = if from & W_ARMS != 0 {
+            ("shield", Some(SHIELD_OF_REFLECTION))
+        } else if from & W_WEP != 0 {
+            ("weapon", None) // Due to wielded artifact weapon.
+        } else if from & W_AMUL != 0 {
+            ("medallion", Some(AMULET_OF_REFLECTION))
+        } else if from & W_ARM != 0 {
+            let skin = self.worn.skin.is_some();
+            (if skin { "luster" } else { "armor" }, None)
+        } else if self.hero.current_species == PM_SILVER_DRAGON {
+            ("scales", None)
+        } else {
+            return false;
+        };
+        self.print_message(&format!("{before} {what}{after}"));
+        if let Some(kind) = kind {
+            self.make_known(kind);
+        }
+        true
     }
 }
 
