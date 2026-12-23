@@ -38,7 +38,7 @@ docker build --quiet --platform linux/arm64 \
 # The Rust programs link the lane's own Lua.
 run_in linux/amd64 nethack-rs-linux-amd64 ./scripts/build-lua.sh >/dev/null
 run_in linux/arm64 nethack-rs-linux-cross bash -euc '
-    cargo build --quiet --bins --target x86_64-unknown-linux-gnu
+    cargo build --quiet --bins -p nethack-rs -p nethack-verification --target x86_64-unknown-linux-gnu
     mkdir -p target/debug
     find target/x86_64-unknown-linux-gnu/debug -maxdepth 1 -type f -perm -u+x \
         -exec cp {} target/debug/ \;'
@@ -50,10 +50,11 @@ run_in linux/amd64 nethack-rs-linux-amd64 bash -euc '
     mkdir /tmp/bin
     cat >/tmp/bin/cargo <<"EOF"
 #!/bin/sh
-if [ $# -eq 4 ] && [ "$1 $2 $3" = "build --quiet --bin" ] && [ -x "/work/target/debug/$4" ]; then
+if [ $# -eq 6 ] && [ "$1 $2 $3 $4 $5" = "build --quiet -p nethack-verification --bin" ] \
+    && [ -x "/work/target/debug/$6" ]; then
     exit 0
 fi
-if [ "$*" = "build --bins" ]; then
+if [ "$*" = "build -p nethack-verification --bins" ]; then
     exit 0
 fi
 echo "error: cargo $* cannot run under x86-64 emulation; only CI can run this" >&2

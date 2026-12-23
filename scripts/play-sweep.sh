@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Lets the bot (src/bin/explore.rs) play a game of COMMANDS commands for every
-# role on each SEED, then replays its keys in C and Rust with
-# compare-replay.sh. The race, gender and alignment are role_init()'s choice.
+# Lets the bot (crates/nethack-verification/src/bin/explore.rs) play a game of
+# COMMANDS commands for every role on each SEED, then replays its keys in C and
+# Rust with compare-replay.sh. The race, gender and alignment are role_init()'s choice.
 # Unlike the other sweeps it plays on after a difference, and ends with a
 # count of why games failed. A game that stops at code that is not ported yet
 # fails, even if everything before it matches. Failed games keep their keys.
@@ -86,7 +86,7 @@ shift
 
 # Builds everything, and checks one empty game.
 "$root/scripts/compare-replay.sh" "$root/oracle/scripts/empty.keys" 1 >/dev/null
-cargo build --quiet --bin explore
+cargo build --quiet -p nethack-verification --bin explore
 mkdir -p "$games"
 export REPLAY_BUILT=1
 

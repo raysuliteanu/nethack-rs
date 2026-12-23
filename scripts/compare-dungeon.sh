@@ -87,7 +87,7 @@ printf '# Oracle system configuration\nWIZARDS=*\n' >"$root/reference/oracle/sys
 cp "$build_dir/dat/nhdat" "$build_dir/dat/license" "$build_dir/dat/symbols" \
     "$root/reference/oracle/"
 : >"$root/reference/oracle/perm"
-cargo build --quiet --bin dump_dungeon
+cargo build --quiet -p nethack-verification --bin dump_dungeon
 
 if [[ ${#seeds[@]} -eq 1 ]]; then
     compare_seed "${seeds[0]}"

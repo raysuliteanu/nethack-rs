@@ -71,7 +71,7 @@ fi
 
 mkdir -p "$root/reference/oracle"
 printf '# Oracle system configuration\nWIZARDS=*\n' >"$root/reference/oracle/sysconf"
-cargo build --quiet --release --bin dump_levels
+cargo build --quiet --release -p nethack-verification --bin dump_levels
 
 if [[ ${#seeds[@]} -eq 1 ]]; then
     compare_seed "${seeds[0]}"

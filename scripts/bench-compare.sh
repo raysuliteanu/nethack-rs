@@ -5,8 +5,8 @@ set -euo pipefail
 #
 # - levels: every level of the dungeon built in one game (the shim oracle's
 #   NETHACK_ORACLE_ALL_LEVELS against dump_levels);
-# - turns: a game of COMMANDS commands of the bot (src/bin/explore.rs),
-#   replayed (the shim oracle against src/bin/replay.rs);
+# - turns: a game of COMMANDS commands of the bot (the verification package's
+#   explore), replayed (the shim oracle against its replay);
 # - save: restoring that game and saving it again at once.
 #
 # Both sides are the oracle drivers that the comparisons use, built as the
@@ -33,7 +33,7 @@ fi
 
 "$root/scripts/build-lua.sh"
 "$root/scripts/build-shim-oracle.sh"
-cargo build --quiet --release --bin dump_levels --bin replay --bin explore
+cargo build --quiet --release -p nethack-verification --bin dump_levels --bin replay --bin explore
 mkdir -p "$root/reference/oracle" "$root/reference/bench"
 printf '# Oracle system configuration\nWIZARDS=*\n' >"$root/reference/oracle/sysconf"
 

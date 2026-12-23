@@ -23,7 +23,7 @@ printf '# Oracle system configuration\nWIZARDS=*\n' >"$root/reference/oracle/sys
 cp "$build_dir/dat/nhdat" "$build_dir/dat/license" "$build_dir/dat/symbols" \
     "$root/reference/oracle/"
 : >"$root/reference/oracle/perm"
-cargo build --quiet --bin dump_level
+cargo build --quiet -p nethack-verification --bin dump_level
 
 for seed in "${seeds[@]}"; do
     playground="$(mktemp -d "$root/reference/oracle/level.XXXXXX")"
@@ -39,7 +39,7 @@ for seed in "${seeds[@]}"; do
     # The dump has one block per level made; level 1 is the first.
     awk 'NR > 1 && /^level / { exit } { print }' "$playground/c-levels.txt" \
         >"$playground/level.txt"
-    cargo run --quiet --bin dump_level -- --seed "$seed" \
+    cargo run --quiet -p nethack-verification --bin dump_level -- --seed "$seed" \
         "$playground/rust-level.txt" "$playground/rust-rng.txt"
     # The RNG trace goes first: when the level differs, it shows where.
     if ! "$root/scripts/compare-rng-trace.py" --window mklev \

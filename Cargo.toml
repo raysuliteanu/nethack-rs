@@ -22,9 +22,14 @@ criterion = "0.8.2"
 proptest = "1.12.0"
 
 # The root package stays the default member, so `just check` and the shipped
-# binary never build the test-only oracle crate.
+# binary never build the test-only oracle crate or the verification drivers.
 [workspace]
-members = ["crates/nethack-fuzzing", "crates/nethack-oracle", "crates/nethack-oracle-sys"]
+members = [
+    "crates/nethack-fuzzing",
+    "crates/nethack-oracle",
+    "crates/nethack-oracle-sys",
+    "crates/nethack-verification",
+]
 
 [[bench]]
 name = "game"

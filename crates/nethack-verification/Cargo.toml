@@ -1,0 +1,10 @@
+[package]
+name = "nethack-verification"
+version = "0.1.0"
+edition = "2024"
+license = "NGPL"
+description = "Drivers that run the port for the comparisons with the C oracle"
+publish = false
+
+[dependencies]
+nethack-rs = { path = "../.." }

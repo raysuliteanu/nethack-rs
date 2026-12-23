@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Plays games that are saved and restored, in C and Rust, and compares them.
 
-The bot (src/bin/explore.rs) plays each game in sessions: it saves after some
-commands, and the next session restores the save file and goes on. After a hero
-has died, the next session is a new game in the same playground, whose hero may
+The bot (crates/nethack-verification/src/bin/explore.rs) plays each game in
+sessions: it saves after some commands, and the next session restores the save
+file and goes on. After a hero has died, the next session is a new game in the same playground, whose hero may
 find the bones of the others. Its keys are
 then replayed with every session in C (the reference), with every session in
 Rust, and with C and Rust taking turns, starting with either. Each session must

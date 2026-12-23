@@ -22,6 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 C = ROOT / "reference/NetHack-5.0.0"
 EXCEPTIONS = ROOT / "scripts/naming-exceptions.txt"
+RUST = ("src", "crates/nethack-verification/src")
 PROSE = ("doc/Guidebook.txt", "doc/Guidebook.mn", "dat/data.base", "dat/tribute",
          "dat/quest.lua", "dat/rumors.*", "dat/oracles.txt", "dat/*help")
 C_CODE = ("src/*.c", "include/*.h", "win/**/*.[ch]", "util/*.c", "sys/**/*.[ch]")
@@ -158,7 +159,7 @@ def main():
             exceptions[word] = n
 
     used, errors = set(), []
-    for path in sorted((ROOT / "src").rglob("*.rs")):
+    for path in sorted(p for folder in RUST for p in (ROOT / folder).rglob("*.rs")):
         shown = path.relative_to(ROOT)
         if "tables" in shown.parts:
             continue  # Generated.

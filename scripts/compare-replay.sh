@@ -139,7 +139,7 @@ if [[ -z ${REPLAY_BUILT:-} ]]; then
     cp "$build_dir/dat/nhdat" "$build_dir/dat/license" "$build_dir/dat/symbols" \
         "$root/reference/oracle/"
     : >"$root/reference/oracle/perm"
-    cargo build --quiet --bin replay
+    cargo build --quiet -p nethack-verification --bin replay
 fi
 
 # The print_glyph events of a window trace, without their sequence numbers.

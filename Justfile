@@ -7,6 +7,8 @@ check: lua naming-check check-data
     cargo test --all-targets
     cargo clippy -p nethack-fuzzing --all-targets -- -D warnings
     cargo test -p nethack-fuzzing
+    cargo clippy -p nethack-verification --all-targets -- -D warnings
+    cargo test -p nethack-verification
     ./scripts/source-notices.py
     shellcheck -x scripts/*.sh scripts/release
 
@@ -217,7 +219,7 @@ supplied-sweep commands="800" first="1" last="5":
 # files, bones files and score files after each session.
 save-sweep commands="250" first="1" last="10":
     ./scripts/compare-replay.sh oracle/scripts/empty.keys 1
-    cargo build --bins
+    cargo build -p nethack-verification --bins
     ./scripts/replay-sessions.py --commands {{commands}} {{first}} {{last}}
     ./scripts/replay-sessions.py --supplies oracle/scripts/supplies.txt --commands 40 --sessions 6 {{first}} {{last}}
     ./scripts/replay-sessions.py --wizard --commands 300 --sessions 8 {{first}} {{last}}
@@ -227,7 +229,7 @@ save-sweep commands="250" first="1" last="10":
 # Compare long games that move between C and Rust with games of C alone.
 long-save-sweep first="1" last="12":
     ./scripts/compare-replay.sh oracle/scripts/empty.keys 1
-    cargo build --bins
+    cargo build -p nethack-verification --bins
     ./scripts/replay-sessions.py --commands 400 --sessions 15 {{first}} {{last}}
 
 # Move games back and forth between Rust and the C game that players have, in a
@@ -235,14 +237,14 @@ long-save-sweep first="1" last="12":
 # the two new files must have the same meaning.
 exchange-tty first="1" last="12": reference-build
     ./scripts/compare-replay.sh oracle/scripts/empty.keys 1
-    cargo build --bins
+    cargo build -p nethack-verification --bins
     ./scripts/exchange-tty.py {{first}} {{last}}
 
 # Compare the ways to end a game, score files included: quitting, escaping,
 # ascending and a few odd deaths.
 endings:
     ./scripts/compare-replay.sh oracle/scripts/empty.keys 1
-    cargo build --bins
+    cargo build -p nethack-verification --bins
     ./scripts/compare-endings.py
 
 # Replay what monsters do to a hero and their things, and what eating one does
