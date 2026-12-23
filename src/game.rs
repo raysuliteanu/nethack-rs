@@ -26,7 +26,7 @@
 
 use std::path::Path;
 
-use crate::dungeon::level::{Coord, Level, LevelError};
+use crate::dungeon::level::{Coord, Level};
 use crate::dungeon::{DungeonError, DungeonTopology, LevelAddress};
 use crate::hero::role::{NUM_ROLES, QuestStatus, RoleFilter};
 use crate::lua::LuaEngine;
@@ -441,24 +441,24 @@ pub struct MonsterVitals {
 /// Which parts of the screen need updating.
 /// C: disp
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct DisplayState {
+pub(crate) struct DisplayState {
     /// Redo the status lines, all of them, or only the time.
     /// C: disp.botl
-    pub update_status: bool,
+    pub(crate) update_status: bool,
     /// C: disp.botlx
-    pub redraw_status: bool,
+    pub(crate) redraw_status: bool,
     /// C: disp.time_botl
-    pub update_status_time: bool,
+    pub(crate) update_status_time: bool,
 }
 
 /// The ids of the game's windows; `WindowId::ERROR` until created.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct GameWindows {
-    pub message: crate::interface::window::WindowId,
-    pub status: crate::interface::window::WindowId,
-    pub map: crate::interface::window::WindowId,
+pub(crate) struct GameWindows {
+    pub(crate) message: crate::interface::window::WindowId,
+    pub(crate) status: crate::interface::window::WindowId,
+    pub(crate) map: crate::interface::window::WindowId,
     /// C: WIN_INVEN
-    pub inventory: crate::interface::window::WindowId,
+    pub(crate) inventory: crate::interface::window::WindowId,
 }
 
 impl Default for GameWindows {
@@ -479,53 +479,53 @@ impl Default for GameWindows {
 pub struct ProgramState {
     /// What the next key is read for.
     /// C: input_state
-    pub input_state: crate::command::InputState,
+    pub(crate) input_state: crate::command::InputState,
     /// The game has started its main loop.
     /// C: in_moveloop
     pub in_move_loop: bool,
     /// The screen is being redrawn.
     /// C: in_docrt
-    pub redrawing: bool,
+    pub(crate) redrawing: bool,
     /// The game has started.
     /// C: something_worth_saving
-    pub something_worth_saving: bool,
+    pub(crate) something_worth_saving: bool,
     /// A new game is past where a restore would have loaded its save file.
     /// C: beyond_savefile_load
-    pub beyond_savefile_load: bool,
+    pub(crate) beyond_savefile_load: bool,
     /// The game has ended.
     /// C: gameover
-    pub game_over: bool,
+    pub(crate) game_over: bool,
     /// The player wants no more output now that the game has ended.
     /// C: stopprint
-    pub output_stopped: bool,
+    pub(crate) output_stopped: bool,
     /// The terminal is gone.
     /// C: done_hup
-    pub hung_up: bool,
+    pub(crate) hung_up: bool,
     /// The player is choosing the hero.
     /// C: in_role_selection
-    pub in_role_selection: bool,
+    pub(crate) in_role_selection: bool,
     /// A line of text is being asked for.
     /// C: in_getlin
-    pub in_get_line: bool,
+    pub(crate) in_get_line: bool,
     /// Which part of a saved game is being read, if any.
     /// C: restoring
-    pub restoring: Restoring,
+    pub(crate) restoring: Restoring,
     /// The game is being saved, so the screen is left alone.
     /// C: saving
-    pub saving: bool,
+    pub(crate) saving: bool,
     /// The game is over and being reported, so signals stop the report.
-    pub ending: bool,
+    pub(crate) ending: bool,
     /// The program has failed and is ending.
     /// C: panicking
-    pub failing: bool,
+    pub(crate) failing: bool,
     /// The save file is the one written when the program failed.
-    pub error_save: bool,
+    pub(crate) error_save: bool,
 }
 
 /// The steps of restoring a saved game.
 /// C: enum restore_stages
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum Restoring {
+pub(crate) enum Restoring {
     #[default]
     No,
     /// C: REST_GSTATE
@@ -561,17 +561,17 @@ pub enum NewGameError {
 /// Which messages tell of changes on the map.
 /// C: struct accessibility_data
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct Accessibility {
+pub(crate) struct Accessibility {
     /// Tell when the hero notices a monster.
     /// C: mon_notices
-    pub monster_notices: bool,
+    pub(crate) monster_notices: bool,
     /// For now, do not, if this is not 0.
     /// C: mon_notices_blocked
-    pub notices_blocked: i32,
+    pub(crate) notices_blocked: i32,
     /// C: mon_movement
-    pub monster_movement: bool,
+    pub(crate) monster_movement: bool,
     /// C: glyph_updates
-    pub map_changes: bool,
+    pub(crate) map_changes: bool,
 }
 
 /// All engine state. Fields are added as the C state they hold is ported.
@@ -642,59 +642,59 @@ pub struct Game {
     pub last_inventory_letter: i32,
     /// .`gn.nocreate4`: types `initial_inventory()` must not make.
     /// C: gn.nocreate
-    pub no_create_types: [i16; 4],
+    pub(crate) no_create_types: [i16; 4],
     /// The wielded object is not a melee weapon.
     /// C: gu.unweapon
-    pub wielding_non_weapon: bool,
+    pub(crate) wielding_non_weapon: bool,
     /// The longest rank title of the role.
     /// C: gm.mrank_sz
     pub max_rank_title_length: i32,
     /// The hero's weight capacity as last computed.
     /// C: gw.wc
-    pub weight_capacity: i32,
+    pub(crate) weight_capacity: i32,
     /// C: gl.loot_reset_justpicked
-    pub loot_reset_just_picked: bool,
+    pub(crate) loot_reset_just_picked: bool,
     /// The `pettype` option: `c`, `d`, `h`, `n` or unset.
     /// C: gp.preferred_pet
     pub preferred_pet: u8,
     /// C: gd.dogname
-    pub dog_name: String,
+    pub(crate) dog_name: String,
     /// C: gc.catname
-    pub cat_name: String,
+    pub(crate) cat_name: String,
     /// C: gh.horsename
-    pub horse_name: String,
+    pub(crate) horse_name: String,
     /// C: gp.petname_used
     pub pet_name_used: i32,
     /// Where a thrown, zapped or kicked thing is now.
     /// C: gb.bhitpos
-    pub projectile_position: crate::dungeon::level::Coord,
+    pub(crate) projectile_position: crate::dungeon::level::Coord,
     /// An attack hit a long worm's tail, not its head.
     /// C: gn.notonhead
-    pub not_on_head: bool,
+    pub(crate) not_on_head: bool,
     /// The clock, in seconds since the epoch. Whoever sets the game up may
     /// fix it (`StartupOptions::birthday`), so that a new game reads the same
     /// moment throughout; the program refreshes it from its input hook.
     /// C: calendar.c:getnow()
-    pub now: i64,
+    pub(crate) now: i64,
     /// The hero's load level when last told.
     /// C: go.oldcap
-    pub last_encumbrance: i32,
+    pub(crate) last_encumbrance: i32,
     /// The starting gear is being put on.
     /// C: gi.initial_don
-    pub donning_initial_gear: bool,
+    pub(crate) donning_initial_gear: bool,
     /// C: gd.defer_see_monsters
-    pub defer_see_monsters: bool,
+    pub(crate) defer_see_monsters: bool,
     /// The hero's trail.
     /// C: utrack
-    pub hero_track: [crate::dungeon::level::Coord; crate::game_loop::UTSZ],
+    pub(crate) hero_track: [crate::dungeon::level::Coord; crate::game_loop::UTSZ],
     /// C: utcnt
-    pub hero_track_count: i32,
+    pub(crate) hero_track_count: i32,
     /// C: utpnt
-    pub hero_track_index: i32,
+    pub(crate) hero_track_index: i32,
     /// The window port, and the ids of the game's windows.
     /// C: WIN_MESSAGE, WIN_STATUS, WIN_MAP, WIN_INVEN
     pub window: Box<dyn crate::interface::window::WindowPort>,
-    pub windows: GameWindows,
+    pub(crate) windows: GameWindows,
     /// Called each time the game is about to read a key, and again while
     /// the window port's input has ended inside a prompt; the hook may give
     /// the port more input or end the process (ADR 0011).
@@ -702,7 +702,8 @@ pub struct Game {
     /// What the hero knows of the levels they have been on, by dungeon and
     /// level.
     /// C: svm.mapseenchn
-    pub seen_levels: std::collections::BTreeMap<(i16, i16), crate::dungeon::overview::SeenLevel>,
+    pub(crate) seen_levels:
+        std::collections::BTreeMap<(i16, i16), crate::dungeon::overview::SeenLevel>,
     /// `input_hook` is being called because the window port's input ended
     /// inside a prompt.
     pub prompt_waits: bool,
@@ -713,35 +714,35 @@ pub struct Game {
     /// The name of the dumplog, with "%" and a letter for what differs from
     /// game to game; none if there is to be no dumplog.
     /// C: sysopt.dumplogfile
-    pub dump_log_format: Option<String>,
+    pub(crate) dump_log_format: Option<String>,
     /// The dumplog being written, once the game has ended.
     pub(crate) dump_log: Option<crate::interface::dump_log::DumpLog>,
     /// The message state (`pline.c`).
-    pub message_state: crate::interface::message::MessageState,
+    pub(crate) message_state: crate::interface::message::MessageState,
     /// The status lines' state (`botl.c`).
-    pub status_lines: Box<crate::interface::status_line::StatusLines>,
+    pub(crate) status_lines: Box<crate::interface::status_line::StatusLines>,
     /// What the map window shows. A window port can share it.
     /// C: gg.gbuf
     pub glyph_buffer: std::rc::Rc<std::cell::RefCell<crate::display::GlyphBuffer>>,
     /// `flush_screen()` is running.
     /// C: flushing
-    pub flushing: bool,
+    pub(crate) flushing: bool,
     /// The hero's vision (`vision.c`'s state and C `gv.viz_array`).
     pub vision: Box<crate::display::vision::Vision>,
     /// C: disp
-    pub display_state: DisplayState,
+    pub(crate) display_state: DisplayState,
     pub program_state: ProgramState,
     /// Objects moving to another level, and used-up objects on a shop bill.
     /// C: gm.migrating_objs
     pub migrating_objects: Option<ObjectId>,
     /// C: gb.billobjs
-    pub bill_objects: Option<ObjectId>,
+    pub(crate) bill_objects: Option<ObjectId>,
     /// Monsters moving to another level, and those following the hero
     /// there.
     /// C: gm.migrating_mons
     pub migrating_monsters: Option<MonsterId>,
     /// C: gm.mydogs
-    pub following_pets: Option<MonsterId>,
+    pub(crate) following_pets: Option<MonsterId>,
     /// In timeout order.
     /// C: gt.timer_base
     pub timers: Vec<crate::timer::Timer>,
@@ -761,40 +762,40 @@ pub struct Game {
     /// The start of this game's level file names, if the number of games is
     /// limited: "alock" for the first of them.
     /// C: gl.lock, if gl.locknum
-    pub numbered_lock: Option<String>,
+    pub(crate) numbered_lock: Option<String>,
     /// The game that the tutorial interrupts.
-    pub stored_game: Option<Box<crate::lua::core_state::StoredGame>>,
+    pub(crate) stored_game: Option<Box<crate::lua::core_state::StoredGame>>,
     /// How many callbacks Lua registered for each `NHCB_*` event.
     /// C: nhcb_counts
     pub core_callback_counts: [i32; crate::lua::core_state::NUM_NHCB],
     /// The key bindings.
     /// C: gc.Cmd
-    pub key_bindings: crate::command::KeyBindings,
+    pub(crate) key_bindings: crate::command::KeyBindings,
     /// The artifacts of this game.
     pub artifacts: crate::object::artifact::Artifacts,
     /// A level is being made.
     /// C: gi.in_mklev
     pub making_level: bool,
     /// C: gi.in_mk_themerooms
-    pub making_themed_rooms: bool,
+    pub(crate) making_themed_rooms: bool,
     /// C: gt.themeroom_failed
-    pub themed_room_failed: bool,
+    pub(crate) themed_room_failed: bool,
     /// Wizard mode.
     /// C: wizard
     pub wizard_mode: bool,
     /// The room whose contents callback is running.
     /// C: gc.coder->croom
-    pub current_room: Option<crate::dungeon::level::RoomRef>,
+    pub(crate) current_room: Option<crate::dungeon::level::RoomRef>,
     /// A corpse being made may rise as a zombie.
     /// C: gz.zombify
-    pub zombify: bool,
+    pub(crate) zombify: bool,
     /// What dying monsters keep for the length of a call.
-    pub death_state: crate::monster::death::DeathState,
+    pub(crate) death_state: crate::monster::death::DeathState,
     /// What C keeps in globals while monsters fight.
-    pub fight_state: crate::combat::monster_fight::FightState,
+    pub(crate) fight_state: crate::combat::monster_fight::FightState,
     /// Corpses made now never revive.
     /// C: gm.mkcorpstat_norevive
-    pub corpses_never_revive: bool,
+    pub(crate) corpses_never_revive: bool,
     /// The light sources, first first.
     /// C: gl.light_base
     pub lights: Vec<crate::display::light::LightSource>,
@@ -802,173 +803,173 @@ pub struct Game {
     /// here. `Some(id)` names a live object; `None` one freed while the
     /// script held it or no object.
     /// C: OBJ_LUAFREE
-    pub lua_object_slots: Vec<Option<Option<ObjectId>>>,
+    pub(crate) lua_object_slots: Vec<Option<Option<ObjectId>>>,
     /// Selection userdata holds an index here, like `object` holds object ids.
-    pub lua_selection_slots: Vec<Option<crate::lua::selection::Selection>>,
+    pub(crate) lua_selection_slots: Vec<Option<crate::lua::selection::Selection>>,
     /// The containers that `des.object` contents functions are filling,
     /// innermost last; `None` is one that was freed. The length is C's
     /// `container_idx`.
     /// C: container_obj
-    pub filling_containers: Vec<Option<ObjectId>>,
+    pub(crate) filling_containers: Vec<Option<ObjectId>>,
     /// The monster whose custom inventory `des.object` is filling.
     /// C: invent_carrying_monster
-    pub inventory_carrying_monster: Option<MonsterId>,
+    pub(crate) inventory_carrying_monster: Option<MonsterId>,
     /// The state of the level script that is running, if any.
     /// C: gc.coder
-    pub level_script: Option<crate::level_generation::special_level::LevelScriptState>,
+    pub(crate) level_script: Option<crate::level_generation::special_level::LevelScriptState>,
     /// The level regions a level script asked for.
     /// C: gl.lregions
-    pub level_regions: Vec<crate::level_generation::special_level::LevelRegion>,
+    pub(crate) level_regions: Vec<crate::level_generation::special_level::LevelRegion>,
     /// Shown when the hero arrives on the level.
     /// C: gl.lev_message
-    pub level_message: Option<String>,
+    pub(crate) level_message: Option<String>,
     /// This Minetown is Orcish Town.
     /// C: gr.ransacked
-    pub ransacked: bool,
+    pub(crate) ransacked: bool,
     /// Where arrivals from below and above land on this level.
     /// C: svu.updest
-    pub up_destination: crate::level_generation::special_level::DestinationArea,
+    pub(crate) up_destination: crate::level_generation::special_level::DestinationArea,
     /// C: svd.dndest
-    pub down_destination: crate::level_generation::special_level::DestinationArea,
+    pub(crate) down_destination: crate::level_generation::special_level::DestinationArea,
     /// The names given to slime molds, newest first.
     /// C: gf.ffruit
-    pub fruits: Vec<crate::object::names::Fruit>,
+    pub(crate) fruits: Vec<crate::object::names::Fruit>,
     /// The origin of the map part a level script is placing, which script
     /// coordinates are relative to.
     /// C: gx.xstart
-    pub map_origin_x: i16,
+    pub(crate) map_origin_x: i16,
     /// C: gy.ystart
-    pub map_origin_y: i16,
+    pub(crate) map_origin_y: i16,
     /// Dimensions of the map part being placed.
     /// C: gx.xsize
-    pub map_width: i16,
+    pub(crate) map_width: i16,
     /// C: gy.ysize
-    pub map_height: i16,
+    pub(crate) map_height: i16,
     /// When the game started, in seconds since the epoch.
     /// C: ubirthday
     pub birthday: i64,
     /// The types of events that the live log takes, as sysconf's LIVELOG says.
     /// C: sysopt.livelog
-    pub live_log_kinds: i64,
+    pub(crate) live_log_kinds: i64,
     /// Where the game's data files (`dat/`) are.
-    pub data_dir: std::path::PathBuf,
+    pub(crate) data_dir: std::path::PathBuf,
     /// Data files built from `data_dir` as C's `makedefs` builds them, by
     /// name, read when first needed.
-    pub data_files: std::collections::HashMap<String, std::rc::Rc<Vec<u8>>>,
+    pub(crate) data_files: std::collections::HashMap<String, std::rc::Rc<Vec<u8>>>,
     /// The level's branch stairs or portal exist.
     /// C: gm.made_branch
-    pub made_branch: bool,
+    pub(crate) made_branch: bool,
     /// A teleport trap destination a level script gave,
     /// relative to the map being placed.
     /// C: gl.launchplace
-    pub launch_place: crate::dungeon::level::Coord,
+    pub(crate) launch_place: crate::dungeon::level::Coord,
     /// Where the oracles that the hero has not heard are in their file, once
     /// that has been read; the special one comes first.
     /// C: svo.oracle_loc, svo.oracle_cnt, go.oracle_flg
-    pub oracle_offsets: Option<Vec<usize>>,
+    pub(crate) oracle_offsets: Option<Vec<usize>>,
     /// The maze area's far corner.
     /// C: gx.x_maze_max
-    pub maze_max_x: i16,
+    pub(crate) maze_max_x: i16,
     /// C: gy.y_maze_max
-    pub maze_max_y: i16,
+    pub(crate) maze_max_y: i16,
     /// The turn `align_shift()` last looked up whether the hero's level is
     /// special, and the special level it found. Like C, it is not refreshed
     /// when the hero changes level within a turn.
     /// C: oldmoves, lev
-    pub align_shift_cache: Option<(i64, Option<LevelAddress>)>,
+    pub(crate) align_shift_cache: Option<(i64, Option<LevelAddress>)>,
     /// Commands still to repeat (positive) or turns the hero
     /// cannot move (negative).
     /// C: gm.multi
-    pub multi_turn: i32,
+    pub(crate) multi_turn: i32,
     /// The count typed before the command, the previous one, and its key.
     /// C: gc.command_count, gl.last_command_count, gc.cmd_key
-    pub command_count: i32,
-    pub last_command_count: i32,
+    pub(crate) command_count: i32,
+    pub(crate) last_command_count: i32,
     /// C: gc.cmd_key
-    pub command_key: u8,
+    pub(crate) command_key: u8,
     /// The `DOMOVE_*` kind of move being tried.
     /// C: gd.domove_attempting
-    pub move_attempt: i64,
+    pub(crate) move_attempt: i64,
     /// Objects are being named from afar, so naming
     /// them does not count as seeing them up close.
     /// C: gd.distantname
-    pub naming_from_afar: i32,
+    pub(crate) naming_from_afar: i32,
     /// The menu window inventory picks use.
     /// C: gc.cached_pickinv_win
-    pub cached_pick_inventory_window: crate::interface::window::WindowId,
+    pub(crate) cached_pick_inventory_window: crate::interface::window::WindowId,
     /// The map symbols in use (`symbols.c`).
     pub symbols: Box<crate::display::symbols::Symbols>,
     /// How each glyph is drawn on this level.
     /// C: glyphmap
     pub glyph_map: Vec<crate::display::GlyphMap>,
     /// C: gg.glyphmap_perlevel_flags
-    pub glyph_map_level_flags: u32,
+    pub(crate) glyph_map_level_flags: u32,
     /// `display.c`'s function statics.
-    pub display_statics: crate::display::DisplayStatics,
+    pub(crate) display_statics: crate::display::DisplayStatics,
     /// Monsters an artifact like Sting warns of.
     /// C: gw.warn_obj_cnt
-    pub warned_monster_count: i32,
+    pub(crate) warned_monster_count: i32,
     /// C: mongen_order[]
-    pub monster_generation_order:
+    pub(crate) monster_generation_order:
         Option<std::sync::Arc<crate::monster::creation::species_choice::MonsterGenerationOrder>>,
     /// Capitalized monster names that take "the", read when first needed.
     /// C: CapMons
-    pub capitalized_monsters: Option<Vec<String>>,
+    pub(crate) capitalized_monsters: Option<Vec<String>>,
     /// `getpos.c`'s state.
-    pub position_picker: crate::interface::pick_position::PositionPickerState,
+    pub(crate) position_picker: crate::interface::pick_position::PositionPickerState,
     /// The move loop's state outside `struct you` and the context.
-    pub loop_state: crate::game_loop::LoopState,
+    pub(crate) loop_state: crate::game_loop::LoopState,
     /// The files of the game and those it shares with others.
     pub playground: crate::program::playground::Playground,
     /// Whether the hero has been on each level, and whether it has a file
     /// (`playground::VISITED`, `playground::HAS_FILE`), by ledger number.
     /// C: svl.level_info[]
-    pub level_info: Vec<u8>,
+    pub(crate) level_info: Vec<u8>,
     /// In level files, so that a game uses only its own.
     /// C: svh.hackpid
-    pub process_id: i32,
+    pub(crate) process_id: i32,
     /// How much of the hero's name is the user's name, which can have hyphens
     /// that start no role.
     /// C: gp.plnamelen
-    pub user_name_length: usize,
+    pub(crate) user_name_length: usize,
     /// The player's mailbox.
-    pub mail: crate::program::mail::MailState,
+    pub(crate) mail: crate::program::mail::MailState,
     /// This game's id, which its bones name as their ancestor. Empty in a
     /// new game, as in the C build the port is compared with (see the
     /// compatibility baseline).
     /// C: svn.nhuuid
-    pub game_id: String,
+    pub(crate) game_id: String,
     /// How long the game has been played, and since when this session is.
     /// C: urealtime
-    pub play_time: crate::persistence::save::PlayTime,
+    pub(crate) play_time: crate::persistence::save::PlayTime,
     /// Numbers that C saves but does not use.
     /// C: svw.wreserve, svw.wtreserved
-    pub reserved: (i64, i32),
+    pub(crate) reserved: (i64, i32),
     /// The player's own fruit.
     /// C: svp.pl_fruit
-    pub player_fruit: String,
+    pub(crate) player_fruit: String,
     /// The number of pools that bones are kept in.
     /// C: sysopt.bones_pools
-    pub bones_pools: i64,
+    pub(crate) bones_pools: i64,
     /// What `sysconf` says.
     /// C: sysopt
-    pub system_options: crate::program::system_options::SystemOptions,
+    pub(crate) system_options: crate::program::system_options::SystemOptions,
     /// The system's configuration file, `sysconf`; none in a game set up
     /// without the program.
     /// C: SYSCF_FILE
-    pub system_config_file: Option<std::path::PathBuf>,
+    pub(crate) system_config_file: Option<std::path::PathBuf>,
     /// What the options modules keep.
-    pub options: crate::options::OptionState,
+    pub(crate) options: crate::options::OptionState,
     /// What reading configuration files keeps.
-    pub config: crate::program::configuration::ConfigState,
+    pub(crate) config: crate::program::configuration::ConfigState,
     /// Extra messages for players who cannot see the map.
     /// C: a11y
-    pub accessibility: Accessibility,
+    pub(crate) accessibility: Accessibility,
     /// What the program was started as, without its directory.
     /// C: gh.hname
-    pub program_name: String,
+    pub(crate) program_name: String,
     /// What the program ends with.
-    pub exit_status: i32,
+    pub(crate) exit_status: i32,
     /// Each glyph's name in lower case, once one is asked for.
     /// C: glyphid_cache
     pub(crate) glyph_names: Option<std::collections::HashMap<String, i32>>,
@@ -979,25 +980,25 @@ pub struct Game {
     pub(crate) customization_complaints: u8,
     /// What killed the hero last, if their life was saved, or will have.
     /// C: svk.killer
-    pub last_killer: crate::persistence::save_structs::SavedKiller,
+    pub(crate) last_killer: crate::persistence::save_structs::SavedKiller,
     /// Called each time the game has written a save file or a bones file,
     /// with the description of what the file holds.
     pub saved_file_hook: Option<SavedFileHook>,
     /// Where the vibrating square is.
     /// C: svi.inv_pos
-    pub invocation_position: crate::dungeon::level::Coord,
+    pub(crate) invocation_position: crate::dungeon::level::Coord,
     /// The save file was converted by C's `sfctool`.
     /// C: gc.converted_savefile_loaded
-    pub converted_save_loaded: bool,
+    pub(crate) converted_save_loaded: bool,
     /// The turn when the level read last was left.
     /// C: svo.omoves
-    pub level_left_at: i64,
+    pub(crate) level_left_at: i64,
     /// The names of slime molds in bones being read.
     /// C: go.oldfruit
-    pub bones_fruits: Vec<crate::object::names::Fruit>,
+    pub(crate) bones_fruits: Vec<crate::object::names::Fruit>,
     /// New ids of the things and monsters of bones being read.
     /// C: gi.id_map
-    pub bones_ids: std::collections::HashMap<u32, u32>,
+    pub(crate) bones_ids: std::collections::HashMap<u32, u32>,
     /// The game's seed when C has a strong one, which it reseeds from on
     /// each level change.
     pub strong_seed: Option<u64>,
@@ -1297,7 +1298,8 @@ impl Game {
     /// Makes `level` level 1 of the Dungeons of Doom, generates its stairs and
     /// puts the hero on the up stairs, continuing the game RNG stream as
     /// C `newgame()` does after `make_level()` has made the rooms.
-    pub fn enter_first_level(&mut self, level: Level) -> Result<(), LevelError> {
+    #[cfg(test)]
+    fn enter_first_level(&mut self, level: Level) -> Result<(), crate::dungeon::level::LevelError> {
         let address = LevelAddress {
             dungeon: 0,
             level: 1,
