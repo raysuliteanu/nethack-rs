@@ -238,12 +238,12 @@ impl Game {
 }
 
 impl Game {
-    /// How long until level timer `function_index` at (`x`, `y`) goes off; 0
+    /// How long until level timer `function_index` at `at` goes off; 0
     /// if there is none.
     /// C: timeout.c:spot_time_left()
     /// C: timeout.c:spot_time_expires()
-    pub(crate) fn spot_time_left(&self, x: i16, y: i16, function_index: i16) -> i64 {
-        let arg = TimerArg::Location(Coord { x, y });
+    pub(crate) fn spot_time_left(&self, at: Coord, function_index: i16) -> i64 {
+        let arg = TimerArg::Location(at);
         self.timers
             .iter()
             .find(|t| {

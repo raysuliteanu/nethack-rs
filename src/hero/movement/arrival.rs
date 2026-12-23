@@ -259,7 +259,7 @@ impl Game {
         // Warning alerts you to ice danger.
         let hero = self.hero.position;
         if self.warning() && self.is_ice(hero.x, hero.y) {
-            match self.spot_time_left(hero.x, hero.y, crate::timer::MELT_ICE_AWAY) {
+            match self.spot_time_left(hero, crate::timer::MELT_ICE_AWAY) {
                 0 | 15.. => {}
                 10.. => self.print_message("The ice seems very soft and slushy."),
                 5.. => self.print_message("You feel the ice shift beneath you!"),

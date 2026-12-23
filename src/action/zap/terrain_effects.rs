@@ -121,7 +121,7 @@ impl Game {
                 } else if self.is_ice(x, y) {
                     // Already ice here, so just firm it up; only ice that is
                     // already timed is affected.
-                    let left = self.spot_time_left(x, y, crate::timer::MELT_ICE_AWAY);
+                    let left = self.spot_time_left(Coord { x, y }, crate::timer::MELT_ICE_AWAY);
                     if left != 0 {
                         self.spot_stop_timers(x, y, crate::timer::MELT_ICE_AWAY);
                         self.start_melting_ice(Coord { x, y }, left);
