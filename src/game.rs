@@ -1034,7 +1034,7 @@ impl Game {
             level: Level::default(),
             hero: Hero::default(),
             flags: crate::option_defaults::flags(),
-            instance_flags: crate::option_defaults::iflags(),
+            instance_flags: crate::option_defaults::instance_flags(),
             action_context: crate::option_defaults::context(),
             moves: crate::option_defaults::moves(),
             object_types: ObjectTypes::default(),

@@ -35,7 +35,7 @@ rnz shim
 coordxy dy dz rect rects yy
 
 # Option and flag names that players set, kept by the same document
-attr bgcolors biff customcolors customsymbols idlecheckpoint iflags invlet
+attr bgcolors biff customcolors customsymbols idlecheckpoint invlet
 menuinvertmode nap wc wizmgender
 
 # Names of the terminfo library's functions, which the port calls

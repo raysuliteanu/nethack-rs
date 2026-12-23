@@ -120,7 +120,7 @@ impl Game {
                 };
                 count = leading_number(number);
                 part = FilePart::Title;
-                in_title = in_section && collapse(name).eq_ignore_ascii_case(title);
+                in_title = in_section && collapse_whitespace(name).eq_ignore_ascii_case(title);
                 if in_title {
                     target = self.choose_passage(count, book_id);
                 }
@@ -168,7 +168,7 @@ impl Game {
                 // The final line is the source of the passage; construct one if
                 // necessary.
                 let mut source = if source.contains('[') {
-                    collapse(source)
+                    collapse_whitespace(source)
                 } else {
                     format!("[{title}, by Terry Pratchett]")
                 };
@@ -240,7 +240,7 @@ fn leading_number(text: &str) -> i32 {
 }
 
 /// C: hacklib.c:mungspaces()
-fn collapse(text: &str) -> String {
+fn collapse_whitespace(text: &str) -> String {
     text.split_ascii_whitespace().collect::<Vec<_>>().join(" ")
 }
 
