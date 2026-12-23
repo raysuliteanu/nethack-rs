@@ -14,7 +14,8 @@
 use crate::game::{Game, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::monster::traits::Creature;
-use crate::object::names::{NECK, capitalized, verb_tense};
+use crate::object::names::body_parts::NECK;
+use crate::object::names::grammar::{capitalized, verb_tense};
 use crate::tables::ids::*;
 
 /// Added to twice the victim's hit points for a blow that should kill.

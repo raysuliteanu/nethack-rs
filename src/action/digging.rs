@@ -26,7 +26,8 @@ use crate::monster::items::MIGR_RANDOM;
 use crate::monster::positions::{D_BROKEN, D_NODOOR, D_TRAPPED};
 use crate::monster::traits::Creature;
 use crate::monster::trap::{FORCEBUNGLE, FORCETRAP};
-use crate::object::names::{FOOT, an};
+use crate::object::names::body_parts::FOOT;
+use crate::object::names::grammar::an;
 use crate::tables::ids::*;
 
 /// C: SHOP_PIT_COST
@@ -1728,7 +1729,7 @@ impl Game {
             if terrain <= Terrain::DrawbridgeWall {
                 self.print_message_the(&format!("{surface} crumbles into {}.", an(&name)));
             } else {
-                let what = crate::object::names::an_upper(&name);
+                let what = crate::object::names::grammar::an_upper(&name);
                 self.print_message(&format!("{what} appears in the {surface}."));
             }
         }

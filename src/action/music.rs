@@ -19,7 +19,7 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::monster::death::XKILL_NOMSG;
 use crate::monster::traits::Creature;
-use crate::object::names::{an, plural_suffix};
+use crate::object::names::grammar::{an, plural_suffix};
 use crate::tables::ids::*;
 
 /// C: beats

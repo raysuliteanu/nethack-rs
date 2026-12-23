@@ -327,7 +327,7 @@ impl Game {
             } else if unique {
                 name.to_owned()
             } else {
-                crate::object::names::an(name)
+                crate::object::names::grammar::an(name)
             };
             entries.push((
                 format!("{:07}the body of {named}", monster.corpse_weight),
@@ -350,7 +350,7 @@ impl Game {
             let named = if unique {
                 self.the(&name)
             } else {
-                crate::object::names::an(&name)
+                crate::object::names::grammar::an(&name)
             };
             entries.push((format!("{weight:07}{named}"), weight));
         }

@@ -1,0 +1,1972 @@
+// Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
+// from 2026. This file is derived from objnam.c, eat.c, shk.c, do_name.c and
+// rumors.c. The Git history records each change and its date.
+//
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
+// Copyright (c) Robert Patrick Rankin, 2011.
+// Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Pasi Kallinen, 2018.
+// NetHack may be freely redistributed.  See license for details.
+
+//! Object names as messages and menus show them: `xname()`, `doname()` and
+//! their variants.
+//! C: objnam.c
+//! C: eat.c
+//! C: shk.c
+//! C: do_name.c
+//! C: rumors.c
+
+use super::JAPANESE_ITEMS;
+use super::body_parts::HAND;
+use super::grammar::{
+    an, capitalized, just_an, make_plural, make_singular, plural_suffix, verb_tense,
+};
+use crate::game::{Game, ObjectId};
+use crate::monster::monster_type::{FEMALE, MALE, NEUTRAL};
+use crate::support::util::{compare_ignore_case_n, find_substring_ignore_case, lower_char};
+use crate::tables::ids::*;
+
+// Object names as messages and menus show them: xname(), doname() and the
+// article and verb helpers. C returns pointers into a ring of static
+// buffers (`nextobuf()`); these return owned strings, which callers can keep
+// as long as they like, so the ring has no counterpart.
+
+/// Room `object_name()` leaves in front of the name for
+/// `full_object_name()`.
+/// C: PREFIX
+const PREFIX: usize = 80;
+
+/// What a Samurai calls object type `i`, or `ordinary_name`.
+/// C: objnam.c:Japanese_item_name()
+fn japanese_item_name(i: i16, ordinary_name: &'static str) -> &'static str {
+    JAPANESE_ITEMS
+        .iter()
+        .find(|(item, _)| *item == i)
+        .map_or(ordinary_name, |(_, name)| {
+            std::str::from_utf8(name).expect("ASCII names")
+        })
+}
+
+/// A gem whose name needs " stone" after it.
+/// C macro: objnam.c:GemStone()
+fn gem_stone(object_type: i16, material: u8) -> bool {
+    object_type == FLINT
+        || (material == GEMSTONE
+            && object_type != DILITHIUM_CRYSTAL
+            && object_type != RUBY
+            && object_type != DIAMOND
+            && object_type != SAPPHIRE
+            && object_type != BLACK_OPAL
+            && object_type != EMERALD
+            && object_type != OPAL)
+}
+
+/// Adds "`prefix` called `suffix`" to `buf`, at most `size - 1` long in all.
+/// C: objnam.c:xcalled()
+fn called_name(buf: &mut String, size: usize, prefix: &str, suffix: &str) {
+    buf.push_str(prefix);
+    buf.push_str(" called ");
+    let room = (size - 1).saturating_sub(buf.len());
+    buf.push_str(&suffix[..suffix.len().min(room)]);
+}
+
+impl Game {
+    /// The name of object type `object_type` the hero would see, with its
+    /// description, and what the player calls it.
+    /// C: objnam.c:obj_typename()
+    pub fn object_type_name(&self, object_type: i16) -> String {
+        self.type_name(
+            object_type,
+            self.object_types.called_names[object_type as usize].as_deref(),
+        )
+    }
+
+    /// [`Game::object_type_name`] with the player's name `un`.
+    fn type_name(&self, object_type: i16, un: Option<&str>) -> String {
+        let object_class = &self.object_types.types[object_type as usize];
+        let mut actual_name = object_class.name;
+        let mut description = self.object_types.description(object_type as usize);
+        let mut name_known = object_class.name_known;
+        if self.role.species == PM_SAMURAI {
+            actual_name = actual_name.map(|n| japanese_item_name(object_type, n));
+            if object_type == WOODEN_HARP || object_type == MAGIC_HARP {
+                description = Some("koto");
+            }
+        }
+        let actual_name = actual_name.unwrap_or(
+            if object_type > 0 && (object_type as usize) < MAXOCLASSES as usize {
+                "generic"
+            } else {
+                "object?"
+            },
+        );
+        let mut buf = String::new();
+        let with_description = |mut buf: String| {
+            if let Some(un) = un {
+                let room = description.map_or(0, |description| description.len() + 3);
+                called_name(&mut buf, crate::interface::message::BUFSZ - room, "", un);
+            }
+            if let Some(description) = description {
+                buf.push_str(&format!(" ({description})"));
+            }
+            buf
+        };
+        match object_class.class {
+            COIN_CLASS => return actual_name.to_owned(),
+            POTION_CLASS => buf.push_str("potion"),
+            SCROLL_CLASS => buf.push_str("scroll"),
+            WAND_CLASS => buf.push_str("wand"),
+            SPBOOK_CLASS => {
+                if object_type != SPE_NOVEL {
+                    buf.push_str("spellbook");
+                } else {
+                    buf.push_str(if name_known { "novel" } else { "book" });
+                    name_known = false;
+                }
+            }
+            RING_CLASS => buf.push_str("ring"),
+            AMULET_CLASS => {
+                buf.push_str(if name_known { actual_name } else { "amulet" });
+                return with_description(buf);
+            }
+            _ => {
+                if object_class.class == ARMOR_CLASS {
+                    if object_class.subtype == ARM_GLOVES || object_class.subtype == ARM_BOOTS {
+                        buf.push_str("pair of ");
+                    } else if (GRAY_DRAGON_SCALES..=YELLOW_DRAGON_SCALES).contains(&object_type) {
+                        buf.push_str("set of ");
+                    }
+                }
+                if name_known {
+                    buf.push_str(actual_name);
+                    if gem_stone(object_type, object_class.material) {
+                        buf.push_str(" stone");
+                    }
+                    return with_description(buf);
+                }
+                buf.push_str(description.unwrap_or(actual_name));
+                if object_class.class == GEM_CLASS {
+                    buf.push_str(if object_class.material == MINERAL {
+                        " stone"
+                    } else {
+                        " gem"
+                    });
+                }
+                if let Some(un) = un {
+                    called_name(&mut buf, crate::interface::message::BUFSZ, "", un);
+                }
+                return buf;
+            }
+        }
+        // Rings, scrolls, potions, wands and spellbooks.
+        if name_known {
+            if object_class.unique {
+                buf = actual_name.to_owned();
+            } else {
+                buf.push_str(&format!(" of {actual_name}"));
+            }
+        }
+        with_description(buf)
+    }
+
+    /// Whether `object`'s name is a proper name: an artifact's, once it is
+    /// identified.
+    /// C: objnam.c:obj_is_pname()
+    pub fn object_is_proper_name(&self, object: ObjectId) -> bool {
+        let o = self.objects.get(object);
+        if o.artifact == 0 || o.given_name().is_none() {
+            return false;
+        }
+        if !self.program_state.game_over && self.instance_flags.override_id == 0 {
+            return !self.not_fully_identified(object);
+        }
+        true
+    }
+
+    /// The name of `object` without its count, curse state, enchantment or
+    /// what the hero does with it.
+    /// C: objnam.c:xname()
+    pub fn object_name(&mut self, object: ObjectId) -> String {
+        self.object_name_with_flags(object, false)
+    }
+
+    /// [`Game::object_name`], always singular when `singular`.
+    /// C: objnam.c:xname_flags()
+    /// C macro: hack.h:CXN_SINGULAR
+    fn object_name_with_flags(&mut self, object: ObjectId, singular: bool) -> String {
+        let o = self.objects.get(object);
+        let object_type = o.kind;
+        let object_class = self.object_types.types[object_type as usize];
+        let mut name_known = object_class.name_known;
+        let species = o.corpse_species;
+        let mut actual_name = object_class.name;
+        let mut description = self.object_types.description(object_type as usize);
+        let un = self.object_types.called_names[object_type as usize].clone();
+        let un = un.as_deref();
+        let called = |buf: &mut String, prefix: &str, un: &str| {
+            called_name(buf, crate::interface::message::BUFSZ - PREFIX, prefix, un);
+        };
+        let mut pluralize = o.quantity != 1 && !singular;
+
+        if self.role.species == PM_SAMURAI {
+            actual_name = actual_name.map(|n| japanese_item_name(object_type, n));
+            if object_type == WOODEN_HARP || object_type == MAGIC_HARP {
+                description = Some("koto");
+            }
+        }
+        let actual_name = actual_name.unwrap_or(
+            if object_type > 0 && (object_type as usize) < MAXOCLASSES as usize {
+                "generic"
+            } else {
+                "object?"
+            },
+        );
+        let description = description.unwrap_or(actual_name);
+
+        if !name_known && object_class.uses_known && object_class.unique {
+            self.objects.get_mut(object).known = false;
+        }
+        if !self.blind() && self.naming_from_afar == 0 {
+            self.observe_object(object);
+        }
+        if self.role.species == PM_CLERIC {
+            self.objects.get_mut(object).buc_known = true;
+        }
+        let o = self.objects.get(object).clone();
+        let (known, description_known, buc_known) = if self.instance_flags.override_id != 0 {
+            name_known = true;
+            (true, true, true)
+        } else {
+            (o.known, o.description_known, o.buc_known)
+        };
+        if o.artifact != 0 && o.description_known {
+            self.find_artifact(object);
+        }
+        if self.object_is_proper_name(object) {
+            return self.object_name_with_given_name(object, String::new(), true);
+        }
+
+        let mut buf = String::new();
+        match o.class {
+            AMULET_CLASS => {
+                buf = if !description_known {
+                    "amulet".to_owned()
+                } else if object_type == AMULET_OF_YENDOR || object_type == FAKE_AMULET_OF_YENDOR {
+                    (if known { actual_name } else { description }).to_owned()
+                } else if name_known {
+                    actual_name.to_owned()
+                } else if let Some(un) = un {
+                    called(&mut buf, "amulet", un);
+                    buf
+                } else {
+                    format!("{description} amulet")
+                };
+            }
+            WEAPON_CLASS | VENOM_CLASS | TOOL_CLASS => {
+                if o.class == WEAPON_CLASS && self.is_poisonable(object) && o.poisoned() {
+                    buf.push_str("poisoned ");
+                }
+                let wet_towel = object_type == TOWEL && o.special > 0;
+                if object_type == LENSES {
+                    buf = "pair of ".to_owned();
+                } else if wet_towel {
+                    buf = (if o.special < 3 { "moist " } else { "wet " }).to_owned();
+                }
+                match un {
+                    Some(un) if description_known && !name_known => {
+                        called(&mut buf, description, un)
+                    }
+                    _ => buf.push_str(if !description_known || !name_known {
+                        description
+                    } else {
+                        actual_name
+                    }),
+                }
+                if object_type == FIGURINE && species != i32::from(NON_PM) {
+                    let monster_name = self.object_monster_name(object);
+                    buf.push_str(&format!(" of {}{monster_name}", just_an(monster_name)));
+                } else if wet_towel && self.wizard_mode {
+                    buf.push_str(&format!(" ({})", o.special));
+                }
+            }
+            ARMOR_CLASS => {
+                if (GRAY_DRAGON_SCALES..=YELLOW_DRAGON_SCALES).contains(&object_type) {
+                    buf = format!("set of {actual_name}");
+                } else {
+                    if object_class.subtype == ARM_BOOTS || object_class.subtype == ARM_GLOVES {
+                        buf.push_str("pair of ");
+                    } else if object_class.subtype == ARM_SHIELD && !description_known {
+                        if (ELVEN_SHIELD..=ORCISH_SHIELD).contains(&object_type) {
+                            buf.push_str("shield");
+                        } else if object_type == SHIELD_OF_REFLECTION {
+                            buf.push_str("smooth shield");
+                        }
+                    }
+                    if !(object_class.subtype == ARM_SHIELD
+                        && !description_known
+                        && ((ELVEN_SHIELD..=ORCISH_SHIELD).contains(&object_type)
+                            || object_type == SHIELD_OF_REFLECTION))
+                    {
+                        match un {
+                            Some(un) if !name_known => {
+                                let name = self.armor_simple_name(object);
+                                called(&mut buf, &name, un);
+                            }
+                            _ => buf.push_str(if name_known { actual_name } else { description }),
+                        }
+                    }
+                }
+            }
+            FOOD_CLASS => {
+                if object_type == SLIME_MOLD {
+                    let f = self.fruits.iter().find(|f| f.id == i32::from(o.special));
+                    match f {
+                        None => buf.push_str("fruit"),
+                        Some(f) => {
+                            buf = String::from_utf8_lossy(&f.name).into_owned();
+                            if pluralize {
+                                let s = make_singular(buf.as_bytes());
+                                buf = String::from_utf8_lossy(&make_plural(&s)).into_owned();
+                                pluralize = false;
+                            }
+                        }
+                    }
+                } else {
+                    if self.instance_flags.partly_eaten_hack && o.nutrition_left != 0 {
+                        buf.push_str("partly eaten ");
+                    }
+                    if o.globby {
+                        let size = if o.weight <= 100 {
+                            "small"
+                        } else if o.weight <= 300 {
+                            "medium"
+                        } else if o.weight <= 500 {
+                            "large"
+                        } else {
+                            "very large"
+                        };
+                        buf.push_str(&format!("{size} {actual_name}"));
+                    } else {
+                        buf.push_str(actual_name);
+                        if object_type == TIN && known {
+                            self.tin_details(object, species, &mut buf);
+                        }
+                    }
+                }
+            }
+            COIN_CLASS | CHAIN_CLASS => buf = actual_name.to_owned(),
+            ROCK_CLASS => {
+                if object_type == STATUE && species != i32::from(NON_PM) {
+                    const CORPSTAT_HISTORIC: i8 = 0x04;
+                    let statue_species_name = self.object_monster_name(object);
+                    let monster_type = &self.monster_types[species as usize];
+                    let article = if monster_type.type_is_proper_name() {
+                        ""
+                    } else if the_unique_monster(monster_type) {
+                        "the "
+                    } else {
+                        just_an(statue_species_name)
+                    };
+                    buf = format!(
+                        "{}{actual_name} of {article}{statue_species_name}",
+                        if self.role.species == PM_ARCHEOLOGIST
+                            && o.special & CORPSTAT_HISTORIC != 0
+                        {
+                            "historic "
+                        } else {
+                            ""
+                        }
+                    );
+                } else if object_type == BOULDER && o.corpse_species == 1 {
+                    // C `next_boulder`, which shares `corpse_species`.
+                    buf = format!("next {actual_name}");
+                    self.objects.get_mut(object).corpse_species = 0;
+                } else {
+                    buf = actual_name.to_owned();
+                }
+            }
+            BALL_CLASS => {
+                buf = format!(
+                    "{}heavy iron ball",
+                    if o.weight > object_class.weight {
+                        "very "
+                    } else {
+                        ""
+                    }
+                );
+            }
+            POTION_CLASS => {
+                // C `odiluted` shares `erosion`.
+                if description_known && o.erosion != 0 {
+                    buf.push_str("diluted ");
+                }
+                if name_known || un.is_some() || !description_known {
+                    buf.push_str("potion");
+                    if let Some(un) = un
+                        && description_known
+                        && !name_known
+                    {
+                        called(&mut buf, "", un);
+                    } else if description_known {
+                        buf.push_str(" of ");
+                        if object_type == POT_WATER && buc_known && (o.blessed || o.cursed) {
+                            buf.push_str(if o.blessed { "holy " } else { "unholy " });
+                        }
+                        buf.push_str(actual_name);
+                    }
+                } else {
+                    buf.push_str(&format!("{description} potion"));
+                }
+            }
+            SCROLL_CLASS => {
+                buf.push_str("scroll");
+                if description_known {
+                    if name_known {
+                        buf.push_str(&format!(" of {actual_name}"));
+                    } else if let Some(un) = un {
+                        called(&mut buf, "", un);
+                    } else if object_class.magic {
+                        buf.push_str(&format!(" labeled {description}"));
+                    } else {
+                        buf = format!("{description} scroll");
+                    }
+                }
+            }
+            WAND_CLASS => {
+                buf = if !description_known {
+                    "wand".to_owned()
+                } else if name_known {
+                    format!("wand of {actual_name}")
+                } else if let Some(un) = un {
+                    called(&mut buf, "wand", un);
+                    buf
+                } else {
+                    format!("{description} wand")
+                };
+            }
+            SPBOOK_CLASS => {
+                buf = if object_type == SPE_NOVEL {
+                    if !description_known {
+                        "book".to_owned()
+                    } else if name_known {
+                        actual_name.to_owned()
+                    } else if let Some(un) = un {
+                        called(&mut buf, "novel", un);
+                        buf
+                    } else {
+                        format!("{description} book")
+                    }
+                } else if !description_known {
+                    "spellbook".to_owned()
+                } else if name_known {
+                    if object_type == SPE_BOOK_OF_THE_DEAD {
+                        actual_name.to_owned()
+                    } else {
+                        format!("spellbook of {actual_name}")
+                    }
+                } else if let Some(un) = un {
+                    called(&mut buf, "spellbook", un);
+                    buf
+                } else {
+                    format!("{description} spellbook")
+                };
+            }
+            RING_CLASS => {
+                buf = if !description_known {
+                    "ring".to_owned()
+                } else if name_known {
+                    format!("ring of {actual_name}")
+                } else if let Some(un) = un {
+                    called(&mut buf, "ring", un);
+                    buf
+                } else {
+                    format!("{description} ring")
+                };
+            }
+            GEM_CLASS => {
+                let rock = if object_class.material == MINERAL {
+                    "stone"
+                } else {
+                    "gem"
+                };
+                buf = if !description_known {
+                    rock.to_owned()
+                } else if let Some(un) = un
+                    && !name_known
+                {
+                    called(&mut buf, rock, un);
+                    buf
+                } else if !name_known {
+                    format!("{description} {rock}")
+                } else if gem_stone(object_type, object_class.material) {
+                    format!("{actual_name} stone")
+                } else {
+                    actual_name.to_owned()
+                };
+            }
+            _ => panic!(
+                "xname_flags: glorkum {} {} {}",
+                o.class, object_type, o.special
+            ),
+        }
+        assert!(
+            buf.len() < crate::interface::message::BUFSZ - PREFIX,
+            "xname: buffer overflow before appending name."
+        );
+        if pluralize {
+            buf = String::from_utf8_lossy(&make_plural(buf.as_bytes())).into_owned();
+        }
+        if self.program_state.game_over && self.objects.get(object).id != 0 {
+            // Disclose without breaking illiterate conduct, but mainly tip off
+            // players who aren't aware that something readable is present.
+            match object_type {
+                T_SHIRT | ALCHEMY_SMOCK => {
+                    let text = if object_type == T_SHIRT {
+                        self.t_shirt_text(object)
+                    } else {
+                        self.apron_text(object)
+                    };
+                    buf.push_str(&format!(" with text \"{text}\""));
+                }
+                CANDY_BAR => {
+                    let label = self.candy_wrapper_text(object);
+                    if !label.is_empty() {
+                        buf.push_str(&format!(" labeled \"{label}\""));
+                    }
+                }
+                HAWAIIAN_SHIRT => {
+                    let motif = an(self.hawaiian_motif(object));
+                    buf.push_str(&format!(" with {motif} motif"));
+                }
+                _ => {}
+            }
+        }
+        if self.objects.get(object).given_name().is_some() && description_known {
+            buf.push_str(" named ");
+            return self.object_name_with_given_name(object, buf, false);
+        }
+        if compare_ignore_case_n(buf.as_bytes(), b"the ", 4) == 0 {
+            buf.drain(..4);
+        }
+        buf
+    }
+
+    /// The end of `object_name_with_flags()` (its `nameit` label): `buf` with `object`'s
+    /// name added.
+    fn object_name_with_given_name(
+        &self,
+        object: ObjectId,
+        mut buf: String,
+        _is_proper_name: bool,
+    ) -> String {
+        let o = self.objects.get(object);
+        let start = buf.len();
+        buf.push_str(o.given_name().expect("a named object"));
+        // Downcase "The" in "<quest-artifact-item> named The ...".
+        if o.artifact != 0 && buf[start..].starts_with("The ") {
+            buf.replace_range(start..start + 1, "t");
+        }
+        if compare_ignore_case_n(buf.as_bytes(), b"the ", 4) == 0 {
+            buf.drain(..4);
+        }
+        buf
+    }
+
+    /// Adds what tin `object` holds to `buf`, which ends with "tin".
+    /// C: eat.c:tin_details()
+    fn tin_details(&mut self, object: ObjectId, species: i32, buf: &mut String) {
+        /// C: tintxts[].txt
+        const TINTXTS: [&str; 15] = [
+            "rotten",
+            "homemade",
+            "soup made from",
+            "french fried",
+            "pickled",
+            "boiled",
+            "smoked",
+            "dried",
+            "deep fried",
+            "szechuan",
+            "broiled",
+            "stir fried",
+            "sauteed",
+            "candied",
+            "pureed",
+        ];
+        const ROTTEN_TIN: i32 = 0;
+        const HOMEMADE_TIN: i32 = 1;
+        const SPINACH_TIN: i32 = -1;
+        let r = self.tin_variety(object, true);
+        if r == SPINACH_TIN {
+            buf.push_str(" of spinach");
+        } else if species == i32::from(NON_PM) {
+            *buf = "empty tin".to_owned();
+        } else {
+            let o = self.objects.get(object);
+            if (o.contents_known || self.instance_flags.override_id != 0) && o.special < 0 {
+                if r == ROTTEN_TIN || r == HOMEMADE_TIN {
+                    *buf = format!("{} {buf} of ", TINTXTS[r as usize]);
+                } else {
+                    buf.push_str(&format!(" of {} ", TINTXTS[r as usize]));
+                }
+            } else {
+                buf.push_str(" of ");
+            }
+            let monster_type = &self.monster_types[species as usize];
+            let name = monster_type.names[NEUTRAL as usize].expect("a neuter name");
+            if monster_type.vegetarian() {
+                buf.push_str(name);
+            } else {
+                buf.push_str(&format!("{name} meat"));
+            }
+        }
+    }
+
+    /// Whether `object` is a unique object that "the" goes with.
+    /// C: objnam.c:the_unique_obj()
+    pub fn the_unique_object(&self, object: ObjectId) -> bool {
+        let o = self.objects.get(object);
+        let known = o.known || self.instance_flags.override_id != 0;
+        if !o.description_known && self.instance_flags.override_id == 0 {
+            false
+        } else if o.kind == FAKE_AMULET_OF_YENDOR && !known {
+            true // lie
+        } else {
+            self.object_types.types[o.kind as usize].unique && (known || o.kind == AMULET_OF_YENDOR)
+        }
+    }
+
+    /// Adds "rusty ", "very burnt " and the like for `object` to `prefix`.
+    /// C: objnam.c:add_erosion_words()
+    fn add_erosion_words(&self, object: ObjectId, prefix: &mut String) {
+        let o = self.objects.get(object);
+        let is_crysknife = o.kind == CRYSKNIFE;
+        let rust_known = if self.instance_flags.override_id == 0 {
+            o.erosion_proof_known
+        } else {
+            true
+        };
+        if !self.is_damageable(object) && !is_crysknife {
+            return;
+        }
+        let degree = |n: u8| match n {
+            2 => "very ",
+            3 => "thoroughly ",
+            _ => "",
+        };
+        if o.erosion != 0 && !is_crysknife {
+            prefix.push_str(degree(o.erosion));
+            prefix.push_str(if self.is_rust_prone(object) {
+                "rusty "
+            } else if self.is_crackable(object) {
+                "cracked "
+            } else {
+                "burnt "
+            });
+        }
+        if o.corrosion != 0 && !is_crysknife {
+            prefix.push_str(degree(o.corrosion));
+            prefix.push_str(if self.is_corrodeable(object) {
+                "corroded "
+            } else {
+                "rotted "
+            });
+        }
+        if rust_known && o.erosion_proof {
+            prefix.push_str(if is_crysknife {
+                "fixed "
+            } else if self.is_rust_prone(object) {
+                "rustproof "
+            } else if self.is_corrodeable(object) {
+                "corrodeproof "
+            } else if self.is_flammable(object) {
+                "fireproof "
+            } else if self.is_crackable(object) {
+                "tempered "
+            } else if self.is_rottable(object) {
+                "rotproof "
+            } else {
+                ""
+            });
+        }
+    }
+
+    /// The full name of `object`: its count or article, curse state,
+    /// enchantment and what the hero does with it.
+    /// C: objnam.c:doname()
+    pub fn full_object_name(&mut self, object: ObjectId) -> String {
+        self.full_object_name_base(object, 0)
+    }
+
+    /// [`Game::full_object_name`] with a shop price for an object for sale.
+    /// C: objnam.c:doname_with_price()
+    pub fn full_object_name_with_price(&mut self, object: ObjectId) -> String {
+        self.full_object_name_base(object, DONAME_WITH_PRICE)
+    }
+
+    /// [`Game::full_object_name`] with "some" for a count the hero has not seen.
+    /// C: objnam.c:doname_vague_quan()
+    pub fn full_object_name_vague_quantity(&mut self, object: ObjectId) -> String {
+        self.full_object_name_base(object, DONAME_VAGUE_QUAN)
+    }
+
+    /// C: objnam.c:doname_base()
+    fn full_object_name_base(&mut self, object: ObjectId, name_flags: u32) -> String {
+        let with_price = name_flags & DONAME_WITH_PRICE != 0;
+        let vague_quan = name_flags & DONAME_VAGUE_QUAN != 0;
+        let mut base = self.object_name(object);
+        let o = self.objects.get(object).clone();
+        let (known, description_known, contents_known, buc_known, lock_known) =
+            if self.instance_flags.override_id != 0 {
+                (true, true, true, true, true)
+            } else {
+                (
+                    o.known,
+                    o.description_known,
+                    o.contents_known,
+                    o.buc_known,
+                    o.lock_known,
+                )
+            };
+
+        let mut is_poisoned = false;
+        if base.starts_with("poisoned ") && o.poisoned() {
+            base.drain(..9);
+            is_poisoned = true;
+        }
+        // A fruit given an artifact's name is formatted like the artifact.
+        let artifact_name = if o.kind == SLIME_MOLD {
+            crate::object::artifact::find_artifact_by_name(
+                &self.artifacts.list,
+                base.as_bytes(),
+                false,
+            )
+            .map(|(name, _)| name)
+        } else {
+            None
+        };
+        let fake_artifact = artifact_name.is_some();
+        let force_the =
+            artifact_name.is_some_and(|a| compare_ignore_case_n(a.as_bytes(), b"the ", 4) == 0);
+
+        let mut prefix = String::new();
+        if o.quantity != 1 {
+            if description_known || !vague_quan {
+                prefix = format!("{} ", o.quantity);
+            } else {
+                prefix = "some ".to_owned();
+            }
+        } else if o.kind == CORPSE {
+            // No article: corpse_xname() supplies it.
+        } else if force_the || self.object_is_proper_name(object) || self.the_unique_object(object)
+        {
+            if compare_ignore_case_n(base.as_bytes(), b"the ", 4) == 0 {
+                base.drain(..4);
+            }
+            prefix = "the ".to_owned();
+        } else if !fake_artifact {
+            prefix = "a ".to_owned();
+        }
+
+        let is_container = Self::is_container(o.kind);
+        let has_contents = o.contents.is_some();
+        if contents_known
+            && (if o.kind == BAG_OF_TRICKS || o.kind == HORN_OF_PLENTY {
+                o.special == 0 && !known
+            } else {
+                (is_container || o.kind == STATUE) && !has_contents
+            })
+        {
+            prefix.push_str("empty ");
+        }
+
+        if buc_known
+            && o.class != COIN_CLASS
+            && (o.kind != POT_WATER
+                || !self.object_types.types[POT_WATER as usize].name_known
+                || (!o.cursed && !o.blessed))
+        {
+            if o.cursed {
+                prefix.push_str("cursed ");
+            } else if o.blessed {
+                prefix.push_str("blessed ");
+            } else if !self.flags.implicit_uncursed
+                || ((!known
+                    || !self.object_types.types[o.kind as usize].charged
+                    || o.class == ARMOR_CLASS
+                    || o.class == RING_CLASS)
+                    && o.kind != SCR_MAIL
+                    && o.kind != FAKE_AMULET_OF_YENDOR
+                    && o.kind != AMULET_OF_YENDOR
+                    && self.role.species != PM_CLERIC)
+            {
+                prefix.push_str("uncursed ");
+            }
+        }
+
+        let is_box = (LARGE_BOX..=CHEST).contains(&o.kind);
+        if is_box && o.trapped && o.trap_known && o.description_known {
+            prefix.push_str("trapped ");
+        }
+        if lock_known && is_box {
+            prefix.push_str(if o.lock_broken {
+                "broken "
+            } else if o.locked {
+                "locked "
+            } else {
+                "unlocked "
+            });
+        }
+        if o.greased {
+            prefix.push_str("greased ");
+        }
+        if contents_known && has_contents {
+            let item_count = self.count_contents(object, false, false, true, false);
+            base.push_str(&format!(
+                " containing {item_count} item{}",
+                plural_suffix(item_count)
+            ));
+        }
+
+        let class = if self.is_weapon_tool(object) {
+            WEAPON_CLASS
+        } else {
+            o.class
+        };
+        let mut ring_suffix = false;
+        match class {
+            AMULET_CLASS => {
+                if o.worn_mask & W_AMUL != 0 {
+                    base.push_str(" (being worn)");
+                }
+            }
+            ARMOR_CLASS | WEAPON_CLASS => {
+                if class == ARMOR_CLASS && o.worn_mask & W_ARMOR != 0 {
+                    base.push_str(if self.worn.skin == Some(object) {
+                        " (embedded in your skin)"
+                    } else if self.doffing(object) {
+                        " (being doffed)"
+                    } else if self.donning(object) {
+                        " (being donned)"
+                    } else {
+                        " (being worn)"
+                    });
+                    if Some(object) == self.worn.gloves && self.glib() {
+                        // Bug-compatible with C (UB-048): the first ")" stays.
+                        base.push_str("; slippery)");
+                    }
+                    if !self.blind() && o.lit && self.artifact_light(object) {
+                        let how = self.artifact_light_description(object);
+                        base.pop();
+                        base.push_str(&format!(", {how} lit)"));
+                    }
+                }
+                if is_poisoned {
+                    prefix.push_str("poisoned ");
+                }
+                self.add_erosion_words(object, &mut prefix);
+                if known {
+                    prefix.push_str(&format!("{:+} ", o.special));
+                }
+            }
+            TOOL_CLASS => {
+                if o.worn_mask & (W_TOOL | W_SADDLE) != 0 {
+                    base.push_str(" (being worn)");
+                } else if o.kind == LEASH && o.corpse_species != 0 {
+                    let pet = o.corpse_species as u32;
+                    let pets = self.monsters.monster_chain(self.level.monsters);
+                    let pet_found = pets.into_iter().find(|&m| {
+                        let m = self.monsters.get(m);
+                        m.id == pet && !m.is_dead()
+                    });
+                    match pet_found {
+                        Some(pet) => {
+                            let name = self.monster_name_never_it(pet);
+                            base.push_str(&format!(" (attached to {name})"));
+                        }
+                        None => {
+                            self.impossible(&format!("leashed monster #{pet} not found"));
+                            self.objects.get_mut(object).corpse_species = 0;
+                        }
+                    }
+                } else if o.kind == CANDELABRUM_OF_INVOCATION {
+                    base.push_str(&format!(
+                        " ({} of 7 candle{}{})",
+                        o.special,
+                        plural_suffix(i64::from(o.special)),
+                        if o.lit { ", lit" } else { " attached" }
+                    ));
+                } else if o.kind == OIL_LAMP
+                    || o.kind == MAGIC_LAMP
+                    || o.kind == BRASS_LANTERN
+                    || o.kind == TALLOW_CANDLE
+                    || o.kind == WAX_CANDLE
+                {
+                    if o.kind == TALLOW_CANDLE || o.kind == WAX_CANDLE {
+                        let full_burn_time =
+                            20 * i64::from(self.object_types.types[o.kind as usize].cost);
+                        // While it is lit its timer has the rest.
+                        let mut turns_left = o.age;
+                        if o.lit {
+                            use crate::timer::{BURN_OBJECT, TimerArg};
+                            turns_left +=
+                                self.peek_timer(BURN_OBJECT, TimerArg::Object(object)) - self.moves;
+                        }
+                        if turns_left < full_burn_time {
+                            prefix.push_str("partly used ");
+                        }
+                    }
+                    if o.lit {
+                        base.push_str(" (lit)");
+                    }
+                } else if self.object_types.types[o.kind as usize].charged && known {
+                    base.push_str(&format!(" ({}:{})", o.recharge_count, o.special));
+                }
+            }
+            WAND_CLASS => {
+                if known {
+                    base.push_str(&format!(" ({}:{})", o.recharge_count, o.special));
+                }
+            }
+            POTION_CLASS => {
+                if o.kind == POT_OIL && o.lit {
+                    base.push_str(" (lit)");
+                }
+            }
+            RING_CLASS => ring_suffix = true,
+            FOOD_CLASS => {
+                if o.nutrition_left != 0 {
+                    prefix.push_str("partly eaten ");
+                }
+                if o.kind == CORPSE {
+                    let corpse_name_flags =
+                        (if o.quantity != 1 { 0 } else { CXN_ARTICLE }) | CXN_NOCORPSE;
+                    let corpse_text = self.corpse_name(object, Some(&prefix), corpse_name_flags);
+                    prefix = format!("{corpse_text} ");
+                } else if o.kind == EGG {
+                    if (0..i32::from(NUMMONS)).contains(&o.corpse_species)
+                        && (known
+                            || self.monster_vitals[o.corpse_species as usize].flags & MV_KNOWS_EGG
+                                != 0)
+                    {
+                        let name = self.monster_types[o.corpse_species as usize].names
+                            [NEUTRAL as usize]
+                            .expect("a neuter name");
+                        prefix.push_str(&format!("{name} "));
+                        if o.special == 1 {
+                            base.push_str(" (laid by you)");
+                        }
+                    }
+                } else if o.kind == MEAT_RING {
+                    ring_suffix = true;
+                }
+            }
+            BALL_CLASS | CHAIN_CLASS => {
+                self.add_erosion_words(object, &mut prefix);
+                if o.worn_mask & (W_BALL | W_CHAIN) != 0 {
+                    base.push_str(&format!(
+                        " ({} to you)",
+                        if o.worn_mask & W_BALL != 0 {
+                            "chained"
+                        } else {
+                            "attached"
+                        }
+                    ));
+                }
+            }
+            _ => {}
+        }
+        if ring_suffix {
+            if o.worn_mask & W_RINGR != 0 {
+                base.push_str(" (on right ");
+            }
+            if o.worn_mask & W_RINGL != 0 {
+                base.push_str(" (on left ");
+            }
+            if o.worn_mask & W_RING != 0 {
+                base.push_str(&format!("{})", self.body_part(HAND)));
+            }
+            if known && self.object_types.types[o.kind as usize].charged {
+                prefix.push_str(&format!("{:+} ", o.special));
+            }
+        }
+
+        if matches!(o.kind, STATUE | CORPSE | FIGURINE)
+            && self.wizard_mode
+            && self.instance_flags.wizmgender
+        {
+            let gender = match o.special & CORPSTAT_GENDER {
+                0 => "unspecified gender",
+                CORPSTAT_MALE => "male",
+                CORPSTAT_FEMALE => "female",
+                _ => "neuter",
+            };
+            base.push_str(&format!(" ({gender})"));
+        }
+
+        if o.worn_mask & W_WEP != 0 && !self.loop_state.merging_into_wielded {
+            let two_weapon_primary = Some(object) == self.worn.weapon && self.hero.two_weapon;
+            let tethered = o.kind == AKLYS;
+            if (o.quantity != 1
+                || if o.class == WEAPON_CLASS {
+                    self.is_ammo(object) || self.is_missile(object)
+                } else {
+                    !self.is_weapon_tool(object)
+                })
+                && !two_weapon_primary
+            {
+                base.push_str(" (wielded)");
+            } else {
+                let hand = self.body_part(HAND);
+                let hand_s = if self.bimanual(object) {
+                    String::from_utf8_lossy(&make_plural(hand.as_bytes())).into_owned()
+                } else {
+                    format!(
+                        "{} {hand}",
+                        if self.hero_right_handed() {
+                            "right"
+                        } else {
+                            "left"
+                        }
+                    )
+                };
+                base.push_str(&format!(
+                    " ({} {hand_s})",
+                    if tethered {
+                        "tethered to"
+                    } else if two_weapon_primary {
+                        "wielded in"
+                    } else {
+                        "weapon in"
+                    }
+                ));
+                // Describe its light in the same parentheses.
+                let light = if self.blind() {
+                    None
+                } else if self.warned_monster_count != 0
+                    && Some(object) == self.worn.weapon
+                    && self.hero.properties[WARN_OF_MON].extrinsic & W_WEP != 0
+                {
+                    Some(self.warning_glow(o.artifact.into()))
+                } else if o.lit && self.artifact_light(object) {
+                    Some(format!("{} lit", self.artifact_light_description(object)))
+                } else {
+                    None
+                };
+                if let Some(light) = light {
+                    base.pop();
+                    base.push_str(&format!(", {light})"));
+                }
+            }
+        }
+        if o.worn_mask & W_SWAPWEP != 0 {
+            if self.hero.two_weapon {
+                base.push_str(&format!(
+                    " (wielded in {} {})",
+                    if self.hero_right_handed() {
+                        "left"
+                    } else {
+                        "right"
+                    },
+                    self.body_part(HAND)
+                ));
+            } else {
+                base.push_str(&format!(
+                    " (alternate weapon{}; not wielded)",
+                    plural_suffix(o.quantity)
+                ));
+            }
+        }
+        if o.worn_mask & W_QUIVER != 0 {
+            let quantity_type = match o.class {
+                WEAPON_CLASS => {
+                    if !self.is_ammo(object) {
+                        3
+                    } else if self.object_types.types[o.kind as usize].subtype != -P_BOW {
+                        2
+                    } else {
+                        1
+                    }
+                }
+                RING_CLASS | AMULET_CLASS | WAND_CLASS | COIN_CLASS | GEM_CLASS => 2,
+                _ => 3,
+            };
+            base.push_str(match quantity_type {
+                1 => " (in quiver)",
+                2 => " (in quiver pouch)",
+                _ => " (at the ready)",
+            });
+        }
+
+        if self.instance_flags.suppress_price == 0 {
+            base.push_str(&self.price_suffix(object, with_price));
+            if self.instance_flags.price_quotes {
+                let kind = self.objects.get(object).kind;
+                base.push_str(&self.price_quote(kind));
+            }
+        }
+
+        if let Some(rest) = prefix.strip_prefix("a ") {
+            let rest = rest.to_owned();
+            let article = just_an(if rest.is_empty() { &base } else { &rest });
+            prefix = format!("{article}{rest}");
+        }
+        if self.wizard_mode && self.instance_flags.wizweight {
+            // C means arbitrary units of measure.
+            let weight = o.weight;
+            match base.strip_suffix(')').filter(|_| with_price) {
+                Some(start) => base = format!("{start}, {weight} aum)"),
+                None => base.push_str(&format!(" ({weight} aum)")),
+            }
+        }
+        let mut out = prefix + &base;
+        out.truncate(crate::interface::message::BUFSZ - 1);
+        out
+    }
+
+    /// Whether the hero lacks some knowledge of `object`.
+    /// C: objnam.c:not_fully_identified()
+    pub fn not_fully_identified(&self, object: ObjectId) -> bool {
+        let o = self.objects.get(object);
+        if o.class == COIN_CLASS {
+            return false;
+        }
+        if !o.known
+            || !o.description_known
+            || (!o.buc_known && o.kind != SCR_MAIL)
+            || !self.object_types.types[o.kind as usize].name_known
+        {
+            return true;
+        }
+        if (!o.contents_known && (Self::is_container(o.kind) || o.kind == STATUE))
+            || (!o.lock_known && (LARGE_BOX..=CHEST).contains(&o.kind))
+        {
+            return true;
+        }
+        if o.artifact != 0 && self.undiscovered_artifact(i16::from(o.artifact)) {
+            return true;
+        }
+        if o.erosion_proof_known
+            || (o.class != ARMOR_CLASS
+                && o.class != WEAPON_CLASS
+                && !self.is_weapon_tool(object)
+                && o.class != BALL_CLASS)
+        {
+            false
+        } else {
+            self.is_damageable(object)
+        }
+    }
+
+    /// `function`'s name for `object` as if there were only one; a corpse's
+    /// `object_name()` becomes its `object_name_with_corpse()`.
+    /// C: objnam.c:singular()
+    pub fn singular(
+        &mut self,
+        object: ObjectId,
+        function: fn(&mut Game, ObjectId) -> String,
+    ) -> String {
+        let name_of: fn(&mut Game, ObjectId) -> String = Game::object_name;
+        let function =
+            if self.objects.get(object).kind == CORPSE && std::ptr::fn_addr_eq(function, name_of) {
+                Game::object_name_with_corpse as fn(&mut Game, ObjectId) -> String
+            } else {
+                function
+            };
+        let saved_quantity = self.objects.get(object).quantity;
+        self.objects.get_mut(object).quantity = 1;
+        let name = function(self, object);
+        self.objects.get_mut(object).quantity = saved_quantity;
+        name
+    }
+
+    /// `s` with "the" in front unless it is a proper name.
+    /// C: objnam.c:the()
+    pub fn the(&mut self, s: &str) -> String {
+        if s.is_empty() {
+            return "the []".to_owned();
+        }
+        let b = s.as_bytes();
+        if compare_ignore_case_n(b, b"the ", 4) == 0 {
+            let mut out = s.to_owned();
+            out.replace_range(0..1, &(lower_char(b[0]) as char).to_string());
+            return out;
+        }
+        let mut insert_the = false;
+        let fruit_like_artifact = || {
+            self.fruit_from_name(b, true).is_ok()
+                && crate::object::artifact::find_artifact_by_name(&self.artifacts.list, b, false)
+                    .is_none_or(|(a, _)| compare_ignore_case_n(a.as_bytes(), b"the ", 4) == 0)
+        };
+        if !b[0].is_ascii_uppercase() || fruit_like_artifact() || self.capitalized_monster_name(s) {
+            insert_the = true;
+        } else {
+            // Probably a proper name.
+            let last_space = s.rfind(' ').or_else(|| s.rfind('-'));
+            if let Some(tmp) = last_space
+                && !b[tmp + 1].is_ascii_uppercase()
+            {
+                // Capitalized adjectives; "the" unless it looks like
+                // "Unique's corpse".
+                insert_the = !s.contains('\'');
+            } else if let Some(tmp) = last_space
+                && s.find(' ').is_some_and(|first| first < tmp)
+            {
+                let of = find_substring_ignore_case(b, b" of ");
+                let mut named = find_substring_ignore_case(b, b" named ");
+                let called = find_substring_ignore_case(b, b" called ");
+                if let Some(c) = called
+                    && named.is_none_or(|n| c < n)
+                {
+                    named = Some(c);
+                }
+                if let Some(o) = of
+                    && named.is_none_or(|n| o < n)
+                {
+                    insert_the = true;
+                } else if named.is_none()
+                    && s.len() >= 31
+                    && &s[s.len() - 31..] == "Platinum Yendorian Express Card"
+                {
+                    insert_the = true;
+                }
+            }
+        }
+        let mut buf = if insert_the {
+            "the ".to_owned()
+        } else {
+            String::new()
+        };
+        buf.push_str(s);
+        buf.truncate(crate::interface::message::BUFSZ - 1);
+        buf
+    }
+
+    /// [`Game::the`] capitalized.
+    /// C: objnam.c:The()
+    pub fn the_upper(&mut self, s: &str) -> String {
+        capitalized(self.the(s))
+    }
+
+    /// The name of corpse (or glob) `object` with its monster type,
+    /// `adjective` (C's curse state, "partly eaten" and the like) placed
+    /// to suit the name, and the article `name_flags` asks for.
+    /// C: objnam.c:corpse_xname()
+    pub fn corpse_name(
+        &self,
+        object: ObjectId,
+        adjective: Option<&str>,
+        name_flags: u32,
+    ) -> String {
+        let o = self.objects.get(object);
+        let species = o.corpse_species;
+        let ignore_quan = name_flags & CXN_SINGULAR != 0;
+        let mut no_prefix = name_flags & CXN_NO_PFX != 0;
+        let mut the_prefix = name_flags & CXN_PFX_THE != 0;
+        let mut any_prefix = name_flags & CXN_ARTICLE != 0;
+        let omit_corpse = name_flags & CXN_NOCORPSE != 0;
+        let glob = o.kind != CORPSE && o.globby;
+        let mut possessive = false;
+        let monster_name = if glob {
+            self.object_types.types[o.kind as usize]
+                .name
+                .unwrap_or("")
+                .to_owned()
+        } else if species == i32::from(NON_PM) {
+            "thing".to_owned()
+        } else {
+            let mut monster_name = self.object_monster_name(object).to_owned();
+            let monster_type = &self.monster_types[species as usize];
+            if the_unique_monster(monster_type) || monster_type.type_is_proper_name() {
+                monster_name = String::from_utf8_lossy(&crate::support::util::s_suffix(
+                    monster_name.as_bytes(),
+                ))
+                .into_owned();
+                possessive = true;
+                if monster_type.type_is_proper_name() {
+                    no_prefix = true;
+                } else if the_unique_monster(monster_type) && !no_prefix {
+                    the_prefix = true;
+                }
+            }
+            monster_name
+        };
+        if no_prefix {
+            the_prefix = false;
+            any_prefix = false;
+        } else if the_prefix {
+            any_prefix = false;
+        }
+        let mut name_text = String::new();
+        if the_prefix {
+            name_text.push_str("the ");
+        }
+        match adjective.filter(|a| !a.is_empty()) {
+            None => name_text.push_str(&monster_name),
+            Some(adj) => {
+                if possessive {
+                    name_text.push_str(&format!("{monster_name} {adj}"));
+                } else {
+                    name_text.push_str(&format!("{adj} {monster_name}"));
+                }
+                name_text = String::from_utf8_lossy(&crate::support::util::collapse_spaces(
+                    name_text.as_bytes(),
+                ))
+                .into_owned();
+                if adj.as_bytes()[0].is_ascii_digit() {
+                    any_prefix = false;
+                }
+            }
+        }
+        if !glob && !omit_corpse {
+            name_text.push_str(" corpse");
+            if o.quantity > 1 && !ignore_quan {
+                name_text.push('s');
+                any_prefix = false;
+            }
+        }
+        if any_prefix {
+            name_text = an(&name_text);
+        }
+        name_text
+    }
+
+    /// [`Game::object_name`] with a corpse's monster type.
+    /// C: objnam.c:cxname()
+    pub fn object_name_with_corpse(&mut self, object: ObjectId) -> String {
+        if self.objects.get(object).kind == CORPSE {
+            return self.corpse_name(object, None, CXN_NORMAL);
+        }
+        self.object_name(object)
+    }
+
+    /// [`Game::object_name_with_corpse`] as if there were only one.
+    /// C: objnam.c:cxname_singular()
+    pub fn object_name_with_corpse_singular(&mut self, object: ObjectId) -> String {
+        if self.objects.get(object).kind == CORPSE {
+            return self.corpse_name(object, None, CXN_SINGULAR);
+        }
+        self.object_name_with_flags(object, true)
+    }
+
+    /// The name of `object` as the cause of the hero's death: fully known,
+    /// without its curse state, erosion proofing, grease or poison.
+    /// C: objnam.c:killer_xname()
+    pub fn killer_object_name(&mut self, object: ObjectId) -> String {
+        if self.objects.get(object).artifact != 0 {
+            return self.bare_artifact_name(object);
+        }
+        let saved_object = self.objects.get(object).clone();
+        {
+            let o = self.objects.get_mut(object);
+            o.known = true;
+            o.description_known = true;
+            o.buc_known = false;
+            o.erosion_proof_known = false;
+            o.greased = false;
+            if o.kind != POT_WATER {
+                o.blessed = false;
+                o.cursed = false;
+            } else {
+                o.buc_known = true;
+            }
+            o.set_poisoned(false);
+            if let Some(e) = o.extensions.as_mut() {
+                e.name = None;
+            }
+        }
+        let object_type = saved_object.kind;
+        let saved_name_known = self.object_types.types[object_type as usize].name_known;
+        self.object_types.types[object_type as usize].name_known = true;
+        let mut buf = if object_type == CORPSE {
+            self.corpse_name(object, None, CXN_NORMAL)
+        } else if object_type == SLIME_MOLD {
+            format!("deadly slime mold{}", plural_suffix(saved_object.quantity))
+        } else {
+            self.object_name(object)
+        };
+        if saved_object.quantity == 1 && !buf.contains("'s ") && !buf.contains("s' ") {
+            buf = if self.object_is_proper_name(object) || self.the_unique_object(object) {
+                self.the(&buf)
+            } else {
+                an(&buf)
+            };
+        }
+        self.object_types.types[object_type as usize].name_known = saved_name_known;
+        *self.objects.get_mut(object) = saved_object;
+        buf
+    }
+
+    /// "N name verbs" for `object`: its count (if more than one), its
+    /// `object_name_with_corpse()` and `verb` in the right tense.
+    /// C: objnam.c:aobjnam()
+    pub fn object_name_with_verb(&mut self, object: ObjectId, verb: Option<&str>) -> String {
+        let quantity = self.objects.get(object).quantity;
+        let mut base = self.object_name_with_corpse(object);
+        if quantity != 1 {
+            base = format!("{quantity} {base}");
+        }
+        if let Some(verb) = verb {
+            base.push(' ');
+            base.push_str(&self.object_tense(object, verb));
+        }
+        base
+    }
+
+    /// "The name verbs" for `object`.
+    /// C: objnam.c:Tobjnam()
+    pub fn the_object_with_verb(&mut self, object: ObjectId, verb: Option<&str>) -> String {
+        let x = self.object_name(object);
+        let mut base = self.the_upper(&x);
+        if let Some(verb) = verb {
+            base.push(' ');
+            base.push_str(&self.object_tense(object, verb));
+        }
+        base
+    }
+
+    /// More than one, or the Eyes of the Overworld once known.
+    /// C macro: obj.h:is_plural()
+    pub(crate) fn is_plural(&self, o: ObjectId) -> bool {
+        let o = self.objects.get(o);
+        o.quantity != 1
+            || (i16::from(o.artifact) == ART_EYES_OF_THE_OVERWORLD
+                && !self.undiscovered_artifact(ART_EYES_OF_THE_OVERWORLD))
+    }
+
+    /// `verb` (given in the plural) in the tense `object` takes.
+    /// C: objnam.c:otense()
+    pub fn object_tense(&self, object: ObjectId, verb: &str) -> String {
+        if !self.is_plural(object) {
+            return verb_tense(None, verb);
+        }
+        verb.to_owned()
+    }
+
+    /// The most basic name of `object`: its type's description or, if
+    /// discovered, its name, without the hero's own name for it.
+    /// C: objnam.c:minimal_xname()
+    pub fn minimal_object_name(&mut self, object: ObjectId) -> String {
+        let o = self.objects.get(object).clone();
+        let object_type = o.kind;
+        let saved_name_known = self.object_types.types[object_type as usize].name_known;
+        let save_un = self.object_types.called_names[object_type as usize].take();
+        if self.instance_flags.override_id != 0 {
+            self.object_types.types[object_type as usize].name_known = true;
+        } else if !o.description_known {
+            self.object_types.types[object_type as usize].name_known = false;
+        }
+        let mut bare = crate::object::Object {
+            kind: object_type,
+            class: o.class,
+            description_known: o.description_known || self.instance_flags.override_id != 0,
+            known: if o.class == AMULET_CLASS {
+                o.known
+            } else {
+                !self.object_types.types[object_type as usize].uses_known
+            },
+            quantity: 1,
+            corpse_species: if object_type != BOULDER {
+                i32::from(NON_PM)
+            } else {
+                0
+            },
+            ..crate::object::Object::default()
+        };
+        if object_type == SLIME_MOLD {
+            bare.special = o.special;
+        }
+        // C formats a zeroed object on its stack (o_id 0, on no list).
+        bare.id = 0;
+        let tmp = self.objects.insert(bare);
+        let mut s = self.distant_name(tmp, Game::object_name);
+        self.objects.remove(tmp);
+        if let Some(rest) = s.strip_prefix("uncursed ") {
+            s = rest.to_owned();
+        }
+        self.object_types.types[object_type as usize].name_known = saved_name_known;
+        self.object_types.called_names[object_type as usize] = save_un;
+        s
+    }
+
+    /// The name `function` gives object `object` seen from where the hero is:
+    /// only near enough (or an artifact) does seeing it count as seeing it
+    /// up close.
+    /// C: objnam.c:distant_name()
+    pub fn distant_name(
+        &mut self,
+        object: ObjectId,
+        function: fn(&mut Game, ObjectId) -> String,
+    ) -> String {
+        let r = if self.hero.xray_range > 2 {
+            self.hero.xray_range
+        } else {
+            2
+        };
+        let near_distance = (r * r) * 2 - r;
+        let saved_id = self.objects.get(object).id;
+        if self.program_state.game_over {
+            self.objects.get_mut(object).id = 0;
+        }
+        let near = self
+            .object_location(object)
+            .is_some_and(|(object_x, object_y)| {
+                self.vision.can_see_location(object_x, object_y)
+                    && (self.objects.get(object).artifact != 0
+                        || self.distance_to_hero(object_x, object_y) <= near_distance)
+            });
+        let s = if near {
+            function(self, object)
+        } else {
+            self.naming_from_afar += 1;
+            let s = function(self, object);
+            self.naming_from_afar -= 1;
+            s
+        };
+        self.objects.get_mut(object).id = saved_id;
+        s
+    }
+
+    /// [`Game::minimal_object_name`], plural if there are several.
+    /// C: objnam.c:simpleonames()
+    pub fn simple_object_names(&mut self, object: ObjectId) -> String {
+        let s = self.minimal_object_name(object);
+        if self.objects.get(object).quantity != 1 {
+            return String::from_utf8_lossy(&make_plural(s.as_bytes())).into_owned();
+        }
+        s
+    }
+
+    /// [`Game::simple_object_names`] with "a", "an" or (for a unique object
+    /// known as such) "the".
+    /// C: objnam.c:ansimpleoname()
+    pub fn a_simple_object_name(&mut self, object: ObjectId) -> String {
+        let s = self.simple_object_names(object);
+        let mut object_type = self.objects.get(object).kind;
+        if object_type == FAKE_AMULET_OF_YENDOR {
+            object_type = AMULET_OF_YENDOR;
+        }
+        let object_class = &self.object_types.types[object_type as usize];
+        if object_class.unique && object_class.name.is_some_and(|n| n == s) {
+            self.the(&s)
+        } else if self.objects.get(object).quantity == 1 {
+            an(&s)
+        } else {
+            s
+        }
+    }
+
+    /// [`Game::simple_object_names`] with "the".
+    /// C: objnam.c:thesimpleoname()
+    pub fn the_simple_object_name(&mut self, object: ObjectId) -> String {
+        let s = self.simple_object_names(object);
+        self.the(&s)
+    }
+
+    /// The actual name of `object`'s type, discovered or not.
+    /// C: objnam.c:actualoname()
+    pub fn actual_object_name(&mut self, object: ObjectId) -> String {
+        self.instance_flags.override_id = 1;
+        let result = self.minimal_object_name(object);
+        self.instance_flags.override_id = 0;
+        result
+    }
+
+    /// An artifact's name without "The", or else [`Game::object_name`].
+    /// C: objnam.c:bare_artifactname()
+    pub fn bare_artifact_name(&mut self, object: ObjectId) -> String {
+        let art = self.objects.get(object).artifact;
+        if art != 0 {
+            let mut out =
+                crate::object::artifact::artifact_name(&self.artifacts.list, i32::from(art))
+                    .to_owned();
+            if out.starts_with("The ") {
+                out.replace_range(0..1, "t");
+            }
+            out
+        } else {
+            self.object_name(object)
+        }
+    }
+
+    /// "your", "the" (or a shopkeeper's or monster's name) and a space,
+    /// for `object`; nothing for a named unique monster's corpse.
+    /// C: shk.c:shk_your()
+    pub fn shopkeeper_your(&mut self, object: ObjectId) -> String {
+        let o = self.objects.get(object).clone();
+        let check_species = o.kind == CORPSE && (0..i32::from(NUMMONS)).contains(&o.corpse_species);
+        if check_species && self.monster_types[o.corpse_species as usize].type_is_proper_name() {
+            return String::new();
+        }
+        let mut buf = if check_species
+            && the_unique_monster(&self.monster_types[o.corpse_species as usize])
+        {
+            "the".to_owned()
+        } else {
+            match self.object_owner_name(object) {
+                Some(owner) => owner,
+                // C `the_your[carried(obj)]`
+                None if o.location == crate::object::OBJ_INVENT => "your".to_owned(),
+                None => "the".to_owned(),
+            }
+        };
+        buf.push(' ');
+        buf
+    }
+
+    /// Whether `object` is in the hero's inventory.
+    /// C macro: obj.h:carried()
+    pub(crate) fn carried(&self, object: ObjectId) -> bool {
+        self.objects.get(object).location == crate::object::OBJ_INVENT
+    }
+
+    /// "your name" for `object` (or "the name"); a carried, identified
+    /// artifact keeps its own name.
+    /// C: objnam.c:yname()
+    pub fn your_object_name(&mut self, object: ObjectId) -> String {
+        let s = self.object_name_with_corpse(object);
+        let artifact = i16::from(self.objects.get(object).artifact);
+        if !self.carried(object)
+            || !self.object_is_proper_name(object)
+            || artifact >= ART_ORB_OF_DETECTION
+        {
+            let mut out = self.shopkeeper_your(object);
+            let room = crate::interface::message::BUFSZ - 1 - out.len();
+            out.push_str(&s[..s.len().min(room)]);
+            return out;
+        }
+        s
+    }
+
+    /// [`Game::your_object_name`] capitalized.
+    /// C: objnam.c:Yname2()
+    /// C: shk.c:Shk_Your()
+    pub fn your_object_name_capitalized(&mut self, object: ObjectId) -> String {
+        capitalized(self.your_object_name(object))
+    }
+
+    /// "your name verbs" for `object`.
+    /// C: objnam.c:yobjnam()
+    pub fn your_object_with_verb(&mut self, object: ObjectId, verb: Option<&str>) -> String {
+        let s = self.object_name_with_verb(object, verb);
+        let artifact = i16::from(self.objects.get(object).artifact);
+        if !self.carried(object)
+            || !self.object_is_proper_name(object)
+            || artifact >= ART_ORB_OF_DETECTION
+        {
+            let mut out = self.shopkeeper_your(object);
+            let room = crate::interface::message::BUFSZ - 1 - out.len();
+            out.push_str(&s[..s.len().min(room)]);
+            return out;
+        }
+        s
+    }
+
+    /// [`Game::your_object_with_verb`] capitalized.
+    /// C: objnam.c:Yobjnam2()
+    pub fn your_object_with_verb_capitalized(
+        &mut self,
+        object: ObjectId,
+        verb: Option<&str>,
+    ) -> String {
+        capitalized(self.your_object_with_verb(object, verb))
+    }
+
+    /// "your simple name" for `object`.
+    /// C: objnam.c:ysimple_name()
+    pub fn your_simple_name(&mut self, object: ObjectId) -> String {
+        let mut out = self.shopkeeper_your(object);
+        let s = self.minimal_object_name(object);
+        let room = crate::interface::message::BUFSZ - 1 - out.len();
+        out.push_str(&s[..s.len().min(room)]);
+        out
+    }
+
+    /// [`Game::your_simple_name`] capitalized.
+    /// C: objnam.c:Ysimple_name2()
+    pub fn your_simple_name_capitalized(&mut self, object: ObjectId) -> String {
+        capitalized(self.your_simple_name(object))
+    }
+
+    /// [`Game::full_object_name`] capitalized.
+    /// C: objnam.c:Doname2()
+    pub fn full_object_name_capitalized(&mut self, object: ObjectId) -> String {
+        capitalized(self.full_object_name(object))
+    }
+
+    /// The name of the type of `object_type` without the hero's name for it or
+    /// its description.
+    /// C: objnam.c:simple_typename()
+    pub fn simple_type_name(&self, object_type: i16) -> String {
+        let s = self.type_name(object_type, None);
+        match s.find(" (") {
+            Some(i) => s[..i].to_owned(),
+            None => s,
+        }
+    }
+
+    /// [`Game::simple_type_name`] as if the type were discovered, for
+    /// debugging feedback.
+    /// C: objnam.c:safe_typename()
+    pub fn safe_type_name(&mut self, object_type: i16) -> String {
+        if !(0..NUM_OBJECTS).contains(&object_type)
+            || self.object_types.types[object_type as usize].name.is_none()
+        {
+            return format!("glorkum[{object_type}]");
+        }
+        let save = self.object_types.types[object_type as usize].name_known;
+        self.object_types.types[object_type as usize].name_known = true;
+        let result = self.simple_type_name(object_type);
+        self.object_types.types[object_type as usize].name_known = save;
+        result
+    }
+
+    /// The monster type named by corpse, statue or figurine `object`, in its
+    /// recorded gender.
+    /// C: do_name.c:obj_pmname()
+    pub fn object_monster_name(&self, object: ObjectId) -> &'static str {
+        const CORPSTAT_GENDER: i8 = 0x03;
+        const CORPSTAT_FEMALE: i8 = 0x01;
+        const CORPSTAT_MALE: i8 = 0x02;
+        const CORPSTAT_RANDOM: i8 = 0x00;
+        let o = self.objects.get(object);
+        if (o.kind == CORPSE || o.kind == STATUE || o.kind == FIGURINE)
+            && (0..i32::from(NUMMONS)).contains(&o.corpse_species)
+        {
+            let gender_bits = o.special & CORPSTAT_GENDER;
+            let gender = if gender_bits == CORPSTAT_MALE {
+                MALE
+            } else if gender_bits == CORPSTAT_FEMALE {
+                FEMALE
+            } else {
+                NEUTRAL
+            };
+            let mut species = o.corpse_species;
+            if species == i32::from(PM_ALIGNED_CLERIC) && gender_bits == CORPSTAT_RANDOM {
+                species = i32::from(PM_CLERIC);
+            }
+            let names = &self.monster_types[species as usize].names;
+            return names[gender as usize]
+                .or(names[NEUTRAL as usize])
+                .expect("a name");
+        }
+        panic!("obj_pmname otyp:{},corpsenm:{}", o.kind, o.corpse_species);
+    }
+
+    /// What armor `armor` is called simply: "suit", "cloak", "helm" and
+    /// so on.
+    /// C: objnam.c:armor_simple_name()
+    /// C: objnam.c:suit_simple_name()
+    /// C: objnam.c:cloak_simple_name()
+    /// C: objnam.c:helm_simple_name()
+    /// C: objnam.c:gloves_simple_name()
+    /// C: objnam.c:boots_simple_name()
+    /// C: objnam.c:shield_simple_name()
+    /// C: objnam.c:shirt_simple_name()
+    pub fn armor_simple_name(&mut self, armor: ObjectId) -> String {
+        let o = self.objects.get(armor);
+        let object_type = o.kind;
+        let description_known = o.description_known;
+        let object_class = self.object_types.types[object_type as usize];
+        match object_class.subtype {
+            ARM_SUIT => {
+                if (GRAY_DRAGON_SCALE_MAIL..=YELLOW_DRAGON_SCALE_MAIL).contains(&object_type) {
+                    "dragon mail"
+                } else if (GRAY_DRAGON_SCALES..=YELLOW_DRAGON_SCALES).contains(&object_type) {
+                    "dragon scales"
+                } else {
+                    let n = object_class.name.unwrap_or("");
+                    if n.len() > 5 && n.ends_with(" mail") {
+                        "mail"
+                    } else if n.len() > 7 && n.ends_with(" jacket") {
+                        "jacket"
+                    } else {
+                        "suit"
+                    }
+                }
+                .to_owned()
+            }
+            ARM_CLOAK => match object_type {
+                ROBE => "robe",
+                MUMMY_WRAPPING => "wrapping",
+                ALCHEMY_SMOCK if object_class.name_known && description_known => "smock",
+                ALCHEMY_SMOCK => "apron",
+                _ => "cloak",
+            }
+            .to_owned(),
+            // As C's `helm_simple_name()`, with obj.h:hard_helmet()
+            ARM_HELM => (if object_class.material == METAL || object_class.material >= IRON {
+                "helm"
+            } else {
+                "hat"
+            })
+            .to_owned(),
+            ARM_GLOVES => {
+                let n = if object_class.name_known {
+                    object_class.name
+                } else {
+                    self.object_types.description(object_type as usize)
+                };
+                if description_known && n.is_some_and(|n| n.contains("gauntlets")) {
+                    "gauntlets"
+                } else {
+                    "gloves"
+                }
+                .to_owned()
+            }
+            ARM_BOOTS => {
+                let d = self.object_types.description(object_type as usize);
+                if description_known
+                    && (d.is_some_and(|d| d.contains("shoes"))
+                        || (object_class.name_known
+                            && object_class.name.is_some_and(|n| n.contains("shoes"))))
+                {
+                    "shoes"
+                } else {
+                    "boots"
+                }
+                .to_owned()
+            }
+            ARM_SHIELD => {
+                if object_type == SHIELD_OF_REFLECTION {
+                    (if description_known {
+                        "silver shield"
+                    } else {
+                        "smooth shield"
+                    })
+                    .to_owned()
+                } else {
+                    "shield".to_owned()
+                }
+            }
+            ARM_SHIRT => "shirt".to_owned(),
+            _ => {
+                let s = self.simple_object_names(armor);
+                panic!("unknown armor category ({s} => {})", object_class.subtype);
+            }
+        }
+    }
+
+    /// What a mimic posing as an object is called.
+    /// C: objnam.c:mimic_obj_name()
+    pub fn mimic_object_name(&self, monster: crate::game::MonsterId) -> String {
+        let m = self.monsters.get(monster);
+        self.posing_object_name(m.appearance_kind(), m.appearance)
+    }
+
+    /// What someone posing as object type `appearance` is called.
+    /// C: objnam.c:mimic_obj_name()
+    pub(crate) fn posing_object_name(&self, appearance_type: u8, appearance: u32) -> String {
+        if appearance_type == crate::monster::creation::APPEARANCE_OBJECT {
+            if appearance == GOLD_PIECE as u32 {
+                return "gold".to_owned();
+            }
+            if appearance != STRANGE_OBJECT as u32 {
+                return self.simple_type_name(appearance as i16);
+            }
+        }
+        "whatcha-may-callit".to_owned()
+    }
+
+    /// Whether `word` starts with a capitalized monster name (real or
+    /// hallucinatory) that takes "the".
+    /// C: rumors.c:CapitalMon()
+    pub fn capitalized_monster_name(&mut self, word: &str) -> bool {
+        let w = word.as_bytes();
+        if w.is_empty() || w[0] == lower_char(w[0]) {
+            return false;
+        }
+        if self.capitalized_monsters.is_none() {
+            self.init_capitalized_monsters();
+        }
+        self.capitalized_monsters
+            .as_ref()
+            .expect("initialized")
+            .iter()
+            .any(|name| {
+                let n = name.as_bytes();
+                w.len() >= n.len()
+                    && w.starts_with(n)
+                    && (w.len() == n.len() || w[n.len()] == b' ' || w[n.len()] == b'\'')
+            })
+    }
+
+    /// The capitalized monster names that take "the": those in `mons[]`
+    /// (but personal names) and those in the `bogus_monster_name` file.
+    /// C: rumors.c:init_CapMons()
+    /// C: rumors.c:unpadline()
+    /// C: do_name.c:bogon_is_pname()
+    fn init_capitalized_monsters(&mut self) {
+        let mut names = Vec::new();
+        for (i, monster_type) in self.monster_types.iter().enumerate().skip(LOW_PM as usize) {
+            if i >= NUMMONS as usize {
+                break;
+            }
+            if monster_type.generation_flags & G_UNIQ != 0 && !the_unique_monster(monster_type) {
+                continue;
+            }
+            for name in monster_type.names.iter().flatten() {
+                let b = name.as_bytes();
+                if b[0] != lower_char(b[0]) {
+                    names.push((*name).to_owned());
+                }
+            }
+        }
+        let file = self.data_file("bogusmon");
+        let mut lines = file.split(|&c| c == b'\n');
+        lines.next(); // "don't edit" comment
+        for line in lines {
+            let mut x = crate::rumors::xor_crypt(line);
+            while x.last() == Some(&b'_') {
+                x.pop();
+            }
+            let (code, start) = match x.first() {
+                Some(&c) if b"-_+|=".contains(&c) => (c, &x[1..]),
+                _ => (0, &x[..]),
+            };
+            let is_proper_name = code != 0 && b"-+=".contains(&code);
+            if let Some(&c0) = start.first()
+                && c0 != lower_char(c0)
+                && !is_proper_name
+            {
+                names.push(String::from_utf8_lossy(start).into_owned());
+            }
+        }
+        self.capitalized_monsters = Some(names);
+    }
+}
+
+/// `corpse_name()` and `object_name_with_flags()` options.
+/// C: CXN_*
+pub const CXN_NORMAL: u32 = 0;
+pub const CXN_SINGULAR: u32 = 1;
+pub const CXN_NO_PFX: u32 = 2;
+pub const CXN_PFX_THE: u32 = 4;
+pub const CXN_ARTICLE: u32 = 8;
+pub const CXN_NOCORPSE: u32 = 16;
+
+/// Whether monster type `monster_type` is unique and takes "the" ("the Oracle").
+/// C: objnam.c:the_unique_pm()
+pub fn the_unique_monster(monster_type: &crate::tables::MonsterType) -> bool {
+    if monster_type.type_is_proper_name() {
+        return false;
+    }
+    let index = monster_type.species_index_of();
+    let mut is_unique = monster_type.generation_flags & G_UNIQ != 0;
+    if index == PM_HIGH_CLERIC || index == PM_LONG_WORM_TAIL {
+        is_unique = false;
+    }
+    if index == PM_WIZARD_OF_YENDOR {
+        is_unique = true;
+    }
+    is_unique
+}
+
+/// Flags of `full_object_name()`.
+/// C: DONAME_WITH_PRICE, DONAME_VAGUE_QUAN, DONAME_FOR_MENU
+const DONAME_WITH_PRICE: u32 = 1;
+const DONAME_VAGUE_QUAN: u32 = 2;
+
+/// The hero recognizes this monster's eggs.
+/// C: MV_KNOWS_EGG
+pub const MV_KNOWS_EGG: u8 = 0x08;

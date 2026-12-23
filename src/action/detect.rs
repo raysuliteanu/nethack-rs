@@ -330,7 +330,10 @@ impl Game {
         }
         self.set_message_location(x, y);
         let name = self.trap_name(trap_type, false);
-        self.you(&format!("find {}.", crate::object::names::an(&name)));
+        self.you(&format!(
+            "find {}.",
+            crate::object::names::grammar::an(&name)
+        ));
         if cleared {
             let map = self.windows.map;
             self.window.display_window(map, true);

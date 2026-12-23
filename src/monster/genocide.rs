@@ -16,7 +16,7 @@ use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::polymorph::PolymorphOptions;
 use crate::monster::traits::Creature;
-use crate::object::names::{an, capitalized, make_plural};
+use crate::object::names::grammar::{an, capitalized, make_plural};
 use crate::support::util::sign_of;
 use crate::tables::ids::*;
 
@@ -139,7 +139,7 @@ impl Game {
                     for monster in monsters {
                         self.remove_monster(monster);
                     }
-                    let s = crate::object::names::plural_suffix(count as i64);
+                    let s = crate::object::names::grammar::plural_suffix(count as i64);
                     self.print_message(&format!("Eliminated {count} monster{s}."));
                     return;
                 } else {

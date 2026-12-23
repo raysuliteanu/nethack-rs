@@ -35,7 +35,9 @@ use crate::monster::items::{Mishap, Offense};
 use crate::monster::names::species_name;
 use crate::monster::traits::Creature;
 use crate::object::erosion::ErosionType;
-use crate::object::names::{ARM, EYE, an, the_unique_monster};
+use crate::object::names::body_parts::{ARM, EYE};
+use crate::object::names::formatting::the_unique_monster;
+use crate::object::names::grammar::an;
 use crate::tables::Attack;
 use crate::tables::ids::*;
 

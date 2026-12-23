@@ -22,7 +22,9 @@ use crate::end_of_game::Killer;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::monster::traits::Creature;
-use crate::object::names::{CXN_PFX_THE, FOOT, LEG, an_upper};
+use crate::object::names::body_parts::{FOOT, LEG};
+use crate::object::names::formatting::CXN_PFX_THE;
+use crate::object::names::grammar::an_upper;
 use crate::tables::ids::*;
 
 /// In a tree's flags: its fruit has fallen, its bees have come out.

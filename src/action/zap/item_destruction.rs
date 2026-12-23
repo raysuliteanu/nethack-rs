@@ -134,7 +134,7 @@ impl Game {
                     let name = &names[1];
                     self.print_message(&format!("{destroyed_count} {name} burn."));
                 } else {
-                    let name = crate::object::names::an_upper(&names[0]);
+                    let name = crate::object::names::grammar::an_upper(&names[0]);
                     self.print_message(&format!("{name} burns."));
                 }
             }
@@ -549,7 +549,7 @@ impl Game {
                 if count == 1 {
                     self.lose_hit_points(damage, what);
                 } else {
-                    let what = crate::object::names::make_plural(what.as_bytes());
+                    let what = crate::object::names::grammar::make_plural(what.as_bytes());
                     let what = String::from_utf8_lossy(&what).into_owned();
                     self.lose_hit_points(damage, crate::end_of_game::Killer::By(&what));
                 }

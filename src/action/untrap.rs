@@ -22,7 +22,8 @@ use crate::monster::death::DismountReason;
 use crate::monster::traits::Creature;
 use crate::monster::trap::{FAILEDUNTRAP, NOWEBMSG};
 use crate::object::inventory::{Chosen, ObjectSuitability};
-use crate::object::names::{ARM, FINGER, HAND, an};
+use crate::object::names::body_parts::{ARM, FINGER, HAND};
+use crate::object::names::grammar::an;
 use crate::tables::ids::*;
 
 /// C: MAXULEV

@@ -17,7 +17,7 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::movement::TrapResult;
 use crate::monster::traits::Creature;
 use crate::monster::trap::{FAILEDUNTRAP, FORCEBUNGLE, FORCETRAP};
-use crate::object::names::an;
+use crate::object::names::grammar::an;
 use crate::tables::ids::*;
 
 /// C: tower_of_flame

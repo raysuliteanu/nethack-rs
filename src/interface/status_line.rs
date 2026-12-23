@@ -784,7 +784,11 @@ impl Game {
                 .get(..3)
                 .is_some_and(|start| start.eq_ignore_ascii_case("two"));
         let prefix = if needs_prefix { "2H-" } else { "" };
-        format!("{prefix}{}", crate::object::names::capitalized(what)).replace(' ', "-")
+        format!(
+            "{prefix}{}",
+            crate::object::names::grammar::capitalized(what)
+        )
+        .replace(' ', "-")
     }
 
     /// What the hero wears: a word for one piece, a letter for each of more.
@@ -807,7 +811,7 @@ impl Game {
         let mut text = match on[..] {
             [] => "Naked".to_owned(),
             [&(Some(helmet), 'H', _)] => {
-                crate::object::names::capitalized(self.armor_simple_name(helmet))
+                crate::object::names::grammar::capitalized(self.armor_simple_name(helmet))
             }
             [&(_, _, name)] => name.to_owned(),
             _ => on.iter().map(|&&(_, letter, _)| letter).collect(),

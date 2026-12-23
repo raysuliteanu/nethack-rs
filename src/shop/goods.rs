@@ -1662,7 +1662,7 @@ impl Game {
         }
         let name = self.billed_object_name(object);
         if was_unknown {
-            let name = crate::object::names::capitalized(name);
+            let name = crate::object::names::grammar::capitalized(name);
             let what = tell(if many { "them" } else { "it" });
             self.print_message(&format!("{name}; you {what}"));
         } else {

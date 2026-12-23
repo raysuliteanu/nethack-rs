@@ -37,7 +37,7 @@ use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_NONE, PICK_ONE,
 };
 use crate::monster::monster_type::NEUTRAL;
-use crate::object::names::plural_suffix;
+use crate::object::names::grammar::plural_suffix;
 use crate::tables::ids::*;
 use crate::timer::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, TimerArg};
 

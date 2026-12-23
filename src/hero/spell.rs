@@ -21,7 +21,8 @@ use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, PICK_NONE, PICK_ONE,
 };
 use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionType};
-use crate::object::names::{FACE, HEAD, an};
+use crate::object::names::body_parts::{FACE, HEAD};
+use crate::object::names::grammar::an;
 use crate::tables::ids::*;
 
 /// How often a book can be reread.
@@ -421,8 +422,9 @@ impl Game {
                 dullness -= self.rng.roll(level);
             }
             if dullness > 0 {
-                let eyes =
-                    crate::command::item_actions::plural(self.body_part(crate::object::names::EYE));
+                let eyes = crate::command::item_actions::plural(
+                    self.body_part(crate::object::names::body_parts::EYE),
+                );
                 self.print_message(&format!(
                     "This book is so dull that you can't keep your {eyes} open."
                 ));

@@ -690,8 +690,10 @@ impl Game {
             let what = if unique {
                 name
             } else {
-                String::from_utf8_lossy(&crate::object::names::make_plural(name.as_bytes()))
-                    .into_owned()
+                String::from_utf8_lossy(&crate::object::names::grammar::make_plural(
+                    name.as_bytes(),
+                ))
+                .into_owned()
             };
             self.you(&format!("dream of {what}."));
             return;
@@ -1961,5 +1963,6 @@ enum MonsterAttack {
 }
 
 fn plural(word: &str) -> String {
-    String::from_utf8_lossy(&crate::object::names::make_plural(word.as_bytes())).into_owned()
+    String::from_utf8_lossy(&crate::object::names::grammar::make_plural(word.as_bytes()))
+        .into_owned()
 }

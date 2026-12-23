@@ -30,7 +30,8 @@ use crate::interface::window::WindowKind;
 use crate::interface::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_ONE};
 use crate::monster::traits::Creature;
 use crate::object::inventory::{Chosen, ObjectSuitability};
-use crate::object::names::{FACE, FOOT, HAND, HEAD, LEG, NOSE, an, plural_suffix, verb_tense};
+use crate::object::names::body_parts::{FACE, FOOT, HAND, HEAD, LEG, NOSE};
+use crate::object::names::grammar::{an, plural_suffix, verb_tense};
 use crate::support::util::{integer_sqrt, s_suffix};
 use crate::tables::ids::*;
 use crate::timer::{FIG_TRANSFORM, HATCH_EGG, REVIVE_MON, TimerArg};
@@ -457,7 +458,7 @@ impl Game {
         if o.lit {
             if let Some(lamp) = lamp {
                 let whose = self.shopkeeper_your(object);
-                let whose = crate::object::names::capitalized(whose);
+                let whose = crate::object::names::grammar::capitalized(whose);
                 self.print_message(&format!("{whose}{lamp} is now off."));
             } else {
                 let name = self.your_object_name(object);
@@ -506,7 +507,7 @@ impl Game {
             Some(lamp) => {
                 self.charge_for_use(object, false);
                 let whose = self.shopkeeper_your(object);
-                let whose = crate::object::names::capitalized(whose);
+                let whose = crate::object::names::grammar::capitalized(whose);
                 self.print_message(&format!("{whose}{lamp} is now on."));
             }
             None => {
@@ -2389,7 +2390,8 @@ impl Game {
         } else if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
             if hero_sees_it {
                 let whose = crate::monster::death::possessive(&self.monster_name(engulfer));
-                let stomach = self.monster_body_part(engulfer, crate::object::names::STOMACH);
+                let stomach =
+                    self.monster_body_part(engulfer, crate::object::names::body_parts::STOMACH);
                 self.you(&format!("reflect {whose} {stomach}."));
             }
         } else if self.underwater() {
@@ -2456,7 +2458,8 @@ impl Game {
             self.zap_yourself(object, true);
         } else if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
             let whose = crate::monster::death::possessive(&self.monster_name(engulfer));
-            let stomach = self.monster_body_part(engulfer, crate::object::names::STOMACH);
+            let stomach =
+                self.monster_body_part(engulfer, crate::object::names::body_parts::STOMACH);
             self.you(&format!("take a picture of {whose} {stomach}."));
         } else if dz != 0 {
             let what = if dz > 0 {

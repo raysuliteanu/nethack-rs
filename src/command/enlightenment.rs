@@ -23,7 +23,7 @@ use crate::interface::window_helpers::{
 };
 use crate::monster::names::{Article, SUPPRESS_HALLUCINATION, SUPPRESS_SADDLE};
 use crate::monster::traits::Creature;
-use crate::object::names::{an, capitalized, plural_suffix};
+use crate::object::names::grammar::{an, capitalized, plural_suffix};
 use crate::tables::ids::*;
 use crate::tables::{DEF_MONSYMS, GENDERS};
 
@@ -353,7 +353,7 @@ impl Game {
             .into_iter()
             .filter(|&(count, _)| count != 0)
             .map(|(count, unit)| {
-                let ending = crate::object::names::plural_suffix(count);
+                let ending = crate::object::names::grammar::plural_suffix(count);
                 format!("{count} {unit}{ending}")
             })
             .collect();
@@ -425,7 +425,7 @@ impl Game {
         let legs = self.hero.properties[WOUNDED_LEGS];
         if (legs.intrinsic != 0 || legs.extrinsic != 0) && self.hero.steed.is_none() {
             const BOTH_SIDES: i64 = W_RINGL | W_RINGR;
-            let leg = self.body_part(crate::object::names::LEG);
+            let leg = self.body_part(crate::object::names::body_parts::LEG);
             info.push_str(", injured ");
             if legs.extrinsic & BOTH_SIDES == BOTH_SIDES {
                 info.push_str(&crate::command::item_actions::plural(leg));
@@ -640,7 +640,7 @@ impl Game {
             "left"
         };
         // A form without hands is only normally so.
-        let normally = if self.body_part(crate::object::names::HANDED) == "handed" {
+        let normally = if self.body_part(crate::object::names::body_parts::HANDED) == "handed" {
             ""
         } else {
             "normally "
@@ -1163,7 +1163,7 @@ impl Game {
         }
         let legs = self.hero.properties[WOUNDED_LEGS];
         if legs.intrinsic != 0 || legs.extrinsic != 0 {
-            let part = crate::object::names::LEG;
+            let part = crate::object::names::body_parts::LEG;
             let leg = match self.hero.steed {
                 Some(steed) => self.monster_body_part(steed, part),
                 None => self.body_part(part),

@@ -13,7 +13,7 @@
 use crate::dungeon::level::Terrain;
 use crate::game::{Game, MonsterId};
 use crate::interface::window::{TextAttribute, WindowKind};
-use crate::object::names::Wish;
+use crate::object::names::wish_parsing::Wish;
 use crate::tables::ids::*;
 
 /// How often the player may name something that does not exist.

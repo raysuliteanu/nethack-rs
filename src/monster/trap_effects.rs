@@ -18,7 +18,8 @@ use crate::monster::death::possessive;
 use crate::monster::movement::TrapResult;
 use crate::monster::traits::Creature;
 use crate::monster::trap::{FAILEDUNTRAP, FORCETRAP};
-use crate::object::names::{ARM, FOOT, HEAD, an};
+use crate::object::names::body_parts::{ARM, FOOT, HEAD};
+use crate::object::names::grammar::an;
 use crate::tables::ids::*;
 
 /// The notes of squeaky boards.
@@ -1000,7 +1001,7 @@ impl Game {
             } else {
                 // Avoid "beneath 'rear paws'" or 'rear hooves'.
                 let foot = self.monster_body_part(monster, FOOT);
-                let feet = crate::object::names::make_plural(foot.as_bytes());
+                let feet = crate::object::names::grammar::make_plural(foot.as_bytes());
                 let feet = String::from_utf8_lossy(&feet).replacen("rear ", "", 1);
                 format!("{} {feet}", possessive(&name))
             };

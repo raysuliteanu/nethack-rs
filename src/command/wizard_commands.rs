@@ -30,7 +30,8 @@ use crate::interface::window_helpers::{
 };
 use crate::monster::items::{MIGR_EXACT_XY, MIGR_RANDOM};
 use crate::monster::names::{Article, SUPPRESS_HALLUCINATION, SUPPRESS_IT, SUPPRESS_SADDLE};
-use crate::object::names::{ARM, capitalized, plural_suffix};
+use crate::object::names::body_parts::ARM;
+use crate::object::names::grammar::{capitalized, plural_suffix};
 use crate::tables::DEFSYMS;
 use crate::tables::ids::*;
 

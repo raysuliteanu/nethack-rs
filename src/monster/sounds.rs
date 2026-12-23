@@ -11,7 +11,7 @@
 //! C: sounds.c
 
 use crate::game::{Game, MonsterId};
-use crate::object::names::verb_tense;
+use crate::object::names::grammar::verb_tense;
 use crate::tables::ids::*;
 
 /// C `PLNMSG_GROWL`, in `InstanceFlags::last_msg`: a growl was the last

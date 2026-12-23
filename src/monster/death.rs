@@ -24,7 +24,7 @@ use crate::monster::names::{
 };
 use crate::monster::positions::{D_NODOOR, D_TRAPPED};
 use crate::monster::traits::Creature;
-use crate::object::names::{an, capitalized};
+use crate::object::names::grammar::{an, capitalized};
 use crate::tables::ids::*;
 
 /// How the hero kills a monster: bits for [`Game::hero_kills_monster`].
@@ -619,7 +619,7 @@ impl Game {
             };
             match killer.filter(|_| was_swallowed) {
                 Some(Creature::Hero) => {
-                    let stomach = self.body_part(crate::object::names::STOMACH);
+                    let stomach = self.body_part(crate::object::names::body_parts::STOMACH);
                     self.there(&format!("is an explosion in your {stomach}!"));
                     let what = species_name(&t, m.female);
                     let damage = self.maybe_half_physical_damage(damage);

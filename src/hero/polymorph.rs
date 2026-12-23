@@ -36,7 +36,9 @@ use crate::monster::death::XKILL_NOMSG;
 use crate::monster::names::species_name;
 use crate::monster::traits::Creature;
 use crate::object::artifact_powers::DropUntouchable;
-use crate::object::names::{NECK, an, make_plural, the_unique_monster, verb_tense};
+use crate::object::names::body_parts::NECK;
+use crate::object::names::formatting::the_unique_monster;
+use crate::object::names::grammar::{an, make_plural, verb_tense};
 use crate::tables::ids::*;
 
 const NO_LONGER_RESISTANT: &str = "No longer petrify-resistant, you";
@@ -698,7 +700,7 @@ impl Game {
         if name.eq_ignore_ascii_case("long") {
             return (None, NON_PM); // Avoid a match with "long worm tail".
         }
-        let name = crate::object::names::make_singular(name.as_bytes());
+        let name = crate::object::names::grammar::make_singular(name.as_bytes());
         let name = String::from_utf8_lossy(&name).to_ascii_lowercase();
         match name.as_str() {
             "an" | "the" | "or" | "other" | "or other" => return (None, NON_PM),
@@ -867,7 +869,7 @@ impl Game {
             return false;
         }
         if self.first_breach(|c| &mut c.polymorphed_self) {
-            let what = crate::object::names::an(species_name(&t, self.flags.female));
+            let what = crate::object::names::grammar::an(species_name(&t, self.flags.female));
             let text = format!("changed form for the first time, becoming {what}");
             self.live_log(crate::command::chronicle::LOG_CONDUCT, &text);
         }
@@ -1031,7 +1033,7 @@ impl Game {
             {
                 let name = self.monster_name(steed);
                 self.print_message(&format!("No longer petrify-resistant, you touch {name}."));
-                let name = crate::object::names::an(self.monster_species_name(steed));
+                let name = crate::object::names::grammar::an(self.monster_species_name(steed));
                 self.petrify_hero(&format!("riding {name}"));
             }
             if !self.can_ride(steed) {

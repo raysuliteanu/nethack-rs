@@ -26,7 +26,7 @@ use crate::monster::movement::{NEED_HTH_WEAPON, NEED_WEAPON};
 use crate::monster::names::species_name;
 use crate::monster::traits::Creature;
 use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionOutcome, ErosionType};
-use crate::object::names::{an, capitalized};
+use crate::object::names::grammar::{an, capitalized};
 use crate::tables::Attack;
 use crate::tables::ids::*;
 
@@ -1370,5 +1370,6 @@ impl Game {
 }
 
 fn plural(word: &str) -> String {
-    String::from_utf8_lossy(&crate::object::names::make_plural(word.as_bytes())).into_owned()
+    String::from_utf8_lossy(&crate::object::names::grammar::make_plural(word.as_bytes()))
+        .into_owned()
 }

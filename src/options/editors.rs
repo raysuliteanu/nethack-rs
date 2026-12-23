@@ -627,7 +627,7 @@ impl Game {
     /// entries; `None` when done.
     /// C: options.c:handle_add_list_remove()
     fn ask_list_action(&mut self, what: &str, count: usize) -> Option<ListAction> {
-        let plural = crate::object::names::make_plural(what.as_bytes());
+        let plural = crate::object::names::grammar::make_plural(what.as_bytes());
         let plural = String::from_utf8_lossy(&plural);
         let add = format!("add new {what}");
         let list = format!("list {plural}");

@@ -224,7 +224,7 @@ impl Game {
             }
             _ => {}
         }
-        let what = crate::object::names::an(type_word);
+        let what = crate::object::names::grammar::an(type_word);
         self.becomes_literate(&format!("writing {what}"));
         let new_object = self.make_object(object_type, false, false);
         let buc_known = self.objects.get(paper).buc_known && self.objects.get(pen).buc_known;

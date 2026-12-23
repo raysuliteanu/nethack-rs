@@ -27,7 +27,7 @@ use std::path::Path;
 
 use crate::game::{Game, NewGameError, ObjectId};
 use crate::lua::core_state::{NHCORE_RESTORE_OLD_GAME, NHCORE_START_NEW_GAME};
-use crate::object::names::Wish;
+use crate::object::names::wish_parsing::Wish;
 use crate::support::calendar::{LocalTime, friday_13th, phase_of_the_moon};
 use crate::tables::ids::{COIN_CLASS, PM_CLERIC};
 

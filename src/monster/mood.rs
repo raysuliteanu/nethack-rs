@@ -15,7 +15,7 @@
 use crate::dungeon::level::RoomKind;
 use crate::game::{Game, MonsterId};
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
-use crate::object::names::{make_plural, verb_tense};
+use crate::object::names::grammar::{make_plural, verb_tense};
 use crate::tables::ids::*;
 
 fn plural(word: &str) -> String {

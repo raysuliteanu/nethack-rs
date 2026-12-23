@@ -285,7 +285,7 @@ impl Game {
             } else {
                 "cat".to_owned()
             };
-            let cat = crate::object::names::an(&cat);
+            let cat = crate::object::names::grammar::an(&cat);
             self.you(&format!(
                 "aren't sure whether {name} has {cat} or its corpse inside."
             ));

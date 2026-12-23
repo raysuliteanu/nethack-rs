@@ -21,7 +21,8 @@ use crate::hero::attributes::TIMEOUT;
 use crate::monster::movement::NO_TRAP_FLAGS;
 use crate::monster::traits::Creature;
 use crate::object::erosion::ErosionOutcome;
-use crate::object::names::{ARM, FACE, HAND, HEAD, make_plural};
+use crate::object::names::body_parts::{ARM, FACE, HAND, HEAD};
+use crate::object::names::grammar::make_plural;
 use crate::tables::ids::*;
 
 /// In a fountain's flags: there is nothing more to find in it.
@@ -1006,7 +1007,7 @@ impl Game {
             let what = crate::tables::DEFSYMS[symbol as usize]
                 .explanation
                 .unwrap_or_default();
-            let what = crate::object::names::an(what);
+            let what = crate::object::names::grammar::an(what);
             self.print_message_the(&format!("sink transforms into {what}!"));
         }
         self.update_location(x, y);

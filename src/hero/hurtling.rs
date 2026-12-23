@@ -13,7 +13,7 @@
 use crate::dungeon::level::{Coord, Terrain};
 use crate::game::{Game, MonsterId};
 use crate::monster::traits::Creature;
-use crate::object::names::an;
+use crate::object::names::grammar::an;
 use crate::tables::ids::*;
 
 const D_ISOPEN: u8 = 2;

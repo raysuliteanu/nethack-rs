@@ -23,7 +23,8 @@ use crate::dungeon::level::{Coord, Terrain};
 use crate::dungeon::teleport::RLOC_NOMSG;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::names::Article;
-use crate::object::names::{CXN_NO_PFX, CXN_NORMAL, CXN_PFX_THE, CXN_SINGULAR, an, capitalized};
+use crate::object::names::formatting::{CXN_NO_PFX, CXN_NORMAL, CXN_PFX_THE, CXN_SINGULAR};
+use crate::object::names::grammar::{an, capitalized};
 use crate::object::{
     OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_INVENT, OBJ_MINVENT, ObjectExtensions,
 };

@@ -169,8 +169,9 @@ impl Game {
                 item.x == position.x && item.y == position.y
             });
         if buried_here {
-            let feet =
-                crate::command::item_actions::plural(self.body_part(crate::object::names::FOOT));
+            let feet = crate::command::item_actions::plural(
+                self.body_part(crate::object::names::body_parts::FOOT),
+            );
             self.you(&format!("sense something below your {feet}."));
         }
     }

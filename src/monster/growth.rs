@@ -16,7 +16,7 @@ use crate::game::{Game, MonsterId};
 use crate::monster::MonsterExtensions;
 use crate::monster::monster_type::little_to_big;
 use crate::monster::names::species_name;
-use crate::object::names::an;
+use crate::object::names::grammar::an;
 use crate::tables::ids::*;
 
 impl Game {

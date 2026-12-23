@@ -1394,7 +1394,7 @@ impl Game {
     /// C: options.c:fruitadd()
     pub(crate) fn set_player_fruit(&mut self, name: &str, replaced: Option<usize>) {
         use crate::tables::ids::FOOD_CLASS;
-        let singular = crate::object::names::make_singular(name.as_bytes());
+        let singular = crate::object::names::grammar::make_singular(name.as_bytes());
         let mut name = name_up_to_comma(&String::from_utf8_lossy(&singular), FRUIT_NAME_SIZE);
         let unsized_name = ["small ", "large ", "medium ", "very large "]
             .iter()

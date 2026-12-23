@@ -27,7 +27,7 @@ use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SKIPINVERT, NO_COLOR, PICK_ANY,
     PICK_NONE, PICK_ONE,
 };
-use crate::object::names::{an, verb_tense};
+use crate::object::names::grammar::{an, verb_tense};
 use crate::tables::DEFSYMS;
 use crate::tables::ids::*;
 
@@ -1251,7 +1251,7 @@ impl Game {
                         "bare"
                     };
                     let hands = crate::command::item_actions::plural(
-                        self.body_part(crate::object::names::HAND),
+                        self.body_part(crate::object::names::body_parts::HAND),
                     );
                     (
                         crate::display::NO_GLYPH,
@@ -2025,7 +2025,8 @@ impl Game {
                 } else {
                     "It's"
                 };
-                let name = self.corpse_name(felt, None, crate::object::names::CXN_ARTICLE);
+                let name =
+                    self.corpse_name(felt, None, crate::object::names::formatting::CXN_ARTICLE);
                 self.print_message(&format!("{its} {name}, unfortunately."));
                 self.feel_cockatrice(felt);
             }
@@ -2129,7 +2130,7 @@ impl Game {
     /// C: invent.c:look_here()
     /// C: invent.c:display_minventory()
     fn look_inside_engulfer(&mut self, engulfer: crate::game::MonsterId) -> i32 {
-        use crate::object::names::STOMACH;
+        use crate::object::names::body_parts::STOMACH;
         let verb = if self.blind() { "feel" } else { "see" };
         let whose = crate::monster::death::possessive(&self.monster_name(engulfer));
         let stomach = self.monster_body_part(engulfer, STOMACH);
@@ -2542,8 +2543,9 @@ impl Game {
     /// The hero's hands, as a choice for doing `action`.
     /// C: invent.c:getobj_hands_txt()
     fn get_object_hands_text(&mut self, action: &str) -> String {
-        let hands =
-            crate::command::item_actions::plural(self.body_part(crate::object::names::HAND));
+        let hands = crate::command::item_actions::plural(
+            self.body_part(crate::object::names::body_parts::HAND),
+        );
         match action {
             "grease" => format!(
                 "your {}",
@@ -2551,11 +2553,14 @@ impl Game {
                     "gloves".to_owned()
                 } else {
                     crate::command::item_actions::plural(
-                        self.body_part(crate::object::names::FINGER),
+                        self.body_part(crate::object::names::body_parts::FINGER),
                     )
                 }
             ),
-            "write with" => format!("your {}", self.body_part(crate::object::names::FINGERTIP)),
+            "write with" => format!(
+                "your {}",
+                self.body_part(crate::object::names::body_parts::FINGERTIP)
+            ),
             "wield" => format!(
                 "your {} {hands}{}",
                 if self.worn.gloves.is_some() {

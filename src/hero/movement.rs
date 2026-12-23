@@ -167,7 +167,7 @@ impl Game {
             " further away"
         };
         let verb = self.monster_types[m.species as usize].locomotion("move");
-        let verb = crate::object::names::verb_tense(None, verb);
+        let verb = crate::object::names::grammar::verb_tense(None, verb);
         let name = self.monster_name_upper(monster);
         self.set_message_location(x, y);
         self.print_message(&format!("{name} {verb}{how}."));
@@ -533,7 +533,7 @@ impl Game {
             // A reminder of the hero's form.
             if self.hero_polymorphed() && msg.starts_with("You survived that ") {
                 let t = &self.monster_types[self.hero.current_species as usize];
-                let form = crate::object::names::an(crate::monster::names::species_name(
+                let form = crate::object::names::grammar::an(crate::monster::names::species_name(
                     t,
                     self.hero_own_form_is_female(),
                 ));
@@ -819,7 +819,7 @@ impl Game {
                         };
                         let buf = match symbol {
                             Some(s) if s == crate::tables::ids::S_stone => "solid stone".to_owned(),
-                            Some(s) => crate::object::names::an(
+                            Some(s) => crate::object::names::grammar::an(
                                 crate::tables::DEFSYMS[s as usize]
                                     .explanation
                                     .unwrap_or_default(),
@@ -1771,7 +1771,7 @@ impl Game {
     /// C: hack.c:domove_fight_web()
     fn useless_web_cutters(&mut self, weapon: crate::game::ObjectId) -> String {
         let plural = |word: &str| {
-            String::from_utf8_lossy(&crate::object::names::make_plural(word.as_bytes()))
+            String::from_utf8_lossy(&crate::object::names::grammar::make_plural(word.as_bytes()))
                 .into_owned()
         };
         let first = self.weapon_description(weapon);
@@ -1787,13 +1787,13 @@ impl Game {
         let what = if ["armor", "food", "venom"].contains(&first.to_ascii_lowercase().as_str()) {
             first.clone()
         } else if one && !(second.is_some() && other.is_none()) {
-            crate::object::names::an(&first)
+            crate::object::names::grammar::an(&first)
         } else {
             plural(&first)
         };
         match other {
             None => what,
-            Some((name, 1)) => format!("{what} or {}", crate::object::names::an(name)),
+            Some((name, 1)) => format!("{what} or {}", crate::object::names::grammar::an(name)),
             Some((name, _)) => format!("{what} or {}", plural(name)),
         }
     }
@@ -1945,7 +1945,7 @@ impl Game {
                 format!("that {what}")
             } else {
                 self.feel_trap(trap); // Show on map once mtmp is out of the way.
-                crate::object::names::an(&what)
+                crate::object::names::grammar::an(&what)
             };
             Some(format!("can't move out of {what}."))
         } else if peaceful && {
@@ -2066,7 +2066,7 @@ impl Game {
                     self.hero_locomotion("step"),
                     self.cloud_kind(new_region)
                 );
-                let prompt = crate::object::names::capitalized(prompt);
+                let prompt = crate::object::names::grammar::capitalized(prompt);
                 if !self.ask_if(crate::flags::PARANOID_CONFIRM, &prompt) {
                     self.set_multi_turn(0);
                     self.action_context.hero_moved = false;
@@ -2154,7 +2154,7 @@ impl Game {
                 self.set_message_location(x, y);
                 self.you(&format!(
                     "stop in front of {}.",
-                    crate::object::names::an(&name)
+                    crate::object::names::grammar::an(&name)
                 ));
             }
             return true;
@@ -3105,7 +3105,7 @@ impl Game {
             } else {
                 format!(
                     "{} cannot move {what}.",
-                    crate::object::names::capitalized(who)
+                    crate::object::names::grammar::capitalized(who)
                 )
             });
         }

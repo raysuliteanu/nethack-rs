@@ -23,7 +23,7 @@ use super::{
 use crate::display::{DISP_BEAM, DISP_END};
 use crate::dungeon::level::{Coord, Terrain};
 use crate::game::Game;
-use crate::object::names::HEAD;
+use crate::object::names::body_parts::HEAD;
 use crate::tables::ids::*;
 
 /// What rays are called: wands', spells', breath.
@@ -173,7 +173,8 @@ impl Game {
             if !t.is_whirly() {
                 if t.digests() {
                     let whose = crate::monster::death::possessive(&self.monster_name(engulfer));
-                    let stomach = self.monster_body_part(engulfer, crate::object::names::STOMACH);
+                    let stomach =
+                        self.monster_body_part(engulfer, crate::object::names::body_parts::STOMACH);
                     self.you(&format!("pierce {whose} {stomach} wall!"));
                 }
                 let unique = t.generation_flags & G_UNIQ != 0;

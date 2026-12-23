@@ -3079,7 +3079,7 @@ impl Game {
                 region: false,
             };
             let what = self.describe_hidden_monster(monster, how);
-            let what = crate::object::names::capitalized(what);
+            let what = crate::object::names::grammar::capitalized(what);
             self.say_monster_appears(x, y, &what, exclaim);
             return;
         }
@@ -3092,7 +3092,7 @@ impl Game {
     fn say_monster_appears(&mut self, x: i16, y: i16, what: &str, exclaim: bool) {
         self.set_message_location(x, y);
         let suddenly = if exclaim { " suddenly" } else { "" };
-        let verb = crate::object::names::verb_tense(Some(what), "appear");
+        let verb = crate::object::names::grammar::verb_tense(Some(what), "appear");
         let hero = self.hero.position;
         let place = if (x - hero.x).abs() <= 1 && (y - hero.y).abs() <= 1 {
             " next to you"

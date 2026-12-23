@@ -21,7 +21,7 @@ use crate::monster::creation::{
 };
 use crate::monster::death::XKILL_NOMSG;
 use crate::monster::movement::TrapResult;
-use crate::object::names::capitalized;
+use crate::object::names::grammar::capitalized;
 use crate::tables::ids::*;
 
 /// The most pets on leashes at a time.

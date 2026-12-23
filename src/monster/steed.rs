@@ -27,7 +27,8 @@ use crate::monster::names::{
     Article, SUPPRESS_HALLUCINATION, SUPPRESS_INVISIBLE, SUPPRESS_IT, SUPPRESS_SADDLE,
 };
 use crate::monster::traits::Creature;
-use crate::object::names::{LEG, an, capitalized};
+use crate::object::names::body_parts::LEG;
+use crate::object::names::grammar::{an, capitalized};
 use crate::tables::ids::*;
 
 /// C: BOTH_SIDES

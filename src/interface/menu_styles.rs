@@ -528,7 +528,7 @@ impl Game {
         if first && matches!(task, Task::PutIn | Task::TakeOut) {
             prefix = format!(
                 "{}: ",
-                crate::object::names::capitalized(task.verb().to_owned())
+                crate::object::names::grammar::capitalized(task.verb().to_owned())
             );
         }
         if task != Task::TakeOut {

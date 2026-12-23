@@ -17,7 +17,8 @@ use crate::dungeon::level::Terrain;
 use crate::game::{Game, MonsterId};
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::monster::traits::Creature;
-use crate::object::names::{BLOOD, an};
+use crate::object::names::body_parts::BLOOD;
+use crate::object::names::grammar::an;
 use crate::tables::ids::*;
 
 /// C: FULL_MOON
@@ -835,7 +836,7 @@ impl Game {
                 .or(name.male)
                 .or(self.race.noun)
                 .unwrap_or_default();
-            let race = crate::object::names::an(if polymorphed {
+            let race = crate::object::names::grammar::an(if polymorphed {
                 self.hero_form_name_by_current_sex()
             } else {
                 race

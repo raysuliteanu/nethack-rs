@@ -15,7 +15,7 @@ use crate::dungeon::level::{ROWNO, RoomKind};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::movement::MonsterMeal;
 use crate::monster::traits::Creature;
-use crate::object::names::make_plural;
+use crate::object::names::grammar::make_plural;
 use crate::tables::ids::*;
 
 /// C: MAX_CARR_CAP, WT_HUMAN

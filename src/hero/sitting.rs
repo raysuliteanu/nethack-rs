@@ -21,7 +21,7 @@ use crate::game::Game;
 use crate::monster::genocide::Genocide;
 use crate::monster::traits::Creature;
 use crate::monster::trap::VIASITTING;
-use crate::object::names::{EYE, FOOT, HEAD};
+use crate::object::names::body_parts::{EYE, FOOT, HEAD};
 use crate::tables::ids::*;
 
 const ECMD_OK: i32 = crate::command::ECMD_OK;
@@ -266,7 +266,7 @@ impl Game {
                     } else {
                         plural(eye)
                     };
-                    let tingle = crate::object::names::verb_tense(Some(&eye), "tingle");
+                    let tingle = crate::object::names::grammar::verb_tense(Some(&eye), "tingle");
                     self.your(&format!("{eye} {tingle}..."));
                 }
             }

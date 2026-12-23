@@ -1163,7 +1163,9 @@ impl Game {
         }
         if self.welded(object) {
             if !word.is_empty() {
-                let mut hand = self.body_part(crate::object::names::HAND).to_owned();
+                let mut hand = self
+                    .body_part(crate::object::names::body_parts::HAND)
+                    .to_owned();
                 if self.bimanual(object) {
                     hand = crate::command::item_actions::plural(&hand);
                 }
@@ -1188,7 +1190,7 @@ impl Game {
         }
         if object_type == LEASH && self.objects.get(object).corpse_species > 0 {
             if !word.is_empty() {
-                let hand = self.body_part(crate::object::names::HAND);
+                let hand = self.body_part(crate::object::names::body_parts::HAND);
                 self.print_message_the(&format!("leash is tied around your {hand}."));
             }
             return false;
@@ -1213,7 +1215,7 @@ impl Game {
         let (object_type, class) = (o.kind, o.class);
         if object_type == CORPSE && self.hand_is_petrified_by(object) {
             let name = self.object_monster_name(object);
-            let hand = self.body_part(crate::object::names::HAND);
+            let hand = self.body_part(crate::object::names::body_parts::HAND);
             let query = format!("Drop the {name} corpse without {hand} protection on?");
             if !self.ask_carefully(true, &query) {
                 return ECMD_FAIL;
@@ -1226,7 +1228,8 @@ impl Game {
             if self.flags.verbose {
                 let mut whom = self.monster_name(engulfer);
                 if self.monster_type_of(engulfer).digests() {
-                    let stomach = self.monster_body_part(engulfer, crate::object::names::STOMACH);
+                    let stomach =
+                        self.monster_body_part(engulfer, crate::object::names::body_parts::STOMACH);
                     whom = format!("{} {stomach}", crate::monster::death::possessive(&whom));
                 }
                 let what = if self.is_unpaid(object) {
@@ -1448,8 +1451,8 @@ impl Game {
         };
         if self.can_spot_monster(demon) {
             let who = if self.hallucination() {
-                let name = crate::object::names::an(&self.random_monster_name());
-                crate::object::names::capitalized(name)
+                let name = crate::object::names::grammar::an(&self.random_monster_name());
+                crate::object::names::grammar::capitalized(name)
             } else {
                 "The picture-painting demon".to_owned()
             };
@@ -1753,7 +1756,7 @@ impl Game {
         if trapped.is_some() || hero_trapped {
             if !verb.is_empty() && (self.vision.can_see_location(x, y) || here) {
                 let which = if self.blind() { "A" } else { "The" };
-                let falls = crate::object::names::verb_tense(None, verb);
+                let falls = crate::object::names::grammar::verb_tense(None, verb);
                 let with = if monster.is_some() { "" } else { " with you" };
                 self.print_message(&format!("{which} boulder {falls} into the pit{with}."));
             }
@@ -2074,7 +2077,7 @@ impl Game {
                 ""
             };
             let what = self.object_type_name(kind);
-            let what = crate::object::names::make_plural(what.as_bytes());
+            let what = crate::object::names::grammar::make_plural(what.as_bytes());
             let what = String::from_utf8_lossy(&what).into_owned();
             let place = if in_pack { " inside your pack" } else { "" };
             self.print_message(&format!("The {near}{what} coalesce{place}."));
@@ -2200,7 +2203,7 @@ impl Game {
         let (blessed, cursed, coins) = (o.blessed, o.cursed, o.class == COIN_CLASS);
         if blessed || cursed {
             let color = self.hallucination_color(Some(if blessed { "amber" } else { "black" }));
-            let color = crate::object::names::an(color);
+            let color = crate::object::names::grammar::an(color);
             let name = self.full_object_name(object);
             let hit = self.object_tense(object, "hit");
             self.there(&format!("is {color} flash as {name} {hit} the altar."));
@@ -2591,7 +2594,7 @@ impl Game {
     ) {
         let name = if self.objects.get(object).kind == CORPSE {
             let mut name = self
-                .corpse_name(object, None, crate::object::names::CXN_PFX_THE)
+                .corpse_name(object, None, crate::object::names::formatting::CXN_PFX_THE)
                 .into_bytes();
             crate::support::util::capitalize_first(&mut name);
             String::from_utf8_lossy(&name).into_owned()

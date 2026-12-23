@@ -28,7 +28,7 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::death::possessive;
 use crate::monster::traits::Creature;
 use crate::object::erosion::ErosionType;
-use crate::object::names::LEG;
+use crate::object::names::body_parts::LEG;
 use crate::object::worn::MSLOW;
 use crate::support::util::sign_of;
 use crate::tables::Attack;
@@ -1268,8 +1268,9 @@ impl Game {
                     && !self.topology.is_named(self.hero.level, "water");
                 let place = if moat { "moat" } else { "pool of water" };
                 let female = self.monsters.get(aggressor).female;
-                let believed_y =
-                    crate::object::names::an(crate::monster::names::species_name(&t, female));
+                let believed_y = crate::object::names::grammar::an(
+                    crate::monster::names::species_name(&t, female),
+                );
                 let killer = format!("{place} by {believed_y}");
                 self.hero_dies(
                     crate::end_of_game::Death::Drowned,
@@ -2198,7 +2199,7 @@ impl Game {
         }
         if self.can_see_monster(d) {
             let verb = self.monster_type_of(d).stagger("stagger");
-            let verb = crate::object::names::verb_tense(None, verb);
+            let verb = crate::object::names::grammar::verb_tense(None, verb);
             self.report_monster(d, &format!("{verb} for a moment."));
         }
         self.monsters.get_mut(d).stunned = true;
@@ -2540,7 +2541,7 @@ impl Game {
                 Creature::Hero => "you".to_owned(),
                 Creature::Monster(d) => self.monster_name(d),
             };
-            let pass = crate::object::names::verb_tense(Some(&what), "pass");
+            let pass = crate::object::names::grammar::verb_tense(Some(&what), "pass");
             let whose = if thrown {
                 self.the_upper(&what)
             } else {
@@ -2902,7 +2903,7 @@ impl Game {
                 (Creature::Hero, None) => "you".to_owned(),
                 (Creature::Monster(m), None) => self.monster_name_your(m),
             };
-            let knock = crate::object::names::verb_tense(Some(&who), "knock");
+            let knock = crate::object::names::grammar::verb_tense(Some(&who), "knock");
             // Both draws are arguments of one C call, so their order is the
             // compiler's (UB-022).
             let (first, second) = (self.rng.below(2) != 0, self.rng.below(2) != 0);

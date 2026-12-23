@@ -22,7 +22,9 @@ use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::traits::Creature;
 use crate::object::inventory::{Chosen, ObjectSuitability};
-use crate::object::names::{ARM, CXN_PFX_THE, FACE, FOOT, HAND, HEAD, an};
+use crate::object::names::body_parts::{ARM, FACE, FOOT, HAND, HEAD};
+use crate::object::names::formatting::CXN_PFX_THE;
+use crate::object::names::grammar::an;
 use crate::tables::ids::*;
 
 /// The hero's condensed strength with the Gauntlets of Power, enough to throw
@@ -1810,7 +1812,7 @@ impl Game {
         if harmless {
             let what = self.the_simple_object_name(object);
             let what = self.the_upper(&what);
-            let hit = crate::object::names::verb_tense(Some(&what), "hit");
+            let hit = crate::object::names::grammar::verb_tense(Some(&what), "hit");
             self.print_message(&format!("{what} {hit} you but doesn't hurt."));
         }
         self.hit_floor(object, true);

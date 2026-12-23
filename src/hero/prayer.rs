@@ -27,9 +27,9 @@ use crate::hero::spell::SpellKnowledge;
 use crate::monster::death::{XKILL_NOCONDUCT, XKILL_NOCORPSE, XKILL_NOMSG, possessive};
 use crate::monster::revival::PLNMSG_OBJ_GLOWS;
 use crate::monster::traits::Creature;
-use crate::object::names::{
-    CXN_ARTICLE, EYE, FOOT, STOMACH, an, an_upper, capitalized, verb_tense,
-};
+use crate::object::names::body_parts::{EYE, FOOT, STOMACH};
+use crate::object::names::formatting::CXN_ARTICLE;
+use crate::object::names::grammar::{an, an_upper, capitalized, verb_tense};
 use crate::tables::ids::*;
 
 const A_NONE: i8 = -128;

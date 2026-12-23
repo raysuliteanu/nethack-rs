@@ -25,7 +25,7 @@ use crate::monster::names::species_name;
 use crate::monster::positions::*;
 use crate::monster::traits::Creature;
 use crate::monster::{MTSZ, PetMemory};
-use crate::object::names::{an, verb_tense};
+use crate::object::names::grammar::{an, verb_tense};
 use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::ids::*;
 

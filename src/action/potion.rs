@@ -29,7 +29,7 @@ use crate::hero::attributes::TIMEOUT;
 use crate::monster::traits::Creature;
 use crate::object::erosion::{EF_GREASE, ErosionOutcome, ErosionType};
 use crate::object::inventory::{Chosen, ObjectSuitability};
-use crate::object::names::an;
+use crate::object::names::grammar::an;
 use crate::tables::ids::*;
 
 impl Game {
@@ -869,7 +869,7 @@ impl Game {
     /// C: trap.c:float_up()
     fn trap_holds_floating_hero(&mut self) {
         use crate::dungeon::trap::{TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT};
-        use crate::object::names::LEG;
+        use crate::object::names::body_parts::LEG;
         let leg = self.body_part(LEG);
         match self.hero.trap_type {
             TT_PIT => {
@@ -1531,7 +1531,7 @@ impl Game {
                     self.print_message("Ahh, a refreshing drink.");
                     self.burn_away_slime();
                 } else if self.objects.get(object).lit {
-                    let face = self.body_part(crate::object::names::FACE);
+                    let face = self.body_part(crate::object::names::body_parts::FACE);
                     self.you(&format!("burn your {face}."));
                     let vulnerable = !self.has_property(FIRE_RES) || self.has_property(COLD_RES);
                     let damage = self.rng.dice(if vulnerable { 4 } else { 2 }, 4);
@@ -1940,7 +1940,7 @@ impl Game {
             .map_or(&b"slime mold"[..], |f| &f.name);
         let of = crate::support::util::find_substring_ignore_case(name, b" of ");
         let name = of.map_or(name, |i| &name[i + 4..]);
-        let name = crate::object::names::make_singular(name);
+        let name = crate::object::names::grammar::make_singular(name);
         let juice = if juice { " juice" } else { "" };
         format!("{}{juice}", String::from_utf8_lossy(&name))
     }
@@ -2008,8 +2008,9 @@ impl Game {
         } else if self.hero.steed.is_some() {
             self.you("are frozen in place!");
         } else {
-            let feet =
-                crate::command::item_actions::plural(self.body_part(crate::object::names::FOOT));
+            let feet = crate::command::item_actions::plural(
+                self.body_part(crate::object::names::body_parts::FOOT),
+            );
             let floor = self.surface(self.hero.position.x, self.hero.position.y);
             self.your(&format!("{feet} are frozen to the {floor}!"));
         }
@@ -2129,8 +2130,9 @@ impl Game {
     /// C: potion.c:speed_up()
     pub fn speed_up(&mut self, duration: i64) {
         if self.very_fast() {
-            let legs =
-                crate::command::item_actions::plural(self.body_part(crate::object::names::LEG));
+            let legs = crate::command::item_actions::plural(
+                self.body_part(crate::object::names::body_parts::LEG),
+            );
             self.your(&format!("{legs} get new energy."));
         } else {
             let much = if self.fast() { "" } else { "much " };
@@ -2269,7 +2271,7 @@ impl Game {
                     Some(_) => 3,
                 };
                 let damage = self.rng.roll(sides);
-                let head = self.body_part(crate::object::names::HEAD);
+                let head = self.body_part(crate::object::names::body_parts::HEAD);
                 let ceiling = self.ceiling(x, y);
                 self.you(&format!("hit your {head} on the {ceiling}."));
                 let damage = self.maybe_half_physical_damage(damage);
@@ -2391,13 +2393,13 @@ impl Game {
     /// The hero's eye or eyes, and `verb` to go with them.
     pub(crate) fn eyes_that(&mut self, verb: &str) -> (String, String) {
         let one = self.creature_type(Creature::Hero).eye_count() == 1;
-        let eye = self.body_part(crate::object::names::EYE);
+        let eye = self.body_part(crate::object::names::body_parts::EYE);
         let eyes = if one {
             eye.to_owned()
         } else {
             crate::command::item_actions::plural(eye)
         };
-        let verb = crate::object::names::verb_tense(Some(&eyes), verb);
+        let verb = crate::object::names::grammar::verb_tense(Some(&eyes), verb);
         (eyes, verb)
     }
 
@@ -2611,7 +2613,7 @@ impl Game {
         let (name, short) = match chosen {
             Chosen::Hands => {
                 let hands = crate::command::item_actions::plural(
-                    self.body_part(crate::object::names::HAND),
+                    self.body_part(crate::object::names::body_parts::HAND),
                 );
                 (format!("your {hands}"), "them")
             }
@@ -2773,7 +2775,7 @@ impl Game {
             return ECMD_OK;
         }
         let Chosen::Object(object) = dipped else {
-            let hand = self.body_part(crate::object::names::HAND);
+            let hand = self.body_part(crate::object::names::body_parts::HAND);
             self.you(&format!(
                 "can't fit your {hand} into the mouth of the bottle!"
             ));

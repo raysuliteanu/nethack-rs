@@ -19,7 +19,7 @@ use crate::interface::window::{TextAttribute, WindowKind};
 use crate::monster::death::possessive;
 use crate::monster::names::Article;
 use crate::monster::{BILLSZ, BillState};
-use crate::object::names::{ARM, HEAD};
+use crate::object::names::body_parts::{ARM, HEAD};
 use crate::object::{OBJ_CONTAINED, OBJ_INVENT, OBJ_ONBILL};
 use crate::shop::goods::UnpaidPrice;
 use crate::tables::ids::*;
@@ -2070,7 +2070,7 @@ impl Game {
             let (cost, contents_only, line) = last;
             if cost == 0 {
                 // "<doname(obj)>, no charge".
-                let line = crate::object::names::capitalized(line);
+                let line = crate::object::names::grammar::capitalized(line);
                 self.verbalize(&format!("{line}!"));
             } else {
                 // Print cost in slightly different format, so can't reuse buf.
@@ -2080,7 +2080,7 @@ impl Game {
                     ""
                 };
                 let name = self.full_object_name(first);
-                let name = crate::object::names::capitalized(format!("{of}{name}"));
+                let name = crate::object::names::grammar::capitalized(format!("{of}{name}"));
                 let each = if self.objects.get(first).quantity > 1 {
                     " each"
                 } else {

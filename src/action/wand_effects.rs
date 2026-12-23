@@ -27,7 +27,7 @@ use crate::monster::death::{XKILL_GIVEMSG, XKILL_NOCORPSE};
 use crate::monster::movement::TrapResult;
 use crate::monster::traits::Creature;
 use crate::monster::trap::FORCETRAP;
-use crate::object::names::{an, capitalized};
+use crate::object::names::grammar::{an, capitalized};
 use crate::object::worn::{MFAST, MSLOW};
 use crate::tables::ids::*;
 
@@ -738,7 +738,7 @@ impl Game {
             if self.has_property(WOUNDED_LEGS) {
                 // Both apply to steed instead of hero when mounted.
                 let legs = self.hero.properties[WOUNDED_LEGS].extrinsic & (W_RINGL | W_RINGR);
-                let leg = self.monster_body_part(monster, crate::object::names::LEG);
+                let leg = self.monster_body_part(monster, crate::object::names::body_parts::LEG);
                 let leg = if legs == W_RINGL | W_RINGR {
                     crate::command::item_actions::plural(leg)
                 } else {

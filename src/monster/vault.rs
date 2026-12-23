@@ -20,7 +20,7 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::movement::RoomString;
 use crate::monster::creation::{APPEARANCE_NOTHING, APPEARANCE_OBJECT};
 use crate::monster::priest::SpecialMove;
-use crate::object::names::{an, capitalized};
+use crate::object::names::grammar::{an, capitalized};
 use crate::tables::ids::*;
 
 /// Turns in a vault before a guard comes.

@@ -17,7 +17,7 @@ use crate::monster::MinionInfo;
 use crate::monster::movement::MonsterMove;
 use crate::monster::names::Article;
 use crate::monster::positions::{ALLOW_M, ALLOW_ROCK, NOTONL};
-use crate::object::names::an;
+use crate::object::names::grammar::an;
 use crate::tables::ids::*;
 
 /// An alignment record of "sinned" or worse gets no sanctuary.

@@ -263,7 +263,7 @@ impl Game {
         } else {
             "transformed"
         };
-        let what = crate::object::names::an(&what);
+        let what = crate::object::names::grammar::an(&what);
         self.live_log(LOG_MINOR_ACHIEVEMENT, &format!("{how} into {what}"));
     }
 

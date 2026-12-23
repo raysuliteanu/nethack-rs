@@ -21,7 +21,7 @@ use crate::interface::pick_position::{
     glyph_is_warning,
 };
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
-use crate::object::names::{an, capitalized};
+use crate::object::names::grammar::{an, capitalized};
 use crate::tables::DEF_WARNSYMS;
 use crate::tables::ids::*;
 

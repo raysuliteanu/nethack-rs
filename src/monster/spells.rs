@@ -20,7 +20,8 @@ use crate::dungeon::level::Coord;
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId};
 use crate::monster::traits::Creature;
-use crate::object::names::{EYE, HEAD, an, capitalized};
+use crate::object::names::body_parts::{EYE, HEAD};
+use crate::object::names::grammar::{an, capitalized};
 use crate::tables::Attack;
 use crate::tables::ids::*;
 
@@ -899,12 +900,12 @@ impl Game {
             }
             // Unseen caster summoned seen critter(s).
             let what = if after == before + 1 {
-                let one = crate::object::names::make_singular(what.as_bytes());
+                let one = crate::object::names::grammar::make_singular(what.as_bytes());
                 an(&String::from_utf8_lossy(&one))
             } else {
                 what
             };
-            let appear = crate::object::names::verb_tense(Some(&what), "appear");
+            let appear = crate::object::names::grammar::verb_tense(Some(&what), "appear");
             if self.deaf() {
                 self.print_message(&format!("{} {appear}.", capitalized(what)));
             } else {

@@ -342,12 +342,12 @@ impl Game {
             let feature = if feature == "swamp" || terrain == Terrain::Ice {
                 feature
             } else {
-                crate::object::names::an(&feature)
+                crate::object::names::grammar::an(&feature)
             };
             let text = if self.flags.verbose {
                 format!("There is {feature} here.")
             } else {
-                format!("{}.", crate::object::names::capitalized(feature))
+                format!("{}.", crate::object::names::grammar::capitalized(feature))
             };
             if terrain == Terrain::Ice && self.flags.mention_decor {
                 self.message_no_repeat(&text);
@@ -732,7 +732,7 @@ impl Game {
             return None;
         }
         let name = self.full_object_name(object);
-        let name = crate::object::names::make_singular(name.as_bytes());
+        let name = crate::object::names::grammar::make_singular(name.as_bytes());
         let name = String::from_utf8_lossy(&name);
         let mut exceptions = self.options.autopickup_exceptions.iter();
         let matching = exceptions.find(|exception| exception.pattern.matches(&name))?;
@@ -853,7 +853,7 @@ impl Game {
             // UB-039: the hero looks like the engulfer, bug-compatible with C.
             let glyph = self.monster_glyph_as_male(engulfer);
             let shown = std::mem::replace(&mut self.hero.current_species, species);
-            let name = crate::object::names::an(&self.look_at_self());
+            let name = crate::object::names::grammar::an(&self.look_at_self());
             self.hero.current_species = shown;
             self.add_menu(
                 win,
@@ -1342,7 +1342,7 @@ impl Game {
         let o = self.objects.get(object);
         let (object_type, class) = (o.kind, o.class);
         if object_type == BOULDER && self.sokoban_rules() {
-            let hand = self.body_part(crate::object::names::HAND);
+            let hand = self.body_part(crate::object::names::body_parts::HAND);
             self.you(&format!("cannot get your {hand} around this boulder."));
             return -1;
         }

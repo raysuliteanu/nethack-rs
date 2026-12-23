@@ -21,7 +21,7 @@ use crate::interface::window_helpers::{
 };
 use crate::object::artifact::PL_PSIZ;
 use crate::object::inventory::{Chosen, ObjectSuitability};
-use crate::object::names::{an, capitalized};
+use crate::object::names::grammar::{an, capitalized};
 use crate::tables::ids::*;
 
 /// Whether `object` can be named.
@@ -141,7 +141,7 @@ impl Game {
         // formatting routines which ignore any user-supplied name.
         let t = self.monster_type_of(monster);
         let m = self.monsters.get(monster);
-        let title = crate::object::names::capitalized(name.clone());
+        let title = crate::object::names::grammar::capitalized(name.clone());
         if t.generation_flags & G_UNIQ != 0 && !m.is_priest {
             if !self.is_already_named(monster, &name, &given) {
                 self.print_message(&format!("{title} doesn't like being called names!"));
@@ -195,7 +195,7 @@ impl Game {
         name: &str,
         given: &str,
     ) -> bool {
-        let title = crate::object::names::capitalized(name.to_owned());
+        let title = crate::object::names::grammar::capitalized(name.to_owned());
         let t = self.monster_type_of(monster);
         if given.is_empty() {
             // Attempt to erase existing name.
@@ -232,7 +232,8 @@ impl Game {
                 // Avoid gendered pronoun for riders.
                 self.print_message(&format!("{title} is already called that."));
             } else {
-                let he = crate::object::names::capitalized(self.monster_he(monster).to_owned());
+                let he =
+                    crate::object::names::grammar::capitalized(self.monster_he(monster).to_owned());
                 self.print_message(&format!("{he} is already called {name}."));
             }
             return true;

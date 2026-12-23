@@ -28,7 +28,7 @@ use crate::dungeon::level::{Coord, Terrain};
 use crate::game::{Game, ObjectId};
 use crate::monster::traits::Creature;
 use crate::object::inventory::{Chosen, ObjectSuitability};
-use crate::object::names::{FACE, FOOT, HEAD};
+use crate::object::names::body_parts::{FACE, FOOT, HEAD};
 use crate::object::types::{IMMEDIATE, NODIR};
 use crate::tables::ids::*;
 use crate::timer::{REVIVE_MON, ROT_CORPSE, TIMER_OBJECT, TimerArg};
@@ -1553,7 +1553,7 @@ impl Game {
                     let name = if the {
                         format!("{}!", self.the(&name))
                     } else {
-                        format!("{}.", crate::object::names::an(&name))
+                        format!("{}.", crate::object::names::grammar::an(&name))
                     };
                     self.you(&format!("find {name}"));
                     learn_it = !hallucinating;

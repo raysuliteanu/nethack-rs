@@ -25,7 +25,7 @@ use crate::hero::teleport::{MOVE_ALLOW_DRAG, MOVE_TELEPORT};
 use crate::interface::message::PLNMSG_BACK_ON_GROUND;
 use crate::monster::death::DismountReason;
 use crate::monster::traits::Creature;
-use crate::object::names::an;
+use crate::object::names::grammar::an;
 use crate::tables::ids::*;
 
 /// C: lava_killer[]
