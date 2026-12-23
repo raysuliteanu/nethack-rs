@@ -164,6 +164,167 @@ pub struct Attack {
     pub dice_sides: u8,
 }
 
+/// The sound a monster type makes or the way it talks (the `MS_*`
+/// constants in [`ids`]). An enum, as it is never saved and C stores no
+/// other value; the discriminants are C's, and the derived order follows
+/// them, as C tests `sound <= MS_ANIMAL` and `sound >= MS_HUMANOID`.
+/// C: enum ms_sounds
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[repr(u8)]
+pub enum MonsterSound {
+    /// Makes no sound.
+    Silent = 0,
+    /// If full moon, may howl.
+    Bark = 1,
+    /// Mews or hisses.
+    Mew = 2,
+    /// Roars.
+    Roar = 3,
+    /// Adult male crocodiles; hatchlings chirp.
+    Bellow = 4,
+    /// Growls.
+    Growl = 5,
+    /// Squeaks, as a rodent.
+    /// C: MS_SQEEK
+    Squeak = 6,
+    /// Squawks, as a bird.
+    /// C: MS_SQAWK
+    Squawk = 7,
+    /// Baby crocodile.
+    Chirp = 8,
+    /// Hisses.
+    Hiss = 9,
+    /// Buzzes (killer bee).
+    Buzz = 10,
+    /// Grunts (or speaks own language).
+    Grunt = 11,
+    /// Neighs, as an equine.
+    Neigh = 12,
+    /// Minotaurs, rothes.
+    Moo = 13,
+    /// Wails, as a tortured soul.
+    Wail = 14,
+    /// Gurgles, as liquid or through saliva.
+    Gurgle = 15,
+    /// Burbles (jabberwock).
+    Burble = 16,
+    /// Trumpets (elephant): the last animal noise, `MS_ANIMAL`.
+    Trumpet = 17,
+    /// Wakes up others.
+    Shriek = 18,
+    /// Rattles bones (skeleton).
+    Bones = 19,
+    /// Grins, smiles, giggles, and laughs.
+    Laugh = 20,
+    /// Says something or other.
+    Mumble = 21,
+    /// Imitates others (leocrotta).
+    Imitate = 22,
+    /// Lycanthrope in human form.
+    Were = 23,
+    /// Intelligent brutes.
+    Orc = 24,
+    /// Generic traveling companion: from here on, speech can be comprehended.
+    Humanoid = 25,
+    /// "Stop in the name of the law!" (Kops).
+    Arrest = 26,
+    /// Army and watchmen expressions.
+    Soldier = 27,
+    /// "Please drop that gold and follow me."
+    Guard = 28,
+    /// "Thank you for freeing me!"
+    Djinni = 29,
+    /// "Take off your shirt, please."
+    Nurse = 30,
+    /// "Hello, sailor." (Nymphs).
+    Seduce = 31,
+    /// Vampiric seduction, Vlad's exclamations.
+    Vampire = 32,
+    /// Asks for money, or berates you.
+    Bribe = 33,
+    /// Berates (demons) or intimidates (Wiz).
+    Cuss = 34,
+    /// Astral level special monsters.
+    Rider = 35,
+    /// Your class leader.
+    Leader = 36,
+    /// Your nemesis.
+    Nemesis = 37,
+    /// Your leader's guards.
+    Guardian = 38,
+    /// Demand payment, complain about shoplifters.
+    Sell = 39,
+    /// Do a consultation.
+    Oracle = 40,
+    /// Ask for contribution; do cleansing.
+    Priest = 41,
+    /// Spellcaster not matching any of the above.
+    Spell = 42,
+    /// Giants.
+    Boast = 43,
+    /// Zombies groan.
+    Groan = 44,
+}
+
+impl MonsterSound {
+    /// Every sound, in C value order.
+    const ALL: [Self; 45] = [
+        Self::Silent,
+        Self::Bark,
+        Self::Mew,
+        Self::Roar,
+        Self::Bellow,
+        Self::Growl,
+        Self::Squeak,
+        Self::Squawk,
+        Self::Chirp,
+        Self::Hiss,
+        Self::Buzz,
+        Self::Grunt,
+        Self::Neigh,
+        Self::Moo,
+        Self::Wail,
+        Self::Gurgle,
+        Self::Burble,
+        Self::Trumpet,
+        Self::Shriek,
+        Self::Bones,
+        Self::Laugh,
+        Self::Mumble,
+        Self::Imitate,
+        Self::Were,
+        Self::Orc,
+        Self::Humanoid,
+        Self::Arrest,
+        Self::Soldier,
+        Self::Guard,
+        Self::Djinni,
+        Self::Nurse,
+        Self::Seduce,
+        Self::Vampire,
+        Self::Bribe,
+        Self::Cuss,
+        Self::Rider,
+        Self::Leader,
+        Self::Nemesis,
+        Self::Guardian,
+        Self::Sell,
+        Self::Oracle,
+        Self::Priest,
+        Self::Spell,
+        Self::Boast,
+        Self::Groan,
+    ];
+
+    /// The sound with C value `value`, if there is one.
+    pub fn from_c(value: u8) -> Option<Self> {
+        Self::ALL
+            .get(usize::from(value))
+            .copied()
+            .filter(|sound| *sound as u8 == value)
+    }
+}
+
 /// One monster type: an entry of C `mons[]` as `monst_globals_init()` sets
 /// it. The original C type is `struct permonst`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -195,8 +356,8 @@ pub struct MonsterType {
     pub corpse_weight: u32,
     /// C `cnutrit`: the corpse nutrition.
     pub corpse_nutrition: u16,
-    /// C `msound` (`MS_*`).
-    pub sound: u8,
+    /// C `msound`.
+    pub sound: MonsterSound,
     /// C `msize` (`MZ_*`).
     pub size: u8,
     /// C `mresists` (`MR_*`).

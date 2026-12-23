@@ -60,7 +60,7 @@ impl std::fmt::Debug for MonsterTypeSource<'_> {
             .field("attacks", &m.attacks)
             .field("corpse_weight", &m.corpse_weight)
             .field("corpse_nutrition", &m.corpse_nutrition)
-            .field("sound", &m.sound)
+            .field("sound", &format_args!("MonsterSound::{:?}", m.sound))
             .field("size", &m.size)
             .field("resists", &m.resists)
             .field("conveys", &m.conveys)

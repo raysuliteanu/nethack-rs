@@ -19,6 +19,7 @@ use crate::monster::body_parts::BLOOD;
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
+use crate::tables::MonsterSound;
 use crate::tables::ids::*;
 
 /// C: FULL_MOON
@@ -469,7 +470,7 @@ impl Game {
         let speech = match sound {
             MS_HISS if m.peaceful => return ECMD_OK, // No sound.
             MS_ORACLE => return self.consult_oracle(monster),
-            ..=MS_ANIMAL => self.animal_noise(monster, sound),
+            _ if sound <= MS_ANIMAL => self.animal_noise(monster, sound),
             _ => self.monster_talk(monster, sound),
         };
         match speech {
@@ -492,7 +493,7 @@ impl Game {
 
     /// The noise of `sound` that monster `monster` makes, as animals do.
     /// C: sounds.c:domonnoise()
-    fn animal_noise(&mut self, monster: MonsterId, sound: u8) -> Speech {
+    fn animal_noise(&mut self, monster: MonsterId, sound: MonsterSound) -> Speech {
         let m = self.monsters.get(monster).clone();
         let hungry_time = self.tame_pet_memory(monster).map_or(0, |p| p.hungry_time);
         let hungry = self.moves > hungry_time;
@@ -548,13 +549,13 @@ impl Game {
                 self.aggravate();
                 "shrieks."
             }
-            _ => unreachable!("not an animal's voice: {sound}"),
+            _ => unreachable!("not an animal's voice: {sound:?}"),
         })
     }
 
     /// What monster `monster`, whose voice is `sound`, has to say.
     /// C: sounds.c:domonnoise()
-    fn monster_talk(&mut self, monster: MonsterId, sound: u8) -> Speech {
+    fn monster_talk(&mut self, monster: MonsterId, sound: MonsterSound) -> Speech {
         let m = self.monsters.get(monster).clone();
         let t = self.monster_type_of(monster);
         let says = |what: &str| Speech::Says(what.to_owned());

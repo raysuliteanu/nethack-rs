@@ -16,6 +16,7 @@
 
 use crate::game::{A_LAWFUL, A_NEUTRAL, A_NONE, Game};
 use crate::support::util::sign_of;
+use crate::tables::MonsterSound;
 use crate::tables::MonsterType;
 use crate::tables::ids::*;
 
@@ -148,12 +149,12 @@ impl Game {
             && (monster_type.sound == MS_LEADER || monster_type.sound == MS_NEMESIS)
     }
 
-    /// The quest artifact (0) or the role's leader, nemesis or guardian
-    /// monster type (`MS_*`).
+    /// The quest artifact (C's 0, which is `MS_SILENT`'s value) or the role's
+    /// leader, nemesis or guardian monster type.
     /// C: questpgr.c:quest_info()
-    pub(crate) fn quest_info(&self, kind: u8) -> i16 {
+    pub(crate) fn quest_info(&self, kind: MonsterSound) -> i16 {
         match kind {
-            0 => self.role.quest_artifact.0,
+            MS_SILENT => self.role.quest_artifact.0,
             MS_LEADER => self.role.leader_species,
             MS_NEMESIS => self.role.nemesis_species,
             MS_GUARDIAN => self.role.guard_species,

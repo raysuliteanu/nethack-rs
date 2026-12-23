@@ -10,8 +10,8 @@ use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::tables::{
     AlignmentChoice, Artifact, ArtifactEffects, ArtifactNumber, Attack, AttackKind, ClassSymbol,
-    Command, DamageType, Gender, MonsterType, ObjectType, Race, Role, RoleAdvance, RoleName,
-    ShopClass, ShopItemProb, SymbolDef, SymbolParse,
+    Command, DamageType, Gender, MonsterSound, MonsterType, ObjectType, Race, Role, RoleAdvance,
+    RoleName, ShopClass, ShopItemProb, SymbolDef, SymbolParse,
 };
 
 // Tables that no header declares, or declares without a size.
@@ -138,7 +138,7 @@ pub fn c_monsters() -> Vec<MonsterType> {
             attacks: m.mattk.each_ref().map(attack),
             corpse_weight: m.cwt,
             corpse_nutrition: m.cnutrit,
-            sound: m.msound,
+            sound: monster_sound(m.msound),
             size: m.msize,
             resists: m.mresists,
             conveys: m.mconveys,
@@ -425,6 +425,9 @@ enum IdType {
     FlagSet(&'static str),
     /// A newtype over an integer, by its path: `pub const N: T = T(3);`.
     Newtype(&'static str),
+    /// An enum, by its path and the name of its variant with a C value:
+    /// `pub const N: T = T::Variant;`.
+    Enum(&'static str, fn(&str) -> String),
 }
 use IdType::*;
 
@@ -443,7 +446,11 @@ const ID_FAMILIES: [(&str, IdType, bool); 46] = [
     ("monnums_", Integer("i16"), false),
     ("objects_nums_", Integer("i16"), false),
     ("mon_syms_", Integer("i8"), false),
-    ("ms_sounds_", Integer("u8"), false),
+    (
+        "ms_sounds_",
+        Enum("crate::tables::MonsterSound", monster_sound_variant),
+        false,
+    ),
     ("trap_types_", Integer("i32"), false),
     ("m_seen_resistance_", Integer("u64"), false),
     (
@@ -536,7 +543,7 @@ pub fn ids_source() -> String {
     );
     let mut imported = Vec::new();
     for (_, id_type, _) in &ID_FAMILIES {
-        if let FlagSet(path) | Newtype(path) = id_type
+        if let FlagSet(path) | Newtype(path) | Enum(path, _) = id_type
             && !imported.contains(path)
         {
             writeln!(source, "use {path};").expect("writing to a String");
@@ -590,6 +597,10 @@ pub fn ids_source() -> String {
                     let rust_type = type_name(path);
                     (rust_type, format!("{rust_type}({value})"))
                 }
+                (None, Enum(path, variant)) => {
+                    let rust_type = type_name(path);
+                    (rust_type, format!("{rust_type}::{}", variant(value)))
+                }
             };
             writeln!(source, "pub const {name}: {rust_type} = {value};")
                 .expect("writing to a String");
@@ -597,6 +608,17 @@ pub fn ids_source() -> String {
         assert!(wrote_family, "no C constants start with {prefix}");
     }
     source
+}
+
+/// The name of the [`MonsterSound`] variant with C value `value`.
+fn monster_sound_variant(value: &str) -> String {
+    let value = value.parse().expect("a C sound is a u8");
+    format!("{:?}", monster_sound(value))
+}
+
+/// The [`MonsterSound`] with C value `value`.
+fn monster_sound(value: u8) -> MonsterSound {
+    MonsterSound::from_c(value).unwrap_or_else(|| panic!("unknown C msound {value}"))
 }
 
 /// The last segment of a type's path.
