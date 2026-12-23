@@ -1,12 +1,11 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from sounds.c, mon.c, shk.c, timeout.c and
-// spell.c. The Git history records each change and its date.
+// from 2026. This file is derived from sounds.c, mon.c, shk.c and spell.c. The
+// Git history records each change and its date.
 //
 // Copyright (c) 1989 Janet Walz, Mike Threepoint
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Derek S. Ray, 2015.
 // Copyright (c) Robert Patrick Rankin, 2012.
-// Copyright (c) Robert Patrick Rankin, 2018.
 // Copyright (c) M. Stephenson 1988
 // NetHack may be freely redistributed.  See license for details.
 
@@ -18,7 +17,7 @@
 /// C: soundprocs
 pub(crate) const SOUND_LIBRARY: &str = "nosound";
 
-use crate::dungeon::level::{Coord, ROOM_OFFSET, RoomKind, Terrain};
+use crate::dungeon::level::{Coord, ROOM_OFFSET, RoomKind};
 use crate::game::{Game, MonsterId};
 use crate::object::names::body_parts::{HAIR, HEAD, NECK};
 use crate::object::names::grammar::verb_tense;
@@ -392,64 +391,6 @@ impl Game {
         let m = self.monsters.get(shopkeeper);
         let (x, y) = (m.x, m.y);
         self.wake_monsters_near(x, y, 11 * 11);
-    }
-
-    /// Lightning on a stormy level (the Plane of Air).
-    /// C: timeout.c:do_storms()
-    pub(crate) fn do_storms(&mut self) {
-        if !self.level.stormy || self.rng.below(8) != 0 {
-            return;
-        }
-        // The number of strikes is 8 - log2(strikes).
-        let mut strikes = self.rng.roll(64);
-        while strikes <= 64 {
-            let mut tries = 0;
-            let from = loop {
-                let x = self.rng.roll(crate::dungeon::level::COLNO as i32 - 1) as i16;
-                let y = self.rng.below(crate::dungeon::level::ROWNO as i32) as i16;
-                tries += 1;
-                if tries >= 100 {
-                    break None;
-                } else if self.terrain_at(x, y) == Terrain::Cloud {
-                    break Some(Coord { x, y });
-                }
-            };
-            if let Some(from) = from {
-                let dx = self.rng.below(3) - 1;
-                let dy = self.rng.below(3) - 1;
-                if dx != 0 || dy != 0 {
-                    self.ray_flies(crate::combat::rays::Ray {
-                        kind: -15, // A monster's lightning bolt.
-                        dice: 8,
-                        from,
-                        direction: (dx, dy),
-                        report_hits: true,
-                        report_misses: false,
-                        misses: false,
-                        shooter: None, // Unspecified attacker.
-                        from_horn: false,
-                    });
-                }
-            }
-            strikes *= 2;
-        }
-        let here = self.hero.position;
-        if self.terrain_at(here.x, here.y) == Terrain::Cloud {
-            // Inside a cloud during a thunderstorm is deafening. Even if
-            // already deaf, we sense the thunder's vibrations.
-            self.print_message("Kaboom!!!  Boom!!  Boom!!");
-            let turns = self.rng.range(20, 30);
-            self.increment_intrinsic_timeout(crate::tables::ids::DEAF, turns.into());
-            self.display_state.update_status = true;
-            if !self.hero.invulnerable {
-                self.stop_occupation();
-                self.set_multi_turn(-3);
-                self.loop_state.multi_reason = Some("hiding from thunderstorm".to_owned());
-                self.loop_state.can_move_message = None;
-            }
-        } else {
-            self.you_hear("a rumbling noise.");
-        }
     }
 
     /// Spell knowledge fades a turn.
