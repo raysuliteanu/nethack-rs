@@ -155,7 +155,7 @@ impl Game {
     /// Finds which regions the hero is in, after they moved some other
     /// way than walking.
     /// C: region.c:update_player_regions()
-    pub(super) fn update_hero_regions(&mut self) {
+    pub(crate) fn update_hero_regions(&mut self) {
         let crate::dungeon::level::Coord { x, y } = self.hero.position;
         for region in &mut self.level.regions {
             if !region.attached_to_hero && region.contains(x, y) {
