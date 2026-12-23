@@ -624,6 +624,48 @@ A design record per family is in `tmp/types/`. What it changed in the plan:
   the generator; then the generated ones in a chain, species last among the
   indices; `W_*` alone; then 5.5 and 5.4.
 
+## Phase 5 as done
+
+65 commits. What the code has now, each type over the integer its field
+had, with the save codec reading and writing the same bytes:
+
+- **Flag sets** (`bitflags`, every bit kept): `StepPermissions`,
+  `NameSuppression`, `ChronicleEvents`, `ParanoidConfirmations`,
+  `MonsterCreationFlags`, `ArtifactEffects`, `GenerationFlags`,
+  `SpeciesStatus`, `MonsterFlags1` to `3`, `MonsterStrategy`, `WornSlots`.
+- **Newtypes**: `Species`, `ObjectTypeId`, `SkillKind`, `ArtifactNumber`,
+  `AttackKind`, `DamageType`, `LevelRegionKind`, `MenuStyle`, `HeroHold`.
+- **One enum**: `MonsterSound`, the only family that is never saved.
+- **`Coord`** holds ten stored positions (a monster's, an object's, the
+  hero's previous position and travel goal, and others) and is passed to
+  102 functions.
+
+| | before | after |
+| --- | ---: | ---: |
+| integer constants outside the tables | 1,101 | 948 |
+| integer constants in the tables | 1,629 | 382 |
+| `as` casts to an integer type outside the tables | 4,335 | 3,512 |
+
+Where it came out smaller than planned:
+
+- **5.4**: 104 of 517 `x, y` pairs became a `Coord`, not the 200 to 250
+  expected. A signature changed only where about half its callers already
+  hold the point as one value; `hero_at`, `terrain_at`, `is_pool` and their
+  like are called from loops with separate variables and stay as they are.
+- **5.5**: three conversions (`shapeshifter_of()`, `mix_type()`, the empty
+  slots of the artifact discoveries), not some forty. The species fields
+  are compared by order against `LOW_PM`; two are saved wider than
+  `Species`; and the 24 id fields are compared with ids that a restored
+  game may hold as 0, so `None` would change those results. Each has a
+  comment at its definition.
+- The rule that the codec rejects nothing it accepted ruled out the range
+  checks the design records proposed; NH-116 tracks them as a bug to fix
+  on its own.
+
+The `W_*` commit, whose rewrite was scripted, was read hunk by hunk by a
+second reviewer (415 hunks, no difference). Verified with `just verify` on
+macOS arm64 after each batch.
+
 ## Stage 2 (outline)
 
 Stage 2 begins with an ADR that supersedes the parts of
