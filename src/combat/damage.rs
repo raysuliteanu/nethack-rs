@@ -21,6 +21,7 @@ use crate::monster::traits::Creature;
 use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionOutcome, ErosionType};
 use crate::tables::Artifact;
 use crate::tables::ArtifactNumber;
+use crate::tables::DamageType;
 use crate::tables::ids::*;
 
 /// Monsters that spears are good against.
@@ -69,7 +70,7 @@ impl Game {
     /// C: artifact.c:spec_applies()
     fn artifact_attack_applies(&mut self, artifact: &Artifact, creature: Creature) -> bool {
         let effects = artifact.special_effects;
-        let damage_type = i32::from(artifact.attack.damage_type);
+        let damage_type = artifact.attack.damage_type;
         if !effects.intersects(SPFX_DBONUS | SPFX_ATTK) {
             return damage_type == AD_PHYS;
         }
@@ -140,10 +141,7 @@ impl Game {
     ) -> Option<i32> {
         let artifact = self.artifact_of(object)?;
         let attack = artifact.attack;
-        if i32::from(attack.damage_type) == AD_PHYS
-            && attack.dice_count == 0
-            && attack.dice_sides == 0
-        {
+        if attack.damage_type == AD_PHYS && attack.dice_count == 0 && attack.dice_sides == 0 {
             return None; // NO_ATTK
         }
         // Grimtooth has SPFX settings to warn against elves but we want its
@@ -417,7 +415,7 @@ impl Game {
             m.hit_points -= damage;
             if m.is_dead() {
                 if self.fight_state.monster_uses_item {
-                    self.monster_killed(monster, Some(""), AD_RBRE);
+                    self.monster_killed(monster, Some(""), i32::from(AD_RBRE.0));
                 } else {
                     self.hero_killed(monster);
                 }
@@ -428,7 +426,12 @@ impl Game {
 
     /// Fire, cold or electricity heals or slows a golem.
     /// C: mon.c:golemeffects()
-    pub(crate) fn golem_absorbs(&mut self, monster: MonsterId, damage_type: i32, damage: i32) {
+    pub(crate) fn golem_absorbs(
+        &mut self,
+        monster: MonsterId,
+        damage_type: DamageType,
+        damage: i32,
+    ) {
         let m = self.monsters.get(monster);
         let (x, y, speed) = (m.x, m.y, m.speed);
         let (heal, slow) = match (m.species, damage_type) {

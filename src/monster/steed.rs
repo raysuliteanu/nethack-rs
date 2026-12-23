@@ -842,7 +842,7 @@ impl Game {
             self.hero_killed(steed);
             self.adjust_alignment(-1);
         } else {
-            self.monster_killed(steed, Some(""), -AD_PHYS);
+            self.monster_killed(steed, Some(""), -i32::from(AD_PHYS.0));
         }
     }
 

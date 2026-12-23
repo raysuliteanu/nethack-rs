@@ -31,6 +31,7 @@ use crate::object::names::grammar::{an, capitalized, verb_tense};
 use crate::support::util::sign_of;
 use crate::tables::ArtifactNumber;
 use crate::tables::AttackKind;
+use crate::tables::DamageType;
 use crate::tables::ids::*;
 use crate::tables::{Attack, MonsterType};
 
@@ -2304,7 +2305,7 @@ impl Game {
         } else {
             0
         };
-        let damage_type = i32::from(passive.damage_type);
+        let damage_type = passive.damage_type;
         let hand = matches!(kind, AT_WEAP | AT_CLAW | AT_MAGC | AT_TUCH);
         let creature = Creature::Monster(monster);
         // These affect you even if they just died.
@@ -2463,7 +2464,7 @@ impl Game {
     /// A passive attack of `damage_type` may harm the boots that the hero
     /// kicked with.
     /// C: uhitm.c:passive()
-    fn passive_hits_boots(&mut self, damage_type: i32) {
+    fn passive_hits_boots(&mut self, damage_type: DamageType) {
         use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionType};
         let Some(boots) = self.worn.boots else { return };
         let kind = match damage_type {

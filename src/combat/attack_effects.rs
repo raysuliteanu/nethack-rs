@@ -32,6 +32,7 @@ use crate::object::worn::MSLOW;
 use crate::support::util::sign_of;
 use crate::tables::ArtifactNumber;
 use crate::tables::Attack;
+use crate::tables::DamageType;
 use crate::tables::ids::*;
 
 /// What an attack that hit does.
@@ -127,7 +128,7 @@ impl Game {
         attack: &Attack,
         result: &mut AttackResult,
     ) {
-        match i32::from(attack.damage_type) {
+        match attack.damage_type {
             AD_STUN => self.attack_stuns(aggressor, defender, attack, result),
             AD_LEGS => self.attack_hurts_legs(aggressor, defender, attack, result),
             AD_WERE => self.attack_spreads_lycanthropy(aggressor, defender, attack, result),
@@ -246,7 +247,7 @@ impl Game {
         attack: &Attack,
         result: &mut AttackResult,
         kind: ErosionType,
-        damage_type: i32,
+        damage_type: DamageType,
     ) {
         let cancelled = self.monsters.get(aggressor).cancelled;
         let Creature::Monster(d) = defender else {
@@ -275,7 +276,7 @@ impl Game {
                 };
                 self.report_monster(d, &format!("{how} to pieces!"));
             }
-            self.monster_killed(d, None, damage_type);
+            self.monster_killed(d, None, i32::from(damage_type.0));
             if !self.monsters.get(d).is_dead() {
                 result.finish(ATTACK_MISSED);
                 return;
@@ -349,7 +350,7 @@ impl Game {
             return;
         };
         // Mhitm_ad_deth gets redirected here for Death's touch.
-        let deadly = i32::from(attack.damage_type) == AD_DETH;
+        let deadly = attack.damage_type == AD_DETH;
         if !(deadly
             || (self.rng.below(3) == 0
                 && !(self.resists_level_drain(defender) || self.is_defended(defender, AD_DRLI))
@@ -396,7 +397,7 @@ impl Game {
             };
             self.report_monster(d, how);
         }
-        self.monster_killed(d, None, AD_FIRE);
+        self.monster_killed(d, None, i32::from(AD_FIRE.0));
         let _ = aggressor;
         Some(self.monsters.get(d).is_dead())
     }
@@ -469,7 +470,7 @@ impl Game {
     fn destroy_hero_items_sometimes(
         &mut self,
         aggressor: MonsterId,
-        damage_type: i32,
+        damage_type: DamageType,
         damage: i32,
     ) {
         if i32::from(self.monsters.get(aggressor).level) > self.rng.below(20) {
@@ -950,7 +951,7 @@ impl Game {
         let negated = self.magic_attack_negated(aggressor, defender, false);
         match defender {
             Creature::Hero => {
-                let attribute = match i32::from(attack.damage_type) {
+                let attribute = match attack.damage_type {
                     AD_DRDX => A_DEX,
                     AD_DRCO => A_CON,
                     _ => A_STR,
@@ -1027,10 +1028,7 @@ impl Game {
         result: &mut AttackResult,
     ) {
         self.report_hit(aggressor, attack);
-        let defends = self
-            .worn
-            .weapon
-            .is_some_and(|w| self.defends(AD_DRIN as u8, w));
+        let defends = self.worn.weapon.is_some_and(|w| self.defends(AD_DRIN, w));
         if defends || !self.creature_type(Creature::Hero).has_head() {
             self.you("don't seem harmed.");
             // Attacker should skip remaining AT_TENT+AD_DRIN attacks.
@@ -1720,7 +1718,7 @@ impl Game {
                 return;
             }
             if self.resists_stoning(Creature::Monster(defender)) {
-                result.damage = i32::from(i32::from(attack.damage_type) != AD_STON);
+                result.damage = i32::from(attack.damage_type != AD_STON);
                 return;
             }
             if self.sees_fighter(defender) {
@@ -2045,10 +2043,7 @@ impl Game {
         if self.rng.below(4) == 0
             && self.hero.lycanthropy == NON_PM
             && !self.protected_from_shape_changers()
-            && !self
-                .worn
-                .weapon
-                .is_some_and(|w| self.defends(AD_WERE as u8, w))
+            && !self.worn.weapon.is_some_and(|w| self.defends(AD_WERE, w))
             && !self.magic_attack_negated(aggressor, defender, true)
         {
             self.urgent_message("You feel feverish.");
@@ -2701,7 +2696,7 @@ impl Game {
                             | crate::monster::death::XKILL_NOCORPSE,
                     );
                 } else {
-                    self.monster_killed(defender, Some(""), AD_RBRE);
+                    self.monster_killed(defender, Some(""), i32::from(AD_RBRE.0));
                 }
             }
         } else if self.change_shape(defender, None, false, false) {
@@ -2775,7 +2770,7 @@ impl Game {
             return false;
         }
         // Only certain attacks qualify for knockback.
-        if i32::from(attack.damage_type) != AD_PHYS
+        if attack.damage_type != AD_PHYS
             || !matches!(attack.kind, AT_CLAW | AT_KICK | AT_BUTT | AT_WEAP)
         {
             return false;

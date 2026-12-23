@@ -30,6 +30,7 @@ use crate::support::util::chebyshev_distance;
 use crate::tables::ArtifactNumber;
 use crate::tables::Attack;
 use crate::tables::AttackKind;
+use crate::tables::DamageType;
 use crate::tables::ids::*;
 
 /// What came of an attack, as bits.
@@ -118,15 +119,20 @@ pub(super) struct ChosenAttack {
 /// The attacks of incubi and succubi if sysconf's SEDUCE is off.
 /// C: c_sa_no[]
 const ATTACKS_INSTEAD_OF_SEDUCTION: [Attack; NATTK] = {
-    const fn attack(kind: AttackKind, damage_type: i32, dice_count: u8, dice_sides: u8) -> Attack {
+    const fn attack(
+        kind: AttackKind,
+        damage_type: DamageType,
+        dice_count: u8,
+        dice_sides: u8,
+    ) -> Attack {
         Attack {
             kind,
-            damage_type: damage_type as u8,
+            damage_type,
             dice_count,
             dice_sides,
         }
     }
-    let none = attack(AT_NONE, 0, 0, 0);
+    let none = attack(AT_NONE, AD_PHYS, 0, 0);
     [
         attack(AT_CLAW, AD_PHYS, 1, 3),
         attack(AT_CLAW, AD_PHYS, 1, 3),
@@ -436,16 +442,16 @@ impl Game {
         let mut substituted = false;
         if !self.system_options.seduce {
             // All attacks of an incubus change, but of others only that one.
-            if i32::from(t.attacks[0].damage_type) == AD_SSEX {
+            if t.attacks[0].damage_type == AD_SSEX {
                 a = ATTACKS_INSTEAD_OF_SEDUCTION[index];
                 substituted = true;
-            } else if i32::from(a.damage_type) == AD_SSEX {
-                a.damage_type = AD_DRLI as u8;
+            } else if a.damage_type == AD_SSEX {
+                a.damage_type = AD_DRLI;
                 substituted = true;
             }
         }
         let kind = a.kind;
-        let damage_type = i32::from(a.damage_type);
+        let damage_type = a.damage_type;
         let defends_hero = defender.is_hero();
         let a_monster = aggressor.monster().map(|m| self.monsters.get(m));
         let special_used = a_monster.is_some_and(|m| m.special_attack_timeout != 0);
@@ -459,7 +465,7 @@ impl Game {
             && matches!(damage_type, AD_DISE | AD_PEST | AD_FAMN)
             && a.damage_type == t.attacks[index - 1].damage_type
         {
-            a.damage_type = AD_STUN as u8;
+            a.damage_type = AD_STUN;
         } else if damage_type == AD_DREN && defends_hero {
             // Make drain-energy damage be somewhat in proportion to energy.
             let level = self.hero.experience_level.max(6);
@@ -487,7 +493,7 @@ impl Game {
             } else {
                 // Neither touch nor claw attacks.
                 a.kind = AT_CLAW;
-                a.damage_type = AD_PHYS as u8;
+                a.damage_type = AD_PHYS;
             }
             a.dice_count = 1; // Relatively weak: 1d6.
             a.dice_sides = 6;
@@ -500,12 +506,12 @@ impl Game {
             && let Some(m) = a_monster
             && kind == AT_WEAP
             && damage_type != AD_PHYS
-            && !(t.attacks[1].kind == AT_WEAP && i32::from(t.attacks[1].damage_type) == AD_PHYS)
+            && !(t.attacks[1].kind == AT_WEAP && t.attacks[1].damage_type == AD_PHYS)
             && (m.cancelled || m.weapon.is_some_and(|w| self.overrides_weapon_attack(w)))
         {
             // Cancelled monsters, and those that wield something with an
             // effect of its own, use the weapon's.
-            a.damage_type = AD_PHYS as u8;
+            a.damage_type = AD_PHYS;
         } else if index == 0
             && kind == AT_TUCH
             && damage_type == AD_COLD
@@ -513,7 +519,7 @@ impl Game {
             && self.creature_type(defender).index != i32::from(PM_SHADE)
         {
             // Barrow wight, Nazgul, erinys: cold touch does half physical.
-            a.damage_type = AD_PHYS as u8;
+            a.damage_type = AD_PHYS;
             a.dice_count = a.dice_count.div_ceil(2);
             if a.dice_sides == 10 {
                 a.dice_sides = 6;
@@ -633,7 +639,7 @@ impl Game {
                 .attack;
             if self.fight_state.skip_brain_eating
                 && attack.kind == AT_TENT
-                && i32::from(attack.damage_type) == AD_DRIN
+                && attack.damage_type == AD_DRIN
             {
                 continue;
             }
@@ -948,7 +954,7 @@ impl Game {
         attack: &Attack,
     ) -> bool {
         let tail = self.not_on_head;
-        let damage_type = i32::from(attack.damage_type);
+        let damage_type = attack.damage_type;
         if !(self.creature_type(defender).unsolid() || tail)
             || !(attack.kind == AT_HUGS || matches!(damage_type, AD_WRAP | AD_STCK | AD_DGST))
         {
@@ -1102,7 +1108,7 @@ impl Game {
     ) -> i32 {
         let a = self.monsters.get(aggressor).clone();
         // An Archon's gaze affects target even if Archon itself is blinded.
-        let archon = a.species == PM_ARCHON && i32::from(attack.damage_type) == AD_BLND;
+        let archon = a.species == PM_ARCHON && attack.damage_type == AD_BLND;
         let blind_archon = archon && !a.can_see;
         // Bring target out of hiding even if hero doesn't see it happen.
         let d = self.monsters.get(defender);
@@ -1380,7 +1386,7 @@ impl Game {
         } else {
             self.hear_fight(aggressor, attack);
         }
-        let mut result = if matches!(i32::from(attack.damage_type), AD_FIRE | AD_COLD | AD_ELEC) {
+        let mut result = if matches!(attack.damage_type, AD_FIRE | AD_COLD | AD_ELEC) {
             self.monster_explodes(aggressor, attack);
             // Unconditionally set AGR_DIED here; lifesaving is accounted for
             // below.
@@ -1438,7 +1444,7 @@ impl Game {
         let a_type = self.monster_type_of(aggressor);
         let d_type = self.monster_type_of(defender);
         let kind = attack.kind;
-        let damage_type = i32::from(attack.damage_type);
+        let damage_type = attack.damage_type;
         let damage = self
             .rng
             .dice(i32::from(attack.dice_count), i32::from(attack.dice_sides));
@@ -1514,7 +1520,7 @@ impl Game {
             && self.makes_zombies(Creature::Monster(aggressor))
             && matches!(kind, AT_TUCH | AT_CLAW | AT_BITE)
             && crate::object::creation::zombie_form(&d_type) != i32::from(NON_PM);
-        self.monster_killed(defender, Some(""), damage_type);
+        self.monster_killed(defender, Some(""), i32::from(damage_type.0));
         self.zombify = false; // Reset.
         self.corpses_never_revive = false; // Reset.
         if !self.monsters.get(defender).is_dead() {
@@ -1715,7 +1721,7 @@ impl Game {
         } else {
             0
         };
-        let damage_type = i32::from(passive.damage_type);
+        let damage_type = passive.damage_type;
         // These affect the enemy even if defender killed.
         if damage_type == AD_ACID {
             if hit && self.rng.below(2) == 0 {
@@ -1833,13 +1839,13 @@ impl Game {
         &mut self,
         aggressor: MonsterId,
         damage: i32,
-        damage_type: i32,
+        damage_type: DamageType,
         result: i32,
     ) -> i32 {
         let m = self.monsters.get_mut(aggressor);
         m.hit_points -= damage;
         if m.hit_points <= 0 {
-            self.monster_killed(aggressor, Some(""), damage_type);
+            self.monster_killed(aggressor, Some(""), i32::from(damage_type.0));
             return result | ATTACK_AGGRESSOR_DIED;
         }
         result
@@ -1924,7 +1930,7 @@ impl Game {
             ),
         };
         let damage_type = match attack {
-            Some(attack) => i32::from(attack.damage_type),
+            Some(attack) => attack.damage_type,
             None if t.has_damage_type(AD_SSEX) => AD_SSEX,
             None if t.has_damage_type(AD_SEDU) => AD_SEDU,
             None => AD_PHYS,

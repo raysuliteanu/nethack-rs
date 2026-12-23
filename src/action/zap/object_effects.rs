@@ -460,8 +460,8 @@ impl Game {
         if (!object_class.charged && !weapon) || o.special <= 0 {
             return false;
         }
-        if self.defends(AD_DRLI as u8, object)
-            || self.defends_when_carried(AD_DRLI as u8, object)
+        if self.defends(AD_DRLI, object)
+            || self.defends_when_carried(AD_DRLI, object)
             || self.object_resists(object, 10, 90)
         {
             return false;

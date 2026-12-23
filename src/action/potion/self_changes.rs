@@ -23,6 +23,7 @@
 
 use crate::game::Game;
 use crate::tables::AttackKind;
+use crate::tables::DamageType;
 use crate::tables::ids::*;
 
 /// C: hcolors[]
@@ -286,7 +287,7 @@ impl Game {
         if abuse > 20 {
             t.attacks[0].dice_count = 3; // More powerful attack.
         }
-        let mut attack = |index: usize, kind: AttackKind, damage_type: i32| {
+        let mut attack = |index: usize, kind: AttackKind, damage_type: DamageType| {
             t.attacks[index] = crate::tables::Attack {
                 kind,
                 damage_type: damage_type as _,

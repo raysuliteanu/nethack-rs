@@ -283,7 +283,7 @@ impl Game {
         let cancelled = creature
             .monster()
             .is_some_and(|m| self.monsters.get(m).cancelled);
-        match i32::from(attack.damage_type) {
+        match attack.damage_type {
             AD_FIRE => {
                 // Steam vortex: fire resist applies, fire damage doesn't.
                 if self.rng.below(6) == 0 && !cancelled && t.index != i32::from(PM_STEAM_VORTEX) {
@@ -1328,7 +1328,7 @@ impl Game {
             m.hit_points -= damage;
             if m.is_dead() {
                 let how = self.can_spot_monster(monster).then_some("");
-                self.monster_killed(monster, how, AD_PHYS);
+                self.monster_killed(monster, how, i32::from(AD_PHYS.0));
             }
         }
         if !self.ship_object(missile, x, y, false) {
@@ -1512,7 +1512,7 @@ impl Game {
         if !lined_up {
             return false;
         }
-        let venom = match i32::from(attack.damage_type) {
+        let venom = match attack.damage_type {
             AD_BLND | AD_DRST => BLINDING_VENOM,
             _ => ACID_VENOM,
         };

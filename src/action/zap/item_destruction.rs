@@ -19,6 +19,7 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::traits::Creature;
 use crate::object::OBJ_INVENT;
 use crate::object::erosion::{EF_GREASE, ErosionOutcome, ErosionType};
+use crate::tables::DamageType;
 use crate::tables::ids::*;
 
 /// How one thing and several are destroyed, and what that kills.
@@ -282,7 +283,7 @@ impl Game {
 
     /// Damage `damage` of kind `damage_type` destroys some of what the hero
     /// carries.
-    pub(crate) fn destroy_items(&mut self, damage_type: i32, damage: i32) {
+    pub(crate) fn destroy_items(&mut self, damage_type: DamageType, damage: i32) {
         self.destroy_carried_items(Creature::Hero, damage_type, damage);
     }
 
@@ -291,7 +292,7 @@ impl Game {
     pub(crate) fn destroy_monster_items(
         &mut self,
         monster: MonsterId,
-        damage_type: i32,
+        damage_type: DamageType,
         damage: i32,
     ) -> i32 {
         self.destroy_carried_items(Creature::Monster(monster), damage_type, damage)
@@ -302,7 +303,7 @@ impl Game {
     pub(crate) fn destroy_carried_items(
         &mut self,
         carrier: Creature,
-        damage_type: i32,
+        damage_type: DamageType,
         damage: i32,
     ) -> i32 {
         const DMG_DESTROY_SCALE: i32 = 5;
@@ -393,7 +394,12 @@ impl Game {
     /// Damage of kind `damage_type` may destroy some of `object`, which `carrier`
     /// has; how much that hurts them.
     /// C: zap.c:maybe_destroy_item()
-    fn maybe_destroy_item(&mut self, carrier: Creature, object: ObjectId, damage_type: i32) -> i32 {
+    fn maybe_destroy_item(
+        &mut self,
+        carrier: Creature,
+        object: ObjectId,
+        damage_type: DamageType,
+    ) -> i32 {
         let is_hero = carrier == Creature::Hero;
         let seen = match carrier {
             Creature::Hero => false,
@@ -512,7 +518,7 @@ impl Game {
     fn hero_item_destroyed(
         &mut self,
         object: ObjectId,
-        damage_type: i32,
+        damage_type: DamageType,
         description_index: usize,
         damage: i32,
         count: i64,

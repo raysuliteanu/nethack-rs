@@ -20,6 +20,7 @@ use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_NOTHING, APPEARA
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
 use crate::object::names::grammar::possessive;
+use crate::tables::DamageType;
 use crate::tables::ids::*;
 
 /// What a web in a shop costs the hero.
@@ -115,12 +116,12 @@ impl Game {
         }
         let you = self.creature_type(Creature::Hero);
         let breath = *you
-            .attack_for_damage_type(AT_BREA, AD_ANY)
+            .attack_for_damage_type(AT_BREA, None)
             .expect("the hero's form breathes");
         if self.hero.dx == 0 && self.hero.dy == 0 && self.hero.dz == 0 {
             self.hero_breathes_on_self(&breath);
         } else {
-            let ray = crate::combat::rays::ray_of_damage(breath.damage_type.into());
+            let ray = crate::combat::rays::ray_of_damage(breath.damage_type);
             self.hero_buzz(20 + ray, breath.dice_count.into());
         }
         ECMD_TIME
@@ -133,9 +134,9 @@ impl Game {
         }
         let you = self.creature_type(Creature::Hero);
         let spit = you
-            .attack_for_damage_type(AT_SPIT, AD_ANY)
+            .attack_for_damage_type(AT_SPIT, None)
             .expect("the hero's form spits");
-        let blinds = matches!(i32::from(spit.damage_type), AD_BLND | AD_DRST);
+        let blinds = matches!(spit.damage_type, AD_BLND | AD_DRST);
         let kind = if blinds { BLINDING_VENOM } else { ACID_VENOM };
         let venom = self.make_object(kind, true, false);
         self.objects.get_mut(venom).special = 1; // To indicate it's yours.
@@ -217,8 +218,8 @@ impl Game {
             self.expel_hero(engulfer, true);
         } else if t.is_whirly() {
             let how = t
-                .attack_for_damage_type(AT_ENGL, AD_ANY)
-                .map(|a| i32::from(a.damage_type));
+                .attack_for_damage_type(AT_ENGL, None)
+                .map(|a| a.damage_type);
             let how = match how {
                 Some(AD_FIRE) => "ignites and ",
                 Some(AD_ELEC) => "fries and ",
@@ -299,10 +300,10 @@ impl Game {
     fn gaze_as_monster(&mut self) -> i32 {
         let you = self.creature_type(Creature::Hero);
         let damage_type = you
-            .attack_for_damage_type(AT_GAZE, AD_ANY)
-            .map_or(0, |a| i32::from(a.damage_type));
+            .attack_for_damage_type(AT_GAZE, None)
+            .map_or(DamageType(0), |a| a.damage_type);
         if damage_type != AD_CONF && damage_type != AD_FIRE {
-            self.impossible(&format!("gaze attack {damage_type}?"));
+            self.impossible(&format!("gaze attack {}?", damage_type.0));
             return ECMD_OK;
         }
         if self.blind() {
@@ -375,7 +376,7 @@ impl Game {
     /// The hero's gaze does its `damage_type` to `monster`, which may gaze
     /// back: whether the hero can go on.
     /// C: polyself.c:dogaze()
-    fn gaze_at(&mut self, monster: crate::game::MonsterId, damage_type: i32) -> bool {
+    fn gaze_at(&mut self, monster: crate::game::MonsterId, damage_type: DamageType) -> bool {
         let name = self.monster_name(monster);
         if damage_type == AD_CONF {
             if self.monsters.get(monster).confused {

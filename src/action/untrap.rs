@@ -122,7 +122,7 @@ impl Game {
     /// C: artifact.c:attacks(), for AD_FIRE
     fn attacks_with_fire(&self, weapon: ObjectId) -> bool {
         self.artifact_of(weapon)
-            .is_some_and(|a| i32::from(a.attack.damage_type) == AD_FIRE)
+            .is_some_and(|a| a.attack.damage_type == AD_FIRE)
     }
 
     /// The chance of failure is not negligible: 0 if the hero disarms `trap`.

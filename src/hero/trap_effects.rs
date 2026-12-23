@@ -1109,7 +1109,7 @@ impl Game {
                 .any(|o| {
                     self.objects.get(o).artifact != 0
                         && !self.is_quest_artifact(o)
-                        && self.defends_when_carried(AD_MAGM as u8, o)
+                        && self.defends_when_carried(AD_MAGM, o)
                 });
             if carries {
                 damage += self.rng.roll(4);

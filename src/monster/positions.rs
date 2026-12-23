@@ -97,8 +97,8 @@ impl Game {
         if (t.symbol == S_EEL || water_level) && self.is_pool(x, y) {
             return PoisonGasEffect::None;
         }
-        if t.attack_for_damage_type(AT_BREA, AD_DRST).is_some()
-            || t.attack_for_damage_type(AT_BREA, AD_RBRE).is_some()
+        if t.attack_for_damage_type(AT_BREA, Some(AD_DRST)).is_some()
+            || t.attack_for_damage_type(AT_BREA, Some(AD_RBRE)).is_some()
         {
             return PoisonGasEffect::None;
         }

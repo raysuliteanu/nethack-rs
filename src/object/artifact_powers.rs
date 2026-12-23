@@ -20,6 +20,7 @@ use crate::end_of_game::Killer;
 use crate::game::{Game, ObjectId};
 use crate::object::artifact::ArtifactTouch;
 use crate::tables::ArtifactNumber;
+use crate::tables::DamageType;
 use crate::tables::ids::*;
 
 /// What `retouch_equipment()` makes the hero drop.
@@ -73,7 +74,7 @@ impl Game {
             artifact.defense
         }
         .damage_type;
-        let resistance = match i32::from(defense) {
+        let resistance = match defense {
             AD_FIRE => Some(FIRE_RES),
             AD_COLD => Some(COLD_RES),
             AD_ELEC => Some(SHOCK_RES),
@@ -271,7 +272,7 @@ impl Game {
                     || (Self::is_container(o.kind) && o.contents.is_some())));
         let powers = self.is_artifact(object) && {
             let artifact = self.artifact_entry(object);
-            artifact.carried_defense.damage_type != 0
+            artifact.carried_defense.damage_type != DamageType(0)
                 || !artifact.carried_special_effects.is_empty()
         };
         // It is giving a power that was invoked.

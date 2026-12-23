@@ -650,7 +650,7 @@ impl Game {
             self.action_context.monster_moving = true;
             let how = if nonliving { "destroyed" } else { "killed" };
             self.print_message(&format!("{} is {how}.", capitalized(name)));
-            self.monster_killed(monster, None, AD_PHYS);
+            self.monster_killed(monster, None, i32::from(AD_PHYS.0));
             self.action_context.monster_moving = false;
         }
     }

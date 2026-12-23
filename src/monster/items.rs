@@ -30,6 +30,7 @@ use crate::object::names::grammar::an;
 use crate::object::worn::MFAST;
 use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::ArtifactNumber;
+use crate::tables::DamageType;
 use crate::tables::ids::*;
 
 /// How a migrating monster arrives, as `migrate_to_level()` takes it and
@@ -209,7 +210,7 @@ impl Game {
             let m = self.monsters.get_mut(monster);
             m.hit_points -= damage;
             if m.is_dead() {
-                self.monster_killed(monster, Some(""), AD_RBRE);
+                self.monster_killed(monster, Some(""), i32::from(AD_RBRE.0));
                 return Mishap::Died;
             }
             return Mishap::Destroyed;
@@ -1666,7 +1667,7 @@ impl Game {
     /// C: mondata.c:get_atkdam_type()
     /// C: mhitu.c:mon_avoiding_this_attack()
     pub(super) fn ranged_attack_available(&mut self, monster: MonsterId) -> bool {
-        const RANDOM_BREATHS: [i32; 8] = [
+        const RANDOM_BREATHS: [DamageType; 8] = [
             AD_MAGM, AD_FIRE, AD_COLD, AD_SLEE, AD_DISN, AD_ELEC, AD_DRST, AD_ACID,
         ];
         let attacks = self.monster_type_of(monster).attacks;
@@ -1675,11 +1676,11 @@ impl Game {
             if !matches!(attack.kind, AT_SPIT | AT_BREA | AT_MAGC | AT_GAZE) {
                 return false;
             }
-            let mut damage_type = i32::from(attack.damage_type);
+            let mut damage_type = attack.damage_type;
             if damage_type == AD_RBRE {
                 damage_type = RANDOM_BREATHS[self.rng.below(8) as usize];
             }
-            seen & crate::monster::monster_type::damage_type_seen_resistance(damage_type as u8) == 0
+            seen & crate::monster::monster_type::damage_type_seen_resistance(damage_type) == 0
         })
     }
 

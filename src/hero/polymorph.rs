@@ -1641,7 +1641,7 @@ impl Game {
             return ATTACK_HIT;
         };
         let (count, sides) = (i32::from(passive.dice_count), i32::from(passive.dice_sides));
-        let damage_type = i32::from(passive.damage_type);
+        let damage_type = passive.damage_type;
         let mut damage = if count != 0 {
             self.rng.dice(count, sides)
         } else if sides != 0 {

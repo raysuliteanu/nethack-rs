@@ -14,6 +14,7 @@
 
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::tables::ArtifactNumber;
+use crate::tables::DamageType;
 use crate::tables::ids::*;
 
 /// The hero's equipment slots, in C's order.
@@ -191,7 +192,7 @@ impl Game {
             return true;
         }
         // C damage type AD_FIRE to AD_STON.
-        let damage_type = property + 1;
+        let damage_type = DamageType(property + 1);
         // Resistance from a wielded artifact.
         if let Some(w) = m.weapon
             && self.objects.get(w).artifact != 0

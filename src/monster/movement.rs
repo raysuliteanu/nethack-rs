@@ -676,7 +676,7 @@ impl Game {
                 let o = self.monsters.get_mut(other);
                 o.hit_points -= damage;
                 if o.is_dead() {
-                    self.monster_killed(other, Some(""), AD_DRIN);
+                    self.monster_killed(other, Some(""), i32::from(AD_DRIN.0));
                 }
             }
         }
@@ -888,7 +888,7 @@ impl Game {
             if m.special_attack_timeout == 0 && distance_squared(m.x, m.y, hero_x, hero_y) <= 49 {
                 for attack in &t.attacks[..NATTK] {
                     if attack.kind == AT_MAGC
-                        && matches!(i32::from(attack.damage_type), AD_SPEL | AD_CLRC)
+                        && matches!(attack.damage_type, AD_SPEL | AD_CLRC)
                         && self.monster_casts_spell(monster, attack, false, false) & ATTACK_HIT != 0
                     {
                         status = MonsterMove::Done; // Bypass the move.

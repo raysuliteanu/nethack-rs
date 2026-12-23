@@ -141,14 +141,21 @@ impl ObjectType {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct AttackKind(pub u8);
 
+/// What an attack does (the `AD_*` constants in [`ids`]): dense from
+/// `AD_PHYS`, then the spellcasting and breath specials from `AD_CLRC`.
+/// Ordered, as C tests ranges such as `AD_MAGM..=AD_SPC2`; arithmetic that
+/// turns one into a ray or explosion type works on the inner integer.
+/// C: attack.adtyp, AD_*
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct DamageType(pub u8);
+
 /// One attack of a monster type; the original C type is `struct attack`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Attack {
     /// C: aatyp
     pub kind: AttackKind,
-    /// The damage type (`AD_*`).
     /// C: adtyp
-    pub damage_type: u8,
+    pub damage_type: DamageType,
     /// The number of damage dice.
     /// C: damn
     pub dice_count: u8,

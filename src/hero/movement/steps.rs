@@ -666,7 +666,7 @@ impl Game {
         let sting = self.wields_artifact(ART_STING);
         let burns = weapon.is_some_and(|w| {
             self.artifact_of(w)
-                .is_some_and(|a| i32::from(a.attack.damage_type) == AD_FIRE)
+                .is_some_and(|a| a.attack.damage_type == AD_FIRE)
         });
         if let Some(weapon) = weapon.filter(|_| sting || burns) {
             // Guaranteed success.

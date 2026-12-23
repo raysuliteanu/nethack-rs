@@ -24,6 +24,7 @@ use crate::monster::Monster;
 use crate::monster::monster_type::NATTK;
 use crate::tables::ArtifactNumber;
 use crate::tables::AttackKind;
+use crate::tables::DamageType;
 use crate::tables::MonsterType;
 use crate::tables::ids::*;
 
@@ -228,21 +229,20 @@ impl Game {
     /// Whether the weapon or dragon scales of creature `creature` protect it
     /// from damage type `damage_type`.
     /// C: mondata.c:defended()
-    pub(crate) fn is_defended(&self, creature: Creature, damage_type: i32) -> bool {
+    pub(crate) fn is_defended(&self, creature: Creature, damage_type: DamageType) -> bool {
         let weapon = self.creature_weapon(creature);
-        if weapon.is_some_and(|w| {
-            self.objects.get(w).artifact != 0 && self.defends(damage_type as u8, w)
-        }) {
+        if weapon.is_some_and(|w| self.objects.get(w).artifact != 0 && self.defends(damage_type, w))
+        {
             return true;
         }
         // A dragon form has the protection of its scales.
         let species = self.creature_type(creature).species_index_of();
         if (PM_GRAY_DRAGON..=PM_YELLOW_DRAGON).contains(&species) {
             let scales = GRAY_DRAGON_SCALES + (species - PM_GRAY_DRAGON);
-            return self.dragon_armor_defends(damage_type as u8, scales);
+            return self.dragon_armor_defends(damage_type, scales);
         }
         self.creature_armor(creature, W_ARM).is_some_and(|armor| {
-            self.dragon_armor_defends(damage_type as u8, self.objects.get(armor).kind)
+            self.dragon_armor_defends(damage_type, self.objects.get(armor).kind)
         })
     }
 
@@ -259,7 +259,7 @@ impl Game {
             Creature::Monster(id) => self.resists_element(id, property),
             Creature::Hero => {
                 // Artifacts and worn things set the hero's properties too.
-                let damage_type = property + 1;
+                let damage_type = DamageType(property + 1);
                 self.has_property(property)
                     || self.worn.weapon.is_some_and(|w| {
                         self.objects.get(w).artifact != 0 && self.defends(damage_type, w)
@@ -345,7 +345,7 @@ impl Game {
         }
         if self
             .creature_weapon(creature)
-            .is_some_and(|w| self.objects.get(w).artifact != 0 && self.defends(AD_MAGM as u8, w))
+            .is_some_and(|w| self.objects.get(w).artifact != 0 && self.defends(AD_MAGM, w))
         {
             return true;
         }
@@ -365,7 +365,7 @@ impl Game {
                 let o = self.objects.get(id);
                 (o.worn_mask & slots != 0
                     && self.object_types.types[o.kind as usize].property == ANTIMAGIC)
-                    || (o.artifact != 0 && self.defends_when_carried(AD_MAGM as u8, id))
+                    || (o.artifact != 0 && self.defends_when_carried(AD_MAGM, id))
             })
     }
 
@@ -402,12 +402,12 @@ impl Game {
     /// C: mondata.c:resists_blnd_by_arti()
     pub(crate) fn resists_blinding_by_artifact(&self, creature: Creature) -> bool {
         self.creature_weapon(creature)
-            .is_some_and(|w| self.objects.get(w).artifact != 0 && self.defends(AD_BLND as u8, w))
+            .is_some_and(|w| self.objects.get(w).artifact != 0 && self.defends(AD_BLND, w))
             || self
                 .objects
                 .object_chain(self.creature_inventory(creature))
                 .into_iter()
-                .any(|o| self.defends_when_carried(AD_BLND as u8, o))
+                .any(|o| self.defends_when_carried(AD_BLND, o))
     }
 
     /// Whether `attacker` (or nobody in particular) can blind `defender` with
@@ -611,7 +611,7 @@ impl Game {
                 continue;
             }
             let mut damage = 0;
-            let kind = i32::from(a.damage_type);
+            let kind = a.damage_type;
             if (kind == AD_FIRE && attacker_type.completely_burns())
                 || (kind == AD_DCAY && attacker_type.completely_rots())
                 || (kind == AD_RUST && attacker_type.completely_rusts())

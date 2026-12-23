@@ -44,7 +44,7 @@ impl Game {
         // If monster can breathe fire, do so upon self.
         if !m.cancelled
             && m.special_attack_timeout == 0
-            && t.attack_for_damage_type(AT_BREA, AD_FIRE).is_some()
+            && t.attack_for_damage_type(AT_BREA, Some(AD_FIRE)).is_some()
         {
             return self.monster_burns_slime(monster, Cure::Breath, by_hero);
         }
@@ -324,7 +324,7 @@ impl Game {
             }
             self.hero_kills_monster(monster, XKILL_NOMSG | XKILL_NOCONDUCT);
         } else {
-            self.monster_killed(monster, Some("fire"), AD_FIRE);
+            self.monster_killed(monster, Some("fire"), i32::from(AD_FIRE.0));
         }
     }
 }

@@ -22,6 +22,7 @@ use crate::monster::names::species_name;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::possessive;
 use crate::tables::Attack;
+use crate::tables::DamageType;
 use crate::tables::ids::*;
 
 /// How a monster looks whose gaze fails.
@@ -111,7 +112,7 @@ impl Game {
             );
         } else {
             let attack = t.attacks.iter().find(|a| a.kind == AT_ENGL);
-            let blast = match attack.map(|a| i32::from(a.damage_type)) {
+            let blast = match attack.map(|a| a.damage_type) {
                 _ if !t.is_whirly() => " with a squelch",
                 Some(AD_ELEC) => " in a shower of sparks",
                 Some(AD_COLD) => " in a blast of frost",
@@ -128,7 +129,7 @@ impl Game {
         let mut damage = self
             .rng
             .dice(attack.dice_count.into(), attack.dice_sides.into());
-        let damage_type = i32::from(attack.damage_type);
+        let damage_type = attack.damage_type;
         if !self.hero.swallowed && !self.monster_swallows_hero(monster, attack) {
             return ATTACK_MISSED;
         }
@@ -380,7 +381,7 @@ impl Game {
         // swallowings, longer time means more chances for the swallower to
         // attack.
         let level = i32::from(self.monsters.get(monster).level);
-        let turns = if i32::from(attack.damage_type) == AD_DGST {
+        let turns = if attack.damage_type == AD_DGST {
             // Having good armor & high constitution makes it take longer for
             // you to be digested, but you'll end up trapped inside for longer
             // too.
@@ -408,7 +409,7 @@ impl Game {
             .filter(|_| self.hero.swallowed)
             .is_some_and(|m| {
                 let t = self.monster_type_of(m);
-                t.attack_for_damage_type(AT_ENGL, AD_BLND).is_some()
+                t.attack_for_damage_type(AT_ENGL, Some(AD_BLND)).is_some()
             })
     }
 
@@ -420,7 +421,7 @@ impl Game {
         }
         let engulfer = self.hero.stuck_to.expect("what swallowed the hero");
         let t = self.monster_type_of(engulfer);
-        let Some(attack) = t.attack_for_damage_type(AT_ENGL, AD_BLND).copied() else {
+        let Some(attack) = t.attack_for_damage_type(AT_ENGL, Some(AD_BLND)).copied() else {
             return false;
         };
         let creature = Some(Creature::Monster(engulfer));
@@ -455,7 +456,7 @@ impl Game {
 
     /// The engulfed hero is shocked, frozen or burned: whether they resist.
     /// C: mhitu.c:gulpmu()
-    fn engulfer_burns_hero(&mut self, damage_type: i32) -> bool {
+    fn engulfer_burns_hero(&mut self, damage_type: DamageType) -> bool {
         let hero = self.hero.position;
         if damage_type == AD_ELEC {
             self.print_message_the("air around you crackles with electricity.");
@@ -484,7 +485,7 @@ impl Game {
 
     /// A hero in the form of a golem is healed by `damage` of `damage_type`.
     /// C: polyself.c:ugolemeffects()
-    pub(crate) fn golem_hero_absorbs(&mut self, damage_type: i32, damage: i32) {
+    pub(crate) fn golem_hero_absorbs(&mut self, damage_type: DamageType, damage: i32) {
         let healed = match (self.hero.current_species, damage_type) {
             (PM_FLESH_GOLEM, AD_ELEC) => (damage + 5) / 6, // Approx 1 per die.
             (PM_IRON_GOLEM, AD_FIRE) => damage,
@@ -512,7 +513,7 @@ impl Game {
         if self.monsters.get(monster).cancelled {
             return ATTACK_MISSED;
         }
-        let damage_type = i32::from(attack.damage_type);
+        let damage_type = attack.damage_type;
         let mut damage = self
             .rng
             .dice(attack.dice_count.into(), attack.dice_sides.into());
@@ -581,7 +582,7 @@ impl Game {
                     });
                 }
             }
-            _ => self.impossible(&format!("unknown exploder damage type {damage_type}")),
+            _ => self.impossible(&format!("unknown exploder damage type {}", damage_type.0)),
         }
         if unaffected {
             self.you("seem unaffected by it.");
@@ -622,7 +623,7 @@ impl Game {
             || m.cancelled;
         // What its failure looks like, and whether it is like that already.
         let mut reaction: Option<(usize, bool)> = None;
-        match i32::from(attack.damage_type) {
+        match attack.damage_type {
             AD_STON => {
                 if fails || !m.can_see {
                     if !self.can_see_monster(monster) {
@@ -727,7 +728,7 @@ impl Game {
                     }
                 }
             }
-            kind => self.impossible(&format!("Gaze attack {kind}?")),
+            kind => self.impossible(&format!("Gaze attack {}?", kind.0)),
         }
         if let Some((look, already)) = reaction {
             let look = if self.hallucination() && self.rng.below(3) != 0 {

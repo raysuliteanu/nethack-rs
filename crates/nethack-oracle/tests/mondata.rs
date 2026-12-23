@@ -10,7 +10,7 @@ use nethack_rs::monster::monster_type::{
     big_little_match, big_to_little, damage_type_seen_resistance, little_to_big, same_race,
 };
 use nethack_rs::tables::ids::{AD_ANY, AT_ANY, NUMMONS};
-use nethack_rs::tables::{AttackKind, MONSTERS};
+use nethack_rs::tables::{AttackKind, DamageType, MONSTERS};
 
 unsafe extern "C" {
     fn nhrs_verysmall(mndx: c_int) -> c_int;
@@ -319,7 +319,8 @@ fn mondata_functions_match_c() {
             for dtyp in AD_ANY..=255 {
                 assert_eq!(
                     c::dmgtype(ptr, dtyp) != 0,
-                    rust.has_damage_type(dtyp),
+                    // AD_ANY (-1) is no damage type, which no attack has.
+                    u8::try_from(dtyp).is_ok_and(|damage| rust.has_damage_type(DamageType(damage))),
                     "{context} dmgtype {dtyp}"
                 );
             }
@@ -407,7 +408,7 @@ fn mondata_pairs_and_growth_match_c() {
         // SAFETY: a pure conversion.
         assert_eq!(
             unsafe { c::cvt_adtyp_to_mseenres(adtyp) },
-            damage_type_seen_resistance(adtyp)
+            damage_type_seen_resistance(DamageType(adtyp))
         );
     }
 }

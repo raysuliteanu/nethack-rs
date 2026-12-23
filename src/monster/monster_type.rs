@@ -20,9 +20,9 @@
 //!
 //! C: mondata.c
 
-use crate::tables::AttackKind;
 use crate::tables::ids::*;
 use crate::tables::{Attack, MONSTERS, MonsterType};
+use crate::tables::{AttackKind, DamageType};
 
 /// The number of attacks of a monster type.
 /// C: NATTK
@@ -618,23 +618,22 @@ impl MonsterType {
             || self.is(PM_PIRANHA)
     }
 
-    /// The first attack of type `attack_type` with damage type `damage_type` (any with
-    /// `AD_ANY`).
+    /// The first attack of type `attack_type` with damage type `damage_type`
+    /// (any with `None`, C's `AD_ANY`).
     /// C: mondata.c:attacktype_fordmg()
     pub(crate) fn attack_for_damage_type(
         &self,
         attack_type: AttackKind,
-        damage_type: i32,
+        damage_type: Option<DamageType>,
     ) -> Option<&Attack> {
         self.attacks.iter().find(|a| {
-            a.kind == attack_type
-                && (damage_type == AD_ANY || i32::from(a.damage_type) == damage_type)
+            a.kind == attack_type && damage_type.is_none_or(|damage| a.damage_type == damage)
         })
     }
 
     /// C: mondata.c:attacktype()
     pub fn has_attack_type(&self, attack_type: AttackKind) -> bool {
-        self.attack_for_damage_type(attack_type, AD_ANY).is_some()
+        self.attack_for_damage_type(attack_type, None).is_some()
     }
 
     /// Whether the type has no attack, a gas spore's explosion aside.
@@ -729,16 +728,16 @@ impl MonsterType {
     /// C: mondata.c:dmgtype_fromattack()
     pub(crate) fn damage_type_from_attack(
         &self,
-        damage_type: i32,
+        damage_type: DamageType,
         attack_type: Option<AttackKind>,
     ) -> Option<&Attack> {
-        self.attacks.iter().find(|a| {
-            i32::from(a.damage_type) == damage_type && attack_type.is_none_or(|kind| a.kind == kind)
-        })
+        self.attacks
+            .iter()
+            .find(|a| a.damage_type == damage_type && attack_type.is_none_or(|kind| a.kind == kind))
     }
 
     /// C: mondata.c:dmgtype()
-    pub fn has_damage_type(&self, damage_type: i32) -> bool {
+    pub fn has_damage_type(&self, damage_type: DamageType) -> bool {
         self.damage_type_from_attack(damage_type, None).is_some()
     }
 }
@@ -1027,8 +1026,8 @@ impl MonsterType {
 
 /// The resistance a monster sees the hero show against damage `damage_type`.
 /// C: mondata.c:cvt_adtyp_to_mseenres()
-pub fn damage_type_seen_resistance(damage_type: u8) -> u64 {
-    match i32::from(damage_type) {
+pub fn damage_type_seen_resistance(damage_type: DamageType) -> u64 {
+    match damage_type {
         AD_MAGM => M_SEEN_MAGR,
         AD_FIRE => M_SEEN_FIRE,
         AD_COLD => M_SEEN_COLD,
@@ -1043,8 +1042,11 @@ pub fn damage_type_seen_resistance(damage_type: u8) -> u64 {
 
 /// A random breath type for `AD_RBRE`, else `damage_type`.
 /// C: mondata.c:get_atkdam_type()
-pub(crate) fn attack_damage_type(damage_type: i32, rng: &mut crate::rng::GameRng) -> i32 {
-    const RND_BREATH_TYP: [i32; 8] = [
+pub(crate) fn attack_damage_type(
+    damage_type: DamageType,
+    rng: &mut crate::rng::GameRng,
+) -> DamageType {
+    const RND_BREATH_TYP: [DamageType; 8] = [
         AD_MAGM, AD_FIRE, AD_COLD, AD_SLEE, AD_DISN, AD_ELEC, AD_DRST, AD_ACID,
     ];
     if damage_type == AD_RBRE {
@@ -1176,7 +1178,7 @@ impl MonsterType {
             n += i32::from(at == AT_MAGC);
             n += i32::from(at == AT_WEAP && self.flags2 & M2_STRONG != 0);
             if at == AT_EXPL {
-                let damage_type = i32::from(a.damage_type);
+                let damage_type = a.damage_type;
                 n += if damage_type == AD_COLD || damage_type == AD_FIRE {
                     3
                 } else if damage_type == AD_ELEC {
@@ -1188,7 +1190,7 @@ impl MonsterType {
         }
         let neuter = self.names[NEUTRAL as usize].unwrap_or_default();
         for a in &self.attacks {
-            let damage_type = i32::from(a.damage_type);
+            let damage_type = a.damage_type;
             if matches!(
                 damage_type,
                 AD_DRLI | AD_STON | AD_DRST | AD_DRDX | AD_DRCO | AD_WERE

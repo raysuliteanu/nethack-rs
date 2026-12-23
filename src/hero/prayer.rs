@@ -405,7 +405,7 @@ impl Game {
                 self.hero.swallowed
                     && self
                         .monster_type_of(engulfer)
-                        .attack_for_damage_type(AT_ENGL, AD_BLND)
+                        .attack_for_damage_type(AT_ENGL, Some(AD_BLND))
                         .is_some()
             })
         {

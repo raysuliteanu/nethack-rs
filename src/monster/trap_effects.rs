@@ -460,7 +460,11 @@ impl Game {
                 let m = self.monsters.get_mut(monster);
                 m.hit_points -= loss;
                 if m.hit_points <= 0 {
-                    let how = if burnt_up { -AD_RBRE } else { AD_PHYS };
+                    let how = if burnt_up {
+                        -i32::from(AD_RBRE.0)
+                    } else {
+                        i32::from(AD_PHYS.0)
+                    };
                     self.monster_killed(monster, Some(""), how);
                     if self.monsters.get(monster).is_dead() {
                         self.update_location(x, y);
@@ -660,7 +664,7 @@ impl Game {
                 };
                 self.print_monster_message(Some(monster), &format!("{name} {how} to pieces!"));
             }
-            self.monster_killed(monster, None, AD_RUST);
+            self.monster_killed(monster, None, i32::from(AD_RUST.0));
             killed = self.monsters.get(monster).is_dead();
         } else if t.index == i32::from(PM_GREMLIN) && self.rng.below(3) != 0 {
             self.split_monster(Creature::Monster(monster), None);
@@ -1156,9 +1160,10 @@ impl Game {
         {
             damage += self.rng.roll(4);
         }
-        let carries_resistance = self.objects.object_chain(inventory).into_iter().any(|o| {
-            self.objects.get(o).artifact != 0 && self.defends_when_carried(AD_MAGM as u8, o)
-        });
+        let carries_resistance =
+            self.objects.object_chain(inventory).into_iter().any(|o| {
+                self.objects.get(o).artifact != 0 && self.defends_when_carried(AD_MAGM, o)
+            });
         if carries_resistance {
             damage += self.rng.roll(4);
         }
@@ -1172,7 +1177,7 @@ impl Game {
         m.hit_points -= damage;
         if m.is_dead() {
             let how = in_sight.then_some("compression from an anti-magic field");
-            self.monster_killed(monster, how, -AD_MAGM);
+            self.monster_killed(monster, how, -i32::from(AD_MAGM.0));
         }
         let killed = self.monsters.get(monster).is_dead();
         if see_it {
@@ -1384,7 +1389,7 @@ impl Game {
             if !self.monsters.get(monster).is_dead() {
                 self.monsters.get_mut(monster).hit_points -= more;
                 if self.monsters.get(monster).is_dead() {
-                    self.monster_killed(monster, Some(""), AD_FIRE);
+                    self.monster_killed(monster, Some(""), i32::from(AD_FIRE.0));
                     killed = true;
                 }
             }

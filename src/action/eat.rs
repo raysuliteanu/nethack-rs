@@ -1400,8 +1400,10 @@ impl Game {
             return;
         }
         let you = self.monster_types[self.hero.current_species as usize];
-        let acid_breath =
-            you.attack_for_damage_type(crate::tables::ids::AT_BREA, crate::tables::ids::AD_ACID);
+        let acid_breath = you.attack_for_damage_type(
+            crate::tables::ids::AT_BREA,
+            Some(crate::tables::ids::AD_ACID),
+        );
         if let Some(breath) = acid_breath {
             self.you("breathe acid on yourself...");
             self.hero_breathes_on_self(breath);

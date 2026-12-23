@@ -588,7 +588,7 @@ impl Game {
             }
             match kills {
                 Some(true) => self.hero_killed(monster),
-                Some(false) => self.monster_killed(monster, Some(""), AD_SPEL),
+                Some(false) => self.monster_killed(monster, Some(""), i32::from(AD_SPEL.0)),
                 None => {}
             }
         }
@@ -1213,7 +1213,7 @@ impl Game {
         self.wake_monsters_near(x, y, 30);
         if self.monsters.get(monster).is_dead() {
             if self.action_context.monster_moving {
-                self.monster_killed(monster, None, AD_BLND);
+                self.monster_killed(monster, None, i32::from(AD_BLND.0));
             } else {
                 self.hero_killed(monster);
             }

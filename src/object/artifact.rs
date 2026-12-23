@@ -16,6 +16,7 @@
 
 use crate::command::chronicle::{LOG_ARTIFACT, LOG_CONDUCT};
 use crate::game::{A_NONE, Game, ObjectId};
+use crate::tables::DamageType;
 use crate::tables::ids::AFTER_LAST_ARTIFACT;
 use crate::tables::ids::ART_GRIMTOOTH;
 use crate::tables::ids::{
@@ -226,7 +227,7 @@ impl Game {
             DISINT_RES => AD_DISN,
             POISON_RES => AD_DRST,
             DRAIN_RES => AD_DRLI,
-            _ => 0,
+            _ => DamageType(0),
         };
         let effect = match p {
             SEARCHING => SPFX_SEARCH,
@@ -259,9 +260,9 @@ impl Game {
                 }
                 let a = &self.artifacts.list[o.artifact as usize];
                 // Conferred when carried, or when worn.
-                (damage_type != 0
-                    && (i32::from(a.carried_defense.damage_type) == damage_type
-                        || (i32::from(a.defense.damage_type) == damage_type
+                (damage_type != DamageType(0)
+                    && (a.carried_defense.damage_type == damage_type
+                        || (a.defense.damage_type == damage_type
                             && o.worn_mask & !(W_ART | W_ARTI) != 0)))
                     || (!effect.is_empty()
                         && (a.carried_special_effects.contains(effect)
@@ -655,7 +656,7 @@ impl Game {
     /// Whether object `object`, wielded or worn, protects from damage type
     /// `damage_type`: an artifact's defense, or dragon armor's.
     /// C: artifact.c:defends()
-    pub(crate) fn defends(&self, damage_type: u8, object: ObjectId) -> bool {
+    pub(crate) fn defends(&self, damage_type: DamageType, object: ObjectId) -> bool {
         use crate::tables::ids::*;
         if self.objects.get(object).artifact as i16 > 0
             && (self.objects.get(object).artifact as i16) < AFTER_LAST_ARTIFACT
@@ -669,7 +670,7 @@ impl Game {
     /// C: artifact.c:defends()
     /// C macro: obj.h:Is_dragon_mail()
     /// C macro: obj.h:Is_dragon_scales()
-    pub(crate) fn dragon_armor_defends(&self, damage_type: u8, kind: i16) -> bool {
+    pub(crate) fn dragon_armor_defends(&self, damage_type: DamageType, kind: i16) -> bool {
         use crate::tables::ids::*;
         let mut object_type = kind;
         let mail = (GRAY_DRAGON_SCALE_MAIL..=YELLOW_DRAGON_SCALE_MAIL).contains(&object_type);
@@ -680,7 +681,7 @@ impl Game {
         if mail {
             object_type += GRAY_DRAGON_SCALES - GRAY_DRAGON_SCALE_MAIL;
         }
-        match i32::from(damage_type) {
+        match damage_type {
             AD_MAGM => object_type == GRAY_DRAGON_SCALES,
             AD_HALU => object_type == GOLD_DRAGON_SCALES,
             AD_FIRE => object_type == RED_DRAGON_SCALES,
@@ -698,7 +699,7 @@ impl Game {
     /// Whether artifact `object` protects its carrier from damage type
     /// `damage_type`.
     /// C: artifact.c:defends_when_carried()
-    pub(crate) fn defends_when_carried(&self, damage_type: u8, object: ObjectId) -> bool {
+    pub(crate) fn defends_when_carried(&self, damage_type: DamageType, object: ObjectId) -> bool {
         let artifact_index = self.objects.get(object).artifact as i16;
         artifact_index > 0
             && artifact_index < crate::tables::ids::AFTER_LAST_ARTIFACT

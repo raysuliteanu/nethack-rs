@@ -24,6 +24,7 @@ use crate::monster::names::{Article, SUPPRESS_HALLUCINATION, SUPPRESS_SADDLE};
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, capitalized, plural_suffix};
+use crate::tables::DamageType;
 use crate::tables::ids::*;
 use crate::tables::{DEF_MONSYMS, GENDERS};
 
@@ -1537,7 +1538,7 @@ impl Game {
 
     /// What protects the hero's things from damage of kind `damage_type`.
     /// C: insight.c:item_resistance_message()
-    fn report_item_protection(&mut self, report: &Report, damage_type: i32, what: &str) {
+    fn report_item_protection(&mut self, report: &Report, damage_type: DamageType, what: &str) {
         let Some(chance) = self.item_protection(damage_type) else {
             return;
         };

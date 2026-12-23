@@ -608,7 +608,7 @@ impl Game {
             if heros_fault {
                 self.hero_killed(monster);
             } else {
-                self.monster_killed(monster, Some("gas cloud"), AD_DRST);
+                self.monster_killed(monster, Some("gas cloud"), i32::from(AD_DRST.0));
             }
         }
         self.monsters.get(monster).is_dead() // Not lifesaved.

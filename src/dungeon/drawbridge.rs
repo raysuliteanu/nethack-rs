@@ -346,7 +346,7 @@ impl Game {
             } else {
                 AD_PHYS
             };
-            self.monster_killed(monster, message, how);
+            self.monster_killed(monster, message, i32::from(how.0));
         } else {
             self.hero_kills_monster(monster, flags); // You caused it.
         }

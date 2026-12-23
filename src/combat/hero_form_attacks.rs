@@ -28,6 +28,7 @@ use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, capitalized, verb_tense};
 use crate::object::worn::MSLOW;
 use crate::tables::Attack;
+use crate::tables::DamageType;
 use crate::tables::ids::*;
 
 /// What one of the hero's attacks that hit does.
@@ -103,7 +104,7 @@ impl Game {
                 .attack;
             if self.fight_state.skip_brain_eating
                 && attack.kind == AT_TENT
-                && i32::from(attack.damage_type) == AD_DRIN
+                && attack.damage_type == AD_DRIN
             {
                 continue;
             }
@@ -272,7 +273,7 @@ impl Game {
             return Strike::CutWorm;
         }
         // Do not print "You hit" message; that is done already.
-        let damage_type = i32::from(attack.damage_type);
+        let damage_type = attack.damage_type;
         if hit && damage_type != AD_SPEL && damage_type != AD_PHYS {
             result = self.form_attack_hits(monster, attack, 0);
         }
@@ -601,7 +602,7 @@ impl Game {
         let damage = self
             .rng
             .dice(attack.dice_count.into(), attack.dice_sides.into());
-        let damage_type = i32::from(attack.damage_type);
+        let damage_type = attack.damage_type;
         let hero = self.hero.position;
         match (damage_type, target) {
             (AD_BLND, Some(target)) if !self.resists_blinding(Creature::Monster(target)) => {
@@ -624,7 +625,7 @@ impl Game {
                 self.explode(
                     hero.x,
                     hero.y,
-                    damage_type - 1 + 20,
+                    i32::from(damage_type.0) - 1 + 20,
                     damage,
                     BlastSource::Hero,
                     BlastLook::of_damage(damage_type),
@@ -743,7 +744,7 @@ impl Game {
         attack: &Attack,
         hit: &mut FormAttack,
     ) {
-        match i32::from(attack.damage_type) {
+        match attack.damage_type {
             AD_PHYS | AD_WERE | AD_HEAL | AD_LEGS => self.form_hurts(monster, attack, hit),
             AD_STUN => {
                 if !self.blind() {
@@ -939,7 +940,7 @@ impl Game {
         }
         let creature = Creature::Monster(monster);
         let t = self.monster_type_of(monster);
-        let damage_type = i32::from(attack.damage_type);
+        let damage_type = attack.damage_type;
         let seen = !self.blind();
         if seen {
             let what = match damage_type {
@@ -1073,7 +1074,7 @@ impl Game {
     /// C: uhitm.c:mhitm_ad_corr()
     fn form_wastes(&mut self, monster: MonsterId, attack: &Attack, hit: &mut FormAttack) {
         let t = self.monster_type_of(monster);
-        let damage_type = i32::from(attack.damage_type);
+        let damage_type = attack.damage_type;
         let (falls, kind) = match damage_type {
             AD_RUST => (t.completely_rusts(), ErosionType::Rust),
             AD_DCAY => (t.completely_rots(), ErosionType::Rot),
@@ -1132,7 +1133,7 @@ impl Game {
     /// Whether `monster`'s greased clothes keep the hero from holding it.
     /// C: uhitm.c:m_slips_free()
     fn monster_slips_free(&mut self, monster: MonsterId, attack: &Attack) -> bool {
-        let damage_type = i32::from(attack.damage_type);
+        let damage_type = attack.damage_type;
         let object = if damage_type == AD_DRIN {
             // Intelligence drain attacks the head.
             self.which_armor(monster, W_ARMH)
@@ -1528,7 +1529,7 @@ impl Game {
                 return ATTACK_HIT;
             }
         }
-        let eats = i32::from(attack.damage_type) == AD_DGST;
+        let eats = attack.damage_type == AD_DGST;
         let slow = self.has_property(SLOW_DIGESTION);
         let petrifying = (t.touch_petrifies() || (eats && t.index == i32::from(PM_MEDUSA)))
             && !self.resists_stoning(Creature::Hero);
@@ -1558,7 +1559,7 @@ impl Game {
             return ATTACK_MISSED;
         }
         self.show_hero_engulfing(monster);
-        let damage = match i32::from(attack.damage_type) {
+        let damage = match attack.damage_type {
             AD_DGST => {
                 if t.is_rider() {
                     self.print_message("Unfortunately, digesting any of it is fatal.");
@@ -1599,7 +1600,7 @@ impl Game {
         &mut self,
         monster: MonsterId,
         attack: &Attack,
-        damage_type: i32,
+        damage_type: DamageType,
         damage: i32,
     ) -> i32 {
         let creature = Creature::Monster(monster);

@@ -40,6 +40,7 @@ use crate::object::names::formatting::the_unique_monster;
 use crate::object::names::grammar::an;
 use crate::object::names::grammar::plural;
 use crate::tables::Attack;
+use crate::tables::DamageType;
 use crate::tables::ids::*;
 
 /// C: hallublasts[]
@@ -208,8 +209,8 @@ fn ray_type(kind: i32) -> i32 {
 
 /// The remainder of C's ray types for damage `damage_type`.
 /// C: BZ_OFS_AD()
-pub(crate) fn ray_of_damage(damage_type: i32) -> i32 {
-    (damage_type - AD_MAGM).abs() % 10
+pub(crate) fn ray_of_damage(damage_type: DamageType) -> i32 {
+    (i32::from(damage_type.0) - i32::from(AD_MAGM.0)).abs() % 10
 }
 
 impl Game {
@@ -569,7 +570,7 @@ impl Game {
                     self.hero_kills_monster(monster, flags);
                 } else {
                     let what = self.flash_text(flash);
-                    self.monster_killed(monster, Some(&what), AD_RBRE);
+                    self.monster_killed(monster, Some(&what), i32::from(AD_RBRE.0));
                 }
             }
             _ => {
@@ -811,7 +812,7 @@ impl Game {
                 crate::monster::death::XKILL_NOMSG | crate::monster::death::XKILL_NOCORPSE,
             );
         } else {
-            self.monster_killed(monster, None, -AD_RBRE);
+            self.monster_killed(monster, None, -i32::from(AD_RBRE.0));
         }
     }
 
@@ -843,7 +844,7 @@ impl Game {
     /// The hero's breath `attack` hits the hero.
     /// C: zap.c:ubreatheu()
     pub(crate) fn hero_breathes_on_self(&mut self, attack: &crate::tables::Attack) {
-        let flash = 20 + i32::from(attack.damage_type) - 1;
+        let flash = 20 + i32::from(attack.damage_type.0) - 1;
         let ray = Ray {
             kind: flash,
             dice: i32::from(attack.dice_count),
@@ -1101,7 +1102,7 @@ impl Game {
     pub(super) fn monster_casts_ray(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
         // Don't print constant stream of curse messages for 'normal'
         // spellcasting monsters at range.
-        let damage_type = i32::from(attack.damage_type);
+        let damage_type = attack.damage_type;
         if !(AD_MAGM..=AD_SPC2).contains(&damage_type) {
             return ATTACK_MISSED;
         }
@@ -1157,10 +1158,8 @@ impl Game {
         attack: &Attack,
         target: Option<MonsterId>,
     ) -> i32 {
-        let damage_type = crate::monster::monster_type::attack_damage_type(
-            i32::from(attack.damage_type),
-            &mut self.rng,
-        );
+        let damage_type =
+            crate::monster::monster_type::attack_damage_type(attack.damage_type, &mut self.rng);
         let line = match target {
             Some(target) => self.line_to_monster(monster, target),
             None => self.line_to_hero(monster),
@@ -1181,8 +1180,8 @@ impl Game {
         }
         // If we've seen the actual resistance, don't bother, or if we're close
         // by and they reflect, just jump the player.
-        let resisted = crate::monster::monster_type::damage_type_seen_resistance(damage_type as u8)
-            | M_SEEN_REFL;
+        let resisted =
+            crate::monster::monster_type::damage_type_seen_resistance(damage_type) | M_SEEN_REFL;
         if target.is_none() && self.monsters.get(monster).seen_resistances & resisted != 0 {
             return ATTACK_HIT;
         }

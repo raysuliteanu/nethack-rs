@@ -17,6 +17,7 @@ use crate::monster::body_parts::NECK;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::{capitalized, verb_tense};
 use crate::tables::ArtifactNumber;
+use crate::tables::DamageType;
 use crate::tables::ids::*;
 
 /// Added to twice the victim's hit points for a blow that should kill.
@@ -113,14 +114,12 @@ impl Game {
         // The effect is felt even if not seen.
         let held = matches!(defender, Creature::Monster(m) if self.hero.stuck_to == Some(m));
         let realizes = defender.is_hero() || visible || (hero_attacks && held);
-        let element = self
-            .artifact_of(artifact)
-            .map_or(-1, |a| i32::from(a.attack.damage_type));
-        if matches!(element, AD_FIRE | AD_COLD | AD_ELEC | AD_MAGM) {
+        let element = self.artifact_of(artifact).map(|a| a.attack.damage_type);
+        if let Some(element @ (AD_FIRE | AD_COLD | AD_ELEC | AD_MAGM)) = element {
             self.elemental_artifact_hits(&hit, element, realizes, damage);
             return realizes;
         }
-        if element == AD_STUN && roll <= MAGICBANE_MAX_ROLL {
+        if element == Some(AD_STUN) && roll <= MAGICBANE_MAX_ROLL {
             return self.magicbane_hits(&mut hit, damage);
         }
         if !hit.bonus_applies {
@@ -143,7 +142,7 @@ impl Game {
     fn elemental_artifact_hits(
         &mut self,
         hit: &ArtifactHit,
-        element: i32,
+        element: DamageType,
         realizes: bool,
         damage: &mut i32,
     ) {

@@ -352,7 +352,7 @@ impl Game {
                         if by_hero {
                             self.hero_killed(monster);
                         } else {
-                            self.monster_killed(monster, Some(""), AD_ACID);
+                            self.monster_killed(monster, Some(""), i32::from(AD_ACID.0));
                         }
                     }
                 }

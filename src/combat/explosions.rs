@@ -22,6 +22,7 @@ use crate::monster::names::species_name;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::possessive;
 use crate::tables::Attack;
+use crate::tables::DamageType;
 use crate::tables::ids::*;
 
 /// What explodes.
@@ -83,7 +84,7 @@ impl BlastLook {
 
     /// How an explosion that does `damage_type` looks.
     /// C: explode.c:adtyp_to_expltype()
-    pub(super) fn of_damage(damage_type: i32) -> Self {
+    pub(super) fn of_damage(damage_type: DamageType) -> Self {
         match damage_type {
             AD_ELEC | AD_SPEL | AD_DREN | AD_ENCH => BlastLook::Magical,
             AD_COLD => BlastLook::Frosty,
@@ -140,7 +141,12 @@ struct Fragment {
 impl Game {
     /// Whether `creature` is immune to the damage of an explosion.
     /// C: explode.c:explosionmask()
-    fn immune_to_blast(&self, creature: Creature, damage_type: i32, source: BlastSource) -> bool {
+    fn immune_to_blast(
+        &self,
+        creature: Creature,
+        damage_type: DamageType,
+        source: BlastSource,
+    ) -> bool {
         match damage_type {
             AD_MAGM => self.resists_magic(creature),
             AD_FIRE => self.resists_fire(creature),
@@ -490,7 +496,7 @@ impl Game {
     fn report_explosion_inside(
         &mut self,
         monster: MonsterId,
-        damage_type: i32,
+        damage_type: DamageType,
         source: BlastSource,
     ) {
         let name = self.monster_name_upper(monster);
@@ -537,7 +543,7 @@ impl Game {
         square: &BlastSquare,
         middle: (i16, i16),
         damage: i32,
-        damage_type: i32,
+        damage_type: DamageType,
         source: BlastSource,
         grabbed: bool,
         aimed_at: bool,
@@ -620,7 +626,7 @@ impl Game {
             self.hero_kills_monster(monster, XKILL_NOMSG | XKILL_NOCONDUCT | no_corpse);
         } else {
             let how = if burnt_up { AD_RBRE } else { damage_type };
-            self.monster_killed(monster, Some(""), how);
+            self.monster_killed(monster, Some(""), i32::from(how.0));
             return burnt_up;
         }
         false
@@ -630,7 +636,7 @@ impl Game {
     fn explosion_kills_hero(
         &mut self,
         kind: i32,
-        damage_type: i32,
+        damage_type: DamageType,
         source: BlastSource,
         name: &str,
     ) {
@@ -690,13 +696,15 @@ impl Game {
         } else {
             0
         };
-        let damage_type = i32::from(attack.damage_type);
+        let damage_type = attack.damage_type;
         let kind = match damage_type {
             AD_PHYS => FORCE_BLAST,
             // The closest analogue is a monster's breath.
-            AD_MAGM..=AD_SPC2 => -((damage_type - 1) + 20),
+            _ if (AD_MAGM..=AD_SPC2).contains(&damage_type) => {
+                -((i32::from(damage_type.0) - 1) + 20)
+            }
             _ => {
-                self.impossible(&format!("unknown type for mon_explode {damage_type}"));
+                self.impossible(&format!("unknown type for mon_explode {}", damage_type.0));
                 return;
             }
         };

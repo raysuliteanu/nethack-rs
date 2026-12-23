@@ -189,7 +189,7 @@ impl Game {
             return;
         }
         // Maybe it's attacking an image around the corner?
-        let seduction = if matches!(i32::from(attack.damage_type), AD_SEDU | AD_SSEX) {
+        let seduction = if matches!(attack.damage_type, AD_SEDU | AD_SSEX) {
             self.could_seduce(Creature::Monster(monster), Creature::Hero, Some(attack))
         } else {
             0
@@ -556,7 +556,7 @@ impl Game {
                 || (only_magic && kind != AT_MAGC)
                 || (self.fight_state.skip_brain_eating
                     && kind == AT_TENT
-                    && i32::from(chosen.attack.damage_type) == AD_DRIN)
+                    && chosen.attack.damage_type == AD_DRIN)
             {
                 continue;
             }
@@ -1100,7 +1100,7 @@ impl Game {
         if attack.kind == AT_ENGL {
             return false;
         }
-        let damage_type = i32::from(attack.damage_type);
+        let damage_type = attack.damage_type;
         let w = &self.worn;
         let object = if damage_type == AD_DRIN {
             w.helmet

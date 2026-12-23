@@ -23,6 +23,7 @@ use crate::monster::body_parts::{EYE, HEAD};
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::{an, capitalized};
 use crate::tables::Attack;
+use crate::tables::DamageType;
 use crate::tables::ids::*;
 
 /// Most of the creatures that one summoning makes; some come in groups.
@@ -171,7 +172,7 @@ impl Game {
     /// The spell that monster `monster` chooses, for an attack of
     /// `damage_type`.
     /// C: mcastu.c:choose_monster_spell()
-    fn choose_monster_spell(&mut self, monster: MonsterId, damage_type: i32) -> Spell {
+    fn choose_monster_spell(&mut self, monster: MonsterId, damage_type: DamageType) -> Spell {
         let list: &[Spell] = if damage_type == AD_SPEL {
             &WIZARD_SPELLS
         } else {
@@ -255,7 +256,7 @@ impl Game {
         thinks_it_found_hero: bool,
         found_hero: bool,
     ) -> i32 {
-        let damage_type = i32::from(attack.damage_type);
+        let damage_type = attack.damage_type;
         let level = i32::from(self.monsters.get(monster).level);
         let casts = damage_type == AD_SPEL || damage_type == AD_CLRC;
         // Three cases: monster is attacking you; search for a useful spell.
@@ -434,7 +435,7 @@ impl Game {
 
     /// A monster's spell of `damage_type` hits what is where the hero is.
     /// C: zap.c:mon_spell_hits_spot()
-    fn monster_spell_hits_spot(&mut self, damage_type: i32) {
+    fn monster_spell_hits_spot(&mut self, damage_type: DamageType) {
         let Coord { x, y } = self.hero.position;
         if (damage_type == AD_MAGM || damage_type == AD_ACID)
             && let Some(index) = self.engraving_at(x, y)
@@ -446,7 +447,14 @@ impl Game {
             self.wipe_engraving_at(x, y, count as i16, true);
         }
         let mut shop_damage = false;
-        self.zap_over_floor(x, y, -(10 + damage_type - 1), &mut shop_damage, true, None);
+        self.zap_over_floor(
+            x,
+            y,
+            -(10 + i32::from(damage_type.0) - 1),
+            &mut shop_damage,
+            true,
+            None,
+        );
     }
 
     /// The hero is touched by death: damage that also lowers what they can

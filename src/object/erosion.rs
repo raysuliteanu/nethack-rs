@@ -17,6 +17,7 @@ use crate::game::{Game, ObjectId};
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::verb_tense;
 use crate::shop::goods::Alteration;
+use crate::tables::DamageType;
 use crate::tables::ids::*;
 
 /// How `erode_object()` behaves. With `EF_PAY`, the hero pays for damage to
@@ -283,7 +284,7 @@ impl Game {
     /// Whether what the hero wears keeps their things from damage of kind
     /// `damage_type` (C `AD_*`) this time.
     /// C: zap.c:inventory_resistance_check()
-    pub(crate) fn inventory_resistance_check(&mut self, damage_type: i32) -> bool {
+    pub(crate) fn inventory_resistance_check(&mut self, damage_type: DamageType) -> bool {
         self.item_protection(damage_type)
             .is_some_and(|chance| self.rng.below(100) < chance)
     }
@@ -292,7 +293,7 @@ impl Game {
     /// from damage of kind `damage_type`, if it can.
     /// C: zap.c:u_adtyp_resistance_obj()
     /// C: zap.c:adtyp_to_prop()
-    pub(crate) fn item_protection(&self, damage_type: i32) -> Option<i32> {
+    pub(crate) fn item_protection(&self, damage_type: DamageType) -> Option<i32> {
         let prop = match damage_type {
             AD_COLD => COLD_RES,
             AD_FIRE => FIRE_RES,
@@ -319,7 +320,7 @@ impl Game {
     /// In wizard mode, what protects the hero's things from damage of kind
     /// `damage_type`: " by your ...".
     /// C: zap.c:item_what()
-    pub(crate) fn source_of_item_protection(&mut self, damage_type: i32) -> String {
+    pub(crate) fn source_of_item_protection(&mut self, damage_type: DamageType) -> String {
         let prop = match damage_type {
             AD_COLD => COLD_RES,
             AD_FIRE => FIRE_RES,

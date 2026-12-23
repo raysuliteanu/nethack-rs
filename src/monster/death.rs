@@ -770,7 +770,8 @@ impl Game {
 
     /// Another monster has killed monster `monster`, with damage of type
     /// `how`, and with `weapon` naming what did it unless it is not worth a
-    /// message.
+    /// message. `how` is a damage type's value, or `-AD_RBRE` for
+    /// disintegration, as in C; so it stays an `i32`.
     /// C: mon.c:monkilled()
     pub(crate) fn monster_killed(&mut self, monster: MonsterId, weapon: Option<&str>, how: i32) {
         let t = self.monster_type_of(monster);
@@ -795,8 +796,9 @@ impl Game {
         }
         // No corpse if digested, disintegrated or flammable golem burnt up;
         // negative adtyp means "disintegration" rather than real damage.
-        self.death_state.body_destroyed =
-            how == AD_DGST || how == -AD_RBRE || (how == AD_FIRE && t.completely_burns());
+        self.death_state.body_destroyed = how == i32::from(AD_DGST.0)
+            || how == -i32::from(AD_RBRE.0)
+            || (how == i32::from(AD_FIRE.0) && t.completely_burns());
         if self.death_state.body_destroyed {
             self.kill_monster(monster);
         } else {
@@ -807,11 +809,11 @@ impl Game {
         }
         // Extra message if pet golem is completely destroyed.
         if self.monsters.get(monster).tameness != 0 {
-            let how = if how == AD_FIRE && t.completely_burns() {
+            let how = if how == i32::from(AD_FIRE.0) && t.completely_burns() {
                 "roast"
-            } else if how == AD_RUST && t.completely_rusts() {
+            } else if how == i32::from(AD_RUST.0) && t.completely_rusts() {
                 "rust"
-            } else if how == AD_DCAY && t.completely_rots() {
+            } else if how == i32::from(AD_DCAY.0) && t.completely_rots() {
                 "rot"
             } else {
                 return;
@@ -1276,7 +1278,7 @@ impl Game {
         // For each "special" damage type give extra experience.
         let amphibious = self.hero_amphibious();
         for attack in &t.attacks {
-            let kind = i32::from(attack.damage_type);
+            let kind = attack.damage_type;
             experience += if kind > AD_PHYS && kind < AD_BLND {
                 2 * level
             } else if matches!(kind, AD_DRLI | AD_STON | AD_SLIM) {
