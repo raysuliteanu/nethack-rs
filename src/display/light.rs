@@ -10,6 +10,9 @@
 //! C: light.c
 
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::tables::ids::CANDELABRUM_OF_INVOCATION;
+use crate::tables::ids::TALLOW_CANDLE;
+use crate::tables::ids::WAX_CANDLE;
 
 /// The largest light radius.
 /// C: MAX_RADIUS
@@ -220,6 +223,32 @@ impl Game {
         {
             light_source.range = range;
             self.vision.full_recalc = true;
+        }
+    }
+
+    /// The light radius of lit candles `object`.
+    /// C: light.c:candle_light_range()
+    pub(crate) fn candle_light_range(&self, object: crate::game::ObjectId) -> i16 {
+        let o = self.objects.get(object);
+        if o.kind == CANDELABRUM_OF_INVOCATION {
+            if o.special < 4 {
+                2
+            } else if o.special < 7 {
+                3
+            } else {
+                4
+            }
+        } else if o.kind == TALLOW_CANDLE || o.kind == WAX_CANDLE {
+            let n = o.quantity;
+            let mut radius: i16 = 1;
+            while i64::from(radius) * i64::from(radius) <= n
+                && radius < crate::display::light::MAX_RADIUS
+            {
+                radius += 1;
+            }
+            radius
+        } else {
+            3
         }
     }
 }

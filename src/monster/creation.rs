@@ -1,7 +1,7 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
 // from 2026. This file is derived from makemon.c, questpgr.c, priest.c,
-// sp_lev.c, teleport.c, mon.c, steed.c and light.c. The Git history records
-// each change and its date.
+// sp_lev.c, teleport.c, mon.c and steed.c. The Git history records each change
+// and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2012.
@@ -11,7 +11,6 @@
 // Copyright (c) Robert Patrick Rankin, 2011.
 // Copyright (c) Derek S. Ray, 2015.
 // Copyright (c) Kevin Hugo, 1998-1999.
-// Copyright (c) Dean Luick, 1994
 // NetHack may be freely redistributed.  See license for details.
 
 //! Monster creation (`makemon.c`): choosing monster types for the level, and
@@ -530,31 +529,5 @@ impl Game {
         o.worn_mask = W_SADDLE;
         o.corpse_species = m_id as i32; // C `leashmon`
         self.update_monster_extrinsics(monster, saddle, true, false);
-    }
-
-    /// The light radius of lit candles `object`.
-    /// C: light.c:candle_light_range()
-    pub(crate) fn candle_light_range(&self, object: crate::game::ObjectId) -> i16 {
-        let o = self.objects.get(object);
-        if o.kind == CANDELABRUM_OF_INVOCATION {
-            if o.special < 4 {
-                2
-            } else if o.special < 7 {
-                3
-            } else {
-                4
-            }
-        } else if o.kind == TALLOW_CANDLE || o.kind == WAX_CANDLE {
-            let n = o.quantity;
-            let mut radius: i16 = 1;
-            while i64::from(radius) * i64::from(radius) <= n
-                && radius < crate::display::light::MAX_RADIUS
-            {
-                radius += 1;
-            }
-            radius
-        } else {
-            3
-        }
     }
 }
