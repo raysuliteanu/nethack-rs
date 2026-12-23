@@ -991,7 +991,7 @@ impl Game {
         };
         let owned = !no_charge
             || (contents.is_some() && self.contents_price(object, shopkeeper, false, false) != 0);
-        if !owned || !self.in_his_shop(shopkeeper) {
+        if !owned || !self.in_own_shop(shopkeeper) {
             return;
         }
         let name = self.shopkeeper_name_upper(shopkeeper);

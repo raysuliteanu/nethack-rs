@@ -129,7 +129,7 @@ impl Game {
     /// The shopkeeper of the shop the hero is in, if they are in it too.
     pub(super) fn attending_shopkeeper(&mut self) -> Option<MonsterId> {
         self.shopkeeper_of(self.hero.shops[0])
-            .filter(|&shopkeeper| self.in_his_shop(shopkeeper))
+            .filter(|&shopkeeper| self.in_own_shop(shopkeeper))
     }
 
     /// The level's shopkeepers, or those with a bill.
@@ -370,7 +370,7 @@ impl Game {
             let kind = i32::from(self.hero.alignment.kind);
             self.adjust_alignment(kind.signum());
         }
-        if !self.in_his_shop(shopkeeper) {
+        if !self.in_own_shop(shopkeeper) {
             let mut vanished = self.can_see_monster(shopkeeper);
             let name = self.shopkeeper_name(shopkeeper);
             if home == self.hero.level {
@@ -419,7 +419,7 @@ impl Game {
         let room = self.shop_room_inside(x, y);
         let shopkeeper = self
             .shopkeeper_of(room)
-            .filter(|&shopkeeper| self.in_his_shop(shopkeeper))?;
+            .filter(|&shopkeeper| self.in_own_shop(shopkeeper))?;
         let m = self.monsters.get(shopkeeper);
         let hero = self.hero.position;
         if m.is_helpless()
@@ -634,7 +634,7 @@ impl Game {
     pub(crate) fn move_shopkeeper(&mut self, shopkeeper: MonsterId) -> SpecialMove {
         let m = self.monsters.get(shopkeeper);
         let (x, y) = (m.x, m.y);
-        if self.in_his_shop(shopkeeper) {
+        if self.in_own_shop(shopkeeper) {
             self.repair_shop(shopkeeper);
         }
         let hero = self.hero.position;
@@ -698,7 +698,7 @@ impl Game {
                 }
             }
         }
-        let in_shop = self.in_his_shop(shopkeeper);
+        let in_shop = self.in_own_shop(shopkeeper);
         let result = self.move_special_monster(
             shopkeeper,
             in_shop,
@@ -765,7 +765,7 @@ impl Game {
     /// back now.
     /// C: shk.c:after_shk_move()
     pub(crate) fn after_shopkeeper_move(&mut self, shopkeeper: MonsterId) {
-        if self.shop_of(shopkeeper).bill_state == BillState::Away && self.in_his_shop(shopkeeper) {
+        if self.shop_of(shopkeeper).bill_state == BillState::Away && self.in_own_shop(shopkeeper) {
             // Reset bill_p, need to re-calc player's occupancy too.
             self.shop_of_mut(shopkeeper).bill_state = BillState::Active;
             // Only do so if game is still ongoing.
@@ -797,7 +797,7 @@ impl Game {
                 g.adjust_alignment(-kind.signum());
             }
         };
-        if !self.in_his_shop(shopkeeper) {
+        if !self.in_own_shop(shopkeeper) {
             like_thief(self);
             return;
         }
@@ -896,7 +896,7 @@ impl Game {
         let Some(shopkeeper) = self.shopkeeper_of(room) else {
             return;
         };
-        if !self.in_his_shop(shopkeeper) {
+        if !self.in_own_shop(shopkeeper) {
             return; // Shopkeeper has moved to another room.
         }
         let shop = self.shop_of(shopkeeper);
@@ -938,7 +938,7 @@ impl Game {
         let Some(shopkeeper) = self.shopkeeper_of(self.shop_room_at(x, y)) else {
             return;
         };
-        if !self.in_his_shop(shopkeeper) {
+        if !self.in_own_shop(shopkeeper) {
             return;
         }
         let shop = self.shop_of(shopkeeper);
@@ -1052,7 +1052,7 @@ impl Game {
             }
             return nobody(self);
         };
-        if !self.in_his_shop(shopkeeper) {
+        if !self.in_own_shop(shopkeeper) {
             // Dismiss the shopkeeper's bill.
             self.shop_of_mut(shopkeeper).bill_state = BillState::Away;
             if !known_empty {
@@ -1297,7 +1297,7 @@ impl Game {
         };
         let m = self.monsters.get(shopkeeper);
         let shop = self.shop_of(shopkeeper);
-        if !self.in_his_shop(shopkeeper)
+        if !self.in_own_shop(shopkeeper)
             || (Coord { x: m.x, y: m.y }) != shop.usual_position
             // Actually, the shopkeeper should be made to block _any_ door,
             // including a door the player digs, if they're within a 'jumping'
@@ -1326,7 +1326,7 @@ impl Game {
         };
         let shop = self.shop_of(shopkeeper);
         let post = shop.usual_position;
-        if !self.in_his_shop(shopkeeper) || shop.door != hero {
+        if !self.in_own_shop(shopkeeper) || shop.door != hero {
             return false;
         }
         let m = self.monsters.get(shopkeeper);
@@ -1357,7 +1357,7 @@ impl Game {
     /// Whether `shopkeeper` is in no state to repair their shop.
     /// C: shk.c:shk_impaired()
     fn shopkeeper_is_impaired(&self, shopkeeper: MonsterId) -> bool {
-        !self.in_his_shop(shopkeeper)
+        !self.in_own_shop(shopkeeper)
             || self.monsters.get(shopkeeper).is_helpless()
             || self.shop_of(shopkeeper).following
     }
@@ -1731,7 +1731,7 @@ impl Game {
                     }
                     continue;
                 }
-                if !self.in_his_shop(shopkeeper) {
+                if !self.in_own_shop(shopkeeper) {
                     continue;
                 }
                 let distance = self.monster_distance_to_hero(shopkeeper);
@@ -1828,7 +1828,7 @@ impl Game {
         let query = format!("{cad}You did {cost} {zorkmids} worth of damage!{quote}  Pay?");
         if self.ask_yes_no(&query, "yn", b'n', true) != b'n' {
             let was_seen = self.can_see_monster(shopkeeper);
-            let was_outside = !self.in_his_shop(shopkeeper);
+            let was_outside = !self.in_own_shop(shopkeeper);
             let m = self.monsters.get(shopkeeper);
             let before = (m.x, m.y);
             let due = self.use_credit(cost, shopkeeper);
@@ -1890,7 +1890,7 @@ impl Game {
             && self
                 .shop_resident(self.shop_room_at(x, y))
                 .is_some_and(|shopkeeper| {
-                    self.in_his_shop(shopkeeper)
+                    self.in_own_shop(shopkeeper)
                         && self.inside_shop(x, y)
                         && self.shop_of(shopkeeper).usual_position != Coord { x, y }
                 })
@@ -1900,7 +1900,7 @@ impl Game {
     /// not for sale: its boundary or the spot where they stand.
     /// C: shk.c:costly_adjacent()
     pub(crate) fn is_costly_adjacent(&self, shopkeeper: MonsterId, x: i16, y: i16) -> bool {
-        self.in_his_shop(shopkeeper)
+        self.in_own_shop(shopkeeper)
             && crate::dungeon::level::is_on_map(x, y)
             && (self.level.cell(Coord { x, y }).is_ok_and(|c| c.edge)
                 || self.shop_of(shopkeeper).usual_position == Coord { x, y })
@@ -1914,12 +1914,12 @@ impl Game {
     }
 
     /// C: shk.c:inhishop()
-    pub(crate) fn in_his_shop(&self, shopkeeper: MonsterId) -> bool {
-        self.monster_in_his_shop(self.monsters.get(shopkeeper))
+    pub(crate) fn in_own_shop(&self, shopkeeper: MonsterId) -> bool {
+        self.monster_in_own_shop(self.monsters.get(shopkeeper))
     }
 
     /// C: shk.c:inhishop(), for a monster by value.
-    pub(crate) fn monster_in_his_shop(&self, m: &Monster) -> bool {
+    pub(crate) fn monster_in_own_shop(&self, m: &Monster) -> bool {
         let Some(shopkeeper_info) = m.extensions.as_ref().and_then(|x| x.shopkeeper.as_ref())
         else {
             return false;

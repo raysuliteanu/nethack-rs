@@ -412,7 +412,7 @@ impl Game {
             let room = self.shop_room_at(hero.x, hero.y);
             if self
                 .shopkeeper_of(room)
-                .is_some_and(|shopkeeper| self.in_his_shop(shopkeeper))
+                .is_some_and(|shopkeeper| self.in_own_shop(shopkeeper))
             {
                 let what = if o.quantity > 1 { "stack" } else { "item" };
                 let text = format!("Buy this unpaid {what}");

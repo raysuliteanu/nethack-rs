@@ -278,7 +278,7 @@ impl Game {
         // A shopkeeper or priest polymorphed into a master lich should not
         // teleport to the stairs to heal.
         if !self.monster_type_of(monster).is_covetous()
-            || (m.is_shopkeeper && self.in_his_shop(monster))
+            || (m.is_shopkeeper && self.in_own_shop(monster))
             || (m.is_priest && self.in_his_temple(monster))
         {
             return Strategy::None;

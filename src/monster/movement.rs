@@ -2406,7 +2406,7 @@ impl Game {
             return false;
         }
         // Shopkeepers in their shops, priests in their temples.
-        if (monster.is_shopkeeper && self.monster_in_his_shop(monster))
+        if (monster.is_shopkeeper && self.monster_in_own_shop(monster))
             || (monster.is_priest && self.monster_in_his_temple(monster))
         {
             return false;

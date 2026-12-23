@@ -520,7 +520,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let (x, y) = (m.x, m.y);
         // Prevent shopkeepers from leaving the door of their shop.
-        if m.is_shopkeeper && self.in_his_shop(monster) {
+        if m.is_shopkeeper && self.in_own_shop(monster) {
             return false;
         }
         // Non-tame monsters normally don't go shopping.

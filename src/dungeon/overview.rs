@@ -214,7 +214,7 @@ impl Game {
             let untended = if kind >= RoomKind::Shop {
                 !self
                     .shopkeeper_of(room)
-                    .is_some_and(|shopkeeper| self.in_his_shop(shopkeeper))
+                    .is_some_and(|shopkeeper| self.in_own_shop(shopkeeper))
             } else {
                 kind == RoomKind::Temple
                     && !self

@@ -659,7 +659,7 @@ impl Game {
                 && m.can_see
                 && t.has_eyes()
                 && (!cursed
-                    || (!(m.is_shopkeeper && self.in_his_shop(monster))
+                    || (!(m.is_shopkeeper && self.in_own_shop(monster))
                         && !m.is_guard
                         && !m.is_priest))
                 && teleport_works
@@ -828,7 +828,7 @@ impl Game {
         );
         let bound = m.is_guard || m.is_priest;
         match defense {
-            Defense::TeleportSelf if bound || (m.is_shopkeeper && self.in_his_shop(monster)) => {
+            Defense::TeleportSelf if bound || (m.is_shopkeeper && self.in_own_shop(monster)) => {
                 return true;
             }
             Defense::TeleportScroll if bound || m.is_shopkeeper => return true,

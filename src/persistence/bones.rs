@@ -676,7 +676,7 @@ impl Game {
         self.inside_shop(o.x, o.y)
             && self
                 .shop_resident(self.shop_room_at(o.x, o.y))
-                .is_some_and(|shopkeeper| self.in_his_shop(shopkeeper))
+                .is_some_and(|shopkeeper| self.in_own_shop(shopkeeper))
     }
 
     /// Whether a hero of this player's name left bones on the level.

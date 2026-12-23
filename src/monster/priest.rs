@@ -354,7 +354,7 @@ impl Game {
         self.take_monster_off_map(old_x, old_y);
         self.place_monster(monster, x, y);
         self.update_location(x, y);
-        if is_shopkeeper && !in_his_shop && self.in_his_shop(monster) {
+        if is_shopkeeper && !in_his_shop && self.in_own_shop(monster) {
             self.check_special_room(false);
         }
         SpecialMove::Moved

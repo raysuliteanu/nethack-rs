@@ -430,7 +430,7 @@ impl Game {
             if self.can_spot_monster(shopkeeper) {
                 seen += 1;
             }
-            if self.in_his_shop(shopkeeper)
+            if self.in_own_shop(shopkeeper)
                 && self.hero.shops[0] == self.shop_of(shopkeeper).shop_room as u8
             {
                 resident = Some(shopkeeper);
@@ -1203,7 +1203,7 @@ impl Game {
         let helpless = m.is_helpless();
         let (x, y) = (m.x, m.y);
         let angry = self.is_angry(shopkeeper);
-        let in_his_shop = self.in_his_shop(shopkeeper);
+        let in_his_shop = self.in_own_shop(shopkeeper);
         let mut taken = false;
         let quiet = self.program_state.output_stopped;
         'skip: {
@@ -1312,7 +1312,7 @@ impl Game {
         }
         // In case we create bones.
         self.rouse_shopkeeper(shopkeeper, false); // Wake up.
-        if !self.in_his_shop(shopkeeper) {
+        if !self.in_own_shop(shopkeeper) {
             self.send_shopkeeper_home(shopkeeper, false);
         }
         self.settle_bill(Some(shopkeeper));
@@ -1478,7 +1478,7 @@ impl Game {
         }
         let Some(shopkeeper) = self
             .shopkeeper_of(self.shop_room_at(x, y))
-            .filter(|&shopkeeper| self.in_his_shop(shopkeeper))
+            .filter(|&shopkeeper| self.in_own_shop(shopkeeper))
         else {
             return;
         };
@@ -1999,7 +1999,7 @@ impl Game {
     pub(crate) fn priced_object_at(&mut self, x: i16, y: i16) -> Option<ObjectId> {
         let shopkeeper = self
             .shopkeeper_of(self.shop_room_at(x, y))
-            .filter(|&shopkeeper| self.in_his_shop(shopkeeper))?;
+            .filter(|&shopkeeper| self.in_own_shop(shopkeeper))?;
         let pile = self.level.objects_at[crate::dungeon::level::cell_index(x, y)];
         let object = self
             .objects
@@ -2016,7 +2016,7 @@ impl Game {
         let hero = self.hero.position;
         let Some(shopkeeper) = self
             .shopkeeper_of(self.shop_room_inside(hero.x, hero.y))
-            .filter(|&shopkeeper| self.in_his_shop(shopkeeper))
+            .filter(|&shopkeeper| self.in_own_shop(shopkeeper))
         else {
             return;
         };
@@ -2266,7 +2266,7 @@ impl Game {
     /// C: shk.c:replshk()
     #[expect(dead_code, reason = "ported from C, not called yet")]
     fn shopkeeper_replaced(&mut self, old: MonsterId, new: MonsterId) {
-        if self.in_his_shop(old) && self.hero.shops[0] == self.shop_of(old).shop_room as u8 {
+        if self.in_own_shop(old) && self.hero.shops[0] == self.shop_of(old).shop_room as u8 {
             self.shop_of_mut(new).bill_state = BillState::Active;
         }
     }

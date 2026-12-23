@@ -378,7 +378,7 @@ impl Game {
         let room = room as u8 + crate::dungeon::level::ROOM_OFFSET;
         let Some(shopkeeper) = self
             .shop_resident(room)
-            .filter(|&shopkeeper| self.in_his_shop(shopkeeper))
+            .filter(|&shopkeeper| self.in_own_shop(shopkeeper))
         else {
             return;
         };

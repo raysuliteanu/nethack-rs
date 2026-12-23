@@ -350,7 +350,7 @@ impl Game {
         }
         // Keep shopkeepers and temple priests in their rooms.
         let room_no = self.level.cell(Coord { x, y }).expect("goodpos").room_no;
-        if m.is_shopkeeper && self.in_his_shop(monster) {
+        if m.is_shopkeeper && self.in_own_shop(monster) {
             let shop_room = m
                 .extensions
                 .as_ref()
@@ -575,7 +575,7 @@ impl Game {
         if (x, y) == (old_x, old_y) && self.monster_at_position(x, y) == Some(monster) {
             return; // That was easy.
         }
-        let in_shop = m.is_shopkeeper && self.in_his_shop(monster);
+        let in_shop = m.is_shopkeeper && self.in_own_shop(monster);
         let mut appears = m.strategy & STRAT_APPEARMSG != 0;
         let tells =
             !self.making_level && (flags & RLOC_MSG != 0 || appears) && flags & RLOC_NOMSG == 0;
@@ -625,7 +625,7 @@ impl Game {
         }
         // Shopkeepers will only teleport if you zap them with a wand of
         // teleportation or if they've been transformed into a jumpy monster.
-        if in_shop && !self.in_his_shop(monster) {
+        if in_shop && !self.in_own_shop(monster) {
             self.anger_shopkeeper(monster);
         }
         // If a monster carrying shop goods teleports out of the shop, blame it

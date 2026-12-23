@@ -125,7 +125,7 @@ impl Game {
                     .into_iter()
                     .any(|room| {
                         self.shop_resident(room)
-                            .is_some_and(|shopkeeper| self.in_his_shop(shopkeeper))
+                            .is_some_and(|shopkeeper| self.in_own_shop(shopkeeper))
                     });
             let m = self.monsters.get(monster);
             if refuses {

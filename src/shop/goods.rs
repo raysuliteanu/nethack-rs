@@ -586,7 +586,7 @@ impl Game {
         }
         let shopkeeper = self
             .shopkeeper_of(self.shop_room_inside(x, y))
-            .filter(|&shopkeeper| self.in_his_shop(shopkeeper))?;
+            .filter(|&shopkeeper| self.in_own_shop(shopkeeper))?;
         let location = self.objects.get(top).location;
         let on_floor = location == OBJ_FLOOR;
         let free_spot = on_floor && self.shop_of(shopkeeper).usual_position == Coord { x, y };
@@ -766,7 +766,7 @@ impl Game {
             None => {
                 let Some(shopkeeper) = self
                     .shopkeeper_of(room)
-                    .filter(|&shopkeeper| self.in_his_shop(shopkeeper))
+                    .filter(|&shopkeeper| self.in_own_shop(shopkeeper))
                 else {
                     return (false, None);
                 };
