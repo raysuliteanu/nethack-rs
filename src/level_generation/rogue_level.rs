@@ -94,17 +94,14 @@ impl Game {
     }
 
     /// A doorway in room `room_index`'s wall at `(x, y)`.
-    fn rogue_door(&mut self, x: i16, y: i16, room_count: usize) {
+    fn rogue_door(&mut self, at: Coord, room_count: usize) {
         // C reports a missing wall with impossible().
         let mut level = std::mem::take(&mut self.level);
         let mut rng = std::mem::replace(&mut self.rng, crate::rng::GameRng::new(0, 0));
-        level.add_door(room_count, Coord { x, y }, &mut rng, self);
+        level.add_door(room_count, at, &mut rng, self);
         self.level = level;
         self.rng = rng;
-        self.level
-            .cell_mut(Coord { x, y })
-            .expect("on the map")
-            .door_flags = D_NODOOR;
+        self.level.cell_mut(at).expect("on the map").door_flags = D_NODOOR;
     }
 
     /// Where a corridor leaves section `(x, y)`: by a doorway in its
@@ -117,7 +114,13 @@ impl Game {
         }
         let (dx, dy) = wall;
         let (from_x, from_y) = (dx + origin_x, dy + origin_y);
-        self.rogue_door(from_x, from_y, s.room_index);
+        self.rogue_door(
+            Coord {
+                x: from_x,
+                y: from_y,
+            },
+            s.room_index,
+        );
         (from_x, from_y)
     }
 

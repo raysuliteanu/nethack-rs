@@ -667,7 +667,7 @@ impl Game {
             return;
         }
         self.source_branch_here(index, source_is_end2);
-        self.make_portal(portal.x, portal.y, fort_ludios);
+        self.make_portal(portal, fort_ludios);
     }
 
     /// Makes the stairs or portal of branch `br` (an index into the
@@ -705,7 +705,7 @@ impl Game {
             (branch.kind != BranchType::NoEnd2, branch.end1)
         };
         if branch.kind == BranchType::Portal {
-            self.make_portal(x, y, destination);
+            self.make_portal(Coord { x, y }, destination);
         } else if make_stairs {
             let goes_up = if branch.end1 == address {
                 branch.end1_up
@@ -729,11 +729,11 @@ impl Game {
         self.made_branch = true;
     }
 
-    /// A magic portal at (`x`, `y`) to `destination`.
+    /// A magic portal at `at` to `destination`.
     /// C: mkmaze.c:mkportal()
-    fn make_portal(&mut self, x: i16, y: i16, destination: crate::dungeon::LevelAddress) {
+    fn make_portal(&mut self, at: Coord, destination: crate::dungeon::LevelAddress) {
         // C reports a portal on a portal with impossible().
-        if let Some(index) = self.make_trap(Coord { x, y }, crate::tables::ids::MAGIC_PORTAL) {
+        if let Some(index) = self.make_trap(at, crate::tables::ids::MAGIC_PORTAL) {
             self.level.traps[index].destination = destination;
         }
     }
@@ -1231,10 +1231,11 @@ impl Game {
         Ok(())
     }
 
-    /// Makes up (`up`) or down stairs at (`x`, `y`), unless the level is at
+    /// Makes up (`up`) or down stairs at `at`, unless the level is at
     /// that end of its dungeon; `force` makes the spot floor first.
     /// C: mklev.c:mkstairs()
-    pub(crate) fn place_stairs(&mut self, x: i16, y: i16, up: bool, force: bool) {
+    pub(crate) fn place_stairs(&mut self, at: Coord, up: bool, force: bool) {
+        let Coord { x, y } = at;
         use crate::dungeon::level::Terrain;
         assert!(
             x != 0 && crate::dungeon::level::is_on_map(x, y),

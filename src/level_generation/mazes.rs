@@ -372,9 +372,9 @@ impl Game {
             self.level.wallify(2, 2, self.maze_max_x, self.maze_max_y);
         }
         let start = self.random_maze_position();
-        self.place_stairs(start.x, start.y, true, false);
+        self.place_stairs(start, true, false);
         let start = self.random_maze_position();
-        self.place_stairs(start.x, start.y, false, false);
+        self.place_stairs(start, false, false);
         let branch = self.topology.is_branch_level(level);
         self.place_branch(branch, 0, 0);
         self.populate_maze();

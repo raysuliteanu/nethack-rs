@@ -925,7 +925,8 @@ impl Game {
     }
 
     /// C: mkmaze.c:bad_location()
-    fn bad_location(&self, x: i16, y: i16, excluded: [i16; 4]) -> bool {
+    fn bad_location(&self, at: Coord, excluded: [i16; 4]) -> bool {
+        let Coord { x, y } = at;
         let t = self.level.cell(Coord { x, y }).expect("on the map").terrain;
         self.level.occupied(Coord { x, y })
             || (x >= excluded[0] && x <= excluded[2] && y >= excluded[1] && y <= excluded[3])
@@ -991,7 +992,8 @@ impl Game {
         one_shot: bool,
         level: Option<crate::dungeon::LevelAddress>,
     ) -> Result<bool, LevelGenerationError> {
-        if self.bad_location(x, y, excluded) || self.is_exclusion_zone(region_type, x, y) {
+        if self.bad_location(Coord { x, y }, excluded) || self.is_exclusion_zone(region_type, x, y)
+        {
             if !one_shot {
                 return Ok(false);
             }
@@ -1007,7 +1009,9 @@ impl Game {
                     self.level.traps.remove(t);
                 }
             }
-            if self.bad_location(x, y, excluded) || self.is_exclusion_zone(region_type, x, y) {
+            if self.bad_location(Coord { x, y }, excluded)
+                || self.is_exclusion_zone(region_type, x, y)
+            {
                 return Ok(false);
             }
         }
@@ -1022,8 +1026,12 @@ impl Game {
                 }
                 self.hero_on_new_position(x, y);
             }
-            LR_PORTAL => self.make_portal(x, y, level.expect("a portal has a destination")),
-            LR_DOWNSTAIR | LR_UPSTAIR => self.place_stairs(x, y, region_type == LR_UPSTAIR, false),
+            LR_PORTAL => {
+                self.make_portal(Coord { x, y }, level.expect("a portal has a destination"))
+            }
+            LR_DOWNSTAIR | LR_UPSTAIR => {
+                self.place_stairs(Coord { x, y }, region_type == LR_UPSTAIR, false)
+            }
             LR_BRANCH => {
                 let branch = self.topology.is_branch_level(self.hero.level);
                 self.place_branch(branch, x, y);

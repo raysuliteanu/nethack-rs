@@ -373,7 +373,7 @@ impl Game {
 
         self.you("are standing at the top of a stairwell leading down!");
         let Coord { x, y } = self.hero.position;
-        self.place_stairs(x, y, false, false);
+        self.place_stairs(Coord { x, y }, false, false);
         self.update_location(x, y);
         self.vision.full_recalc = true; // Everything changed.
     }

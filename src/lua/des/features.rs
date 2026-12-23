@@ -1296,7 +1296,7 @@ unsafe fn create_stairway(state: *mut ffi::lua_State, using_ladder: bool) -> c_i
                 crate::dungeon::level::LA_DOWN
             };
         } else {
-            game.place_stairs(x, y, up, !random);
+            game.place_stairs(Coord { x, y }, up, !random);
         }
     }
     0
