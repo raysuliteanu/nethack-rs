@@ -85,14 +85,6 @@ const A_CHAOTIC: i8 = -1;
 /// C: TT_PIT
 const TT_PIT: u32 = 2;
 
-/// The inventory letter of gold.
-/// C: GOLD_SYM
-const GOLD_SYM: i8 = b'$' as i8;
-
-/// The letters a-z and A-Z.
-/// C: invlet_basic
-const INVLET_BASIC: i32 = 52;
-
 /// C: NO_SPELL
 pub(crate) const NO_SPELL: i16 = 0;
 /// The number of spells a hero can know.
@@ -813,7 +805,7 @@ impl Game {
     }
 
     /// C macro: you.h:Role_if()
-    fn role_if(&self, species: i16) -> bool {
+    pub(crate) fn role_if(&self, species: i16) -> bool {
         self.role.species == species
     }
 
@@ -1712,36 +1704,12 @@ impl Game {
 
     // invent.c
 
-    /// Adds free object `object` to the inventory, merging it into a stack if
-    /// it can; returns what it became.
-    /// C: invent.c:addinv()
     /// C: invent.c:addinv_core0()
-    pub(crate) fn add_to_inventory(&mut self, object: ObjectId) -> ObjectId {
-        self.add_to_inventory_before(object, None)
-    }
-
-    /// Puts free object `object` back in the inventory, as it is, before
-    /// object `before`; as [`Game::add_to_inventory`] does if that is not there.
-    /// C: invent.c:addinv_before()
-    pub(crate) fn add_to_inventory_before(
+    pub(crate) fn add_to_inventory_at(
         &mut self,
-        object: ObjectId,
+        item: ObjectId,
         before: Option<ObjectId>,
     ) -> ObjectId {
-        let object = self.add_to_inventory_at(object, before);
-        self.update_inventory();
-        object
-    }
-
-    /// [`Game::add_to_inventory`] without showing the inventory, as C's
-    /// `update_perm_invent` asks.
-    /// C: invent.c:addinv_core0()
-    pub(crate) fn add_to_inventory_core0(&mut self, item: ObjectId) -> ObjectId {
-        self.add_to_inventory_at(item, None)
-    }
-
-    /// C: invent.c:addinv_core0()
-    fn add_to_inventory_at(&mut self, item: ObjectId, before: Option<ObjectId>) -> ObjectId {
         let o = self.objects.get_mut(item);
         assert!(o.location == OBJ_FREE, "addinv: obj not free");
         assert!(
@@ -1841,87 +1809,6 @@ impl Game {
         }
     }
 
-    /// The side effects of carrying `object`: special items and achievements.
-    /// C: invent.c:addinv_core1()
-    pub(crate) fn add_to_inventory_core1(&mut self, object: ObjectId) {
-        let o = self.objects.get(object);
-        if o.class == COIN_CLASS {
-            self.display_state.update_status = true;
-        }
-        const ACH_BELL: i8 = 1;
-        const ACH_CNDL: i8 = 3;
-        const ACH_BOOK: i8 = 4;
-        const ACH_AMUL: i8 = 6;
-        const ACH_MINE_PRIZE: i8 = 10;
-        const ACH_SOKO_PRIZE: i8 = 11;
-        let (id, is_artifact) = (o.id, o.artifact != 0);
-        let held = &mut self.hero.special_items;
-        match o.kind {
-            AMULET_OF_YENDOR => {
-                held.amulet = true;
-                self.record_achievement(ACH_AMUL);
-            }
-            CANDELABRUM_OF_INVOCATION => {
-                held.menorah = true;
-                self.record_achievement(ACH_CNDL);
-            }
-            BELL_OF_OPENING => {
-                held.bell = true;
-                self.record_achievement(ACH_BELL);
-            }
-            SPE_BOOK_OF_THE_DEAD => {
-                held.book = true;
-                self.record_achievement(ACH_BOOK);
-            }
-            _ if is_artifact => {
-                if self.is_quest_artifact(object) {
-                    self.hero.special_items.quest_artifact = true;
-                    self.quest_artifact_is_touched(object);
-                }
-                self.set_artifact_powers(object, true, W_ART);
-            }
-            _ => {}
-        }
-        // "Special achievements".
-        let prizes = &mut self.action_context.achievements;
-        let achievement = if id == prizes.mines_prize_id {
-            prizes.mines_prize_id = 0;
-            Some(ACH_MINE_PRIZE)
-        } else if id == prizes.sokoban_prize_id {
-            prizes.sokoban_prize_id = 0;
-            Some(ACH_SOKO_PRIZE)
-        } else {
-            None
-        };
-        if let Some(achievement) = achievement {
-            self.record_achievement(achievement);
-            self.objects.get_mut(object).no_merge = false;
-        }
-    }
-
-    /// The side effects of carrying `object` once it is in the inventory.
-    /// C: invent.c:addinv_core2()
-    pub(crate) fn add_to_inventory_core2(&mut self, object: ObjectId) {
-        if self.confers_luck(object) {
-            self.set_luck_bonus();
-        }
-        let o = self.objects.get(object);
-        let object_type = o.kind;
-        if self.role_if(PM_ARCHEOLOGIST)
-            && o.class == SCROLL_CLASS
-            && object_type != SCR_BLANK_PAPER
-            && !self.blind()
-            && !self.object_types.types[object_type as usize].name_known
-        {
-            // Archeologists can read a scroll's label.
-            self.observe_object(object);
-            let name = self.your_object_name(object);
-            self.print_message(&format!("You decipher the label on {name}."));
-            self.make_known(object_type);
-            self.becomes_literate("deciphering a scroll label");
-        }
-    }
-
     /// Works out the hero's luck bonus from what they carry.
     /// C: attrib.c:set_moreluck()
     pub(crate) fn set_luck_bonus(&mut self) {
@@ -1951,100 +1838,6 @@ impl Game {
             }
         }
         bonus_chance.signum()
-    }
-
-    /// C: invent.c:carry_obj_effects()
-    pub(crate) fn carry_object_effects(&mut self, object: ObjectId) {
-        let o = self.objects.get(object);
-        if o.kind == FIGURINE
-            && o.cursed
-            && o.corpse_species != i32::from(NON_PM)
-            && !self.dead_species(o.corpse_species, true)
-        {
-            self.attach_figurine_transform_timeout(object);
-        }
-    }
-
-    /// Gives `otmp` an inventory letter, keeping its own if that is free.
-    /// C: invent.c:assigninvlet()
-    pub(crate) fn assign_inventory_letter(&mut self, object: ObjectId) {
-        if self.objects.get(object).class == COIN_CLASS {
-            self.objects.get_mut(object).inventory_letter = GOLD_SYM;
-            return;
-        }
-        let mut in_use = [false; INVLET_BASIC as usize];
-        let mut item = self.inventory;
-        while let Some(o) = item {
-            if o != object {
-                let i = i32::from(self.objects.get(o).inventory_letter);
-                if (i32::from(b'a')..=i32::from(b'z')).contains(&i) {
-                    in_use[(i - i32::from(b'a')) as usize] = true;
-                } else if (i32::from(b'A')..=i32::from(b'Z')).contains(&i) {
-                    in_use[(i - i32::from(b'A') + 26) as usize] = true;
-                }
-                if i == i32::from(self.objects.get(object).inventory_letter) {
-                    self.objects.get_mut(object).inventory_letter = 0;
-                }
-            }
-            item = self.objects.get(o).next;
-        }
-        let i = self.objects.get(object).inventory_letter as u8;
-        if i != 0 && i.is_ascii_alphabetic() {
-            return;
-        }
-        let mut i = self.last_inventory_letter + 1;
-        while i != self.last_inventory_letter {
-            if i == INVLET_BASIC {
-                i = -1;
-                i += 1;
-                continue;
-            }
-            if !in_use[i as usize] {
-                break;
-            }
-            i += 1;
-        }
-        self.objects.get_mut(object).inventory_letter = if in_use[i as usize] {
-            NOINVSYM as i8
-        } else if i < 26 {
-            (b'a' + i as u8) as i8
-        } else {
-            (b'A' + (i - 26) as u8) as i8
-        };
-        self.last_inventory_letter = i;
-    }
-
-    /// Sorts the inventory by letter (C `inv_rank()`: the letter with
-    /// case swapped).
-    /// C: invent.c:reorder_invent()
-    pub(crate) fn reorder_inventory(&mut self) {
-        let rank = |g: &Game, o: ObjectId| g.objects.get(o).inventory_letter ^ 0o40;
-        loop {
-            let mut need_more_sorting = false;
-            let mut previous: Option<ObjectId> = None;
-            let mut object = self.inventory;
-            while let Some(o) = object {
-                let next = self.objects.get(o).next;
-                if let Some(n) = next
-                    && rank(self, n) < rank(self, o)
-                {
-                    need_more_sorting = true;
-                    match previous {
-                        Some(p) => self.objects.get_mut(p).next = Some(n),
-                        None => self.inventory = Some(n),
-                    }
-                    self.objects.get_mut(o).next = self.objects.get(n).next;
-                    self.objects.get_mut(n).next = Some(o);
-                    previous = Some(n);
-                } else {
-                    previous = Some(o);
-                    object = next;
-                }
-            }
-            if !need_more_sorting {
-                break;
-            }
-        }
     }
 
     /// The gold inside the containers the hero carries.

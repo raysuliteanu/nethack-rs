@@ -1,7 +1,7 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from teleport.c, monmove.c, mon.c, invent.c,
-// engrave.c, priest.c, shk.c and hack.c. The Git history records each change
-// and its date.
+// from 2026. This file is derived from teleport.c, monmove.c, mon.c,
+// engrave.c, priest.c and shk.c. The Git history records each change and its
+// date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2011.
@@ -18,7 +18,7 @@
 //! C: monmove.c
 
 use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
-use crate::game::{Game, ObjectId};
+use crate::game::Game;
 use crate::monster::Monster;
 use crate::tables::ids::*;
 
@@ -157,27 +157,6 @@ impl Game {
             || (monster_type.is_clinger()
                 && self.has_ceiling(self.hero.level)
                 && monster.undetected)
-    }
-
-    /// Whether an object of type `object_type` lies at (`x`, `y`).
-    /// C: invent.c:sobj_at()
-    pub(crate) fn object_kind_at(&self, object_type: i16, x: i16, y: i16) -> bool {
-        self.first_object_of_kind_at(object_type, x, y).is_some()
-    }
-
-    /// The topmost object of type `object_type` at (`x`, `y`).
-    /// C: invent.c:sobj_at()
-    pub(crate) fn first_object_of_kind_at(
-        &self,
-        object_type: i16,
-        x: i16,
-        y: i16,
-    ) -> Option<ObjectId> {
-        let head = self.level.objects_at[x as usize * ROWNO + y as usize];
-        self.objects
-            .next_here_chain(head)
-            .into_iter()
-            .find(|&o| self.objects.get(o).kind == object_type)
     }
 
     /// `on_scary_square()` for a monster not made yet, from its species alone.
@@ -1087,19 +1066,5 @@ impl Game {
         }
         let m = self.monsters.get_mut(monster);
         (m.believed_hero_x, m.believed_hero_y) = (guess.x, guess.y);
-    }
-
-    /// The gold the hero carries.
-    /// C: hack.c:money_cnt()
-    pub(crate) fn money_count(&self) -> i64 {
-        let mut object = self.inventory;
-        while let Some(o) = object {
-            let item = self.objects.get(o);
-            if item.class == crate::tables::ids::COIN_CLASS {
-                return item.quantity;
-            }
-            object = item.next;
-        }
-        0
     }
 }

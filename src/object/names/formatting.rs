@@ -1617,12 +1617,6 @@ impl Game {
         buf
     }
 
-    /// Whether `object` is in the hero's inventory.
-    /// C macro: obj.h:carried()
-    pub(crate) fn carried(&self, object: ObjectId) -> bool {
-        self.objects.get(object).location == crate::object::OBJ_INVENT
-    }
-
     /// "your name" for `object` (or "the name"); a carried, identified
     /// artifact keeps its own name.
     /// C: objnam.c:yname()

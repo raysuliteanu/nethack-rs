@@ -2845,24 +2845,6 @@ impl Game {
         }
     }
 
-    /// Destroys `object`.
-    /// C: invent.c:delobj()
-    /// C: invent.c:delobj_core()
-    pub(crate) fn destroy_object(&mut self, object: ObjectId) {
-        if self.object_resists(object, 0, 0) {
-            self.objects.get_mut(object).in_use = false;
-            return;
-        }
-        let o = self.objects.get(object);
-        let (on_floor, x, y) = (o.location == crate::object::OBJ_FLOOR, o.x, o.y);
-        self.extract_object(object);
-        if on_floor {
-            self.maybe_unhide_at(x, y);
-            self.update_location(x, y);
-        }
-        self.delete_object(object, None);
-    }
-
     /// The hero in a shop has thrown `object` to (`x`, `y`), or it has `broken`
     /// there: they may have to pay, or can sell it.
     /// C: dothrow.c:check_shop_obj()

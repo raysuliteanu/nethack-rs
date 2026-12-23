@@ -1,7 +1,7 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
 // from 2026. This file is derived from makemon.c, questpgr.c, steed.c,
-// steal.c, priest.c, worn.c, do_wear.c, sp_lev.c, teleport.c, mon.c, muse.c,
-// invent.c and light.c. The Git history records each change and its date.
+// steal.c, priest.c, worn.c, do_wear.c, sp_lev.c, teleport.c, mon.c, muse.c
+// and light.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2012.
@@ -792,45 +792,6 @@ impl Game {
         o.worn_mask = W_SADDLE;
         o.corpse_species = m_id as i32; // C `leashmon`
         self.update_monster_extrinsics(monster, saddle, true, false);
-    }
-
-    /// The hero knows all about `object` itself.
-    /// C: invent.c:set_cknown_lknown()
-    pub(crate) fn mark_as_identified(&mut self, object: crate::game::ObjectId) {
-        let o = self.objects.get_mut(object);
-        o.description_known = true;
-        o.known = true;
-        o.buc_known = true;
-        o.erosion_proof_known = true;
-        if (LARGE_BOX..=BAG_OF_TRICKS).contains(&o.kind) || o.kind == STATUE {
-            o.contents_known = true;
-            o.lock_known = true;
-        } else if o.kind == TIN {
-            o.contents_known = true;
-        }
-    }
-
-    /// The hero learns everything about object `object`.
-    /// C: invent.c:fully_identify_obj()
-    pub(crate) fn fully_identify_object(&mut self, object: crate::game::ObjectId) {
-        let object_type = self.objects.get(object).kind;
-        self.make_known(object_type);
-        let o = self.objects.get(object);
-        let artifact = i16::from(o.artifact);
-        if artifact != 0 {
-            self.discover_artifact(artifact);
-        }
-        let o = self.objects.get(object);
-        let egg =
-            (o.kind == EGG && o.corpse_species != i32::from(NON_PM)).then_some(o.corpse_species);
-        self.observe_object(object);
-        // A hallucinating hero doesn't see what it looks like.
-        let seen = self.objects.get(object).description_known;
-        self.mark_as_identified(object);
-        self.objects.get_mut(object).description_known = seen;
-        if let Some(species) = egg {
-            self.learn_egg_type(species);
-        }
     }
 
     /// The light radius of lit candles `object`.

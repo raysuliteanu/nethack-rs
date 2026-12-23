@@ -1,6 +1,6 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from dog.c, mon.c and invent.c. The Git
-// history records each change and its date.
+// from 2026. This file is derived from dog.c and mon.c. The Git history
+// records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2011.
@@ -340,18 +340,5 @@ impl Game {
     /// Moves monster `monster` next to the hero, without a message.
     pub fn move_monster_next_to(&mut self, monster: MonsterId) {
         self.move_monster_next_to_with(monster, crate::dungeon::teleport::RLOC_NOMSG);
-    }
-
-    /// The first object of type `object_type` in the hero's inventory.
-    /// C: invent.c:carrying()
-    pub(crate) fn carrying(&self, object_type: i16) -> Option<ObjectId> {
-        let mut object = self.inventory;
-        while let Some(o) = object {
-            if self.objects.get(o).kind == object_type {
-                return Some(o);
-            }
-            object = self.objects.get(o).next;
-        }
-        None
     }
 }

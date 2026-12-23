@@ -1599,16 +1599,6 @@ impl Game {
         weight - new_weight
     }
 
-    /// How many things the hero carries.
-    /// C: hack.c:inv_cnt()
-    pub(crate) fn inventory_count(&self, include_gold: bool) -> usize {
-        self.objects
-            .object_chain(self.inventory)
-            .into_iter()
-            .filter(|&o| include_gold || self.objects.get(o).inventory_letter as u8 != b'$')
-            .count()
-    }
-
     /// The carried stack `object` would merge into.
     /// C: invent.c:merge_choice()
     pub(crate) fn merge_choice(&self, object: ObjectId) -> Option<ObjectId> {
