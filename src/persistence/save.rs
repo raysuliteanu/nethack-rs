@@ -41,7 +41,7 @@ use crate::timer::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, Timer
 impl Game {
     /// Whether timer `timer` belongs to the current level.
     /// C: timeout.c:timer_is_local()
-    pub(crate) fn timer_is_local(&self, timer: &crate::timer::Timer) -> bool {
+    fn timer_is_local(&self, timer: &crate::timer::Timer) -> bool {
         match (timer.kind, timer.argument) {
             (TIMER_LEVEL, _) => true,
             (TIMER_GLOBAL, _) => false,
@@ -54,7 +54,7 @@ impl Game {
     /// Whether object `object` is on the current level: on the floor, buried,
     /// or held there.
     /// C: timeout.c:obj_is_local()
-    pub(crate) fn object_is_local(&self, object: ObjectId) -> bool {
+    fn object_is_local(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         match o.location {
             OBJ_FLOOR | OBJ_BURIED => true,
@@ -83,7 +83,7 @@ impl Game {
     /// (and the Wizard, wherever he is bound), as on entering the endgame
     /// or leaving the tutorial.
     /// C: dog.c:discard_migrations()
-    pub fn discard_migrations(&mut self) {
+    pub(crate) fn discard_migrations(&mut self) {
         let in_endgame = |game: &Game, dungeon: i16, level: i16| {
             game.topology
                 .in_endgame(crate::dungeon::LevelAddress { dungeon, level })
@@ -139,23 +139,23 @@ impl Game {
 /// How long a game has been played, in seconds.
 /// C: struct u_realtime
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct PlayTime {
+pub(crate) struct PlayTime {
     /// C: realtime
-    pub total: i64,
+    pub(crate) total: i64,
     /// Since when `total` does not count.
     /// C: start_timing
-    pub counted_until: i64,
+    pub(crate) counted_until: i64,
 }
 
 /// The size of the hero's name with their role, race, gender, alignment and
 /// the mode of play.
 /// C: PL_NSIZ_PLUS
-pub(crate) const PLAYER_ID_SIZE: usize = 49;
+pub(super) const PLAYER_ID_SIZE: usize = 49;
 /// The size of the name of a save file.
 /// C: SAVESIZE
-pub(crate) const SAVE_NAME_SIZE: usize = 54;
+const SAVE_NAME_SIZE: usize = 54;
 /// C: NHUUIDSZ
-pub(crate) const GAME_ID_SIZE: usize = 37;
+pub(super) const GAME_ID_SIZE: usize = 37;
 
 impl SaveWriter {
     /// The end of a list whose entries start with their size.
@@ -403,7 +403,7 @@ impl Game {
     /// C: save.c:savetrapchn()
     /// C: track.c:save_track()
     /// C: dungeon.c:save_exclusions()
-    pub(crate) fn save_level(&mut self, writer: &mut SaveWriter, ledger: i32, free: bool) {
+    pub(super) fn save_level(&mut self, writer: &mut SaveWriter, ledger: i32, free: bool) {
         // Purge any dead monsters and deleted objects.
         if self.instance_flags.monsters_to_purge != 0 {
             self.free_dead_monsters();
@@ -655,7 +655,7 @@ impl Game {
     /// Leaves the current level for its file, from which `return_to_level()`
     /// brings it back; or says why that can't be.
     /// C: do.c:goto_level(), up to savelev()
-    pub fn save_level_and_keep(&mut self) -> Result<(), String> {
+    pub(crate) fn save_level_and_keep(&mut self) -> Result<(), String> {
         let ledger = self.topology.ledger_no(self.hero.level);
         let mut writer = SaveWriter::default();
         self.save_level(&mut writer, ledger, true);
@@ -685,7 +685,7 @@ impl Game {
     }
 
     /// C: save.c:savestateinlock()
-    pub(crate) fn save_state_for_recovery(&mut self) {
+    pub(super) fn save_state_for_recovery(&mut self) {
         let was_saving = std::mem::replace(&mut self.program_state.saving, true);
         let mut writer = SaveWriter::default();
         writer.i32(self.process_id);
@@ -712,7 +712,7 @@ impl Game {
     }
 
     /// The hero's name, role, race, gender and alignment, as they are now.
-    pub(crate) fn player_id(&self) -> String {
+    fn player_id(&self) -> String {
         let alignment = match self.hero.alignment.kind {
             1.. => "Law",
             0 => "Neu",
@@ -742,7 +742,7 @@ impl Game {
     /// C: allmain.c:timet_delta()
     /// C: allmain.c:timet_to_seconds()
     /// C: worn.c:allunworn()
-    pub(crate) fn save_game_state(&mut self, writer: &mut SaveWriter, free: bool) {
+    fn save_game_state(&mut self, writer: &mut SaveWriter, free: bool) {
         writer.u64(crate::program::playground::user_id().into());
         writer.text(GAME_ID_SIZE, &self.game_id);
         writer.i64(self.moves);
@@ -854,7 +854,7 @@ impl Game {
 
     /// Writes the names of slime molds that are in use.
     /// C: save.c:savefruitchn()
-    pub(crate) fn save_fruits(&mut self, writer: &mut SaveWriter) {
+    pub(super) fn save_fruits(&mut self, writer: &mut SaveWriter) {
         for fruit in self.fruits.iter_mut().filter(|fruit| fruit.id >= 0) {
             writer.structure(fruit);
         }
@@ -902,7 +902,7 @@ impl Game {
 
     /// The `#save` command.
     /// C: save.c:dosave()
-    pub fn save_command(&mut self) -> i32 {
+    pub(crate) fn save_command(&mut self) -> i32 {
         let messages = self.windows.message;
         self.clear_window(messages);
         if self.ask_yes_no("Really save?", "yn", b'n', true) == b'n' {

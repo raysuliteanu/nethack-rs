@@ -51,7 +51,7 @@ const HERO_MONSTER_ID: u32 = 1;
 
 /// What `Object::contents` and its like hold between reading a struct and
 /// reading what its pointer promises: something follows.
-pub(crate) const FOLLOWS: u32 = 0;
+const FOLLOWS: u32 = 0;
 
 /// Lists fields by the [`LayoutFields`] method that places each.
 macro_rules! list {
@@ -372,8 +372,8 @@ impl SavedLayout for LightSource {
 /// C: struct rm
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SavedPlace {
-    pub cell: Cell,
-    pub memory: MapMemory,
+    pub(crate) cell: Cell,
+    pub(crate) memory: MapMemory,
 }
 
 impl SavedLayout for SavedPlace {
@@ -475,21 +475,21 @@ impl SavedLayout for DestinationArea {
 pub struct DeadHero {
     /// Another hero, who died there before, follows in the file.
     /// C: next
-    pub another_follows: bool,
+    pub(crate) another_follows: bool,
     /// The name, role, race, gender and alignment.
     /// C: who
-    pub who: String,
+    pub(crate) who: String,
     /// C: how
-    pub how: String,
+    pub(crate) how: String,
     /// As `YYYYMMDDhhmmss`.
     /// C: when
-    pub when: String,
+    pub(crate) when: String,
     /// Where the hero died.
     /// C: frpx, frpy
-    pub position: Coord,
+    pub(crate) position: Coord,
     /// The current hero knows of it.
     /// C: bonesknown
-    pub known: bool,
+    pub(crate) known: bool,
 }
 
 impl SavedLayout for DeadHero {
@@ -533,10 +533,10 @@ impl SavedLayout for Trap {
 /// C: struct engr
 #[derive(Clone, Debug, Default)]
 pub struct SavedEngraving {
-    pub engraving: Engraving,
+    pub(crate) engraving: Engraving,
     /// The size of each text with its NUL.
     /// C: engr_szeach
-    pub text_size: u32,
+    pub(crate) text_size: u32,
 }
 
 impl SavedLayout for SavedEngraving {
@@ -577,7 +577,7 @@ impl SavedLayout for Rect {
 
 /// C: union any, holding an `int`
 #[derive(Clone, Copy, Debug, Default)]
-pub struct SavedArgument(pub i32);
+pub struct SavedArgument(pub(crate) i32);
 
 impl SavedLayout for SavedArgument {
     const SIZE: usize = 8;
@@ -649,13 +649,13 @@ impl SavedLayout for Fruit {
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct SavedKiller {
     /// C: next
-    pub another_follows: bool,
+    pub(crate) another_follows: bool,
     /// C: id
-    pub property: i32,
+    pub(crate) property: i32,
     /// `KILLED_BY_AN`, `KILLED_BY` or `NO_KILLER_PREFIX`.
     /// C: format
-    pub format: i32,
-    pub name: String,
+    pub(crate) format: i32,
+    pub(crate) name: String,
 }
 
 impl SavedLayout for SavedKiller {
@@ -670,8 +670,8 @@ impl SavedLayout for SavedKiller {
 /// C: struct gamelog_line
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SavedLogEntry {
-    pub turn: i64,
-    pub flags: i64,
+    pub(crate) turn: i64,
+    pub(crate) flags: i64,
 }
 
 impl SavedLayout for SavedLogEntry {
@@ -1202,13 +1202,12 @@ impl SavedLayout for Flags {
 
 /// The dungeon levels with names, in the order of C's `struct dgn_topology`,
 /// before and after the numbers of the special dungeons.
-pub(crate) const LEVELS_BEFORE_DUNGEONS: [&str; 20] = [
+const LEVELS_BEFORE_DUNGEONS: [&str; 20] = [
     "oracle", "bigrm", "rogue", "medusa", "castle", "valley", "wizard1", "wizard2", "wizard3",
     "juiblex", "orcus", "baalz", "asmodeus", "fakewiz1", "sanctum", "earth", "water", "fire",
     "air", "astral",
 ];
-pub(crate) const LEVELS_AFTER_DUNGEONS: [&str; 6] =
-    ["x-strt", "x-loca", "x-goal", "knox", "minend", "soko1"];
+const LEVELS_AFTER_DUNGEONS: [&str; 6] = ["x-strt", "x-loca", "x-goal", "knox", "minend", "soko1"];
 
 /// The levels and dungeons that the game looks for by name.
 /// C: struct dgn_topology

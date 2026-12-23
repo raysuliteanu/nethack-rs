@@ -32,37 +32,37 @@ const VERSION: [i32; 3] = [5, 0, 0];
 /// One game in the list.
 /// C: struct toptenentry
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub struct Score {
+struct Score {
     /// C: ver_major, ver_minor, patchlevel
-    pub version: [i32; 3],
+    pub(crate) version: [i32; 3],
     /// 0 marks the end of the list.
-    pub points: i64,
+    pub(crate) points: i64,
     /// C: deathdnum
-    pub death_dungeon: i32,
+    pub(crate) death_dungeon: i32,
     /// C: deathlev
-    pub death_depth: i32,
+    pub(crate) death_depth: i32,
     /// C: maxlvl
-    pub deepest: i32,
+    pub(crate) deepest: i32,
     /// C: hp
-    pub hit_points: i32,
+    pub(crate) hit_points: i32,
     /// C: maxhp
-    pub max_hit_points: i32,
-    pub deaths: i32,
+    pub(crate) max_hit_points: i32,
+    pub(crate) deaths: i32,
     /// As yyyymmdd.
     /// C: deathdate
-    pub death_date: i64,
+    pub(crate) death_date: i64,
     /// C: birthdate
-    pub birth_date: i64,
+    pub(crate) birth_date: i64,
     /// C: uid
-    pub user: i32,
+    pub(crate) user: i32,
     /// The role's code, and those of the race, gender and alignment.
     /// C: plrole, plrace, plgend, plalign
-    pub role: String,
-    pub race: String,
-    pub gender: String,
-    pub alignment: String,
-    pub name: String,
-    pub death: String,
+    pub(crate) role: String,
+    pub(crate) race: String,
+    pub(crate) gender: String,
+    pub(crate) alignment: String,
+    pub(crate) name: String,
+    pub(crate) death: String,
 }
 
 /// The first `length` characters of `text`.
@@ -383,7 +383,7 @@ impl Game {
     /// Lists the scores that `arguments` of option `-s` ask for; `program` is the
     /// name that the game was started by.
     /// C: topten.c:prscore()
-    pub fn list_scores(&mut self, program: &str, arguments: &[String]) {
+    pub(crate) fn list_scores(&mut self, program: &str, arguments: &[String]) {
         let Ok(contents) = self.playground.read("record") else {
             self.window.raw_print("Cannot open record file!");
             return;

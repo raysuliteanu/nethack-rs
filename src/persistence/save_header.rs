@@ -23,7 +23,7 @@ const FORMAT: u8 = b'h';
 /// The sizes of the C types and structs in the files, each cut to a byte, on
 /// all three lanes. `just save-sweep` compares them with those in C's files.
 /// C: critical_sizes[]
-pub const CRITICAL_SIZES: [u8; 80] = [
+const CRITICAL_SIZES: [u8; 80] = [
     0, 2, 4, 8, 8, 8, 1, 1, 2, 2, 4, 8, 1, 8, 1, 2, 4, 8, 8, 4, 2, 2, 1, 4, 8, 32, 40, 184, 192, 4,
     32, 16, 114, 92, 4, 28, 64, 128, 8, 64, 56, 96, 48, 208, 48, 32, 16, 16, 32, 1, 4, 4, 4, 64,
     224, 192, 4, 112, 72, 32, 8, 8, 8, 24, 40, 32, 24, 8, 200, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -54,12 +54,12 @@ pub(crate) fn version_numbers() -> (u64, u64, u64) {
 
 /// C: struct version_info
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct VersionInfo {
+struct VersionInfo {
     /// C: incarnation
-    pub version: u64,
+    pub(crate) version: u64,
     /// C: feature_set
-    pub features: u64,
-    pub entity_count: u64,
+    pub(crate) features: u64,
+    pub(crate) entity_count: u64,
 }
 
 impl SavedLayout for VersionInfo {
@@ -73,7 +73,7 @@ impl SavedLayout for VersionInfo {
 
 /// What is wrong with a file's header.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum HeaderProblem {
+pub(super) enum HeaderProblem {
     /// From another version or configuration of the game.
     /// C: SF_OUTDATED
     Outdated,
@@ -85,7 +85,7 @@ pub enum HeaderProblem {
 impl SaveWriter {
     /// C: version.c:store_version()
     /// C: version.c:store_critical_bytes()
-    pub(crate) fn header(&mut self) {
+    pub(super) fn header(&mut self) {
         self.bytes(&[FORMAT, CRITICAL_SIZES.len() as u8]);
         self.bytes(&CRITICAL_SIZES);
         self.structure(&mut VersionInfo {
@@ -103,7 +103,7 @@ impl Game {
     /// C: version.c:uptodate()
     /// C: version.c:compare_critical_bytes()
     /// C: version.c:check_version()
-    pub(crate) fn check_header(
+    pub(super) fn check_header(
         &mut self,
         reader: &mut SaveReader,
         name: Option<&str>,

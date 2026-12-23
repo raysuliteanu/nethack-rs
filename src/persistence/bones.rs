@@ -31,11 +31,11 @@ use crate::tables::{ALIGNS, GENDERS, RACES, ROLES};
 
 /// `Hero::rises_as` when the body is gone, so that there is no corpse.
 /// C: NON_PM - 2
-pub const LEAVES_NO_CORPSE: i16 = NON_PM - 2;
+pub(crate) const LEAVES_NO_CORPSE: i16 = NON_PM - 2;
 
 /// `Hero::rises_as` when the body is a statue.
 /// C: LEAVESTATUE
-pub const LEAVES_STATUE: i16 = NON_PM - 1;
+pub(crate) const LEAVES_STATUE: i16 = NON_PM - 1;
 
 /// Where the hero is when they are not on the map.
 const NOWHERE: Coord = Coord { x: 0, y: 0 };

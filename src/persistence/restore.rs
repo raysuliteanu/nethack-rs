@@ -45,7 +45,7 @@ use crate::timer::{MELT_ICE_AWAY, TIMER_GLOBAL, Timer, TimerArg};
 /// `Monster::max_hit_points` of a monster from bones that this game has no
 /// more room for.
 /// C: DEFUNCT_MONSTER
-pub(crate) const DEFUNCT_MONSTER: i32 = -100;
+pub(super) const DEFUNCT_MONSTER: i32 = -100;
 
 /// How a saved killer is told without an article.
 /// C: KILLED_BY
@@ -156,7 +156,7 @@ impl SaveReader {
 
     /// The names of slime molds, in the order of C's list.
     /// C: restore.c:loadfruitchn()
-    pub(crate) fn fruits(&mut self) -> Result<Vec<Fruit>, SaveError> {
+    fn fruits(&mut self) -> Result<Vec<Fruit>, SaveError> {
         let mut fruits = Vec::new();
         loop {
             let fruit = self.structure(Fruit {
@@ -347,7 +347,7 @@ impl Game {
 
     /// The new id of the thing or monster that bones call `old`.
     /// C: restore.c:lookup_id_mapping()
-    pub(crate) fn id_from_bones(&self, old: u32) -> Option<u32> {
+    fn id_from_bones(&self, old: u32) -> Option<u32> {
         self.bones_ids.get(&old).copied()
     }
 
@@ -698,7 +698,7 @@ impl Game {
     /// C: restore.c:clear_id_mapping()
     /// C: dungeon.c:load_exclusions()
     /// C: track.c:rest_track()
-    pub(crate) fn restore_level(
+    pub(super) fn restore_level(
         &mut self,
         reader: &mut SaveReader,
         ledger: Option<i32>,
@@ -962,7 +962,7 @@ impl Game {
     }
 
     /// Makes `contents`, the file of level `ledger`, the current level.
-    pub(crate) fn load_level_file(&mut self, contents: Vec<u8>, ledger: i32) {
+    pub(super) fn load_level_file(&mut self, contents: Vec<u8>, ledger: i32) {
         let mut reader = SaveReader::new(contents);
         if let Err(error) = self.restore_level(&mut reader, Some(ledger), LevelSource::Game) {
             self.print_message(&error.to_string());
@@ -974,7 +974,7 @@ impl Game {
 
     /// Returns to the level of ledger number `ledger`, which the hero left.
     /// C: save.c:tricked_fileremoved()
-    pub fn return_to_level(&mut self, ledger: i32) {
+    pub(crate) fn return_to_level(&mut self, ledger: i32) {
         match self.read_level_file(ledger) {
             Ok(contents) => self.load_level_file(contents, ledger),
             Err(why) => {
@@ -988,7 +988,7 @@ impl Game {
 
     /// A file is not what it should be.
     /// C: restore.c:trickery()
-    pub(crate) fn report_trickery(&mut self, why: &str) {
+    pub(super) fn report_trickery(&mut self, why: &str) {
         self.print_message("Strange, this map is not as I remember it.");
         self.print_message("Somebody is trying some trickery here...");
         self.print_message("This game is void.");
@@ -1551,7 +1551,7 @@ impl Game {
 
     /// Things that were being used up when the game was saved are gone.
     /// C: restore.c:inven_inuse()
-    pub(crate) fn finish_objects_in_use(&mut self, quietly: bool) {
+    fn finish_objects_in_use(&mut self, quietly: bool) {
         for id in self.objects.object_chain(self.inventory) {
             if self.objects.get(id).in_use {
                 if !quietly {
