@@ -1,7 +1,7 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
 // from 2026. This file is derived from u_init.c, botl.c, eat.c, polyself.c,
-// invent.c, shk.c, attrib.c, vault.c, weapon.c and spell.c. The Git history
-// records each change and its date.
+// invent.c, shk.c, attrib.c, weapon.c and spell.c. The Git history records
+// each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2017.
@@ -1649,21 +1649,6 @@ impl Game {
             }
         }
         bonus_chance.signum()
-    }
-
-    /// The gold inside the containers the hero carries.
-    /// C: vault.c:hidden_gold()
-    pub(crate) fn hidden_gold(&self, even_if_unknown: bool) -> i64 {
-        let mut value = 0;
-        let mut object = self.inventory;
-        while let Some(o) = object {
-            let item = self.objects.get(o);
-            if item.contents.is_some() && (item.contents_known || even_if_unknown) {
-                value += self.contained_gold(o, even_if_unknown);
-            }
-            object = item.next;
-        }
-        value
     }
 
     /// The gold in container `object` and the containers inside it.

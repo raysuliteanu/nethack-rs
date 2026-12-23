@@ -1469,4 +1469,19 @@ impl Game {
             self.guard_info_mut(guard).witness = Some(crime);
         }
     }
+
+    /// The gold inside the containers the hero carries.
+    /// C: vault.c:hidden_gold()
+    pub(crate) fn hidden_gold(&self, even_if_unknown: bool) -> i64 {
+        let mut value = 0;
+        let mut object = self.inventory;
+        while let Some(o) = object {
+            let item = self.objects.get(o);
+            if item.contents.is_some() && (item.contents_known || even_if_unknown) {
+                value += self.contained_gold(o, even_if_unknown);
+            }
+            object = item.next;
+        }
+        value
+    }
 }
