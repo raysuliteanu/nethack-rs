@@ -23,6 +23,7 @@
 use super::drink_ok;
 use crate::action::eat::SICK_ALL;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::dungeon::level::Coord;
 use crate::dungeon::level::Terrain;
 use crate::game::SpeciesStatus;
 use crate::game::{Game, ObjectId};
@@ -938,7 +939,7 @@ impl Game {
         let rises = if on_level_1 {
             self.hero.special_items.amulet
         } else {
-            self.can_rise_up(x, y)
+            self.can_rise_up(Coord { x, y })
         };
         if !rises {
             self.you("have an uneasy feeling.");
@@ -959,10 +960,11 @@ impl Game {
         self.go_to_level(new_level, false, false, false);
     }
 
-    /// Whether something at (`x`, `y`) could go up through the ceiling.
+    /// Whether something at `at` could go up through the ceiling.
     /// C: dungeon.c:Can_rise_up()
     /// C: stairs.c:stairway_find_special_dir()
-    pub(crate) fn can_rise_up(&self, x: i16, y: i16) -> bool {
+    pub(crate) fn can_rise_up(&self, at: Coord) -> bool {
+        let Coord { x, y } = at;
         let hero_level = self.hero.level;
         // Nothing can rise up from inside the top of the Wizard's Tower.
         if self.topology.in_endgame(hero_level)

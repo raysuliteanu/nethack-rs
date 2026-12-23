@@ -21,7 +21,7 @@ use super::{
     table_region,
 };
 use crate::dungeon::level::{
-    D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, RoomKind, Terrain,
+    Coord, D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, RoomKind, Terrain,
 };
 use crate::game::Game;
 use crate::level_generation::special_level::LevelRegionKind;
@@ -894,7 +894,7 @@ pub(super) unsafe extern "C" fn des_grave(state: *mut ffi::lua_State) -> c_int {
                 .cell_mut(crate::dungeon::level::Coord { x, y })
                 .expect("isok")
                 .terrain = Terrain::Grave;
-            game.make_grave_at(x, y, text.as_deref());
+            game.make_grave_at(Coord { x, y }, text.as_deref());
         }
         0
     })

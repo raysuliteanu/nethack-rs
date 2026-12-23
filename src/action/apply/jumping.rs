@@ -28,7 +28,7 @@ fn is_valid_jump_position(game: &Game, x: i16, y: i16) -> bool {
     crate::dungeon::level::is_on_map(x, y)
         && (game.terrain_at(x, y) >= Terrain::Door || game.has_property(PASSES_WALLS))
         && game
-            .jump_obstacle(x, y, game.loop_state.jumping_is_magic)
+            .jump_obstacle(Coord { x, y }, game.loop_state.jumping_is_magic)
             .is_none()
 }
 
@@ -124,7 +124,7 @@ impl Game {
         if self.get_position(&mut spot, true, Some("the desired position")) < 0 {
             return ECMD_CANCEL;
         }
-        if let Some(msg) = self.jump_obstacle(spot.x, spot.y, magic) {
+        if let Some(msg) = self.jump_obstacle(spot, magic) {
             self.print_message(msg);
             return ECMD_FAIL;
         }
@@ -260,10 +260,11 @@ impl Game {
         self.your(&format!("{msg} in no shape for {what}."));
     }
 
-    /// What keeps the hero from jumping to (`x`, `y`).
+    /// What keeps the hero from jumping to `at`.
     /// C: apply.c:is_valid_jump_pos()
     /// C: apply.c:check_jump()
-    fn jump_obstacle(&self, x: i16, y: i16, magic: i32) -> Option<&'static str> {
+    fn jump_obstacle(&self, at: Coord, magic: i32) -> Option<&'static str> {
+        let Coord { x, y } = at;
         // C `enum jump_trajectory`.
         const ANY: i32 = 0;
         const HORZ: i32 = 1;

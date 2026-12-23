@@ -395,10 +395,11 @@ impl Game {
         }
     }
 
-    /// The demon in a broken camera may come out at (`x`, `y`), angry if it was
+    /// The demon in a broken camera may come out at `at`, angry if it was
     /// `cursed`.
     /// C: dothrow.c:release_camera_demon()
-    pub(crate) fn release_camera_demon(&mut self, cursed: bool, x: i16, y: i16) {
+    pub(crate) fn release_camera_demon(&mut self, cursed: bool, at: Coord) {
+        let Coord { x, y } = at;
         if self.rng.below(3) != 0 {
             return;
         }
@@ -470,7 +471,7 @@ impl Game {
             MIRROR if hero_caused => self.change_luck(-2),
             EXPENSIVE_CAMERA => {
                 let cursed = o.cursed;
-                self.release_camera_demon(cursed, x, y);
+                self.release_camera_demon(cursed, Coord { x, y });
             }
             EGG => {
                 explodes = o.corpse_species == i32::from(PM_PYROLISK.0);
@@ -1366,10 +1367,11 @@ impl Game {
 
     // dokick.c: things falling to another level.
 
-    /// Where what is dropped at (`x`, `y`) falls to.
+    /// Where what is dropped at `at` falls to.
     /// C: dokick.c:down_gate()
     /// C: dokick.c:drop_to()
-    pub(crate) fn down_gate(&self, x: i16, y: i16) -> Option<Fall> {
+    pub(crate) fn down_gate(&self, at: Coord) -> Option<Fall> {
+        let Coord { x, y } = at;
         let hero_level = self.hero.level;
         // This matches the player restriction in go_to_level().
         if self.topology.is_named(hero_level, "x-strt") && !self.may_go_on_quest() {
@@ -1441,7 +1443,7 @@ impl Game {
         y: i16,
         from_shop_floor: bool,
     ) -> bool {
-        let Some(fall) = self.down_gate(x, y) else {
+        let Some(fall) = self.down_gate(Coord { x, y }) else {
             return false;
         };
         let ball_or_chain = Some(object) == self.worn.ball || Some(object) == self.worn.chain;
@@ -1600,7 +1602,7 @@ impl Game {
         with_hero_to: Option<i16>,
     ) {
         let head = self.level.objects_at[crate::dungeon::level::cell_index(x, y)];
-        let Some(mut fall) = head.and_then(|_| self.down_gate(x, y)) else {
+        let Some(mut fall) = head.and_then(|_| self.down_gate(Coord { x, y })) else {
             return;
         };
         if let Some(level) = with_hero_to {

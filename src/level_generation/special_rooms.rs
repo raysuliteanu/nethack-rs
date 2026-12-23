@@ -775,7 +775,13 @@ impl Game {
                             self.make_object_at(box_, spot_x, spot_y, true, false);
                         }
                         if self.rng.below(5) == 0 {
-                            self.make_grave_at(spot_x, spot_y, None);
+                            self.make_grave_at(
+                                Coord {
+                                    x: spot_x,
+                                    y: spot_y,
+                                },
+                                None,
+                            );
                         }
                     }
                     K::Beehive if self.rng.below(3) == 0 => {

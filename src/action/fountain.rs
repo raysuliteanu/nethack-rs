@@ -688,9 +688,10 @@ impl Game {
         }
     }
 
-    /// The sink at (`x`, `y`) breaks and becomes a fountain.
+    /// The sink at `at` breaks and becomes a fountain.
     /// C: fountain.c:breaksink()
-    pub(super) fn break_sink(&mut self, x: i16, y: i16) {
+    pub(super) fn break_sink(&mut self, at: Coord) {
+        let Coord { x, y } = at;
         if self.vision.can_see_location(x, y) || self.hero_at(x, y) {
             self.print_message_the("pipes break!  Water spurts out!");
         }
@@ -754,7 +755,7 @@ impl Game {
                     self.print_message(&format!("Some dirty {water} backs up in the drain."));
                 }
             }
-            6 => self.break_sink(hero.x, hero.y),
+            6 => self.break_sink(hero),
             7 => {
                 let water = water(self);
                 self.print_message_the(&format!("{water} moves as though of its own will!"));
@@ -857,7 +858,7 @@ impl Game {
         if self.rng.below(if ring_there { 25 } else { 15 }) == 0 {
             // Can't rely on using sink for unlimited scroll blanking; however,
             // since sink will be converted into a fountain, hero can dip again.
-            self.break_sink(hero.x, hero.y);
+            self.break_sink(hero);
             if self.glib() && object.is_none() {
                 let what = self.fingers_or_gloves(true);
                 self.your(&format!("{what} are still slippery."));
@@ -895,7 +896,7 @@ impl Game {
             // Acts like a drain cleaner product.
             POT_ACID if !self.blind() => self.print_message_the("drain seems less clogged."),
             POT_ACID if !self.deaf() => self.you_hear("a sucking sound."),
-            POT_LEVITATION => self.sink_backs_up(hero.x, hero.y),
+            POT_LEVITATION => self.sink_backs_up(hero),
             POT_OBJECT_DETECTION if ring_there => {
                 self.you("sense a ring lost down the drain.");
             }
@@ -926,9 +927,10 @@ impl Game {
         self.use_up(object);
     }
 
-    /// The sink at (`x`, `y`) backs up, or has been kicked hard enough to.
+    /// The sink at `at` backs up, or has been kicked hard enough to.
     /// C: fountain.c:sink_backs_up()
-    pub(super) fn sink_backs_up(&mut self, x: i16, y: i16) {
+    pub(super) fn sink_backs_up(&mut self, at: Coord) {
+        let Coord { x, y } = at;
         let what = if !self.blind() {
             "Muddy waste pops up from the drain".to_owned()
         } else if !self.deaf() {
@@ -994,7 +996,7 @@ impl Game {
             }
             _ => {
                 self.set_terrain_if_allowed(x, y, Terrain::Room as i8);
-                self.make_grave_at(x, y, None);
+                self.make_grave_at(Coord { x, y }, None);
                 if self.terrain_at(x, y) == Terrain::Grave {
                     S_grave
                 } else {

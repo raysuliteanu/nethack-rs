@@ -149,7 +149,7 @@ impl Game {
             let what = an_upper(crate::hero::role::alignment_text(alignment));
             self.print_message(&format!("{what} altar."));
         } else if is("grave") || is("headstone") {
-            self.make_grave_at(hero.x, hero.y, None);
+            self.make_grave_at(hero, None);
             if self.terrain_at(hero.x, hero.y) != Terrain::Grave {
                 self.print_message("Can't place a grave here.");
                 return Some(false);
@@ -308,7 +308,7 @@ impl Game {
         }
         self.delete_engraving_at(hero.x, hero.y);
         if melting {
-            self.start_melting_ice(hero.x, hero.y, 0);
+            self.start_melting_ice(hero, 0);
         }
         if bridge {
             self.tell_of_drawbridge("Ice");

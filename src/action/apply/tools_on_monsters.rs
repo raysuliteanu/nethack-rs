@@ -129,9 +129,10 @@ impl Game {
             .is_some_and(|steed| self.monster_has_amulet(steed))
     }
 
-    /// The hero has moved from (`x`, `y`), which may pull on leashes.
+    /// The hero has moved from `at`, which may pull on leashes.
     /// C: apply.c:check_leash()
-    pub(crate) fn pull_on_leashes(&mut self, x: i16, y: i16) {
+    pub(crate) fn pull_on_leashes(&mut self, at: Coord) {
+        let Coord { x, y } = at;
         for leash in self.leashes_in_use() {
             let id = self.objects.get(leash).corpse_species as u32;
             let pet = self

@@ -276,7 +276,7 @@ impl Game {
             let kind = (crate::display::glyph_map_symbol(glyph) - S_arrow_trap + 1) as i32;
             if matches!(kind, BEAR_TRAP | TRAPPED_DOOR | TRAPPED_CHEST) {
                 let chest = self.trapped_chest_at(kind, at.x, at.y);
-                if chest || self.trapped_door_at(kind, at.x, at.y) {
+                if chest || self.trapped_door_at(kind, at) {
                     let what = if chest { "chest" } else { "door" };
                     self.print_message(&format!("That is a trapped {what}."));
                     return ECMD_OK; // Trap ID'd, but no time elapses.

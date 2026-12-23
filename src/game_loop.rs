@@ -624,7 +624,7 @@ impl Game {
                 self.teleport_hero(None);
                 if self.hero.position != old {
                     if self.leashed_pet_is_away() {
-                        self.pull_on_leashes(old.x, old.y);
+                        self.pull_on_leashes(old);
                     }
                     // Clear the keystrokes that would be repeated.
                     self.loop_state.canned_queue.clear();

@@ -2162,7 +2162,7 @@ impl Game {
                         .filter(|&m| g.monsters.get(m).species == PM_GREMLIN),
                 );
             } else {
-                g.snuff_light_source(x, y);
+                g.snuff_light_source(Coord { x, y });
             }
         };
         let (x, y) = (self.hero.position.x, self.hero.position.y);
@@ -2232,18 +2232,14 @@ impl Game {
         self.free_object_tree(water);
     }
 
-    /// Puts out the light of an object at (`x`, `y`).
+    /// Puts out the light of an object at `at`.
     /// C: light.c:snuff_light_source()
-    pub(crate) fn snuff_light_source(&mut self, x: i16, y: i16) {
+    pub(crate) fn snuff_light_source(&mut self, at: Coord) {
         let found = self
             .lights
             .iter()
             .find_map(|light_source| match light_source.id {
-                crate::display::light::LightId::Object(o)
-                    if light_source.position == Coord { x, y } =>
-                {
-                    Some(o)
-                }
+                crate::display::light::LightId::Object(o) if light_source.position == at => Some(o),
                 _ => None,
             });
         if let Some(object) = found
@@ -2420,8 +2416,9 @@ impl Game {
         object
     }
 
-    /// Falling `object` lands at (`x`, `y`).
-    fn land_falling_rock(&mut self, object: ObjectId, x: i16, y: i16) {
+    /// Falling `object` lands at `at`.
+    fn land_falling_rock(&mut self, object: ObjectId, at: Coord) {
+        let Coord { x, y } = at;
         if !self.floor_effects(object, x, y) {
             self.place_object(object, x, y);
             self.stack_object(object);
@@ -2515,7 +2512,7 @@ impl Game {
             self.wake_monsters_near(x, y, 4 * 4);
         }
         // Drop the rock/boulder to the floor.
-        self.land_falling_rock(rock, x, y);
+        self.land_falling_rock(rock, Coord { x, y });
     }
 
     /// A boulder falls on the hero.
@@ -2557,7 +2554,7 @@ impl Game {
             }
         }
         self.wake_monsters_near(self.hero.position.x, self.hero.position.y, 4 * 4);
-        self.land_falling_rock(object, self.hero.position.x, self.hero.position.y);
+        self.land_falling_rock(object, self.hero.position);
         if damage != 0 {
             let damage = self.maybe_half_physical_damage(damage);
             self.lose_hit_points(damage, "scroll of earth");

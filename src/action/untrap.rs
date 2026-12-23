@@ -208,7 +208,7 @@ impl Game {
         self.hero.moved = true;
         self.update_location(hero.x, hero.y);
         self.recalculate_vision(1);
-        self.pull_on_leashes(hero.x, hero.y);
+        self.pull_on_leashes(hero);
         if let Some(drag) = drag {
             self.settle_ball_and_chain(drag);
         }

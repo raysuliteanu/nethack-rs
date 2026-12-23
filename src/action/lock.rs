@@ -59,14 +59,14 @@ impl Game {
         self.ask_yes_no(query, "ynq", b'q', true)
     }
 
-    /// Whether the hero is picking the lock of the door at (`x`, `y`).
+    /// Whether the hero is picking the lock of the door at `at`.
     /// C: lock.c:picking_at()
-    pub(crate) fn is_picking_lock_at(&self, x: i16, y: i16) -> bool {
+    pub(crate) fn is_picking_lock_at(&self, at: Coord) -> bool {
         self.loop_state
             .occupation
             .as_ref()
             .is_some_and(|o| o.action == OccupationAction::PickLock)
-            && self.loop_state.lock_work.door == Some(Coord { x, y })
+            && self.loop_state.lock_work.door == Some(at)
     }
 
     /// What the hero is doing to the lock.
@@ -964,10 +964,10 @@ impl Game {
         self.open_at(None)
     }
 
-    /// Tries to open the door at (`x`, `y`), as walking into it with the
+    /// Tries to open the door at `at`, as walking into it with the
     /// `autoopen` option does.
-    pub(crate) fn open_door_in_direction(&mut self, x: i16, y: i16) -> i32 {
-        self.open_at(Some(Coord { x, y }))
+    pub(crate) fn open_door_in_direction(&mut self, at: Coord) -> i32 {
+        self.open_at(Some(at))
     }
 
     /// Tries to open the door at `at`, or asks which.

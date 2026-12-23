@@ -1418,7 +1418,7 @@ impl Game {
         step: (i16, i16),
     ) -> Rolled {
         let Coord { x, y } = at;
-        if self.down_gate(x, y).is_some() && self.ship_object(boulder, x, y, false) {
+        if self.down_gate(Coord { x, y }).is_some() && self.ship_object(boulder, x, y, false) {
             return Rolled::Gone;
         }
         let seen = self.vision.can_see_location(x, y);

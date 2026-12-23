@@ -203,7 +203,7 @@ impl Game {
         let corpse = self.make_corpse_or_statue(CORPSE, Some(species), x, y, CORPSTAT_INIT);
         let name = self.player_name.clone();
         let corpse = self.name_object(corpse, &name, 0);
-        self.make_grave_at(x, y, Some(&format!("{name}, {story}")));
+        self.make_grave_at(Coord { x, y }, Some(&format!("{name}, {story}")));
         if self.terrain_at(x, y) == Terrain::Grave && !was_grave {
             // Corpse isn't buried.
             self.level

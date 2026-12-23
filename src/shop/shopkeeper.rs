@@ -1497,7 +1497,7 @@ impl Game {
             // No terrain fix necessary (trap removal or manually repaired).
             return true;
         }
-        let picked = self.closed_door(x, y) && self.is_picking_lock_at(x, y);
+        let picked = self.closed_door(x, y) && self.is_picking_lock_at(Coord { x, y });
         // Door or wall repair; trap, if any, is now gone; restore original
         // terrain type and move any items away.
         let cell = self.level.cell_mut(damage.place).expect("on the map");

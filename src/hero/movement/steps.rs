@@ -412,7 +412,7 @@ impl Game {
         {
             self.hero.appearance_type = crate::monster::creation::APPEARANCE_NOTHING;
         }
-        self.pull_on_leashes(self.hero.previous_position.x, self.hero.previous_position.y);
+        self.pull_on_leashes(self.hero.previous_position);
         if self.hero.previous_position.x != new_x || self.hero.previous_position.y != new_y {
             // Let the caller know, so that it can smudge engravings.
             self.loop_state.move_succeeded |= self.move_attempt & (DOMOVE_RUSH | DOMOVE_WALK);

@@ -194,8 +194,8 @@ impl Game {
     }
 
     /// C: dig.c:pick_can_reach()
-    fn pick_can_reach(&self, pick: ObjectId, x: i16, y: i16) -> bool {
-        let trap = self.trap_at(Coord { x, y });
+    fn pick_can_reach(&self, pick: ObjectId, at: Coord) -> bool {
+        let trap = self.trap_at(at);
         // A pit only affects item positioning when it is known.
         let target_in_pit = trap.is_some_and(|t| {
             let t = &self.level.traps[t];
@@ -227,9 +227,9 @@ impl Game {
                 None
             };
         }
-        if self.object_kind_at(STATUE, x, y) && self.pick_can_reach(tool, x, y) {
+        if self.object_kind_at(STATUE, x, y) && self.pick_can_reach(tool, Coord { x, y }) {
             Some(DigTarget::Statue)
-        } else if self.object_kind_at(BOULDER, x, y) && self.pick_can_reach(tool, x, y) {
+        } else if self.object_kind_at(BOULDER, x, y) && self.pick_can_reach(tool, Coord { x, y }) {
             Some(DigTarget::Boulder)
         } else if self.closed_door(x, y) {
             Some(DigTarget::Door)
@@ -565,9 +565,10 @@ impl Game {
         }
     }
 
-    /// Tells why the hero can't dig at (`x`, `y`).
+    /// Tells why the hero can't dig at `at`.
     /// C: dig.c:digcheck_fail_message()
-    fn report_dig_check(&mut self, result: DigCheck, x: i16, y: i16) {
+    fn report_dig_check(&mut self, result: DigCheck, at: Coord) {
+        let Coord { x, y } = at;
         let axe = self.worn.weapon.is_some_and(|w| self.is_axe(w));
         let verb = if axe { "chop" } else { "dig in" };
         match result {
@@ -646,7 +647,7 @@ impl Game {
         if down {
             check = self.dig_check(Digger::Hero, hero.x, hero.y);
             if check.failed() {
-                self.report_dig_check(check, hero.x, hero.y);
+                self.report_dig_check(check, hero);
                 return false;
             }
         } else if !self.may_dig(x, y) {
@@ -1599,7 +1600,7 @@ impl Game {
             self.set_door_flags(x, y, |flags| flags | crate::action::fountain::WARNED);
             self.dry_up_fountain(x, y, by_hero);
         } else if terrain == Terrain::Sink {
-            self.break_sink(x, y);
+            self.break_sink(Coord { x, y });
         } else if terrain == Terrain::DrawbridgeDown || self.is_drawbridge_wall(x, y) {
             // If under the portcullis, the bridge is adjacent.
             if let Some(span) = self.drawbridge_span(x, y) {

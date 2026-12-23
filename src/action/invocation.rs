@@ -26,17 +26,17 @@ use crate::tables::ids::*;
 const ACHIEVEMENT_INVOCATION: i8 = 5;
 
 impl Game {
-    /// Whether (`x`, `y`) is where the invocation is to be performed.
+    /// Whether `at` is where the invocation is to be performed.
     /// C: hack.c:invocation_pos()
-    pub(super) fn is_invocation_spot(&self, x: i16, y: i16) -> bool {
+    pub(super) fn is_invocation_spot(&self, at: Coord) -> bool {
         self.topology.is_invocation_level(self.hero.level)
-            && self.level.invocation_position == Some(Coord { x, y })
+            && self.level.invocation_position == Some(at)
     }
 
     /// Whether the hero is where the invocation is still to be performed.
     fn hero_can_invoke(&self) -> bool {
         let Coord { x, y } = self.hero.position;
-        self.is_invocation_spot(x, y) && self.stairway_at(x, y).is_none()
+        self.is_invocation_spot(Coord { x, y }) && self.stairway_at(x, y).is_none()
     }
 
     /// A clue when the hero is on the vibrating square.
@@ -295,9 +295,10 @@ impl Game {
         }
     }
 
-    /// Whether (`x`, `y`) is a wall that the invocation would bring down.
+    /// Whether `at` is a wall that the invocation would bring down.
     /// C: mklev.c:mkinvk_check_wall()
-    fn invocation_breaks_wall(&self, x: i16, y: i16) -> bool {
+    fn invocation_breaks_wall(&self, at: Coord) -> bool {
+        let Coord { x, y } = at;
         crate::dungeon::level::is_on_map(x, y) && {
             let terrain = self.terrain_at(x, y);
             terrain <= Terrain::DrawbridgeWall || terrain == Terrain::IronBars
@@ -339,9 +340,8 @@ impl Game {
             .level
             .invocation_position
             .expect("the hero is on the invocation position");
-        let breaks = |g: &Game, places: &[Coord]| {
-            places.iter().any(|at| g.invocation_breaks_wall(at.x, at.y))
-        };
+        let breaks =
+            |g: &Game, places: &[Coord]| places.iter().any(|at| g.invocation_breaks_wall(*at));
         let near_walls = breaks(self, &[center])
             || (1..7).any(|distance| {
                 let (rows, columns) = Self::invocation_ring(center, distance);

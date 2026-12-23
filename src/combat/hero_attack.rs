@@ -1649,7 +1649,7 @@ impl Game {
                 self.you(&format!("succeed in destroying {what}.  Congratulations!"));
                 let hero = self.hero.position;
                 let cursed = self.objects.get(object).cursed;
-                self.release_camera_demon(cursed, hero.x, hero.y);
+                self.release_camera_demon(cursed, hero);
                 self.use_up(object);
                 blow.outcome = Some(true);
             }

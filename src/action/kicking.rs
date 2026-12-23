@@ -198,7 +198,7 @@ impl Game {
         let mut shown = 0;
         if let Some(monster) = monster {
             shown = self.glyph_at(x, y);
-            if !self.may_kick_monster(monster, x, y) {
+            if !self.may_kick_monster(monster, Coord { x, y }) {
                 return if self.action_context.hero_moved {
                     ECMD_TIME
                 } else {
@@ -251,11 +251,11 @@ impl Game {
         ECMD_TIME
     }
 
-    /// Whether the hero goes on to kick `monster` at (`x`, `y`).
+    /// Whether the hero goes on to kick `monster` at `at`.
     /// C: dokick.c:maybe_kick_monster()
-    fn may_kick_monster(&mut self, monster: MonsterId, x: i16, y: i16) -> bool {
+    fn may_kick_monster(&mut self, monster: MonsterId, at: Coord) -> bool {
         let forced = self.action_context.force_fight;
-        self.projectile_position = Coord { x, y };
+        self.projectile_position = at;
         if !self.monsters.get(monster).peaceful || !self.can_spot_monster(monster) {
             self.action_context.force_fight = true; // Attack even if invisible.
         }
@@ -390,7 +390,7 @@ impl Game {
         }
         let name = self.monster_name(monster);
         self.you(&format!("kick {name}."));
-        if self.monster_avoids_kick(monster, x, y, clumsy, martial) {
+        if self.monster_avoids_kick(monster, Coord { x, y }, clumsy, martial) {
             self.monster_responds_to_kick(monster, false, true);
             return;
         }
@@ -451,17 +451,17 @@ impl Game {
         bonus
     }
 
-    /// Whether `monster` blocks the hero's kick at (`x`, `y`), or gets away.
+    /// Whether `monster` blocks the hero's kick at `at`, or gets away.
     /// C: dokick.c:kick_monster()
     /// C: mon.c:maybe_mnexto()
     fn monster_avoids_kick(
         &mut self,
         monster: MonsterId,
-        x: i16,
-        y: i16,
+        at: Coord,
         clumsy: bool,
         martial: bool,
     ) -> bool {
+        let Coord { x, y } = at;
         let t = self.monster_type_of(monster);
         if self.rng.below(if clumsy { 3 } else { 4 }) != 0 || (!clumsy && t.is_big()) {
             return false;
@@ -1469,7 +1469,7 @@ impl Game {
         if self.rng.below(4) != 0 {
             self.kick_hurts(x, y, ""); // Minor injury.
         } else if !disturbed && self.rng.below(2) == 0 {
-            self.disturb_grave(x, y);
+            self.disturb_grave(Coord { x, y });
         } else {
             self.exercise(A_WIS, false);
             let alignment = self.hero.alignment;
@@ -1611,7 +1611,7 @@ impl Game {
             self.set_door_flags(x, y, |flags| flags | SINK_WASHER_CAME);
             self.exercise(A_DEX, true);
         } else if self.rng.below(3) == 0 {
-            self.sink_backs_up(x, y);
+            self.sink_backs_up(Coord { x, y });
         } else {
             self.kick_hurts(x, y, "");
         }

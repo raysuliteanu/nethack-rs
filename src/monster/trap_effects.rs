@@ -1397,7 +1397,7 @@ impl Game {
                 }
             }
         }
-        if self.burn_floor_objects(at.x, at.y, sees, false)
+        if self.burn_floor_objects(at, sees, false)
             && !sees
             && self.distance_to_hero(at.x, at.y) <= 3 * 3
         {

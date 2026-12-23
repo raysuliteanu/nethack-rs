@@ -1687,7 +1687,7 @@ impl Game {
             let head = self.inventory;
             self.ignite_items(head);
         }
-        if box_.is_none() && self.burn_floor_objects(hero.x, hero.y, sees, true) && !sees {
+        if box_.is_none() && self.burn_floor_objects(hero, sees, true) && !sees {
             self.you("smell paper burning.");
         }
         if self.is_ice(hero.x, hero.y) {

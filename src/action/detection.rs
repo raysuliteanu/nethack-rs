@@ -1498,9 +1498,10 @@ impl Game {
             || self.monster_at_position(x, y).is_some_and(carries)
     }
 
-    /// Whether the map shows a trapped door of `kind` at (`x`, `y`).
+    /// Whether the map shows a trapped door of `kind` at `at`.
     /// C: detect.c:trapped_door_at()
-    pub(crate) fn trapped_door_at(&mut self, kind: i32, x: i16, y: i16) -> bool {
+    pub(crate) fn trapped_door_at(&mut self, kind: i32, at: Coord) -> bool {
+        let Coord { x, y } = at;
         use crate::dungeon::level::{D_BROKEN, D_ISOPEN, D_NODOOR};
         if !crate::display::glyph_is_trap(self.glyph_at(x, y))
             || kind != TRAPPED_DOOR

@@ -2018,7 +2018,7 @@ impl Game {
             .topology
             .get_level(hero_level, self.topology.depth(hero_level) - 1);
         let m = self.monsters.get(monster);
-        if self.can_rise_up(m.position.x, m.position.y) && above != hero_level {
+        if self.can_rise_up(m.position) && above != hero_level {
             if seen {
                 let name = self.monster_name_upper(monster);
                 let m = self.monsters.get(monster);
@@ -2727,7 +2727,7 @@ impl Game {
         if snuffs {
             let m = self.monster(monster);
             let (x, y) = (m.position.x, m.position.y);
-            self.snuff_light_source(x, y);
+            self.snuff_light_source(Coord { x, y });
         }
         merged
     }

@@ -664,7 +664,7 @@ impl Game {
                 self.add_damage(x, y, 0);
             }
         }
-        if result && self.is_picking_lock_at(x, y) {
+        if result && self.is_picking_lock_at(Coord { x, y }) {
             // Maybe unseen monster zaps unlocking while hero is picking.
             self.stop_occupation();
             self.reset_lock_work();

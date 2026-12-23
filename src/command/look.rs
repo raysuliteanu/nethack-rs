@@ -559,7 +559,7 @@ impl Game {
     pub(super) fn trap_description(&mut self, kind: i32, x: i16, y: i16) -> String {
         if self.trapped_chest_at(kind, x, y) {
             "trapped chest".to_owned() // Might actually be a large box.
-        } else if self.trapped_door_at(kind, x, y) {
+        } else if self.trapped_door_at(kind, Coord { x, y }) {
             "trapped door".to_owned() // Not "trap door"...
         } else {
             self.trap_name(kind as u8, false)

@@ -242,7 +242,7 @@ impl Game {
         if gone {
             self.destroy_object(object);
         } else {
-            if self.down_gate(x, y).is_some() {
+            if self.down_gate(Coord { x, y }).is_some() {
                 gone = self.ship_object(object, x, y, false);
             }
             if !gone {

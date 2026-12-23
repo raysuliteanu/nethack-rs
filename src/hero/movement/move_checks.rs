@@ -15,7 +15,7 @@
 
 use super::{DO_MOVE, TEST_TRAP, TEST_TRAV};
 use crate::dungeon::level::Terrain;
-use crate::dungeon::level::{D_BROKEN, D_NODOOR};
+use crate::dungeon::level::{Coord, D_BROKEN, D_NODOOR};
 use crate::game::Game;
 use crate::game_loop::AfterMove;
 use crate::tables::Species;
@@ -338,7 +338,7 @@ impl Game {
                             && !self.stunned()
                             && !self.fumbling()
                         {
-                            let result = self.open_door_in_direction(x, y);
+                            let result = self.open_door_in_direction(Coord { x, y });
                             // Option `autounlock` may have queued a kick at the
                             // door. That is the next command if the door counts
                             // as opened.

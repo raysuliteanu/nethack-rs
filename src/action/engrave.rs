@@ -914,9 +914,10 @@ impl Game {
         attempt.result
     }
 
-    /// Wakes the undead in the grave at (`x`, `y`).
+    /// Wakes the undead in the grave at `at`.
     /// C: engrave.c:disturb_grave()
-    pub(super) fn disturb_grave(&mut self, x: i16, y: i16) {
+    pub(super) fn disturb_grave(&mut self, at: Coord) {
+        let Coord { x, y } = at;
         self.you("disturb the undead!");
         // In a grave, C's `disturbed` is the same bit as `horizontal`.
         let cell = self
@@ -990,7 +991,7 @@ impl Game {
             let at = self.hero.position;
             let cell = self.level.cell(at).expect("a grave");
             if !cell.horizontal {
-                self.disturb_grave(at.x, at.y);
+                self.disturb_grave(at);
                 return;
             }
         }
@@ -1423,9 +1424,10 @@ impl Game {
         i32::from(more)
     }
 
-    /// A grave at (`x`, `y`) with a random epitaph, if the spot allows.
+    /// A grave at `at` with a random epitaph, if the spot allows.
     /// C: engrave.c:make_grave()
-    pub fn make_grave_at(&mut self, x: i16, y: i16, text: Option<&str>) {
+    pub fn make_grave_at(&mut self, at: Coord, text: Option<&str>) {
+        let Coord { x, y } = at;
         let terrain = self.level.cell(Coord { x, y }).expect("on the map").terrain;
         if !matches!(terrain, Terrain::Room | Terrain::Grave)
             || self.trap_at(Coord { x, y }).is_some()

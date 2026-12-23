@@ -15,6 +15,7 @@
 //! C: apply.c
 //! C: mthrowu.c
 
+use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::traits::Creature;
 use crate::object::OBJ_INVENT;
@@ -73,16 +74,16 @@ const MATERIALNM: [&str; 22] = [
 ];
 
 impl Game {
-    /// Fire burns paper on the floor at (`x`, `y`), which the hero is told
+    /// Fire burns paper on the floor at `at`, which the hero is told
     /// `with_message` and pays for if `by_hero`: whether any burned.
     /// C: zap.c:burn_floor_objects()
     pub(crate) fn burn_floor_objects(
         &mut self,
-        x: i16,
-        y: i16,
+        at: Coord,
         with_message: bool,
         by_hero: bool,
     ) -> bool {
+        let Coord { x, y } = at;
         let index = crate::dungeon::level::cell_index(x, y);
         let here = self.hero_at(x, y);
         let mut burned = false;

@@ -1109,9 +1109,8 @@ impl Game {
         let is_relic = o.kind == BELL_OF_OPENING;
         let ordinary = !is_relic || o.special == 0;
         let at = self.hero.position;
-        let invoking = is_relic
-            && self.is_invocation_spot(at.x, at.y)
-            && self.stairway_at(at.x, at.y).is_none();
+        let invoking =
+            is_relic && self.is_invocation_spot(at) && self.stairway_at(at.x, at.y).is_none();
         let name = self.object_name(object);
         let name = self.the(&name);
         self.you(&format!("ring {name}."));

@@ -124,7 +124,7 @@ impl Game {
                     let left = self.spot_time_left(x, y, crate::timer::MELT_ICE_AWAY);
                     if left != 0 {
                         self.spot_stop_timers(x, y, crate::timer::MELT_ICE_AWAY);
-                        self.start_melting_ice(x, y, left);
+                        self.start_melting_ice(Coord { x, y }, left);
                     }
                 }
             }
@@ -239,7 +239,7 @@ impl Game {
                     } else {
                         self.you_hear(heard);
                     }
-                    if self.is_picking_lock_at(x, y) {
+                    if self.is_picking_lock_at(Coord { x, y }) {
                         self.stop_occupation();
                         self.reset_lock_work();
                     }
@@ -255,7 +255,7 @@ impl Game {
         let objects = self.level.objects_at[crate::dungeon::level::cell_index(x, y)].is_some();
         if objects
             && damage_type == ZT_FIRE
-            && self.burn_floor_objects(x, y, false, kind > 0)
+            && self.burn_floor_objects(Coord { x, y }, false, kind > 0)
             && self.vision.could_see(x, y)
         {
             self.update_location(x, y);
@@ -434,16 +434,16 @@ impl Game {
             self.update_location(x, y);
         }
         if !lava {
-            self.start_melting_ice(x, y, 0);
+            self.start_melting_ice(Coord { x, y }, 0);
             self.object_ice_effects(x, y, true);
         }
         3
     }
 
-    /// New ice at (`x`, `y`) will melt, in `least` turns or later, or is there
+    /// New ice at `at` will melt, in `least` turns or later, or is there
     /// to stay.
     /// C: zap.c:start_melt_ice_timeout()
-    pub(crate) fn start_melting_ice(&mut self, x: i16, y: i16, least: i64) {
+    pub(crate) fn start_melting_ice(&mut self, at: Coord, least: i64) {
         const LEAST: i32 = 50;
         const MOST: i32 = 2000;
         let mut when = (least as i32).max(LEAST - 1);
@@ -460,7 +460,7 @@ impl Game {
             i64::from(when),
             crate::timer::TIMER_LEVEL,
             crate::timer::MELT_ICE_AWAY,
-            crate::timer::TimerArg::Location(Coord { x, y }),
+            crate::timer::TimerArg::Location(at),
         );
     }
 }
