@@ -60,6 +60,31 @@ the "Porting status" section of `README.md` and check whether
 `docs/porting-plan.md`, especially "Where the port stands", needs updating.
 Do this for phases only, not for individual items.
 
+## Refactoring
+
+A refactoring changes how the code is structured, never what the game does:
+it must still match C. `docs/refactoring-plan.md` plans the work; these rules
+hold for any refactoring, planned there or not.
+
+- Make one kind of change in a commit: a move, a rename, a visibility change
+  or a type change. A move changes paths and `mod`/`use` lines only, so its
+  diff shows as renames. A commit that splits a file may also make an item
+  `pub(super)` where the split parts it from its caller.
+- Never change an expected output, a baseline, an oracle patch or a sweep's
+  seeds to make a refactoring pass. If a comparison fails, the commit is
+  wrong.
+- Rename with the IDE (RustRover's `rename_refactoring`), not by search and
+  replace, and build afterwards.
+- When a path or name changes, change its users with it (the oracle and fuzz
+  crates, benches, scripts, docs). Leave no `pub use` at the old path.
+- A type that replaces an integer wraps the same integer type, and must hold
+  every value C can put there (damaged saves and the bugs kept from C
+  included): otherwise use a newtype with constants, not an `enum`. Saved
+  layouts do not change; convert at the save codec.
+- Commit with the type `refactor`, so that the changelog shows nothing.
+- Run `just check` and the sweep nearest the change for each commit, and
+  `just verify` on every lane before saying a group of changes is done.
+
 ## Changelog
 
 `just changelog VERSION` writes a release's section of `CHANGELOG.md` with
