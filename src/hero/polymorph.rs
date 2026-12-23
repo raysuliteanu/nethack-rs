@@ -46,19 +46,19 @@ const NO_LONGER_RESISTANT: &str = "No longer petrify-resistant, you";
 /// How the hero polymorphs.
 /// C: POLY_NOFLAGS
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct PolymorphOptions {
+pub(crate) struct PolymorphOptions {
     /// The player chooses.
     /// C: POLY_CONTROLLED
-    pub controlled: bool,
+    pub(crate) controlled: bool,
     /// Into what the hero's kind can: a vampire's shapes.
     /// C: POLY_MONSTER
-    pub monster: bool,
+    pub(crate) monster: bool,
     /// Back into a vampire.
     /// C: POLY_REVERT
-    pub revert: bool,
+    pub(crate) revert: bool,
     /// Dragon armor, lycanthropy and vampirism come before the choice.
     /// C: POLY_LOW_CTRL
-    pub low_control: bool,
+    pub(crate) low_control: bool,
 }
 
 /// What is to be done once the form has been settled.
@@ -396,7 +396,7 @@ impl Game {
 
     /// The hero polymorphs.
     /// C: polyself.c:polyself()
-    pub fn polymorph_hero(&mut self, options: PolymorphOptions) {
+    pub(crate) fn polymorph_hero(&mut self, options: PolymorphOptions) {
         let draconian = self
             .worn
             .body_armor
@@ -1191,7 +1191,7 @@ impl Game {
     /// The most strength that the hero's form can have.
     /// C: polyself.c:uasmon_maxStr()
     /// C: role.c:character_race()
-    pub(crate) fn form_maximum_strength(&self) -> i32 {
+    pub(super) fn form_maximum_strength(&self) -> i32 {
         let t = self.hero_type();
         let mut species = self.hero.current_species;
         if t.is_orc() {
@@ -1465,7 +1465,7 @@ impl Game {
     /// polymorph timing out or dying from loss of hit points while being
     /// polymorphed.
     /// C: polyself.c:rehumanize()
-    pub fn return_to_own_form(&mut self) {
+    pub(crate) fn return_to_own_form(&mut self) {
         let was_flying = self.flying();
         // You can't revert back while unchanging.
         if self.unchanging() {
@@ -1531,7 +1531,7 @@ impl Game {
 
     /// A dragon hero's skin becomes the armor that it was.
     /// C: polyself.c:skinback()
-    pub(crate) fn skin_turns_to_armor(&mut self, silently: bool) {
+    fn skin_turns_to_armor(&mut self, silently: bool) {
         let Some(skin) = self.worn.skin else { return };
         let light = self.artifact_light_radius(skin);
         if !silently {
@@ -1548,7 +1548,7 @@ impl Game {
 
     /// A lycanthrope hero turns into the beast.
     /// C: were.c:you_were()
-    pub fn hero_turns_beast(&mut self) {
+    pub(crate) fn hero_turns_beast(&mut self) {
         let lycanthropy = self.hero.lycanthropy;
         if self.unchanging() || self.hero.current_species == lycanthropy {
             return;
@@ -1572,7 +1572,7 @@ impl Game {
 
     /// A lycanthrope hero turns back, and is cured with `purify`.
     /// C: were.c:you_unwere()
-    pub fn hero_turns_back(&mut self, purify: bool) {
+    pub(crate) fn hero_turns_back(&mut self, purify: bool) {
         let controllable = self.controls_polymorph();
         if purify {
             self.you_feel("purified.");

@@ -75,8 +75,8 @@ const UNDEF_SPE: i8 = 0o177;
 const UNDEF_BLESS: i8 = 2;
 
 /// C: RIGHT_HANDED, LEFT_HANDED
-pub const RIGHT_HANDED: u8 = 0;
-pub const LEFT_HANDED: u8 = 1;
+pub(crate) const RIGHT_HANDED: u8 = 0;
+const LEFT_HANDED: u8 = 1;
 
 /// C: A_CHAOTIC
 const A_CHAOTIC: i8 = -1;
@@ -94,13 +94,13 @@ const GOLD_SYM: i8 = b'$' as i8;
 const INVLET_BASIC: i32 = 52;
 
 /// C: NO_SPELL
-pub const NO_SPELL: i16 = 0;
+pub(crate) const NO_SPELL: i16 = 0;
 /// The number of spells a hero can know.
 /// C: MAXSPELL
-pub const MAXSPELL: usize = (LAST_SPELL - FIRST_SPELL + 1) as usize;
+pub(crate) const MAXSPELL: usize = (LAST_SPELL - FIRST_SPELL + 1) as usize;
 /// How long a freshly learned spell is remembered.
 /// C: KEEN
-pub const KEEN: i32 = 20000;
+pub(crate) const KEEN: i32 = 20000;
 
 /// One remembered spell.
 /// C: struct spell
@@ -1123,7 +1123,7 @@ impl Game {
     /// C: polyself.c:set_uasmon()
     /// C: mondata.c:set_mon_data()
     /// C: mon.c:valid_vampshiftform()
-    pub fn set_hero_as_monster(&mut self) {
+    pub(crate) fn set_hero_as_monster(&mut self) {
         let monster_type = self.monster_types[self.hero.current_species as usize];
         // Prorate unused movement if the new form is slower.
         let old_speed = std::mem::replace(&mut self.hero.form_speed, i32::from(monster_type.speed));
@@ -1716,7 +1716,7 @@ impl Game {
     /// it can; returns what it became.
     /// C: invent.c:addinv()
     /// C: invent.c:addinv_core0()
-    pub fn add_to_inventory(&mut self, object: ObjectId) -> ObjectId {
+    pub(crate) fn add_to_inventory(&mut self, object: ObjectId) -> ObjectId {
         self.add_to_inventory_before(object, None)
     }
 
@@ -1924,7 +1924,7 @@ impl Game {
 
     /// Works out the hero's luck bonus from what they carry.
     /// C: attrib.c:set_moreluck()
-    pub fn set_luck_bonus(&mut self) {
+    pub(crate) fn set_luck_bonus(&mut self) {
         const LUCKADD: i8 = 3;
         let luck_bonus = self.stone_luck(true);
         self.hero.luck_bonus = if luck_bonus == 0 && self.carrying(LUCKSTONE).is_none() {
@@ -2085,7 +2085,7 @@ impl Game {
 
     /// How much more the hero carries than they can.
     /// C: hack.c:inv_weight()
-    pub fn inventory_weight(&mut self) -> i32 {
+    pub(crate) fn inventory_weight(&mut self) -> i32 {
         let mut weight = 0;
         let mut object = self.inventory;
         let throws_rocks = self.monster_types[self.hero.current_species as usize].throws_rocks();
@@ -2104,7 +2104,7 @@ impl Game {
 
     /// How much the hero can carry.
     /// C: hack.c:weight_cap()
-    pub fn weight_cap(&mut self) -> i32 {
+    pub(crate) fn weight_cap(&mut self) -> i32 {
         const WT_WEIGHTCAP_STRCON: i64 = 25;
         const WT_WEIGHTCAP_SPARE: i64 = 50;
         const MAX_CARR_CAP: i64 = 1000;
@@ -2174,7 +2174,7 @@ impl Game {
 
     /// Puts `object` (or nothing) in the hero's equipment slots `mask`.
     /// C: worn.c:setworn()
-    pub fn set_worn(&mut self, object: Option<ObjectId>, mask: i64) {
+    pub(crate) fn set_worn(&mut self, object: Option<ObjectId>, mask: i64) {
         if mask & (W_ARM | I_SPECIAL) == (W_ARM | I_SPECIAL) {
             // Restoring saved game; no properties are conferred via skin.
             self.worn.skin = object;
@@ -2251,7 +2251,7 @@ impl Game {
 
     /// Takes `object` out of whatever equipment slots it is in.
     /// C: worn.c:setnotworn()
-    pub fn set_not_worn(&mut self, object: Option<ObjectId>) {
+    pub(crate) fn set_not_worn(&mut self, object: Option<ObjectId>) {
         let Some(o) = object else { return };
         if self.hero.two_weapon && (object == self.worn.weapon || object == self.worn.swap_weapon) {
             self.set_two_weapon(false);
@@ -2296,7 +2296,7 @@ impl Game {
     /// Whether `object` is welded to the hero's hand, which the hero learns
     /// is a curse.
     /// C: wield.c:welded()
-    pub fn welded(&mut self, object: ObjectId) -> bool {
+    pub(crate) fn welded(&mut self, object: ObjectId) -> bool {
         if Some(object) != self.worn.weapon {
             return false;
         }
@@ -2309,7 +2309,7 @@ impl Game {
 
     /// Whether `object` welds itself to a hand that wields it.
     /// C macro: wield.c:will_weld()
-    pub fn will_weld(&self, object: ObjectId) -> bool {
+    pub(crate) fn will_weld(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         o.cursed
             && (o.class == WEAPON_CLASS
@@ -2329,7 +2329,7 @@ impl Game {
     }
 
     /// C: wield.c:weldmsg()
-    pub fn weld_message(&mut self, object: ObjectId) {
+    pub(crate) fn weld_message(&mut self, object: ObjectId) {
         let hand = self.hands(self.bimanual(object));
         let saved_worn_mask = std::mem::take(&mut self.objects.get_mut(object).worn_mask);
         let name = self.your_object_with_verb_capitalized(object, Some("are"));
@@ -2358,7 +2358,7 @@ impl Game {
     }
 
     /// C: wield.c:setuwep()
-    pub fn set_weapon(&mut self, object: Option<ObjectId>) {
+    pub(crate) fn set_weapon(&mut self, object: Option<ObjectId>) {
         if object == self.worn.weapon {
             return;
         }
@@ -2400,12 +2400,12 @@ impl Game {
     }
 
     /// C: wield.c:setuqwep()
-    pub fn set_quiver(&mut self, object: Option<ObjectId>) {
+    pub(crate) fn set_quiver(&mut self, object: Option<ObjectId>) {
         self.set_worn(object, W_QUIVER);
     }
 
     /// C: wield.c:setuswapwep()
-    pub fn set_swap_weapon(&mut self, object: Option<ObjectId>) {
+    pub(crate) fn set_swap_weapon(&mut self, object: Option<ObjectId>) {
         self.set_worn(object, W_SWAPWEP);
     }
 
@@ -2530,7 +2530,7 @@ impl Game {
     }
 
     /// C: weapon.c:unrestrict_weapon_skill()
-    pub(crate) fn unrestrict_weapon_skill(&mut self, skill: i8) {
+    pub(super) fn unrestrict_weapon_skill(&mut self, skill: i8) {
         if skill < P_NUM_SKILLS {
             let s = &mut self.hero.weapon_skills[skill as usize];
             if s.skill == i16::from(P_ISRESTRICTED) {
@@ -2600,7 +2600,7 @@ impl Game {
 
     /// How many spells the hero knows.
     /// C: spell.c:num_spells()
-    pub fn spell_count(&self) -> usize {
+    pub(crate) fn spell_count(&self) -> usize {
         (0..MAXSPELL)
             .find(|&i| self.spellbook[i].id == NO_SPELL)
             .unwrap_or(MAXSPELL)
@@ -2610,7 +2610,7 @@ impl Game {
 
     /// Recomputes the hero's armor class.
     /// C: do_wear.c:find_ac()
-    pub fn find_armor_class(&mut self) {
+    pub(crate) fn find_armor_class(&mut self) {
         let mut armor_class =
             i32::from(self.monster_types[self.hero.current_species as usize].armor_class);
         let w = self.worn;

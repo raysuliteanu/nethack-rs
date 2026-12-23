@@ -172,7 +172,7 @@ impl Game {
 
     /// Curses some of the hero's things.
     /// C: sit.c:rndcurse()
-    pub fn random_curse(&mut self) {
+    pub(crate) fn random_curse(&mut self) {
         if self.wields_artifact(ART_MAGICBANE) && self.rng.below(20) != 0 {
             self.you("feel a malignant aura surround the magic-absorbing blade.");
             return;
@@ -272,7 +272,7 @@ impl Game {
 
     /// `book` has become cursed, which stops the hero reading it.
     /// C: spell.c:book_cursed()
-    pub fn book_cursed(&mut self, book: ObjectId) {
+    pub(crate) fn book_cursed(&mut self, book: ObjectId) {
         let reading =
             matches!(&self.loop_state.occupation, Some(o) if o.action == OccupationAction::Learn);
         if self.objects.get(book).cursed
@@ -311,7 +311,7 @@ impl Game {
 
     /// Goes on studying, as an occupation: 1 if there is more.
     /// C: spell.c:learn()
-    pub fn learn(&mut self) -> i32 {
+    pub(crate) fn learn(&mut self) -> i32 {
         // The book may be gone; nobody notices until its end.
         let book = self.action_context.spellbook.book;
         let lenses = self
@@ -408,7 +408,7 @@ impl Game {
 
     /// Reads spellbook `book`: whether that takes time.
     /// C: spell.c:study_book()
-    pub fn study_book(&mut self, book: ObjectId) -> bool {
+    pub(crate) fn study_book(&mut self, book: ObjectId) -> bool {
         let book_type = self.objects.get(book).kind;
         let object_class = self.object_types.types[book_type as usize];
         let level = i32::from(object_class.spell_level());
@@ -532,7 +532,7 @@ impl Game {
 
     /// The hero forgets some spells.
     /// C: spell.c:losespells()
-    pub fn lose_spells(&mut self) {
+    pub(crate) fn lose_spells(&mut self) {
         self.forget_book();
         let n = self.spell_count() as i32;
         let mut bolt_index = self.rng.below(n + 1);
@@ -558,7 +558,7 @@ impl Game {
 /// How well the hero knows a spell.
 /// C: spe_Unknown, spe_Fresh, spe_GoingStale, spe_Forgotten
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum SpellKnowledge {
+pub(super) enum SpellKnowledge {
     Unknown,
     Fresh,
     GoingStale,
@@ -569,7 +569,7 @@ pub enum SpellKnowledge {
 impl Game {
     /// How well the hero knows the spell of book type `object_type`.
     /// C: spell.c:known_spell()
-    pub(crate) fn spell_knowledge(&self, object_type: i16) -> SpellKnowledge {
+    pub(super) fn spell_knowledge(&self, object_type: i16) -> SpellKnowledge {
         match self
             .spell_index(object_type)
             .map(|i| self.spellbook[i].retention)
@@ -584,7 +584,7 @@ impl Game {
     /// The hero learns the spell of book type `object_type` without a book, or
     /// relearns it: its letter, if that does anything.
     /// C: spell.c:force_learn_spell()
-    pub(crate) fn learn_spell_at_once(&mut self, object_type: i16) -> Option<u8> {
+    pub(super) fn learn_spell_at_once(&mut self, object_type: i16) -> Option<u8> {
         if matches!(object_type, SPE_BLANK_PAPER | SPE_BOOK_OF_THE_DEAD)
             || self.spell_knowledge(object_type) == SpellKnowledge::Fresh
         {
@@ -609,7 +609,7 @@ impl Game {
 
     /// Which of the hero's spells is type `object_type`.
     /// C: spell.c:spell_idx()
-    pub fn spell_index(&self, object_type: i16) -> Option<usize> {
+    pub(crate) fn spell_index(&self, object_type: i16) -> Option<usize> {
         (0..self.spell_count()).find(|&i| self.spellbook[i].id == object_type)
     }
 
@@ -704,7 +704,7 @@ impl Game {
 
     /// The `Z` command.
     /// C: spell.c:docast()
-    pub fn cast_command(&mut self) -> i32 {
+    pub(crate) fn cast_command(&mut self) -> i32 {
         let Some(spell) = self.get_spell() else {
             return ECMD_FAIL;
         };
@@ -1045,7 +1045,7 @@ impl Game {
     /// Casts spell type `object_type`, which the hero knows, at themselves if
     /// `at_hero`.
     /// C: spell.c:spelleffects()
-    pub fn spell_effects(&mut self, object_type: i16, at_hero: bool) -> i32 {
+    pub(crate) fn spell_effects(&mut self, object_type: i16, at_hero: bool) -> i32 {
         let Some(spell) = self.spell_index(object_type) else {
             return ECMD_OK;
         };
@@ -1314,7 +1314,7 @@ impl Game {
 
     /// The hero's use of skill `skill` trains it by `degree`.
     /// C: weapon.c:use_skill()
-    pub fn use_skill(&mut self, skill: i8, degree: i32) {
+    pub(crate) fn use_skill(&mut self, skill: i8, degree: i32) {
         let s = &self.hero.weapon_skills[skill as usize];
         if skill == P_NONE || s.skill == i16::from(P_ISRESTRICTED) {
             return;
@@ -1328,7 +1328,7 @@ impl Game {
 
     /// The `+` command.
     /// C: spell.c:dovspell()
-    pub fn view_spells_command(&mut self) -> i32 {
+    pub(crate) fn view_spells_command(&mut self) -> i32 {
         if self.spell_count() == 0 {
             self.you("don't know any spells right now.");
             return ECMD_OK;

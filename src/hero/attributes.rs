@@ -68,10 +68,10 @@ impl std::ops::IndexMut<u8> for Properties {
 /// Encoded strengths 18/xx and 19 and above.
 /// C macro: attrib.h:STR18()
 /// C macro: attrib.h:STR19()
-pub const fn str18(x: i32) -> i32 {
+pub(crate) const fn str18(x: i32) -> i32 {
     18 + x
 }
-pub const fn str19(x: i32) -> i32 {
+pub(crate) const fn str19(x: i32) -> i32 {
     100 + x
 }
 
@@ -811,7 +811,7 @@ impl Game {
 
 /// The experience points needed for level `lev + 1`.
 /// C: exper.c:newuexp()
-pub fn experience_for_level(level: i32) -> i64 {
+pub(crate) fn experience_for_level(level: i32) -> i64 {
     if level < 1 {
         0
     } else if level < 10 {
@@ -832,130 +832,131 @@ impl Game {
     }
 
     /// C macro: youprop.h:Fast
-    pub fn fast(&self) -> bool {
+    pub(crate) fn fast(&self) -> bool {
         self.has_property(FAST)
     }
 
     /// Speed from anything but an intrinsic.
     /// C macro: youprop.h:Very_fast
-    pub fn very_fast(&self) -> bool {
+    pub(crate) fn very_fast(&self) -> bool {
         let prop = self.hero.properties[FAST];
         prop.intrinsic & !INTRINSIC != 0 || prop.extrinsic != 0
     }
 
     /// C macro: youprop.h:Searching
-    pub fn searching(&self) -> bool {
+    pub(crate) fn searching(&self) -> bool {
         self.has_property(SEARCHING)
     }
 
     /// C macro: youprop.h:Stealth
-    pub fn stealth(&self) -> bool {
+    pub(crate) fn stealth(&self) -> bool {
         self.has_property(STEALTH) && self.hero.properties[STEALTH].blocked == 0
     }
 
     /// C macro: youprop.h:Teleportation
-    pub fn teleportation(&self) -> bool {
+    pub(crate) fn teleportation(&self) -> bool {
         self.has_property(TELEPORT)
     }
 
     /// C macro: youprop.h:Polymorph
-    pub fn polymorph(&self) -> bool {
+    pub(crate) fn polymorph(&self) -> bool {
         self.has_property(POLYMORPH)
     }
 
     /// C macro: youprop.h:Unchanging
-    pub fn unchanging(&self) -> bool {
+    pub(crate) fn unchanging(&self) -> bool {
         self.has_property(UNCHANGING)
     }
 
     /// C macro: youprop.h:Regeneration
-    pub fn regeneration(&self) -> bool {
+    fn regeneration(&self) -> bool {
         self.has_property(REGENERATION)
     }
 
     /// C macro: youprop.h:Energy_regeneration
-    pub fn energy_regeneration(&self) -> bool {
+    pub(crate) fn energy_regeneration(&self) -> bool {
         self.has_property(ENERGY_REGENERATION)
     }
 
     /// C macro: youprop.h:Sleepy
-    pub fn sleepy(&self) -> bool {
+    pub(crate) fn sleepy(&self) -> bool {
         self.has_property(SLEEPY)
     }
 
     /// C macro: allmain.c:U_CAN_REGEN()
-    pub fn hero_can_regenerate(&self) -> bool {
+    pub(crate) fn hero_can_regenerate(&self) -> bool {
         self.regeneration() || (self.sleepy() && self.hero.fell_asleep_at != 0)
     }
 
     /// C macro: youprop.h:Warning
-    pub fn warning(&self) -> bool {
+    pub(crate) fn warning(&self) -> bool {
         self.has_property(WARNING)
     }
 
     /// C macro: youprop.h:Warn_of_mon
-    pub fn warn_of_monster(&self) -> bool {
+    pub(crate) fn warn_of_monster(&self) -> bool {
         self.has_property(WARN_OF_MON)
     }
 
     /// Telepathy from a worn item.
     /// C macro: youprop.h:Unblind_telepat
-    pub fn unblind_telepathy(&self) -> bool {
+    pub(crate) fn unblind_telepathy(&self) -> bool {
         self.hero.properties[TELEPAT].extrinsic != 0
     }
 
     /// C macro: youprop.h:BClairvoyant
-    pub fn clairvoyance_blocked(&self) -> bool {
+    pub(crate) fn clairvoyance_blocked(&self) -> bool {
         self.hero.properties[CLAIRVOYANT].blocked != 0
     }
 
     /// C macro: youprop.h:Clairvoyant
-    pub fn clairvoyant(&self) -> bool {
+    pub(crate) fn clairvoyant(&self) -> bool {
         self.has_property(CLAIRVOYANT) && !self.clairvoyance_blocked()
     }
 
     /// C macro: youprop.h:Stunned
-    pub fn stunned(&self) -> bool {
+    pub(crate) fn stunned(&self) -> bool {
         self.hero.properties[STUNNED].intrinsic != 0
     }
 
     /// C macro: youprop.h:Confusion
-    pub fn confusion(&self) -> bool {
+    pub(crate) fn confusion(&self) -> bool {
         self.hero.properties[CONFUSION].intrinsic != 0
     }
 
     /// C macro: youprop.h:Fumbling
-    pub fn fumbling(&self) -> bool {
+    pub(crate) fn fumbling(&self) -> bool {
         self.has_property(FUMBLING)
     }
 
     /// C macro: youprop.h:Passes_walls
-    pub fn hero_passes_walls(&self) -> bool {
+    pub(crate) fn hero_passes_walls(&self) -> bool {
         self.has_property(PASSES_WALLS)
     }
 
     /// C macro: youprop.h:Wwalking
-    pub fn water_walking(&self) -> bool {
+    pub(crate) fn water_walking(&self) -> bool {
         self.has_property(WWALKING) && !self.topology.is_named(self.hero.level, "water")
     }
 
     /// C macro: youprop.h:Hunger
-    pub fn hunger(&self) -> bool {
+    pub(crate) fn hunger(&self) -> bool {
         self.has_property(HUNGER)
     }
 
     /// C macro: youprop.h:Slow_digestion
-    pub fn slow_digestion(&self) -> bool {
+    pub(crate) fn slow_digestion(&self) -> bool {
         self.has_property(SLOW_DIGESTION)
     }
 
     /// C macro: youprop.h:Cold_resistance
-    pub fn cold_resistance(&self) -> bool {
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn cold_resistance(&self) -> bool {
         self.has_property(COLD_RES)
     }
 
     /// C macro: youprop.h:Swimming
-    pub fn swimming(&self) -> bool {
+    pub(crate) fn swimming(&self) -> bool {
         self.has_property(SWIMMING)
             || self.hero.steed.is_some_and(|s| {
                 self.monster_types[self.monsters.get(s).species as usize].is_swimmer()
@@ -963,13 +964,13 @@ impl Game {
     }
 
     /// C macro: youprop.h:Amphibious
-    pub fn hero_amphibious(&self) -> bool {
+    pub(crate) fn hero_amphibious(&self) -> bool {
         self.has_property(MAGICAL_BREATHING)
             || self.monster_types[self.hero.current_species as usize].amphibious()
     }
 
     /// C macro: youprop.h:Breathless
-    pub fn hero_breathless(&self) -> bool {
+    pub(crate) fn hero_breathless(&self) -> bool {
         self.has_property(MAGICAL_BREATHING)
             || self.monster_types[self.hero.current_species as usize].breathless()
     }
@@ -981,7 +982,7 @@ const AVAL: i32 = 50;
 
 /// The timeout bits of an intrinsic.
 /// C: TIMEOUT
-pub const TIMEOUT: i64 = 0x00ff_ffff;
+pub(crate) const TIMEOUT: i64 = 0x00ff_ffff;
 
 /// What exercising and abusing each attribute is called.
 /// C: exertext[][]
@@ -997,7 +998,7 @@ const EXERTEXT: [[&str; 2]; A_MAX] = [
 impl Game {
     /// Exercises (`inc_or_dec` true) or abuses attribute `i`.
     /// C: attrib.c:exercise()
-    pub fn exercise(&mut self, i: usize, inc_or_dec: bool) {
+    pub(crate) fn exercise(&mut self, i: usize, inc_or_dec: bool) {
         if i == A_INT || i == A_CHA {
             return;
         }
@@ -1098,7 +1099,7 @@ impl Game {
 
     /// Adds up exercise, and now and then turns it into a gain or loss.
     /// C: attrib.c:exerchk()
-    pub fn check_exercise(&mut self) {
+    pub(crate) fn check_exercise(&mut self) {
         self.periodic_exercise();
         if self.moves >= self.action_context.next_attribute_check && self.multi_turn == 0 {
             for i in 0..A_MAX {
@@ -1147,7 +1148,7 @@ impl Game {
 impl Game {
     /// Adds `experience` experience points and `score` more score.
     /// C: exper.c:more_experienced()
-    pub fn more_experienced(&mut self, experience: i32, score: i32) {
+    pub(crate) fn more_experienced(&mut self, experience: i32, score: i32) {
         let old_experience = self.hero.experience;
         let old_score = self.hero.score_experience;
         let score_increase = 4 * i64::from(experience) + i64::from(score);
@@ -1248,7 +1249,7 @@ impl Game {
     /// The hero loses a level; at level 1 that is death by `drainer`, or
     /// just no experience.
     /// C: exper.c:losexp()
-    pub fn lose_experience_level(&mut self, drainer: Option<&str>) {
+    pub(crate) fn lose_experience_level(&mut self, drainer: Option<&str>) {
         // An explicit wizard mode request overrides resistance, and never kills.
         let drainer = if drainer == Some(LEVEL_CHANGE) {
             None
@@ -1319,7 +1320,7 @@ impl Game {
     /// Random experience points for the hero's level; `gaining` if from a
     /// potion.
     /// C: exper.c:rndexp()
-    pub fn random_experience(&mut self, gaining: bool) -> i64 {
+    pub(crate) fn random_experience(&mut self, gaining: bool) -> i64 {
         let hero_level = self.hero.experience_level;
         let min_experience = if hero_level == 1 {
             0
@@ -1343,7 +1344,7 @@ impl Game {
 
     /// Says how poison affects attribute `attribute`.
     /// C: attrib.c:poisontell()
-    pub fn poison_message(&mut self, attribute: usize, exclaim: bool) {
+    pub(crate) fn poison_message(&mut self, attribute: usize, exclaim: bool) {
         let current = i32::from(self.current_attribute(attribute));
         let end = if exclaim { '!' } else { '.' };
         match attribute {
@@ -1361,7 +1362,7 @@ impl Game {
 
     /// The hero can train skills in `n` more slots.
     /// C: weapon.c:add_weapon_skill()
-    pub(crate) fn add_weapon_skill(&mut self, n: i32) {
+    pub(super) fn add_weapon_skill(&mut self, n: i32) {
         let before = self.skills_to_advance();
         self.hero.skill_slots += n;
         if before < self.skills_to_advance() {
@@ -1395,7 +1396,7 @@ impl Game {
 
     /// Whether the hero can advance skill `skill` now.
     /// C: weapon.c:can_advance()
-    pub fn can_advance(&self, skill: i8) -> bool {
+    pub(crate) fn can_advance(&self, skill: i8) -> bool {
         self.can_advance_skill(skill, false)
     }
 
@@ -1425,7 +1426,7 @@ impl Game {
 
     /// Says that the hero can advance skill `skill`.
     /// C: weapon.c:give_may_advance_msg()
-    pub fn give_may_advance_message(&mut self, skill: i8) {
+    pub(super) fn give_may_advance_message(&mut self, skill: i8) {
         let kind = if skill == P_NONE {
             ""
         } else if skill <= P_UNICORN_HORN {
@@ -1441,7 +1442,7 @@ impl Game {
 
     /// Gains a level if the experience is enough.
     /// C: exper.c:newexplevel()
-    pub fn check_new_experience_level(&mut self) {
+    pub(crate) fn check_new_experience_level(&mut self) {
         if (self.hero.experience_level as usize) < MAXULEV
             && self.hero.experience >= experience_for_level(self.hero.experience_level)
         {

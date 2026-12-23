@@ -30,11 +30,7 @@ const ECMD_TIME: i32 = crate::command::ECMD_TIME;
 /// The species that the egg of a `mother` hatches into, always the common one
 /// if `ordinary`.
 /// C: mon.c:egg_type_from_parent()
-pub(crate) fn egg_species_of_parent(
-    rng: &mut crate::rng::GameRng,
-    mother: i16,
-    ordinary: bool,
-) -> i16 {
+fn egg_species_of_parent(rng: &mut crate::rng::GameRng, mother: i16, ordinary: bool) -> i16 {
     if ordinary || rng.below(77) != 0 {
         match mother {
             PM_QUEEN_BEE => return PM_KILLER_BEE,
@@ -48,7 +44,7 @@ pub(crate) fn egg_species_of_parent(
 impl Game {
     /// All the hero's gold goes.
     /// C: sit.c:take_gold()
-    pub(crate) fn lose_all_gold(&mut self) {
+    pub(super) fn lose_all_gold(&mut self) {
         let mut lost = false;
         for object in self.objects.object_chain(self.inventory) {
             if self.objects.get(object).class == COIN_CLASS {
@@ -432,7 +428,7 @@ impl Game {
 
     /// The `#sit` command.
     /// C: sit.c:dosit()
-    pub fn sit_command(&mut self) -> i32 {
+    pub(crate) fn sit_command(&mut self) -> i32 {
         if let Some(steed) = self.hero.steed {
             let name = self.monster_name(steed);
             self.you(&format!("are already sitting on {name}."));

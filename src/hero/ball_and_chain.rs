@@ -29,9 +29,9 @@ use crate::tables::ids::*;
 
 /// Bits of `Hero::ball_and_chain_felt` and [`ChainDrag::moved`].
 /// C: BC_BALL
-pub const BC_BALL: u8 = 0x01;
+pub(crate) const BC_BALL: u8 = 0x01;
 /// C: BC_CHAIN
-pub const BC_CHAIN: u8 = 0x02;
+pub(crate) const BC_CHAIN: u8 = 0x02;
 
 /// Which of the ball and chain lies on top, where they share a place.
 /// C: u.bc_order
@@ -49,13 +49,13 @@ pub enum BallOrder {
 
 /// Where the ball and chain go when the hero moves.
 #[derive(Clone, Copy, Debug)]
-pub struct ChainDrag {
+pub(crate) struct ChainDrag {
     /// `BC_*` bits: what moves.
-    pub moved: u8,
-    pub ball: Coord,
-    pub chain: Coord,
+    pub(crate) moved: u8,
+    pub(crate) ball: Coord,
+    pub(crate) chain: Coord,
     /// Dragging the ball slows the hero.
-    pub delays: bool,
+    pub(crate) delays: bool,
 }
 
 fn near(a: Coord, b: Coord) -> i32 {
@@ -98,7 +98,7 @@ impl Game {
 
     /// The iron ball falls on the hero, or they drop it.
     /// C: ball.c:ballfall()
-    pub fn ball_falls(&mut self) {
+    pub(crate) fn ball_falls(&mut self) {
         let Some(ball) = self.worn.ball else {
             return;
         };
@@ -132,7 +132,7 @@ impl Game {
 
     /// The hero lets go of the iron ball if they carry it.
     /// C: ball.c:ballrelease()
-    pub fn release_ball(&mut self, message: bool) {
+    pub(crate) fn release_ball(&mut self, message: bool) {
         let ball = self.ball_object();
         if !self.carried(ball) || self.welded(ball) {
             return;
@@ -157,7 +157,7 @@ impl Game {
     /// Puts the ball and chain under the hero.
     /// C: ball.c:placebc()
     /// C: ball.c:Placebc()
-    pub fn place_ball_and_chain(&mut self) {
+    pub(crate) fn place_ball_and_chain(&mut self) {
         if self.loop_state.ball_restriction != 0 {
             return;
         }
@@ -196,7 +196,7 @@ impl Game {
     /// C: ball.c:unplacebc()
     /// C: ball.c:Unplacebc()
     /// C: ball.c:unplacebc_core()
-    pub fn lift_ball_and_chain(&mut self) {
+    pub(crate) fn lift_ball_and_chain(&mut self) {
         let (ball, chain) = (self.ball_object(), self.chain_object());
         if self.hero.swallowed {
             if self.topology.is_named(self.hero.level, "water") {
@@ -235,7 +235,7 @@ impl Game {
     /// number given back put them down again.
     /// C: ball.c:unplacebc_and_covet_placebc()
     /// C: ball.c:Unplacebc_and_covet_placebc()
-    pub fn lift_ball_and_chain_for(&mut self) -> i32 {
+    pub(crate) fn lift_ball_and_chain_for(&mut self) -> i32 {
         if self.loop_state.ball_restriction != 0 {
             self.impossible("unplacebc_and_covet_placebc denied, already restricted");
             return 0;
@@ -250,7 +250,7 @@ impl Game {
     /// C: ball.c:lift_covet_and_placebc()
     /// C: ball.c:Lift_covet_and_placebc()
     /// C: ball.c:check_restriction()
-    pub fn place_ball_and_chain_for(&mut self, holder: Option<i32>) {
+    pub(crate) fn place_ball_and_chain_for(&mut self, holder: Option<i32>) {
         let restriction = self.loop_state.ball_restriction;
         if restriction != 0 && holder.is_some_and(|holder| holder != restriction) {
             return;
@@ -286,7 +286,7 @@ impl Game {
     /// The hero goes blind, or is punished while `already_blind`: works out
     /// what is under the ball and chain.
     /// C: ball.c:set_bc()
-    pub fn remember_under_ball_and_chain(&mut self, already_blind: bool) {
+    pub(crate) fn remember_under_ball_and_chain(&mut self, already_blind: bool) {
         let (ball, chain) = (self.ball_object(), self.chain_object());
         let on_floor = !self.carried(ball);
         self.hero.ball_order = self.find_ball_order();
@@ -371,7 +371,7 @@ impl Game {
     /// After the hero moves: puts the ball and chain where `drag` says. The
     /// blind hero knows that the two have moved from where they were felt.
     /// C: ball.c:move_bc()
-    pub fn settle_ball_and_chain(&mut self, drag: ChainDrag) {
+    pub(crate) fn settle_ball_and_chain(&mut self, drag: ChainDrag) {
         let (ball, chain) = (self.ball_object(), self.chain_object());
         let ChainDrag {
             moved,
@@ -470,7 +470,7 @@ impl Game {
     /// stops the hero. `allow_drag` is off only when a teleporting hero must
     /// drag the chain, while a step that looks the same must drag both.
     /// C: ball.c:drag_ball()
-    pub fn drag_ball(&mut self, x: i16, y: i16, allow_drag: bool) -> Option<ChainDrag> {
+    pub(crate) fn drag_ball(&mut self, x: i16, y: i16, allow_drag: bool) -> Option<ChainDrag> {
         let to = Coord { x, y };
         let (ball, chain) = (self.ball_object(), self.chain_object());
         let (ball_at, chain_at) = (self.object_position(ball), self.object_position(chain));
@@ -705,7 +705,7 @@ impl Game {
 
     /// The ball, thrown or dropped at (`x`, `y`), pulls the hero after it.
     /// C: ball.c:drop_ball()
-    pub fn drop_ball(&mut self, x: i16, y: i16) {
+    pub(crate) fn drop_ball(&mut self, x: i16, y: i16) {
         let blind = self.blind();
         if blind {
             self.hero.ball_order = self.find_ball_order(); // Get the order.
@@ -838,7 +838,7 @@ impl Game {
 
     /// The hero falls down the stairs with the ball.
     /// C: ball.c:drag_down()
-    pub fn ball_drags_hero_downstairs(&mut self) {
+    pub(crate) fn ball_drags_hero_downstairs(&mut self) {
         let ball = self.ball_object();
         let carried = self.carried(ball);
         // Assume that the ball falls forward if: a) the character is wielding
@@ -887,7 +887,7 @@ impl Game {
     /// one, for a cursed scroll `source` or an angry god. If the hero already
     /// is, the ball gets heavier.
     /// C: read.c:punish()
-    pub fn punish(&mut self, source: Option<ObjectId>) {
+    pub(crate) fn punish(&mut self, source: Option<ObjectId>) {
         const WT_IRON_BALL_INCR: u32 = 160;
         // angrygods() gives no source.
         let reused = source.filter(|&s| self.objects.get(s).kind == HEAVY_IRON_BALL);
@@ -927,7 +927,7 @@ impl Game {
     /// The hero is no longer punished: the chain goes away, and the ball that
     /// was attached to it stays.
     /// C: read.c:unpunish()
-    pub fn unpunish(&mut self) {
+    pub(crate) fn unpunish(&mut self) {
         let chain = self.chain_object();
         self.set_worn(None, W_CHAIN);
         self.destroy_object(chain);
@@ -937,7 +937,7 @@ impl Game {
     /// The buried iron ball at or near `at`, if the hero is held by one or
     /// not held.
     /// C: dig.c:buried_ball()
-    pub fn buried_ball_near(&self, at: Coord) -> Option<ObjectId> {
+    pub(crate) fn buried_ball_near(&self, at: Coord) -> Option<ObjectId> {
         if self.hero.trap_turns != 0 && self.hero.trap_type != TT_BURIEDBALL {
             return None;
         }
@@ -961,7 +961,7 @@ impl Game {
     /// The buried ball that holds the hero comes up, and is not attached to
     /// them any more.
     /// C: dig.c:buried_ball_to_freedom()
-    pub fn buried_ball_to_freedom(&mut self) {
+    pub(crate) fn buried_ball_to_freedom(&mut self) {
         if let Some(ball) = self.buried_ball_near(self.hero.position) {
             let at = self.object_position(ball);
             self.extract_object(ball);
@@ -976,7 +976,7 @@ impl Game {
     /// The buried ball that holds the hero comes up, and the hero is punished
     /// with it again.
     /// C: dig.c:buried_ball_to_punishment()
-    pub fn buried_ball_to_punishment(&mut self) {
+    pub(crate) fn buried_ball_to_punishment(&mut self) {
         if let Some(ball) = self.buried_ball_near(self.hero.position) {
             let at = self.object_position(ball);
             self.extract_object(ball);

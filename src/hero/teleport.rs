@@ -27,13 +27,13 @@ const SHUDDER: &str = "shudder for a moment.";
 
 /// How [`Game::teleport_hero_to`] moves the hero.
 /// C: TELEDS_NO_FLAGS
-pub const MOVE_QUIETLY: u32 = 0;
+pub(crate) const MOVE_QUIETLY: u32 = 0;
 /// A ball and chain may be dragged along.
 /// C: TELEDS_ALLOW_DRAG
-pub const MOVE_ALLOW_DRAG: u32 = 1;
+pub(crate) const MOVE_ALLOW_DRAG: u32 = 1;
 /// The hero teleports, and is told so.
 /// C: TELEDS_TELEPORT
-pub const MOVE_TELEPORT: u32 = 2;
+pub(crate) const MOVE_TELEPORT: u32 = 2;
 
 /// Where a level teleport is to take the hero.
 enum LevelChoice {
@@ -93,7 +93,7 @@ impl Game {
     /// Teleports the hero somewhere random on this level; false if there is
     /// nowhere to go.
     /// C: teleport.c:safe_teleds()
-    pub fn teleport_hero_safely(&mut self, how: u32) -> bool {
+    pub(crate) fn teleport_hero_safely(&mut self, how: u32) -> bool {
         // Try random spots on the map.
         for _ in 0..40 {
             let x = self.rng.roll(COLNO as i32 - 1) as i16;
@@ -144,7 +144,7 @@ impl Game {
     /// The hero teleports, by `scroll` if they read one.
     /// C: teleport.c:tele()
     /// C: teleport.c:scrolltele()
-    pub fn teleport_hero(&mut self, scroll: Option<ObjectId>) {
+    pub(crate) fn teleport_hero(&mut self, scroll: Option<ObjectId>) {
         if self.no_teleport_level_for_hero() && !self.wizard_mode {
             self.print_message("A mysterious force prevents you from teleporting!");
             if let Some(scroll) = scroll {
@@ -207,7 +207,7 @@ impl Game {
 
     /// The ^T command: teleports at will.
     /// C: teleport.c:dotelecmd()
-    pub fn teleport_command(&mut self) -> i32 {
+    pub(crate) fn teleport_command(&mut self) -> i32 {
         use crate::command::ECMD_OK;
         if !self.wizard_mode {
             return self.teleport_at_will(false); // Ignore the `m` prefix.
@@ -311,7 +311,7 @@ impl Game {
     /// The hero teleports at will, whether or not they can if
     /// `break_the_rules`.
     /// C: teleport.c:dotele()
-    pub(crate) fn teleport_at_will(&mut self, break_the_rules: bool) -> i32 {
+    pub(super) fn teleport_at_will(&mut self, break_the_rules: bool) -> i32 {
         use crate::command::{ECMD_OK, ECMD_TIME};
         let hero = self.hero.position;
         let mut trap = self.trap_at(hero).filter(|&t| self.level.traps[t].seen);
@@ -603,7 +603,7 @@ impl Game {
 
     /// The hero teleports to another level, which they choose if they can.
     /// C: teleport.c:level_tele()
-    pub fn level_teleport_hero(&mut self) {
+    pub(crate) fn level_teleport_hero(&mut self) {
         let here = self.hero.level;
         if !self.wizard_mode
             && (self.hero.special_items.amulet
@@ -832,7 +832,7 @@ impl Game {
 
     /// The hero enters magic portal `trap`.
     /// C: teleport.c:domagicportal()
-    pub(crate) fn portal_moves_hero(&mut self, trap: usize) {
+    pub(super) fn portal_moves_hero(&mut self, trap: usize) {
         use crate::hero::attributes::TIMEOUT;
         if self.hero.trap_turns != 0 && self.hero.trap_type == TT_BURIEDBALL {
             self.buried_ball_to_punishment();
@@ -878,7 +878,7 @@ impl Game {
 
     /// Teleportation trap `trap` goes off under the hero.
     /// C: teleport.c:tele_trap()
-    pub(crate) fn teleport_trap_moves_hero(&mut self, trap: usize) {
+    pub(super) fn teleport_trap_moves_hero(&mut self, trap: usize) {
         // Landing on another trap doesn't set that off.
         if self.loop_state.in_teleport_trap {
             return;
@@ -930,7 +930,7 @@ impl Game {
 
     /// Level teleporter `trap` goes off under the hero.
     /// C: teleport.c:level_tele_trap()
-    pub(crate) fn level_teleporter_moves_hero(&mut self, trap: usize, flags: u32) {
+    pub(super) fn level_teleporter_moves_hero(&mut self, trap: usize, flags: u32) {
         use crate::hero::attributes::TIMEOUT;
         let intentional = flags & (VIASITTING | FORCETRAP) != 0;
         let how = if intentional {

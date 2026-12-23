@@ -67,7 +67,7 @@ const LEFT_HANDED: u8 = 1;
 /// troubles, then the minor ones.
 /// C: TROUBLE_STONED and friends
 #[derive(Clone, Copy, Debug, Eq, PartialEq, PartialOrd)]
-pub enum Trouble {
+pub(crate) enum Trouble {
     Stoned,
     Slimed,
     Strangled,
@@ -108,7 +108,7 @@ impl Trouble {
 /// How a prayer goes.
 /// C: gp.p_type
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum PrayerKind {
+pub(crate) enum PrayerKind {
     /// To Moloch.
     /// C: -2
     ToMoloch,
@@ -132,16 +132,16 @@ pub enum PrayerKind {
 /// The prayer the hero is saying.
 /// C: gp.p_aligntyp, gp.p_trouble, gp.p_type
 #[derive(Clone, Copy, Debug, Default)]
-pub struct Prayer {
-    pub alignment: i8,
-    pub trouble: Option<Trouble>,
-    pub kind: PrayerKind,
+pub(crate) struct Prayer {
+    pub(crate) alignment: i8,
+    pub(crate) trouble: Option<Trouble>,
+    pub(crate) kind: PrayerKind,
 }
 
 impl Game {
     /// Whether the hero is at an altar.
     /// C macro: pray.c:on_altar()
-    pub(crate) fn hero_is_at_altar(&self) -> bool {
+    fn hero_is_at_altar(&self) -> bool {
         let hero = self.hero.position;
         self.terrain_at(hero.x, hero.y) == Terrain::Altar
     }
@@ -174,7 +174,7 @@ impl Game {
 
     /// The hero's god.
     /// C: pray.c:u_gname()
-    pub(crate) fn hero_god_name(&self) -> &'static str {
+    fn hero_god_name(&self) -> &'static str {
         self.alignment_god_name(self.hero.alignment.kind)
     }
 
@@ -324,7 +324,7 @@ impl Game {
 
     /// The hero's worst trouble, if any.
     /// C: pray.c:in_trouble()
-    pub(crate) fn worst_trouble(&mut self) -> Option<Trouble> {
+    fn worst_trouble(&mut self) -> Option<Trouble> {
         let properties = self.hero.properties;
         let intrinsic = |p: u8| properties[p].intrinsic;
         let t = self.creature_type(Creature::Hero);
@@ -778,7 +778,7 @@ impl Game {
     /// The voice of the god of `alignment` is heard, and says `words` if
     /// given.
     /// C: pray.c:godvoice()
-    pub(crate) fn god_speaks(&mut self, alignment: i8, words: Option<&str>) {
+    fn god_speaks(&mut self, alignment: i8, words: Option<&str>) {
         const VOICES: [&str; 4] = ["booms out", "thunders", "rings out", "booms"];
         let god = self.alignment_god_name(alignment);
         let how = VOICES[self.rng.below(VOICES.len() as i32) as usize];
@@ -793,7 +793,7 @@ impl Game {
 
     /// The hero has offended the god of `alignment`.
     /// C: pray.c:gods_upset()
-    pub(crate) fn upset_god(&mut self, alignment: i8) {
+    fn upset_god(&mut self, alignment: i8) {
         if alignment == self.hero.alignment.kind {
             self.hero.god_anger += 1;
         } else if self.hero.god_anger != 0 {
@@ -804,7 +804,7 @@ impl Game {
 
     /// The god of `alignment` punishes the hero.
     /// C: pray.c:angrygods()
-    pub(crate) fn god_punishes(&mut self, alignment: i8) {
+    fn god_punishes(&mut self, alignment: i8) {
         let god = if self.hero_in_gehennom() {
             A_NONE
         } else {
@@ -1727,7 +1727,7 @@ impl Game {
 
     /// The `#pray` command.
     /// C: pray.c:dopray()
-    pub fn pray_command(&mut self) -> i32 {
+    pub(crate) fn pray_command(&mut self) -> i32 {
         use crate::flags::{PARANOID_CONFIRM, PARANOID_PRAY};
         let confirms = self.is_careful(PARANOID_PRAY);
         if confirms && !self.ask_if(PARANOID_CONFIRM, "Are you sure you want to pray?") {
@@ -1772,7 +1772,7 @@ impl Game {
 
     /// The hero's prayer ends.
     /// C: pray.c:prayer_done()
-    pub(crate) fn finish_prayer(&mut self) {
+    pub(super) fn finish_prayer(&mut self) {
         let Prayer {
             alignment, kind, ..
         } = self.loop_state.prayer;
@@ -2063,7 +2063,7 @@ impl Game {
 
     /// The `#offer` command.
     /// C: pray.c:dosacrifice()
-    pub fn offer_command(&mut self) -> i32 {
+    pub(crate) fn offer_command(&mut self) -> i32 {
         if !self.hero_is_at_altar() || self.hero.swallowed {
             let place = if self.levitation() || self.flying() {
                 "over"
@@ -2560,7 +2560,7 @@ impl Game {
 impl Game {
     /// The `#turn` command.
     /// C: pray.c:doturn()
-    pub fn turn_undead_command(&mut self) -> i32 {
+    pub(crate) fn turn_undead_command(&mut self) -> i32 {
         const BOLT_LIM: i32 = 8;
         // Knights & Priest(esse)s only please.
         if !matches!(self.role.species, PM_CLERIC | PM_KNIGHT) {

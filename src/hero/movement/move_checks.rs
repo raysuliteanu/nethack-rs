@@ -22,7 +22,7 @@ impl Game {
     /// Stops what the hero is doing over several moves, or makes the hero
     /// helpless for `-turns` turns.
     /// C: hack.c:nomul()
-    pub fn set_multi_turn(&mut self, turns: i32) {
+    pub(crate) fn set_multi_turn(&mut self, turns: i32) {
         if self.multi_turn < turns {
             // A bug fix by ab@unido.
             return;
@@ -42,7 +42,7 @@ impl Game {
     /// pending one.
     /// C: hack.c:unmul()
     /// C: eat.c:Finish_digestion()
-    pub fn end_multi_turn(&mut self, msg_override: Option<&str>) {
+    pub(crate) fn end_multi_turn(&mut self, msg_override: Option<&str>) {
         self.display_state.update_status = true;
         self.multi_turn = 0;
         if let Some(msg) = msg_override {
@@ -83,7 +83,7 @@ impl Game {
 
     /// Stops running, and with `and_travel` traveling.
     /// C: hack.c:end_running()
-    pub fn end_running(&mut self, and_travel: bool) {
+    pub(crate) fn end_running(&mut self, and_travel: bool) {
         if self.action_context.run_mode != 0 {
             self.action_context.run_mode = 0;
             if self.flags.time {
@@ -108,7 +108,7 @@ impl Game {
 
     /// Slows the display while running or repeating, as `runmode` asks.
     /// C: hack.c:runmode_delay_output()
-    pub fn run_mode_delay_output(&mut self) {
+    pub(crate) fn run_mode_delay_output(&mut self) {
         use crate::game_loop::{RUN_CRAWL, RUN_LEAP, RUN_TPORT};
         if (self.action_context.run_mode != 0 || self.multi_turn != 0)
             && self.flags.runmode != RUN_TPORT
@@ -130,7 +130,7 @@ impl Game {
 
     /// Loses a hit point from overexertion, or passes out.
     /// C: hack.c:overexert_hp()
-    pub fn overexert_hit_points(&mut self) {
+    pub(crate) fn overexert_hit_points(&mut self) {
         let hit_points = if self.hero_polymorphed() {
             &mut self.hero.polymorph_hit_points
         } else {
@@ -155,7 +155,7 @@ impl Game {
 
     /// A doorway with no door or a broken one.
     /// C: hack.c:doorless_door()
-    pub fn doorless_door(&self, x: i16, y: i16) -> bool {
+    pub(crate) fn doorless_door(&self, x: i16, y: i16) -> bool {
         let Ok(cell) = self.level.cell(crate::dungeon::level::Coord { x, y }) else {
             return false;
         };
@@ -185,7 +185,7 @@ impl Game {
     }
 
     /// C: hack.c:bad_rock()
-    pub fn bad_rock(&self, monster_kind: i16, x: i16, y: i16) -> bool {
+    pub(crate) fn bad_rock(&self, monster_kind: i16, x: i16, y: i16) -> bool {
         let monster_type = &self.monster_types[monster_kind as usize];
         (self.topology.in_sokoban(self.hero.level)
             && self.object_kind_at(crate::tables::ids::BOULDER, x, y))
@@ -195,7 +195,7 @@ impl Game {
     }
 
     /// C: hack.c:may_dig()
-    pub fn may_dig(&self, x: i16, y: i16) -> bool {
+    pub(crate) fn may_dig(&self, x: i16, y: i16) -> bool {
         const W_NONDIGGABLE: u8 = 0x08;
         let t = self.terrain_at(x, y);
         let flags = self
@@ -209,7 +209,14 @@ impl Game {
     /// `DO_MOVE` it is the real move, which may say why not or open a
     /// door.
     /// C: hack.c:test_move()
-    pub fn test_move(&mut self, hero_x: i16, hero_y: i16, dx: i16, dy: i16, mode: i32) -> bool {
+    pub(crate) fn test_move(
+        &mut self,
+        hero_x: i16,
+        hero_y: i16,
+        dx: i16,
+        dy: i16,
+        mode: i32,
+    ) -> bool {
         let x = hero_x + dx;
         let y = hero_y + dy;
         self.action_context.door_opened = false;

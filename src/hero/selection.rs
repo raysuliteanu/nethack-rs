@@ -817,7 +817,7 @@ impl Game {
 
     /// Asks for the hero's name, after offering the saved games.
     /// C: wintty.c:tty_askname()
-    pub(crate) fn ask_hero_name(&mut self) {
+    pub(super) fn ask_hero_name(&mut self) {
         let Some(banner) = self.window.base_window() else {
             return;
         };

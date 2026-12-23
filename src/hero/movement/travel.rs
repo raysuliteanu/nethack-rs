@@ -66,7 +66,7 @@ impl Game {
     /// Whether the hero may step diagonally (or straight) to (`x`, `y`)
     /// next to it, for travel.
     /// C: hack.c:crawl_destination()
-    pub(crate) fn crawl_destination(&mut self, x: i16, y: i16) -> bool {
+    pub(in crate::hero) fn crawl_destination(&mut self, x: i16, y: i16) -> bool {
         if !self.hero_good_position(x, y, false) {
             return false;
         }
@@ -318,7 +318,7 @@ impl Game {
 
     /// Whether travel could reach (`x`, `y`).
     /// C: hack.c:is_valid_travelpt()
-    pub fn is_valid_travel_point(&mut self, x: i16, y: i16) -> bool {
+    pub(crate) fn is_valid_travel_point(&mut self, x: i16, y: i16) -> bool {
         let (target_x, target_y) = (self.hero.travel_x, self.hero.travel_y);
         let glyph = self.glyph_at(x, y);
         if self.hero_at(x, y) {

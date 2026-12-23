@@ -17,7 +17,7 @@
 use crate::dungeon::level::{ROOM_OFFSET, RoomKind, Terrain};
 use crate::game::{Game, MonsterId};
 
-pub mod arrival;
+pub(crate) mod arrival;
 mod boulders;
 mod move_checks;
 mod steps;
@@ -25,12 +25,12 @@ mod travel;
 
 /// The hero's load, from none to too much to move.
 /// C: UNENCUMBERED, OVERLOADED
-pub const UNENCUMBERED: i32 = 0;
-pub const SLT_ENCUMBER: i32 = 1;
-pub const MOD_ENCUMBER: i32 = 2;
-pub const HVY_ENCUMBER: i32 = 3;
-pub const EXT_ENCUMBER: i32 = 4;
-pub const OVERLOADED: i32 = 5;
+pub(crate) const UNENCUMBERED: i32 = 0;
+pub(crate) const SLT_ENCUMBER: i32 = 1;
+pub(crate) const MOD_ENCUMBER: i32 = 2;
+pub(crate) const HVY_ENCUMBER: i32 = 3;
+pub(crate) const EXT_ENCUMBER: i32 = 4;
+const OVERLOADED: i32 = 5;
 
 /// A C room-number string (`u.urooms` and the like): up to four room
 /// numbers, then NULs.
@@ -175,7 +175,7 @@ impl Game {
     /// Records which rooms and shops the hero is in, has just entered and
     /// has just left; `new_level` clears them for a new level.
     /// C: hack.c:move_update()
-    pub fn move_update(&mut self, new_level: bool) {
+    fn move_update(&mut self, new_level: bool) {
         let h = &mut self.hero;
         h.previous_rooms = h.rooms;
         h.previous_shops = h.shops;
@@ -225,7 +225,7 @@ impl Game {
     /// does nothing; the rest says something, which needs messages
     /// (Phase 5.5.6), and panics until then.
     /// C: hack.c:check_special_room()
-    pub fn check_special_room(&mut self, new_level: bool) {
+    pub(crate) fn check_special_room(&mut self, new_level: bool) {
         self.move_update(new_level);
         if self.hero.previous_shops[0] != 0 {
             let left = room_chars(&self.hero.left_shops).to_vec();
@@ -414,7 +414,7 @@ impl Game {
     /// The hero's load level, from `UNENCUMBERED` to `OVERLOADED`, with
     /// `extra_weight` more carried.
     /// C: hack.c:calc_capacity()
-    pub fn calculate_capacity(&mut self, extra_weight: i32) -> i32 {
+    pub(crate) fn calculate_capacity(&mut self, extra_weight: i32) -> i32 {
         let weight = self.inventory_weight() + extra_weight;
         if weight <= 0 {
             return UNENCUMBERED;
@@ -427,13 +427,13 @@ impl Game {
     }
 
     /// C: hack.c:near_capacity()
-    pub fn near_capacity(&mut self) -> i32 {
+    pub(crate) fn near_capacity(&mut self) -> i32 {
         self.calculate_capacity(0)
     }
 
     /// Notes a change in the hero's load.
     /// C: pickup.c:encumber_msg()
-    pub fn encumbrance_message(&mut self) {
+    pub(crate) fn encumbrance_message(&mut self) {
         let new_load = self.near_capacity();
         if self.last_encumbrance < new_load {
             match new_load {
@@ -478,15 +478,15 @@ impl Game {
 
 /// The kind of move tried.
 /// C: DOMOVE_WALK, DOMOVE_RUSH
-pub const DOMOVE_WALK: i64 = 0x01;
-pub const DOMOVE_RUSH: i64 = 0x02;
+pub(crate) const DOMOVE_WALK: i64 = 0x01;
+pub(crate) const DOMOVE_RUSH: i64 = 0x02;
 
 /// Modes of `test_move()`.
 /// C: DO_MOVE, TEST_MOVE, TEST_TRAV, TEST_TRAP
-pub const DO_MOVE: i32 = 0;
-pub const TEST_MOVE: i32 = 1;
-pub const TEST_TRAV: i32 = 2;
-pub const TEST_TRAP: i32 = 3;
+const DO_MOVE: i32 = 0;
+pub(crate) const TEST_MOVE: i32 = 1;
+const TEST_TRAV: i32 = 2;
+const TEST_TRAP: i32 = 3;
 
 /// Door states.
 /// C: D_NODOOR, D_BROKEN, D_ISOPEN, D_CLOSED

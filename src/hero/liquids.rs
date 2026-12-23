@@ -66,7 +66,7 @@ impl Game {
     /// Leaving or entering water or lava where the hero stands; `new_spot`
     /// is true from `spot_effects()`. True if the hero ended up elsewhere.
     /// C: hack.c:pooleffects()
-    pub fn pool_effects(&mut self, new_spot: bool) -> bool {
+    pub(crate) fn pool_effects(&mut self, new_spot: bool) -> bool {
         if self.hero.underwater {
             self.hero_may_leave_water();
         }
@@ -194,7 +194,7 @@ impl Game {
 
     /// Life-saving has taken the hero from where they died of `how`.
     /// C: trap.c:rescued_from_terrain()
-    pub(crate) fn rescued_from_terrain(&mut self, how: Death) {
+    pub(super) fn rescued_from_terrain(&mut self, how: Death) {
         let hero = self.hero.position;
         let terrain = self.terrain_at(hero.x, hero.y);
         let water_plane = self.is_water_plane(self.hero.level);

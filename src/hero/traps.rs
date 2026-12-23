@@ -39,14 +39,14 @@ pub(crate) fn enters_into(kind: i32) -> bool {
 
 /// What holds the hero, in `Hero::trap_type`.
 /// C: TT_BEARTRAP
-pub const TT_BEARTRAP: u32 = 1;
+pub(crate) const TT_BEARTRAP: u32 = 1;
 /// C: TT_WEB
-pub const TT_WEB: u32 = 3;
+pub(crate) const TT_WEB: u32 = 3;
 
 impl Game {
     /// The hero is held for `turns` by `kind` (`TT_*`), or free if 0.
     /// C: trap.c:set_utrap()
-    pub fn set_hero_trapped(&mut self, turns: u32, kind: u32) {
+    pub(crate) fn set_hero_trapped(&mut self, turns: u32, kind: u32) {
         if (self.hero.trap_turns == 0) != (turns == 0) {
             self.display_state.update_status = true;
         }
@@ -58,7 +58,7 @@ impl Game {
     /// The hero is out of a trap, and may float or fly again, which `message`
     /// tells.
     /// C: trap.c:reset_utrap()
-    pub fn free_hero_from_trap(&mut self, message: bool) {
+    pub(crate) fn free_hero_from_trap(&mut self, message: bool) {
         let (levitated, flew) = (self.levitation(), self.flying());
         self.set_hero_trapped(0, 0);
         if message {
@@ -73,7 +73,7 @@ impl Game {
 
     /// Trap `trap` goes off under the hero, unless they avoid it.
     /// C: trap.c:dotrap()
-    pub fn trigger_trap(&mut self, trap: usize, flags: u32) {
+    pub(crate) fn trigger_trap(&mut self, trap: usize, flags: u32) {
         let t = &self.level.traps[trap];
         let (kind, seen, own) = (i32::from(t.kind), t.seen, t.made_by_hero);
         let mut flags = flags;
@@ -1147,7 +1147,7 @@ impl Game {
     /// The hero, held by a trap, tries to move to (`x`, `y`); true if they may
     /// go on.
     /// C: hack.c:trapmove()
-    pub fn hero_struggles(&mut self, x: i16, y: i16) -> bool {
+    pub(super) fn hero_struggles(&mut self, x: i16, y: i16) -> bool {
         if self.hero.trap_turns == 0 {
             return true; // Sanity check.
         }
@@ -1308,7 +1308,7 @@ impl Game {
 
     /// The hero tries to climb out of a pit.
     /// C: trap.c:climb_pit()
-    pub fn climb_out_of_pit(&mut self) {
+    pub(crate) fn climb_out_of_pit(&mut self) {
         if self.hero.trap_turns == 0 || self.hero.trap_type != TT_PIT {
             return;
         }
@@ -1369,7 +1369,7 @@ impl Game {
 
     /// Whether a trap of `kind` clearly cannot hurt the hero.
     /// C: trap.c:immune_to_trap(), for the hero
-    pub fn hero_is_clearly_immune_to_trap(&self, kind: i32) -> bool {
+    fn hero_is_clearly_immune_to_trap(&self, kind: i32) -> bool {
         let t = self.creature_type(Creature::Hero);
         let insubstantial = t.amorphous() || t.is_whirly() || t.unsolid();
         match kind {
@@ -1421,7 +1421,7 @@ impl Game {
 
     /// Asks before the hero steps on known trap `trap`; true if they don't.
     /// C: hack.c:avoid_trap_andor_region()
-    pub fn declines_to_enter_trap(&mut self, trap: usize) -> bool {
+    pub(super) fn declines_to_enter_trap(&mut self, trap: usize) -> bool {
         let kind = i32::from(self.level.traps[trap].kind);
         let hallucinating = self.hallucination();
         if self.hero_is_clearly_immune_to_trap(kind) && !hallucinating {
@@ -1481,7 +1481,7 @@ impl Game {
 
     /// A hidden monster is where the hero has moved to.
     /// C: hack.c:spoteffects()
-    pub fn monster_surprises_hero(&mut self, at: Coord) {
+    pub(super) fn monster_surprises_hero(&mut self, at: Coord) {
         let Some(monster) = self.monster_at_position(at.x, at.y) else {
             return;
         };

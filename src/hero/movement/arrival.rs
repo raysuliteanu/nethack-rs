@@ -77,7 +77,7 @@ impl Game {
     /// C: cmd.c:reset_occupations()
     /// C: do_wear.c:reset_remarm()
     /// C: apply.c:reset_trapset()
-    pub fn reset_occupations(&mut self) {
+    pub(crate) fn reset_occupations(&mut self) {
         self.action_context.takeoff.what = 0;
         self.action_context.takeoff.mask = 0;
         self.action_context.takeoff.disrobing[0] = 0;
@@ -87,7 +87,7 @@ impl Game {
 
     /// Stepping near buried zombie corpses hurries them.
     /// C: hack.c:disturb_buried_zombies()
-    pub fn disturb_buried_zombies(&mut self, x: i16, y: i16) {
+    pub(crate) fn disturb_buried_zombies(&mut self, x: i16, y: i16) {
         let mut object = self.level.buried_objects;
         while let Some(o) = object {
             let item = self.objects.get(o);
@@ -155,7 +155,7 @@ impl Game {
 
     /// What arriving at a spot does: water, rooms, traps and autopickup.
     /// C: hack.c:spoteffects()
-    pub fn spot_effects(&mut self, pick: bool) {
+    pub(crate) fn spot_effects(&mut self, pick: bool) {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let at = crate::dungeon::level::Coord {
             x: hero_x,
@@ -454,7 +454,7 @@ const MAX_TYPE: i32 = 37;
 /// Keeps the effects of arriving at a spot from coming about twice.
 /// C: hack.c:spoteffects(), its static variables
 #[derive(Clone, Copy, Debug, Default)]
-pub struct ArrivalGuard {
+pub(crate) struct ArrivalGuard {
     depth: i32,
     at: crate::dungeon::level::Coord,
     terrain: Option<Terrain>,

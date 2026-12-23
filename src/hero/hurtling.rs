@@ -21,7 +21,7 @@ const D_ISOPEN: u8 = 2;
 /// Steps along the line from `source` to `destination` until `check` says to stop:
 /// if it did, the spot before that.
 /// C: dothrow.c:walk_path()
-pub fn walk_path(
+pub(crate) fn walk_path(
     source: Coord,
     destination: Coord,
     mut check: impl FnMut(i16, i16) -> bool,
@@ -61,7 +61,7 @@ impl Game {
     /// jump if `jumping`, with `range` steps left: false to stop.
     /// C: dothrow.c:hurtle_step()
     /// C: dothrow.c:hurtle_jump()
-    pub fn hurtle_step(&mut self, range: &mut i32, x: i16, y: i16, jumping: bool) -> bool {
+    pub(crate) fn hurtle_step(&mut self, range: &mut i32, x: i16, y: i16, jumping: bool) -> bool {
         if !crate::dungeon::teleport::is_on_map(x, y) {
             self.you_feel("the spirits holding you back.");
             return false;
@@ -245,7 +245,7 @@ impl Game {
 
     /// Whether monster `monster` can be pushed to (`x`, `y`).
     /// C: dothrow.c:will_hurtle()
-    pub fn monster_can_hurtle(&mut self, monster: MonsterId, x: i16, y: i16) -> bool {
+    pub(crate) fn monster_can_hurtle(&mut self, monster: MonsterId, x: i16, y: i16) -> bool {
         if !crate::dungeon::teleport::is_on_map(x, y) {
             return false;
         }
@@ -261,7 +261,7 @@ impl Game {
 
     /// Monster `monster` is sent `range` squares in direction (`dx`, `dy`).
     /// C: dothrow.c:mhurtle()
-    pub fn monster_hurtles(&mut self, monster: MonsterId, dx: i32, dy: i32, range: i32) {
+    pub(crate) fn monster_hurtles(&mut self, monster: MonsterId, dx: i32, dy: i32, range: i32) {
         self.wake_up(monster, !self.action_context.monster_moving);
         // At the very least, debilitate the monster.
         let m = self.monsters.get_mut(monster);
@@ -416,7 +416,7 @@ impl Game {
     /// The hero flies through the air `range` spots in direction (`dx`,
     /// `dy`).
     /// C: dothrow.c:hurtle()
-    pub fn hurtle(&mut self, dx: i32, dy: i32, range: i32, verbose: bool) {
+    pub(crate) fn hurtle(&mut self, dx: i32, dy: i32, range: i32, verbose: bool) {
         // The chain is stretched vertically, so you shouldn't be able to move
         // very far diagonally. Rather than bother with all of that, assume
         // that there is no slack in the chain for diagonal movement.

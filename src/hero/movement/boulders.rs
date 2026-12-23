@@ -613,7 +613,7 @@ impl Game {
 
     /// Moves object `object` on the floor to (`old_x`, `old_y`).
     /// C: hack.c:movobj()
-    pub fn move_object(&mut self, object: crate::game::ObjectId, old_x: i16, old_y: i16) {
+    pub(crate) fn move_object(&mut self, object: crate::game::ObjectId, old_x: i16, old_y: i16) {
         self.remove_object(object);
         let (x, y) = (self.objects.get(object).x, self.objects.get(object).y);
         self.maybe_unhide_at(x, y);

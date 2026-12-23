@@ -63,7 +63,7 @@ impl Game {
     /// what bumping into the spot there does.
     /// C: hack.c:domove()
     /// C: mkmaze.c:maybe_adjust_hero_bubble()
-    pub fn move_hero(&mut self) {
+    pub(crate) fn move_hero(&mut self) {
         let (from_x, from_y) = (self.hero.position.x, self.hero.position.y);
         self.loop_state.move_succeeded = 0;
         self.move_hero_core();
@@ -190,19 +190,19 @@ impl Game {
 
     /// Whether the hero, stunned or confused, moves just anywhere.
     /// C: hack.c:u_maybe_impaired()
-    pub fn hero_maybe_impaired(&mut self) -> bool {
+    fn hero_maybe_impaired(&mut self) -> bool {
         self.stunned() || (self.confusion() && self.rng.below(5) == 0)
     }
 
     /// Whether the hero cannot move diagonally.
     /// C macro: hack.h:NODIAG()
-    pub(crate) fn hero_moves_like_grid_bug(&self) -> bool {
+    fn hero_moves_like_grid_bug(&self) -> bool {
         self.hero.current_species == crate::tables::ids::PM_GRID_BUG
     }
 
     /// Picks a random direction, for an impaired hero.
     /// C: cmd.c:confdir()
-    pub fn confused_direction(&mut self, force_impairment: bool) {
+    pub(crate) fn confused_direction(&mut self, force_impairment: bool) {
         if force_impairment || self.hero_maybe_impaired() {
             let directions = if self.hero_moves_like_grid_bug() {
                 4
@@ -1189,7 +1189,7 @@ impl Game {
     /// Looks around while running: stops for interesting things, and
     /// follows corridors.
     /// C: hack.c:lookaround()
-    pub fn look_around(&mut self) {
+    pub(crate) fn look_around(&mut self) {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
         // Grid bugs stop trying to move diagonally.

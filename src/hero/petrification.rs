@@ -46,7 +46,7 @@ impl Game {
 
     /// The hero turns to stone at once, because of `cause`, unless they resist.
     /// C: trap.c:instapetrify()
-    pub fn petrify_hero(&mut self, cause: &str) {
+    pub(crate) fn petrify_hero(&mut self, cause: &str) {
         if self.resists_stoning(Creature::Hero) {
             return;
         }
@@ -59,7 +59,7 @@ impl Game {
 
     /// Monster `monster` starts turning the hero to stone: whether it does.
     /// C: uhitm.c:do_stone_u()
-    pub fn monster_starts_petrifying_hero(&mut self, monster: MonsterId) -> bool {
+    pub(crate) fn monster_starts_petrifying_hero(&mut self, monster: MonsterId) -> bool {
         if self.hero.properties[STONED].intrinsic != 0 || self.resists_stoning(Creature::Hero) {
             return false;
         }
@@ -143,7 +143,7 @@ impl Game {
     }
 
     /// A falling hero touches the corpse they wield.
-    pub fn self_touch(&mut self) {
+    pub(crate) fn self_touch(&mut self) {
         self.self_touch_as("Falling, you");
     }
 
@@ -234,7 +234,7 @@ impl Game {
 
     /// A blind hero who feels around (`x`, `y`) may touch a cockatrice corpse
     /// bare-handed.
-    pub fn feel_for_cockatrice(&mut self, x: i16, y: i16) {
+    pub(crate) fn feel_for_cockatrice(&mut self, x: i16, y: i16) {
         let head = self.level.objects_at[cell_index(x, y)];
         for object in self.objects.next_here_chain(head) {
             self.feel_cockatrice(object);
@@ -258,7 +258,7 @@ impl Game {
     /// The hero handles `object` and, if it petrifies their hand, turns to
     /// stone.
     /// C: invent.c:feel_cockatrice(), with `force_touch`
-    pub(crate) fn touch_cockatrice(&mut self, object: ObjectId) {
+    pub(super) fn touch_cockatrice(&mut self, object: ObjectId) {
         if self.hand_is_petrified_by(object) {
             self.petrified_by_touching(object);
         }
