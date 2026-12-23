@@ -7,7 +7,7 @@
 // NetHack may be freely redistributed.  See license for details.
 
 //! The fields of the C structs that save, bones and level files hold, each
-//! listed once, in C's order ([`crate::save_layout`]).
+//! listed once, in C's order ([`crate::persistence::save_layout`]).
 //! C: sfstruct.c
 
 use crate::action_context::{
@@ -36,10 +36,10 @@ use crate::new_hero::{RoleplayOptions, Skill, Spell};
 use crate::object::{OBJ_C_SIZE, Object};
 use crate::object_names::Fruit;
 use crate::object_types::{ObjectTypes, QuotedPrices};
+use crate::persistence::save_layout::{LayoutFields, SavedLayout};
 use crate::pet::Conduct;
 use crate::role::QuestStatus;
 use crate::room_generation::Rect;
-use crate::save_layout::{LayoutFields, SavedLayout};
 use crate::special_level::DestinationArea;
 use crate::timer::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, Timer, TimerArg};
 use crate::trap::{TRAP_C_SIZE, Trap};

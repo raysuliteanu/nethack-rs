@@ -628,9 +628,9 @@ impl Game {
             self.place_rolling_boulder();
         }
         if matches!(how, Death::Burned | Death::Dissolved) {
-            self.hero.rises_as = crate::bones::LEAVES_NO_CORPSE; // Corpse burns up too.
+            self.hero.rises_as = crate::persistence::bones::LEAVES_NO_CORPSE; // Corpse burns up too.
         } else if how == Death::Petrified {
-            self.hero.rises_as = crate::bones::LEAVES_STATUE;
+            self.hero.rises_as = crate::persistence::bones::LEAVES_STATUE;
         } else if how == Death::Slimed
             && u16::from(self.monster_vitals[PM_GREEN_SLIME as usize].flags) & G_GENOD == 0
         {

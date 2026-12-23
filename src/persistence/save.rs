@@ -29,12 +29,12 @@ use crate::level::{COLNO, Coord, ROWNO, Room, cell_index};
 use crate::light::{LightId, LightSource};
 use crate::monster::Monster;
 use crate::object::{OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_MINVENT, Object};
-use crate::playground::VISITED;
-use crate::save_layout::{SaveWriter, SavedLayout};
-use crate::save_structs::{
+use crate::persistence::save_layout::{SaveWriter, SavedLayout};
+use crate::persistence::save_structs::{
     DeadHero, FlagsOfLevel, NamedPlaces, SavedArgument, SavedEngraving, SavedKiller, SavedLogEntry,
     SavedObjectType, SavedPlace,
 };
+use crate::playground::VISITED;
 use crate::tables::ids::{W_BALL, W_CHAIN};
 use crate::timer::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, TimerArg};
 
@@ -1048,7 +1048,7 @@ mod tests {
 
     use crate::dungeon::LevelAddress;
     use crate::game::Game;
-    use crate::save_layout::SaveDescription;
+    use crate::persistence::save_layout::SaveDescription;
     use crate::startup::StartupOptions;
     use crate::window::HeadlessWindowPort;
 

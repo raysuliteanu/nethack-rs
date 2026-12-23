@@ -22,10 +22,10 @@ use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{Coord, ROOM_OFFSET, RoomKind, Terrain};
 use crate::monster::RemnantInfo;
-use crate::restore::{DEFUNCT_MONSTER, LevelSource};
-use crate::save::GAME_ID_SIZE;
-use crate::save_layout::{SaveError, SaveReader, SaveWriter};
-use crate::save_structs::DeadHero;
+use crate::persistence::restore::{DEFUNCT_MONSTER, LevelSource};
+use crate::persistence::save::GAME_ID_SIZE;
+use crate::persistence::save_layout::{SaveError, SaveReader, SaveWriter};
+use crate::persistence::save_structs::DeadHero;
 use crate::tables::ids::*;
 use crate::tables::{ALIGNS, GENDERS, RACES, ROLES};
 

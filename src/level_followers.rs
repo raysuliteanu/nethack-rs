@@ -580,9 +580,9 @@ impl Game {
     pub(crate) fn restore_level_monsters(
         &mut self,
         turns: i64,
-        source: crate::restore::LevelSource,
-    ) -> Result<(), crate::save_layout::SaveError> {
-        use crate::restore::LevelSource;
+        source: crate::persistence::restore::LevelSource,
+    ) -> Result<(), crate::persistence::save_layout::SaveError> {
+        use crate::persistence::restore::LevelSource;
 
         let bones = source == LevelSource::Bones;
         let passing_through = self.hero.level.level == 0
@@ -608,7 +608,9 @@ impl Game {
                 || x >= crate::level::COLNO as i16
                 || !(0..crate::level::ROWNO as i16).contains(&y)
             {
-                return Err(crate::save_layout::SaveError::Invalid("place of a monster"));
+                return Err(crate::persistence::save_layout::SaveError::Invalid(
+                    "place of a monster",
+                ));
             }
             self.place_monster(monster, x, y);
             if self.monsters.get(monster).worm_number != 0 {

@@ -272,7 +272,7 @@ impl Game {
         if matches("dump", 4) {
             let name = &self.program_name;
             let name = &name[name.len().saturating_sub(33)..];
-            let (number, features, sanity) = crate::save_header::version_numbers();
+            let (number, features, sanity) = crate::persistence::save_header::version_numbers();
             // C prints the numbers as they are, with eight digits at least.
             println!("{name:<12.33} {number:08x} {features:08x} {sanity:08x}");
         } else if extra.is_some() && !copies && !matches("show", 4) {

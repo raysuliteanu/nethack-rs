@@ -17,7 +17,9 @@ use crate::end_of_game::Death;
 use crate::game::Game;
 use crate::level::{COLNO, Coord, ROOM_OFFSET, ROWNO, RoomKind, Terrain};
 use crate::object_names::{an, capitalized, plural_suffix};
-use crate::save_layout::{LayoutFields, SaveError, SaveReader, SaveWriter, SavedLayout};
+use crate::persistence::save_layout::{
+    LayoutFields, SaveError, SaveReader, SaveWriter, SavedLayout,
+};
 use crate::tables::SHTYPES;
 use crate::window::{WindowId, WindowKind};
 use crate::window_helpers::{MENU_BEHAVE_STANDARD, PICK_NONE, PICK_ONE};
@@ -106,7 +108,7 @@ pub struct SeenLevel {
     known_bones: bool,
     /// Those who died here and left bones, the last one first.
     /// C: final_resting_place
-    pub(crate) dead_heroes: Vec<crate::save_structs::DeadHero>,
+    pub(crate) dead_heroes: Vec<crate::persistence::save_structs::DeadHero>,
     /// What the player calls it.
     /// C: custom
     pub annotation: Option<String>,
@@ -915,9 +917,9 @@ impl SavedLayout for SavedRoom {
 /// Checks the sizes of the parts of C `struct mapseen` that files have, for the
 /// tests that know C's.
 pub fn check_saved_sizes(features: usize, flags: usize, rooms: usize) {
-    crate::save_layout::field_offsets(&mut Features::default());
-    crate::save_layout::field_offsets(&mut SeenFlags(&mut SeenLevel::default()));
-    crate::save_layout::field_offsets(&mut SavedRoom::default());
+    crate::persistence::save_layout::field_offsets(&mut Features::default());
+    crate::persistence::save_layout::field_offsets(&mut SeenFlags(&mut SeenLevel::default()));
+    crate::persistence::save_layout::field_offsets(&mut SavedRoom::default());
     assert_eq!(
         [Features::SIZE, SeenFlags::SIZE, SavedRoom::SIZE],
         [features, flags, rooms]

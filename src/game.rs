@@ -545,7 +545,7 @@ pub type EndHook = Box<dyn FnOnce(&mut Game)>;
 
 /// A callback run when a save or bones file has been written
 /// (`Game::saved_file_hook`).
-pub type SavedFileHook = Box<dyn FnMut(crate::save_layout::SaveDescription)>;
+pub type SavedFileHook = Box<dyn FnMut(crate::persistence::save_layout::SaveDescription)>;
 
 /// Why a new game could not start.
 #[derive(Debug, thiserror::Error)]
@@ -940,7 +940,7 @@ pub struct Game {
     pub game_id: String,
     /// How long the game has been played, and since when this session is.
     /// C: urealtime
-    pub play_time: crate::save::PlayTime,
+    pub play_time: crate::persistence::save::PlayTime,
     /// Numbers that C saves but does not use.
     /// C: svw.wreserve, svw.wtreserved
     pub reserved: (i64, i32),
@@ -979,7 +979,7 @@ pub struct Game {
     pub(crate) customization_complaints: u8,
     /// What killed the hero last, if their life was saved, or will have.
     /// C: svk.killer
-    pub last_killer: crate::save_structs::SavedKiller,
+    pub last_killer: crate::persistence::save_structs::SavedKiller,
     /// Called each time the game has written a save file or a bones file,
     /// with the description of what the file holds.
     pub saved_file_hook: Option<SavedFileHook>,
@@ -1217,7 +1217,7 @@ impl Game {
         strong_seed: Option<u64>,
     ) -> Result<(), NewGameError> {
         self.strong_seed = strong_seed;
-        self.play_time = crate::save::PlayTime {
+        self.play_time = crate::persistence::save::PlayTime {
             total: 0,
             counted_until: self.now,
         };

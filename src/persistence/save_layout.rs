@@ -8,7 +8,7 @@
 // NetHack may be freely redistributed.  See license for details.
 
 //! The layout of C structs in save, bones and level files
-//! ([ADR 0009](../docs/adr/0009-save-codec.md)): each struct lists its fields
+//! ([ADR 0009](../../docs/adr/0009-save-codec.md)): each struct lists its fields
 //! once, in C's order, and that list both writes and reads it.
 //! C: sfstruct.c
 //! C: sfbase.c

@@ -825,7 +825,7 @@ impl Game {
                 }
                 // When killed by disintegration breath, don't leave corpse.
                 self.hero.rises_as = if ray.kind == -DISINTEGRATION {
-                    crate::bones::LEAVES_NO_CORPSE
+                    crate::persistence::bones::LEAVES_NO_CORPSE
                 } else {
                     NON_PM
                 };

@@ -10,8 +10,8 @@ use nethack_rs::dungeon_init::{Branch, BranchType, PlacedLevel};
 use nethack_rs::game::{Hero, MonsterVitals, ObjectId};
 use nethack_rs::level::{Bubble, Coord, Damage, Level, Room, Stairway};
 use nethack_rs::light::{LS_OBJECT, LightId, LightSource};
-use nethack_rs::save_layout::{SavedLayout, field_offsets};
-use nethack_rs::save_structs::*;
+use nethack_rs::persistence::save_layout::{SavedLayout, field_offsets};
+use nethack_rs::persistence::save_structs::*;
 use nethack_rs::timer::{TIMER_LEVEL, Timer, TimerArg};
 use nethack_rs::trap::Trap;
 

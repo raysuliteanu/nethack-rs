@@ -581,7 +581,7 @@ pub struct Level {
     pub wizard_bones: bool,
     /// The heroes who left bones here, the last one first.
     /// C: svl.level.bonesinfo
-    pub dead_heroes: Vec<crate::save_structs::DeadHero>,
+    pub dead_heroes: Vec<crate::persistence::save_structs::DeadHero>,
     /// How many doors C has room for, which it saves too.
     /// C: svd.doors_alloc
     pub door_room: usize,

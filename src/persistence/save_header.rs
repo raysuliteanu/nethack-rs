@@ -12,7 +12,9 @@
 
 use crate::artifact::ArtifactState;
 use crate::game::Game;
-use crate::save_layout::{LayoutFields, SaveError, SaveReader, SaveWriter, SavedLayout};
+use crate::persistence::save_layout::{
+    LayoutFields, SaveError, SaveReader, SaveWriter, SavedLayout,
+};
 use crate::tables::ids::{NROFARTIFACTS, NUM_OBJECTS, NUMMONS};
 
 /// C's struct-level format, called "historical".

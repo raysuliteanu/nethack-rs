@@ -23,7 +23,7 @@ also calls the C library and the terminal library directly, as C does:
 | `c_qsort.rs` | `qsort` | Ties sort in the platform's C order (ADR 0007) |
 | `calendar.rs` | `localtime_r`, `mktime` | The C library's local time, as C's `getlt()` |
 | `regular_expression.rs` | `regcomp`, `regexec`, `regerror`, `regfree` | POSIX regular expressions for message types and menu colors, as C |
-| `score_file.rs` | `lockf` | C's lock on the score file |
+| `persistence/score_file.rs` | `lockf` | C's lock on the score file |
 | `playground.rs` | `umask`, `getuid` (declared `safe`) | File permissions and the user id |
 
 ## What each relies on
@@ -105,7 +105,7 @@ for the leaks above.
 | Lua FFI | Yes, as above |
 | `c_qsort.rs`, `regular_expression.rs` | Yes, by their own tests |
 | `terminal/capabilities.rs` | Yes: `tgetent` and capability lookup for a fixed `TERM` |
-| `calendar.rs`, `unix.rs`, `score_file.rs`, `playground.rs` | Partly: the calls in the paths that tests take. The rest are single C library calls with stack-owned arguments |
+| `calendar.rs`, `unix.rs`, `persistence/score_file.rs`, `playground.rs` | Partly: the calls in the paths that tests take. The rest are single C library calls with stack-owned arguments |
 | `terminal/modes.rs` | No: it needs a terminal on standard input. `just compare-tty` and `just exchange-tty` run it in the real program, not under ASAN |
 
 `just check-miri` runs the library tests without the Lua ones, since Miri

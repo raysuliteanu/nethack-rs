@@ -31,14 +31,14 @@ use crate::light::{LS_OBJECT, LightId, LightSource};
 use crate::monster::{Monster, MonsterExtensions};
 use crate::object::{OBJ_CONTAINED, OBJ_FREE, OBJ_MINVENT, Object};
 use crate::object_names::Fruit;
-use crate::playground::MAX_LEVELS;
-use crate::save::{GAME_ID_SIZE, PLAYER_ID_SIZE};
-use crate::save_header::HeaderProblem;
-use crate::save_layout::{SaveError, SaveReader, SavedLayout};
-use crate::save_structs::{
+use crate::persistence::save::{GAME_ID_SIZE, PLAYER_ID_SIZE};
+use crate::persistence::save_header::HeaderProblem;
+use crate::persistence::save_layout::{SaveError, SaveReader, SavedLayout};
+use crate::persistence::save_structs::{
     DeadHero, FlagsOfLevel, NamedPlaces, SavedArgument, SavedEngraving, SavedKiller, SavedLogEntry,
     SavedObjectType, SavedPlace,
 };
+use crate::playground::MAX_LEVELS;
 use crate::tables::ids::*;
 use crate::timer::{MELT_ICE_AWAY, TIMER_GLOBAL, Timer, TimerArg};
 
@@ -1540,7 +1540,7 @@ impl Game {
     /// Puts the current level in its file.
     /// C: restore.c:restlevelfile()
     fn put_restored_level(&mut self, ledger: i32) {
-        let mut writer = crate::save_layout::SaveWriter::default();
+        let mut writer = crate::persistence::save_layout::SaveWriter::default();
         self.save_level(&mut writer, ledger, true);
         if let Err(why) = self.write_level_file(ledger, &writer.finish().0) {
             // Don't attempt to make a panic save.

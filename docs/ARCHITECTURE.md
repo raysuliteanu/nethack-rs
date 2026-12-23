@@ -33,13 +33,13 @@ with `//! C: file.c` lines for the C files it covers, and each function has
 `sys/unix/unixmain.c`: early options, the window port, the command line, the
 options file and `NETHACKOPTIONS` (`configuration.rs`, `options.rs`,
 `options/`), the playground and its lock (`playground.rs`), signals, then
-either restoring a saved game (`restore.rs`) or a new one (`new_hero.rs`,
-`dungeon_init.rs`), and the move loop (`game_loop.rs`). Each
+either restoring a saved game (`persistence/restore.rs`) or a new one
+(`new_hero.rs`, `dungeon_init.rs`), and the move loop (`game_loop.rs`). Each
 turn the loop runs monsters and timers, then reads a command
 (`command.rs`, `key_bindings.rs`) and dispatches it to the module of that
 action (`hero_movement.rs`, `eat.rs`, `zap.rs`, `apply.rs`, ...). The game
-ends in `end_of_game.rs`, which writes bones (`bones.rs`) and scores
-(`score_file.rs`).
+ends in `end_of_game.rs`, which writes bones (`persistence/bones.rs`) and
+scores (`persistence/score_file.rs`).
 
 ## The game's state
 
@@ -127,12 +127,12 @@ library that C links instead of doing this in Rust.
 ## Files
 
 Saved games, level files, bones and score files have C's formats
-([ADR 0009](adr/0009-save-codec.md)). `save_layout.rs` describes each saved C
-struct once, field by field with C's offsets and padding, and the same
-description writes and reads it (`save_structs.rs`); `save.rs` and
-`restore.rs` walk the game in C's order. A damaged file gives a `SaveError`,
-which ends the game as C's `error()` does, never another panic; the fuzz
-targets check that. `playground.rs`
+([ADR 0009](adr/0009-save-codec.md)). `persistence/save_layout.rs` describes
+each saved C struct once, field by field with C's offsets and padding, and the
+same description writes and reads it (`persistence/save_structs.rs`);
+`persistence/save.rs` and `persistence/restore.rs` walk the game in C's order.
+A damaged file gives a `SaveError`, which ends the game as C's `error()` does,
+never another panic; the fuzz targets check that. `playground.rs`
 keeps the files in a directory or, for tests, in memory, and compresses them
 with the lane's program as C does.
 

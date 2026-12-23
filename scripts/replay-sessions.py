@@ -45,7 +45,7 @@ RUNS = {"c": "C", "rust": "R", "c-first": "CR", "rust-first": "RC"}
 
 
 # What the replay driver writes for each byte of a save file: whether it has a
-# meaning, and if so which (src/save_layout.rs).
+# meaning, and if so which (src/persistence/save_layout.rs).
 VALUE, POINTER = 1, 2
 
 
