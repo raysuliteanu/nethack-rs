@@ -15,6 +15,13 @@
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::tables::ids::*;
 
+/// The hero's equipment slots, in C's order.
+/// C: worn[]
+const WORN_MASKS: [i64; 16] = [
+    W_ARM, W_ARMC, W_ARMH, W_ARMS, W_ARMG, W_ARMF, W_ARMU, W_RINGL, W_RINGR, W_WEP, W_SWAPWEP,
+    W_QUIVER, W_AMUL, W_TOOL, W_BALL, W_CHAIN,
+];
+
 /// A monster's speed state.
 /// C: MSLOW, MFAST
 pub(crate) const MSLOW: u8 = 1;
@@ -719,5 +726,261 @@ impl Game {
         let o = self.objects.get(object);
         let armor_bonus = i32::from(self.object_types.types[o.kind as usize].armor_class());
         armor_bonus + i32::from(o.special) - i32::from(o.erosion.max(o.corrosion)).min(armor_bonus)
+    }
+
+    /// Takes `object` out of whatever equipment slots it is in.
+    /// C: worn.c:setnotworn()
+    pub(crate) fn set_not_worn(&mut self, object: Option<ObjectId>) {
+        let Some(o) = object else { return };
+        if self.hero.two_weapon && (object == self.worn.weapon || object == self.worn.swap_weapon) {
+            self.set_two_weapon(false);
+        }
+        let mut unworn = 0;
+        for worn_mask in WORN_MASKS {
+            if *self.worn_slot(worn_mask) != object {
+                continue;
+            }
+            self.cancel_doff(o, worn_mask);
+            *self.worn_slot(worn_mask) = None;
+            unworn |= worn_mask;
+            let item = self.objects.get_mut(o);
+            item.worn_mask &= !worn_mask;
+            let (object_type, artifact) = (item.kind, item.artifact);
+            let p = self.object_types.types[object_type as usize].property;
+            self.hero.properties[p].extrinsic &= !worn_mask;
+            // Remove this extrinsic from what monsters have seen.
+            self.monsters_forget_resistance(
+                crate::monster::monster_type::property_seen_resistance(p),
+            );
+            if artifact != 0 {
+                self.set_artifact_powers(o, false, worn_mask);
+            }
+            let p = self.worn_blocks(o, worn_mask);
+            if p != 0 {
+                self.hero.properties[p].blocked &= !worn_mask;
+            }
+        }
+        if self.worn.body_armor.is_none() {
+            self.instance_flags.tux_penalty = false;
+        }
+        if (self.flags.weaponstatus && unworn & W_WEP != 0)
+            || (self.flags.armorstatus && unworn & W_ARMOR != 0)
+        {
+            self.display_state.update_status = true;
+        }
+        self.update_inventory();
+        self.recalculate_telepathy_range();
+    }
+
+    /// Puts `object` (or nothing) in the hero's equipment slots `mask`.
+    /// C: worn.c:setworn()
+    pub(crate) fn set_worn(&mut self, object: Option<ObjectId>, mask: i64) {
+        if mask & (W_ARM | I_SPECIAL) == (W_ARM | I_SPECIAL) {
+            // Restoring saved game; no properties are conferred via skin.
+            self.worn.skin = object;
+            return;
+        }
+        for slot_mask in WORN_MASKS {
+            if slot_mask & mask == 0 {
+                continue;
+            }
+            if let Some(old_object) = *self.worn_slot(slot_mask) {
+                let o = self.objects.get(old_object);
+                let (worn_mask, artifact, object_type) = (o.worn_mask, o.artifact, o.kind);
+                assert!(
+                    worn_mask & slot_mask != 0,
+                    "Setworn: mask={slot_mask:#010x}."
+                );
+                if self.hero.two_weapon && worn_mask & (W_WEP | W_SWAPWEP) != 0 {
+                    self.set_two_weapon(false);
+                }
+                self.objects.get_mut(old_object).worn_mask &= !slot_mask;
+                if slot_mask & !(W_SWAPWEP | W_QUIVER) != 0 {
+                    let p = self.object_types.types[object_type as usize].property;
+                    self.hero.properties[p].extrinsic &= !slot_mask;
+                    // If the hero removed an extrinsic-granting item, nearby
+                    // monsters will notice and attempt attacks of that type
+                    // again.
+                    self.monsters_forget_resistance(
+                        crate::monster::monster_type::property_seen_resistance(p),
+                    );
+                    let p = self.worn_blocks(old_object, mask);
+                    if p != 0 {
+                        self.hero.properties[p].blocked &= !slot_mask;
+                    }
+                    if artifact != 0 {
+                        self.set_artifact_powers(old_object, false, mask);
+                    }
+                }
+                self.cancel_doff(old_object, slot_mask);
+            }
+            *self.worn_slot(slot_mask) = object;
+            if let Some(o) = object {
+                self.objects.get_mut(o).worn_mask |= slot_mask;
+                if slot_mask & !(W_SWAPWEP | W_QUIVER) != 0 {
+                    let item = self.objects.get(o);
+                    if item.class == WEAPON_CLASS || self.is_weapon_tool(o) || mask != W_WEP {
+                        let p = self.object_types.types[item.kind as usize].property;
+                        self.hero.properties[p].extrinsic |= slot_mask;
+                        let p = self.worn_blocks(o, mask);
+                        if p != 0 {
+                            self.hero.properties[p].blocked |= slot_mask;
+                        }
+                    }
+                    if self.objects.get(o).artifact != 0 {
+                        self.set_artifact_powers(o, true, mask);
+                    }
+                }
+            }
+        }
+        if let Some(o) = object
+            && self.objects.get(o).worn_mask & W_ARMOR != 0
+        {
+            self.hero.roleplay.nudist = false;
+        }
+        self.instance_flags.tux_penalty =
+            self.worn.body_armor.is_some() && self.role_if(PM_MONK) && self.role.spell_armor != 0;
+        if (self.flags.weaponstatus && mask & W_WEP != 0)
+            || (self.flags.armorstatus && mask & W_ARMOR != 0)
+        {
+            self.display_state.update_status = true;
+        }
+        self.update_inventory();
+        self.recalculate_telepathy_range();
+    }
+
+    /// The first object of monster `monster` worn in slot `flag` (`W_*`).
+    /// C: worn.c:which_armor()
+    pub fn which_armor(
+        &self,
+        monster: crate::game::MonsterId,
+        flag: i64,
+    ) -> Option<crate::game::ObjectId> {
+        self.objects
+            .object_chain(self.monster(monster).inventory)
+            .into_iter()
+            .find(|&o| self.objects.get(o).worn_mask & flag != 0)
+    }
+
+    /// Marks `object` as already dealt with.
+    /// C: worn.c:bypass_obj()
+    pub(crate) fn bypass_object(&mut self, object: ObjectId) {
+        self.objects.get_mut(object).bypass = true;
+        self.action_context.bypasses = true;
+    }
+
+    /// Marks the objects from `head` as already dealt with, or not.
+    /// C: worn.c:bypass_objlist()
+    pub(crate) fn bypass_object_list(&mut self, head: Option<ObjectId>, on: bool) {
+        if on && head.is_some() {
+            self.action_context.bypasses = true;
+        }
+        for object in self.objects.object_chain(head) {
+            self.objects.get_mut(object).bypass = on;
+        }
+    }
+
+    /// The next object from `head` not dealt with yet, which is now
+    /// marked.
+    /// C: worn.c:nxt_unbypassed_obj()
+    /// C: worn.c:bypass_obj()
+    pub(crate) fn next_unbypassed_object(&mut self, head: Option<ObjectId>) -> Option<ObjectId> {
+        let object = self
+            .objects
+            .object_chain(head)
+            .into_iter()
+            .find(|&o| !self.objects.get(o).bypass)?;
+        self.objects.get_mut(object).bypass = true;
+        self.action_context.bypasses = true;
+        Some(object)
+    }
+
+    /// C: worn.c:recalc_telepat_range()
+    pub(crate) fn recalculate_telepathy_range(&mut self) {
+        let mut object_count = 0;
+        for worn_mask in WORN_MASKS {
+            if let Some(o) = *self.worn_slot(worn_mask)
+                && self.object_types.types[self.objects.get(o).kind as usize].property == TELEPAT
+            {
+                object_count += 1;
+            }
+        }
+        if self.hero.properties[TELEPAT].extrinsic & W_ART != 0 {
+            object_count += 1;
+        }
+        self.hero.unblind_telepathy_range = if object_count != 0 {
+            BOLT_LIM * BOLT_LIM * object_count
+        } else {
+            -1
+        };
+    }
+
+    /// Clears the objects' bypass bits.
+    /// C: worn.c:clear_bypasses()
+    /// C: worn.c:clear_bypass()
+    pub(crate) fn clear_bypasses(&mut self) {
+        let mut heads = vec![
+            self.level.floor_objects,
+            self.inventory,
+            self.migrating_objects,
+            self.level.buried_objects,
+            self.bill_objects,
+        ];
+        for id in self.monsters.monster_chain(self.level.monsters) {
+            let m = self.monsters.get(id);
+            if m.is_dead() {
+                continue;
+            }
+            heads.push(m.inventory);
+            // Long worms created by polymorph have their corpse species set
+            // to keep them from being polymorphed again by the same zap.
+            if m.species == PM_LONG_WORM
+                && let Some(x) = self.monsters.get_mut(id).extensions.as_mut()
+            {
+                x.corpse_species = i32::from(NON_PM);
+            }
+        }
+        for list in [self.migrating_monsters, self.following_pets] {
+            for id in self.monsters.monster_chain(list) {
+                heads.push(self.monsters.get(id).inventory);
+            }
+        }
+        while let Some(head) = heads.pop() {
+            let mut next = head;
+            while let Some(id) = next {
+                let o = self.objects.get_mut(id);
+                o.bypass = false;
+                next = o.next;
+                heads.push(o.contents);
+            }
+        }
+        for attached in [self.worn.ball, self.worn.chain].into_iter().flatten() {
+            self.objects.get_mut(attached).bypass = false;
+        }
+        self.action_context.bypasses = false;
+    }
+
+    /// The hero's slot for equipment mask `mask` (one `W_*` bit).
+    fn worn_slot(&mut self, mask: i64) -> &mut Option<ObjectId> {
+        let w = &mut self.worn;
+        match mask {
+            W_ARM => &mut w.body_armor,
+            W_ARMC => &mut w.cloak,
+            W_ARMH => &mut w.helmet,
+            W_ARMS => &mut w.shield,
+            W_ARMG => &mut w.gloves,
+            W_ARMF => &mut w.boots,
+            W_ARMU => &mut w.shirt,
+            W_RINGL => &mut w.left_ring,
+            W_RINGR => &mut w.right_ring,
+            W_WEP => &mut w.weapon,
+            W_SWAPWEP => &mut w.swap_weapon,
+            W_QUIVER => &mut w.quiver,
+            W_AMUL => &mut w.amulet,
+            W_TOOL => &mut w.blindfold,
+            W_BALL => &mut w.ball,
+            W_CHAIN => &mut w.chain,
+            _ => unreachable!("not one equipment slot: {mask:#x}"),
+        }
     }
 }

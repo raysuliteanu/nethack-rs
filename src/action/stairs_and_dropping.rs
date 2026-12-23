@@ -1,7 +1,7 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
 // from 2026. This file is derived from do.c, stairs.c, fountain.c, dungeon.c,
-// mon.c, hack.c, botl.c, questpgr.c, invent.c, dothrow.c, dokick.c, mkobj.c,
-// pickup.c and worn.c. The Git history records each change and its date.
+// mon.c, hack.c, botl.c, questpgr.c, invent.c, dothrow.c, dokick.c, mkobj.c
+// and pickup.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Derek S. Ray, 2015.
@@ -2347,39 +2347,6 @@ impl Game {
             }
         }
         if n_dropped != 0 { ECMD_TIME } else { ECMD_OK }
-    }
-
-    /// Marks `object` as already dealt with.
-    /// C: worn.c:bypass_obj()
-    pub(crate) fn bypass_object(&mut self, object: ObjectId) {
-        self.objects.get_mut(object).bypass = true;
-        self.action_context.bypasses = true;
-    }
-
-    /// Marks the objects from `head` as already dealt with, or not.
-    /// C: worn.c:bypass_objlist()
-    pub(crate) fn bypass_object_list(&mut self, head: Option<ObjectId>, on: bool) {
-        if on && head.is_some() {
-            self.action_context.bypasses = true;
-        }
-        for object in self.objects.object_chain(head) {
-            self.objects.get_mut(object).bypass = on;
-        }
-    }
-
-    /// The next object from `head` not dealt with yet, which is now
-    /// marked.
-    /// C: worn.c:nxt_unbypassed_obj()
-    /// C: worn.c:bypass_obj()
-    pub(crate) fn next_unbypassed_object(&mut self, head: Option<ObjectId>) -> Option<ObjectId> {
-        let object = self
-            .objects
-            .object_chain(head)
-            .into_iter()
-            .find(|&o| !self.objects.get(o).bypass)?;
-        self.objects.get_mut(object).bypass = true;
-        self.action_context.bypasses = true;
-        Some(object)
     }
 
     // dokick.c: things falling to another level.

@@ -1,13 +1,11 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
 // from 2026. This file is derived from mon.c, light.c, monmove.c, hack.c,
-// mkobj.c, worn.c and calendar.c. The Git history records each change and its
-// date.
+// mkobj.c and calendar.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Derek S. Ray, 2015.
 // Copyright (c) Dean Luick, 1994
 // Copyright (c) Michael Allison, 2006.
-// Copyright (c) Robert Patrick Rankin, 2013.
 // Copyright (c) Michael Allison, 2007.
 // Copyright (c) Robert Patrick Rankin, 1991
 // NetHack may be freely redistributed.  See license for details.
@@ -632,51 +630,6 @@ impl Game {
     /// Frees objects whose deletion was deferred; the port defers none.
     /// C: mkobj.c:dobjsfree()
     pub(crate) fn free_dead_objects(&mut self) {}
-
-    /// Clears the objects' bypass bits.
-    /// C: worn.c:clear_bypasses()
-    /// C: worn.c:clear_bypass()
-    pub(crate) fn clear_bypasses(&mut self) {
-        let mut heads = vec![
-            self.level.floor_objects,
-            self.inventory,
-            self.migrating_objects,
-            self.level.buried_objects,
-            self.bill_objects,
-        ];
-        for id in self.monsters.monster_chain(self.level.monsters) {
-            let m = self.monsters.get(id);
-            if m.is_dead() {
-                continue;
-            }
-            heads.push(m.inventory);
-            // Long worms created by polymorph have their corpse species set
-            // to keep them from being polymorphed again by the same zap.
-            if m.species == PM_LONG_WORM
-                && let Some(x) = self.monsters.get_mut(id).extensions.as_mut()
-            {
-                x.corpse_species = i32::from(NON_PM);
-            }
-        }
-        for list in [self.migrating_monsters, self.following_pets] {
-            for id in self.monsters.monster_chain(list) {
-                heads.push(self.monsters.get(id).inventory);
-            }
-        }
-        while let Some(head) = heads.pop() {
-            let mut next = head;
-            while let Some(id) = next {
-                let o = self.objects.get_mut(id);
-                o.bypass = false;
-                next = o.next;
-                heads.push(o.contents);
-            }
-        }
-        for attached in [self.worn.ball, self.worn.chain].into_iter().flatten() {
-            self.objects.get_mut(attached).bypass = false;
-        }
-        self.action_context.bypasses = false;
-    }
 
     /// Whether it is night by the clock.
     /// C: calendar.c:night()

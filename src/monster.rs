@@ -779,7 +779,7 @@ impl crate::game::Game {
         self.monster_types[self.monster(id).species as usize]
     }
 
-    fn monster(&self, id: crate::game::MonsterId) -> &crate::monster::Monster {
+    pub(crate) fn monster(&self, id: crate::game::MonsterId) -> &crate::monster::Monster {
         self.monsters.get(id)
     }
 

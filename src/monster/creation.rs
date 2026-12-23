@@ -1,13 +1,12 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
 // from 2026. This file is derived from makemon.c, questpgr.c, priest.c,
-// worn.c, do_wear.c, sp_lev.c, teleport.c, mon.c, steed.c and light.c. The Git
-// history records each change and its date.
+// do_wear.c, sp_lev.c, teleport.c, mon.c, steed.c and light.c. The Git history
+// records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2012.
 // Copyright 1991, M. Stephenson
 // Copyright (c) Izchak Miller, Steve Linhart, 1989.
-// Copyright (c) Robert Patrick Rankin, 2013.
 // Copyright (c) 1989 by Jean-Christophe Collet
 // Copyright (c) Robert Patrick Rankin, 2011.
 // Copyright (c) Derek S. Ray, 2015.
@@ -381,19 +380,6 @@ impl Game {
             self.objects.get_mut(gold).weight = self.weight(gold) as u32;
             self.add_to_monster_inventory(monster, gold);
         }
-    }
-
-    /// The first object of monster `monster` worn in slot `flag` (`W_*`).
-    /// C: worn.c:which_armor()
-    pub fn which_armor(
-        &self,
-        monster: crate::game::MonsterId,
-        flag: i64,
-    ) -> Option<crate::game::ObjectId> {
-        self.objects
-            .object_chain(self.monster(monster).inventory)
-            .into_iter()
-            .find(|&o| self.objects.get(o).worn_mask & flag != 0)
     }
 
     /// C: do_wear.c:hard_helmet()
