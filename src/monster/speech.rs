@@ -80,7 +80,7 @@ impl Game {
         }
         // Result depends upon whether map spot shows a gecko, which will be
         // due to hallucination or to mimickery since it isn't one.
-        self.species_shown_at(m.position.x, m.position.y) == Some(PM_GECKO)
+        self.species_shown_at(m.position) == Some(PM_GECKO)
     }
 
     /// The monster at (`x`, `y`) if it could notice the hero there.

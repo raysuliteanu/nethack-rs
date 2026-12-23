@@ -92,21 +92,16 @@ impl Game {
 }
 
 impl Game {
-    /// A camera's flash lights (`x`, `y`) a moment.
+    /// A camera's flash lights `at` a moment.
     /// C: light.c:show_transient_light()
-    pub(crate) fn show_transient_light(&mut self, x: i16, y: i16) {
-        if self
-            .level
-            .cell(crate::dungeon::level::Coord { x, y })
-            .expect("on the map")
-            .lit
-        {
+    pub(crate) fn show_transient_light(&mut self, at: Coord) {
+        if self.level.cell(at).expect("on the map").lit {
             return;
         }
         self.lights.insert(
             0,
             LightSource {
-                position: Coord { x, y },
+                position: at,
                 range: 0,
                 flags: 0,
                 kind: LS_OBJECT,
@@ -117,13 +112,14 @@ impl Game {
         self.recalculate_vision(0);
         self.flush_screen(false);
         // The flash lights just the one spot.
-        self.light_up_monsters(x, y, 0);
+        self.light_up_monsters(at, 0);
     }
 
-    /// Monsters that light of radius `range` at (`x`, `y`) shows are lit for a
+    /// Monsters that light of radius `range` at `at` shows are lit for a
     /// moment.
     /// C: light.c:show_transient_light()
-    fn light_up_monsters(&mut self, x: i16, y: i16, range: i32) {
+    fn light_up_monsters(&mut self, at: Coord, range: i32) {
+        let Coord { x, y } = at;
         for monster in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(monster);
             if !m.is_dead()
@@ -152,7 +148,7 @@ impl Game {
         // Full recalc; finds the light sources' places.
         self.recalculate_vision(0);
         self.flush_screen(false);
-        self.light_up_monsters(x, y, range);
+        self.light_up_monsters(Coord { x, y }, range);
         self.window.delay_output();
         self.remove_object(object);
     }

@@ -250,7 +250,7 @@ impl Game {
         // Update the hero's own spot, which might have changed under them.
         if !self.levitation() {
             let hero = self.hero.position;
-            self.update_last_seen_terrain(hero.x, hero.y);
+            self.update_last_seen_terrain(hero);
         }
         for x in 1..COLNO as i16 {
             for y in 0..ROWNO as i16 {

@@ -232,7 +232,7 @@ impl Game {
         }
         self.instance_flags.last_msg = PLNMSG_BACK_ON_GROUND; // For describe_decor().
         // Feedback just disclosed this.
-        self.update_last_seen_terrain(hero.x, hero.y);
+        self.update_last_seen_terrain(hero);
         let seen =
             self.level.memory[crate::dungeon::level::cell_index(hero.x, hero.y)].last_seen_terrain;
         self.instance_flags.previous_decor = seen as i8;

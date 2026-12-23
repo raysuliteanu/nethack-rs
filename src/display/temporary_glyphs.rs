@@ -39,9 +39,10 @@ impl Game {
         }
     }
 
-    /// The tether glyph at (`x`, `y`), pointing at the hero.
+    /// The tether glyph at `at`, pointing at the hero.
     /// C: display.c:tether_glyph()
-    fn tether_glyph(&self, x: i16, y: i16) -> i32 {
+    fn tether_glyph(&self, at: Coord) -> i32 {
+        let Coord { x, y } = at;
         let target_dx = i32::from(self.hero.position.x - x);
         let target_dy = i32::from(self.hero.position.y - y);
         zap_direction_glyph(target_dx.signum(), target_dy.signum(), 2)
@@ -127,7 +128,7 @@ impl Game {
                         return;
                     }
                     if let Some(&p) = temporary.saved.last() {
-                        let g = self.tether_glyph(p.x, p.y);
+                        let g = self.tether_glyph(p);
                         self.show_glyph(p.x, p.y, g);
                     }
                     self.display_statics

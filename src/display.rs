@@ -573,9 +573,10 @@ impl Game {
         dx * dx + dy * dy
     }
 
-    /// Records the terrain the hero last saw at (`x`, `y`).
+    /// Records the terrain the hero last saw at `at`.
     /// C: dungeon.c:update_lastseentyp()
-    pub(crate) fn update_last_seen_terrain(&mut self, x: i16, y: i16) {
+    pub(crate) fn update_last_seen_terrain(&mut self, at: Coord) {
+        let Coord { x, y } = at;
         let mut terrain = self.surface_at(x, y);
         if let Some(m) = self.monster_at_position(x, y)
             && self.monsters.get(m).appearance_kind() == APPEARANCE_FURNITURE
@@ -1211,9 +1212,9 @@ impl Game {
     }
 
     /// C macro: engrave.h:spot_shows_engravings()
-    fn spot_shows_engravings(&self, x: i16, y: i16) -> bool {
+    fn spot_shows_engravings(&self, at: Coord) -> bool {
         matches!(
-            self.level.cell(Coord { x, y }).expect("on the map").terrain,
+            self.level.cell(at).expect("on the map").terrain,
             Terrain::Corridor | Terrain::Ice | Terrain::Room
         )
     }

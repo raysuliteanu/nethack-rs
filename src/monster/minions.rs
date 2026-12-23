@@ -14,6 +14,7 @@
 //! C: minion.c
 //! C: priest.c
 
+use crate::dungeon::level::Coord;
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::game::A_NONE;
 use crate::game::{Game, MonsterId};
@@ -202,7 +203,7 @@ impl Game {
                 let m = self.monsters.get(made);
                 let (x, y) = (m.position.x, m.position.y);
                 if t.symbol == S_ANGEL && !self.blind() {
-                    self.show_transient_light(x, y);
+                    self.show_transient_light(Coord { x, y });
                     flashed = true;
                 }
                 if count == 1 && self.can_see_monster(made) {

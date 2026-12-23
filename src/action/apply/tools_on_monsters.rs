@@ -693,7 +693,7 @@ impl Game {
             }
             self.projectile_position = Coord { x, y };
             if !self.blind() {
-                self.show_transient_light(x, y);
+                self.show_transient_light(Coord { x, y });
             }
             // A mimic posing as an object seems not to be there.
             let monster = self

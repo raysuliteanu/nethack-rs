@@ -65,7 +65,7 @@ impl Game {
         if show {
             self.show_glyph(x, y, glyph);
         }
-        self.update_last_seen_terrain(x, y);
+        self.update_last_seen_terrain(Coord { x, y });
     }
 
     /// Remembers and maybe shows the terrain at (`x`, `y`).
@@ -189,7 +189,7 @@ impl Game {
         {
             self.map_trap(t, false);
         } else if self.level.seen_angles_at(position) != 0 {
-            if self.spot_shows_engravings(x, y)
+            if self.spot_shows_engravings(Coord { x, y })
                 && let Some(e) = self.engraving_at(x, y)
                 && !self.covers_objects(x, y)
             {
@@ -227,7 +227,7 @@ impl Game {
             && !self.covers_objects(x, y)
         {
             self.map_trap(t, show);
-        } else if self.spot_shows_engravings(x, y)
+        } else if self.spot_shows_engravings(Coord { x, y })
             && let Some(e) = self.engraving_at(x, y)
             && self.level.engravings[e].revealed
             && !self.covers_objects(x, y)
@@ -236,7 +236,7 @@ impl Game {
         } else {
             self.map_background(x, y, show);
         }
-        self.update_last_seen_terrain(x, y);
+        self.update_last_seen_terrain(Coord { x, y });
         if show
             && !self.blind()
             && let Some(r) = self.visible_region_at(x, y)
@@ -246,8 +246,9 @@ impl Game {
         }
     }
 
-    /// The monster type that the map shows at (`x`, `y`), if any.
-    pub(crate) fn species_shown_at(&self, x: i16, y: i16) -> Option<Species> {
+    /// The monster type that the map shows at `at`, if any.
+    pub(crate) fn species_shown_at(&self, at: Coord) -> Option<Species> {
+        let Coord { x, y } = at;
         glyph_species(self.glyph_at(x, y))
     }
 
