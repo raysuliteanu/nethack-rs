@@ -467,6 +467,33 @@ it, which puts a build-tree path in the shipped program). None of the
 moving items has a `C:` marker. The game has no `cfg` branch for the
 drivers.
 
+## Phase 1 as done
+
+The game package now has no oracle-only field, function, program or `cfg`
+branch. `crates/nethack-verification` holds the five drivers and a library:
+`rng_trace`, `oracle_startup`, `level_dump`, `dungeon_dump` and
+`object_trees`. The oracle and fuzz crates depend on it; the game does not.
+What the game offers in their place, none of it naming the oracle:
+
+- `GameRng::set_observer()`: an observer of the core stream's draws and of
+  the game's phases (`GamePhase`: a new game begins, the dungeon is laid
+  out, a level is made), which the five trace marks became.
+- `Game::saved_file_hook`, called with a file's description when a save or
+  a bones file has been written, in place of `Game::saved_description`.
+- `startup::StartupOptions`, reduced to the properties of a game (seed,
+  name, role, clock, options); the shim's command line, defaults, fixed
+  clock and supplies are `oracle_startup::OracleOptions`. The drivers give
+  the supplies from their input hooks; `Game::supplies` is gone.
+- Made `pub` for the moved code: `LEVEL_NAMES`, `lua::des` and
+  `alignment_to_mask()`, `AM_SANCTUM`, and `Game::set_terrain_if_allowed()`,
+  `make_schroedingers_box()`, `connect_fort_ludios()` and `terrain_at()`.
+  Phase 3 keeps these, and the fields the dumps read, readable.
+
+Left as they were, by decision: the headless port with the name `"shim"`
+(1.4), `input_hook`, `end_hook` and `prompt_waits` (the program uses the
+hooks), the save codec's description of its own bytes, and comments that
+say where C or a comparison explains a choice.
+
 ## Stage 2 (outline)
 
 Stage 2 begins with an ADR that supersedes the parts of
