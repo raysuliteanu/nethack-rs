@@ -136,8 +136,8 @@ impl Game {
             && crate::support::util::distance_squared(
                 m.position.x,
                 m.position.y,
-                m.believed_hero_x,
-                m.believed_hero_y,
+                m.believed_hero_position.x,
+                m.believed_hero_position.y,
             ) <= 8
         {
             // It needs its hands for a weapon.
@@ -397,7 +397,11 @@ impl Game {
             self.level.objects_at[next_x as usize * ROWNO + next_y as usize].is_some();
         let mut info = StepPermissions::empty();
         // A displaced image stands where the monster thinks the hero is.
-        let believed_here = (m.believed_hero_x, m.believed_hero_y) == (next_x, next_y);
+        let believed_here = m.believed_hero_position
+            == (Coord {
+                x: next_x,
+                y: next_y,
+            });
         let (scary_x, scary_y) = if self.hero_displaced() && sees_hero && believed_here {
             (hero_x, hero_y)
         } else {
@@ -413,7 +417,10 @@ impl Game {
             if self.hero_at(next_x, next_y) {
                 // If it's right next to the hero, it has noticed.
                 let m = self.monsters.get_mut(monster);
-                (m.believed_hero_x, m.believed_hero_y) = (hero_x, hero_y);
+                m.believed_hero_position = Coord {
+                    x: hero_x,
+                    y: hero_y,
+                };
             }
             if !flags.contains(ALLOW_U) {
                 return None;
@@ -469,8 +476,8 @@ impl Game {
             && crate::support::util::shares_line(
                 next_x,
                 next_y,
-                m.believed_hero_x,
-                m.believed_hero_y,
+                m.believed_hero_position.x,
+                m.believed_hero_position.y,
             )
         {
             if flags.contains(NOTONL) {

@@ -1064,7 +1064,7 @@ impl Game {
             .into_iter()
             .map(|id| {
                 let m = self.monsters.get(id);
-                let to = (m.believed_hero_x, m.believed_hero_y);
+                let to = (m.believed_hero_position.x, m.believed_hero_position.y);
                 let mark = if to == (here.dungeon, here.level) {
                     'c'
                 } else if to == (next.dungeon, next.level) {
@@ -1118,7 +1118,7 @@ impl Game {
         ];
         travelers.sort_by_key(|t| {
             let m = self.monsters.get(t.1);
-            (m.believed_hero_x, m.believed_hero_y, m.id)
+            (m.believed_hero_position.x, m.believed_hero_position.y, m.id)
         });
         for (_, id) in travelers {
             let mut line = format!("  {}", self.minimal_monster_name(id));
@@ -1127,7 +1127,10 @@ impl Game {
             }
             let m = self.monsters.get(id);
             if matches!(answer, 'o' | 'a') {
-                line.push_str(&format!(" to {}:{}", m.believed_hero_x, m.believed_hero_y));
+                line.push_str(&format!(
+                    " to {}:{}",
+                    m.believed_hero_position.x, m.believed_hero_position.y
+                ));
             }
             if m.track[0].x == MIGR_EXACT_XY {
                 line.push_str(&format!(" at <{},{}>", m.track[1].x, m.track[1].y));

@@ -492,8 +492,8 @@ impl Game {
         let distance = distance_squared(
             m.position.x,
             m.position.y,
-            m.believed_hero_x,
-            m.believed_hero_y,
+            m.believed_hero_position.x,
+            m.believed_hero_position.y,
         );
         if !trying_to_flee && distance > 25 {
             return None;
@@ -1383,9 +1383,12 @@ impl Game {
     /// C: muse.c:hero_behind_chokepoint()
     fn hero_behind_chokepoint(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
-        let dx = sign_of(i32::from(m.position.x - m.believed_hero_x)) as i16;
-        let dy = sign_of(i32::from(m.position.y - m.believed_hero_y)) as i16;
-        let (x, y) = (m.believed_hero_x + dx, m.believed_hero_y + dy);
+        let dx = sign_of(i32::from(m.position.x - m.believed_hero_position.x)) as i16;
+        let dy = sign_of(i32::from(m.position.y - m.believed_hero_position.y)) as i16;
+        let (x, y) = (
+            m.believed_hero_position.x + dx,
+            m.believed_hero_position.y + dy,
+        );
         // To the left and right, a quarter turn from the direction.
         [(dy, -dx), (-dy, dx)].into_iter().all(|(step_x, step_y)| {
             !is_on_map(x + step_x, y + step_y) || !self.accessible(x + step_x, y + step_y)
@@ -1458,7 +1461,7 @@ impl Game {
         if !self.monster_lined_up(monster) {
             return None;
         }
-        let (from_x, from_y) = (m.believed_hero_x, m.believed_hero_y);
+        let (from_x, from_y) = (m.believed_hero_position.x, m.believed_hero_position.y);
         let saw = |bit: u64| m.seen_resistances & bit != 0;
         let no_rays = saw(M_SEEN_REFL) || self.is_near_monster(monster, from_x, from_y);
         let helmet = self.which_armor(monster, W_ARMH);
@@ -1580,8 +1583,8 @@ impl Game {
     fn corpse_in_line(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
         let (dx, dy) = (
-            m.believed_hero_x - m.position.x,
-            m.believed_hero_y - m.position.y,
+            m.believed_hero_position.x - m.position.x,
+            m.believed_hero_position.y - m.position.y,
         );
         let hero = self.hero.position;
         let target_x = hero.x + sign_of(i32::from(dx)) as i16 * 3;
@@ -1648,8 +1651,8 @@ impl Game {
         }
         let m = self.monsters.get(monster);
         let (target_x, target_y, x, y) = (
-            m.believed_hero_x,
-            m.believed_hero_y,
+            m.believed_hero_position.x,
+            m.believed_hero_position.y,
             m.position.x,
             m.position.y,
         );
@@ -1730,8 +1733,8 @@ impl Game {
         if distance_squared(
             m.position.x,
             m.position.y,
-            m.believed_hero_x,
-            m.believed_hero_y,
+            m.believed_hero_position.x,
+            m.believed_hero_position.y,
         ) > 36
         {
             return None;
@@ -1784,7 +1787,7 @@ impl Game {
                 && self.rng.below(5) == 0
                 && m.weapon == Some(id)
                 // Hero's location must be known and adjacent.
-                && self.hero_at(m.believed_hero_x, m.believed_hero_y)
+                && self.hero_at(m.believed_hero_position.x, m.believed_hero_position.y)
                 && self.monster_next_to_hero(monster)
                 // Don't bother if it can't work (this doesn't prevent cursed
                 // weapons from being targeted).

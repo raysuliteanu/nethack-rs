@@ -92,7 +92,9 @@ impl Game {
         let mut kept: Vec<MonsterId> = Vec::new();
         for monster in self.monsters.monster_chain(self.migrating_monsters) {
             let m = self.monsters.get(monster);
-            if m.is_wizard || in_endgame(self, m.believed_hero_x, m.believed_hero_y) {
+            if m.is_wizard
+                || in_endgame(self, m.believed_hero_position.x, m.believed_hero_position.y)
+            {
                 kept.push(monster);
                 continue;
             }

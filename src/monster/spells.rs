@@ -137,7 +137,7 @@ impl Game {
     /// or at their displaced image: where, if either.
     fn misplaced_hero(&self, monster: MonsterId) -> Option<Misplaced> {
         let m = self.monsters.get(monster);
-        if self.hero_at(m.believed_hero_x, m.believed_hero_y) {
+        if self.hero_at(m.believed_hero_position.x, m.believed_hero_position.y) {
             None
         } else if self.invisible() && !self.monster_type_of(monster).perceives() {
             Some(Misplaced::Near)
@@ -314,7 +314,8 @@ impl Game {
                 "Something".to_owned()
             };
             let m = self.monsters.get(monster);
-            let what = if self.is_water_wall(m.believed_hero_x, m.believed_hero_y) {
+            let what = if self.is_water_wall(m.believed_hero_position.x, m.believed_hero_position.y)
+            {
                 "empty water"
             } else {
                 "thin air"
@@ -878,7 +879,7 @@ impl Game {
         let mut success = false;
         for _ in 0..=count {
             let m = self.monsters.get(monster);
-            let (x, y) = (m.believed_hero_x, m.believed_hero_y);
+            let (x, y) = (m.believed_hero_position.x, m.believed_hero_position.y);
             let Some(spot) = self.nearby_position(x, y, species) else {
                 return;
             };
@@ -1037,7 +1038,7 @@ impl Game {
                 // Do this after picking the monster to place.
                 if let Some(summoner) = summoner {
                     let m = self.monsters.get(summoner);
-                    let (x, y) = (m.believed_hero_x, m.believed_hero_y);
+                    let (x, y) = (m.believed_hero_position.x, m.believed_hero_position.y);
                     let Some(near) = self.nearby_position(x, y, species) else {
                         continue;
                     };

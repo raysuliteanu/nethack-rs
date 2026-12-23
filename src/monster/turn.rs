@@ -107,8 +107,8 @@ impl Game {
             let far = distance_squared(
                 m.position.x,
                 m.position.y,
-                m.believed_hero_x,
-                m.believed_hero_y,
+                m.believed_hero_position.x,
+                m.believed_hero_position.y,
             ) > 3 * 3;
             if m.peaceful || m.tameness != 0 || far {
                 let m = self.monsters.get_mut(monster);

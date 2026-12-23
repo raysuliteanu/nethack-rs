@@ -738,7 +738,7 @@ impl Game {
             if !is_on_map(x, y) || !self.monster_sees_location(monster, x, y) {
                 break;
             }
-            if (x, y) == (m.believed_hero_x, m.believed_hero_y) {
+            if (x, y) == (m.believed_hero_position.x, m.believed_hero_position.y) {
                 return Some(Creature::Hero);
             }
             if let Some(target) = self.monster_at_position(x, y) {
@@ -776,7 +776,7 @@ impl Game {
             if !is_on_map(x, y) || !self.monster_sees_location(monster, x, y) {
                 return false;
             }
-            if (m.believed_hero_x, m.believed_hero_y) == (x, y) {
+            if m.believed_hero_position == (Coord { x, y }) {
                 return true;
             }
             if let Some(pal) = self.monster_at_position(x, y) {

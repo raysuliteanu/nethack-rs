@@ -173,7 +173,11 @@ impl Game {
         let here = self.hero.level;
         for monster in self.monsters.monster_chain(self.migrating_monsters) {
             let m = self.monsters.get(monster);
-            if (m.believed_hero_x, m.believed_hero_y) != (here.dungeon, here.level)
+            if m.believed_hero_position
+                != (Coord {
+                    x: here.dungeon,
+                    y: here.level,
+                })
                 || (m.track[0].x == MIGR_EXACT_XY) != exact
             {
                 continue;
@@ -226,7 +230,10 @@ impl Game {
         m.strategy |= STRAT_ARRIVE;
         m.state &= !(MON_MIGRATING | MON_LIMBO);
         // Make sure mnexto(rloc_to(set_apparxy())) doesn't use stale data.
-        (m.believed_hero_x, m.believed_hero_y) = (hero.x, hero.y);
+        m.believed_hero_position = Coord {
+            x: hero.x,
+            y: hero.y,
+        };
         let [how, place, from] = [m.track[0], m.track[1], m.track[2]];
         m.track = Default::default();
         let from = LevelAddress {

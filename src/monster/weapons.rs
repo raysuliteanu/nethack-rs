@@ -259,8 +259,8 @@ impl Game {
         let distance = distance_squared(
             m.position.x,
             m.position.y,
-            m.believed_hero_x,
-            m.believed_hero_y,
+            m.believed_hero_position.x,
+            m.believed_hero_position.y,
         );
         let in_view = self.vision.could_see(m.position.x, m.position.y);
         let free_hands = !m.worn_mask.contains(W_ARMS);

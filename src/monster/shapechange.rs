@@ -647,7 +647,8 @@ impl Game {
         }
         // Give it a new chance to pinpoint hero's location.
         let m = self.monsters.get(monster);
-        if self.action_context.monster_moving && !self.hero_at(m.believed_hero_x, m.believed_hero_y)
+        if self.action_context.monster_moving
+            && !self.hero_at(m.believed_hero_position.x, m.believed_hero_position.y)
         {
             self.set_believed_hero_position(monster);
         }
@@ -863,7 +864,7 @@ impl Game {
             return;
         }
         let m = self.monsters.get(monster);
-        let (x, y) = (m.believed_hero_x, m.believed_hero_y);
+        let (x, y) = (m.believed_hero_position.x, m.believed_hero_position.y);
         if !m.peaceful && self.is_scary_square(x, y, monster) && self.is_near_monster(monster, x, y)
         {
             let turns = self.rng.range(9, 2); // 2..10 turns

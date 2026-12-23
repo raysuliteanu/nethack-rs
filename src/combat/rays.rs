@@ -1079,8 +1079,8 @@ impl Game {
     fn toward_believed_hero(&self, monster: MonsterId) -> (i32, i32) {
         let m = self.monsters.get(monster);
         (
-            i32::from((m.believed_hero_x - m.position.x).signum()),
-            i32::from((m.believed_hero_y - m.position.y).signum()),
+            i32::from((m.believed_hero_position.x - m.position.x).signum()),
+            i32::from((m.believed_hero_position.y - m.position.y).signum()),
         )
     }
 
@@ -1380,8 +1380,8 @@ impl Game {
                 let range = crate::support::util::chebyshev_distance(
                     x,
                     y,
-                    m.believed_hero_x,
-                    m.believed_hero_y,
+                    m.believed_hero_position.x,
+                    m.believed_hero_position.y,
                 );
                 if self.vision.can_see_location(x, y) {
                     self.observe_object(object);

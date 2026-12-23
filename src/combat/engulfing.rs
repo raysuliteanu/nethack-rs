@@ -526,7 +526,7 @@ impl Game {
             self.report_hit(monster, attack);
         } else {
             let m = self.monsters.get(monster);
-            let (x, y) = (m.believed_hero_x, m.believed_hero_y);
+            let (x, y) = (m.believed_hero_position.x, m.believed_hero_position.y);
             let name = if self.can_see_monster(monster) {
                 self.monster_name_upper(monster)
             } else {

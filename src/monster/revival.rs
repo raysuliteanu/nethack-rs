@@ -177,8 +177,8 @@ impl Game {
             self.quest_status.leader_is_dead = false;
         }
         old.position = new.position;
-        old.believed_hero_x = new.believed_hero_x;
-        old.believed_hero_y = new.believed_hero_y;
+        old.believed_hero_position.x = new.believed_hero_position.x;
+        old.believed_hero_position.y = new.believed_hero_position.y;
         old.weapon = new.weapon;
         old.worm_number = new.worm_number;
         old.worn_mask = new.worn_mask;

@@ -18,6 +18,7 @@ use crate::combat::monster_attacks_monster::{
     ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_DEFENDER_DIED, ATTACK_HIT, ATTACK_MISSED,
     ChosenAttack,
 };
+use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::death::XKILL_NOMSG;
 use crate::monster::monster_type::NATTK;
@@ -213,7 +214,9 @@ impl Game {
                     0 => format!("{name} {swings} wildly and misses!"),
                     1 => format!("{name} attacks a spot beside you."),
                     _ => {
-                        let what = if self.is_water_wall(m.believed_hero_x, m.believed_hero_y) {
+                        let what = if self
+                            .is_water_wall(m.believed_hero_position.x, m.believed_hero_position.y)
+                        {
                             "empty water"
                         } else {
                             "thin air"
@@ -247,7 +250,7 @@ impl Game {
     /// C: mhitu.c:calc_mattacku_vars()
     fn attack_situation(&mut self, monster: MonsterId) -> AttackSituation {
         let m = self.monsters.get(monster);
-        let (believed_x, believed_y) = (m.believed_hero_x, m.believed_hero_y);
+        let (believed_x, believed_y) = (m.believed_hero_position.x, m.believed_hero_position.y);
         // Initialize/reset Mthrown location.
         self.projectile_position = self.hero.position;
         self.not_on_head = false;
@@ -449,7 +452,10 @@ impl Game {
             }
             let hero = self.hero.position;
             let m = self.monsters.get_mut(monster);
-            (m.believed_hero_x, m.believed_hero_y) = (hero.x, hero.y);
+            m.believed_hero_position = Coord {
+                x: hero.x,
+                y: hero.y,
+            };
             if self.hero.invulnerable {
                 return false; // Stomachs can't hurt you!
             }

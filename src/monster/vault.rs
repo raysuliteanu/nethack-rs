@@ -345,7 +345,10 @@ impl Game {
                 let hero = self.hero.position;
                 let m = self.monsters.get_mut(monster);
                 m.next = first;
-                (m.believed_hero_x, m.believed_hero_y) = (hero.x, hero.y);
+                m.believed_hero_position = Coord {
+                    x: hero.x,
+                    y: hero.y,
+                };
                 m.position = Coord { x: 0, y: 0 }; // Not on map.
                 self.park_guard(monster);
                 return Some(monster);

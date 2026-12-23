@@ -443,7 +443,7 @@ impl Game {
                 let t = self.monsters.get(target);
                 (t.position.x, t.position.y)
             }
-            None => (m.believed_hero_x, m.believed_hero_y),
+            None => (m.believed_hero_position.x, m.believed_hero_position.y),
         };
         let distance = chebyshev_distance(x, y, target_x, target_y);
         let count = self.volley_size(monster, object, weapon);
@@ -1438,8 +1438,8 @@ impl Game {
         let (x, y, believed_x, believed_y) = (
             m.position.x,
             m.position.y,
-            m.believed_hero_x,
-            m.believed_hero_y,
+            m.believed_hero_position.x,
+            m.believed_hero_position.y,
         );
         let weapon = m.weapon;
         let range = distance_squared(x, y, believed_x, believed_y);
@@ -1542,7 +1542,7 @@ impl Game {
                 let t = self.monsters.get(target);
                 (t.position.x, t.position.y)
             }
-            None => (m.believed_hero_x, m.believed_hero_y),
+            None => (m.believed_hero_position.x, m.believed_hero_position.y),
         };
         let distance = chebyshev_distance(x, y, target_x, target_y);
         if self.rng.below(BOLT_RANGE - distance) != 0 {

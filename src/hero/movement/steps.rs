@@ -747,7 +747,7 @@ impl Game {
         };
         m.species == crate::tables::ids::PM_DISPLACER_BEAST
             && self.rng.below(2) == 0
-            && (m.believed_hero_x, m.believed_hero_y) == (old_x, old_y)
+            && m.believed_hero_position == (Coord { x: old_x, y: old_y })
             && !m.is_helpless()
             && m.eating_timeout == 0
             && !m.trapped
@@ -776,8 +776,8 @@ impl Game {
         self.update_location(old_x, old_y);
         // It still knows where hero is.
         let m = self.monsters.get_mut(monster);
-        m.believed_hero_x = hero.x;
-        m.believed_hero_y = hero.y;
+        m.believed_hero_position.x = hero.x;
+        m.believed_hero_position.y = hero.y;
         let name = if noticed {
             self.monster_name_your_upper(monster)
         } else {

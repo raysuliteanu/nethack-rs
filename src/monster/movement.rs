@@ -590,7 +590,7 @@ impl Game {
     fn check_distance_and_fear(&mut self, monster: MonsterId) -> (bool, bool, bool) {
         let brave_gremlin = self.rng.below(5) == 0;
         let m = self.monsters.get(monster);
-        let (believed_x, believed_y) = (m.believed_hero_x, m.believed_hero_y);
+        let (believed_x, believed_y) = (m.believed_hero_position.x, m.believed_hero_position.y);
         let in_range = distance_squared(m.position.x, m.position.y, believed_x, believed_y)
             <= BOLT_LIM * BOLT_LIM;
         let nearby = in_range && self.is_near_monster(monster, believed_x, believed_y);
@@ -863,8 +863,8 @@ impl Game {
             && distance_squared(
                 m.position.x,
                 m.position.y,
-                m.believed_hero_x,
-                m.believed_hero_y,
+                m.believed_hero_position.x,
+                m.believed_hero_position.y,
             ) <= 8
             && t.has_attack_type(AT_WEAP)
         {
@@ -1040,7 +1040,7 @@ impl Game {
     /// C: monmove.c:dochug()
     fn demon_blackmails(&mut self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
-        let (believed_x, believed_y) = (m.believed_hero_x, m.believed_hero_y);
+        let (believed_x, believed_y) = (m.believed_hero_position.x, m.believed_hero_position.y);
         if self.hero_at(believed_x, believed_y) {
             return self.demon_talks(monster);
         }
@@ -1260,8 +1260,8 @@ impl Game {
         let distance = distance_squared(
             m.position.x,
             m.position.y,
-            m.believed_hero_x,
-            m.believed_hero_y,
+            m.believed_hero_position.x,
+            m.believed_hero_position.y,
         );
         // Peaceful, far away, or can't see you.
         if m.peaceful || distance >= 5 * 5 || !self.monster_sees_hero(monster) {
@@ -1417,7 +1417,12 @@ impl Game {
         let m = self.monsters.get(monster).clone();
         let t = self.monster_types[m.species.index()];
         let (old_x, old_y) = (m.position.x, m.position.y);
-        let hero_distance = chebyshev_distance(m.believed_hero_x, m.believed_hero_y, old_x, old_y);
+        let hero_distance = chebyshev_distance(
+            m.believed_hero_position.x,
+            m.believed_hero_position.y,
+            old_x,
+            old_y,
+        );
         let mut radius = SEARCH_RADIUS;
         // Cut down the search radius if it thinks the hero is close.
         if hero_distance < SEARCH_RADIUS && !m.peaceful {
@@ -1464,7 +1469,8 @@ impl Game {
                         let kind = i32::from(self.level.traps[trap].kind);
                         if m.monster_knows_traps(kind) {
                             if (goal.x, goal.y) == (x, y) {
-                                (goal.x, goal.y) = (m.believed_hero_x, m.believed_hero_y);
+                                (goal.x, goal.y) =
+                                    (m.believed_hero_position.x, m.believed_hero_position.y);
                             }
                             continue;
                         }
@@ -1502,10 +1508,7 @@ impl Game {
         }
         if radius < SEARCH_RADIUS && *approach == APPROACH_AWAY {
             if hero_distance <= 3 {
-                *goal = Coord {
-                    x: m.believed_hero_x,
-                    y: m.believed_hero_y,
-                };
+                *goal = m.believed_hero_position;
             } else {
                 *approach = APPROACH_TOWARDS;
             }
@@ -1849,10 +1852,7 @@ impl Game {
             return MonsterMove::Moved;
         }
         let (old_x, old_y) = (m.position.x, m.position.y);
-        let mut goal = Coord {
-            x: m.believed_hero_x,
-            y: m.believed_hero_y,
-        };
+        let mut goal = m.believed_hero_position;
         let mut approach = if m.fleeing {
             APPROACH_AWAY
         } else {
@@ -1909,8 +1909,8 @@ impl Game {
             let distance = chebyshev_distance(
                 m.position.x,
                 m.position.y,
-                m.believed_hero_x,
-                m.believed_hero_y,
+                m.believed_hero_position.x,
+                m.believed_hero_position.y,
             );
             let in_line = self.monster_lined_up(monster) && distance <= reach;
             if approach != APPROACH_TOWARDS || !in_line {
@@ -1938,8 +1938,8 @@ impl Game {
             && distance_squared(
                 m.position.x,
                 m.position.y,
-                m.believed_hero_x,
-                m.believed_hero_y,
+                m.believed_hero_position.x,
+                m.believed_hero_position.y,
             ) <= 8
         {
             can_tunnel = false;
@@ -1991,17 +1991,19 @@ impl Game {
         // position where the hero appears to be.
         if chosen.info.contains(ALLOW_U) {
             let m = self.monsters.get(monster);
-            (x, y) = (m.believed_hero_x, m.believed_hero_y);
+            (x, y) = (m.believed_hero_position.x, m.believed_hero_position.y);
         }
         if self.hero_at(x, y) {
             let m = self.monsters.get_mut(monster);
-            (m.believed_hero_x, m.believed_hero_y) = (x, y);
+            m.believed_hero_position = Coord { x, y };
             return MonsterMove::Nothing;
         }
         // The monster may attack another based on 1 of 3 conditions: it's
         // confused, it's displacing, or it believes the hero is there.
         let m = self.monsters.get(monster);
-        if chosen.info.contains(ALLOW_M) || (x, y) == (m.believed_hero_x, m.believed_hero_y) {
+        if chosen.info.contains(ALLOW_M)
+            || (x, y) == (m.believed_hero_position.x, m.believed_hero_position.y)
+        {
             return self.move_monster_aggressively(monster, x, y);
         }
         if chosen.info.contains(ALLOW_MDISP) {
@@ -2489,7 +2491,7 @@ impl Game {
     pub(crate) fn set_believed_hero_position(&mut self, monster: MonsterId) {
         let hero = self.hero.position;
         let m = self.monsters.get(monster);
-        let (old_x, old_y) = (m.believed_hero_x, m.believed_hero_y);
+        let (old_x, old_y) = (m.believed_hero_position.x, m.believed_hero_position.y);
         // Pet knows your smell; grabber still has hold of you; monsters which
         // know where you are don't suddenly forget, if you haven't moved away.
         if m.tameness != 0
@@ -2497,7 +2499,10 @@ impl Game {
             || (old_x, old_y) == (hero.x, hero.y)
         {
             let m = self.monsters.get_mut(monster);
-            (m.believed_hero_x, m.believed_hero_y) = (hero.x, hero.y);
+            m.believed_hero_position = Coord {
+                x: hero.x,
+                y: hero.y,
+            };
             return;
         }
         let t = self.monster_type_of(monster);
@@ -2555,7 +2560,10 @@ impl Game {
             }
         }
         let m = self.monsters.get_mut(monster);
-        (m.believed_hero_x, m.believed_hero_y) = (guess.x, guess.y);
+        m.believed_hero_position = Coord {
+            x: guess.x,
+            y: guess.y,
+        };
     }
 }
 

@@ -369,10 +369,9 @@ pub struct Monster {
     pub alignment: i8,
     /// C: mx, my
     pub position: Coord,
-    /// C: mux
-    pub believed_hero_x: i16,
-    /// C: muy
-    pub believed_hero_y: i16,
+    /// Where the monster believes the hero is.
+    /// C: mux, muy
+    pub believed_hero_position: Coord,
     /// C: mtrack
     pub track: [Coord; MTSZ],
     /// C: mhp
@@ -756,8 +755,8 @@ impl crate::game::Game {
             x: arrival_kind,
             y: position_flags,
         };
-        m.believed_hero_x = to_level.dungeon;
-        m.believed_hero_y = to_level.level;
+        m.believed_hero_position.x = to_level.dungeon;
+        m.believed_hero_position.y = to_level.level;
         // mx == 0 means migrating.
         m.position = Coord { x: 0, y: 0 };
         if self.monster_type_of(id).emits_light() != 0 {
