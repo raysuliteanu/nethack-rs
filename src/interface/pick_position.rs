@@ -19,7 +19,7 @@
 use crate::command::{
     MV_RUN, MV_RUSH, MV_WALK, command_function, direction_from_delta, visible_control,
 };
-use crate::display::{glyph_is_map_symbol, glyph_map_symbol};
+use crate::display::{glyph_is_map_symbol, glyph_is_monster, glyph_map_symbol};
 use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::game::Game;
 use crate::interface::key_bindings::SpecialKey;
@@ -185,13 +185,6 @@ fn is_map_symbol_trap(c: u32) -> bool {
 /// C macro: sym.h:is_cmap_engraving()
 fn is_map_symbol_engraving(c: u32) -> bool {
     c == S_engroom || c == S_engrcorr
-}
-
-/// C macro: display.h:glyph_is_monster()
-fn glyph_is_monster(glyph: i32) -> bool {
-    (GLYPH_MON_OFF..GLYPH_INVIS_OFF).contains(&glyph)
-        || (GLYPH_DETECT_OFF..GLYPH_BODY_OFF).contains(&glyph)
-        || (GLYPH_RIDDEN_OFF..GLYPH_OBJ_OFF).contains(&glyph)
 }
 /// C macro: display.h:glyph_is_warning()
 pub(crate) fn glyph_is_warning(glyph: i32) -> bool {
