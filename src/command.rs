@@ -21,6 +21,7 @@ mod help;
 pub(crate) mod item_actions;
 pub(crate) mod look;
 mod look_lists;
+pub(crate) mod naming;
 pub(crate) mod wizard_commands;
 mod wizard_reports;
 

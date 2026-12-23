@@ -427,7 +427,7 @@ impl crate::game::Game {
     /// Forgets object type `object_type`, which the player no longer calls
     /// anything, unless the hero has met one.
     /// C: o_init.c:undiscover_object()
-    pub(super) fn undiscover_object(&mut self, object_type: i16) {
+    pub(crate) fn undiscover_object(&mut self, object_type: i16) {
         let types = &mut self.object_types;
         let i = object_type as usize;
         if types.types[i].name_known || types.encountered[i] {

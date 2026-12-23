@@ -14,6 +14,7 @@
 //!
 //! C: iactions.c
 
+use crate::command::naming::{call_ok, name_ok};
 use crate::command::{ECMD_OK, QueuedCommand};
 use crate::dungeon::level::Terrain;
 use crate::game::{Game, ObjectId};
@@ -25,7 +26,6 @@ use crate::monster::body_parts::HAND;
 use crate::object::inventory::ObjectSuitability;
 use crate::object::names::grammar::an;
 use crate::object::names::grammar::plural;
-use crate::object::naming::{call_ok, name_ok};
 use crate::tables::EXTCMDLIST;
 use crate::tables::ids::*;
 

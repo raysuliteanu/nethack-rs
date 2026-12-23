@@ -23,7 +23,6 @@ mod discoveries;
 pub(crate) mod erosion;
 pub(crate) mod inventory;
 pub mod names;
-pub(crate) mod naming;
 pub(crate) mod pickup;
 mod terrain_wishes;
 pub mod types;

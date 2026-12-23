@@ -62,7 +62,7 @@ pub(crate) fn call_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitabilit
 impl Game {
     /// Whether the hero can name object type `object_type`.
     /// C: do_name.c:objtyp_is_callable()
-    pub(super) fn object_type_is_callable(&self, object_type: i16) -> bool {
+    pub(crate) fn object_type_is_callable(&self, object_type: i16) -> bool {
         if self.object_types.called_names[object_type as usize].is_some() {
             return true;
         }
@@ -466,7 +466,7 @@ impl Game {
 
     /// Asks for a name for `object`'s type.
     /// C: do_name.c:docall()
-    pub(super) fn call_object_type(&mut self, object: ObjectId) {
+    pub(crate) fn call_object_type(&mut self, object: ObjectId) {
         if !self.objects.get(object).description_known {
             return;
         }
