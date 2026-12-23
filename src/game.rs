@@ -698,9 +698,6 @@ pub struct Game {
     /// the window port's input has ended inside a prompt; the hook may give
     /// the port more input or end the process (ADR 0011).
     pub input_hook: Option<InputHook>,
-    /// What the hero is to get before the first command, for a replay
-    /// (`StartupOptions::supplies`).
-    pub supplies: String,
     /// What the hero knows of the levels they have been on, by dungeon and
     /// level.
     /// C: svm.mapseenchn
@@ -1074,7 +1071,6 @@ impl Game {
             window: Box::new(crate::window::HeadlessWindowPort::new()),
             windows: GameWindows::default(),
             input_hook: None,
-            supplies: String::new(),
             seen_levels: Default::default(),
             prompt_waits: false,
             end_hook: None,

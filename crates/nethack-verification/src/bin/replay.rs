@@ -6,7 +6,7 @@ use std::rc::Rc;
 use nethack_rs::game::Game;
 use nethack_rs::save_layout::SaveDescription;
 use nethack_rs::window::{HeadlessWindowPort, WindowEvent};
-use nethack_verification::oracle_startup::OracleOptions;
+use nethack_verification::oracle_startup::{self, OracleOptions};
 use nethack_verification::rng_trace;
 
 /// Plays a keystroke script as far as the port can run a game, and writes
@@ -57,7 +57,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let trace = window_trace(&events.borrow());
         finish(game, &output, &trace, &states.borrow(), &saved.borrow());
     }));
-    game.input_hook = Some(Box::new(move |game: &mut Game| {
+    let next_input = Rc::new(move |game: &mut Game| {
         // The key asked for is the next one not yet used.
         states
             .borrow_mut()
@@ -70,6 +70,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         writeln!(trace, "{{\"seq\":{},\"event\":\"script_end\"}}", log.len())
             .expect("writing to a String");
         finish(game, &output, &trace, &states.borrow(), &saved.borrow());
+    });
+    let mut supplies = options.supplies.clone();
+    game.input_hook = Some(Box::new(move |game: &mut Game| {
+        next_input(game);
+        // The supplies come when the move loop first asks for a key, not
+        // inside a prompt. A key asked for while they are given goes through
+        // `next_input` too, as this hook is out of the game meanwhile.
+        if !game.prompt_waits && game.program_state.in_move_loop && !supplies.is_empty() {
+            let next_input = next_input.clone();
+            game.input_hook = Some(Box::new(move |game: &mut Game| next_input(game)));
+            oracle_startup::give_supplies(game, &std::mem::take(&mut supplies));
+        }
     }));
 
     let run = std::panic::AssertUnwindSafe(|| -> Result<(), Box<dyn std::error::Error>> {

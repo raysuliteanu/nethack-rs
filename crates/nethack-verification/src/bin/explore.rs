@@ -11,7 +11,7 @@ use nethack_rs::tables::ids::{
     SPE_BOOK_OF_THE_DEAD, TOOL_CLASS, W_SADDLE, WAND_CLASS, WAX_CANDLE, WEAPON_CLASS,
 };
 use nethack_rs::window::HeadlessWindowPort;
-use nethack_verification::oracle_startup::OracleOptions;
+use nethack_verification::oracle_startup::{self, OracleOptions};
 
 /// Plays the port by itself and writes the keys it used as a script for
 /// `scripts/compare-replay.sh --prompts`, which then gives both engines the
@@ -54,13 +54,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut left = commands;
     let mut saving = false;
     let (hook_keys, hook_script) = (keys.clone(), script.clone());
+    let mut supplies = options.supplies.clone();
     game.input_hook = Some(Box::new(move |game: &mut Game| {
         if game.prompt_waits {
             let answer = player.borrow_mut().answer();
             hook_keys.borrow_mut().give(&answer);
             return;
         }
-        if game.program_state.in_move_loop && !game.supplies.is_empty() {
+        if game.program_state.in_move_loop && !supplies.is_empty() {
             // Receive them now: a question that comes up meanwhile would
             // take the keys of the first command. This hook is out of the
             // game while it runs, so another one answers.
@@ -69,8 +70,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let answer = player.borrow_mut().answer();
                 keys.borrow_mut().give(&answer);
             }));
-            let supplies = std::mem::take(&mut game.supplies);
-            nethack_rs::startup::give_supplies(game, &supplies);
+            oracle_startup::give_supplies(game, &std::mem::take(&mut supplies));
         }
         let mut keys = hook_keys.borrow_mut();
         if !keys.queue.borrow().is_empty() {

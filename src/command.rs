@@ -1311,10 +1311,6 @@ impl Game {
             hook(self);
             self.input_hook = Some(hook);
         }
-        if self.program_state.in_move_loop && !self.supplies.is_empty() {
-            let supplies = std::mem::take(&mut self.supplies);
-            crate::startup::give_supplies(self, &supplies);
-        }
         let mut input = if self.loop_state.repeating_command {
             Input::Key(self.read_raw_key())
         } else {
