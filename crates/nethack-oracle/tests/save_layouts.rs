@@ -110,7 +110,7 @@ fn field_lists_match_the_c_headers() {
         bubble: Bubble { x: 1, y: 1, dx: 0, dy: 0, bitmap: [0; 6] },
         nhrect: nethack_rs::level_generation::rooms::Rect { low_x: 0, low_y: 0, high_x: 0, high_y: 0 },
         any: SavedArgument::default(),
-        spell: nethack_rs::hero::new_hero::Spell::default(),
+        spell: nethack_rs::hero::new_hero::KnownSpell::default(),
         q_score: nethack_rs::hero::role::QuestStatus::default(),
         mvitals: MonsterVitals::default(),
         fruit: nethack_rs::object::names::Fruit { name: Vec::new(), id: 1 },

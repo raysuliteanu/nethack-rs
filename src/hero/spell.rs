@@ -14,7 +14,7 @@ use crate::command::{ECMD_FAIL, ECMD_OK, ECMD_TIME, QueuedCommand};
 use crate::dungeon::level::{Coord, Terrain};
 use crate::game::{Game, ObjectId};
 use crate::game_loop::OccupationAction;
-use crate::hero::new_hero::{KEEN, MAXSPELL, NO_SPELL, Spell};
+use crate::hero::new_hero::{KEEN, KnownSpell, MAXSPELL, NO_SPELL};
 use crate::interface::window::WindowKind;
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, PICK_NONE, PICK_ONE,
@@ -375,7 +375,7 @@ impl Game {
             self.objects.get_mut(book).use_count += 1;
             self.exercise(A_WIS, true);
         } else {
-            self.spellbook[i] = Spell {
+            self.spellbook[i] = KnownSpell {
                 id: book_type,
                 level: self.object_types.types[book_type as usize]
                     .spell_level()
@@ -596,7 +596,7 @@ impl Game {
             self.impossible("Too many spells memorized");
             return None;
         }
-        self.spellbook[i] = Spell {
+        self.spellbook[i] = KnownSpell {
             id: object_type,
             level: self.object_types.types[object_type as usize]
                 .spell_level()
@@ -828,7 +828,7 @@ impl Game {
         if self.reject_casting() {
             return Err(ECMD_OK);
         }
-        let Spell {
+        let KnownSpell {
             id: sp_id,
             level: spell_level,
             retention: sp_know,
@@ -1390,7 +1390,7 @@ impl Game {
             if order.iter().enumerate().all(|(i, &o)| i == o) {
                 return SORTRETAINORDER;
             }
-            let book: Vec<Spell> = order.iter().map(|&i| self.spellbook[i]).collect();
+            let book: Vec<KnownSpell> = order.iter().map(|&i| self.spellbook[i]).collect();
             for (i, spell) in book.into_iter().enumerate() {
                 self.spellbook[i] = spell;
                 order[i] = i;
@@ -1455,7 +1455,7 @@ impl Game {
         self.add_menu_heading(win, &heading);
         let n = self.spell_count();
         for (position, &i) in order[..n].iter().enumerate() {
-            let Spell {
+            let KnownSpell {
                 id: sp_id,
                 level: spell_level,
                 ..
@@ -1519,7 +1519,7 @@ impl Game {
         const UARMHBON: i32 = 4;
         const UARMGBON: i32 = 6;
         const UARMFBON: i32 = 2;
-        let Spell {
+        let KnownSpell {
             id: sp_id,
             level: spell_level,
             ..
@@ -1605,7 +1605,7 @@ impl Game {
     /// How well the hero remembers spell `spell`, as they can tell.
     /// C: spell.c:spellretention()
     fn spell_retention(&self, spell: usize) -> String {
-        let Spell {
+        let KnownSpell {
             id: sp_id,
             retention: sp_know,
             ..

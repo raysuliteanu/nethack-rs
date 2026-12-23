@@ -636,7 +636,7 @@ pub struct Game {
     pub worn: crate::object::worn::HeroWorn,
     /// The spells the hero knows.
     /// C: svs.spl_book
-    pub spellbook: Vec<crate::hero::new_hero::Spell>,
+    pub spellbook: Vec<crate::hero::new_hero::KnownSpell>,
     /// The last inventory letter given, as 0..51.
     /// C: gl.lastinvnr
     pub last_inventory_letter: i32,
@@ -1052,7 +1052,7 @@ impl Game {
             inventory: None,
             worn: crate::object::worn::HeroWorn::default(),
             spellbook: vec![
-                crate::hero::new_hero::Spell::default();
+                crate::hero::new_hero::KnownSpell::default();
                 crate::hero::new_hero::MAXSPELL + 1
             ],
             last_inventory_letter: 51,

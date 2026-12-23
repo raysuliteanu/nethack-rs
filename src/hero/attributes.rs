@@ -84,7 +84,7 @@ impl std::ops::IndexMut<u8> for Properties {
 /// Encoded strengths 18/xx and 19 and above.
 /// C macro: attrib.h:STR18()
 /// C macro: attrib.h:STR19()
-pub(crate) const fn str18(x: i32) -> i32 {
+pub(crate) const fn exceptional_strength(x: i32) -> i32 {
     18 + x
 }
 pub(crate) const fn str19(x: i32) -> i32 {
@@ -452,7 +452,7 @@ impl Game {
     /// C: attrib.c:acurrstr()
     pub fn condensed_strength(&self) -> i8 {
         let str = i32::from(self.current_attribute(A_STR));
-        let result = if str <= str18(0) {
+        let result = if str <= exceptional_strength(0) {
             str.max(3)
         } else if str <= str19(21) {
             19 + str / 50

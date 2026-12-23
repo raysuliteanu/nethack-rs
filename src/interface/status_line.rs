@@ -363,9 +363,9 @@ impl Game {
     fn strength_text(&self) -> String {
         let strength = i32::from(self.current_attribute(A_STR));
         if strength > 18 {
-            if strength > crate::hero::attributes::str18(100) {
+            if strength > crate::hero::attributes::exceptional_strength(100) {
                 format!("{:2}", strength - 100)
-            } else if strength < crate::hero::attributes::str18(100) {
+            } else if strength < crate::hero::attributes::exceptional_strength(100) {
                 format!("18/{:02}", strength - 18)
             } else {
                 "18/**".to_owned()

@@ -300,7 +300,7 @@ impl Game {
 
     /// Undoes `pretend_teleport_spell()`, given the spells before it.
     /// C: spell.c:tport_spell()
-    fn forget_teleport_pretence(&mut self, old_spells: &[crate::hero::new_hero::Spell]) {
+    fn forget_teleport_pretence(&mut self, old_spells: &[crate::hero::new_hero::KnownSpell]) {
         for (spell, old) in self.spellbook.iter_mut().zip(old_spells) {
             if spell.id != old.id {
                 *spell = *old;

@@ -19,7 +19,7 @@ use super::{
     LuaError, LuaState, ffi, protected_call, raise_error, upvalue_game,
 };
 use crate::game::{Game, Hero, MonsterVitals, ObjectId};
-use crate::hero::new_hero::Spell;
+use crate::hero::new_hero::KnownSpell;
 
 /// C `nhcore_call_names[]`, by `NHCORE_*` index.
 const NHCORE_CALL_NAMES: [&std::ffi::CStr; NUM_NHCORE_CALLS] = [
@@ -63,7 +63,7 @@ pub(crate) struct StoredGame {
     hero: Hero,
     discoveries: Vec<i16>,
     monster_vitals: Vec<MonsterVitals>,
-    spellbook: Vec<Spell>,
+    spellbook: Vec<KnownSpell>,
 }
 
 /// The core Lua state the game keeps (C `gl.luacore`). Like a kept
@@ -217,7 +217,7 @@ impl Game {
             monster_vitals: self.monster_vitals.clone(),
             spellbook: self.spellbook.clone(),
         }));
-        self.spellbook.fill(Spell::default());
+        self.spellbook.fill(KnownSpell::default());
     }
 
     /// Gives the hero back what [`Game::store_game`] put away.

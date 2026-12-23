@@ -28,7 +28,7 @@ use crate::game::{
 };
 use crate::hero::attributes::{Attributes, Property};
 use crate::hero::ball_and_chain::BallOrder;
-use crate::hero::new_hero::{RoleplayOptions, Skill, Spell};
+use crate::hero::new_hero::{KnownSpell, RoleplayOptions, Skill};
 use crate::hero::role::QuestStatus;
 use crate::level_generation::rooms::Rect;
 use crate::level_generation::special_level::DestinationArea;
@@ -597,7 +597,7 @@ impl SavedLayout for ArtifactState {
     }
 }
 
-impl SavedLayout for Spell {
+impl SavedLayout for KnownSpell {
     const SIZE: usize = 8;
     fn fields(&mut self, f: &mut LayoutFields<'_>) {
         list!(f, self; i16: id, level; i32: retention;);

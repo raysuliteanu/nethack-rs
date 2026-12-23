@@ -89,7 +89,7 @@ pub(crate) const KEEN: i32 = 20000;
 /// One remembered spell.
 /// C: struct spell
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct Spell {
+pub struct KnownSpell {
     /// C: sp_id
     pub id: i16,
     /// C: sp_lev
@@ -1792,7 +1792,7 @@ impl Game {
                 panic!("Spell {object_type} already known.")
             }
             Some(i) => {
-                self.spellbook[i] = Spell {
+                self.spellbook[i] = KnownSpell {
                     id: object_type,
                     level: self.object_types.types[object_type as usize]
                         .spell_level()
