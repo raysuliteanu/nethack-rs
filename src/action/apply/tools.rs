@@ -1468,7 +1468,7 @@ impl Game {
         };
         let your = self.shopkeeper_your(item);
         let info = self.loop_state.trap_setting;
-        if info.object == Some(item) && self.hero_at(info.x, info.y) {
+        if info.object == Some(item) && self.hero_at(info.position.x, info.position.y) {
             let name = self.trap_name(trap_type as u8, false);
             self.you(&format!("resume setting {your}{name}."));
         } else {
@@ -1492,8 +1492,10 @@ impl Game {
             }
             self.loop_state.trap_setting = TrapSetting {
                 object: Some(item),
-                x: hero_x,
-                y: hero_y,
+                position: Coord {
+                    x: hero_x,
+                    y: hero_y,
+                },
                 time_needed: needed,
                 bungled: false,
             };
@@ -1545,7 +1547,7 @@ impl Game {
         let info = self.loop_state.trap_setting;
         let object = info
             .object
-            .filter(|&o| self.carried(o) && self.hero_at(info.x, info.y));
+            .filter(|&o| self.carried(o) && self.hero_at(info.position.x, info.position.y));
         let Some(object) = object else {
             self.loop_state.trap_setting.object = None;
             return 0;

@@ -62,10 +62,8 @@ pub(crate) struct TrapSetting {
     pub(crate) bungled: bool,
     /// C: tobj
     pub(crate) object: Option<ObjectId>,
-    /// C: tx
-    pub(crate) x: i16,
-    /// C: ty
-    pub(crate) y: i16,
+    /// C: tx, ty
+    pub(crate) position: Coord,
     pub(crate) time_needed: i32,
 }
 
