@@ -1,9 +1,10 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from artifact.c and do_name.c. The Git
-// history records each change and its date.
+// from 2026. This file is derived from artifact.c, questpgr.c and do_name.c.
+// The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright 1991, M. Stephenson
 // Copyright (c) Pasi Kallinen, 2018.
 // NetHack may be freely redistributed.  See license for details.
 
@@ -11,9 +12,12 @@
 //! which artifacts exist, have been found and have been discovered, artifact
 //! names, and creating an artifact from an ordinary object.
 //! C: artifact.c
+//! C: questpgr.c
 
 use crate::command::chronicle::{LOG_ARTIFACT, LOG_CONDUCT};
 use crate::game::{Game, ObjectId};
+use crate::tables::ids::AFTER_LAST_ARTIFACT;
+use crate::tables::ids::ART_GRIMTOOTH;
 use crate::tables::ids::{
     NROFARTIFACTS, NUM_OBJECTS, ONAME_BONES, ONAME_GIFT, ONAME_KNOW_ARTI, ONAME_LEVEL_DEF,
     ONAME_RANDOM, ONAME_SKIP_INVUPD, ONAME_VIA_DIP, ONAME_VIA_NAMING, ONAME_WISH, PM_KNIGHT,
@@ -926,5 +930,33 @@ impl Game {
         } else if count == 0 && warned > 0 {
             self.print_message(&format!("{name} stops {was}ing."));
         }
+    }
+
+    /// The artifact that `object` is, if it is one.
+    /// C: artifact.c:get_artifact()
+    pub(crate) fn artifact_of(&self, object: ObjectId) -> Option<Artifact> {
+        let number = self.objects.get(object).artifact as i16;
+        (number > 0 && number < AFTER_LAST_ARTIFACT).then(|| self.artifacts.list[number as usize])
+    }
+
+    /// C macro: obj.h:u_wield_art()
+    /// C: artifact.c:is_art()
+    pub(crate) fn wields_artifact(&self, artifact: i16) -> bool {
+        self.worn
+            .weapon
+            .is_some_and(|w| self.objects.get(w).artifact as i16 == artifact)
+    }
+
+    /// Whether `object` is any role's quest artifact.
+    /// C: questpgr.c:is_quest_artifact()
+    pub(crate) fn is_quest_artifact(&self, object: ObjectId) -> bool {
+        let artifact = self.objects.get(object).artifact as i16;
+        artifact != 0 && artifact == self.role.quest_artifact
+    }
+
+    /// Whether `object` is Grimtooth, which is always poisoned.
+    /// C: artifact.c:permapoisoned()
+    pub(crate) fn permanently_poisoned(&self, object: ObjectId) -> bool {
+        i16::from(self.object(object).artifact) == ART_GRIMTOOTH
     }
 }

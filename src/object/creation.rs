@@ -1,12 +1,11 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from mkobj.c, shk.c, mon.c, artifact.c,
-// objnam.c, rnd.c, eat.c, read.c, do_name.c, do.c, invent.c and light.c. The
-// Git history records each change and its date.
+// from 2026. This file is derived from mkobj.c, shk.c, mon.c, objnam.c, rnd.c,
+// eat.c, read.c, do_name.c, do.c, invent.c and light.c. The Git history
+// records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Derek S. Ray, 2015.
 // Copyright (c) Robert Patrick Rankin, 2012.
-// Copyright (c) Robert Patrick Rankin, 2013.
 // Copyright (c) Robert Patrick Rankin, 2011.
 // Copyright (c) 2004 by Robert Patrick Rankin
 // Copyright (c) Pasi Kallinen, 2018.
@@ -245,12 +244,6 @@ impl Game {
     /// C macro: you.h:Role_if()
     fn role_is(&self, species: i16) -> bool {
         self.role.species == species
-    }
-
-    /// Whether `object` is Grimtooth, which is always poisoned.
-    /// C: artifact.c:permapoisoned()
-    pub(crate) fn permanently_poisoned(&self, object: ObjectId) -> bool {
-        i16::from(self.object(object).artifact) == ART_GRIMTOOTH
     }
 
     /// C macro: obj.h:is_multigen()

@@ -64,13 +64,6 @@ impl Game {
         self.hero.lycanthropy >= LOW_PM || self.creature_type(Creature::Hero).hates_silver()
     }
 
-    /// The artifact that `object` is, if it is one.
-    /// C: artifact.c:get_artifact()
-    pub(crate) fn artifact_of(&self, object: ObjectId) -> Option<Artifact> {
-        let number = self.objects.get(object).artifact as i16;
-        (number > 0 && number < AFTER_LAST_ARTIFACT).then(|| self.artifacts.list[number as usize])
-    }
-
     /// Whether artifact `artifact`'s special attack applies to `creature`.
     /// C: artifact.c:spec_applies()
     fn artifact_attack_applies(&mut self, artifact: &Artifact, creature: Creature) -> bool {

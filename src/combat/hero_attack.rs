@@ -1,10 +1,9 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from uhitm.c, artifact.c, hack.c and
-// weapon.c. The Git history records each change and its date.
+// from 2026. This file is derived from uhitm.c, hack.c and weapon.c. The Git
+// history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2012.
-// Copyright (c) Robert Patrick Rankin, 2013.
 // Copyright (c) Derek S. Ray, 2015.
 // Copyright (c) Robert Patrick Rankin, 2011.
 // NetHack may be freely redistributed.  See license for details.
@@ -237,14 +236,6 @@ impl Game {
             self.map_invisible(x, y);
         }
         true
-    }
-
-    /// C macro: obj.h:u_wield_art()
-    /// C: artifact.c:is_art()
-    pub(crate) fn wields_artifact(&self, artifact: i16) -> bool {
-        self.worn
-            .weapon
-            .is_some_and(|w| self.objects.get(w).artifact as i16 == artifact)
     }
 
     /// C macro: skills.h:martial_bonus()
