@@ -1776,7 +1776,7 @@ impl Game {
         } else if terrain == Terrain::Sink {
             map_symbol = Some(S_sink);
         } else if terrain == Terrain::Altar {
-            const AM_SANCTUM: u8 = 0x10;
+            use crate::display::AM_SANCTUM;
             // C altarmask; align.h:Amask2align(), as in a_gname_at().
             let align: i8 = match level.door_flags & 7 {
                 0 => -128,

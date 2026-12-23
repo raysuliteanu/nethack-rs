@@ -210,7 +210,7 @@ impl Game {
     /// Whether priest `priest`'s altar is still a shrine of its god.
     /// C: priest.c:has_shrine()
     fn priest_has_shrine(&self, priest: MonsterId) -> bool {
-        const AM_SHRINE: u8 = 0x08;
+        use crate::display::AM_SHRINE;
         if !self.monsters.get(priest).is_priest {
             return false;
         }
@@ -940,7 +940,7 @@ impl Game {
     /// C: priest.c:inhistemple(), for a monster by value.
     /// C macro: align.h:Amask2align()
     pub(crate) fn monster_in_own_temple(&self, m: &Monster) -> bool {
-        const AM_SHRINE: u8 = 0x08;
+        use crate::display::AM_SHRINE;
         if !m.is_priest {
             return false;
         }

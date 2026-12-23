@@ -662,7 +662,7 @@ impl Game {
             let cell = *self.level.cell(position).expect("on the map");
             match symbol_index {
                 S_altar => {
-                    const AM_SANCTUM: u8 = 0x10;
+                    use crate::display::AM_SANCTUM;
                     let mask = self.altar_mask_at(x, y);
                     let high = mask & AM_SANCTUM != 0;
                     let astral = self.topology.is_named(self.hero.level, "astral");

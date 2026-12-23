@@ -14,6 +14,7 @@
 //! C: pray.c
 
 use crate::command::{ECMD_OK, ECMD_TIME};
+use crate::display::{AM_SANCTUM, AM_SHRINE};
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{Coord, Terrain, cell_index};
 use crate::dungeon::trap::{TT_BURIEDBALL, TT_LAVA};
@@ -32,14 +33,6 @@ use crate::object::names::grammar::plural;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, an_upper, capitalized, verb_tense};
 use crate::tables::ids::*;
-
-/// In an altar's flags: it is in a temple.
-/// C: AM_SHRINE
-const AM_SHRINE: u8 = 0x08;
-/// In an altar's flags: it is the high altar of the Sanctum or the Astral
-/// Plane.
-/// C: AM_SANCTUM
-const AM_SANCTUM: u8 = 0x10;
 
 /// How good an alignment record is.
 /// C: PIOUS, DEVOUT, FERVENT, STRIDENT

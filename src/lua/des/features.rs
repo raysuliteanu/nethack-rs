@@ -342,8 +342,7 @@ fn create_altar(
     shrine: i32,
     room: Option<crate::dungeon::level::RoomRef>,
 ) -> Result<(), &'static str> {
-    const AM_SHRINE: u8 = 0x08;
-    const AM_SANCTUM: u8 = 0x10;
+    use crate::display::{AM_SANCTUM, AM_SHRINE};
     let (x, y);
     // C `croom - svr.rooms`, for the priest's shrine room.
     let mut index = None;

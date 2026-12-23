@@ -12,7 +12,7 @@
 
 use super::rooms_and_maps::check_param_table;
 use super::{
-    AM_MASK, AM_SPLEV_RANDOM, BOOL_RANDOM, DRY, HOT, NO_LOC_WARN, SOLID, ScriptCoord, WET, game,
+    AM_SPLEV_RANDOM, BOOL_RANDOM, DRY, HOT, NO_LOC_WARN, SOLID, ScriptCoord, WET, game,
     location_coord, optional_table_string, script_alignment_mask, script_current_room, table_align,
     table_boolean, table_boolean_or, table_coord_at, table_int, table_position,
 };
@@ -376,7 +376,7 @@ fn create_monster(
         return Ok(());
     }
     let made = if m.alignment_mask != AM_SPLEV_RANDOM {
-        let alignment = match altar_mask & AM_MASK {
+        let alignment = match altar_mask & i32::from(crate::display::AM_MASK) {
             0 => crate::game::A_NONE,
             4 => 1,
             mask => mask as i8 - 2,

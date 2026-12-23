@@ -76,10 +76,16 @@ const WM_X_BLTR: u8 = 6;
 
 /// Altar alignments.
 /// C: AM_MASK, enum altar_types
-const AM_MASK: u8 = 0x07;
+pub(crate) const AM_MASK: u8 = 0x07;
 const AM_CHAOTIC: u8 = 0x01;
 const AM_NEUTRAL: u8 = 0x02;
 const AM_LAWFUL: u8 = 0x04;
+/// In an altar's flags: it is in a temple.
+/// C: AM_SHRINE
+pub(crate) const AM_SHRINE: u8 = 0x08;
+/// In an altar's flags: it is the high altar of the Sanctum or the Astral
+/// Plane.
+/// C: AM_SANCTUM
 pub const AM_SANCTUM: u8 = 0x10;
 
 /// How a glyph is drawn: its symbol, color and `MG_*` flags. (without the

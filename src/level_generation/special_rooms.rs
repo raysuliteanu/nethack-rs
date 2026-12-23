@@ -22,6 +22,7 @@
 //! C: shknam.c
 //! C: priest.c
 
+use crate::display::AM_SHRINE;
 use crate::dungeon::level::{
     Coord, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, ROOM_OFFSET, RoomKind, Terrain,
 };
@@ -43,8 +44,6 @@ use crate::tables::ids::{
 /// The size of a shopkeeper's name buffer.
 /// C: PL_NSIZ
 const PL_NSIZ: usize = 32;
-/// C: AM_SHRINE
-const AM_SHRINE: u8 = 0x08;
 /// A health food store's food.
 /// C: VEGETARIAN_CLASS
 const VEGETARIAN_CLASS: i32 = MAXOCLASSES as i32 + 1;

@@ -482,8 +482,7 @@ const W_ANY: i32 = W_NORTH | W_SOUTH | W_EAST | W_WEST;
 const AM_SPLEV_RANDOM: i32 = 0x80;
 const BOOL_RANDOM: i32 = -1;
 
-/// C: AM_MASK, AM_SPLEV_CO, AM_SPLEV_NONCO
-const AM_MASK: i32 = 0x07;
+/// C: AM_SPLEV_CO, AM_SPLEV_NONCO
 const AM_SPLEV_CO: i32 = 0x20;
 const AM_SPLEV_NONCO: i32 = 0x40;
 
@@ -530,7 +529,7 @@ fn script_alignment_mask(game: &mut Game, script_mask: i32) -> Result<i32, &'sta
             })
         }
         AM_SPLEV_RANDOM => Ok(game.induced_align(80)),
-        _ => Ok(script_mask & AM_MASK),
+        _ => Ok(script_mask & i32::from(crate::display::AM_MASK)),
     }
 }
 
