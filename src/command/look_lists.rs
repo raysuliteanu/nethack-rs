@@ -73,7 +73,7 @@ impl Game {
         text: &str,
     ) {
         let mode = self.list_coordinates();
-        let mut place = self.coordinate_description(at.x, at.y, mode);
+        let mut place = self.coordinate_description(at, mode);
         if pad {
             place.push(' ');
         }
@@ -124,7 +124,7 @@ impl Game {
                     let hero = self.hero.position;
                     let mode = self.list_coordinates();
                     let near = if mode != GPCOORDS_COMPASS {
-                        self.coordinate_description(hero.x, hero.y, mode)
+                        self.coordinate_description(hero, mode)
                     } else if self.can_spot_self() {
                         "you".to_owned()
                     } else {

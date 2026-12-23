@@ -148,7 +148,7 @@ impl Game {
                 }
                 mode => mode,
             };
-            let at = self.coordinate_description(at.x, at.y, mode);
+            let at = self.coordinate_description(at, mode);
             self.print_message_even_if_blank(&format!("{at}: {line}"));
         } else if !line.is_empty() {
             self.print_message_even_if_blank(line);

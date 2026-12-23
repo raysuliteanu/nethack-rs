@@ -15,6 +15,7 @@
 //!
 //! C: mon.c
 
+use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::names::{Article, NameSuppression, SUPPRESS_SADDLE};
 use crate::monster::traits::Creature;
@@ -384,7 +385,7 @@ impl Game {
             GPCOORDS_NONE => GPCOORDS_MAP,
             mode => mode,
         };
-        let place = self.coordinate_description(x, y, mode);
+        let place = self.coordinate_description(Coord { x, y }, mode);
         let end = format!(" @ {place} into what?");
         let mut query = format!("Change {name}");
         query.truncate(QBUFSZ - 1 - end.len());

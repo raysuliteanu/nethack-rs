@@ -806,9 +806,10 @@ impl Game {
         out
     }
 
-    /// (`x`, `y`) as the `whatis_coord` option `coordinate_mode` describes it.
+    /// `at` as the `whatis_coord` option `coordinate_mode` describes it.
     /// C: getpos.c:coord_desc()
-    pub(crate) fn coordinate_description(&self, x: i16, y: i16, coordinate_mode: u8) -> String {
+    pub(crate) fn coordinate_description(&self, at: Coord, coordinate_mode: u8) -> String {
+        let Coord { x, y } = at;
         match coordinate_mode {
             GPCOORDS_COMFULL | GPCOORDS_COMPASS => {
                 let (dx, dy) = (x - self.hero.position.x, y - self.hero.position.y);
@@ -833,8 +834,10 @@ impl Game {
         let (found, _out, first_match, _species) = self.do_screen_description(at, true, 0);
         if found != 0 {
             let symbol_text = self.coordinate_description(
-                cursor_x,
-                cursor_y,
+                Coord {
+                    x: cursor_x,
+                    y: cursor_y,
+                },
                 self.instance_flags.position_coordinates as u8,
             );
             let invalid = self.instance_flags.autodescribe
@@ -885,11 +888,8 @@ impl Game {
         for c in &all_locations[1..] {
             let (found, _out, first_match, _species) = self.do_screen_description(*c, true, 0);
             if found != 0 {
-                let symbol_text = self.coordinate_description(
-                    c.x,
-                    c.y,
-                    self.instance_flags.position_coordinates as u8,
-                );
+                let symbol_text =
+                    self.coordinate_description(*c, self.instance_flags.position_coordinates as u8);
                 let full = format!(
                     "{first_match}{}{symbol_text}",
                     if symbol_text.is_empty() { "" } else { " " }
