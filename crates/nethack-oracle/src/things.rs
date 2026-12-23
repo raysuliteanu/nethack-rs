@@ -387,7 +387,7 @@ pub fn c_exclusion_zones() -> Vec<nethack_rs::dungeon::level::ExclusionZone> {
         while !ez.is_null() {
             let z = &*ez;
             zones.push(nethack_rs::dungeon::level::ExclusionZone {
-                zone_type: z.zonetype,
+                zone_type: nethack_rs::level_generation::special_level::LevelRegionKind(z.zonetype),
                 low_x: z.lx,
                 low_y: z.ly,
                 high_x: z.hx,

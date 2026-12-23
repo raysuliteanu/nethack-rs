@@ -353,9 +353,8 @@ pub(crate) enum RoomRef {
 /// C: struct exclusion_zone
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ExclusionZone {
-    /// One of the `LR_*` level region types.
     /// C: zonetype
-    pub zone_type: i16,
+    pub zone_type: crate::level_generation::special_level::LevelRegionKind,
     /// C: lx
     pub low_x: Coordxy,
     /// C: ly

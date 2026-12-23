@@ -486,7 +486,7 @@ impl Game {
         writer.i32(self.level.exclusion_zones.len() as i32);
         for zone in &self.level.exclusion_zones {
             for number in [
-                zone.zone_type,
+                zone.zone_type.0,
                 zone.low_x,
                 zone.low_y,
                 zone.high_x,

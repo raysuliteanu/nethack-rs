@@ -834,7 +834,7 @@ impl Game {
         self.restore_bubbles(reader)?;
         for _ in 0..reader.count()? {
             let zone = crate::dungeon::level::ExclusionZone {
-                zone_type: reader.i16()?,
+                zone_type: crate::level_generation::special_level::LevelRegionKind(reader.i16()?),
                 low_x: reader.i16()?,
                 low_y: reader.i16()?,
                 high_x: reader.i16()?,

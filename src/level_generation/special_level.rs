@@ -50,17 +50,23 @@ pub struct LevelScriptState {
     pub(crate) stair_locations: bool,
 }
 
-/// Level region types.
+/// What a level region or an exclusion zone is for: stairs, a branch, a
+/// portal, arrivals, or keeping monster generation out. A newtype, not an
+/// enum, because exclusion zones are saved and a level file can hold any
+/// `i16` here, which C simply never matches.
 /// C: LR_DOWNSTAIR and the other `LR_*`
-const LR_DOWNSTAIR: i16 = 0;
-const LR_UPSTAIR: i16 = 1;
-const LR_PORTAL: i16 = 2;
-const LR_BRANCH: i16 = 3;
-pub(crate) const LR_TELE: i16 = 4;
-pub(crate) const LR_UPTELE: i16 = 5;
-pub(crate) const LR_DOWNTELE: i16 = 6;
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct LevelRegionKind(pub i16);
+
+const LR_DOWNSTAIR: LevelRegionKind = LevelRegionKind(0);
+const LR_UPSTAIR: LevelRegionKind = LevelRegionKind(1);
+const LR_PORTAL: LevelRegionKind = LevelRegionKind(2);
+const LR_BRANCH: LevelRegionKind = LevelRegionKind(3);
+pub(crate) const LR_TELE: LevelRegionKind = LevelRegionKind(4);
+pub(crate) const LR_UPTELE: LevelRegionKind = LevelRegionKind(5);
+pub(crate) const LR_DOWNTELE: LevelRegionKind = LevelRegionKind(6);
 /// C: LR_MONGEN, where no monsters are created
-pub(crate) const LR_MONGEN: i16 = 7;
+pub(crate) const LR_MONGEN: LevelRegionKind = LevelRegionKind(7);
 
 /// An area of a special level where stairs, a branch, a portal or arrivals
 /// go, avoiding an inner area.
@@ -72,7 +78,7 @@ pub(crate) struct LevelRegion {
     /// C: delarea
     pub(crate) excluded_area: [i16; 4],
     /// C: rtype
-    pub(crate) kind: i16,
+    pub(crate) kind: LevelRegionKind,
     /// A portal's destination level, by name or number.
     /// C: rname
     pub(crate) destination_name: Option<String>,
@@ -901,7 +907,7 @@ impl Game {
 
     /// Whether a level region of type `kind` may not go at (`x`, `y`).
     /// C: mkmaze.c:is_exclusion_zone()
-    pub(crate) fn is_exclusion_zone(&self, region_type: i16, x: i16, y: i16) -> bool {
+    pub(crate) fn is_exclusion_zone(&self, region_type: LevelRegionKind, x: i16, y: i16) -> bool {
         self.level.exclusion_zones.iter().any(|zone| {
             ((region_type == LR_DOWNTELE
                 && (zone.zone_type == LR_DOWNTELE || zone.zone_type == LR_TELE))
@@ -932,7 +938,7 @@ impl Game {
         &mut self,
         area: [i16; 4],
         excluded: [i16; 4],
-        region_type: i16,
+        region_type: LevelRegionKind,
         level: Option<crate::dungeon::LevelAddress>,
     ) -> Result<(), LevelGenerationError> {
         let [mut low_x, mut low_y, mut high_x, mut high_y] = area;
@@ -978,7 +984,7 @@ impl Game {
         x: i16,
         y: i16,
         excluded: [i16; 4],
-        region_type: i16,
+        region_type: LevelRegionKind,
         one_shot: bool,
         level: Option<crate::dungeon::LevelAddress>,
     ) -> Result<bool, LevelGenerationError> {

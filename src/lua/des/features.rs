@@ -22,6 +22,7 @@ use super::{
 };
 use crate::dungeon::level::{RoomKind, Terrain};
 use crate::game::Game;
+use crate::level_generation::special_level::LevelRegionKind;
 use crate::lua::ffi;
 use crate::lua::{LUA_TSTRING, LUA_TTABLE, raise_error};
 use std::ffi::{CStr, c_int};
@@ -379,7 +380,7 @@ fn create_altar(
 /// C: sp_lev.c:levregion_add()
 unsafe fn add_level_region(
     state: *mut ffi::lua_State,
-    region_type: i16,
+    region_type: LevelRegionKind,
     region_name: Option<String>,
 ) {
     unsafe {
@@ -593,7 +594,8 @@ pub(super) unsafe extern "C" fn des_level_region(state: *mut ffi::lua_State) -> 
             game(state).des_coder();
             check_param_table(state);
             // The LR_* values are the option indices.
-            let region_type = table_option(state, c"type", c"stair-down", &REGIONTYPES);
+            let region_type =
+                LevelRegionKind(table_option(state, c"type", c"stair-down", &REGIONTYPES));
             let region_name = optional_table_string(state, c"name")
                 .map(|n| String::from_utf8_lossy(&n).into_owned());
             add_level_region(state, region_type, region_name);
@@ -612,7 +614,7 @@ pub(super) unsafe extern "C" fn des_teleport_region(state: *mut ffi::lua_State) 
             c"up".as_ptr(),
             std::ptr::null(),
         ];
-        const TELEDIRS2I: [i16; 3] = [LR_TELE, LR_DOWNTELE, LR_UPTELE];
+        const TELEDIRS2I: [LevelRegionKind; 3] = [LR_TELE, LR_DOWNTELE, LR_UPTELE];
         unsafe {
             game(state).des_coder();
             check_param_table(state);
@@ -1303,7 +1305,6 @@ pub(super) unsafe extern "C" fn des_exclusion(state: *mut ffi::lua_State) -> c_i
     crate::lua::guard(state, || {
         // C create_des_coder()
         unsafe { game(state) }.des_coder();
-        // C `LR_TELE`, `LR_UPTELE`, `LR_DOWNTELE`, `LR_MONGEN` (`dungeon.h`).
         const EZ_TYPES: [*const std::ffi::c_char; 5] = [
             c"teleport".as_ptr(),
             c"teleport-up".as_ptr(),
@@ -1311,7 +1312,8 @@ pub(super) unsafe extern "C" fn des_exclusion(state: *mut ffi::lua_State) -> c_i
             c"monster-generation".as_ptr(),
             std::ptr::null(),
         ];
-        const EZ_TYPES2I: [i16; 4] = [4, 5, 6, 7];
+        use crate::level_generation::special_level::{LR_DOWNTELE, LR_MONGEN, LR_TELE, LR_UPTELE};
+        const EZ_TYPES2I: [LevelRegionKind; 4] = [LR_TELE, LR_UPTELE, LR_DOWNTELE, LR_MONGEN];
         unsafe {
             check_param_table(state);
             let zone_kind =
