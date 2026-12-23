@@ -99,7 +99,7 @@ impl Game {
                     }
                     self.print_message("There's not enough room to kick down here.");
                 }
-                crate::dungeon::trap::TT_WEB | crate::hero::traps::TT_BEARTRAP => {
+                crate::dungeon::trap::TT_WEB | crate::hero::trap_effects::TT_BEARTRAP => {
                     let leg = self.body_part(LEG);
                     self.you_cant(&format!("move your {leg}!"));
                 }

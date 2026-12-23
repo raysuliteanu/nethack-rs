@@ -349,7 +349,7 @@ impl Game {
         self.stop_occupation();
         self.reset_occupations(); // Behave as if you had moved.
         if self.hero.trap_turns != 0 {
-            let what = if self.hero.trap_type == crate::hero::traps::TT_WEB {
+            let what = if self.hero.trap_type == crate::hero::trap_effects::TT_WEB {
                 "web"
             } else {
                 "trap"

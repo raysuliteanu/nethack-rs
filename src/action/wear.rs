@@ -2103,7 +2103,7 @@ impl Game {
         }
         if is(w.boots) && self.hero.trap_turns != 0 {
             let foot = self.body_part(crate::object::names::body_parts::FOOT);
-            if self.hero.trap_type == crate::hero::traps::TT_BEARTRAP {
+            if self.hero.trap_type == crate::hero::trap_effects::TT_BEARTRAP {
                 self.print_message_the(&format!(
                     "bear trap prevents you from pulling your {foot} out."
                 ));

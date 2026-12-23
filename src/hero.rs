@@ -16,4 +16,4 @@ mod selection;
 mod sitting;
 mod spell;
 pub(crate) mod teleport;
-pub(crate) mod traps;
+pub(crate) mod trap_effects;

@@ -194,7 +194,7 @@ impl Game {
             moves = drag.is_some();
         }
         if !moves {
-            let how = if crate::hero::traps::enters_into(kind) {
+            let how = if crate::hero::trap_effects::enters_into(kind) {
                 "into"
             } else {
                 "onto"

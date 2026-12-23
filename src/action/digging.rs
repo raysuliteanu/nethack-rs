@@ -23,7 +23,7 @@ use crate::dungeon::trap::{TT_BURIEDBALL, TT_INFLOOR, TT_PIT, is_hole, is_pit};
 use crate::end_of_game::Killer;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::OccupationAction;
-use crate::hero::traps::TT_WEB;
+use crate::hero::trap_effects::TT_WEB;
 use crate::monster::items::MIGR_RANDOM;
 use crate::monster::positions::{D_BROKEN, D_NODOOR, D_TRAPPED};
 use crate::monster::traits::Creature;

@@ -363,8 +363,8 @@ impl Game {
                 return None;
             }
             let held = match self.hero.trap_type {
-                crate::hero::traps::TT_BEARTRAP => terrain != BEAR_TRAP,
-                crate::hero::traps::TT_WEB => terrain != WEB,
+                crate::hero::trap_effects::TT_BEARTRAP => terrain != BEAR_TRAP,
+                crate::hero::trap_effects::TT_WEB => terrain != WEB,
                 TT_PIT => !is_pit(terrain),
                 TT_LAVA => !self.is_lava(x, y),
                 _ => false,
