@@ -815,7 +815,8 @@ unsafe extern "C" fn selection_match(state: *mut ffi::lua_State) -> c_int {
             let text = CStr::from_ptr(ffi::luaL_checklstring(state, 1, std::ptr::null_mut()))
                 .to_bytes()
                 .to_vec();
-            let Some(map_fragment) = super::des::MapFragment::from_str(&text) else {
+            let Some(map_fragment) = super::des::rooms_and_maps::MapFragment::from_str(&text)
+            else {
                 return raise_error(state, "Map data error");
             };
             if let Some(err) = map_fragment.error() {
@@ -825,7 +826,8 @@ unsafe extern "C" fn selection_match(state: *mut ffi::lua_State) -> c_int {
             let mut s = Selection::default();
             for y in 0..=ROWNO as i16 {
                 for x in 1..COLNO as i16 {
-                    let m = super::des::map_fragment_match(game, &map_fragment, x, y);
+                    let m =
+                        super::des::rooms_and_maps::map_fragment_match(game, &map_fragment, x, y);
                     s.set(x, y, m);
                 }
             }
@@ -947,7 +949,7 @@ unsafe extern "C" fn selection_gradient(state: *mut ffi::lua_State) -> c_int {
             if !(ffi::lua_gettop(state) == 1 && ffi::lua_type(state, 1) == super::LUA_TTABLE) {
                 return raise_error(state, "selection.gradient requires table argument");
             }
-            super::des::check_param_table(state);
+            super::des::rooms_and_maps::check_param_table(state);
             let square = super::des::table_option(state, c"type", c"radial", &GRADTYPES) == 1;
             let required = |name: &CStr| {
                 ffi::lua_getfield(state, 1, name.as_ptr());
@@ -1028,10 +1030,10 @@ unsafe extern "C" fn selection_bounds(state: *mut ffi::lua_State) -> c_int {
             let rect = selection_at(game(state), slot).bounds_of();
             ffi::lua_settop(state, 0);
             ffi::lua_createtable(state, 0, 4);
-            super::des::set_int(state, c"lx", i64::from(rect.low_x));
-            super::des::set_int(state, c"ly", i64::from(rect.low_y));
-            super::des::set_int(state, c"hx", i64::from(rect.high_x));
-            super::des::set_int(state, c"hy", i64::from(rect.high_y));
+            super::des::rooms_and_maps::set_int(state, c"lx", i64::from(rect.low_x));
+            super::des::rooms_and_maps::set_int(state, c"ly", i64::from(rect.low_y));
+            super::des::rooms_and_maps::set_int(state, c"hx", i64::from(rect.high_x));
+            super::des::rooms_and_maps::set_int(state, c"hy", i64::from(rect.high_y));
         }
         1
     })
@@ -1137,13 +1139,13 @@ unsafe extern "C" fn selection_filter_map_char(state: *mut ffi::lua_State) -> c_
         unsafe {
             let slot = check(state, 1);
             let map_char = CStr::from_ptr(ffi::luaL_checklstring(state, 2, std::ptr::null_mut()));
-            let terrain = super::des::check_map_char(map_char.to_str().ok());
+            let terrain = super::des::rooms_and_maps::check_map_char(map_char.to_str().ok());
             let lit = if ffi::lua_type(state, 3) <= 0 {
                 -2
             } else {
                 ffi::luaL_checkinteger(state, 3) as i32
             };
-            if terrain == super::des::INVALID_TYPE {
+            if terrain == super::des::rooms_and_maps::INVALID_TYPE {
                 return raise_error(state, "Erroneous map char");
             }
             let game = game(state);
@@ -1156,7 +1158,9 @@ unsafe extern "C" fn selection_filter_map_char(state: *mut ffi::lua_State) -> c_
                         .level
                         .cell(crate::dungeon::level::Coord { x, y })
                         .expect("map cell");
-                    if !source.get(x, y) || !super::des::match_map_types(terrain, cell.terrain) {
+                    if !source.get(x, y)
+                        || !super::des::rooms_and_maps::match_map_types(terrain, cell.terrain)
+                    {
                         continue;
                     }
                     match lit {
@@ -1273,8 +1277,8 @@ unsafe extern "C" fn selection_random_coord(state: *mut ffi::lua_State) -> c_int
             };
             ffi::lua_settop(state, 0);
             ffi::lua_createtable(state, 0, 2);
-            super::des::set_int(state, c"x", i64::from(x));
-            super::des::set_int(state, c"y", i64::from(y));
+            super::des::rooms_and_maps::set_int(state, c"x", i64::from(x));
+            super::des::rooms_and_maps::set_int(state, c"y", i64::from(y));
         }
         1
     })

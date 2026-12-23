@@ -818,7 +818,7 @@ impl Game {
             .first()
             .copied()
             .unwrap_or(0);
-        let clash = if crate::lua::des::monster_class_from_char(symbol) != MAXMCLASSES {
+        let clash = if crate::lua::des::monsters::monster_class_from_char(symbol) != MAXMCLASSES {
             (symbol != 0).then_some("monster")
         } else {
             (b'1'..b'0' + WARNCOUNT as u8)

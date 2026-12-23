@@ -396,7 +396,7 @@ impl Game {
         } else {
             PM_ALIGNED_CLERIC
         };
-        let humidity = crate::lua::des::monster_humidity(self, Some(primary));
+        let humidity = crate::lua::des::monsters::monster_humidity(self, Some(primary));
         let mut spot = shrine;
         let found = (0..8).any(|i| {
             let d = (i + shuffle_index) % 8;

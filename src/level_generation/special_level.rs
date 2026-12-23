@@ -351,7 +351,7 @@ impl Game {
                 if t != Terrain::Door && t != Terrain::SecretDoor {
                     continue;
                 }
-                crate::lua::des::set_door_orientation(self, x, y);
+                crate::lua::des::features::set_door_orientation(self, x, y);
                 for i in 0..self.level.rooms.len() {
                     self.level
                         .maybe_add_door(Coord { x, y }, crate::dungeon::level::RoomRef::Room(i));
