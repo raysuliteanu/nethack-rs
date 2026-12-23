@@ -178,10 +178,6 @@ impl Game {
             .map_or(Terrain::Stone, |c| c.terrain)
     }
 
-    pub(crate) fn cell_flags(&self, x: i16, y: i16) -> u8 {
-        self.level.cell(Coord { x, y }).map_or(0, |c| c.door_flags)
-    }
-
     /// The monster at (`x`, `y`).
     /// C macro: rm.h:m_at()
     pub fn monster_at_position(&self, x: i16, y: i16) -> Option<crate::game::MonsterId> {
@@ -205,7 +201,7 @@ impl Game {
         !self.topology.is_named(self.hero.level, "juiblex")
             && (terrain == Terrain::Moat
                 || (terrain == Terrain::DrawbridgeUp
-                    && self.cell_flags(x, y) & DB_UNDER == DB_MOAT))
+                    && self.door_flags_at(x, y) & DB_UNDER == DB_MOAT))
     }
 
     /// C: dbridge.c:is_pool()
@@ -224,7 +220,7 @@ impl Game {
         }
         let terrain = self.terrain(x, y);
         matches!(terrain, Terrain::LavaPool | Terrain::LavaWall)
-            || (terrain == Terrain::DrawbridgeUp && self.cell_flags(x, y) & DB_UNDER == DB_LAVA)
+            || (terrain == Terrain::DrawbridgeUp && self.door_flags_at(x, y) & DB_UNDER == DB_LAVA)
     }
 
     /// C: dbridge.c:is_waterwall()
@@ -234,7 +230,7 @@ impl Game {
 
     /// C: monmove.c:closed_door()
     pub(crate) fn closed_door(&self, x: i16, y: i16) -> bool {
-        self.terrain(x, y) == Terrain::Door && self.cell_flags(x, y) & (D_LOCKED | D_CLOSED) != 0
+        self.terrain(x, y) == Terrain::Door && self.door_flags_at(x, y) & (D_LOCKED | D_CLOSED) != 0
     }
 
     /// The terrain, or what is under a raised drawbridge.
@@ -245,7 +241,7 @@ impl Game {
         if terrain != Terrain::DrawbridgeUp {
             return terrain;
         }
-        match self.cell_flags(x, y) & DB_UNDER {
+        match self.door_flags_at(x, y) & DB_UNDER {
             DB_ICE => Terrain::Ice,
             DB_LAVA => Terrain::LavaPool,
             DB_MOAT => Terrain::Moat,
@@ -262,7 +258,7 @@ impl Game {
     /// C: hack.c:may_passwall()
     pub(crate) fn may_pass_wall(&self, x: i16, y: i16) -> bool {
         !(self.terrain(x, y) <= Terrain::DrawbridgeWall
-            && self.cell_flags(x, y) & W_NONPASSWALL != 0)
+            && self.door_flags_at(x, y) & W_NONPASSWALL != 0)
     }
 
     /// C: dungeon.c:has_ceiling()

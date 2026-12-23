@@ -1443,7 +1443,7 @@ impl Game {
         {
             let terrain = self.terrain_at(click.x, click.y);
             let door = if terrain == Terrain::Door || terrain == Terrain::SecretDoor {
-                self.cell_flags(click.x, click.y)
+                self.door_flags_at(click.x, click.y)
             } else {
                 0
             };

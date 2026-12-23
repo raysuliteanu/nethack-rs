@@ -417,7 +417,7 @@ impl Game {
                 Terrain::Corridor | Terrain::Room if is_at("earth") => GROUND,
                 Terrain::Corridor | Terrain::Room => FLOOR,
                 Terrain::Door => {
-                    let door = self.cell_flags(x, y);
+                    let door = self.door_flags_at(x, y);
                     const SHUT: u8 = crate::action::lock::D_CLOSED
                         | crate::action::lock::D_LOCKED
                         | crate::action::lock::D_TRAPPED;

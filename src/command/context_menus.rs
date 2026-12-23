@@ -279,7 +279,7 @@ impl Game {
         click: i32,
         choices: &mut Choices,
     ) -> Option<SpotAction> {
-        let (terrain, door) = (self.terrain(x, y), self.cell_flags(x, y));
+        let (terrain, door) = (self.terrain(x, y), self.door_flags_at(x, y));
         let mut add = |action: SpotAction, text: &str| choices.push((action, text.to_owned()));
         if terrain == Terrain::Door {
             if door & (D_CLOSED | D_LOCKED) != 0 {
