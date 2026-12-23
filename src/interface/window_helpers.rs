@@ -773,7 +773,11 @@ impl Game {
     /// Asks a question, which the player has to answer in full if option
     /// `paranoid_confirmation` has `bit`.
     /// C: cmd.c:paranoid_query()
-    pub(crate) fn ask_if(&mut self, bit: u32, question: &str) -> bool {
+    pub(crate) fn ask_if(
+        &mut self,
+        bit: crate::flags::ParanoidConfirmations,
+        question: &str,
+    ) -> bool {
         self.ask_carefully(self.is_careful(bit), question)
     }
 }

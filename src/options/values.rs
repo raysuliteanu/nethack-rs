@@ -148,7 +148,7 @@ pub(super) const OBJECT_SYMBOL_CHOICES: [(&str, &str); 6] = [
 /// C: struct paranoia_opts
 pub(super) struct Precaution {
     /// C: flagmask
-    pub(crate) bit: u32,
+    pub(crate) bit: ParanoidConfirmations,
     /// C: argname
     pub(crate) name: &'static str,
     /// C: argMinLen
@@ -161,7 +161,7 @@ pub(super) struct Precaution {
 }
 
 const fn precaution(
-    bit: u32,
+    bit: ParanoidConfirmations,
     name: &'static str,
     shortest: usize,
     other_name: Option<(&'static str, usize)>,
@@ -271,8 +271,14 @@ pub(super) const PRECAUTIONS: [Precaution; 15] = [
         Some(("Takeoff", 1)),
         "always pick from inventory for Remove and Takeoff",
     ),
-    precaution(0, "none", 4, None, ""),
-    precaution(!0, "all", 3, None, ""),
+    precaution(ParanoidConfirmations::empty(), "none", 4, None, ""),
+    precaution(
+        ParanoidConfirmations::from_bits_retain(!0),
+        "all",
+        3,
+        None,
+        "",
+    ),
 ];
 
 /// What can be disclosed at the end of the game, in the order of
@@ -1349,7 +1355,7 @@ impl Game {
             converted.to_owned()
         } else if negated {
             if value.is_empty() {
-                self.flags.paranoia_bits = 0;
+                self.flags.paranoia_bits = ParanoidConfirmations::empty();
                 return OptionResult::Ok;
             }
             self.config_error(&format!("!{name} does not accept a value"));
@@ -1367,7 +1373,7 @@ impl Game {
         if changes {
             value = value[1..].trim_start_matches(' ').to_owned();
         } else {
-            self.flags.paranoia_bits = 0;
+            self.flags.paranoia_bits = ParanoidConfirmations::empty();
         }
         let mut rest = Some(&*value);
         while let Some(text) = rest {
@@ -1399,8 +1405,8 @@ impl Game {
                     self.unknown_value(name, word);
                     return OptionResult::SilentError;
                 }
-                Some(Precaution { bit: 0, .. }) if changes => {}
-                Some(Precaution { bit: 0, .. }) => *bits = 0,
+                Some(known) if known.bit.is_empty() && changes => {}
+                Some(known) if known.bit.is_empty() => *bits = ParanoidConfirmations::empty(),
                 Some(known) if removes || excluded => *bits &= !known.bit,
                 Some(known) => *bits |= known.bit,
             }
@@ -2165,10 +2171,10 @@ impl Game {
             }
             O::Packorder => return class_symbols(&flags.inventory_order),
             O::ParanoidConfirmation => {
-                let shown = PRECAUTIONS.iter().take_while(|known| known.bit != 0);
+                let shown = PRECAUTIONS.iter().take_while(|known| !known.bit.is_empty());
                 let names = shown
                     .filter(|known| {
-                        flags.paranoia_bits & known.bit != 0
+                        flags.paranoia_bits.contains(known.bit)
                             && (known.bit != PARANOID_BONES || self.wizard_mode || for_file)
                     })
                     .map(|known| known.name)

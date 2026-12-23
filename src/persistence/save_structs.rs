@@ -22,7 +22,7 @@ use crate::dungeon::level::{
 };
 use crate::dungeon::trap::{TRAP_C_SIZE, Trap};
 use crate::dungeon::{Alignment, Dungeon, LevelAddress, LevelFlags};
-use crate::flags::Flags;
+use crate::flags::{Flags, ParanoidConfirmations};
 use crate::game::{
     Hero, HeroAlignment, HeroEvents, HeroSpecialItems, MonsterId, MonsterVitals, ObjectId,
 };
@@ -1187,7 +1187,12 @@ impl SavedLayout for Flags {
                 showscore, showvers, silent, sortpack, sparkle, standout, terrainstatus,
                 time, tombstone, verbose, weaponstatus;
             i32: end_top, end_around; u32: autounlock, moon_phase; u64: suppress_alert;
-            u32: paranoia_bits, versinfo; i32: pickup_burden, pile_limit;
+        );
+        let mut paranoia_bits = self.paranoia_bits.bits();
+        f.u32(&mut paranoia_bits);
+        self.paranoia_bits = ParanoidConfirmations::from_bits_retain(paranoia_bits);
+        list!(f, self;
+            u32: versinfo; i32: pickup_burden, pile_limit;
             i8: discoveries_sort, sortloot; u8: vanquished_sort_mode;
             chars: inventory_order, pickup_types, end_disclose;
         );

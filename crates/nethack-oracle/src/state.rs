@@ -176,7 +176,7 @@ fn flags(c: &cc::flag) -> Flags {
         autounlock: c.autounlock,
         moon_phase: c.moonphase,
         suppress_alert: c.suppress_alert,
-        paranoia_bits: c.paranoia_bits,
+        paranoia_bits: ParanoidConfirmations::from_bits_retain(c.paranoia_bits),
         versinfo: c.versinfo,
         pickup_burden: c.pickup_burden,
         pile_limit: c.pile_limit,

@@ -16,7 +16,7 @@ use super::values::{
 };
 use super::{MESSAGE_TYPES, OptionId, OptionResult};
 use crate::display::symbols::GraphicsSet;
-use crate::flags::{ColorAttr, MenuStyle, PARANOID_BONES};
+use crate::flags::{ColorAttr, MenuStyle, PARANOID_BONES, ParanoidConfirmations};
 use crate::game::Game;
 use crate::interface::colors::{attribute_name, collapsed, color_name};
 use crate::interface::message::BUFSZ;
@@ -370,9 +370,9 @@ impl Game {
             0 => Some("'#reqmenu'".to_owned()),
             key => Some(format!("'{}'", crate::command::visible_control(key))),
         };
-        let offered: Vec<(u32, u8, String)> = PRECAUTIONS
+        let offered: Vec<(ParanoidConfirmations, u8, String)> = PRECAUTIONS
             .iter()
-            .take_while(|known| known.bit != 0)
+            .take_while(|known| !known.bit.is_empty())
             .filter(|known| known.bit != PARANOID_BONES || self.wizard_mode)
             .map(|known| {
                 let explanation = match &prefix_key {
@@ -385,13 +385,16 @@ impl Game {
         let now = self.flags.paranoia_bits;
         let choices: Vec<MenuChoice> = (offered.iter())
             .map(|(bit, key, text)| MenuChoice {
-                selected: now & bit != 0,
+                selected: now.contains(*bit),
                 ..MenuChoice::new(*key, text)
             })
             .collect();
         let prompt = "Actions requiring extra confirmation:";
         if let Some(picks) = self.choose_from_menu(&choices, prompt, PICK_ANY) {
-            self.flags.paranoia_bits = picks.iter().fold(0, |bits, &at| bits | offered[at].0);
+            self.flags.paranoia_bits = (picks.iter())
+                .fold(ParanoidConfirmations::empty(), |bits, &at| {
+                    bits | offered[at].0
+                });
         }
     }
 

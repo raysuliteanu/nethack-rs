@@ -617,8 +617,8 @@ const DIRS_ORD: [usize; 8] = [0, 2, 4, 6, 1, 3, 5, 7];
 
 impl Game {
     /// Whether option `paranoid_confirmation` has `bit`, one of `PARANOID_*`.
-    pub(crate) fn is_careful(&self, bit: u32) -> bool {
-        self.flags.paranoia_bits & bit != 0
+    pub(crate) fn is_careful(&self, bit: crate::flags::ParanoidConfirmations) -> bool {
+        self.flags.paranoia_bits.contains(bit)
     }
 
     /// Asks a question, which the player has to answer in full if `careful`:

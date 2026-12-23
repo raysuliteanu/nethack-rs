@@ -79,7 +79,7 @@ pub struct Flags {
     /// C: flags.moonphase
     pub moon_phase: u32,
     pub suppress_alert: u64,
-    pub paranoia_bits: u32,
+    pub paranoia_bits: ParanoidConfirmations,
     pub versinfo: u32,
     pub pickup_burden: i32,
     pub pile_limit: i32,
@@ -373,18 +373,40 @@ pub(crate) const MENU_COMBINATION: MenuStyle = MenuStyle(1);
 pub(crate) const MENU_FULL: MenuStyle = MenuStyle(2);
 pub(crate) const MENU_PARTIAL: MenuStyle = MenuStyle(3);
 
-/// The answers that `paranoid_confirmation` wants in full, or asks for at all.
+bitflags::bitflags! {
+    /// The answers that `paranoid_confirmation` wants in full, or asks for at
+    /// all. Saved, and `paranoid_confirmation:all` sets every bit.
+    /// C: flags.paranoia_bits
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+    pub struct ParanoidConfirmations: u32 {
+        const _ = !0;
+    }
+}
+
+/// The bits of [`ParanoidConfirmations`].
 /// C: PARANOID_*
-pub(crate) const PARANOID_CONFIRM: u32 = 0x1;
-pub(crate) const PARANOID_QUIT: u32 = 0x2;
-pub(crate) const PARANOID_DIE: u32 = 0x4;
-pub(crate) const PARANOID_BONES: u32 = 0x8;
-pub(crate) const PARANOID_HIT: u32 = 0x10;
-pub(crate) const PARANOID_PRAY: u32 = 0x20;
-pub(crate) const PARANOID_REMOVE: u32 = 0x40;
-pub(crate) const PARANOID_BREAK_WAND: u32 = 0x80;
-pub(crate) const PARANOID_WERE_CHANGE: u32 = 0x100;
-pub(crate) const PARANOID_EATING: u32 = 0x200;
-pub(crate) const PARANOID_SWIM: u32 = 0x400;
-pub(crate) const PARANOID_TRAP: u32 = 0x800;
-pub(crate) const PARANOID_AUTO_ALL: u32 = 0x1000;
+pub(crate) const PARANOID_CONFIRM: ParanoidConfirmations =
+    ParanoidConfirmations::from_bits_retain(0x1);
+pub(crate) const PARANOID_QUIT: ParanoidConfirmations =
+    ParanoidConfirmations::from_bits_retain(0x2);
+pub(crate) const PARANOID_DIE: ParanoidConfirmations = ParanoidConfirmations::from_bits_retain(0x4);
+pub(crate) const PARANOID_BONES: ParanoidConfirmations =
+    ParanoidConfirmations::from_bits_retain(0x8);
+pub(crate) const PARANOID_HIT: ParanoidConfirmations =
+    ParanoidConfirmations::from_bits_retain(0x10);
+pub(crate) const PARANOID_PRAY: ParanoidConfirmations =
+    ParanoidConfirmations::from_bits_retain(0x20);
+pub(crate) const PARANOID_REMOVE: ParanoidConfirmations =
+    ParanoidConfirmations::from_bits_retain(0x40);
+pub(crate) const PARANOID_BREAK_WAND: ParanoidConfirmations =
+    ParanoidConfirmations::from_bits_retain(0x80);
+pub(crate) const PARANOID_WERE_CHANGE: ParanoidConfirmations =
+    ParanoidConfirmations::from_bits_retain(0x100);
+pub(crate) const PARANOID_EATING: ParanoidConfirmations =
+    ParanoidConfirmations::from_bits_retain(0x200);
+pub(crate) const PARANOID_SWIM: ParanoidConfirmations =
+    ParanoidConfirmations::from_bits_retain(0x400);
+pub(crate) const PARANOID_TRAP: ParanoidConfirmations =
+    ParanoidConfirmations::from_bits_retain(0x800);
+pub(crate) const PARANOID_AUTO_ALL: ParanoidConfirmations =
+    ParanoidConfirmations::from_bits_retain(0x1000);
