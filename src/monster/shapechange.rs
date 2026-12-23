@@ -75,16 +75,13 @@ const NASTIES: [Species; 44] = [
     PM_BARBED_DEVIL,
 ];
 
-/// The shapechanger type monster type `species` changes as, or `NON_PM`.
+/// The shapechanger type monster type `species` changes as, if any (C's
+/// `NON_PM` is `None`).
 /// C: mon.c:pm_to_cham()
-pub(crate) fn shapeshifter_of(species: Species) -> Species {
-    if (0..NUMMONS).contains(&species.0)
-        && crate::tables::MONSTERS[species.index()].is_shapeshifter()
-    {
-        species
-    } else {
-        NON_PM
-    }
+pub(crate) fn shapeshifter_of(species: Species) -> Option<Species> {
+    ((0..NUMMONS).contains(&species.0)
+        && crate::tables::MONSTERS[species.index()].is_shapeshifter())
+    .then_some(species)
 }
 
 /// The dragon whose scales or mail armor of type `kind` is, if any.
@@ -515,7 +512,7 @@ impl Game {
             // a new shape.
             let m = self.monsters.get_mut(monster);
             if m.cancelled && !protected {
-                m.shapeshifter_species = shapeshifter_of(old_species);
+                m.shapeshifter_species = shapeshifter_of(old_species).unwrap_or(NON_PM);
                 if m.shapeshifter_species != NON_PM {
                     m.cancelled = false;
                 }
@@ -633,7 +630,7 @@ impl Game {
         // vampshifter unless shape-changing is blocked.
         let m = self.monsters.get_mut(monster);
         if m.shapeshifter_species == NON_PM && new.symbol == S_VAMPIRE && !protected {
-            m.shapeshifter_species = shapeshifter_of(new_species);
+            m.shapeshifter_species = shapeshifter_of(new_species).unwrap_or(NON_PM);
         }
         self.monster_may_unwield(monster, by_polymorph);
         self.monster_breaks_armor(monster, by_polymorph);

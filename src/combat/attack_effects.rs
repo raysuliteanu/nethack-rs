@@ -2683,7 +2683,7 @@ impl Game {
             let m = self.monsters.get(defender);
             m.shapeshifter_species == NON_PM
                 && (m.cancelled
-                    || crate::monster::shapechange::shapeshifter_of(m.species) != NON_PM)
+                    || crate::monster::shapechange::shapeshifter_of(m.species).is_some())
         } {
             // System shock; this variation takes away half of its HP rather
             // than kill outright.

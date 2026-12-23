@@ -46,7 +46,7 @@ impl Game {
         let species = o.corpse_species;
         matches!(o.kind, CORPSE | EGG | TIN)
             && species >= i32::from(LOW_PM.0)
-            && (crate::monster::shapechange::shapeshifter_of(Species(species as i16)) != NON_PM
+            && (crate::monster::shapechange::shapeshifter_of(Species(species as i16)).is_some()
                 || self.monster_types[species as usize].has_damage_type(AD_POLY))
     }
 
@@ -136,7 +136,7 @@ impl Game {
         let of_species = |wanted: Species| matches!(kind, CORPSE | TIN | EGG) && species == wanted;
         let polymorphs = matches!(kind, CORPSE | TIN | EGG)
             && species >= LOW_PM
-            && (crate::monster::shapechange::shapeshifter_of(species) != NON_PM
+            && (crate::monster::shapechange::shapeshifter_of(species).is_some()
                 || self.monster_types[species.index()].has_damage_type(AD_POLY));
         let grows = of_species(PM_WRAITH);
         let heals = of_species(PM_NURSE);

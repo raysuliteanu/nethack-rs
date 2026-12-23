@@ -513,7 +513,8 @@ impl Game {
         if !self.protected_from_shape_changers() && !m.cancelled {
             if m.shapeshifter_species == NON_PM {
                 // Chameleon doesn't change shape here, just gets allowed to.
-                let kind = crate::monster::shapechange::shapeshifter_of(m.species);
+                let kind =
+                    crate::monster::shapechange::shapeshifter_of(m.species).unwrap_or(NON_PM);
                 self.monsters.get_mut(monster).shapeshifter_species = kind;
             }
             return;
@@ -543,7 +544,8 @@ impl Game {
                 continue;
             }
             if !m.cancelled {
-                m.shapeshifter_species = crate::monster::shapechange::shapeshifter_of(m.species);
+                m.shapeshifter_species =
+                    crate::monster::shapechange::shapeshifter_of(m.species).unwrap_or(NON_PM);
             }
             let (x, y, sleeping) = (m.x, m.y, m.sleeping);
             if sleeping && self.monster_type_of(monster).symbol == S_MIMIC {

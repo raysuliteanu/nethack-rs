@@ -146,7 +146,7 @@ impl Game {
             }
             CORPSE => {
                 let polymorphs = of_species.is_some()
-                    && (crate::monster::shapechange::shapeshifter_of(species) != NON_PM
+                    && (crate::monster::shapechange::shapeshifter_of(species).is_some()
                         || food.has_damage_type(AD_POLY));
                 if (old_corpse(self) && t.symbol != S_FUNGUS)
                     || (food.acidic() && !self.resists_acid(creature))
