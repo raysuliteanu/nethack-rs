@@ -70,8 +70,8 @@ The same run also compares RNG call traces, before the topology diff. With
 `NETHACK_ORACLE_RNG_TRACE=PATH`, the oracle writes one `bound result caller`
 line per core draw from C `RND()`, naming the calling C function, and marks
 scenario windows with `# begin NAME` / `# end NAME` lines. `dump_dungeon
-OUTPUT TRACE` writes the matching Rust trace from `GameRng::start_trace`, with
-the Rust call site as the caller. `scripts/compare-rng-trace.py --span newgame
+OUTPUT TRACE` writes the matching Rust trace from `rng_trace::start` (in
+`crates/nethack-verification`), with the Rust call site as the caller. `scripts/compare-rng-trace.py --span newgame
 init_dungeons` compares bound and result draw by draw from `# begin newgame`
 to `# end init_dungeons` and prints the first divergence with both callers
 (`--window NAME` compares one marked window).

@@ -64,10 +64,14 @@ generated from the compiled C tables (`just gen-tables`,
 
 ## Randomness
 
-`rng.rs` ports C's two ISAAC64 streams, the core one and the display one,
-with every draw recorded when tracing is on. The comparisons check the RNG
-trace draw by draw, so a change in the order of anything random shows at
-once ([ADR 0001](adr/0001-porting-strategy.md)).
+`rng.rs` ports C's two ISAAC64 streams, the core one and the display one.
+An observer set on `GameRng` is told of every core draw (its bound, its
+result and the call site) and of the game's phases (`GamePhase`: a new game
+begins, the dungeons are laid out, a level is made), in the order they
+happen. The verification library's `rng_trace` records them as the RNG
+trace in the C oracle's format, with the phases as the oracle's marks. The
+comparisons check that trace draw by draw, so a change in the order of
+anything random shows at once ([ADR 0001](adr/0001-porting-strategy.md)).
 
 ## Lua
 
@@ -141,7 +145,9 @@ driver ends the run when its script is used up), `Game::end_hook` at the end
 of a game (the program exits there), and `Game::saved_file_hook`, called
 with the description of a save or bones file once it is written (which
 bytes carry meaning; the replay driver keeps the last one for the save
-comparisons). The RNG trace serves only the drivers. `crates/nethack-fuzzing`, a verification package as [ADR 0013](adr/0013-separate-compatibility-verification.md) asks, holds the fuzz targets' entry points, the regression inputs' replay and `fuzz_seeds`, which makes the fuzzers' first inputs.
+comparisons). The RNG has an observer (`GameRng::set_observer`), through
+which the verification library's `rng_trace` records the RNG trace; only the
+drivers and the oracle's tests set one. `crates/nethack-fuzzing`, a verification package as [ADR 0013](adr/0013-separate-compatibility-verification.md) asks, holds the fuzz targets' entry points, the regression inputs' replay and `fuzz_seeds`, which makes the fuzzers' first inputs.
 
 ## Bugs kept from C
 
@@ -153,7 +159,7 @@ Rust code that reproduces one says so with that id.
 
 - **C Oracle** — The pinned C implementation used as the behavioral reference
   for differential verification.
-- **RNG Trace (`RngDraw`)** — The ordered record of gameplay RNG bounds and
+- **RNG Trace (`rng_trace::RngDraw`)** — The ordered record of gameplay RNG bounds and
   results compared between C and Rust.
 - **Compatibility Surface** — An observable behavior or file format that the
   port promises to reproduce.
