@@ -801,7 +801,7 @@ impl Game {
     }
 
     /// The program ends, once the game is over or saved. C exits the process;
-    /// here the driver ends the run (ADR 0011).
+    /// here the end hook does (ADR 0011).
     /// C: end.c:nh_terminate()
     pub(crate) fn leave_program(&mut self) -> ! {
         self.program_state.in_move_loop = false;
@@ -816,7 +816,7 @@ impl Game {
         self.end_program();
     }
 
-    /// Hands over to the driver, which ends the run.
+    /// Hands over to the end hook, which ends the process.
     pub(crate) fn end_program(&mut self) -> ! {
         if let Some(hook) = self.end_hook.take() {
             hook(self);

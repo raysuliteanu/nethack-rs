@@ -671,8 +671,9 @@ pub struct Game {
     /// An attack hit a long worm's tail, not its head.
     /// C: gn.notonhead
     pub not_on_head: bool,
-    /// The clock, in seconds since the epoch: the oracle fixes it, so a new
-    /// game reads the same moment throughout.
+    /// The clock, in seconds since the epoch. Whoever sets the game up may
+    /// fix it (`StartupOptions::birthday`), so that a new game reads the same
+    /// moment throughout; the program refreshes it from its input hook.
     /// C: calendar.c:getnow()
     pub now: i64,
     /// The hero's load level when last told.
@@ -932,8 +933,9 @@ pub struct Game {
     pub user_name_length: usize,
     /// The player's mailbox.
     pub mail: crate::mail::MailState,
-    /// This game's id, which its bones name as their ancestor. Empty in the
-    /// oracle.
+    /// This game's id, which its bones name as their ancestor. Empty in a
+    /// new game, as in the C build the port is compared with (see the
+    /// compatibility baseline).
     /// C: svn.nhuuid
     pub game_id: String,
     /// How long the game has been played, and since when this session is.
@@ -951,7 +953,8 @@ pub struct Game {
     /// What `sysconf` says.
     /// C: sysopt
     pub system_options: crate::system_options::SystemOptions,
-    /// The system's configuration file, `sysconf`; drivers have none.
+    /// The system's configuration file, `sysconf`; none in a game set up
+    /// without the program.
     /// C: SYSCF_FILE
     pub system_config_file: Option<std::path::PathBuf>,
     /// What the options modules keep.

@@ -1042,7 +1042,7 @@ impl Game {
         self.flags.female = self.flags.initial_gender != 0;
         self.flags.beginner = true;
         // C zeroes u, then sets the game's birthday from the clock, which
-        // the oracle fixes (StartupOptions::birthday).
+        // may be fixed (StartupOptions::birthday).
         self.hero = crate::game::Hero::default();
         self.hero.roleplay = roleplay;
 

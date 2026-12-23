@@ -22,7 +22,7 @@ extern time_t nhrs_fixed_now;
 /* Of mondata_macros.c. */
 extern void nhrs_set_dumplogfile(const char *);
 extern void nhrs_set_livelog(long);
-/* Keep in sync with nethack_rs::startup::DEFAULT_BIRTHDAY. */
+/* Keep in sync with nethack_verification::oracle_startup::DEFAULT_BIRTHDAY. */
 #define NHRS_DEFAULT_TIME "1709294400"
 extern void shim_graphics_set_callback(
     void (*)(const char *, void *, const char *, ...));
@@ -262,7 +262,7 @@ build_all_levels(void)
 /* With NETHACK_ORACLE_SUPPLIES set, gives the hero what it lists, separated
    by semicolons, before the first command: things by the names that wishes
    use, and with a leading '@' monsters next to the hero.
-   Keep in sync with nethack_rs::startup::give_supplies(). */
+   Keep in sync with nethack_verification::oracle_startup::give_supplies(). */
 /* Where a supply that is part of the map goes: the first plain floor next to
    the hero, or a bit further. */
 static boolean
@@ -344,8 +344,8 @@ supply_trap(const char *name)
 }
 
 /* Joins Fort Ludios to the hero's level, as a vault's portal would, with the
-   portal next to the hero. Keep in sync with connect_fort_ludios() in
-   nethack_rs's startup.rs. */
+   portal next to the hero. Keep in sync with the port's
+   Game::connect_fort_ludios(). */
 static void
 connect_fort_ludios(void)
 {
@@ -914,7 +914,7 @@ window_callback(const char *name, void *ret_ptr, const char *fmt, ...)
         /* The monster-free replays (Phase 7): no monster is made from
            here on, not even by mklev(), as if a wizard had turned on
            debug_mongen, which options cannot set before the game starts.
-           Keep in sync with nethack_rs::startup::StartupOptions. */
+           Keep in sync with nethack_verification::oracle_startup::OracleOptions. */
         if (getenv("NETHACK_ORACLE_NO_MONSTERS"))
             iflags.debug_mongen = TRUE;
         event_simple(name);

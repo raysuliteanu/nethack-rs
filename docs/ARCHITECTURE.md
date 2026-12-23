@@ -136,7 +136,7 @@ targets check that. `playground.rs`
 keeps the files in a directory or, for tests, in memory, and compresses them
 with the lane's program as C does.
 
-## Hooks for verification
+## Hooks
 
 `Game` has a few hooks, general interfaces of the game that the program and
 the drivers each fill in: `Game::input_hook`, called each time the game is

@@ -490,13 +490,13 @@ pub fn key_text(c: u8) -> String {
 
 impl Game {
     /// Asks the window port with `ask` until it has an answer. When its input
-    /// ends inside the prompt, the driver's hook ends the run (ADR 0011) or
+    /// ends inside the prompt, the input hook ends the run (ADR 0011) or
     /// gives more input.
     pub(crate) fn ask_window<T>(
         &mut self,
         mut ask: impl FnMut(&mut dyn crate::window::WindowPort) -> Result<T, crate::window::InputEnded>,
     ) -> T {
-        // A driver that gives no input must not hang the game.
+        // A hook that gives no input must not hang the game.
         const TRIES: usize = 10_000;
         for _ in 0..TRIES {
             if let Ok(answer) = ask(&mut *self.window) {
