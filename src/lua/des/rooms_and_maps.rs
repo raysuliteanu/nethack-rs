@@ -242,7 +242,7 @@ fn terrain_cannot_match(terrain: i8) -> bool {
 
 /// The location type a map character stands for.
 /// C: nhlua.c:splev_chr2typ()
-pub(in crate::lua) fn map_char_terrain(ch: u8) -> i8 {
+fn map_char_terrain(ch: u8) -> i8 {
     let terrain = match ch {
         b' ' => Terrain::Stone,
         b'#' => Terrain::Corridor,

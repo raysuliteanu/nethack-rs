@@ -373,7 +373,7 @@ unsafe extern "C" fn obj_to_table(state: *mut ffi::lua_State) -> c_int {
 
 /// A string field of the table at the top of the stack (C
 /// `get_table_str_opt()`).
-pub(super) unsafe fn table_string(state: *mut ffi::lua_State, name: &CStr) -> Option<String> {
+unsafe fn table_string(state: *mut ffi::lua_State, name: &CStr) -> Option<String> {
     unsafe {
         ffi::lua_getfield(state, -1, name.as_ptr());
         let value = if ffi::lua_type(state, -1) == LUA_TSTRING {
@@ -510,7 +510,7 @@ unsafe extern "C" fn obj_new_from_name(state: *mut ffi::lua_State) -> c_int {
 /// Converts coordinates relative to the room whose contents are being made,
 /// or else to the map being placed, to map ones.
 /// C: sp_lev.c:cvt_to_abscoord()
-pub(crate) fn to_absolute_coord(game: &Game, x: i16, y: i16) -> (i16, i16) {
+pub(super) fn to_absolute_coord(game: &Game, x: i16, y: i16) -> (i16, i16) {
     match game.level_script.as_ref().and(game.current_room) {
         Some(current_room) => {
             let room = game.level.room(current_room);

@@ -28,7 +28,7 @@ const SELECTION_META: &CStr = c"selection";
 /// not grow them, and only `bounds_of()` recalculates them. The `and`, `or`,
 /// `xor` and `-` operators read them as they are.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Selection {
+pub(crate) struct Selection {
     map: Vec<bool>,
     bounds: Rect,
     bounds_dirty: bool,
@@ -58,7 +58,7 @@ impl Selection {
     }
 
     /// C: selvar.c:selection_setpoint()
-    pub(crate) fn set(&mut self, x: i16, y: i16, value: bool) {
+    pub(super) fn set(&mut self, x: i16, y: i16, value: bool) {
         if !(0 <= x && x < COLNO as i16 && 0 <= y && y < ROWNO as i16) {
             return;
         }
@@ -76,7 +76,7 @@ impl Selection {
 
     /// Sets or clears every point.
     /// C: selvar.c:selection_clear()
-    pub(crate) fn clear(&mut self, value: bool) {
+    pub(super) fn clear(&mut self, value: bool) {
         self.map.fill(value);
         self.bounds = if value {
             Rect {
@@ -148,7 +148,7 @@ impl Selection {
 
     /// The points C `selection_iterate()` visits, in its order.
     /// C: selvar.c:selection_iterate()
-    pub(crate) fn iterate(&mut self) -> Vec<(i16, i16)> {
+    pub(super) fn iterate(&mut self) -> Vec<(i16, i16)> {
         let rect = self.bounds_of();
         let mut points = Vec::new();
         for x in rect.low_x..=rect.high_x {
@@ -163,7 +163,7 @@ impl Selection {
 
     /// Bresenham's line from (`x1`, `y1`) to (`x2`, `y2`).
     /// C: selvar.c:selection_do_line()
-    pub(crate) fn do_line(&mut self, mut x1: i16, mut y1: i16, x2: i16, y2: i16) {
+    fn do_line(&mut self, mut x1: i16, mut y1: i16, x2: i16, y2: i16) {
         let (step_x, dx) = if x1 < x2 { (1, x2 - x1) } else { (-1, x1 - x2) };
         let (step_y, dy) = if y1 < y2 { (1, y2 - y1) } else { (-1, y1 - y2) };
         let (dx, dy) = (i32::from(dx), i32::from(dy));
@@ -209,7 +209,7 @@ impl Selection {
     /// C: selvar.c:selection_do_randline()
     // C's own parameters, and the RNG.
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn random_line(
+    fn random_line(
         &mut self,
         rng: &mut crate::rng::GameRng,
         x1: i16,
@@ -255,14 +255,7 @@ impl Selection {
     /// An ellipse around (`center_x`, `center_y`) with radii `a` and `b`, filled or
     /// not, by McIlroy's algorithm.
     /// C: selvar.c:selection_do_ellipse()
-    pub(crate) fn do_ellipse(
-        &mut self,
-        center_x: i32,
-        center_y: i32,
-        a: i32,
-        b: i32,
-        filled: bool,
-    ) {
+    fn do_ellipse(&mut self, center_x: i32, center_y: i32, a: i32, b: i32, filled: bool) {
         let (mut x, mut y) = (0i64, i64::from(b));
         let (a, b) = (i64::from(a), i64::from(b));
         let (a2, b2) = (a * a, b * b);
@@ -339,7 +332,7 @@ impl Selection {
 
     /// The selection's points whose neighbors in `direction` are in it too.
     /// C: selvar.c:selection_do_grow()
-    pub(crate) fn do_grow(&mut self, direction: i32) {
+    pub(super) fn do_grow(&mut self, direction: i32) {
         const W_NORTH: i32 = 1;
         const W_SOUTH: i32 = 2;
         const W_EAST: i32 = 4;

@@ -11,14 +11,14 @@ use super::{LUA_TFUNCTION, LUA_TNIL, LUA_TSTRING, LUA_TTABLE, LuaEngine, LuaErro
 
 /// One message of `quest.lua`, as `show_quest_text_core()` picks it.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct QuestText {
+pub(crate) struct QuestText {
     /// The text, before its `%` escapes are converted.
-    pub text: String,
+    pub(crate) text: String,
     /// The one-line summary kept in the message history, if any.
-    pub synopsis: Option<String>,
+    pub(crate) synopsis: Option<String>,
     /// C's `howtoput2i[]` value: 0 default, 1 pline, 2 text window,
     /// 3 menu window.
-    pub output: i32,
+    pub(crate) output: i32,
 }
 
 /// C `howtoput[]` and `howtoput2i[]` (`questpgr.c`).
@@ -35,7 +35,7 @@ impl LuaEngine<'_> {
     /// loaded `quest.lua`: its text, picking one of a list at random, its
     /// synopsis and how to show it. `None` where C reports an error.
     /// C: questpgr.c:com_pager_core()
-    pub fn quest_text(
+    pub(crate) fn quest_text(
         &mut self,
         section: &str,
         message_id: &str,

@@ -37,9 +37,9 @@ pub const NHCORE_START_NEW_GAME: usize = 0;
 pub const NHCORE_RESTORE_OLD_GAME: usize = 1;
 pub const NHCORE_MOVELOOP_TURN: usize = 2;
 pub const NHCORE_GAME_EXIT: usize = 3;
-pub const NHCORE_GETPOS_TIP: usize = 4;
-pub const NHCORE_ENTER_TUTORIAL: usize = 5;
-pub const NHCORE_LEAVE_TUTORIAL: usize = 6;
+pub(crate) const NHCORE_GETPOS_TIP: usize = 4;
+const NHCORE_ENTER_TUTORIAL: usize = 5;
+const NHCORE_LEAVE_TUTORIAL: usize = 6;
 pub const NUM_NHCORE_CALLS: usize = 7;
 
 /// C `nhcb_name[]` (`decl.c`): the events `nh.callback()` can hook, by
@@ -47,16 +47,16 @@ pub const NUM_NHCORE_CALLS: usize = 7;
 const NHCB_NAME: [&str; NUM_NHCB] = ["cmd_before", "level_enter", "level_leave", "end_turn"];
 
 /// C `NHCB_*`.
-pub const NHCB_CMD_BEFORE: usize = 0;
-pub const NHCB_LVL_ENTER: usize = 1;
-pub const NHCB_LVL_LEAVE: usize = 2;
-pub const NHCB_END_TURN: usize = 3;
+const NHCB_CMD_BEFORE: usize = 0;
+pub(crate) const NHCB_LVL_ENTER: usize = 1;
+pub(crate) const NHCB_LVL_LEAVE: usize = 2;
+pub(crate) const NHCB_END_TURN: usize = 3;
 pub const NUM_NHCB: usize = 4;
 
 /// What the hero was like before the tutorial, which starts over with nothing.
 /// It is not saved with the game, so the tutorial allows no saving.
 /// C: gg.gmst_*
-pub struct StoredGame {
+pub(crate) struct StoredGame {
     moves: i64,
     /// What the hero carried, the last first, and where it was worn.
     inventory: Vec<(ObjectId, i64)>,
@@ -68,7 +68,7 @@ pub struct StoredGame {
 
 /// The core Lua state the game keeps (C `gl.luacore`). Like a kept
 /// themed-room state, its callbacks act on no game between uses.
-pub struct LuaCore(LuaState);
+pub(crate) struct LuaCore(LuaState);
 
 impl Game {
     /// Makes the core Lua state: `nhlib.lua`, as every game state has it,
@@ -93,7 +93,7 @@ impl Game {
 
     /// Closes the core Lua state.
     /// C: nhlua.c:l_nhcore_done()
-    pub fn core_done(&mut self) {
+    pub(crate) fn core_done(&mut self) {
         self.lua_core = None;
     }
 

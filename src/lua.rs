@@ -40,66 +40,66 @@ pub enum LuaError {
 mod ffi {
     use std::ffi::{c_char, c_int, c_void};
 
-    pub enum lua_State {}
-    pub type lua_Integer = i64;
-    pub type lua_Unsigned = u64;
-    pub type lua_KContext = isize;
-    pub type lua_CFunction = Option<unsafe extern "C" fn(*mut lua_State) -> c_int>;
-    pub type lua_Alloc =
+    pub(super) enum lua_State {}
+    pub(super) type lua_Integer = i64;
+    pub(super) type lua_Unsigned = u64;
+    pub(super) type lua_KContext = isize;
+    pub(super) type lua_CFunction = Option<unsafe extern "C" fn(*mut lua_State) -> c_int>;
+    pub(super) type lua_Alloc =
         Option<unsafe extern "C" fn(*mut c_void, *mut c_void, usize, usize) -> *mut c_void>;
-    pub type lua_Hook = Option<unsafe extern "C" fn(*mut lua_State, *mut lua_Debug)>;
-    pub type lua_KFunction =
+    pub(super) type lua_Hook = Option<unsafe extern "C" fn(*mut lua_State, *mut lua_Debug)>;
+    pub(super) type lua_KFunction =
         Option<unsafe extern "C" fn(*mut lua_State, c_int, lua_KContext) -> c_int>;
 
     /// Lua 5.4.8 `struct lua_Debug`; layout checked against the pinned lua.h.
     #[repr(C)]
-    pub struct lua_Debug {
-        pub event: c_int,
-        pub name: *const c_char,
-        pub namewhat: *const c_char,
-        pub what: *const c_char,
-        pub source: *const c_char,
-        pub srclen: usize,
-        pub currentline: c_int,
-        pub linedefined: c_int,
-        pub lastlinedefined: c_int,
-        pub nups: u8,
-        pub nparams: u8,
-        pub isvararg: c_char,
-        pub istailcall: c_char,
-        pub ftransfer: u16,
-        pub ntransfer: u16,
-        pub short_src: [c_char; LUA_IDSIZE],
+    pub(super) struct lua_Debug {
+        pub(crate) event: c_int,
+        pub(crate) name: *const c_char,
+        pub(crate) namewhat: *const c_char,
+        pub(crate) what: *const c_char,
+        pub(crate) source: *const c_char,
+        pub(crate) srclen: usize,
+        pub(crate) currentline: c_int,
+        pub(crate) linedefined: c_int,
+        pub(crate) lastlinedefined: c_int,
+        pub(crate) nups: u8,
+        pub(crate) nparams: u8,
+        pub(crate) isvararg: c_char,
+        pub(crate) istailcall: c_char,
+        pub(crate) ftransfer: u16,
+        pub(crate) ntransfer: u16,
+        pub(crate) short_src: [c_char; LUA_IDSIZE],
         i_ci: *mut c_void,
     }
 
-    pub const LUA_IDSIZE: usize = 60;
+    const LUA_IDSIZE: usize = 60;
 
     unsafe extern "C" {
-        pub fn lua_newstate(f: lua_Alloc, ud: *mut c_void) -> *mut lua_State;
-        pub fn lua_getallocf(state: *mut lua_State, ud: *mut *mut c_void) -> lua_Alloc;
-        pub fn lua_sethook(state: *mut lua_State, f: lua_Hook, mask: c_int, count: c_int);
-        pub fn luaL_requiref(
+        pub(super) fn lua_newstate(f: lua_Alloc, ud: *mut c_void) -> *mut lua_State;
+        pub(super) fn lua_getallocf(state: *mut lua_State, ud: *mut *mut c_void) -> lua_Alloc;
+        pub(super) fn lua_sethook(state: *mut lua_State, f: lua_Hook, mask: c_int, count: c_int);
+        pub(super) fn luaL_requiref(
             state: *mut lua_State,
             name: *const c_char,
             open: lua_CFunction,
             global: c_int,
         );
-        pub fn luaopen_base(state: *mut lua_State) -> c_int;
-        pub fn luaopen_coroutine(state: *mut lua_State) -> c_int;
-        pub fn luaopen_table(state: *mut lua_State) -> c_int;
-        pub fn luaopen_string(state: *mut lua_State) -> c_int;
-        pub fn luaopen_math(state: *mut lua_State) -> c_int;
-        pub fn luaopen_utf8(state: *mut lua_State) -> c_int;
-        pub fn lua_close(state: *mut lua_State);
-        pub fn luaL_loadbufferx(
+        pub(super) fn luaopen_base(state: *mut lua_State) -> c_int;
+        pub(super) fn luaopen_coroutine(state: *mut lua_State) -> c_int;
+        pub(super) fn luaopen_table(state: *mut lua_State) -> c_int;
+        pub(super) fn luaopen_string(state: *mut lua_State) -> c_int;
+        pub(super) fn luaopen_math(state: *mut lua_State) -> c_int;
+        pub(super) fn luaopen_utf8(state: *mut lua_State) -> c_int;
+        pub(super) fn lua_close(state: *mut lua_State);
+        pub(super) fn luaL_loadbufferx(
             state: *mut lua_State,
             buffer: *const c_char,
             size: usize,
             name: *const c_char,
             mode: *const c_char,
         ) -> c_int;
-        pub fn lua_pcallk(
+        pub(super) fn lua_pcallk(
             state: *mut lua_State,
             argument_count: c_int,
             result_count: c_int,
@@ -107,89 +107,111 @@ mod ffi {
             ctx: lua_KContext,
             k: lua_KFunction,
         ) -> c_int;
-        pub fn luaL_checkinteger(state: *mut lua_State, arg: c_int) -> lua_Integer;
-        pub fn luaL_checktype(state: *mut lua_State, arg: c_int, t: c_int);
-        pub fn luaL_checklstring(
+        pub(super) fn luaL_checkinteger(state: *mut lua_State, arg: c_int) -> lua_Integer;
+        pub(super) fn luaL_checktype(state: *mut lua_State, arg: c_int, t: c_int);
+        pub(super) fn luaL_checklstring(
             state: *mut lua_State,
             arg: c_int,
             length: *mut usize,
         ) -> *const c_char;
-        pub fn lua_error(state: *mut lua_State) -> c_int;
-        pub fn lua_getstack(state: *mut lua_State, level: c_int, ar: *mut lua_Debug) -> c_int;
-        pub fn lua_getinfo(state: *mut lua_State, what: *const c_char, ar: *mut lua_Debug)
-        -> c_int;
+        pub(super) fn lua_error(state: *mut lua_State) -> c_int;
+        pub(super) fn lua_getstack(
+            state: *mut lua_State,
+            level: c_int,
+            ar: *mut lua_Debug,
+        ) -> c_int;
+        pub(super) fn lua_getinfo(
+            state: *mut lua_State,
+            what: *const c_char,
+            ar: *mut lua_Debug,
+        ) -> c_int;
 
-        pub fn lua_gettop(state: *mut lua_State) -> c_int;
-        pub fn lua_settop(state: *mut lua_State, index: c_int);
-        pub fn lua_setmetatable(state: *mut lua_State, index: c_int) -> c_int;
-        pub fn lua_rotate(state: *mut lua_State, index: c_int, n: c_int);
-        pub fn lua_type(state: *mut lua_State, index: c_int) -> c_int;
-        pub fn lua_tolstring(
+        pub(super) fn lua_gettop(state: *mut lua_State) -> c_int;
+        pub(super) fn lua_settop(state: *mut lua_State, index: c_int);
+        pub(super) fn lua_setmetatable(state: *mut lua_State, index: c_int) -> c_int;
+        pub(super) fn lua_rotate(state: *mut lua_State, index: c_int, n: c_int);
+        pub(super) fn lua_type(state: *mut lua_State, index: c_int) -> c_int;
+        pub(super) fn lua_tolstring(
             state: *mut lua_State,
             index: c_int,
             length: *mut usize,
         ) -> *const c_char;
-        pub fn lua_tointegerx(
+        pub(super) fn lua_tointegerx(
             state: *mut lua_State,
             index: c_int,
             is_number: *mut c_int,
         ) -> lua_Integer;
-        pub fn lua_rawlen(state: *mut lua_State, index: c_int) -> lua_Unsigned;
-        pub fn lua_touserdata(state: *mut lua_State, index: c_int) -> *mut c_void;
+        pub(super) fn lua_rawlen(state: *mut lua_State, index: c_int) -> lua_Unsigned;
+        pub(super) fn lua_touserdata(state: *mut lua_State, index: c_int) -> *mut c_void;
 
-        pub fn lua_createtable(state: *mut lua_State, array: c_int, records: c_int);
-        pub fn lua_getglobal(state: *mut lua_State, name: *const c_char) -> c_int;
-        pub fn lua_setglobal(state: *mut lua_State, name: *const c_char);
-        pub fn lua_getfield(state: *mut lua_State, index: c_int, key: *const c_char) -> c_int;
-        pub fn lua_setfield(state: *mut lua_State, index: c_int, key: *const c_char);
-        pub fn lua_rawgeti(state: *mut lua_State, index: c_int, n: lua_Integer) -> c_int;
+        pub(super) fn lua_createtable(state: *mut lua_State, array: c_int, records: c_int);
+        pub(super) fn lua_getglobal(state: *mut lua_State, name: *const c_char) -> c_int;
+        pub(super) fn lua_setglobal(state: *mut lua_State, name: *const c_char);
+        pub(super) fn lua_getfield(
+            state: *mut lua_State,
+            index: c_int,
+            key: *const c_char,
+        ) -> c_int;
+        pub(super) fn lua_setfield(state: *mut lua_State, index: c_int, key: *const c_char);
+        pub(super) fn lua_rawgeti(state: *mut lua_State, index: c_int, n: lua_Integer) -> c_int;
 
-        pub fn lua_pushinteger(state: *mut lua_State, value: lua_Integer);
-        pub fn lua_pushstring(state: *mut lua_State, value: *const c_char) -> *const c_char;
-        pub fn lua_pushlstring(
+        pub(super) fn lua_pushinteger(state: *mut lua_State, value: lua_Integer);
+        pub(super) fn lua_pushstring(state: *mut lua_State, value: *const c_char) -> *const c_char;
+        pub(super) fn lua_pushlstring(
             state: *mut lua_State,
             value: *const c_char,
             length: usize,
         ) -> *const c_char;
-        pub fn lua_pushnil(state: *mut lua_State);
-        pub fn lua_pushlightuserdata(state: *mut lua_State, value: *mut c_void);
-        pub fn lua_pushcclosure(state: *mut lua_State, function: lua_CFunction, upvalues: c_int);
-        pub fn lua_newuserdatauv(state: *mut lua_State, size: usize, uvalues: c_int)
-        -> *mut c_void;
-        pub fn luaL_newmetatable(state: *mut lua_State, name: *const c_char) -> c_int;
-        pub fn luaL_setmetatable(state: *mut lua_State, name: *const c_char);
-        pub fn luaL_checkudata(
+        pub(super) fn lua_pushnil(state: *mut lua_State);
+        pub(super) fn lua_pushlightuserdata(state: *mut lua_State, value: *mut c_void);
+        pub(super) fn lua_pushcclosure(
+            state: *mut lua_State,
+            function: lua_CFunction,
+            upvalues: c_int,
+        );
+        pub(super) fn lua_newuserdatauv(
+            state: *mut lua_State,
+            size: usize,
+            uvalues: c_int,
+        ) -> *mut c_void;
+        pub(super) fn luaL_newmetatable(state: *mut lua_State, name: *const c_char) -> c_int;
+        pub(super) fn luaL_setmetatable(state: *mut lua_State, name: *const c_char);
+        pub(super) fn luaL_checkudata(
             state: *mut lua_State,
             arg: c_int,
             name: *const c_char,
         ) -> *mut c_void;
-        pub fn luaL_setfuncs(state: *mut lua_State, functions: *const luaL_Reg, upvalues: c_int);
-        pub fn luaL_checkoption(
+        pub(super) fn luaL_setfuncs(
+            state: *mut lua_State,
+            functions: *const luaL_Reg,
+            upvalues: c_int,
+        );
+        pub(super) fn luaL_checkoption(
             state: *mut lua_State,
             arg: c_int,
             default: *const c_char,
             list: *const *const c_char,
         ) -> c_int;
-        pub fn lua_pushboolean(state: *mut lua_State, value: c_int);
-        pub fn lua_toboolean(state: *mut lua_State, index: c_int) -> c_int;
-        pub fn lua_pushvalue(state: *mut lua_State, index: c_int);
-        pub fn lua_rawset(state: *mut lua_State, index: c_int);
-        pub fn lua_gc(state: *mut lua_State, what: c_int, ...) -> c_int;
-        pub fn luaL_loadstring(state: *mut lua_State, source: *const c_char) -> c_int;
+        pub(super) fn lua_pushboolean(state: *mut lua_State, value: c_int);
+        pub(super) fn lua_toboolean(state: *mut lua_State, index: c_int) -> c_int;
+        pub(super) fn lua_pushvalue(state: *mut lua_State, index: c_int);
+        pub(super) fn lua_rawset(state: *mut lua_State, index: c_int);
+        pub(super) fn lua_gc(state: *mut lua_State, what: c_int, ...) -> c_int;
+        pub(super) fn luaL_loadstring(state: *mut lua_State, source: *const c_char) -> c_int;
     }
 
     /// Lua 5.4.8 `luaL_Reg`.
     #[repr(C)]
-    pub struct luaL_Reg {
-        pub name: *const c_char,
-        pub func: lua_CFunction,
+    pub(super) struct luaL_Reg {
+        pub(crate) name: *const c_char,
+        pub(crate) func: lua_CFunction,
     }
 }
 
 pub mod core_state;
 pub mod des;
 pub(crate) mod obj;
-pub mod quest;
+mod quest;
 pub(crate) mod selection;
 
 const LUA_OK: i32 = 0;
@@ -316,7 +338,7 @@ unsafe extern "C" fn step_hook(state: *mut ffi::lua_State, _ar: *mut ffi::lua_De
 /// makes. C also adds a traceback handler, which only changes the error
 /// message's text.
 /// C: nhlua.c:nhl_pcall()
-pub(crate) unsafe fn protected_call(
+unsafe fn protected_call(
     state: *mut ffi::lua_State,
     argument_count: i32,
     result_count: i32,
@@ -504,6 +526,7 @@ impl LuaState {
         Ok(length)
     }
 
+    #[cfg(test)]
     fn table_string_entry(&mut self, table: &str, index: i64) -> Result<String, LuaError> {
         let table_c = c_string(table)?;
         unsafe {
@@ -527,6 +550,7 @@ impl LuaState {
         }
     }
 
+    #[cfg(test)]
     fn global_integer(&mut self, name: &str) -> Result<i64, LuaError> {
         let name_c = c_string(name)?;
         unsafe { ffi::lua_getglobal(self.pointer, name_c.as_ptr()) };
@@ -937,7 +961,7 @@ impl Drop for LuaState {
 
 /// A dungeon's themed-room Lua state kept between levels, as C keeps
 /// `gl.luathemes[]`; it acts on no game until resumed.
-pub struct LuaThemes(LuaState);
+pub(crate) struct LuaThemes(LuaState);
 
 /// A Lua state whose native callbacks act on a borrowed [`Game`], like the
 /// temporary states C creates for `dungeon.lua` and level scripts.
@@ -1033,12 +1057,12 @@ impl<'g> LuaEngine<'g> {
         self.load_file(&data_dir.join("nhlib.lua"))
     }
 
-    pub fn load_baseline_data(&mut self, data_dir: &Path) -> Result<(), LuaError> {
+    pub(crate) fn load_baseline_data(&mut self, data_dir: &Path) -> Result<(), LuaError> {
         self.load_nethack_library(data_dir)?;
         self.load_file(&data_dir.join("dungeon.lua"))
     }
 
-    pub fn call_global(&mut self, name: &str) -> Result<(), LuaError> {
+    pub(crate) fn call_global(&mut self, name: &str) -> Result<(), LuaError> {
         self.state.call_global(name)
     }
 
@@ -1046,15 +1070,17 @@ impl<'g> LuaEngine<'g> {
         self.state.execute(name, source)
     }
 
-    pub fn global_table_length(&mut self, name: &str) -> Result<usize, LuaError> {
+    pub(crate) fn global_table_length(&mut self, name: &str) -> Result<usize, LuaError> {
         self.state.global_table_length(name)
     }
 
-    pub fn table_string_entry(&mut self, table: &str, index: i64) -> Result<String, LuaError> {
+    #[cfg(test)]
+    fn table_string_entry(&mut self, table: &str, index: i64) -> Result<String, LuaError> {
         self.state.table_string_entry(table, index)
     }
 
-    pub fn global_integer(&mut self, name: &str) -> Result<i64, LuaError> {
+    #[cfg(test)]
+    fn global_integer(&mut self, name: &str) -> Result<i64, LuaError> {
         self.state.global_integer(name)
     }
 
@@ -1070,7 +1096,7 @@ impl<'g> LuaEngine<'g> {
         unsafe { ffi::lua_gc(self.state.pointer, LUA_GCCOLLECT) };
     }
 
-    pub fn table_length_at(
+    pub(crate) fn table_length_at(
         &mut self,
         table: &str,
         index: i64,
@@ -1079,7 +1105,7 @@ impl<'g> LuaEngine<'g> {
         self.state.table_length_at(table, index, field)
     }
 
-    pub fn optional_string_at(
+    pub(crate) fn optional_string_at(
         &mut self,
         table: &str,
         index: i64,
@@ -1088,7 +1114,7 @@ impl<'g> LuaEngine<'g> {
         self.state.optional_string_at(table, index, field)
     }
 
-    pub fn optional_integer_at(
+    pub(crate) fn optional_integer_at(
         &mut self,
         table: &str,
         index: i64,
@@ -1097,7 +1123,7 @@ impl<'g> LuaEngine<'g> {
         self.state.optional_integer_at(table, index, field)
     }
 
-    pub fn string_list_at(
+    pub(crate) fn string_list_at(
         &mut self,
         table: &str,
         index: i64,
@@ -1106,7 +1132,7 @@ impl<'g> LuaEngine<'g> {
         self.state.string_list_at(table, index, field)
     }
 
-    pub fn nested_string_at(
+    pub(crate) fn nested_string_at(
         &mut self,
         table: &str,
         array_field: &str,
@@ -1118,7 +1144,7 @@ impl<'g> LuaEngine<'g> {
             .nested_string_at(table, array_field, parent_index, entry_index, field)
     }
 
-    pub fn nested_optional_string_at(
+    pub(crate) fn nested_optional_string_at(
         &mut self,
         table: &str,
         array_field: &str,
@@ -1130,7 +1156,7 @@ impl<'g> LuaEngine<'g> {
             .nested_optional_string_at(table, array_field, parent_index, entry_index, field)
     }
 
-    pub fn nested_integer_at(
+    pub(crate) fn nested_integer_at(
         &mut self,
         table: &str,
         array_field: &str,
@@ -1142,7 +1168,7 @@ impl<'g> LuaEngine<'g> {
             .nested_integer_at(table, array_field, parent_index, entry_index, field)
     }
 
-    pub fn nested_optional_integer_at(
+    pub(crate) fn nested_optional_integer_at(
         &mut self,
         table: &str,
         array_field: &str,
@@ -1154,7 +1180,7 @@ impl<'g> LuaEngine<'g> {
             .nested_optional_integer_at(table, array_field, parent_index, entry_index, field)
     }
 
-    pub fn nested_string_list_at(
+    pub(crate) fn nested_string_list_at(
         &mut self,
         table: &str,
         array_field: &str,
@@ -1166,7 +1192,7 @@ impl<'g> LuaEngine<'g> {
             .nested_string_list_at(table, array_field, parent_index, entry_index, field)
     }
 
-    pub fn table_string_field(
+    pub(crate) fn table_string_field(
         &mut self,
         table: &str,
         index: i64,
@@ -1175,7 +1201,7 @@ impl<'g> LuaEngine<'g> {
         self.state.table_string_field(table, index, field)
     }
 
-    pub fn table_integer_field(
+    pub(crate) fn table_integer_field(
         &mut self,
         table: &str,
         index: i64,
@@ -1596,7 +1622,7 @@ unsafe fn raise_error(state: *mut ffi::lua_State, message: impl AsRef<str>) -> i
 /// Runs a native Lua function's body, turning a Rust panic into a Lua
 /// error: a panic must not unwind into Lua's C frames, and this lets a
 /// script fail with the panic's message (such as code not ported yet).
-pub(crate) fn guard(state: *mut ffi::lua_State, body: impl FnOnce() -> i32) -> i32 {
+fn guard(state: *mut ffi::lua_State, body: impl FnOnce() -> i32) -> i32 {
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(body)) {
         Ok(results) => results,
         Err(payload) => {
@@ -1620,11 +1646,11 @@ unsafe fn game_from_upvalue(state: *mut ffi::lua_State) -> *mut Game {
 /// Where a Lua state's callbacks find the game: a cell the state owns, so
 /// that a state kept between levels (C `gl.luathemes`) can be handed the
 /// game again by whoever borrows it next.
-pub(crate) type GameCell = std::cell::Cell<*mut Game>;
+type GameCell = std::cell::Cell<*mut Game>;
 
 /// The game of the callback running in `state`, whose first upvalue is
 /// its state's [`GameCell`].
-pub(crate) unsafe fn upvalue_game(state: *mut ffi::lua_State) -> *mut Game {
+unsafe fn upvalue_game(state: *mut ffi::lua_State) -> *mut Game {
     unsafe { (*ffi::lua_touserdata(state, LUA_UPVALUE_1).cast::<GameCell>()).get() }
 }
 
