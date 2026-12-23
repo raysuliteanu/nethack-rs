@@ -16,6 +16,7 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::movement::MonsterMeal;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::make_plural;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// C: MAX_CARR_CAP, WT_HUMAN
@@ -44,8 +45,8 @@ impl Game {
         let o = self.objects.get(object);
         let species = o.corpse_species;
         matches!(o.kind, CORPSE | EGG | TIN)
-            && species >= i32::from(LOW_PM)
-            && (crate::monster::shapechange::shapeshifter_of(species as i16) != NON_PM
+            && species >= i32::from(LOW_PM.0)
+            && (crate::monster::shapechange::shapeshifter_of(Species(species as i16)) != NON_PM
                 || self.monster_types[species as usize].has_damage_type(AD_POLY))
     }
 
@@ -63,7 +64,7 @@ impl Game {
     fn is_petrifying_food(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         matches!(o.kind, CORPSE | TIN | EGG)
-            && o.corpse_species >= i32::from(LOW_PM)
+            && o.corpse_species >= i32::from(LOW_PM.0)
             && self.species_of_corpse(object).flesh_petrifies()
     }
 
@@ -127,16 +128,16 @@ impl Game {
         }
         let seen = self.can_see_monster(monster);
         let o = self.objects.get(object);
-        let (kind, species) = (o.kind, o.corpse_species as i16);
+        let (kind, species) = (o.kind, Species(o.corpse_species as i16));
         let corpse = kind == CORPSE;
         let dead_mimic =
             corpse && matches!(species, PM_SMALL_MIMIC | PM_LARGE_MIMIC | PM_GIANT_MIMIC);
         let slimer = kind == GLOB_OF_GREEN_SLIME;
-        let of_species = |wanted: i16| matches!(kind, CORPSE | TIN | EGG) && species == wanted;
+        let of_species = |wanted: Species| matches!(kind, CORPSE | TIN | EGG) && species == wanted;
         let polymorphs = matches!(kind, CORPSE | TIN | EGG)
             && species >= LOW_PM
             && (crate::monster::shapechange::shapeshifter_of(species) != NON_PM
-                || self.monster_types[species as usize].has_damage_type(AD_POLY));
+                || self.monster_types[species.index()].has_damage_type(AD_POLY));
         let grows = of_species(PM_WRAITH);
         let heals = of_species(PM_NURSE);
         let restores_sight = kind == CARROT;
@@ -153,7 +154,7 @@ impl Game {
             }
         }
         if petrifies {
-            let genocided = self.monster_vitals[PM_STONE_GOLEM as usize]
+            let genocided = self.monster_vitals[PM_STONE_GOLEM.index()]
                 .flags
                 .intersects(G_GENOD);
             if self
@@ -189,7 +190,7 @@ impl Game {
 
     /// Monster `monster` gains what eating a corpse of type `species` gives.
     /// C: mon.c:mon_givit()
-    pub(crate) fn monster_gains_from_corpse(&mut self, monster: MonsterId, species: i16) {
+    pub(crate) fn monster_gains_from_corpse(&mut self, monster: MonsterId, species: Species) {
         let property = self.corpse_intrinsic(species);
         let seen = self.can_see_monster(monster);
         if self.monsters.get(monster).is_dead() {
@@ -550,7 +551,7 @@ impl Game {
                 && self.monster_type_of(monster).symbol != S_NYMPH
                 // Let a handful of corpse types thru to can_carry().
                 && !self.species_of_corpse(object).touch_petrifies()
-                && o.corpse_species != i32::from(PM_LIZARD)
+                && o.corpse_species != i32::from(PM_LIZARD.0)
                 && !self.species_of_corpse(object).acidic()
             {
                 continue;
@@ -591,7 +592,7 @@ impl Game {
     /// C: mon.c:curr_mon_load()
     pub(crate) fn monster_load(&self, monster: MonsterId) -> i32 {
         let m = self.monsters.get(monster);
-        let throws_rocks = self.monster_types[m.species as usize].throws_rocks();
+        let throws_rocks = self.monster_types[m.species.index()].throws_rocks();
         self.objects
             .object_chain(m.inventory)
             .into_iter()

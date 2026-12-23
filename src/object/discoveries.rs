@@ -293,7 +293,7 @@ impl Game {
                 class: t.class,
                 description_known: true,
                 known: t.name_known || !t.uses_known,
-                corpse_species: NON_PM.into(),
+                corpse_species: NON_PM.0.into(),
                 special: if kind == SLIME_MOLD {
                     self.action_context.current_fruit as i8
                 } else {

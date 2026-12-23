@@ -235,7 +235,7 @@ impl Game {
             }
             return true;
         }
-        if t.index == i32::from(PM_JUIBLEX)
+        if t.index == i32::from(PM_JUIBLEX.0)
             && lower.contains("juiblex")
             && given.eq_ignore_ascii_case("Jubilex")
         {
@@ -448,7 +448,7 @@ impl Game {
         } else if o.kind == TIN {
             o.known = false;
         } else if o.kind == FIGURINE {
-            o.corpse_species = i32::from(NON_PM);
+            o.corpse_species = i32::from(NON_PM.0);
         } else if o.kind == HEAVY_IRON_BALL {
             o.weight = self.object_types.types[o.kind.index()].weight;
         } else if o.class == FOOD_CLASS && o.globby {
@@ -530,7 +530,7 @@ impl Game {
     /// C: do_name.c:namefloorobj()
     fn name_floor_object(&mut self) {
         let mut spot = self.hero.position;
-        let you = &self.monster_types[self.hero.current_species as usize];
+        let you = &self.monster_types[self.hero.current_species.index()];
         let under = if self.hero.undetected && you.hides_under() {
             "over"
         } else {

@@ -18,6 +18,7 @@ use crate::dungeon::level::Terrain;
 use crate::dungeon::level::{D_BROKEN, D_NODOOR};
 use crate::game::Game;
 use crate::game_loop::AfterMove;
+use crate::tables::Species;
 
 impl Game {
     /// Stops what the hero is doing over several moves, or makes the hero
@@ -57,7 +58,7 @@ impl Game {
             self.print_message(&msg);
             // A reminder of the hero's form.
             if self.hero_polymorphed() && msg.starts_with("You survived that ") {
-                let t = &self.monster_types[self.hero.current_species as usize];
+                let t = &self.monster_types[self.hero.current_species.index()];
                 let form = crate::object::names::grammar::an(crate::monster::names::species_name(
                     t,
                     self.hero_own_form_is_female(),
@@ -179,8 +180,8 @@ impl Game {
     }
 
     /// C: hack.c:bad_rock()
-    pub(crate) fn bad_rock(&self, monster_kind: i16, x: i16, y: i16) -> bool {
-        let monster_type = &self.monster_types[monster_kind as usize];
+    pub(crate) fn bad_rock(&self, monster_kind: Species, x: i16, y: i16) -> bool {
+        let monster_type = &self.monster_types[monster_kind.index()];
         (self.topology.in_sokoban(self.hero.level)
             && self.object_kind_at(crate::tables::ids::BOULDER, x, y))
             || (self.terrain_at(x, y).is_obstructed()
@@ -226,7 +227,7 @@ impl Game {
             if self.blind() && mode == DO_MOVE {
                 self.feel_location(x, y);
             }
-            let you = self.hero.current_species as usize;
+            let you = self.hero.current_species.index();
             if self.hero_passes_walls() && self.may_pass_wall(x, y) {
                 // Do nothing.
             } else if self.underwater() {
@@ -307,7 +308,7 @@ impl Game {
                 if self.blind() && mode == DO_MOVE {
                     self.feel_location(x, y);
                 }
-                let you = self.hero.current_species as usize;
+                let you = self.hero.current_species.index();
                 if self.hero_passes_walls() {
                     // Do nothing.
                 } else if self.can_ooze(crate::monster::traits::Creature::Hero) {
@@ -492,8 +493,8 @@ impl Game {
             }
             if mode == DO_MOVE {
                 // Tunneling monsters would chew before pushing.
-                let chews = self.monster_types[you as usize].tunnels()
-                    && !self.monster_types[you as usize].needs_pick()
+                let chews = self.monster_types[you.index()].tunnels()
+                    && !self.monster_types[you.index()].needs_pick()
                     && !sokoban;
                 if chews {
                     if self.still_chewing(x, y) {
@@ -512,8 +513,8 @@ impl Game {
                 if self.object_kind_at(crate::tables::ids::BOULDER, hero_x, hero_y)
                     && !self.hero_passes_walls()
                     && !self.could_move_onto_boulder(hero_x, hero_y)
-                    && !(self.monster_types[you as usize].tunnels()
-                        && !self.monster_types[you as usize].needs_pick())
+                    && !(self.monster_types[you.index()].tunnels()
+                        && !self.monster_types[you.index()].needs_pick())
                     && self.carrying(crate::tables::ids::PICK_AXE).is_none()
                     && self
                         .carrying(crate::tables::ids::DWARVISH_MATTOCK)

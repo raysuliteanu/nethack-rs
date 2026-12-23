@@ -241,7 +241,7 @@ impl Game {
         if m.species == crate::tables::ids::PM_LONG_WORM
             && let Some(x) = m.extensions.as_mut()
         {
-            x.corpse_species = i32::from(crate::tables::ids::NON_PM);
+            x.corpse_species = i32::from(crate::tables::ids::NON_PM.0);
         }
     }
 

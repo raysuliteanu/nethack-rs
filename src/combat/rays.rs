@@ -824,9 +824,9 @@ impl Game {
     /// C: mcastu.c:death_inflicted_by()
     pub(crate) fn death_by_monster(&self, what: &str, verb: &str, monster: MonsterId) -> String {
         let m = self.monsters.get(monster);
-        let shown = self.monster_types[m.species as usize];
-        let real = if (LOW_PM..NUMMONS).contains(&m.shapeshifter_species) {
-            self.monster_types[m.shapeshifter_species as usize]
+        let shown = self.monster_types[m.species.index()];
+        let real = if (LOW_PM.0..NUMMONS).contains(&m.shapeshifter_species.0) {
+            self.monster_types[m.shapeshifter_species.index()]
         } else {
             shown
         };
@@ -936,7 +936,7 @@ impl Game {
                 self.hero.rises_as = if ray.kind == -DISINTEGRATION {
                     crate::persistence::bones::LEAVES_NO_CORPSE
                 } else {
-                    NON_PM
+                    NON_PM.0
                 };
                 self.hero_dies(Death::Died, Killer::An(what));
                 return; // Lifesaved.

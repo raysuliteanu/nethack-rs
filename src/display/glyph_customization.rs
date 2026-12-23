@@ -383,7 +383,7 @@ impl Game {
                     NamedGlyphs::MonsterClass(class) => {
                         glyph_is_monster(glyph)
                             && glyph_species(glyph).is_some_and(|species| {
-                                self.monster_types[species as usize].symbol == class
+                                self.monster_types[species.index()].symbol == class
                             })
                     }
                     NamedGlyphs::Object(object) => {

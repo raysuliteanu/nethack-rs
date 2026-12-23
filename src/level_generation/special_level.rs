@@ -25,6 +25,7 @@ use crate::level_generation::LevelGenerationError;
 use crate::lua::LuaEngine;
 use crate::lua::selection::Selection;
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 use crate::tables::ids::{HOLE, MAGIC_PORTAL, NO_MM_FLAGS, TRAPDOOR, VIBRATING_SQUARE};
 
 /// What `sp_lev.c` keeps while a level script runs.
@@ -1031,7 +1032,7 @@ impl Game {
     /// C: mondata.c:poly_when_stoned()
     fn poly_when_stoned_now(&self, species: i32) -> bool {
         use crate::tables::ids::{G_GENOD, PM_STONE_GOLEM};
-        let genocided = self.monster_vitals[PM_STONE_GOLEM as usize]
+        let genocided = self.monster_vitals[PM_STONE_GOLEM.index()]
             .flags
             .intersects(G_GENOD);
         self.monster_types[species as usize].polymorphs_when_stoned(genocided)
@@ -1050,11 +1051,14 @@ impl Game {
                 old_species = self.random_monster_species();
             }
             // makemon without rndmonst() might make a group.
-            if let Some(w) =
-                self.make_monster(Some(old_species as i16), 0, 0, MM_NOCOUNTBIRTH | MM_NOMSG)
-            {
+            if let Some(w) = self.make_monster(
+                Some(Species(old_species as i16)),
+                0,
+                0,
+                MM_NOCOUNTBIRTH | MM_NOMSG,
+            ) {
                 if !self.resists_element(w, STONE_RES) && !self.poly_when_stoned_now(old_species) {
-                    self.propagate(old_species as i16, true, false);
+                    self.propagate(Species(old_species as i16), true, false);
                     was = Some(w);
                     break;
                 }

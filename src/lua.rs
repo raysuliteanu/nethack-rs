@@ -922,7 +922,7 @@ impl LuaState {
             (c"COLNO", crate::dungeon::level::COLNO as i64),
             (c"ROWNO", crate::dungeon::level::ROWNO as i64),
             (c"NUMMONS", i64::from(NUMMONS)),
-            (c"LOW_PM", i64::from(LOW_PM)),
+            (c"LOW_PM", i64::from(LOW_PM.0)),
             (c"HIGH_PM", i64::from(NUMMONS) - 1),
             (c"FIRST_OBJECT", i64::from(FIRST_OBJECT.0)),
             (c"LAST_OBJECT", NUM_OBJECTS as i64 - 1),
@@ -1289,8 +1289,8 @@ unsafe extern "C" fn hero_index_callback(state: *mut ffi::lua_State) -> i32 {
                 b"uhunger" => i64::from(hero.nutrition),
                 b"nv_range" => i64::from(hero.night_vision_range),
                 b"xray_range" => i64::from(hero.xray_range),
-                b"umonster" => i64::from(hero.original_species),
-                b"umonnum" => i64::from(hero.current_species),
+                b"umonster" => i64::from(hero.original_species.0),
+                b"umonnum" => i64::from(hero.current_species.0),
                 b"mh" => i64::from(hero.polymorph_hit_points),
                 b"mhmax" => i64::from(hero.polymorph_max_hit_points),
                 b"mtimedone" => i64::from(hero.polymorph_turns_left),
@@ -1345,7 +1345,7 @@ unsafe extern "C" fn is_genocided_callback(state: *mut ffi::lua_State) -> i32 {
             let i = crate::monster::monster_type::name_to_monster(&name, Some(&mut gender));
             let game = &*game_from_upvalue(state);
             let genocided = i != crate::tables::ids::NON_PM
-                && game.monster_vitals[i as usize]
+                && game.monster_vitals[i.index()]
                     .flags
                     .intersects(crate::tables::ids::G_GENOD);
             ffi::lua_pushboolean(state, genocided.into());

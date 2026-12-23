@@ -30,6 +30,7 @@ use crate::object::names::grammar::{an, capitalized, verb_tense};
 use crate::object::worn::MSLOW;
 use crate::tables::Attack;
 use crate::tables::DamageType;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// What one of the hero's attacks that hit does.
@@ -509,7 +510,7 @@ impl Game {
             }
         }
         let mut result = ATTACK_MISSED;
-        if target.index == i32::from(PM_SHADE) {
+        if target.index == i32::from(PM_SHADE.0) {
             let verb = if by_hand { "grasp" } else { "hug" };
             let name = self.monster_name(monster);
             if special != 0 {
@@ -573,7 +574,7 @@ impl Game {
         let mut result = ATTACK_MISSED;
         let target = self.monster_type_of(monster);
         // Can't engulf unsolid creatures.
-        if target.index == i32::from(PM_SHADE) {
+        if target.index == i32::from(PM_SHADE.0) {
             let name = self.monster_name(monster);
             self.your(&format!("attempt to surround {name} is harmless."));
         } else if !self.grab_fails(Creature::Hero, Creature::Monster(monster), attack) {
@@ -901,7 +902,7 @@ impl Game {
     /// C: uhitm.c:mhitm_ad_phys()
     fn form_hurts(&mut self, monster: MonsterId, attack: &Attack, hit: &mut FormAttack) {
         let t = self.monster_type_of(monster);
-        if t.index == i32::from(PM_SHADE) {
+        if t.index == i32::from(PM_SHADE.0) {
             hit.damage = 0;
         }
         hit.damage += hit.special_damage;
@@ -967,7 +968,7 @@ impl Game {
                     },
                 );
             } else {
-                let what = match t.index as i16 {
+                let what = match Species(t.index as i16) {
                     PM_PAPER_GOLEM => " paper",
                     PM_STRAW_GOLEM => " straw",
                     _ => "",
@@ -1181,7 +1182,7 @@ impl Game {
             self.fight_state.skip_brain_eating = true;
             hit.damage = 0;
             if !self.unchanging()
-                && t.index == i32::from(PM_GREEN_SLIME)
+                && t.index == i32::from(PM_GREEN_SLIME.0)
                 && self.hero.properties[SLIMED].intrinsic == 0
             {
                 self.you("suck in some slime and don't feel very well.");
@@ -1209,7 +1210,7 @@ impl Game {
         } else {
             let whose = possessive(&self.monster_name(monster));
             self.you(&format!("eat {whose} brain!"));
-            let species = t.index as i16;
+            let species = Species(t.index as i16);
             let name = species_name(&t, self.monsters.get(monster).female);
             // Most likely Medusa.
             if t.flesh_petrifies()
@@ -1532,11 +1533,11 @@ impl Game {
         }
         let eats = attack.damage_type == AD_DGST;
         let slow = self.has_property(SLOW_DIGESTION);
-        let petrifying = (t.touch_petrifies() || (eats && t.index == i32::from(PM_MEDUSA)))
+        let petrifying = (t.touch_petrifies() || (eats && t.index == i32::from(PM_MEDUSA.0)))
             && !self.resists_stoning(Creature::Hero);
         // Engulfing a cockatrice or digesting a Rider or Medusa.
         let fatal = petrifying || (eats && t.is_rider());
-        let species = t.index as i16;
+        let species = Species(t.index as i16);
         if eats && (!slow || fatal) {
             self.eating_conducts(species);
         }
@@ -1690,7 +1691,7 @@ impl Game {
     /// C: uhitm.c:gulpum()
     fn hero_digests_monster(&mut self, monster: MonsterId) {
         let t = self.monster_type_of(monster);
-        let species = t.index as i16;
+        let species = Species(t.index as i16);
         // Use up amulet of life saving.
         if let Some(amulet) = self.monster_life_saver(monster) {
             self.monster_uses_up(monster, amulet);
@@ -1706,7 +1707,7 @@ impl Game {
             ));
         } else {
             let mut turns = 1 + (t.corpse_weight as i32 >> 8);
-            let no_corpse = self.monster_vitals[species as usize]
+            let no_corpse = self.monster_vitals[species.index()]
                 .flags
                 .intersects(STATUS_NO_CORPSE);
             if self.leaves_corpse(monster, Some(Creature::Hero), true) && !no_corpse {

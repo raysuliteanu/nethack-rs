@@ -59,7 +59,7 @@ impl Game {
                     .action_context
                     .warning_type
                     .object
-                    .intersects(self.monster_types[data as usize].flags2)
+                    .intersects(self.monster_types[data.index()].flags2)
             {
                 new_warned_objects += 1;
             }

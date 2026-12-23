@@ -462,7 +462,7 @@ impl Game {
         }
         // After a couple of guards don't come back from their trips to the
         // vault, future guards become more reluctant to turn up.
-        let deaths = i32::from(self.monster_vitals[PM_GUARD as usize].died);
+        let deaths = i32::from(self.monster_vitals[PM_GUARD.index()].died);
         if deaths < 2 || (deaths < 50 && self.rng.below(deaths * deaths) == 0) {
             self.hero.vault_turns += 1;
         }
@@ -669,7 +669,7 @@ impl Game {
             self.adjust_alignment(-1);
         }
         if croesus {
-            if self.monster_vitals[PM_CROESUS as usize].died == 0 {
+            if self.monster_vitals[PM_CROESUS.index()].died == 0 {
                 if !deaf {
                     self.verbalize("Oh, yes, of course.  Sorry to have disturbed you.");
                 } else if !blind {
@@ -1429,7 +1429,7 @@ impl Game {
             }
             let vault = self.guard_info(guard).vault_room;
             let to = self.random_vault_spot(vault);
-            let t = self.monster_types[self.hero.original_species as usize];
+            let t = self.monster_types[self.hero.original_species.index()];
             let text = format!(
                 "To Croesus: here's the gold recovered from {} the {}.",
                 self.player_name,

@@ -29,6 +29,7 @@ use crate::monster::{BillState, ShopkeeperInfo};
 use crate::object::names::grammar::possessive;
 use crate::tables::ObjectTypeId;
 use crate::tables::SHTYPES;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// C: angrytexts[]
@@ -541,7 +542,7 @@ impl Game {
             PM_KOP_KAPTAIN,
         ]
         .iter()
-        .all(|&kop| self.monster_vitals[kop as usize].flags.intersects(G_GONE));
+        .all(|&kop| self.monster_vitals[kop.index()].flags.intersects(G_GONE));
         let deaf = self.deaf();
         if !self.anger_guards(deaf) && no_kops {
             if self.flags.verbose && !deaf {
@@ -605,7 +606,7 @@ impl Game {
 
     /// C: shk.c:makekops()
     fn make_kops(&mut self, near: Coord) {
-        const KOPS: [i16; 4] = [
+        const KOPS: [Species; 4] = [
             PM_KEYSTONE_KOP,
             PM_KOP_SERGEANT,
             PM_KOP_LIEUTENANT,
@@ -619,7 +620,7 @@ impl Game {
             if count == 0 {
                 break;
             }
-            if self.monster_vitals[kop as usize].flags.intersects(G_GONE) {
+            if self.monster_vitals[kop.index()].flags.intersects(G_GONE) {
                 continue;
             }
             for _ in 0..count {

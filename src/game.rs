@@ -35,6 +35,7 @@ use crate::object::ObjectStore;
 use crate::object::types::ObjectTypes;
 use crate::rng::{GamePhase, GameRng};
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 use crate::tables::ids::G_NOCORPSE;
 use crate::tables::{MONSTERS, MonsterType, RACES, ROLES, Race, Role};
 
@@ -71,7 +72,7 @@ pub struct Hero {
     /// The hero's original monster type, which `u_init()`
     /// sets from the role.
     /// C: u.umonster
-    pub original_species: i16,
+    pub original_species: Species,
     /// The hero's maximum magical energy.
     /// C: u.uenmax
     pub max_energy: i32,
@@ -81,7 +82,7 @@ pub struct Hero {
     pub came_from: LevelAddress,
     /// The hero's current monster type.
     /// C: u.umonnum
-    pub current_species: i16,
+    pub current_species: Species,
     /// The base values.
     /// C: u.acurr
     pub attributes: crate::hero::attributes::Attributes,
@@ -130,12 +131,15 @@ pub struct Hero {
     /// How many times the hero has died.
     /// C: u.umortality
     pub deaths: i32,
-    /// What the hero rises as after death.
+    /// What the hero rises as after death. An integer, not a
+    /// [`crate::tables::Species`]: besides a species it holds three markers
+    /// (`NON_PM`, `LEAVES_STATUE`, `LEAVES_NO_CORPSE`) that callers order
+    /// against `LOW_PM`.
     /// C: u.ugrave_arise
     pub rises_as: i16,
     /// The lycanthropy the hero has, or `NON_PM`.
     /// C: u.ulycn
-    pub lycanthropy: i16,
+    pub lycanthropy: Species,
     /// The highest experience level reached.
     /// C: u.ulevelmax
     pub max_experience_level: i32,
@@ -177,9 +181,9 @@ pub struct Hero {
     pub spell_protection: u8,
     /// The vampire the hero is when shapeshifted, or `NON_PM`.
     /// C: gy.youmonst.cham
-    pub shapeshifter_species: i16,
+    pub shapeshifter_species: Species,
     /// C: u.mcham
-    pub vampire_species: i16,
+    pub vampire_species: Species,
     /// How long and in what the hero is stuck.
     /// C: u.utrap
     pub trap_turns: u32,

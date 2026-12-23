@@ -34,6 +34,7 @@ use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, an_upper, capitalized, verb_tense};
 use crate::tables::ArtifactNumber;
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// How good an alignment record is.
@@ -347,7 +348,7 @@ impl Game {
         if (!self.hero_polymorphed() || self.unchanging()) && self.hit_points_are_critical(false) {
             return Some(Trouble::LowHitPoints);
         }
-        if self.hero.lycanthropy >= 0 {
+        if self.hero.lycanthropy >= Species(0) {
             return Some(Trouble::Lycanthropy);
         }
         let strength_lost = i32::from(self.hero.attribute_max.values[A_STR])
@@ -2092,7 +2093,7 @@ impl Game {
     /// C: pray.c:sacrifice_value()
     fn sacrifice_value(&self, offering: ObjectId) -> i32 {
         let o = self.objects.get(offering);
-        if o.corpse_species != i32::from(PM_ACID_BLOB)
+        if o.corpse_species != i32::from(PM_ACID_BLOB.0)
             && self.moves > self.peek_at_iced_corpse_age(offering) + 50
         {
             return 0;
@@ -2120,7 +2121,7 @@ impl Game {
             // Not demons--no demon corpses. Reaching the second part means
             // hero is chaotic.
             let bonus = own != A_CHAOTIC
-                || (species as i16 == PM_WRAITH && self.hero.conduct.unvegetarian != 0);
+                || (species as i16 == PM_WRAITH.0 && self.hero.conduct.unvegetarian != 0);
             return value + i32::from(bonus);
         }
         if !t.is_unicorn() {

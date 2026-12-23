@@ -235,7 +235,7 @@ impl Game {
         let (kind, lit, cursed, blessed) = (o.kind, o.lit, o.cursed, o.blessed);
         let creature = Creature::Monster(monster);
         let t = self.monster_type_of(monster);
-        let pestilence = t.index == i32::from(PM_PESTILENCE);
+        let pestilence = t.index == i32::from(PM_PESTILENCE.0);
         let mut angers = by_hero;
         let m = self.monsters.get(monster);
         let (x, y) = (m.x, m.y);
@@ -428,10 +428,10 @@ impl Game {
                     self.change_were(monster); // Transform into beast.
                 }
             }
-        } else if t.index == i32::from(PM_GREMLIN) {
+        } else if t.index == i32::from(PM_GREMLIN.0) {
             *angers = false;
             self.split_monster(Creature::Monster(monster), None);
-        } else if t.index == i32::from(PM_IRON_GOLEM) {
+        } else if t.index == i32::from(PM_IRON_GOLEM.0) {
             if self.can_see_monster(monster) {
                 let name = self.monster_name_upper(monster);
                 self.print_message(&format!("{name} rusts."));

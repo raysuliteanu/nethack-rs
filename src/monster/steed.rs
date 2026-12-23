@@ -30,6 +30,7 @@ use crate::monster::names::{
 };
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::{an, capitalized};
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// The classes a saddle fits.
@@ -907,7 +908,7 @@ impl Game {
     /// The hero's steed `steed` has changed from type `old`: the hero may no
     /// longer fit on it.
     /// C: steed.c:poly_steed()
-    pub(super) fn steed_changed_shape(&mut self, steed: MonsterId, old: i16) {
+    pub(super) fn steed_changed_shape(&mut self, steed: MonsterId, old: Species) {
         if !self.can_saddle(steed) || !self.can_ride(steed) {
             self.dismount(DismountReason::Fell);
             return;

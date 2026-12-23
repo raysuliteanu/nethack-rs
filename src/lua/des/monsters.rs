@@ -23,6 +23,7 @@ use crate::lua::ffi;
 use crate::lua::{LUA_TSTRING, LUA_TTABLE, raise_error};
 use crate::monster::MonsterCreationFlags;
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_OBJECT};
+use crate::tables::Species;
 use crate::tables::ids::{LOW_PM, NO_MM_FLAGS, NUMMONS, STRAT_WAITFORU};
 use std::ffi::{CStr, c_int};
 
@@ -35,7 +36,7 @@ const DEFAULT_INVENT: u8 = 0x02;
 /// A monster a level script asks for.
 /// C: monster
 struct ScriptMonster {
-    id: i16,
+    id: Species,
     class: i32,
     coord: ScriptCoord,
     peaceful: i32,
@@ -70,14 +71,14 @@ struct ScriptMonster {
 /// The monster type a script names, with its gender: the species' own, or
 /// the name's, or random.
 /// C: sp_lev.c:find_montype()
-fn find_monster_type(game: &mut Game, s: &str) -> (i16, i32) {
+fn find_monster_type(game: &mut Game, s: &str) -> (Species, i32) {
     const MALE: i32 = 0;
     const FEMALE: i32 = 1;
     const NEUTRAL: i32 = 2;
     let mut gender = NEUTRAL;
     let (i, _) = crate::monster::monster_type::name_to_monster_plus(s, Some(&mut gender));
-    if (LOW_PM..NUMMONS).contains(&i) {
-        let data = &game.monster_types[i as usize];
+    if (LOW_PM.0..NUMMONS).contains(&i.0) {
+        let data = &game.monster_types[i.index()];
         let gender = if data.is_male() || data.is_female() {
             if data.is_female() { FEMALE } else { MALE }
         } else if gender == FEMALE {
@@ -222,7 +223,7 @@ pub(super) unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int
                     }
                 }
                 if gender != NEUTRAL {
-                    let data = &self::game(state).monster_types[m.id as usize];
+                    let data = &self::game(state).monster_types[m.id.index()];
                     if m.female == BOOL_RANDOM || data.is_female() || data.is_male() {
                         m.female = gender;
                     }
@@ -248,7 +249,7 @@ pub(super) unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int
             m.coord = ScriptCoord::from_script(monster_x, monster_y);
             let game = self::game(state);
             if m.id != crate::tables::ids::NON_PM && m.class == -1 {
-                let symbol = game.monster_types[m.id as usize].symbol;
+                let symbol = game.monster_types[m.id.index()].symbol;
                 m.class = i32::from(crate::tables::DEF_MONSYMS[symbol as usize].symbol as u8);
             }
             let room = script_current_room(game);
@@ -277,11 +278,11 @@ pub(crate) fn monster_class_from_char(ch: u8) -> i8 {
 }
 
 /// C: sp_lev.c:pm_to_humidity()
-pub(crate) fn monster_humidity(game: &Game, monster_type: Option<i16>) -> i32 {
+pub(crate) fn monster_humidity(game: &Game, monster_type: Option<Species>) -> i32 {
     let Some(monster_type) = monster_type else {
         return DRY;
     };
-    let monster_type = &game.monster_types[monster_type as usize];
+    let monster_type = &game.monster_types[monster_type.index()];
     let mut humidity = DRY;
     if monster_type.symbol == crate::tables::ids::S_EEL
         || monster_type.amphibious()
@@ -326,8 +327,8 @@ fn create_monster(
     let mut species = if class == 0 {
         None
     } else if m.id != crate::tables::ids::NON_PM {
-        let vitals_flags = game.monster_vitals[m.id as usize].flags;
-        if game.monster_types[m.id as usize]
+        let vitals_flags = game.monster_vitals[m.id.index()].flags;
+        if game.monster_types[m.id.index()]
             .generation_flags
             .intersects(G_UNIQ)
             && vitals_flags.intersects(G_EXTINCT)
@@ -341,7 +342,7 @@ fn create_monster(
     };
     if game.topology.in_mines(game.hero.level)
         && species.is_some_and(|species| {
-            game.monster_types[species as usize].your_race(game.race.self_mask)
+            game.monster_types[species.index()].your_race(game.race.self_mask)
         })
         && matches!(
             game.race.species,
@@ -400,7 +401,7 @@ fn create_monster(
         && !game.protected_from_shape_changers()
     {
         let target_monster = game.monsters.get(monster);
-        let is_mimic = game.monster_types[target_monster.species as usize].symbol
+        let is_mimic = game.monster_types[target_monster.species.index()].symbol
             == crate::tables::ids::S_MIMIC;
         let shapechanger = target_monster.shapeshifter_species != crate::tables::ids::NON_PM;
         if is_mimic || (shapechanger && m.appearance_type == APPEARANCE_MONSTER) {
@@ -490,7 +491,7 @@ fn create_monster(
         // back unless the script asked for a shape.
         let (shifter_species, data) = (target_monster.shapeshifter_species, target_monster.species);
         let shifted_vampire = target_monster.is_vampire_shapeshifter()
-            && !game.monster_types[data as usize].is_vampire();
+            && !game.monster_types[data.index()].is_vampire();
         if shifted_vampire && m.appearance_type != APPEARANCE_MONSTER {
             game.change_shape(monster, Some(shifter_species), false, false);
         }

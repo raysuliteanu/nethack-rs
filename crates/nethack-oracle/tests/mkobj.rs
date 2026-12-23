@@ -15,7 +15,7 @@ use nethack_rs::object::Object;
 use nethack_rs::tables::ids::{
     ARROW, CORPSE, DART, EGG, FOOD_RATION, GOLD_PIECE, MAXOCLASSES, NUM_OBJECTS, ROCK, STATUE,
 };
-use nethack_rs::tables::{OBJECTS, ObjectTypeId};
+use nethack_rs::tables::{OBJECTS, ObjectTypeId, Species};
 use nethack_verification::object_trees;
 use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;
@@ -284,7 +284,8 @@ fn mkcorpstat_matches_c_for_every_monster() {
                 )
             });
             rng_trace::start(&mut game.rng);
-            let object = game.make_corpse_or_statue(objtype, Some(species), 7, 7, flags as i8);
+            let object =
+                game.make_corpse_or_statue(objtype, Some(Species(species)), 7, 7, flags as i8);
             assert_same_creation(&mut game, c_obj, &c_draws, object, &context);
         }
     }

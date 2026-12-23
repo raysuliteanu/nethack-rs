@@ -159,13 +159,13 @@ impl Game {
     /// C: trap.c:uescaped_shaft()
     pub(crate) fn can_reach_floor(&self, check_pit: bool) -> bool {
         use crate::tables::ids::{AT_HUGS, MZ_HUGE, P_BASIC, P_RIDING};
-        let you = &self.monster_types[self.hero.current_species as usize];
+        let you = &self.monster_types[self.hero.current_species.index()];
         let on_planes = self.topology.is_named(self.hero.level, "air")
             || self.topology.is_named(self.hero.level, "water");
         if self.hero.swallowed
             || self.hero.stuck_to.is_some_and(|m| {
                 !you.sticks()
-                    && self.monster_types[self.monsters.get(m).species as usize]
+                    && self.monster_types[self.monsters.get(m).species.index()]
                         .has_attack_type(AT_HUGS)
             })
             || (self.levitation() && !on_planes)
@@ -569,7 +569,7 @@ impl Game {
             self.you_cant("write here.");
             return false;
         }
-        if self.monster_types[self.hero.current_species as usize].cant_wield() {
+        if self.monster_types[self.hero.current_species.index()].cant_wield() {
             self.you_cant("even hold anything!");
             return false;
         }
@@ -894,7 +894,7 @@ impl Game {
             return ECMD_FAIL;
         }
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        let you = &self.monster_types[self.hero.current_species as usize];
+        let you = &self.monster_types[self.hero.current_species.index()];
         let writes_in_blood = you.is_demon() || you.is_vampire();
         let mut attempt = EngravingAttempt {
             can_write: true,

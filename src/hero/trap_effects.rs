@@ -844,7 +844,7 @@ impl Game {
             || t.is_whirly()
             || t.flaming()
             || t.unsolid()
-            || t.index == i32::from(PM_GELATINOUS_CUBE)
+            || t.index == i32::from(PM_GELATINOUS_CUBE.0)
         {
             if t.flaming() || t.acidic() {
                 let how = if t.flaming() { "burn" } else { "dissolve" };
@@ -1395,11 +1395,11 @@ impl Game {
                 t.webmaker()
                     || insubstantial
                     || t.flaming()
-                    || t.index == i32::from(PM_GELATINOUS_CUBE)
+                    || t.index == i32::from(PM_GELATINOUS_CUBE.0)
             }
             RUST_TRAP => {
                 // Harmful if wearing anything rustable.
-                t.index != i32::from(PM_IRON_GOLEM)
+                t.index != i32::from(PM_IRON_GOLEM.0)
                     && !self
                         .objects
                         .object_chain(self.inventory)

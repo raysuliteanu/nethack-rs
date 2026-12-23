@@ -9,7 +9,7 @@ use nethack_rs::dungeon::level::Coord;
 use nethack_rs::game::{MonsterId, ObjectId};
 use nethack_rs::monster::{MinionInfo, Monster, MonsterExtensions, MonsterStrategy};
 use nethack_rs::object::{OBJ_CONTAINED, OBJ_FLOOR, OBJ_MINVENT, Object, ObjectExtensions};
-use nethack_rs::tables::ObjectTypeId;
+use nethack_rs::tables::{ObjectTypeId, Species};
 
 use crate::tables::c_char_value;
 
@@ -227,10 +227,10 @@ pub fn c_monst(m: &c::monst) -> Monster {
     });
     Monster {
         next: mon_id(m.nmon),
-        species: data,
+        species: Species(data),
         id: m.m_id,
-        species_index: m.mnum,
-        shapeshifter_species: m.cham,
+        species_index: Species(m.mnum),
+        shapeshifter_species: Species(m.cham),
         movement: m.movement,
         level: m.m_lev,
         alignment: m.malign,

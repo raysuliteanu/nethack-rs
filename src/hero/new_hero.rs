@@ -29,6 +29,7 @@ use crate::object::{OBJ_FREE, OBJ_INVENT};
 use crate::tables::ArtifactNumber;
 use crate::tables::MonsterFlags2;
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// One kind of starting object.
@@ -705,7 +706,7 @@ static SKILL_W: [(SkillKind, i8); 22] = [
 
 /// The objects that each race gets instead of another.
 /// C: inv_subs[]
-static INV_SUBS: [(i16, ObjectTypeId, ObjectTypeId); 25] = [
+static INV_SUBS: [(Species, ObjectTypeId, ObjectTypeId); 25] = [
     (PM_ELF, DAGGER, ELVEN_DAGGER),
     (PM_ELF, SPEAR, ELVEN_SPEAR),
     (PM_ELF, SHORT_SWORD, ELVEN_SHORT_SWORD),
@@ -782,7 +783,7 @@ impl Game {
     }
 
     /// C macro: you.h:Role_if()
-    pub(crate) fn role_if(&self, species: i16) -> bool {
+    pub(crate) fn role_if(&self, species: Species) -> bool {
         self.role.species == species
     }
 
@@ -1020,7 +1021,7 @@ impl Game {
         self.hero.destination_level = self.hero.level;
         self.hero.moved = false;
         self.hero.deaths = 0;
-        self.hero.rises_as = NON_PM;
+        self.hero.rises_as = NON_PM.0;
         self.hero.current_species = self.role.species;
         self.hero.original_species = self.role.species;
         self.hero.lycanthropy = NON_PM;
@@ -1118,7 +1119,7 @@ impl Game {
         }
         if warned_species >= LOW_PM {
             self.action_context.warning_type.species_index = warned_species;
-            self.action_context.warning_type.species = Some(warned_species as usize);
+            self.action_context.warning_type.species = Some(warned_species.index());
             self.hero.properties[WARN_OF_MON].intrinsic |= FROMRACE;
         }
     }

@@ -33,6 +33,7 @@ use nethack_rs::dungeon::level::{
     COLNO, Cell, Coord, Level, LevelObject, ObjectKind, ROWNO, Room, RoomKind, Stairway, Terrain,
 };
 use nethack_rs::game::{Game, Hero};
+use nethack_rs::tables::Species;
 use nethack_verification::rng_trace::RngDraw;
 
 /// C functions declared `staticfn` in their source file, so missing from the
@@ -298,7 +299,7 @@ impl Oracle {
         u.uz.dlevel = hero.level.level;
         u.ulevel = hero.experience_level;
         u.ualign.type_ = hero.alignment.kind;
-        u.umonster = hero.original_species.into();
+        u.umonster = hero.original_species.0.into();
         u.ualignbase = hero.base_alignments;
         u.uenmax = hero.max_energy;
         u.ucamefrom.dnum = hero.came_from.dungeon;
@@ -311,7 +312,7 @@ impl Oracle {
         u.uhave.set_book(have.book.into());
         u.uhave.set_menorah(have.menorah.into());
         u.uhave.set_questart(have.quest_artifact.into());
-        u.umonnum = hero.current_species.into();
+        u.umonnum = hero.current_species.0.into();
         u.acurr.a = hero.attributes.values;
         u.aexe.a = hero.attribute_exercise.values;
         u.abon.a = hero.attribute_bonus.values;
@@ -345,7 +346,7 @@ impl Oracle {
         u.umoved = hero.moved.into();
         u.umortality = hero.deaths;
         u.ugrave_arise = hero.rises_as.into();
-        u.ulycn = hero.lycanthropy.into();
+        u.ulycn = hero.lycanthropy.0.into();
         u.ulevelmax = hero.max_experience_level;
         u.uhunger = hero.nutrition;
         u.uhs = hero.hunger_state;
@@ -365,7 +366,7 @@ impl Oracle {
         u.uhitinc = hero.to_hit_bonus;
         u.udaminc = hero.damage_bonus;
         u.uspellprot = hero.spell_protection;
-        u.mcham = hero.vampire_species;
+        u.mcham = hero.vampire_species.0;
         u.utrap = hero.trap_turns;
         u.utraptype = hero.trap_type.0;
         u.umoney0 = hero.starting_gold as _;
@@ -422,7 +423,7 @@ impl Oracle {
         u.uconduct.reserved3 = hero.conduct.reserved3 as _;
         u.uconduct.reserved4 = hero.conduct.reserved4 as _;
         // SAFETY: as above.
-        unsafe { (*(&raw mut g::gy)).youmonst.cham = hero.shapeshifter_species };
+        unsafe { (*(&raw mut g::gy)).youmonst.cham = hero.shapeshifter_species.0 };
     }
 
     pub fn hero(&self) -> Hero {
@@ -450,14 +451,14 @@ impl Oracle {
                 menorah: u.uhave.menorah() != 0,
                 quest_artifact: u.uhave.questart() != 0,
             },
-            original_species: u.umonster as i16,
+            original_species: Species(u.umonster as i16),
             base_alignments: u.ualignbase,
             max_energy: u.uenmax,
             came_from: nethack_rs::dungeon::LevelAddress {
                 dungeon: u.ucamefrom.dnum,
                 level: u.ucamefrom.dlevel,
             },
-            current_species: u.umonnum as i16,
+            current_species: Species(u.umonnum as i16),
             attributes: Attributes { values: u.acurr.a },
             attribute_exercise: Attributes { values: u.aexe.a },
             attribute_bonus: Attributes { values: u.abon.a },
@@ -496,7 +497,7 @@ impl Oracle {
             moved: u.umoved != 0,
             deaths: u.umortality,
             rises_as: u.ugrave_arise as i16,
-            lycanthropy: u.ulycn as i16,
+            lycanthropy: Species(u.ulycn as i16),
             max_experience_level: u.ulevelmax,
             nutrition: u.uhunger,
             hunger_state: u.uhs,
@@ -517,8 +518,8 @@ impl Oracle {
             damage_bonus: u.udaminc,
             spell_protection: u.uspellprot,
             // SAFETY: the oracle owns the C globals.
-            shapeshifter_species: unsafe { (*(&raw const g::gy)).youmonst.cham },
-            vampire_species: u.mcham,
+            shapeshifter_species: Species(unsafe { (*(&raw const g::gy)).youmonst.cham }),
+            vampire_species: Species(u.mcham),
             trap_turns: u.utrap,
             trap_type: nethack_rs::dungeon::trap::HeroHold(u.utraptype),
             starting_gold: u.umoney0,

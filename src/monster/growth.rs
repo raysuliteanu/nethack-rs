@@ -17,6 +17,7 @@ use crate::monster::MonsterExtensions;
 use crate::monster::monster_type::little_to_big;
 use crate::monster::names::species_name;
 use crate::object::names::grammar::an;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 impl Game {
@@ -85,13 +86,13 @@ impl Game {
         // just killing things).
         let m = self.monsters.get(monster).clone();
         let old = m.species;
-        let t = self.monster_types[old as usize];
+        let t = self.monster_types[old.index()];
         let new = if old == PM_KILLER_BEE && victim.is_none() {
             PM_QUEEN_BEE
         } else {
-            little_to_big(i32::from(old)) as i16
+            Species(little_to_big(i32::from(old.0)) as i16)
         };
-        let new_level = i32::from(self.monster_types[new as usize].level);
+        let new_level = i32::from(self.monster_types[new.index()].level);
         let (hit_point_threshold, mut level_limit, max_increase, increase);
         if let Some(victim) = victim {
             // Killed a monster. The HP threshold is the maximum number of hit
@@ -152,7 +153,7 @@ impl Game {
         }
         m.level += 1;
         if i32::from(m.level) >= new_level && new != old {
-            let grown = self.monster_types[new as usize];
+            let grown = self.monster_types[new.index()];
             let was_female = self.monsters.get(monster).female;
             let female = if grown.is_male() {
                 false
@@ -161,7 +162,7 @@ impl Game {
             } else {
                 was_female
             };
-            if self.monster_vitals[new as usize].flags.intersects(G_GENOD) {
+            if self.monster_vitals[new.index()].flags.intersects(G_GENOD) {
                 // Allow G_EXTINCT.
                 if self.can_spot_monster(monster) {
                     let name = self.monster_name(monster);
@@ -235,7 +236,7 @@ impl Game {
         let original = self.monsters.get(monster).clone();
         // May be too weak or have been extinguished for population control.
         if original.hit_points <= 1
-            || self.monster_vitals[original.species as usize]
+            || self.monster_vitals[original.species.index()]
                 .flags
                 .intersects(G_EXTINCT)
         {

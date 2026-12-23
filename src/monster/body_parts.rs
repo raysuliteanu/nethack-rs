@@ -9,6 +9,7 @@
 //! C: polyself.c
 
 use crate::game::Game;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 impl Game {
@@ -16,10 +17,7 @@ impl Game {
     /// hero's form.
     /// C: polyself.c:body_part()
     pub(crate) fn body_part(&self, part: usize) -> &'static str {
-        body_part_of(
-            &self.monster_types[self.hero.current_species as usize],
-            part,
-        )
+        body_part_of(&self.monster_types[self.hero.current_species.index()], part)
     }
 
     /// The name of monster `monster`'s body part `part`.
@@ -333,7 +331,7 @@ fn body_part_of(t: &crate::tables::MonsterType, part: usize) -> &'static str {
     const FINGERTIP: usize = 4;
     const TOE: usize = 13;
     const NOSE: usize = 17;
-    let species = t.index as i16;
+    let species = Species(t.index as i16);
     // Paw-ed monsters.
     if matches!(t.symbol, S_DOG | S_FELINE | S_RODENT) || species == PM_OWLBEAR {
         match part {
@@ -419,7 +417,7 @@ mod body_part_tests {
 
     #[test]
     fn parts_match_c() {
-        let part = |species: i16, part| body_part_of(&MONSTERS[species as usize], part);
+        let part = |species: Species, part| body_part_of(&MONSTERS[species.index()], part);
         assert_eq!(part(PM_HUMAN, HAND), "hand");
         assert_eq!(part(PM_LITTLE_DOG, HAND), "paw");
         assert_eq!(part(PM_LITTLE_DOG, LEG), "rear leg");

@@ -18,13 +18,14 @@ use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, ObjectId};
 use crate::monster::traits::Creature;
 use crate::object::names::formatting::CXN_NORMAL;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 impl Game {
     /// The conducts eating a `species` breaks.
     /// C: eat.c:eating_conducts()
-    pub(crate) fn eating_conducts(&mut self, species: i16) {
-        let monster_type = &self.monster_types[species as usize];
+    pub(crate) fn eating_conducts(&mut self, species: Species) {
+        let monster_type = &self.monster_types[species.index()];
         let (vegan, vegetarian) = (monster_type.vegan(), monster_type.vegetarian());
         let name = monster_type.names[2].unwrap_or_default();
         // Only the first breach of a meal is logged.
@@ -74,17 +75,17 @@ impl Game {
     /// Whether eating a `species` was eating the hero's own kind, which has
     /// its price.
     /// C: eat.c:maybe_cannibal()
-    pub(crate) fn maybe_cannibal(&mut self, species: i16, allow_message: bool) -> bool {
+    pub(crate) fn maybe_cannibal(&mut self, species: Species, allow_message: bool) -> bool {
         if self.moves == self.loop_state.ate_brains {
             return false;
         }
         self.loop_state.ate_brains = self.moves;
         // Non-cannibalistic heroes shouldn't eat own species ever and also
         // shouldn't eat current species when polymorphed.
-        let eaten = self.monster_types[species as usize];
+        let eaten = self.monster_types[species.index()];
         let own = eaten.your_race(self.race.self_mask);
         let polymorphed = self.hero_polymorphed();
-        let you = &self.monster_types[self.hero.current_species as usize];
+        let you = &self.monster_types[self.hero.current_species.index()];
         let lycanthropy = self.hero.lycanthropy;
         let kin = own
             || (polymorphed && crate::monster::monster_type::same_race(you, &eaten))
@@ -107,16 +108,16 @@ impl Game {
 
     /// What eating a `species` does at the first bite.
     /// C: eat.c:cprefx()
-    pub(super) fn corpse_pre_effects(&mut self, species: i16) {
+    pub(super) fn corpse_pre_effects(&mut self, species: Species) {
         self.maybe_cannibal(species, true);
-        let monster_type = &self.monster_types[species as usize];
+        let monster_type = &self.monster_types[species.index()];
         let (acidic, stone) = (monster_type.acidic(), monster_type.flesh_petrifies());
         if stone && !self.resists_stoning(Creature::Hero) && !self.stone_makes_golem() {
             // If food was a tin, use it up early to keep it out of bones.
             if let Some(tin) = self.action_context.tin.tin {
                 self.use_up_tin(tin);
             }
-            let name = self.monster_types[species as usize].names[2].expect("a name");
+            let name = self.monster_types[species.index()].names[2].expect("a name");
             self.you("turn to stone.");
             let cause = format!("tasting {name} meat");
             self.hero_dies(Death::Petrified, Killer::By(&cause));
@@ -128,7 +129,7 @@ impl Game {
         match species {
             PM_LITTLE_DOG | PM_DOG | PM_LARGE_DOG | PM_KITTEN | PM_HOUSECAT | PM_LARGE_CAT => {
                 if !self.cannibal_allowed() {
-                    let name = self.monster_types[species as usize].names[2].expect("a name");
+                    let name = self.monster_types[species.index()].names[2].expect("a name");
                     self.you_feel(&format!("that eating the {name} was a bad idea."));
                     self.hero.properties[AGGRAVATE_MONSTER].intrinsic |= FROMOUTSIDE;
                 }
@@ -140,7 +141,7 @@ impl Game {
             }
             PM_DEATH | PM_PESTILENCE | PM_FAMINE => {
                 self.print_message("Eating that is instantly fatal.");
-                let name = self.monster_types[species as usize].names[2].expect("a name");
+                let name = self.monster_types[species.index()].names[2].expect("a name");
                 let cause = format!("unwisely ate the body of {name}");
                 self.hero_dies(Death::Died, Killer::Plain(&cause));
                 // Life-saving needed to reach here.
@@ -154,7 +155,7 @@ impl Game {
                 }
             }
             _ => {
-                let you = &self.monster_types[self.hero.current_species as usize];
+                let you = &self.monster_types[self.hero.current_species.index()];
                 if species == PM_GREEN_SLIME
                     && self.hero.properties[SLIMED].intrinsic == 0
                     && !self.unchanging()
@@ -189,8 +190,8 @@ impl Game {
 
     /// Whether eating a `species` can give property `prop`.
     /// C: eat.c:intrinsic_possible()
-    pub(crate) fn intrinsic_possible(&self, prop: u8, species: i16) -> bool {
-        let monster_type = &self.monster_types[species as usize];
+    pub(crate) fn intrinsic_possible(&self, prop: u8, species: Species) -> bool {
+        let monster_type = &self.monster_types[species.index()];
         let conveys = |resistance: u8| monster_type.conveys & resistance != 0;
         match prop {
             FIRE_RES => conveys(MR_FIRE),
@@ -210,7 +211,7 @@ impl Game {
 
     /// Whether eating a `species` gives property `prop`, which it can.
     /// C: eat.c:should_givit()
-    pub(crate) fn should_give_intrinsic(&mut self, prop: u8, species: i16) -> bool {
+    pub(crate) fn should_give_intrinsic(&mut self, prop: u8, species: Species) -> bool {
         let chance = match prop {
             POISON_RES => {
                 if (species == PM_KILLER_BEE || species == PM_SCORPION) && self.rng.below(4) == 0 {
@@ -224,22 +225,22 @@ impl Game {
             TELEPAT => 1,
             _ => 15,
         };
-        i32::from(self.monster_types[species as usize].level) > self.rng.below(chance)
+        i32::from(self.monster_types[species.index()].level) > self.rng.below(chance)
     }
 
     /// C: eat.c:temp_givit()
-    fn temporary_intrinsic(&mut self, prop: u8, species: i16) -> bool {
+    fn temporary_intrinsic(&mut self, prop: u8, species: Species) -> bool {
         let chance = match prop {
             STONE_RES => 6,
             ACID_RES => 3,
             _ => return false,
         };
-        i32::from(self.monster_types[species as usize].level) > self.rng.below(chance)
+        i32::from(self.monster_types[species.index()].level) > self.rng.below(chance)
     }
 
     /// Perhaps gives the hero property `prop` from eating a `species`.
     /// C: eat.c:givit()
-    fn give_intrinsic(&mut self, prop: u8, species: i16) {
+    fn give_intrinsic(&mut self, prop: u8, species: Species) {
         if !self.should_give_intrinsic(prop, species) && !self.temporary_intrinsic(prop, species) {
             return;
         }
@@ -371,7 +372,7 @@ impl Game {
 
     /// What eating all of a `species` does.
     /// C: eat.c:cpostfx()
-    pub(crate) fn corpse_post_effects(&mut self, species: i16) {
+    pub(crate) fn corpse_post_effects(&mut self, species: Species) {
         let mut check_intrinsics = false;
         let mut catches_lycanthropy = NON_PM;
         match species {
@@ -414,7 +415,7 @@ impl Game {
                 }
             }
             PM_GIANT_MIMIC | PM_LARGE_MIMIC | PM_SMALL_MIMIC => {
-                if self.monster_types[self.hero.current_species as usize].symbol != S_MIMIC
+                if self.monster_types[self.hero.current_species.index()].symbol != S_MIMIC
                     && !self.unchanging()
                 {
                     self.mimic_gold(match species {
@@ -454,7 +455,7 @@ impl Game {
                         self.use_up_tin(tin);
                         // Most tin effects end up being skipped.
                         let eats_metal =
-                            self.monster_types[self.hero.current_species as usize].metallivorous();
+                            self.monster_types[self.hero.current_species.index()].metallivorous();
                         self.less_hungry(200 + if eats_metal { 5 } else { 0 });
                     }
                     self.you(if species == PM_GENETIC_ENGINEER {
@@ -505,8 +506,8 @@ impl Game {
 
     /// What eating a `species` may give for good, and to its magic.
     /// C: eat.c:cpostfx()
-    fn corpse_conveys_intrinsics(&mut self, species: i16) {
-        let monster_type = &self.monster_types[species as usize];
+    fn corpse_conveys_intrinsics(&mut self, species: Species) {
+        let monster_type = &self.monster_types[species.index()];
         let trippy = monster_type.has_damage_type(AD_STUN)
             || monster_type.has_damage_type(AD_HALU)
             || species == PM_VIOLET_FUNGUS;
@@ -529,8 +530,8 @@ impl Game {
     /// What eating a `species` might give: a property, or strength
     /// (`Some(None)`).
     /// C: eat.c:corpse_intrinsic()
-    pub(crate) fn corpse_intrinsic(&mut self, species: i16) -> Option<Option<u8>> {
-        let strong = self.monster_types[species as usize].is_giant();
+    pub(crate) fn corpse_intrinsic(&mut self, species: Species) -> Option<Option<u8>> {
+        let strong = self.monster_types[species.index()].is_giant();
         let mut count = i32::from(strong);
         let mut prop = strong.then_some(None);
         for i in 1..=LAST_PROP {
@@ -571,11 +572,11 @@ impl Game {
         let (acidic, poisonous) = (monster_type.acidic(), monster_type.poisonous());
         let (fungus, weight) = (monster_type.symbol == S_FUNGUS, monster_type.corpse_weight);
         let nutrition = monster_type.corpse_nutrition;
-        let you = &self.monster_types[self.hero.current_species as usize];
+        let you = &self.monster_types[self.hero.current_species.index()];
         let stoneable = monster_type.flesh_petrifies()
             && !self.has_property(STONE_RES)
             && !self.becomes_golem_when_stoned(Creature::Hero);
-        let slimeable = species == i32::from(PM_GREEN_SLIME)
+        let slimeable = species == i32::from(PM_GREEN_SLIME.0)
             && self.hero.properties[SLIMED].intrinsic == 0
             && !self.unchanging()
             && !you.slimeproof();
@@ -605,7 +606,7 @@ impl Game {
         let sick = self.hero.properties[SICK].intrinsic;
         let mut told = false;
         if !glob && !stoneable && !slimeable && rotted > 5 {
-            let cannibal = self.maybe_cannibal(species as i16, false);
+            let cannibal = self.maybe_cannibal(Species(species as i16), false);
             let what = if fungus {
                 "fungoid vegetation"
             } else if vegetarian {
@@ -686,11 +687,11 @@ impl Game {
             if return_code == 0 {
                 self.consume_eaten_nutrition(object, 2);
             }
-        } else if (species == i32::from(PM_COCKATRICE) || species == i32::from(PM_CHICKATRICE))
+        } else if (species == i32::from(PM_COCKATRICE.0) || species == i32::from(PM_CHICKATRICE.0))
             && (self.has_property(STONE_RES) || self.hallucination())
         {
             self.print_message("This tastes just like chicken!");
-        } else if species == i32::from(PM_FLOATING_EYE) && self.hero.current_species == PM_RAVEN {
+        } else if species == i32::from(PM_FLOATING_EYE.0) && self.hero.current_species == PM_RAVEN {
             self.you("peck the eyeball with delight.");
         } else if !told {
             self.taste_corpse(object, rotted);
@@ -710,7 +711,7 @@ impl Game {
             (true, "tough"),
         ];
         let species = self.objects.get(object).corpse_species as usize;
-        let you = &self.monster_types[self.hero.current_species as usize];
+        let you = &self.monster_types[self.hero.current_species.index()];
         let (carnivore, herbivore) = (you.carnivorous(), you.herbivorous());
         let monster_type = &self.monster_types[species];
         let (vegan, vegetarian) = (monster_type.vegan(), monster_type.vegetarian());

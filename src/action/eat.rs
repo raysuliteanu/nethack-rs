@@ -19,6 +19,7 @@ use crate::monster::traits::Creature;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::formatting::{CXN_PFX_THE, CXN_SINGULAR};
 use crate::tables::MonsterType;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 mod corpses;
@@ -34,7 +35,7 @@ impl Game {
         if self.hero.invulnerable || self.instance_flags.debug_hunger {
             return;
         }
-        let monster_type = &self.monster_types[self.hero.current_species as usize];
+        let monster_type = &self.monster_types[self.hero.current_species.index()];
         let eats = monster_type.carnivorous()
             || monster_type.herbivorous()
             || monster_type.metallivorous();
@@ -363,10 +364,10 @@ fn tin_open_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
 
 /// C macro: eat.c:nonrotting_corpse()
 fn non_rotting_corpse(g: &Game, species: i32) -> bool {
-    species == i32::from(PM_LIZARD)
-        || species == i32::from(PM_LICHEN)
+    species == i32::from(PM_LIZARD.0)
+        || species == i32::from(PM_LICHEN.0)
         || g.monster_types[species as usize].is_rider()
-        || species == i32::from(PM_ACID_BLOB)
+        || species == i32::from(PM_ACID_BLOB.0)
 }
 
 // Eating. A polymorphed hero's diet is in `eat/non_food.rs`.
@@ -644,7 +645,7 @@ impl Game {
         let o = self.objects.get(piece);
         if o.kind == CORPSE || o.globby {
             let species = o.corpse_species;
-            self.corpse_post_effects(species as i16);
+            self.corpse_post_effects(Species(species as i16));
         } else {
             self.food_post_effects(piece);
         }
@@ -800,7 +801,7 @@ impl Game {
         v.eating = true;
         let o = self.objects.get(object);
         if o.kind == CORPSE || o.globby {
-            let species = o.corpse_species as i16;
+            let species = Species(o.corpse_species as i16);
             self.corpse_pre_effects(species);
             if self.action_context.meal.piece.is_none() || !self.action_context.meal.eating {
                 return;
@@ -852,8 +853,8 @@ impl Game {
             dangerous = is(|p| p.flesh_petrifies())
                 && !self.has_property(STONE_RES)
                 && !self.becomes_golem_when_stoned(Creature::Hero);
-            if species == i32::from(PM_GREEN_SLIME) || object_type == GLOB_OF_GREEN_SLIME {
-                let you = &self.monster_types[self.hero.current_species as usize];
+            if species == i32::from(PM_GREEN_SLIME.0) || object_type == GLOB_OF_GREEN_SLIME {
+                let you = &self.monster_types[self.hero.current_species.index()];
                 dangerous = !self.unchanging() && !you.slimeproof();
             }
             if cadaver && !non_rotting_corpse(self, species) {
@@ -1376,7 +1377,7 @@ impl Game {
     /// C: eat.c:vomit()
     pub(crate) fn vomit(&mut self) {
         let mut vomited = false;
-        if self.monster_types[self.hero.current_species as usize].cant_vomit() {
+        if self.monster_types[self.hero.current_species.index()].cant_vomit() {
             self.your("jaw gapes convulsively.");
         } else {
             if self.hero.properties[SICK].intrinsic != 0
@@ -1399,7 +1400,7 @@ impl Game {
         if !vomited {
             return;
         }
-        let you = self.monster_types[self.hero.current_species as usize];
+        let you = self.monster_types[self.hero.current_species.index()];
         let acid_breath = you.attack_for_damage_type(
             crate::tables::ids::AT_BREA,
             Some(crate::tables::ids::AD_ACID),

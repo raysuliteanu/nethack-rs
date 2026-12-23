@@ -272,7 +272,7 @@ impl Game {
     /// The more the hero has abused their alignment, the fiercer erinyes are.
     /// C: mon.c:adj_erinys()
     pub(crate) fn enrage_erinyes(&mut self, abuse: u32) {
-        let t = &mut self.monster_types[PM_ERINYS as usize];
+        let t = &mut self.monster_types[PM_ERINYS.index()];
         for (limit, flag) in [
             (5, M1_SEE_INVIS),
             (10, M1_AMPHIBIOUS),
@@ -311,7 +311,7 @@ impl Game {
     /// C: polyself.c:change_sex()
     pub(crate) fn change_sex(&mut self) {
         // Some monsters are always of one sex and their sex can't be changed.
-        let t = &self.monster_types[self.hero.current_species as usize];
+        let t = &self.monster_types[self.hero.current_species.index()];
         let polymorphed = self.hero_polymorphed();
         if !polymorphed || (!t.is_male() && !t.is_female() && !t.is_neuter()) {
             self.flags.female = !self.flags.female;

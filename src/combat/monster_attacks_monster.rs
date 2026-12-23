@@ -31,6 +31,7 @@ use crate::tables::ArtifactNumber;
 use crate::tables::Attack;
 use crate::tables::AttackKind;
 use crate::tables::DamageType;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// What came of an attack, as bits.
@@ -65,7 +66,7 @@ pub(crate) struct FightState {
     /// species, and which of its attacks if it was an unmodified one, with its
     /// type.
     /// C: gh.hitmsg_mid, gh.hitmsg_prev
-    pub(crate) last_hit: Option<(u32, i16, Option<usize>, AttackKind)>,
+    pub(crate) last_hit: Option<(u32, Species, Option<usize>, AttackKind)>,
     /// The next swing of Cleaver goes clockwise.
     /// C: uhitm.c:hitum_cleave(), clockwise
     pub(crate) cleaves_clockwise: bool,
@@ -319,7 +320,7 @@ impl Game {
             return ATTACK_MISSED;
         }
         // Grid bugs cannot displace at an angle.
-        if a_type.index == i32::from(PM_GRID_BUG) && from_x != to_x && from_y != to_y {
+        if a_type.index == i32::from(PM_GRID_BUG.0) && from_x != to_x && from_y != to_y {
             return ATTACK_MISSED;
         }
         // Undetected monster becomes un-hidden if it is displaced.
@@ -421,7 +422,7 @@ impl Game {
     /// Whether monster `monster` turns into a stone golem instead of a statue.
     /// C: mondata.c:poly_when_stoned()
     pub(super) fn golem_when_stoned(&self, monster: MonsterId) -> bool {
-        let genocided = self.monster_vitals[PM_STONE_GOLEM as usize]
+        let genocided = self.monster_vitals[PM_STONE_GOLEM.index()]
             .flags
             .intersects(G_GENOD);
         self.monster_type_of(monster)
@@ -517,7 +518,7 @@ impl Game {
             && kind == AT_TUCH
             && damage_type == AD_COLD
             && cold_resistant
-            && self.creature_type(defender).index != i32::from(PM_SHADE)
+            && self.creature_type(defender).index != i32::from(PM_SHADE.0)
         {
             // Barrow wight, Nazgul, erinys: cold touch does half physical.
             a.damage_type = AD_PHYS;
@@ -580,7 +581,7 @@ impl Game {
         let a_type = self.monster_type_of(aggressor);
         let d_type = self.monster_type_of(defender);
         // Grid bugs cannot attack at an angle.
-        if a_type.index == i32::from(PM_GRID_BUG) && a.x != d.x && a.y != d.y {
+        if a_type.index == i32::from(PM_GRID_BUG.0) && a.x != d.x && a.y != d.y {
             return ATTACK_MISSED;
         }
         // Calculate the armor class differential.
@@ -847,7 +848,7 @@ impl Game {
                 made(result, exploded, exploded, None)
             }
             AT_ENGL => {
-                if self.monster_type_of(defender).index == i32::from(PM_SHADE) {
+                if self.monster_type_of(defender).index == i32::from(PM_SHADE.0) {
                     // No silver teeth...
                     if self.fight_state.visible {
                         let (name, other) = self.in_call_order(
@@ -1455,7 +1456,7 @@ impl Game {
             ..AttackResult::default()
         };
         if (d_type.touch_petrifies()
-            || (damage_type == AD_DGST && d_type.index == i32::from(PM_MEDUSA)))
+            || (damage_type == AD_DGST && d_type.index == i32::from(PM_MEDUSA.0)))
             && !self.resists_stoning(Creature::Monster(aggressor))
         {
             let protector = Self::attack_protection(kind);
@@ -1520,7 +1521,7 @@ impl Game {
         self.zombify = weapon.is_none()
             && self.makes_zombies(Creature::Monster(aggressor))
             && matches!(kind, AT_TUCH | AT_CLAW | AT_BITE)
-            && crate::object::creation::zombie_form(&d_type) != i32::from(NON_PM);
+            && crate::object::creation::zombie_form(&d_type) != i32::from(NON_PM.0);
         self.monster_killed(defender, Some(""), i32::from(damage_type.0));
         self.zombify = false; // Reset.
         self.corpses_never_revive = false; // Reset.
@@ -1539,7 +1540,7 @@ impl Game {
         if damage_type == AD_DGST {
             // Various checks similar to dog_eat and meatobj, after monkilled()
             // to provide better message ordering.
-            let species = d_type.index as i16;
+            let species = Species(d_type.index as i16);
             if self.monsters.get(defender).shapeshifter_species >= LOW_PM {
                 self.change_shape(aggressor, None, true, false);
             } else if species == PM_GREEN_SLIME && !a_type.slimeproof() {
@@ -1628,7 +1629,7 @@ impl Game {
             (ErosionType::Corrode, 1)
         } else if t.has_damage_type(AD_RUST) {
             (ErosionType::Rust, 1)
-        } else if t.has_damage_type(AD_FIRE) && t.index != i32::from(PM_STEAM_VORTEX) {
+        } else if t.has_damage_type(AD_FIRE) && t.index != i32::from(PM_STEAM_VORTEX.0) {
             (ErosionType::Burn, 6)
         } else {
             return;
@@ -1944,7 +1945,7 @@ impl Game {
         if invisible && !perceives && damage_type == AD_SEDU {
             return 0;
         }
-        if (t.symbol != S_NYMPH && t.index != i32::from(PM_AMOROUS_DEMON))
+        if (t.symbol != S_NYMPH && t.index != i32::from(PM_AMOROUS_DEMON.0))
             || !matches!(damage_type, AD_SEDU | AD_SSEX | AD_SITM)
         {
             return 0;

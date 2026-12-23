@@ -59,7 +59,7 @@ impl Game {
                 .expect("a minion has its extension")
                 .alignment
         } else {
-            self.monster_types[monster.species as usize].alignment
+            self.monster_types[monster.species.index()].alignment
         };
         if alignment == crate::game::A_NONE {
             alignment
@@ -531,7 +531,7 @@ impl Game {
         let Some(ghost) = self.make_monster(Some(PM_GHOST), hero_x, hero_y, MM_NOMSG) else {
             return;
         };
-        let born = self.monster_vitals[PM_GHOST as usize].born;
+        let born = self.monster_vitals[PM_GHOST.index()].born;
         if self.can_spot_monster(ghost) {
             let enormous = if born < 5 { "n enormous" } else { "" };
             let mark = if born < 10 { '!' } else { '.' };
@@ -988,7 +988,7 @@ impl Game {
                 .expect("a minion has EMIN")
                 .alignment
         } else {
-            self.monster_types[m.species as usize].alignment
+            self.monster_types[m.species.index()].alignment
         };
         if alignment == crate::game::A_NONE {
             crate::game::A_NONE

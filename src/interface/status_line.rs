@@ -20,6 +20,7 @@ use std::rc::Rc;
 
 use crate::game::Game;
 use crate::tables::ArtifactNumber;
+use crate::tables::Species;
 use crate::tables::ids::*;
 use conditions::ConditionState;
 pub(super) use conditions::{CONDITION_COUNT, CONDITIONS};
@@ -323,7 +324,7 @@ pub(crate) fn level_to_rank(experience_level: i32) -> usize {
 impl Game {
     /// The title of a player monster of type `species` at `level`.
     /// C: botl.c:rank_of()
-    pub(crate) fn rank_title_of(&self, level: i32, species: i16, female: bool) -> &'static str {
+    pub(crate) fn rank_title_of(&self, level: i32, species: Species, female: bool) -> &'static str {
         let role = crate::tables::ROLES
             .iter()
             .find(|r| r.name.male.is_some() && r.species == species)
@@ -501,7 +502,7 @@ impl Game {
                 .rank_of(self.hero.experience_level, self.flags.female)
                 .to_owned();
         }
-        let form = self.monster_types[self.hero.current_species as usize];
+        let form = self.monster_types[self.hero.current_species.index()];
         // Capitalize the monster's name.
         let mut start = true;
         crate::monster::names::species_name(&form, self.hero_own_form_is_female())
@@ -571,7 +572,7 @@ impl Game {
             self.hero.armor_class
         );
         let experience = if polymorphed {
-            let form = self.monster_types[self.hero.current_species as usize];
+            let form = self.monster_types[self.hero.current_species.index()];
             format!("HD:{}", form.level)
         } else {
             let level = self.hero.experience_level;
@@ -628,7 +629,7 @@ impl Game {
         // that may have changed since it last heard.
         self.tell_port_settings();
         let polymorphed = self.hero_polymorphed();
-        let form = self.monster_types[self.hero.current_species as usize];
+        let form = self.monster_types[self.hero.current_species.index()];
         let index = 1 - self.status_lines.current_index;
         self.status_lines.current_index = index;
 
@@ -740,7 +741,7 @@ impl Game {
     /// C: botl.c:weapon_status()
     fn weapon_status(&self) -> String {
         let Some(weapon) = self.worn.weapon else {
-            let form = &self.monster_types[self.hero.current_species as usize];
+            let form = &self.monster_types[self.hero.current_species.index()];
             return if self.worn.gloves.is_some() {
                 "Empty-hnd"
             } else if form.humanoid() {

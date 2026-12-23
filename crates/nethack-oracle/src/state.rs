@@ -12,7 +12,7 @@ use nethack_rs::dungeon::level::Coord;
 use nethack_rs::flags::*;
 use nethack_rs::game::{MonsterId, ObjectId};
 use nethack_rs::tables::MonsterFlags2;
-use nethack_rs::tables::ObjectTypeId;
+use nethack_rs::tables::{ObjectTypeId, Species};
 
 use crate::tables::c_char_value;
 
@@ -501,7 +501,7 @@ fn warntype_info(c: &cc::warntype_info) -> WarningTypeInfo {
         object: MonsterFlags2::from_bits_retain(c.obj),
         polymorphed: MonsterFlags2::from_bits_retain(c.polyd),
         species: monster_index(c.species),
-        species_index: c.speciesidx,
+        species_index: Species(c.speciesidx),
     }
 }
 

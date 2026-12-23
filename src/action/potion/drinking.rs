@@ -106,7 +106,7 @@ impl Game {
         };
         if let Some(species) = occupant {
             const G_GONE: SpeciesStatus = SpeciesStatus::from_bits_retain(0x03);
-            let v = &self.monster_vitals[species as usize];
+            let v = &self.monster_vitals[species.index()];
             let chance = 13 + 2 * i32::from(v.born);
             if !v.flags.intersects(G_GONE) && self.rng.below(chance) == 0 {
                 if species == PM_GHOST {
@@ -297,7 +297,7 @@ impl Game {
             POT_GAIN_ENERGY => self.potion_effect_gain_energy(cursed, blessed),
             POT_OIL => {
                 let refreshing = self.objects.get(object).lit
-                    && self.monster_types[self.hero.current_species as usize].likes_fire();
+                    && self.monster_types[self.hero.current_species.index()].likes_fire();
                 if refreshing {
                     self.print_message("Ahh, a refreshing drink.");
                     self.burn_away_slime();
@@ -553,14 +553,14 @@ impl Game {
         let lycanthropy = self.hero.lycanthropy;
         let is_lycanthrope = lycanthropy >= LOW_PM;
         let align = self.hero.alignment.kind;
-        let you = self.monster_types[self.hero.current_species as usize];
+        let you = self.monster_types[self.hero.current_species.index()];
         if align < 0 || you.hates_blessings() || self.hero_is_shifted_vampire() {
             if blessed {
                 let acid = self.hallucination_liquid("acid");
                 self.print_message(&format!("This burns like {acid}!"));
                 self.exercise(A_CON, false);
                 if is_lycanthrope {
-                    let kind = self.monster_types[lycanthropy as usize].names
+                    let kind = self.monster_types[lycanthropy.index()].names
                         [crate::monster::monster_type::NEUTRAL as usize]
                         .expect("a werecreature's name");
                     let kind = crate::object::names::grammar::plural(kind);
@@ -1192,8 +1192,8 @@ impl Game {
                 };
                 let hero = &mut self.hero;
                 for _ in 0..n {
-                    if self.monster_types[hero.current_species as usize].index
-                        != i32::from(hero.original_species)
+                    if self.monster_types[hero.current_species.index()].index
+                        != i32::from(hero.original_species.0)
                         && hero.polymorph_hit_points < hero.polymorph_max_hit_points
                     {
                         hero.polymorph_hit_points += 1;

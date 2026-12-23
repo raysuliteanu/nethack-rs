@@ -25,6 +25,7 @@ use super::{
 use crate::dungeon::level::{Coord, ROWNO, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 impl Game {
@@ -246,7 +247,7 @@ impl Game {
     }
 
     /// The monster type that the map shows at (`x`, `y`), if any.
-    pub(crate) fn species_shown_at(&self, x: i16, y: i16) -> Option<i16> {
+    pub(crate) fn species_shown_at(&self, x: i16, y: i16) -> Option<Species> {
         glyph_species(self.glyph_at(x, y))
     }
 
@@ -309,13 +310,13 @@ impl Game {
                     let species = m
                         .extensions
                         .as_ref()
-                        .map_or(i32::from(NON_PM), |e| e.corpse_species);
+                        .map_or(i32::from(NON_PM.0), |e| e.corpse_species);
                     let fake = self.objects.insert(crate::object::Object {
                         x,
                         y,
                         kind: ObjectTypeId(m.appearance as i16),
-                        corpse_species: if species == i32::from(NON_PM) {
-                            i32::from(PM_TENGU)
+                        corpse_species: if species == i32::from(NON_PM.0) {
+                            i32::from(PM_TENGU.0)
                         } else {
                             species // Might be mimicking a corpse or statue.
                         },
@@ -325,7 +326,7 @@ impl Game {
                     self.objects.remove(fake);
                 }
                 APPEARANCE_MONSTER => {
-                    let species = self.what_monster(m.appearance as i16);
+                    let species = self.what_monster(Species(m.appearance as i16));
                     self.show_glyph(x, y, monster_glyph(species, m.female));
                 }
                 _ => {

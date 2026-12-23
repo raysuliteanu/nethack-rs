@@ -20,6 +20,7 @@ use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::game::Game;
 use crate::monster::Monster;
 use crate::monster::MonsterCreationFlags;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// What [`Game::relocate_monster_with`] says.
@@ -32,9 +33,9 @@ pub(crate) const RLOC_NOMSG: u32 = 4;
 impl Game {
     /// `on_scary_square()` for a monster not made yet, from its species alone.
     /// C: teleport.c:goodpos_onscary()
-    fn good_position_on_scary(&self, x: i16, y: i16, species: i16) -> bool {
+    fn good_position_on_scary(&self, x: i16, y: i16, species: Species) -> bool {
         use crate::tables::ids::PM_MINOTAUR;
-        let m = &self.monster_types[species as usize];
+        let m = &self.monster_types[species.index()];
         if m.symbol == S_HUMAN || m.symbol == S_ANGEL || m.is_rider() || m.unique_corpse_statue() {
             return false;
         }
@@ -102,7 +103,7 @@ impl Game {
             {
                 return false;
             }
-            let monster_type = self.monster_types[monster.species as usize];
+            let monster_type = self.monster_types[monster.species.index()];
             monster_kind = Some(monster_type);
             if self.is_pool(x, y) && !ignore_water {
                 return monster_type.is_swimmer()
@@ -112,7 +113,7 @@ impl Game {
             } else if monster_type.symbol == S_EEL && self.rng.below(13) != 0 && !ignore_water {
                 return false;
             } else if self.is_lava(x, y) && !ignore_lava {
-                if monster_type.index == i32::from(PM_FLOATING_EYE) {
+                if monster_type.index == i32::from(PM_FLOATING_EYE.0) {
                     return false;
                 }
                 return self.monster_in_air(monster) || monster_type.likes_lava();
@@ -245,16 +246,16 @@ impl Game {
         &mut self,
         xx: i16,
         yy: i16,
-        monster_kind: i16,
+        monster_kind: Species,
         flags: MonsterCreationFlags,
     ) -> Option<Coord> {
         let allow_center = flags.contains(GP_ALLOW_XY);
         let mut candidate_monster = Monster {
-            species: -1,
+            species: Species(-1),
             ..Monster::default()
         };
         // No type: the hero's original one.
-        let monster_kind = if monster_kind < 0 {
+        let monster_kind = if monster_kind < Species(0) {
             self.hero.original_species
         } else {
             monster_kind
@@ -279,7 +280,12 @@ impl Game {
     }
 
     /// C: teleport.c:enexto()
-    pub(crate) fn nearby_position(&mut self, xx: i16, yy: i16, monster_kind: i16) -> Option<Coord> {
+    pub(crate) fn nearby_position(
+        &mut self,
+        xx: i16,
+        yy: i16,
+        monster_kind: Species,
+    ) -> Option<Coord> {
         self.nearby_position_core(xx, yy, monster_kind, GP_CHECKSCARY)
             .or_else(|| self.nearby_position_core(xx, yy, monster_kind, NO_MM_FLAGS))
     }
@@ -289,7 +295,7 @@ impl Game {
         &mut self,
         xx: i16,
         yy: i16,
-        monster_kind: i16,
+        monster_kind: Species,
         flags: MonsterCreationFlags,
     ) -> Option<Coord> {
         self.nearby_position_core(xx, yy, monster_kind, GP_CHECKSCARY | flags)
@@ -746,8 +752,8 @@ impl Game {
                     // C DEADMONSTER() and mon_offmap()
                     let on_floor = m.hit_points >= 1 && m.state == 0;
                     on_floor
-                        && (self.monster_types[m.species as usize].is_demon_lord()
-                            || self.monster_types[m.species as usize].is_demon_prince())
+                        && (self.monster_types[m.species.index()].is_demon_lord()
+                            || self.monster_types[m.species.index()].is_demon_prince())
                 });
             if blocked {
                 return true;

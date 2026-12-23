@@ -20,6 +20,7 @@ use crate::monster::traits::Creature;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, capitalized};
 use crate::support::util::sign_of;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// How a single species is wiped out.
@@ -69,7 +70,7 @@ impl Game {
             .into_owned()
     }
 
-    fn is_own_kind(&self, species: i16) -> bool {
+    fn is_own_kind(&self, species: Species) -> bool {
         species == self.role.species || species == self.race.species
     }
 
@@ -107,13 +108,14 @@ impl Game {
             }
             let class = self.name_to_monster_class(&answer).0.or_else(|| {
                 let species = crate::monster::monster_type::name_to_monster(&answer, None);
-                (species != NON_PM).then(|| self.monster_types[species as usize].symbol)
+                (species != NON_PM).then(|| self.monster_types[species.index()].symbol)
             });
-            let members: Vec<i16> = (LOW_PM..NUMMONS)
-                .filter(|&s| Some(self.monster_types[s as usize].symbol) == class)
+            let members: Vec<Species> = (LOW_PM.0..NUMMONS)
+                .map(Species)
+                .filter(|&s| Some(self.monster_types[s.index()].symbol) == class)
                 .collect();
-            let allowed = |g: &Self, s: i16| {
-                g.monster_types[s as usize]
+            let allowed = |g: &Self, s: Species| {
+                g.monster_types[s.index()]
                     .generation_flags
                     .intersects(G_GENO) // May be wiped out.
             };
@@ -122,7 +124,7 @@ impl Game {
                 .any(|&s| allowed(self, s) && !self.genocided(s));
             let own = [self.role.species, self.race.species]
                 .iter()
-                .any(|&s| Some(self.monster_types[s as usize].symbol) == class);
+                .any(|&s| Some(self.monster_types[s.index()].symbol) == class);
             if !any && !own {
                 if members.iter().any(|&s| allowed(self, s)) {
                     self.print_message("All such monsters are already nonexistent.");
@@ -159,10 +161,10 @@ impl Game {
 
     /// Wipes out those `members` of a class that can be.
     /// C: read.c:do_class_genocide()
-    fn wipe_out_class(&mut self, members: &[i16]) {
+    fn wipe_out_class(&mut self, members: &[Species]) {
         let (mut game_over, mut told_of_death, mut logged) = (false, false, false);
         for &species in members {
-            let t = self.monster_types[species as usize];
+            let t = self.monster_types[species.index()];
             let name = t.names[2].unwrap_or_default();
             let names = plural(name);
             if self.is_own_kind(species)
@@ -225,7 +227,7 @@ impl Game {
                 // Suppress feedback about quest beings except for those
                 // applicable to our own role.
                 let foreign = matches!(t.sound, MS_LEADER | MS_NEMESIS | MS_GUARDIAN)
-                    && self.quest_info(t.sound) != species;
+                    && Species(self.quest_info(t.sound)) != species;
                 // Non-leader/nemesis/guardian role-specific monster.
                 let nuisance = species == PM_NINJA && self.role.species != PM_SAMURAI;
                 if !foreign && !nuisance {
@@ -253,14 +255,14 @@ impl Game {
     }
 
     /// Setting no-corpse affects wishing and random tin generation.
-    fn mark_genocided(&mut self, species: i16) {
-        self.monster_vitals[species as usize].flags |= G_GENOD | STATUS_NO_CORPSE;
+    fn mark_genocided(&mut self, species: Species) {
+        self.monster_vitals[species.index()].flags |= G_GENOD | STATUS_NO_CORPSE;
     }
 
     /// Which species goes, and whether the hero is of it; `None` if nothing
     /// happens after all.
     /// C: read.c:do_genocide()
-    fn choose_genocide(&mut self, how: Genocide) -> Option<(i16, bool)> {
+    fn choose_genocide(&mut self, how: Genocide) -> Option<(Species, bool)> {
         let mut attempt = 0;
         // With a cursed effect there is no free pass (unless no monster can be
         // found).
@@ -326,7 +328,7 @@ impl Game {
             if self.is_own_kind(species) {
                 return Some((species, true));
             }
-            let t = self.monster_types[species as usize];
+            let t = self.monster_types[species.index()];
             let side = sign_of(i32::from(self.hero.alignment.kind));
             if t.is_human() {
                 self.adjust_alignment(-side);
@@ -362,7 +364,7 @@ impl Game {
                 None => return,
             }
         };
-        let t = self.monster_types[species as usize];
+        let t = self.monster_types[species.index()];
         let name = t.names[2].unwrap_or_default();
         let mut which = "all ";
         let shown = if !self.hallucination() {
@@ -423,10 +425,10 @@ impl Game {
 
     /// Makes some `species`, called `name`, around the hero.
     /// C: read.c:do_genocide()
-    fn send_in_monsters(&mut self, species: i16, name: &str) {
+    fn send_in_monsters(&mut self, species: Species, name: &str) {
         let before = self.monster_census(false);
-        let flags = |g: &Self| g.monster_vitals[species as usize].flags;
-        let unique = self.monster_types[species as usize]
+        let flags = |g: &Self| g.monster_vitals[species.index()].flags;
+        let unique = self.monster_types[species.index()]
             .generation_flags
             .intersects(G_UNIQ);
         let mut any = false;

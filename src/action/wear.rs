@@ -993,7 +993,7 @@ impl Game {
         let left = slips(self, self.worn.left_ring, !righty);
         let right = slips(self, self.worn.right_ring, righty);
         let mut also = "";
-        let no_limbs = self.monster_types[self.hero.current_species as usize].has_no_limbs();
+        let no_limbs = self.monster_types[self.hero.current_species.index()].has_no_limbs();
         if self.worn.gloves.is_none() && (left.is_some() || right.is_some()) && !no_limbs {
             let msg = if left.is_some() && right.is_some() {
                 let fingers = self.fingers_or_gloves(false);
@@ -1603,7 +1603,7 @@ impl Game {
             }
             Err(WearProblem::Horns) => {
                 let name = self.armor_simple_name(object);
-                let form = &self.monster_types[self.hero.current_species as usize];
+                let form = &self.monster_types[self.hero.current_species.index()];
                 let s = if form.horn_count() == 1 { "" } else { "s" };
                 self.print_message_the(&format!("{name} won't fit over your horn{s}."));
                 None
@@ -1644,7 +1644,7 @@ impl Game {
     /// [`Game::can_wear_object_noisy`] without the messages.
     fn can_wear_object(&self, object: ObjectId) -> Result<i64, WearProblem> {
         let polymorphed = self.hero_polymorphed();
-        let form = self.monster_types[self.hero.current_species as usize];
+        let form = self.monster_types[self.hero.current_species.index()];
         let o = self.objects.get(object);
         let object_class = &self.object_types.types[o.kind.index()];
         let w = &self.worn;
@@ -1822,7 +1822,7 @@ impl Game {
                 return ECMD_OK;
             }
         } else if eyewear {
-            let form = &self.monster_types[self.hero.current_species as usize];
+            let form = &self.monster_types[self.hero.current_species.index()];
             if !form.has_head() {
                 let what = self.a_simple_object_name(object);
                 self.you(&format!("have no head to wear {what} on."));
@@ -1892,7 +1892,7 @@ impl Game {
     /// if it cannot go on.
     fn ring_finger(&mut self) -> Result<i64, i32> {
         let w = self.worn;
-        let form = self.monster_types[self.hero.current_species as usize];
+        let form = self.monster_types[self.hero.current_species.index()];
         if form.has_no_limbs() {
             self.you("cannot make the ring stick to your body.");
             return Err(ECMD_OK);
@@ -1983,7 +1983,7 @@ impl Game {
     /// The `W` command.
     /// C: do_wear.c:dowear()
     pub(crate) fn wear_command(&mut self) -> i32 {
-        let form = &self.monster_types[self.hero.current_species as usize];
+        let form = &self.monster_types[self.hero.current_species.index()];
         if form.is_very_small() || form.has_no_hands() {
             self.print_message("Don't even bother.");
             return ECMD_OK;
@@ -2008,7 +2008,7 @@ impl Game {
                 .blindfold
                 .is_some_and(|b| self.objects.get(b).kind == LENSES);
             let eyewear = if lenses { "some lenses" } else { "a blindfold" };
-            let form = &self.monster_types[self.hero.current_species as usize];
+            let form = &self.monster_types[self.hero.current_species.index()];
             let ring = if form.humanoid() { "ring-" } else { "" };
             let fingers = self.fingers_or_gloves(false);
             self.your(&format!(
@@ -2031,7 +2031,7 @@ impl Game {
         let w = self.worn;
         let is = |slot: Option<ObjectId>| slot == Some(object);
         if is(w.right_ring) || is(w.left_ring) {
-            if self.monster_types[self.hero.current_species as usize].has_no_limbs() {
+            if self.monster_types[self.hero.current_species.index()].has_no_limbs() {
                 self.print_message_the("ring is stuck.");
                 return;
             }
@@ -2505,7 +2505,7 @@ impl Game {
     /// C: do_wear.c:find_ac()
     pub(crate) fn find_armor_class(&mut self) {
         let mut armor_class =
-            i32::from(self.monster_types[self.hero.current_species as usize].armor_class);
+            i32::from(self.monster_types[self.hero.current_species.index()].armor_class);
         let w = self.worn;
         for o in [
             w.body_armor,

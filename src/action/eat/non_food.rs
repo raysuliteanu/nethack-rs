@@ -382,7 +382,7 @@ impl Game {
             RIN_SEE_INVISIBLE => {
                 self.set_mimic_blocking();
                 self.see_monsters();
-                let you = &self.monster_types[self.hero.current_species as usize];
+                let you = &self.monster_types[self.hero.current_species.index()];
                 if self.hero_invisible()
                     && before == 0
                     && self.hero.properties[SEE_INVIS].extrinsic == 0

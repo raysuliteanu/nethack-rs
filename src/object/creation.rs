@@ -25,6 +25,7 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::object::*;
 use crate::tables::GenerationFlags;
 use crate::tables::MonsterFlags2;
+use crate::tables::Species;
 use crate::tables::ids::*;
 use crate::timer::{REVIVE_MON, ROT_CORPSE, SHRINK_GLOB, TIMER_OBJECT, TimerArg, ZOMBIFY_MON};
 
@@ -188,7 +189,7 @@ fn pick_class(rng: &mut crate::rng::GameRng, probs: &[ClassProbability]) -> i8 {
 /// The living counterpart of an undead monster type.
 /// C: mon.c:undead_to_corpse()
 pub(crate) fn undead_to_corpse(species: i32) -> i32 {
-    let living = match species as i16 {
+    let living = match Species(species as i16) {
         PM_KOBOLD_ZOMBIE | PM_KOBOLD_MUMMY => PM_KOBOLD,
         PM_DWARF_ZOMBIE | PM_DWARF_MUMMY => PM_DWARF,
         PM_GNOME_ZOMBIE | PM_GNOME_MUMMY => PM_GNOME,
@@ -199,7 +200,7 @@ pub(crate) fn undead_to_corpse(species: i32) -> i32 {
         PM_ETTIN_ZOMBIE | PM_ETTIN_MUMMY => PM_ETTIN,
         _ => return species,
     };
-    i32::from(living)
+    i32::from(living.0)
 }
 
 /// The zombie a corpse of monster type `monster_type` rises as, or `NON_PM`.
@@ -208,7 +209,7 @@ pub(crate) fn zombie_form(monster_type: &crate::tables::MonsterType) -> i32 {
     let zombie = match monster_type.symbol {
         S_KOBOLD => PM_KOBOLD_ZOMBIE,
         S_ORC => PM_ORC_ZOMBIE,
-        S_GIANT if monster_type.index == i32::from(PM_ETTIN) => PM_ETTIN_ZOMBIE,
+        S_GIANT if monster_type.index == i32::from(PM_ETTIN.0) => PM_ETTIN_ZOMBIE,
         S_GIANT => PM_GIANT_ZOMBIE,
         S_HUMAN | S_KOP if monster_type.is_elf() => PM_ELF_ZOMBIE,
         S_HUMAN | S_KOP => PM_HUMAN_ZOMBIE,
@@ -216,15 +217,15 @@ pub(crate) fn zombie_form(monster_type: &crate::tables::MonsterType) -> i32 {
         S_GNOME => PM_GNOME_ZOMBIE,
         _ => NON_PM,
     };
-    i32::from(zombie)
+    i32::from(zombie.0)
 }
 
 /// C macro: eat.c:nonrotting_corpse()
 fn non_rotting_corpse_type(species: i32) -> bool {
-    species == i32::from(PM_LIZARD)
-        || species == i32::from(PM_LICHEN)
+    species == i32::from(PM_LIZARD.0)
+        || species == i32::from(PM_LICHEN.0)
         || crate::tables::MONSTERS[species as usize].is_rider()
-        || species == i32::from(PM_ACID_BLOB)
+        || species == i32::from(PM_ACID_BLOB.0)
 }
 
 impl Game {
@@ -242,7 +243,7 @@ impl Game {
     }
 
     /// C macro: you.h:Role_if()
-    fn role_is(&self, species: i16) -> bool {
+    fn role_is(&self, species: Species) -> bool {
         self.role.species == species
     }
 
@@ -583,7 +584,7 @@ impl Game {
         max_adjustment: i32,
     ) -> i32 {
         if let Some(monster_type) = self.random_species_adjusted(min_adjustment, max_adjustment) {
-            return i32::from(monster_type);
+            return i32::from(monster_type.0);
         }
         let excluded_flags = G_UNIQ
             | G_NOGEN
@@ -595,7 +596,7 @@ impl Game {
         loop {
             let i = self
                 .rng
-                .range(i32::from(SPECIAL_PM - LOW_PM), i32::from(LOW_PM));
+                .range(i32::from(SPECIAL_PM.0 - LOW_PM.0), i32::from(LOW_PM.0));
             if self.monster_types[i as usize].generation_flags & excluded_flags
                 == GenerationFlags::empty()
             {
@@ -689,16 +690,17 @@ impl Game {
                             }
                         }
                         if tries == 0 {
-                            self.object_mut(object).corpse_species = i32::from(PM_HUMAN);
+                            self.object_mut(object).corpse_species = i32::from(PM_HUMAN.0);
                         }
                     }
                     EGG => {
-                        self.object_mut(object).corpse_species = i32::from(NON_PM);
+                        self.object_mut(object).corpse_species = i32::from(NON_PM.0);
                         if self.rng.below(3) == 0 {
                             for _ in 0..200 {
                                 let species = self.random_monster_species();
                                 let species = self.can_be_hatched(species);
-                                if species != i32::from(NON_PM) && !self.dead_species(species, true)
+                                if species != i32::from(NON_PM.0)
+                                    && !self.dead_species(species, true)
                                 {
                                     self.object_mut(object).corpse_species = species;
                                     break;
@@ -707,7 +709,7 @@ impl Game {
                         }
                     }
                     TIN => {
-                        self.object_mut(object).corpse_species = i32::from(NON_PM);
+                        self.object_mut(object).corpse_species = i32::from(NON_PM.0);
                         if self.rng.below(6) == 0 {
                             self.set_tin_variety(object, SPINACH_TIN);
                         } else {
@@ -747,7 +749,7 @@ impl Game {
                     o.known = true;
                     o.description_known = true;
                     o.corpse_species =
-                        i32::from(PM_GRAY_OOZE + (object_type.0 - GLOB_OF_GRAY_OOZE.0));
+                        i32::from(PM_GRAY_OOZE.0 + (object_type.0 - GLOB_OF_GRAY_OOZE.0));
                     self.start_glob_timeout(object, 0);
                 } else if object_type != CORPSE
                     && object_type != MEAT_RING
@@ -1014,7 +1016,7 @@ impl Game {
         });
         self.unknow_object(object);
         let o = self.object_mut(object);
-        o.corpse_species = i32::from(NON_PM);
+        o.corpse_species = i32::from(NON_PM.0);
         o.lua_reference_count = 0;
         o.previously_picked_up = false;
 
@@ -1029,23 +1031,23 @@ impl Game {
         } else {
             o.kind
         };
-        if kind == CORPSE && self.object(object).corpse_species == i32::from(NON_PM) {
+        if kind == CORPSE && self.object(object).corpse_species == i32::from(NON_PM.0) {
             let mut species = undead_to_corpse(self.random_monster_species());
             if self.monster_vitals[species as usize]
                 .flags
                 .intersects(STATUS_NO_CORPSE | G_GONE)
             {
-                species = i32::from(self.role.species);
+                species = i32::from(self.role.species.0);
             }
             self.object_mut(object).corpse_species = species;
         }
         if matches!(kind, CORPSE | STATUE | FIGURINE) {
-            if self.object(object).corpse_species == i32::from(NON_PM) {
+            if self.object(object).corpse_species == i32::from(NON_PM.0) {
                 let species = self.random_monster_species();
                 self.object_mut(object).corpse_species = species;
             }
             let species = self.object(object).corpse_species;
-            if species != i32::from(NON_PM) {
+            if species != i32::from(NON_PM.0) {
                 let monster_type = self.monster_types[species as usize];
                 let special = if monster_type.is_neuter() {
                     CORPSTAT_NEUTER
@@ -1122,13 +1124,13 @@ impl Game {
             }
             FIGURINE => {
                 let carried = matches!(self.object(object).location, OBJ_INVENT | OBJ_MINVENT);
-                if id != i32::from(NON_PM) && !self.dead_species(id, true) && carried {
+                if id != i32::from(NON_PM.0) && !self.dead_species(id, true) && carried {
                     self.attach_figurine_transform_timeout(object);
                 }
                 self.object_mut(object).weight = self.weight(object) as u32;
             }
             EGG => {
-                if id != i32::from(NON_PM) && !self.dead_species(id, true) {
+                if id != i32::from(NON_PM.0) && !self.dead_species(id, true) {
                     self.attach_egg_hatch_timeout(object, when);
                 }
             }
@@ -1141,7 +1143,7 @@ impl Game {
     pub(crate) fn rider_revival_time(&mut self, object: ObjectId, retry: bool) -> i64 {
         let min_turn = if retry {
             3
-        } else if self.object(object).corpse_species == i32::from(PM_DEATH) {
+        } else if self.object(object).corpse_species == i32::from(PM_DEATH.0) {
             6
         } else {
             12
@@ -1161,7 +1163,7 @@ impl Game {
     /// C: mkobj.c:start_corpse_timeout()
     pub(crate) fn start_corpse_timeout(&mut self, body: ObjectId) {
         let corpse_species = self.object(body).corpse_species;
-        if corpse_species == i32::from(PM_LIZARD) || corpse_species == i32::from(PM_LICHEN) {
+        if corpse_species == i32::from(PM_LIZARD.0) || corpse_species == i32::from(PM_LICHEN.0) {
             return;
         }
         let mut action = ROT_CORPSE;
@@ -1188,7 +1190,7 @@ impl Game {
                 }
             }
         } else if self.zombify
-            && zombie_form(&monster_type) != i32::from(NON_PM)
+            && zombie_form(&monster_type) != i32::from(NON_PM.0)
             && self.object(body).corrosion == 0
         {
             action = ZOMBIFY_MON;
@@ -1220,20 +1222,20 @@ impl Game {
     /// C: mon.c:can_be_hatched()
     pub(crate) fn can_be_hatched(&mut self, species: i32) -> i32 {
         let mut species = species;
-        if species == i32::from(PM_SCORPIUS) {
-            species = i32::from(PM_SCORPION);
+        if species == i32::from(PM_SCORPIUS.0) {
+            species = i32::from(PM_SCORPION.0);
         }
         species = crate::monster::monster_type::little_to_big(species);
-        if species == i32::from(PM_KILLER_BEE)
-            || species == i32::from(PM_GARGOYLE)
+        if species == i32::from(PM_KILLER_BEE.0)
+            || species == i32::from(PM_GARGOYLE.0)
             || (self.monster_types[species as usize].lays_eggs()
                 && (self.rng.below(77) == 0
-                    || (species != i32::from(PM_QUEEN_BEE)
-                        && species != i32::from(PM_WINGED_GARGOYLE))))
+                    || (species != i32::from(PM_QUEEN_BEE.0)
+                        && species != i32::from(PM_WINGED_GARGOYLE.0))))
         {
             species
         } else {
-            i32::from(NON_PM)
+            i32::from(NON_PM.0)
         }
     }
 
@@ -1241,7 +1243,7 @@ impl Game {
     /// been genocided.
     /// C: mon.c:dead_species()
     pub(crate) fn dead_species(&self, species: i32, egg: bool) -> bool {
-        if species < i32::from(LOW_PM) {
+        if species < i32::from(LOW_PM.0) {
             return true;
         }
         let alternative_species = if egg {
@@ -1261,11 +1263,11 @@ impl Game {
         let r = if forced_type == SPINACH_TIN
             || (forced_type == HEALTHY_TIN
                 // Empty or already spinach, or replace meat.
-                && (species == i32::from(NON_PM)
+                && (species == i32::from(NON_PM.0)
                     || !self.monster_types[species as usize].vegetarian()))
         {
             let o = self.object_mut(object);
-            o.corpse_species = i32::from(NON_PM);
+            o.corpse_species = i32::from(NON_PM.0);
             o.special = 1;
             return;
         } else if forced_type == HEALTHY_TIN {
@@ -1433,7 +1435,7 @@ impl Game {
         self.blessing_changed(object, old_light);
         let o = self.object(object);
         if o.kind == FIGURINE
-            && o.corpse_species != i32::from(NON_PM)
+            && o.corpse_species != i32::from(NON_PM.0)
             && !self.dead_species(o.corpse_species, true)
             && matches!(self.object(object).location, OBJ_INVENT | OBJ_MINVENT)
         {
@@ -2004,7 +2006,7 @@ impl Game {
         }
         if (b.kind == EGG && (b.timer_count != 0 || a.timer_count != 0))
             || (b.kind == CORPSE
-                && a.corpse_species >= i32::from(LOW_PM)
+                && a.corpse_species >= i32::from(LOW_PM.0)
                 && self.monster_types[a.corpse_species as usize].is_reviver())
         {
             return false;
@@ -2522,7 +2524,7 @@ impl Game {
     pub fn make_corpse_or_statue(
         &mut self,
         object_type: ObjectTypeId,
-        monster_type: Option<i16>,
+        monster_type: Option<Species>,
         x: i16,
         y: i16,
         corpse_flags: i8,
@@ -2541,19 +2543,19 @@ impl Game {
         o.corrosion = u8::from(never_revives);
         if let Some(monster_type) = monster_type {
             let old_species = self.object(object).corpse_species;
-            self.object_mut(object).corpse_species = i32::from(monster_type);
+            self.object_mut(object).corpse_species = i32::from(monster_type.0);
             self.object_mut(object).weight = self.weight(object) as u32;
             let special = |game: &Self, count: i32| {
                 count >= 0
-                    && (count == i32::from(PM_LIZARD)
-                        || count == i32::from(PM_LICHEN)
+                    && (count == i32::from(PM_LIZARD.0)
+                        || count == i32::from(PM_LICHEN.0)
                         || game.monster_types[count as usize].symbol == S_TROLL
                         || game.monster_types[count as usize].is_rider())
             };
             if self.object(object).kind == CORPSE
                 && (self.zombify
                     || special(self, old_species)
-                    || special(self, i32::from(monster_type)))
+                    || special(self, i32::from(monster_type.0)))
             {
                 self.object_stop_timers(object);
                 self.start_corpse_timeout(object);
@@ -2577,7 +2579,7 @@ impl Game {
         traits.worm_number = 0;
         // It might have been killed by repeated life draining; make sure it can
         // survive if revived.
-        let base = i32::from(self.monster_types[traits.species as usize].level);
+        let base = i32::from(self.monster_types[traits.species.index()].level);
         if traits.max_hit_points <= base {
             traits.max_hit_points = base + 1;
         }
@@ -2596,7 +2598,7 @@ impl Game {
         &mut self,
         monster: crate::game::MonsterId,
         keeps_traits: bool,
-        species: i16,
+        species: Species,
         x: i16,
         y: i16,
         flags: i8,
@@ -2613,7 +2615,7 @@ impl Game {
     pub(crate) fn make_statue_of(
         &mut self,
         monster: crate::game::MonsterId,
-        species: i16,
+        species: Species,
         x: i16,
         y: i16,
         flags: i8,
@@ -2627,15 +2629,14 @@ impl Game {
         &mut self,
         kind: ObjectTypeId,
         monster: crate::game::MonsterId,
-        species: i16,
+        species: Species,
         x: i16,
         y: i16,
         flags: i8,
     ) -> ObjectId {
         // Don't give a revive timer to a cancelled troll's corpse.
         let never = self.corpses_never_revive;
-        if self.monsters.get(monster).cancelled && !self.monster_types[species as usize].is_rider()
-        {
+        if self.monsters.get(monster).cancelled && !self.monster_types[species.index()].is_rider() {
             self.corpses_never_revive = true;
         }
         let remains = self.make_corpse_or_statue(kind, Some(species), x, y, flags);

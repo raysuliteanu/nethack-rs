@@ -16,6 +16,7 @@ use super::{
 };
 use crate::dungeon::level::Coord;
 use crate::game::Game;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 impl Game {
@@ -190,8 +191,8 @@ impl Game {
     /// The glyph of part `symbol` (`S_sw_tl` ..) of monster `species`'s
     /// stomach.
     /// C: display.c:swallow_to_glyph()
-    fn swallow_to_glyph(&mut self, species: i16, symbol: u32) -> i32 {
-        let m_3 = i32::from(self.what_monster(species)) << 3;
+    fn swallow_to_glyph(&mut self, species: Species, symbol: u32) -> i32 {
+        let m_3 = i32::from(self.what_monster(species).0) << 3;
         let symbol = if (S_sw_tl..=S_sw_br).contains(&symbol) {
             symbol
         } else {
@@ -222,7 +223,7 @@ impl Game {
             .stuck_to
             .expect("a swallowed hero has an engulfer");
         let swallower =
-            self.monster_types[self.monsters.get(stuck).species as usize].species_index_of();
+            self.monster_types[self.monsters.get(stuck).species.index()].species_index_of();
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let left_ok = crate::dungeon::level::is_on_map(hero_x - 1, hero_y);
         let right_ok = crate::dungeon::level::is_on_map(hero_x + 1, hero_y);

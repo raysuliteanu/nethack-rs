@@ -1014,7 +1014,7 @@ impl Game {
         let (x0, y0) = (self.hero.position.x, self.hero.position.y);
         self.hero.previous_x = x0;
         self.hero.previous_y = y0;
-        let you = &self.monster_types[self.hero.current_species as usize];
+        let you = &self.monster_types[self.hero.current_species.index()];
         let is_mimic = you.symbol == crate::tables::ids::S_MIMIC;
         if !self.hero_hide_under() && is_mimic {
             // Mimics stop being unnoticed.

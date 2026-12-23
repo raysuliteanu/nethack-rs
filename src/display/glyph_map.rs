@@ -58,7 +58,7 @@ impl Game {
             && (GLYPH_PET_OFF..GLYPH_INVIS_OFF).contains(&glyph)
             && let Some(species) = glyph_species(glyph)
         {
-            let class = self.monster_types[species as usize].symbol;
+            let class = self.monster_types[species.index()].symbol;
             mapping.symbol_index = (class as usize + SYM_OFF_M) as u16;
         }
         GlyphInfo {

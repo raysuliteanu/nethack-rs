@@ -392,7 +392,7 @@ impl Game {
     /// The `z` command.
     /// C: zap.c:dozap()
     pub(crate) fn zap_command(&mut self) -> i32 {
-        if self.monster_types[self.hero.current_species as usize].has_no_hands() {
+        if self.monster_types[self.hero.current_species.index()].has_no_hands() {
             self.you("aren't able to zap anything in your current form.");
             return ECMD_OK;
         }
@@ -1015,7 +1015,7 @@ impl Game {
     /// C: zap.c:revive_egg()
     pub(crate) fn revive_egg(&mut self, object: ObjectId) {
         let species = self.objects.get(object).corpse_species;
-        if species != i32::from(NON_PM) && !self.dead_species(species, true) {
+        if species != i32::from(NON_PM.0) && !self.dead_species(species, true) {
             self.attach_egg_hatch_timeout(object, 0);
         }
     }
@@ -1282,7 +1282,7 @@ impl Game {
             self.zap_map(x, y, object);
         }
         // A zap upward hits what the hero hides under.
-        let you = &self.monster_types[self.hero.current_species as usize];
+        let you = &self.monster_types[self.hero.current_species.index()];
         if dz < 0
             && self.hero.undetected
             && you.hides_under()

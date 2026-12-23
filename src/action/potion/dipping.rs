@@ -264,7 +264,7 @@ impl Game {
         }
         if potion_type == POT_ACID
             && object_type == CORPSE
-            && self.objects.get(object).corpse_species == i32::from(PM_LICHEN)
+            && self.objects.get(object).corpse_species == i32::from(PM_LICHEN.0)
         {
             let name = self.object_name_with_corpse(object);
             let name = self.the_upper(&name);
@@ -520,7 +520,7 @@ impl Game {
         let at = self.hero.position;
         let mut made = 0;
         while (limit == 0 || made < limit)
-            && !self.monster_vitals[PM_ERINYS as usize]
+            && !self.monster_vitals[PM_ERINYS.index()]
                 .flags
                 .intersects(G_GENOD | G_EXTINCT)
         {

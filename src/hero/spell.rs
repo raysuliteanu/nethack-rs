@@ -755,7 +755,7 @@ impl Game {
                 let engulfer = self.hero.stuck_to.filter(|_| self.hero.swallowed);
                 let atmosphere = if let Some(engulfer) = engulfer {
                     let t = self.monster_type_of(engulfer);
-                    if t.index == i32::from(PM_FOG_CLOUD) {
+                    if t.index == i32::from(PM_FOG_CLOUD.0) {
                         "mist"
                     } else if t.is_whirly() {
                         "maelstrom"

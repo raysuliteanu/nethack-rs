@@ -344,7 +344,7 @@ unsafe extern "C" fn obj_to_table(state: *mut ffi::lua_State) -> c_int {
             set_int(state, c"cknown", i64::from(o.contents_known));
             set_int(state, c"lknown", i64::from(o.lock_known));
             set_int(state, c"corpsenm", i64::from(o.corpse_species));
-            if o.corpse_species != i32::from(NON_PM)
+            if o.corpse_species != i32::from(NON_PM.0)
                 && matches!(o.kind, TIN | CORPSE | EGG | FIGURINE | STATUE)
             {
                 let name =

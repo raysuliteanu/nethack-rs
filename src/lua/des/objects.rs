@@ -20,6 +20,7 @@ use crate::lua::LUA_TFUNCTION;
 use crate::lua::ffi;
 use crate::lua::{LUA_TSTRING, LUA_TTABLE, raise_error};
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 use crate::tables::ids::{CORPSE, LOW_PM, NUMMONS, STATUE};
 use std::ffi::{CStr, c_int};
 
@@ -113,7 +114,7 @@ pub(super) unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int 
                 coord: ScriptCoord::Random(0),
                 special: -127,
                 curse_state: 0,
-                corpse_species: i32::from(NON_PM),
+                corpse_species: i32::from(NON_PM.0),
                 name: None,
                 quantity: -1,
                 buried: false,
@@ -223,7 +224,7 @@ pub(super) unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int 
                     if (o.id == TIN && (is(b"spinach") || is(b"empty")))
                         || (o.id == EGG && is(b"empty"))
                     {
-                        o.corpse_species = i32::from(NON_PM);
+                        o.corpse_species = i32::from(NON_PM.0);
                         o.special = i32::from(is(b"spinach"));
                         not_species_object = true;
                     } else if wanted_species.len() == 1
@@ -235,8 +236,8 @@ pub(super) unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int 
                             G_NOGEN | G_IGNORE,
                         );
                     } else {
-                        species = (LOW_PM..NUMMONS).find(|&i| {
-                            game.monster_types[i as usize]
+                        species = (LOW_PM.0..NUMMONS).map(Species).find(|&i| {
+                            game.monster_types[i.index()]
                                 .names
                                 .iter()
                                 .flatten()
@@ -244,7 +245,7 @@ pub(super) unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int 
                         });
                     }
                     match species {
-                        Some(species) => o.corpse_species = i32::from(species),
+                        Some(species) => o.corpse_species = i32::from(species.0),
                         None if !not_species_object => {
                             return raise_error(state, "Unknown montype");
                         }
@@ -361,8 +362,8 @@ fn create_object(
         _ => {}
     }
     // corpsenm is "empty" if -1, random if -2, otherwise specific.
-    if o.corpse_species != i32::from(NON_PM) {
-        let corpse_species = if o.corpse_species == i32::from(NON_PM) - 1 {
+    if o.corpse_species != i32::from(NON_PM.0) {
+        let corpse_species = if o.corpse_species == i32::from(NON_PM.0) - 1 {
             game.random_monster_species()
         } else {
             o.corpse_species
@@ -458,7 +459,7 @@ fn create_object(
     }
     if o.id == STATUE
         && game.topology.is_named(game.hero.level, "medusa")
-        && o.corpse_species == i32::from(NON_PM)
+        && o.corpse_species == i32::from(NON_PM.0)
     {
         // Medusa's statues are petrified monsters: not stone-resistant, and
         // holding the monster's inventory.

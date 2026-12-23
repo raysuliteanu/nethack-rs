@@ -56,6 +56,7 @@ use std::collections::HashMap;
 use crate::dungeon::level::Coord;
 use crate::game::{MonsterId, ObjectId};
 use crate::tables::MonsterType;
+use crate::tables::Species;
 
 /// The size of `struct monst` on the 64-bit lanes; the oracle tests record
 /// every field's offset for the save codec.
@@ -296,7 +297,7 @@ pub struct RemnantInfo {
     pub(crate) luck: i8,
     /// The role's monster type.
     /// C: mnum
-    pub(crate) species: i16,
+    pub(crate) species: Species,
     pub(crate) female: bool,
     pub(crate) demigod: bool,
     pub(crate) crowned: bool,
@@ -320,7 +321,9 @@ pub struct MonsterExtensions {
     pub pet: Option<PetMemory>,
     /// C: ebones
     pub remnant: Option<RemnantInfo>,
-    /// What a mimic poses as (`NON_PM` when unset).
+    /// What a mimic poses as (`NON_PM` when unset). An `int` in C, kept at
+    /// that width as the save holds it, so not a [`crate::tables::Species`];
+    /// wrapped as one where it is read.
     /// C: mcorpsenm
     pub corpse_species: i32,
 }
@@ -350,14 +353,14 @@ pub struct Monster {
     pub next: Option<MonsterId>,
     /// The current form, an index into `mons[]`. C keeps a pointer.
     /// C: data
-    pub species: i16,
+    pub species: Species,
     /// C: m_id
     pub id: u32,
     /// The monster index C saves for `data`.
     /// C: mnum
-    pub species_index: i16,
+    pub species_index: Species,
     /// C: cham
-    pub shapeshifter_species: i16,
+    pub shapeshifter_species: Species,
     pub movement: i16,
     /// C: m_lev
     pub level: u8,
@@ -578,7 +581,7 @@ impl crate::game::Game {
         if self.following_pets == Some(id) {
             self.following_pets = next;
         }
-        let kind = self.monster_types[species as usize];
+        let kind = self.monster_types[species.index()];
         self.detach_monster(id, &kind, false);
     }
 
@@ -800,7 +803,7 @@ impl crate::game::Game {
     }
 
     pub(crate) fn monster_type_of(&self, id: crate::game::MonsterId) -> MonsterType {
-        self.monster_types[self.monster(id).species as usize]
+        self.monster_types[self.monster(id).species.index()]
     }
 
     pub(crate) fn monster(&self, id: crate::game::MonsterId) -> &crate::monster::Monster {

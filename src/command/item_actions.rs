@@ -225,7 +225,7 @@ impl Game {
             return false;
         }
         let species = self.hero.current_species;
-        let t = &self.monster_types[species as usize];
+        let t = &self.monster_types[species.index()];
         if species == PM_FIRE_ELEMENTAL && self.is_flammable(object) {
             return true;
         }
@@ -532,7 +532,7 @@ impl Game {
             let text = "Try to invoke a unique power of this object";
             add(self, &["invoke"], &[letter], b'V', text);
         }
-        let form = &self.monster_types[self.hero.current_species as usize];
+        let form = &self.monster_types[self.hero.current_species.index()];
         let (cannot_wield, two_weapon) = (form.cant_wield(), form.could_two_weapon());
         if is_wielded || cannot_wield {
             // Already wielded, or never.

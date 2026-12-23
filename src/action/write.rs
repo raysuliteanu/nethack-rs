@@ -112,7 +112,7 @@ impl Game {
     /// C: spell.c:known_spell()
     /// C: write.c:new_book_description()
     pub(super) fn write_command(&mut self, pen: ObjectId) -> i32 {
-        if self.monster_types[self.hero.current_species as usize].has_no_hands() {
+        if self.monster_types[self.hero.current_species.index()].has_no_hands() {
             self.you("need hands to be able to write!");
             return ECMD_OK;
         }

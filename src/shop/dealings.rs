@@ -1243,7 +1243,7 @@ impl Game {
                 && !owes
                 && !angry
                 && !shop.following
-                && self.hero.rises_as < LOW_PM
+                && self.hero.rises_as < LOW_PM.0
             {
                 taken = self.inventory.is_some();
                 if taken && !quiet {

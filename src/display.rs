@@ -43,6 +43,7 @@ use crate::monster::creation::{
 };
 use crate::object::OBJ_FLOOR;
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 use crate::tables::ids::*;
 use wall_angles::wall_angle;
 
@@ -254,7 +255,7 @@ pub(crate) fn glyph_is_monster(glyph: i32) -> bool {
 
 /// The monster type that `glyph` shows, if any.
 /// C macro: display.h:glyph_to_mon()
-pub(crate) fn glyph_species(glyph: i32) -> Option<i16> {
+pub(crate) fn glyph_species(glyph: i32) -> Option<Species> {
     let offset = if (GLYPH_MON_OFF..GLYPH_INVIS_OFF).contains(&glyph) {
         glyph - GLYPH_MON_OFF
     } else if (GLYPH_DETECT_OFF..GLYPH_BODY_OFF).contains(&glyph) {
@@ -265,7 +266,7 @@ pub(crate) fn glyph_species(glyph: i32) -> Option<i16> {
         return None;
     };
     // Males, then females, of each kind of glyph.
-    Some((offset % i32::from(NUMMONS)) as i16)
+    Some(Species((offset % i32::from(NUMMONS)) as i16))
 }
 
 /// An object class's generic glyph, on its own or on top of a pile.
@@ -354,8 +355,8 @@ fn glyph_kind(glyph: i32) -> (&'static str, i32) {
 
 /// C macro: display.h:monnum_to_glyph()
 /// C macro: display.h:petnum_to_glyph()
-fn monster_glyph(species: i16, female: bool) -> i32 {
-    i32::from(species)
+fn monster_glyph(species: Species, female: bool) -> i32 {
+    i32::from(species.0)
         + if female {
             GLYPH_MON_FEM_OFF
         } else {
@@ -363,8 +364,8 @@ fn monster_glyph(species: i16, female: bool) -> i32 {
         }
 }
 
-fn pet_glyph(species: i16, female: bool) -> i32 {
-    i32::from(species)
+fn pet_glyph(species: Species, female: bool) -> i32 {
+    i32::from(species.0)
         + if female {
             GLYPH_PET_FEM_OFF
         } else {
@@ -686,7 +687,7 @@ impl Game {
             } else {
                 GLYPH_RIDDEN_MALE_OFF
             };
-            let glyph = i32::from(self.what_monster(species)) + offset;
+            let glyph = i32::from(self.what_monster(species).0) + offset;
             self.show_glyph(x, y, glyph);
             return;
         }
@@ -695,7 +696,7 @@ impl Game {
             APPEARANCE_NOTHING => self.hero_glyph(),
             APPEARANCE_FURNITURE => self.map_symbol_glyph(appearance),
             APPEARANCE_OBJECT => appearance as i32 + GLYPH_OBJ_OFF,
-            _ => monster_glyph(appearance as i16, self.hero_own_form_is_female()),
+            _ => monster_glyph(Species(appearance as i16), self.hero_own_form_is_female()),
         };
         self.show_glyph(x, y, glyph);
     }
@@ -735,7 +736,7 @@ impl Game {
         let m = self.monsters.get(monster);
         !self.blind()
             && (p.intrinsic != 0 || p.extrinsic != 0)
-            && self.monster_types[m.species as usize]
+            && self.monster_types[m.species.index()]
                 .flags3
                 .intersects(M3_INFRAVISIBLE)
             && self.vision.could_see(m.x, m.y)
@@ -746,7 +747,7 @@ impl Game {
     pub(crate) fn telepathy_senses_monster(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
         let p = self.hero.properties[TELEPAT];
-        let mindless = self.monster_types[m.species as usize].mindless();
+        let mindless = self.monster_types[m.species.index()].mindless();
         let d = self.distance_to_hero(m.x, m.y);
         !mindless
             && ((self.blind() && (p.intrinsic != 0 || p.extrinsic != 0))
@@ -760,11 +761,11 @@ impl Game {
             return false;
         }
         let data = self.monsters.get(monster).species;
-        let flags2 = self.monster_types[data as usize].flags2;
+        let flags2 = self.monster_types[data.index()].flags2;
         let w = &self.action_context.warning_type;
         w.object.intersects(flags2)
             || w.polymorphed.intersects(flags2)
-            || w.species == Some(data as usize)
+            || w.species == Some(data.index())
     }
 
     /// Whether the hero sees monster `monster` (not just senses it).
@@ -982,8 +983,8 @@ pub(crate) fn object_glyph(object_type: ObjectTypeId) -> i32 {
 }
 
 /// C macro: display.h:detected_monnum_to_glyph()
-fn detected_monster_glyph(species: i16, female: bool) -> i32 {
-    i32::from(species)
+fn detected_monster_glyph(species: Species, female: bool) -> i32 {
+    i32::from(species.0)
         + if female {
             GLYPH_DETECT_FEM_OFF
         } else {
@@ -1018,8 +1019,8 @@ impl Game {
     // display.h's glyph macros, with the display RNG for hallucination.
 
     /// C macro: display.h:random_monster()
-    fn random_monster(&mut self) -> i16 {
-        self.rng.below_on_display_rng(i32::from(NUMMONS)) as i16
+    fn random_monster(&mut self) -> Species {
+        Species(self.rng.below_on_display_rng(i32::from(NUMMONS)) as i16)
     }
 
     /// C macro: display.h:random_object()
@@ -1034,7 +1035,7 @@ impl Game {
 
     /// A random monster type while hallucinating.
     /// C macro: display.h:what_mon()
-    fn what_monster(&mut self, monster: i16) -> i16 {
+    fn what_monster(&mut self, monster: Species) -> Species {
         if self.hallucination() {
             self.random_monster()
         } else {
@@ -1046,7 +1047,7 @@ impl Game {
     fn random_object_glyph(&mut self) -> i32 {
         let random_type = self.random_object();
         if random_type == CORPSE {
-            i32::from(self.random_monster()) + GLYPH_BODY_OFF
+            i32::from(self.random_monster().0) + GLYPH_BODY_OFF
         } else {
             i32::from(random_type.0) + GLYPH_OBJ_OFF
         }
@@ -1080,10 +1081,10 @@ impl Game {
     fn monster_glyph_at(&mut self, monster: MonsterId, male_off: i32, female_off: i32) -> i32 {
         let m = self.monsters.get(monster);
         let (species, female) = (
-            self.monster_types[m.species as usize].species_index_of(),
+            self.monster_types[m.species.index()].species_index_of(),
             m.female,
         );
-        i32::from(self.what_monster(species)) + if female { female_off } else { male_off }
+        i32::from(self.what_monster(species).0) + if female { female_off } else { male_off }
     }
 
     /// The glyph for monster `monster`, as if plainly seen.
@@ -1146,7 +1147,7 @@ impl Game {
                 // C leaves the order of these two draws to the compiler,
                 // as one expression; the oracle's compilers take them left
                 // to right.
-                let species = i32::from(self.random_monster());
+                let species = i32::from(self.random_monster().0);
                 let male = self.rng.below_on_display_rng(2) == 0;
                 return species
                     + if male {

@@ -122,7 +122,7 @@ impl Game {
                 let top = self.level.objects_at[crate::dungeon::level::cell_index(hero_x, hero_y)];
                 if let Some(top) = top {
                     let o = self.objects.get(top);
-                    let horse = [PM_PONY, PM_HORSE, PM_WARHORSE].map(i32::from);
+                    let horse = [PM_PONY, PM_HORSE, PM_WARHORSE].map(|s| i32::from(s.0));
                     if o.kind == CORPSE && horse.contains(&o.corpse_species) {
                         self.print_message("Why beat a dead horse?");
                         return ECMD_TIME;

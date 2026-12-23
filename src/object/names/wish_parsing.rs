@@ -24,6 +24,7 @@ use crate::support::util::{
     compare_ignore_case, compare_ignore_case_n, digit, find_substring_ignore_case, fuzzy_match,
 };
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// Whether `u_str`, from the player, names `o_str`, from `objects[]`:
@@ -325,7 +326,7 @@ struct ObjectNameParse {
     /// C: halfeaten
     half_eaten: bool,
     /// C: mntmp
-    species: i16,
+    species: Species,
     contents: i32,
     /// C: islit
     lit: bool,
@@ -891,15 +892,15 @@ impl Game {
                 None,
             );
             if d.species == NON_PM {
-                d.species = self.rng.range(
-                    i32::from(PM_BLACK_PUDDING - PM_GRAY_OOZE),
-                    i32::from(PM_GRAY_OOZE),
-                ) as i16;
+                d.species = Species(self.rng.range(
+                    i32::from(PM_BLACK_PUDDING.0 - PM_GRAY_OOZE.0),
+                    i32::from(PM_GRAY_OOZE.0),
+                ) as i16);
             }
             if d.count < 2 && d.find_ignore_case(d.cursor, b"globs").is_some() {
                 d.count = 2;
             }
-            let name = self.monster_types[d.species as usize].names[NEUTRAL as usize]
+            let name = self.monster_types[d.species.index()].names[NEUTRAL as usize]
                 .expect("every monster has a neuter name");
             let glob = format!("glob of {name}");
             d.write_string_at(GLOBBUF, glob.as_bytes());
@@ -1037,7 +1038,7 @@ impl Game {
         if compare_ignore_case(d.s(d.cursor), b"scales") == 0
             && (PM_GRAY_DRAGON..=PM_YELLOW_DRAGON).contains(&d.species)
         {
-            d.kind = ObjectTypeId(GRAY_DRAGON_SCALES.0 + d.species - PM_GRAY_DRAGON);
+            d.kind = ObjectTypeId(GRAY_DRAGON_SCALES.0 + d.species.0 - PM_GRAY_DRAGON.0);
             d.species = NON_PM;
             return Ok(Next::Typfnd);
         }
@@ -1446,21 +1447,21 @@ impl Game {
 
     /// Makes `object`, of type `kind`, one of `species` as far as a wish can.
     /// C: objnam.c:readobjnam()
-    fn set_wished_species(&mut self, object: ObjectId, kind: ObjectTypeId, species: i16) {
+    fn set_wished_species(&mut self, object: ObjectId, kind: ObjectTypeId, species: Species) {
         let mut species = if species == PM_LONG_WORM_TAIL {
             PM_LONG_WORM
         } else {
             species
         };
-        let no_corpse = |g: &Self, species: i16| {
-            g.monster_vitals[species as usize]
+        let no_corpse = |g: &Self, species: Species| {
+            g.monster_vitals[species.index()]
                 .flags
                 .intersects(STATUS_NO_CORPSE)
         };
         // Werecreatures in beast form are all flagged no-corpse so for corpses
         // and tins, switch to their corresponding human form.
         if kind != FIGURINE
-            && self.monster_types[species as usize].is_were()
+            && self.monster_types[species.index()].is_were()
             && no_corpse(self, species)
         {
             let human = crate::monster::lycanthropy::other_were_form(species);
@@ -1468,14 +1469,14 @@ impl Game {
                 species = human;
             }
         }
-        let t = self.monster_types[species as usize];
+        let t = self.monster_types[species.index()];
         let common = !t.generation_flags.intersects(G_UNIQ) || self.wizard_mode;
         match kind {
             TIN => {
-                if self.dead_species(i32::from(species), false) {
-                    self.objects.get_mut(object).corpse_species = i32::from(NON_PM); // Empty.
+                if self.dead_species(i32::from(species.0), false) {
+                    self.objects.get_mut(object).corpse_species = i32::from(NON_PM.0); // Empty.
                 } else if common && !no_corpse(self, species) && t.corpse_nutrition != 0 {
-                    self.objects.get_mut(object).corpse_species = i32::from(species);
+                    self.objects.get_mut(object).corpse_species = i32::from(species.0);
                 }
             }
             CORPSE => {
@@ -1483,12 +1484,12 @@ impl Game {
                     if t.sound == MS_GUARDIAN {
                         species = crate::monster::monster_type::genus(species, true);
                     }
-                    self.set_corpse_species(object, i32::from(species));
+                    self.set_corpse_species(object, i32::from(species.0));
                 }
             }
             EGG => {
                 // This also sets hatch timer if appropriate.
-                let species = self.can_be_hatched(i32::from(species));
+                let species = self.can_be_hatched(i32::from(species.0));
                 self.set_corpse_species(object, species);
             }
             FIGURINE => {
@@ -1496,11 +1497,11 @@ impl Game {
                     && (!t.is_human() || t.is_were())
                     && species != PM_MAIL_DAEMON
                 {
-                    self.objects.get_mut(object).corpse_species = i32::from(species);
+                    self.objects.get_mut(object).corpse_species = i32::from(species.0);
                 }
             }
             STATUE => {
-                self.objects.get_mut(object).corpse_species = i32::from(species);
+                self.objects.get_mut(object).corpse_species = i32::from(species.0);
                 if self.objects.get(object).contents.is_some() && t.is_very_small() {
                     self.delete_contents(object); // No spellbook.
                 }
@@ -1508,7 +1509,7 @@ impl Game {
             SCALE_MAIL if (PM_GRAY_DRAGON..=PM_YELLOW_DRAGON).contains(&species) => {
                 // Dragon mail: depends on the order of objects & dragons.
                 self.objects.get_mut(object).kind =
-                    ObjectTypeId(GRAY_DRAGON_SCALE_MAIL.0 + species - PM_GRAY_DRAGON);
+                    ObjectTypeId(GRAY_DRAGON_SCALE_MAIL.0 + species.0 - PM_GRAY_DRAGON.0);
             }
             _ => {}
         }
@@ -1539,9 +1540,9 @@ impl Game {
         }
         if d.kind == CORPSE
             && d.species >= LOW_PM
-            && self.monster_types[d.species as usize].symbol == S_PUDDING
+            && self.monster_types[d.species.index()].symbol == S_PUDDING
         {
-            d.kind = ObjectTypeId(GLOB_OF_GRAY_OOZE.0 + (d.species - PM_GRAY_OOZE));
+            d.kind = ObjectTypeId(GLOB_OF_GRAY_OOZE.0 + (d.species.0 - PM_GRAY_OOZE.0));
             d.species = NON_PM;
         }
         let object = if d.kind != ObjectTypeId(0) {
@@ -1635,9 +1636,9 @@ impl Game {
                 let o = self.objects.get_mut(object);
                 o.special = 0;
                 if d.contents == TIN_EMPTY {
-                    o.corpse_species = i32::from(NON_PM);
+                    o.corpse_species = i32::from(NON_PM.0);
                 } else if d.contents == TIN_SPINACH {
-                    o.corpse_species = i32::from(NON_PM);
+                    o.corpse_species = i32::from(NON_PM.0);
                     o.special = 1;
                 }
             }
@@ -1653,7 +1654,7 @@ impl Game {
             STATUE | FIGURINE | CORPSE => {
                 let mut gender = CORPSTAT_RANDOM;
                 if d.species >= LOW_PM {
-                    let t = self.monster_types[d.species as usize];
+                    let t = self.monster_types[d.species.index()];
                     gender = if t.is_neuter() {
                         CORPSTAT_NEUTER
                     } else if t.is_male() || (d.monster_gender == 0 && !t.is_female()) {

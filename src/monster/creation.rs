@@ -19,6 +19,7 @@ use crate::support::util::sign_of;
 use crate::tables::MonsterSound;
 use crate::tables::MonsterType;
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 mod making;
@@ -49,7 +50,7 @@ pub(crate) const APPEARANCE_SEEN_CLOSE: u8 = 8;
 
 /// A golem type's fixed hit points.
 /// C: makemon.c:golemhp()
-pub(crate) fn golem_hit_points(type_: i16) -> i32 {
+pub(crate) fn golem_hit_points(type_: Species) -> i32 {
     match type_ {
         PM_STRAW_GOLEM | PM_PAPER_GOLEM => 20,
         PM_ROPE_GOLEM => 30,
@@ -66,7 +67,7 @@ pub(crate) fn golem_hit_points(type_: i16) -> i32 {
 
 /// How many of monster type `species` can be born.
 /// C: makemon.c:mbirth_limit()
-pub(super) fn birth_limit(species: i16) -> i32 {
+pub(super) fn birth_limit(species: Species) -> i32 {
     match species {
         PM_NAZGUL => 9,
         PM_ERINYS => 3,
@@ -79,9 +80,9 @@ impl Game {
     /// extinct when it reaches its limit or is unique; true if one may be
     /// made.
     /// C: makemon.c:propagate()
-    pub(crate) fn propagate(&mut self, species: i16, tally: bool, ghostly: bool) -> bool {
+    pub(crate) fn propagate(&mut self, species: Species, tally: bool, ghostly: bool) -> bool {
         let limit = birth_limit(species);
-        let i = species as usize;
+        let i = species.index();
         let gone = self.monster_vitals[i].flags.intersects(G_GONE);
         let result = i32::from(self.monster_vitals[i].born) < limit && !gone;
         let generation_flags = self.monster_types[i].generation_flags;
@@ -102,8 +103,12 @@ impl Game {
 
     /// Sets a new monster's level and hit points for type `species`.
     /// C: makemon.c:newmonhp()
-    pub(super) fn new_monster_hit_points(&mut self, monster: crate::game::MonsterId, species: i16) {
-        let monster_type = self.monster_types[species as usize];
+    pub(super) fn new_monster_hit_points(
+        &mut self,
+        monster: crate::game::MonsterId,
+        species: Species,
+    ) {
+        let monster_type = self.monster_types[species.index()];
         let level = self.adjusted_level(&monster_type);
         let mut base_hit_points = 0;
         let mut level = level;
@@ -144,21 +149,26 @@ impl Game {
     }
 
     /// C macro: makemon.c:quest_mon_represents_role()
-    fn quest_monster_represents_role(&self, monster_type: &MonsterType, role_species: i16) -> bool {
+    fn quest_monster_represents_role(
+        &self,
+        monster_type: &MonsterType,
+        role_species: Species,
+    ) -> bool {
         monster_type.symbol == S_HUMAN
             && self.role.species == role_species
             && (monster_type.sound == MS_LEADER || monster_type.sound == MS_NEMESIS)
     }
 
     /// The quest artifact (C's 0, which is `MS_SILENT`'s value) or the role's
-    /// leader, nemesis or guardian monster type.
+    /// leader, nemesis or guardian monster type. An integer, as it holds
+    /// either; callers that ask for a monster wrap it as a [`Species`].
     /// C: questpgr.c:quest_info()
     pub(crate) fn quest_info(&self, kind: MonsterSound) -> i16 {
         match kind {
             MS_SILENT => self.role.quest_artifact.0,
-            MS_LEADER => self.role.leader_species,
-            MS_NEMESIS => self.role.nemesis_species,
-            MS_GUARDIAN => self.role.guard_species,
+            MS_LEADER => self.role.leader_species.0,
+            MS_NEMESIS => self.role.nemesis_species.0,
+            MS_GUARDIAN => self.role.guard_species.0,
             _ => 0,
         }
     }
@@ -180,7 +190,7 @@ impl Game {
         if monster_type.sound == MS_NEMESIS {
             return false;
         }
-        if monster_type.index == i32::from(PM_ERINYS) {
+        if monster_type.index == i32::from(PM_ERINYS.0) {
             return self.hero.alignment.abuse == 0;
         }
         if monster_type.race_peaceful(self.race.love_mask) {
@@ -206,7 +216,7 @@ impl Game {
     /// C: makemon.c:set_malign()
     pub(crate) fn set_malign(&mut self, monster: crate::game::MonsterId) {
         let m = self.monster(monster);
-        let monster_type = self.monster_types[m.species as usize];
+        let monster_type = self.monster_types[m.species.index()];
         let mut alignment = i32::from(monster_type.alignment);
         if m.is_priest || m.is_minion {
             // Some monsters have individual alignments.
@@ -355,7 +365,7 @@ impl Game {
     /// C: priest.c:mk_roamer()
     pub(crate) fn make_roamer(
         &mut self,
-        monster_type: Option<i16>,
+        monster_type: Option<Species>,
         alignment: i8,
         x: i16,
         y: i16,

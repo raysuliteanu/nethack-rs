@@ -17,6 +17,7 @@
 use crate::dungeon::level::{COLNO, Coord, D_BROKEN, D_CLOSED, D_LOCKED, ROWNO, RoomKind, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::traits::Creature;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 // In the context of typing C's bit-mask families without changing any value,
@@ -77,7 +78,7 @@ pub(crate) enum PoisonGasEffect {
 
 impl Game {
     /// C `NODIAG()`: a grid bug cannot move diagonally.
-    fn cannot_move_diagonally(species: i16) -> bool {
+    fn cannot_move_diagonally(species: Species) -> bool {
         species == PM_GRID_BUG
     }
 
@@ -123,7 +124,7 @@ impl Game {
     /// C: mon.c:mon_allowflags()
     pub(super) fn monster_allow_flags(&mut self, monster: MonsterId) -> StepPermissions {
         let m = self.monsters.get(monster).clone();
-        let t = self.monster_types[m.species as usize];
+        let t = self.monster_types[m.species.index()];
         let can_open = !(t.has_no_hands() || t.is_very_small());
         let can_unlock =
             (can_open && self.monster_has_key(monster, true)) || m.is_wizard || t.is_rider();
@@ -217,7 +218,7 @@ impl Game {
     ) -> Vec<MonsterPosition> {
         let mut flags = flags;
         let m = self.monsters.get(monster).clone();
-        let t = self.monster_types[m.species as usize];
+        let t = self.monster_types[m.species.index()];
         let (x, y) = (m.x, m.y);
         let terrain_here = self.terrain_at(x, y);
         let flags_here = self.level.cell(Coord { x, y }).map_or(0, |c| c.door_flags);
@@ -543,7 +544,7 @@ impl Game {
             self.monster_type_of(defender),
         );
         if self.makes_zombies(Creature::Monster(attacker))
-            && crate::object::creation::zombie_form(&terrain) != i32::from(NON_PM)
+            && crate::object::creation::zombie_form(&terrain) != i32::from(NON_PM.0)
         {
             // Don't let monsters created with the level fight each other.
             if a.made_by_level_generation && d.made_by_level_generation {

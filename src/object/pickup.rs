@@ -23,6 +23,7 @@ use crate::interface::window_helpers::{
     PICK_ONE,
 };
 use crate::tables::DEF_OC_SYMS;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// What an object menu lists, from C's `query_objlist()` flags.
@@ -41,7 +42,7 @@ pub(crate) struct ObjectListFlags {
     pub(crate) include_venom: bool,
     /// `INCLUDE_HERO`: also the hero, inside an engulfer, as the species they
     /// are.
-    pub(crate) include_hero: Option<i16>,
+    pub(crate) include_hero: Option<Species>,
     /// A blind hero who feels a cockatrice corpse stops looking.
     /// C: FEEL_COCKATRICE
     pub(crate) feels_corpses: bool,
@@ -430,7 +431,7 @@ impl Game {
             return 0;
         }
         // In the middle of some other action, or not picking up.
-        let cannot_take = self.monster_types[self.hero.current_species as usize].cant_pick_up();
+        let cannot_take = self.monster_types[self.hero.current_species.index()].cant_pick_up();
         if (self.multi_turn != 0 && self.action_context.run_mode == 0)
             || (autopickup && !self.flags.autopickup)
             || cannot_take
@@ -642,7 +643,7 @@ impl Game {
             self.loop_state.menu_classes.add(0);
             return i32::from(tried);
         }
-        if self.monster_types[self.hero.current_species as usize].hides_under() {
+        if self.monster_types[self.hero.current_species.index()].hides_under() {
             self.hero_hide_under();
         }
         // The spot may need redrawing, for an invisible hero.
@@ -1341,7 +1342,7 @@ impl Game {
             return -1;
         }
         let room = self.inventory_count(false) < INVLET_BASIC;
-        let giant = self.monster_types[self.hero.current_species as usize].throws_rocks();
+        let giant = self.monster_types[self.hero.current_species.index()].throws_rocks();
         if object_type == LOADSTONE || (object_type == BOULDER && giant) {
             if room || self.carrying(object_type).is_none() || self.merge_choice(object).is_some() {
                 // Lifted regardless.

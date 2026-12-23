@@ -302,7 +302,7 @@ impl Game {
                 || (a.alignment != alignment && a.alignment != A_NONE)
                 // Avoid enemies' equipment.
                 || (a.race != NON_PM
-                    && self.monster_types[a.race as usize].race_hostile(self.race.hate_mask))
+                    && self.monster_types[a.race.index()].race_hostile(self.race.hate_mask))
             {
                 continue;
             }

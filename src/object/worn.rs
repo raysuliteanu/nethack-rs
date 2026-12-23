@@ -187,7 +187,7 @@ impl Game {
         let resistance_mask = 1u16 << (property - 1);
         // C mon_resistancebits()
         let bits =
-            u16::from(self.monster_types[m.species as usize].resists) | m.extrinsics | m.intrinsics;
+            u16::from(self.monster_types[m.species.index()].resists) | m.extrinsics | m.intrinsics;
         if bits & resistance_mask != 0 {
             return true;
         }
@@ -417,7 +417,7 @@ impl Game {
             object_type,
             ELVEN_LEATHER_HELM | ELVEN_MITHRIL_COAT | ELVEN_CLOAK | ELVEN_SHIELD | ELVEN_BOOTS
         );
-        i32::from(self.creature_type(creature).index == i32::from(PM_HOBBIT) && elven)
+        i32::from(self.creature_type(creature).index == i32::from(PM_HOBBIT.0) && elven)
     }
 
     /// Whether `object` gives light without burning: worn gold dragon scales
@@ -433,13 +433,14 @@ impl Game {
     /// Has monster `monster` put on the best armor it carries, slot by slot.
     /// C: worn.c:m_dowear()
     pub(crate) fn monster_wear(&mut self, monster: MonsterId, creation: bool) {
-        let monster_type = self.monster_types[self.monsters.get(monster).species as usize];
+        let monster_type = self.monster_types[self.monsters.get(monster).species.index()];
         if monster_type.is_very_small() || monster_type.has_no_hands() || monster_type.is_animal() {
             return;
         }
         if monster_type.mindless()
             && (!creation
-                || (monster_type.symbol != S_MUMMY && monster_type.index != i32::from(PM_SKELETON)))
+                || (monster_type.symbol != S_MUMMY
+                    && monster_type.index != i32::from(PM_SKELETON.0)))
         {
             return;
         }
@@ -452,8 +453,8 @@ impl Game {
             && (MZ_SMALL..=MZ_HUGE).contains(&monster_type.size)
             && !monster_type.noncorporeal()
             && monster_type.symbol != S_CENTAUR
-            && monster_type.index != i32::from(PM_WINGED_GARGOYLE)
-            && monster_type.index != i32::from(PM_MARILITH);
+            && monster_type.index != i32::from(PM_WINGED_GARGOYLE.0)
+            && monster_type.index != i32::from(PM_MARILITH.0);
         if can_wear_armor || wrapping_allowed {
             self.monster_wear_type(monster, W_ARMC, creation, false);
         }
@@ -495,7 +496,7 @@ impl Game {
         } else {
             self.monster_name(monster)
         };
-        let monster_type = self.monster_types[m.species as usize];
+        let monster_type = self.monster_types[m.species.index()];
         let old = self.which_armor(monster, flag);
         if let Some(old) = old {
             let o = self.objects.get(old);
@@ -941,7 +942,7 @@ impl Game {
             if m.species == PM_LONG_WORM
                 && let Some(x) = self.monsters.get_mut(id).extensions.as_mut()
             {
-                x.corpse_species = i32::from(NON_PM);
+                x.corpse_species = i32::from(NON_PM.0);
             }
         }
         for list in [self.migrating_monsters, self.following_pets] {

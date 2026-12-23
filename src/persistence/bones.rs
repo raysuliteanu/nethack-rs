@@ -27,16 +27,17 @@ use crate::persistence::save::GAME_ID_SIZE;
 use crate::persistence::save_layout::{SaveError, SaveReader, SaveWriter};
 use crate::persistence::save_structs::DeadHero;
 use crate::support::calendar::{LocalTime, yyyymmddhhmmss};
+use crate::tables::Species;
 use crate::tables::ids::*;
 use crate::tables::{ALIGNS, GENDERS, RACES, ROLES};
 
 /// `Hero::rises_as` when the body is gone, so that there is no corpse.
 /// C: NON_PM - 2
-pub(crate) const LEAVES_NO_CORPSE: i16 = NON_PM - 2;
+pub(crate) const LEAVES_NO_CORPSE: i16 = NON_PM.0 - 2;
 
 /// `Hero::rises_as` when the body is a statue.
 /// C: LEAVESTATUE
-pub(crate) const LEAVES_STATUE: i16 = NON_PM - 1;
+pub(crate) const LEAVES_STATUE: i16 = NON_PM.0 - 1;
 
 /// Where the hero is when they are not on the map.
 const NOWHERE: Coord = Coord { x: 0, y: 0 };
@@ -189,8 +190,8 @@ impl Game {
         } else {
             self.race.species
         };
-        if self.hero.rises_as != NON_PM
-            || self.monster_vitals[self.hero.current_species as usize]
+        if self.hero.rises_as != NON_PM.0
+            || self.monster_vitals[self.hero.current_species.index()]
                 .flags
                 .intersects(STATUS_NO_CORPSE)
         {
@@ -341,15 +342,15 @@ impl Game {
         let Coord { x, y } = self.hero.position;
         let name = self.player_name.clone();
         let rises_as = self.hero.rises_as;
-        let monster = if (LOW_PM..NUMMONS).contains(&rises_as) {
+        let monster = if (LOW_PM.0..NUMMONS).contains(&rises_as) {
             // Give possessions to the monster.
             self.making_level = true; // Use <u.ux,u.uy> as-is.
-            let monster = self.make_monster(Some(rises_as), x, y, NO_MINVENT);
+            let monster = self.make_monster(Some(Species(rises_as)), x, y, NO_MINVENT);
             self.making_level = false;
             let Some(monster) = monster else {
                 // Arise-type might have been genocided.
                 self.drop_upon_death(None, None, x, y);
-                self.hero.rises_as = NON_PM; // In case caller cares.
+                self.hero.rises_as = NON_PM.0; // In case caller cares.
                 return false;
             };
             self.give_hero_resistances(monster);
@@ -754,7 +755,7 @@ impl Game {
             // Strip names that the hero gave.
             let keeps_name = o.artifact != 0
                 || matches!(o.kind, STATUE | SPE_NOVEL)
-                || (o.kind == CORPSE && o.corpse_species >= i32::from(SPECIAL_PM));
+                || (o.kind == CORPSE && o.corpse_species >= i32::from(SPECIAL_PM.0));
             if !keeps_name && let Some(x) = o.extensions.as_mut() {
                 x.name = None;
             }
@@ -777,11 +778,11 @@ impl Game {
                 if usize::try_from(species)
                     .is_ok_and(|s| self.monster_types[s].unique_corpse_statue())
                 {
-                    self.objects.get_mut(object).corpse_species = i32::from(NON_PM);
+                    self.objects.get_mut(object).corpse_species = i32::from(NON_PM.0);
                 }
             }
             CORPSE | STATUE => {
-                let species = o.corpse_species as i16;
+                let species = Species(o.corpse_species as i16);
                 let remembers = o.extensions.as_ref().is_some_and(|x| x.monster.is_some());
                 let other = crate::monster::revival::revives_as_other(
                     &self.monster_types,
@@ -796,7 +797,7 @@ impl Game {
                         x.monster = None;
                     }
                     if corpse && other == PM_DOPPELGANGER {
-                        self.set_corpse_species(object, i32::from(other));
+                        self.set_corpse_species(object, i32::from(other.0));
                     }
                 }
             }

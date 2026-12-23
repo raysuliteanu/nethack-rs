@@ -51,6 +51,22 @@ impl ObjectTypeId {
     }
 }
 
+/// A species of monster: the index of its [`MonsterType`] in [`MONSTERS`],
+/// the `PM_*` constants in [`ids`], or one of C's markers below 0 (`NON_PM`
+/// for none). Ordered, as C takes ranges of related species; offsets
+/// between species, and from a species to an object type or a glyph, are
+/// done on the inner integer.
+/// C: enum monnums
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Species(pub i16);
+
+impl Species {
+    /// The species' entry in [`MONSTERS`] and the tables indexed by species.
+    pub const fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
 /// One object type's compiled-in properties: an entry of C `objects[]` as
 /// `objects_globals_init()` sets it, with its names from `obj_descr[]`. The
 /// original C type is `struct objclass`.
@@ -499,19 +515,19 @@ pub struct Role {
     /// C `mnum`, `petnum`, `ldrnum`, `guardnum`, `neminum`, `enemy1num`,
     /// `enemy2num`: monster indices (`PM_*`, or `NON_PM`).
     /// C: mnum
-    pub species: i16,
+    pub species: Species,
     /// C: petnum
-    pub pet_species: i16,
+    pub pet_species: Species,
     /// C: ldrnum
-    pub leader_species: i16,
+    pub leader_species: Species,
     /// C: guardnum
-    pub guard_species: i16,
+    pub guard_species: Species,
     /// C: neminum
-    pub nemesis_species: i16,
+    pub nemesis_species: Species,
     /// C: enemy1num
-    pub enemy1_species: i16,
+    pub enemy1_species: Species,
     /// C: enemy2num
-    pub enemy2_species: i16,
+    pub enemy2_species: Species,
     /// C `enemy1sym`, `enemy2sym`: quest enemy classes (`S_*`).
     /// C: enemy1sym
     pub enemy1_class: i8,
@@ -564,11 +580,11 @@ pub struct Race {
     pub file_code: Option<&'static str>,
     pub individual: RoleName,
     /// C: mnum
-    pub species: i16,
+    pub species: Species,
     /// C: mummynum
-    pub mummy_species: i16,
+    pub mummy_species: Species,
     /// C: zombienum
-    pub zombie_species: i16,
+    pub zombie_species: Species,
     pub allow: i16,
     /// C: selfmask
     pub self_mask: i16,
@@ -660,8 +676,8 @@ pub struct Artifact {
     /// C: inv_prop
     pub invoke_property: u8,
     pub alignment: i8,
-    pub role: i16,
-    pub race: i16,
+    pub role: Species,
+    pub race: Species,
     /// C: gen_spe
     pub generation_bonus: i8,
     pub gift_value: u8,

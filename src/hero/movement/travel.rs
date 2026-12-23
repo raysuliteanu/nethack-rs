@@ -26,7 +26,7 @@ impl Game {
         if self.monster_at_position(x, y).is_some() {
             return false;
         }
-        let you = self.monster_types[self.hero.current_species as usize];
+        let you = self.monster_types[self.hero.current_species.index()];
         let hero_level = self.hero.level;
         if self.is_pool(x, y) && !over_liquid {
             return self.swimming()

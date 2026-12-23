@@ -262,13 +262,13 @@ impl Game {
         while reader.another(Monster::SIZE)? {
             let mut monster = reader.monster(self.moves)?;
             let species = monster.species_index;
-            if !(LOW_PM..NUMMONS).contains(&species) {
+            if !(LOW_PM.0..NUMMONS).contains(&species.0) {
                 return Err(SaveError::Invalid("kind of monster"));
             }
             // C indexes mons[] with it, which is undefined for a file with an
             // impossible one.
             let shifter = monster.shapeshifter_species;
-            if shifter != NON_PM && !(LOW_PM..NUMMONS).contains(&shifter) {
+            if shifter != NON_PM && !(LOW_PM.0..NUMMONS).contains(&shifter.0) {
                 return Err(SaveError::Invalid("kind of shape-shifter"));
             }
             monster.species = species;
@@ -1065,15 +1065,15 @@ impl Game {
             return Err(SaveError::Invalid("hunger"));
         }
         // C indexes the monster types with these.
-        let species = LOW_PM..NUMMONS;
+        let species = LOW_PM.0..NUMMONS;
         let hero = &self.hero;
         let shifter = hero.vampire_species;
-        if !species.contains(&hero.original_species)
-            || !(shifter == crate::tables::ids::NON_PM || species.contains(&shifter))
+        if !species.contains(&hero.original_species.0)
+            || !(shifter == crate::tables::ids::NON_PM || species.contains(&shifter.0))
         {
             return Err(SaveError::Invalid("kind of monster"));
         }
-        if !(LOW_PM..NUMMONS).contains(&self.hero.current_species) {
+        if !(LOW_PM.0..NUMMONS).contains(&self.hero.current_species.0) {
             return Err(SaveError::Invalid("kind of monster"));
         }
         self.set_hero_as_monster();

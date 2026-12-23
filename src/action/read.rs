@@ -32,6 +32,7 @@ use crate::object::pickup::ObjectListFlags;
 use crate::shop::goods::Alteration;
 use crate::tables::ArtifactNumber;
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// What T-shirts say.
@@ -200,7 +201,7 @@ const CARD_MSGS: [&str; 14] = [
 
 /// The monsters a magic marker's shade of red is named after.
 /// C: red_mons[]
-const RED_MONS: [i16; 14] = [
+const RED_MONS: [Species; 14] = [
     PM_FIRE_ANT,
     PM_PYROLISK,
     PM_HELL_HOUND,
@@ -578,7 +579,7 @@ impl Game {
                     self.print_message("It reads:");
                 }
                 let species = RED_MONS[o_id as usize % RED_MONS.len()];
-                let name = self.monster_types[species as usize].names[2].expect("a name");
+                let name = self.monster_types[species.index()].names[2].expect("a name");
                 let mut name = name.as_bytes().to_vec();
                 crate::support::util::capitalize_words(&mut name);
                 let name = String::from_utf8_lossy(&name);
@@ -1345,7 +1346,7 @@ impl Game {
     /// Makes `count` monsters, of type `monster_type` or any: whether the hero
     /// sees any.
     /// C: makemon.c:create_critters()
-    pub(super) fn create_critters(&mut self, count: i32, monster_type: Option<i16>) -> bool {
+    pub(super) fn create_critters(&mut self, count: i32, monster_type: Option<Species>) -> bool {
         let mut any_seen = false;
         let mut asks = self.wizard_mode; // The player chooses.
         for _ in 0..count {
@@ -1678,7 +1679,7 @@ impl Game {
         // C `Invisible`: invisible even to the hero.
         let dull = self.blind() || (self.invisible() && !self.see_invisible());
         let hands = plural(self.body_part(HAND));
-        let human = self.monster_types[self.hero.current_species as usize].symbol == S_HUMAN;
+        let human = self.monster_types[self.hero.current_species.index()].symbol == S_HUMAN;
         let confusion = self.hero.properties[CONFUSION].intrinsic;
         if !human || scroll_cursed {
             if confusion == 0 {
@@ -2045,7 +2046,7 @@ impl Game {
         } else {
             PM_YELLOW_LIGHT
         };
-        if self.monster_vitals[species as usize]
+        if self.monster_vitals[species.index()]
             .flags
             .intersects(G_GONE)
         {
@@ -2532,7 +2533,7 @@ impl Game {
             return self.drop_boulder_on_monster(at.x, at.y, confused, true);
         }
         let object = self.falling_rock(confused);
-        let you = &self.monster_types[self.hero.current_species as usize];
+        let you = &self.monster_types[self.hero.current_species.index()];
         let hits = !you.amorphous()
             && !self.has_property(PASSES_WALLS)
             && !you.noncorporeal()

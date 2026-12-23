@@ -18,6 +18,7 @@ use crate::game::{A_NEUTRAL, A_NONE, Game};
 use crate::support::util::sign_of;
 use crate::tables::GenerationFlags;
 use crate::tables::MonsterType;
+use crate::tables::Species;
 use crate::tables::ids::*;
 use std::fmt::Write as _;
 use std::sync::Arc;
@@ -72,7 +73,7 @@ impl MonsterGenerationOrder {
             let m = &monsters[*i as usize];
             i32::from(m.difficulty) | (i32::from(m.symbol) << 8)
         };
-        crate::support::c_qsort::c_qsort(&mut order[..SPECIAL_PM as usize], C_INT_SIZE, |a, b| {
+        crate::support::c_qsort::c_qsort(&mut order[..SPECIAL_PM.index()], C_INT_SIZE, |a, b| {
             key(a) - key(b)
         });
         MonsterGenerationOrder {
@@ -89,7 +90,7 @@ pub(crate) fn monster_order_text(monsters: &[MonsterType]) -> String {
     let mut text = String::from("int mongen_order[] = {\n");
     let mut previous = None;
     let names = &crate::tables::ENUM_NAMES[0].entries;
-    for sequence in 0..SPECIAL_PM as usize {
+    for sequence in 0..SPECIAL_PM.index() {
         let index = order.order[sequence] as usize;
         let monster = &monsters[index];
         let symbol = crate::tables::DEF_MONSYMS[monster.symbol as usize].symbol as u8 as char;
@@ -97,7 +98,7 @@ pub(crate) fn monster_order_text(monsters: &[MonsterType]) -> String {
             text.push('\n');
         }
         previous = Some(symbol);
-        let comma = if sequence == SPECIAL_PM as usize - 1 {
+        let comma = if sequence == SPECIAL_PM.index() - 1 {
             ""
         } else {
             ","
@@ -247,7 +248,7 @@ impl Game {
     }
 
     /// C: makemon.c:rndmonst()
-    pub(crate) fn random_species(&mut self) -> Option<i16> {
+    pub(crate) fn random_species(&mut self) -> Option<Species> {
         self.random_species_adjusted(0, 0)
     }
 
@@ -259,7 +260,7 @@ impl Game {
         &mut self,
         min_adjustment: i32,
         max_adjustment: i32,
-    ) -> Option<i16> {
+    ) -> Option<Species> {
         let hero_level = self.hero.level;
         if hero_level.dungeon == self.topology.special_dungeons.quest
             && self.rng.below(7) != 0
@@ -278,7 +279,7 @@ impl Game {
 
         let mut total_weight = 0;
         let mut selected = None;
-        for species in LOW_PM as usize..SPECIAL_PM as usize {
+        for species in LOW_PM.index()..SPECIAL_PM.index() {
             let monster_type = self.monster_types[species];
             if monster_type.too_weak(min_level) || monster_type.too_strong(max_level) {
                 continue;
@@ -312,7 +313,7 @@ impl Game {
             }
         }
         match selected {
-            Some(species) if !self.uncommon(species) => Some(species as i16),
+            Some(species) if !self.uncommon(species) => Some(Species(species as i16)),
             _ => None,
         }
     }
@@ -324,7 +325,7 @@ impl Game {
         &mut self,
         class: i8,
         class_flags: GenerationFlags,
-    ) -> Option<i16> {
+    ) -> Option<Species> {
         self.random_aligned_species_of_class(class, class_flags, A_NONE)
     }
 
@@ -339,7 +340,7 @@ impl Game {
         class: i8,
         class_flags: GenerationFlags,
         attack_type: i8,
-    ) -> Option<i16> {
+    ) -> Option<Species> {
         let max_level = self.level_difficulty() >> 1;
         let gehennom = self.hero_in_gehennom();
         if class < 1 || class as usize >= MAXMCLASSES {
@@ -352,8 +353,8 @@ impl Game {
         let species_at = |i: usize| generation_order.order[i] as usize;
         let zero_frequency_for_entire_class =
             generation_order.class_max_frequency[class as usize] == 0;
-        let special = SPECIAL_PM as usize;
-        let mut first = LOW_PM as usize;
+        let special = SPECIAL_PM.index();
+        let mut first = LOW_PM.index();
         while first < special && self.monster_types[species_at(first)].symbol != class {
             first += 1;
         }
@@ -419,7 +420,7 @@ impl Game {
             }
             first += 1;
         }
-        (class_counts[species_at(first)] != 0).then_some(species_at(first) as i16)
+        (class_counts[species_at(first)] != 0).then_some(Species(species_at(first) as i16))
     }
 
     /// Whether `random_species_of_class()` may pick monster type `species`.
@@ -434,7 +435,7 @@ impl Game {
         !self.monster_vitals[species].flags.intersects(vitals_mask)
             && !monster_type.generation_flags.intersects(generation_mask)
             && !monster_type.is_placeholder()
-            && monster_type.index != i32::from(PM_MAIL_DAEMON)
+            && monster_type.index != i32::from(PM_MAIL_DAEMON.0)
     }
 
     /// Monster type `monster_type`'s level, adjusted for the level's difficulty and
@@ -442,8 +443,8 @@ impl Game {
     /// C: makemon.c:adj_lev()
     pub(crate) fn adjusted_level(&self, monster_type: &MonsterType) -> i32 {
         let monster_level = i32::from(monster_type.level);
-        if monster_type.index == i32::from(PM_WIZARD_OF_YENDOR) {
-            let died = i32::from(self.monster_vitals[PM_WIZARD_OF_YENDOR as usize].died);
+        if monster_type.index == i32::from(PM_WIZARD_OF_YENDOR.0) {
+            let died = i32::from(self.monster_vitals[PM_WIZARD_OF_YENDOR.index()].died);
             return (monster_level + died).min(49);
         }
         if monster_level > 49 {
@@ -466,7 +467,7 @@ impl Game {
 
     /// A random quest enemy type for the hero's role.
     /// C: questpgr.c:qt_montype()
-    fn quest_monster_type(&mut self) -> Option<i16> {
+    fn quest_monster_type(&mut self) -> Option<Species> {
         let (count, symbol) = if self.rng.below(5) != 0 {
             (self.role.enemy1_species, self.role.enemy1_class)
         } else {
@@ -474,9 +475,7 @@ impl Game {
         };
         if count != NON_PM
             && self.rng.below(5) != 0
-            && !self.monster_vitals[count as usize]
-                .flags
-                .intersects(G_GENOD)
+            && !self.monster_vitals[count.index()].flags.intersects(G_GENOD)
         {
             return Some(count);
         }

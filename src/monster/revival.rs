@@ -29,6 +29,7 @@ use crate::object::names::grammar::{an, capitalized};
 use crate::object::{
     OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_INVENT, OBJ_MINVENT, ObjectExtensions,
 };
+use crate::tables::Species;
 use crate::tables::ids::*;
 use crate::timer::{HATCH_EGG, REVIVE_MON, ROT_CORPSE, TIMER_OBJECT, TimerArg};
 
@@ -41,10 +42,10 @@ pub(crate) const PLNMSG_OBJ_GLOWS: i32 = 5;
 /// C: read.c:cant_revive()
 pub(crate) fn revives_as_other(
     types: &[crate::tables::MonsterType],
-    species: i16,
+    species: Species,
     revival: bool,
     has_traits: bool,
-) -> Option<i16> {
+) -> Option<Species> {
     // Shopkeepers can be revived now.
     if species == PM_GUARD
         || (species == PM_SHOPKEEPER && !revival)
@@ -55,7 +56,7 @@ pub(crate) fn revives_as_other(
         Some(PM_HUMAN_ZOMBIE)
     } else if species == PM_LONG_WORM_TAIL {
         Some(PM_LONG_WORM)
-    } else if types[species as usize].unique_corpse_statue() && !has_traits {
+    } else if types[species.index()].unique_corpse_statue() && !has_traits {
         Some(PM_DOPPELGANGER)
     } else {
         None
@@ -112,10 +113,10 @@ impl Game {
         let hit_points = self.rng.roll(8);
         if t.is_golem() {
             // Draining usually won't be applicable for these critters.
-            crate::monster::creation::golem_hit_points(t.index as i16) / i32::from(t.level)
+            crate::monster::creation::golem_hit_points(Species(t.index as i16)) / i32::from(t.level)
         } else if t.level > 49 {
             4 + self.rng.roll(4)
-        } else if t.symbol == S_DRAGON && t.index >= i32::from(PM_GRAY_DRAGON) {
+        } else if t.symbol == S_DRAGON && t.index >= i32::from(PM_GRAY_DRAGON.0) {
             4 + self.rng.below(5) // Adult dragons.
         } else if level == 0 {
             self.rng.roll(4)
@@ -138,7 +139,7 @@ impl Game {
         let extensions = self.objects.get(corpse).extensions.as_ref()?;
         let mut old = extensions.monster.as_ref()?.as_ref().clone();
         old.species = old.species_index;
-        let t = self.monster_types[old.species as usize];
+        let t = self.monster_types[old.species.index()];
         if old.max_hit_points <= 0 && !t.is_rider() {
             return None;
         }
@@ -229,10 +230,10 @@ impl Game {
         let mut corpse = corpse;
         let o = self.objects.get(corpse);
         assert!(o.kind == CORPSE, "attempting to revive a non-corpse");
-        let species = o.corpse_species as i16;
+        let species = Species(o.corpse_species as i16);
         let location = o.location;
         let container = o.container.filter(|_| location == OBJ_CONTAINED);
-        let t = self.monster_types[species as usize];
+        let t = self.monster_types[species.index()];
         // Treat buried auto-reviver (troll, Rider?) like a zombie so that it
         // can dig itself out of the ground if it revives.
         let zombie = t.symbol == S_ZOMBIE || (location == OBJ_BURIED && t.is_reviver());
@@ -691,7 +692,7 @@ impl Game {
     pub(crate) fn corpse_timer_zombifies(&mut self, corpse: ObjectId) {
         let species = self.objects.get(corpse).corpse_species as usize;
         let zombie = crate::object::creation::zombie_form(&self.monster_types[species]);
-        if zombie != i32::from(NON_PM)
+        if zombie != i32::from(NON_PM.0)
             && !self.monster_vitals[zombie as usize]
                 .flags
                 .intersects(G_GENOD)
@@ -726,7 +727,7 @@ impl Game {
     pub(crate) fn hatch_egg(&mut self, egg: ObjectId, timeout: i64) {
         let o = self.objects.get(egg);
         // Sterilized while waiting.
-        if o.corpse_species == i32::from(NON_PM) {
+        if o.corpse_species == i32::from(NON_PM.0) {
             return;
         }
         let species = crate::monster::monster_type::big_to_little(o.corpse_species);
@@ -752,9 +753,16 @@ impl Game {
             if !unique && !gone(self, G_GENOD | G_EXTINCT) {
                 let mut left = hatched;
                 while left > 0 {
-                    let made = self.nearby_position(x, y, species as i16).and_then(|c| {
-                        self.make_monster(Some(species as i16), c.x, c.y, NO_MINVENT | MM_NOMSG)
-                    });
+                    let made = self
+                        .nearby_position(x, y, Species(species as i16))
+                        .and_then(|c| {
+                            self.make_monster(
+                                Some(Species(species as i16)),
+                                c.x,
+                                c.y,
+                                NO_MINVENT | MM_NOMSG,
+                            )
+                        });
                     let Some(made) = made else { break };
                     monster = Some(made);
                     // Tame if your own egg hatches while you're on the same
@@ -924,7 +932,7 @@ impl Game {
                 };
             }
             let o = self.objects.get_mut(object);
-            let species = o.corpse_species as i16;
+            let species = Species(o.corpse_species as i16);
             // Norevive applies to revive timer, not to explicit undead turning.
             let never = std::mem::take(&mut o.corrosion);
             let by_hero = !self.action_context.monster_moving;
@@ -945,7 +953,7 @@ impl Game {
                     "comes alive"
                 };
                 // Might get revived as a zombie rather than corpse's monster.
-                let what = if t.index as i16 == species {
+                let what = if Species(t.index as i16) == species {
                     String::new()
                 } else {
                     format!(" as {}", an(self.monster_species_name(risen)))
@@ -972,8 +980,8 @@ impl Game {
         let by_hero = !self.action_context.monster_moving;
         // The monster that it will be, if the corpse has its traits.
         let traits = o.extensions.as_ref().and_then(|x| x.monster.as_ref());
-        let species = traits.map_or(o.corpse_species as i16, |m| m.species);
-        let t = self.monster_types[species as usize];
+        let species = traits.map_or(Species(o.corpse_species as i16), |m| m.species);
+        let t = self.monster_types[species.index()];
         let name = self.corpse_name(corpse, None, CXN_SINGULAR);
         // Explicit revival magic overrides timer-based no-revive.
         let never = std::mem::take(&mut self.objects.get_mut(corpse).corrosion);

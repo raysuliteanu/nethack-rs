@@ -25,6 +25,7 @@ use crate::object::{
 };
 use crate::tables::ObjectTypeId;
 use crate::tables::SHTYPES;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// Why an object changes for the worse.
@@ -313,8 +314,8 @@ impl Game {
         {
             return 0;
         }
-        let species = o.corpse_species as i16;
-        let t = &self.monster_types[species as usize];
+        let species = Species(o.corpse_species as i16);
+        let t = &self.monster_types[species.index()];
         let mut factor = 1;
         for (power, cost) in POWERS {
             if self.intrinsic_possible(power, species) {

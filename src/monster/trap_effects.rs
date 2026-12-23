@@ -26,6 +26,7 @@ use crate::object::names::grammar::an;
 use crate::object::names::grammar::possessive;
 use crate::tables::ArtifactNumber;
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// C: FORCETRAP, in the flags of [`Game::trigger_monster_trap`].
@@ -58,7 +59,7 @@ impl Game {
     /// C: trap.c:m_easy_escape_pit()
     fn escapes_pits_easily(&self, monster: MonsterId) -> bool {
         let t = self.monster_type_of(monster);
-        t.index == i32::from(PM_PIT_FIEND) || t.size >= MZ_HUGE
+        t.index == i32::from(PM_PIT_FIEND.0) || t.size >= MZ_HUGE
     }
 
     /// Monster `monster` has come to a position, or tries to leave the trap
@@ -554,7 +555,7 @@ impl Game {
                     &format!("{name} is caught in {whose} bear trap!"),
                 );
                 self.see_trap(trap);
-            } else if matches!(t.index as i16, PM_OWLBEAR | PM_BUGBEAR) {
+            } else if matches!(Species(t.index as i16), PM_OWLBEAR | PM_BUGBEAR) {
                 self.you_hear("the roaring of an angry bear!");
             }
         } else if forced && in_sight {
@@ -667,7 +668,7 @@ impl Game {
             }
             self.monster_killed(monster, None, i32::from(AD_RUST.0));
             killed = self.monsters.get(monster).is_dead();
-        } else if t.index == i32::from(PM_GREMLIN) && self.rng.below(3) != 0 {
+        } else if t.index == i32::from(PM_GREMLIN.0) && self.rng.below(3) != 0 {
             self.split_monster(Creature::Monster(monster), None);
         }
         self.trap_result(monster, killed)
@@ -721,7 +722,7 @@ impl Game {
             let name = self.monster_name_upper(monster);
             let whose = self.whose_trap(trap);
             self.print_monster_message(Some(monster), &format!("{name} {how} into {whose} pit!"));
-            if matches!(t.index as i16, PM_PIT_VIPER | PM_PIT_FIEND) {
+            if matches!(Species(t.index as i16), PM_PIT_VIPER | PM_PIT_FIEND) {
                 self.print_message("How pitiful.  Isn't that the pits?");
             }
             self.see_trap(trap);
@@ -1024,7 +1025,7 @@ impl Game {
             return TrapResult::Finished;
         }
         let whose = self.whose_trap(trap);
-        let species = t.index as i16;
+        let species = Species(t.index as i16);
         let mut tears = matches!(
             species,
             PM_TITANOTHERE
@@ -1092,7 +1093,7 @@ impl Game {
             || t.is_whirly()
             || t.flaming()
             || t.unsolid()
-            || t.index == i32::from(PM_GELATINOUS_CUBE))
+            || t.index == i32::from(PM_GELATINOUS_CUBE.0))
         {
             return false;
         }

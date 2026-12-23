@@ -108,7 +108,7 @@ impl Game {
                 const WT_TOOMUCH_DIAGONAL: i32 = 600;
                 let too_much = self.inventory.is_some()
                     && self.inventory_weight() + self.weight_cap() > WT_TOOMUCH_DIAGONAL;
-                if too_much || self.monster_types[you as usize].is_big() {
+                if too_much || self.monster_types[you.index()].is_big() {
                     why = Some("wedging into a narrow crevice");
                     let all = if too_much {
                         "and all your belongings "

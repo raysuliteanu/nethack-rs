@@ -126,7 +126,7 @@ impl Game {
     /// Whether the hero has hands to open things with, saying why not.
     /// C: pickup.c:u_handsy()
     pub(crate) fn hero_has_hands(&mut self) -> bool {
-        if self.monster_types[self.hero.current_species as usize].has_no_hands() {
+        if self.monster_types[self.hero.current_species.index()].has_no_hands() {
             self.you("have no hands!");
             false
         } else if !self.freehand() {
@@ -164,7 +164,7 @@ impl Game {
             ));
             return false;
         }
-        if self.monster_types[self.hero.current_species as usize].has_no_limbs() {
+        if self.monster_types[self.hero.current_species.index()].has_no_limbs() {
             self.print_message(&format!("Without limbs, you cannot {verb} anything."));
             return false;
         }
@@ -363,7 +363,7 @@ impl Game {
             let question = format!("Do you want to remove the saddle from {whom}?");
             match self.ask_yes_no(&question, "ynq", b'n', true) {
                 b'y' => {
-                    if self.monster_types[self.hero.current_species as usize].has_no_limbs() {
+                    if self.monster_types[self.hero.current_species.index()].has_no_limbs() {
                         self.you_cant("do that without limbs.");
                         return 0;
                     }
@@ -409,7 +409,7 @@ impl Game {
         if self.check_capacity(None) {
             return ECMD_OK;
         }
-        if self.monster_types[self.hero.current_species as usize].has_no_hands() {
+        if self.monster_types[self.hero.current_species.index()].has_no_hands() {
             self.you("have no hands!");
             return ECMD_OK;
         }
@@ -877,7 +877,7 @@ impl Game {
             }
             // Only an ice troll's revives.
             // C `norevive`.
-            o.corrosion = u8::from(o.corpse_species != i32::from(PM_ICE_TROLL));
+            o.corrosion = u8::from(o.corpse_species != i32::from(PM_ICE_TROLL.0));
             self.start_corpse_timeout(object);
         } else if o.globby {
             self.start_glob_timeout(object, 0);
@@ -953,7 +953,7 @@ impl Game {
         }
         if let Some(cat) = self.objects.get(box_).contents {
             self.objects.get_mut(cat).age = self.moves;
-            self.set_corpse_species(cat, i32::from(PM_HOUSECAT));
+            self.set_corpse_species(cat, i32::from(PM_HOUSECAT.0));
             self.name_object(cat, "Schroedinger's Cat", 0);
             if !self.action_context.monster_moving {
                 self.more_experienced(20, 10);

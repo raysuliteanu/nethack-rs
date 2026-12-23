@@ -646,8 +646,8 @@ impl Game {
                     .extensions
                     .as_ref()
                     .map(|e| e.corpse_species)
-                    .filter(|&species| species != i32::from(NON_PM))
-                    .unwrap_or(i32::from(PM_TENGU));
+                    .filter(|&species| species != i32::from(NON_PM.0))
+                    .unwrap_or(i32::from(PM_TENGU.0));
                 self.map_imaginary_object(kind, species, x, y);
             } else if gold_too && self.gold_in(self.monsters.get(monster).inventory).is_some() {
                 self.rng.roll(10); // Usually more than 1.

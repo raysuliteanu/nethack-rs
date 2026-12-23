@@ -29,6 +29,7 @@ use crate::game::Game;
 use crate::lua::LuaEngine;
 use crate::tables::GenerationFlags;
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 
 #[derive(Debug, thiserror::Error)]
 pub enum LevelGenerationError {
@@ -365,8 +366,8 @@ impl Game {
         use crate::tables::ids::{G_GONE, PM_COCKATRICE, PM_KILLER_BEE, PM_LEPRECHAUN, PM_SOLDIER};
         let u_depth = self.topology.depth(self.hero.level);
         let medusa = self.topology.named_levels["medusa"];
-        let gone = |game: &Game, species: i16| {
-            game.monster_vitals[species as usize]
+        let gone = |game: &Game, species: Species| {
+            game.monster_vitals[species.index()]
                 .flags
                 .intersects(G_GONE)
         };
@@ -1442,8 +1443,8 @@ impl crate::level_generation::corridor::CorridorHooks for Game {
 
     fn door_context(&self) -> crate::level_generation::corridor::DoorContext {
         use crate::tables::ids::{G_GONE, PM_GIANT_MIMIC, PM_LARGE_MIMIC, PM_SMALL_MIMIC};
-        let gone = |species: i16| {
-            self.monster_vitals[species as usize]
+        let gone = |species: Species| {
+            self.monster_vitals[species.index()]
                 .flags
                 .intersects(G_GONE)
         };

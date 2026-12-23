@@ -33,6 +33,7 @@ use crate::support::util::sign_of;
 use crate::tables::ArtifactNumber;
 use crate::tables::AttackKind;
 use crate::tables::DamageType;
+use crate::tables::Species;
 use crate::tables::ids::*;
 use crate::tables::{Attack, MonsterType};
 
@@ -118,7 +119,7 @@ impl Game {
             let hero = self.hero.position;
             let refuses = self.worn.ball.is_some()
                 || self.rng.below(7) == 0
-                || (t.index == i32::from(PM_LONG_WORM)
+                || (t.index == i32::from(PM_LONG_WORM.0)
                     && self.monsters.get(monster).worm_number != 0)
                 || (self.terrain_at(hero.x, hero.y).is_obstructed() && !t.passes_walls());
             // Only check for in-shop if don't already have reason to stop.
@@ -501,7 +502,7 @@ impl Game {
             format!("{that} {name} {are}")
         } else if crate::display::glyph_is_monster(glyph) {
             let species = crate::display::glyph_species(glyph).expect("a monster glyph");
-            let shown = &self.monster_types[species as usize];
+            let shown = &self.monster_types[species.index()];
             let name = crate::monster::names::species_name(shown, m.female);
             format!("Wait!  That {name} is really")
         } else {
@@ -1284,7 +1285,7 @@ impl Game {
             self.strike_with_weapon(monster, object, hand_to_hand, blow);
         } else if class == POTION_CLASS {
             self.strike_with_potion(monster, object, blow);
-        } else if blow.target.index == i32::from(PM_SHADE)
+        } else if blow.target.index == i32::from(PM_SHADE.0)
             && !matches!(
                 self.objects.get(object).kind,
                 BOULDER | HEAVY_IRON_BALL | IRON_CHAIN | MIRROR | CLOVE_OF_GARLIC
@@ -1299,7 +1300,7 @@ impl Game {
 
     /// C: uhitm.c:hmon_hitmon_barehands()
     fn strike_bare_handed(&mut self, monster: MonsterId, blow: &mut Blow) {
-        if blow.target.index == i32::from(PM_SHADE) {
+        if blow.target.index == i32::from(PM_SHADE.0) {
             blow.damage = 0;
         } else {
             // Note: 1..2 or 1..4 can be substantially increased by strength
@@ -1396,7 +1397,7 @@ impl Game {
     /// Then do only 1-2 points of damage and don't use or train weapon's skill.
     /// C: uhitm.c:hmon_hitmon_weapon_ranged()
     fn strike_improperly(&mut self, monster: MonsterId, object: ObjectId, blow: &mut Blow) {
-        let shade = blow.target.index == i32::from(PM_SHADE);
+        let shade = blow.target.index == i32::from(PM_SHADE.0);
         blow.damage = if shade && !self.hurts_shades(object) {
             0
         } else {
@@ -1479,7 +1480,7 @@ impl Game {
         {
             // Healer who has killed enough of this type knows its anatomy.
             let killed =
-                i32::from(self.monster_vitals[self.monsters.get(monster).species as usize].died);
+                i32::from(self.monster_vitals[self.monsters.get(monster).species.index()].died);
             blow.damage += (killed / 6).min(3);
         }
         if !blow.trains_skill
@@ -1760,9 +1761,9 @@ impl Game {
     /// C: uhitm.c:hmon_hitmon_misc_obj()
     fn strike_with_eggs(&mut self, monster: MonsterId, object: ObjectId, blow: &mut Blow) {
         let o = self.objects.get(object);
-        let (count, species, known) = (o.quantity, o.corpse_species as i16, o.known);
+        let (count, species, known) = (o.quantity, Species(o.corpse_species as i16), o.known);
         let laid_by_hero = o.special != 0;
-        let is_species = (LOW_PM..NUMMONS).contains(&species);
+        let is_species = (LOW_PM.0..NUMMONS).contains(&species.0);
         let use_up = |g: &mut Self, kind: BlowKind| {
             if kind == BlowKind::Melee {
                 g.use_up_all(object);
@@ -1783,7 +1784,7 @@ impl Game {
         }
         let s = if count == 1 { "" } else { "s" };
         let name = self.monster_name(monster);
-        if is_species && self.monster_types[species as usize].touch_petrifies() {
+        if is_species && self.monster_types[species.index()].touch_petrifies() {
             let some = if known {
                 "the"
             } else if count > 1 {
@@ -1792,7 +1793,7 @@ impl Game {
                 "a"
             };
             let kind = if known {
-                self.monster_types[species as usize].names[2].unwrap_or_default()
+                self.monster_types[species.index()].names[2].unwrap_or_default()
             } else {
                 "petrifying"
             };
@@ -1806,7 +1807,7 @@ impl Game {
         }
         // Ordinary egg(s).
         let what = if is_species && known {
-            let kind = self.monster_types[species as usize].names[2].unwrap_or_default();
+            let kind = self.monster_types[species.index()].names[2].unwrap_or_default();
             self.the(kind)
         } else if count > 1 {
             "some".to_owned()
@@ -1883,7 +1884,7 @@ impl Game {
                     let one = self.singular(object, Game::object_name);
                     what = crate::object::names::grammar::capitalized(an(&one));
                 }
-                if blow.target.has_eyes() && blow.target.index as i16 != PM_FLOATING_EYE {
+                if blow.target.has_eyes() && Species(blow.target.index as i16) != PM_FLOATING_EYE {
                     let face = self.monster_body_part(monster, crate::monster::body_parts::FACE);
                     whom = format!("{} {face}", possessive(&whom));
                 }
@@ -2003,7 +2004,7 @@ impl Game {
         blow.reported = true;
         // In case potion effect causes transformation.
         blow.target = self.monster_type_of(monster);
-        blow.damage = i32::from(blow.target.index != i32::from(PM_SHADE));
+        blow.damage = i32::from(blow.target.index != i32::from(PM_SHADE.0));
     }
 
     /// Whether the hero, riding, hits `monster` with the full force of lance
@@ -2118,7 +2119,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let Some(object) = object else { return };
         if !matches!(
-            blow.target.index as i16,
+            Species(blow.target.index as i16),
             PM_BLACK_PUDDING | PM_BROWN_PUDDING
         ) || m.hit_points <= 1
             || m.cancelled

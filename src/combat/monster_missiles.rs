@@ -31,6 +31,7 @@ use crate::object::names::grammar::{an, capitalized, make_plural, verb_tense};
 use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::Attack;
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// From this distance ranged attacks will be made.
@@ -287,7 +288,7 @@ impl Game {
         match attack.damage_type {
             AD_FIRE => {
                 // Steam vortex: fire resist applies, fire damage doesn't.
-                if self.rng.below(6) == 0 && !cancelled && t.index != i32::from(PM_STEAM_VORTEX) {
+                if self.rng.below(6) == 0 && !cancelled && t.index != i32::from(PM_STEAM_VORTEX.0) {
                     self.erode_object(object, None, ErosionType::Burn, 0);
                 }
             }
@@ -361,7 +362,7 @@ impl Game {
             // Some randomness.
             count = self.rng.roll(count);
             let launcher_kind = launcher.map(|l| l.0);
-            count += self.volley_bonus(t.index as i16, object, launcher_kind);
+            count += self.volley_bonus(Species(t.index as i16), object, launcher_kind);
             // Racial bonus.
             if (t.is_elf() && kind == ELVEN_ARROW && launcher_kind == Some(ELVEN_BOW))
                 || (t.is_orc() && kind == ORCISH_ARROW && launcher_kind == Some(ORCISH_BOW))
@@ -405,7 +406,7 @@ impl Game {
     /// C: dothrow.c:multishot_class_bonus()
     pub(super) fn volley_bonus(
         &self,
-        species: i16,
+        species: Species,
         object: ObjectId,
         launcher: Option<ObjectTypeId>,
     ) -> i32 {

@@ -19,6 +19,7 @@ use crate::interface::message::BUFSZ;
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::lua::{LuaEngine, LuaError};
 use crate::tables::GENDERS;
+use crate::tables::Species;
 
 /// C: QTEXT_FILE
 const QTEXT_FILE: &str = "quest.lua";
@@ -253,7 +254,7 @@ impl Game {
             b'l' => self.quest_figure_name(self.role.leader_species),
             b'n' => self.quest_figure_name(self.role.nemesis_species),
             b'g' => {
-                let guard = &self.monster_types[self.role.guard_species as usize];
+                let guard = &self.monster_types[self.role.guard_species.index()];
                 guard.names[2].unwrap_or_default().to_owned()
             }
             b'i' => self.role.intermediate_goal.unwrap_or_default().to_owned(),
@@ -276,8 +277,8 @@ impl Game {
     /// What the quest's texts call its leader or nemesis, a `species`.
     /// C: questpgr.c:ldrname()
     /// C: questpgr.c:neminame()
-    pub(super) fn quest_figure_name(&self, species: i16) -> String {
-        let t = &self.monster_types[species as usize];
+    pub(super) fn quest_figure_name(&self, species: Species) -> String {
+        let t = &self.monster_types[species.index()];
         let article = if t.type_is_proper_name() { "" } else { "the " };
         format!("{article}{}", t.names[2].unwrap_or_default())
     }

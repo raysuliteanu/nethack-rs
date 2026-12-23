@@ -21,6 +21,7 @@ use crate::game::ObjectId;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
 use crate::tables::DEFSYMS;
+use crate::tables::Species;
 use crate::tables::ids::IRON;
 use crate::tables::ids::S_arrow_trap;
 use crate::tables::ids::W_ARMF;
@@ -256,7 +257,7 @@ impl Game {
         match kind {
             BEAR_TRAP => t.size <= MZ_SMALL || shapeless,
             SLP_GAS_TRAP => self.resists_sleep(creature) || self.is_defended(creature, AD_SLEE),
-            RUST_TRAP => t.index != i32::from(PM_IRON_GOLEM),
+            RUST_TRAP => t.index != i32::from(PM_IRON_GOLEM.0),
             FIRE_TRAP => self.resists_fire(creature) || self.is_defended(creature, AD_FIRE),
             PIT | SPIKED_PIT | HOLE | TRAPDOOR => t.is_clinger() && !self.sokoban_rules(),
             WEB => shapeless || t.webmaker(),
@@ -1001,10 +1002,10 @@ impl Game {
             _ => PM_HUMAN,
         };
         if victim == PM_HUMAN && self.rng.below(25) != 0 {
-            victim = self.rng.range(
-                i32::from(PM_WIZARD - PM_ARCHEOLOGIST),
-                i32::from(PM_ARCHEOLOGIST),
-            ) as i16;
+            victim = Species(self.rng.range(
+                i32::from(PM_WIZARD.0 - PM_ARCHEOLOGIST.0),
+                i32::from(PM_ARCHEOLOGIST.0),
+            ) as i16);
         }
         let corpse =
             self.make_corpse_or_statue(CORPSE, Some(victim), position.x, position.y, CORPSTAT_INIT);
@@ -1056,14 +1057,17 @@ impl Game {
         };
         let statue = self.make_corpse_or_statue(
             STATUE,
-            Some(monster as i16),
+            Some(Species(monster as i16)),
             position.x,
             position.y,
             CORPSTAT_NONE,
         );
-        let Some(temporary) =
-            self.make_monster(Some(monster as i16), 0, 0, MM_NOCOUNTBIRTH | MM_NOMSG)
-        else {
+        let Some(temporary) = self.make_monster(
+            Some(Species(monster as i16)),
+            0,
+            0,
+            MM_NOCOUNTBIRTH | MM_NOMSG,
+        ) else {
             // "Should never happen", but does with debug_mongen.
             return;
         };

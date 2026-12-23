@@ -1776,7 +1776,7 @@ impl Game {
             } else {
                 self.rng.roll(damage).min(6)
             };
-            if t.index == i32::from(PM_SHADE) && !silver {
+            if t.index == i32::from(PM_SHADE.0) && !silver {
                 damage = 0;
             }
             if self.objects.get(object).blessed && self.hates_blessings(Creature::Hero) {
@@ -2162,7 +2162,7 @@ impl Game {
             && o.class == FOOD_CLASS
             && (t.symbol != S_UNICORN
                 || self.object_types.types[o.kind.index()].material == VEGGY
-                || (o.kind == CORPSE && o.corpse_species == i32::from(PM_LICHEN)))
+                || (o.kind == CORPSE && o.corpse_species == i32::from(PM_LICHEN.0)))
     }
 
     /// Whether `monster` is the quest leader and `object` something they are

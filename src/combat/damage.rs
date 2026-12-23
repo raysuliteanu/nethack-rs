@@ -23,6 +23,7 @@ use crate::tables::Artifact;
 use crate::tables::ArtifactNumber;
 use crate::tables::DamageType;
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// Monsters that spears are good against.
@@ -257,7 +258,7 @@ impl Game {
         if material <= LEATHER && t.thick_skinned() {
             damage = 0; // Thick skinned/scaled creatures don't feel it.
         }
-        if t.index == i32::from(PM_SHADE) && !self.hurts_shades(object) {
+        if t.index == i32::from(PM_SHADE.0) && !self.hurts_shades(object) {
             damage = 0;
         }
         // "Very heavy iron ball"; weight increase is in increments.
@@ -385,7 +386,7 @@ impl Game {
         tell: bool,
     ) -> bool {
         let m = self.monsters.get(monster);
-        let t = self.monster_types[m.species as usize];
+        let t = self.monster_types[m.species.index()];
         // Fake players always pass resistance test against Conflict.
         if class == RING_CLASS && damage == 0 && !tell && t.is_player_monster() {
             return true;
@@ -457,7 +458,7 @@ impl Game {
     /// How well `creature`'s armor protects from magical attacks, 0 to 3.
     /// C: mhitu.c:magic_negation()
     pub(crate) fn magic_negation(&self, creature: Creature) -> i32 {
-        let species = self.creature_type(creature).index as i16;
+        let species = Species(self.creature_type(creature).index as i16);
         let hero = creature.is_hero();
         let protection = &self.hero.properties[PROTECTION];
         // Hero's external protection, or a high priest's inborn one.

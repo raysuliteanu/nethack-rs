@@ -26,6 +26,7 @@ use super::{
 use crate::dungeon::level::Terrain;
 use crate::game::{Game, MonsterId};
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 use crate::tables::ids::NO_MM_FLAGS;
 
 impl Game {
@@ -163,7 +164,7 @@ impl Game {
     /// Whether the hero's form cannot move, with a message.
     /// C: hack.c:u_rooted()
     pub(crate) fn hero_is_rooted(&mut self) -> bool {
-        if self.monster_types[self.hero.current_species as usize].speed != 0 {
+        if self.monster_types[self.hero.current_species.index()].speed != 0 {
             return false;
         }
         let hero_level = self.hero.level;
@@ -386,12 +387,12 @@ impl Game {
         if !self.levitation()
             && !self.flying()
             && !self.stealth()
-            && self.monster_types[self.hero.current_species as usize].corpse_weight as i32
+            && self.monster_types[self.hero.current_species.index()].corpse_weight as i32
                 >= WT_ELF / 2
         {
             self.disturb_buried_zombies(new_x, new_y);
         }
-        let you = &self.monster_types[self.hero.current_species as usize];
+        let you = &self.monster_types[self.hero.current_species.index()];
         if you.hides_under()
             || you.symbol == crate::tables::ids::S_EEL
             || self.hero.dx != 0
@@ -461,7 +462,7 @@ impl Game {
             self.set_hero_stuck_to(None);
             return false;
         }
-        if self.monster_types[self.hero.current_species as usize].sticks() {
+        if self.monster_types[self.hero.current_species.index()].sticks() {
             // The monster is stuck to the hero, not the hero to it.
             self.set_hero_stuck_to(None);
             let name = self.monster_name_your(holder);
@@ -740,8 +741,9 @@ impl Game {
         let m = self.monsters.get(monster).clone();
         let (old_x, old_y) = (self.hero.position.x, self.hero.position.y);
         let (dx, dy) = (self.hero.dx, self.hero.dy);
-        let squeezes =
-            |g: &Self, species: i16| g.bad_rock(species, x, old_y) && g.bad_rock(species, old_x, y);
+        let squeezes = |g: &Self, species: Species| {
+            g.bad_rock(species, x, old_y) && g.bad_rock(species, old_x, y)
+        };
         m.species == crate::tables::ids::PM_DISPLACER_BEAST
             && self.rng.below(2) == 0
             && (m.believed_hero_x, m.believed_hero_y) == (old_x, old_y)
@@ -854,7 +856,7 @@ impl Game {
         }
         let diagonal = old_x != x && old_y != y;
         let load = self.monster_load(monster);
-        let species = t.index as i16;
+        let species = Species(t.index as i16);
         let peaceful = self.monsters.get(monster).peaceful;
         let why = if diagonal && species == crate::tables::ids::PM_GRID_BUG {
             Some("can't move diagonally.".to_owned())
@@ -963,7 +965,7 @@ impl Game {
                     );
                 }
                 let dead = self.monsters.get(monster).clone();
-                let killed = i32::from(self.monster_vitals[dead.species as usize].died);
+                let killed = i32::from(self.monster_vitals[dead.species.index()].died);
                 let experience = self.experience_for_kill(&dead, killed);
                 self.more_experienced(experience, 0);
                 self.check_new_experience_level(); // Will decide if you go up.
@@ -1188,7 +1190,7 @@ impl Game {
 
     /// C macro: mondata.h:grounded()
     fn grounded_hero(&self) -> bool {
-        self.monster_types[self.hero.current_species as usize]
+        self.monster_types[self.hero.current_species.index()]
             .grounded(self.has_ceiling(self.hero.level))
     }
 
@@ -1409,7 +1411,7 @@ impl Game {
         if !self.action_context.force_fight && !(remembered && !self.action_context.no_pickup) {
             return false;
         }
-        let form = self.monster_types[self.hero.current_species as usize];
+        let form = self.monster_types[self.hero.current_species.index()];
         let explosion = form
             .attacks
             .iter()

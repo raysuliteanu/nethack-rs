@@ -25,6 +25,7 @@ use crate::object::names::grammar::{an, capitalized};
 use crate::tables::Attack;
 use crate::tables::DamageType;
 use crate::tables::GenerationFlags;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// Most of the creatures that one summoning makes; some come in groups.
@@ -1021,7 +1022,7 @@ impl Game {
                         continue 'next;
                     }
                     let species = self.pick_nasty(hardest);
-                    let t = self.monster_types[species as usize];
+                    let t = self.monster_types[species.index()];
                     let chains = hardest > 0
                         && i32::from(t.difficulty) >= hardest
                         && t.has_attack_type(AT_MAGC);
@@ -1075,10 +1076,10 @@ impl Game {
                 let t = self.monster_type_of(made);
                 // If creating an arch-lich or Archon, further directly selected
                 // nasties will have to be less difficult.
-                if [PM_ARCH_LICH, PM_ARCHON].contains(&(t.index as i16)) {
-                    let cap = self.monster_types[PM_ARCHON as usize]
+                if [PM_ARCH_LICH, PM_ARCHON].contains(&Species(t.index as i16)) {
+                    let cap = self.monster_types[PM_ARCHON.index()]
                         .difficulty
-                        .min(self.monster_types[PM_ARCH_LICH as usize].difficulty);
+                        .min(self.monster_types[PM_ARCH_LICH.index()].difficulty);
                     let cap = i32::from(cap);
                     if hardest == 0 || hardest > cap {
                         hardest = cap; // Rest must be lower difficulty.
@@ -1103,10 +1104,10 @@ impl Game {
     /// C: makemon.c:unmakemon()
     fn unmake_monster(&mut self, monster: MonsterId) {
         let species = self.monsters.get(monster).species;
-        let unique = self.monster_types[species as usize]
+        let unique = self.monster_types[species.index()]
             .generation_flags
             .intersects(G_UNIQ);
-        let vitals = &mut self.monster_vitals[species as usize];
+        let vitals = &mut self.monster_vitals[species.index()];
         // If count has reached the limit of 255, we don't know whether that
         // just happened when creating this monster.
         if (1..255).contains(&vitals.born) {

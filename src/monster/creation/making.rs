@@ -31,6 +31,7 @@ use crate::monster::MonsterCreationFlags;
 use crate::support::util::sign_of;
 use crate::tables::MonsterFlags2;
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// C: M_SEEN_NOTHING
@@ -124,7 +125,7 @@ impl Game {
             count += 1;
         }
         let data = self.monster(monster).species;
-        let monster_type = self.monster_types[data as usize];
+        let monster_type = self.monster_types[data.index()];
         let (mut monster_x, mut monster_y) = (x, y);
         while count > 0 {
             count -= 1;
@@ -329,15 +330,15 @@ impl Game {
                 .intersects(STATUS_NO_CORPSE);
             if appear16 == CORPSE && no_corpse {
                 species = self.rng.range(
-                    i32::from(PM_WIZARD - PM_ARCHEOLOGIST) + 1,
-                    i32::from(PM_ARCHEOLOGIST),
+                    i32::from(PM_WIZARD.0 - PM_ARCHEOLOGIST.0) + 1,
+                    i32::from(PM_ARCHEOLOGIST.0),
                 );
             // Upstream bug UB-013 (docs/upstream-bugs.md): bug-compatible
             // with C, whose !can_be_hatched() is only true for monster 0.
             } else if (appear16 == EGG && self.can_be_hatched(species) == 0)
                 || (appear16 == TIN && no_corpse)
             {
-                species = i32::from(NON_PM);
+                species = i32::from(NON_PM.0);
             }
             self.new_corpse_species(monster).corpse_species = species;
         } else if appearance_type == APPEARANCE_OBJECT && appear16 == SLIME_MOLD {
@@ -357,7 +358,7 @@ impl Game {
             };
             self.new_corpse_species(monster).corpse_species = mask;
         } else if let Some(x) = self.monster_mut(monster).extensions.as_mut() {
-            x.corpse_species = i32::from(NON_PM);
+            x.corpse_species = i32::from(NON_PM.0);
         }
         let m = self.monster(monster);
         let (x, y) = (m.x, m.y);
@@ -379,7 +380,7 @@ impl Game {
             .monster_mut(monster)
             .extensions
             .get_or_insert_with(Default::default);
-        x.corpse_species = i32::from(NON_PM);
+        x.corpse_species = i32::from(NON_PM.0);
         x
     }
 
@@ -388,7 +389,7 @@ impl Game {
     /// C: mon.c:hideunder(), for a monster
     pub(in crate::monster) fn hide_under(&mut self, monster: MonsterId) -> bool {
         let m = self.monster(monster).clone();
-        let monster_type = self.monster_types[m.species as usize];
+        let monster_type = self.monster_types[m.species.index()];
         let (x, y) = (m.x, m.y);
         let seen = !self.making_level && self.can_see_monster(monster);
         let mut undetected = false;
@@ -567,8 +568,7 @@ impl Game {
                     }
                 }
             }
-            if side == 0
-                && monster.is_none_or(|m| self.monster_types[m.species as usize].speed != 0)
+            if side == 0 && monster.is_none_or(|m| self.monster_types[m.species.index()].speed != 0)
             {
                 let hero_level = self.hero.level;
                 for stair in self.level.stairs.clone() {
@@ -594,7 +594,7 @@ impl Game {
     /// C: makemon.c:makemon()
     pub fn make_monster(
         &mut self,
-        monster_type: Option<i16>,
+        monster_type: Option<Species>,
         x: i16,
         y: i16,
         creation_flags: MonsterCreationFlags,
@@ -612,7 +612,7 @@ impl Game {
         let (mut x, mut y) = (x, y);
         if x == 0 && y == 0 {
             let mut candidate_monster = crate::monster::Monster {
-                species: -1,
+                species: Species(-1),
                 ..Default::default()
             };
             let fake = monster_type.map(|p| {
@@ -654,7 +654,7 @@ impl Game {
         }
         let (monster_type, species_index) = match monster_type {
             Some(p) => {
-                if self.monster_vitals[p as usize].flags.intersects(G_GENOD) {
+                if self.monster_vitals[p.index()].flags.intersects(G_GENOD) {
                     return None;
                 }
                 (p, p)
@@ -665,12 +665,12 @@ impl Game {
                 loop {
                     p = self.random_species()?;
                     let mut candidate_monster = crate::monster::Monster {
-                        species: -1,
+                        species: Species(-1),
                         ..Default::default()
                     };
                     candidate_monster.set_monster_species(&self.monster_types, p);
                     tries += 1;
-                    let chosen_species = self.monster_types[p as usize];
+                    let chosen_species = self.monster_types[p.index()];
                     let retry = tries <= 50
                         && ((tries == 1
                             && chosen_species.throws_rocks()
@@ -683,13 +683,13 @@ impl Game {
                 (p, p)
             }
         };
-        let chosen_species = self.monster_types[monster_type as usize];
+        let chosen_species = self.monster_types[monster_type.index()];
         self.propagate(species_index, count_birth, false);
 
         let m_id = self.next_id();
         let mut monster_record = crate::monster::Monster {
             id: m_id,
-            species: -1,
+            species: Species(-1),
             next: self.level.monsters,
             ..Default::default()
         };
@@ -722,7 +722,8 @@ impl Game {
         monster_record.set_monster_species(&self.monster_types, monster_type);
         let monster = self.monsters.insert(monster_record);
         self.level.monsters = Some(monster);
-        if chosen_species.sound == MS_LEADER && self.quest_info(MS_LEADER) == species_index {
+        if chosen_species.sound == MS_LEADER && Species(self.quest_info(MS_LEADER)) == species_index
+        {
             self.quest_status.leader_id = m_id;
         }
         self.monster_mut(monster).species_index = species_index;
@@ -736,9 +737,12 @@ impl Game {
             true
         } else if chosen_species.is_male() || (creation_flags.contains(MM_MALE) && male_allowed) {
             false
-        } else if chosen_species.sound == MS_LEADER && self.quest_info(MS_LEADER) == species_index {
+        } else if chosen_species.sound == MS_LEADER
+            && Species(self.quest_info(MS_LEADER)) == species_index
+        {
             self.quest_status.leader_gender != 0
-        } else if chosen_species.sound == MS_NEMESIS && self.quest_info(MS_NEMESIS) == species_index
+        } else if chosen_species.sound == MS_NEMESIS
+            && Species(self.quest_info(MS_NEMESIS)) == species_index
         {
             self.quest_status.nemesis_gender != 0
         } else {
@@ -835,7 +839,7 @@ impl Game {
             }
             _ => {}
         }
-        let light_range = self.monster_types[self.monster(monster).species as usize].emits_light();
+        let light_range = self.monster_types[self.monster(monster).species.index()].emits_light();
         if light_range > 0 {
             let m = self.monster(monster);
             let (monster_x, monster_y) = (m.x, m.y);
@@ -1087,7 +1091,7 @@ impl Game {
             }
             let species = o.corpse_species;
             let flags2 = self.monster_type_of(monster).flags2;
-            if species == i32::from(NON_PM) || (flags2 & DELIVER_PM).bits() as i32 != species {
+            if species == i32::from(NON_PM.0) || (flags2 & DELIVER_PM).bits() as i32 != species {
                 continue;
             }
             self.extract_object(object);
@@ -1114,7 +1118,7 @@ impl Game {
                 }
             }
             let o = self.objects.get_mut(object);
-            o.corpse_species = i32::from(NON_PM);
+            o.corpse_species = i32::from(NON_PM.0);
             o.migrating_from_dungeon = 0;
             o.migrating_from_level = 0;
             self.add_to_monster_inventory(monster, object);

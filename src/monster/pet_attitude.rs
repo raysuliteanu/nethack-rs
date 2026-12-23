@@ -22,6 +22,7 @@ use crate::monster::movement::{
 use crate::monster::pet_movement::FULL_MOON;
 use crate::monster::traits::Creature;
 use crate::monster::{MonsterExtensions, PetMemory};
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 impl Game {
@@ -38,7 +39,7 @@ impl Game {
     pub(crate) fn pet_food_quality(&mut self, monster: MonsterId, object: ObjectId) -> i32 {
         let creature = Creature::Monster(monster);
         let m = self.monsters.get(monster).clone();
-        let t = self.monster_types[m.species as usize];
+        let t = self.monster_types[m.species.index()];
         let o = self.objects.get(object);
         let (kind, class, cursed, species) = (o.kind, o.class, o.cursed, o.corpse_species);
         if o.poisoned() && !self.resists_poison(creature) {
@@ -80,10 +81,10 @@ impl Game {
         }
 
         // Mons[NUMMONS] is a valid entry with neutral values.
-        let of_species = (matches!(kind, CORPSE | TIN | EGG) && species >= i32::from(LOW_PM))
+        let of_species = (matches!(kind, CORPSE | TIN | EGG) && species >= i32::from(LOW_PM.0))
             .then(|| self.monster_types[species as usize]);
         let food = of_species.unwrap_or(self.monster_types[NUMMONS as usize]);
-        let species = of_species.map_or(NON_PM, |_| species as i16);
+        let species = of_species.map_or(NON_PM, |_| Species(species as i16));
         if kind == CORPSE && food.is_rider() {
             return TABU;
         }
@@ -300,7 +301,7 @@ impl Game {
             if self.can_see_monster(monster) {
                 let o = self.objects.get(food);
                 let big_corpse = o.kind == CORPSE
-                    && o.corpse_species >= i32::from(LOW_PM)
+                    && o.corpse_species >= i32::from(LOW_PM.0)
                     && self.monster_types[o.corpse_species as usize].size > t.size;
                 let name = self.monster_name_upper(monster);
                 let what = self.object_name(food);

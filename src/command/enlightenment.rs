@@ -29,6 +29,7 @@ use crate::object::names::grammar::{an, capitalized, plural_suffix};
 use crate::tables::DamageType;
 use crate::tables::MonsterFlags2;
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 use crate::tables::ids::*;
 use crate::tables::{DEF_MONSYMS, GENDERS};
 
@@ -497,7 +498,7 @@ impl Game {
         let h = &self.hero;
         let (level, now, most) = if self.hero_polymorphed() {
             (
-                i32::from(self.monster_types[h.current_species as usize].level),
+                i32::from(self.monster_types[h.current_species.index()].level),
                 h.polymorph_hit_points,
                 h.polymorph_max_hit_points,
             )
@@ -524,7 +525,7 @@ impl Game {
         }
         let shifted = self.hero_is_shifted_vampire() && !form.is_vampire();
         if shifted {
-            let vampire = &self.monster_types[self.hero.shapeshifter_species as usize];
+            let vampire = &self.monster_types[self.hero.shapeshifter_species.index()];
             let name = crate::monster::names::species_name(vampire, self.flags.female);
             what = an(&format!("{what}{name} in "));
         } else {
@@ -1739,8 +1740,8 @@ impl Game {
                 };
                 self.you_were(report, &format!("aware of the presence of {whom}"));
             }
-            if warned.species_index > 0 {
-                let species = self.monster_types[warned.species_index as usize];
+            if warned.species_index > Species(0) {
+                let species = self.monster_types[warned.species_index.index()];
                 let name = plural(species_name_neutral(&species));
                 let text = format!("aware of the presence of {name}");
                 self.you_were_by(report, &text, WARN_OF_MON);
@@ -2046,7 +2047,7 @@ impl Game {
                 } else {
                     "polymorph"
                 }
-            } else if self.hero.lycanthropy >= 0 {
+            } else if self.hero.lycanthropy >= Species(0) {
                 if over {
                     "have changed shape"
                 } else {
@@ -2077,7 +2078,7 @@ impl Game {
             let name = self.hero_form_name_by_current_sex();
             let is_vampire = self.creature_type(Creature::Hero).is_vampire();
             let text = if self.hero_is_shifted_vampire() && !is_vampire {
-                let vampire = &self.monster_types[self.hero.shapeshifter_species as usize];
+                let vampire = &self.monster_types[self.hero.shapeshifter_species.index()];
                 let vampire = crate::monster::names::species_name(vampire, self.flags.female);
                 format!("polymorphed into {} in {name} form", an(vampire))
             } else {
@@ -2089,8 +2090,8 @@ impl Game {
         if self.creature_type(Creature::Hero).lays_eggs() && self.flags.female {
             self.you_could(report, "lay eggs");
         }
-        if lycanthropy >= 0 {
-            let species = self.monster_types[lycanthropy as usize];
+        if lycanthropy >= Species(0) {
+            let species = self.monster_types[lycanthropy.index()];
             let name = an(crate::monster::names::species_name(
                 &species,
                 self.flags.female,
@@ -2597,7 +2598,7 @@ impl Game {
         self.monster_types[species]
             .generation_flags
             .intersects(G_UNIQ)
-            && species != PM_HIGH_CLERIC as usize
+            && species != PM_HIGH_CLERIC.index()
     }
 
     /// The heading for the creatures of class `symbol`.

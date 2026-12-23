@@ -23,12 +23,17 @@ use crate::monster::genocide::Genocide;
 use crate::monster::traits::Creature;
 use crate::monster::trap_effects::VIASITTING;
 use crate::object::names::grammar::plural;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// The species that the egg of a `mother` hatches into, always the common one
 /// if `ordinary`.
 /// C: mon.c:egg_type_from_parent()
-fn egg_species_of_parent(rng: &mut crate::rng::GameRng, mother: i16, ordinary: bool) -> i16 {
+fn egg_species_of_parent(
+    rng: &mut crate::rng::GameRng,
+    mother: Species,
+    ordinary: bool,
+) -> Species {
     if ordinary || rng.below(77) != 0 {
         match mother {
             PM_QUEEN_BEE => return PM_KILLER_BEE,
@@ -413,7 +418,7 @@ impl Game {
         self.objects.get_mut(egg).weight = weight as u32;
         // This sets hatch timers if appropriate.
         let species = egg_species_of_parent(&mut self.rng, self.hero.current_species, false);
-        self.set_corpse_species(egg, i32::from(species));
+        self.set_corpse_species(egg, i32::from(species.0));
         self.objects.get_mut(egg).known = true;
         self.observe_object(egg);
         let how = if in_water { "spawn" } else { "lay" };

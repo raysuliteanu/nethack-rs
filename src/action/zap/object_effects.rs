@@ -24,6 +24,7 @@ use crate::game::{Game, ObjectId};
 use crate::monster::traits::Creature;
 use crate::object::{OBJ_FLOOR, OBJ_INVENT};
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 impl Game {
@@ -147,7 +148,7 @@ impl Game {
                         let hero = self.hero.position;
                         let top = self.level.objects_at
                             [crate::dungeon::level::cell_index(hero.x, hero.y)];
-                        let you = &self.monster_types[self.hero.current_species as usize];
+                        let you = &self.monster_types[self.hero.current_species.index()];
                         let cover =
                             top == Some(object) && self.hero.undetected && you.hides_under();
                         learn_it = self.vision.can_see_location(x, y);
@@ -178,7 +179,7 @@ impl Game {
                     o.contents_known = true;
                 } else if object_type == EGG {
                     let o = self.objects.get_mut(object);
-                    if !o.known && o.corpse_species != i32::from(NON_PM) {
+                    if !o.known && o.corpse_species != i32::from(NON_PM.0) {
                         result = 1;
                     }
                     o.known = true;
@@ -357,13 +358,13 @@ impl Game {
             self.objects.get_mut(new).weight = weight;
         }
         let o = self.objects.get_mut(new);
-        o.corpse_species = NON_PM.into();
+        o.corpse_species = NON_PM.0.into();
         o.special = 0;
         // Now change it into something laid by the hero.
         for _ in 0..100 {
             let species = self.rng.below(i32::from(NUMMONS));
             let species = self.can_be_hatched(species);
-            if species != i32::from(NON_PM) && !self.dead_species(species, true) {
+            if species != i32::from(NON_PM.0) && !self.dead_species(species, true) {
                 self.objects.get_mut(new).special = 1; // Laid by hero.
                 self.set_corpse_species(new, species); // Also sets hatch timer.
                 break;
@@ -717,7 +718,7 @@ impl Game {
         // A genocided golem leaves room for anything.
         let born = (!self.genocided(species)).then_some(species);
         let golem = self.make_monster(born, x, y, MM_NOMSG);
-        let mut min_weight = self.monster_types[species as usize].corpse_weight as i32;
+        let mut min_weight = self.monster_types[species.index()].corpse_weight as i32;
         for object in pile {
             if min_weight <= 0 {
                 break;
@@ -842,7 +843,7 @@ impl Game {
             self.objects.get_mut(new).trapped = true;
         }
         let n = self.objects.get_mut(new);
-        if any && o.kind == CORPSE && o.corpse_species == i32::from(PM_CROCODILE) {
+        if any && o.kind == CORPSE && o.corpse_species == i32::from(PM_CROCODILE.0) {
             n.kind = LOW_BOOTS;
             n.class = ARMOR_CLASS;
             n.special = 0;
@@ -1133,8 +1134,8 @@ impl Game {
             return 0;
         };
         let o = self.objects.get(object);
-        let species = o.corpse_species as i16;
-        let golem = self.monster_types[species as usize].is_golem();
+        let species = Species(o.corpse_species as i16);
+        let golem = self.monster_types[species.index()].is_golem();
         let turns_to_flesh = golem && species != PM_FLESH_GOLEM;
         let born = if o.kind == STATUE {
             // This forces all golems to become flesh golems.
@@ -1183,7 +1184,7 @@ impl Game {
         if born.is_some() {
             return 1;
         }
-        let flags = self.monster_types[species as usize].generation_flags;
+        let flags = self.monster_types[species.index()].generation_flags;
         if flags.intersects(G_NOCORPSE | G_UNIQ) {
             return 0; // Didn't revive but can't leave corpse either.
         }

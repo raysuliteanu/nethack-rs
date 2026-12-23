@@ -35,6 +35,7 @@ use crate::object::names::grammar::{capitalized, plural_suffix};
 use crate::tables::DEFSYMS;
 use crate::tables::GenerationFlags;
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// What kills a hero whom the player makes ill.
@@ -52,7 +53,7 @@ struct MonsterRequest {
     count: i32,
     /// What was asked for, or the hero's species if any will do.
     /// C: which
-    species: i16,
+    species: Species,
     /// C: monclass
     class: Option<i8>,
     /// C: fem
@@ -759,7 +760,7 @@ impl Game {
                 if property == WARN_OF_MON && !self.has_property(WARN_OF_MON) {
                     let warning = &mut self.action_context.warning_type;
                     warning.species_index = PM_GRID_BUG;
-                    warning.species = Some(PM_GRID_BUG as usize);
+                    warning.species = Some(PM_GRID_BUG.index());
                 }
                 if property == GLIB {
                     self.make_glib(new);
@@ -915,8 +916,8 @@ impl Game {
             species = Some(other);
             if wanted != PM_LONG_WORM_TAIL {
                 // Wizard mode can override handling of special monsters.
-                let name = |g: &Self, species: i16| {
-                    let names = &g.monster_types[species as usize].names;
+                let name = |g: &Self, species: Species| {
+                    let names = &g.monster_types[species.index()].names;
                     names[crate::monster::monster_type::NEUTRAL as usize].unwrap_or_default()
                 };
                 let question = format!(
@@ -937,7 +938,7 @@ impl Game {
                 species = self.random_species();
             }
             let one_gender = species.is_some_and(|s| {
-                let t = &self.monster_types[s as usize];
+                let t = &self.monster_types[s.index()];
                 t.is_male() || t.is_female()
             });
             let mut flags = match request.female {
@@ -1224,10 +1225,10 @@ impl Game {
     /// C: wizcmds.c:makemap_unmakemon()
     fn remove_monster_without_trace(&mut self, monster: MonsterId, migrating: bool) {
         let species = self.monsters.get(monster).species;
-        let unique = self.monster_types[species as usize]
+        let unique = self.monster_types[species.index()]
             .generation_flags
             .intersects(G_UNIQ);
-        let vitals = &mut self.monster_vitals[species as usize];
+        let vitals = &mut self.monster_vitals[species.index()];
         if unique {
             vitals.flags &= !G_EXTINCT;
         }

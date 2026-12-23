@@ -14,11 +14,12 @@
 use crate::game::{Game, MonsterId};
 use crate::monster::names::species_name;
 use crate::monster::pet_movement::FULL_MOON;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// The other form of werecreature `species`, or `NON_PM`.
 /// C: were.c:counter_were()
-pub(crate) fn other_were_form(species: i16) -> i16 {
+pub(crate) fn other_were_form(species: Species) -> Species {
     match species {
         PM_WEREWOLF => PM_HUMAN_WEREWOLF,
         PM_HUMAN_WEREWOLF => PM_WEREWOLF,
@@ -32,7 +33,7 @@ pub(crate) fn other_were_form(species: i16) -> i16 {
 
 /// The werecreature whose animal form is like `species`, or `NON_PM`.
 /// C: were.c:were_beastie()
-pub(crate) fn were_form_like(species: i16) -> i16 {
+pub(crate) fn were_form_like(species: Species) -> Species {
     match species {
         PM_WERERAT | PM_SEWER_RAT | PM_GIANT_RAT | PM_RABID_RAT => PM_WERERAT,
         PM_WEREJACKAL | PM_JACKAL | PM_FOX | PM_COYOTE => PM_WEREJACKAL,
@@ -45,7 +46,7 @@ impl Game {
     /// The hero is a lycanthrope of type `species`, or no longer one if
     /// `NON_PM`.
     /// C: were.c:set_ulycn()
-    pub(crate) fn set_hero_lycanthropy(&mut self, species: i16) {
+    pub(crate) fn set_hero_lycanthropy(&mut self, species: Species) {
         self.hero.lycanthropy = species;
         // Add or remove lycanthrope's innate intrinsics (Drain_resistance).
         self.set_hero_as_monster();
@@ -108,7 +109,7 @@ impl Game {
             return;
         }
         if self.can_see_monster(monster) && !self.hallucination() {
-            let new = self.monster_types[species as usize];
+            let new = self.monster_types[species.index()];
             let what = if new.is_human() {
                 "human"
             } else {
@@ -143,7 +144,7 @@ impl Game {
     /// C: were.c:were_summon()
     pub(crate) fn summon_for_were(
         &mut self,
-        species: i16,
+        species: Species,
         by_hero: bool,
     ) -> (i32, i32, &'static str) {
         let (mut total, mut visible, mut kind) = (0, 0, "");

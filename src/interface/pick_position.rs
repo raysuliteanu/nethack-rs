@@ -780,8 +780,8 @@ impl Game {
             }
             _ => {
                 glyph_is_monster(glyph)
-                    && glyph != i32::from(PM_LONG_WORM_TAIL) + GLYPH_MON_MALE_OFF
-                    && glyph != i32::from(PM_LONG_WORM_TAIL) + GLYPH_MON_FEM_OFF
+                    && glyph != i32::from(PM_LONG_WORM_TAIL.0) + GLYPH_MON_MALE_OFF
+                    && glyph != i32::from(PM_LONG_WORM_TAIL.0) + GLYPH_MON_FEM_OFF
             }
         }
     }

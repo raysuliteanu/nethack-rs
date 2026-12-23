@@ -263,8 +263,8 @@ impl Game {
     fn killer_name(&mut self, monster: MonsterId) -> (String, bool) {
         let m = self.monsters.get(monster).clone();
         let t = self.monster_type_of(monster);
-        let real = if (LOW_PM..NUMMONS).contains(&m.shapeshifter_species) {
-            self.monster_types[m.shapeshifter_species as usize]
+        let real = if (LOW_PM.0..NUMMONS).contains(&m.shapeshifter_species.0) {
+            self.monster_types[m.shapeshifter_species.index()]
         } else {
             t
         };
@@ -378,29 +378,29 @@ impl Game {
         }
         // What the hero may rise as.
         self.hero.rises_as = if t.symbol == S_WRAITH {
-            PM_WRAITH
+            PM_WRAITH.0
         } else if t.symbol == S_MUMMY && self.race.mummy_species != NON_PM {
-            self.race.mummy_species
+            self.race.mummy_species.0
         } else if self.makes_zombies(Creature::Monster(monster))
             && self.race.zombie_species != NON_PM
         {
-            self.race.zombie_species
+            self.race.zombie_species.0
         } else if t.symbol == S_VAMPIRE && self.race.species == PM_HUMAN {
-            PM_VAMPIRE
+            PM_VAMPIRE.0
         } else if m.species == PM_GHOUL {
-            PM_GHOUL
+            PM_GHOUL.0
         } else {
             self.hero.rises_as
         };
         // This could happen if a high-end vampire kills the hero when ordinary
         // vampires are genocided; ditto for wraiths.
         let rises_as = self.hero.rises_as;
-        if rises_as >= LOW_PM
+        if rises_as >= LOW_PM.0
             && self.monster_vitals[rises_as as usize]
                 .flags
                 .intersects(G_GENOD)
         {
-            self.hero.rises_as = NON_PM;
+            self.hero.rises_as = NON_PM.0;
         }
         self.hero_dies(
             how,
@@ -563,7 +563,7 @@ impl Game {
             self.free_hero_from_trap(false);
         }
         self.display_state.update_status = true;
-        self.hero.rises_as = NON_PM;
+        self.hero.rises_as = NON_PM.0;
         self.hero.properties[UNCHANGING].intrinsic = 0;
         self.cursor_on_hero();
         if !self.action_context.monster_moving {
@@ -635,11 +635,11 @@ impl Game {
         } else if how == Death::Petrified {
             self.hero.rises_as = crate::persistence::bones::LEAVES_STATUE;
         } else if how == Death::Slimed
-            && !self.monster_vitals[PM_GREEN_SLIME as usize]
+            && !self.monster_vitals[PM_GREEN_SLIME.index()]
                 .flags
                 .intersects(G_GENOD)
         {
-            self.hero.rises_as = PM_GREEN_SLIME;
+            self.hero.rises_as = PM_GREEN_SLIME.0;
         }
         if how == Death::Quit && self.hero.hit_points < 1 {
             how = Death::Died;
@@ -725,11 +725,11 @@ impl Game {
         }
 
         let rises_as = self.hero.rises_as;
-        if (LOW_PM..NUMMONS).contains(&rises_as) && !self.program_state.output_stopped {
+        if (LOW_PM.0..NUMMONS).contains(&rises_as) && !self.program_state.output_stopped {
             // Give this feedback even if bones aren't going to be created.
             let t = self.monster_types[rises_as as usize];
             let what = an(species_name(&t, self.hero_own_form_is_female()));
-            let how = if rises_as == PM_GREEN_SLIME {
+            let how = if rises_as == PM_GREEN_SLIME.0 {
                 "revenant persists"
             } else {
                 "body rises from the dead"
@@ -1205,7 +1205,7 @@ impl Game {
             }
         }
         if has_cat {
-            let cat = self.monster_types[PM_HOUSECAT as usize];
+            let cat = self.monster_types[PM_HOUSECAT.index()];
             let level = self.adjusted_level(&cat);
             let hit_points = self.rng.dice(level, 8);
             self.add_to_score(hit_points.into());

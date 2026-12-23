@@ -95,7 +95,7 @@ impl Game {
     /// C: the `data` of a `struct monst`, `youmonst` included
     pub(crate) fn creature_type(&self, creature: Creature) -> MonsterType {
         match creature {
-            Creature::Hero => self.monster_types[self.hero.current_species as usize],
+            Creature::Hero => self.monster_types[self.hero.current_species.index()],
             Creature::Monster(id) => self.monster_type_of(id),
         }
     }
@@ -176,7 +176,7 @@ impl Game {
     /// C macro: vision.h:m_canseeu()
     pub(super) fn monster_sees_hero(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
-        (!self.hero_invisible() || self.monster_types[m.species as usize].perceives())
+        (!self.hero_invisible() || self.monster_types[m.species.index()].perceives())
             && !self.underwater()
             && self.vision.could_see(m.x, m.y)
     }
@@ -243,7 +243,7 @@ impl Game {
         // A dragon form has the protection of its scales.
         let species = self.creature_type(creature).species_index_of();
         if (PM_GRAY_DRAGON..=PM_YELLOW_DRAGON).contains(&species) {
-            let scales = ObjectTypeId(GRAY_DRAGON_SCALES.0 + (species - PM_GRAY_DRAGON));
+            let scales = ObjectTypeId(GRAY_DRAGON_SCALES.0 + (species.0 - PM_GRAY_DRAGON.0));
 
             return self.dragon_armor_defends(damage_type, scales);
         }
@@ -330,7 +330,7 @@ impl Game {
             || monster_type.is_demon()
             || monster_type.is_were()
             || (creature.is_hero() && self.hero.lycanthropy >= LOW_PM)
-            || monster_type.index == i32::from(PM_DEATH)
+            || monster_type.index == i32::from(PM_DEATH.0)
             || creature.monster().map_or_else(
                 || self.hero_is_shifted_vampire(),
                 |m| self.monsters.get(m).is_vampire_shapeshifter(),
@@ -344,7 +344,7 @@ impl Game {
     pub(crate) fn resists_magic(&self, creature: Creature) -> bool {
         let monster_type = self.creature_type(creature);
         if monster_type.has_damage_type(AD_MAGM)
-            || monster_type.index == i32::from(PM_BABY_GRAY_DRAGON)
+            || monster_type.index == i32::from(PM_BABY_GRAY_DRAGON.0)
             || monster_type.has_damage_type(AD_RBRE)
         {
             return true;
@@ -437,7 +437,7 @@ impl Game {
             return false;
         }
         // A raven's eye peck cannot blind another raven.
-        let raven = i32::from(PM_RAVEN);
+        let raven = i32::from(PM_RAVEN.0);
         if attacker.is_some_and(|a| self.creature_type(a).index == raven)
             && self.creature_type(defender).index == raven
         {
@@ -661,7 +661,7 @@ impl Game {
         if m.tameness != 0 || m.is_wizard || following_shopkeeper {
             return true;
         }
-        self.monster_types[m.species as usize]
+        self.monster_types[m.species.index()]
             .flags2
             .intersects(M2_STALK)
             && (!m.fleeing || self.hero.special_items.amulet)
@@ -734,7 +734,7 @@ impl Game {
         let max_distance = if lit { 7 * 7 } else { 2 };
         for id in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(id);
-            let t = &self.monster_types[m.species as usize];
+            let t = &self.monster_types[m.species.index()];
             if t.is_animal() || t.mindless() || !t.has_eyes() || !m.can_see {
                 continue;
             }
@@ -811,7 +811,7 @@ impl Game {
 
     /// See [`Game::monster_armor_class`]; for a copy of a monster.
     pub(super) fn armor_class_of(&self, m: &Monster) -> i32 {
-        let mut base = i32::from(self.monster_types[m.species as usize].armor_class);
+        let mut base = i32::from(self.monster_types[m.species.index()].armor_class);
         for id in self.objects.object_chain(m.inventory) {
             let o = self.objects.get(id);
             if o.worn_mask & m.worn_mask != 0 {
@@ -844,7 +844,7 @@ impl Game {
 
     /// C: mon.c:m_in_air()
     pub(crate) fn monster_in_air(&self, monster: &Monster) -> bool {
-        let monster_type = &self.monster_types[monster.species as usize];
+        let monster_type = &self.monster_types[monster.species.index()];
         monster_type.is_flyer()
             || monster_type.is_floater()
             || (monster_type.is_clinger()

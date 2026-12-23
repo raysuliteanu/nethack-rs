@@ -23,11 +23,12 @@ use crate::monster::traits::Creature;
 use crate::object::names::grammar::plural_suffix;
 use crate::tables::GenerationFlags;
 use crate::tables::MonsterType;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// The four basic elementals.
 /// C: elementals
-const ELEMENTALS: [i16; 4] = [
+const ELEMENTALS: [Species; 4] = [
     PM_AIR_ELEMENTAL,
     PM_FIRE_ELEMENTAL,
     PM_EARTH_ELEMENTAL,
@@ -40,7 +41,7 @@ fn summoned_in(t: &MonsterType) -> &'static str {
     if t.symbol == S_ANGEL || t.symbol == S_LIGHT {
         return "flash of light";
     }
-    match t.index as i16 {
+    match Species(t.index as i16) {
         PM_WATER_DEMON | PM_AIR_ELEMENTAL | PM_WATER_ELEMENTAL | PM_FOG_CLOUD | PM_ICE_VORTEX
         | PM_FREEZING_SPHERE => "cloud of vapor",
         PM_STEAM_VORTEX => "cloud of steam",
@@ -62,8 +63,8 @@ fn alignment_side(alignment: i8) -> i8 {
 
 impl Game {
     /// Whether no more monsters of type `species` can appear.
-    pub(crate) fn species_is_gone(&self, species: i16) -> bool {
-        self.monster_vitals[species as usize]
+    pub(crate) fn species_is_gone(&self, species: Species) -> bool {
+        self.monster_vitals[species.index()]
             .flags
             .intersects(G_GONE)
     }
@@ -98,11 +99,11 @@ impl Game {
                 (t, alignment, self.is_lawful_minion(monster))
             }
             None => {
-                let t = self.monster_types[PM_WIZARD_OF_YENDOR as usize];
+                let t = self.monster_types[PM_WIZARD_OF_YENDOR.index()];
                 (t, alignment_side(t.alignment), false)
             }
         };
-        let own = t.index as i16;
+        let own = Species(t.index as i16);
         let mut count = 0;
         // The number to summon: often two if `pairs`.
         let species = if t.is_demon_prince() || own == PM_WIZARD_OF_YENDOR {
@@ -167,7 +168,7 @@ impl Game {
             return 0;
         };
         // Sanity checks.
-        if self.monster_types[species as usize]
+        if self.monster_types[species.index()]
             .generation_flags
             .intersects(G_UNIQ)
         {
@@ -225,9 +226,13 @@ impl Game {
 
     /// Two of `species` are summoned one time in four if `may_pair` allows it,
     /// else one.
-    fn summoned_count(&mut self, species: Option<i16>, may_pair: fn(&MonsterType) -> bool) -> i32 {
+    fn summoned_count(
+        &mut self,
+        species: Option<Species>,
+        may_pair: fn(&MonsterType) -> bool,
+    ) -> i32 {
         let Some(species) = species else { return 1 };
-        let pairs = self.rng.below(4) == 0 && may_pair(&self.monster_types[species as usize]);
+        let pairs = self.rng.below(4) == 0 && may_pair(&self.monster_types[species.index()]);
         if pairs { 2 } else { 1 }
     }
 
@@ -244,7 +249,7 @@ impl Game {
         info.renegade = renegade;
     }
 
-    fn random_elemental(&mut self) -> i16 {
+    fn random_elemental(&mut self) -> Species {
         ELEMENTALS[self.rng.below(ELEMENTALS.len() as i32) as usize]
     }
 
@@ -438,15 +443,22 @@ impl Game {
 
     /// One of the demons `first` to `last`, of `alignment` unless that is
     /// `A_NONE`.
-    fn random_named_demon(&mut self, first: i16, last: i16, alignment: i8) -> Option<i16> {
+    fn random_named_demon(
+        &mut self,
+        first: Species,
+        last: Species,
+        alignment: i8,
+    ) -> Option<Species> {
         if self.topology.in_endgame(self.hero.level) {
             return None;
         }
         for _ in 0..20 {
-            let species =
+            let species = Species(
                 self.rng
-                    .range(i32::from(last + 1 - first), i32::from(first)) as i16;
-            let side = self.monster_types[species as usize].alignment.signum();
+                    .range(i32::from(last.0 + 1 - first.0), i32::from(first.0))
+                    as i16,
+            );
+            let side = self.monster_types[species.index()].alignment.signum();
             if !self.species_is_gone(species) && (alignment == A_NONE || side == alignment.signum())
             {
                 return Some(species);
@@ -456,19 +468,19 @@ impl Game {
     }
 
     /// C: minion.c:dprince()
-    fn random_demon_prince(&mut self, alignment: i8) -> Option<i16> {
+    fn random_demon_prince(&mut self, alignment: i8) -> Option<Species> {
         self.random_named_demon(PM_ORCUS, PM_DEMOGORGON, alignment)
             .or_else(|| self.random_demon_lord(alignment))
     }
 
     /// C: minion.c:dlord()
-    pub(crate) fn random_demon_lord(&mut self, alignment: i8) -> Option<i16> {
+    pub(crate) fn random_demon_lord(&mut self, alignment: i8) -> Option<Species> {
         self.random_named_demon(PM_JUIBLEX, PM_YEENOGHU, alignment)
             .or_else(|| self.random_ordinary_demon(alignment))
     }
 
     /// C: minion.c:llord()
-    fn lawful_lord(&mut self) -> Option<i16> {
+    fn lawful_lord(&mut self) -> Option<Species> {
         if self.species_is_gone(PM_ARCHON) {
             self.random_lawful_minion()
         } else {
@@ -477,10 +489,10 @@ impl Game {
     }
 
     /// C: minion.c:lminion()
-    fn random_lawful_minion(&mut self) -> Option<i16> {
+    fn random_lawful_minion(&mut self) -> Option<Species> {
         for _ in 0..20 {
             if let Some(species) = self.random_species_of_class(S_ANGEL, GenerationFlags::empty())
-                && !self.monster_types[species as usize].is_lord()
+                && !self.monster_types[species.index()].is_lord()
             {
                 return Some(species);
             }
@@ -490,9 +502,9 @@ impl Game {
 
     /// A demon that is no lord or prince, of `alignment`; `A_NONE` is for any.
     /// C: minion.c:ndemon()
-    pub(crate) fn random_ordinary_demon(&mut self, alignment: i8) -> Option<i16> {
+    pub(crate) fn random_ordinary_demon(&mut self, alignment: i8) -> Option<Species> {
         self.random_aligned_species_of_class(S_DEMON, GenerationFlags::empty(), alignment)
-            .filter(|&species| self.monster_types[species as usize].is_ordinary_demon())
+            .filter(|&species| self.monster_types[species.index()].is_ordinary_demon())
     }
 
     /// The hero's guardian `angel` has been affected by conflict, so abandons
@@ -618,9 +630,9 @@ impl Game {
                 .and_then(|x| x.minion.as_ref())
                 .map_or(0, |e| e.alignment)
         } else {
-            self.monster_types[monster.species as usize].alignment
+            self.monster_types[monster.species.index()].alignment
         };
-        self.monster_types[monster.species as usize].is_minion()
+        self.monster_types[monster.species.index()].is_minion()
             && alignment != crate::game::A_NONE
             && alignment > 0
     }

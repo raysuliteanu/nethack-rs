@@ -31,6 +31,7 @@ use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, capitalized};
 use crate::tables::ArtifactNumber;
 use crate::tables::Attack;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// Which leg is hurt, in the extrinsic bits of `WOUNDED_LEGS`.
@@ -838,7 +839,7 @@ impl Game {
         // Demons, except Balrogs and incubi, can summon others.
         let t = self.monster_type_of(monster);
         if t.is_demon() {
-            if !matches!(t.index as i16, PM_BALROG | PM_AMOROUS_DEMON) {
+            if !matches!(Species(t.index as i16), PM_BALROG | PM_AMOROUS_DEMON) {
                 let odds = if self.topology.in_hell(self.hero.level) {
                     10
                 } else {

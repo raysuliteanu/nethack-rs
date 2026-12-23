@@ -199,7 +199,7 @@ impl Game {
     /// C: do_wear.c:cursed()
     /// C macro: obj.h:is_pole()
     pub(crate) fn apply_command(&mut self) -> i32 {
-        if self.monster_types[self.hero.current_species as usize].has_no_hands() {
+        if self.monster_types[self.hero.current_species.index()].has_no_hands() {
             self.you("aren't able to use or apply tools in your current form.");
             return ECMD_OK;
         }

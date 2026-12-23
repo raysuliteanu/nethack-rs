@@ -478,7 +478,7 @@ impl Game {
                         .extensions
                         .as_ref()
                         .map(|x| x.corpse_species)
-                        .filter(|&f| kind == SLIME_MOLD && f != i32::from(NON_PM));
+                        .filter(|&f| kind == SLIME_MOLD && f != i32::from(NON_PM.0));
                     match fruit {
                         Some(fruit) => {
                             // Made by hand: a real one would draw its id.

@@ -97,7 +97,7 @@ impl Game {
             }
             self.monsters.get_mut(monster).next = None;
             self.discard_monster_inventory(monster, false);
-            if self.monster_types[self.monsters.get(monster).species as usize].emits_light() != 0 {
+            if self.monster_types[self.monsters.get(monster).species.index()].emits_light() != 0 {
                 self.delete_light_source(
                     crate::display::light::LS_MONSTER,
                     crate::display::light::LightId::Monster(monster),

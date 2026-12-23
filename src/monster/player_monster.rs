@@ -11,6 +11,7 @@
 
 use crate::game::{Game, MonsterId};
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// Whose names player monsters in the endgame bear.
@@ -60,12 +61,12 @@ impl Game {
     /// C macro: obj.h:is_spear()
     pub(crate) fn make_player_monster(
         &mut self,
-        monster_type: i16,
+        monster_type: Species,
         x: i16,
         y: i16,
         special: bool,
     ) -> Option<MonsterId> {
-        if !self.monster_types[monster_type as usize].is_player_monster() {
+        if !self.monster_types[monster_type.index()].is_player_monster() {
             return None;
         }
         if let Some(m) = self.monster_at_position(x, y) {
@@ -448,7 +449,7 @@ impl Game {
         let female = female || name == "Janet";
         self.monsters.get_mut(monster).female = female;
         let level = i32::from(self.monsters.get(monster).level);
-        let title = self.rank_title_of(level, t.index as i16, female);
+        let title = self.rank_title_of(level, Species(t.index as i16), female);
         format!("{name} the {title}")
     }
 
@@ -457,11 +458,11 @@ impl Game {
     pub(crate) fn make_player_monsters(&mut self, count: i32, special: bool) {
         use crate::dungeon::level::{COLNO, ROWNO};
         for _ in 0..count {
-            let species = self.rng.range(
-                i32::from(PM_WIZARD - PM_ARCHEOLOGIST + 1),
-                i32::from(PM_ARCHEOLOGIST),
-            ) as i16;
-            let t = self.monster_types[species as usize];
+            let species = Species(self.rng.range(
+                i32::from(PM_WIZARD.0 - PM_ARCHEOLOGIST.0 + 1),
+                i32::from(PM_ARCHEOLOGIST.0),
+            ) as i16);
+            let t = self.monster_types[species.index()];
             let model = crate::monster::Monster {
                 species,
                 movement: t.speed.into(),

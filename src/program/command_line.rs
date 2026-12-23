@@ -319,7 +319,7 @@ impl Game {
     fn dump_weights(&mut self) -> ! {
         let mut entries = Vec::new();
         for species in 0..crate::tables::ids::NUMMONS as usize {
-            if species == crate::tables::ids::PM_LONG_WORM_TAIL as usize {
+            if species == crate::tables::ids::PM_LONG_WORM_TAIL.index() {
                 continue;
             }
             let monster = self.monster_types[species];

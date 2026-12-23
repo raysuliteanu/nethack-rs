@@ -17,6 +17,7 @@ use crate::game::{Game, MonsterId};
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::verb_tense;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 impl Game {
@@ -135,7 +136,7 @@ impl Game {
         let blocked_light = self.appearance_blocks_light(monster);
         let m = self.monsters.get_mut(monster);
         if let Some(x) = m.extensions.as_mut() {
-            x.corpse_species = i32::from(NON_PM);
+            x.corpse_species = i32::from(NON_PM.0);
         }
         m.appearance_type = APPEARANCE_NOTHING;
         m.appearance = 0;
@@ -196,7 +197,7 @@ impl Game {
         }
         // Attacking your own quest leader is not allowed, and the guardians
         // take his or her side.
-        if self.monsters.get(monster).species == self.quest_info(MS_LEADER) {
+        if self.monsters.get(monster).species == Species(self.quest_info(MS_LEADER)) {
             self.quest_guardians_respond();
         }
         // Make other peaceful monsters react.
@@ -218,7 +219,7 @@ impl Game {
 
     /// C: mon.c:qst_guardians_respond()
     fn quest_guardians_respond(&mut self) {
-        let guardian = self.quest_info(MS_GUARDIAN);
+        let guardian = Species(self.quest_info(MS_GUARDIAN));
         let mut got_mad = 0;
         for id in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(id);
@@ -230,7 +231,7 @@ impl Game {
             }
         }
         if got_mad != 0 && !self.hallucination() {
-            let mut who = self.monster_types[guardian as usize].names[2]
+            let mut who = self.monster_types[guardian.index()].names[2]
                 .unwrap_or_default()
                 .to_owned();
             if got_mad > 1 {
@@ -252,7 +253,7 @@ impl Game {
             if m.is_dead() || id == victim {
                 continue;
             }
-            let t = self.monster_types[m.species as usize];
+            let t = self.monster_types[m.species.index()];
             if t.mindless()
                 || !m.peaceful
                 || !self.vision.could_see(m.x, m.y)
@@ -270,10 +271,10 @@ impl Game {
                 } else {
                     self.humanoid_responds(id, victim_species);
                 }
-            } else if t.symbol == self.monster_types[victim_species as usize].symbol
+            } else if t.symbol == self.monster_types[victim_species.index()].symbol
                 && crate::monster::monster_type::big_little_match(
-                    i32::from(victim_species),
-                    i32::from(m.species),
+                    i32::from(victim_species.0),
+                    i32::from(m.species.0),
                 )
                 && self.rng.below(3) == 0
             {
@@ -300,7 +301,7 @@ impl Game {
     /// Peaceful humanoid `monster` sees the hero attack a monster of type
     /// `victim_species`.
     /// C: mon.c:peacefuls_respond()
-    fn humanoid_responds(&mut self, monster: MonsterId, victim_species: i16) {
+    fn humanoid_responds(&mut self, monster: MonsterId, victim_species: Species) {
         let m = self.monsters.get(monster).clone();
         let guardian = self.role.guard_species;
         let (mut said, mut exclaimed, mut needs_stop) = (String::new(), false, false);
@@ -325,14 +326,14 @@ impl Game {
         // attacked.
         if m.is_shopkeeper
             || m.is_priest
-            || (m.species == self.quest_info(MS_LEADER) && victim_species != guardian)
+            || (m.species == Species(self.quest_info(MS_LEADER)) && victim_species != guardian)
         {
             if exclaimed {
                 self.print_monster_message(Some(monster), &format!("{said} then shrugs."));
             }
             return;
         }
-        let level = i32::from(self.monster_types[m.species as usize].level);
+        let level = i32::from(self.monster_types[m.species.index()].level);
         if level < self.rng.below(10) && m.species != guardian {
             let already_fleeing = m.fleeing || m.flee_timeout != 0;
             let time = self.rng.below(50) + 25;
@@ -452,7 +453,7 @@ impl Game {
                     None
                 } else {
                     let limit = self.hero_difficulty_limit();
-                    let worm = &self.monster_types[PM_PURPLE_WORM as usize];
+                    let worm = &self.monster_types[PM_PURPLE_WORM.index()];
                     Some(if worm.too_strong(limit) {
                         PM_BABY_PURPLE_WORM
                     } else {

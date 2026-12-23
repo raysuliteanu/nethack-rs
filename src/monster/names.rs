@@ -15,6 +15,7 @@
 use crate::game::{Game, MonsterId};
 use crate::monster::creation::APPEARANCE_MONSTER;
 use crate::object::names::grammar::{an, capitalized};
+use crate::tables::Species;
 use crate::tables::ids::*;
 use crate::tables::{GENDERS, Gender, MonsterType};
 
@@ -78,7 +79,7 @@ impl Game {
     /// C: do_name.c:Mgender()
     pub(crate) fn monster_species_name(&self, monster: MonsterId) -> &'static str {
         let m = self.monsters.get(monster);
-        species_name(&self.monster_types[m.species as usize], m.female)
+        species_name(&self.monster_types[m.species.index()], m.female)
     }
 
     /// Whether monster `monster` has a given name.
@@ -121,7 +122,7 @@ impl Game {
         let mut article = article;
         let mut suppress = suppress;
         let m = self.monsters.get(monster);
-        let monster_type = self.monster_types[m.species as usize];
+        let monster_type = self.monster_types[m.species.index()];
         let (invisible, tame, female) = (m.invisible, m.tameness != 0, m.female);
         let (is_priest, is_minion, is_shopkeeper) = (m.is_priest, m.is_minion, m.is_shopkeeper);
         let (worn_mask, level, appearance) = (m.worn_mask, m.level, m.appearance);
@@ -190,7 +191,7 @@ impl Game {
             {
                 return format!("the {adjective} {name}");
             }
-            if monster_type.index != i32::from(PM_SHOPKEEPER) || show_invisible {
+            if monster_type.index != i32::from(PM_SHOPKEEPER.0) || show_invisible {
                 let invisible_word = if show_invisible { "invisible " } else { "" };
                 return format!("{name} the {invisible_word}{monster_name}");
             }
@@ -218,7 +219,7 @@ impl Game {
             name_at_start = matches!(code, Some(b'-' | b'+' | b'='));
         } else if let Some(name) = given_name.filter(|_| do_name) {
             let title = crate::support::util::find_substring_ignore_case(name.as_bytes(), b" the ");
-            if monster_type.index == i32::from(PM_GHOST) {
+            if monster_type.index == i32::from(PM_GHOST.0) {
                 let possessive = crate::support::util::s_suffix(name.as_bytes());
                 buf.push_str(&String::from_utf8_lossy(&possessive));
                 buf.push_str(" ghost");
@@ -248,7 +249,7 @@ impl Game {
         }
 
         if name_at_start && (article == Article::Your || !has_adjectives) {
-            article = if monster_type.index == i32::from(PM_WIZARD_OF_YENDOR) {
+            article = if monster_type.index == i32::from(PM_WIZARD_OF_YENDOR.0) {
                 Article::The
             } else {
                 Article::None
@@ -368,7 +369,7 @@ impl Game {
     /// C: do_name.c:minimal_monnam()
     pub(crate) fn minimal_monster_name(&self, monster: MonsterId) -> String {
         let m = self.monsters.get(monster);
-        let name = |species: i16| species_name(&self.monster_types[species as usize], m.female);
+        let name = |species: Species| species_name(&self.monster_types[species.index()], m.female);
         let manner = match (m.tameness != 0, m.peaceful) {
             (true, _) => "tame ",
             (false, true) => "peaceful ",
@@ -478,7 +479,7 @@ impl Game {
             return 2;
         }
         let m = self.monsters.get(monster);
-        let monster_type = &self.monster_types[m.species as usize];
+        let monster_type = &self.monster_types[m.species.index()];
         if monster_type.is_neuter() {
             return 2;
         }
@@ -568,9 +569,9 @@ impl Game {
         let name = loop {
             let name = self
                 .rng
-                .below_on_display_rng(i32::from(SPECIAL_PM) + BOGUSMONSIZE - i32::from(LOW_PM))
-                + i32::from(LOW_PM);
-            if name >= i32::from(SPECIAL_PM) {
+                .below_on_display_rng(i32::from(SPECIAL_PM.0) + BOGUSMONSIZE - i32::from(LOW_PM.0))
+                + i32::from(LOW_PM.0);
+            if name >= i32::from(SPECIAL_PM.0) {
                 break name;
             }
             let monster_type = &self.monster_types[name as usize];
@@ -580,7 +581,7 @@ impl Game {
                 break name;
             }
         };
-        if name >= i32::from(SPECIAL_PM) {
+        if name >= i32::from(SPECIAL_PM.0) {
             return self.bogus_monster_name_and_code();
         }
         let gender = self.rng.below_on_display_rng(2) as usize;

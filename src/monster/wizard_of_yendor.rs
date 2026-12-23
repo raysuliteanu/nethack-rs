@@ -21,11 +21,12 @@ use crate::monster::items::MIGR_WITH_HERO;
 use crate::tables::ArtifactNumber;
 use crate::tables::MonsterFlags3;
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// What the Wizard's double poses as.
 /// C: wizapp
-const DISGUISES: [i16; 12] = [
+const DISGUISES: [Species; 12] = [
     PM_HUMAN,
     PM_WATER_DEMON,
     PM_VAMPIRE,
@@ -486,7 +487,7 @@ impl Game {
             let disguise = DISGUISES[self.rng.below(DISGUISES.len() as i32) as usize];
             let m = self.monsters.get_mut(double);
             m.appearance_type = APPEARANCE_MONSTER;
-            m.appearance = disguise as u32;
+            m.appearance = disguise.0 as u32;
         }
         let m = self.monsters.get(double);
         let (x, y) = (m.x, m.y);

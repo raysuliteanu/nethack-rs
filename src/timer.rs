@@ -17,6 +17,7 @@
 use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
+use crate::tables::Species;
 
 /// What a timer does when it goes off.
 /// C: enum timeout_types
@@ -335,7 +336,7 @@ impl Game {
         if self.hero.polymorph_turns_left != 0 {
             self.hero.polymorph_turns_left -= 1;
             if self.hero.polymorph_turns_left == 0 {
-                let t = &self.monster_types[self.hero.current_species as usize];
+                let t = &self.monster_types[self.hero.current_species.index()];
                 let (level, were) = (i32::from(t.level), t.is_were());
                 if self.unchanging() {
                     self.hero.polymorph_turns_left = self.rng.roll(100 * level + 1);
@@ -399,14 +400,14 @@ impl Game {
         if turns == 1 {
             // Display as green slime during "You have become green slime."
             self.hero.appearance_type = crate::monster::creation::APPEARANCE_MONSTER;
-            self.hero.appearance = PM_GREEN_SLIME as u32;
+            self.hero.appearance = PM_GREEN_SLIME.0 as u32;
             // No message given when turns is odd, so no automatic update of
             // self; force one.
             let hero = self.hero.position;
             self.update_location(hero.x, hero.y);
         }
         if turns % 2 != 0 && half < 5 {
-            let no_limbs = self.monster_types[self.hero.current_species as usize].has_no_limbs();
+            let no_limbs = self.monster_types[self.hero.current_species.index()].has_no_limbs();
             let text = match half {
                 4 if self.blind() => None,
                 4 => {
@@ -479,14 +480,14 @@ impl Game {
         );
         // Polymorph into a green slime, which might destroy some worn armor
         // (potentially affecting bones). Temporarily ungenocide if necessary.
-        let you = self.monster_types[self.hero.current_species as usize];
+        let you = self.monster_types[self.hero.current_species.index()];
         if you.emits_light() != 0 {
             self.delete_light_source(
                 crate::display::light::LS_MONSTER,
                 crate::display::light::LightId::Hero,
             );
         }
-        let slime = PM_GREEN_SLIME as usize;
+        let slime = PM_GREEN_SLIME.index();
         let flags = self.monster_vitals[slime].flags;
         self.monster_vitals[slime].flags = flags & !G_GENOD;
         self.become_monster(PM_GREEN_SLIME);
@@ -521,7 +522,7 @@ impl Game {
         let mut cause = killer.map(|k| k.name).unwrap_or_default();
         let species = crate::monster::monster_type::name_to_monster(&cause, None);
         if species >= LOW_PM {
-            let t = self.monster_types[species as usize];
+            let t = self.monster_types[species.index()];
             if t.type_is_proper_name() {
                 proper = true;
             } else if t.generation_flags.intersects(G_UNIQ) {
@@ -980,7 +981,7 @@ impl Game {
     fn vomiting_dialogue(&mut self) {
         use crate::tables::ids::*;
         let hallucinating = self.hallucination();
-        let cannot_vomit = self.monster_types[self.hero.current_species as usize].cant_vomit();
+        let cannot_vomit = self.monster_types[self.hero.current_species.index()].cant_vomit();
         let mut text = None;
         // This turn's count is still to come.
         let v = self.intrinsic_timeout_of(VOMITING) - 1;
@@ -1067,13 +1068,13 @@ impl Game {
         if !o.known {
             return true; // Unknown tin is assumed to be helpful.
         }
-        if species < i32::from(crate::tables::ids::LOW_PM) {
+        if species < i32::from(crate::tables::ids::LOW_PM.0) {
             return false;
         }
         match threat {
             // Flesh from lizards and acidic critters stops petrification.
             STONED => {
-                species == i32::from(crate::tables::ids::PM_LIZARD)
+                species == i32::from(crate::tables::ids::PM_LIZARD.0)
                     || self.monster_types[species as usize].acidic()
             }
             // Polymorph into a fiery monster.
@@ -1369,7 +1370,7 @@ impl Game {
                 o.location,
                 crate::object::OBJ_INVENT | crate::object::OBJ_MINVENT
             ),
-            o.corpse_species as i16,
+            Species(o.corpse_species as i16),
         );
         let mut spot = self.object_location(object);
         if carried && let Some((x, y)) = spot {
@@ -1536,7 +1537,7 @@ impl Game {
             {
                 self.monsters.get_mut(monster).undetected = false;
             }
-            let you = &self.monster_types[self.hero.current_species as usize];
+            let you = &self.monster_types[self.hero.current_species.index()];
             if self.hero_at(x, y) && self.hero.undetected && you.hides_under() {
                 self.hero_hide_under();
             }

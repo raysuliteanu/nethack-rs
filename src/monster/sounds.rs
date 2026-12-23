@@ -150,7 +150,7 @@ impl Game {
     pub(super) fn maybe_gasp(&mut self, monster: MonsterId) -> Option<&'static str> {
         const EXCLAMATIONS: [&str; 5] = ["Gasp!", "Uh-oh.", "Oh my!", "What?", "Why?"];
         let m = self.monsters.get(monster);
-        let t = self.monster_types[m.species as usize];
+        let t = self.monster_types[m.species.index()];
         let mut sound = t.sound;
         // Other roles' guardians and cross-aligned priests don't gasp.
         if (sound == MS_GUARDIAN && m.species != self.role.guard_species)
@@ -164,7 +164,7 @@ impl Game {
             // Co-aligned angels do.
             sound = MS_HUMANOID;
         }
-        let hero_symbol = self.monster_types[self.hero.current_species as usize].symbol;
+        let hero_symbol = self.monster_types[self.hero.current_species.index()].symbol;
         let gasps = match sound {
             // These make noise at the hero.
             MS_HUMANOID | MS_ARREST | MS_SOLDIER | MS_GUARD | MS_NURSE | MS_SEDUCE | MS_LEADER

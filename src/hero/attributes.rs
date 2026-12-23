@@ -29,6 +29,7 @@ use crate::game::Game;
 use crate::hero::new_hero::SkillKind;
 use crate::object::names::grammar::plural;
 use crate::tables::ArtifactNumber;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// The bounds of `u.uluck`.
@@ -191,7 +192,7 @@ static ORC_ABIL: [InnateIntrinsic; 2] = [
 
 /// The innate abilities of role `r`.
 /// C: attrib.c:role_abil()
-fn role_abilities(r: i16) -> &'static [InnateIntrinsic] {
+fn role_abilities(r: Species) -> &'static [InnateIntrinsic] {
     match r {
         PM_ARCHEOLOGIST => &ARC_ABIL,
         PM_BARBARIAN => &BAR_ABIL,
@@ -256,7 +257,7 @@ impl Game {
     /// C: attrib.c:innately()
     fn innate_source(&self, p: u8) -> Option<InnateSource> {
         // innately() would report FROM_FORM for this; caller wants specificity.
-        if p == DRAIN_RES && self.hero.lycanthropy >= 0 {
+        if p == DRAIN_RES && self.hero.lycanthropy >= Species(0) {
             return Some(InnateSource::Lycanthropy);
         }
         if p == FAST && self.very_fast() {
@@ -427,7 +428,7 @@ impl Game {
             };
         } else if attribute == A_CHA {
             if tmp < 18
-                && (self.monster_types[h.current_species as usize].symbol == S_NYMPH
+                && (self.monster_types[h.current_species.index()].symbol == S_NYMPH
                     || h.current_species == PM_AMOROUS_DEMON)
             {
                 result = 18;
@@ -976,20 +977,20 @@ impl Game {
     pub(crate) fn swimming(&self) -> bool {
         self.has_property(SWIMMING)
             || self.hero.steed.is_some_and(|s| {
-                self.monster_types[self.monsters.get(s).species as usize].is_swimmer()
+                self.monster_types[self.monsters.get(s).species.index()].is_swimmer()
             })
     }
 
     /// C macro: youprop.h:Amphibious
     pub(crate) fn hero_amphibious(&self) -> bool {
         self.has_property(MAGICAL_BREATHING)
-            || self.monster_types[self.hero.current_species as usize].amphibious()
+            || self.monster_types[self.hero.current_species.index()].amphibious()
     }
 
     /// C macro: youprop.h:Breathless
     pub(crate) fn hero_breathless(&self) -> bool {
         self.has_property(MAGICAL_BREATHING)
-            || self.monster_types[self.hero.current_species as usize].breathless()
+            || self.monster_types[self.hero.current_species.index()].breathless()
     }
 }
 
@@ -1550,7 +1551,7 @@ impl Game {
         let steed_flies = self
             .hero
             .steed
-            .is_some_and(|s| self.monster_types[self.monsters.get(s).species as usize].is_flyer());
+            .is_some_and(|s| self.monster_types[self.monsters.get(s).species.index()].is_flyer());
         (p.intrinsic != 0 || p.extrinsic != 0 || steed_flies) && p.blocked == 0
     }
 

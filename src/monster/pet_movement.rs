@@ -30,6 +30,7 @@ use crate::monster::{MTSZ, PetMemory};
 use crate::object::names::grammar::{an, verb_tense};
 use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// C: FULL_MOON
@@ -96,7 +97,7 @@ impl Game {
             Object(ObjectId),
         }
         let m = self.monsters.get(monster);
-        let t = &self.monster_types[m.species as usize];
+        let t = &self.monster_types[m.species.index()];
         let wielded = m.weapon;
         let (mut pick, mut horn, mut key) = (Kept::Nothing, Kept::Nothing, Kept::Nothing);
         if t.is_animal() || t.mindless() {
@@ -865,7 +866,7 @@ impl Game {
             // fog cloud, maybe wolf) will attack as if in vampire form.
             let mut strength = level;
             if m.is_vampire_shapeshifter() && self.monster_type_of(monster).symbol != S_VAMPIRE {
-                strength = i32::from(self.monster_types[m.shapeshifter_species as usize].level);
+                strength = i32::from(self.monster_types[m.shapeshifter_species.index()].level);
                 // Actual vampire level would range from 1.0*mlvl to
                 // 1.5*mlvl.
                 strength += self.rng.below(strength / 2 + 1);
@@ -1484,30 +1485,30 @@ impl Game {
 
     /// Whether monsters of type `species` can be leashed.
     /// C: dogmove.c:mnum_leashable()
-    pub(super) fn is_leashable_species(&self, species: i16) -> bool {
-        (LOW_PM..NUMMONS).contains(&species)
+    pub(super) fn is_leashable_species(&self, species: Species) -> bool {
+        (LOW_PM.0..NUMMONS).contains(&species.0)
             && species != PM_LONG_WORM
-            && !self.monster_types[species as usize].unsolid()
-            && (!self.monster_types[species as usize].has_no_limbs()
-                || self.monster_types[species as usize].has_head())
+            && !self.monster_types[species.index()].unsolid()
+            && (!self.monster_types[species.index()].has_no_limbs()
+                || self.monster_types[species.index()].has_head())
     }
 
     /// Pet `monster` has eaten a mimic, and poses as something.
     /// C: dogmove.c:quickmimic()
     pub(super) fn pet_mimics(&mut self, monster: MonsterId) {
         /// What a pet poses as: its type or class (0 for any), then what.
-        const POSES: [(i16, i8, u32, u8); 9] = [
+        const POSES: [(Species, i8, u32, u8); 9] = [
             // Things that some pets might be thinking about at the time.
-            (PM_LITTLE_DOG, 0, PM_KITTEN as u32, APPEARANCE_MONSTER),
-            (PM_DOG, 0, PM_HOUSECAT as u32, APPEARANCE_MONSTER),
-            (PM_LARGE_DOG, 0, PM_LARGE_CAT as u32, APPEARANCE_MONSTER),
-            (PM_KITTEN, 0, PM_LITTLE_DOG as u32, APPEARANCE_MONSTER),
-            (PM_HOUSECAT, 0, PM_DOG as u32, APPEARANCE_MONSTER),
-            (PM_LARGE_CAT, 0, PM_LARGE_DOG as u32, APPEARANCE_MONSTER),
-            (PM_HOUSECAT, 0, PM_GIANT_RAT as u32, APPEARANCE_MONSTER),
+            (PM_LITTLE_DOG, 0, PM_KITTEN.0 as u32, APPEARANCE_MONSTER),
+            (PM_DOG, 0, PM_HOUSECAT.0 as u32, APPEARANCE_MONSTER),
+            (PM_LARGE_DOG, 0, PM_LARGE_CAT.0 as u32, APPEARANCE_MONSTER),
+            (PM_KITTEN, 0, PM_LITTLE_DOG.0 as u32, APPEARANCE_MONSTER),
+            (PM_HOUSECAT, 0, PM_DOG.0 as u32, APPEARANCE_MONSTER),
+            (PM_LARGE_CAT, 0, PM_LARGE_DOG.0 as u32, APPEARANCE_MONSTER),
+            (PM_HOUSECAT, 0, PM_GIANT_RAT.0 as u32, APPEARANCE_MONSTER),
             // Sorry, no fire hydrants in NetHack.
-            (0, S_DOG, S_sink, APPEARANCE_FURNITURE),
-            (0, 0, TRIPE_RATION.0 as u32, APPEARANCE_OBJECT), // Leave this at end.
+            (Species(0), S_DOG, S_sink, APPEARANCE_FURNITURE),
+            (Species(0), 0, TRIPE_RATION.0 as u32, APPEARANCE_OBJECT), // Leave this at end.
         ];
         let m = self.monsters.get(monster);
         let (x, y, species, was_leashed) = (m.x, m.y, m.species, m.leashed);
@@ -1520,11 +1521,13 @@ impl Game {
         if self.hero.steed == Some(monster) {
             self.dismount(crate::monster::death::DismountReason::Polymorph);
         }
-        let symbol = self.monster_types[species as usize].symbol;
+        let symbol = self.monster_types[species.index()].symbol;
         let mut pose = POSES[POSES.len() - 1];
         for _ in 0..5 {
             let p = POSES[self.rng.below(POSES.len() as i32) as usize];
-            if (p.0 != 0 && species == p.0) || (p.1 != 0 && symbol == p.1) || (p.0 == 0 && p.1 == 0)
+            if (p.0 != Species(0) && species == p.0)
+                || (p.1 != 0 && symbol == p.1)
+                || (p.0 == Species(0) && p.1 == 0)
             {
                 pose = p;
                 break;
@@ -1554,7 +1557,7 @@ impl Game {
         };
         self.update_location(x, y);
         if was_leashed
-            && (pose.3 != APPEARANCE_MONSTER || !self.is_leashable_species(pose.2 as i16))
+            && (pose.3 != APPEARANCE_MONSTER || !self.is_leashable_species(Species(pose.2 as i16)))
         {
             self.your("leash goes slack.");
             self.unleash_monster(monster, false);

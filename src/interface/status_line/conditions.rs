@@ -181,14 +181,14 @@ impl Game {
             applies[TRAPPED] = !applies[IN_LAVA] && !applies[TETHERED];
         }
         if let Some(stuck) = self.hero.stuck_to {
-            let form = &self.monster_types[self.hero.current_species as usize];
+            let form = &self.monster_types[self.hero.current_species.index()];
             if self.hero.swallowed {
                 applies[HELD] = true;
             } else if self.hero_polymorphed() && form.sticks() {
                 applies[HOLDING] = true;
             } else {
                 let holder = self.monsters.get(stuck).species;
-                let is_eel = self.monster_types[holder as usize].symbol == S_EEL;
+                let is_eel = self.monster_types[holder.index()].symbol == S_EEL;
                 applies[GRABBED] = enabled[GRABBED] && is_eel;
                 applies[HELD] = !applies[GRABBED];
             }

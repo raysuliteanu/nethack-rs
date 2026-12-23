@@ -33,6 +33,7 @@ use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::ArtifactNumber;
 use crate::tables::DamageType;
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// How a migrating monster arrives, as `migrate_to_level()` takes it and
@@ -171,7 +172,7 @@ impl Game {
         let class = self.objects.get(object).class;
         if class == POTION_CLASS {
             for (look, species) in [("milky", PM_GHOST), ("smoky", PM_DJINNI)] {
-                let vitals = self.monster_vitals[species as usize];
+                let vitals = self.monster_vitals[species.index()];
                 if !self.looks_like(object, look)
                     || vitals.flags.intersects(G_GONE)
                     || self.rng.below(13 + 2 * i32::from(vitals.born)) != 0
@@ -226,7 +227,7 @@ impl Game {
     fn bottled_monster_appears(
         &mut self,
         monster: MonsterId,
-        species: i16,
+        species: Species,
         guest: Option<MonsterId>,
         seen: bool,
     ) {
@@ -443,7 +444,7 @@ impl Game {
                     && self.monster_at_position(x, y).is_some_and(|other| {
                         let t = self.monster_type_of(other);
                         t.is_mercenary()
-                            && t.index != i32::from(PM_GUARD)
+                            && t.index != i32::from(PM_GUARD.0)
                             && self.monsters.get(other).is_helpless()
                     })
             })
@@ -482,7 +483,7 @@ impl Game {
         trying_to_flee: bool,
     ) -> Option<(Defense, Option<ObjectId>)> {
         let m = self.monsters.get(monster).clone();
-        let t = self.monster_types[m.species as usize];
+        let t = self.monster_types[m.species.index()];
         let creature = Creature::Monster(monster);
         let stuck = self.hero.stuck_to == Some(monster);
         if t.is_animal() || t.mindless() {
@@ -520,7 +521,7 @@ impl Game {
             let mut tin = None;
             for &id in &carried {
                 let o = self.objects.get(id);
-                if o.corpse_species == i32::from(PM_LIZARD) {
+                if o.corpse_species == i32::from(PM_LIZARD.0) {
                     if o.kind == CORPSE {
                         return Some((Defense::LizardCorpse, Some(id)));
                     } else if o.kind == TIN {
@@ -554,7 +555,7 @@ impl Game {
             let o = self.objects.get(w);
             o.kind == CORPSE && self.monster_types[o.corpse_species as usize].touch_petrifies()
         });
-        let golem_genocided = self.monster_vitals[PM_STONE_GOLEM as usize]
+        let golem_genocided = self.monster_vitals[PM_STONE_GOLEM.index()]
             .flags
             .intersects(G_GENOD);
         if !m.peaceful
@@ -726,7 +727,7 @@ impl Game {
         stuck: bool,
     ) -> Option<(Defense, Option<ObjectId>)> {
         let m = self.monsters.get(monster).clone();
-        let t = self.monster_types[m.species as usize];
+        let t = self.monster_types[m.species.index()];
         let (x, y) = (m.x, m.y);
         if stuck || t.speed == 0 || m.trapped {
             return None; // Fleeing by stairs or traps is not possible.
@@ -960,7 +961,7 @@ impl Game {
 
     /// What nearby_position() looks for a place for: a swimmer, when the spot
     /// is in water.
-    fn summoned_swimmer(&self, x: i16, y: i16) -> i16 {
+    fn summoned_swimmer(&self, x: i16, y: i16) -> Species {
         if !self.is_pool(x, y) {
             NON_PM
         } else if self.hero.underwater {
@@ -1424,7 +1425,7 @@ impl Game {
         monster: MonsterId,
     ) -> Option<(Offense, ObjectId)> {
         let m = self.monsters.get(monster).clone();
-        let t = self.monster_types[m.species as usize];
+        let t = self.monster_types[m.species.index()];
         if m.peaceful || t.is_animal() || t.mindless() || t.has_no_hands() {
             return None;
         }
@@ -1702,7 +1703,7 @@ impl Game {
         monster: MonsterId,
     ) -> Option<(MiscUse, Option<ObjectId>)> {
         let m = self.monsters.get(monster).clone();
-        let t = self.monster_types[m.species as usize];
+        let t = self.monster_types[m.species.index()];
         if t.is_animal() || t.mindless() {
             return None;
         }
@@ -1852,7 +1853,7 @@ impl Game {
     /// The form monster `monster` takes when it polymorphs itself: the dragon
     /// whose scales it wears, or any.
     /// C: muse.c:muse_newcham_mon()
-    fn form_for_self_polymorph(&mut self, monster: MonsterId) -> Option<i16> {
+    fn form_for_self_polymorph(&mut self, monster: MonsterId) -> Option<Species> {
         let dragon = self.which_armor(monster, W_ARM).and_then(|armor| {
             crate::monster::shapechange::dragon_of_armor(self.objects.get(armor).kind)
         });
@@ -2061,7 +2062,7 @@ impl Game {
                 continue;
             }
             let t = self.monster_type_of(id);
-            if t.is_mercenary() && t.index != i32::from(PM_GUARD) {
+            if t.is_mercenary() && t.index != i32::from(PM_GUARD.0) {
                 let m = self.monsters.get_mut(id);
                 if m.tameness == 0 {
                     m.peaceful = false;
@@ -2361,7 +2362,7 @@ impl Game {
     pub(super) fn seeks_item(&self, monster: MonsterId, object: ObjectId) -> bool {
         let creature = Creature::Monster(monster);
         let m = self.monsters.get(monster);
-        let t = &self.monster_types[m.species as usize];
+        let t = &self.monster_types[m.species.index()];
         let o = self.objects.get(object);
         let kind = o.kind;
         // Don't let monsters interact with protected items on the floor.
@@ -2441,7 +2442,7 @@ impl Game {
                         && !self.resists_stoning(creature)
                         && self.cures_stoning(monster, object, true)
                 }
-                EGG if o.corpse_species >= i32::from(LOW_PM) => corpse_type().touch_petrifies(),
+                EGG if o.corpse_species >= i32::from(LOW_PM.0) => corpse_type().touch_petrifies(),
                 _ => false,
             },
             _ => false,
@@ -2500,8 +2501,8 @@ impl Game {
             CORPSE | TIN if o.kind == CORPSE || can_open_tins => {
                 // Corpse, or tin that mon can open; empty or special tins
                 // don't.
-                o.corpse_species != i32::from(NON_PM)
-                    && (o.corpse_species == i32::from(PM_LIZARD)
+                o.corpse_species != i32::from(NON_PM.0)
+                    && (o.corpse_species == i32::from(PM_LIZARD.0)
                         || self.monster_types[o.corpse_species as usize].acidic())
             }
             _ => false,
@@ -2564,7 +2565,7 @@ impl Game {
         let tinned = kind == TIN;
         let food = kind == CORPSE || tinned;
         let acid = kind == POT_ACID || (food && self.monster_types[species as usize].acidic());
-        let lizard = food && species == i32::from(PM_LIZARD);
+        let lizard = food && species == i32::from(PM_LIZARD.0);
         let nutrition = if food {
             self.pet_nutrition(monster, object) // Also sets meating.
         } else {
@@ -2639,7 +2640,7 @@ impl Game {
             m.confused = false;
             m.stunned = false;
             let t = self.monster_type_of(monster);
-            if seen && !t.is_bat() && t.index != i32::from(PM_STALKER) {
+            if seen && !t.is_bat() && t.index != i32::from(PM_STALKER.0) {
                 let name = self.monster_name_upper(monster);
                 self.print_monster_message(Some(monster), &format!("{name} seems steadier now."));
             }
@@ -2755,7 +2756,7 @@ impl Game {
                 3 => return POT_HEALING,
                 4 => return POT_EXTRA_HEALING,
                 5 => {
-                    return if monster_type.index != i32::from(PM_PESTILENCE) {
+                    return if monster_type.index != i32::from(PM_PESTILENCE.0) {
                         POT_FULL_HEALING
                     } else {
                         POT_SICKNESS
@@ -2898,7 +2899,7 @@ impl Game {
 
 /// Grid bugs don't move diagonally.
 /// C macro: hack.h:NODIAG()
-fn cannot_go_diagonally(species: i16) -> bool {
+fn cannot_go_diagonally(species: Species) -> bool {
     species == PM_GRID_BUG
 }
 

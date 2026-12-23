@@ -44,6 +44,7 @@ use crate::object::names::formatting::the_unique_monster;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, make_plural, verb_tense};
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 const NO_LONGER_RESISTANT: &str = "No longer petrify-resistant, you";
@@ -73,7 +74,7 @@ enum Settled {
     /// The form did change, or it at least was tried.
     Changed,
     /// Become a monster of this type, or something random for `NON_PM`.
-    Form(i16),
+    Form(Species),
 }
 
 /// `x / y`, rounded to the nearest.
@@ -88,7 +89,7 @@ fn rounded_division(x: i64, y: i32) -> i32 {
 
 /// The dragon that dragon armor of type `kind` is from.
 /// C: polyself.c:armor_to_dragon()
-pub(crate) fn armor_to_dragon(kind: ObjectTypeId) -> i16 {
+pub(crate) fn armor_to_dragon(kind: ObjectTypeId) -> Species {
     match kind {
         GRAY_DRAGON_SCALE_MAIL | GRAY_DRAGON_SCALES => PM_GRAY_DRAGON,
         SILVER_DRAGON_SCALE_MAIL | SILVER_DRAGON_SCALES => PM_SILVER_DRAGON,
@@ -459,22 +460,23 @@ impl Game {
     /// C macro: monst.h:is_vampshifter()
     pub(crate) fn hero_is_shifted_vampire(&self) -> bool {
         self.hero.shapeshifter_species >= LOW_PM
-            && self.monster_types[self.hero.shapeshifter_species as usize].is_vampire()
+            && self.monster_types[self.hero.shapeshifter_species.index()].is_vampire()
     }
 
     /// The hero becomes a `species`, or something random for `NON_PM`, if it
     /// works.
     /// C: polyself.c:polyself()
-    fn take_form(&mut self, species: i16, controlled: bool) {
+    fn take_form(&mut self, species: Species, controlled: bool) {
         let mut species = species;
         if species < LOW_PM {
             for _ in 0..200 {
                 // Randomly pick an "ordinary" monster.
-                species = self
-                    .rng
-                    .range(i32::from(SPECIAL_PM - LOW_PM), i32::from(LOW_PM))
-                    as i16;
-                let t = &self.monster_types[species as usize];
+                species = Species(
+                    self.rng
+                        .range(i32::from(SPECIAL_PM.0 - LOW_PM.0), i32::from(LOW_PM.0))
+                        as i16,
+                );
+                let t = &self.monster_types[species.index()];
                 if t.can_polymorph_into() && !t.is_placeholder() {
                     break;
                 }
@@ -482,7 +484,7 @@ impl Game {
         }
         // This fails either if everything is genocided, or if we deliberately
         // chose something illegal to force becoming a new person.
-        let t = self.monster_types[species as usize];
+        let t = self.monster_types[species.index()];
         if !t.can_polymorph_into()
             || (!controlled && self.rng.below(5) == 0)
             || t.your_race(self.race.self_mask)
@@ -557,7 +559,7 @@ impl Game {
             if is_vampire
                 && (tries <= 0
                     || matches!(species, PM_WOLF | PM_FOG_CLOUD)
-                    || self.monster_types[species as usize].is_bat())
+                    || self.monster_types[species.index()].is_bat())
             {
                 return self.take_vampire_form(species, controllable);
             }
@@ -583,7 +585,7 @@ impl Game {
         tries: &mut i32,
         draconian: bool,
         is_were: bool,
-    ) -> Result<Option<Settled>, i16> {
+    ) -> Result<Option<Settled>, Species> {
         let mut species = crate::monster::monster_type::name_to_monster(name, None);
         let mut class = None;
         loop {
@@ -605,7 +607,7 @@ impl Game {
             } else {
                 // Placeholder monsters are for corpses; pick a suitable
                 // substitute.
-                let t = &self.monster_types[species as usize];
+                let t = &self.monster_types[species.index()];
                 if t.is_placeholder() && !t.your_race(self.race.self_mask) && species != PM_HUMAN {
                     let pair = match species {
                         PM_ORC => Some((PM_HILL_ORC, PM_MORDOR_ORC)),
@@ -646,7 +648,7 @@ impl Game {
             {
                 return Ok(Some(self.take_beast_form(species)));
             }
-            let t = self.monster_types[species as usize];
+            let t = self.monster_types[species.index()];
             let ordinary = !t.generation_flags.intersects(G_UNIQ);
             if t.can_polymorph_into()
                 // An illegal monster forces a new person, which is what we
@@ -684,7 +686,7 @@ impl Game {
     /// The monster class that `name` (a symbol, a description or a type)
     /// means, and the type if it is that exact.
     /// C: mondata.c:name_to_monclass()
-    pub(crate) fn name_to_monster_class(&self, name: &str) -> (Option<i8>, i16) {
+    pub(crate) fn name_to_monster_class(&self, name: &str) -> (Option<i8>, Species) {
         let mut letters = name.chars();
         let Some(first) = letters.next() else {
             return (None, NON_PM);
@@ -728,16 +730,19 @@ impl Game {
         // Check individual species names.
         let species = crate::monster::monster_type::name_to_monster(&name, None);
         if species != NON_PM {
-            return (Some(self.monster_types[species as usize].symbol), species);
+            return (Some(self.monster_types[species.index()].symbol), species);
         }
         (None, NON_PM)
     }
 
     /// A random type of class `class` to become.
     /// C: makemon.c:mkclass_poly()
-    pub(crate) fn random_form_of_class(&mut self, class: i8) -> i16 {
+    pub(crate) fn random_form_of_class(&mut self, class: i8) -> Species {
         let types = &self.monster_types;
-        let Some(first) = (LOW_PM..SPECIAL_PM).find(|&s| types[s as usize].symbol == class) else {
+        let Some(first) = (LOW_PM.0..SPECIAL_PM.0)
+            .map(Species)
+            .find(|&s| types[s.index()].symbol == class)
+        else {
             return NON_PM;
         };
         let mut mask = G_NOGEN | G_UNIQ;
@@ -748,10 +753,10 @@ impl Game {
                 G_HELL
             };
         }
-        let frequency = |g: &Self, species: i16| {
-            if g.can_generate(species as usize, G_GENOD, mask) {
+        let frequency = |g: &Self, species: Species| {
+            if g.can_generate(species.index(), G_GENOD, mask) {
                 i32::from(
-                    g.monster_types[species as usize]
+                    g.monster_types[species.index()]
                         .generation_flags
                         .frequency(),
                 )
@@ -759,8 +764,9 @@ impl Game {
                 0
             }
         };
-        let members: Vec<i16> = (first..SPECIAL_PM)
-            .take_while(|&s| self.monster_types[s as usize].symbol == class)
+        let members: Vec<Species> = (first.0..SPECIAL_PM.0)
+            .map(Species)
+            .take_while(|&s| self.monster_types[s.index()].symbol == class)
             .collect();
         let total: i32 = members.iter().map(|&s| frequency(self, s)).sum();
         if total == 0 {
@@ -813,7 +819,7 @@ impl Game {
 
     /// A lycanthrope turns into the beast, or a person.
     /// C: polyself.c:polyself()
-    fn take_beast_form(&mut self, species: i16) -> Settled {
+    fn take_beast_form(&mut self, species: Species) -> Settled {
         let lycanthropy = self.hero.lycanthropy;
         if self.hero_polymorphed()
             && crate::monster::lycanthropy::were_form_like(species) != lycanthropy
@@ -828,10 +834,10 @@ impl Game {
 
     /// A vampire turns into a `species`, or one of their usual shapes.
     /// C: polyself.c:polyself()
-    fn take_vampire_form(&mut self, species: i16, controllable: bool) -> Settled {
+    fn take_vampire_form(&mut self, species: Species, controllable: bool) -> Settled {
         let mut species = species;
         if species < LOW_PM
-            || self.monster_types[species as usize]
+            || self.monster_types[species.index()]
                 .generation_flags
                 .intersects(G_UNIQ)
         {
@@ -851,7 +857,7 @@ impl Game {
         }
         if controllable {
             // C names the gender that the player typed, if any.
-            let name = self.monster_types[species as usize].names[2].expect("a name");
+            let name = self.monster_types[species.index()].names[2].expect("a name");
             if self.ask_yes_or_no(&format!("Become {}?", an(name))) != b'y' {
                 return Settled::Cancelled;
             }
@@ -862,19 +868,23 @@ impl Game {
 
     /// The hero turns into a `species`; false if that failed.
     /// C: polyself.c:polymon()
-    pub fn become_monster(&mut self, species: i16) -> bool {
+    pub fn become_monster(&mut self, species: Species) -> bool {
         self.become_monster_perhaps_changing_sex(species, false)
     }
 
     /// [`Game::become_monster`], for a change that may be of sex too.
     /// C: polyself.c:polymon()
-    fn become_monster_perhaps_changing_sex(&mut self, species: i16, may_change_sex: bool) -> bool {
+    fn become_monster_perhaps_changing_sex(
+        &mut self,
+        species: Species,
+        may_change_sex: bool,
+    ) -> bool {
         let mut species = species;
         let old_type = self.hero_type();
         let sticking = old_type.sticks() && self.hero.stuck_to.is_some() && !self.hero.swallowed;
         let was_blind = self.blind();
         let was_hiding_under = self.hero.undetected && old_type.hides_under();
-        let mut t = self.monster_types[species as usize];
+        let mut t = self.monster_types[species.index()];
         // Allow extinct.
         if self.genocided(species) {
             let name = species_name(&t, self.flags.female);
@@ -948,7 +958,7 @@ impl Game {
             && t.polymorphs_when_stoned(self.genocided(PM_STONE_GOLEM))
         {
             species = PM_STONE_GOLEM;
-            t = self.monster_types[species as usize];
+            t = self.monster_types[species.index()];
             self.make_stoned(0, Some("You turn to stone!"), None);
         }
         self.hero.polymorph_turns_left = self.rng.range(500, 500);
@@ -1028,13 +1038,16 @@ impl Game {
         // You now know what an egg of your type looks like.
         if self.hero_type().lays_eggs() {
             let species = self.hero.current_species;
-            self.learn_egg_type(i32::from(species));
+            self.learn_egg_type(i32::from(species.0));
             // Make queen bees recognize killer bee eggs.
-            self.learn_egg_type(i32::from(match species {
-                PM_QUEEN_BEE => PM_KILLER_BEE,
-                PM_WINGED_GARGOYLE => PM_GARGOYLE,
-                _ => species,
-            }));
+            self.learn_egg_type(i32::from(
+                match species {
+                    PM_QUEEN_BEE => PM_KILLER_BEE,
+                    PM_WINGED_GARGOYLE => PM_GARGOYLE,
+                    _ => species,
+                }
+                .0,
+            ));
         }
         let expelled = self.new_form_and_holder(sticking, &mut holder_name);
         if let Some(steed) = self.hero.steed {
@@ -1168,7 +1181,7 @@ impl Game {
     /// C: polyself.c:polymon()
     fn explain_form_abilities(&mut self) {
         let t = self.hero_type();
-        let species = t.index as i16;
+        let species = Species(t.index as i16);
         let hides = t.is_hider() || t.hides_under();
         let abilities = [
             (t.can_breathe(), "use your breath weapon"),
@@ -1568,7 +1581,7 @@ impl Game {
             return;
         }
         if self.controls_polymorph() {
-            let name = self.monster_types[lycanthropy as usize].names[2].expect("a name");
+            let name = self.monster_types[lycanthropy.index()].names[2].expect("a name");
             // Skip "were" prefix to get name of beast.
             let beast = an(name.strip_prefix("were").unwrap_or(name));
             if !self.ask_if(
@@ -1612,7 +1625,7 @@ impl Game {
     pub(crate) fn clone_hero(&mut self) -> Option<crate::game::MonsterId> {
         let species = self.hero.current_species;
         if self.hero.polymorph_hit_points <= 1
-            || self.monster_vitals[species as usize]
+            || self.monster_vitals[species.index()]
                 .flags
                 .intersects(G_EXTINCT)
         {
@@ -1844,7 +1857,7 @@ impl Game {
     /// C macro: youprop.h:maybe_polyd()
     pub(crate) fn hero_counts_as(
         &self,
-        race: i16,
+        race: Species,
         test: fn(&crate::tables::MonsterType) -> bool,
     ) -> bool {
         if self.hero_polymorphed() {
@@ -1900,7 +1913,7 @@ impl Game {
 
     /// Whether `creature` is a golem that petrification makes a stone golem.
     pub(crate) fn becomes_golem_when_stoned(&self, creature: Creature) -> bool {
-        let genocided = self.monster_vitals[PM_STONE_GOLEM as usize]
+        let genocided = self.monster_vitals[PM_STONE_GOLEM.index()]
             .flags
             .intersects(G_GENOD);
         self.creature_type(creature)
@@ -1953,7 +1966,7 @@ impl Game {
     /// C: mondata.c:set_mon_data()
     /// C: mon.c:valid_vampshiftform()
     pub(crate) fn set_hero_as_monster(&mut self) {
-        let monster_type = self.monster_types[self.hero.current_species as usize];
+        let monster_type = self.monster_types[self.hero.current_species.index()];
         // Prorate unused movement if the new form is slower.
         let old_speed = std::mem::replace(&mut self.hero.form_speed, i32::from(monster_type.speed));
         if self.hero.form_speed < old_speed {
@@ -1962,7 +1975,7 @@ impl Game {
         }
         let shifter_species = self.hero.shapeshifter_species;
         let was_shifted_vampire = shifter_species >= LOW_PM
-            && self.monster_types[shifter_species as usize].is_vampire()
+            && self.monster_types[shifter_species.index()].is_vampire()
             && (self.hero.current_species == PM_VAMPIRE_BAT
                 || self.hero.current_species == PM_FOG_CLOUD
                 || (self.hero.current_species == PM_WOLF && shifter_species != PM_VAMPIRE));
@@ -2013,7 +2026,7 @@ impl Game {
                 let form = if self.hero_polymorphed() {
                     monster_type
                 } else {
-                    self.monster_types[self.race.species as usize]
+                    self.monster_types[self.race.species.index()]
                 };
                 form.infravision()
             }),

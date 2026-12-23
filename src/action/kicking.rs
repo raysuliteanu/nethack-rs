@@ -28,6 +28,7 @@ use crate::object::names::formatting::CXN_PFX_THE;
 use crate::object::names::grammar::an_upper;
 use crate::tables::ArtifactNumber;
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// In a tree's flags: its fruit has fallen, its bees have come out.
@@ -57,7 +58,7 @@ impl Game {
     /// C macro: dokick.c:martial()
     fn kicks_martially(&self) -> bool {
         matches!(self.role.species, PM_SAMURAI | PM_MONK)
-            || self.creature_type(Creature::Hero).index == i32::from(PM_SASQUATCH)
+            || self.creature_type(Creature::Hero).index == i32::from(PM_SASQUATCH.0)
             || self.wears_kicking_boots()
     }
 
@@ -540,7 +541,7 @@ impl Game {
         // Kicking a dragon or an elephant will not harm it; attacking a shade is
         // normally useless.
         let t = self.monster_type_of(monster);
-        let shade = t.index == i32::from(PM_SHADE);
+        let shade = t.index == i32::from(PM_SHADE.0);
         if t.thick_skinned() || shade {
             damage = 0;
         }
@@ -1487,7 +1488,7 @@ impl Game {
     /// C: dokick.c:kick_nondoor()
     fn kick_tree(&mut self, x: i16, y: i16) {
         let gone =
-            |g: &Self, species: i16| g.monster_vitals[species as usize].flags.intersects(GONE);
+            |g: &Self, species: Species| g.monster_vitals[species.index()].flags.intersects(GONE);
         // Nothing, fruit or trouble? 75:23.5:1.5%
         if self.rng.below(3) != 0 {
             if self.rng.below(6) == 0 && !gone(self, PM_KILLER_BEE) {
@@ -1556,7 +1557,7 @@ impl Game {
     /// C: dokick.c:kick_nondoor()
     fn kick_sink(&mut self, x: i16, y: i16) {
         let gone =
-            |g: &Self, species: i16| g.monster_vitals[species as usize].flags.intersects(GONE);
+            |g: &Self, species: Species| g.monster_vitals[species.index()].flags.intersects(GONE);
         let gender = self.hero_form_gender();
         if self.rng.below(5) != 0 {
             self.print_message(if self.deaf() {

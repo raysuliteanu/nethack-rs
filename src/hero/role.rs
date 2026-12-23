@@ -17,6 +17,7 @@ use crate::game::Game;
 use crate::rng::GameRng;
 use crate::support::util::compare_ignore_case_n;
 use crate::tables::MonsterFlags2;
+use crate::tables::Species;
 use crate::tables::ids::{
     M2_FEMALE, M2_HOSTILE, M2_MALE, M2_NASTY, M2_NEUTER, M2_PEACEFUL, M2_STALK, M3_CLOSE,
     M3_WAITFORU, M3_WANTSARTI, MS_LEADER, MS_NEMESIS, P_CLERIC_SPELL, PM_CLERIC, SPE_LIGHT,
@@ -816,8 +817,8 @@ impl Game {
         self.race = RACES[flags.initial_race as usize];
 
         let leader_species = self.role.leader_species;
-        if leader_species >= 0 {
-            let leader = &mut self.monster_types[leader_species as usize];
+        if leader_species >= Species(0) {
+            let leader = &mut self.monster_types[leader_species.index()];
             leader.sound = MS_LEADER;
             leader.flags2 |= M2_PEACEFUL;
             leader.flags3 |= M3_CLOSE;
@@ -825,14 +826,14 @@ impl Game {
             self.quest_status.leader_gender = monster_gender(leader.flags2, &mut self.rng);
         }
         let guardian_species = self.role.guard_species;
-        if guardian_species >= 0 {
-            let guardian = &mut self.monster_types[guardian_species as usize];
+        if guardian_species >= Species(0) {
+            let guardian = &mut self.monster_types[guardian_species.index()];
             guardian.flags2 |= M2_PEACEFUL;
             guardian.alignment = alignment.wrapping_mul(3);
         }
         let nemesis_species = self.role.nemesis_species;
-        if nemesis_species >= 0 {
-            let nemesis = &mut self.monster_types[nemesis_species as usize];
+        if nemesis_species >= Species(0) {
+            let nemesis = &mut self.monster_types[nemesis_species.index()];
             nemesis.sound = MS_NEMESIS;
             nemesis.flags2 &= !M2_PEACEFUL;
             nemesis.flags2 |= M2_NASTY | M2_STALK | M2_HOSTILE;

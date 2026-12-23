@@ -100,7 +100,7 @@ impl Game {
             return true;
         }
         // If hiding on ceiling then don't automatically enter pool.
-        let you = self.monster_types[self.hero.current_species as usize];
+        let you = self.monster_types[self.hero.current_species.index()];
         if self.hero_polymorphed() && you.ceiling_hider() && self.hero.undetected {
             return false;
         }

@@ -20,6 +20,7 @@
 //!
 //! C: mondata.c
 
+use crate::tables::Species;
 use crate::tables::ids::*;
 use crate::tables::{Attack, MONSTERS, MonsterType};
 use crate::tables::{AttackKind, DamageType, MonsterFlags1, MonsterFlags2};
@@ -38,8 +39,8 @@ fn distance_attack_type(attack_type: AttackKind) -> bool {
 }
 
 impl MonsterType {
-    fn is(&self, species: i16) -> bool {
-        self.index == i32::from(species)
+    fn is(&self, species: Species) -> bool {
+        self.index == i32::from(species.0)
     }
 
     fn has_flag1(&self, mask: MonsterFlags1) -> bool {
@@ -51,8 +52,8 @@ impl MonsterType {
     }
 
     /// C macro: mondata.h:monsndx()
-    pub(crate) fn species_index_of(&self) -> i16 {
-        self.index as i16
+    pub(crate) fn species_index_of(&self) -> Species {
+        Species(self.index as i16)
     }
     /// C macro: mondata.h:verysmall()
     pub fn is_very_small(&self) -> bool {
@@ -470,7 +471,7 @@ impl MonsterType {
             && (MZ_SMALL..=MZ_HUGE).contains(&self.size)
             && !self.noncorporeal()
             && self.symbol != S_CENTAUR
-            && !matches!(self.index as i16, PM_WINGED_GARGOYLE | PM_MARILITH)
+            && !matches!(Species(self.index as i16), PM_WINGED_GARGOYLE | PM_MARILITH)
     }
 
     /// C macro: mondata.h:webmaker()
@@ -503,7 +504,7 @@ impl MonsterType {
     }
     /// C macro: mondata.h:is_mplayer()
     pub fn is_player_monster(&self) -> bool {
-        (i32::from(PM_ARCHEOLOGIST)..=i32::from(PM_WIZARD)).contains(&self.index)
+        (i32::from(PM_ARCHEOLOGIST.0)..=i32::from(PM_WIZARD.0)).contains(&self.index)
     }
     /// C macro: mondata.h:is_watch()
     pub fn is_watch(&self) -> bool {
@@ -751,7 +752,7 @@ pub(crate) fn race_mask(mask: i16) -> u64 {
 /// Each monster type that grows up, and what it becomes. C's terminating
 /// `NON_PM` pair is left out.
 /// C: grownups[]
-const GROWNUPS: [(i16, i16); 67] = [
+const GROWNUPS: [(Species, Species); 67] = [
     (PM_CHICKATRICE, PM_COCKATRICE),
     (PM_LITTLE_DOG, PM_DOG),
     (PM_DOG, PM_LARGE_DOG),
@@ -826,8 +827,8 @@ const GROWNUPS: [(i16, i16); 67] = [
 pub fn little_to_big(species: i32) -> i32 {
     GROWNUPS
         .iter()
-        .find(|&&(little, _)| i32::from(little) == species)
-        .map_or(species, |&(_, big)| i32::from(big))
+        .find(|&&(little, _)| i32::from(little.0) == species)
+        .map_or(species, |&(_, big)| i32::from(big.0))
 }
 
 /// What grows up into `species`, or itself.
@@ -835,8 +836,8 @@ pub fn little_to_big(species: i32) -> i32 {
 pub fn big_to_little(species: i32) -> i32 {
     GROWNUPS
         .iter()
-        .find(|&&(_, big)| i32::from(big) == species)
-        .map_or(species, |&(little, _)| i32::from(little))
+        .find(|&&(_, big)| i32::from(big.0) == species)
+        .map_or(species, |&(little, _)| i32::from(little.0))
 }
 
 /// Whether one of the two monster types grows up into the other.
@@ -867,7 +868,7 @@ pub fn big_little_match(first_species: i32, second_species: i32) -> bool {
 /// The role or race that monster type `species` belongs to: quest guardians
 /// count as their role, or as human without `as_role`.
 /// C: mon.c:genus()
-pub(crate) fn genus(species: i16, as_role: bool) -> i16 {
+pub(crate) fn genus(species: Species, as_role: bool) -> Species {
     let role = match species {
         PM_STUDENT => PM_ARCHEOLOGIST,
         PM_CHIEFTAIN => PM_BARBARIAN,
@@ -883,7 +884,7 @@ pub(crate) fn genus(species: i16, as_role: bool) -> i16 {
         PM_APPRENTICE => PM_WIZARD,
         PM_WARRIOR => PM_VALKYRIE,
         _ => {
-            let Some(t) = crate::tables::MONSTERS.get(species as usize) else {
+            let Some(t) = crate::tables::MONSTERS.get(species.index()) else {
                 return species;
             };
             return if t.is_human() {
@@ -1060,16 +1061,16 @@ impl crate::monster::Monster {
     /// Changes the monster's form to `monster_type` (an index into `monster_types`),
     /// prorating its unused movement if the new form is slower.
     /// C: mondata.c:set_mon_data()
-    pub(crate) fn set_monster_species(&mut self, monsters: &[MonsterType], monster_type: i16) {
-        let old_speed = if self.species >= 0 {
-            i32::from(monsters[self.species as usize].speed)
+    pub(crate) fn set_monster_species(&mut self, monsters: &[MonsterType], monster_type: Species) {
+        let old_speed = if self.species >= Species(0) {
+            i32::from(monsters[self.species.index()].speed)
         } else {
             0
         };
         self.species = monster_type;
-        self.species_index = monsters[monster_type as usize].species_index_of();
+        self.species_index = monsters[monster_type.index()].species_index_of();
         if self.movement != 0 {
-            let new_speed = i32::from(monsters[monster_type as usize].speed);
+            let new_speed = i32::from(monsters[monster_type.index()].speed);
             if new_speed < old_speed {
                 let mut movement = i32::from(self.movement) * new_speed;
                 if old_speed > 0 {
@@ -1083,7 +1084,7 @@ impl crate::monster::Monster {
     /// 0 male, 1 female, 2 neuter.
     /// C: mondata.c:gender()
     pub(crate) fn gender(&self, monsters: &[MonsterType]) -> i32 {
-        if monsters[self.species as usize].is_neuter() {
+        if monsters[self.species.index()].is_neuter() {
             2
         } else {
             i32::from(self.female)
@@ -1125,17 +1126,17 @@ impl crate::monster::Monster {
 
     /// C: mondata.c:mon_hates_silver()
     pub(crate) fn hates_silver(&self) -> bool {
-        self.is_vampire_shapeshifter() || MONSTERS[self.species as usize].hates_silver()
+        self.is_vampire_shapeshifter() || MONSTERS[self.species.index()].hates_silver()
     }
 
     /// C: mondata.c:mon_hates_blessings()
     pub(crate) fn hates_blessings(&self) -> bool {
-        self.is_vampire_shapeshifter() || MONSTERS[self.species as usize].hates_blessings()
+        self.is_vampire_shapeshifter() || MONSTERS[self.species.index()].hates_blessings()
     }
 
     /// C: mondata.c:mon_hates_light()
     pub(crate) fn hates_light(&self) -> bool {
-        MONSTERS[self.species as usize].hates_light()
+        MONSTERS[self.species.index()].hates_light()
     }
 }
 
@@ -1325,7 +1326,7 @@ pub fn property_seen_resistance(prop: u8) -> u64 {
 /// The names that `name_to_monster_plus()` takes before the monster names:
 /// alternate spellings, old names and irregular plurals.
 /// C: names[]
-const ALT_SPELLINGS: [(&str, i16, i32); 55] = [
+const ALT_SPELLINGS: [(&str, Species, i32); 55] = [
     ("grey dragon", PM_GRAY_DRAGON, NEUTRAL),
     ("baby grey dragon", PM_BABY_GRAY_DRAGON, NEUTRAL),
     ("grey unicorn", PM_GRAY_UNICORN, NEUTRAL),
@@ -1386,7 +1387,7 @@ const ALT_SPELLINGS: [(&str, i16, i32); 55] = [
 /// The monster type whose rank title `s` starts with, and the title's
 /// length.
 /// C: botl.c:title_to_mon()
-fn title_to_monster(s: &[u8]) -> (i16, usize) {
+fn title_to_monster(s: &[u8]) -> (Species, usize) {
     for role in crate::tables::ROLES
         .iter()
         .take_while(|r| r.name.male.is_some())
@@ -1410,7 +1411,7 @@ fn title_to_monster(s: &[u8]) -> (i16, usize) {
 pub fn name_to_monster_plus(
     in_str: &str,
     gender_name_var: Option<&mut i32>,
-) -> (i16, Option<usize>) {
+) -> (Species, Option<usize>) {
     use crate::support::util::{
         compare_ignore_case, compare_ignore_case_n, find_substring_ignore_case,
     };
@@ -1460,9 +1461,9 @@ pub fn name_to_monster_plus(
     let rest_is = |at: usize, word: &[u8]| compare_ignore_case(&s[at..], word) == 0;
     let rest_starts =
         |at: usize, word: &[u8]| compare_ignore_case_n(&s[at..], word, word.len() as i32) == 0;
-    'types: for i in LOW_PM..NUMMONS {
+    'types: for i in (LOW_PM.0..NUMMONS).map(Species) {
         for name_gender in MALE..NUM_MGENDERS {
-            let Some(name) = MONSTERS[i as usize].names[name_gender as usize] else {
+            let Some(name) = MONSTERS[i.index()].names[name_gender as usize] else {
                 continue;
             };
             let m_i_len = name.len();
@@ -1504,6 +1505,6 @@ pub fn name_to_monster_plus(
 }
 
 /// C: mondata.c:name_to_mon()
-pub fn name_to_monster(in_str: &str, gender_name_var: Option<&mut i32>) -> i16 {
+pub fn name_to_monster(in_str: &str, gender_name_var: Option<&mut i32>) -> Species {
     name_to_monster_plus(in_str, gender_name_var).0
 }

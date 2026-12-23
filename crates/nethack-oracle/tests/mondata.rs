@@ -552,7 +552,7 @@ fn name_to_monplus_matches_c() {
                 nethack_rs::monster::monster_type::name_to_monster_plus(&name, Some(&mut gender));
             assert_eq!(
                 (c_pm, c_offset, c_gender),
-                (i32::from(pm), offset, gender),
+                (i32::from(pm.0), offset, gender),
                 "name_to_monplus({name:?}), gender from {initial}"
             );
         }

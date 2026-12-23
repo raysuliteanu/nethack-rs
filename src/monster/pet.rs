@@ -14,6 +14,7 @@
 
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// What the hero's conduct records. Each counts how often the hero did it.
@@ -50,7 +51,7 @@ impl Game {
     /// The starting pet's type: the role's, the player's choice, or a
     /// kitten or little dog at random.
     /// C: dog.c:pet_type()
-    fn pet_type(&mut self) -> i16 {
+    fn pet_type(&mut self) -> Species {
         if self.role.pet_species != NON_PM {
             self.role.pet_species
         } else if self.preferred_pet == b'c' {
@@ -68,11 +69,11 @@ impl Game {
     /// C: dog.c:makedog()
     pub fn make_starting_pet(&mut self) -> Option<MonsterId> {
         if self.preferred_pet == b'n' {
-            self.action_context.starting_pet_species = i32::from(NON_PM);
+            self.action_context.starting_pet_species = i32::from(NON_PM.0);
             return None;
         }
         let pet_type = self.pet_type();
-        self.action_context.starting_pet_species = i32::from(pet_type);
+        self.action_context.starting_pet_species = i32::from(pet_type.0);
         let mut pet_name = match pet_type {
             PM_LITTLE_DOG => self.dog_name.clone(),
             PM_KITTEN => self.cat_name.clone(),
@@ -123,13 +124,17 @@ impl Game {
     /// What kind of familiar figurine `object`, or without one the spell,
     /// makes.
     /// C: dog.c:pick_familiar_pm()
-    fn pick_familiar_species(&mut self, object: Option<ObjectId>, quietly: bool) -> Option<i16> {
+    fn pick_familiar_species(
+        &mut self,
+        object: Option<ObjectId>,
+        quietly: bool,
+    ) -> Option<Species> {
         if let Some(object) = object {
-            let species = self.objects.get(object).corpse_species as i16;
+            let species = Species(self.objects.get(object).corpse_species as i16);
             // Activating a figurine provides one way to exceed the maximum
             // number of the target critter created, unless it has a special
             // limit (erinys, Nazgul).
-            let extinct = self.monster_vitals[species as usize]
+            let extinct = self.monster_vitals[species.index()]
                 .flags
                 .intersects(G_EXTINCT);
             if extinct && matches!(species, PM_NAZGUL | PM_ERINYS) {
@@ -297,31 +302,31 @@ impl Game {
         let m = self.monsters.get(monster);
         let mut species = self.monster_type_of(monster).species_index_of();
         if m.appearance_kind() == APPEARANCE_MONSTER && !self.senses_monster(monster) {
-            species = m.appearance as i16;
+            species = Species(m.appearance as i16);
         }
         if species == PM_LONG_WORM && self.not_on_head {
             species = PM_LONG_WORM_TAIL;
         }
-        let vitals = &mut self.monster_vitals[species as usize];
+        let vitals = &mut self.monster_vitals[species.index()];
         if !vitals.seen_up_close {
             vitals.seen_up_close = true;
             self.action_context.lifelist.total_seen_upclose += 1;
         }
         let m = self.monsters.get(monster);
         if m.appearance_kind() == APPEARANCE_MONSTER && photo {
-            species = m.appearance as i16; // Cloned Wizard of Yendor.
+            species = Species(m.appearance as i16); // Cloned Wizard of Yendor.
         }
         if photo
             && !m.invisible
             && !m.undetected
             && (m.appearance_kind() == APPEARANCE_NOTHING
                 || m.appearance_kind() == APPEARANCE_MONSTER)
-            && !self.monster_vitals[species as usize].photographed
+            && !self.monster_vitals[species.index()].photographed
         {
-            self.monster_vitals[species as usize].photographed = true;
+            self.monster_vitals[species.index()].photographed = true;
             self.action_context.lifelist.total_photographed += 1;
             let is_starting_pet = m.id == self.action_context.starting_pet_id
-                && i32::from(species) == self.action_context.starting_pet_species;
+                && i32::from(species.0) == self.action_context.starting_pet_species;
             // Tourists earn points for the first instance of each type.
             if self.role.species == PM_TOURIST
                 && !is_starting_pet

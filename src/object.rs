@@ -168,6 +168,10 @@ pub struct Object {
     pub named_how: bool,
     /// Also C `leashmon`, `fromsink`, `novelidx`, `migr_species` and
     /// `next_boulder`.
+    ///
+    /// An integer, not a [`crate::tables::Species`]: besides a species it
+    /// holds a leashed pet's id, a novel's index and 0/1 flags, so it is
+    /// wrapped as a species where it is read as one.
     /// C: corpsenm
     pub corpse_species: i32,
     /// Also C `spestudied` and `wishedfor`.

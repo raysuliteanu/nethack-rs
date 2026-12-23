@@ -247,7 +247,7 @@ impl Game {
     /// C: wield.c:dowield()
     pub(crate) fn wield_command(&mut self) -> i32 {
         self.multi_turn = 0;
-        if self.monster_types[self.hero.current_species as usize].cant_wield() {
+        if self.monster_types[self.hero.current_species.index()].cant_wield() {
             self.print_message("Don't be ridiculous!");
             return ECMD_FAIL;
         }
@@ -362,7 +362,7 @@ impl Game {
     /// C: wield.c:doswapweapon()
     pub(crate) fn swap_weapon_command(&mut self) -> i32 {
         self.multi_turn = 0;
-        if self.monster_types[self.hero.current_species as usize].cant_wield() {
+        if self.monster_types[self.hero.current_species.index()].cant_wield() {
             self.print_message("Don't be ridiculous!");
             return ECMD_FAIL;
         }
@@ -556,7 +556,7 @@ impl Game {
             }
             return false;
         }
-        if self.monster_types[self.hero.current_species as usize].cant_wield() {
+        if self.monster_types[self.hero.current_species.index()].cant_wield() {
             self.you_cant(&format!("hold {them} strongly enough."));
             return false;
         }
@@ -604,7 +604,7 @@ impl Game {
     /// Whether the hero can fight with two weapons, saying why not.
     /// C: wield.c:can_twoweapon()
     pub(crate) fn can_two_weapon(&mut self) -> bool {
-        if !self.monster_types[self.hero.current_species as usize].could_two_weapon() {
+        if !self.monster_types[self.hero.current_species.index()].could_two_weapon() {
             if self.hero_polymorphed() {
                 self.you_cant("use two weapons in your current form.");
                 return false;

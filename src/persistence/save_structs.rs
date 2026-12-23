@@ -135,8 +135,11 @@ impl SavedLayout for Monster {
     fn fields(&mut self, f: &mut LayoutFields<'_>) {
         f.unused_pointer(); // nmon
         f.unused_pointer(); // data
+        list!(f, self; u32: id;);
+        f.i16(&mut self.species_index.0);
+        f.i16(&mut self.shapeshifter_species.0);
         list!(f, self;
-            u32: id; i16: species_index, shapeshifter_species, movement; u8: level;
+            i16: movement; u8: level;
             i8: alignment; i16: x, y, believed_hero_x, believed_hero_y;
         );
         for place in &mut self.track {
@@ -262,8 +265,10 @@ impl SavedLayout for RemnantInfo {
         list!(f, self; u32: owner_id; u8: role, race;);
         f.nested(4, &mut self.alignment);
         list!(f, self;
-            u8: death_level; i8: luck; i16: species; bit: female, demigod, crowned;
+            u8: death_level; i8: luck;
         );
+        f.i16(&mut self.species.0);
+        list!(f, self; bit: female, demigod, crowned;);
     }
 }
 
@@ -955,13 +960,18 @@ impl SavedLayout for Hero {
             _ => return f.fail("ball and chain"),
         };
         list!(f, self;
-            int: ball_and_chain_felt, original_species, current_species;
+            int: ball_and_chain_felt;
+        );
+        f.int(&mut self.original_species.0);
+        f.int(&mut self.current_species.0);
+        list!(f, self;
             i32: polymorph_hit_points, polymorph_max_hit_points, polymorph_turns_left;
         );
         f.nested(1, &mut self.own_attributes);
         f.nested(1, &mut self.own_attribute_max);
+        f.int(&mut self.lycanthropy.0);
         list!(f, self;
-            int: lycanthropy; u32: creamed, swallow_turns;
+            u32: creamed, swallow_turns;
             bit: swallowed, underwater, undetected, own_female, invulnerable, buried,
                 senses_edibility;
         );
@@ -1026,7 +1036,9 @@ impl SavedLayout for Hero {
         for skill in self.weapon_skills.iter_mut() {
             f.nested(2, skill);
         }
-        list!(f, self; bool: two_weapon; i16: vampire_species, movement; chars: achievements;);
+        list!(f, self; bool: two_weapon;);
+        f.i16(&mut self.vampire_species.0);
+        list!(f, self; i16: movement; chars: achievements;);
         f.unused_pointer(); // umonst
     }
 }
@@ -1108,9 +1120,9 @@ impl SavedLayout for WarningTypeInfo {
         f.u64(&mut polymorphed);
         self.polymorphed = MonsterFlags2::from_bits_retain(polymorphed);
         f.pointer(&mut self.species.is_some());
-        f.i16(&mut self.species_index);
+        f.i16(&mut self.species_index.0);
         if f.reading() {
-            let species = usize::try_from(self.species_index).ok();
+            let species = usize::try_from(self.species_index.0).ok();
             self.species = species.filter(|&s| s < crate::tables::ids::NUMMONS as usize);
         }
     }

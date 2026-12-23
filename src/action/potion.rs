@@ -59,7 +59,7 @@ impl Game {
             if self.hero.steed.is_some() {
                 self.you("wobble in the saddle.");
             } else {
-                let form = &self.monster_types[self.hero.current_species as usize];
+                let form = &self.monster_types[self.hero.current_species.index()];
                 let verb = form.stagger("stagger");
                 self.you(&format!("{verb}..."));
             }
@@ -280,7 +280,7 @@ impl Game {
             // Fake appearance is set late in turn-to-slime countdown.
             let hero = &mut self.hero;
             if hero.appearance_type == crate::monster::creation::APPEARANCE_MONSTER
-                && hero.appearance == PM_GREEN_SLIME as u32
+                && hero.appearance == PM_GREEN_SLIME.0 as u32
             {
                 hero.appearance_type = crate::monster::creation::APPEARANCE_NOTHING;
                 hero.appearance = 0;

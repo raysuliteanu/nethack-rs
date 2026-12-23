@@ -14,6 +14,7 @@ use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::object::OBJ_INVENT;
 use crate::object::names::grammar::capitalized;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// What brings a statue to life.
@@ -84,7 +85,7 @@ impl Game {
         const GONE: &str = "that the historic statue is now gone";
         let Coord { x, y } = at;
         let o = self.objects.get(statue);
-        let species = o.corpse_species as i16;
+        let species = Species(o.corpse_species as i16);
         let spell = cause == AnimationCause::Spell;
         let historic = self.role.species == PM_ARCHEOLOGIST && o.special & CORPSTAT_HISTORIC != 0;
         let gender = o.special & CORPSTAT_GENDER;
@@ -106,7 +107,7 @@ impl Game {
                 other
             };
             (other, form, false)
-        } else if self.monster_types[species as usize].is_golem() && spell {
+        } else if self.monster_types[species.index()].is_golem() && spell {
             // Statue of any golem hit by stone-to-flesh becomes flesh golem.
             becomes_flesh = species != PM_FLESH_GOLEM;
             (PM_FLESH_GOLEM, PM_FLESH_GOLEM, has_traits && !becomes_flesh)
@@ -131,8 +132,8 @@ impl Game {
                     CORPSTAT_FEMALE => MM_FEMALE,
                     _ => NO_MM_FLAGS,
                 };
-            let guardian = self.monster_types[form as usize].sound == MS_GUARDIAN
-                && self.quest_info(MS_GUARDIAN) != born;
+            let guardian = self.monster_types[form.index()].sound == MS_GUARDIAN
+                && Species(self.quest_info(MS_GUARDIAN)) != born;
             if (born == PM_DOPPELGANGER && form != PM_DOPPELGANGER) || guardian {
                 // Statues of unique monsters from bones or wishing, and quest
                 // guards from other roles.
@@ -153,7 +154,7 @@ impl Game {
             }
         };
         let Some(monster) = monster else {
-            let unique = self.monster_types[species as usize].unique_corpse_statue();
+            let unique = self.monster_types[species.index()].unique_corpse_statue();
             return Err(if unique {
                 AnimationFailure::Unique
             } else {
@@ -224,7 +225,7 @@ impl Game {
         // Avoid hiding under nothing.
         if self.hero_at(x, y)
             && self.hero_polymorphed()
-            && self.monster_types[self.hero.current_species as usize].hides_under()
+            && self.monster_types[self.hero.current_species.index()].hides_under()
             && self.level.objects_at[crate::dungeon::level::cell_index(x, y)].is_none()
         {
             self.hero.undetected = false;

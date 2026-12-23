@@ -22,6 +22,7 @@ use crate::level_generation::caves::ICED_MOAT;
 use crate::monster::death::{XKILL_GIVEMSG, XKILL_NOCONDUCT, XKILL_NOCORPSE, XKILL_NOMSG};
 use crate::monster::traits::Creature;
 use crate::tables::MonsterType;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// Which way the portcullis is from the span, in the span's flags.
@@ -126,7 +127,7 @@ impl Game {
         Some(Occupant {
             who: Creature::Monster(monster),
             species: if tail {
-                self.monster_types[PM_LONG_WORM_TAIL as usize]
+                self.monster_types[PM_LONG_WORM_TAIL.index()]
             } else {
                 self.monster_type_of(monster)
             },
@@ -294,7 +295,7 @@ impl Game {
                     let at = occupant.at;
                     if !self.occupant_survives_at(&occupant, at)
                         && let Some(to) =
-                            self.nearby_position(at.x, at.y, occupant.species.index as i16)
+                            self.nearby_position(at.x, at.y, Species(occupant.species.index as i16))
                     {
                         let strange = if self.hallucination() {
                             "normal"

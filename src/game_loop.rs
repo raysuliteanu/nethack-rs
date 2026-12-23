@@ -28,6 +28,7 @@ use crate::game::{Game, NewGameError, ObjectId};
 use crate::lua::core_state::{NHCORE_RESTORE_OLD_GAME, NHCORE_START_NEW_GAME};
 use crate::object::names::wish_parsing::Wish;
 use crate::support::calendar::{LocalTime, friday_13th, phase_of_the_moon};
+use crate::tables::Species;
 use crate::tables::ids::{COIN_CLASS, PM_CLERIC};
 
 /// C: FULL_MOON, NEW_MOON
@@ -593,7 +594,7 @@ impl Game {
             self.hero.hit_points < self.hero.max_hit_points
         } else {
             self.hero.polymorph_hit_points < self.hero.polymorph_max_hit_points
-                || self.monster_types[self.hero.current_species as usize].symbol
+                || self.monster_types[self.hero.current_species.index()].symbol
                     == crate::tables::ids::S_EEL
         } {
             let load = self.loop_state.encumbrance;
@@ -728,7 +729,7 @@ impl Game {
     /// C: allmain.c:u_calc_moveamt()
     fn hero_movement_amount(&mut self, load: i32) {
         let mut move_amount =
-            i32::from(self.monster_types[self.hero.current_species as usize].speed);
+            i32::from(self.monster_types[self.hero.current_species.index()].speed);
         if let Some(steed) = self.hero.steed.filter(|_| self.hero.moved) {
             // Your speed doesn't augment steed's speed.
             move_amount = i32::from(self.monster_movement(steed, true));
@@ -1011,7 +1012,7 @@ pub(crate) enum AfterMove {
     ArmorKept,
     /// A monster of this type is digested.
     /// C: eat.c:Finish_digestion()
-    FinishDigestion(i16),
+    FinishDigestion(Species),
     /// C: eat.c:eatmdone()
     StopMimicking,
 }

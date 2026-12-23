@@ -28,6 +28,7 @@ use crate::monster::monster_type::{FEMALE, NEUTRAL};
 use crate::object::names::grammar::an;
 use crate::support::util::{chebyshev_distance, find_substring_ignore_case};
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 use crate::tables::ids::*;
 use crate::tables::{DEF_MONSYMS, DEF_OC_SYMS, DEF_WARNSYMS, DEFSYMS};
 
@@ -159,7 +160,7 @@ impl Game {
         } else {
             0
         };
-        let monster_type = self.monster_types[self.hero.current_species as usize];
+        let monster_type = self.monster_types[self.hero.current_species.index()];
         let name = monster_type.names[hero_gender as usize]
             .or(monster_type.names[NEUTRAL as usize])
             .expect("a monster name");
@@ -340,7 +341,7 @@ impl Game {
         let shown = mimic
             .and_then(|m| self.monsters.get(m).extensions.as_ref())
             .map(|x| x.corpse_species)
-            .filter(|&s| s != i32::from(crate::tables::ids::NON_PM));
+            .filter(|&s| s != i32::from(crate::tables::ids::NON_PM.0));
         if let Some(shown) = shown {
             // A mimic as a corpse or statue.
             if kind == SLIME_MOLD {
@@ -573,7 +574,7 @@ impl Game {
     /// monster is seen; returns the monster type too.
     /// C: pager.c:lookat()
     #[allow(non_upper_case_globals)] // C's S_* names in the patterns
-    fn look_at(&mut self, x: i16, y: i16) -> (String, String, Option<i16>) {
+    fn look_at(&mut self, x: i16, y: i16) -> (String, String, Option<Species>) {
         use crate::action::detection::TER_MON;
         let glyph = self.glyph_at(x, y);
         let mut species = None;
@@ -728,7 +729,7 @@ impl Game {
         at: Coord,
         looked: bool,
         symbol: u8,
-    ) -> (i32, String, String, Option<i16>) {
+    ) -> (i32, String, String, Option<Species>) {
         use crate::action::detection::{TER_DETECT, TER_MAP, TER_MON, TER_OBJ};
         let (glyph, symbol, prefix) = if looked {
             let glyph = self.glyph_buffer.borrow().rows[at.y as usize][at.x as usize].glyph;
@@ -1489,7 +1490,7 @@ impl Game {
     /// Tells more of an orc of the horde that raided a town, whom `name` names,
     /// after asking unless `without_asking`.
     /// C: pager.c:do_supplemental_info()
-    fn tell_of_marauder(&mut self, name: &str, species: i16, without_asking: bool) {
+    fn tell_of_marauder(&mut self, name: &str, species: Species, without_asking: bool) {
         // Provide some info on some specific things meant to support in-game
         // mythology, and not available from data.base or other sources.
         const HORDE: [&str; 8] = [
@@ -1510,7 +1511,7 @@ impl Game {
             "The perpetrator was last seen hanging around the",
             "stairs leading to the Gnomish Mines.",
         ];
-        if !self.monster_types[species as usize].is_orc() {
+        if !self.monster_types[species.index()].is_orc() {
             return;
         }
         let gang = find_substring_ignore_case(name.as_bytes(), b" of ");

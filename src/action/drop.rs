@@ -472,7 +472,7 @@ impl Game {
                 self.release_camera_demon(cursed, x, y);
             }
             EGG => {
-                explodes = o.corpse_species == i32::from(PM_PYROLISK);
+                explodes = o.corpse_species == i32::from(PM_PYROLISK.0);
                 if hero_caused && o.special != 0 && o.corpse_species >= 0 {
                     let n = o.quantity.min(5) as i8;
                     self.change_luck(-n);

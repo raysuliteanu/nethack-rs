@@ -23,6 +23,7 @@ use crate::monster::traits::Creature;
 use crate::object::names::grammar::possessive;
 use crate::tables::Attack;
 use crate::tables::DamageType;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// How a monster looks whose gaze fails.
@@ -63,7 +64,7 @@ impl Game {
     /// C: do.c:engulfer_digests_food()
     pub(crate) fn engulfer_digests_food(&mut self, engulfer: MonsterId, object: ObjectId) -> bool {
         let o = self.objects.get(object);
-        let (kind, species) = (o.kind, o.corpse_species as i16);
+        let (kind, species) = (o.kind, Species(o.corpse_species as i16));
         if !self.monster_type_of(engulfer).digests()
             || !(o.globby
                 || matches!(
@@ -80,7 +81,7 @@ impl Game {
         // C macro: obj.h:polyfood()
         let polymorphs = corpse
             && (crate::monster::shapechange::shapeshifter_of(species) != NON_PM
-                || self.monster_types[species as usize].has_damage_type(AD_POLY));
+                || self.monster_types[species.index()].has_damage_type(AD_POLY));
         if kind == GLOB_OF_GREEN_SLIME {
             self.change_shape(engulfer, Some(PM_GREEN_SLIME), true, false);
         } else if polymorphs {

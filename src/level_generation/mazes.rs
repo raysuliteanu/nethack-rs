@@ -16,6 +16,7 @@ use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::game::Game;
 use crate::game::MonsterId;
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 use crate::tables::ids::{
     BOULDER, C_RATION, CORPSE, EGG, FOOD_CLASS, GAUNTLETS_OF_DEXTERITY, GEM_CLASS, GOLD_PIECE,
     K_RATION, LEATHER_GLOVES, LEMBAS_WAFER, LONG_SWORD, M2_ORC, MM_NONAME, NO_MM_FLAGS,
@@ -601,7 +602,7 @@ impl Game {
             if m.hit_points < 1 {
                 continue;
             }
-            if self.monster_types[m.species as usize].is_orc()
+            if self.monster_types[m.species.index()].is_orc()
                 && !m
                     .extensions
                     .as_ref()
@@ -615,8 +616,10 @@ impl Game {
         // More of the gang along the way, who will carry the loot.
         let count = self.rng.below(10) + 5;
         for _ in 0..count {
-            let kind =
-                (self.rng.below(i32::from(PM_ORC_SHAMAN - PM_ORC) + 1) + i32::from(PM_ORC)) as i16;
+            let kind = Species(
+                (self.rng.below(i32::from(PM_ORC_SHAMAN.0 - PM_ORC.0) + 1) + i32::from(PM_ORC.0))
+                    as i16,
+            );
             if let Some(monster) = self.make_monster(Some(kind), 0, 0, MM_NONAME) {
                 self.shiny_orc_stuff(monster);
                 self.migrate_orc(monster, 0);

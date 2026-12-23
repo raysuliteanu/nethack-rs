@@ -285,7 +285,7 @@ impl Game {
                         actual_name
                     }),
                 }
-                if object_type == FIGURINE && species != i32::from(NON_PM) {
+                if object_type == FIGURINE && species != i32::from(NON_PM.0) {
                     let monster_name = self.object_monster_name(object);
                     buf.push_str(&format!(" of {}{monster_name}", just_an(monster_name)));
                 } else if wet_towel && self.wizard_mode {
@@ -359,7 +359,7 @@ impl Game {
             }
             COIN_CLASS | CHAIN_CLASS => buf = actual_name.to_owned(),
             ROCK_CLASS => {
-                if object_type == STATUE && species != i32::from(NON_PM) {
+                if object_type == STATUE && species != i32::from(NON_PM.0) {
                     let statue_species_name = self.object_monster_name(object);
                     let monster_type = &self.monster_types[species as usize];
                     let article = if monster_type.type_is_proper_name() {
@@ -601,7 +601,7 @@ impl Game {
         let r = self.tin_variety(object, true);
         if r == SPINACH_TIN {
             buf.push_str(" of spinach");
-        } else if species == i32::from(NON_PM) {
+        } else if species == i32::from(NON_PM.0) {
             *buf = "empty tin".to_owned();
         } else {
             let o = self.objects.get(object);
@@ -1275,7 +1275,7 @@ impl Game {
                 .name
                 .unwrap_or("")
                 .to_owned()
-        } else if species == i32::from(NON_PM) {
+        } else if species == i32::from(NON_PM.0) {
             "thing".to_owned()
         } else {
             let mut monster_name = self.object_monster_name(object).to_owned();
@@ -1473,7 +1473,7 @@ impl Game {
             },
             quantity: 1,
             corpse_species: if object_type != BOULDER {
-                i32::from(NON_PM)
+                i32::from(NON_PM.0)
             } else {
                 0
             },
@@ -1739,8 +1739,8 @@ impl Game {
                 NEUTRAL
             };
             let mut species = o.corpse_species;
-            if species == i32::from(PM_ALIGNED_CLERIC) && gender_bits == CORPSTAT_RANDOM {
-                species = i32::from(PM_CLERIC);
+            if species == i32::from(PM_ALIGNED_CLERIC.0) && gender_bits == CORPSTAT_RANDOM {
+                species = i32::from(PM_CLERIC.0);
             }
             let names = &self.monster_types[species as usize].names;
             return names[gender as usize]
@@ -1896,7 +1896,7 @@ impl Game {
     /// C: do_name.c:bogon_is_pname()
     fn init_capitalized_monsters(&mut self) {
         let mut names = Vec::new();
-        for (i, monster_type) in self.monster_types.iter().enumerate().skip(LOW_PM as usize) {
+        for (i, monster_type) in self.monster_types.iter().enumerate().skip(LOW_PM.index()) {
             if i >= NUMMONS as usize {
                 break;
             }

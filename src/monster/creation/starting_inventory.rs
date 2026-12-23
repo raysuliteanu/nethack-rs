@@ -14,6 +14,7 @@ use crate::game::{A_LAWFUL, Game, MonsterId};
 use crate::support::util::sign_of;
 use crate::tables::MonsterType;
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 impl Game {
@@ -345,7 +346,12 @@ impl Game {
     }
 
     /// The human part of [`Game::give_monster_weapons`].
-    fn give_human_weapons(&mut self, monster: MonsterId, monster_type: &MonsterType, species: i16) {
+    fn give_human_weapons(
+        &mut self,
+        monster: MonsterId,
+        monster_type: &MonsterType,
+        species: Species,
+    ) {
         if monster_type.is_mercenary() {
             let (mut w1, mut w2) = (ObjectTypeId(0), ObjectTypeId(0));
             match species {
@@ -591,7 +597,7 @@ impl Game {
         let object = self.make_object(LARGE_BOX, false, false);
         let cat_corpse = self.make_object(CORPSE, true, false);
         self.objects.get_mut(object).special = 1;
-        self.set_corpse_species(cat_corpse, i32::from(PM_HOUSECAT));
+        self.set_corpse_species(cat_corpse, i32::from(PM_HOUSECAT.0));
         self.stop_timer(
             crate::timer::ROT_CORPSE,
             crate::timer::TimerArg::Object(cat_corpse),

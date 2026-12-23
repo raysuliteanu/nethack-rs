@@ -31,6 +31,7 @@ use crate::level_generation::FILL_NORMAL;
 use crate::tables::GenerationFlags;
 use crate::tables::ObjectTypeId;
 use crate::tables::SHTYPES;
+use crate::tables::Species;
 use crate::tables::ids::{
     ALL_TRAPS, AMULET_OF_YENDOR, CHEST, CORPSE, EGG, FOOD_CLASS, G_GONE, GOLD_PIECE, LARGE_BOX,
     LUMP_OF_ROYAL_JELLY, MACE, MAXOCLASSES, MM_ASLEEP, MM_EPRI, MM_ESHK, MM_NOGRP, NO_MM_FLAGS,
@@ -463,7 +464,7 @@ impl Game {
 
     /// The monster for a throne room square.
     /// C: mkroom.c:courtmon()
-    pub(crate) fn court_monster(&mut self) -> Option<i16> {
+    pub(crate) fn court_monster(&mut self) -> Option<Species> {
         let i = self.rng.below(60) + self.rng.below(3 * self.level_difficulty());
         if i > 100 {
             self.random_species_of_class(S_DRAGON, GenerationFlags::empty())
@@ -488,8 +489,8 @@ impl Game {
 
     /// A soldier type for a barracks square.
     /// C: mkroom.c:squadmon()
-    fn squad_monster(&mut self) -> Option<i16> {
-        const SQUADPROB: [(i16, i32); 4] = [
+    fn squad_monster(&mut self) -> Option<Species> {
+        const SQUADPROB: [(Species, i32); 4] = [
             (PM_SOLDIER, 80),
             (PM_SERGEANT, 15),
             (PM_LIEUTENANT, 4),
@@ -506,7 +507,7 @@ impl Game {
             }
         }
         let species = species.unwrap_or_else(|| SQUADPROB[self.rng.below(4) as usize].0);
-        (!self.monster_vitals[species as usize]
+        (!self.monster_vitals[species.index()]
             .flags
             .intersects(G_GONE))
         .then_some(species)
@@ -514,7 +515,7 @@ impl Game {
 
     /// An undead (or demon) for a graveyard square.
     /// C: mkroom.c:morguemon()
-    pub(crate) fn morgue_monster(&mut self) -> Option<i16> {
+    pub(crate) fn morgue_monster(&mut self) -> Option<Species> {
         let i = self.rng.below(100);
         let rank_roll = self.rng.below(self.level_difficulty());
         if rank_roll > 10 && i < 10 {
@@ -542,11 +543,11 @@ impl Game {
     /// The ant type for an anthole: the same on a level, varying between
     /// levels.
     /// C: mkroom.c:antholemon()
-    pub(super) fn anthole_monster(&self) -> Option<i16> {
+    pub(super) fn anthole_monster(&self) -> Option<Species> {
         let mut index = (self.birthday % 3) as i32;
         index += self.level_difficulty();
-        let gone = |kind_species: i16| {
-            self.monster_vitals[kind_species as usize]
+        let gone = |kind_species: Species| {
+            self.monster_vitals[kind_species.index()]
                 .flags
                 .intersects(G_GONE)
         };
@@ -602,8 +603,8 @@ impl Game {
         let object = self.make_object_at(object_type, x, y, object_type != STATUE, false);
         if !self.name_after_score(object) {
             let species = self.rng.range(
-                i32::from(PM_WIZARD - PM_ARCHEOLOGIST + 1),
-                i32::from(PM_ARCHEOLOGIST),
+                i32::from(PM_WIZARD.0 - PM_ARCHEOLOGIST.0 + 1),
+                i32::from(PM_ARCHEOLOGIST.0),
             );
             self.set_corpse_species(object, species);
         }
@@ -1267,7 +1268,7 @@ impl Game {
         }
         // The vegetarian stand-in for a corpse type, a lichen.
         (object_type == TIN.index() || object_type == CORPSE.index())
-            && self.monster_types[PM_LICHEN as usize].vegetarian()
+            && self.monster_types[PM_LICHEN.index()].vegetarian()
     }
 
     /// Whether `object` is something a health food store deals in.
@@ -1285,7 +1286,7 @@ impl Game {
         match o.kind {
             _ if class.material == VEGGY => true,
             EGG => true,
-            TIN if o.corpse_species == i32::from(crate::tables::ids::NON_PM) => o.special == 1,
+            TIN if o.corpse_species == i32::from(crate::tables::ids::NON_PM.0) => o.special == 1,
             TIN | CORPSE => vegetarian,
             _ => false,
         }

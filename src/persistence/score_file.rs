@@ -19,6 +19,7 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::role::{race_from_name, role_from_name};
 use crate::program::playground::{Playground, user_id};
 use crate::support::calendar::{LocalTime, yyyymmdd};
+use crate::tables::Species;
 use crate::tables::ids::*;
 use crate::tables::{ALIGNS, GENDERS, ROLES};
 
@@ -835,7 +836,7 @@ impl Game {
 
     /// The monster type of a role in the list.
     /// C: topten.c:classmon()
-    fn species_of_role(&mut self, role: &str) -> i16 {
+    fn species_of_role(&mut self, role: &str) -> Species {
         let known = ROLES[..crate::hero::role::NUM_ROLES]
             .iter()
             .find(|r| r.file_code.is_some_and(|code| code == role));
@@ -858,7 +859,7 @@ impl Game {
             return false;
         };
         let species = self.species_of_role(&score.role);
-        self.set_corpse_species(object, species.into());
+        self.set_corpse_species(object, species.0.into());
         let special = match score.gender.chars().next() {
             Some('F') => Some(CORPSTAT_FEMALE),
             Some('M') => Some(CORPSTAT_MALE),
@@ -874,17 +875,17 @@ impl Game {
     /// The role that doppelganger `monster` takes the form of: of a hero on the
     /// list, or any.
     /// C: topten.c:tt_doppel()
-    pub(crate) fn doppelganger_form(&mut self, monster: MonsterId) -> i16 {
+    pub(crate) fn doppelganger_form(&mut self, monster: MonsterId) -> Species {
         let score = if self.rng.below(13) != 0 {
             self.random_score()
         } else {
             None
         };
         let Some(score) = score else {
-            return self.rng.range(
-                i32::from(PM_WIZARD - PM_ARCHEOLOGIST) + 1,
-                i32::from(PM_ARCHEOLOGIST),
-            ) as i16;
+            return Species(self.rng.range(
+                i32::from(PM_WIZARD.0 - PM_ARCHEOLOGIST.0) + 1,
+                i32::from(PM_ARCHEOLOGIST.0),
+            ) as i16);
         };
         match score.gender.chars().next() {
             Some('F') => self.monsters.get_mut(monster).female = true,

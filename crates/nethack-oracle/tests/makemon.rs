@@ -12,8 +12,8 @@ use nethack_oracle_sys::globals as g;
 use nethack_rs::dungeon::level::Level;
 use nethack_rs::game::Game;
 use nethack_rs::rng::GameRng;
-use nethack_rs::tables::MONSTERS;
 use nethack_rs::tables::ids::{NO_MM_FLAGS, NUMMONS, PM_LONG_WORM};
+use nethack_rs::tables::{MONSTERS, Species};
 use nethack_verification::object_trees;
 use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;
@@ -178,7 +178,7 @@ fn makemon_types(role: &str, types: &[i16]) -> usize {
                 c::makemon(mons.add(species as usize), 0, 0, NO_MM_FLAGS.bits())
             });
             rng_trace::start(&mut game.rng);
-            game.make_monster(Some(species), 0, 0, NO_MM_FLAGS);
+            game.make_monster(Some(Species(species)), 0, 0, NO_MM_FLAGS);
             assert_same_draws(&c_draws, &rng_trace::take(&mut game.rng), &context);
             assert_same_state(&mut game, &context);
         }
@@ -226,7 +226,7 @@ fn makemon_matches_c_for_shapechangers() {
 /// game in the same process would inherit.
 #[test]
 fn makemon_matches_c_for_long_worms() {
-    makemon_types("Arc", &[PM_LONG_WORM; 20]);
+    makemon_types("Arc", &[PM_LONG_WORM.0; 20]);
 }
 
 /// Random monsters for the level (C `makemon(NULL, ...)`), with groups, for
@@ -269,7 +269,7 @@ fn makemon_matches_c_for_random_monsters_every_role() {
 fn makemon_matches_c_for_saddles() {
     use nethack_rs::tables::ids::{PM_HORSE, PM_LITTLE_DOG, PM_PONY, PM_WARHORSE};
 
-    let animals: Vec<i16> = [PM_PONY, PM_HORSE, PM_WARHORSE, PM_LITTLE_DOG]
+    let animals: Vec<i16> = [PM_PONY.0, PM_HORSE.0, PM_WARHORSE.0, PM_LITTLE_DOG.0]
         .iter()
         .cycle()
         .take(400)
@@ -307,7 +307,7 @@ fn makemon_matches_c_for_candles() {
             );
             // SAFETY: as above.
             let (_, c_draws) = oracle.call(|| unsafe {
-                c::makemon(mons.add(PM_GNOME as usize), 0, 0, NO_MM_FLAGS.bits())
+                c::makemon(mons.add(PM_GNOME.index()), 0, 0, NO_MM_FLAGS.bits())
             });
             rng_trace::start(&mut game.rng);
             game.make_monster(Some(PM_GNOME), 0, 0, NO_MM_FLAGS);

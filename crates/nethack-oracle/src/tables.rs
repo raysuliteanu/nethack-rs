@@ -12,7 +12,7 @@ use nethack_rs::tables::{
     AlignmentChoice, Artifact, ArtifactEffects, ArtifactNumber, Attack, AttackKind, ClassSymbol,
     Command, DamageType, Gender, GenerationFlags, MonsterFlags1, MonsterFlags2, MonsterFlags3,
     MonsterSound, MonsterType, ObjectType, ObjectTypeId, Race, Role, RoleAdvance, RoleName,
-    ShopClass, ShopItemProb, SymbolDef, SymbolParse,
+    ShopClass, ShopItemProb, Species, SymbolDef, SymbolParse,
 };
 
 // Tables that no header declares, or declares without a size.
@@ -210,13 +210,13 @@ pub fn c_role(r: &c::Role) -> Role {
         file_code: c_string(r.filecode),
         home_base: c_string(r.homebase),
         intermediate_goal: c_string(r.intermed),
-        species: r.mnum,
-        pet_species: r.petnum,
-        leader_species: r.ldrnum,
-        guard_species: r.guardnum,
-        nemesis_species: r.neminum,
-        enemy1_species: r.enemy1num,
-        enemy2_species: r.enemy2num,
+        species: Species(r.mnum),
+        pet_species: Species(r.petnum),
+        leader_species: Species(r.ldrnum),
+        guard_species: Species(r.guardnum),
+        nemesis_species: Species(r.neminum),
+        enemy1_species: Species(r.enemy1num),
+        enemy2_species: Species(r.enemy2num),
         enemy1_class: c_char_value(r.enemy1sym),
         enemy2_class: c_char_value(r.enemy2sym),
         quest_artifact: ArtifactNumber(r.questarti),
@@ -245,9 +245,9 @@ pub fn c_race(r: &c::Race) -> Race {
         collective: c_string(r.coll),
         file_code: c_string(r.filecode),
         individual: role_name(&r.individual),
-        species: r.mnum,
-        mummy_species: r.mummynum,
-        zombie_species: r.zombienum,
+        species: Species(r.mnum),
+        mummy_species: Species(r.mummynum),
+        zombie_species: Species(r.zombienum),
         allow: r.allow,
         self_mask: r.selfmask,
         love_mask: r.lovemask,
@@ -308,8 +308,8 @@ pub fn c_artifacts() -> Vec<Artifact> {
             carried_defense: attack(&a.cary),
             invoke_property: a.inv_prop,
             alignment: a.alignment,
-            role: a.role,
-            race: a.race,
+            role: Species(a.role),
+            race: Species(a.race),
             generation_bonus: a.gen_spe,
             gift_value: a.gift_value,
             cost: a.cost,
@@ -434,7 +434,8 @@ use IdType::*;
 
 /// The constants of typed families that stay integers, with their integer
 /// type: counts and C's `-1` wildcards, which are no value of the type.
-const UNTYPED_IDS: [(&str, &str); 6] = [
+const UNTYPED_IDS: [(&str, &str); 7] = [
+    ("NUMMONS", "i16"),
     ("NUM_OBJECTS", "i16"),
     ("AFTER_LAST_ARTIFACT", "i16"),
     ("P_NUM_SKILLS", "i8"),
@@ -457,7 +458,7 @@ const RETYPED_IDS: [(&str, IdType); 4] = [
 /// bindings, Rust type, from globals.rs)`. Enum constants appear in the
 /// bindings as `<enum>_<NAME>` and keep only `<NAME>`.
 const ID_FAMILIES: [(&str, IdType, bool); 46] = [
-    ("monnums_", Integer("i16"), false),
+    ("monnums_", Newtype("crate::tables::Species"), false),
     (
         "objects_nums_",
         Newtype("crate::tables::ObjectTypeId"),

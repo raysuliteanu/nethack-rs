@@ -205,7 +205,7 @@ impl Game {
             }
             // Never select non-cockatrice corpses or eggs.
             if matches!(kind, CORPSE | EGG)
-                && (o.corpse_species == i32::from(NON_PM)
+                && (o.corpse_species == i32::from(NON_PM.0)
                     || !self.monster_types[o.corpse_species as usize].touch_petrifies())
             {
                 continue;
@@ -398,7 +398,7 @@ impl Game {
         }
         let favourite = if t.is_giant() {
             Some(CLUB) // Giants just love to use clubs.
-        } else if t.index == i32::from(PM_BALROG) && self.worn.weapon.is_some() {
+        } else if t.index == i32::from(PM_BALROG.0) && self.worn.weapon.is_some() {
             Some(BULLWHIP)
         } else {
             None

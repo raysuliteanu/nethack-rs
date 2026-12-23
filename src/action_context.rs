@@ -13,6 +13,7 @@ use crate::dungeon::level::Coord;
 use crate::game::{MonsterId, ObjectId};
 use crate::tables::MonsterFlags2;
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 
 /// The original C type is `context_info`.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -183,7 +184,7 @@ pub struct WarningTypeInfo {
     pub polymorphed: MonsterFlags2,
     pub species: Option<usize>,
     /// C: svc.context.warntype.speciesidx
-    pub species_index: i16,
+    pub species_index: Species,
 }
 
 /// The original C type is `polearm_info`.

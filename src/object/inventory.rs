@@ -1124,7 +1124,7 @@ impl Game {
     pub(crate) fn empty_handed(&self) -> &'static str {
         if self.worn.gloves.is_some() {
             "empty handed"
-        } else if self.monster_types[self.hero.current_species as usize].humanoid() {
+        } else if self.monster_types[self.hero.current_species.index()].humanoid() {
             "bare handed"
         } else {
             "not wielding anything"
@@ -2666,7 +2666,7 @@ impl Game {
             }
         }
         self.destroy_object(object);
-        let you = &self.monster_types[self.hero.current_species as usize];
+        let you = &self.monster_types[self.hero.current_species.index()];
         if self.hero_at(x, y) && self.hero.undetected && you.hides_under() {
             self.hero_hide_under();
         }
@@ -3055,7 +3055,7 @@ impl Game {
         let o = self.objects.get(object);
         if o.kind == FIGURINE
             && o.cursed
-            && o.corpse_species != i32::from(NON_PM)
+            && o.corpse_species != i32::from(NON_PM.0)
             && !self.dead_species(o.corpse_species, true)
         {
             self.attach_figurine_transform_timeout(object);
@@ -3107,7 +3107,7 @@ impl Game {
         }
         let o = self.objects.get(object);
         let egg =
-            (o.kind == EGG && o.corpse_species != i32::from(NON_PM)).then_some(o.corpse_species);
+            (o.kind == EGG && o.corpse_species != i32::from(NON_PM.0)).then_some(o.corpse_species);
         self.observe_object(object);
         // A hallucinating hero doesn't see what it looks like.
         let seen = self.objects.get(object).description_known;

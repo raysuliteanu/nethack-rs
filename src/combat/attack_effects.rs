@@ -34,6 +34,7 @@ use crate::support::util::sign_of;
 use crate::tables::ArtifactNumber;
 use crate::tables::Attack;
 use crate::tables::DamageType;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// What an attack that hit does.
@@ -862,7 +863,7 @@ impl Game {
         if t.is_were() && t.symbol != S_HUMAN {
             self.change_were(d);
         }
-        if t.index == i32::from(PM_CLAY_GOLEM) {
+        if t.index == i32::from(PM_CLAY_GOLEM.0) {
             if self.sees_fighter(d) {
                 let whose = possessive(&self.monster_name(d));
                 self.print_message(&format!("Some writing vanishes from {whose} head!"));
@@ -1431,7 +1432,7 @@ impl Game {
                 result.damage = 0;
             } else if self.has_property(UNCHANGING)
                 || t.noncorporeal()
-                || t.index == i32::from(PM_GREEN_SLIME)
+                || t.index == i32::from(PM_GREEN_SLIME.0)
             {
                 self.you("are unaffected.");
                 result.damage = 0;
@@ -2275,7 +2276,7 @@ impl Game {
         // Eating a Rider or its corpse is fatal.
         if t.is_rider() {
             if self.sees_fighter(aggressor) {
-                let how = match t.index as i16 {
+                let how = match Species(t.index as i16) {
                     PM_FAMINE => "belches feebly, shrivels up and dies!",
                     PM_PESTILENCE => "coughs spasmodically and collapses!",
                     _ => "vomits violently and drops dead!",
@@ -2313,14 +2314,14 @@ impl Game {
         // Pets get nutrition from swallowing monster whole. No nutrition from
         // G_NOCORPSE monster, eg, undead. DGST monsters don't die from undead
         // corpses.
-        let species = t.index as i16;
+        let species = Species(t.index as i16);
         if self.tame_pet_memory(aggressor).is_some()
-            && !self.monster_vitals[species as usize]
+            && !self.monster_vitals[species.index()]
                 .flags
                 .intersects(STATUS_NO_CORPSE)
         {
             let corpse = self.make_object(CORPSE, false, false);
-            self.set_corpse_species(corpse, i32::from(species));
+            self.set_corpse_species(corpse, i32::from(species.0));
             let mut nutrition = self.pet_nutrition(aggressor, corpse);
             self.free_object_tree(corpse);
             // Only 50% nutrition, 25% of normal eating time.
@@ -2354,7 +2355,7 @@ impl Game {
         }
         let t = self.creature_type(defender);
         if t.symbol == S_FUNGUS
-            || t.index == i32::from(PM_GHOUL)
+            || t.index == i32::from(PM_GHOUL.0)
             || self.is_defended(defender, AD_DISE)
         {
             result.damage = 0;
@@ -2509,7 +2510,7 @@ impl Game {
         verbose: bool,
     ) -> bool {
         // We're using dmgval() for zero/not-zero, not for actual damage amount.
-        if self.creature_type(defender).index != i32::from(PM_SHADE)
+        if self.creature_type(defender).index != i32::from(PM_SHADE.0)
             || object.is_some_and(|o| self.weapon_damage(o, defender) != 0)
         {
             return false;

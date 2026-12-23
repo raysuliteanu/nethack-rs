@@ -438,7 +438,7 @@ impl Game {
 
     /// Whether the hero's form has no hands.
     fn hero_has_no_hands(&self) -> bool {
-        self.monster_types[self.hero.current_species as usize].has_no_hands()
+        self.monster_types[self.hero.current_species.index()].has_no_hands()
     }
 
     /// The hero uses `tool` on a lock: of `container` at their feet, of the
@@ -1069,7 +1069,7 @@ impl Game {
             }
             return result;
         }
-        if self.monster_types[self.hero.current_species as usize].is_very_small() {
+        if self.monster_types[self.hero.current_species.index()].is_very_small() {
             self.print_message("You're too small to pull the door open.");
             return result;
         }
@@ -1207,7 +1207,7 @@ impl Game {
             return result;
         }
         if door.door_flags == D_ISOPEN {
-            let small = self.monster_types[self.hero.current_species as usize].is_very_small();
+            let small = self.monster_types[self.hero.current_species.index()].is_very_small();
             let riding = self.hero.steed.is_some();
             if small && !riding {
                 self.print_message("You're too small to push the door closed.");

@@ -228,14 +228,14 @@ impl Game {
         } else {
             let o = self.objects.get_mut(egg);
             let (old_species, was_timed) = (o.corpse_species, o.timer_count != 0);
-            if old_species == i32::from(PM_KILLER_BEE) {
-                o.corpse_species = i32::from(PM_QUEEN_BEE);
+            if old_species == i32::from(PM_KILLER_BEE.0) {
+                o.corpse_species = i32::from(PM_QUEEN_BEE.0);
             }
             let changed = o.corpse_species != old_species;
             let quivers = if cursed {
                 was_timed || changed
             } else {
-                if o.corpse_species != i32::from(NON_PM) {
+                if o.corpse_species != i32::from(NON_PM.0) {
                     if !was_timed {
                         self.attach_egg_hatch_timeout(egg, 0);
                     }
@@ -992,7 +992,7 @@ impl Game {
                 self.you_cant(&format!("see your {visage} {face}."));
             } else if self.hero.current_species == PM_FLOATING_EYE {
                 self.gaze_at_own_reflection(&mirror);
-            } else if self.monster_types[self.hero.current_species as usize].is_vampire()
+            } else if self.monster_types[self.hero.current_species.index()].is_vampire()
                 || self.hero_is_shifted_vampire()
             {
                 self.you("don't have a reflection.");
@@ -1134,7 +1134,7 @@ impl Game {
             && self.rng.below(4) == 0
             && nymphs
                 .iter()
-                .all(|&n| !self.monster_vitals[n as usize].flags.intersects(G_GONE))
+                .all(|&n| !self.monster_vitals[n.index()].flags.intersects(G_GONE))
         {
             let species = self.random_species_of_class(S_NYMPH, GenerationFlags::empty());
             let (x, y) = (self.hero.position.x, self.hero.position.y);

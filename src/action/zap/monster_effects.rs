@@ -30,6 +30,7 @@ use crate::monster::trap_effects::FORCETRAP;
 use crate::object::names::grammar::{an, capitalized};
 use crate::object::worn::{MFAST, MSLOW};
 use crate::tables::ObjectTypeId;
+use crate::tables::Species;
 use crate::tables::ids::*;
 
 /// What a zap did to a monster, beyond its own effect.
@@ -385,7 +386,7 @@ impl Game {
         let just_made = m.species == PM_LONG_WORM
             && m.extensions
                 .as_ref()
-                .is_some_and(|x| x.corpse_species != i32::from(NON_PM));
+                .is_some_and(|x| x.corpse_species != i32::from(NON_PM.0));
         if just_made {
             // It became a long worm by the current zap, and shouldn't be
             // affected if its tail is hit.
@@ -425,7 +426,7 @@ impl Game {
             if !changed {
                 // Try reverting to original form.
                 let own = self.monsters.get(monster).shapeshifter_species;
-                changed = (LOW_PM..NUMMONS).contains(&own)
+                changed = (LOW_PM.0..NUMMONS).contains(&own.0)
                     && self.change_shape(monster, Some(own), tells, by_zap);
             }
             if changed
@@ -438,7 +439,7 @@ impl Game {
         // Do this even if the change failed.
         let m = self.monsters.get_mut(monster);
         if !m.is_dead() && m.species == PM_LONG_WORM {
-            m.extensions.get_or_insert_default().corpse_species = i32::from(PM_LONG_WORM);
+            m.extensions.get_or_insert_default().corpse_species = i32::from(PM_LONG_WORM.0);
             // The cleanup of bypassed objects also clears this.
             self.action_context.bypasses = true;
         }
@@ -684,7 +685,7 @@ impl Game {
         }
         // Don't reveal the innate form.
         add(
-            (LOW_PM..NUMMONS).contains(&m.shapeshifter_species)
+            (LOW_PM.0..NUMMONS).contains(&m.shapeshifter_species.0)
                 && m.species != m.shapeshifter_species,
             "shapechanger",
         );
@@ -1068,7 +1069,7 @@ impl Game {
         }
         if (t.is_rider() || t.control_teleport()) && self.rng.below(13) != 0 {
             let hero = self.hero.position;
-            if let Some(at) = self.nearby_position(hero.x, hero.y, t.index as i16) {
+            if let Some(at) = self.nearby_position(hero.x, hero.y, Species(t.index as i16)) {
                 self.relocate_monster_to(monster, at.x, at.y);
                 return true;
             }
@@ -1138,7 +1139,7 @@ impl Game {
                     self.print_message(&format!("{name} is blinded by the flash!"));
                     noticed = true;
                 }
-                if t.index as i16 == PM_GREMLIN {
+                if Species(t.index as i16) == PM_GREMLIN {
                     // Rule #1: Keep them out of the light.
                     let damage = if kind == WAN_LIGHT {
                         self.rng.dice(1 + special, 4)
