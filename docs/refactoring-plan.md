@@ -494,6 +494,39 @@ Left as they were, by decision: the headless port with the name `"shim"`
 hooks), the save codec's description of its own bytes, and comments that
 say where C or a comparison explains a choice.
 
+## Phase 2 as done
+
+`src/` went from 195 flat modules to 16 directories with their roots, 12
+files that stay at the top level, and `tables/`: 266 files in all. Each
+directory is one move-only commit, and each of the nine files over 3,000
+lines one split commit; `ARCHITECTURE.md` has the tree.
+
+- Dropped prefixes left some names twice, as siblings by subject:
+  `monster/names` and `object/names`, `monster/creation` and
+  `object/creation`, `monster/trap` and `dungeon/trap`, `monster/sounds`
+  and `dungeon/sounds`. Every user names them by their full path. Phase 4
+  reviews them.
+- Kept against the prefix rule: `monster/monster_type` (`type` is a
+  keyword), `shop/shopkeeper`, `program/program_start`.
+- Split: `object/names`, `lua/des`, `action/zap`, `hero/movement`,
+  `action/apply`, `display`, `action/potion`, `monster/creation` and
+  `action/eat`. `options/table.rs` (3,930 lines) is one table and stays
+  whole. A check of each split found every line of the old file in the new
+  ones.
+- Visibility widened by moves and splits, for phase 3 to settle:
+  `interface::menu_styles` (a private module, now `pub(crate)`), and 69
+  private items that a split parted from their callers (`pub(super)` or
+  `pub(in crate::lua)`), 53 of them the callbacks of the two dispatchers in
+  `lua/des.rs` and `action/apply.rs`.
+- Nothing that depends on a source path reaches the game's output. The
+  RNG observer's caller location does change, and the comparisons ignore
+  it.
+
+Verified with `just verify` on macOS arm64 after each batch and on Linux
+arm64 at the end; `just port-coverage` unchanged throughout. The x86-64
+lane runs in CI only (`just linux-x86` cannot build its image here, NH-115),
+so the exits of phases 1 and 2 are ticked when CI has passed on a push.
+
 ## Stage 2 (outline)
 
 Stage 2 begins with an ADR that supersedes the parts of
