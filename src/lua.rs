@@ -187,7 +187,7 @@ mod ffi {
 }
 
 pub mod core_state;
-pub(crate) mod des;
+pub mod des;
 pub(crate) mod obj;
 pub mod quest;
 pub(crate) mod selection;

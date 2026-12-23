@@ -647,7 +647,7 @@ impl Game {
     }
 
     /// The terrain at (`x`, `y`).
-    pub(crate) fn terrain_at(&self, x: i16, y: i16) -> Terrain {
+    pub fn terrain_at(&self, x: i16, y: i16) -> Terrain {
         self.level
             .cell(crate::level::Coord { x, y })
             .map_or(Terrain::Stone, |c| c.terrain)

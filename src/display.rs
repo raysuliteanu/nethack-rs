@@ -85,7 +85,7 @@ const AM_MASK: u8 = 0x07;
 const AM_CHAOTIC: u8 = 0x01;
 const AM_NEUTRAL: u8 = 0x02;
 const AM_LAWFUL: u8 = 0x04;
-pub(crate) const AM_SANCTUM: u8 = 0x10;
+pub const AM_SANCTUM: u8 = 0x10;
 
 /// Rows `T_d`, `T_l`, `T_u`, `T_r`.
 /// C: wall_matrix[][]

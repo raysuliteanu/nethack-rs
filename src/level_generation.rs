@@ -638,7 +638,7 @@ impl Game {
 
     /// Joins `fort_ludios` to the hero's level, as a vault's portal would, with
     /// the portal at `portal`: for a game that starts there with `--supplies`.
-    pub(crate) fn connect_fort_ludios(
+    pub fn connect_fort_ludios(
         &mut self,
         fort_ludios: crate::dungeon::LevelAddress,
         portal: Coord,

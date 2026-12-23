@@ -1848,7 +1848,7 @@ impl Game {
 
     /// A box with a cat that may be alive.
     /// C: makemon.c:m_initinv()
-    pub(crate) fn make_schroedingers_box(&mut self) -> crate::game::ObjectId {
+    pub fn make_schroedingers_box(&mut self) -> crate::game::ObjectId {
         let object = self.make_object(LARGE_BOX, false, false);
         let cat_corpse = self.make_object(CORPSE, true, false);
         self.objects.get_mut(object).special = 1;
