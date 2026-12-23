@@ -1795,56 +1795,7 @@ impl Game {
 
     // obj.h predicates
 
-    pub(crate) fn object_skill(&self, object: ObjectId) -> i8 {
-        self.object_types.types[self.objects.get(object).kind as usize].subtype
-    }
-
-    /// C macro: obj.h:is_weptool()
-    pub(crate) fn is_weapon_tool(&self, object: ObjectId) -> bool {
-        self.objects.get(object).class == TOOL_CLASS && self.object_skill(object) != P_NONE
-    }
-
-    /// C macro: obj.h:is_ammo()
-    pub(crate) fn is_ammo(&self, object: ObjectId) -> bool {
-        let c = self.objects.get(object).class;
-        (c == WEAPON_CLASS || c == GEM_CLASS)
-            && (-P_CROSSBOW..=-P_BOW).contains(&self.object_skill(object))
-    }
-
-    /// C macro: obj.h:is_missile()
-    pub(crate) fn is_missile(&self, object: ObjectId) -> bool {
-        let c = self.objects.get(object).class;
-        (c == WEAPON_CLASS || c == TOOL_CLASS)
-            && (-P_BOOMERANG..=-P_DART).contains(&self.object_skill(object))
-    }
-
-    /// C macro: obj.h:is_launcher()
-    pub(crate) fn is_launcher(&self, object: ObjectId) -> bool {
-        self.objects.get(object).class == WEAPON_CLASS
-            && (P_BOW..=P_CROSSBOW).contains(&self.object_skill(object))
-    }
-
-    /// C macro: obj.h:bimanual()
-    pub(crate) fn bimanual(&self, object: ObjectId) -> bool {
-        let o = self.objects.get(object);
-        (o.class == WEAPON_CLASS || o.class == TOOL_CLASS)
-            && self.object_types.types[o.kind as usize].big
-    }
-
     // weapon.c
-
-    /// The skill object `object` is used with.
-    /// C: weapon.c:weapon_type()
-    pub(crate) fn weapon_type(&self, object: Option<ObjectId>) -> i8 {
-        let Some(object) = object else {
-            return P_BARE_HANDED_COMBAT;
-        };
-        let c = self.objects.get(object).class;
-        if c != WEAPON_CLASS && c != TOOL_CLASS && c != GEM_CLASS {
-            return P_NONE;
-        }
-        self.object_skill(object).abs()
-    }
 
     /// Sets the hero's skills from the role's table and the starting
     /// inventory.
@@ -1900,18 +1851,6 @@ impl Game {
         self.unrestrict_weapon_skill(special);
         if !self.hero.roleplay.pauper {
             self.skill_based_spellbook_id();
-        }
-    }
-
-    /// C: weapon.c:unrestrict_weapon_skill()
-    pub(super) fn unrestrict_weapon_skill(&mut self, skill: i8) {
-        if skill < P_NUM_SKILLS {
-            let s = &mut self.hero.weapon_skills[skill as usize];
-            if s.skill == i16::from(P_ISRESTRICTED) {
-                s.skill = P_UNSKILLED.into();
-                s.max_skill = P_BASIC.into();
-                s.advance = 0;
-            }
         }
     }
 

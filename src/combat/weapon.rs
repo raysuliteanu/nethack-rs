@@ -11,6 +11,7 @@
 
 use crate::command::ECMD_OK;
 use crate::game::Game;
+use crate::game::ObjectId;
 use crate::interface::window::{WindowId, WindowKind};
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_NONE, PICK_ONE,
@@ -323,5 +324,144 @@ impl Game {
             109..118 => 5,
             _ => 6,
         }
+    }
+
+    /// The kind of weapon `object` is, or else the kind of thing.
+    /// C: weapon.c:weapon_descr()
+    pub(crate) fn weapon_description(&self, object: ObjectId) -> String {
+        // C `skill_names_indices[]`, as far as weapons go, and
+        // `odd_skill_names[]` (the Errs).
+        const SKILL_NAMES: [Result<i16, &str>; 28] = [
+            Err("no skill"),
+            Ok(DAGGER),
+            Ok(KNIFE),
+            Ok(AXE),
+            Ok(PICK_AXE),
+            Ok(SHORT_SWORD),
+            Ok(BROADSWORD),
+            Ok(LONG_SWORD),
+            Ok(TWO_HANDED_SWORD),
+            Err("saber"),
+            Ok(CLUB),
+            Ok(MACE),
+            Ok(MORNING_STAR),
+            Ok(FLAIL),
+            Err("hammer"),
+            Ok(QUARTERSTAFF),
+            Err("polearms"),
+            Ok(SPEAR),
+            Ok(TRIDENT),
+            Ok(LANCE),
+            Ok(BOW),
+            Ok(SLING),
+            Ok(CROSSBOW),
+            Ok(DART),
+            Ok(SHURIKEN),
+            Ok(BOOMERANG),
+            Err("whip"),
+            Ok(UNICORN_HORN),
+        ];
+        let o = self.objects.get(object);
+        let object_name = |object_type: i16| {
+            self.object_types.types[object_type as usize]
+                .name
+                .unwrap_or_default()
+        };
+        let class_name = crate::tables::DEF_OC_SYMS[o.class as usize]
+            .name
+            .unwrap_or_default();
+        let skill = self.weapon_type(Some(object));
+        let ammo = self.is_ammo(object);
+        let description = match skill {
+            P_NONE
+                if matches!(
+                    o.kind,
+                    CORPSE | TIN | EGG | STATUE | BOULDER | TOWEL | TIN_OPENER
+                ) =>
+            {
+                object_name(o.kind)
+            }
+            P_NONE if o.globby => "glob",
+            P_NONE => class_name,
+            P_SLING if ammo => {
+                if matches!(o.kind, ROCK | LUCKSTONE | LOADSTONE | FLINT | TOUCHSTONE) {
+                    "stone"
+                } else if o.class == GEM_CLASS {
+                    "gem"
+                } else {
+                    class_name
+                }
+            }
+            P_BOW if ammo => "arrow",
+            P_CROSSBOW if ammo => "bolt",
+            P_FLAIL if o.kind == GRAPPLING_HOOK => "hook",
+            P_PICK_AXE if o.kind == DWARVISH_MATTOCK => "mattock",
+            _ => SKILL_NAMES[skill as usize].map_or_else(|odd| odd, object_name),
+        };
+        String::from_utf8_lossy(&crate::object::names::grammar::make_singular(
+            description.as_bytes(),
+        ))
+        .into_owned()
+    }
+
+    /// C macro: obj.h:bimanual()
+    pub(crate) fn bimanual(&self, object: ObjectId) -> bool {
+        let o = self.objects.get(object);
+        (o.class == WEAPON_CLASS || o.class == TOOL_CLASS)
+            && self.object_types.types[o.kind as usize].big
+    }
+
+    /// C macro: obj.h:is_ammo()
+    pub(crate) fn is_ammo(&self, object: ObjectId) -> bool {
+        let c = self.objects.get(object).class;
+        (c == WEAPON_CLASS || c == GEM_CLASS)
+            && (-P_CROSSBOW..=-P_BOW).contains(&self.object_skill(object))
+    }
+
+    /// C macro: obj.h:is_launcher()
+    pub(crate) fn is_launcher(&self, object: ObjectId) -> bool {
+        self.objects.get(object).class == WEAPON_CLASS
+            && (P_BOW..=P_CROSSBOW).contains(&self.object_skill(object))
+    }
+
+    /// C macro: obj.h:is_missile()
+    pub(crate) fn is_missile(&self, object: ObjectId) -> bool {
+        let c = self.objects.get(object).class;
+        (c == WEAPON_CLASS || c == TOOL_CLASS)
+            && (-P_BOOMERANG..=-P_DART).contains(&self.object_skill(object))
+    }
+
+    /// C macro: obj.h:is_weptool()
+    pub(crate) fn is_weapon_tool(&self, object: ObjectId) -> bool {
+        self.objects.get(object).class == TOOL_CLASS && self.object_skill(object) != P_NONE
+    }
+
+    pub(crate) fn object_skill(&self, object: ObjectId) -> i8 {
+        self.object_types.types[self.objects.get(object).kind as usize].subtype
+    }
+
+    /// C: weapon.c:unrestrict_weapon_skill()
+    pub(crate) fn unrestrict_weapon_skill(&mut self, skill: i8) {
+        if skill < P_NUM_SKILLS {
+            let s = &mut self.hero.weapon_skills[skill as usize];
+            if s.skill == i16::from(P_ISRESTRICTED) {
+                s.skill = P_UNSKILLED.into();
+                s.max_skill = P_BASIC.into();
+                s.advance = 0;
+            }
+        }
+    }
+
+    /// The skill object `object` is used with.
+    /// C: weapon.c:weapon_type()
+    pub(crate) fn weapon_type(&self, object: Option<ObjectId>) -> i8 {
+        let Some(object) = object else {
+            return P_BARE_HANDED_COMBAT;
+        };
+        let c = self.objects.get(object).class;
+        if c != WEAPON_CLASS && c != TOOL_CLASS && c != GEM_CLASS {
+            return P_NONE;
+        }
+        self.object_skill(object).abs()
     }
 }

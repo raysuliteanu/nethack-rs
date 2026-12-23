@@ -1,13 +1,11 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from do_wear.c, worn.c, attrib.c, weapon.c,
-// steal.c, invent.c and pickup.c. The Git history records each change and its
-// date.
+// from 2026. This file is derived from do_wear.c, worn.c, attrib.c, steal.c,
+// invent.c and pickup.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2012.
 // Copyright (c) Robert Patrick Rankin, 2013.
 // Copyright 1988, 1989, 1990, 1992, M. Stephenson
-// Copyright (c) Robert Patrick Rankin, 2011.
 // Copyright (c) Derek S. Ray, 2015.
 // NetHack may be freely redistributed.  See license for details.
 
@@ -1093,84 +1091,6 @@ impl Game {
         } else {
             self.weapon_description(object)
         }
-    }
-
-    /// The kind of weapon `object` is, or else the kind of thing.
-    /// C: weapon.c:weapon_descr()
-    pub(crate) fn weapon_description(&self, object: ObjectId) -> String {
-        // C `skill_names_indices[]`, as far as weapons go, and
-        // `odd_skill_names[]` (the Errs).
-        const SKILL_NAMES: [Result<i16, &str>; 28] = [
-            Err("no skill"),
-            Ok(DAGGER),
-            Ok(KNIFE),
-            Ok(AXE),
-            Ok(PICK_AXE),
-            Ok(SHORT_SWORD),
-            Ok(BROADSWORD),
-            Ok(LONG_SWORD),
-            Ok(TWO_HANDED_SWORD),
-            Err("saber"),
-            Ok(CLUB),
-            Ok(MACE),
-            Ok(MORNING_STAR),
-            Ok(FLAIL),
-            Err("hammer"),
-            Ok(QUARTERSTAFF),
-            Err("polearms"),
-            Ok(SPEAR),
-            Ok(TRIDENT),
-            Ok(LANCE),
-            Ok(BOW),
-            Ok(SLING),
-            Ok(CROSSBOW),
-            Ok(DART),
-            Ok(SHURIKEN),
-            Ok(BOOMERANG),
-            Err("whip"),
-            Ok(UNICORN_HORN),
-        ];
-        let o = self.objects.get(object);
-        let object_name = |object_type: i16| {
-            self.object_types.types[object_type as usize]
-                .name
-                .unwrap_or_default()
-        };
-        let class_name = crate::tables::DEF_OC_SYMS[o.class as usize]
-            .name
-            .unwrap_or_default();
-        let skill = self.weapon_type(Some(object));
-        let ammo = self.is_ammo(object);
-        let description = match skill {
-            P_NONE
-                if matches!(
-                    o.kind,
-                    CORPSE | TIN | EGG | STATUE | BOULDER | TOWEL | TIN_OPENER
-                ) =>
-            {
-                object_name(o.kind)
-            }
-            P_NONE if o.globby => "glob",
-            P_NONE => class_name,
-            P_SLING if ammo => {
-                if matches!(o.kind, ROCK | LUCKSTONE | LOADSTONE | FLINT | TOUCHSTONE) {
-                    "stone"
-                } else if o.class == GEM_CLASS {
-                    "gem"
-                } else {
-                    class_name
-                }
-            }
-            P_BOW if ammo => "arrow",
-            P_CROSSBOW if ammo => "bolt",
-            P_FLAIL if o.kind == GRAPPLING_HOOK => "hook",
-            P_PICK_AXE if o.kind == DWARVISH_MATTOCK => "mattock",
-            _ => SKILL_NAMES[skill as usize].map_or_else(|odd| odd, object_name),
-        };
-        String::from_utf8_lossy(&crate::object::names::grammar::make_singular(
-            description.as_bytes(),
-        ))
-        .into_owned()
     }
 
     /// Takes off ring `object`.
