@@ -366,7 +366,7 @@ impl Game {
                     return;
                 }
                 let alignment = crate::monster::priest::altar_alignment(mask);
-                let whose = crate::dungeon::quest_text::alignment_text(alignment);
+                let whose = crate::hero::role::alignment_text(alignment);
                 Some(format!("{whose} altar falls"))
             }
             _ => None,

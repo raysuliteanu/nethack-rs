@@ -228,10 +228,10 @@ impl Game {
         let adrift = self.hero.alignment.kind != current;
         let mut buf = String::new();
         if adrift {
-            let alignment = crate::dungeon::quest_text::alignment_text(self.hero.alignment.kind);
+            let alignment = crate::hero::role::alignment_text(self.hero.alignment.kind);
             buf = format!(" adrift {alignment}");
         } else if new_game || original != current {
-            buf = format!(" {}", crate::dungeon::quest_text::alignment_text(current));
+            buf = format!(" {}", crate::hero::role::alignment_text(current));
         }
         const ROLE_MALE: i16 = 0x1000;
         const ROLE_FEMALE: i16 = 0x2000;

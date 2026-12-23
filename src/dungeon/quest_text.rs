@@ -1,9 +1,8 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from questpgr.c, quest.c and insight.c. The
-// Git history records each change and its date.
+// from 2026. This file is derived from questpgr.c and quest.c. The Git history
+// records each change and its date.
 //
 // Copyright 1991, M. Stephenson
-// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // NetHack may be freely redistributed.  See license for details.
 
 //! Quest and common texts (`questpgr.c`): fetching a message from
@@ -15,6 +14,7 @@
 use std::path::Path;
 
 use crate::game::Game;
+use crate::hero::role::alignment_text;
 use crate::interface::message::BUFSZ;
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::lua::{LuaEngine, LuaError};
@@ -316,18 +316,6 @@ impl Game {
             *first = crate::support::util::upper_char(*first);
         }
         String::from_utf8_lossy(&buf).into_owned()
-    }
-}
-
-/// The name of an alignment.
-/// C: insight.c:align_str()
-pub(crate) fn alignment_text(alignment: i8) -> &'static str {
-    match alignment {
-        -1 => "chaotic",
-        0 => "neutral",
-        1 => "lawful",
-        -128 => "unaligned",
-        _ => "unknown",
     }
 }
 

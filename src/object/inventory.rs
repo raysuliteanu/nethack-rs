@@ -1793,7 +1793,7 @@ impl Game {
                     ""
                 },
                 self.alignment_god_name(align),
-                crate::dungeon::quest_text::alignment_text(align)
+                crate::hero::role::alignment_text(align)
             ));
         } else if let Some(stairway) = stairway {
             dungeon_feature = Some(self.stairs_description(stairway, true));

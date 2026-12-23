@@ -12,9 +12,9 @@
 //! C: insight.c
 
 use crate::combat::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
-use crate::dungeon::quest_text::alignment_text;
 use crate::end_of_game::{ACHIEVEMENT_AMULET, ACHIEVEMENT_ASCENDED};
 use crate::game::Game;
+use crate::hero::role::alignment_text;
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, NO_COLOR, PICK_NONE,
@@ -488,7 +488,7 @@ impl Game {
             0 => "nominally ",
             _ => "insufficiently ",
         };
-        let alignment = crate::dungeon::quest_text::alignment_text(self.hero.alignment.kind);
+        let alignment = crate::hero::role::alignment_text(self.hero.alignment.kind);
         let h = &self.hero;
         let (level, now, most) = if self.hero_polymorphed() {
             (

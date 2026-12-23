@@ -1,15 +1,17 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from role.c and pray.c. The Git history
-// records each change and its date.
+// from 2026. This file is derived from role.c, insight.c and pray.c. The Git
+// history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985-1999.
 // Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Benson I. Margulies, Mike Stephenson, Steve Linhart, 1989.
 // NetHack may be freely redistributed.  See license for details.
 
 //! The hero's role, race, gender and alignment: matching names, the
 //! constraints between them, random choices and `role_init()`.
 //! C: role.c
+//! C: insight.c
 
 use crate::game::Game;
 use crate::rng::GameRng;
@@ -907,6 +909,18 @@ fn monster_gender(flags2: u64, rng: &mut GameRng) -> u8 {
         0
     } else {
         u8::from(rng.below(100) < 50)
+    }
+}
+
+/// The name of an alignment.
+/// C: insight.c:align_str()
+pub(crate) fn alignment_text(alignment: i8) -> &'static str {
+    match alignment {
+        -1 => "chaotic",
+        0 => "neutral",
+        1 => "lawful",
+        -128 => "unaligned",
+        _ => "unknown",
     }
 }
 

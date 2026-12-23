@@ -16,12 +16,12 @@
 use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{Coord, Terrain, cell_index};
-use crate::dungeon::quest_text::alignment_text;
 use crate::dungeon::trap::{TT_BURIEDBALL, TT_LAVA};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::hero::movement::{EXT_ENCUMBER, HVY_ENCUMBER};
+use crate::hero::role::alignment_text;
 use crate::hero::spell::SpellKnowledge;
 use crate::monster::death::{XKILL_NOCONDUCT, XKILL_NOCORPSE, XKILL_NOMSG};
 use crate::monster::revival::PLNMSG_OBJ_GLOWS;

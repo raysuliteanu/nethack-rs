@@ -149,7 +149,7 @@ impl Game {
             };
             let mask = crate::lua::des::alignment_to_mask(alignment) as u8;
             self.put_wished_terrain(Terrain::Altar, mask);
-            let what = an_upper(crate::dungeon::quest_text::alignment_text(alignment));
+            let what = an_upper(crate::hero::role::alignment_text(alignment));
             self.print_message(&format!("{what} altar."));
         } else if is("grave") || is("headstone") {
             self.make_grave_at(hero.x, hero.y, None);

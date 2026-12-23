@@ -211,7 +211,7 @@ impl Game {
         self.display_state.update_status = true;
         self.hero.alignment.kind = new;
         let hallucinating = self.hallucination();
-        let adjective = crate::dungeon::quest_text::alignment_text(new);
+        let adjective = crate::hero::role::alignment_text(new);
         if helm_on {
             self.adjust_alignment(-7);
             let how = if hallucinating { "wildly" } else { "briefly" };
@@ -245,7 +245,7 @@ impl Game {
         let old = self.hero.alignment.kind;
         self.hero.divine_protection = 0; // Lose divine protection.
         self.display_state.update_status = true;
-        let adjective = crate::dungeon::quest_text::alignment_text(new);
+        let adjective = crate::hero::role::alignment_text(new);
         let text = format!("permanently converted to {adjective}");
         self.live_log(crate::command::chronicle::LOG_ALIGNMENT, &text);
         self.hero.base_alignments[0] = new;

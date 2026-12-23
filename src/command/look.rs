@@ -671,9 +671,9 @@ impl Game {
                     let whose = if astral && !next_to_hero && high {
                         "aligned"
                     } else {
-                        crate::dungeon::quest_text::alignment_text(
-                            crate::monster::priest::altar_alignment(mask),
-                        )
+                        crate::hero::role::alignment_text(crate::monster::priest::altar_alignment(
+                            mask,
+                        ))
                     };
                     format!("{whose} {}altar", if high { "high " } else { "" })
                 }

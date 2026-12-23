@@ -1694,10 +1694,7 @@ impl Game {
                 altar = crate::monster::priest::altar_alignment(
                     self.altar_mask_at(x, y) & !crate::display::AM_SANCTUM,
                 );
-                format!(
-                    "{} {what}",
-                    crate::dungeon::quest_text::alignment_text(altar)
-                )
+                format!("{} {what}", crate::hero::role::alignment_text(altar))
             } else {
                 what.to_owned()
             }
