@@ -1,15 +1,15 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
 // from 2026. This file is derived from muse.c, steal.c, o_init.c, mhitm.c,
-// dbridge.c, mthrowu.c, mhitu.c, mondata.c, trap.c, music.c and artifact.c.
-// The Git history records each change and its date.
+// mthrowu.c, mhitu.c, mondata.c, trap.c, music.c and artifact.c. The Git
+// history records each change and its date.
 //
 // Copyright (C) 1990 by Ken Arromdee
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2012.
 // Copyright (c) Robert Patrick Rankin, 2011.
-// Copyright (c) 1989 by Jean-Christophe Collet
 // Copyright (c) Pasi Kallinen, 2016.
 // Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright (c) 1989 by Jean-Christophe Collet
 // NetHack may be freely redistributed.  See license for details.
 
 //! Monsters using what they carry (`muse.c`): to get away or heal, against the
@@ -1210,31 +1210,6 @@ impl Game {
         }
         self.migrate_to_level(monster, stairs.destination, arrival);
         true
-    }
-
-    /// Whether (`x`, `y`) is the wall or portcullis end of a drawbridge.
-    /// C: dbridge.c:is_drawbridge_wall()
-    pub(crate) fn is_drawbridge_wall(&self, x: i16, y: i16) -> bool {
-        const DB_DIR: u8 = 3;
-        // Where the span is, and the direction it is then raised in.
-        const SPANS: [(i16, i16, u8); 4] = [(1, 0, 3), (-1, 0, 2), (0, -1, 1), (0, 1, 0)];
-        if !is_on_map(x, y)
-            || !matches!(
-                self.terrain_at(x, y),
-                Terrain::Door | Terrain::DrawbridgeWall
-            )
-        {
-            return false;
-        }
-        SPANS.into_iter().any(|(dx, dy, direction)| {
-            let (x, y) = (x + dx, y + dy);
-            is_on_map(x, y)
-                && matches!(
-                    self.terrain_at(x, y),
-                    Terrain::DrawbridgeUp | Terrain::DrawbridgeDown
-                )
-                && self.door_flags_at(x, y) & DB_DIR == direction
-        })
     }
 
     /// C: muse.c:use_defensive(), for a wand of digging

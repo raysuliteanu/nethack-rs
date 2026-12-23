@@ -815,4 +815,29 @@ impl Game {
             }
         }
     }
+
+    /// Whether (`x`, `y`) is the wall or portcullis end of a drawbridge.
+    /// C: dbridge.c:is_drawbridge_wall()
+    pub(crate) fn is_drawbridge_wall(&self, x: i16, y: i16) -> bool {
+        const DB_DIR: u8 = 3;
+        // Where the span is, and the direction it is then raised in.
+        const SPANS: [(i16, i16, u8); 4] = [(1, 0, 3), (-1, 0, 2), (0, -1, 1), (0, 1, 0)];
+        if !is_on_map(x, y)
+            || !matches!(
+                self.terrain_at(x, y),
+                Terrain::Door | Terrain::DrawbridgeWall
+            )
+        {
+            return false;
+        }
+        SPANS.into_iter().any(|(dx, dy, direction)| {
+            let (x, y) = (x + dx, y + dy);
+            is_on_map(x, y)
+                && matches!(
+                    self.terrain_at(x, y),
+                    Terrain::DrawbridgeUp | Terrain::DrawbridgeDown
+                )
+                && self.door_flags_at(x, y) & DB_DIR == direction
+        })
+    }
 }
