@@ -392,8 +392,7 @@ impl Game {
     fn restore_lights(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
         for _ in 0..reader.count()? {
             let light = reader.structure(LightSource {
-                x: 0,
-                y: 0,
+                position: Coord { x: 0, y: 0 },
                 range: 0,
                 flags: 0,
                 kind: LS_OBJECT,

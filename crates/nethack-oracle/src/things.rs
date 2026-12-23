@@ -467,8 +467,7 @@ pub fn c_lights() -> Vec<nethack_rs::display::light::LightSource> {
                 kind => panic!("light source type {kind}"),
             };
             lights.push(LightSource {
-                x: l.x,
-                y: l.y,
+                position: Coord { x: l.x, y: l.y },
                 range: l.range,
                 flags: l.flags,
                 kind: l.type_,

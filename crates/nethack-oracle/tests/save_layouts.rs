@@ -76,8 +76,7 @@ fn field_lists_match_the_c_headers() {
             needs_fixup: false,
         },
         ls_t: LightSource {
-            x: 1,
-            y: 1,
+            position: Coord { x: 1, y: 1 },
             range: 1,
             flags: 0,
             kind: LS_OBJECT,

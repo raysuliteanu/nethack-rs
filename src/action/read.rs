@@ -2240,7 +2240,7 @@ impl Game {
             .iter()
             .find_map(|light_source| match light_source.id {
                 crate::display::light::LightId::Object(o)
-                    if (light_source.x, light_source.y) == (x, y) =>
+                    if light_source.position == Coord { x, y } =>
                 {
                     Some(o)
                 }

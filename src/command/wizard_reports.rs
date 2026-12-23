@@ -601,7 +601,7 @@ impl Game {
             };
             lines.push(format!(
                 "  {:2},{:2}   {:2}   0x{:04x}  {what}  0x{id:x}",
-                light.x, light.y, light.range, light.flags
+                light.position.x, light.position.y, light.range, light.flags
             ));
         }
         self.show_report(WindowKind::Menu, &lines, false);

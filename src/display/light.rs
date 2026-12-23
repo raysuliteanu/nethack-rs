@@ -9,6 +9,7 @@
 //! around them.
 //! C: light.c
 
+use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::tables::ids::CANDELABRUM_OF_INVOCATION;
 use crate::tables::ids::TALLOW_CANDLE;
@@ -37,8 +38,8 @@ pub enum LightId {
 /// C: light_source
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct LightSource {
-    pub x: i16,
-    pub y: i16,
+    /// C: x, y
+    pub position: Coord,
     pub range: i16,
     pub flags: i16,
     /// C: type
@@ -78,8 +79,7 @@ impl Game {
         self.lights.insert(
             0,
             LightSource {
-                x,
-                y,
+                position: Coord { x, y },
                 range,
                 flags: 0,
                 kind: type_,
@@ -106,8 +106,7 @@ impl Game {
         self.lights.insert(
             0,
             LightSource {
-                x,
-                y,
+                position: Coord { x, y },
                 range: 0,
                 flags: 0,
                 kind: LS_OBJECT,

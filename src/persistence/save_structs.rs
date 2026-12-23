@@ -373,7 +373,7 @@ impl SavedLayout for LightSource {
     const SIZE: usize = 32;
     fn fields(&mut self, f: &mut LayoutFields<'_>) {
         f.unused_pointer(); // next
-        list!(f, self; i16: x, y, range;);
+        list!(f, self; i16: position.x, position.y, range;);
         let mut flags = self.flags | LIGHT_HAS_ID;
         f.i16(&mut flags);
         self.flags = flags & !LIGHT_HAS_ID;

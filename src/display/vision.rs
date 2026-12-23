@@ -19,7 +19,7 @@
 //! C: vision.c
 //! C: display.c
 
-use crate::dungeon::level::{COLNO, ROWNO, Terrain};
+use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::game::Game;
 use crate::tables::ids::*;
 
@@ -1449,28 +1449,31 @@ impl Game {
             match light_source.id {
                 crate::display::light::LightId::Object(object) => {
                     if let Some((x, y)) = self.object_location(object) {
-                        (light_source.x, light_source.y) = (x, y);
+                        light_source.position = Coord { x, y };
                         light_source.flags |= LSF_SHOW;
                     } else {
-                        (light_source.x, light_source.y) = (0, 0);
+                        light_source.position = Coord { x: 0, y: 0 };
                     }
                 }
                 crate::display::light::LightId::Flash => light_source.flags |= LSF_SHOW,
                 crate::display::light::LightId::Hero => {
-                    (light_source.x, light_source.y) = (hero.x, hero.y);
+                    light_source.position = Coord {
+                        x: hero.x,
+                        y: hero.y,
+                    };
                     light_source.flags |= LSF_SHOW;
                 }
                 crate::display::light::LightId::Monster(monster) => {
                     let m = self.monsters.get(monster);
                     if m.x > 0 && !m.buried {
-                        (light_source.x, light_source.y) = (m.x, m.y);
+                        light_source.position = Coord { x: m.x, y: m.y };
                         light_source.flags |= LSF_SHOW;
                     } else {
-                        (light_source.x, light_source.y) = (0, 0);
+                        light_source.position = Coord { x: 0, y: 0 };
                     }
                 }
             }
-            let at_hero = light_source.x == hero.x && light_source.y == hero.y;
+            let at_hero = light_source.position.x == hero.x && light_source.position.y == hero.y;
             if at_hero {
                 if at_hero_range >= light_source.range {
                     light_source.flags &= !LSF_SHOW;
@@ -1483,21 +1486,22 @@ impl Game {
                 continue;
             }
             let base = circle_start(i32::from(light_source.range));
-            let max_y = (light_source.y + light_source.range).min(ROWNO as i16 - 1);
-            let mut y = (light_source.y - light_source.range).max(0);
+            let max_y = (light_source.position.y + light_source.range).min(ROWNO as i16 - 1);
+            let mut y = (light_source.position.y - light_source.range).max(0);
             while y <= max_y {
-                let offset = CIRCLE_DATA[base + (y - light_source.y).unsigned_abs() as usize];
-                let min_x = (light_source.x - offset).max(1);
-                let max_x = (light_source.x + offset).min(COLNO as i16 - 1);
+                let offset =
+                    CIRCLE_DATA[base + (y - light_source.position.y).unsigned_abs() as usize];
+                let min_x = (light_source.position.x - offset).max(1);
+                let max_x = (light_source.position.x + offset).min(COLNO as i16 - 1);
                 for x in min_x..=max_x {
                     let row = &self.vision.tables[table].rows[y as usize];
                     let lit = if at_hero {
                         row[x as usize] & COULD_SEE != 0
                     } else {
-                        (light_source.x == x && light_source.y == y)
+                        (light_source.position.x == x && light_source.position.y == y)
                             || self.vision.clear_path(
-                                i32::from(light_source.x),
-                                i32::from(light_source.y),
+                                i32::from(light_source.position.x),
+                                i32::from(light_source.position.y),
                                 i32::from(x),
                                 i32::from(y),
                             )
