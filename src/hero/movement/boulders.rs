@@ -74,7 +74,13 @@ impl Game {
                 != self.level.objects_at
                     [boulder_x as usize * crate::dungeon::level::ROWNO + boulder_y as usize]
             {
-                self.move_object(object, boulder_x, boulder_y);
+                self.move_object(
+                    object,
+                    Coord {
+                        x: boulder_x,
+                        y: boulder_y,
+                    },
+                );
             }
             let beyond_x = self.hero.position.x + 2 * self.hero.dx as i16;
             let beyond_y = self.hero.position.y + 2 * self.hero.dy as i16;
@@ -455,7 +461,13 @@ impl Game {
             self.unmap_object(beyond_x, beyond_y);
         }
         self.objects.get_mut(object).corpse_species = 0;
-        self.move_object(object, beyond_x, beyond_y);
+        self.move_object(
+            object,
+            Coord {
+                x: beyond_x,
+                y: beyond_y,
+            },
+        );
         if self.blind() {
             self.feel_location(beyond_x, beyond_y);
             self.feel_location(boulder_x, boulder_y);
@@ -592,7 +604,7 @@ impl Game {
             }
             // Move any living monster already at that location.
             if let Some(monster) = self.monster_at_position(x, y) {
-                self.move_monster_aside(monster, x, y);
+                self.move_monster_aside(monster, Coord { x, y });
             }
             if let Some(message) = message {
                 self.message_no_repeat(message);
@@ -607,22 +619,23 @@ impl Game {
                 !self.good_position(x, y, Some(&m), NO_MM_FLAGS)
             }
         {
-            self.move_monster_aside(monster, x, y);
+            self.move_monster_aside(monster, Coord { x, y });
         }
         revived
     }
 
-    /// `monster` goes from (`x`, `y`) to a place near it.
-    fn move_monster_aside(&mut self, monster: MonsterId, x: i16, y: i16) {
+    /// `monster` goes from `at` to a place near it.
+    fn move_monster_aside(&mut self, monster: MonsterId, at: Coord) {
         let species = self.monsters.get(monster).species;
-        if let Some(at) = self.nearby_position(Coord { x, y }, species) {
+        if let Some(at) = self.nearby_position(at, species) {
             self.relocate_monster_to(monster, at);
         }
     }
 
-    /// Moves object `object` on the floor to (`old_x`, `old_y`).
+    /// Moves object `object` on the floor to `old_position`.
     /// C: hack.c:movobj()
-    pub(crate) fn move_object(&mut self, object: crate::game::ObjectId, old_x: i16, old_y: i16) {
+    pub(crate) fn move_object(&mut self, object: crate::game::ObjectId, old_position: Coord) {
+        let Coord { x: old_x, y: old_y } = old_position;
         self.remove_object(object);
         let (x, y) = (
             self.objects.get(object).position.x,

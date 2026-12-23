@@ -229,7 +229,7 @@ impl Game {
             if let Some(spot) = spot {
                 self.you("yank yourself out of the pit!");
                 self.free_hero_from_trap(true);
-                self.teleport_hero_to(spot.x, spot.y, crate::hero::teleport::MOVE_ALLOW_DRAG);
+                self.teleport_hero_to(spot, crate::hero::teleport::MOVE_ALLOW_DRAG);
                 self.vision.full_recalc = true;
             }
         } else {

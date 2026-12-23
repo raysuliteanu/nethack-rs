@@ -66,16 +66,17 @@ impl Game {
         {
             let x = x + self.rng.below(3) as i16 - 1;
             let y = y + self.rng.below(3) as i16 - 1;
-            if crate::dungeon::level::is_on_map(x, y) && self.teleport_ok(x, y, false) {
-                self.teleport_hero_to(x, y, MOVE_TELEPORT);
+            if crate::dungeon::level::is_on_map(x, y) && self.teleport_ok(Coord { x, y }, false) {
+                self.teleport_hero_to(Coord { x, y }, MOVE_TELEPORT);
             }
         }
     }
 
-    /// Whether the hero may teleport to (`x`, `y`), onto a trap only if
+    /// Whether the hero may teleport to `at`, onto a trap only if
     /// `trap_ok`.
     /// C: teleport.c:teleok()
-    fn teleport_ok(&mut self, x: i16, y: i16, trap_ok: bool) -> bool {
+    fn teleport_ok(&mut self, at: Coord, trap_ok: bool) -> bool {
+        let Coord { x, y } = at;
         if !trap_ok && let Some(trap) = self.trap_at(Coord { x, y }) {
             let kind = i32::from(self.level.traps[trap].kind);
             let over_hole = (crate::dungeon::trap::is_pit(kind)
@@ -99,8 +100,8 @@ impl Game {
         for _ in 0..40 {
             let x = self.rng.roll(COLNO as i32 - 1) as i16;
             let y = self.rng.below(ROWNO as i32) as i16;
-            if self.teleport_ok(x, y, false) {
-                self.teleport_hero_to(x, y, how);
+            if self.teleport_ok(Coord { x, y }, false) {
+                self.teleport_hero_to(Coord { x, y }, how);
                 return true;
             }
         }
@@ -112,17 +113,16 @@ impl Game {
         let hero = self.hero.position;
         let mut backup = None;
         for at in self.collect_coordinates(hero.x, hero.y, 0, flags) {
-            if self.teleport_ok(at.x, at.y, false) {
-                self.teleport_hero_to(at.x, at.y, how);
+            if self.teleport_ok(at, false) {
+                self.teleport_hero_to(at, how);
                 return true;
             }
-            if backup.is_none() && self.trap_at(at).is_some() && self.teleport_ok(at.x, at.y, true)
-            {
+            if backup.is_none() && self.trap_at(at).is_some() && self.teleport_ok(at, true) {
                 backup = Some(at);
             }
         }
         if let Some(at) = backup {
-            self.teleport_hero_to(at.x, at.y, how);
+            self.teleport_hero_to(at, how);
         }
         backup.is_some()
     }
@@ -134,9 +134,9 @@ impl Game {
             && let Some(at) = self
                 .level
                 .random_room_free_spot_by_index(vault, &mut self.rng)
-            && self.teleport_ok(at.x, at.y, false)
+            && self.teleport_ok(at, false)
         {
-            self.teleport_hero_to(at.x, at.y, MOVE_TELEPORT);
+            self.teleport_hero_to(at, MOVE_TELEPORT);
             return;
         }
         self.teleport_hero(None);
@@ -190,8 +190,8 @@ impl Game {
                 if self.get_position(&mut at, true, Some("the desired position")) < 0 {
                     return; // Abort.
                 }
-                if self.teleport_ok(at.x, at.y, false) {
-                    self.teleport_hero_to(at.x, at.y, MOVE_TELEPORT);
+                if self.teleport_ok(at, false) {
+                    self.teleport_hero_to(at, MOVE_TELEPORT);
                     if self.hero.position == self.instance_flags.travel_destination {
                         self.instance_flags.travel_destination = Coord { x: 0, y: 0 };
                     }
@@ -364,7 +364,7 @@ impl Game {
         if trap.is_some() && once {
             self.teleport_hero_into_vault();
         } else if let Some(at) = fixed {
-            self.teleport_hero_to(at.x, at.y, MOVE_TELEPORT);
+            self.teleport_hero_to(at, MOVE_TELEPORT);
         } else {
             self.instance_flags.travel_destination = Coord { x: 0, y: 0 };
             self.teleport_hero(None);
@@ -916,7 +916,7 @@ impl Game {
                 };
                 self.relocate_monster_to(monster, at);
             }
-            self.teleport_hero_to(to.x, to.y, MOVE_TELEPORT);
+            self.teleport_hero_to(to, MOVE_TELEPORT);
         } else {
             self.teleport_hero(None);
         }
@@ -971,9 +971,10 @@ impl Game {
         self.no_teleport_level_for(&self.creature_type(crate::monster::traits::Creature::Hero))
     }
 
-    /// Moves the hero to (`new_x`, `new_y`), as `how` (`MOVE_*`) says.
+    /// Moves the hero to `new_position`, as `how` (`MOVE_*`) says.
     /// C: teleport.c:teleds()
-    pub(crate) fn teleport_hero_to(&mut self, new_x: i16, new_y: i16, how: u32) {
+    pub(crate) fn teleport_hero_to(&mut self, new_position: Coord, how: u32) {
+        let Coord { x: new_x, y: new_y } = new_position;
         use crate::hero::teleport::{MOVE_ALLOW_DRAG, MOVE_TELEPORT};
         let rooms = self.hero.rooms;
         let vault_guard = if self.vault_occupied(&rooms) != 0 {
@@ -1034,7 +1035,7 @@ impl Game {
             self.redraw_screen();
         }
         if ball_active && (ball_in_range || may_drag) {
-            if let Some(drag) = self.drag_ball(new_x, new_y, may_drag) {
+            if let Some(drag) = self.drag_ball(Coord { x: new_x, y: new_y }, may_drag) {
                 self.settle_ball_and_chain(drag);
             } else {
                 // Dragging fails if hero is encumbered beyond 'burdened'. The

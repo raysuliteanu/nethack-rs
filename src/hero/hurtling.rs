@@ -138,7 +138,7 @@ impl Game {
         // Caller has already determined that dragging the ball is allowed; if
         // ball is carried we might still need to drag the chain.
         if self.worn.ball.is_some()
-            && let Some(drag) = self.drag_ball(x, y, true)
+            && let Some(drag) = self.drag_ball(Coord { x, y }, true)
         {
             self.settle_ball_and_chain(drag);
         }

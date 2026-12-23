@@ -1215,7 +1215,7 @@ impl Game {
                 self.hero.moved = true;
             }
             kind @ (TT_INFLOOR | TT_BURIEDBALL) => {
-                return self.hero_strains_at_anchor(x, y, kind == TT_BURIEDBALL);
+                return self.hero_strains_at_anchor(Coord { x, y }, kind == TT_BURIEDBALL);
             }
             _ => self.impossible(&format!(
                 "trapmove: stuck in unknown trap? ({})",
@@ -1226,9 +1226,10 @@ impl Game {
     }
 
     /// The hero, stuck in the floor or tethered to a buried ball (`anchored`),
-    /// tries to move to (`x`, `y`); true if they may go on.
+    /// tries to move to `at`; true if they may go on.
     /// C: hack.c:trapmove()
-    fn hero_strains_at_anchor(&mut self, x: i16, y: i16, anchored: bool) -> bool {
+    fn hero_strains_at_anchor(&mut self, at: Coord, anchored: bool) -> bool {
+        let Coord { x, y } = at;
         let steed = self.hero.steed.map(|steed| self.monster_name_your(steed));
         if anchored {
             // Can move normally within radius 1 of buried ball.

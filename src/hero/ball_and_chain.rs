@@ -415,8 +415,8 @@ impl Game {
             // Pick up glyph at new location.
             self.hero.glyph_under_ball = self.remembered_glyph(ball_to);
             self.hero.glyph_under_chain = self.remembered_glyph(chain_to);
-            self.move_object(ball, ball_to.x, ball_to.y);
-            self.move_object(chain, chain_to.x, chain_to.y);
+            self.move_object(ball, ball_to);
+            self.move_object(chain, chain_to);
         } else if moved & BC_BALL != 0 {
             if felt & BC_BALL != 0 {
                 if order == BallOrder::Apart {
@@ -435,7 +435,7 @@ impl Game {
             } else {
                 self.hero.glyph_under_chain
             };
-            self.move_object(ball, ball_to.x, ball_to.y);
+            self.move_object(ball, ball_to);
         } else if moved & BC_CHAIN != 0 {
             if felt & BC_CHAIN != 0 {
                 if order == BallOrder::Apart {
@@ -454,7 +454,7 @@ impl Game {
             } else {
                 self.hero.glyph_under_ball
             };
-            self.move_object(chain, chain_to.x, chain_to.y);
+            self.move_object(chain, chain_to);
         }
         self.hero.ball_order = self.find_ball_order();
     }
@@ -465,13 +465,13 @@ impl Game {
         self.terrain_at(at.x, at.y).is_obstructed() || self.closed_door(at.x, at.y)
     }
 
-    /// The hero is about to move to (`x`, `y`): what that does to the ball and
+    /// The hero is about to move to `at`: what that does to the ball and
     /// chain, which are taken off the map if the hero can see; `None` if it
     /// stops the hero. `allow_drag` is off only when a teleporting hero must
     /// drag the chain, while a step that looks the same must drag both.
     /// C: ball.c:drag_ball()
-    pub(crate) fn drag_ball(&mut self, x: i16, y: i16, allow_drag: bool) -> Option<ChainDrag> {
-        let to = Coord { x, y };
+    pub(crate) fn drag_ball(&mut self, at: Coord, allow_drag: bool) -> Option<ChainDrag> {
+        let to = at;
         let (ball, chain) = (self.ball_object(), self.chain_object());
         let (ball_at, chain_at) = (self.object_position(ball), self.object_position(chain));
         let mut drag = ChainDrag {
@@ -757,7 +757,7 @@ impl Game {
                 self.remembered_glyph(hero)
             };
         }
-        self.move_object(chain, hero.x, hero.y);
+        self.move_object(chain, hero);
         if self.blind() {
             self.hero.ball_order = self.find_ball_order();
         }

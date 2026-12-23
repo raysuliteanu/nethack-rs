@@ -1252,7 +1252,7 @@ impl Game {
                 let mut zap = q[head];
                 head += 1;
                 if let Some(monster) = self.monster_at_position(zap.x, zap.y) {
-                    self.lightning_hits_monster(monster, zap.x, zap.y);
+                    self.lightning_hits_monster(monster, Coord { x: zap.x, y: zap.y });
                 }
                 if zap.strength == 0 {
                     continue; // Happens upon hitting a shock-resistant monster.
@@ -1285,9 +1285,10 @@ impl Game {
         self.temporary_glyph_at(crate::display::DISP_END, 0);
     }
 
-    /// The hero's chain lightning hits `monster` at (`x`, `y`).
+    /// The hero's chain lightning hits `monster` at `at`.
     /// C: spell.c:cast_chain_lightning()
-    fn lightning_hits_monster(&mut self, monster: crate::game::MonsterId, x: i16, y: i16) {
+    fn lightning_hits_monster(&mut self, monster: crate::game::MonsterId, at: Coord) {
+        let Coord { x, y } = at;
         let at = self.projectile_position;
         let m = self.monsters.get(monster);
         self.not_on_head = m.position != (Coord { x: at.x, y: at.y });

@@ -187,7 +187,7 @@ impl Game {
         let mut drag = None;
         let mut moves = self.test_move(hero.x, hero.y, dx, dy, TEST_MOVE);
         if moves && punished {
-            drag = self.drag_ball(x, y, true);
+            drag = self.drag_ball(Coord { x, y }, true);
             moves = drag.is_some();
         }
         if !moves {

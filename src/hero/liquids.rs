@@ -253,7 +253,7 @@ impl Game {
                 y: hero.y + i16::from(YDIR[d]),
             })
             .into_iter()
-            .find(|at| self.crawl_destination(at.x, at.y))
+            .find(|at| self.crawl_destination(*at))
     }
 
     /// The hero falls into water or goes on being in it, which may drown
@@ -432,7 +432,7 @@ impl Game {
         }
         if light_enough {
             self.print_message("Pheew!  That was close.");
-            self.teleport_hero_to(to.x, to.y, MOVE_ALLOW_DRAG);
+            self.teleport_hero_to(to, MOVE_ALLOW_DRAG);
             return true;
         }
         // Still too much weight.

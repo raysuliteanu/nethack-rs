@@ -365,7 +365,7 @@ impl Game {
             self.you("aren't stealthy anymore.");
         }
         self.take_monster_off_map(at.x, at.y);
-        self.teleport_hero_to(at.x, at.y, MOVE_ALLOW_DRAG);
+        self.teleport_hero_to(at, MOVE_ALLOW_DRAG);
         self.display_state.update_status = true;
         true
     }
@@ -826,7 +826,7 @@ impl Game {
                 // Keep steed here, move the player to the spot. Suppress
                 // pickup while that happens.
                 self.loop_state.dismounting = true;
-                self.teleport_hero_to(spot.x, spot.y, MOVE_ALLOW_DRAG);
+                self.teleport_hero_to(spot, MOVE_ALLOW_DRAG);
                 if self.object_kind_at(BOULDER, spot.x, spot.y) {
                     self.sokoban_guilt();
                 }

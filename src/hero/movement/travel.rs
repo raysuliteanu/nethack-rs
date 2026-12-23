@@ -64,10 +64,11 @@ impl Game {
         !(self.object_kind_at(crate::tables::ids::BOULDER, x, y) && !you.throws_rocks())
     }
 
-    /// Whether the hero may step diagonally (or straight) to (`x`, `y`)
+    /// Whether the hero may step diagonally (or straight) to `at`
     /// next to it, for travel.
     /// C: hack.c:crawl_destination()
-    pub(in crate::hero) fn crawl_destination(&mut self, x: i16, y: i16) -> bool {
+    pub(in crate::hero) fn crawl_destination(&mut self, at: Coord) -> bool {
+        let Coord { x, y } = at;
         if !self.hero_good_position(x, y, false) {
             return false;
         }
@@ -118,7 +119,10 @@ impl Game {
                     y: travel_y,
                 },
             ) <= 2
-            && self.crawl_destination(travel_x, travel_y)
+            && self.crawl_destination(Coord {
+                x: travel_x,
+                y: travel_y,
+            })
         {
             self.end_running(false);
             if self.test_move(

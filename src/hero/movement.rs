@@ -760,7 +760,7 @@ impl Game {
                 self.hero.previous_position.y = hero.y;
                 self.hero.position = at;
                 if let Some(chain) = self.worn.chain {
-                    self.move_object(chain, at.x, at.y);
+                    self.move_object(chain, at);
                 }
                 self.update_location(hero.x, hero.y);
                 self.vision.full_recalc = true; // In case the hero moved.

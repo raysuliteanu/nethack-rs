@@ -282,7 +282,7 @@ impl Game {
         if self.avoid_running_into_trap_or_liquid(x, y) {
             return;
         }
-        if self.fails_to_escape_holder(x, y) {
+        if self.fails_to_escape_holder(Coord { x, y }) {
             return;
         }
         let monster = self.monster_at_position(x, y);
@@ -342,7 +342,7 @@ impl Game {
         }
         // Move ball and chain.
         let drag = if self.worn.ball.is_some() {
-            match self.drag_ball(x, y, true) {
+            match self.drag_ball(Coord { x, y }, true) {
                 Some(drag) => Some(drag),
                 None => return,
             }
@@ -448,14 +448,14 @@ impl Game {
             && [S_hcdoor as i64, S_vcdoor as i64].contains(&(m.appearance as i64))
     }
 
-    /// A monster that holds the hero may keep them from moving to (`x`, `y`).
+    /// A monster that holds the hero may keep them from moving to `at`.
     /// C: hack.c:escape_from_sticky_mon()
-    fn fails_to_escape_holder(&mut self, x: i16, y: i16) -> bool {
+    fn fails_to_escape_holder(&mut self, at: Coord) -> bool {
         let Some(holder) = self.hero.stuck_to else {
             return false;
         };
         let m = self.monsters.get(holder);
-        if m.position == (Coord { x, y }) {
+        if m.position == (at) {
             return false;
         }
         if !self.monster_next_to_hero(holder) {
@@ -553,7 +553,8 @@ impl Game {
         if self.hero_is_rooted() {
             return false;
         }
-        if self.is_careful(crate::flags::PARANOID_TRAP) && self.avoid_trap_or_region(x, y) {
+        if self.is_careful(crate::flags::PARANOID_TRAP) && self.avoid_trap_or_region(Coord { x, y })
+        {
             return false;
         }
         if self.hero.trap_turns != 0 {
@@ -611,19 +612,19 @@ impl Game {
             }
             return;
         }
-        self.hero_batters_bars(object, x, y, 40);
+        self.hero_batters_bars(object, Coord { x, y }, 40);
     }
 
-    /// The hero's `object` hits the iron bars at (`x`, `y`) and may break them
+    /// The hero's `object` hits the iron bars at `at` and may break them
     /// apart; `odds` are the odds against that for a weak hero.
     /// C: mthrowu.c:hit_bars()
     pub(crate) fn hero_batters_bars(
         &mut self,
         object: crate::game::ObjectId,
-        x: i16,
-        y: i16,
+        at: Coord,
         odds: i32,
     ) {
+        let Coord { x, y } = at;
         let loud = self.bars_clang(object);
         let mut noise = if loud { 4 * 4 } else { 0 };
         let o = self.objects.get(object);
@@ -984,7 +985,8 @@ impl Game {
     /// With `paranoid_confirm:trap`, whether the step into a visible gas
     /// cloud or a known trap needs confirming; true stops the move.
     /// C: hack.c:avoid_trap_andor_region()
-    fn avoid_trap_or_region(&mut self, x: i16, y: i16) -> bool {
+    fn avoid_trap_or_region(&mut self, at: Coord) -> bool {
+        let Coord { x, y } = at;
         let reckless = !self.action_context.no_pickup || self.action_context.run_mode != 0;
         if !self.blind()
             && !self.stunned()

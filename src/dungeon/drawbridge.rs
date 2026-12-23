@@ -303,7 +303,7 @@ impl Game {
                             "strange"
                         };
                         self.print_message(&format!("A {strange} force teleports you away..."));
-                        self.teleport_hero_to(to.x, to.y, MOVE_QUIETLY);
+                        self.teleport_hero_to(to, MOVE_QUIETLY);
                     }
                 }
             }

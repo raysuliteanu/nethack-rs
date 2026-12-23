@@ -1491,7 +1491,7 @@ impl Game {
             }
             return true;
         }
-        self.hero_batters_bars(object, bars.x, bars.y, 60);
+        self.hero_batters_bars(object, bars, 60);
         false
     }
 

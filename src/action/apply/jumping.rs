@@ -175,7 +175,7 @@ impl Game {
         }) {
             spot = previous;
         }
-        self.teleport_hero_to(spot.x, spot.y, crate::hero::teleport::MOVE_QUIETLY);
+        self.teleport_hero_to(spot, crate::hero::teleport::MOVE_QUIETLY);
         self.set_multi_turn(-1);
         self.loop_state.multi_reason = Some("jumping around".to_owned());
         self.loop_state.can_move_message = Some(String::new());
