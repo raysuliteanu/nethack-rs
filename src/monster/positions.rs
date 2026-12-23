@@ -19,26 +19,43 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::traits::Creature;
 use crate::tables::ids::*;
 
-/// What a monster may do to reach a position, and what it would have to do:
-/// bits for [`Game::find_monster_positions`].
+// In the context of typing C's bit-mask families without changing any value,
+// facing fields that C fills with unnamed or foreign bits (I_SPECIAL, MIGR
+// values, damaged saves), we decided for the `bitflags` 2 crate with
+// `const _ = !0` in every type and `from_bits_retain` at every boundary, and
+// neglected hand-written newtypes, to achieve set operations and `const`
+// construction without a macro of our own, accepting a direct dependency
+// (already in the lockfile) and a table generator that cannot print the types
+// with `{:?}`.
+bitflags::bitflags! {
+    /// What a monster may do to reach a position, and what it would have to
+    /// do: the flags for [`Game::find_monster_positions`] and the `info` of
+    /// each position it returns.
+    /// C: mfndpos() flag and info[]
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+    pub(crate) struct StepPermissions: i64 {
+        const _ = !0;
+    }
+}
+
 /// C: ALLOW_MDISP
-pub(super) const ALLOW_MDISP: i64 = 0x0000_1000;
-pub(super) const ALLOW_TRAPS: i64 = 0x0002_0000;
-pub(super) const ALLOW_U: i64 = 0x0004_0000;
-pub(super) const ALLOW_M: i64 = 0x0008_0000;
-const ALLOW_TM: i64 = 0x0010_0000;
-const ALLOW_ALL: i64 = ALLOW_U | ALLOW_M | ALLOW_TM | ALLOW_TRAPS;
-pub(super) const NOTONL: i64 = 0x0020_0000;
-const OPENDOOR: i64 = 0x0040_0000;
-const UNLOCKDOOR: i64 = 0x0080_0000;
-const BUSTDOOR: i64 = 0x0100_0000;
-pub(super) const ALLOW_ROCK: i64 = 0x0200_0000;
-const ALLOW_WALL: i64 = 0x0400_0000;
-const ALLOW_DIG: i64 = 0x0800_0000;
-const ALLOW_BARS: i64 = 0x1000_0000;
-const ALLOW_SANCT: i64 = 0x2000_0000;
-const ALLOW_SSM: i64 = 0x4000_0000;
-const NOGARLIC: i64 = 0x8000_0000;
+pub(super) const ALLOW_MDISP: StepPermissions = StepPermissions::from_bits_retain(0x0000_1000);
+pub(super) const ALLOW_TRAPS: StepPermissions = StepPermissions::from_bits_retain(0x0002_0000);
+pub(super) const ALLOW_U: StepPermissions = StepPermissions::from_bits_retain(0x0004_0000);
+pub(super) const ALLOW_M: StepPermissions = StepPermissions::from_bits_retain(0x0008_0000);
+const ALLOW_TM: StepPermissions = StepPermissions::from_bits_retain(0x0010_0000);
+const ALLOW_ALL: StepPermissions = ALLOW_U.union(ALLOW_M).union(ALLOW_TM).union(ALLOW_TRAPS);
+pub(super) const NOTONL: StepPermissions = StepPermissions::from_bits_retain(0x0020_0000);
+const OPENDOOR: StepPermissions = StepPermissions::from_bits_retain(0x0040_0000);
+const UNLOCKDOOR: StepPermissions = StepPermissions::from_bits_retain(0x0080_0000);
+const BUSTDOOR: StepPermissions = StepPermissions::from_bits_retain(0x0100_0000);
+pub(super) const ALLOW_ROCK: StepPermissions = StepPermissions::from_bits_retain(0x0200_0000);
+const ALLOW_WALL: StepPermissions = StepPermissions::from_bits_retain(0x0400_0000);
+const ALLOW_DIG: StepPermissions = StepPermissions::from_bits_retain(0x0800_0000);
+const ALLOW_BARS: StepPermissions = StepPermissions::from_bits_retain(0x1000_0000);
+const ALLOW_SANCT: StepPermissions = StepPermissions::from_bits_retain(0x2000_0000);
+const ALLOW_SSM: StepPermissions = StepPermissions::from_bits_retain(0x4000_0000);
+const NOGARLIC: StepPermissions = StepPermissions::from_bits_retain(0x8000_0000);
 
 /// C door states (`D_*`).
 pub(crate) const D_NODOOR: u8 = 0x00;
@@ -54,7 +71,7 @@ pub(crate) const D_TRAPPED: u8 = 0x10;
 pub(super) struct MonsterPosition {
     pub(crate) x: i16,
     pub(crate) y: i16,
-    pub(crate) info: i64,
+    pub(crate) info: StepPermissions,
 }
 
 /// How poison gas affects a creature.
@@ -112,7 +129,7 @@ impl Game {
     /// What monster `monster` is able and willing to do to reach a position
     /// (`ALLOW_*` and the like).
     /// C: mon.c:mon_allowflags()
-    pub(super) fn monster_allow_flags(&mut self, monster: MonsterId) -> i64 {
+    pub(super) fn monster_allow_flags(&mut self, monster: MonsterId) -> StepPermissions {
         let m = self.monsters.get(monster).clone();
         let t = self.monster_types[m.species as usize];
         let can_open = !(t.has_no_hands() || t.is_very_small());
@@ -204,7 +221,7 @@ impl Game {
     pub(super) fn find_monster_positions(
         &mut self,
         monster: MonsterId,
-        flags: i64,
+        flags: StepPermissions,
     ) -> Vec<MonsterPosition> {
         let mut flags = flags;
         let m = self.monsters.get(monster).clone();
@@ -220,11 +237,11 @@ impl Game {
         let pool_ok = (!water_level && in_air) || (t.is_swimmer() && !want_pool);
         // The floating eye is the only floater that avoids lava.
         let lava_ok = (in_air || t.likes_lava()) && m.species != PM_FLOATING_EYE;
-        let mut through_door = flags & (ALLOW_WALL | BUSTDOOR) != 0;
+        let mut through_door = flags.intersects(ALLOW_WALL | BUSTDOOR);
         let gas_ok = self.poison_gas_effect(Creature::Monster(monster)) == PoisonGasEffect::None;
         let in_gas = self.poison_cloud_at(x, y);
         let (mut rock_ok, mut tree_ok) = (false, false);
-        if flags & ALLOW_DIG != 0 {
+        if flags.contains(ALLOW_DIG) {
             let kind = |o: ObjectId| self.objects.get(o).kind;
             if !t.needs_pick() {
                 (rock_ok, tree_ok) = (true, true);
@@ -279,7 +296,7 @@ impl Game {
                         rock_ok
                     };
                     if terrain.is_obstructed()
-                        && !(flags & ALLOW_WALL != 0 && self.may_pass_wall(next_x, next_y))
+                        && !(flags.contains(ALLOW_WALL) && self.may_pass_wall(next_x, next_y))
                         && !(can_dig && self.may_dig(next_x, next_y))
                     {
                         continue;
@@ -299,7 +316,7 @@ impl Game {
                         continue;
                     }
                     if terrain == Terrain::IronBars
-                        && (flags & ALLOW_BARS == 0
+                        && (!flags.contains(ALLOW_BARS)
                             || (cell_flags & crate::dungeon::level::W_NONDIGGABLE != 0
                                 && (t.has_damage_type(AD_RUST) || t.has_damage_type(AD_CORR))))
                     {
@@ -307,8 +324,8 @@ impl Game {
                     }
                     if terrain == Terrain::Door
                         && !flows_under_doors
-                        && ((cell_flags & D_CLOSED != 0 && flags & OPENDOOR == 0)
-                            || (cell_flags & D_LOCKED != 0 && flags & UNLOCKDOOR == 0))
+                        && ((cell_flags & D_CLOSED != 0 && !flags.contains(OPENDOOR))
+                            || (cell_flags & D_LOCKED != 0 && !flags.contains(UNLOCKDOOR)))
                         && !through_door
                     {
                         continue;
@@ -334,7 +351,7 @@ impl Game {
                     {
                         continue;
                     }
-                    if (!lava_ok || flags & ALLOW_WALL == 0) && terrain == Terrain::LavaWall {
+                    if (!lava_ok || !flags.contains(ALLOW_WALL)) && terrain == Terrain::LavaWall {
                         continue;
                     }
                     if !((pool_ok || self.is_pool(next_x, next_y) == want_pool)
@@ -373,17 +390,17 @@ impl Game {
     fn position_info(
         &mut self,
         monster: MonsterId,
-        flags: &mut i64,
+        flags: &mut StepPermissions,
         next_x: i16,
         next_y: i16,
         sees_hero: bool,
-    ) -> Option<i64> {
+    ) -> Option<StepPermissions> {
         let m = self.monsters.get(monster).clone();
         let (x, y) = (m.x, m.y);
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let objects_here =
             self.level.objects_at[next_x as usize * ROWNO + next_y as usize].is_some();
-        let mut info = 0;
+        let mut info = StepPermissions::empty();
         // A displaced image stands where the monster thinks the hero is.
         let believed_here = (m.believed_hero_x, m.believed_hero_y) == (next_x, next_y);
         let (scary_x, scary_y) = if self.hero_displaced() && sees_hero && believed_here {
@@ -392,7 +409,7 @@ impl Game {
             (next_x, next_y)
         };
         if self.is_scary_square(scary_x, scary_y, monster) {
-            if *flags & ALLOW_SSM == 0 {
+            if !flags.contains(ALLOW_SSM) {
                 return None;
             }
             info |= ALLOW_SSM;
@@ -403,17 +420,17 @@ impl Game {
                 let m = self.monsters.get_mut(monster);
                 (m.believed_hero_x, m.believed_hero_y) = (hero_x, hero_y);
             }
-            if *flags & ALLOW_U == 0 {
+            if !flags.contains(ALLOW_U) {
                 return None;
             }
             info |= ALLOW_U;
         } else {
             if let Some(other) = self.monster_at_position(next_x, next_y) {
                 let with_aggression = *flags | self.monster_aggression(monster, other);
-                if with_aggression & ALLOW_M != 0 {
+                if with_aggression.contains(ALLOW_M) {
                     info |= ALLOW_M;
                     if self.monsters.get(other).tameness != 0 {
-                        if with_aggression & ALLOW_TM == 0 {
+                        if !with_aggression.contains(ALLOW_TM) {
                             return None;
                         }
                         info |= ALLOW_TM;
@@ -421,7 +438,7 @@ impl Game {
                 } else {
                     *flags &= !ALLOW_MDISP;
                     let displaces = *flags | self.monster_displacement(monster, other);
-                    if displaces & ALLOW_MDISP == 0 {
+                    if !displaces.contains(ALLOW_MDISP) {
                         return None;
                     }
                     info |= ALLOW_MDISP;
@@ -434,20 +451,20 @@ impl Game {
                 && self.first_room_at(x, y, RoomKind::Temple) == 0
                 && self.in_hero_sanctuary(next_x, next_y)
             {
-                if *flags & ALLOW_SANCT == 0 {
+                if !flags.contains(ALLOW_SANCT) {
                     return None;
                 }
                 info |= ALLOW_SANCT;
             }
         }
         if objects_here && self.object_kind_at(CLOVE_OF_GARLIC, next_x, next_y) {
-            if *flags & NOGARLIC != 0 {
+            if flags.contains(NOGARLIC) {
                 return None;
             }
             info |= NOGARLIC;
         }
         if objects_here && self.object_kind_at(BOULDER, next_x, next_y) {
-            if *flags & ALLOW_ROCK == 0 {
+            if !flags.contains(ALLOW_ROCK) {
                 return None;
             }
             info |= ALLOW_ROCK;
@@ -461,7 +478,7 @@ impl Game {
                 m.believed_hero_y,
             )
         {
-            if *flags & NOTONL != 0 {
+            if flags.contains(NOTONL) {
                 return None;
             }
             info |= NOTONL;
@@ -485,7 +502,7 @@ impl Game {
                 info |= ALLOW_TRAPS;
             } else if !self.trap_is_harmless(monster, trap) {
                 let kind = i32::from(self.level.traps[trap].kind);
-                if *flags & ALLOW_TRAPS == 0 && m.monster_knows_traps(kind) {
+                if !flags.contains(ALLOW_TRAPS) && m.monster_knows_traps(kind) {
                     return None;
                 }
                 info |= ALLOW_TRAPS;
@@ -520,13 +537,13 @@ impl Game {
     /// Whether one of `attacker` and `defender` fights the other on sight:
     /// zombies and what they can turn into zombies.
     /// C: mon.c:mm_2way_aggression()
-    fn zombie_aggression(&self, attacker: MonsterId, defender: MonsterId) -> i64 {
+    fn zombie_aggression(&self, attacker: MonsterId, defender: MonsterId) -> StepPermissions {
         let (a, d) = (self.monsters.get(attacker), self.monsters.get(defender));
         // Don't fight across the Wizard's Tower's walls.
         if self.is_wizards_tower_level() {
             let hero = self.in_wizards_tower(self.hero.position.x, self.hero.position.y);
             if self.in_wizards_tower(a.x, a.y) != hero || self.in_wizards_tower(d.x, d.y) != hero {
-                return 0;
+                return StepPermissions::empty();
             }
         }
         let (at, terrain) = (
@@ -538,7 +555,7 @@ impl Game {
         {
             // Don't let monsters created with the level fight each other.
             if a.made_by_level_generation && d.made_by_level_generation {
-                return 0;
+                return StepPermissions::empty();
             }
             if !self.topology.is_named(self.hero.level, "castle")
                 && !at.unique_corpse_statue()
@@ -547,17 +564,17 @@ impl Game {
                 return ALLOW_M | ALLOW_TM;
             }
         }
-        0
+        StepPermissions::empty()
     }
 
     /// `ALLOW_M` and `ALLOW_TM` if monster `attacker` attacks `defender` of
     /// its own accord.
     /// C: mon.c:mm_aggression()
-    fn monster_aggression(&self, attacker: MonsterId, defender: MonsterId) -> i64 {
+    fn monster_aggression(&self, attacker: MonsterId, defender: MonsterId) -> StepPermissions {
         let (a, d) = (self.monsters.get(attacker), self.monsters.get(defender));
         // Don't allow pets to fight each other.
         if a.tameness != 0 && d.tameness != 0 {
-            return 0;
+            return StepPermissions::empty();
         }
         // Purple worms eat shriekers.
         if matches!(a.species, PM_PURPLE_WORM | PM_BABY_PURPLE_WORM) && d.species == PM_SHRIEKER {
@@ -568,7 +585,7 @@ impl Game {
 
     /// `ALLOW_MDISP` if monster `attacker` can push `defender` aside.
     /// C: mon.c:mm_displacement()
-    fn monster_displacement(&self, attacker: MonsterId, defender: MonsterId) -> i64 {
+    fn monster_displacement(&self, attacker: MonsterId, defender: MonsterId) -> StepPermissions {
         let (a, d) = (self.monsters.get(attacker), self.monsters.get(defender));
         let (at, terrain) = (
             self.monster_type_of(attacker),
@@ -583,7 +600,11 @@ impl Game {
             && (d.worm_number == 0 || self.count_worm_segments(defender) == 0)
             // Riders can move anything; others, same size or smaller only.
             && (at.is_rider() || at.size >= terrain.size);
-        if displaces { ALLOW_MDISP } else { 0 }
+        if displaces {
+            ALLOW_MDISP
+        } else {
+            StepPermissions::empty()
+        }
     }
 
     /// Whether monster `monster` is close enough to (`x`, `y`) to attack it.

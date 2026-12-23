@@ -1137,8 +1137,8 @@ impl Game {
         for p in positions {
             let distance = distance_squared(p.x, p.y, goal_x, goal_y);
             let shortest = if self.monster_at_position(p.x, p.y).is_some()
-                && p.info & ALLOW_MDISP != 0
-                && p.info & ALLOW_M == 0
+                && p.info.contains(ALLOW_MDISP)
+                && !p.info.contains(ALLOW_M)
                 && !self.is_undesirable_displacement(monster, p.x, p.y)
             {
                 &mut with
@@ -1951,7 +1951,7 @@ impl Game {
         }
         // If ALLOW_U is set, we are assuming that we're moving into a
         // position where the hero appears to be.
-        if chosen.info & ALLOW_U != 0 {
+        if chosen.info.contains(ALLOW_U) {
             let m = self.monsters.get(monster);
             (x, y) = (m.believed_hero_x, m.believed_hero_y);
         }
@@ -1963,10 +1963,10 @@ impl Game {
         // The monster may attack another based on 1 of 3 conditions: it's
         // confused, it's displacing, or it believes the hero is there.
         let m = self.monsters.get(monster);
-        if chosen.info & ALLOW_M != 0 || (x, y) == (m.believed_hero_x, m.believed_hero_y) {
+        if chosen.info.contains(ALLOW_M) || (x, y) == (m.believed_hero_x, m.believed_hero_y) {
             return self.move_monster_aggressively(monster, x, y);
         }
-        if chosen.info & ALLOW_MDISP != 0 {
+        if chosen.info.contains(ALLOW_MDISP) {
             let other = self
                 .monster_at_position(x, y)
                 .expect("a monster to displace");
@@ -1982,7 +1982,7 @@ impl Game {
         if !self.monster_crosses_regions(monster, x, y) {
             return MonsterMove::Done;
         }
-        if chosen.info & ALLOW_ROCK != 0 && self.can_break_boulder(monster) {
+        if chosen.info.contains(ALLOW_ROCK) && self.can_break_boulder(monster) {
             self.monster_breaks_boulder(monster, x, y);
             return MonsterMove::Done;
         }
@@ -2131,19 +2131,19 @@ impl Game {
         // On noteleport levels, perhaps we cannot avoid the hero.
         let avoid = t.is_unicorn()
             && self.no_teleport_level(monster)
-            && positions.iter().any(|p| p.info & NOTONL == 0);
+            && positions.iter().any(|p| !p.info.contains(NOTONL));
         let better_with_displacing = self.should_displace(monster, positions, goal.x, goal.y);
         let mut chosen: Option<MonsterPosition> = None;
         'positions: for p in positions {
-            if avoid && p.info & NOTONL != 0 {
+            if avoid && p.info.contains(NOTONL) {
                 continue;
             }
             if self.avoids_kicked_location(monster, p.x, p.y) {
                 continue;
             }
             if self.monster_at_position(p.x, p.y).is_some()
-                && p.info & ALLOW_MDISP != 0
-                && p.info & ALLOW_M == 0
+                && p.info.contains(ALLOW_MDISP)
+                && !p.info.contains(ALLOW_M)
                 && !better_with_displacing
             {
                 continue;

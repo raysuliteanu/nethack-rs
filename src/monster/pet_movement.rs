@@ -1107,7 +1107,7 @@ impl Game {
             .iter()
             .filter(|p| {
                 !(self.monster_at_position(p.x, p.y).is_some()
-                    && p.info & (ALLOW_M | ALLOW_MDISP) == 0)
+                    && !p.info.intersects(ALLOW_M | ALLOW_MDISP))
                     && !self.cursed_object_at(p.x, p.y)
             })
             .count() as i32;
@@ -1134,7 +1134,7 @@ impl Game {
                 }
             }
             let here = self.monster_at_position(x, y);
-            if let Some(other) = here.filter(|_| p.info & ALLOW_M != 0) {
+            if let Some(other) = here.filter(|_| p.info.contains(ALLOW_M)) {
                 if self.pet_shuns_enemy(monster, other) {
                     continue;
                 }
@@ -1143,7 +1143,7 @@ impl Game {
                 }
                 return self.pet_fights(monster, other, x, y);
             }
-            if let Some(other) = here.filter(|_| p.info & ALLOW_MDISP != 0)
+            if let Some(other) = here.filter(|_| p.info.contains(ALLOW_MDISP))
                 && better_with_displacing
                 && !self.is_undesirable_displacement(monster, x, y)
             {
@@ -1161,7 +1161,7 @@ impl Game {
             // Dog avoids harmful traps, but perhaps it has to pass one in
             // order to follow player. (Non-harmful traps do not have
             // ALLOW_TRAPS in info[].)
-            if p.info & ALLOW_TRAPS != 0
+            if p.info.contains(ALLOW_TRAPS)
                 && let Some(trap) = self.trap_at(Coord { x, y })
             {
                 if leashed {
@@ -1309,7 +1309,7 @@ impl Game {
             }
             return MonsterMove::Moved;
         };
-        if p.info & ALLOW_U != 0 {
+        if p.info.contains(ALLOW_U) {
             if leashed {
                 // Play it safe.
                 let name = self.monster_name_upper(monster);

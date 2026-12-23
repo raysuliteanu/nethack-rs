@@ -93,6 +93,21 @@ generated from the compiled C tables (`just gen-tables`,
 (the order of `qsort()`, local time), the port calls it
 ([ADR 0007](adr/0007-libc-qsort-order.md)).
 
+C's bit-mask families are flag types made with the `bitflags` crate
+(`StepPermissions` in `monster/positions.rs` was the first). Each wraps the
+integer of the field that holds it, derives `Clone, Copy, Debug, PartialEq,
+Eq, Hash`, and declares no named flags, only `const _ = !0;`, so that it keeps
+every bit, named or not, and `!flag` complements all bits as C's `~` does.
+The flags are module-level constants under their usual names, built in
+`const` with `Type::from_bits_retain(value)`, and composites with
+`.union()`. A C test `x & MASK` becomes `x.contains(MASK)` when `MASK` is
+one bit or C asks for all of its bits (`(x & MASK) == MASK`), and
+`x.intersects(MASK)` when C asks for any of them (`(x & MASK) != 0` with
+several bits): read each test, since the wrong one changes behaviour. The
+integer is reached with `.bits()`, and a value read from a file or from C
+becomes a flag type with `from_bits_retain`, never `from_bits`, which drops
+unknown bits.
+
 ## Randomness
 
 `rng.rs` ports C's two ISAAC64 streams, the core one and the display one.

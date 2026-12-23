@@ -17,7 +17,7 @@ use crate::monster::MinionInfo;
 use crate::monster::Monster;
 use crate::monster::movement::MonsterMove;
 use crate::monster::names::Article;
-use crate::monster::positions::{ALLOW_M, ALLOW_ROCK, NOTONL};
+use crate::monster::positions::{ALLOW_M, ALLOW_ROCK, NOTONL, StepPermissions};
 use crate::object::names::grammar::an;
 use crate::tables::ids::*;
 
@@ -296,14 +296,17 @@ impl Game {
         let flags = self.monster_allow_flags(monster);
         let positions = self.find_monster_positions(monster, flags);
         // Can a shopkeeper in the doorway stand anywhere out of line?
-        if is_shopkeeper && avoid && hero_on_door && positions.iter().all(|p| p.info & NOTONL != 0)
+        if is_shopkeeper
+            && avoid
+            && hero_on_door
+            && positions.iter().all(|p| p.info.contains(NOTONL))
         {
             avoid = false;
         }
         let following = is_shopkeeper && self.shop_of(monster).following;
         let distance =
             |x: i16, y: i16| crate::support::util::distance_squared(x, y, goal_x, goal_y);
-        let (mut x, mut y, mut info) = (old_x, old_y, 0);
+        let (mut x, mut y, mut info) = (old_x, old_y, StepPermissions::empty());
         loop {
             let mut choices = 0;
             for p in &positions {
@@ -311,7 +314,7 @@ impl Game {
                 if !room && !(is_shopkeeper && (!in_his_shop || following)) {
                     continue;
                 }
-                if avoid && p.info & NOTONL != 0 && p.info & ALLOW_M == 0 {
+                if avoid && p.info.contains(NOTONL) && !p.info.contains(ALLOW_M) {
                     continue;
                 }
                 let wander = !approach && {
@@ -320,7 +323,7 @@ impl Game {
                 };
                 if wander
                     || (approach && distance(p.x, p.y) < distance(x, y))
-                    || p.info & ALLOW_M != 0
+                    || p.info.contains(ALLOW_M)
                 {
                     (x, y, info) = (p.x, p.y, p.info);
                 }
@@ -337,10 +340,10 @@ impl Game {
         if (x, y) == (old_x, old_y) {
             return SpecialMove::Stayed;
         }
-        if info & ALLOW_ROCK != 0 {
+        if info.contains(ALLOW_ROCK) {
             self.monster_breaks_boulder(monster, x, y);
             return SpecialMove::Moved;
-        } else if info & ALLOW_M != 0 {
+        } else if info.contains(ALLOW_M) {
             // The monster is deciding it would like to attack this turn.
             match self.move_monster_aggressively(monster, x, y) {
                 MonsterMove::Died => return SpecialMove::Died,
