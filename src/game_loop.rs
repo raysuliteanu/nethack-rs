@@ -290,7 +290,7 @@ impl Game {
         }
         // So that there is always a major event.
         let text = format!("{} the{buf} entered the dungeon", self.player_name);
-        self.live_log(crate::chronicle::LOG_ACHIEVEMENT, &text);
+        self.live_log(crate::command::chronicle::LOG_ACHIEVEMENT, &text);
     }
 
     /// Starts the move loop: the moon and Friday the 13th and, for a new game,

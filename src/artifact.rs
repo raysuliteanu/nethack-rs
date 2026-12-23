@@ -12,7 +12,7 @@
 //! names, and creating an artifact from an ordinary object.
 //! C: artifact.c
 
-use crate::chronicle::{LOG_ARTIFACT, LOG_CONDUCT};
+use crate::command::chronicle::{LOG_ARTIFACT, LOG_CONDUCT};
 use crate::game::{Game, ObjectId};
 use crate::tables::ids::{
     NROFARTIFACTS, NUM_OBJECTS, ONAME_BONES, ONAME_GIFT, ONAME_KNOW_ARTI, ONAME_LEVEL_DEF,

@@ -12,12 +12,12 @@
 //!
 //! C: fountain.c
 
+use crate::command::enlightenment::LookedAt;
+use crate::command::item_actions::plural;
 use crate::end_of_game::Killer;
-use crate::enlightenment::LookedAt;
 use crate::erosion::ErosionOutcome;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
-use crate::item_actions::plural;
 use crate::level::{Coord, Terrain};
 use crate::monster_movement::NO_TRAP_FLAGS;
 use crate::monster_traits::Creature;
@@ -593,7 +593,7 @@ impl Game {
             let him = if self.flags.female { "her" } else { "him" };
             let text =
                 format!("was denied {name}!  The Lady of the Lake has deemed {him} unworthy");
-            self.live_log(crate::chronicle::LOG_ARTIFACT, &text);
+            self.live_log(crate::command::chronicle::LOG_ARTIFACT, &text);
         } else {
             // The lady of the lake acts! - Eric Backus. Be *REAL* nice.
             self.print_message("From the murky depths, a hand reaches up to bless the sword.");
@@ -609,7 +609,7 @@ impl Game {
             o.erosion_proof = true;
             self.exercise(A_WIS, true);
             let text = format!("was given {name} by the Lady of the Lake");
-            self.live_log(crate::chronicle::LOG_ARTIFACT, &text);
+            self.live_log(crate::command::chronicle::LOG_ARTIFACT, &text);
         }
         self.update_inventory();
         let hero = self.hero.position;

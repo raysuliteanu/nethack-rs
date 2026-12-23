@@ -383,7 +383,7 @@ impl Game {
             && !self.resists_stoning(Creature::Hero)
         {
             let corpse = self.corpse_name(object, None, CXN_PFX_THE);
-            let hands = crate::item_actions::plural(self.body_part(HAND));
+            let hands = crate::command::item_actions::plural(self.body_part(HAND));
             self.you(&format!("throw {corpse} with your bare {hands}."));
             // Throwing a stack of them is no different from throwing one.
             let cause = self.killer_object_name(object);
@@ -940,7 +940,7 @@ impl Game {
                 )
             };
             let place = if self.levitation() { "beneath" } else { "at" };
-            let feet = crate::item_actions::plural(self.body_part(FOOT));
+            let feet = crate::command::item_actions::plural(self.body_part(FOOT));
             self.print_message(&format!("{subject} {verb} {place} your {feet}."));
         } else {
             damage += self.rng.roll(3);

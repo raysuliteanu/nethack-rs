@@ -448,7 +448,7 @@ impl Game {
             if how != Death::Genocided {
                 let story = self.story_of_death(how, killer, false, BUFSZ - 1);
                 let text = format!("averted death ({story})");
-                self.live_log(crate::chronicle::LOG_LIFE_SAVING, &text);
+                self.live_log(crate::command::chronicle::LOG_LIFE_SAVING, &text);
                 return;
             }
             self.print_message("Unfortunately you are still genocided...");
@@ -678,7 +678,7 @@ impl Game {
         }
         self.disclose_ending(how, killer, taken);
         let story = self.story_of_death(how, killer, true, BUFSZ - 1);
-        self.live_log(crate::chronicle::LOG_DUMP, &story);
+        self.live_log(crate::command::chronicle::LOG_DUMP, &story);
         self.dump_everything(how, &story);
         let alive = matches!(how, Death::Escaped | Death::Ascended);
         if alive {
@@ -934,7 +934,7 @@ impl Game {
     /// Asks for each thing to show; true if the player wants no more output.
     /// C: end.c:disclose()
     fn show_disclosures(&mut self, how: Death, killer: Killer, taken: bool) -> bool {
-        use crate::enlightenment::LookedAt;
+        use crate::command::enlightenment::LookedAt;
         let when = if how.hero_died() {
             LookedAt::Dead
         } else {

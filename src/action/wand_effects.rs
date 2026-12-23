@@ -740,7 +740,7 @@ impl Game {
                 let legs = self.hero.properties[WOUNDED_LEGS].extrinsic & (W_RINGL | W_RINGR);
                 let leg = self.monster_body_part(monster, crate::object_names::LEG);
                 let leg = if legs == W_RINGL | W_RINGR {
-                    crate::item_actions::plural(leg)
+                    crate::command::item_actions::plural(leg)
                 } else {
                     leg.to_owned()
                 };

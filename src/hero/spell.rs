@@ -421,7 +421,8 @@ impl Game {
                 dullness -= self.rng.roll(level);
             }
             if dullness > 0 {
-                let eyes = crate::item_actions::plural(self.body_part(crate::object_names::EYE));
+                let eyes =
+                    crate::command::item_actions::plural(self.body_part(crate::object_names::EYE));
                 self.print_message(&format!(
                     "This book is so dull that you can't keep your {eyes} open."
                 ));

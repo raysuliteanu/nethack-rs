@@ -14,13 +14,13 @@
 //! Hunger and eating (`eat.c`).
 //! C: eat.c
 
-use crate::chronicle::LOG_CONDUCT;
+use crate::command::chronicle::LOG_CONDUCT;
+use crate::command::item_actions::plural;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, ObjectId};
 use crate::game_loop::{AfterMove, OccupationAction};
 use crate::inventory::{Chosen, ObjectSuitability};
-use crate::item_actions::plural;
 use crate::monster_traits::Creature;
 use crate::object_names::{CXN_NORMAL, CXN_PFX_THE, CXN_SINGULAR};
 use crate::tables::MonsterType;

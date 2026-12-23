@@ -397,7 +397,7 @@ impl Game {
         let name = self.monster_name_with(demon, Article::A, None, EXACT_NAME, false);
         let s = plural_suffix(offer);
         let text = format!("bribed {name} with {offer} zorkmid{s} for safe passage");
-        self.live_log(crate::chronicle::LOG_UNIQUE_MONSTER, &text);
+        self.live_log(crate::command::chronicle::LOG_UNIQUE_MONSTER, &text);
         self.remove_monster(demon);
         true
     }

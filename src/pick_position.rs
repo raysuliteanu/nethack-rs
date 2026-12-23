@@ -481,7 +481,7 @@ impl Game {
             );
         }
         // C compares the goal pointer with what_is_a_location.
-        let doing_what_is = goal == crate::look::WHAT_IS_A_LOCATION;
+        let doing_what_is = goal == crate::command::look::WHAT_IS_A_LOCATION;
         let not_monster = goal != "a monster";
         if not_monster {
             if mode == 0 || mode & TER_OBJ != 0 {

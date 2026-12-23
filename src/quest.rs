@@ -159,7 +159,7 @@ impl Game {
                     self.expel_from_quest();
                     let name = self.monster_name_never_it(leader);
                     let text = format!("{name} has expelled you from the quest");
-                    self.live_log(crate::chronicle::LOG_ACHIEVEMENT, &text);
+                    self.live_log(crate::command::chronicle::LOG_ACHIEVEMENT, &text);
                 }
             }
             0 => {
@@ -175,7 +175,7 @@ impl Game {
                 self.quest_status.got_quest = true;
                 let name = self.monster_name_never_it(leader);
                 let text = format!("{name} has granted access to proceed deeper into the quest");
-                self.live_log(crate::chronicle::LOG_ACHIEVEMENT, &text);
+                self.live_log(crate::command::chronicle::LOG_ACHIEVEMENT, &text);
             }
         }
     }

@@ -1212,7 +1212,7 @@ impl Game {
                 "a door"
             };
             let text = format!("ate for the first time, by chewing through {what}");
-            self.live_log(crate::chronicle::LOG_CONDUCT, &text);
+            self.live_log(crate::command::chronicle::LOG_CONDUCT, &text);
         }
         self.hero.nutrition += self.rng.roll(20);
         let mut text = "";

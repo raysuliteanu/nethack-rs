@@ -16,12 +16,12 @@
 //!
 //! C: do_wear.c
 
+use crate::command::item_actions::plural;
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME, QueuedCommand};
 use crate::flags::{MENU_COMBINATION, MENU_FULL, MENU_PARTIAL, MENU_TRADITIONAL};
 use crate::game::{Game, ObjectId};
 use crate::game_loop::{AfterMove, OccupationAction};
 use crate::inventory::{Chosen, ObjectSuitability};
-use crate::item_actions::plural;
 use crate::menu_styles::{ClassChoice, Task};
 use crate::object_names::{FINGER, HAND, an};
 use crate::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
@@ -128,7 +128,7 @@ impl Game {
     pub fn fingers_or_gloves(&mut self, check_gloves: bool) -> String {
         match self.worn.gloves {
             Some(gloves) if check_gloves => self.armor_simple_name(gloves),
-            _ => crate::item_actions::plural(self.body_part(FINGER)),
+            _ => crate::command::item_actions::plural(self.body_part(FINGER)),
         }
     }
 
@@ -1705,7 +1705,8 @@ impl Game {
                 None
             }
             Err(WearProblem::StuckFeet) => {
-                let feet = crate::item_actions::plural(self.body_part(crate::object_names::FOOT));
+                let feet =
+                    crate::command::item_actions::plural(self.body_part(crate::object_names::FOOT));
                 let hero = self.hero.position;
                 let surface = self.surface(hero.x, hero.y);
                 self.your(&format!("{feet} are stuck in the {surface}!"));

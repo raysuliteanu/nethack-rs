@@ -978,7 +978,7 @@ impl Game {
         let whose = crate::monster_death::possessive(&name);
         let shop = self.shop_kind_name(shopkeeper);
         let text = format!("stole {total} {zorkmids} worth of merchandise from {whose} {shop}");
-        self.live_log(crate::chronicle::LOG_ACHIEVEMENT, &text);
+        self.live_log(crate::command::chronicle::LOG_ACHIEVEMENT, &text);
         if self.role.species != PM_ROGUE {
             // Stealing is in character for Rogue.
             let kind = i32::from(self.hero.alignment.kind);

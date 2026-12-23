@@ -2015,7 +2015,10 @@ impl Game {
                 // You killed your pet by direct action, so get experience and
                 // possibly penalties.
                 if self.first_breach(|c| &mut c.kills) {
-                    self.live_log(crate::chronicle::LOG_CONDUCT, "killed for the first time");
+                    self.live_log(
+                        crate::command::chronicle::LOG_CONDUCT,
+                        "killed for the first time",
+                    );
                 }
                 let dead = self.monsters.get(monster).clone();
                 let killed = i32::from(self.monster_vitals[dead.species as usize].died);
@@ -2906,7 +2909,8 @@ impl Game {
         let mut first_boulder = true;
         while let Some(object) = self.boulder_at(boulder_x, boulder_y) {
             if self.blind()
-                && crate::look::glyph_object(self.glyph_at(boulder_x, boulder_y)) != BOULDER
+                && crate::command::look::glyph_object(self.glyph_at(boulder_x, boulder_y))
+                    != BOULDER
             {
                 self.print_message("That feels like a boulder.");
                 self.map_object(object, true);
@@ -3924,7 +3928,7 @@ impl Game {
             let underwater = self.underwater();
             if !underwater {
                 boulder = at(self, BOULDER);
-                if crate::look::glyph_is_statue(glyph)
+                if crate::command::look::glyph_is_statue(glyph)
                     || (self.hallucination() && crate::display::glyph_is_monster(glyph))
                 {
                     boulder = at(self, STATUE);

@@ -18,6 +18,7 @@
 //!
 //! C: wizcmds.c
 
+use crate::command::wizard_reports::TIMED_PROPERTIES;
 use crate::command::{ECMD_CANCEL, ECMD_OK};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId};
@@ -30,7 +31,6 @@ use crate::tables::DEFSYMS;
 use crate::tables::ids::*;
 use crate::window::{TextAttribute, WindowKind};
 use crate::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_ANY, PICK_ONE};
-use crate::wizard_reports::TIMED_PROPERTIES;
 
 /// What kills a hero whom the player makes ill.
 pub(crate) const INTRINSIC_COMMAND: &str = "#wizintrinsic";

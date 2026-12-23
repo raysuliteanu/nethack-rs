@@ -28,10 +28,10 @@
 use crate::action::wear::ArmorSlot;
 use crate::artifact_powers::DropUntouchable;
 use crate::combat::monster_fight::{ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_HIT};
+use crate::command::item_actions::plural;
 use crate::display::light::{LS_MONSTER, LightId};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::item_actions::plural;
 use crate::monster_death::XKILL_NOMSG;
 use crate::monster_names::species_name;
 use crate::monster_traits::Creature;
@@ -365,7 +365,7 @@ impl Game {
         self.become_person(&format!("You feel like a new {form}!"));
         if new_level != old_level {
             let text = format!("became experience level {new_level} as a new {form}");
-            self.live_log(crate::chronicle::LOG_MINOR_ACHIEVEMENT, &text);
+            self.live_log(crate::command::chronicle::LOG_MINOR_ACHIEVEMENT, &text);
         } else {
             let gender = self.hero_form_gender();
             self.log_new_form(true, old_gender, gender);
@@ -866,7 +866,7 @@ impl Game {
         if self.first_breach(|c| &mut c.polymorphed_self) {
             let what = crate::object_names::an(species_name(&t, self.flags.female));
             let text = format!("changed form for the first time, becoming {what}");
-            self.live_log(crate::chronicle::LOG_CONDUCT, &text);
+            self.live_log(crate::command::chronicle::LOG_CONDUCT, &text);
         }
         // Exercise used to be at the very end but only Wis was affected there
         // since the polymorph was always in effect by then.

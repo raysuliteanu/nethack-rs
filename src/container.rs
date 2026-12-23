@@ -644,7 +644,7 @@ impl Game {
         was_unpaid: bool,
     ) {
         let text = format!("just blew up {} bag of holding", self.hero_his());
-        self.live_log(crate::chronicle::LOG_ACHIEVEMENT, &text);
+        self.live_log(crate::command::chronicle::LOG_ACHIEVEMENT, &text);
         // Explicitly mention what item is triggering the explosion.
         let name = self.full_object_name(object);
         self.urgent_message(&format!(
@@ -1871,7 +1871,7 @@ impl Game {
                 {
                     let his = self.hero_his();
                     let text = format!("just blew up {his} bag of holding via tipping");
-                    self.live_log(crate::chronicle::LOG_ACHIEVEMENT, &text);
+                    self.live_log(crate::command::chronicle::LOG_ACHIEVEMENT, &text);
                     // Explicitly mention what item is triggering explosion.
                     let name = self.full_object_name(object);
                     let tumble = self.object_tense(object, "tumble");

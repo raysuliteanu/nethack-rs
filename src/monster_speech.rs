@@ -145,7 +145,7 @@ impl Game {
             visible = monster.is_some_and(|m| self.can_see_monster(m));
             let glyph = self.glyph_at(x, y);
             unseen = crate::display::glyph_is_invisible(glyph);
-            statue = crate::look::glyph_is_statue(glyph)
+            statue = crate::command::look::glyph_is_statue(glyph)
                 || (!visible
                     && !unseen
                     && self

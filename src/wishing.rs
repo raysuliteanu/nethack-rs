@@ -121,7 +121,7 @@ impl Game {
     /// The hero makes a wish.
     /// C: zap.c:makewish()
     pub(crate) fn make_wish(&mut self) {
-        use crate::chronicle::{LOG_ARTIFACT, LOG_CONDUCT, LOG_WISH};
+        use crate::command::chronicle::{LOG_ARTIFACT, LOG_CONDUCT, LOG_WISH};
         let artifact_wishes = self.hero.conduct.artifact_wishes;
         self.action_context.resume_wish = false;
         if self.flags.verbose {

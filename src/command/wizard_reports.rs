@@ -23,6 +23,7 @@
 //! C: region.c
 //! C: rumors.c
 
+use crate::command::item_actions::plural;
 use crate::display::light::{LS_MONSTER, LS_OBJECT, LightId};
 use crate::display::symbols::GraphicsSet;
 use crate::display::vision::{COULD_SEE, IN_SIGHT, TEMP_LIT};
@@ -30,7 +31,6 @@ use crate::dungeon::LevelAddress;
 use crate::dungeon_init::BranchType;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
-use crate::item_actions::plural;
 use crate::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::monster_type::NEUTRAL;
 use crate::object_names::plural_suffix;

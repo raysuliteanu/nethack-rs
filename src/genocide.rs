@@ -11,7 +11,7 @@
 //!
 //! C: read.c (genocide), mon.c
 
-use crate::chronicle::{LOG_CONDUCT, LOG_GENOCIDE};
+use crate::command::chronicle::{LOG_CONDUCT, LOG_GENOCIDE};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::polymorph::PolymorphOptions;

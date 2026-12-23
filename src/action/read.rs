@@ -15,12 +15,12 @@
 //! Reading things (`read.c`): the `r` command, and what scrolls do.
 //! C: read.c
 
+use crate::command::item_actions::plural;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::display::{DISP_BEAM, DISP_END};
 use crate::erosion::{EF_DESTROY, EF_PAY, ErosionOutcome, ErosionType};
 use crate::game::{Game, ObjectId};
 use crate::inventory::{Chosen, ObjectSuitability};
-use crate::item_actions::plural;
 use crate::level::{Coord, Terrain};
 use crate::menu_styles::ClassChoice;
 use crate::object_names::{HAND, HEAD, an, verb_tense};

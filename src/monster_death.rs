@@ -977,7 +977,10 @@ impl Game {
         self.monsters.get_mut(monster).hit_points = 0; // Caller may not have.
         // KMH, conduct.
         if flags & XKILL_NOCONDUCT == 0 && self.first_breach(|c| &mut c.kills) {
-            self.live_log(crate::chronicle::LOG_CONDUCT, "killed for the first time");
+            self.live_log(
+                crate::command::chronicle::LOG_CONDUCT,
+                "killed for the first time",
+            );
         }
         if !no_message {
             let verb = if self.monster_type_of(monster).nonliving() {
@@ -1242,7 +1245,7 @@ impl Game {
                     self.hero_his(),
                     crate::monster_names::species_name(&t, dead.female)
                 );
-                self.live_log(crate::chronicle::LOG_KILLED_PET, &text);
+                self.live_log(crate::command::chronicle::LOG_KILLED_PET, &text);
             }
         } else if dead.peaceful {
             self.adjust_alignment(-5);

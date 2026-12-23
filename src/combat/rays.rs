@@ -25,11 +25,11 @@ use crate::action::zap::{
 use crate::combat::explosions::{BlastLook, BlastSource};
 use crate::combat::monster_fight::{ATTACK_HIT, ATTACK_MISSED};
 use crate::combat::monster_missiles::exclamation;
+use crate::command::item_actions::plural;
 use crate::display::{DISP_BEAM, DISP_CHANGE, DISP_END, zap_direction_glyph};
 use crate::end_of_game::{Death, Killer};
 use crate::erosion::ErosionType;
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::item_actions::plural;
 use crate::level::{Coord, Terrain};
 use crate::monster_items::{Mishap, Offense};
 use crate::monster_names::species_name;

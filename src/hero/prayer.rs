@@ -13,13 +13,13 @@
 //!
 //! C: pray.c
 
+use crate::command::item_actions::plural;
 use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::hero::movement::{EXT_ENCUMBER, HVY_ENCUMBER};
 use crate::hero::spell::SpellKnowledge;
-use crate::item_actions::plural;
 use crate::level::{Coord, Terrain, cell_index};
 use crate::monster_death::{XKILL_NOCONDUCT, XKILL_NOCORPSE, XKILL_NOMSG, possessive};
 use crate::monster_traits::Creature;
@@ -1075,7 +1075,7 @@ impl Game {
         let sword_name = crate::artifact::artifact_name(&self.artifacts.list, i32::from(sword));
         let in_hand = alignment != A_LAWFUL && self.wields_artifact(sword);
         let exists = alignment != A_LAWFUL && self.exist_artifact(sword_kind, sword_name);
-        use crate::chronicle::{LOG_ARTIFACT, LOG_DIVINE_GIFT, LOG_SPOILER};
+        use crate::command::chronicle::{LOG_ARTIFACT, LOG_DIVINE_GIFT, LOG_SPOILER};
         const ARTIFACT_GIFT: i64 = LOG_DIVINE_GIFT | LOG_ARTIFACT;
         let god = self.hero_god_name();
         match alignment {
@@ -2166,7 +2166,7 @@ impl Game {
             let what = self.corpse_name(offering, None, CXN_ARTICLE);
             let god = self.altar_god_name();
             let text = format!("rejected atheism by offering {what} on an altar of {god}");
-            self.live_log(crate::chronicle::LOG_CONDUCT, &text);
+            self.live_log(crate::command::chronicle::LOG_CONDUCT, &text);
         }
         // Is this the right kind of corpse? Give feedback for touching one
         // that petrifies.
@@ -2368,7 +2368,7 @@ impl Game {
             .expect("a real artifact");
         let god = self.alignment_god_name(self.hero.alignment.kind);
         self.live_log(
-            crate::chronicle::LOG_DIVINE_GIFT | crate::chronicle::LOG_ARTIFACT,
+            crate::command::chronicle::LOG_DIVINE_GIFT | crate::command::chronicle::LOG_ARTIFACT,
             &format!("was bestowed with {name} by {god}"),
         );
         // Make sure we can use this weapon.

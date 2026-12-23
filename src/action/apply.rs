@@ -15,6 +15,8 @@
 //! C: apply.c
 
 use crate::action::eat::{SICK_ALL, SICK_NONVOMITABLE};
+use crate::command::item_actions::plural;
+use crate::command::look::{glyph_is_statue, glyph_object};
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::display::{
     DISP_BEAM, DISP_END, glyph_is_invisible, glyph_is_map_symbol, glyph_map_symbol,
@@ -24,9 +26,7 @@ use crate::game_loop::OccupationAction;
 use crate::hero::attributes::TIMEOUT;
 use crate::hero::hurtling::walk_path;
 use crate::inventory::{Chosen, ObjectSuitability};
-use crate::item_actions::plural;
 use crate::level::{Coord, Terrain};
-use crate::look::{glyph_is_statue, glyph_object};
 use crate::monster_traits::Creature;
 use crate::object_names::{FACE, FOOT, HAND, HEAD, LEG, NOSE, an, plural_suffix, verb_tense};
 use crate::tables::ids::*;

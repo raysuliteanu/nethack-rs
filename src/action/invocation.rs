@@ -52,7 +52,7 @@ impl Game {
         } else if self.levitation() || self.flying() {
             "beneath you".to_owned()
         } else {
-            let feet = crate::item_actions::plural(self.body_part(FOOT));
+            let feet = crate::command::item_actions::plural(self.body_part(FOOT));
             format!("under your {feet}")
         };
         self.you_feel(&format!("a strange vibration {place}."));

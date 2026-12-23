@@ -1014,7 +1014,7 @@ impl Game {
         if amount == 1 {
             name.to_owned()
         } else {
-            crate::item_actions::plural(name)
+            crate::command::item_actions::plural(name)
         }
     }
 
@@ -1249,8 +1249,9 @@ impl Game {
                     } else {
                         "bare"
                     };
-                    let hands =
-                        crate::item_actions::plural(self.body_part(crate::object_names::HAND));
+                    let hands = crate::command::item_actions::plural(
+                        self.body_part(crate::object_names::HAND),
+                    );
                     (
                         crate::display::NO_GLYPH,
                         format!("{bare} {hands} (no weapon)"),
@@ -2517,14 +2518,16 @@ impl Game {
     /// The hero's hands, as a choice for doing `action`.
     /// C: invent.c:getobj_hands_txt()
     fn get_object_hands_text(&mut self, action: &str) -> String {
-        let hands = crate::item_actions::plural(self.body_part(crate::object_names::HAND));
+        let hands = crate::command::item_actions::plural(self.body_part(crate::object_names::HAND));
         match action {
             "grease" => format!(
                 "your {}",
                 if self.worn.gloves.is_some() {
                     "gloves".to_owned()
                 } else {
-                    crate::item_actions::plural(self.body_part(crate::object_names::FINGER))
+                    crate::command::item_actions::plural(
+                        self.body_part(crate::object_names::FINGER),
+                    )
                 }
             ),
             "write with" => format!("your {}", self.body_part(crate::object_names::FINGERTIP)),

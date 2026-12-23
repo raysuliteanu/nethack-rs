@@ -373,7 +373,7 @@ impl Game {
             self.exercise(A_CON, false);
             if turns != 0 || old == 0 || !known {
                 let cause = cause.unwrap_or_default();
-                let killer = if cause == crate::wizard_commands::INTRINSIC_COMMAND {
+                let killer = if cause == crate::command::wizard_commands::INTRINSIC_COMMAND {
                     Killer::By(cause)
                 } else {
                     Killer::An(cause)
@@ -666,7 +666,7 @@ impl Game {
             }
             // Taking it back off isn't logged.
             let text = format!("used a helm to turn {adjective}");
-            self.live_log(crate::chronicle::LOG_ALIGNMENT, &text);
+            self.live_log(crate::command::chronicle::LOG_ALIGNMENT, &text);
         } else {
             let how = if hallucinating {
                 "much of a muchness"
@@ -689,7 +689,7 @@ impl Game {
         self.display_state.update_status = true;
         let adjective = crate::quest_text::alignment_text(new);
         let text = format!("permanently converted to {adjective}");
-        self.live_log(crate::chronicle::LOG_ALIGNMENT, &text);
+        self.live_log(crate::command::chronicle::LOG_ALIGNMENT, &text);
         self.hero.base_alignments[0] = new;
         // Worn helm of opposite alignment might block change.
         let blocked = self
@@ -882,7 +882,7 @@ impl Game {
             }
             // Molten or solidified lava.
             TT_LAVA | TT_INFLOOR => {
-                let legs = crate::item_actions::plural(leg);
+                let legs = crate::command::item_actions::plural(leg);
                 self.your(&format!(
                     "body pulls upward, but your {legs} are still stuck."
                 ));
@@ -1695,7 +1695,11 @@ impl Game {
         if (blessed && self.rng.below(3) == 0) || (!cursed && self.rng.below(6) == 0) {
             self.you("perceive yourself...");
             self.show_messages();
-            self.show_enlightenment(false, true, crate::enlightenment::LookedAt::Playing);
+            self.show_enlightenment(
+                false,
+                true,
+                crate::command::enlightenment::LookedAt::Playing,
+            );
             self.your("awareness re-normalizes.");
             self.exercise(A_WIS, true);
         }
@@ -1706,7 +1710,11 @@ impl Game {
     pub(crate) fn hero_gains_insight(&mut self) {
         self.you_feel("self-knowledgeable...");
         self.show_messages();
-        self.show_enlightenment(false, true, crate::enlightenment::LookedAt::Playing);
+        self.show_enlightenment(
+            false,
+            true,
+            crate::command::enlightenment::LookedAt::Playing,
+        );
         self.print_message_the("feeling subsides.");
         self.exercise(A_WIS, true);
     }
@@ -1784,7 +1792,7 @@ impl Game {
                     let kind = self.monster_types[lycanthropy as usize].names
                         [crate::monster_type::NEUTRAL as usize]
                         .expect("a werecreature's name");
-                    let kind = crate::item_actions::plural(kind);
+                    let kind = crate::command::item_actions::plural(kind);
                     self.your(&format!("affinity to {kind} disappears!"));
                     if self.hero.current_species == lycanthropy {
                         self.hero_turns_back(false);
@@ -2000,7 +2008,8 @@ impl Game {
         } else if self.hero.steed.is_some() {
             self.you("are frozen in place!");
         } else {
-            let feet = crate::item_actions::plural(self.body_part(crate::object_names::FOOT));
+            let feet =
+                crate::command::item_actions::plural(self.body_part(crate::object_names::FOOT));
             let floor = self.surface(self.hero.position.x, self.hero.position.y);
             self.your(&format!("{feet} are frozen to the {floor}!"));
         }
@@ -2120,7 +2129,8 @@ impl Game {
     /// C: potion.c:speed_up()
     pub fn speed_up(&mut self, duration: i64) {
         if self.very_fast() {
-            let legs = crate::item_actions::plural(self.body_part(crate::object_names::LEG));
+            let legs =
+                crate::command::item_actions::plural(self.body_part(crate::object_names::LEG));
             self.your(&format!("{legs} get new energy."));
         } else {
             let much = if self.fast() { "" } else { "much " };
@@ -2385,7 +2395,7 @@ impl Game {
         let eyes = if one {
             eye.to_owned()
         } else {
-            crate::item_actions::plural(eye)
+            crate::command::item_actions::plural(eye)
         };
         let verb = crate::object_names::verb_tense(Some(&eyes), verb);
         (eyes, verb)
@@ -2600,7 +2610,8 @@ impl Game {
         self.loop_state.allow_other_choice = false;
         let (name, short) = match chosen {
             Chosen::Hands => {
-                let hands = crate::item_actions::plural(self.body_part(crate::object_names::HAND));
+                let hands =
+                    crate::command::item_actions::plural(self.body_part(crate::object_names::HAND));
                 (format!("your {hands}"), "them")
             }
             Chosen::Object(object) => {
@@ -2936,7 +2947,7 @@ impl Game {
         }
         if self.first_breach(|c| &mut c.polymorphed_objects) {
             let text = format!("polymorphed {} first item", self.hero_his());
-            self.live_log(crate::chronicle::LOG_CONDUCT, &text);
+            self.live_log(crate::command::chronicle::LOG_CONDUCT, &text);
         }
         match self.polymorph_object(object, STRANGE_OBJECT) {
             None => self.make_known(POT_POLYMORPH),

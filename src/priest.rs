@@ -557,7 +557,7 @@ impl Game {
         if self.first_breach(|c| &mut c.gnostic) {
             let name = self.monster_name(priest);
             let text = format!("rejected atheism by consulting with {name}");
-            self.live_log(crate::chronicle::LOG_CONDUCT, &text);
+            self.live_log(crate::command::chronicle::LOG_CONDUCT, &text);
         }
         let m = self.monsters.get(priest);
         if m.fleeing || (!m.is_priest && coaligned && strayed) {

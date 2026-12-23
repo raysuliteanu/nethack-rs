@@ -20,12 +20,12 @@
 //! C: zap.c
 
 use crate::combat::explosions::{BlastLook, BlastSource};
+use crate::command::item_actions::plural;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::display::{DISP_BEAM, DISP_END};
 use crate::erosion::{EF_GREASE, ErosionOutcome, ErosionType};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::inventory::{Chosen, ObjectSuitability};
-use crate::item_actions::plural;
 use crate::level::{Coord, Terrain};
 use crate::monster_traits::Creature;
 use crate::object::{OBJ_FLOOR, OBJ_INVENT};
@@ -1928,7 +1928,7 @@ impl Game {
                 } else {
                     if self.first_breach(|c| &mut c.polymorphed_objects) {
                         let text = format!("polymorphed {} first object", self.hero_his());
-                        self.live_log(crate::chronicle::LOG_CONDUCT, &text);
+                        self.live_log(crate::command::chronicle::LOG_CONDUCT, &text);
                     }
                     if self.object_shudders(object) {
                         let hero = self.hero.position;

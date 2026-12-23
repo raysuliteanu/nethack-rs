@@ -868,9 +868,9 @@ impl Game {
                 && !self.topology.is_named(hero_level, "astral")
                 || self.topology.in_quest(hero_level);
             let flags = if major {
-                crate::chronicle::LOG_ACHIEVEMENT
+                crate::command::chronicle::LOG_ACHIEVEMENT
             } else {
-                crate::chronicle::LOG_DEBUG
+                crate::command::chronicle::LOG_DEBUG
             };
             let what = self.level_description(hero_level, true);
             self.live_log(flags, &format!("entered {what}"));
@@ -1164,7 +1164,7 @@ impl Game {
             if !word.is_empty() {
                 let mut hand = self.body_part(crate::object_names::HAND).to_owned();
                 if self.bimanual(object) {
-                    hand = crate::item_actions::plural(&hand);
+                    hand = crate::command::item_actions::plural(&hand);
                 }
                 self.message_no_repeat(&format!(
                     "You cannot {word} something welded to your {hand}."
@@ -2185,7 +2185,7 @@ impl Game {
             if !self.action_context.monster_moving && self.first_breach(|c| &mut c.gnostic) {
                 let what = self.full_object_name(object);
                 let text = format!("eschewed atheism, by dropping {what} on an altar");
-                self.live_log(crate::chronicle::LOG_CONDUCT, &text);
+                self.live_log(crate::command::chronicle::LOG_CONDUCT, &text);
             }
         } else {
             let o = self.objects.get_mut(object);

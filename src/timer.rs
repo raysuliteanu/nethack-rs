@@ -797,7 +797,7 @@ impl Game {
                     if let Some(species) = warning.species.take() {
                         let names = self.monster_types[species].names;
                         let name = names[crate::monster_type::NEUTRAL as usize];
-                        let what = crate::item_actions::plural(name.unwrap_or_default());
+                        let what = crate::command::item_actions::plural(name.unwrap_or_default());
                         self.you(&format!("are no longer warned about {what}."));
                     }
                 }
@@ -939,7 +939,8 @@ impl Game {
         }
         if self.hero.steed.is_some() {
             if !self.saddle_is_cursed() {
-                let foot = crate::item_actions::plural(self.body_part(crate::object_names::FOOT));
+                let foot =
+                    crate::command::item_actions::plural(self.body_part(crate::object_names::FOOT));
                 match self.rng.below(4) {
                     1 => self.your(&format!("{foot} slip out of the stirrups.")),
                     2 => self.you("let go of the reins."),
@@ -955,7 +956,7 @@ impl Game {
                 let what = if hallucinating {
                     "elbow".to_owned()
                 } else {
-                    crate::item_actions::plural(self.body_part(crate::object_names::FOOT))
+                    crate::command::item_actions::plural(self.body_part(crate::object_names::FOOT))
                 };
                 self.you(&format!("trip over your own {what}."));
             }

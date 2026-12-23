@@ -122,7 +122,11 @@ impl Game {
             LEVEL_TELEPORT => self.level_teleport_hero(),
             CREATE_PORTAL => self.invoke_portal(object),
             ENLIGHTENING => {
-                self.show_enlightenment(false, true, crate::enlightenment::LookedAt::Playing);
+                self.show_enlightenment(
+                    false,
+                    true,
+                    crate::command::enlightenment::LookedAt::Playing,
+                );
             }
             CREATE_AMMUNITION => self.invoke_ammunition(object),
             BANISH => self.invoke_banishment(),

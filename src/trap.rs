@@ -632,7 +632,8 @@ impl Game {
                 let entry = self.topology.dungeon(here).entry_level;
                 let number = i32::from(entry - here.level + 1);
                 let th = crate::util::ordinal_suffix(number);
-                let flags = crate::chronicle::LOG_MINOR_ACHIEVEMENT | crate::chronicle::LOG_DUMP;
+                let flags = crate::command::chronicle::LOG_MINOR_ACHIEVEMENT
+                    | crate::command::chronicle::LOG_DUMP;
                 self.live_log(flags, &format!("completed {number}{th} Sokoban level"));
             }
         }

@@ -817,7 +817,7 @@ impl Game {
         let name = if sees_spot {
             let name = self.monster_exact_name(monster);
             if siblings {
-                format!("some {}", crate::item_actions::plural(&name))
+                format!("some {}", crate::command::item_actions::plural(&name))
             } else {
                 an(&name)
             }

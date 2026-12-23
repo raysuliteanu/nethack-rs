@@ -14,6 +14,16 @@
 //!
 //! C: cmd.c
 
+pub mod chronicle;
+pub mod context_menus;
+pub mod enlightenment;
+pub mod help;
+pub mod item_actions;
+pub mod look;
+pub mod look_lists;
+pub mod wizard_commands;
+pub mod wizard_reports;
+
 use crate::game::Game;
 pub use crate::key_bindings::{KeyBinding, KeyBindings};
 use crate::key_bindings::{SpecialKey, command_info};

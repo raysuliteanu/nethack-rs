@@ -20,9 +20,9 @@ use std::io::Write as _;
 use std::rc::Rc;
 
 use crate::calendar::{LocalTime, yyyymmddhhmmss};
+use crate::command::enlightenment::LookedAt;
 use crate::display::{GlyphInfo, NO_GLYPH};
 use crate::end_of_game::Death;
-use crate::enlightenment::LookedAt;
 use crate::flags::ColorAttr;
 use crate::game::Game;
 use crate::status_line::ConditionStyles;

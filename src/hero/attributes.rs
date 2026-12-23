@@ -1238,7 +1238,7 @@ impl Game {
                 let again = hero_level <= self.hero.peak_experience_level;
                 let re = if again { "re" } else { "" };
                 let text = format!("{re}gained experience level {hero_level}");
-                self.live_log(crate::chronicle::LOG_MINOR_ACHIEVEMENT, &text);
+                self.live_log(crate::command::chronicle::LOG_MINOR_ACHIEVEMENT, &text);
             }
             self.hero.peak_experience_level = self.hero.peak_experience_level.max(hero_level);
         }
@@ -1272,7 +1272,7 @@ impl Game {
             self.adjust_abilities(self.hero.experience_level + 1, self.hero.experience_level);
             let lost = self.hero.experience_level + 1;
             let text = format!("lost experience level {lost}");
-            self.live_log(crate::chronicle::LOG_MINOR_ACHIEVEMENT, &text);
+            self.live_log(crate::command::chronicle::LOG_MINOR_ACHIEVEMENT, &text);
         } else {
             if let Some(drainer) = drainer {
                 self.hero_dies(
@@ -1282,7 +1282,7 @@ impl Game {
             }
             self.hero.experience = 0;
             self.live_log(
-                crate::chronicle::LOG_MINOR_ACHIEVEMENT,
+                crate::command::chronicle::LOG_MINOR_ACHIEVEMENT,
                 "lost all experience",
             );
         }

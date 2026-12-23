@@ -2239,7 +2239,7 @@ impl Game {
                 .unwrap_or_default(),
             O::Sortvanquished => {
                 let (key, description) =
-                    crate::enlightenment::SORT_ORDERS[flags.vanquished_sort_mode as usize];
+                    crate::command::enlightenment::SORT_ORDERS[flags.vanquished_sort_mode as usize];
                 let key = char::from(key);
                 return if for_file {
                     key.to_string()

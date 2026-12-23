@@ -14,10 +14,10 @@
 //!
 //! C: detect.c
 
+use crate::command::item_actions::plural;
 use crate::display::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
-use crate::item_actions::plural;
 use crate::level::{COLNO, Coord, ROWNO, Terrain, cell_index};
 use crate::monster_names::{Article, SUPPRESS_SADDLE};
 use crate::monster_positions::D_TRAPPED;
@@ -215,7 +215,7 @@ impl Game {
             return pile.is_none()
                 && monster.is_none_or(|m| self.monsters.get(m).inventory.is_none());
         }
-        let shown = &self.object_types.types[crate::look::glyph_object(glyph) as usize];
+        let shown = &self.object_types.types[crate::command::look::glyph_object(glyph) as usize];
         let sought = if gold_too && shown.material == GOLD {
             Sought::Gold
         } else if class != 0 && shown.class == class {

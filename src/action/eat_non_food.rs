@@ -100,7 +100,7 @@ impl Game {
         if logged {
             let what = self.food_name(object, false);
             let text = format!("ate for the first time ({what})");
-            self.live_log(crate::chronicle::LOG_CONDUCT, &text);
+            self.live_log(crate::command::chronicle::LOG_CONDUCT, &text);
         }
         let material = self.object_types.types[kind as usize].material;
         if matches!(material, LEATHER | BONE | DRAGON_HIDE | WAX) {

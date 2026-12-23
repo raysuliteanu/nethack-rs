@@ -11,10 +11,10 @@
 //!
 //! C: sit.c
 
+use crate::command::item_actions::plural;
 use crate::end_of_game::Killer;
 use crate::game::Game;
 use crate::genocide::Genocide;
-use crate::item_actions::plural;
 use crate::level::{Coord, Terrain, cell_index};
 use crate::monster_traits::Creature;
 use crate::monster_trap::VIASITTING;

@@ -284,7 +284,7 @@ impl Game {
                 crate::object_names::an(self.monster_species_name(monster)),
             );
             let text = format!("obtained {his} first pet ({what})");
-            self.live_log(crate::chronicle::LOG_CONDUCT, &text);
+            self.live_log(crate::command::chronicle::LOG_CONDUCT, &text);
         }
     }
 

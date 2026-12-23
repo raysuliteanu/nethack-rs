@@ -11,11 +11,11 @@
 //! C: trap.c
 
 use crate::action::zap::{D_BROKEN, D_NODOOR};
+use crate::command::item_actions::plural;
 use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::movement::{HVY_ENCUMBER, TEST_MOVE};
 use crate::inventory::{Chosen, ObjectSuitability};
-use crate::item_actions::plural;
 use crate::level::{Coord, Terrain};
 use crate::monster_creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::monster_death::DismountReason;
