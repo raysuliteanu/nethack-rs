@@ -110,7 +110,7 @@ RustRover's MCP server is used where it can do the job:
 | Job | Tool |
 | --- | --- |
 | Renames (items, fields, modules) | `rename_refactoring`, then `build_project`; never search and replace |
-| Who uses an item, for visibility and for the verification inventory | `search_symbol`, `analyze_calls` (incoming) |
+| Who uses an item, for visibility and for the verification inventory | `search_symbol`, `get_symbol_info` and `search_text`. `analyze_calls` finds no Rust symbol (0.3 tried every form of name), so callers come from text search and are confirmed by the compiler |
 | Problems after an edit | `get_file_problems`, `lint_files` |
 | Moving files | The server offers no move refactoring. Files move with `jj`, and `mod` and `use` paths are fixed from the compiler's errors and checked in the IDE |
 | The whole module graph | The server has no export of it. Task 0.2 first lists what `execute_tool` offers; if nothing fits, it uses an existing tool (`cargo-modules`, or rust-analyzer's SCIP index) before any script of our own |
@@ -324,6 +324,72 @@ of the generated files is reviewed like any other (my call).
   "After parity" in the porting plan.
 - **6.2** Review stage 1 against the goals, and write the stage 2 plan from
   the dependency graph, rebuilt on the new tree.
+
+## Verification inventory (0.3)
+
+What phase 1 moves, splits or keeps, found with the IDE's search and `rg` on
+2026-12-22. It corrects phase 1 above where the two differ.
+
+**1.1 Drivers.** The five drivers have no `C:` markers. `replay.rs` already
+holds the shim-format window trace (`window_trace`, `shim_event`), and
+`dump_level.rs` and `dump_dungeon.rs` each have a copy of the trace
+formatter; these go to the verification library. Besides the recipes and
+scripts named in 1.1, these change: `replay-sessions.py` and
+`exchange-tty.py` (`target/debug/replay`), `compare-all-levels.sh`,
+`compare-dungeon.sh`, the stand-in `cargo` of `linux-x86-games.sh` (it
+accepts only the exact arguments used now), `naming-check.py` and
+`source-notices.py` (both read `src/` only, and must cover the new
+package). `cargo build --bins` builds default members only, so each recipe
+names the package. Docs that name the drivers: `ARCHITECTURE.md`,
+ADR 0011, `oracle-workflow.md`, `compatibility-baseline.md`.
+
+**1.2 Startup.** No Rust code reads `NETHACK_ORACLE_*`; the oracle's part is
+`from_args()`, the defaults, `start()`, the shim's `NETHACKOPTIONS` assembly
+and the supplies. Users of `StartupOptions`: the drivers, the benches, six
+fuzz entry points, the oracle library and 18 of its test files, and five
+library unit tests (`startup.rs`, `save_header.rs`, `lua.rs`), which need
+the constructor that stays. The supplies call that moves into the drivers'
+hooks must skip when `prompt_waits` is set, as `read_input()`'s place does
+now. `give_supplies()` uses six `pub(crate)` items (`set_terrain_if_allowed`,
+`make_schroedingers_box`, `connect_fort_ludios`, `terrain_at`,
+`alignment_to_mask`, `AM_SANCTUM`), which become `pub`. The markers `C:
+plname`, `C: align` and `C: flag.h:wizard` exist only on `StartupOptions`
+fields: they move to the `Game` fields that hold those values.
+
+**1.3 RNG trace.** `trace_mark()` is called from game code in five places
+(labels "begin newgame", "begin init_dungeons", "end init_dungeons", "begin
+mklev", "end mklev"); `start_trace()` 45 times in 21 oracle test files. The
+nine `#[track_caller]` attributes in `rng.rs` exist for the trace's call
+site: they stay, and the draw observer receives the `Location`. Two library
+unit tests (`game.rs`, `rng.rs`) read the trace and are rewritten against
+the observer.
+
+**1.4 Window.** The headless port and its events stay whole: its name
+(`"shim"`), capabilities and prompt defaults are the shim oracle's, the game
+compares `window.name()` in `options.rs` and `inventory.rs`, and the replays
+depend on it. The shim-format trace is in `replay.rs` already. What is left
+of 1.4 is wording, and a decision recorded here: the port keeps the name
+`"shim"`, because changing it changes what the comparisons see.
+
+**1.5 Hooks.** `input_hook` and `end_hook` are used by the program too
+(`program_start.rs`: the exit, and refreshing `Game::now`), so they stay;
+`ARCHITECTURE.md` says otherwise and is corrected. `saved_description` is
+set by `save.rs` and `bones.rs` in the middle of play, where no caller can
+ask for it: it becomes the argument of a C-agnostic "file written" hook.
+The codec's tracking of which bytes carry meaning stays, as the codec
+describing itself.
+
+**1.6 Dumps and the rest.** Move: `Level::dump()` (reads `cells`, which is
+`pub(crate)`, the rooms, doors, stairs and objects), `Game::dump_level()`,
+`DungeonTopology::render()` (only `dump_dungeon` uses it) and
+`ObjectStore::object_trees()`/`tree()` (only oracle tests). Stay:
+`Game::goto_new_level()` (no game caller, but a unit test, the benches and
+the fuzz crate make levels with it), `Game::now` and
+`GameRng::uses_system_seeds` (an injectable clock and seed; only their doc
+wording changes), `REFERENCE_DAT_DIR` (NH-114: `Game::new()` defaults to
+it, which puts a build-tree path in the shipped program). None of the
+moving items has a `C:` marker. The game has no `cfg` branch for the
+drivers.
 
 ## Stage 2 (outline)
 
