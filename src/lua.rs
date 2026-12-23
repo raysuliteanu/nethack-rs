@@ -1306,7 +1306,7 @@ unsafe extern "C" fn hero_index_callback(state: *mut ffi::lua_State) -> i32 {
                 b"depth" => i64::from(game.topology.depth(level)),
                 b"inventory" => {
                     let inventory = game.inventory;
-                    obj::push_obj(state, game, inventory);
+                    obj::push_lua_object(state, game, inventory);
                     return 1;
                 }
                 b"role" => {

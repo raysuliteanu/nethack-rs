@@ -11,8 +11,9 @@
 use super::monsters::monster_class_from_char;
 use super::rooms_and_maps::check_param_table;
 use super::{
-    DRY, LUA_TNUMBER, ScriptCoord, game, location_coord, script_current_room, table_boolean,
-    table_boolean_opt, table_coord_at, table_int, table_option, table_position, table_string_opt,
+    DRY, LUA_TNUMBER, ScriptCoord, game, location_coord, optional_table_string,
+    script_current_room, table_boolean, table_boolean_or, table_coord_at, table_int, table_option,
+    table_position,
 };
 use crate::game::Game;
 use crate::lua::LUA_TFUNCTION;
@@ -174,25 +175,25 @@ pub(super) unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int 
                     std::ptr::null(),
                 ];
                 o.curse_state = i32::from(table_option(state, c"buc", c"random", &BUCS));
-                o.name = table_string_opt(state, c"name")
+                o.name = optional_table_string(state, c"name")
                     .map(|name| String::from_utf8_lossy(&name).into_owned());
                 o.quantity = i64::from(table_int_or_random(state, c"quantity", -1));
                 o.buried = table_boolean(state, c"buried", false);
                 o.lit = table_boolean(state, c"lit", false);
                 o.eroded = table_int(state, c"eroded", 0);
-                o.locked = table_boolean_opt(state, c"locked", -1);
-                o.trapped = table_boolean_opt(state, c"trapped", -1);
-                o.trap_known = table_boolean_opt(state, c"trap_known", -1);
+                o.locked = table_boolean_or(state, c"locked", -1);
+                o.trapped = table_boolean_or(state, c"trapped", -1);
+                o.trap_known = table_boolean_or(state, c"trap_known", -1);
                 o.recharged = table_int(state, c"recharged", 0);
                 o.greased = table_boolean(state, c"greased", false);
                 o.broken = table_boolean(state, c"broken", false);
                 o.achievement = table_boolean(state, c"achievement", false);
                 (object_x, object_y) = table_position(state);
-                let class = |state| match table_string_opt(state, c"class") {
+                let class = |state| match optional_table_string(state, c"class") {
                     Some(class) if class.len() == 1 => i32::from(class[0]),
                     _ => -1,
                 };
-                let id = table_string_opt(state, c"id")
+                let id = optional_table_string(state, c"id")
                     .map(|id| String::from_utf8_lossy(&id).into_owned());
                 o.id = crate::lua::obj::find_object_type(
                     state,
@@ -214,7 +215,7 @@ pub(super) unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int 
             if matches!(o.id, STATUE | EGG | CORPSE | TIN | FIGURINE) {
                 let mut species = None;
                 let mut not_species_object = false;
-                if let Some(wanted_species) = table_string_opt(state, c"montype") {
+                if let Some(wanted_species) = optional_table_string(state, c"montype") {
                     let is = |name: &[u8]| {
                         crate::support::util::compare_ignore_case(&wanted_species, name) == 0
                     };
@@ -291,7 +292,7 @@ pub(super) unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int 
                 }
             }
             if ffi::lua_type(state, -1) == LUA_TFUNCTION {
-                crate::lua::obj::push_obj(state, game, object);
+                crate::lua::obj::push_lua_object(state, game, object);
                 if crate::lua::protected_call(state, 1, 0) != crate::lua::LUA_OK {
                     return ffi::lua_error(state);
                 }
@@ -306,7 +307,7 @@ pub(super) unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int 
             // which returns an object that merged into a monster's inventory;
             // it is pushed as one freed while the script held it.
             let pushed = object.filter(|&object| game.objects.contains(object));
-            crate::lua::obj::push_obj(state, game, pushed);
+            crate::lua::obj::push_lua_object(state, game, pushed);
         }
         1
     })

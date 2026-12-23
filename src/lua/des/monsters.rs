@@ -14,8 +14,8 @@ use super::rooms_and_maps::check_param_table;
 use super::{
     AM_MASK, AM_SPLEV_RANDOM, APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_OBJECT,
     BOOL_RANDOM, DRY, HOT, NO_LOC_WARN, SOLID, ScriptCoord, WET, game, location_coord,
-    script_alignment_mask, script_current_room, table_align, table_boolean, table_boolean_opt,
-    table_coord_at, table_int, table_position, table_string_opt,
+    optional_table_string, script_alignment_mask, script_current_room, table_align, table_boolean,
+    table_boolean_or, table_coord_at, table_int, table_position,
 };
 use crate::dungeon::level::ROWNO;
 use crate::game::Game;
@@ -166,12 +166,12 @@ pub(super) unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int
                 by_string(&mut m, &given);
             } else {
                 check_param_table(state);
-                m.peaceful = table_boolean_opt(state, c"peaceful", BOOL_RANDOM);
-                m.asleep = table_boolean_opt(state, c"asleep", BOOL_RANDOM);
-                m.name = table_string_opt(state, c"name")
+                m.peaceful = table_boolean_or(state, c"peaceful", BOOL_RANDOM);
+                m.asleep = table_boolean_or(state, c"asleep", BOOL_RANDOM);
+                m.name = optional_table_string(state, c"name")
                     .map(|name| String::from_utf8_lossy(&name).into_owned());
                 m.alignment_mask = table_align(state);
-                m.female = table_boolean_opt(state, c"female", BOOL_RANDOM);
+                m.female = table_boolean_or(state, c"female", BOOL_RANDOM);
                 m.invisible = table_boolean(state, c"invisible", false);
                 m.cancelled = table_boolean(state, c"cancelled", false);
                 m.revived = table_boolean(state, c"revived", false);
@@ -183,7 +183,7 @@ pub(super) unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int
                 m.confused = table_boolean(state, c"confused", false);
                 m.waiting = table_boolean(state, c"waiting", false);
                 m.level_adjustment = table_int(state, c"m_lev_adj", 0);
-                let keep_default_invent = table_boolean_opt(state, c"keep_default_invent", -1);
+                let keep_default_invent = table_boolean_or(state, c"keep_default_invent", -1);
                 use crate::tables::ids::{
                     MM_ADJACENTOK, MM_IGNOREWATER, MM_NOCOUNTBIRTH, MM_NOGRP, MM_NOTAIL,
                 };
@@ -202,7 +202,7 @@ pub(super) unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int
                 if !table_boolean(state, c"countbirth", true) {
                     m.creation_flags |= MM_NOCOUNTBIRTH;
                 }
-                if let Some(appear_as) = table_string_opt(state, c"appear_as") {
+                if let Some(appear_as) = optional_table_string(state, c"appear_as") {
                     m.appearance_type = match appear_as.get(..4) {
                         Some(b"obj:") => APPEARANCE_OBJECT,
                         Some(b"mon:") => APPEARANCE_MONSTER,
@@ -213,7 +213,7 @@ pub(super) unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int
                 }
                 (monster_x, monster_y) = table_position(state);
                 let mut gender = NEUTRAL;
-                if let Some(id) = table_string_opt(state, c"id") {
+                if let Some(id) = optional_table_string(state, c"id") {
                     let game = self::game(state);
                     (m.id, gender) = find_monster_type(game, &String::from_utf8_lossy(&id));
                     if m.id == crate::tables::ids::NON_PM {
@@ -229,7 +229,7 @@ pub(super) unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int
                 if m.female == BOOL_RANDOM {
                     m.female = 0;
                 }
-                m.class = match table_string_opt(state, c"class") {
+                m.class = match optional_table_string(state, c"class") {
                     Some(class) if class.len() == 1 => i32::from(class[0]),
                     _ => -1,
                 };

@@ -76,13 +76,13 @@ pub(super) unsafe fn table_option(
 
 /// C: nhlua.c:get_table_boolean_opt()
 unsafe fn table_boolean(state: *mut ffi::lua_State, name: &CStr, default: bool) -> bool {
-    unsafe { table_boolean_opt(state, name, i32::from(default)) != 0 }
+    unsafe { table_boolean_or(state, name, i32::from(default)) != 0 }
 }
 
 /// A boolean field whose default need not be a boolean, such as
 /// `BOOL_RANDOM` (-1).
 /// C: nhlua.c:get_table_boolean_opt()
-unsafe fn table_boolean_opt(state: *mut ffi::lua_State, name: &CStr, default: i32) -> i32 {
+unsafe fn table_boolean_or(state: *mut ffi::lua_State, name: &CStr, default: i32) -> i32 {
     unsafe {
         ffi::lua_getfield(state, 1, name.as_ptr());
         let value = match ffi::lua_type(state, -1) {
@@ -312,7 +312,7 @@ pub(super) fn absolute_coord(game: &Game, x: i16, y: i16) -> crate::dungeon::lev
 }
 
 /// C: nhlua.c:get_table_str_opt()
-unsafe fn table_string_opt(state: *mut ffi::lua_State, name: &CStr) -> Option<Vec<u8>> {
+unsafe fn optional_table_string(state: *mut ffi::lua_State, name: &CStr) -> Option<Vec<u8>> {
     unsafe {
         ffi::lua_getfield(state, -1, name.as_ptr());
         let value = (ffi::lua_type(state, -1) != super::LUA_TNIL).then(|| {
@@ -340,9 +340,9 @@ unsafe fn table_map_char(state: *mut ffi::lua_State, name: &CStr) -> i8 {
 }
 
 /// C: nhlua.c:get_table_mapchr_opt()
-unsafe fn table_map_char_opt(state: *mut ffi::lua_State, name: &CStr, default: i8) -> i8 {
+unsafe fn table_map_char_or(state: *mut ffi::lua_State, name: &CStr, default: i8) -> i8 {
     unsafe {
-        match table_string_opt(state, name) {
+        match optional_table_string(state, name) {
             Some(terrain_name) if !terrain_name.is_empty() => {
                 let terrain = check_map_char(std::str::from_utf8(&terrain_name).ok());
                 if terrain == INVALID_TYPE {

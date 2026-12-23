@@ -44,7 +44,7 @@ tgetent tgetflag tgetnum tgetstr tgoto tparm tputs
 # Names of the Lua C API, of libc, and of the Lua tables that scripts call
 getuid mktime umask alloc ar ci ctx currentline errfunc hhmmss loadstring localtime nparams nsize
 osize param ptr qsort realloc sb src sys ud yyyymmdd tm_mon
-check_obj obj_add_to_container obj_at_location obj_bury obj_container
+obj_add_to_container obj_at_location obj_bury obj_container
 obj_contents obj_gc obj_is_null obj_new_from_name obj_next
 obj_objects_to_table obj_place obj_timer_has obj_timer_peek obj_timer_start
-obj_timer_stop obj_to_table push_obj register_obj
+obj_timer_stop obj_to_table register_obj

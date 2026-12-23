@@ -12,9 +12,9 @@
 //! C: nhlua.c
 
 use super::{
-    ANY_LOC, W_ANY, game, get_location, script_current_room, table_boolean, table_coords_or_region,
-    table_int, table_map_char, table_map_char_opt, table_option, table_position, table_region,
-    table_string_opt,
+    ANY_LOC, W_ANY, game, get_location, optional_table_string, script_current_room, table_boolean,
+    table_coords_or_region, table_int, table_map_char, table_map_char_or, table_option,
+    table_position, table_region,
 };
 use crate::dungeon::level::{COLNO, ROWNO, RoomKind, Terrain};
 use crate::game::Game;
@@ -25,13 +25,13 @@ use crate::lua::{LUA_TSTRING, LUA_TTABLE, raise_error};
 use std::ffi::{CStr, c_int};
 
 /// C: sp_lev.c:get_table_roomtype_opt()
-unsafe fn table_room_type_opt(
+unsafe fn table_room_type_or(
     state: *mut ffi::lua_State,
     name: &CStr,
     default: RoomKind,
 ) -> RoomKind {
     unsafe {
-        match table_string_opt(state, name) {
+        match optional_table_string(state, name) {
             // C reports an unknown type with impossible() and keeps the
             // default.
             Some(name) if !name.is_empty() => RoomKind::from_name(&name).unwrap_or(default),
@@ -165,7 +165,7 @@ pub(super) unsafe extern "C" fn des_room(state: *mut ffi::lua_State) -> c_int {
                 XALIGN_VALUE[table_option(state, c"xalign", c"random", &XALIGN) as usize];
             let vertical_alignment =
                 YALIGN_VALUE[table_option(state, c"yalign", c"random", &YALIGN) as usize];
-            let kind = table_room_type_opt(state, c"type", RoomKind::Ordinary);
+            let kind = table_room_type_or(state, c"type", RoomKind::Ordinary);
             if kind == RoomKind::Vault {
                 return raise_error(state, "des.room vaults are not ported yet");
             }
@@ -635,7 +635,7 @@ pub(super) unsafe extern "C" fn des_replace_terrain(state: *mut ffi::lua_State) 
             if to_terrain >= MAX_TYPE {
                 return 0;
             }
-            let from_terrain = table_map_char_opt(state, c"fromterrain", INVALID_TYPE);
+            let from_terrain = table_map_char_or(state, c"fromterrain", INVALID_TYPE);
             let mut map_fragment = None;
             if from_terrain == INVALID_TYPE {
                 ffi::lua_getfield(state, -1, c"mapfragment".as_ptr());
@@ -810,7 +810,7 @@ pub(super) unsafe extern "C" fn des_region(state: *mut ffi::lua_State) -> c_int 
             let irregular = table_boolean(state, c"irregular", false);
             let joined = table_boolean(state, c"joined", true);
             let do_arrival_room = table_boolean(state, c"arrival_room", false);
-            let region_type = table_room_type_opt(state, c"type", RoomKind::Ordinary);
+            let region_type = table_room_type_or(state, c"type", RoomKind::Ordinary);
             let lit = table_int(state, c"lit", -1);
             let [mut dx1, mut dy1, mut dx2, mut dy2] = table_coords_or_region(state);
             if [dx1, dy1, dx2, dy2] == [-1; 4] {

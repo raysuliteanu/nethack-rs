@@ -16,9 +16,9 @@ use super::rooms_and_maps::{INVALID_TYPE, check_map_char, check_param_table};
 use super::{
     ANY_LOC, D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_SECRET, D_TRAPPED, DRY, HOT,
     NO_LOC_WARN, ScriptCoord, W_ANY, W_EAST, W_NORTH, W_RANDOM, W_SOUTH, W_WEST, WET, game,
-    get_location, location_coord, script_alignment_mask, script_current_room, table_align,
-    table_boolean, table_boolean_opt, table_coord_at, table_int, table_map_char,
-    table_map_char_opt, table_option, table_position, table_region, table_string_opt,
+    get_location, location_coord, optional_table_string, script_alignment_mask,
+    script_current_room, table_align, table_boolean, table_boolean_or, table_coord_at, table_int,
+    table_map_char, table_map_char_or, table_option, table_position, table_region,
 };
 use crate::dungeon::level::{RoomKind, Terrain};
 use crate::game::Game;
@@ -387,8 +387,8 @@ unsafe fn add_level_region(
             table_region(state, c"region", false).expect("required");
         let excluded = table_region(state, c"exclude", true);
         let [mut d1, mut e1, mut d2, mut e2] = excluded.unwrap_or([-1; 4]);
-        let region_is_level = table_boolean_opt(state, c"region_islev", 0) != 0;
-        let mut exclusion_is_level = table_boolean_opt(state, c"exclude_islev", 0) != 0;
+        let region_is_level = table_boolean_or(state, c"region_islev", 0) != 0;
+        let mut exclusion_is_level = table_boolean_or(state, c"exclude_islev", 0) != 0;
         // No exclude area: keep the -1s off the map.
         if d1 < 0 {
             exclusion_is_level = true;
@@ -594,8 +594,8 @@ pub(super) unsafe extern "C" fn des_level_region(state: *mut ffi::lua_State) -> 
             check_param_table(state);
             // The LR_* values are the option indices.
             let region_type = table_option(state, c"type", c"stair-down", &REGIONTYPES);
-            let region_name =
-                table_string_opt(state, c"name").map(|n| String::from_utf8_lossy(&n).into_owned());
+            let region_name = optional_table_string(state, c"name")
+                .map(|n| String::from_utf8_lossy(&n).into_owned());
             add_level_region(state, region_type, region_name);
         }
         0
@@ -864,8 +864,8 @@ pub(super) unsafe extern "C" fn des_grave(state: *mut ffi::lua_State) -> c_int {
         } else {
             check_param_table(state);
             (x, y) = table_position(state);
-            text =
-                table_string_opt(state, c"text").map(|t| String::from_utf8_lossy(&t).into_owned());
+            text = optional_table_string(state, c"text")
+                .map(|t| String::from_utf8_lossy(&t).into_owned());
         }
         let game = game(state);
         let room = script_current_room(game);
@@ -972,8 +972,8 @@ pub(super) unsafe extern "C" fn des_maze_walk(state: *mut ffi::lua_State) -> c_i
             } else {
                 check_param_table(state);
                 (script_x, script_y) = table_position(state);
-                feature_kind = table_map_char_opt(state, c"typ", Terrain::Room as i8);
-                already_stocked = table_boolean_opt(state, c"stocked", 1) != 0;
+                feature_kind = table_map_char_or(state, c"typ", Terrain::Room as i8);
+                already_stocked = table_boolean_or(state, c"stocked", 1) != 0;
                 direction = MWDIRS2I[table_option(state, c"dir", c"random", &MWDIRS) as usize];
             }
             let game = game(state);
@@ -1055,16 +1055,16 @@ pub(super) unsafe extern "C" fn des_level_init(state: *mut ffi::lua_State) -> c_
             game(state).des_coder();
             check_param_table(state);
             let style = table_option(state, c"style", c"solidfill", &INITSTYLES);
-            let foreground_char = table_map_char_opt(state, c"fg", Terrain::Room as i8);
-            let mut background_char = table_map_char_opt(state, c"bg", INVALID_TYPE);
-            let smoothed = table_boolean_opt(state, c"smoothed", 0) != 0;
-            let joined = table_boolean_opt(state, c"joined", 0) != 0;
-            let mut lit = table_boolean_opt(state, c"lit", BOOL_RANDOM);
-            let walled = table_boolean_opt(state, c"walled", 0) != 0;
-            let filling = table_map_char_opt(state, c"filling", foreground_char);
+            let foreground_char = table_map_char_or(state, c"fg", Terrain::Room as i8);
+            let mut background_char = table_map_char_or(state, c"bg", INVALID_TYPE);
+            let smoothed = table_boolean_or(state, c"smoothed", 0) != 0;
+            let joined = table_boolean_or(state, c"joined", 0) != 0;
+            let mut lit = table_boolean_or(state, c"lit", BOOL_RANDOM);
+            let walled = table_boolean_or(state, c"walled", 0) != 0;
+            let filling = table_map_char_or(state, c"filling", foreground_char);
             let corridor_width = i32::from(table_int(state, c"corrwid", -1));
             let wall_thickness = i32::from(table_int(state, c"wallthick", -1));
-            let remove_dead_ends = table_boolean_opt(state, c"deadends", 1) == 0;
+            let remove_dead_ends = table_boolean_or(state, c"deadends", 1) == 0;
             let game = game(state);
             let coder = game.des_coder();
             coder.init_present = true;
@@ -1495,7 +1495,7 @@ pub(super) unsafe extern "C" fn des_feature(state: *mut ffi::lua_State) -> c_int
                 _ => &[],
             };
             for &(name, flag) in flags {
-                let mut value = table_boolean_opt(state, name, -2);
+                let mut value = table_boolean_or(state, name, -2);
                 if value != -2 {
                     let game = self::game(state);
                     if value == -1 {
@@ -1662,7 +1662,7 @@ pub(super) unsafe extern "C" fn des_trap(state: *mut ffi::lua_State) -> c_int {
             } else {
                 check_param_table(state);
                 (x, y) = table_position(state);
-                trap_type = match table_string_opt(state, c"type") {
+                trap_type = match optional_table_string(state, c"type") {
                     Some(name) if !name.is_empty() => trap_type_by_name(&name).or(Some(-1)),
                     _ => Some(-1),
                 };
