@@ -140,10 +140,9 @@ pub(crate) struct PositionPickerState {
     /// C: defaultHiliteState
     pub(crate) default_highlight_state: HighlightState,
     pub(crate) map_frame_color: Option<u8>,
-    /// C: gg.getposx
-    pub(crate) x: i16,
-    /// C: gg.getposy
-    pub(crate) y: i16,
+    /// Where the cursor is.
+    /// C: gg.getposx, gg.getposy
+    pub(crate) cursor: Coord,
 }
 
 /// C macro: sym.h:is_cmap_room()
@@ -1093,8 +1092,8 @@ impl Game {
             msg_given = true;
         }
         let (mut cursor_x, mut cursor_y) = (cursor.x, cursor.y);
-        self.position_picker.x = cursor_x;
-        self.position_picker.y = cursor_y;
+        self.position_picker.cursor.x = cursor_x;
+        self.position_picker.cursor.y = cursor_y;
         self.clip_around(cursor_x, cursor_y);
         let win_map = self.windows.map;
         self.window.set_cursor(win_map, cursor_x, cursor_y);
@@ -1346,8 +1345,8 @@ impl Game {
                     break;
                 }
             }
-            self.position_picker.x = cursor_x;
-            self.position_picker.y = cursor_y;
+            self.position_picker.cursor.x = cursor_x;
+            self.position_picker.cursor.y = cursor_y;
             self.clip_around(cursor_x, cursor_y);
             self.window.set_cursor(win_map, cursor_x, cursor_y);
             self.flush_screen(false);
@@ -1358,8 +1357,8 @@ impl Game {
         }
         cursor.x = cursor_x;
         cursor.y = cursor_y;
-        self.position_picker.x = 0;
-        self.position_picker.y = 0;
+        self.position_picker.cursor.x = 0;
+        self.position_picker.cursor.y = 0;
         self.set_position_highlight(None, None);
         self.key_bindings.mouse_buttons = mouse_buttons;
         self.hero.dx = hero_dx;
