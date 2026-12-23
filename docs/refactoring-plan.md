@@ -663,10 +663,48 @@ Where it came out smaller than planned:
   on its own.
 
 The `W_*` commit, whose rewrite was scripted, was read hunk by hunk by a
-second reviewer (415 hunks, no difference). Verified with `just verify` on
-macOS arm64 after each batch.
+second reviewer (415 hunks, no difference).
+
+Exit (5.6): `just verify` passes on macOS arm64 after each batch and on
+Linux arm64 at the end; x86-64 is CI's. `just bench-compare` shows no
+slowdown: the port is 1.94, 3.70 and 2.62 times faster than C for levels,
+turns and saves (1.98, 3.66 and 2.65 at the start; C's own times moved by
+more than that between the two runs).
+
+## The graph at the end of stage 1 (6.2)
+
+Rebuilt as in 0.2 (`tmp/dependency-graph-stage1-end/`).
+
+| | 0.2 | now |
+| --- | ---: | ---: |
+| modules | 193 | 207 |
+| edges | 6,450 | 6,470 |
+| largest strongly connected component | 182 | 191 |
+| the same, edges of three or more symbols | 150 | 154 |
+
+- The knot is unchanged, as expected: stage 1 moved code, not calls.
+- The hubs by accident shrank: modules using `teleport` went from 121 to
+  49, `vision` from 132 to 106, `hero/movement` from 93 to 81.
+- **A step back**: `tables` and `support/util` are no longer leaves. The
+  types `WornSlots`, `SkillKind`, `MonsterCreationFlags`,
+  `MonsterStrategy`, `SpeciesStatus` and `Coord` are defined in game
+  modules and used by the tables (293 references). Moving them down is the
+  first phase of stage 2.
+- Cohesion by directory is within 0.04 of 0.2's, except `interface` (0.23
+  to 0.30).
+
+Reviewed against the goals: 1 (verification out of the game), 2 (a module
+tree) and 3 (the public surface) are met as planned. 4 (types) is met for
+the constant families and indices, and only in part for coordinates and
+"none" values, for the reasons in "Phase 5 as done". The stage 2 plan is
+[refactoring-plan-stage-2.md](refactoring-plan-stage-2.md); the summary of
+stage 1 is [refactoring-stage-1-summary.md](refactoring-stage-1-summary.md).
 
 ## Stage 2 (outline)
+
+Superseded by [refactoring-plan-stage-2.md](refactoring-plan-stage-2.md),
+written at the end of stage 1 from the rebuilt graph. The outline as it
+stood when stage 1 began:
 
 Stage 2 begins with an ADR that supersedes the parts of
 [0004](adr/0004-game-state-model.md) and of the porting rules that keep
