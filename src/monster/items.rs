@@ -1,15 +1,15 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from muse.c, o_init.c, mhitm.c, trap.c,
-// dbridge.c, mthrowu.c, mhitu.c, mondata.c, music.c and artifact.c. The Git
+// from 2026. This file is derived from muse.c, o_init.c, mhitm.c, dbridge.c,
+// mthrowu.c, mhitu.c, mondata.c, trap.c, music.c and artifact.c. The Git
 // history records each change and its date.
 //
 // Copyright (C) 1990 by Ken Arromdee
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2011.
-// Copyright (c) Robert Patrick Rankin, 2013.
 // Copyright (c) 1989 by Jean-Christophe Collet
 // Copyright (c) Pasi Kallinen, 2016.
 // Copyright (c) Robert Patrick Rankin, 2012.
+// Copyright (c) Robert Patrick Rankin, 2013.
 // NetHack may be freely redistributed.  See license for details.
 
 //! Monsters using what they carry (`muse.c`): to get away or heal, against the
@@ -1147,26 +1147,6 @@ impl Game {
             self.maybe_unhide_at(spot.x, spot.y);
         }
         self.update_location(spot.x, spot.y);
-    }
-
-    /// The hero finds trap `trap`, even unseen.
-    /// C: trap.c:feeltrap()
-    pub(crate) fn feel_trap(&mut self, trap: usize) {
-        self.level.traps[trap].seen = true;
-        self.map_trap(trap, true);
-        // In case it's beneath something, redisplay the something.
-        let at = self.level.traps[trap].position;
-        self.update_location(at.x, at.y);
-    }
-
-    /// The hero sees trap `trap`.
-    /// C: trap.c:seetrap()
-    pub(crate) fn see_trap(&mut self, trap: usize) {
-        if !self.level.traps[trap].seen {
-            self.level.traps[trap].seen = true;
-            let Coord { x, y } = self.level.traps[trap].position;
-            self.update_location(x, y);
-        }
     }
 
     /// Monster `monster` takes the stairs or ladder; false if there is none.

@@ -1,11 +1,10 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from detect.c, do.c and trap.c. The Git
-// history records each change and its date.
+// from 2026. This file is derived from detect.c and do.c. The Git history
+// records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2018.
 // Copyright (c) Derek S. Ray, 2015.
-// Copyright (c) Robert Patrick Rankin, 2013.
 // NetHack may be freely redistributed.  See license for details.
 
 //! Searching (`detect.c`): the `s` command and automatic searching, which
@@ -18,74 +17,7 @@ use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{Coord, Terrain};
 use crate::game::{Game, MonsterId};
-use crate::tables::DEFSYMS;
 use crate::tables::ids::*;
-
-/// C: halu_trapnames[]
-const HALU_TRAPNAMES: [&str; 62] = [
-    "bottomless pit",
-    "polymorphism trap",
-    "devil teleporter",
-    "falling boulder trap",
-    "anti-anti-magic field",
-    "weeping gas trap",
-    "queasy board",
-    "electrified web",
-    "owlbear trap",
-    "sand mine",
-    "vacillating triangle",
-    "death trap",
-    "disintegration trap",
-    "ice trap",
-    "monochrome trap",
-    "axeblade trap",
-    "pool of boiling oil",
-    "pool of quicksand",
-    "field of caltrops",
-    "buzzsaw trap",
-    "spiked floor",
-    "revolving wall",
-    "uneven floor",
-    "finger trap",
-    "jack-in-a-box",
-    "yellow snow",
-    "booby trap",
-    "rat trap",
-    "poisoned nail",
-    "snare",
-    "whirlpool",
-    "trip wire",
-    "roach motel (tm)",
-    "negative space",
-    "tensor field",
-    "singularity",
-    "imperial fleet",
-    "black hole",
-    "thermal detonator",
-    "event horizon",
-    "entoptic phenomenon",
-    "sweet-smelling gas vent",
-    "phone booth",
-    "exploding runes",
-    "never-ending elevator",
-    "slime pit",
-    "warp zone",
-    "illusory floor",
-    "pile of poo",
-    "honey trap",
-    "tourist trap",
-    "banana peel",
-    "garden rake",
-    "whoopie cushion",
-    "box and stick trap",
-    "fly trap",
-    "legal trap",
-    "pit of snakes",
-    "pollywog trap",
-    "slippery slope",
-    "thirst trap",
-    "suntrap",
-];
 
 /// What came of looking for a hidden monster.
 /// C: the result of mfind0()
@@ -333,43 +265,6 @@ impl Game {
             self.window.display_window(map, true);
             self.redraw_screen();
         }
-    }
-
-    /// The name of trap type `kind`; `override_` ignores hallucination.
-    /// C: trap.c:trapname()
-    /// C macro: rm.h:trap_to_defsym()
-    pub fn trap_name(&mut self, trap_type: u8, override_: bool) -> String {
-        let mut trap_type = trap_type;
-        if self.hallucination() && !override_ {
-            let real = TRAPNUM as usize;
-            let total = real + HALU_TRAPNAMES.len();
-            let i = self.rng.below_on_display_rng(total as i32 + 1) as usize;
-            if i == total {
-                // Like "tourist trap".
-                let female = self.hero_own_form_is_female();
-                let role = if self.rng.below(3) != 0 {
-                    let name = &self.role.name;
-                    name.female
-                        .filter(|_| female)
-                        .or(name.male)
-                        .expect("a role name")
-                } else {
-                    self.rank_of(self.hero.experience_level, female)
-                };
-                return format!("{role} trap").to_lowercase();
-            }
-            if i >= real {
-                return HALU_TRAPNAMES[i - real].to_owned();
-            }
-            if i != 0 {
-                trap_type = i as u8;
-            }
-        }
-        let symbol = S_arrow_trap + u32::from(trap_type) - 1;
-        DEFSYMS[symbol as usize]
-            .explanation
-            .unwrap_or_default()
-            .to_owned()
     }
 
     /// Whether to refuse a command that only passes time next to a

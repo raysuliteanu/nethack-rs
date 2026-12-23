@@ -17,6 +17,8 @@
 use crate::dungeon::LevelAddress;
 use crate::dungeon::level::{Coord, Terrain};
 use crate::game::Game;
+use crate::tables::DEFSYMS;
+use crate::tables::ids::S_arrow_trap;
 use crate::tables::ids::{
     ACID_VENOM, AMULET_OF_YENDOR, ARMOR_CLASS, ARROW, ARROW_TRAP, BEAR_TRAP, BELL_OF_OPENING,
     BLINDING_VENOM, BOULDER, CANDELABRUM_OF_INVOCATION, CORPSE, CORPSTAT_INIT, CORPSTAT_NONE,
@@ -28,6 +30,72 @@ use crate::tables::ids::{
     TELEP_TRAP, TOOL_CLASS, TRAPDOOR, TRAPNUM, TRAPPED_CHEST, TRAPPED_DOOR, VIBRATING_SQUARE,
     WAX_CANDLE, WEAPON_CLASS, WEB,
 };
+
+/// C: halu_trapnames[]
+const HALU_TRAPNAMES: [&str; 62] = [
+    "bottomless pit",
+    "polymorphism trap",
+    "devil teleporter",
+    "falling boulder trap",
+    "anti-anti-magic field",
+    "weeping gas trap",
+    "queasy board",
+    "electrified web",
+    "owlbear trap",
+    "sand mine",
+    "vacillating triangle",
+    "death trap",
+    "disintegration trap",
+    "ice trap",
+    "monochrome trap",
+    "axeblade trap",
+    "pool of boiling oil",
+    "pool of quicksand",
+    "field of caltrops",
+    "buzzsaw trap",
+    "spiked floor",
+    "revolving wall",
+    "uneven floor",
+    "finger trap",
+    "jack-in-a-box",
+    "yellow snow",
+    "booby trap",
+    "rat trap",
+    "poisoned nail",
+    "snare",
+    "whirlpool",
+    "trip wire",
+    "roach motel (tm)",
+    "negative space",
+    "tensor field",
+    "singularity",
+    "imperial fleet",
+    "black hole",
+    "thermal detonator",
+    "event horizon",
+    "entoptic phenomenon",
+    "sweet-smelling gas vent",
+    "phone booth",
+    "exploding runes",
+    "never-ending elevator",
+    "slime pit",
+    "warp zone",
+    "illusory floor",
+    "pile of poo",
+    "honey trap",
+    "tourist trap",
+    "banana peel",
+    "garden rake",
+    "whoopie cushion",
+    "box and stick trap",
+    "fly trap",
+    "legal trap",
+    "pit of snakes",
+    "pollywog trap",
+    "slippery slope",
+    "thirst trap",
+    "suntrap",
+];
 
 /// The size of `struct trap` on the 64-bit lanes: ntrap 0, tx 8, ty 10, dst 12,
 /// launch 16, flags 20, one byte of padding at 21, vl 22..26, then six bytes of
@@ -1013,6 +1081,89 @@ impl Game {
         if !self.making_level && self.vision.can_see_location(x, y) {
             self.level
                 .set_seen_angles(Coord { x, y }, crate::display::vision::SVALL);
+        }
+    }
+
+    /// The name of trap type `kind`; `override_` ignores hallucination.
+    /// C: trap.c:trapname()
+    /// C macro: rm.h:trap_to_defsym()
+    pub fn trap_name(&mut self, trap_type: u8, override_: bool) -> String {
+        let mut trap_type = trap_type;
+        if self.hallucination() && !override_ {
+            let real = TRAPNUM as usize;
+            let total = real + HALU_TRAPNAMES.len();
+            let i = self.rng.below_on_display_rng(total as i32 + 1) as usize;
+            if i == total {
+                // Like "tourist trap".
+                let female = self.hero_own_form_is_female();
+                let role = if self.rng.below(3) != 0 {
+                    let name = &self.role.name;
+                    name.female
+                        .filter(|_| female)
+                        .or(name.male)
+                        .expect("a role name")
+                } else {
+                    self.rank_of(self.hero.experience_level, female)
+                };
+                return format!("{role} trap").to_lowercase();
+            }
+            if i >= real {
+                return HALU_TRAPNAMES[i - real].to_owned();
+            }
+            if i != 0 {
+                trap_type = i as u8;
+            }
+        }
+        let symbol = S_arrow_trap + u32::from(trap_type) - 1;
+        DEFSYMS[symbol as usize]
+            .explanation
+            .unwrap_or_default()
+            .to_owned()
+    }
+
+    /// Removes trap `trap` from the level.
+    /// C: trap.c:deltrap()
+    pub(crate) fn delete_trap(&mut self, trap: usize) {
+        let kind = i32::from(self.level.traps[trap].kind);
+        if is_pit(kind) {
+            self.separate_joined_pits(trap);
+        }
+        self.level.traps.remove(trap);
+        if matches!(kind, PIT | HOLE) {
+            self.check_sokoban_finished();
+        }
+    }
+
+    /// A boulder in monster `monster`'s pit, or over a hole, falls in.
+    /// C: trap.c:fill_pit()
+    pub(crate) fn fill_pit(&mut self, x: i16, y: i16) {
+        let pit = self.trap_at(Coord { x, y }).is_some_and(|t| {
+            let kind = i32::from(self.level.traps[t].kind);
+            crate::dungeon::trap::is_pit(kind) || crate::dungeon::trap::is_hole(kind)
+        });
+        if pit && let Some(boulder) = self.object_kind_id_at(BOULDER, x, y) {
+            self.extract_object(boulder);
+            self.floor_effects_with(boulder, x, y, "settle");
+        }
+    }
+
+    /// The hero finds trap `trap`, even unseen.
+    /// C: trap.c:feeltrap()
+    pub(crate) fn feel_trap(&mut self, trap: usize) {
+        self.level.traps[trap].seen = true;
+        self.map_trap(trap, true);
+        // In case it's beneath something, redisplay the something.
+        let at = self.level.traps[trap].position;
+        self.update_location(at.x, at.y);
+    }
+
+    /// The hero sees trap `trap`.
+    /// C: trap.c:seetrap()
+    pub(crate) fn see_trap(&mut self, trap: usize) {
+        if !self.level.traps[trap].seen {
+            self.level.traps[trap].seen = true;
+            let Coord { x, y } = self.level.traps[trap].position;
+            self.update_location(x, y);
         }
     }
 }

@@ -189,7 +189,7 @@ impl Game {
     /// Cuts pit `trap` off from the pits that it is joined to.
     /// C: trap.c:clear_conjoined_pits()
     /// C macro: hack.h:DIR_180()
-    fn separate_joined_pits(&mut self, trap: usize) {
+    pub(crate) fn separate_joined_pits(&mut self, trap: usize) {
         let at = self.level.traps[trap].position;
         let joined = std::mem::take(&mut self.level.traps[trap].launch_info[0]);
         for direction in 0..8 {
@@ -203,19 +203,6 @@ impl Game {
             {
                 self.level.traps[other].launch_info[0] &= !(1 << ((direction + 4) % 8));
             }
-        }
-    }
-
-    /// Removes trap `trap` from the level.
-    /// C: trap.c:deltrap()
-    pub(crate) fn delete_trap(&mut self, trap: usize) {
-        let kind = i32::from(self.level.traps[trap].kind);
-        if is_pit(kind) {
-            self.separate_joined_pits(trap);
-        }
-        self.level.traps.remove(trap);
-        if matches!(kind, PIT | HOLE) {
-            self.check_sokoban_finished();
         }
     }
 }

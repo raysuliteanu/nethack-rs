@@ -1515,19 +1515,6 @@ impl Game {
         self.monsters.get_mut(monster).worn_mask |= I_SPECIAL;
     }
 
-    /// A boulder in monster `monster`'s pit, or over a hole, falls in.
-    /// C: trap.c:fill_pit()
-    pub(crate) fn fill_pit(&mut self, x: i16, y: i16) {
-        let pit = self.trap_at(Coord { x, y }).is_some_and(|t| {
-            let kind = i32::from(self.level.traps[t].kind);
-            crate::dungeon::trap::is_pit(kind) || crate::dungeon::trap::is_hole(kind)
-        });
-        if pit && let Some(boulder) = self.object_kind_id_at(BOULDER, x, y) {
-            self.extract_object(boulder);
-            self.floor_effects_with(boulder, x, y, "settle");
-        }
-    }
-
     /// Whether any object lies at (`x`, `y`).
     /// C macro: rm.h:OBJ_AT()
     #[expect(dead_code, reason = "ported from C, not called yet")]
