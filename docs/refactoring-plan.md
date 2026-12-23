@@ -580,6 +580,29 @@ Not done: `get_` and `do_` prefixes (clear enough, high churn); the pair
 `Level::make_corridors()` and `Game::make_level_corridors()` keeps its
 names, since the two differ and no shorter pair of names says how.
 
+## Phase 4 as done
+
+99 commits in the order above: 16 merges of duplicates, 54 moves of
+functions to the module they belong in, 14 module changes (12 renames, the
+split of `stairs_and_dropping`, the end of `mines_and_boulders`), then 13
+commits of item renames through the IDE and two that settle the first
+naming cleanup's leftovers (`docs/naming-cleanup-questions.md` is gone; the
+exceptions list is regrouped).
+
+- `just port-coverage` did not change in any commit: a merge keeps every
+  `C:` marker of the functions it joins.
+- Each move between files was checked by script: every line it removes
+  reappears unchanged.
+- Left for stage 2, since each needs a decision about meaning and not only
+  a name: pairs that are probably but not provably the same
+  (`visible_control`/`visible_char`, the alignment and stoning pairs,
+  `report_monster`/`report_form`, `use_up_food`/`use_up_offering`);
+  constant prefixes not expanded (`TT_*`, `ACH_*`, `LR_*`); `PLNMSG_*`
+  and `G_GONE`, each defined in several files.
+
+Verified with `just verify` on macOS arm64 after the structural commits and
+again after the renames, on Linux arm64 at the end, and on x86-64 by CI.
+
 ## Phase 5 as designed
 
 A design record per family is in `tmp/types/`. What it changed in the plan:
