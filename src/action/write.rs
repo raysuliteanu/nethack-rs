@@ -13,7 +13,7 @@
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
 use crate::hero::new_hero::KEEN;
-use crate::inventory::{Chosen, ObjectSuitability};
+use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::tables::ids::*;
 
 /// C: write.c:write_ok()
@@ -224,7 +224,7 @@ impl Game {
             }
             _ => {}
         }
-        let what = crate::object_names::an(type_word);
+        let what = crate::object::names::an(type_word);
         self.becomes_literate(&format!("writing {what}"));
         let new_object = self.make_object(object_type, false, false);
         let buc_known = self.objects.get(paper).buc_known && self.objects.get(pen).buc_known;

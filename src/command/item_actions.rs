@@ -20,10 +20,10 @@ use crate::interface::window::{TextAttribute, WindowKind};
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE,
 };
-use crate::inventory::ObjectSuitability;
 use crate::level::Terrain;
-use crate::naming::{call_ok, name_ok};
-use crate::object_names::{HAND, an, make_plural};
+use crate::object::inventory::ObjectSuitability;
+use crate::object::names::{HAND, an, make_plural};
+use crate::object::naming::{call_ok, name_ok};
 use crate::tables::EXTCMDLIST;
 use crate::tables::ids::*;
 

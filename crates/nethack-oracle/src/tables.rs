@@ -325,13 +325,13 @@ pub fn c_artidisco() -> Vec<i16> {
 }
 
 /// C `artiexist[]`, indexed by artifact number.
-pub fn c_artiexist() -> Vec<nethack_rs::artifact::ArtifactState> {
+pub fn c_artiexist() -> Vec<nethack_rs::object::artifact::ArtifactState> {
     let count = c::misc_arti_nums_NROFARTIFACTS as usize + 1;
     // SAFETY: the accessor returns artiexist, which has NROFARTIFACTS + 1
     // entries.
     c_array(unsafe { nhrs_artiexist() }, count)
         .iter()
-        .map(|a| nethack_rs::artifact::ArtifactState {
+        .map(|a| nethack_rs::object::artifact::ArtifactState {
             exists: a.exists() != 0,
             found: a.found() != 0,
             gift: a.gift() != 0,

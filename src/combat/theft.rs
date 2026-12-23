@@ -13,7 +13,7 @@
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::AfterMove;
 use crate::monster::traits::Creature;
-use crate::object_names::FOOT;
+use crate::object::names::FOOT;
 use crate::tables::ids::*;
 use crate::teleport::RLOC_MSG;
 
@@ -755,12 +755,12 @@ impl Game {
                     "{name} pulls {what} away from you and absorbs {them}!"
                 ));
             } else {
-                let mut hands = self.body_part(crate::object_names::HAND).to_owned();
+                let mut hands = self.body_part(crate::object::names::HAND).to_owned();
                 if self.bimanual(object) {
                     hands = crate::command::item_actions::plural(&hands);
                 }
                 let are = self.object_tense(object, "are");
-                let what = crate::object_names::capitalized(what);
+                let what = crate::object::names::capitalized(what);
                 self.print_message(&format!("{what} {are} pulled from your {hands}!"));
             }
             self.remove_from_inventory(object);

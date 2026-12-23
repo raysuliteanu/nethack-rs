@@ -835,7 +835,7 @@ impl Game {
                     self.rng.range(4, 3)
                 } else {
                     let base = if self.class_of_type(object_type).direction
-                        == crate::object_types::NODIR
+                        == crate::object::types::NODIR
                     {
                         11
                     } else {

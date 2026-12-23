@@ -1003,7 +1003,7 @@ impl Game {
     /// branch, or above the Oracle a supply chest; true for a chest.
     /// C: mklev.c:fill_ordinary_room()
     fn make_bonus_items(&mut self, spot: Coord) -> bool {
-        use crate::object_creation::SPBOOK_NO_NOVEL;
+        use crate::object::creation::SPBOOK_NO_NOVEL;
         use crate::tables::ids::{
             ARMOR_CLASS, CHEST, CRAM_RATION, FOOD_CLASS, FOOD_RATION, GEM_CLASS, LARGE_BOX,
             LEMBAS_WAFER, POT_EXTRA_HEALING, POT_GAIN_ENERGY, POT_HEALING, POT_SPEED, POTION_CLASS,

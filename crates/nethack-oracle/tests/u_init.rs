@@ -12,7 +12,7 @@ use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::game::{Game, ObjectId};
 use nethack_rs::object::Object;
-use nethack_rs::worn::HeroWorn;
+use nethack_rs::object::worn::HeroWorn;
 use nethack_verification::oracle_startup::OracleOptions;
 use nethack_verification::rng_trace;
 

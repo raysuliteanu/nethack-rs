@@ -15,7 +15,7 @@
 use crate::game::{Game, ObjectId};
 use crate::level::Coord;
 use crate::monster::death::possessive;
-use crate::object_names::verb_tense;
+use crate::object::names::verb_tense;
 use crate::shop::goods::Alteration;
 use crate::tables::ids::*;
 

@@ -347,7 +347,7 @@ impl Game {
     /// [`Game::random_aligned_species_of_class`].
     /// C: makemon.c:mkclass()
     pub fn random_species_of_class(&mut self, class: i8, class_flags: u16) -> Option<i16> {
-        self.random_aligned_species_of_class(class, class_flags, crate::artifact::A_NONE)
+        self.random_aligned_species_of_class(class, class_flags, crate::object::artifact::A_NONE)
     }
 
     /// A random monster type of class `class` (of alignment `attack_type` unless
@@ -394,7 +394,7 @@ impl Game {
         let mut last = first;
         while last < special && self.monster_types[species_at(last)].symbol == class {
             let m = species_at(last);
-            if attack_type != crate::artifact::A_NONE
+            if attack_type != crate::object::artifact::A_NONE
                 && sign(i32::from(self.monster_types[m].alignment)) != sign(i32::from(attack_type))
             {
                 last += 1;
@@ -772,7 +772,7 @@ impl Game {
                 alignment = i32::from(minion_info.alignment);
             }
             // Unless the alignment is none, -5, 0 or 5.
-            if alignment != i32::from(crate::artifact::A_NONE) {
+            if alignment != i32::from(crate::object::artifact::A_NONE) {
                 alignment *= 5;
             }
         }
@@ -781,7 +781,7 @@ impl Game {
         let alignment_strength = alignment.abs();
         let malign = if monster_type.sound == MS_LEADER {
             -20
-        } else if alignment == i32::from(crate::artifact::A_NONE) {
+        } else if alignment == i32::from(crate::object::artifact::A_NONE) {
             if peaceful { 0 } else { 20 }
         } else if monster_type.always_peaceful() {
             if peaceful {
@@ -961,8 +961,8 @@ impl Game {
         } else {
             self.monster_types[m.species as usize].alignment
         };
-        if alignment == crate::artifact::A_NONE {
-            crate::artifact::A_NONE
+        if alignment == crate::object::artifact::A_NONE {
+            crate::object::artifact::A_NONE
         } else {
             alignment.signum()
         }
@@ -2537,8 +2537,8 @@ impl Game {
     /// C: do_name.c:christen_monst()
     /// C: do_name.c:new_mgivenname()
     pub fn name_monster(&mut self, monster: MonsterId, name: &str) {
-        let name = if name.len() + 1 > crate::artifact::PL_PSIZ {
-            &name[..crate::artifact::PL_PSIZ - 1]
+        let name = if name.len() + 1 > crate::object::artifact::PL_PSIZ {
+            &name[..crate::object::artifact::PL_PSIZ - 1]
         } else {
             name
         };
@@ -2830,7 +2830,7 @@ impl Game {
                 if self.making_level {
                     if x != 0 && y != 0 {
                         self.make_random_object_at(
-                            crate::object_creation::RANDOM_CLASS,
+                            crate::object::creation::RANDOM_CLASS,
                             x,
                             y,
                             true,
@@ -3076,7 +3076,7 @@ impl Game {
                 region: false,
             };
             let what = self.describe_hidden_monster(monster, how);
-            let what = crate::object_names::capitalized(what);
+            let what = crate::object::names::capitalized(what);
             self.say_monster_appears(x, y, &what, exclaim);
             return;
         }
@@ -3089,7 +3089,7 @@ impl Game {
     fn say_monster_appears(&mut self, x: i16, y: i16, what: &str, exclaim: bool) {
         self.set_message_location(x, y);
         let suddenly = if exclaim { " suddenly" } else { "" };
-        let verb = crate::object_names::verb_tense(Some(what), "appear");
+        let verb = crate::object::names::verb_tense(Some(what), "appear");
         let hero = self.hero.position;
         let place = if (x - hero.x).abs() <= 1 && (y - hero.y).abs() <= 1 {
             " next to you"

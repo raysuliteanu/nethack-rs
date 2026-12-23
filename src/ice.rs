@@ -92,7 +92,7 @@ impl Game {
         if let Some(first) = self.object_kind_id_at(BOULDER, x, y) {
             if self.vision.can_see_location(x, y) {
                 let name = self.object_name(first);
-                let name = crate::object_names::capitalized(crate::object_names::an(&name));
+                let name = crate::object::names::capitalized(crate::object::names::an(&name));
                 self.print_message(&format!("{name} settles..."));
             }
             let mut next = Some(first);

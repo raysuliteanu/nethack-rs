@@ -342,12 +342,12 @@ impl Game {
             let feature = if feature == "swamp" || terrain == Terrain::Ice {
                 feature
             } else {
-                crate::object_names::an(&feature)
+                crate::object::names::an(&feature)
             };
             let text = if self.flags.verbose {
                 format!("There is {feature} here.")
             } else {
-                format!("{}.", crate::object_names::capitalized(feature))
+                format!("{}.", crate::object::names::capitalized(feature))
             };
             if terrain == Terrain::Ice && self.flags.mention_decor {
                 self.message_no_repeat(&text);
@@ -683,7 +683,7 @@ impl Game {
             self.flush_screen(true);
             let mut look_flags = u32::from(picked_some);
             if described {
-                look_flags |= crate::inventory::LOOK_HERE_SKIPS_FEATURE;
+                look_flags |= crate::object::inventory::LOOK_HERE_SKIPS_FEATURE;
             }
             self.look_here(count, look_flags);
         } else {
@@ -731,7 +731,7 @@ impl Game {
             return None;
         }
         let name = self.full_object_name(object);
-        let name = crate::object_names::make_singular(name.as_bytes());
+        let name = crate::object::names::make_singular(name.as_bytes());
         let name = String::from_utf8_lossy(&name);
         let mut exceptions = self.options.autopickup_exceptions.iter();
         let matching = exceptions.find(|exception| exception.pattern.matches(&name))?;
@@ -852,7 +852,7 @@ impl Game {
             // UB-039: the hero looks like the engulfer, bug-compatible with C.
             let glyph = self.monster_glyph_as_male(engulfer);
             let shown = std::mem::replace(&mut self.hero.current_species, species);
-            let name = crate::object_names::an(&self.look_at_self());
+            let name = crate::object::names::an(&self.look_at_self());
             self.hero.current_species = shown;
             self.add_menu(
                 win,
@@ -1221,7 +1221,7 @@ impl Game {
         if Some(object) == self.worn.chain {
             return 0;
         }
-        if self.hero_touches_artifact(object) == crate::artifact::ArtifactTouch::Evaded {
+        if self.hero_touches_artifact(object) == crate::object::artifact::ArtifactTouch::Evaded {
             return 0;
         }
         let o = self.objects.get(object);
@@ -1341,7 +1341,7 @@ impl Game {
         let o = self.objects.get(object);
         let (object_type, class) = (o.kind, o.class);
         if object_type == BOULDER && self.sokoban_rules() {
-            let hand = self.body_part(crate::object_names::HAND);
+            let hand = self.body_part(crate::object::names::HAND);
             self.you(&format!("cannot get your {hand} around this boulder."));
             return -1;
         }

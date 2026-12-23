@@ -12,11 +12,11 @@
 //!
 //! C: minion.c
 
-use crate::artifact::A_NONE;
 use crate::game::{Game, MonsterId};
 use crate::monster::names::{Article, EXACT_NAME};
 use crate::monster::traits::Creature;
-use crate::object_names::plural_suffix;
+use crate::object::artifact::A_NONE;
+use crate::object::names::plural_suffix;
 use crate::tables::MonsterType;
 use crate::tables::ids::*;
 use crate::teleport::RLOC_MSG;

@@ -18,7 +18,7 @@ use crate::game::Game;
 use crate::interface::window::{WindowId, WindowKind};
 use crate::interface::window_helpers::{MENU_BEHAVE_STANDARD, PICK_NONE, PICK_ONE};
 use crate::level::{COLNO, Coord, ROOM_OFFSET, ROWNO, RoomKind, Terrain};
-use crate::object_names::{an, capitalized, plural_suffix};
+use crate::object::names::{an, capitalized, plural_suffix};
 use crate::persistence::save_layout::{
     LayoutFields, SaveError, SaveReader, SaveWriter, SavedLayout,
 };

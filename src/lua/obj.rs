@@ -473,7 +473,7 @@ unsafe extern "C" fn obj_new_from_name(state: *mut ffi::lua_State) -> c_int {
                 .to_vec();
                 ffi::lua_settop(state, -2);
                 let object = match game.read_object_name(Some(&name)) {
-                    Ok(crate::object_names::Wish::Object(object)) => Some(object),
+                    Ok(crate::object::names::Wish::Object(object)) => Some(object),
                     Ok(_) => None,
                     Err(message) => return raise_error(state, message),
                 };
@@ -496,7 +496,7 @@ unsafe extern "C" fn obj_new_from_name(state: *mut ffi::lua_State) -> c_int {
             } else {
                 let mut class = object_class_from_char(object_class);
                 if class >= MAXOCLASSES {
-                    class = crate::object_creation::RANDOM_CLASS;
+                    class = crate::object::creation::RANDOM_CLASS;
                 }
                 game.make_random_object(class, false)
             };

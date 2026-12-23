@@ -15,7 +15,7 @@ use crate::interface::window::{WindowId, WindowKind};
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_NONE, PICK_ONE,
 };
-use crate::object_names::plural_suffix;
+use crate::object::names::plural_suffix;
 use crate::tables::ids::*;
 
 /// The skills' names, but for bare-handed combat.

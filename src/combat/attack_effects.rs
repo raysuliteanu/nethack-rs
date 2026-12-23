@@ -22,17 +22,17 @@ use crate::combat::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
 use crate::combat::monster_fight::{
     ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_DEFENDER_DIED, ATTACK_HIT, ATTACK_MISSED,
 };
-use crate::erosion::ErosionType;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{Coord, Terrain};
 use crate::monster::death::possessive;
 use crate::monster::traits::Creature;
-use crate::object_names::LEG;
+use crate::object::erosion::ErosionType;
+use crate::object::names::LEG;
+use crate::object::worn::MSLOW;
 use crate::support::util::sign_of;
 use crate::tables::Attack;
 use crate::tables::ids::*;
 use crate::teleport::{RLOC_MSG, RLOC_NOMSG, is_on_map};
-use crate::worn::MSLOW;
 
 /// What an attack that hit does.
 /// C: struct mhitm_data
@@ -1269,7 +1269,7 @@ impl Game {
                 let place = if moat { "moat" } else { "pool of water" };
                 let female = self.monsters.get(aggressor).female;
                 let believed_y =
-                    crate::object_names::an(crate::monster::names::species_name(&t, female));
+                    crate::object::names::an(crate::monster::names::species_name(&t, female));
                 let killer = format!("{place} by {believed_y}");
                 self.hero_dies(
                     crate::end_of_game::Death::Drowned,
@@ -2060,7 +2060,7 @@ impl Game {
             self.exercise(A_CON, false);
             let species = self.monsters.get(aggressor).species;
             self.set_hero_lycanthropy(species);
-            self.retouch_equipment(crate::artifact_powers::DropUntouchable::Weapons);
+            self.retouch_equipment(crate::object::artifact_powers::DropUntouchable::Weapons);
         }
     }
 
@@ -2198,7 +2198,7 @@ impl Game {
         }
         if self.can_see_monster(d) {
             let verb = self.monster_type_of(d).stagger("stagger");
-            let verb = crate::object_names::verb_tense(None, verb);
+            let verb = crate::object::names::verb_tense(None, verb);
             self.report_monster(d, &format!("{verb} for a moment."));
         }
         self.monsters.get_mut(d).stunned = true;
@@ -2540,7 +2540,7 @@ impl Game {
                 Creature::Hero => "you".to_owned(),
                 Creature::Monster(d) => self.monster_name(d),
             };
-            let pass = crate::object_names::verb_tense(Some(&what), "pass");
+            let pass = crate::object::names::verb_tense(Some(&what), "pass");
             let whose = if thrown {
                 self.the_upper(&what)
             } else {
@@ -2902,7 +2902,7 @@ impl Game {
                 (Creature::Hero, None) => "you".to_owned(),
                 (Creature::Monster(m), None) => self.monster_name_your(m),
             };
-            let knock = crate::object_names::verb_tense(Some(&who), "knock");
+            let knock = crate::object::names::verb_tense(Some(&who), "knock");
             // Both draws are arguments of one C call, so their order is the
             // compiler's (UB-022).
             let (first, second) = (self.rng.below(2) != 0, self.rng.below(2) != 0);

@@ -15,17 +15,17 @@ use crate::combat::explosions::{BlastLook, BlastSource};
 use crate::combat::monster_fight::{ATTACK_DEFENDER_DIED, ATTACK_HIT, ATTACK_MISSED};
 use crate::display::{DISP_ALWAYS, DISP_END};
 use crate::end_of_game::{Death, Killer};
-use crate::erosion::ErosionType;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::AfterMove;
 use crate::monster::death::{XKILL_GIVEMSG, XKILL_NOCORPSE, XKILL_NOMSG, possessive};
 use crate::monster::monster_type::NATTK;
 use crate::monster::names::{Article, species_name};
 use crate::monster::traits::Creature;
-use crate::object_names::{LEG, STOMACH, an, capitalized, make_plural, verb_tense};
+use crate::object::erosion::ErosionType;
+use crate::object::names::{LEG, STOMACH, an, capitalized, make_plural, verb_tense};
+use crate::object::worn::MSLOW;
 use crate::tables::Attack;
 use crate::tables::ids::*;
-use crate::worn::MSLOW;
 
 fn plural(word: &str) -> String {
     String::from_utf8_lossy(&make_plural(word.as_bytes())).into_owned()

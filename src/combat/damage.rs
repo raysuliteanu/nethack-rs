@@ -16,9 +16,9 @@
 //! C: weapon.c
 //! C: artifact.c
 
-use crate::erosion::{EF_GREASE, EF_VERBOSE, ErosionOutcome, ErosionType};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::traits::Creature;
+use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionOutcome, ErosionType};
 use crate::tables::Artifact;
 use crate::tables::ids::*;
 
@@ -97,7 +97,8 @@ impl Game {
             if hero {
                 self.hero.alignment.kind != artifact.alignment
             } else {
-                t.alignment == crate::artifact::A_NONE || t.alignment.signum() != artifact.alignment
+                t.alignment == crate::object::artifact::A_NONE
+                    || t.alignment.signum() != artifact.alignment
             }
         } else if effects & SPFX_ATTK != 0 {
             if self.is_defended(creature, damage_type) {
@@ -443,7 +444,7 @@ impl Game {
             (PM_IRON_GOLEM, AD_FIRE) => (damage, false),
             _ => return,
         };
-        if slow && speed != crate::worn::MSLOW {
+        if slow && speed != crate::object::worn::MSLOW {
             self.monster_adjust_speed(monster, -1);
         }
         if heal != 0

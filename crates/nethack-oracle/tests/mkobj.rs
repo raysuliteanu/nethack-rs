@@ -120,7 +120,7 @@ fn mkobj_matches_c_for_every_class() {
                         .filter(|&c| game.object_types.class_probability_totals[c as usize] > 0),
                 )
                 .chain(std::iter::once(
-                    nethack_rs::object_creation::SPBOOK_NO_NOVEL,
+                    nethack_rs::object::creation::SPBOOK_NO_NOVEL,
                 ));
             for class in classes.collect::<Vec<_>>() {
                 let context = format!("seed {seed} round {round}, mkobj({class})");

@@ -18,7 +18,7 @@ use crate::level::{Coord, Terrain, cell_index};
 use crate::monster::genocide::Genocide;
 use crate::monster::traits::Creature;
 use crate::monster::trap::VIASITTING;
-use crate::object_names::{EYE, FOOT, HEAD};
+use crate::object::names::{EYE, FOOT, HEAD};
 use crate::tables::ids::*;
 use crate::trap::{TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB, is_hole};
 
@@ -264,7 +264,7 @@ impl Game {
                     } else {
                         plural(eye)
                     };
-                    let tingle = crate::object_names::verb_tense(Some(&eye), "tingle");
+                    let tingle = crate::object::names::verb_tense(Some(&eye), "tingle");
                     self.your(&format!("{eye} {tingle}..."));
                 }
             }

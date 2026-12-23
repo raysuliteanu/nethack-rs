@@ -19,7 +19,7 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::death::possessive;
 use crate::monster::names::{Article, SUPPRESS_SADDLE};
 use crate::monster::traits::Creature;
-use crate::object_names::capitalized;
+use crate::object::names::capitalized;
 use crate::tables::MonsterType;
 use crate::tables::ids::*;
 
@@ -1114,7 +1114,7 @@ impl Game {
                     let name = self.monster_name(monster);
                     self.you(&format!("touch {name}."));
                     let species = self.monster_species_name(monster);
-                    let cause = format!("falling off {}", crate::object_names::an(species));
+                    let cause = format!("falling off {}", crate::object::names::an(species));
                     self.petrify_hero(&cause);
                 }
             }

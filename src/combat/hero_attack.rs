@@ -16,7 +16,6 @@
 
 use crate::combat::monster_fight::{ATTACK_DEFENDER_DIED, ATTACK_HIT};
 use crate::combat::monster_missiles::exclamation;
-use crate::erosion::ErosionType;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::Coord;
 use crate::monster::creation::{
@@ -25,7 +24,8 @@ use crate::monster::creation::{
 use crate::monster::death::{XKILL_NOMSG, possessive};
 use crate::monster::movement::{MonsterMove, NO_TRAP_FLAGS};
 use crate::monster::traits::Creature;
-use crate::object_names::{HAND, an, capitalized, make_plural, verb_tense};
+use crate::object::erosion::ErosionType;
+use crate::object::names::{HAND, an, capitalized, make_plural, verb_tense};
 use crate::support::util::sign_of;
 use crate::tables::ids::*;
 use crate::tables::{Attack, MonsterType};
@@ -1654,9 +1654,9 @@ impl Game {
                     blow.reported = true;
                     let name = self.monster_name(monster);
                     let how = if self.objects.get(object).description_known {
-                        crate::object_names::CXN_PFX_THE
+                        crate::object::names::CXN_PFX_THE
                     } else {
-                        crate::object_names::CXN_ARTICLE
+                        crate::object::names::CXN_ARTICLE
                     };
                     let corpse = self.corpse_name(object, None, how);
                     self.you(&format!("hit {name} with {corpse}."));
@@ -1880,13 +1880,13 @@ impl Game {
                 let mut what = self.the_upper(&name);
                 if blow.kind == BlowKind::Melee && several {
                     let one = self.singular(object, Game::object_name);
-                    what = crate::object_names::capitalized(an(&one));
+                    what = crate::object::names::capitalized(an(&one));
                 }
                 if blow.target.has_eyes() && blow.target.index as i16 != PM_FLOATING_EYE {
-                    let face = self.monster_body_part(monster, crate::object_names::FACE);
+                    let face = self.monster_body_part(monster, crate::object::names::FACE);
                     whom = format!("{} {face}", possessive(&whom));
                 }
-                let splashes = crate::object_names::verb_tense(Some(&what), "splash");
+                let splashes = crate::object::names::verb_tense(Some(&what), "splash");
                 self.print_message(&format!("{what} {splashes} over {whom}!"));
             }
             self.make_monster_angry(monster, true);
@@ -2465,7 +2465,7 @@ impl Game {
     /// kicked with.
     /// C: uhitm.c:passive()
     fn passive_hits_boots(&mut self, damage_type: i32) {
-        use crate::erosion::{EF_GREASE, EF_VERBOSE, ErosionType};
+        use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionType};
         let Some(boots) = self.worn.boots else { return };
         let kind = match damage_type {
             AD_FIRE => ErosionType::Burn,

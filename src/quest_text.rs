@@ -161,9 +161,9 @@ impl Game {
                         Some(m @ (b'A' | b'a')) => {
                             let what = String::from_utf8_lossy(&buf).into_owned();
                             let what = if m == b'A' {
-                                crate::object_names::an_upper(&what)
+                                crate::object::names::an_upper(&what)
                             } else {
-                                crate::object_names::an(&what)
+                                crate::object::names::an(&what)
                             };
                             buf = what.into_bytes();
                             i += 1;
@@ -187,7 +187,7 @@ impl Game {
                             {
                                 *first = crate::support::util::upper_char(*first);
                             }
-                            buf = crate::object_names::make_plural(&buf);
+                            buf = crate::object::names::make_plural(&buf);
                             i += 1;
                         }
                         Some(m @ (b'S' | b's')) => {
@@ -256,7 +256,7 @@ impl Game {
             b'i' => self.role.intermediate_goal.unwrap_or_default().to_owned(),
             b'H' => self.role.home_base.unwrap_or_default().to_owned(),
             b'O' | b'o' => {
-                let name = crate::artifact::artifact_name(
+                let name = crate::object::artifact::artifact_name(
                     &self.artifacts.list,
                     i32::from(self.role.quest_artifact),
                 );
@@ -295,7 +295,7 @@ impl Game {
         // Eyes of the Overworld is the only plural artifact.
         let plural = who == b'o'
             && (name.to_ascii_lowercase().contains("eyes ")
-                || !crate::object_names::make_singular(name.as_bytes())
+                || !crate::object::names::make_singular(name.as_bytes())
                     .eq_ignore_ascii_case(name.as_bytes()));
         let pronoun = match lower_which {
             b'h' if plural => "they",

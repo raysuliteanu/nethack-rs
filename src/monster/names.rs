@@ -14,7 +14,7 @@
 
 use crate::game::{Game, MonsterId};
 use crate::monster::creation::APPEARANCE_MONSTER;
-use crate::object_names::{an, capitalized};
+use crate::object::names::{an, capitalized};
 use crate::tables::ids::*;
 use crate::tables::{GENDERS, Gender, MonsterType};
 
@@ -423,11 +423,11 @@ impl Game {
         other_text: Option<&str>,
     ) -> String {
         let itself = self.monster_name_or_itself(monster, monster);
-        let verbs = crate::object_names::verb_tense(Some(&itself), verb);
+        let verbs = crate::object::names::verb_tense(Some(&itself), verb);
         let mut name = name.to_owned();
         if verb == verbs {
             // A plural verb: "they" or a plural name.
-            let plural = crate::object_names::make_plural(name.as_bytes());
+            let plural = crate::object::names::make_plural(name.as_bytes());
             name = String::from_utf8_lossy(&plural).into_owned();
             if name.eq_ignore_ascii_case("they") {
                 let upper = name.starts_with('T');

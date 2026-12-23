@@ -358,7 +358,7 @@ impl Game {
             self.monster_types[monster.species as usize].alignment
         };
         self.monster_types[monster.species as usize].is_minion()
-            && alignment != crate::artifact::A_NONE
+            && alignment != crate::object::artifact::A_NONE
             && alignment > 0
     }
 
@@ -697,7 +697,7 @@ impl Game {
             return false;
         }
         let align = match level.door_flags & !AM_SHRINE & 7 {
-            0 => crate::artifact::A_NONE,
+            0 => crate::object::artifact::A_NONE,
             4 => 1,
             mask => mask as i8 - 2,
         };

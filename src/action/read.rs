@@ -18,14 +18,14 @@
 use crate::command::item_actions::plural;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::display::{DISP_BEAM, DISP_END};
-use crate::erosion::{EF_DESTROY, EF_PAY, ErosionOutcome, ErosionType};
 use crate::game::{Game, ObjectId};
 use crate::interface::menu_styles::ClassChoice;
 use crate::interface::window_helpers::PICK_ANY;
-use crate::inventory::{Chosen, ObjectSuitability};
 use crate::level::{Coord, Terrain};
-use crate::object_names::{HAND, HEAD, an, verb_tense};
-use crate::pickup::ObjectListFlags;
+use crate::object::erosion::{EF_DESTROY, EF_PAY, ErosionOutcome, ErosionType};
+use crate::object::inventory::{Chosen, ObjectSuitability};
+use crate::object::names::{HAND, HEAD, an, verb_tense};
+use crate::object::pickup::ObjectListFlags;
 use crate::shop::goods::Alteration;
 use crate::tables::ids::*;
 
@@ -671,7 +671,7 @@ impl Game {
         if class == WAND_CLASS {
             let limit = if object_type == WAN_WISHING {
                 1
-            } else if object_class.direction != crate::object_types::NODIR {
+            } else if object_class.direction != crate::object::types::NODIR {
                 8
             } else {
                 15
@@ -1818,7 +1818,7 @@ impl Game {
         }
         if self.hero.trap_turns != 0 && self.hero.trap_type == crate::trap::TT_BURIEDBALL {
             self.buried_ball_to_freedom();
-            let leg = self.body_part(crate::object_names::LEG);
+            let leg = self.body_part(crate::object::names::LEG);
             self.print_message_the(&format!("clasp on your {leg} vanishes."));
         }
         self.update_inventory();
@@ -2121,7 +2121,7 @@ impl Game {
                 let name = self.monster_name_upper(engulfer);
                 let t = self.monster_type_of(engulfer);
                 let how = if t.digests() {
-                    let stomach = self.monster_body_part(engulfer, crate::object_names::STOMACH);
+                    let stomach = self.monster_body_part(engulfer, crate::object::names::STOMACH);
                     format!(
                         "{} {stomach} is lit.",
                         crate::monster::death::possessive(&name)
@@ -2463,7 +2463,7 @@ impl Game {
                 }
             } else if engulfer.is_some() {
                 let whose = crate::monster::death::possessive(&self.monster_name(monster));
-                let stomach = self.monster_body_part(monster, crate::object_names::STOMACH);
+                let stomach = self.monster_body_part(monster, crate::object::names::STOMACH);
                 let head = self.body_part(HEAD);
                 self.you_hear(&format!(
                     "something hit {whose} {stomach} over your {head}!"

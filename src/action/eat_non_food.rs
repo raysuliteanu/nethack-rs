@@ -24,7 +24,7 @@ impl Game {
         if self.carried(object) {
             self.retouch_object(object, false)
         } else {
-            self.hero_touches_artifact(object) != crate::artifact::ArtifactTouch::Evaded
+            self.hero_touches_artifact(object) != crate::object::artifact::ArtifactTouch::Evaded
         }
     }
 

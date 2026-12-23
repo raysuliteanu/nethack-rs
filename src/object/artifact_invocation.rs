@@ -18,7 +18,7 @@ use crate::hero::attributes::TIMEOUT;
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::interface::window_helpers::NO_COLOR;
 use crate::interface::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_ONE};
-use crate::inventory::{Chosen, ObjectSuitability};
+use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::tables::ids::*;
 
 /// Invoked powers that are not properties of the hero.

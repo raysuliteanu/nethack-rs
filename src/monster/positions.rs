@@ -551,7 +551,7 @@ impl Game {
             self.monster_type_of(defender),
         );
         if self.makes_zombies(Creature::Monster(attacker))
-            && crate::object_creation::zombie_form(&terrain) != i32::from(NON_PM)
+            && crate::object::creation::zombie_form(&terrain) != i32::from(NON_PM)
         {
             // Don't let monsters created with the level fight each other.
             if a.made_by_level_generation && d.made_by_level_generation {

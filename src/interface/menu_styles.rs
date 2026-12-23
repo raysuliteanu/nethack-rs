@@ -18,8 +18,8 @@
 use crate::game::Game;
 use crate::game::ObjectId;
 use crate::interface::window::{TextAttribute, WindowKind};
-use crate::inventory::SORTLOOT_INVLET;
 use crate::lua::obj::object_class_from_char;
+use crate::object::inventory::SORTLOOT_INVLET;
 use crate::tables::DEF_OC_SYMS;
 use crate::tables::ids::*;
 
@@ -528,7 +528,7 @@ impl Game {
         if first && matches!(task, Task::PutIn | Task::TakeOut) {
             prefix = format!(
                 "{}: ",
-                crate::object_names::capitalized(task.verb().to_owned())
+                crate::object::names::capitalized(task.verb().to_owned())
             );
         }
         if task != Task::TakeOut {

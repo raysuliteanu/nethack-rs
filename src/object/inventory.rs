@@ -27,7 +27,7 @@ use crate::interface::window_helpers::{
     PICK_NONE, PICK_ONE,
 };
 use crate::level::{Coord, Terrain};
-use crate::object_names::{an, verb_tense};
+use crate::object::names::{an, verb_tense};
 use crate::tables::DEFSYMS;
 use crate::tables::ids::*;
 
@@ -1251,7 +1251,7 @@ impl Game {
                         "bare"
                     };
                     let hands = crate::command::item_actions::plural(
-                        self.body_part(crate::object_names::HAND),
+                        self.body_part(crate::object::names::HAND),
                     );
                     (
                         crate::display::NO_GLYPH,
@@ -1378,7 +1378,7 @@ impl Game {
         }
         let query = "What type of object do you want an inventory of?";
         let kind = if matches!(self.flags.menu_style, MENU_FULL | MENU_PARTIAL) {
-            let flags = crate::pickup::CategoryFlags {
+            let flags = crate::object::pickup::CategoryFlags {
                 buc_types: true,
                 just_picked: true,
                 billed,
@@ -1421,7 +1421,7 @@ impl Game {
                 None => i32::from(self.objects.get(o).class) == kind,
             })
             .collect();
-        let flags = crate::pickup::ObjectListFlags {
+        let flags = crate::object::pickup::ObjectListFlags {
             use_inventory_letters: self.flags.invlet_constant,
             in_inventory_order: true,
             include_venom: true,
@@ -2020,7 +2020,7 @@ impl Game {
                 } else {
                     "It's"
                 };
-                let name = self.corpse_name(felt, None, crate::object_names::CXN_ARTICLE);
+                let name = self.corpse_name(felt, None, crate::object::names::CXN_ARTICLE);
                 self.print_message(&format!("{its} {name}, unfortunately."));
                 self.feel_cockatrice(felt);
             }
@@ -2104,7 +2104,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let species = m.species;
         let objects = self.objects.object_chain(m.inventory);
-        let flags = crate::pickup::ObjectListFlags {
+        let flags = crate::object::pickup::ObjectListFlags {
             in_inventory_order: true,
             include_hero: self
                 .is_engulfing_hero(monster)
@@ -2124,7 +2124,7 @@ impl Game {
     /// C: invent.c:look_here()
     /// C: invent.c:display_minventory()
     fn look_inside_engulfer(&mut self, engulfer: crate::game::MonsterId) -> i32 {
-        use crate::object_names::STOMACH;
+        use crate::object::names::STOMACH;
         let verb = if self.blind() { "feel" } else { "see" };
         let whose = crate::monster::death::possessive(&self.monster_name(engulfer));
         let stomach = self.monster_body_part(engulfer, STOMACH);
@@ -2146,7 +2146,7 @@ impl Game {
             self.monster_name_never_it_upper(engulfer);
             // In a shop, without prices.
             self.instance_flags.suppress_price += 1;
-            let flags = crate::pickup::ObjectListFlags {
+            let flags = crate::object::pickup::ObjectListFlags {
                 in_inventory_order: true,
                 include_hero: Some(self.hero.current_species),
                 ..Default::default()
@@ -2537,7 +2537,8 @@ impl Game {
     /// The hero's hands, as a choice for doing `action`.
     /// C: invent.c:getobj_hands_txt()
     fn get_object_hands_text(&mut self, action: &str) -> String {
-        let hands = crate::command::item_actions::plural(self.body_part(crate::object_names::HAND));
+        let hands =
+            crate::command::item_actions::plural(self.body_part(crate::object::names::HAND));
         match action {
             "grease" => format!(
                 "your {}",
@@ -2545,11 +2546,11 @@ impl Game {
                     "gloves".to_owned()
                 } else {
                     crate::command::item_actions::plural(
-                        self.body_part(crate::object_names::FINGER),
+                        self.body_part(crate::object::names::FINGER),
                     )
                 }
             ),
-            "write with" => format!("your {}", self.body_part(crate::object_names::FINGERTIP)),
+            "write with" => format!("your {}", self.body_part(crate::object::names::FINGERTIP)),
             "wield" => format!(
                 "your {} {hands}{}",
                 if self.worn.gloves.is_some() {
@@ -2675,7 +2676,7 @@ impl Game {
             let was_polymorphed = self.hero_polymorphed();
             self.place_object(object, x, y);
             let touch = self.hero_touches_artifact(object);
-            if touch == crate::artifact::ArtifactTouch::Evaded {
+            if touch == crate::object::artifact::ArtifactTouch::Evaded {
                 self.extract_object(object);
                 self.drop_free(object, false);
                 return Some(object);

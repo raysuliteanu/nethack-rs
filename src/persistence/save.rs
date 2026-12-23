@@ -858,7 +858,7 @@ impl Game {
         for fruit in self.fruits.iter_mut().filter(|fruit| fruit.id >= 0) {
             writer.structure(fruit);
         }
-        writer.bytes(&[0; <crate::object_names::Fruit as SavedLayout>::SIZE]);
+        writer.bytes(&[0; <crate::object::names::Fruit as SavedLayout>::SIZE]);
     }
 
     /// C: o_init.c:savenames()

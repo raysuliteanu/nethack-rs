@@ -10,13 +10,8 @@
 
 pub mod action;
 pub mod action_context;
-pub mod artifact;
-pub mod artifact_invocation;
-pub mod artifact_powers;
 pub mod combat;
 pub mod command;
-pub mod container;
-pub mod discoveries;
 pub mod display;
 pub mod drawbridge;
 pub mod dungeon;
@@ -24,7 +19,6 @@ pub mod dungeon_init;
 pub mod dungeon_overview;
 pub mod elemental_planes;
 pub mod end_of_game;
-pub mod erosion;
 pub mod flags;
 pub mod game;
 pub mod game_loop;
@@ -32,22 +26,16 @@ pub mod hero;
 pub mod holding_traps;
 pub mod ice;
 pub mod interface;
-pub mod inventory;
 pub mod level;
 pub mod level_change;
 pub mod level_generation;
 pub mod lua;
 pub mod mines_and_boulders;
 pub mod monster;
-pub mod naming;
 pub mod object;
-pub mod object_creation;
-pub mod object_names;
-pub mod object_types;
 mod option_defaults;
 pub mod options;
 pub mod persistence;
-pub mod pickup;
 pub mod program;
 pub mod quest;
 pub mod quest_text;
@@ -60,12 +48,9 @@ pub mod statue_traps;
 pub mod support;
 pub mod tables;
 pub mod teleport;
-pub mod terrain_wishes;
 pub mod timer;
 pub mod trap;
 pub mod tributes;
-pub mod wishing;
-pub mod worn;
 
 /// A map coordinate or distance, `int16_t`.
 /// C: coordxy

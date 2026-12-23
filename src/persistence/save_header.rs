@@ -10,8 +10,8 @@
 //! and the version of the game that wrote it.
 //! C: version.c
 
-use crate::artifact::ArtifactState;
 use crate::game::Game;
+use crate::object::artifact::ArtifactState;
 use crate::persistence::save_layout::{
     LayoutFields, SaveError, SaveReader, SaveWriter, SavedLayout,
 };

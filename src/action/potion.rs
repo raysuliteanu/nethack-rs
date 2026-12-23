@@ -23,13 +23,13 @@
 use crate::action::eat::SICK_ALL;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::end_of_game::{DelayedKiller, Killer};
-use crate::erosion::{EF_GREASE, ErosionOutcome, ErosionType};
 use crate::game::{Game, ObjectId};
 use crate::hero::attributes::TIMEOUT;
-use crate::inventory::{Chosen, ObjectSuitability};
 use crate::level::{RoomKind, Terrain};
 use crate::monster::traits::Creature;
-use crate::object_names::an;
+use crate::object::erosion::{EF_GREASE, ErosionOutcome, ErosionType};
+use crate::object::inventory::{Chosen, ObjectSuitability};
+use crate::object::names::an;
 use crate::tables::ids::*;
 
 impl Game {
@@ -677,7 +677,7 @@ impl Game {
         }
         if self.hero.alignment.kind != old {
             self.hero.alignment.record = 0;
-            self.retouch_equipment(crate::artifact_powers::DropUntouchable::Nothing);
+            self.retouch_equipment(crate::object::artifact_powers::DropUntouchable::Nothing);
         }
     }
 
@@ -704,7 +704,7 @@ impl Game {
         self.you(&format!("have a {sudden}sense of a new direction."));
         if changed {
             self.hero.alignment.record = 0; // Slate is wiped clean.
-            self.retouch_equipment(crate::artifact_powers::DropUntouchable::Nothing);
+            self.retouch_equipment(crate::object::artifact_powers::DropUntouchable::Nothing);
         }
     }
 
@@ -868,7 +868,7 @@ impl Game {
     /// The hero, held by a trap, starts to levitate.
     /// C: trap.c:float_up()
     fn trap_holds_floating_hero(&mut self) {
-        use crate::object_names::LEG;
+        use crate::object::names::LEG;
         use crate::trap::{TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT};
         let leg = self.body_part(LEG);
         match self.hero.trap_type {
@@ -1531,7 +1531,7 @@ impl Game {
                     self.print_message("Ahh, a refreshing drink.");
                     self.burn_away_slime();
                 } else if self.objects.get(object).lit {
-                    let face = self.body_part(crate::object_names::FACE);
+                    let face = self.body_part(crate::object::names::FACE);
                     self.you(&format!("burn your {face}."));
                     let vulnerable = !self.has_property(FIRE_RES) || self.has_property(COLD_RES);
                     let damage = self.rng.dice(if vulnerable { 4 } else { 2 }, 4);
@@ -1940,7 +1940,7 @@ impl Game {
             .map_or(&b"slime mold"[..], |f| &f.name);
         let of = crate::support::util::find_substring_ignore_case(name, b" of ");
         let name = of.map_or(name, |i| &name[i + 4..]);
-        let name = crate::object_names::make_singular(name);
+        let name = crate::object::names::make_singular(name);
         let juice = if juice { " juice" } else { "" };
         format!("{}{juice}", String::from_utf8_lossy(&name))
     }
@@ -2009,7 +2009,7 @@ impl Game {
             self.you("are frozen in place!");
         } else {
             let feet =
-                crate::command::item_actions::plural(self.body_part(crate::object_names::FOOT));
+                crate::command::item_actions::plural(self.body_part(crate::object::names::FOOT));
             let floor = self.surface(self.hero.position.x, self.hero.position.y);
             self.your(&format!("{feet} are frozen to the {floor}!"));
         }
@@ -2130,7 +2130,7 @@ impl Game {
     pub fn speed_up(&mut self, duration: i64) {
         if self.very_fast() {
             let legs =
-                crate::command::item_actions::plural(self.body_part(crate::object_names::LEG));
+                crate::command::item_actions::plural(self.body_part(crate::object::names::LEG));
             self.your(&format!("{legs} get new energy."));
         } else {
             let much = if self.fast() { "" } else { "much " };
@@ -2269,7 +2269,7 @@ impl Game {
                     Some(_) => 3,
                 };
                 let damage = self.rng.roll(sides);
-                let head = self.body_part(crate::object_names::HEAD);
+                let head = self.body_part(crate::object::names::HEAD);
                 let ceiling = self.ceiling(x, y);
                 self.you(&format!("hit your {head} on the {ceiling}."));
                 let damage = self.maybe_half_physical_damage(damage);
@@ -2391,13 +2391,13 @@ impl Game {
     /// The hero's eye or eyes, and `verb` to go with them.
     pub(crate) fn eyes_that(&mut self, verb: &str) -> (String, String) {
         let one = self.creature_type(Creature::Hero).eye_count() == 1;
-        let eye = self.body_part(crate::object_names::EYE);
+        let eye = self.body_part(crate::object::names::EYE);
         let eyes = if one {
             eye.to_owned()
         } else {
             crate::command::item_actions::plural(eye)
         };
-        let verb = crate::object_names::verb_tense(Some(&eyes), verb);
+        let verb = crate::object::names::verb_tense(Some(&eyes), verb);
         (eyes, verb)
     }
 
@@ -2610,8 +2610,9 @@ impl Game {
         self.loop_state.allow_other_choice = false;
         let (name, short) = match chosen {
             Chosen::Hands => {
-                let hands =
-                    crate::command::item_actions::plural(self.body_part(crate::object_names::HAND));
+                let hands = crate::command::item_actions::plural(
+                    self.body_part(crate::object::names::HAND),
+                );
                 (format!("your {hands}"), "them")
             }
             Chosen::Object(object) => {
@@ -2693,7 +2694,8 @@ impl Game {
                 if self.objects.get(object).kind == POT_ACID {
                     self.objects.get_mut(object).in_use = true;
                 }
-                if self.water_damage(object, true) != crate::erosion::ErosionOutcome::Destroyed
+                if self.water_damage(object, true)
+                    != crate::object::erosion::ErosionOutcome::Destroyed
                     && self.objects.get(object).in_use
                 {
                     self.use_up(object);
@@ -2771,7 +2773,7 @@ impl Game {
             return ECMD_OK;
         }
         let Chosen::Object(object) = dipped else {
-            let hand = self.body_part(crate::object_names::HAND);
+            let hand = self.body_part(crate::object::names::HAND);
             self.you(&format!(
                 "can't fit your {hand} into the mouth of the bottle!"
             ));

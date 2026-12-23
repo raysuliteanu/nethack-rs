@@ -1149,7 +1149,7 @@ impl Game {
                 },
                 Next::Wiztrap => {
                     if self.wizard_mode && d.class == 0 {
-                        let wish = crate::terrain_wishes::TerrainWish {
+                        let wish = crate::object::terrain_wishes::TerrainWish {
                             blessed: d.blessed,
                             looted: d.looted,
                             locked: d.locked,
@@ -1989,8 +1989,11 @@ impl Game {
         }
         if d.class == 0
             && let Some(actual) = d.actual_name
-            && let Some((name, kind)) =
-                crate::artifact::find_artifact_by_name(&self.artifacts.list, d.s(actual), true)
+            && let Some((name, kind)) = crate::object::artifact::find_artifact_by_name(
+                &self.artifacts.list,
+                d.s(actual),
+                true,
+            )
         {
             // It's an artifact specified by name, not type.
             d.artifact_name = Some(name);
@@ -2364,9 +2367,12 @@ impl Game {
                 }
             }
             // An artifact name might need capitalization fixing.
-            let real =
-                crate::artifact::find_artifact_by_name(&self.artifacts.list, name.as_bytes(), true)
-                    .filter(|&(_, kind)| kind == self.objects.get(object).kind);
+            let real = crate::object::artifact::find_artifact_by_name(
+                &self.artifacts.list,
+                name.as_bytes(),
+                true,
+            )
+            .filter(|&(_, kind)| kind == self.objects.get(object).kind);
             if let Some((real, _)) = real {
                 name = real.to_owned();
             }
@@ -3445,8 +3451,12 @@ impl Game {
         }
         // A fruit given an artifact's name is formatted like the artifact.
         let artifact_name = if o.kind == SLIME_MOLD {
-            crate::artifact::find_artifact_by_name(&self.artifacts.list, base.as_bytes(), false)
-                .map(|(name, _)| name)
+            crate::object::artifact::find_artifact_by_name(
+                &self.artifacts.list,
+                base.as_bytes(),
+                false,
+            )
+            .map(|(name, _)| name)
         } else {
             None
         };
@@ -3900,7 +3910,7 @@ impl Game {
         let mut insert_the = false;
         let fruit_like_artifact = || {
             self.fruit_from_name(b, true).is_ok()
-                && crate::artifact::find_artifact_by_name(&self.artifacts.list, b, false)
+                && crate::object::artifact::find_artifact_by_name(&self.artifacts.list, b, false)
                     .is_none_or(|(a, _)| compare_ignore_case_n(a.as_bytes(), b"the ", 4) == 0)
         };
         if !b[0].is_ascii_uppercase() || fruit_like_artifact() || self.capitalized_monster_name(s) {
@@ -4283,7 +4293,8 @@ impl Game {
         let art = self.objects.get(object).artifact;
         if art != 0 {
             let mut out =
-                crate::artifact::artifact_name(&self.artifacts.list, i32::from(art)).to_owned();
+                crate::object::artifact::artifact_name(&self.artifacts.list, i32::from(art))
+                    .to_owned();
             if out.starts_with("The ") {
                 out.replace_range(0..1, "t");
             }

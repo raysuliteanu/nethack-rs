@@ -13,7 +13,7 @@
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::Coord;
 use crate::object::OBJ_INVENT;
-use crate::object_names::capitalized;
+use crate::object::names::capitalized;
 use crate::tables::ids::*;
 
 /// What brings a statue to life.

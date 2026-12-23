@@ -258,7 +258,7 @@ impl Game {
                 let what = self.object_name(object);
                 let what = self.the_upper(&what);
                 let name = crate::monster::death::possessive(&self.monster_name(monster));
-                let hand = self.monster_body_part(monster, crate::object_names::HAND);
+                let hand = self.monster_body_part(monster, crate::object::names::HAND);
                 let stops = self.object_tense(object, "stop");
                 self.print_message(&format!("{what} in {name} {hand} {stops} shining."));
             }

@@ -15,13 +15,13 @@
 use crate::command::enlightenment::LookedAt;
 use crate::command::item_actions::plural;
 use crate::end_of_game::Killer;
-use crate::erosion::ErosionOutcome;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::level::{Coord, Terrain};
 use crate::monster::movement::NO_TRAP_FLAGS;
 use crate::monster::traits::Creature;
-use crate::object_names::{ARM, FACE, HAND, HEAD, make_plural};
+use crate::object::erosion::ErosionOutcome;
+use crate::object::names::{ARM, FACE, HAND, HEAD, make_plural};
 use crate::tables::ids::*;
 
 /// In a fountain's flags: there is nothing more to find in it.
@@ -568,7 +568,8 @@ impl Game {
         if o.quantity != 1 || o.artifact != 0 {
             return false;
         }
-        let name = crate::artifact::artifact_name(&self.artifacts.list, i32::from(ART_EXCALIBUR));
+        let name =
+            crate::object::artifact::artifact_name(&self.artifacts.list, i32::from(ART_EXCALIBUR));
         !self.exist_artifact(LONG_SWORD, name)
     }
 
@@ -588,8 +589,10 @@ impl Game {
             }
             self.objects.get_mut(sword).erosion_proof = false;
             self.exercise(A_WIS, false);
-            let name =
-                crate::artifact::artifact_name(&self.artifacts.list, i32::from(ART_EXCALIBUR));
+            let name = crate::object::artifact::artifact_name(
+                &self.artifacts.list,
+                i32::from(ART_EXCALIBUR),
+            );
             let him = if self.flags.female { "her" } else { "him" };
             let text =
                 format!("was denied {name}!  The Lady of the Lake has deemed {him} unworthy");
@@ -598,8 +601,10 @@ impl Game {
             // The lady of the lake acts! - Eric Backus. Be *REAL* nice.
             self.print_message("From the murky depths, a hand reaches up to bless the sword.");
             self.print_message("As the hand retreats, the fountain disappears!");
-            let name =
-                crate::artifact::artifact_name(&self.artifacts.list, i32::from(ART_EXCALIBUR));
+            let name = crate::object::artifact::artifact_name(
+                &self.artifacts.list,
+                i32::from(ART_EXCALIBUR),
+            );
             let sword = self.name_object(sword, name, ONAME_VIA_DIP | ONAME_KNOW_ARTI);
             self.discover_artifact(ART_EXCALIBUR);
             self.bless(sword);
@@ -1001,7 +1006,7 @@ impl Game {
             let what = crate::tables::DEFSYMS[symbol as usize]
                 .explanation
                 .unwrap_or_default();
-            let what = crate::object_names::an(what);
+            let what = crate::object::names::an(what);
             self.print_message_the(&format!("sink transforms into {what}!"));
         }
         self.update_location(x, y);

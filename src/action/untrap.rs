@@ -15,13 +15,13 @@ use crate::command::item_actions::plural;
 use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::movement::{HVY_ENCUMBER, TEST_MOVE};
-use crate::inventory::{Chosen, ObjectSuitability};
 use crate::level::{Coord, Terrain};
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::monster::death::DismountReason;
 use crate::monster::traits::Creature;
 use crate::monster::trap::{FAILEDUNTRAP, NOWEBMSG};
-use crate::object_names::{ARM, FINGER, HAND, an};
+use crate::object::inventory::{Chosen, ObjectSuitability};
+use crate::object::names::{ARM, FINGER, HAND, an};
 use crate::tables::ids::*;
 use crate::trap::is_pit;
 

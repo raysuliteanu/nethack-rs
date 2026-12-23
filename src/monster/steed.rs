@@ -25,7 +25,7 @@ use crate::monster::names::{
     Article, SUPPRESS_HALLUCINATION, SUPPRESS_INVISIBLE, SUPPRESS_IT, SUPPRESS_SADDLE,
 };
 use crate::monster::traits::Creature;
-use crate::object_names::{LEG, an, capitalized};
+use crate::object::names::{LEG, an, capitalized};
 use crate::tables::ids::*;
 use crate::teleport::{RLOC_ERR, RLOC_NOMSG, is_on_map};
 use crate::trap::{TT_BEARTRAP, TT_PIT, TT_WEB};

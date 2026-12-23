@@ -19,10 +19,10 @@ use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME, XDIR, YDIR};
 use crate::display::{BACKTRACK, DISP_CHANGE, DISP_END, DISP_FLASH, DISP_TETHER};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::inventory::{Chosen, ObjectSuitability};
 use crate::level::{Coord, Terrain};
 use crate::monster::traits::Creature;
-use crate::object_names::{ARM, CXN_PFX_THE, FACE, FOOT, HAND, HEAD, an};
+use crate::object::inventory::{Chosen, ObjectSuitability};
+use crate::object::names::{ARM, CXN_PFX_THE, FACE, FOOT, HAND, HEAD, an};
 use crate::tables::ids::*;
 
 /// The hero's condensed strength with the Gauntlets of Power, enough to throw
@@ -667,7 +667,7 @@ impl Game {
         self.drop_for_lack_of_stamina(object);
 
         self.loop_state.thrown_object = Some(object);
-        self.objects.get_mut(object).how_lost = crate::pickup::LOST_THROWN;
+        self.objects.get_mut(object).how_lost = crate::object::pickup::LOST_THROWN;
         self.loop_state.returning_missile =
             self.comes_back(object, from.worn_mask).then_some(object);
         // Note: not applicable to the hero's direction of 0, 0, 0.
@@ -1810,7 +1810,7 @@ impl Game {
         if harmless {
             let what = self.the_simple_object_name(object);
             let what = self.the_upper(&what);
-            let hit = crate::object_names::verb_tense(Some(&what), "hit");
+            let hit = crate::object::names::verb_tense(Some(&what), "hit");
             self.print_message(&format!("{what} {hit} you but doesn't hurt."));
         }
         self.hit_floor(object, true);

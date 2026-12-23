@@ -26,7 +26,7 @@ use crate::interface::window::{TextAttribute, WindowId, WindowKind};
 use crate::monster::creation::APPEARANCE_MONSTER;
 use crate::monster::names::species_name;
 use crate::monster::traits::Creature;
-use crate::object_names::an;
+use crate::object::names::an;
 use crate::support::calendar::LocalTime;
 use crate::support::util::BUFSZ;
 use crate::tables::ids::*;
@@ -310,7 +310,7 @@ impl Game {
             }
             let shape = if vampire || shape_type.type_is_proper_name() {
                 shape.to_owned()
-            } else if crate::object_names::the_unique_monster(&shape_type) {
+            } else if crate::object::names::the_unique_monster(&shape_type) {
                 format!("the {shape}")
             } else {
                 an(shape)
@@ -1272,7 +1272,7 @@ impl Game {
             };
             let number = self.objects.get(artifact).artifact;
             let name = if number != 0 {
-                crate::artifact::artifact_name(&crate::tables::ARTIFACTS, number.into())
+                crate::object::artifact::artifact_name(&crate::tables::ARTIFACTS, number.into())
             } else {
                 self.object_types.types[kind as usize]
                     .name

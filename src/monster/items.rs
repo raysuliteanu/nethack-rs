@@ -21,12 +21,12 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{Coord, RoomKind, Terrain};
 use crate::monster::monster_type::NATTK;
 use crate::monster::traits::Creature;
-use crate::object_names::{HAND, an};
+use crate::object::names::{HAND, an};
+use crate::object::worn::MFAST;
 use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::ids::*;
 use crate::teleport::{RLOC_MSG, is_on_map};
 use crate::trap::{is_hole, is_pit};
-use crate::worn::MFAST;
 
 /// How a migrating monster arrives.
 /// C: MIGR_RANDOM
@@ -1114,7 +1114,7 @@ impl Game {
         let trap = self.trap_at(spot).expect("the trap it found");
         let t = self.monster_type_of(monster);
         if seen_place {
-            let verb = crate::object_names::verb_tense(None, t.locomotion("jump"));
+            let verb = crate::object::names::verb_tense(None, t.locomotion("jump"));
             let kind = self.level.traps[trap].kind;
             let (name, what) = self.in_call_order(
                 |g| g.monster_name_upper(monster),
@@ -1959,7 +1959,7 @@ impl Game {
         }
         if seen || trap_visible {
             let jumps = self.monster_type_of(monster).locomotion("jump");
-            let jumps = crate::object_names::verb_tense(None, jumps);
+            let jumps = crate::object::names::verb_tense(None, jumps);
             let (kind, trap_seen) = (self.level.traps[trap].kind, self.level.traps[trap].seen);
             let (name, what) = self.in_call_order(
                 |g| g.monster_name_or_someone_upper(monster),
@@ -2009,7 +2009,7 @@ impl Game {
         let weapon = self.the(&name);
         let mut hand = self.body_part(HAND).to_owned();
         if self.bimanual(target) {
-            hand = String::from_utf8_lossy(&crate::object_names::make_plural(hand.as_bytes()))
+            hand = String::from_utf8_lossy(&crate::object::names::make_plural(hand.as_bytes()))
                 .into_owned();
         }
         if seen {
@@ -2277,7 +2277,7 @@ impl Game {
             // Was seen, now invisible.
             if self.can_spot_monster(monster) {
                 let whose =
-                    crate::object_names::capitalized(crate::monster::death::possessive(&name));
+                    crate::object::names::capitalized(crate::monster::death::possessive(&name));
                 let how = if self.hallucination() {
                     "normal"
                 } else {
@@ -2412,7 +2412,7 @@ impl Game {
                     } else {
                         // Adjacent, additional items.
                         let what = self.full_object_name(object);
-                        let who = crate::object_names::capitalized(pronoun.to_owned());
+                        let who = crate::object::names::capitalized(pronoun.to_owned());
                         self.print_message(&format!("{who} removes {what}."));
                     }
                 }

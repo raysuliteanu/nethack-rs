@@ -18,7 +18,7 @@ use crate::level::{Coord, Terrain};
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_NOTHING, APPEARANCE_OBJECT};
 use crate::monster::death::possessive;
 use crate::monster::traits::Creature;
-use crate::object_names::an;
+use crate::object::names::an;
 use crate::tables::ids::*;
 use crate::trap::{TT_BURIEDBALL, TT_PIT};
 

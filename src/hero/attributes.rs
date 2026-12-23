@@ -327,7 +327,7 @@ impl Game {
             && property.extrinsic == 0
         {
             // C forgets the space before it (UB-056, bug-compatible with C).
-            let face = self.body_part(crate::object_names::FACE);
+            let face = self.body_part(crate::object::names::FACE);
             return format!("due to goop covering your {face}");
         } else {
             return String::new();

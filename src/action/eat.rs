@@ -20,9 +20,9 @@ use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, ObjectId};
 use crate::game_loop::{AfterMove, OccupationAction};
-use crate::inventory::{Chosen, ObjectSuitability};
 use crate::monster::traits::Creature;
-use crate::object_names::{CXN_NORMAL, CXN_PFX_THE, CXN_SINGULAR};
+use crate::object::inventory::{Chosen, ObjectSuitability};
+use crate::object::names::{CXN_NORMAL, CXN_PFX_THE, CXN_SINGULAR};
 use crate::tables::MonsterType;
 use crate::tables::ids::*;
 
@@ -719,7 +719,7 @@ impl Game {
     /// Logs the first animal product the hero eats, `food`.
     pub(crate) fn log_animal_product(&mut self, food: ObjectId) {
         let what = self.food_name(food, false);
-        let what = crate::object_names::an(&what);
+        let what = crate::object::names::an(&what);
         let text = format!("consumed animal products for the first time, by eating {what}");
         self.live_log(LOG_CONDUCT, &text);
     }
@@ -727,7 +727,7 @@ impl Game {
     /// Logs the first time the hero tastes `meat`, in `food`.
     pub(crate) fn log_meat(&mut self, food: ObjectId, meat: &str) {
         let what = self.food_name(food, false);
-        let what = crate::object_names::an(&what);
+        let what = crate::object::names::an(&what);
         let text = format!("tasted {meat} for the first time, by eating {what}");
         self.live_log(LOG_CONDUCT, &text);
     }
@@ -1022,7 +1022,7 @@ impl Game {
         }
         self.set_multi_turn(-turns);
         self.loop_state.multi_reason = Some("pretending to be a pile of gold".to_owned());
-        let own = crate::object_names::an(if self.hero_polymorphed() {
+        let own = crate::object::names::an(if self.hero_polymorphed() {
             self.hero_form_name()
         } else {
             self.race.noun.expect("a race noun")
@@ -1173,7 +1173,7 @@ impl Game {
         }
         if catches_lycanthropy >= LOW_PM {
             self.set_hero_lycanthropy(catches_lycanthropy);
-            self.retouch_equipment(crate::artifact_powers::DropUntouchable::Weapons);
+            self.retouch_equipment(crate::object::artifact_powers::DropUntouchable::Weapons);
         }
     }
 
@@ -1350,7 +1350,7 @@ impl Game {
         } else if hallucinating {
             let name = self.random_monster_name();
             plural(&name)
-        } else if crate::object_names::the_unique_monster(&self.monster_types[species as usize]) {
+        } else if crate::object::names::the_unique_monster(&self.monster_types[species as usize]) {
             self.the(name)
         } else if self.monster_types[species as usize].type_is_proper_name() {
             name.to_owned()
@@ -1564,7 +1564,7 @@ impl Game {
             let how = if self.hallucination() {
                 "trippy"
             } else {
-                self.body_part(crate::object_names::LIGHT_HEADED)
+                self.body_part(crate::object::names::LIGHT_HEADED)
             };
             self.you_feel(&format!("rather {how}."));
             let n = self.hero.properties[CONFUSION].intrinsic + i64::from(self.rng.dice(2, 4));
@@ -1810,7 +1810,7 @@ impl Game {
         let (vegan, vegetarian) = (monster_type.vegan(), monster_type.vegetarian());
         let (is_proper_name, unique) = (
             monster_type.type_is_proper_name(),
-            crate::object_names::the_unique_monster(monster_type),
+            crate::object::names::the_unique_monster(monster_type),
         );
         let yummy = if vegan {
             !carnivore && herbivore
@@ -1987,7 +1987,7 @@ impl Game {
                         "This food really hits the spot!"
                     });
                 } else if self.hero.nutrition < 700 {
-                    let stomach = self.body_part(crate::object_names::STOMACH);
+                    let stomach = self.body_part(crate::object::names::STOMACH);
                     self.print_message(&format!("This satiates your {stomach}!"));
                 }
             }
@@ -2211,11 +2211,11 @@ impl Game {
         }
         if how != 2 && self.hero.steed.is_none() {
             let both = W_RINGL | W_RINGR;
-            let mut name = self.body_part(crate::object_names::LEG).to_owned();
+            let mut name = self.body_part(crate::object::names::LEG).to_owned();
             if legs.extrinsic & both == both {
                 name = plural(&name);
             }
-            let feel = crate::object_names::verb_tense(Some(&name), "feel");
+            let feel = crate::object::names::verb_tense(Some(&name), "feel");
             self.your(&format!("{name} {feel} better."));
         }
         self.hero.properties[WOUNDED_LEGS].intrinsic = 0;
@@ -2971,7 +2971,7 @@ impl Game {
                 self.make_sick(0, None, true, SICK_VOMITABLE);
             }
             if self.hero.hunger_state >= FAINTING {
-                let stomach = self.body_part(crate::object_names::STOMACH);
+                let stomach = self.body_part(crate::object::names::STOMACH);
                 self.your(&format!("{stomach} heaves convulsively!"));
             } else {
                 vomited = true;

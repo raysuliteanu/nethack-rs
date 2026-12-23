@@ -13,15 +13,15 @@
 //!
 //! C: do_name.c
 
-use crate::artifact::PL_PSIZ;
 use crate::command::{ECMD_OK, QueuedCommand};
 use crate::game::{Game, ObjectId};
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE,
 };
-use crate::inventory::{Chosen, ObjectSuitability};
-use crate::object_names::{an, capitalized};
+use crate::object::artifact::PL_PSIZ;
+use crate::object::inventory::{Chosen, ObjectSuitability};
+use crate::object::names::{an, capitalized};
 use crate::tables::ids::*;
 
 /// Whether `object` can be named.
@@ -141,7 +141,7 @@ impl Game {
         // formatting routines which ignore any user-supplied name.
         let t = self.monster_type_of(monster);
         let m = self.monsters.get(monster);
-        let title = crate::object_names::capitalized(name.clone());
+        let title = crate::object::names::capitalized(name.clone());
         if t.generation_flags & G_UNIQ != 0 && !m.is_priest {
             if !self.is_already_named(monster, &name, &given) {
                 self.print_message(&format!("{title} doesn't like being called names!"));
@@ -195,7 +195,7 @@ impl Game {
         name: &str,
         given: &str,
     ) -> bool {
-        let title = crate::object_names::capitalized(name.to_owned());
+        let title = crate::object::names::capitalized(name.to_owned());
         let t = self.monster_type_of(monster);
         if given.is_empty() {
             // Attempt to erase existing name.
@@ -232,7 +232,7 @@ impl Game {
                 // Avoid gendered pronoun for riders.
                 self.print_message(&format!("{title} is already called that."));
             } else {
-                let he = crate::object_names::capitalized(self.monster_he(monster).to_owned());
+                let he = crate::object::names::capitalized(self.monster_he(monster).to_owned());
                 self.print_message(&format!("{he} is already called {name}."));
             }
             return true;
@@ -299,9 +299,11 @@ impl Game {
             return;
         }
         let object_type = o.kind;
-        if let Some((artifact_name, named_type)) =
-            crate::artifact::find_artifact_by_name(&self.artifacts.list, buf.as_bytes(), true)
-        {
+        if let Some((artifact_name, named_type)) = crate::object::artifact::find_artifact_by_name(
+            &self.artifacts.list,
+            buf.as_bytes(),
+            true,
+        ) {
             if self.restrict_name(object, artifact_name.as_bytes())
                 || self.exist_artifact(object_type, artifact_name)
             {

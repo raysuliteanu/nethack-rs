@@ -21,7 +21,7 @@ pub(crate) const SOUND_LIBRARY: &str = "nosound";
 
 use crate::game::{Game, MonsterId};
 use crate::level::{Coord, ROOM_OFFSET, RoomKind, Terrain};
-use crate::object_names::{HAIR, HEAD, NECK, verb_tense};
+use crate::object::names::{HAIR, HEAD, NECK, verb_tense};
 use crate::tables::ids::{MS_ANIMAL, PM_ORACLE, S_ANT};
 
 impl Game {

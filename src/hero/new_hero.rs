@@ -912,7 +912,7 @@ impl Game {
                     if self.object_types.types[i as usize].magic {
                         continue;
                     }
-                    if crate::object_types::JAPANESE_ITEMS.contains(&i) {
+                    if crate::object::types::JAPANESE_ITEMS.contains(&i) {
                         self.knows_object(i, false);
                     }
                 }
@@ -2320,7 +2320,7 @@ impl Game {
     /// Says that welded `object` cannot be let go.
     /// What the hero's hand is called in their present form, or `both`.
     pub(crate) fn hands(&mut self, both: bool) -> String {
-        let hand = self.body_part(crate::object_names::HAND);
+        let hand = self.body_part(crate::object::names::HAND);
         if both {
             crate::command::item_actions::plural(hand)
         } else {

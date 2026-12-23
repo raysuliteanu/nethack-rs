@@ -588,7 +588,7 @@ impl Game {
         };
         let seen_whole = !spots.iter().any(unseen);
         let seen_bounds = !spots.iter().filter(on_bounds).any(unseen);
-        let size = crate::object_names::an(&area.size_description());
+        let size = crate::object::names::an(&area.size_description());
         if seen_whole {
             let visible = spots
                 .iter()

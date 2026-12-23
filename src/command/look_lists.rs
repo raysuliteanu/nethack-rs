@@ -21,7 +21,7 @@ use crate::interface::pick_position::{
 };
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
 use crate::level::{COLNO, Coord, ROWNO, Terrain};
-use crate::object_names::{an, capitalized};
+use crate::object::names::{an, capitalized};
 use crate::tables::DEF_WARNSYMS;
 use crate::tables::ids::*;
 

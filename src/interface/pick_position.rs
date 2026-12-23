@@ -917,7 +917,7 @@ impl Game {
         }
         let prompt = format!(
             "Pick {}{}{}",
-            crate::object_names::an(GLOC_DESCR[location_kind][1]),
+            crate::object::names::an(GLOC_DESCR[location_kind][1]),
             GLOC_FILTERTXT[self.instance_flags.location_filter as usize],
             if self.instance_flags.location_travel_mode {
                 " for travel destination"

@@ -32,7 +32,7 @@ use crate::level::{Coord, Level, LevelError};
 use crate::lua::LuaEngine;
 use crate::monster::MonsterStore;
 use crate::object::ObjectStore;
-use crate::object_types::ObjectTypes;
+use crate::object::types::ObjectTypes;
 use crate::rng::{GamePhase, GameRng};
 use crate::tables::ids::G_NOCORPSE;
 use crate::tables::{MONSTERS, MonsterType, RACES, ROLES, Race, Role};
@@ -633,7 +633,7 @@ pub struct Game {
     pub inventory: Option<ObjectId>,
     /// The hero's worn and wielded objects.
     /// C: uarm
-    pub worn: crate::worn::HeroWorn,
+    pub worn: crate::object::worn::HeroWorn,
     /// The spells the hero knows.
     /// C: svs.spl_book
     pub spellbook: Vec<crate::hero::new_hero::Spell>,
@@ -771,7 +771,7 @@ pub struct Game {
     /// C: gc.Cmd
     pub key_bindings: crate::command::KeyBindings,
     /// The artifacts of this game.
-    pub artifacts: crate::artifact::Artifacts,
+    pub artifacts: crate::object::artifact::Artifacts,
     /// A level is being made.
     /// C: gi.in_mklev
     pub making_level: bool,
@@ -832,7 +832,7 @@ pub struct Game {
     pub down_destination: crate::level_generation::special_level::DestinationArea,
     /// The names given to slime molds, newest first.
     /// C: gf.ffruit
-    pub fruits: Vec<crate::object_names::Fruit>,
+    pub fruits: Vec<crate::object::names::Fruit>,
     /// The origin of the map part a level script is placing, which script
     /// coordinates are relative to.
     /// C: gx.xstart
@@ -994,7 +994,7 @@ pub struct Game {
     pub level_left_at: i64,
     /// The names of slime molds in bones being read.
     /// C: go.oldfruit
-    pub bones_fruits: Vec<crate::object_names::Fruit>,
+    pub bones_fruits: Vec<crate::object::names::Fruit>,
     /// New ids of the things and monsters of bones being read.
     /// C: gi.id_map
     pub bones_ids: std::collections::HashMap<u32, u32>,
@@ -1049,7 +1049,7 @@ impl Game {
             objects: ObjectStore::default(),
             monsters: MonsterStore::default(),
             inventory: None,
-            worn: crate::worn::HeroWorn::default(),
+            worn: crate::object::worn::HeroWorn::default(),
             spellbook: vec![
                 crate::hero::new_hero::Spell::default();
                 crate::hero::new_hero::MAXSPELL + 1
@@ -1102,7 +1102,7 @@ impl Game {
             numbered_lock: None,
             core_callback_counts: [0; crate::lua::core_state::NUM_NHCB],
             key_bindings: crate::command::KeyBindings::default(),
-            artifacts: crate::artifact::Artifacts::default(),
+            artifacts: crate::object::artifact::Artifacts::default(),
             making_level: false,
             making_themed_rooms: false,
             themed_room_failed: false,

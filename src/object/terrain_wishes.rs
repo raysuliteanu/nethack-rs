@@ -14,7 +14,7 @@ use crate::action::lock::{D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TR
 use crate::drawbridge::{DB_FLOOR, DB_ICE, DB_LAVA, DB_MOAT, DB_UNDER};
 use crate::game::Game;
 use crate::level::{COLNO, Coord, ROWNO, Terrain, W_NONDIGGABLE, W_NONPASSWALL};
-use crate::object_names::{an, an_upper, capitalized, starts_with_ignore_case};
+use crate::object::names::{an, an_upper, capitalized, starts_with_ignore_case};
 use crate::tables::ids::*;
 
 /// No alignment, as of an altar to Moloch.

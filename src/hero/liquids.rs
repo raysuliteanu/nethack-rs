@@ -24,7 +24,7 @@ use crate::interface::message::PLNMSG_BACK_ON_GROUND;
 use crate::level::{Coord, Terrain};
 use crate::monster::death::DismountReason;
 use crate::monster::traits::Creature;
-use crate::object_names::an;
+use crate::object::names::an;
 use crate::tables::ids::*;
 use crate::trap::TT_LAVA;
 

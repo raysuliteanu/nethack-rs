@@ -25,10 +25,10 @@ use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, NO_COLOR, PICK_ANY,
     PICK_ONE, QBUFSZ,
 };
-use crate::inventory::{Chosen, ObjectSuitability};
 use crate::level::Terrain;
-use crate::object_names::{capitalized, verb_tense};
-use crate::pickup::{ALL_TYPES_SELECTED, CategoryFlags, LOST_DROPPED, ObjectListFlags};
+use crate::object::inventory::{Chosen, ObjectSuitability};
+use crate::object::names::{capitalized, verb_tense};
+use crate::object::pickup::{ALL_TYPES_SELECTED, CategoryFlags, LOST_DROPPED, ObjectListFlags};
 use crate::tables::ids::*;
 
 /// What came of checking a container before emptying it, whose other
@@ -817,7 +817,7 @@ impl Game {
         if is_gold {
             self.objects.get_mut(item).weight = self.weight(item) as u32;
         }
-        if self.hero_touches_artifact(item) == crate::artifact::ArtifactTouch::Evaded {
+        if self.hero_touches_artifact(item) == crate::object::artifact::ArtifactTouch::Evaded {
             return 0;
         }
         if self.fatal_corpse_mistake(item) {
@@ -920,7 +920,7 @@ impl Game {
                     let name = self.monster_name_upper(cat);
                     self.print_message(&format!("{name} inside the box is still alive!"));
                 } else {
-                    let foot = self.body_part(crate::object_names::FOOT);
+                    let foot = self.body_part(crate::object::names::FOOT);
                     self.you(&format!("think something brushed your {foot}."));
                 }
                 self.name_monster(cat, "Schroedinger's Cat");

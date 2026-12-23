@@ -23,14 +23,14 @@ use crate::combat::explosions::{BlastLook, BlastSource};
 use crate::command::item_actions::plural;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::display::{DISP_BEAM, DISP_END};
-use crate::erosion::{EF_GREASE, ErosionOutcome, ErosionType};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::inventory::{Chosen, ObjectSuitability};
 use crate::level::{Coord, Terrain};
 use crate::monster::traits::Creature;
+use crate::object::erosion::{EF_GREASE, ErosionOutcome, ErosionType};
+use crate::object::inventory::{Chosen, ObjectSuitability};
+use crate::object::names::{FACE, FOOT, HEAD};
+use crate::object::types::{IMMEDIATE, NODIR};
 use crate::object::{OBJ_FLOOR, OBJ_INVENT};
-use crate::object_names::{FACE, FOOT, HEAD};
-use crate::object_types::{IMMEDIATE, NODIR};
 use crate::tables::ids::*;
 use crate::timer::{REVIVE_MON, ROT_CORPSE, TIMER_OBJECT, TimerArg};
 
@@ -1766,7 +1766,7 @@ impl Game {
                     let name = if the {
                         format!("{}!", self.the(&name))
                     } else {
-                        format!("{}.", crate::object_names::an(&name))
+                        format!("{}.", crate::object::names::an(&name))
                     };
                     self.you(&format!("find {name}"));
                     learn_it = !hallucinating;
@@ -2078,7 +2078,7 @@ impl Game {
             } else {
                 "cat".to_owned()
             };
-            let cat = crate::object_names::an(&cat);
+            let cat = crate::object::names::an(&cat);
             self.you(&format!(
                 "aren't sure whether {name} has {cat} or its corpse inside."
             ));
@@ -2096,7 +2096,7 @@ impl Game {
                     Game::a_simple_object_name,
                 )
                 .unwrap_or_else(|| "that".to_owned());
-            let flags = crate::pickup::ObjectListFlags {
+            let flags = crate::object::pickup::ObjectListFlags {
                 in_inventory_order: true,
                 ..Default::default()
             };
@@ -3042,7 +3042,7 @@ impl Game {
             if !t.is_whirly() {
                 if t.digests() {
                     let whose = crate::monster::death::possessive(&self.monster_name(engulfer));
-                    let stomach = self.monster_body_part(engulfer, crate::object_names::STOMACH);
+                    let stomach = self.monster_body_part(engulfer, crate::object::names::STOMACH);
                     self.you(&format!("pierce {whose} {stomach} wall!"));
                 }
                 let unique = t.generation_flags & G_UNIQ != 0;
@@ -3767,7 +3767,7 @@ impl Game {
                     let name = &names[1];
                     self.print_message(&format!("{destroyed_count} {name} burn."));
                 } else {
-                    let name = crate::object_names::an_upper(&names[0]);
+                    let name = crate::object::names::an_upper(&names[0]);
                     self.print_message(&format!("{name} burns."));
                 }
             }
@@ -4182,7 +4182,7 @@ impl Game {
                 if count == 1 {
                     self.lose_hit_points(damage, what);
                 } else {
-                    let what = crate::object_names::make_plural(what.as_bytes());
+                    let what = crate::object::names::make_plural(what.as_bytes());
                     let what = String::from_utf8_lossy(&what).into_owned();
                     self.lose_hit_points(damage, crate::end_of_game::Killer::By(&what));
                 }

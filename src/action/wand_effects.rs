@@ -26,10 +26,10 @@ use crate::monster::death::{XKILL_GIVEMSG, XKILL_NOCORPSE};
 use crate::monster::movement::TrapResult;
 use crate::monster::traits::Creature;
 use crate::monster::trap::FORCETRAP;
-use crate::object_names::{an, capitalized};
+use crate::object::names::{an, capitalized};
+use crate::object::worn::{MFAST, MSLOW};
 use crate::tables::ids::*;
 use crate::teleport::RLOC_MSG;
-use crate::worn::{MFAST, MSLOW};
 
 /// What a zap did to a monster, beyond its own effect.
 #[derive(Clone, Copy, Debug)]
@@ -738,7 +738,7 @@ impl Game {
             if self.has_property(WOUNDED_LEGS) {
                 // Both apply to steed instead of hero when mounted.
                 let legs = self.hero.properties[WOUNDED_LEGS].extrinsic & (W_RINGL | W_RINGR);
-                let leg = self.monster_body_part(monster, crate::object_names::LEG);
+                let leg = self.monster_body_part(monster, crate::object::names::LEG);
                 let leg = if legs == W_RINGL | W_RINGR {
                     crate::command::item_actions::plural(leg)
                 } else {

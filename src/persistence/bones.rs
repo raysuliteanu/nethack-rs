@@ -578,7 +578,7 @@ impl Game {
             }
         }
         for engraving in &mut self.level.engravings {
-            engraving.actual = crate::object_names::sanitized(&engraving.actual);
+            engraving.actual = crate::object::names::sanitized(&engraving.actual);
         }
         self.hero.roleplay.bones_count += 1;
         if self.wizard_mode && self.ask_yes_no("Unlink bones?", "yn", b'n', true) == b'n' {
@@ -607,7 +607,7 @@ impl Game {
         for monster in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get_mut(monster);
             if let Some(name) = m.extensions.as_mut().and_then(|x| x.given_name.as_mut()) {
-                *name = crate::object_names::sanitized(name);
+                *name = crate::object::names::sanitized(name);
             }
             if m.max_hit_points == DEFUNCT_MONSTER {
                 self.remove_monster(monster);
@@ -650,7 +650,7 @@ impl Game {
             } else if let Some(x) = self.objects.get_mut(object).extensions.as_mut()
                 && let Some(name) = x.name.as_mut()
             {
-                *name = crate::object_names::sanitized(name);
+                *name = crate::object::names::sanitized(name);
             }
             let o = self.objects.get(object);
             if o.class == FOOD_CLASS && o.nutrition_left != 0 {

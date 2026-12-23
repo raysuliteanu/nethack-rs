@@ -10,8 +10,8 @@ use std::path::Path;
 use nethack_oracle::tables::{c_artidisco, c_artiexist};
 use nethack_oracle::{Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
-use nethack_rs::artifact::{artifact_name, find_artifact_by_name};
 use nethack_rs::game::Game;
+use nethack_rs::object::artifact::{artifact_name, find_artifact_by_name};
 use nethack_rs::tables::ids::{
     AFTER_LAST_ARTIFACT, LUCKSTONE, MAXOCLASSES, NROFARTIFACTS, NUM_OBJECTS, SPFX_LUCK,
 };

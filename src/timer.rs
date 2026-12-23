@@ -418,7 +418,7 @@ impl Game {
                 2 => Some("Your skin begins to peel away.".to_owned()),
                 _ => {
                     let what = if self.hallucination() {
-                        crate::object_names::an(&self.random_monster_name())
+                        crate::object::names::an(&self.random_monster_name())
                     } else {
                         "a green slime".to_owned()
                     };
@@ -832,7 +832,7 @@ impl Game {
     /// C: timeout.c:learn_egg_type()
     pub fn learn_egg_type(&mut self, species: i32) {
         let species = crate::monster::monster_type::little_to_big(species);
-        self.monster_vitals[species as usize].flags |= crate::object_names::MV_KNOWS_EGG;
+        self.monster_vitals[species as usize].flags |= crate::object::names::MV_KNOWS_EGG;
         self.update_inventory();
     }
 
@@ -849,29 +849,30 @@ impl Game {
             let o = self.objects.get(object);
             let one = o.quantity == 1;
             let description_known = o.description_known;
-            let what = if self.instance_flags.last_msg == crate::inventory::PLNMSG_ONE_ITEM_HERE {
-                if one {
-                    "it"
-                } else if hallucinating {
-                    "they"
+            let what =
+                if self.instance_flags.last_msg == crate::object::inventory::PLNMSG_ONE_ITEM_HERE {
+                    if one {
+                        "it"
+                    } else if hallucinating {
+                        "they"
+                    } else {
+                        "them"
+                    }
+                    .to_owned()
+                } else if description_known || !self.blind() {
+                    self.full_object_name(object)
                 } else {
-                    "them"
-                }
-                .to_owned()
-            } else if description_known || !self.blind() {
-                self.full_object_name(object)
-            } else {
-                match self.object_kind_id_at(ROCK, x, y) {
-                    None => "something",
-                    Some(r) if self.objects.get(r).quantity == 1 => "a rock",
-                    Some(_) => "some rocks",
-                }
-                .to_owned()
-            };
+                    match self.object_kind_id_at(ROCK, x, y) {
+                        None => "something",
+                        Some(r) if self.objects.get(r).quantity == 1 => "a rock",
+                        Some(_) => "some rocks",
+                    }
+                    .to_owned()
+                };
             if hallucinating {
-                let what = crate::object_names::capitalized(what);
+                let what = crate::object::names::capitalized(what);
                 let s = if one { "s" } else { "" };
-                let foot = self.body_part(crate::object_names::FOOT);
+                let foot = self.body_part(crate::object::names::FOOT);
                 self.print_message(&format!("Egads!  {what} bite{s} your {foot}!"));
             } else {
                 self.you(&format!("trip over {what}."));
@@ -882,7 +883,7 @@ impl Game {
             {
                 let species = self.objects.get(object).corpse_species;
                 let name = self.monster_types[species as usize].names[2].expect("a name");
-                let name = crate::object_names::an(name);
+                let name = crate::object::names::an(name);
                 self.petrify_hero(&format!("tripping over {name} corpse"));
             }
             return;
@@ -896,7 +897,7 @@ impl Game {
                 use crate::monster::names::{Article, SUPPRESS_SADDLE};
                 let name =
                     self.monster_name_with(steed, Article::The, None, SUPPRESS_SADDLE, false);
-                crate::object_names::capitalized(name)
+                crate::object::names::capitalized(name)
             });
             let slips = self.rng.below(2) != 0;
             let verb = match (who.is_some(), slips) {
@@ -939,8 +940,9 @@ impl Game {
         }
         if self.hero.steed.is_some() {
             if !self.saddle_is_cursed() {
-                let foot =
-                    crate::command::item_actions::plural(self.body_part(crate::object_names::FOOT));
+                let foot = crate::command::item_actions::plural(
+                    self.body_part(crate::object::names::FOOT),
+                );
                 match self.rng.below(4) {
                     1 => self.your(&format!("{foot} slip out of the stirrups.")),
                     2 => self.you("let go of the reins."),
@@ -956,7 +958,7 @@ impl Game {
                 let what = if hallucinating {
                     "elbow".to_owned()
                 } else {
-                    crate::command::item_actions::plural(self.body_part(crate::object_names::FOOT))
+                    crate::command::item_actions::plural(self.body_part(crate::object::names::FOOT))
                 };
                 self.you(&format!("trip over your own {what}."));
             }
@@ -1084,7 +1086,7 @@ impl Game {
         let i = self.intrinsic_timeout_of(STRANGLED);
         if (1..=5).contains(&i) {
             if self.hero_breathless() || self.rng.below(50) == 0 {
-                let neck = self.body_part(crate::object_names::NECK);
+                let neck = self.body_part(crate::object::names::NECK);
                 let msg = match i {
                     5 => format!("Your {neck} is becoming constricted."),
                     4 => "Your blood is having trouble reaching your brain.".to_owned(),
@@ -1399,7 +1401,7 @@ impl Game {
     /// true if its place on the map changed.
     /// C: apply.c:fig_transform()
     fn tell_of_figurine(&mut self, object: ObjectId, monster: MonsterId, visible: bool) -> bool {
-        let name = crate::object_names::an(&self.monster_exact_name(monster));
+        let name = crate::object::names::an(&self.monster_exact_name(monster));
         let t = self.monster_type_of(monster);
         let m = self.monsters.get(monster);
         let mimic = t.symbol == crate::tables::ids::S_MIMIC;
@@ -1431,7 +1433,7 @@ impl Game {
             }
             crate::object::OBJ_FLOOR if visible => {
                 if hidden {
-                    let what = crate::object_names::an(&self.object_name(object));
+                    let what = crate::object::names::an(&self.object_name(object));
                     self.print_message(&format!("{what} suddenly vanishes!"));
                 } else {
                     self.you_see(&format!("a figurine transform into {name}{vanishes}!"));
@@ -1487,7 +1489,7 @@ impl Game {
                 let worn = o.worn_mask;
                 if self.flags.verbose {
                     let wielded = self.worn.weapon == Some(object);
-                    let name = self.corpse_name(object, None, crate::object_names::CXN_NO_PFX);
+                    let name = self.corpse_name(object, None, crate::object::names::CXN_NO_PFX);
                     let rot = self.object_tense(object, "rot");
                     let (w, end) = if wielded {
                         ("wielded ", '!')
@@ -1677,8 +1679,8 @@ impl Game {
     /// C: timeout.c:see_lamp_flicker()
     /// C: timeout.c:lantern_message()
     fn burn_object(&mut self, object: ObjectId, timeout: i64) {
+        use crate::object::names::an;
         use crate::object::{OBJ_FLOOR, OBJ_INVENT, OBJ_MINVENT};
-        use crate::object_names::an;
         use crate::tables::ids::*;
         let o = self.objects.get(object);
         let (object_type, where_) = (o.kind, o.location);
@@ -1718,7 +1720,7 @@ impl Game {
         // "Your " or "The goblin's ".
         let age = o.age;
         let whose = if location.is_some() {
-            crate::object_names::capitalized(self.shopkeeper_your(object))
+            crate::object::names::capitalized(self.shopkeeper_your(object))
         } else {
             String::new()
         };

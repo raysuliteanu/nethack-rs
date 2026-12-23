@@ -23,7 +23,7 @@ use crate::monster::positions::{D_BROKEN, D_CLOSED};
 use crate::monster::priest::SpecialMove;
 use crate::monster::traits::Creature;
 use crate::monster::{BillState, ShopkeeperInfo};
-use crate::object_names::{EYE, HAND};
+use crate::object::names::{EYE, HAND};
 use crate::tables::SHTYPES;
 use crate::tables::ids::*;
 use crate::teleport::{RLOC_MSG, RLOC_NOMSG};
@@ -188,7 +188,7 @@ impl Game {
 
     /// C: shknam.c:Shknam()
     pub fn shopkeeper_name_upper(&mut self, shopkeeper: MonsterId) -> String {
-        crate::object_names::capitalized(self.shopkeeper_name(shopkeeper))
+        crate::object::names::capitalized(self.shopkeeper_name(shopkeeper))
     }
 
     /// Whether `shopkeeper` is Izchak, of the Minetown lighting store.
@@ -852,7 +852,7 @@ impl Game {
                 return;
             }
             let name = self.shopkeeper_name_upper(shopkeeper);
-            let leaps = crate::object_names::make_plural(t.locomotion("leap").as_bytes());
+            let leaps = crate::object::names::make_plural(t.locomotion("leap").as_bytes());
             let leaps = String::from_utf8_lossy(&leaps).into_owned();
             self.print_message(&format!("{name} {leaps}, and {grabs} your backpack!"));
         } else {
@@ -1818,7 +1818,7 @@ impl Game {
         let (cad, quote) = if animal {
             (String::new(), "")
         } else {
-            let cad = crate::object_names::capitalized(self.shopkeeper_insult().to_owned());
+            let cad = crate::object::names::capitalized(self.shopkeeper_insult().to_owned());
             (format!("\"{cad}!  "), "\"")
         };
         let zorkmids = self.currency(cost);
@@ -1870,7 +1870,7 @@ impl Game {
                 |g| g.shopkeeper_his(shopkeeper),
             );
             let hand = self.monster_body_part(shopkeeper, HAND);
-            let neck = self.body_part(crate::object_names::NECK);
+            let neck = self.body_part(crate::object::names::NECK);
             self.print_message(&format!("{name} lunges {his} {hand} toward your {neck}!"));
         }
         self.shopkeeper_pursues(shopkeeper);

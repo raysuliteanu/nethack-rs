@@ -24,7 +24,9 @@ use crate::level::{Coord, Terrain, cell_index};
 use crate::monster::death::{XKILL_NOCONDUCT, XKILL_NOCORPSE, XKILL_NOMSG, possessive};
 use crate::monster::revival::PLNMSG_OBJ_GLOWS;
 use crate::monster::traits::Creature;
-use crate::object_names::{CXN_ARTICLE, EYE, FOOT, STOMACH, an, an_upper, capitalized, verb_tense};
+use crate::object::names::{
+    CXN_ARTICLE, EYE, FOOT, STOMACH, an, an_upper, capitalized, verb_tense,
+};
 use crate::quest_text::alignment_text;
 use crate::tables::ids::*;
 use crate::teleport::is_on_map;
@@ -1028,7 +1030,8 @@ impl Game {
 
     /// The hero's god makes `artifact`, of `kind`, out of `object` or anew.
     fn god_makes_artifact(&mut self, object: ObjectId, artifact: i16) -> ObjectId {
-        let name = crate::artifact::artifact_name(&self.artifacts.list, i32::from(artifact));
+        let name =
+            crate::object::artifact::artifact_name(&self.artifacts.list, i32::from(artifact));
         self.name_object(object, name, ONAME_GIFT | ONAME_KNOW_ARTI)
     }
 
@@ -1072,7 +1075,8 @@ impl Game {
         } else {
             LONG_SWORD
         };
-        let sword_name = crate::artifact::artifact_name(&self.artifacts.list, i32::from(sword));
+        let sword_name =
+            crate::object::artifact::artifact_name(&self.artifacts.list, i32::from(sword));
         let in_hand = alignment != A_LAWFUL && self.wields_artifact(sword);
         let exists = alignment != A_LAWFUL && self.exist_artifact(sword_kind, sword_name);
         use crate::command::chronicle::{LOG_ARTIFACT, LOG_DIVINE_GIFT, LOG_SPOILER};
@@ -1207,7 +1211,7 @@ impl Game {
         // usable ones; also, try to grant spell that hero could gain skill in
         // (even though being restricted doesn't prevent learning and casting
         // spells).
-        let book = self.make_random_object(crate::object_creation::SPBOOK_NO_NOVEL, true);
+        let book = self.make_random_object(crate::object::creation::SPBOOK_NO_NOVEL, true);
         for _ in 0..self.hero.experience_level {
             let kind = self.objects.get(book).kind;
             let wanted = if kind == SPE_BLANK_PAPER {

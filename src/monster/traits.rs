@@ -698,7 +698,7 @@ impl Game {
         for property in FIRE_RES..=STONE_RES {
             if self.hero.properties[property].intrinsic & INTRINSIC != 0 {
                 self.monsters.get_mut(monster).intrinsics |=
-                    crate::worn::resistance_to_monster_resistance(property);
+                    crate::object::worn::resistance_to_monster_resistance(property);
             }
         }
     }

@@ -25,7 +25,7 @@ use crate::monster::creation::{
     APPEARANCE_SEEN_CLOSE,
 };
 use crate::monster::monster_type::{FEMALE, NEUTRAL};
-use crate::object_names::an;
+use crate::object::names::an;
 use crate::support::util::{chebyshev_distance, find_substring_ignore_case};
 use crate::tables::ids::*;
 use crate::tables::{DEF_MONSYMS, DEF_OC_SYMS, DEF_WARNSYMS, DEFSYMS};
@@ -1671,7 +1671,7 @@ impl Game {
                 fruit.to_owned()
             }
             None => {
-                let single = crate::object_names::make_singular(names.name.as_bytes());
+                let single = crate::object::names::make_singular(names.name.as_bytes());
                 String::from_utf8_lossy(&single).into_owned()
             }
         };

@@ -12,8 +12,8 @@
 
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
-use crate::inventory::{Chosen, ObjectSuitability};
-use crate::object_names::{make_plural, verb_tense};
+use crate::object::inventory::{Chosen, ObjectSuitability};
+use crate::object::names::{make_plural, verb_tense};
 use crate::tables::ids::*;
 
 const ARE_NO_LONGER_TWOWEAP: &str = "are no longer using two weapons at once";
@@ -329,7 +329,7 @@ impl Game {
 
     /// "Your darts remain `how`."
     fn remains(&mut self, object: ObjectId, how: &str) {
-        let your = crate::object_names::capitalized(self.shopkeeper_your(object));
+        let your = crate::object::names::capitalized(self.shopkeeper_your(object));
         let name = self.simple_object_names(object);
         let remain = self.object_tense(object, "remain");
         self.print_message(&format!("{your}{name} {remain} {how}."));

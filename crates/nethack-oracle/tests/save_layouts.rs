@@ -4,12 +4,12 @@
 use std::collections::BTreeMap;
 
 use nethack_oracle_sys as c;
-use nethack_rs::artifact::ArtifactState;
 use nethack_rs::display::light::{LS_OBJECT, LightId, LightSource};
 use nethack_rs::dungeon::{Dungeon, DungeonDefinition, DungeonTopology, LevelAddress, LevelFlags};
 use nethack_rs::dungeon_init::{Branch, BranchType, PlacedLevel};
 use nethack_rs::game::{Hero, MonsterVitals, ObjectId};
 use nethack_rs::level::{Bubble, Coord, Damage, Level, Room, Stairway};
+use nethack_rs::object::artifact::ArtifactState;
 use nethack_rs::persistence::save_layout::{SavedLayout, field_offsets};
 use nethack_rs::persistence::save_structs::*;
 use nethack_rs::timer::{TIMER_LEVEL, Timer, TimerArg};
@@ -113,7 +113,7 @@ fn field_lists_match_the_c_headers() {
         spell: nethack_rs::hero::new_hero::Spell::default(),
         q_score: nethack_rs::hero::role::QuestStatus::default(),
         mvitals: MonsterVitals::default(),
-        fruit: nethack_rs::object_names::Fruit { name: Vec::new(), id: 1 },
+        fruit: nethack_rs::object::names::Fruit { name: Vec::new(), id: 1 },
         kinfo: SavedKiller::default(),
         gamelog_line: SavedLogEntry::default(),
         dungeon: Dungeon {
@@ -148,7 +148,7 @@ fn field_lists_match_the_c_headers() {
             end1_up: false,
         },
         objclass: SavedObjectType {
-            types: &mut nethack_rs::object_types::ObjectTypes::default(),
+            types: &mut nethack_rs::object::types::ObjectTypes::default(),
             index: 0,
         },
         dgn_topology: NamedPlaces(&mut DungeonTopology::default()),

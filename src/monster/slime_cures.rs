@@ -16,7 +16,7 @@ use crate::level::Coord;
 use crate::monster::death::{XKILL_NOCONDUCT, XKILL_NOMSG, possessive};
 use crate::monster::traits::Creature;
 use crate::monster::trap::FORCETRAP;
-use crate::object_names::{capitalized, verb_tense};
+use crate::object::names::{capitalized, verb_tense};
 use crate::tables::ids::*;
 
 const CLR_GREEN: u8 = 2;

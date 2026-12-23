@@ -14,6 +14,22 @@
 //! (`next`, `next_here`, `contents`) are kept exactly as C keeps its pointers, so
 //! every list is walked and changed in C's order.
 
+pub mod artifact;
+pub mod artifact_invocation;
+pub mod artifact_powers;
+pub mod container;
+pub mod creation;
+pub mod discoveries;
+pub mod erosion;
+pub mod inventory;
+pub mod names;
+pub mod naming;
+pub mod pickup;
+pub mod terrain_wishes;
+pub mod types;
+pub mod wishing;
+pub mod worn;
+
 use std::collections::HashMap;
 
 use crate::Coordxy;

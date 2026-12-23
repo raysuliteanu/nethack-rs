@@ -37,7 +37,7 @@ use crate::interface::window_helpers::{
 };
 use crate::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::monster::monster_type::NEUTRAL;
-use crate::object_names::plural_suffix;
+use crate::object::names::plural_suffix;
 use crate::tables::ids::*;
 use crate::timer::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, TimerArg};
 

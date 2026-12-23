@@ -160,7 +160,7 @@ impl Game {
             Creature::Hero => format!("You {verb}"),
             Creature::Monster(monster) => {
                 let name = self.monster_name_upper(monster);
-                let verb = crate::object_names::verb_tense(None, verb);
+                let verb = crate::object::names::verb_tense(None, verb);
                 format!("{name} {verb}")
             }
         }

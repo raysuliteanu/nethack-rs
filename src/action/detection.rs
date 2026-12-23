@@ -24,7 +24,7 @@ use crate::monster::names::{Article, SUPPRESS_SADDLE};
 use crate::monster::positions::D_TRAPPED;
 use crate::monster::traits::Creature;
 use crate::object::Object;
-use crate::object_names::{FOOT, HEAD, NOSE, TOE};
+use crate::object::names::{FOOT, HEAD, NOSE, TOE};
 use crate::tables::ids::*;
 
 /// C: TER_TRP and friends: what of the map to show or to describe.

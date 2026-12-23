@@ -22,10 +22,10 @@
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{Coord, Terrain};
 use crate::monster::names::Article;
+use crate::object::names::{CXN_NO_PFX, CXN_NORMAL, CXN_PFX_THE, CXN_SINGULAR, an, capitalized};
 use crate::object::{
     OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_INVENT, OBJ_MINVENT, ObjectExtensions,
 };
-use crate::object_names::{CXN_NO_PFX, CXN_NORMAL, CXN_PFX_THE, CXN_SINGULAR, an, capitalized};
 use crate::tables::ids::*;
 use crate::teleport::RLOC_NOMSG;
 use crate::timer::{HATCH_EGG, REVIVE_MON, ROT_CORPSE, TIMER_OBJECT, TimerArg};
@@ -688,7 +688,7 @@ impl Game {
     /// C: do.c:zombify_mon()
     pub fn corpse_timer_zombifies(&mut self, corpse: ObjectId) {
         let species = self.objects.get(corpse).corpse_species as usize;
-        let zombie = crate::object_creation::zombie_form(&self.monster_types[species]);
+        let zombie = crate::object::creation::zombie_form(&self.monster_types[species]);
         if zombie != i32::from(NON_PM)
             && u16::from(self.monster_vitals[zombie as usize].flags) & G_GENOD == 0
         {

@@ -18,7 +18,7 @@ use crate::monster::movement::{
     NO_WEAPON_WANTED,
 };
 use crate::monster::traits::Creature;
-use crate::object_names::HAND;
+use crate::object::names::HAND;
 use crate::support::util::distance_squared;
 use crate::tables::ids::*;
 

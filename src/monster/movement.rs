@@ -23,7 +23,7 @@ use crate::monster::monster_type::NATTK;
 use crate::monster::positions::*;
 use crate::monster::priest::SpecialMove;
 use crate::monster::traits::Creature;
-use crate::object_names::{ARM, HEAD, an, capitalized, make_plural};
+use crate::object::names::{ARM, HEAD, an, capitalized, make_plural};
 use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::ids::*;
 use crate::teleport::{RLOC_MSG, is_on_map};

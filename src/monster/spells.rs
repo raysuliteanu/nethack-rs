@@ -20,7 +20,7 @@ use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId};
 use crate::level::Coord;
 use crate::monster::traits::Creature;
-use crate::object_names::{EYE, HEAD, an, capitalized};
+use crate::object::names::{EYE, HEAD, an, capitalized};
 use crate::tables::Attack;
 use crate::tables::ids::*;
 
@@ -208,7 +208,7 @@ impl Game {
             // very small otherwise caster's many retry attempts will
             // eventually end up picking it too often].
             Spell::Aggravation => !self.has_sleepers_to_rouse(monster) && self.rng.below(100) != 0,
-            Spell::HasteSelf => m.permanent_speed == crate::worn::MFAST,
+            Spell::HasteSelf => m.permanent_speed == crate::object::worn::MFAST,
             Spell::Disappear => {
                 m.invisible
                     || m.invisibility_blocked
@@ -899,12 +899,12 @@ impl Game {
             }
             // Unseen caster summoned seen critter(s).
             let what = if after == before + 1 {
-                let one = crate::object_names::make_singular(what.as_bytes());
+                let one = crate::object::names::make_singular(what.as_bytes());
                 an(&String::from_utf8_lossy(&one))
             } else {
                 what
             };
-            let appear = crate::object_names::verb_tense(Some(&what), "appear");
+            let appear = crate::object::names::verb_tense(Some(&what), "appear");
             if self.deaf() {
                 self.print_message(&format!("{} {appear}.", capitalized(what)));
             } else {

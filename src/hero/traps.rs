@@ -21,7 +21,7 @@ use crate::monster::trap::{
     FAILEDUNTRAP, FORCEBUNGLE, FORCETRAP, HURTLING, NOWEBMSG, TOOKPLUNGE, VIASITTING,
 };
 use crate::monster::trap_effects::{GUSH_OF_WATER, squeak};
-use crate::object_names::{ARM, FOOT, HEAD, LEG, SPINE, an};
+use crate::object::names::{ARM, FOOT, HEAD, LEG, SPINE, an};
 use crate::tables::ids::*;
 use crate::trap::{
     TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, is_floor_triggered, is_hole, is_pit,
@@ -514,7 +514,7 @@ impl Game {
         armor.is_some_and(|armor| {
             let name = self.armor_simple_name(armor);
             self.water_damage_called(armor, Some(&name), true)
-                != crate::erosion::ErosionOutcome::Nothing
+                != crate::object::erosion::ErosionOutcome::Nothing
         })
     }
 
@@ -616,7 +616,7 @@ impl Game {
             } else {
                 let predicament = "on a set of sharp iron spikes";
                 if let Some(steed) = self.hero.steed {
-                    let name = crate::object_names::capitalized(self.poor_steed_name(steed));
+                    let name = crate::object::names::capitalized(self.poor_steed_name(steed));
                     let how = if joined { "steps" } else { "lands" };
                     self.print_message(&format!("{name} {how} {predicament}!"));
                 } else {
@@ -1152,7 +1152,7 @@ impl Game {
         let steed = self
             .hero
             .steed
-            .map(|steed| crate::object_names::capitalized(self.monster_name_your(steed)));
+            .map(|steed| crate::object::names::capitalized(self.monster_name_your(steed)));
         // "You are" or "Your pony is" held so.
         let held = |g: &mut Self, predicament: &str| {
             if g.flags.verbose {
@@ -1269,7 +1269,7 @@ impl Game {
                 self.message_no_repeat(&match steed {
                     Some(name) if anchored => format!("You and {name} are {held}."),
                     Some(name) => {
-                        format!("{} is {held}.", crate::object_names::capitalized(name))
+                        format!("{} is {held}.", crate::object::names::capitalized(name))
                     }
                     None => format!("You are {held}."),
                 });
@@ -1278,7 +1278,7 @@ impl Game {
         }
         match steed {
             Some(name) => {
-                let name = crate::object_names::capitalized(name);
+                let name = crate::object::names::capitalized(name);
                 let how = if anchored {
                     "wrenches the ball"
                 } else {

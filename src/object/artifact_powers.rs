@@ -14,11 +14,11 @@
 //!
 //! C: artifact.c
 
-use crate::artifact::ArtifactTouch;
 use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::end_of_game::Killer;
 use crate::game::{Game, ObjectId};
 use crate::level::{Coord, Terrain};
+use crate::object::artifact::ArtifactTouch;
 use crate::tables::ids::*;
 
 /// What `retouch_equipment()` makes the hero drop.

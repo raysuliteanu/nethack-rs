@@ -151,7 +151,7 @@ impl Game {
     /// C: invent.c:display_binventory()
     /// C: invent.c:only_here()
     pub(crate) fn display_buried_objects(&mut self, x: i16, y: i16, as_if_seen: bool) -> usize {
-        use crate::pickup::ObjectListFlags;
+        use crate::object::pickup::ObjectListFlags;
         const PICK_NONE: i32 = 0;
         let mut below = 0;
         let mut under_what = "here";

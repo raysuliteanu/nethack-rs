@@ -22,7 +22,7 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{Coord, LA_DOWN, Terrain};
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::monster::traits::Creature;
-use crate::object_names::{CXN_PFX_THE, FOOT, LEG, an_upper};
+use crate::object::names::{CXN_PFX_THE, FOOT, LEG, an_upper};
 use crate::tables::ids::*;
 
 /// In a tree's flags: its fruit has fallen, its bees have come out.
@@ -1445,7 +1445,7 @@ impl Game {
         if let Some(boots) = self.worn.boots
             && self.rng.below(3) != 0
             && self.water_damage_called(boots, Some("metal boots"), true)
-                == crate::erosion::ErosionOutcome::Nothing
+                == crate::object::erosion::ErosionOutcome::Nothing
         {
             self.your("boots get wet.");
             // Could cause short-lived fumbling here.

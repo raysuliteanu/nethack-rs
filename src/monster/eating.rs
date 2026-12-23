@@ -15,7 +15,7 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{ROWNO, RoomKind};
 use crate::monster::movement::MonsterMeal;
 use crate::monster::traits::Creature;
-use crate::object_names::make_plural;
+use crate::object::names::make_plural;
 use crate::tables::ids::*;
 
 /// C: MAX_CARR_CAP, WT_HUMAN
@@ -236,7 +236,7 @@ impl Game {
             POISON_RES => "looks healthy.",
             _ => return,
         };
-        let bit = crate::worn::resistance_to_monster_resistance(property);
+        let bit = crate::object::worn::resistance_to_monster_resistance(property);
         // Don't give message if it already had this property intrinsically.
         let innate = u16::from(self.monster_type_of(monster).resists);
         let had = (innate | self.monsters.get(monster).intrinsics) & bit != 0;

@@ -18,7 +18,6 @@ use crate::combat::monster_fight::{
     ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_DEFENDER_DIED, ATTACK_HIT, ATTACK_MISSED,
     ChosenAttack,
 };
-use crate::erosion::{EF_GREASE, EF_VERBOSE, ErosionOutcome, ErosionType};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::Coord;
 use crate::monster::death::{XKILL_NOMSG, possessive};
@@ -26,7 +25,8 @@ use crate::monster::monster_type::NATTK;
 use crate::monster::movement::{NEED_HTH_WEAPON, NEED_WEAPON};
 use crate::monster::names::species_name;
 use crate::monster::traits::Creature;
-use crate::object_names::{an, capitalized};
+use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionOutcome, ErosionType};
+use crate::object::names::{an, capitalized};
 use crate::tables::Attack;
 use crate::tables::ids::*;
 
@@ -1369,5 +1369,5 @@ impl Game {
 }
 
 fn plural(word: &str) -> String {
-    String::from_utf8_lossy(&crate::object_names::make_plural(word.as_bytes())).into_owned()
+    String::from_utf8_lossy(&crate::object::names::make_plural(word.as_bytes())).into_owned()
 }

@@ -20,7 +20,7 @@ use crate::game::Game;
 use crate::interface::colors::{attribute_name, collapsed, style_name};
 use crate::interface::window::TextAttribute;
 use crate::interface::window_helpers::NO_COLOR;
-use crate::object_names::sanitized;
+use crate::object::names::sanitized;
 use crate::support::util::{digit, fuzzy_match, leading_integer, letter, lower_char};
 use crate::tables::ids::*;
 

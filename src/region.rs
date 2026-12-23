@@ -632,7 +632,7 @@ impl Game {
         }
         if !self.blind() {
             let eyes =
-                crate::command::item_actions::plural(self.body_part(crate::object_names::EYE));
+                crate::command::item_actions::plural(self.body_part(crate::object::names::EYE));
             self.your(&format!("{eyes} sting."));
             self.make_blinded(1, false);
         }
@@ -643,7 +643,8 @@ impl Game {
             self.monsters_notice_resistance(crate::tables::ids::M_SEEN_POISON);
             return;
         }
-        let lungs = crate::command::item_actions::plural(self.body_part(crate::object_names::LUNG));
+        let lungs =
+            crate::command::item_actions::plural(self.body_part(crate::object::names::LUNG));
         self.print_message(&format!("Something is burning your {lungs}!"));
         self.you("cough and spit blood!");
         let hero = self.hero.position;

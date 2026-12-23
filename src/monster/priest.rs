@@ -17,7 +17,7 @@ use crate::monster::MinionInfo;
 use crate::monster::movement::MonsterMove;
 use crate::monster::names::Article;
 use crate::monster::positions::{ALLOW_M, ALLOW_ROCK, NOTONL};
-use crate::object_names::an;
+use crate::object::names::an;
 use crate::tables::ids::*;
 
 /// An alignment record of "sinned" or worse gets no sanctuary.
@@ -60,7 +60,7 @@ impl Game {
         } else {
             self.monster_types[monster.species as usize].alignment
         };
-        if alignment == crate::artifact::A_NONE {
+        if alignment == crate::object::artifact::A_NONE {
             alignment
         } else {
             alignment.signum()
@@ -900,7 +900,7 @@ impl Game {
 /// C macro: align.h:Amask2align()
 pub fn altar_alignment(mask: u8) -> i8 {
     match mask & 7 {
-        0 => crate::artifact::A_NONE,
+        0 => crate::object::artifact::A_NONE,
         4 => 1,
         mask => mask as i8 - 2,
     }
@@ -933,7 +933,7 @@ mod tests {
 
     #[test]
     fn altar_masks_give_c_alignments() {
-        assert_eq!(altar_alignment(0), crate::artifact::A_NONE);
+        assert_eq!(altar_alignment(0), crate::object::artifact::A_NONE);
         assert_eq!(altar_alignment(1), -1);
         assert_eq!(altar_alignment(2), 0);
         assert_eq!(altar_alignment(4), 1);

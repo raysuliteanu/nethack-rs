@@ -184,7 +184,7 @@ impl Game {
                 }
                 last_key = line.key;
                 let gender = choices[ASPECT_GENDER];
-                line.text = crate::object_names::an(&role_name(at, gender));
+                line.text = crate::object::names::an(&role_name(at, gender));
             } else if unacceptable {
                 // The small letters are for roles.
                 line.key = first.to_ascii_uppercase();

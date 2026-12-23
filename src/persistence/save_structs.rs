@@ -15,7 +15,6 @@ use crate::action_context::{
     AchievementTracking, ActionContext, BookInfo, DigInfo, EngraveInfo, Lifelists, MealInfo,
     NovelTracking, ObjectSplit, PolearmInfo, TakeoffInfo, TinInfo, TributeInfo, WarningTypeInfo,
 };
-use crate::artifact::ArtifactState;
 use crate::display::light::{LS_MONSTER, LS_OBJECT, LightId, LightSource};
 use crate::dungeon::{Alignment, Dungeon, LevelAddress, LevelFlags};
 use crate::dungeon_init::{Branch, BranchType, PlacedLevel};
@@ -38,9 +37,10 @@ use crate::monster::{
     BILLSZ, BillEntry, BillState, EPRI_C_SIZE, ESHK_C_SIZE, MONST_C_SIZE, MinionInfo, Monster,
     PetMemory, PriestInfo, RemnantInfo, ShopkeeperInfo,
 };
+use crate::object::artifact::ArtifactState;
+use crate::object::names::Fruit;
+use crate::object::types::{ObjectTypes, QuotedPrices};
 use crate::object::{OBJ_C_SIZE, Object};
-use crate::object_names::Fruit;
-use crate::object_types::{ObjectTypes, QuotedPrices};
 use crate::persistence::save_layout::{LayoutFields, SavedLayout};
 use crate::timer::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, Timer, TimerArg};
 use crate::trap::{TRAP_C_SIZE, Trap};

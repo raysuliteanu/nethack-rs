@@ -19,8 +19,8 @@ use crate::end_of_game::Killer;
 use crate::game::{Game, ObjectId};
 use crate::hero::movement::SLT_ENCUMBER;
 use crate::level::{Coord, Terrain, cell_index};
+use crate::object::names::{HEAD, LEG};
 use crate::object::{OBJ_FLOOR, OBJ_FREE};
-use crate::object_names::{HEAD, LEG};
 use crate::support::util::{chebyshev_distance, distance_squared};
 use crate::tables::ids::*;
 use crate::trap::{

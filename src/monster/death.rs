@@ -24,7 +24,7 @@ use crate::monster::names::{
 };
 use crate::monster::positions::{D_NODOOR, D_TRAPPED};
 use crate::monster::traits::Creature;
-use crate::object_names::{an, capitalized};
+use crate::object::names::{an, capitalized};
 use crate::tables::ids::*;
 
 /// How the hero kills a monster: bits for [`Game::hero_kills_monster`].
@@ -164,7 +164,7 @@ impl Game {
             | PM_KOBOLD_ZOMBIE | PM_DWARF_ZOMBIE | PM_GNOME_ZOMBIE | PM_ORC_ZOMBIE
             | PM_ELF_ZOMBIE | PM_HUMAN_ZOMBIE | PM_GIANT_ZOMBIE | PM_ETTIN_ZOMBIE => {
                 // The undead leave an old corpse of what they were.
-                let living = crate::object_creation::undead_to_corpse(i32::from(species)) as i16;
+                let living = crate::object::creation::undead_to_corpse(i32::from(species)) as i16;
                 flags |= CORPSTAT_INIT;
                 let corpse = self.make_corpse_of(monster, true, living, x, y, flags);
                 self.objects.get_mut(corpse).age -= TAINT_AGE + 1;
@@ -619,7 +619,7 @@ impl Game {
             };
             match killer.filter(|_| was_swallowed) {
                 Some(Creature::Hero) => {
-                    let stomach = self.body_part(crate::object_names::STOMACH);
+                    let stomach = self.body_part(crate::object::names::STOMACH);
                     self.there(&format!("is an explosion in your {stomach}!"));
                     let what = species_name(&t, m.female);
                     let damage = self.maybe_half_physical_damage(damage);
@@ -1097,7 +1097,7 @@ impl Game {
             // No items from cloned monsters.
             && !m.cloned
         {
-            let object = self.make_random_object(crate::object_creation::RANDOM_CLASS, true);
+            let object = self.make_random_object(crate::object::creation::RANDOM_CLASS, true);
             let o = self.objects.get(object);
             let (class, kind, artifact, weight) = (o.class, o.kind, o.artifact, o.weight);
             let big = self.object_types.types[kind as usize].big;
@@ -1128,7 +1128,7 @@ impl Game {
         self.zombify = self.loop_state.thrown_object.is_none()
             && self.worn.weapon.is_none()
             && self.makes_zombies(Creature::Hero)
-            && crate::object_creation::zombie_form(&t) != i32::from(NON_PM);
+            && crate::object::creation::zombie_form(&t) != i32::from(NON_PM);
         let flags = if bury_corpse {
             CORPSTAT_BURIED
         } else {
@@ -1222,7 +1222,7 @@ impl Game {
             if coaligned {
                 self.hero.divine_protection = 0;
             }
-            if t.alignment == crate::artifact::A_NONE {
+            if t.alignment == crate::object::artifact::A_NONE {
                 self.adjust_alignment(limit / 4); // BIG bonus.
             }
         } else if dead.tameness != 0 {

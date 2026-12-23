@@ -158,7 +158,7 @@ impl Game {
 
     /// Whether the hero, a Samurai, has another name for object type `kind`.
     fn has_samurai_name(&self, kind: i16) -> bool {
-        self.role.species == PM_SAMURAI && crate::object_types::JAPANESE_ITEMS.contains(&kind)
+        self.role.species == PM_SAMURAI && crate::object::types::JAPANESE_ITEMS.contains(&kind)
     }
 
     /// What object type `kind` is called in the list of discoveries, with
@@ -254,7 +254,7 @@ impl Game {
         }
         for &m in &found {
             let a = self.artifacts.list[m as usize];
-            let name = crate::artifact::artifact_name(&self.artifacts.list, m.into());
+            let name = crate::object::artifact::artifact_name(&self.artifacts.list, m.into());
             let alignment = match crate::quest_text::alignment_text(a.alignment) {
                 "unaligned" => "non-aligned",
                 alignment => alignment,
@@ -556,7 +556,7 @@ impl Game {
             .filter(|&(so, _)| so)
             .map(|(_, text)| text)
             .collect();
-            let name = crate::artifact::artifact_name(&self.artifacts.list, m as i32);
+            let name = crate::object::artifact::artifact_name(&self.artifacts.list, m as i32);
             self.put_discovery(window, &format!("  {name:<36.36}[{facts}]"));
         }
     }

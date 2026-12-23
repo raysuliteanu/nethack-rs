@@ -28,13 +28,13 @@ use crate::combat::monster_missiles::exclamation;
 use crate::command::item_actions::plural;
 use crate::display::{DISP_BEAM, DISP_CHANGE, DISP_END, zap_direction_glyph};
 use crate::end_of_game::{Death, Killer};
-use crate::erosion::ErosionType;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{Coord, Terrain};
 use crate::monster::items::{Mishap, Offense};
 use crate::monster::names::species_name;
 use crate::monster::traits::Creature;
-use crate::object_names::{ARM, EYE, an, the_unique_monster};
+use crate::object::erosion::ErosionType;
+use crate::object::names::{ARM, EYE, an, the_unique_monster};
 use crate::tables::Attack;
 use crate::tables::ids::*;
 use crate::teleport::RLOC_MSG;
@@ -1565,7 +1565,7 @@ impl Game {
     /// Acid splashes on `object`, which may corrode, or fade.
     /// C: trap.c:acid_damage()
     pub fn acid_damages(&mut self, object: ObjectId) {
-        use crate::erosion::{EF_GREASE, EF_VERBOSE};
+        use crate::object::erosion::{EF_GREASE, EF_VERBOSE};
         let o = self.objects.get(object);
         let (greased, kind, class) = (o.greased, o.kind, o.class);
         let carrier = o

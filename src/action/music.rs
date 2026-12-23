@@ -18,7 +18,7 @@ use crate::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::monster::death::XKILL_NOMSG;
 use crate::monster::traits::Creature;
-use crate::object_names::{an, plural_suffix};
+use crate::object::names::{an, plural_suffix};
 use crate::tables::ids::*;
 use crate::trap::{TT_BURIEDBALL, TT_PIT, is_pit};
 

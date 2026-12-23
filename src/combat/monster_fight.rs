@@ -15,7 +15,6 @@
 //! C: mhitm.c
 
 use crate::combat::attack_effects::AttackResult;
-use crate::erosion::{EF_GREASE, EF_VERBOSE, ErosionType};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::NORMAL_SPEED;
 use crate::level::{Coord, Terrain};
@@ -25,6 +24,7 @@ use crate::monster::monster_type::NATTK;
 use crate::monster::movement::{NEED_HTH_WEAPON, NEED_WEAPON, NO_TRAP_FLAGS, TrapResult};
 use crate::monster::names::{Article, SUPPRESS_INVISIBLE, SUPPRESS_IT, SUPPRESS_NAME};
 use crate::monster::traits::Creature;
+use crate::object::erosion::{EF_GREASE, EF_VERBOSE, ErosionType};
 use crate::support::util::chebyshev_distance;
 use crate::tables::Attack;
 use crate::tables::ids::*;
@@ -690,7 +690,7 @@ impl Game {
             let what = if unique {
                 name
             } else {
-                String::from_utf8_lossy(&crate::object_names::make_plural(name.as_bytes()))
+                String::from_utf8_lossy(&crate::object::names::make_plural(name.as_bytes()))
                     .into_owned()
             };
             self.you(&format!("dream of {what}."));
@@ -1496,7 +1496,7 @@ impl Game {
         self.zombify = weapon.is_none()
             && self.makes_zombies(Creature::Monster(aggressor))
             && matches!(kind, AT_TUCH | AT_CLAW | AT_BITE)
-            && crate::object_creation::zombie_form(&d_type) != i32::from(NON_PM);
+            && crate::object::creation::zombie_form(&d_type) != i32::from(NON_PM);
         self.monster_killed(defender, Some(""), damage_type);
         self.zombify = false; // Reset.
         self.corpses_never_revive = false; // Reset.
@@ -1961,5 +1961,5 @@ enum MonsterAttack {
 }
 
 fn plural(word: &str) -> String {
-    String::from_utf8_lossy(&crate::object_names::make_plural(word.as_bytes())).into_owned()
+    String::from_utf8_lossy(&crate::object::names::make_plural(word.as_bytes())).into_owned()
 }

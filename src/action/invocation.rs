@@ -19,7 +19,7 @@
 use crate::display::vision::{COULD_SEE, IN_SIGHT};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{Coord, Terrain};
-use crate::object_names::{FOOT, SPINE};
+use crate::object::names::{FOOT, SPINE};
 use crate::tables::ids::*;
 
 /// C: ACH_INVK

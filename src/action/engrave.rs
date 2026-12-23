@@ -15,9 +15,9 @@
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
 use crate::interface::message::BUFSZ;
-use crate::inventory::{Chosen, ObjectSuitability};
 use crate::level::Terrain;
-use crate::object_names::capitalized;
+use crate::object::inventory::{Chosen, ObjectSuitability};
+use crate::object::names::capitalized;
 use crate::tables::ids::*;
 
 /// Engraving types.
@@ -991,7 +991,7 @@ impl Game {
         };
         let writer = match object {
             Some(o) => self.your_object_name(o),
-            None => format!("your {}", self.body_part(crate::object_names::FINGERTIP)),
+            None => format!("your {}", self.body_part(crate::object::names::FINGERTIP)),
         };
         if !self.freehand()
             && object
@@ -1210,7 +1210,7 @@ impl Game {
                 };
                 format!("{one}{}", self.full_object_name(o))
             }
-            None => format!("your {}", self.body_part(crate::object_names::FINGERTIP)),
+            None => format!("your {}", self.body_part(crate::object::names::FINGERTIP)),
         };
         self.you(&format!("{engrave_verb} the {surface_name} with {with}."));
         let query = format!("What do you want to {engrave_verb} the {surface_name} here?");

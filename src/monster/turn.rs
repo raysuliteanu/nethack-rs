@@ -525,14 +525,14 @@ impl Game {
     pub fn monster_movement(&mut self, monster: MonsterId, m_moving: bool) -> i16 {
         let m = self.monsters.get(monster);
         let mut movement = i32::from(self.monster_types[m.species as usize].speed);
-        if m.speed == crate::worn::MSLOW {
+        if m.speed == crate::object::worn::MSLOW {
             // Slowing works better against faster monsters.
             if movement < NORMAL_SPEED {
                 movement = (2 * movement + 1) / 3;
             } else {
                 movement = 4 + movement / 3;
             }
-        } else if m.speed == crate::worn::MFAST {
+        } else if m.speed == crate::object::worn::MFAST {
             movement = (4 * movement + 2) / 3;
         }
         if self.hero.steed == Some(monster)

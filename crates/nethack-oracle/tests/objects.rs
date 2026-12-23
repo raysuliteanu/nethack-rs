@@ -6,7 +6,7 @@ use nethack_oracle::tables::c_objects;
 use nethack_oracle::{Oracle, assert_same_draws};
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
-use nethack_rs::object_types::{self as o, ObjectTypes};
+use nethack_rs::object::types::{self as o, ObjectTypes};
 use nethack_rs::rng::GameRng;
 use nethack_verification::rng_trace;
 

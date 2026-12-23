@@ -22,7 +22,7 @@ use crate::monster::movement::{
 use crate::monster::pet_movement::FULL_MOON;
 use crate::monster::traits::Creature;
 use crate::monster::{MonsterExtensions, PetMemory};
-use crate::object_names::EYE;
+use crate::object::names::EYE;
 use crate::tables::ids::*;
 
 impl Game {

@@ -281,7 +281,7 @@ impl Game {
         if self.first_breach(|c| &mut c.pets) && self.program_state.in_move_loop {
             let (his, what) = (
                 self.hero_his(),
-                crate::object_names::an(self.monster_species_name(monster)),
+                crate::object::names::an(self.monster_species_name(monster)),
             );
             let text = format!("obtained {his} first pet ({what})");
             self.live_log(crate::command::chronicle::LOG_CONDUCT, &text);

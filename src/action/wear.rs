@@ -23,9 +23,9 @@ use crate::game::{Game, ObjectId};
 use crate::game_loop::{AfterMove, OccupationAction};
 use crate::interface::menu_styles::{ClassChoice, Task};
 use crate::interface::window_helpers::PICK_ANY;
-use crate::inventory::{Chosen, ObjectSuitability};
-use crate::object_names::{FINGER, HAND, an};
-use crate::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
+use crate::object::inventory::{Chosen, ObjectSuitability};
+use crate::object::names::{FINGER, HAND, an};
+use crate::object::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
 use crate::tables::ids::*;
 
 /// The bounds of `u.uluck`.
@@ -148,7 +148,10 @@ impl Game {
         } else if self.flags.verbose {
             let name = self.object_name(object);
             let how = if self.objects.get(object).kind == TOWEL {
-                format!(" around your {}", self.body_part(crate::object_names::HEAD))
+                format!(
+                    " around your {}",
+                    self.body_part(crate::object::names::HEAD)
+                )
             } else {
                 String::new()
             };
@@ -828,7 +831,7 @@ impl Game {
                     self.hero.properties[STRANGLED].intrinsic = 0;
                     self.display_state.update_status = true;
                     if self.hero_breathless() {
-                        let neck = self.body_part(crate::object_names::NECK);
+                        let neck = self.body_part(crate::object::names::NECK);
                         self.your(&format!("{neck} is no longer constricted!"));
                     } else {
                         self.you("can breathe more easily!");
@@ -1066,7 +1069,7 @@ impl Game {
         }
         let mut what = self.slipping_name(object);
         let other = if other_weapon
-            .is_some_and(|o| crate::object_names::make_singular(o.as_bytes()) == what.as_bytes())
+            .is_some_and(|o| crate::object::names::make_singular(o.as_bytes()) == what.as_bytes())
         {
             "other "
         } else {
@@ -1186,7 +1189,7 @@ impl Game {
             P_PICK_AXE if o.kind == DWARVISH_MATTOCK => "mattock",
             _ => SKILL_NAMES[skill as usize].map_or_else(|odd| odd, object_name),
         };
-        String::from_utf8_lossy(&crate::object_names::make_singular(description.as_bytes()))
+        String::from_utf8_lossy(&crate::object::names::make_singular(description.as_bytes()))
             .into_owned()
     }
 
@@ -1705,8 +1708,9 @@ impl Game {
                 None
             }
             Err(WearProblem::StuckFeet) => {
-                let feet =
-                    crate::command::item_actions::plural(self.body_part(crate::object_names::FOOT));
+                let feet = crate::command::item_actions::plural(
+                    self.body_part(crate::object::names::FOOT),
+                );
                 let hero = self.hero.position;
                 let surface = self.surface(hero.x, hero.y);
                 self.your(&format!("{feet} are stuck in the {surface}!"));
@@ -1816,14 +1820,14 @@ impl Game {
                     return you("have too many hooves to wear boots.");
                 }
                 if self.hero.trap_turns != 0 {
-                    let foot = self.body_part(crate::object_names::FOOT);
+                    let foot = self.body_part(crate::object::names::FOOT);
                     let message = match self.hero.trap_type {
                         crate::trap::TT_BEARTRAP => format!("Your {foot} is trapped!"),
                         crate::trap::TT_INFLOOR | crate::trap::TT_LAVA => {
                             return Err(WearProblem::StuckFeet);
                         }
                         crate::trap::TT_BURIEDBALL => {
-                            let leg = self.body_part(crate::object_names::LEG);
+                            let leg = self.body_part(crate::object::names::LEG);
                             format!("Your {leg} is attached to the buried ball!")
                         }
                         _ => String::new(),
@@ -1926,7 +1930,7 @@ impl Game {
             if let Some(b) = self.worn.blindfold {
                 match (self.objects.get(b).kind, object_type) {
                     (TOWEL, _) => {
-                        let face = self.body_part(crate::object_names::FACE);
+                        let face = self.body_part(crate::object::names::FACE);
                         self.your(&format!("{face} is already covered by a towel."));
                     }
                     (BLINDFOLD, LENSES) => self
@@ -2002,7 +2006,7 @@ impl Game {
             (Some(_), None) => W_RINGR,
             (None, Some(_)) => W_RINGL,
             (None, None) => loop {
-                let finger = self.body_part(crate::object_names::FINGER);
+                let finger = self.body_part(crate::object::names::FINGER);
                 let query = format!("Which {ring}{finger}, Right or Left?");
                 match self.ask_yes_no(&query, "rl", 0, true) {
                     0 | 0x1b => return Err(ECMD_OK),
@@ -2198,7 +2202,7 @@ impl Game {
             }
         }
         if is(w.boots) && self.hero.trap_turns != 0 {
-            let foot = self.body_part(crate::object_names::FOOT);
+            let foot = self.body_part(crate::object::names::FOOT);
             if self.hero.trap_type == crate::hero::traps::TT_BEARTRAP {
                 self.print_message_the(&format!(
                     "bear trap prevents you from pulling your {foot} out."

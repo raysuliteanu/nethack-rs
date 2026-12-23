@@ -299,7 +299,7 @@ impl Game {
             let class = if self.rng.below(2) != 0 {
                 GEM_CLASS
             } else {
-                crate::object_creation::RANDOM_CLASS
+                crate::object::creation::RANDOM_CLASS
             };
             self.make_random_object_at(class, spot.x, spot.y, true);
         }

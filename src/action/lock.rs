@@ -22,7 +22,7 @@ use crate::game_loop::OccupationAction;
 use crate::level::{Coord, Terrain};
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::object::OBJ_FLOOR;
-use crate::object_names::{FINGER, an, capitalized};
+use crate::object::names::{FINGER, an, capitalized};
 use crate::shop::goods::Alteration;
 use crate::tables::ids::*;
 
@@ -637,7 +637,8 @@ impl Game {
             }
             if automatic
                 && tool.is_some_and(|tool| {
-                    self.hero_touches_artifact(tool) == crate::artifact::ArtifactTouch::Evaded
+                    self.hero_touches_artifact(tool)
+                        == crate::object::artifact::ArtifactTouch::Evaded
                 })
             {
                 return Err(true);
@@ -744,7 +745,9 @@ impl Game {
         if self.ask_yes_no_quit(&format!("{how} it{with}?")) != b'y' {
             return Err(false);
         }
-        if automatic && self.hero_touches_artifact(tool) == crate::artifact::ArtifactTouch::Evaded {
+        if automatic
+            && self.hero_touches_artifact(tool) == crate::object::artifact::ArtifactTouch::Evaded
+        {
             return Err(true);
         }
         let dexterity = i32::from(self.current_attribute(A_DEX));
@@ -1520,7 +1523,7 @@ impl Game {
     /// C: pickup.c:use_container()
     /// C: pickup.c:tipcontainer_checks()
     pub(crate) fn opening_springs_trap(&mut self, container: ObjectId, why: &str) -> bool {
-        let gone = self.chest_trap(container, crate::object_names::HAND, false);
+        let gone = self.chest_trap(container, crate::object::names::HAND, false);
         // Even if the trap fails, you've used up this turn.
         if self.multi_turn >= 0 {
             // In case we didn't become paralyzed.

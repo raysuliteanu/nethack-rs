@@ -20,7 +20,7 @@ use crate::monster::creation::{
 };
 use crate::monster::death::XKILL_NOMSG;
 use crate::monster::movement::TrapResult;
-use crate::object_names::capitalized;
+use crate::object::names::capitalized;
 use crate::tables::ids::*;
 use crate::teleport::{RLOC_MSG, RLOC_NOMSG, RLOC_NONE, is_on_map};
 

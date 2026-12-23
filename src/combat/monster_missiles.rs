@@ -20,14 +20,14 @@
 
 use crate::action::thrown_potion::PotionSource;
 use crate::display::{BACKTRACK, DISP_END, DISP_FLASH, DISP_TETHER};
-use crate::erosion::{EF_GREASE, ErosionType};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{Coord, Terrain};
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::monster::death::{XKILL_NOMSG, possessive};
 use crate::monster::movement::{NEED_RANGED_WEAPON, NEED_WEAPON};
 use crate::monster::traits::Creature;
-use crate::object_names::{ARM, EYE, FACE, FOOT, HAND, an, capitalized, make_plural, verb_tense};
+use crate::object::erosion::{EF_GREASE, ErosionType};
+use crate::object::names::{ARM, EYE, FACE, FOOT, HAND, an, capitalized, make_plural, verb_tense};
 use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::Attack;
 use crate::tables::ids::*;
