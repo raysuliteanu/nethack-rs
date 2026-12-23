@@ -559,7 +559,7 @@ impl Game {
                 } else {
                     "itself"
                 };
-                let name = crate::monster::death::possessive(&self.monster_name(monster));
+                let name = crate::object::names::grammar::possessive(&self.monster_name(monster));
                 self.print_message(&format!("{what} {itself} to {name} {hand}!"));
                 self.objects.get_mut(object).buc_known = true;
             }
@@ -571,7 +571,7 @@ impl Game {
             if self.can_see_monster(monster) {
                 let what = self.the_object_with_verb(object, Some("shine"));
                 let how = self.artifact_light_description(object);
-                let name = crate::monster::death::possessive(&self.monster_name(monster));
+                let name = crate::object::names::grammar::possessive(&self.monster_name(monster));
                 let hand = self.monster_body_part(monster, HAND);
                 self.print_message(&format!("{what} {how} in {name} {hand}!"));
             } else if self.vision.can_see_location(x, y) {
@@ -638,7 +638,7 @@ impl Game {
         let how = format!("{are} welded to {his} {hand}");
         if self.objects.get(wanted).kind == PICK_AXE {
             let name = self.monster_name(monster);
-            let whose = crate::monster::death::possessive(&name);
+            let whose = crate::object::names::grammar::possessive(&name);
             let s = if self.objects.get(welded).quantity == 1 {
                 ""
             } else {

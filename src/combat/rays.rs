@@ -423,7 +423,8 @@ impl Game {
                 self.report_missile(&what, monster, "hit", ".");
                 let name = self.monster_name_upper(monster);
                 self.print_message(&format!("{name} disintegrates."));
-                let whose = crate::monster::death::possessive(&self.monster_name_upper(monster));
+                let whose =
+                    crate::object::names::grammar::possessive(&self.monster_name_upper(monster));
                 let eyes = plural(self.body_part(EYE));
                 self.print_message(&format!("{whose} body reintegrates before your {eyes}!"));
                 let name = self.monster_name_upper(monster);
@@ -474,8 +475,9 @@ impl Game {
                 if let RayDamage::Armor(armor) = damage {
                     // Some armor was destroyed; no damage done.
                     if self.can_see_monster(monster) {
-                        let whose =
-                            crate::monster::death::possessive(&self.monster_name_upper(monster));
+                        let whose = crate::object::names::grammar::possessive(
+                            &self.monster_name_upper(monster),
+                        );
                         let what = self.distant_name(armor, Game::object_name);
                         self.print_message(&format!("{whose} {what} is disintegrated!"));
                     }
@@ -1591,8 +1593,9 @@ impl Game {
                 } else if let Some(carrier) = carrier
                     && self.can_see_monster(carrier)
                 {
-                    let whose =
-                        crate::monster::death::possessive(&self.monster_name_upper(carrier));
+                    let whose = crate::object::names::grammar::possessive(
+                        &self.monster_name_upper(carrier),
+                    );
                     self.print_message(&format!("{whose} {what}."));
                 }
             }

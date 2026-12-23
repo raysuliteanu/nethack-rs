@@ -172,7 +172,8 @@ impl Game {
             let t = self.monster_type_of(engulfer);
             if !t.is_whirly() {
                 if t.digests() {
-                    let whose = crate::monster::death::possessive(&self.monster_name(engulfer));
+                    let whose =
+                        crate::object::names::grammar::possessive(&self.monster_name(engulfer));
                     let stomach =
                         self.monster_body_part(engulfer, crate::object::names::body_parts::STOMACH);
                     self.you(&format!("pierce {whose} {stomach} wall!"));

@@ -184,7 +184,7 @@ impl Game {
                 }
             } else if too_far {
                 let name = self.monster_name_upper(pet);
-                let whose = crate::monster::death::possessive(&name);
+                let whose = crate::object::names::grammar::possessive(&name);
                 self.print_message(&format!("{whose} leash snaps loose!"));
                 self.unleash_monster(pet, false);
             } else {
@@ -284,7 +284,7 @@ impl Game {
             } else if species == PM_LONG_WORM {
                 let mut name = self.monster_name_called(monster);
                 if at != (x, y) {
-                    name = format!("{} tail", crate::monster::death::possessive(&name));
+                    name = format!("{} tail", crate::object::names::grammar::possessive(&name));
                 }
                 self.print_message(&format!("The leash won't fit onto {your}{name}."));
             } else {

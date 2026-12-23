@@ -481,7 +481,7 @@ impl Game {
         } else {
             &self.program_name
         };
-        let possessive = crate::monster::death::possessive(name);
+        let possessive = crate::object::names::grammar::possessive(name);
         let prefixes_in_use = crate::program::playground::PREFIXES_IN_USE;
         // " (in sysconfdir)" and the like, where the build has prefixes.
         let place = |kind: crate::program::playground::FileKind| {

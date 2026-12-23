@@ -264,7 +264,7 @@ impl Game {
         if talks {
             let god = self.alignment_god_name(alignment);
             if self.deaf() {
-                let gods = crate::monster::death::possessive(god);
+                let gods = crate::object::names::grammar::possessive(god);
                 self.you_feel(&format!("{gods} booming voice:"));
             } else {
                 self.print_message_the(&format!("voice of {god} booms:"));

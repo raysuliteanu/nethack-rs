@@ -14,7 +14,7 @@
 
 use crate::dungeon::level::Coord;
 use crate::game::{Game, ObjectId};
-use crate::monster::death::possessive;
+use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::verb_tense;
 use crate::shop::goods::Alteration;
 use crate::tables::ids::*;

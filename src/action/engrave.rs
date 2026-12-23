@@ -859,7 +859,7 @@ impl Game {
             } else {
                 carrier.map(|monster| {
                     let whose = self.monster_name_upper(monster);
-                    let whose = crate::monster::death::possessive(&whose);
+                    let whose = crate::object::names::grammar::possessive(&whose);
                     format!("{whose} {}", self.object_name(object))
                 })
             };

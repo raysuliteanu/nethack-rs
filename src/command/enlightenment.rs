@@ -1157,7 +1157,7 @@ impl Game {
             && let Some(saddle) = self.which_armor(steed, W_SADDLE)
             && self.objects.get(saddle).cursed
         {
-            let whose = crate::monster::death::possessive(name);
+            let whose = crate::object::names::grammar::possessive(name);
             let saddle = self.simple_object_names(saddle);
             self.you_were(report, &format!("stuck to {whose} {saddle}"));
         }

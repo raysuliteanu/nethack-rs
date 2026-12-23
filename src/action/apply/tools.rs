@@ -1014,7 +1014,7 @@ impl Game {
             }
         } else if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
             if hero_sees_it {
-                let whose = crate::monster::death::possessive(&self.monster_name(engulfer));
+                let whose = crate::object::names::grammar::possessive(&self.monster_name(engulfer));
                 let stomach =
                     self.monster_body_part(engulfer, crate::object::names::body_parts::STOMACH);
                 self.you(&format!("reflect {whose} {stomach}."));
@@ -1082,7 +1082,7 @@ impl Game {
         if self.objects.get(object).cursed && self.rng.below(2) == 0 {
             self.zap_yourself(object, true);
         } else if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
-            let whose = crate::monster::death::possessive(&self.monster_name(engulfer));
+            let whose = crate::object::names::grammar::possessive(&self.monster_name(engulfer));
             let stomach =
                 self.monster_body_part(engulfer, crate::object::names::body_parts::STOMACH);
             self.you(&format!("take a picture of {whose} {stomach}."));

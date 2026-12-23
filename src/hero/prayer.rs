@@ -23,12 +23,13 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::hero::movement::{EXT_ENCUMBER, HVY_ENCUMBER};
 use crate::hero::spell::SpellKnowledge;
-use crate::monster::death::{XKILL_NOCONDUCT, XKILL_NOCORPSE, XKILL_NOMSG, possessive};
+use crate::monster::death::{XKILL_NOCONDUCT, XKILL_NOCORPSE, XKILL_NOMSG};
 use crate::monster::revival::PLNMSG_OBJ_GLOWS;
 use crate::monster::traits::Creature;
 use crate::object::names::body_parts::{EYE, FOOT, STOMACH};
 use crate::object::names::formatting::CXN_ARTICLE;
 use crate::object::names::grammar::plural;
+use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, an_upper, capitalized, verb_tense};
 use crate::tables::ids::*;
 
@@ -1092,7 +1093,7 @@ impl Game {
             A_NEUTRAL => {
                 self.hero.events.hand_of_elbereth = 2;
                 self.verbalize("Thou shalt be my Envoy of Balance!");
-                let whose = crate::monster::death::possessive(god);
+                let whose = crate::object::names::grammar::possessive(god);
                 self.live_log(LOG_DIVINE_GIFT, &format!("became {whose} Envoy of Balance"));
             }
             _ => {

@@ -262,7 +262,7 @@ impl Game {
             if self.can_see_monster(monster) {
                 let what = self.object_name(object);
                 let what = self.the_upper(&what);
-                let name = crate::monster::death::possessive(&self.monster_name(monster));
+                let name = crate::object::names::grammar::possessive(&self.monster_name(monster));
                 let hand = self.monster_body_part(monster, crate::object::names::body_parts::HAND);
                 let stops = self.object_tense(object, "stop");
                 self.print_message(&format!("{what} in {name} {hand} {stops} shining."));
@@ -714,7 +714,7 @@ impl Game {
                 |g| g.monster_name_upper(monster),
                 |g| g.hallucination_color(Some("black")),
             );
-            let whose = crate::monster::death::possessive(&name);
+            let whose = crate::object::names::grammar::possessive(&name);
             let what = self.simple_object_names(new);
             let glow = self.object_tense(new, "glow");
             self.print_message(&format!("{whose} {what} {glow} {black} for a moment."));

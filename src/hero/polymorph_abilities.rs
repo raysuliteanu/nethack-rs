@@ -17,9 +17,9 @@ use crate::dungeon::trap::{TT_BURIEDBALL, TT_PIT};
 use crate::end_of_game::{Death, Killer};
 use crate::game::Game;
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_NOTHING, APPEARANCE_OBJECT};
-use crate::monster::death::possessive;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
+use crate::object::names::grammar::possessive;
 use crate::tables::ids::*;
 
 /// What a web in a shop costs the hero.

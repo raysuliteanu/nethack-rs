@@ -1107,7 +1107,10 @@ impl Game {
             let engulfer = self.hero.stuck_to.expect("the hero is swallowed");
             let mut name = self.monster_name(engulfer);
             if self.monster_type_of(engulfer).digests() {
-                name = format!("{} entrails", crate::monster::death::possessive(&name));
+                name = format!(
+                    "{} entrails",
+                    crate::object::names::grammar::possessive(&name)
+                );
             }
             self.print_message_the(&format!("gold disappears into {name}."));
             self.add_to_monster_inventory(engulfer, gold);
@@ -2104,7 +2107,7 @@ impl Game {
         };
         let mut name = self.monster_name(monster);
         if !trail.is_empty() {
-            name = crate::monster::death::possessive(&name);
+            name = crate::object::names::grammar::possessive(&name);
         }
         let vanishes = self.the_object_with_verb(object, Some("vanish"));
         self.print_message(&format!("{vanishes} into {name}{trail}."));
@@ -2186,7 +2189,7 @@ impl Game {
                 // the message.
                 self.fully_identify_object(object);
                 let name = self.object_name(object);
-                let whose = crate::monster::death::possessive(&self.the_upper(&name));
+                let whose = crate::object::names::grammar::possessive(&self.the_upper(&name));
                 self.verbalize(&format!("{whose} part in this is finished."));
                 let god = self.alignment_god_name(self.hero.base_alignments[1]);
                 self.verbalize(&format!(

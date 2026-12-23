@@ -75,7 +75,7 @@ impl Game {
                     let name = self.monster_name_your(steed);
                     (
                         Creature::Monster(steed),
-                        crate::monster::death::possessive(&name),
+                        crate::object::names::grammar::possessive(&name),
                         self.monster_body_part(steed, FOOT),
                     )
                 }

@@ -1124,7 +1124,7 @@ impl Game {
                 let m = self.monsters.get(monster);
                 if (m.x, m.y) != (x, y) && self.can_spot_monster(monster) {
                     // Monster's tail.
-                    name = format!("{} tail", crate::monster::death::possessive(&name));
+                    name = format!("{} tail", crate::object::names::grammar::possessive(&name));
                 }
                 self.print_message(&format!("{name} blocks the way!"));
             }

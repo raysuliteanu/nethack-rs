@@ -203,7 +203,7 @@ impl Game {
             return true;
         }
         if self.monster_type_of(engulfer).digests() {
-            let whose = crate::monster::death::possessive(&self.monster_name(engulfer));
+            let whose = crate::object::names::grammar::possessive(&self.monster_name(engulfer));
             self.you(&format!("pick up {whose} tongue."));
             self.print_message("But it's kind of slimy, so you drop it.");
         } else {

@@ -369,7 +369,7 @@ impl Game {
         self.set_hero_trapped(turns, TT_BEARTRAP);
         if let Some(steed) = self.hero.steed {
             let name = self.monster_name(steed);
-            let name = crate::monster::death::possessive(&name);
+            let name = crate::object::names::grammar::possessive(&name);
             let foot = self.monster_body_part(steed, FOOT);
             self.print_message(&format!("{whose} bear trap closes on {name} {foot}!"));
             if self.missile_hits_monster(0, steed, None, damage, false) {

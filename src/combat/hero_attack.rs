@@ -21,12 +21,13 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
-use crate::monster::death::{XKILL_NOMSG, possessive};
+use crate::monster::death::XKILL_NOMSG;
 use crate::monster::movement::{MonsterMove, NO_TRAP_FLAGS};
 use crate::monster::traits::Creature;
 use crate::object::erosion::ErosionType;
 use crate::object::names::body_parts::HAND;
 use crate::object::names::grammar::plural;
+use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, capitalized, verb_tense};
 use crate::support::util::sign_of;
 use crate::tables::ids::*;

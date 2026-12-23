@@ -478,7 +478,7 @@ impl Game {
             }
         } else if let Some(saddle) = self.which_armor(monster, W_SADDLE) {
             let name = self.monster_name_upper(monster);
-            let whose = crate::monster::death::possessive(&name);
+            let whose = crate::object::names::grammar::possessive(&name);
             let what = self.distant_name(saddle, Game::object_name);
             let m = self.monsters.get(monster);
             let (x, y) = (m.x, m.y);
@@ -583,7 +583,7 @@ impl Game {
         self.revert_to_natural_shape(monster);
         if self.monsters.get(monster).species == PM_CLAY_GOLEM {
             if self.can_see_monster(monster) {
-                let whose = crate::monster::death::possessive(&self.monster_name(monster));
+                let whose = crate::object::names::grammar::possessive(&self.monster_name(monster));
                 self.print_message(&format!("Some writing vanishes from {whose} head!"));
             }
             match kills {
@@ -879,7 +879,10 @@ impl Game {
             let how = if t.has_no_hands() {
                 format!("by {name}")
             } else {
-                format!("from {} grasp", crate::monster::death::possessive(&name))
+                format!(
+                    "from {} grasp",
+                    crate::object::names::grammar::possessive(&name)
+                )
             };
             self.you(&format!("are released {how}."));
         }

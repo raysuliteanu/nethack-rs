@@ -14,12 +14,12 @@
 //! C: teleport.c
 
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::monster::death::possessive;
 use crate::monster::movement::TrapResult;
 use crate::monster::traits::Creature;
 use crate::monster::trap::{FAILEDUNTRAP, FORCETRAP};
 use crate::object::names::body_parts::{ARM, FOOT, HEAD};
 use crate::object::names::grammar::an;
+use crate::object::names::grammar::possessive;
 use crate::tables::ids::*;
 
 /// The notes of squeaky boards.

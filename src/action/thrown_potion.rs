@@ -11,10 +11,10 @@
 //! C: potion.c
 
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::monster::death::possessive;
 use crate::monster::names::{Article, SUPPRESS_IT, SUPPRESS_SADDLE};
 use crate::monster::traits::Creature;
 use crate::object::names::body_parts::HEAD;
+use crate::object::names::grammar::possessive;
 use crate::tables::ids::*;
 
 /// How a potion came to hit somebody.
@@ -47,8 +47,9 @@ impl Game {
             SUPPRESS_IT | SUPPRESS_SADDLE,
             false,
         );
-        let whose =
-            crate::object::names::grammar::capitalized(crate::monster::death::possessive(&name));
+        let whose = crate::object::names::grammar::capitalized(
+            crate::object::names::grammar::possessive(&name),
+        );
         let mut affected = false;
         if self.objects.get(potion).kind == POT_WATER {
             let glows = self.object_name_with_verb(saddle, Some("glow"));

@@ -28,8 +28,8 @@ impl Game {
         creature: crate::monster::traits::Creature,
         attacker: Option<crate::monster::traits::Creature>,
     ) -> Option<MonsterId> {
-        use crate::monster::death::possessive;
         use crate::monster::traits::Creature;
+        use crate::object::names::grammar::possessive;
         let reason = match attacker {
             None => String::new(),
             Some(Creature::Hero) => " from your heat".to_owned(),

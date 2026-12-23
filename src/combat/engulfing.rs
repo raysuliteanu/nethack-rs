@@ -18,9 +18,9 @@ use crate::dungeon::teleport::RLOC_NOMSG;
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
-use crate::monster::death::possessive;
 use crate::monster::names::species_name;
 use crate::monster::traits::Creature;
+use crate::object::names::grammar::possessive;
 use crate::tables::Attack;
 use crate::tables::ids::*;
 

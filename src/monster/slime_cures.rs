@@ -13,9 +13,10 @@ use crate::combat::explosions::{BlastLook, BlastSource};
 use crate::combat::monster_missiles::exclamation;
 use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::monster::death::{XKILL_NOCONDUCT, XKILL_NOMSG, possessive};
+use crate::monster::death::{XKILL_NOCONDUCT, XKILL_NOMSG};
 use crate::monster::traits::Creature;
 use crate::monster::trap::FORCETRAP;
+use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{capitalized, verb_tense};
 use crate::tables::ids::*;
 

@@ -81,7 +81,7 @@ impl Game {
         if !engulfs && self.vision.can_see_location(x, y) {
             let name = self.distant_name(container, Game::object_name);
             let name = self.the_upper(&name);
-            let name = crate::monster::death::possessive(&name);
+            let name = crate::object::names::grammar::possessive(&name);
             let floor = self.surface(x, y);
             self.print_message(&format!("{name} contents spill out onto the {floor}."));
         }
@@ -778,7 +778,8 @@ impl Game {
         // Vault guard's gold goes away rather than be dropped...
         if is_guard && let Some(gold) = self.gold_in(m.inventory) {
             if self.can_spot_monster(monster) {
-                let name = crate::monster::death::possessive(&self.monster_name_upper(monster));
+                let name =
+                    crate::object::names::grammar::possessive(&self.monster_name_upper(monster));
                 let how = if self.can_see_monster(monster) {
                     "vanishes"
                 } else {

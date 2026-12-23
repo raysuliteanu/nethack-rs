@@ -20,12 +20,12 @@ use crate::dungeon::level::{Coord, Damage, ROOM_OFFSET, RoomKind, Terrain};
 use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG};
 use crate::dungeon::trap::TT_PIT;
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::monster::death::possessive;
 use crate::monster::positions::{D_BROKEN, D_CLOSED};
 use crate::monster::priest::SpecialMove;
 use crate::monster::traits::Creature;
 use crate::monster::{BillState, ShopkeeperInfo};
 use crate::object::names::body_parts::{EYE, HAND};
+use crate::object::names::grammar::possessive;
 use crate::tables::SHTYPES;
 use crate::tables::ids::*;
 
@@ -975,7 +975,7 @@ impl Game {
         self.you(&format!("stole {total} {zorkmids} worth of merchandise."));
         let (zorkmids, name) =
             self.in_call_order(|g| g.currency(total), |g| g.shopkeeper_name(shopkeeper));
-        let whose = crate::monster::death::possessive(&name);
+        let whose = crate::object::names::grammar::possessive(&name);
         let shop = self.shop_kind_name(shopkeeper);
         let text = format!("stole {total} {zorkmids} worth of merchandise from {whose} {shop}");
         self.live_log(crate::command::chronicle::LOG_ACHIEVEMENT, &text);

@@ -2122,7 +2122,7 @@ impl Game {
                         self.monster_body_part(engulfer, crate::object::names::body_parts::STOMACH);
                     format!(
                         "{} {stomach} is lit.",
-                        crate::monster::death::possessive(&name)
+                        crate::object::names::grammar::possessive(&name)
                     )
                 } else if t.is_whirly() {
                     format!("{name} shines briefly.")
@@ -2460,7 +2460,7 @@ impl Game {
                     self.map_invisible(at_x, at_y);
                 }
             } else if engulfer.is_some() {
-                let whose = crate::monster::death::possessive(&self.monster_name(monster));
+                let whose = crate::object::names::grammar::possessive(&self.monster_name(monster));
                 let stomach =
                     self.monster_body_part(monster, crate::object::names::body_parts::STOMACH);
                 let head = self.body_part(HEAD);

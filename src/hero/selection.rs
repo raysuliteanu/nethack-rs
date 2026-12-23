@@ -702,7 +702,7 @@ impl Game {
         };
         let text = format!("Shall I pick {whose} {}", words.join(" "));
         let text = text.replacen("pick a character", "pick character", 1);
-        let mut text = crate::monster::death::possessive(&text);
+        let mut text = crate::object::names::grammar::possessive(&text);
         if text.to_ascii_lowercase().ends_with("priest/priestess'") {
             text.push('s');
         }

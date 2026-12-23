@@ -2268,7 +2268,7 @@ impl Game {
             // Was seen, now invisible.
             if self.can_spot_monster(monster) {
                 let whose = crate::object::names::grammar::capitalized(
-                    crate::monster::death::possessive(&name),
+                    crate::object::names::grammar::possessive(&name),
                 );
                 let how = if self.hallucination() {
                     "normal"
@@ -2304,7 +2304,7 @@ impl Game {
     /// hero aware of it.
     /// C: muse.c:you_aggravate()
     fn hero_senses_rouser(&mut self, monster: MonsterId) {
-        let whose = crate::monster::death::possessive(&self.monster_name_never_it(monster));
+        let whose = crate::object::names::grammar::possessive(&self.monster_name_never_it(monster));
         self.print_message(&format!(
             "For some reason, {whose} presence is known to you."
         ));

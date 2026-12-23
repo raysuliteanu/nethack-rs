@@ -324,7 +324,7 @@ impl Game {
                         Article::The
                     };
                     let name = self.monster_name_with(steed, article, None, SUPPRESS_SADDLE, false);
-                    let whose = crate::monster::death::possessive(&name);
+                    let whose = crate::object::names::grammar::possessive(&name);
                     format!("You feel interested in {whose} financial situation.")
                 } else {
                     "You feel materially poor.".to_owned()

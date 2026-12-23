@@ -875,7 +875,7 @@ impl Game {
                 {
                     knows = true;
                     let who = self.a_monster_name(carrier);
-                    format!("{} pack", crate::monster::death::possessive(&who))
+                    format!("{} pack", crate::object::names::grammar::possessive(&who))
                 } else if self.is_pool(x, y) {
                     "empty water".to_owned()
                 } else {

@@ -380,7 +380,7 @@ impl Game {
             _ => {
                 // To floor beneath it.
                 let what = self.the(&name);
-                let from = crate::monster::death::possessive(&self.monster_name(monster));
+                let from = crate::object::names::grammar::possessive(&self.monster_name(monster));
                 self.you(&format!("yank {what} from {from} {hand}!"));
                 self.object_no_longer_held(weapon);
                 let m = self.monsters.get(monster);

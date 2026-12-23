@@ -1186,7 +1186,10 @@ impl Game {
                 if self.monster_type_of(engulfer).digests() {
                     let stomach =
                         self.monster_body_part(engulfer, crate::object::names::body_parts::STOMACH);
-                    whom = format!("{} {stomach}", crate::monster::death::possessive(&whom));
+                    whom = format!(
+                        "{} {stomach}",
+                        crate::object::names::grammar::possessive(&whom)
+                    );
                 }
                 let what = if self.is_unpaid(object) {
                     self.your_object_name(object)

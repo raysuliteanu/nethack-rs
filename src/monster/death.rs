@@ -1,11 +1,9 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from mon.c, hacklib.c, quest.c, exper.c and
-// trap.c. The Git history records each change and its date.
+// from 2026. This file is derived from mon.c, quest.c, exper.c and trap.c. The
+// Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Derek S. Ray, 2015.
-// Copyright (c) Michael Allison, 2007.
-// Copyright (c) Robert Patrick Rankin, 1991
 // Copyright 1991, M. Stephenson
 // Copyright (c) Robert Patrick Rankin, 2007.
 // Copyright (c) Robert Patrick Rankin, 2013.
@@ -24,6 +22,7 @@ use crate::monster::names::{
 };
 use crate::monster::positions::{D_NODOOR, D_TRAPPED};
 use crate::monster::traits::Creature;
+use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, capitalized};
 use crate::tables::ids::*;
 
@@ -53,12 +52,6 @@ pub(crate) struct DeathState {
     /// The monster that swallowed an exploding one.
     /// C: gm.mswallower
     pub(crate) swallower: Option<Creature>,
-}
-
-/// `name` in the possessive.
-/// C: hacklib.c:s_suffix()
-pub(crate) fn possessive(name: &str) -> String {
-    String::from_utf8_lossy(&crate::support::util::s_suffix(name.as_bytes())).into_owned()
 }
 
 impl Game {

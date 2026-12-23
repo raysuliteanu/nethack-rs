@@ -381,7 +381,7 @@ impl Game {
             && let (true, Some(shopkeeper)) = self.can_bill(None, object, room, false)
         {
             let whose = self.shopkeeper_name(shopkeeper);
-            let whose = crate::monster::death::possessive(&whose);
+            let whose = crate::object::names::grammar::possessive(&whose);
             let name = self.object_name(object);
             self.you(&format!("fracture {whose} {name}."));
             self.charge_for_broken_object(

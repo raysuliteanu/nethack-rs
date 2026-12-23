@@ -17,11 +17,10 @@ use crate::dungeon::level::{Coord, Terrain};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::creation::APPEARANCE_NOTHING;
-use crate::monster::death::{
-    XKILL_GIVEMSG, XKILL_NOCONDUCT, XKILL_NOCORPSE, XKILL_NOMSG, possessive,
-};
+use crate::monster::death::{XKILL_GIVEMSG, XKILL_NOCONDUCT, XKILL_NOCORPSE, XKILL_NOMSG};
 use crate::monster::names::species_name;
 use crate::monster::traits::Creature;
+use crate::object::names::grammar::possessive;
 use crate::tables::Attack;
 use crate::tables::ids::*;
 

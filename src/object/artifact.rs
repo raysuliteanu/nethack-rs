@@ -756,7 +756,7 @@ impl Game {
             || (bad_alignment && self.rng.below(4) == 0)
         {
             let name = self.object_name(object);
-            let name = crate::monster::death::possessive(&self.the(&name));
+            let name = crate::object::names::grammar::possessive(&self.the(&name));
             self.you(&format!("are blasted by {name} power!"));
             touch = ArtifactTouch::Blasted;
             let dice = if self.has_property(ANTIMAGIC) { 2 } else { 4 };

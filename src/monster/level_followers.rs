@@ -104,7 +104,8 @@ impl Game {
             } else if leashed {
                 // This can happen if your quest leader ejects you from the
                 // "home" level while a leashed pet isn't next to you.
-                let whose = crate::monster::death::possessive(&self.monster_name_upper(monster));
+                let whose =
+                    crate::object::names::grammar::possessive(&self.monster_name_upper(monster));
                 self.print_message(&format!("{whose} leash goes slack."));
                 self.unleash_monster(monster, false);
             }

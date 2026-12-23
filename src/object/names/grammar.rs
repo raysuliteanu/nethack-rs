@@ -721,3 +721,9 @@ pub(crate) fn plural_suffix(n: i64) -> &'static str {
 pub(crate) fn plural(s: &str) -> String {
     String::from_utf8_lossy(&make_plural(s.as_bytes())).into_owned()
 }
+
+/// `name` in the possessive.
+/// C: hacklib.c:s_suffix()
+pub(crate) fn possessive(name: &str) -> String {
+    String::from_utf8_lossy(&crate::support::util::s_suffix(name.as_bytes())).into_owned()
+}

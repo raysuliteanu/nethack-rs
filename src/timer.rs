@@ -1452,7 +1452,7 @@ impl Game {
                     && (c.worm_number == 0 || self.vision.can_see_location(c_x, c_y))
                 {
                     let whose = self.a_monster_name(carrier);
-                    format!("{} pack", crate::monster::death::possessive(&whose))
+                    format!("{} pack", crate::object::names::grammar::possessive(&whose))
                 } else if self.is_pool(c_x, c_y) {
                     "empty water".to_owned()
                 } else {
@@ -1752,7 +1752,7 @@ impl Game {
                                 let whose = match self.objects.get(object).carrier {
                                     Some(m) if where_ == OBJ_MINVENT => {
                                         let name = self.monster_name_upper(m);
-                                        crate::monster::death::possessive(&name)
+                                        crate::object::names::grammar::possessive(&name)
                                     }
                                     _ => "Your".to_owned(),
                                 };
