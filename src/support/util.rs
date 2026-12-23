@@ -282,7 +282,7 @@ pub fn ing_suffix(s: &[u8]) -> Vec<u8> {
 
 /// The trivial text encryption of the rumors and other data files.
 /// C: hacklib.c:xcrypt()
-pub fn xor_crypt_bytes(s: &[u8]) -> Vec<u8> {
+pub fn xor_crypt(s: &[u8]) -> Vec<u8> {
     let mut bitmask = 1;
     s.iter()
         .map(|&c| {

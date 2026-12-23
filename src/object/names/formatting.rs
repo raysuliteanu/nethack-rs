@@ -1915,7 +1915,7 @@ impl Game {
         let mut lines = file.split(|&c| c == b'\n');
         lines.next(); // "don't edit" comment
         for line in lines {
-            let mut x = crate::support::util::xor_crypt_bytes(line);
+            let mut x = crate::support::util::xor_crypt(line);
             while x.last() == Some(&b'_') {
                 x.pop();
             }

@@ -10,7 +10,7 @@
 //! `makedefs` builds them.
 
 use crate::game::Game;
-use crate::support::util::xor_crypt_bytes;
+use crate::support::util::xor_crypt;
 
 /// C `MD_PAD_RUMORS`: the line length rumors, epitaphs and engravings are
 /// padded to.
@@ -54,7 +54,7 @@ pub fn random_access_file(name: &str, source: &[u8], pad_length: usize) -> Vec<u
     let mut line = default_content(name).as_bytes().to_vec();
     line.push(b'\n');
     pad_line(&mut line, pad_length);
-    out.extend(xor_crypt_bytes(&line));
+    out.extend(xor_crypt(&line));
     for raw in grep0(source) {
         let mut line = raw;
         // fgetline() adds a missing final newline.
@@ -65,7 +65,7 @@ pub fn random_access_file(name: &str, source: &[u8], pad_length: usize) -> Vec<u
             continue;
         }
         pad_line(&mut line, pad_length);
-        out.extend(xor_crypt_bytes(&line));
+        out.extend(xor_crypt(&line));
     }
     out
 }
@@ -191,7 +191,7 @@ pub fn rumors_file(tru: &[u8], fal: &[u8]) -> Vec<u8> {
                 line.push(b'\n');
             }
             pad_line(&mut line, MD_PAD_RUMORS);
-            out.extend(xor_crypt_bytes(&line));
+            out.extend(xor_crypt(&line));
             count += 1;
         }
         (out, count)
@@ -244,7 +244,7 @@ fn oracles_file(source: &[u8]) -> Vec<u8> {
     let mut text = END.to_vec();
     let mut offsets = vec![text.len()];
     for line in SPECIAL_ORACLE {
-        text.extend(xor_crypt_bytes(line.as_bytes()));
+        text.extend(xor_crypt(line.as_bytes()));
         text.push(b'\n');
     }
     text.extend(END);
@@ -261,7 +261,7 @@ fn oracles_file(source: &[u8]) -> Vec<u8> {
             }
         } else {
             in_oracle = true;
-            text.extend(xor_crypt_bytes(line));
+            text.extend(xor_crypt(line));
         }
     }
     if in_oracle {
@@ -337,7 +337,7 @@ impl Game {
             .filter(|line| line != b"---\n")
         {
             let line = line.strip_suffix(b"\n").unwrap_or(&line);
-            put(self, &String::from_utf8_lossy(&xor_crypt_bytes(line)));
+            put(self, &String::from_utf8_lossy(&xor_crypt(line)));
         }
         self.window.display_window(window, true);
         self.destroy_window(window);
@@ -546,7 +546,7 @@ impl Game {
         if let Some(newline) = buf.iter().position(|&c| c == b'\n') {
             buf.truncate(newline);
         }
-        let mut text = xor_crypt_bytes(&buf);
+        let mut text = xor_crypt(&buf);
         if pad_length != 0 {
             while text.last() == Some(&b'_') {
                 text.pop();
@@ -607,7 +607,7 @@ impl Game {
         }
         let text = |line: &[u8]| {
             let line = line.strip_suffix(b"\n").unwrap_or(line);
-            String::from_utf8_lossy(&xor_crypt_bytes(line)).into_owned()
+            String::from_utf8_lossy(&xor_crypt(line)).into_owned()
         };
         for (mark, start, end) in [('T', true_start, true_end), ('F', false_start, false_end)] {
             let mut position = start;
@@ -634,7 +634,7 @@ impl Game {
         let mut entries = Vec::new();
         while let Some(line) = read_line(&file, &mut position, BUFSZ) {
             let line = line.strip_suffix(b"\n").unwrap_or(&line).to_vec();
-            entries.push(String::from_utf8_lossy(&xor_crypt_bytes(&line)).into_owned());
+            entries.push(String::from_utf8_lossy(&xor_crypt(&line)).into_owned());
         }
         let last = entries.len().checked_sub(1).map(|i| entries[i].clone());
         let count = entries.len();
@@ -680,7 +680,7 @@ mod tests {
     #[test]
     fn decrypting_twice_restores_the_text() {
         let text = b"No matter where I went, here I am.";
-        assert_eq!(xor_crypt_bytes(&xor_crypt_bytes(text)), text);
+        assert_eq!(xor_crypt(&xor_crypt(text)), text);
     }
 
     #[test]
@@ -692,7 +692,7 @@ mod tests {
         assert_eq!(offsets.len(), 3);
         let mut position = offsets[2];
         let line = read_line(&file, &mut position, BUFSZ).expect("the second oracle");
-        assert_eq!(xor_crypt_bytes(&line[..6]), b"second");
+        assert_eq!(xor_crypt(&line[..6]), b"second");
     }
 
     #[test]

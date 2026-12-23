@@ -626,8 +626,7 @@ impl Game {
                             attempt.kind = kind;
                         }
                         let i = self.rng.below(BLIND_WRITING.len() as i32) as usize;
-                        let text =
-                            crate::support::util::xor_crypt_bytes(BLIND_WRITING[i].as_bytes());
+                        let text = crate::support::util::xor_crypt(BLIND_WRITING[i].as_bytes());
                         attempt.wand_text = String::from_utf8_lossy(&text).into_owned();
                     } else {
                         attempt.kind = 0;

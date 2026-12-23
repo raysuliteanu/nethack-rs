@@ -117,7 +117,7 @@ proptest! {
         // SAFETY: C reads NUL-terminated strings and writes into `out`,
         // which is big enough; its static buffers hold short results.
         unsafe {
-            prop_assert_eq!(read(c::xcrypt(cs.as_ptr(), out.as_mut_ptr())), h::xor_crypt_bytes(&s));
+            prop_assert_eq!(read(c::xcrypt(cs.as_ptr(), out.as_mut_ptr())), h::xor_crypt(&s));
             prop_assert_eq!(c::onlyspace(cs.as_ptr()) != 0, h::only_spaces(&s));
             prop_assert_eq!(c::str_lines_maxlen(cs.as_ptr()), h::longest_line_length(&s));
             prop_assert_eq!(read(c::ing_suffix(cs.as_ptr())), h::ing_suffix(&s));
