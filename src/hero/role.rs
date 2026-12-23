@@ -874,6 +874,26 @@ impl Game {
             self.object_types.types[SPE_LIGHT as usize].subtype = P_CLERIC_SPELL;
         }
     }
+
+    /// How one greets in the hero's role, or is greeted by `monster`.
+    /// C: role.c:Hello()
+    pub(crate) fn hello(&self, monster: Option<crate::game::MonsterId>) -> &'static str {
+        match self.role.species {
+            crate::tables::ids::PM_KNIGHT => "Salutations",
+            crate::tables::ids::PM_SAMURAI => {
+                if monster.is_some_and(|m| {
+                    self.monsters.get(m).species == crate::tables::ids::PM_SHOPKEEPER
+                }) {
+                    "Irasshaimase"
+                } else {
+                    "Konnichi wa"
+                }
+            }
+            crate::tables::ids::PM_TOURIST => "Aloha",
+            crate::tables::ids::PM_VALKYRIE => "Velkommen",
+            _ => "Hello",
+        }
+    }
 }
 
 /// The gender of a quest leader or nemesis with `flags2`: 2 neuter,

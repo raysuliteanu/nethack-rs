@@ -1,12 +1,11 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from allmain.c, role.c, windows.c, files.c,
-// mkobj.c, cmd.c, track.c, detect.c, do_wear.c, eat.c, spell.c, engrave.c,
-// do.c, apply.c, dig.c, lock.c, pray.c, steal.c, shk.c, mkmaze.c, mon.c,
-// trap.c and hack.c. The Git history records each change and its date.
+// from 2026. This file is derived from allmain.c, windows.c, files.c, mkobj.c,
+// cmd.c, track.c, detect.c, do_wear.c, eat.c, spell.c, engrave.c, do.c,
+// apply.c, dig.c, lock.c, pray.c, steal.c, shk.c, mkmaze.c, mon.c, trap.c and
+// hack.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2012.
-// Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985-1999.
 // Copyright (c) D. Cohrs, 1993.
 // Copyright (c) Derek S. Ray, 2015.
 // Copyright (c) Robert Patrick Rankin, 2013.
@@ -40,26 +39,6 @@ pub(crate) const FULL_MOON: i32 = 4;
 pub(crate) const NORMAL_SPEED: i32 = 12;
 
 impl Game {
-    /// How one greets in the hero's role, or is greeted by `monster`.
-    /// C: role.c:Hello()
-    pub(crate) fn hello(&self, monster: Option<crate::game::MonsterId>) -> &'static str {
-        match self.role.species {
-            crate::tables::ids::PM_KNIGHT => "Salutations",
-            crate::tables::ids::PM_SAMURAI => {
-                if monster.is_some_and(|m| {
-                    self.monsters.get(m).species == crate::tables::ids::PM_SHOPKEEPER
-                }) {
-                    "Irasshaimase"
-                } else {
-                    "Konnichi wa"
-                }
-            }
-            crate::tables::ids::PM_TOURIST => "Aloha",
-            crate::tables::ids::PM_VALKYRIE => "Velkommen",
-            _ => "Hello",
-        }
-    }
-
     /// Creates the game's windows and shows the empty message and map
     /// windows. C first starts the sound library and maybe a splash
     /// screen, which the oracle has neither of.
