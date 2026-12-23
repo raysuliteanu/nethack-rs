@@ -81,13 +81,14 @@ impl Game {
         } else if effects.contains(SPFX_DCLAS) {
             t.symbol as u64 == artifact.target
         } else if effects.contains(SPFX_DFLAG1) {
-            t.flags1 & artifact.target != 0
+            t.flags1.bits() & artifact.target != 0
         } else if effects.contains(SPFX_DFLAG2) {
-            t.flags2 & artifact.target != 0
+            t.flags2.bits() & artifact.target != 0
                 || (hero
                     && ((!self.hero_polymorphed()
                         && u64::from(self.race.self_mask as u32) & artifact.target != 0)
-                        || (artifact.target & M2_WERE != 0 && self.hero.lycanthropy >= LOW_PM)))
+                        || (artifact.target & M2_WERE.bits() != 0
+                            && self.hero.lycanthropy >= LOW_PM)))
         } else if effects.contains(SPFX_DALIGN) {
             if hero {
                 self.hero.alignment.kind != artifact.alignment
@@ -163,9 +164,9 @@ impl Game {
         // Any silver object is effective, and non-silver artifacts with bonus
         // against undead.
         self.material(object) == SILVER
-            || self
-                .artifact_of(object)
-                .is_some_and(|a| a.special_effects.contains(SPFX_DFLAG2) && a.target == M2_UNDEAD)
+            || self.artifact_of(object).is_some_and(|a| {
+                a.special_effects.contains(SPFX_DFLAG2) && a.target == M2_UNDEAD.bits()
+            })
     }
 
     /// How much `object` adds to the chance to hit `creature`.

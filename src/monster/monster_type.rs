@@ -22,7 +22,7 @@
 
 use crate::tables::ids::*;
 use crate::tables::{Attack, MONSTERS, MonsterType};
-use crate::tables::{AttackKind, DamageType};
+use crate::tables::{AttackKind, DamageType, MonsterFlags1, MonsterFlags2};
 
 /// The number of attacks of a monster type.
 /// C: NATTK
@@ -42,12 +42,12 @@ impl MonsterType {
         self.index == i32::from(species)
     }
 
-    fn has_flag1(&self, mask: u64) -> bool {
-        self.flags1 & mask != 0
+    fn has_flag1(&self, mask: MonsterFlags1) -> bool {
+        self.flags1.intersects(mask)
     }
 
-    fn has_flag2(&self, mask: u64) -> bool {
-        self.flags2 & mask != 0
+    fn has_flag2(&self, mask: MonsterFlags2) -> bool {
+        self.flags2.intersects(mask)
     }
 
     /// C macro: mondata.h:monsndx()
@@ -139,7 +139,7 @@ impl MonsterType {
     }
     /// C macro: mondata.h:haseyes()
     pub fn has_eyes(&self) -> bool {
-        self.flags1 & M1_NOEYES == 0
+        !self.flags1.intersects(M1_NOEYES)
     }
     /// C macro: mondata.h:eyecount()
     pub fn eye_count(&self) -> i32 {
@@ -157,7 +157,7 @@ impl MonsterType {
     }
     /// C macro: mondata.h:nolimbs()
     pub fn has_no_limbs(&self) -> bool {
-        self.flags1 & M1_NOLIMBS == M1_NOLIMBS
+        self.flags1.contains(M1_NOLIMBS)
     }
     /// C macro: mondata.h:notake()
     pub fn cant_pick_up(&self) -> bool {
@@ -165,7 +165,7 @@ impl MonsterType {
     }
     /// C macro: mondata.h:has_head()
     pub fn has_head(&self) -> bool {
-        self.flags1 & M1_NOHEAD == 0
+        !self.flags1.intersects(M1_NOHEAD)
     }
     /// C macro: mondata.h:has_horns()
     pub fn has_horns(&self) -> bool {
@@ -286,7 +286,7 @@ impl MonsterType {
     }
     /// C macro: mondata.h:polyok()
     pub fn can_polymorph_into(&self) -> bool {
-        self.flags2 & M2_NOPOLY == 0
+        !self.flags2.intersects(M2_NOPOLY)
     }
     /// C macro: mondata.h:is_shapeshifter()
     pub fn is_shapeshifter(&self) -> bool {
@@ -323,7 +323,7 @@ impl MonsterType {
     /// Whether the type is of the hero's race, given its `self_mask`.
     /// C macro: mondata.h:your_race()
     pub(crate) fn your_race(&self, race_self_mask: i16) -> bool {
-        self.flags2 & race_mask(race_self_mask) != 0
+        self.flags2.bits() & race_mask(race_self_mask) != 0
     }
     /// C macro: mondata.h:is_bat()
     pub fn is_bat(&self) -> bool {
@@ -380,12 +380,12 @@ impl MonsterType {
     /// Whether the hero's race (with `hate_mask`) hates this type.
     /// C macro: mondata.h:race_hostile()
     pub(crate) fn race_hostile(&self, race_hate_mask: i16) -> bool {
-        self.flags2 & race_mask(race_hate_mask) != 0
+        self.flags2.bits() & race_mask(race_hate_mask) != 0
     }
     /// Whether the hero's race (with `love_mask`) likes this type.
     /// C macro: mondata.h:race_peaceful()
     pub(super) fn race_peaceful(&self, race_love_mask: i16) -> bool {
-        self.flags2 & race_mask(race_love_mask) != 0
+        self.flags2.bits() & race_mask(race_love_mask) != 0
     }
     /// C macro: mondata.h:extra_nasty()
     pub fn extra_nasty(&self) -> bool {
@@ -433,7 +433,7 @@ impl MonsterType {
     }
     /// C macro: mondata.h:is_ndemon()
     pub fn is_ordinary_demon(&self) -> bool {
-        self.is_demon() && self.flags2 & (M2_LORD | M2_PRINCE) == 0
+        self.is_demon() && !self.flags2.intersects(M2_LORD | M2_PRINCE)
     }
     /// C macro: mondata.h:is_dlord()
     pub fn is_demon_lord(&self) -> bool {
@@ -487,19 +487,19 @@ impl MonsterType {
     }
     /// C macro: mondata.h:is_covetous()
     pub fn is_covetous(&self) -> bool {
-        self.flags3 & M3_COVETOUS != 0
+        self.flags3.intersects(M3_COVETOUS)
     }
     /// C macro: mondata.h:infravision()
     pub fn infravision(&self) -> bool {
-        self.flags3 & M3_INFRAVISION != 0
+        self.flags3.intersects(M3_INFRAVISION)
     }
     /// C macro: mondata.h:infravisible()
     pub fn infravisible(&self) -> bool {
-        self.flags3 & M3_INFRAVISIBLE != 0
+        self.flags3.intersects(M3_INFRAVISIBLE)
     }
     /// C macro: mondata.h:is_displacer()
     pub fn is_displacer(&self) -> bool {
-        self.flags3 & M3_DISPLACES != 0
+        self.flags3.intersects(M3_DISPLACES)
     }
     /// C macro: mondata.h:is_mplayer()
     pub fn is_player_monster(&self) -> bool {
@@ -1176,7 +1176,7 @@ impl MonsterType {
             let at = a.kind;
             n += i32::from(at > AT_NONE);
             n += i32::from(at == AT_MAGC);
-            n += i32::from(at == AT_WEAP && self.flags2 & M2_STRONG != 0);
+            n += i32::from(at == AT_WEAP && self.flags2.intersects(M2_STRONG));
             if at == AT_EXPL {
                 let damage_type = a.damage_type;
                 n += if damage_type == AD_COLD || damage_type == AD_FIRE {

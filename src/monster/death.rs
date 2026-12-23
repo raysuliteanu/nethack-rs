@@ -1105,7 +1105,7 @@ impl Game {
             let (class, kind, artifact, weight) = (o.class, o.kind, o.artifact, o.weight);
             let big = self.object_types.types[kind as usize].big;
             // Don't create large objects from small monsters.
-            if class == FOOD_CLASS && t.flags2 & M2_COLLECT == 0 && artifact == 0 {
+            if class == FOOD_CLASS && !t.flags2.intersects(M2_COLLECT) && artifact == 0 {
                 self.destroy_object(object);
             } else if t.size < MZ_HUMAN && kind != FIGURINE && (weight > 30 || big) {
                 if artifact != 0 {

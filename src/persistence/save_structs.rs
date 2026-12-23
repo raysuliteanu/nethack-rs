@@ -44,6 +44,7 @@ use crate::object::names::Fruit;
 use crate::object::types::{ObjectTypes, QuotedPrices};
 use crate::object::{OBJ_C_SIZE, Object};
 use crate::persistence::save_layout::{LayoutFields, SavedLayout};
+use crate::tables::MonsterFlags2;
 use crate::timer::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, Timer, TimerArg};
 
 /// The hero's monster id.
@@ -1091,7 +1092,12 @@ impl SavedLayout for TakeoffInfo {
 impl SavedLayout for WarningTypeInfo {
     const SIZE: usize = 32;
     fn fields(&mut self, f: &mut LayoutFields<'_>) {
-        list!(f, self; u64: object, polymorphed;);
+        let mut object = self.object.bits();
+        f.u64(&mut object);
+        self.object = MonsterFlags2::from_bits_retain(object);
+        let mut polymorphed = self.polymorphed.bits();
+        f.u64(&mut polymorphed);
+        self.polymorphed = MonsterFlags2::from_bits_retain(polymorphed);
         f.pointer(&mut self.species.is_some());
         f.i16(&mut self.species_index);
         if f.reading() {

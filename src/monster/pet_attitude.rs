@@ -243,7 +243,7 @@ impl Game {
         // The Wiz, Medusa and the quest nemeses aren't even made peaceful.
         if self.monsters.get(monster).is_wizard
             || species == PM_MEDUSA
-            || t.flags3 & M3_WANTSARTI != 0
+            || t.flags3.intersects(M3_WANTSARTI)
         {
             return false;
         }

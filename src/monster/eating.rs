@@ -668,7 +668,7 @@ impl Game {
         if quantity > 1 {
             let gulps = (t.symbol == S_DRAGON && matches!(class, COIN_CLASS | GEM_CLASS))
                 || t.has_attack_type(AT_ENGL);
-            if t.flags1 & M1_NOHANDS != 0 && !gulps {
+            if t.flags1.intersects(M1_NOHANDS) && !gulps {
                 return 1;
             }
         }

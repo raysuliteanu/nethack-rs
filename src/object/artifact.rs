@@ -249,7 +249,7 @@ impl Game {
         }
         let extrinsic = self.hero.properties[p].extrinsic;
         let bits = worn & extrinsic;
-        let warned = p != WARN_OF_MON || self.action_context.warning_type.object != 0;
+        let warned = p != WARN_OF_MON || !self.action_context.warning_type.object.is_empty();
         self.objects
             .object_chain(self.inventory)
             .into_iter()
@@ -722,9 +722,9 @@ impl Game {
         } else if effects.contains(SPFX_DCLAS) {
             t.symbol as u64 == artifact.target
         } else if effects.contains(SPFX_DFLAG1) {
-            t.flags1 & artifact.target != 0
+            t.flags1.bits() & artifact.target != 0
         } else if effects.contains(SPFX_DFLAG2) {
-            t.flags2 & artifact.target != 0
+            t.flags2.bits() & artifact.target != 0
         } else if effects.contains(SPFX_DALIGN) {
             t.alignment == A_NONE || t.alignment.signum() != artifact.alignment
         } else {
@@ -811,14 +811,14 @@ impl Game {
         } else if effects.contains(SPFX_DCLAS) {
             t.symbol as u64 == artifact.target
         } else if effects.contains(SPFX_DFLAG1) {
-            t.flags1 & artifact.target != 0
+            t.flags1.bits() & artifact.target != 0
         } else if effects.contains(SPFX_DFLAG2) {
-            t.flags2 & artifact.target != 0
+            t.flags2.bits() & artifact.target != 0
                 || (!self.hero_polymorphed()
                     && crate::monster::monster_type::race_mask(self.race.self_mask)
                         & artifact.target
                         != 0)
-                || (artifact.target & M2_WERE != 0 && self.hero.lycanthropy >= LOW_PM)
+                || (artifact.target & M2_WERE.bits() != 0 && self.hero.lycanthropy >= LOW_PM)
         } else if effects.contains(SPFX_DALIGN) {
             self.hero.alignment.kind != artifact.alignment
         } else {

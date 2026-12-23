@@ -16,6 +16,7 @@
 use crate::game::Game;
 use crate::rng::GameRng;
 use crate::support::util::compare_ignore_case_n;
+use crate::tables::MonsterFlags2;
 use crate::tables::ids::{
     M2_FEMALE, M2_HOSTILE, M2_MALE, M2_NASTY, M2_NEUTER, M2_PEACEFUL, M2_STALK, M3_CLOSE,
     M3_WAITFORU, M3_WANTSARTI, MS_LEADER, MS_NEMESIS, P_CLERIC_SPELL, PM_CLERIC, SPE_LIGHT,
@@ -896,12 +897,12 @@ impl Game {
 
 /// The gender of a quest leader or nemesis with `flags2`: 2 neuter,
 /// 1 female, 0 male, or random if the monster type has none.
-fn monster_gender(flags2: u64, rng: &mut GameRng) -> u8 {
-    if flags2 & M2_NEUTER != 0 {
+fn monster_gender(flags2: MonsterFlags2, rng: &mut GameRng) -> u8 {
+    if flags2.intersects(M2_NEUTER) {
         2
-    } else if flags2 & M2_FEMALE != 0 {
+    } else if flags2.intersects(M2_FEMALE) {
         1
-    } else if flags2 & M2_MALE != 0 {
+    } else if flags2.intersects(M2_MALE) {
         0
     } else {
         u8::from(rng.below(100) < 50)

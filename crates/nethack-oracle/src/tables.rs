@@ -10,8 +10,9 @@ use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::tables::{
     AlignmentChoice, Artifact, ArtifactEffects, ArtifactNumber, Attack, AttackKind, ClassSymbol,
-    Command, DamageType, Gender, GenerationFlags, MonsterSound, MonsterType, ObjectType, Race,
-    Role, RoleAdvance, RoleName, ShopClass, ShopItemProb, SymbolDef, SymbolParse,
+    Command, DamageType, Gender, GenerationFlags, MonsterFlags1, MonsterFlags2, MonsterFlags3,
+    MonsterSound, MonsterType, ObjectType, Race, Role, RoleAdvance, RoleName, ShopClass,
+    ShopItemProb, SymbolDef, SymbolParse,
 };
 
 // Tables that no header declares, or declares without a size.
@@ -142,9 +143,9 @@ pub fn c_monsters() -> Vec<MonsterType> {
             size: m.msize,
             resists: m.mresists,
             conveys: m.mconveys,
-            flags1: m.mflags1,
-            flags2: m.mflags2,
-            flags3: m.mflags3,
+            flags1: MonsterFlags1::from_bits_retain(m.mflags1),
+            flags2: MonsterFlags2::from_bits_retain(m.mflags2),
+            flags3: MonsterFlags3::from_bits_retain(m.mflags3),
             difficulty: m.difficulty,
             color: m.mcolor,
         })
@@ -477,9 +478,9 @@ const ID_FAMILIES: [(&str, IdType, bool); 46] = [
     ("prop_types_", Integer("u8"), false),
     ("cmap_symbols_", Integer("u32"), false),
     ("roomtype_types_", Integer("i32"), false),
-    ("M1_", Integer("u64"), true),
-    ("M2_", Integer("u64"), true),
-    ("M3_", Integer("u16"), true),
+    ("M1_", FlagSet("crate::tables::MonsterFlags1"), true),
+    ("M2_", FlagSet("crate::tables::MonsterFlags2"), true),
+    ("M3_", FlagSet("crate::tables::MonsterFlags3"), true),
     ("MR_", Integer("u8"), true),
     ("MR2_", Integer("u16"), true),
     ("MZ_", Integer("u8"), true),

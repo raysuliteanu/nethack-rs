@@ -655,7 +655,9 @@ impl Game {
         if m.tameness != 0 || m.is_wizard || following_shopkeeper {
             return true;
         }
-        self.monster_types[m.species as usize].flags2 & M2_STALK != 0
+        self.monster_types[m.species as usize]
+            .flags2
+            .intersects(M2_STALK)
             && (!m.fleeing || self.hero.special_items.amulet)
     }
 

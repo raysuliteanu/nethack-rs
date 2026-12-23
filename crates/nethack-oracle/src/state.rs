@@ -11,6 +11,7 @@ use nethack_rs::dungeon::LevelAddress;
 use nethack_rs::dungeon::level::Coord;
 use nethack_rs::flags::*;
 use nethack_rs::game::{MonsterId, ObjectId};
+use nethack_rs::tables::MonsterFlags2;
 
 use crate::tables::c_char_value;
 
@@ -496,8 +497,8 @@ fn engrave_info(c: &cc::engrave_info) -> EngraveInfo {
 
 fn warntype_info(c: &cc::warntype_info) -> WarningTypeInfo {
     WarningTypeInfo {
-        object: c.obj,
-        polymorphed: c.polyd,
+        object: MonsterFlags2::from_bits_retain(c.obj),
+        polymorphed: MonsterFlags2::from_bits_retain(c.polyd),
         species: monster_index(c.species),
         species_index: c.speciesidx,
     }

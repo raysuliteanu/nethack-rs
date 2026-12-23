@@ -533,13 +533,13 @@ impl Game {
                 let warned = &self.action_context.warning_type;
                 let t = self.monster_type_of(monster);
                 let kinds = (warned.object | warned.polymorphed) & t.flags2;
-                let whom = if kinds & M2_HUMAN != 0 {
+                let whom = if kinds.intersects(M2_HUMAN) {
                     "human"
-                } else if kinds & M2_ELF != 0 {
+                } else if kinds.intersects(M2_ELF) {
                     "elf"
-                } else if kinds & M2_ORC != 0 {
+                } else if kinds.intersects(M2_ORC) {
                     "orc"
-                } else if kinds & M2_DEMON != 0 {
+                } else if kinds.intersects(M2_DEMON) {
                     "demon"
                 } else {
                     let female = self.monsters.get(monster).female;

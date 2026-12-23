@@ -18,6 +18,7 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::creation::APPEARANCE_MONSTER;
 use crate::monster::items::MIGR_WITH_HERO;
 use crate::tables::ArtifactNumber;
+use crate::tables::MonsterFlags3;
 use crate::tables::ids::*;
 
 /// What the Wizard's double poses as.
@@ -97,14 +98,14 @@ enum Prize {
 
 impl Prize {
     /// The flag of the monster types that want it.
-    fn flag(self) -> u64 {
-        (match self {
+    fn flag(self) -> MonsterFlags3 {
+        match self {
             Self::Amulet => M3_WANTSAMUL,
             Self::Bell => M3_WANTSBELL,
             Self::Candelabrum => M3_WANTSCAND,
             Self::Book => M3_WANTSBOOK,
             Self::QuestArtifact => M3_WANTSARTI,
-        }) as u64
+        }
     }
 
     /// The object type, but for quest artifacts.
@@ -140,9 +141,9 @@ impl Strategy {
         match self {
             Self::None => STRAT_NONE,
             Self::Heal => STRAT_HEAL,
-            Self::Hero(prize) => STRAT_PLAYER | prize.flag(),
-            Self::Floor(prize) => STRAT_GROUND | prize.flag(),
-            Self::Monster(prize) => STRAT_MONSTR | prize.flag(),
+            Self::Hero(prize) => STRAT_PLAYER | u64::from(prize.flag().bits()),
+            Self::Floor(prize) => STRAT_GROUND | u64::from(prize.flag().bits()),
+            Self::Monster(prize) => STRAT_MONSTR | u64::from(prize.flag().bits()),
         }
     }
 }
@@ -239,7 +240,11 @@ impl Game {
     /// C: wizard.c:target_on()
     /// C: wizard.c:other_mon_has_arti()
     fn go_after_prize(&mut self, monster: MonsterId, prize: Prize) -> Option<Strategy> {
-        if u64::from(self.monster_type_of(monster).flags3) & prize.flag() == 0 {
+        if !self
+            .monster_type_of(monster)
+            .flags3
+            .intersects(prize.flag())
+        {
             return None;
         }
         let mut found = None;

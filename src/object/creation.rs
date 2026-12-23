@@ -24,6 +24,7 @@ use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::object::*;
 use crate::tables::GenerationFlags;
+use crate::tables::MonsterFlags2;
 use crate::tables::ids::*;
 use crate::timer::{REVIVE_MON, ROT_CORPSE, SHRINK_GLOB, TIMER_OBJECT, TimerArg, ZOMBIFY_MON};
 
@@ -1874,7 +1875,7 @@ impl Game {
     pub(crate) fn make_object_migrating_to_species(
         &mut self,
         object_type: i16,
-        flags2: u64,
+        flags2: MonsterFlags2,
         init: bool,
         artifact: bool,
     ) -> ObjectId {
@@ -1884,7 +1885,7 @@ impl Game {
         let o = self.objects.get_mut(object);
         o.worn_mask = MIGR_TO_SPECIES;
         // C `migr_species`, an alias of `corpse_species`.
-        o.corpse_species = flags2 as i32;
+        o.corpse_species = flags2.bits() as i32;
         object
     }
 

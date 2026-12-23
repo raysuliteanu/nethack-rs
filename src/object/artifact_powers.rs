@@ -21,6 +21,7 @@ use crate::game::{Game, ObjectId};
 use crate::object::artifact::ArtifactTouch;
 use crate::tables::ArtifactNumber;
 use crate::tables::DamageType;
+use crate::tables::MonsterFlags2;
 use crate::tables::ids::*;
 
 /// What `retouch_equipment()` makes the hero drop.
@@ -126,9 +127,9 @@ impl Game {
                 set(self, WARN_OF_MON);
                 let warned = &mut self.action_context.warning_type.object;
                 if on {
-                    *warned |= artifact.target;
+                    *warned |= MonsterFlags2::from_bits_retain(artifact.target);
                 } else {
-                    *warned &= !artifact.target;
+                    *warned &= !MonsterFlags2::from_bits_retain(artifact.target);
                 }
                 self.see_monsters();
             } else {

@@ -27,6 +27,7 @@
 use crate::game::{A_CHAOTIC, Game, ObjectId};
 use crate::object::{OBJ_FREE, OBJ_INVENT};
 use crate::tables::ArtifactNumber;
+use crate::tables::MonsterFlags2;
 use crate::tables::ids::*;
 
 /// One kind of starting object.
@@ -1087,7 +1088,7 @@ impl Game {
         let warning_type = &mut self.action_context.warning_type;
         warning_type.species_index = NON_PM;
         warning_type.species = None;
-        warning_type.polymorphed = 0;
+        warning_type.polymorphed = MonsterFlags2::empty();
         self.hero.properties[WARN_OF_MON].intrinsic &= !FROMRACE;
         match self.hero.current_species {
             PM_PURPLE_WORM | PM_BABY_PURPLE_WORM => warned_species = PM_SHRIEKER,

@@ -55,9 +55,11 @@ impl Game {
             }
             let p = self.hero.properties[WARN_OF_MON];
             if (p.intrinsic != 0 || p.extrinsic != 0)
-                && self.action_context.warning_type.object
-                    & self.monster_types[data as usize].flags2
-                    != 0
+                && self
+                    .action_context
+                    .warning_type
+                    .object
+                    .intersects(self.monster_types[data as usize].flags2)
             {
                 new_warned_objects += 1;
             }

@@ -734,7 +734,9 @@ impl Game {
         let m = self.monsters.get(monster);
         !self.blind()
             && (p.intrinsic != 0 || p.extrinsic != 0)
-            && self.monster_types[m.species as usize].flags3 & M3_INFRAVISIBLE != 0
+            && self.monster_types[m.species as usize]
+                .flags3
+                .intersects(M3_INFRAVISIBLE)
             && self.vision.could_see(m.x, m.y)
     }
 
@@ -759,7 +761,9 @@ impl Game {
         let data = self.monsters.get(monster).species;
         let flags2 = self.monster_types[data as usize].flags2;
         let w = &self.action_context.warning_type;
-        w.object & flags2 != 0 || w.polymorphed & flags2 != 0 || w.species == Some(data as usize)
+        w.object.intersects(flags2)
+            || w.polymorphed.intersects(flags2)
+            || w.species == Some(data as usize)
     }
 
     /// Whether the hero sees monster `monster` (not just senses it).

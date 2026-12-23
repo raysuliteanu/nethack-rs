@@ -26,6 +26,7 @@ use crate::monster::traits::Creature;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, capitalized, plural_suffix};
 use crate::tables::DamageType;
+use crate::tables::MonsterFlags2;
 use crate::tables::ids::*;
 use crate::tables::{DEF_MONSYMS, GENDERS};
 
@@ -1705,12 +1706,12 @@ impl Game {
         }
         if has(self, WARN_OF_MON) {
             let warned = self.action_context.warning_type.clone();
-            if warned.object != 0 {
-                let whom = if warned.object & M2_ORC != 0 {
+            if !warned.object.is_empty() {
+                let whom = if warned.object.intersects(M2_ORC) {
                     "orcs"
-                } else if warned.object & M2_ELF != 0 {
+                } else if warned.object.intersects(M2_ELF) {
                     "elves"
-                } else if warned.object & M2_DEMON != 0 {
+                } else if warned.object.intersects(M2_DEMON) {
                     "demons"
                 } else {
                     "something"
@@ -1718,10 +1719,10 @@ impl Game {
                 let text = format!("aware of the presence of {whom}");
                 self.you_were_by(report, &text, WARN_OF_MON);
             }
-            if warned.polymorphed != 0 {
-                const HUMANS_AND_ELVES: u64 = M2_HUMAN | M2_ELF;
-                let has = |flag: u64| warned.polymorphed & flag != 0;
-                let whom = if warned.polymorphed & HUMANS_AND_ELVES == HUMANS_AND_ELVES {
+            if !warned.polymorphed.is_empty() {
+                const HUMANS_AND_ELVES: MonsterFlags2 = M2_HUMAN.union(M2_ELF);
+                let has = |flag: MonsterFlags2| warned.polymorphed.intersects(flag);
+                let whom = if warned.polymorphed.contains(HUMANS_AND_ELVES) {
                     "humans and elves"
                 } else if has(M2_HUMAN) {
                     "humans"

@@ -29,6 +29,7 @@ use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId};
 use crate::monster::MonsterCreationFlags;
 use crate::support::util::sign_of;
+use crate::tables::MonsterFlags2;
 use crate::tables::ids::*;
 
 /// C: M_SEEN_NOTHING
@@ -977,15 +978,15 @@ impl Game {
             self.discard_monster_inventory(monster, true);
             allow_inventory = false;
         }
-        if chosen_species.flags3 != 0 && !creation_flags.contains(MM_NOWAIT) {
+        if !chosen_species.flags3.is_empty() && !creation_flags.contains(MM_NOWAIT) {
             let m = self.monster_mut(monster);
-            if chosen_species.flags3 & M3_WAITFORU != 0 {
+            if chosen_species.flags3.intersects(M3_WAITFORU) {
                 m.strategy |= STRAT_WAITFORU;
             }
-            if chosen_species.flags3 & M3_CLOSE != 0 {
+            if chosen_species.flags3.intersects(M3_CLOSE) {
                 m.strategy |= STRAT_CLOSE;
             }
-            if chosen_species.flags3 & (M3_WAITMASK | M3_COVETOUS) != 0 {
+            if chosen_species.flags3.intersects(M3_WAITMASK | M3_COVETOUS) {
                 m.strategy |= STRAT_APPEARMSG;
             }
         }
@@ -1062,15 +1063,15 @@ impl Game {
     /// C: do_name.c:free_oname()
     pub(in crate::monster) fn deliver_object_to_monster(&mut self, monster: MonsterId, all: bool) {
         use crate::action::drop::MIGR_TO_SPECIES;
-        const DELIVER_PM: u64 = M2_UNDEAD
-            | M2_WERE
-            | M2_HUMAN
-            | M2_ELF
-            | M2_DWARF
-            | M2_GNOME
-            | M2_ORC
-            | M2_DEMON
-            | M2_GIANT;
+        const DELIVER_PM: MonsterFlags2 = M2_UNDEAD
+            .union(M2_WERE)
+            .union(M2_HUMAN)
+            .union(M2_ELF)
+            .union(M2_DWARF)
+            .union(M2_GNOME)
+            .union(M2_ORC)
+            .union(M2_DEMON)
+            .union(M2_GIANT);
         let at_crime_scene = self.topology.in_mines(self.hero.level);
         for object in self.objects.object_chain(self.migrating_objects) {
             let o = self.objects.get(object);
@@ -1080,7 +1081,7 @@ impl Game {
             }
             let species = o.corpse_species;
             let flags2 = self.monster_type_of(monster).flags2;
-            if species == i32::from(NON_PM) || (flags2 & DELIVER_PM) as i32 != species {
+            if species == i32::from(NON_PM) || (flags2 & DELIVER_PM).bits() as i32 != species {
                 continue;
             }
             self.extract_object(object);
@@ -1089,7 +1090,7 @@ impl Game {
             (o.x, o.y) = (0, 0);
             // Orcs and their kind name themselves after the gang.
             let given_name = o.extensions.as_ref().and_then(|x| x.name.clone());
-            if species as u64 & M2_ORC != 0
+            if species as u64 & M2_ORC.bits() != 0
                 && let Some(given_name) = given_name
             {
                 let named = self

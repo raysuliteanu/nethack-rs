@@ -345,6 +345,38 @@ impl GenerationFlags {
     }
 }
 
+bitflags::bitflags! {
+    /// A monster type's body and abilities: the `M1_*` constants in [`ids`].
+    /// `M1_NOLIMBS` (with `M1_NOHANDS`) and `M1_OMNIVORE` (carnivore and
+    /// herbivore) have two bits.
+    /// C: permonst.mflags1, M1_*
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+    pub struct MonsterFlags1: u64 {
+        const _ = !0;
+    }
+}
+
+bitflags::bitflags! {
+    /// A monster type's race, rank, gender and behaviour: the `M2_*`
+    /// constants in [`ids`]. Warnings against kinds of monsters hold them too.
+    /// C: permonst.mflags2, M2_*
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+    pub struct MonsterFlags2: u64 {
+        const _ = !0;
+    }
+}
+
+bitflags::bitflags! {
+    /// More of a monster type's traits: the `M3_*` constants in [`ids`].
+    /// `M3_COVETOUS` (also `M3_WANTSALL`) is every `M3_WANTS*` bit, and
+    /// `M3_WAITMASK` both waiting bits.
+    /// C: permonst.mflags3, M3_*
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+    pub struct MonsterFlags3: u16 {
+        const _ = !0;
+    }
+}
+
 /// One monster type: an entry of C `mons[]` as `monst_globals_init()` sets
 /// it. The original C type is `struct permonst`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -383,12 +415,12 @@ pub struct MonsterType {
     pub resists: u8,
     /// C `mconveys`: the resistances conveyed by eating the corpse.
     pub conveys: u8,
-    /// C `mflags1` (`M1_*`); C `unsigned long`, 64-bit on every lane.
-    pub flags1: u64,
-    /// C `mflags2` (`M2_*`).
-    pub flags2: u64,
-    /// C `mflags3` (`M3_*`).
-    pub flags3: u16,
+    /// C `mflags1`; C `unsigned long`, 64-bit on every lane.
+    pub flags1: MonsterFlags1,
+    /// C `mflags2`.
+    pub flags2: MonsterFlags2,
+    /// C `mflags3`.
+    pub flags3: MonsterFlags3,
     /// C `difficulty`.
     pub difficulty: u8,
     /// C `mcolor`.
