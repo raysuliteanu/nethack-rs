@@ -1,10 +1,9 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from zap.c, dig.c, mthrowu.c and muse.c. The
-// Git history records each change and its date.
+// from 2026. This file is derived from zap.c, mthrowu.c and muse.c. The Git
+// history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2013.
-// Copyright (c) Michael Allison, 2012.
 // Copyright (c) Pasi Kallinen, 2016.
 // Copyright (C) 1990 by Ken Arromdee
 // NetHack may be freely redistributed.  See license for details.
@@ -12,7 +11,6 @@
 //! Rays and bolts: digging beams, flashes, bounces, reflection and what a
 //! ray does to the floor it crosses.
 //! C: zap.c
-//! C: dig.c
 //! C: mthrowu.c
 //! C: muse.c
 
@@ -20,10 +18,8 @@ use super::{
     D_BROKEN, D_NODOOR, ZT_ACID, ZT_COLD, ZT_DEATH, ZT_FIRE, ZT_LIGHTNING, ZT_POISON_GAS,
     zap_position,
 };
-use crate::display::{DISP_BEAM, DISP_END};
 use crate::dungeon::level::{Coord, Terrain};
 use crate::game::Game;
-use crate::object::names::body_parts::HEAD;
 use crate::tables::ids::*;
 
 /// What rays are called: wands', spells', breath.
@@ -162,172 +158,6 @@ const HALLUBLASTS: [&str; 96] = [
 ];
 
 impl Game {
-    /// The hero digs with magic, in the direction chosen.
-    /// C: dig.c:zap_dig()
-    pub(super) fn zap_dig(&mut self) {
-        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let hero_level = self.hero.level;
-        if self.hero.swallowed {
-            let engulfer = self.hero.stuck_to.expect("what swallowed the hero");
-            let t = self.monster_type_of(engulfer);
-            if !t.is_whirly() {
-                if t.digests() {
-                    let whose =
-                        crate::object::names::grammar::possessive(&self.monster_name(engulfer));
-                    let stomach =
-                        self.monster_body_part(engulfer, crate::object::names::body_parts::STOMACH);
-                    self.you(&format!("pierce {whose} {stomach} wall!"));
-                }
-                let unique = t.generation_flags & G_UNIQ != 0;
-                let m = self.monsters.get_mut(engulfer);
-                m.hit_points = if unique {
-                    (m.hit_points + 1) / 2
-                } else {
-                    1 // Almost dead.
-                };
-                self.expel_hero(engulfer, !t.digests());
-            }
-            return;
-        }
-        if self.hero.dz != 0 {
-            let planes = self.topology.is_named(hero_level, "air")
-                || self.topology.is_named(hero_level, "water");
-            if planes || self.underwater() {
-                return;
-            }
-            let stairs = self.stairway_at(hero_x, hero_y);
-            if self.hero.dz > 0 && stairs.is_none() {
-                self.watchman_sees_digging(None, hero_x, hero_y, true);
-                self.dig_hole(false, true, self.hero.position);
-                return;
-            }
-            let ceiling = self.ceiling(hero_x, hero_y);
-            if let Some(s) = stairs {
-                let what = if self.level.stairs[s].is_ladder {
-                    "ladder"
-                } else {
-                    "stairs"
-                };
-                self.print_message_the(&format!(
-                    "beam bounces off the {what} and hits the {ceiling}."
-                ));
-            }
-            self.you(&format!("loosen a rock from the {ceiling}."));
-            let head = self.body_part(HEAD);
-            self.print_message(&format!("It falls on your {head}!"));
-            self.rock_falls();
-            return;
-        }
-        let from_pit = self.hero.trap_turns != 0
-            && self.hero.trap_type == crate::dungeon::trap::TT_PIT
-            && self.trap_at(self.hero.position).is_some();
-        let maze_dig = self.level.is_maze && !self.topology.is_named(hero_level, "earth");
-        let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
-        let (mut x, mut y) = (hero_x + dx, hero_y + dy);
-        let mut shop_damage = None;
-        let mut dig_depth = self.rng.range(18, 8);
-        let glyph = self.map_symbol_glyph(S_digbeam);
-        self.temporary_glyph_at(DISP_BEAM, glyph as i16);
-        loop {
-            dig_depth -= 1;
-            if dig_depth < 0 || !crate::dungeon::level::is_on_map(x, y) {
-                break;
-            }
-            let at = Coord { x, y };
-            let terrain = self.terrain_at(x, y);
-            self.temporary_glyph_at(x, y);
-            self.window.delay_output();
-            if from_pit {
-                // We are already in a pit if this is true.
-                if self.zap_would_join_pits(at) {
-                    self.zap_digs_from_pit(at); // Limited to the adjacent location only.
-                    return;
-                }
-                x += dx;
-                y += dy;
-                continue;
-            }
-            let in_shop = self.shop_room_at(x, y) != 0;
-            let dug = |g: &mut Game, terrain: Terrain| {
-                let cell = g.level.cell_mut(at).expect("on the map");
-                cell.terrain = terrain;
-                cell.door_flags = D_NODOOR;
-            };
-            if self.closed_door(x, y) || terrain == Terrain::SecretDoor {
-                if in_shop {
-                    self.add_damage(x, y, crate::action::digging::SHOP_DOOR_COST);
-                    shop_damage = Some("destroy");
-                }
-                if terrain != Terrain::SecretDoor && self.vision.can_see_location(x, y) {
-                    self.print_message_the("door is razed!");
-                }
-                self.level.cell_mut(at).expect("on the map").terrain = Terrain::Door;
-                self.watchman_sees_digging(None, x, y, true);
-                dug(self, Terrain::Door);
-                self.recalculate_block_point(x, y);
-                dig_depth -= 2;
-                if maze_dig {
-                    break;
-                }
-            } else if maze_dig {
-                let (new, safe) = if terrain.is_wall() {
-                    (Terrain::Room, "wall glows then fades.")
-                } else if terrain == Terrain::Tree {
-                    (Terrain::Room, "tree shudders but is unharmed.")
-                } else if matches!(terrain, Terrain::Stone | Terrain::SecretCorridor) {
-                    (Terrain::Corridor, "rock glows then fades.")
-                } else {
-                    x += dx;
-                    y += dy;
-                    continue;
-                };
-                const W_NONDIGGABLE: u8 = 0x08;
-                let flags = self.level.cell(at).expect("on the map").door_flags;
-                if flags & W_NONDIGGABLE == 0 {
-                    if terrain.is_wall() && in_shop {
-                        self.add_damage(x, y, crate::action::digging::SHOP_WALL_COST);
-                        shop_damage = shop_damage.or(Some("dig into"));
-                    }
-                    dug(self, new);
-                    self.unblock_point(x, y);
-                } else if !self.blind() {
-                    self.print_message_the(safe);
-                }
-                break;
-            } else if terrain.is_obstructed() {
-                if !self.may_dig(x, y) {
-                    break;
-                }
-                if terrain.is_wall() {
-                    if in_shop {
-                        self.add_damage(x, y, crate::action::digging::SHOP_WALL_COST);
-                        shop_damage = shop_damage.or(Some("dig into"));
-                    }
-                    self.watchman_sees_digging(None, x, y, true);
-                    if self.level.is_cavernous && !self.level.in_town(at) {
-                        dug(self, Terrain::Corridor);
-                    } else {
-                        dug(self, Terrain::Door);
-                    }
-                    dig_depth -= 2;
-                } else if terrain == Terrain::Tree {
-                    dug(self, Terrain::Room);
-                    dig_depth -= 2;
-                } else {
-                    dug(self, Terrain::Corridor);
-                    dig_depth -= 1;
-                }
-                self.unblock_point(x, y);
-            }
-            x += dx;
-            y += dy;
-        }
-        self.temporary_glyph_at(DISP_END, 0);
-        if let Some(how) = shop_damage {
-            self.pay_for_damage(how, false);
-        }
-    }
-
     /// What a ray of type `beam_type` is called.
     /// C: zap.c:flash_str()
     pub(crate) fn flash_text(&mut self, beam_type: i32) -> String {

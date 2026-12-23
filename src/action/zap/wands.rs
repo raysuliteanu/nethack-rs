@@ -1294,7 +1294,7 @@ impl Game {
     }
 
     /// A rock falls on the hero's head.
-    pub(super) fn rock_falls(&mut self) {
+    pub(in crate::action) fn rock_falls(&mut self) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let hard = self.hard_helmet(self.worn.helmet);
         let damage = self.rng.roll(if hard { 2 } else { 6 });
