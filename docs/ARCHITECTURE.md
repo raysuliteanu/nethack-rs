@@ -33,8 +33,8 @@ with `//! C: file.c` lines for the C files it covers, and each function has
 `sys/unix/unixmain.c`: early options, the window port, the command line, the
 options file and `NETHACKOPTIONS` (`configuration.rs`, `options.rs`,
 `options/`), the playground and its lock (`playground.rs`), signals, then
-either restoring a saved game (`restore.rs`) or a new one (`startup.rs`,
-`new_hero.rs`, `dungeon_init.rs`), and the move loop (`game_loop.rs`). Each
+either restoring a saved game (`restore.rs`) or a new one (`new_hero.rs`,
+`dungeon_init.rs`), and the move loop (`game_loop.rs`). Each
 turn the loop runs monsters and timers, then reads a command
 (`command.rs`, `key_bindings.rs`) and dispatches it to the module of that
 action (`hero_movement.rs`, `eat.rs`, `zap.rs`, `apply.rs`, ...). The game
@@ -147,7 +147,13 @@ with the description of a save or bones file once it is written (which
 bytes carry meaning; the replay driver keeps the last one for the save
 comparisons). The RNG has an observer (`GameRng::set_observer`), through
 which the verification library's `rng_trace` records the RNG trace; only the
-drivers and the oracle's tests set one. `crates/nethack-fuzzing`, a verification package as [ADR 0013](adr/0013-separate-compatibility-verification.md) asks, holds the fuzz targets' entry points, the regression inputs' replay and `fuzz_seeds`, which makes the fuzzers' first inputs.
+drivers and the oracle's tests set one. A program that sets a game up
+itself, without a command line, builds it with `startup::StartupOptions`
+(a seed, the player's name, role and options, a fixed clock): the library's
+own tests, the benchmarks, and the verification library's `oracle_startup`,
+which adds the shim oracle's command line, defaults and fixed clock, and
+the supplies that the `replay` and `explore` drivers give the hero from
+their input hooks. `crates/nethack-fuzzing`, a verification package as [ADR 0013](adr/0013-separate-compatibility-verification.md) asks, holds the fuzz targets' entry points, the regression inputs' replay and `fuzz_seeds`, which makes the fuzzers' first inputs.
 
 ## Bugs kept from C
 

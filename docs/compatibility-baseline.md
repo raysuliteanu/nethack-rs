@@ -297,8 +297,8 @@ the same on both sides, and not an RNG reset boundary.
 ### Games in unusual states (Phase 9)
 
 A list of supplies may also name the hero's form, steed, level or experience,
-and traps or terrain next to them; `StartupOptions::supplies` in
-`src/startup.rs` lists the prefixes.
+and traps or terrain next to them; `OracleOptions::supplies` in
+`crates/nethack-verification/src/oracle_startup.rs` lists the prefixes.
 
 `just feature-sweep` replays the scripts in `oracle/scripts/wishes`, which use
 wished-for items, and, in wizard mode, those in `oracle/scripts/wishes-wizard`,

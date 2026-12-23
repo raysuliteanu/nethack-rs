@@ -18,8 +18,9 @@ The pinned C NetHack 5.0.0 is the reference. It runs in two ways:
 - **As a program** (the shim oracle, `oracle/shim_oracle.c`): the C game with
   a window port that writes every window call as a JSON line, plays a
   keystroke script. The Rust `replay` driver
-  (`crates/nethack-verification`) plays the same script on the port's
-  `HeadlessWindowPort` and writes the same files. Use it for anything a
+  (`crates/nethack-verification`) starts the port as the shim starts C
+  (`oracle_startup`: the same options, defaults and fixed clock), plays the
+  same script on its `HeadlessWindowPort` and writes the same files. Use it for anything a
   player does.
 
 Both are built from `reference/`, which `just reference` fetches and checks

@@ -611,8 +611,8 @@ pub struct HeadlessWindowPort {
     /// Shared, so that a driver can add keys while the game owns the port.
     input: Rc<RefCell<VecDeque<u8>>>,
     next_id: i32,
-    /// Prompts and menus take their answers from the input, as the shim
-    /// oracle does with `NETHACK_ORACLE_PROMPTS`, rather than defaults.
+    /// Prompts and menus take their answers from the input rather than from
+    /// their defaults.
     pub scripted_prompts: bool,
     /// How much input has been used, which a driver can read while the
     /// game owns the port.
