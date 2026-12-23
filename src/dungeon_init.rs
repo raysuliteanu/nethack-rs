@@ -19,7 +19,7 @@ use crate::rng::GameRng;
 
 const MAX_LEVEL: i32 = 32;
 const MAX_DUNGEONS: i64 = 16;
-const LEVEL_NAMES: [&str; 26] = [
+pub const LEVEL_NAMES: [&str; 26] = [
     "air", "asmodeus", "astral", "baalz", "bigrm", "castle", "earth", "fakewiz1", "fire",
     "juiblex", "knox", "medusa", "oracle", "orcus", "rogue", "sanctum", "valley", "water",
     "wizard1", "wizard2", "wizard3", "minend", "soko1", "x-strt", "x-loca", "x-goal",
