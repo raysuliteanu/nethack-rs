@@ -17,7 +17,8 @@ use crate::dungeon::level::Coord;
 use crate::dungeon::trap::Launch;
 use crate::dungeon::trap::TOWER_OF_FLAME;
 use crate::dungeon::trap::{
-    TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, is_floor_triggered, is_hole, is_pit,
+    TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB, is_floor_triggered, is_hole,
+    is_pit,
 };
 use crate::end_of_game::Killer;
 use crate::game::{Game, ObjectId};
@@ -38,12 +39,6 @@ pub(crate) fn enters_into(kind: i32) -> bool {
         BEAR_TRAP | PIT | SPIKED_PIT | HOLE | TELEP_TRAP | LEVEL_TELEP | MAGIC_PORTAL | WEB
     )
 }
-
-/// What holds the hero, in `Hero::trap_type`.
-/// C: TT_BEARTRAP
-pub(crate) const TT_BEARTRAP: u32 = 1;
-/// C: TT_WEB
-pub(crate) const TT_WEB: u32 = 3;
 
 impl Game {
     /// The hero is held for `turns` by `kind` (`TT_*`), or free if 0.

@@ -44,10 +44,6 @@ pub(super) const SV6: u8 = 0x40;
 pub(super) const SV7: u8 = 0x80;
 pub(crate) const SVALL: u8 = 0xFF;
 
-/// The hero is trapped in a pit.
-/// C: TT_PIT
-const TT_PIT: u32 = 2;
-
 /// How the hero perceives a monster.
 /// C: MONSEEN_*
 pub(crate) const MONSEEN_NORMAL: u32 = 0x0001;
@@ -1085,7 +1081,9 @@ impl Game {
                         t.rows[r][column as usize] = IN_SIGHT | COULD_SEE;
                     }
                 }
-            } else if self.hero.trap_turns != 0 && self.hero.trap_type == TT_PIT {
+            } else if self.hero.trap_turns != 0
+                && self.hero.trap_type == crate::dungeon::trap::TT_PIT
+            {
                 // In a pit: only the spots next to the hero.
                 let t = &mut self.vision.tables[next];
                 for row in i32::from(hero_y) - 1..=i32::from(hero_y) + 1 {
