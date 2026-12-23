@@ -13,10 +13,10 @@
 
 use std::collections::HashMap;
 
+use crate::display::symbols::{GraphicsSet, SYM_MON, SYM_OC, SYM_PCHAR, SymbolHandling};
 use crate::display::{glyph_is_monster, glyph_map_symbol, glyph_species};
 use crate::game::Game;
 use crate::pick_position::glyph_is_object;
-use crate::symbols::{GraphicsSet, SYM_MON, SYM_OC, SYM_PCHAR, SymbolHandling};
 use crate::tables::ids::*;
 use crate::tables::{LOADSYMS, OBJECTS};
 

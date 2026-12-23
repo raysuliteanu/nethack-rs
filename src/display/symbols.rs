@@ -150,7 +150,7 @@ pub struct Symbols {
     pub sets: [SymbolSet; 2],
     /// Colors and Unicode characters for single glyphs, for each set.
     /// C: gs.sym_customizations[][]
-    pub(crate) customizations: [crate::glyph_customization::Customizations; 2],
+    pub(crate) customizations: [crate::display::glyph_customization::Customizations; 2],
     /// Newest first.
     /// C: saved_symbols
     saved: Vec<SavedSymbol>,

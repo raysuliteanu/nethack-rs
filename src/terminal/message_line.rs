@@ -163,7 +163,7 @@ impl TerminalWindowPort {
         let mut text = text;
         if let Some((&symbol, rest)) = text.split_first()
             && symbol & 0x80 != 0
-            && self.settings.handling != crate::symbols::SymbolHandling::Utf8
+            && self.settings.handling != crate::display::symbols::SymbolHandling::Utf8
         {
             // Looking at something shows its symbol.
             self.put_symbol(symbol);

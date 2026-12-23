@@ -24,9 +24,9 @@
 //! C: save.c
 
 use crate::calendar::{LocalTime, yyyymmddhhmmss};
+use crate::display::light::{LightId, LightSource};
 use crate::game::{Game, MonsterId, ObjectId, Restoring};
 use crate::level::{COLNO, Coord, ROWNO, Room, cell_index};
-use crate::light::{LightId, LightSource};
 use crate::monster::Monster;
 use crate::object::{OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_MINVENT, Object};
 use crate::persistence::save_layout::{SaveWriter, SavedLayout};
@@ -99,8 +99,8 @@ impl Game {
             self.discard_monster_inventory(monster, false);
             if self.monster_types[self.monsters.get(monster).species as usize].emits_light() != 0 {
                 self.delete_light_source(
-                    crate::light::LS_MONSTER,
-                    crate::light::LightId::Monster(monster),
+                    crate::display::light::LS_MONSTER,
+                    crate::display::light::LightId::Monster(monster),
                 );
             }
             self.monsters.remove(monster);

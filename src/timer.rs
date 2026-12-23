@@ -481,7 +481,10 @@ impl Game {
         // (potentially affecting bones). Temporarily ungenocide if necessary.
         let you = self.monster_types[self.hero.current_species as usize];
         if you.emits_light() != 0 {
-            self.delete_light_source(crate::light::LS_MONSTER, crate::light::LightId::Hero);
+            self.delete_light_source(
+                crate::display::light::LS_MONSTER,
+                crate::display::light::LightId::Hero,
+            );
         }
         let slime = PM_GREEN_SLIME as usize;
         let flags = self.monster_vitals[slime].flags;
@@ -1599,8 +1602,8 @@ impl Game {
                 x,
                 y,
                 radius,
-                crate::light::LS_OBJECT,
-                crate::light::LightId::Object(object),
+                crate::display::light::LS_OBJECT,
+                crate::display::light::LightId::Object(object),
             );
         }
     }
@@ -1644,8 +1647,8 @@ impl Game {
     /// Takes away lit object `object`'s light.
     fn darken(&mut self, object: ObjectId) {
         self.delete_light_source(
-            crate::light::LS_OBJECT,
-            crate::light::LightId::Object(object),
+            crate::display::light::LS_OBJECT,
+            crate::display::light::LightId::Object(object),
         );
         self.objects.get_mut(object).lit = false;
         if self.objects.get(object).location == crate::object::OBJ_INVENT {

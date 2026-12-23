@@ -1187,7 +1187,7 @@ impl Game {
         }
 
         // Pets that came along are at (0, 0), and must be seen to be named.
-        let seen = self.vision.vision_array(0, 0) | crate::vision::IN_SIGHT;
+        let seen = self.vision.vision_array(0, 0) | crate::display::vision::IN_SIGHT;
         self.vision.set_vision_array(0, 0, seen);
         let pets = self.monsters.monster_chain(self.following_pets);
         let mut who = "You".to_owned();

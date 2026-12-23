@@ -2882,8 +2882,8 @@ impl Game {
                 monster_x,
                 monster_y,
                 light_range as i16,
-                crate::light::LS_MONSTER,
-                crate::light::LightId::Monster(monster),
+                crate::display::light::LS_MONSTER,
+                crate::display::light::LightId::Monster(monster),
             );
         }
         let mut item_type = STRANGE_OBJECT;
@@ -3271,7 +3271,9 @@ impl Game {
         } else if o.kind == TALLOW_CANDLE || o.kind == WAX_CANDLE {
             let n = o.quantity;
             let mut radius: i16 = 1;
-            while i64::from(radius) * i64::from(radius) <= n && radius < crate::light::MAX_RADIUS {
+            while i64::from(radius) * i64::from(radius) <= n
+                && radius < crate::display::light::MAX_RADIUS
+            {
                 radius += 1;
             }
             radius

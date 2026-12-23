@@ -1008,7 +1008,7 @@ impl Game {
         // If player saw damage, display as a wall forever.
         if !self.making_level && self.vision.can_see_location(x, y) {
             self.level
-                .set_seen_angles(Coord { x, y }, crate::vision::SVALL);
+                .set_seen_angles(Coord { x, y }, crate::display::vision::SVALL);
         }
     }
 }

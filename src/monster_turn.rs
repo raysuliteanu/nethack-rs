@@ -467,7 +467,7 @@ impl Game {
         let (x, y) = (m.x, m.y);
         let seen = self.vision.vision_array(x, y);
         // Override vision, forcing hero to be unable to see monster's spot.
-        let hidden = seen & !(crate::vision::IN_SIGHT | crate::vision::COULD_SEE);
+        let hidden = seen & !(crate::display::vision::IN_SIGHT | crate::display::vision::COULD_SEE);
         self.vision.set_vision_array(x, y, hidden);
         if t.is_hider() {
             self.hide_again(monster);

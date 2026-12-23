@@ -499,7 +499,7 @@ impl Game {
     /// How the hero perceives `monster`, unless it is plainly seen.
     /// C: pager.c:look_at_monster()
     fn how_monster_shows(&mut self, monster: MonsterId) -> String {
-        use crate::vision::{
+        use crate::display::vision::{
             MONSEEN_DETECT, MONSEEN_INFRAVIS, MONSEEN_NORMAL, MONSEEN_SEEINVIS, MONSEEN_TELEPAT,
             MONSEEN_WARNMON, MONSEEN_XRAYVIS,
         };
@@ -784,7 +784,7 @@ impl Game {
                 if i == S_invisible as usize {
                     continue; // Avoid matching on this.
                 }
-                if symbol == symbol_of(self, crate::symbols::SYM_OFF_M, i, m.symbol as u8)
+                if symbol == symbol_of(self, crate::display::symbols::SYM_OFF_M, i, m.symbol as u8)
                     && let Some(explain) = m.explanation.filter(|e| !e.is_empty())
                 {
                     need_to_look = true;
@@ -800,7 +800,13 @@ impl Game {
             // '@' as a special case: as a hero who is not normally shown as one.
             let human = S_HUMAN as usize;
             let default = DEF_MONSYMS[human].symbol;
-            if symbol == symbol_of(self, crate::symbols::SYM_OFF_M, human, default as u8)
+            if symbol
+                == symbol_of(
+                    self,
+                    crate::display::symbols::SYM_OFF_M,
+                    human,
+                    default as u8,
+                )
                 && (if looked {
                     at == self.hero.position
                 } else {
@@ -814,8 +820,8 @@ impl Game {
         }
 
         // Objects.
-        let boulder_symbol =
-            self.symbols.shown_symbols[crate::symbols::SYM_BOULDER + crate::symbols::SYM_OFF_X];
+        let boulder_symbol = self.symbols.shown_symbols
+            [crate::display::symbols::SYM_BOULDER + crate::display::symbols::SYM_OFF_X];
         let mut skipped_venom = 0;
         for (i, class) in DEF_OC_SYMS
             .iter()
@@ -826,7 +832,12 @@ impl Game {
             if mode != 0 && mode & TER_OBJ == 0 {
                 break;
             }
-            let class_symbol = symbol_of(self, crate::symbols::SYM_OFF_O, i, class.symbol as u8);
+            let class_symbol = symbol_of(
+                self,
+                crate::display::symbols::SYM_OFF_O,
+                i,
+                class.symbol as u8,
+            );
             let hit = if i != ROCK_CLASS as usize {
                 symbol == class_symbol
             } else {
@@ -876,7 +887,7 @@ impl Game {
             }
         }
         let show_symbol = |g: &Game, i: usize| g.symbols.shown_symbols[i];
-        use crate::symbols::{SYM_NOTHING, SYM_OFF_X, SYM_UNEXPLORED};
+        use crate::display::symbols::{SYM_NOTHING, SYM_OFF_X, SYM_UNEXPLORED};
         if glyph == GLYPH_NOTHING_OFF
             || (looked && symbol == show_symbol(self, SYM_NOTHING + SYM_OFF_X))
         {
@@ -973,7 +984,7 @@ impl Game {
         }
         // Warnings.
         for (i, w) in DEF_WARNSYMS.iter().enumerate().skip(1) {
-            if symbol == symbol_of(self, crate::symbols::SYM_OFF_W, i, w.symbol) {
+            if symbol == symbol_of(self, crate::display::symbols::SYM_OFF_W, i, w.symbol) {
                 let x_str = w.explanation.unwrap_or("");
                 if found == 0 {
                     out_str = format!("{prefix}{x_str}");

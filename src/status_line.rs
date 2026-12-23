@@ -834,7 +834,7 @@ impl Game {
     /// The symbol shown for gold.
     /// C: gs.showsyms[COIN_CLASS + SYM_OFF_O]
     fn gold_symbol(&self) -> u8 {
-        self.symbols.shown_symbols[crate::symbols::SYM_OFF_O + COIN_CLASS as usize]
+        self.symbols.shown_symbols[crate::display::symbols::SYM_OFF_O + COIN_CLASS as usize]
     }
 
     /// Notes whether the gold symbol is a blank, in which case the status

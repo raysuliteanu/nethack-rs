@@ -14,10 +14,10 @@
 //!
 //! C: windows.c
 
+use crate::display::symbols::SymbolHandling;
 use crate::display::{GlyphInfo, NO_GLYPH};
 use crate::game::Game;
 use crate::message::{OVERRIDE_MSGTYPE, SUPPRESS_HISTORY};
-use crate::symbols::SymbolHandling;
 use crate::window::{PortSettings, Redraw, TextAttribute, WindowId, WindowKind};
 
 /// C: PICK_NONE, PICK_ONE

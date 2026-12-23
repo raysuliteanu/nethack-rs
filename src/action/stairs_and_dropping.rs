@@ -590,7 +590,7 @@ impl Game {
         }
         let rogue = self.topology.is_named(new_level, "rogue");
         if rogue || self.topology.is_named(hero_level, "rogue") {
-            use crate::symbols::GraphicsSet;
+            use crate::display::symbols::GraphicsSet;
             self.symbols.assign_graphics(if rogue {
                 GraphicsSet::Rogue
             } else {

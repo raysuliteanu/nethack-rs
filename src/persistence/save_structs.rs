@@ -16,6 +16,7 @@ use crate::action_context::{
     NovelTracking, ObjectSplit, PolearmInfo, TakeoffInfo, TinInfo, TributeInfo, WarningTypeInfo,
 };
 use crate::artifact::ArtifactState;
+use crate::display::light::{LS_MONSTER, LS_OBJECT, LightId, LightSource};
 use crate::dungeon::{Alignment, Dungeon, LevelAddress, LevelFlags};
 use crate::dungeon_init::{Branch, BranchType, PlacedLevel};
 use crate::flags::Flags;
@@ -31,7 +32,6 @@ use crate::level::{
 };
 use crate::level_generation::room_generation::Rect;
 use crate::level_generation::special_level::DestinationArea;
-use crate::light::{LS_MONSTER, LS_OBJECT, LightId, LightSource};
 use crate::monster::{
     BILLSZ, BillEntry, BillState, EPRI_C_SIZE, ESHK_C_SIZE, MONST_C_SIZE, MinionInfo, Monster,
     PetMemory, PriestInfo, RemnantInfo, ShopkeeperInfo,

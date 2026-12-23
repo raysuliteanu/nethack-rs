@@ -862,7 +862,7 @@ impl Game {
                 // The message below tells that the walls are restored, so show
                 // it on the screen.
                 let seen = self.vision.vision_array(x, y);
-                let all = crate::vision::IN_SIGHT | crate::vision::COULD_SEE;
+                let all = crate::display::vision::IN_SIGHT | crate::display::vision::COULD_SEE;
                 self.vision.set_vision_array(x, y, all);
                 self.update_location(x, y);
                 self.vision.set_vision_array(x, y, seen);

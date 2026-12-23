@@ -28,10 +28,10 @@
 use crate::action::wear::ArmorSlot;
 use crate::artifact_powers::DropUntouchable;
 use crate::combat::monster_fight::{ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_HIT};
+use crate::display::light::{LS_MONSTER, LightId};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::item_actions::plural;
-use crate::light::{LS_MONSTER, LightId};
 use crate::monster_death::XKILL_NOMSG;
 use crate::monster_names::species_name;
 use crate::monster_traits::Creature;
@@ -444,7 +444,7 @@ impl Game {
     }
 
     /// The hero's own light source, for being a monster that emits light.
-    fn hero_light(&self) -> Option<&crate::light::LightSource> {
+    fn hero_light(&self) -> Option<&crate::display::light::LightSource> {
         self.lights.iter().find(|l| l.id == LightId::Hero)
     }
 

@@ -283,7 +283,7 @@ pub struct PortSettings {
     /// C: iflags.wc_eight_bit_input
     pub eight_bit: bool,
     /// What the symbols of the map are for.
-    pub handling: crate::symbols::SymbolHandling,
+    pub handling: crate::display::symbols::SymbolHandling,
     /// C: gc.Cmd.num_pad
     pub num_pad: bool,
     /// C: iflags.hilite_delta, iflags.wc2_hitpointbar

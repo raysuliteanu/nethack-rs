@@ -27,17 +27,22 @@
 //! C: display.c
 //! C: glyphs.c
 
+pub mod glyph_customization;
+pub mod light;
+pub mod symbols;
+pub mod vision;
+
+use crate::display::symbols::{
+    GraphicsSet, SYM_BOULDER, SYM_HERO_OVERRIDE, SYM_INVISIBLE, SYM_MAX, SYM_NOTHING, SYM_OFF_M,
+    SYM_OFF_O, SYM_OFF_P, SYM_OFF_W, SYM_OFF_X, SYM_PET_OVERRIDE, SYM_UNEXPLORED, SymbolHandling,
+};
+use crate::display::vision::{SV0, SV1, SV2, SV3, SV4, SV5, SV6, SV7};
 use crate::drawbridge::{DB_ICE, DB_LAVA, DB_MOAT, DB_UNDER};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::object::OBJ_FLOOR;
-use crate::symbols::{
-    GraphicsSet, SYM_BOULDER, SYM_HERO_OVERRIDE, SYM_INVISIBLE, SYM_MAX, SYM_NOTHING, SYM_OFF_M,
-    SYM_OFF_O, SYM_OFF_P, SYM_OFF_W, SYM_OFF_X, SYM_PET_OVERRIDE, SYM_UNEXPLORED, SymbolHandling,
-};
 use crate::tables::DEFSYMS;
 use crate::tables::ids::*;
-use crate::vision::{SV0, SV1, SV2, SV3, SV4, SV5, SV6, SV7};
 
 /// C: NO_GLYPH
 pub const NO_GLYPH: i32 = MAX_GLYPH;
@@ -1733,7 +1738,7 @@ impl Game {
         self.vision.set_vision_array(
             x,
             y,
-            saved | crate::vision::IN_SIGHT | crate::vision::COULD_SEE,
+            saved | crate::display::vision::IN_SIGHT | crate::display::vision::COULD_SEE,
         );
         let glyph = self.monster_glyph_at(monster, GLYPH_MON_MALE_OFF, GLYPH_MON_FEM_OFF);
         self.flash_glyph_at(x, y, glyph, count);
@@ -2238,7 +2243,7 @@ impl Game {
         let glyph = if self.monster_warning(monster) {
             let warning_level = if self.hallucination() {
                 self.rng
-                    .below_on_display_rng(crate::symbols::WARNCOUNT as i32 - 1)
+                    .below_on_display_rng(crate::display::symbols::WARNCOUNT as i32 - 1)
                     + 1
             } else {
                 self.warning_of(monster)
@@ -2257,7 +2262,7 @@ impl Game {
     pub fn warning_of(&self, monster: MonsterId) -> i32 {
         if self.monster_warning(monster) {
             let tmp = i32::from(self.monsters.get(monster).level) / 4;
-            tmp.min(crate::symbols::WARNCOUNT as i32 - 1)
+            tmp.min(crate::display::symbols::WARNCOUNT as i32 - 1)
         } else {
             0
         }
@@ -2330,7 +2335,7 @@ impl Game {
             return;
         }
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        let angles = crate::vision::SEENV_MATRIX[((hero_y - y).signum() + 1) as usize]
+        let angles = crate::display::vision::SEENV_MATRIX[((hero_y - y).signum() + 1) as usize]
             [((x - hero_x).signum() + 1) as usize];
         let seen_angles = self.level.seen_angles_at(position);
         self.level.set_seen_angles(position, seen_angles | angles);
@@ -3168,7 +3173,7 @@ impl Game {
     /// `dark_room` option changes.
     /// C: display.c:reglyph_darkroom()
     pub fn reglyph_dark_room(&mut self) {
-        use crate::symbols::{SYM_NOTHING, SYM_OFF_X};
+        use crate::display::symbols::{SYM_NOTHING, SYM_OFF_X};
         let rogue = self.topology.is_named(self.hero.level, "rogue");
         for x in 1..COLNO as i16 {
             for y in 0..ROWNO as i16 {
@@ -3417,7 +3422,7 @@ impl Game {
     pub fn unset_seen_angles(&mut self, x0: i16, y0: i16, x1: i16, y1: i16) {
         let (dx, dy) = (x1 - x0, y0 - y1);
         let position = Coord { x: x1, y: y1 };
-        let angles = crate::vision::SEENV_MATRIX[(dy + 1) as usize][(dx + 1) as usize];
+        let angles = crate::display::vision::SEENV_MATRIX[(dy + 1) as usize][(dx + 1) as usize];
         let seen_angles = self.level.seen_angles_at(position);
         self.level.set_seen_angles(position, seen_angles & !angles);
     }

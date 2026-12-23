@@ -444,7 +444,8 @@ impl Game {
                     cell.door_flags = 0;
                 }
                 let here = Coord { x, y };
-                self.level.set_seen_angles(here, crate::vision::SVALL);
+                self.level
+                    .set_seen_angles(here, crate::display::vision::SVALL);
                 self.level.set_was_lit(here, true);
                 self.map_background(x, y, true);
                 if let Some(boulder) = self.first_object_of_kind_at(BOULDER, x, y) {
@@ -870,7 +871,7 @@ impl Game {
         if seen == 0 {
             return;
         }
-        if seen != i32::from(crate::vision::SVALL) {
+        if seen != i32::from(crate::display::vision::SVALL) {
             if flips & 1 != 0 {
                 seen = swap_bits(seen, 2, 4);
                 seen = swap_bits(seen, 1, 5);

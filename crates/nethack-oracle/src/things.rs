@@ -449,8 +449,8 @@ pub fn c_regions() -> Vec<nethack_rs::region::Region> {
 }
 
 /// C's light sources (`gl.light_base`), first first.
-pub fn c_lights() -> Vec<nethack_rs::light::LightSource> {
-    use nethack_rs::light::{LS_MONSTER, LS_OBJECT, LightId, LightSource};
+pub fn c_lights() -> Vec<nethack_rs::display::light::LightSource> {
+    use nethack_rs::display::light::{LS_MONSTER, LS_OBJECT, LightId, LightSource};
 
     let mut lights = Vec::new();
     // SAFETY: the oracle owns the C globals; the list links live sources,

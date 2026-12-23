@@ -7,8 +7,8 @@ use nethack_oracle::Oracle;
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::display::GlyphMapTrigger;
+use nethack_rs::display::symbols::{GraphicsSet, SYM_MAX};
 use nethack_rs::game::Game;
-use nethack_rs::symbols::{GraphicsSet, SYM_MAX};
 use nethack_rs::tables::ids::MAX_GLYPH;
 use nethack_verification::oracle_startup::OracleOptions;
 

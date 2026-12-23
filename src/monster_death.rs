@@ -846,8 +846,8 @@ impl Game {
         }
         if x > 0 && old_type.emits_light() != 0 {
             self.delete_light_source(
-                crate::light::LS_MONSTER,
-                crate::light::LightId::Monster(monster),
+                crate::display::light::LS_MONSTER,
+                crate::display::light::LightId::Monster(monster),
             );
         }
         // Take it off the map.

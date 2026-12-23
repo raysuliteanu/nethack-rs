@@ -1044,8 +1044,11 @@ impl Game {
             Terrain::Room
         };
         // Short-circuit vision recalc.
-        self.vision
-            .set_vision_array(x, y, crate::vision::IN_SIGHT | crate::vision::COULD_SEE);
+        self.vision.set_vision_array(
+            x,
+            y,
+            crate::display::vision::IN_SIGHT | crate::display::vision::COULD_SEE,
+        );
         self.feel_or_update_location(x, y);
     }
 

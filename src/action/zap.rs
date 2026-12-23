@@ -563,7 +563,7 @@ impl Game {
         let blind = self.blind();
         let save = self.vision.vision_array(x, y);
         if !blind {
-            use crate::vision::{COULD_SEE, IN_SIGHT};
+            use crate::display::vision::{COULD_SEE, IN_SIGHT};
             self.vision.set_vision_array(x, y, COULD_SEE | IN_SIGHT);
         }
         self.update_location(x, y);

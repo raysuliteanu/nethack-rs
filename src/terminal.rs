@@ -36,6 +36,7 @@ use std::io::Write as _;
 use std::rc::Rc;
 
 use crate::colors::BASIC_COLOR;
+use crate::display::symbols::SymbolHandling;
 use crate::display::{
     GLYPH_UNEXPLORED, GlyphBuffer, GlyphInfo, MG_BW_ENGR, MG_BW_ICE, MG_BW_LAVA, MG_BW_SINK,
     MG_DETECT, MG_FEMALE, MG_OBJPILE, MG_PET,
@@ -43,7 +44,6 @@ use crate::display::{
 use crate::flags::ColorAttr;
 use crate::level::{COLNO, ROWNO};
 use crate::status_line::ConditionStyles;
-use crate::symbols::SymbolHandling;
 use crate::window::{
     Input, InputEnded, MenuPick, PortSettings, Redraw, Signal, TextAttribute, WindowId, WindowKind,
     WindowPort,

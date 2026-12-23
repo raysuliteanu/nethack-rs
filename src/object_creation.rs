@@ -2233,8 +2233,8 @@ impl Game {
         }
         if self.object(object).lit {
             self.delete_light_source(
-                crate::light::LS_OBJECT,
-                crate::light::LightId::Object(object),
+                crate::display::light::LS_OBJECT,
+                crate::display::light::LightId::Object(object),
             );
             self.object_mut(object).lit = false;
         }

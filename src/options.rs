@@ -20,10 +20,10 @@ mod values;
 use std::rc::Rc;
 
 use crate::colors::{MenuColorRule, collapsed};
+use crate::display::symbols::{GraphicsSet, SYM_BOULDER, SYM_OFF_X};
 use crate::game::Game;
 use crate::message::BUFSZ;
 use crate::regular_expression::Pattern;
-use crate::symbols::{GraphicsSet, SYM_BOULDER, SYM_OFF_X};
 use crate::util::{compare_ignore_case_n, digit, letter, lower_char, starts_with, upper_char};
 use crate::window_helpers::{MenuChoice, PICK_ANY, PICK_ONE};
 pub use table::{OPTION_COUNT, OPTIONS, OptionId};

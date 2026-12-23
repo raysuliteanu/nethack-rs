@@ -17,13 +17,13 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use crate::command::ECMD_OK;
+use crate::display::symbols::GraphicsSet;
 use crate::game::Game;
 use crate::message::BUFSZ;
 use crate::options::{
     ChangedBy, OptionPhase, PET_NAME_SIZE, PLAYER_NAME_SIZE, environment_variable, matches_name,
 };
 use crate::program::playground::FileKind;
-use crate::symbols::GraphicsSet;
 use crate::util::leading_integer;
 
 /// The longest line of a configuration file, with C's newline and NUL.
@@ -297,7 +297,7 @@ const STATEMENTS: &[(&str, usize, bool, Statement)] = &[
     ("BOULDER", 3, false, |game, value| {
         let numbers = game.numbers_in(value, 1, "BOULDER");
         if let Some(&symbol) = numbers.first().filter(|&&symbol| symbol != 0) {
-            let at = crate::symbols::SYM_BOULDER + crate::symbols::SYM_OFF_X;
+            let at = crate::display::symbols::SYM_BOULDER + crate::display::symbols::SYM_OFF_X;
             game.symbols.override_primary_symbols[at] = symbol;
         }
         true
@@ -307,7 +307,7 @@ const STATEMENTS: &[(&str, usize, bool, Statement)] = &[
         game.parse_status_highlight(value, true)
     }),
     ("WARNINGS", 5, false, |game, value| {
-        let numbers = game.numbers_in(value, crate::symbols::WARNCOUNT, "WARNINGS");
+        let numbers = game.numbers_in(value, crate::display::symbols::WARNCOUNT, "WARNINGS");
         game.assign_warning_symbols(&numbers);
         true
     }),

@@ -2228,7 +2228,9 @@ impl Game {
             .lights
             .iter()
             .find_map(|light_source| match light_source.id {
-                crate::light::LightId::Object(o) if (light_source.x, light_source.y) == (x, y) => {
+                crate::display::light::LightId::Object(o)
+                    if (light_source.x, light_source.y) == (x, y) =>
+                {
                     Some(o)
                 }
                 _ => None,

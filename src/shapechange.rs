@@ -682,7 +682,7 @@ impl Game {
     /// light, or give more or less.
     /// C: mon.c:newcham()
     fn change_monster_light(&mut self, monster: MonsterId, old: &MonsterType, new: &MonsterType) {
-        use crate::light::{LS_MONSTER, LightId};
+        use crate::display::light::{LS_MONSTER, LightId};
         let (old_light, new_light) = (old.emits_light(), new.emits_light());
         if old_light == new_light {
             return;

@@ -276,8 +276,8 @@ impl Game {
                 x,
                 y,
                 light as i16,
-                crate::light::LS_MONSTER,
-                crate::light::LightId::Monster(clone),
+                crate::display::light::LS_MONSTER,
+                crate::display::light::LightId::Monster(clone),
             );
         }
         // If the original is named, so is the clone.

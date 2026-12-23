@@ -1493,7 +1493,7 @@ impl Game {
             if is_wall {
                 // Player sees actual repair process, so KNOWS it's a wall.
                 self.level
-                    .set_seen_angles(damage.place, crate::vision::SVALL);
+                    .set_seen_angles(damage.place, crate::display::vision::SVALL);
                 self.print_message("Suddenly, a section of the wall closes up!");
             } else if was_door {
                 self.print_message("Suddenly, the shop door reappears!");

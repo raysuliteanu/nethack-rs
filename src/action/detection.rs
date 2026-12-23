@@ -1247,7 +1247,7 @@ impl Game {
     /// or by clairvoyance.
     /// C: detect.c:do_vicinity_map()
     pub(crate) fn map_vicinity(&mut self, spell: Option<ObjectId>) {
-        use crate::vision::IN_SIGHT;
+        use crate::display::vision::IN_SIGHT;
         let hero = self.hero.position;
         let extended =
             spell.is_some_and(|spell| self.objects.get(spell).blessed || self.clairvoyant());

@@ -1520,7 +1520,7 @@ impl Game {
             let mut light_source = self.lights[i];
             light_source.flags &= !LSF_SHOW;
             match light_source.id {
-                crate::light::LightId::Object(object) => {
+                crate::display::light::LightId::Object(object) => {
                     if let Some((x, y)) = self.object_location(object) {
                         (light_source.x, light_source.y) = (x, y);
                         light_source.flags |= LSF_SHOW;
@@ -1528,12 +1528,12 @@ impl Game {
                         (light_source.x, light_source.y) = (0, 0);
                     }
                 }
-                crate::light::LightId::Flash => light_source.flags |= LSF_SHOW,
-                crate::light::LightId::Hero => {
+                crate::display::light::LightId::Flash => light_source.flags |= LSF_SHOW,
+                crate::display::light::LightId::Hero => {
                     (light_source.x, light_source.y) = (hero.x, hero.y);
                     light_source.flags |= LSF_SHOW;
                 }
-                crate::light::LightId::Monster(monster) => {
+                crate::display::light::LightId::Monster(monster) => {
                     let m = self.monsters.get(monster);
                     if m.x > 0 && !m.buried {
                         (light_source.x, light_source.y) = (m.x, m.y);

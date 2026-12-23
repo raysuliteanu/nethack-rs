@@ -23,19 +23,19 @@
 //! C: region.c
 //! C: rumors.c
 
+use crate::display::light::{LS_MONSTER, LS_OBJECT, LightId};
+use crate::display::symbols::GraphicsSet;
+use crate::display::vision::{COULD_SEE, IN_SIGHT, TEMP_LIT};
 use crate::dungeon::LevelAddress;
 use crate::dungeon_init::BranchType;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::item_actions::plural;
 use crate::level::{COLNO, Coord, ROWNO, Terrain};
-use crate::light::{LS_MONSTER, LS_OBJECT, LightId};
 use crate::monster_type::NEUTRAL;
 use crate::object_names::plural_suffix;
-use crate::symbols::GraphicsSet;
 use crate::tables::ids::*;
 use crate::timer::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, TimerArg};
-use crate::vision::{COULD_SEE, IN_SIGHT, TEMP_LIT};
 use crate::window::{TextAttribute, WindowId, WindowKind};
 use crate::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_NONE, PICK_ONE,
@@ -429,7 +429,7 @@ impl Game {
             if map.character.is_none() && map.custom_color == 0 {
                 continue;
             }
-            let Some(name) = crate::glyph_customization::glyph_name(glyph) else {
+            let Some(name) = crate::display::glyph_customization::glyph_name(glyph) else {
                 continue;
             };
             let symbol = self.symbols.shown_symbols[map.symbol_index as usize];

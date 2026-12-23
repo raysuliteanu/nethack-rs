@@ -16,10 +16,10 @@ use super::values::{
 };
 use super::{MESSAGE_TYPES, OptionId, OptionResult};
 use crate::colors::{attribute_name, collapsed, color_name};
+use crate::display::symbols::GraphicsSet;
 use crate::flags::{ColorAttr, PARANOID_BONES};
 use crate::game::Game;
 use crate::message::BUFSZ;
-use crate::symbols::GraphicsSet;
 use crate::window::TextAttribute;
 use crate::window_helpers::{MenuChoice, NO_COLOR, PICK_ANY, PICK_NONE, PICK_ONE};
 

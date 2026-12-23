@@ -15,10 +15,10 @@ use super::{
     key_from_text, matches_name, name_up_to_comma, strip_negation, value_of,
 };
 use crate::colors::{attribute_name, collapsed, style_name};
+use crate::display::symbols::{GraphicsSet, SYM_BOULDER, SYM_OFF_O, SYM_OFF_X, WARNCOUNT};
 use crate::flags::*;
 use crate::game::Game;
 use crate::object_names::sanitized;
-use crate::symbols::{GraphicsSet, SYM_BOULDER, SYM_OFF_O, SYM_OFF_X, WARNCOUNT};
 use crate::tables::ids::*;
 use crate::util::{digit, fuzzy_match, leading_integer, letter, lower_char};
 use crate::window::TextAttribute;

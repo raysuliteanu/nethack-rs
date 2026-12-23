@@ -23,9 +23,9 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::display::symbols::GraphicsSet;
 use crate::game::Game;
 use crate::hero::role::{race_from_name, role_from_name};
-use crate::symbols::GraphicsSet;
 use crate::terminal::TerminalWindowPort;
 
 /// Where the game's files are, unless `NETHACKDIR`, `HACKDIR` or `-d` say
@@ -143,7 +143,7 @@ impl Game {
             .iter()
             .any(|argument| asks_for(argument, 4).is_some())
         {
-            print!("{}", crate::glyph_customization::all_glyph_names());
+            print!("{}", crate::display::glyph_customization::all_glyph_names());
             std::process::exit(0);
         }
         self.begin_config_errors(false, "command line", false);
@@ -783,7 +783,7 @@ fn new_game_id() -> String {
 /// C: glyphs.c:dump_all_glyphids()
 fn dump_glyph_ids() -> ! {
     for glyph in 0..crate::tables::ids::MAX_GLYPH {
-        if let Some(name) = crate::glyph_customization::glyph_name(glyph) {
+        if let Some(name) = crate::display::glyph_customization::glyph_name(glyph) {
             println!("({glyph:04}) {name}");
         }
     }

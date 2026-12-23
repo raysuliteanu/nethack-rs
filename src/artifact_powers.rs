@@ -409,7 +409,7 @@ impl Game {
         match self
             .lights
             .iter_mut()
-            .find(|l| l.id == crate::light::LightId::Object(object))
+            .find(|l| l.id == crate::display::light::LightId::Object(object))
         {
             Some(light) => {
                 if light.range != new {

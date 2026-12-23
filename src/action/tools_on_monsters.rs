@@ -565,9 +565,9 @@ impl Game {
         // Ways to directly see monster.
         let how = if seen {
             self.how_monster_seen(monster)
-                & (crate::vision::MONSEEN_NORMAL
-                    | crate::vision::MONSEEN_SEEINVIS
-                    | crate::vision::MONSEEN_INFRAVIS)
+                & (crate::display::vision::MONSEEN_NORMAL
+                    | crate::display::vision::MONSEEN_SEEINVIS
+                    | crate::display::vision::MONSEEN_INFRAVIS)
         } else {
             0
         };
@@ -587,7 +587,7 @@ impl Game {
             tell(self, "can't see anything right now.");
         } else if invisible_mirror && !t.perceives() {
             tell(self, &format!("fails to notice your {name}."));
-        } else if how == crate::vision::MONSEEN_INFRAVIS {
+        } else if how == crate::display::vision::MONSEEN_INFRAVIS {
             // Infravision doesn't produce an image in the mirror.
             let who = self.monster_name_upper(monster);
             let far = Some("too far away to see");

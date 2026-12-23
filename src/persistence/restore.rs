@@ -25,9 +25,9 @@
 //! Reading levels and games back from level files, bones and the save file.
 //! C: restore.c
 
+use crate::display::light::{LS_OBJECT, LightId, LightSource};
 use crate::game::{Game, Hero, MonsterId, MonsterVitals, ObjectId, Restoring};
 use crate::level::{COLNO, Coord, ROWNO, Room, Stairway, Terrain, cell_index};
-use crate::light::{LS_OBJECT, LightId, LightSource};
 use crate::monster::{Monster, MonsterExtensions};
 use crate::object::{OBJ_CONTAINED, OBJ_FREE, OBJ_MINVENT, Object};
 use crate::object_names::Fruit;
@@ -1045,7 +1045,7 @@ impl Game {
         read_time(reader, self.now)?;
         self.play_time.counted_until = self.now;
         // C indexes its table of circles with these; -1 is no X-ray vision.
-        let radius = 0..crate::vision::CIRCLE_START.len() as i32;
+        let radius = 0..crate::display::vision::CIRCLE_START.len() as i32;
         if !radius.contains(&self.hero.night_vision_range)
             || !(self.hero.xray_range == -1 || radius.contains(&self.hero.xray_range))
         {
@@ -1507,7 +1507,7 @@ impl Game {
         }
         if self.topology.is_named(self.hero.level, "rogue") {
             self.symbols
-                .assign_graphics(crate::symbols::GraphicsSet::Rogue);
+                .assign_graphics(crate::display::symbols::GraphicsSet::Rogue);
         }
         self.reset_glyph_map(crate::display::GlyphMapTrigger::LevelChange);
         self.max_rank_title_length();

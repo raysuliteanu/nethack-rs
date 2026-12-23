@@ -16,11 +16,11 @@
 //! C: spell.c
 //! C: mklev.c
 
+use crate::display::vision::{COULD_SEE, IN_SIGHT};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{Coord, Terrain};
 use crate::object_names::{FOOT, SPINE};
 use crate::tables::ids::*;
-use crate::vision::{COULD_SEE, IN_SIGHT};
 
 /// C: ACH_INVK
 const ACHIEVEMENT_INVOCATION: i8 = 5;

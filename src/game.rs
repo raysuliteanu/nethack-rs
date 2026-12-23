@@ -727,7 +727,7 @@ pub struct Game {
     /// C: flushing
     pub flushing: bool,
     /// The hero's vision (`vision.c`'s state and C `gv.viz_array`).
-    pub vision: Box<crate::vision::Vision>,
+    pub vision: Box<crate::display::vision::Vision>,
     /// C: disp
     pub display_state: DisplayState,
     pub program_state: ProgramState,
@@ -797,7 +797,7 @@ pub struct Game {
     pub corpses_never_revive: bool,
     /// The light sources, first first.
     /// C: gl.light_base
-    pub lights: Vec<crate::light::LightSource>,
+    pub lights: Vec<crate::display::light::LightSource>,
     /// The objects Lua scripts refer to: each `obj` userdata holds an index
     /// here. `Some(id)` names a live object; `None` one freed while the
     /// script held it or no object.
@@ -897,7 +897,7 @@ pub struct Game {
     /// C: gc.cached_pickinv_win
     pub cached_pick_inventory_window: crate::window::WindowId,
     /// The map symbols in use (`symbols.c`).
-    pub symbols: Box<crate::symbols::Symbols>,
+    pub symbols: Box<crate::display::symbols::Symbols>,
     /// How each glyph is drawn on this level.
     /// C: glyphmap
     pub glyph_map: Vec<crate::display::GlyphMap>,
@@ -974,7 +974,7 @@ pub struct Game {
     pub(crate) glyph_names: Option<std::collections::HashMap<String, i32>>,
     /// The symbol set whose file was read last.
     /// C: gs.symset_which_set
-    pub(crate) last_symbol_set_read: crate::symbols::GraphicsSet,
+    pub(crate) last_symbol_set_read: crate::display::symbols::GraphicsSet,
     /// Customizations without a symbol set that the player was told of.
     pub(crate) customization_complaints: u8,
     /// What killed the hero last, if their life was saved, or will have.
@@ -1176,7 +1176,7 @@ impl Game {
             program_name: "nethack".to_owned(),
             exit_status: 0,
             glyph_names: None,
-            last_symbol_set_read: crate::symbols::GraphicsSet::Primary,
+            last_symbol_set_read: crate::display::symbols::GraphicsSet::Primary,
             customization_complaints: 0,
             last_killer: Default::default(),
             saved_file_hook: None,
