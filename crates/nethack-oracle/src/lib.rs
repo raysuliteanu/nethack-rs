@@ -1150,7 +1150,7 @@ fn load_room(c_room: &mut c::mkroom, room: &Room, subrooms: *mut c::mkroom) {
     c_room.fdoor = room.first_door as c_int;
     c_room.nsubrooms = room.subrooms.len() as c::schar;
     c_room.irregular = room.irregular.into();
-    c_room.roomnoidx = room.room_index as c::schar;
+    c_room.roomnoidx = room.index as c::schar;
     for (slot, &index) in c_room.sbrooms.iter_mut().zip(&room.subrooms) {
         // SAFETY: subroom indices are below MAXNROFROOMS.
         *slot = unsafe { subrooms.add(index) };
@@ -1171,7 +1171,7 @@ fn read_room(c_room: &c::mkroom, subrooms: *mut c::mkroom) -> Room {
         fill: c_room.needfill,
         needs_joining: c_room.needjoining != 0,
         irregular: c_room.irregular != 0,
-        room_index: c_room.roomnoidx as usize,
+        index: c_room.roomnoidx as usize,
         lit: c_room.rlit != 0,
         door_count: c_room.doorct as usize,
         first_door: c_room.fdoor as usize,

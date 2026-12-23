@@ -85,7 +85,7 @@ fn levels(c: &mut Criterion) {
             || new_game(&[]),
             |mut game| {
                 for level in other_levels(&game) {
-                    game.goto_new_level(data_dir(), level, Some(SEED))
+                    game.go_to_new_level(data_dir(), level, Some(SEED))
                         .expect("seed 1 makes every level");
                 }
                 game

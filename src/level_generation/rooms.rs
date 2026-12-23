@@ -402,7 +402,7 @@ impl Level {
             fill: 0,
             needs_joining: true,
             irregular: false,
-            room_index: crate::dungeon::level::MAX_ROOMS + 1 + index,
+            index: crate::dungeon::level::MAX_ROOMS + 1 + index,
             lit,
             door_count: 0,
             first_door: self.doors.len(),
@@ -487,7 +487,7 @@ impl Level {
             fill: needs_fill,
             needs_joining: joined,
             irregular: false,
-            room_index: new_room,
+            index: new_room,
             lit,
             door_count: 0,
             first_door: self.doors.len(),
@@ -858,7 +858,7 @@ impl Level {
             fill: 0,
             needs_joining: true,
             irregular: false,
-            room_index: new_room,
+            index: new_room,
             lit,
             door_count: 0,
             first_door: self.doors.len(),
@@ -918,7 +918,7 @@ impl Level {
         // ri[old index] = new index, as C builds it.
         let mut new_index = [0_usize; MAX_ROOMS + 1];
         for (index, room) in self.rooms.iter().enumerate() {
-            new_index[room.room_index] = index;
+            new_index[room.index] = index;
         }
         // C starts at x = 1; column 0 is never part of a room.
         for cell in &mut self.cells[ROWNO..] {

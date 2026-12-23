@@ -81,7 +81,7 @@ fn build_other_levels(
         }
     }
     for address in levels {
-        game.goto_new_level(data_dir, address, seed)?;
+        game.go_to_new_level(data_dir, address, seed)?;
         dump.push_str(&nethack_verification::level_dump::dump_game_level(
             game, address,
         ));

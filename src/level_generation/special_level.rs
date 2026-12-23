@@ -510,7 +510,7 @@ impl Game {
         if flips & 3 == 0 {
             return;
         }
-        let (min_x, min_y, max_x, max_y) = self.level.level_extents();
+        let (min_x, min_y, max_x, max_y) = self.level.extents();
         let (min_x, min_y) = (min_x.max(1), min_y.max(0));
         let (max_x, max_y) = (max_x.min(COLNO as i16 - 1), max_y.min(ROWNO as i16 - 1));
         let (flips_y, flips_x) = (flips & 1 != 0, flips & 2 != 0);

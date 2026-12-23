@@ -65,7 +65,7 @@ pub fn dump_level(level: &Level, address: LevelAddress) -> String {
             room.door_count,
             room.first_door,
             u8::from(room.irregular),
-            room.room_index,
+            room.index,
             room.subrooms.len()
         ));
     }

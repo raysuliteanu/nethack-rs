@@ -26,7 +26,7 @@ tinnable webmaker zappable zombify
 
 # Common programming terms and abbreviations
 abs args compress eq binary bitmap bitmask buf byte callback callbacks delta err exec
-filepath fn func goto id init iter len locale misc rng runtime savefile tmp
+filepath fn func id init iter len locale misc rng runtime savefile tmp
 
 # The oracle's and the RNG trace's vocabulary
 rnz shim

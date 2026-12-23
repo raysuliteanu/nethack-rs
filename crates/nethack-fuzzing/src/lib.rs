@@ -168,7 +168,7 @@ pub fn bones(input: &[u8]) -> bool {
     game.playground
         .write(&name, input)
         .expect("a playground in memory takes any file");
-    // As `goto_new_level()` does up to `make_level()`, which looks for bones
+    // As `go_to_new_level()` does up to `make_level()`, which looks for bones
     // first.
     game.save_level_and_free();
     game.hero.level = level;
@@ -247,7 +247,7 @@ pub fn sample_bones() -> Vec<u8> {
     game.new_game(data_dir, true, Some(1))
         .expect("seed 1 makes a game");
     let level = bones_level(&game);
-    game.goto_new_level(data_dir, level, Some(1))
+    game.go_to_new_level(data_dir, level, Some(1))
         .expect("seed 1 makes level 2");
     game.hero_on_up_stairs();
     game.leave_bones(

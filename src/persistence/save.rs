@@ -1097,7 +1097,7 @@ mod tests {
             .map(|level| LevelAddress { dungeon: 0, level })
             .find(|&level| !game.no_bones_on_level(level))
             .expect("the Dungeons of Doom have levels for bones");
-        game.goto_new_level(Path::new(crate::REFERENCE_DAT_DIR), level, Some(1))
+        game.go_to_new_level(Path::new(crate::REFERENCE_DAT_DIR), level, Some(1))
             .expect("seed 1 makes the level");
         game.hero_on_up_stairs();
         assert!(written.borrow().is_empty());

@@ -1271,7 +1271,7 @@ impl Game {
         if self.topology.is_named(self.hero.level, "earth") {
             return; // everything diggable here
         }
-        let (min_x, min_y, max_x, max_y) = self.level.level_extents();
+        let (min_x, min_y, max_x, max_y) = self.level.extents();
         for x in 0..crate::dungeon::level::COLNO as i16 {
             for y in 0..crate::dungeon::level::ROWNO as i16 {
                 let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");

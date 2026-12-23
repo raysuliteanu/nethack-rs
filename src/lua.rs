@@ -1927,7 +1927,7 @@ mod tests {
             }
         }
         for address in levels {
-            game.goto_new_level(data_dir, address, Some(options.seed))
+            game.go_to_new_level(data_dir, address, Some(options.seed))
                 .expect("make the level");
         }
         assert!(

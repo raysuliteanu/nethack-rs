@@ -389,7 +389,7 @@ pub struct Room {
     pub needs_joining: bool,
     pub irregular: bool,
     /// C: roomnoidx
-    pub room_index: usize,
+    pub index: usize,
     /// C: rlit
     pub lit: bool,
     /// C: doorct
@@ -413,7 +413,7 @@ impl Room {
             fill: 0,
             needs_joining: true,
             irregular: false,
-            room_index: 0,
+            index: 0,
             lit: false,
             door_count: 0,
             first_door: 0,
@@ -2119,7 +2119,7 @@ impl Level {
 
     /// The edges of what is not solid rock: (left, top, right, bottom).
     /// C: mkmaze.c:get_level_extends()
-    pub(crate) fn level_extents(&self) -> (i16, i16, i16, i16) {
+    pub(crate) fn extents(&self) -> (i16, i16, i16, i16) {
         let terrain = |x: i16, y: i16| {
             self.cell(Coord { x, y })
                 .map_or(Terrain::Stone, |cell| cell.terrain)

@@ -441,7 +441,7 @@ impl SavedLayout for Room {
             }
         }
         f.bool(&mut self.irregular);
-        converted!(f.u8(self.room_index) as u8);
+        converted!(f.u8(self.index) as u8);
         for _ in 0..MAX_SUBROOMS {
             f.unused_pointer();
         }

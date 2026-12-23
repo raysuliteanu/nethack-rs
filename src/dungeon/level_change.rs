@@ -57,7 +57,7 @@ impl Game {
     /// the endgame, the quest leader's leave, the tutorial's start) and the
     /// pets that follow belong to play.
     /// C: do.c:goto_level(), up to mklev().
-    pub fn goto_new_level(
+    pub fn go_to_new_level(
         &mut self,
         data_dir: &Path,
         new_level: LevelAddress,

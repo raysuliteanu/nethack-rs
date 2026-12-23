@@ -256,7 +256,7 @@ impl Game {
                     let index = self.level.rooms.len();
                     let mut room =
                         Room::ordinary(bounds.low_x, bounds.high_x, bounds.low_y, bounds.high_y);
-                    room.room_index = index;
+                    room.index = index;
                     room.irregular = true;
                     room.first_door = self.level.doors.len();
                     self.level.rooms.push(room);
