@@ -229,10 +229,6 @@ fn non_rotting_corpse_type(species: i32) -> bool {
 }
 
 impl Game {
-    fn object(&self, id: ObjectId) -> &Object {
-        self.objects.get(id)
-    }
-
     fn object_mut(&mut self, id: ObjectId) -> &mut Object {
         self.objects.get_mut(id)
     }

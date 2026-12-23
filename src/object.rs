@@ -33,6 +33,7 @@ pub mod worn;
 use std::collections::HashMap;
 
 use crate::Coordxy;
+use crate::game::Game;
 use crate::game::{MonsterId, ObjectId};
 use crate::monster::Monster;
 
@@ -276,5 +277,11 @@ impl ObjectStore {
     /// The ids of a `next_here` chain from `head`, in list order.
     pub(crate) fn next_here_chain(&self, head: Option<ObjectId>) -> Vec<ObjectId> {
         std::iter::successors(head, |&id| self.get(id).next_here).collect()
+    }
+}
+
+impl Game {
+    fn object(&self, id: ObjectId) -> &Object {
+        self.objects.get(id)
     }
 }
