@@ -11,6 +11,7 @@
 //!
 //! C: sit.c
 
+use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::{Coord, Terrain, cell_index};
 use crate::dungeon::trap::{
     TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB, is_hole,
@@ -23,9 +24,6 @@ use crate::monster::traits::Creature;
 use crate::monster::trap_effects::VIASITTING;
 use crate::object::names::grammar::plural;
 use crate::tables::ids::*;
-
-const ECMD_OK: i32 = crate::command::ECMD_OK;
-const ECMD_TIME: i32 = crate::command::ECMD_TIME;
 
 /// The species that the egg of a `mother` hatches into, always the common one
 /// if `ordinary`.
