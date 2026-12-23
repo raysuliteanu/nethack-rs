@@ -17,11 +17,11 @@
 
 use crate::game::Game;
 use crate::game::ObjectId;
+use crate::interface::window::{TextAttribute, WindowKind};
 use crate::inventory::SORTLOOT_INVLET;
 use crate::lua::obj::object_class_from_char;
 use crate::tables::DEF_OC_SYMS;
 use crate::tables::ids::*;
-use crate::window::{TextAttribute, WindowKind};
 
 /// The choices that are no object classes: unpaid for, by curse state, and just
 /// picked up.

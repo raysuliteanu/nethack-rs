@@ -16,14 +16,16 @@
 
 use crate::command::{ECMD_OK, QueuedCommand};
 use crate::game::{Game, ObjectId};
+use crate::interface::window::{TextAttribute, WindowKind};
+use crate::interface::window_helpers::{
+    MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE,
+};
 use crate::inventory::ObjectSuitability;
 use crate::level::Terrain;
 use crate::naming::{call_ok, name_ok};
 use crate::object_names::{HAND, an, make_plural};
 use crate::tables::EXTCMDLIST;
 use crate::tables::ids::*;
-use crate::window::{TextAttribute, WindowKind};
-use crate::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE};
 
 /// The commands a menu line queues: each a command's name, then the keys
 /// that answer its prompts.

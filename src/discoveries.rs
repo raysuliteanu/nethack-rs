@@ -14,12 +14,12 @@
 use crate::command::ECMD_OK;
 use crate::flags::{MENU_COMBINATION, MENU_PARTIAL, MENU_TRADITIONAL};
 use crate::game::Game;
-use crate::tables::ids::*;
-use crate::window::{TextAttribute, WindowId, WindowKind};
-use crate::window_helpers::NO_COLOR;
-use crate::window_helpers::{
+use crate::interface::window::{TextAttribute, WindowId, WindowKind};
+use crate::interface::window_helpers::NO_COLOR;
+use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, PICK_ONE,
 };
+use crate::tables::ids::*;
 
 /// The unique items listed among the discoveries, in the order of the major
 /// oracularity.

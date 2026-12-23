@@ -21,13 +21,15 @@ use crate::command::{
 };
 use crate::display::{glyph_is_map_symbol, glyph_map_symbol};
 use crate::game::Game;
-use crate::key_bindings::SpecialKey;
+use crate::interface::key_bindings::SpecialKey;
+use crate::interface::message::{NO_CURS_ON_U, OVERRIDE_MSGTYPE, SUPPRESS_HISTORY};
+use crate::interface::window::{Input, TextAttribute, WindowId, WindowKind};
+use crate::interface::window_helpers::{
+    MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE,
+};
 use crate::level::{COLNO, Coord, ROWNO, Terrain};
-use crate::message::{NO_CURS_ON_U, OVERRIDE_MSGTYPE, SUPPRESS_HISTORY};
 use crate::tables::DEFSYMS;
 use crate::tables::ids::*;
-use crate::window::{Input, TextAttribute, WindowId, WindowKind};
-use crate::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE};
 
 /// How a position was picked.
 /// C: enum getpos_retval

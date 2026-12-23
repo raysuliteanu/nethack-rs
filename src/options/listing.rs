@@ -14,8 +14,8 @@ use std::fmt::Write as _;
 use super::editors::{message_type_name, rule_style_text};
 use super::{ChangedBy, OPTIONS, OptionId, OptionInfo, OptionKind};
 use crate::game::Game;
-use crate::message::BUFSZ;
-use crate::window::{TextAttribute, WindowKind};
+use crate::interface::message::BUFSZ;
+use crate::interface::window::{TextAttribute, WindowKind};
 
 impl Game {
     /// Whether the help lists option `info`.

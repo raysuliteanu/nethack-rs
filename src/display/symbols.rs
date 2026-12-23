@@ -456,8 +456,8 @@ impl Game {
     /// C: symbols.c:update_primary_symset()
     /// C: symbols.c:update_rogue_symset()
     fn parse_symbol_line(&mut self, line: &str) -> bool {
-        let line = &line[..line.floor_char_boundary(crate::message::BUFSZ - 1)];
-        let mut line = crate::colors::collapsed(line);
+        let line = &line[..line.floor_char_boundary(crate::interface::message::BUFSZ - 1)];
+        let mut line = crate::interface::colors::collapsed(line);
         if let Some(at) = line.rfind(" #") {
             line.truncate(at);
         }
@@ -626,8 +626,8 @@ impl Game {
             let rest = &text[at + 1..];
             (first, rest.split(',').next().unwrap_or(rest))
         };
-        let name = crate::colors::collapsed(name);
-        let value = crate::colors::collapsed(value);
+        let name = crate::interface::colors::collapsed(name);
+        let value = crate::interface::colors::collapsed(value);
         let symbol = find_symbol(&name);
         if symbol.is_none() && !(name.starts_with("G_") && self.add_glyph_customization(&name)) {
             return false;
@@ -695,7 +695,7 @@ impl Game {
     /// unless something is wrong with the options themselves.
     /// C: symbols.c:do_symset()
     pub(crate) fn choose_symbol_set(&mut self, set: GraphicsSet) -> bool {
-        use crate::window_helpers::{MenuChoice, PICK_ONE};
+        use crate::interface::window_helpers::{MenuChoice, PICK_ONE};
         const DEFAULT_NAME: &str = "Default Symbols";
         let is_rogue = set == GraphicsSet::Rogue;
         // Without a name, the file is only listed.

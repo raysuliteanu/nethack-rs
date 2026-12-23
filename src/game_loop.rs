@@ -66,7 +66,7 @@ impl Game {
     /// C: allmain.c:init_sound_disp_gamewindows()
     /// C: windows.c:adjust_menu_promptstyle()
     pub fn init_sound_display_windows(&mut self) {
-        use crate::window::WindowKind;
+        use crate::interface::window::WindowKind;
         self.windows.message = self.window.create_window(WindowKind::Message);
         self.status_initialize(false);
         self.windows.map = self.window.create_window(WindowKind::Map);

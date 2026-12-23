@@ -17,10 +17,10 @@ use std::rc::Rc;
 
 use crate::flags::ColorAttr;
 use crate::game::Game;
+use crate::interface::window::TextAttribute;
+use crate::interface::window_helpers::{MenuChoice, NO_COLOR, PICK_ANY, PICK_ONE};
 use crate::regular_expression::Pattern;
 use crate::util::{digit, fuzzy_match, leading_integer};
-use crate::window::TextAttribute;
-use crate::window_helpers::{MenuChoice, NO_COLOR, PICK_ANY, PICK_ONE};
 
 /// One more than the last of the sixteen colors.
 /// C: CLR_MAX
@@ -605,7 +605,7 @@ impl Game {
     /// Reads a rule for menu colors: `"pattern"=color&attribute`.
     /// C: coloratt.c:add_menu_coloring()
     pub(crate) fn read_menu_color_rule(&mut self, text: &str) -> bool {
-        let text = &text[..text.floor_char_boundary(crate::message::BUFSZ - 1)];
+        let text = &text[..text.floor_char_boundary(crate::interface::message::BUFSZ - 1)];
         let Some((pattern, style)) = text.split_once('=') else {
             self.config_error("Malformed MENUCOLOR");
             return false;

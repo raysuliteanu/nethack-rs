@@ -78,7 +78,7 @@ impl Game {
             // SAFETY: registers a function that only writes to the terminal.
             unsafe { libc::atexit(linux_console_map_on_at_exit) };
             linux_console_map_off();
-            if crate::terminal::capabilities::has_colors() {
+            if crate::interface::terminal::capabilities::has_colors() {
                 self.instance_flags.wc_color = true;
             }
         }

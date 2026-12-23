@@ -31,15 +31,15 @@ use crate::dungeon::LevelAddress;
 use crate::dungeon_init::BranchType;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
+use crate::interface::window::{TextAttribute, WindowId, WindowKind};
+use crate::interface::window_helpers::{
+    MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_NONE, PICK_ONE,
+};
 use crate::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::monster_type::NEUTRAL;
 use crate::object_names::plural_suffix;
 use crate::tables::ids::*;
 use crate::timer::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, TimerArg};
-use crate::window::{TextAttribute, WindowId, WindowKind};
-use crate::window_helpers::{
-    MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_NONE, PICK_ONE,
-};
 
 /// Properties with a timeout, by interest in how it counts down, and what they
 /// are called. The player can give the hero any of them with `#wizintrinsic`.

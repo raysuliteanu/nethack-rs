@@ -1805,7 +1805,7 @@ impl Game {
             } else if let Some(e) = self.engraving_at(x, y).filter(|_| !confused) {
                 self.map_engraving(e, true);
             } else if crate::display::glyph_is_trap(old_glyph)
-                || crate::pick_position::glyph_is_object(old_glyph)
+                || crate::interface::pick_position::glyph_is_object(old_glyph)
             {
                 self.show_glyph(x, y, old_glyph);
                 if self.level.hero_memory {
@@ -2101,7 +2101,12 @@ impl Game {
                 ..Default::default()
             };
             let prompt = format!("Contents of {name}:");
-            self.query_object_list(&prompt, &contents, flags, crate::window_helpers::PICK_NONE);
+            self.query_object_list(
+                &prompt,
+                &contents,
+                flags,
+                crate::interface::window_helpers::PICK_NONE,
+            );
             self.objects.get_mut(object).contents_known = true;
         }
     }

@@ -15,11 +15,11 @@ use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::LevelAddress;
 use crate::game::{Game, ObjectId};
 use crate::hero::attributes::TIMEOUT;
+use crate::interface::window::{TextAttribute, WindowKind};
+use crate::interface::window_helpers::NO_COLOR;
+use crate::interface::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_ONE};
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::tables::ids::*;
-use crate::window::{TextAttribute, WindowKind};
-use crate::window_helpers::NO_COLOR;
-use crate::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_ONE};
 
 /// Invoked powers that are not properties of the hero.
 /// C: enum invoke_prop_types

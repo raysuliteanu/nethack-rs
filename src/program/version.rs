@@ -19,8 +19,8 @@
 
 use crate::command::ECMD_OK;
 use crate::game::Game;
+use crate::interface::window::{TextAttribute, WindowKind};
 use crate::level::COLNO;
-use crate::window::{TextAttribute, WindowKind};
 
 /// The version of NetHack that the port plays as.
 /// C: nomakedefs.version_string

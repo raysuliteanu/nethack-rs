@@ -14,9 +14,9 @@
 
 use crate::command::ECMD_OK;
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::interface::window::{TextAttribute, WindowKind};
 use crate::monster_names::{Article, EXACT_NAME};
 use crate::pet::Conduct;
-use crate::window::{TextAttribute, WindowKind};
 
 /// What the hero wished for.
 /// C: LL_WISH
@@ -168,7 +168,8 @@ impl Game {
             return;
         };
         let text = if (FIRST_RANK..=LAST_RANK).contains(&number) {
-            let level = crate::status_line::rank_to_level(i32::from(number - (FIRST_RANK - 1)));
+            let level =
+                crate::interface::status_line::rank_to_level(i32::from(number - (FIRST_RANK - 1)));
             let rank = self.rank_of(level, achievement < 0);
             let level = self.hero.experience_level;
             format!("attained the rank of {rank} (level {level})")

@@ -429,8 +429,8 @@ impl Game {
             if name.is_empty() {
                 continue;
             }
-            if text.len() + name.len() + 2 >= crate::message::BUFSZ {
-                text.truncate(crate::message::BUFSZ - 5);
+            if text.len() + name.len() + 2 >= crate::interface::message::BUFSZ {
+                text.truncate(crate::interface::message::BUFSZ - 5);
                 text.push_str("...");
                 break;
             }
@@ -443,7 +443,7 @@ impl Game {
                 });
             }
         }
-        if text.len() < crate::message::BUFSZ - 1 {
+        if text.len() < crate::interface::message::BUFSZ - 1 {
             text.push('.');
         }
         self.window.raw_print(&text);
@@ -805,7 +805,7 @@ impl Game {
                     31 => "learned_castle_drawbridge_tune",
                     rank @ FIRST_RANK..31 => {
                         let rank = i32::from(rank - FIRST_RANK) + 1;
-                        let level = crate::status_line::rank_to_level(rank);
+                        let level = crate::interface::status_line::rank_to_level(rank);
                         let title = self.rank_of(level, achievement < 0);
                         let title = title.to_lowercase().replace(' ', "_");
                         return Some(format!("attained_the_rank_of_{title}"));

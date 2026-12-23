@@ -17,9 +17,9 @@ use crate::command::{
     N_DIRS, command_function, visible_control,
 };
 use crate::game::Game;
+use crate::interface::window::{TextAttribute, WindowKind};
+use crate::interface::window_helpers::{MenuChoice, PICK_ANY, PICK_ONE, key_text};
 use crate::tables::{Command, EXTCMDLIST};
-use crate::window::{TextAttribute, WindowKind};
-use crate::window_helpers::{MenuChoice, PICK_ANY, PICK_ONE, key_text};
 
 /// The command takes a parameter from its key binding.
 /// C: CMD_PARAM
@@ -720,7 +720,7 @@ impl Game {
             Some(command) if command.flags & TAKES_PARAMETER != 0 => {
                 let query = format!("Command {} requires a parameter:", command.name);
                 let parameter = self.ask_line(&query);
-                let parameter = crate::colors::collapsed(&parameter);
+                let parameter = crate::interface::colors::collapsed(&parameter);
                 format!("{}({parameter})", command.name)
             }
             Some(command) => command.name.to_owned(),

@@ -25,13 +25,13 @@ use crate::display::{GlyphInfo, NO_GLYPH};
 use crate::end_of_game::Death;
 use crate::flags::ColorAttr;
 use crate::game::Game;
-use crate::status_line::ConditionStyles;
-use crate::tables::{ALIGNS, GENDERS};
-use crate::util::BUFSZ;
-use crate::window::{
+use crate::interface::status_line::ConditionStyles;
+use crate::interface::window::{
     HeadlessWindowPort, Input, InputEnded, MenuPick, PortSettings, Redraw, Signal, TextAttribute,
     WindowId, WindowKind, WindowPort,
 };
+use crate::tables::{ALIGNS, GENDERS};
+use crate::util::BUFSZ;
 
 /// The dumplog being written.
 /// C: dumplog_file

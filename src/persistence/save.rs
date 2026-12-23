@@ -1048,9 +1048,9 @@ mod tests {
 
     use crate::dungeon::LevelAddress;
     use crate::game::Game;
+    use crate::interface::window::HeadlessWindowPort;
     use crate::persistence::save_layout::SaveDescription;
     use crate::program::startup::StartupOptions;
-    use crate::window::HeadlessWindowPort;
 
     /// A new game for seed 1 whose `saved_file_hook` keeps what it is given.
     fn recorded_game(wizard: bool, keys: &[u8]) -> (Game, Rc<RefCell<Vec<SaveDescription>>>) {

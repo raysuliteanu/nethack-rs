@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use nethack_rs::game::Game;
+use nethack_rs::interface::window::{HeadlessWindowPort, WindowEvent};
 use nethack_rs::persistence::save_layout::SaveDescription;
-use nethack_rs::window::{HeadlessWindowPort, WindowEvent};
 use nethack_verification::oracle_startup::{self, OracleOptions};
 use nethack_verification::rng_trace;
 
@@ -319,7 +319,7 @@ fn json_string(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use nethack_rs::window::{TextAttribute, WindowKind, WindowPort};
+    use nethack_rs::interface::window::{TextAttribute, WindowKind, WindowPort};
 
     #[test]
     fn events_match_shim_trace_lines() {

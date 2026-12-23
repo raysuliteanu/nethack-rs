@@ -1334,7 +1334,7 @@ impl Game {
             let remembered = self.level.memory[crate::level::cell_index(p.x, p.y)].glyph;
             let object = if !self.hallucination()
                 && self.level.hero_memory
-                && crate::pick_position::glyph_is_object(remembered)
+                && crate::interface::pick_position::glyph_is_object(remembered)
             {
                 self.level.objects_at[p.x as usize * ROWNO + p.y as usize]
             } else {

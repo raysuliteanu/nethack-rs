@@ -16,13 +16,13 @@ use super::{
     BL_AC, BL_ALIGN, BL_CAP, BL_CH, BL_CONDITION, BL_HP, BL_HUNGER, BL_STR, BL_TITLE,
     CONDITION_COUNT, CONDITIONS, ENC_STAT, MAXBLSTATS, NO_COLOR, STATUS_FIELDS, StatusValueKind,
 };
-use crate::colors::{
+use crate::game::Game;
+use crate::interface::colors::{
     HL_BLINK, HL_BOLD, HL_DIM, HL_INVERSE, HL_ITALIC, HL_NONE, HL_ULINE, HL_UNDEF, color_name,
 };
-use crate::game::Game;
+use crate::interface::window::TextAttribute;
+use crate::interface::window_helpers::QBUFSZ;
 use crate::util::{fuzzy_match, leading_integer};
-use crate::window::TextAttribute;
-use crate::window_helpers::QBUFSZ;
 
 /// How many turns a temporary highlight lasts unless the player says.
 pub(super) const HIGHLIGHT_TURNS: i64 = 3;

@@ -11,10 +11,12 @@
 
 use crate::command::ECMD_OK;
 use crate::game::Game;
+use crate::interface::window::{WindowId, WindowKind};
+use crate::interface::window_helpers::{
+    MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_NONE, PICK_ONE,
+};
 use crate::object_names::plural_suffix;
 use crate::tables::ids::*;
-use crate::window::{WindowId, WindowKind};
-use crate::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_NONE, PICK_ONE};
 
 /// The skills' names, but for bare-handed combat.
 /// C macro: weapon.c:P_NAME()
@@ -226,7 +228,7 @@ impl Game {
     /// The `#enhance` command.
     /// C: weapon.c:enhance_weapon_skill()
     pub fn enhance_weapon_skill(&mut self) -> i32 {
-        self.action_context.tips |= 1 << crate::pick_position::TIP_ENHANCE;
+        self.action_context.tips |= 1 << crate::interface::pick_position::TIP_ENHANCE;
         let without_practice =
             self.wizard_mode && self.y_n("Advance skills without practice?") == b'y';
         while self.enhance_one_skill(without_practice) {}

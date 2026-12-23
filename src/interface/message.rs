@@ -16,7 +16,7 @@
 //! C: pline.c
 
 use crate::game::Game;
-use crate::window::TextAttribute;
+use crate::interface::window::TextAttribute;
 
 /// C `BUFSZ`.
 pub const BUFSZ: usize = 256;
@@ -142,7 +142,9 @@ impl Game {
             && crate::teleport::is_on_map(at.x, at.y)
         {
             let mode = match self.instance_flags.position_coordinates as u8 {
-                crate::pick_position::GPCOORDS_NONE => crate::pick_position::GPCOORDS_COMFULL,
+                crate::interface::pick_position::GPCOORDS_NONE => {
+                    crate::interface::pick_position::GPCOORDS_COMFULL
+                }
                 mode => mode,
             };
             let at = self.coordinate_description(at.x, at.y, mode);
@@ -459,7 +461,7 @@ impl Game {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::window::{HeadlessWindowPort, WindowEvent};
+    use crate::interface::window::{HeadlessWindowPort, WindowEvent};
 
     fn game_with_port() -> (Game, std::rc::Rc<std::cell::RefCell<Vec<WindowEvent>>>) {
         let mut game = Game::new(1, 1);

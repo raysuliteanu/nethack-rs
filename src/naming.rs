@@ -16,11 +16,13 @@
 use crate::artifact::PL_PSIZ;
 use crate::command::{ECMD_OK, QueuedCommand};
 use crate::game::{Game, ObjectId};
+use crate::interface::window::{TextAttribute, WindowKind};
+use crate::interface::window_helpers::{
+    MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE,
+};
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::object_names::{an, capitalized};
 use crate::tables::ids::*;
-use crate::window::{TextAttribute, WindowKind};
-use crate::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE};
 
 /// Whether `object` can be named.
 /// C: do_name.c:name_ok()
@@ -543,7 +545,7 @@ impl Game {
         let mut made_up = None;
         let object = if here {
             self.visible_object_at(spot.x, spot.y)
-        } else if crate::pick_position::glyph_is_object(glyph) {
+        } else if crate::interface::pick_position::glyph_is_object(glyph) {
             let (object, fake) = self.object_from_map(spot.x, spot.y, glyph);
             made_up = fake.then_some(object);
             Some(object)

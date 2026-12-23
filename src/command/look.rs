@@ -17,6 +17,8 @@
 use crate::command::ECMD_OK;
 use crate::display::NO_GLYPH;
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::interface::pick_position::{LOOK_ONCE, LOOK_QUICK, LOOK_VERBOSE, glyph_is_object};
+use crate::interface::window::TextAttribute;
 use crate::level::{Coord, Terrain};
 use crate::monster_creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
@@ -24,11 +26,9 @@ use crate::monster_creation::{
 };
 use crate::monster_type::{FEMALE, NEUTRAL};
 use crate::object_names::an;
-use crate::pick_position::{LOOK_ONCE, LOOK_QUICK, LOOK_VERBOSE, glyph_is_object};
 use crate::tables::ids::*;
 use crate::tables::{DEF_MONSYMS, DEF_OC_SYMS, DEF_WARNSYMS, DEFSYMS};
 use crate::util::{chebyshev_distance, find_substring_ignore_case};
-use crate::window::TextAttribute;
 
 /// What coyotes are called.
 /// C: coynames[]
@@ -69,7 +69,7 @@ fn append_text(buf: &mut String, new_str: &str) -> bool {
         return false;
     }
     let old_length = buf.len();
-    let buffer_size = crate::message::BUFSZ;
+    let buffer_size = crate::interface::message::BUFSZ;
     if old_length >= buffer_size - 1 {
         return false;
     }
@@ -1036,13 +1036,17 @@ impl Game {
                 let mut extra_text = format!(" ({first_match}");
                 self.add_quoted_engraving(at.x, at.y, &mut extra_text, false);
                 extra_text.push(')');
-                let room = crate::message::BUFSZ - 1 - out_str.len().min(crate::message::BUFSZ - 1);
+                let room = crate::interface::message::BUFSZ
+                    - 1
+                    - out_str.len().min(crate::interface::message::BUFSZ - 1);
                 out_str.push_str(&extra_text[..extra_text.len().min(room)]);
                 found = 1;
             }
             if !monster_text.is_empty() {
                 let note = format!(" [seen: {monster_text}]");
-                let room = crate::message::BUFSZ - 1 - out_str.len().min(crate::message::BUFSZ - 1);
+                let room = crate::interface::message::BUFSZ
+                    - 1
+                    - out_str.len().min(crate::interface::message::BUFSZ - 1);
                 out_str.push_str(&note[..note.len().min(room)]);
             }
         }
@@ -1290,7 +1294,7 @@ impl Game {
     /// Asks what to look at with the `/` command: one of the menu's letters.
     /// C: pager.c:do_look()
     fn ask_what_to_look_at(&mut self) -> Option<u8> {
-        use crate::window_helpers::{
+        use crate::interface::window_helpers::{
             MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE,
         };
         let mut choices = vec![
@@ -1311,7 +1315,9 @@ impl Game {
                 (b'E', b'|', "all seen or remembered engravings"),
             ]);
         }
-        let window = self.window.create_window(crate::window::WindowKind::Menu);
+        let window = self
+            .window
+            .create_window(crate::interface::window::WindowKind::Menu);
         self.window.start_menu(window, MENU_BEHAVE_STANDARD);
         for &(key, group, text) in &choices {
             if key == 0 {
@@ -1512,7 +1518,9 @@ impl Game {
             Some(at) => (&HORDE[..], &name[at + " of ".len()..]),
             None => (&FENCE[..], ""),
         };
-        let window = self.window.create_window(crate::window::WindowKind::Menu);
+        let window = self
+            .window
+            .create_window(crate::interface::window::WindowKind::Menu);
         let mut named = false;
         for line in text {
             let line = if line.contains("%s") {
@@ -1530,7 +1538,7 @@ impl Game {
 
     fn ask_for_more_info(&mut self, what: &str) -> bool {
         const START: &str = "More info about \"";
-        let room = crate::window_helpers::QBUFSZ - 1 - (START.len() + 2);
+        let room = crate::interface::window_helpers::QBUFSZ - 1 - (START.len() + 2);
         let what: String = what.chars().take(room).collect();
         self.y_n(&format!("{START}{what}\"?")) == b'y'
     }
@@ -1708,7 +1716,9 @@ impl Game {
                 continue;
             }
             let file = self.data_file("data.base");
-            let window = self.window.create_window(crate::window::WindowKind::Menu);
+            let window = self
+                .window
+                .create_window(crate::interface::window::WindowKind::Menu);
             for line in file[entry].split(|&c| c == b'\n') {
                 if line.first() == Some(&b'#') {
                     continue;

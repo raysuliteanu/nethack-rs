@@ -4,12 +4,12 @@
 //! first command. It builds on the game's own [`StartupOptions`].
 
 use nethack_rs::game::{Game, NewGameError};
+use nethack_rs::interface::window::{HeadlessWindowPort, WindowPort};
 use nethack_rs::level::{Coord, Terrain};
 use nethack_rs::object_names::Wish;
 use nethack_rs::program::startup::StartupOptions;
 use nethack_rs::rng::RngObserver;
 use nethack_rs::tables::ids::{NO_MM_FLAGS, NON_PM, TRAPNUM};
-use nethack_rs::window::{HeadlessWindowPort, WindowPort};
 
 /// The C oracle's game options. An empty role, race, gender or alignment
 /// leaves that choice to `role_init()`.

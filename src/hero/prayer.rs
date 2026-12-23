@@ -210,7 +210,7 @@ impl Game {
         // ulevel when polymorphed, but polyself doesn't maintain that).
         let level = self.hero.experience_level;
         let most = most.min(15 * level);
-        let divisor = match crate::status_line::level_to_rank(level) {
+        let divisor = match crate::interface::status_line::level_to_rank(level) {
             0 | 1 => 5, // Experience level 1 to 5.
             2 | 3 => 6, // 6 to 13.
             4 | 5 => 7, // 14 to 21.

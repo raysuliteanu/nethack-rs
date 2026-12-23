@@ -25,10 +25,10 @@ pub mod wizard_commands;
 pub mod wizard_reports;
 
 use crate::game::Game;
-pub use crate::key_bindings::{KeyBinding, KeyBindings};
-use crate::key_bindings::{SpecialKey, command_info};
+pub use crate::interface::key_bindings::{KeyBinding, KeyBindings};
+use crate::interface::key_bindings::{SpecialKey, command_info};
+use crate::interface::window::{Input, Signal};
 use crate::tables::EXTCMDLIST;
-use crate::window::{Input, Signal};
 
 /// A command no key may be bound to.
 /// C: INTERNALCMD
@@ -236,7 +236,7 @@ impl Game {
             });
             let Some(mut prefix_text) = bound else {
                 self.custom_message(
-                    crate::message::SUPPRESS_HISTORY,
+                    crate::interface::message::SUPPRESS_HISTORY,
                     &format!("Unknown command '{}'.", visible_control(key)),
                 );
                 self.loop_state.canned_queue.clear();
@@ -274,7 +274,7 @@ impl Game {
                 };
                 if was_m_prefix {
                     self.custom_message(
-                        crate::message::SUPPRESS_HISTORY,
+                        crate::interface::message::SUPPRESS_HISTORY,
                         &format!(
                             "The {} command does not accept '{which}' prefix.",
                             command_info(prefix_text).name
@@ -750,10 +750,12 @@ impl Game {
     /// C: cmd.c:help_dir()
     fn direction_help(&mut self, symbol: Option<u8>, msg: Option<&str>) {
         const WIZARD_ONLY: &[u8] = b"EFGIVW";
-        let win = self.window.create_window(crate::window::WindowKind::Text);
+        let win = self
+            .window
+            .create_window(crate::interface::window::WindowKind::Text);
         let put = |g: &mut Game, text: &str| {
             g.window
-                .put_string(win, crate::window::TextAttribute::NONE, text);
+                .put_string(win, crate::interface::window::TextAttribute::NONE, text);
         };
         if let Some(msg) = msg {
             put(self, &format!("cmdassist: {msg}"));
@@ -1117,12 +1119,15 @@ impl Game {
                     backspaced = false;
                     format!("Count: {number}")
                 };
-                self.custom_message(crate::message::SUPPRESS_HISTORY, &question);
+                self.custom_message(crate::interface::message::SUPPRESS_HISTORY, &question);
                 self.window.mark_synch();
             }
         };
         if count_flags & GC_SAVEHIST != 0 || (count_flags & GC_CONDHIST != 0 && count != first) {
-            let question = format!("Count: {count} {}", crate::window_helpers::key_text(key));
+            let question = format!(
+                "Count: {count} {}",
+                crate::interface::window_helpers::key_text(key)
+            );
             self.window.put_message_history(Some(&question), false);
         }
         (key, count)
@@ -1223,7 +1228,7 @@ impl Game {
     /// time (the `extmenu` option): its name, or nothing.
     /// C: cmd.c:extcmd_via_menu()
     pub(crate) fn extended_command_menu(&mut self) -> Option<String> {
-        use crate::window::WindowKind;
+        use crate::interface::window::WindowKind;
         let mut typed = String::new();
         loop {
             let choices: Vec<&'static crate::tables::Command> = EXTCMDLIST
@@ -1247,8 +1252,10 @@ impl Game {
                 .max()
                 .unwrap_or(0);
             let window = self.window.create_window(WindowKind::Menu);
-            self.window
-                .start_menu(window, crate::window_helpers::MENU_BEHAVE_STANDARD);
+            self.window.start_menu(
+                window,
+                crate::interface::window_helpers::MENU_BEHAVE_STANDARD,
+            );
             // Two lines of heading and one of prompt.
             let one_per_line = choices.len() < crate::level::ROWNO - 3;
             let mut letters = Vec::new();
@@ -1263,10 +1270,10 @@ impl Game {
                     crate::display::NO_GLYPH,
                     letter,
                     0,
-                    crate::window::TextAttribute::NONE.0,
-                    crate::window_helpers::NO_COLOR,
+                    crate::interface::window::TextAttribute::NONE.0,
+                    crate::interface::window_helpers::NO_COLOR,
                     &text,
-                    crate::window_helpers::MENU_ITEMFLAGS_NONE,
+                    crate::interface::window_helpers::MENU_ITEMFLAGS_NONE,
                     true,
                 );
                 letters.push(letter);
@@ -1304,7 +1311,7 @@ impl Game {
             }
             let prompt = format!("Extended Command: {typed}");
             self.window.end_menu(window, Some(&prompt));
-            let picks = self.select_menu(window, crate::window_helpers::PICK_ONE);
+            let picks = self.select_menu(window, crate::interface::window_helpers::PICK_ONE);
             self.destroy_window(window);
             match picks.as_deref() {
                 Some([pick]) => typed.push(letters[pick.line] as char),

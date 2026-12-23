@@ -14,9 +14,9 @@
 
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
+use crate::interface::message::BUFSZ;
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::level::Terrain;
-use crate::message::BUFSZ;
 use crate::object_names::capitalized;
 use crate::tables::ids::*;
 

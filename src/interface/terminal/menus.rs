@@ -12,13 +12,15 @@
 //! C: wintty.c
 
 use super::{ESC, MORE, TerminalWindowPort, TopLine};
+use crate::interface::window::{MenuPick, TextAttribute};
+use crate::interface::window_helpers::{
+    MENU_ITEMFLAGS_SKIPINVERT, NO_COLOR, PICK_ANY, PICK_NONE, PICK_ONE,
+};
 use crate::options::{
     MENU_FIRST_PAGE, MENU_INVERT_ALL, MENU_INVERT_PAGE, MENU_LAST_PAGE, MENU_NEXT_PAGE,
     MENU_PREVIOUS_PAGE, MENU_SEARCH, MENU_SELECT_ALL, MENU_SELECT_PAGE, MENU_UNSELECT_ALL,
     MENU_UNSELECT_PAGE,
 };
-use crate::window::{MenuPick, TextAttribute};
-use crate::window_helpers::{MENU_ITEMFLAGS_SKIPINVERT, NO_COLOR, PICK_ANY, PICK_NONE, PICK_ONE};
 
 /// Keys that menus know, whatever the player has chosen.
 /// C: default_menu_cmds[]
@@ -544,7 +546,7 @@ impl TerminalWindowPort {
     }
 
     fn ring_menu_bell(&mut self) {
-        crate::window::WindowPort::ring_bell(self);
+        crate::interface::window::WindowPort::ring_bell(self);
     }
 
     /// Selects the items that match what the player types; true if that closes

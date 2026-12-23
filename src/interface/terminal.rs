@@ -35,20 +35,20 @@ use std::ffi::CStr;
 use std::io::Write as _;
 use std::rc::Rc;
 
-use crate::colors::BASIC_COLOR;
 use crate::display::symbols::SymbolHandling;
 use crate::display::{
     GLYPH_UNEXPLORED, GlyphBuffer, GlyphInfo, MG_BW_ENGR, MG_BW_ICE, MG_BW_LAVA, MG_BW_SINK,
     MG_DETECT, MG_FEMALE, MG_OBJPILE, MG_PET,
 };
 use crate::flags::ColorAttr;
-use crate::level::{COLNO, ROWNO};
-use crate::status_line::ConditionStyles;
-use crate::window::{
+use crate::interface::colors::BASIC_COLOR;
+use crate::interface::status_line::ConditionStyles;
+use crate::interface::window::{
     Input, InputEnded, MenuPick, PortSettings, Redraw, Signal, TextAttribute, WindowId, WindowKind,
     WindowPort,
 };
-use crate::window_helpers::NO_COLOR;
+use crate::interface::window_helpers::NO_COLOR;
+use crate::level::{COLNO, ROWNO};
 use capabilities::{Capabilities, sequence};
 use menus::MenuItem;
 use modes::Modes;
@@ -1728,7 +1728,8 @@ impl WindowPort for TerminalWindowPort {
             MenuItem {
                 selectable,
                 count: -1,
-                selected: item_flags & crate::window_helpers::MENU_ITEMFLAGS_SELECTED != 0,
+                selected: item_flags & crate::interface::window_helpers::MENU_ITEMFLAGS_SELECTED
+                    != 0,
                 flags: item_flags,
                 selector: accelerator,
                 group,
@@ -2035,7 +2036,7 @@ impl WindowPort for TerminalWindowPort {
     fn get_extended_command(&mut self) -> Result<Option<String>, InputEnded> {
         let prompt = self.settings.command_prompt.clone();
         let line = self.read_line(&prompt, true);
-        let typed = crate::colors::collapsed(&line);
+        let typed = crate::interface::colors::collapsed(&line);
         if typed.is_empty() || typed == "\x1b" {
             return Ok(None);
         }

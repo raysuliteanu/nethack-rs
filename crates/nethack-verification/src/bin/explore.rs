@@ -4,13 +4,13 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use nethack_rs::game::Game;
+use nethack_rs::interface::window::HeadlessWindowPort;
 use nethack_rs::level::{COLNO, Coord, ROWNO, Terrain};
 use nethack_rs::tables::ids::{
     AMULET_CLASS, ARMOR_CLASS, BELL_OF_OPENING, CANDELABRUM_OF_INVOCATION, COIN_CLASS, FOOD_CLASS,
     POTION_CLASS, RIN_TELEPORT_CONTROL, RIN_TELEPORTATION, RING_CLASS, SCROLL_CLASS, SPBOOK_CLASS,
     SPE_BOOK_OF_THE_DEAD, TOOL_CLASS, W_SADDLE, WAND_CLASS, WAX_CANDLE, WEAPON_CLASS,
 };
-use nethack_rs::window::HeadlessWindowPort;
 use nethack_verification::oracle_startup::{self, OracleOptions};
 
 /// Plays the port by itself and writes the keys it used as a script for

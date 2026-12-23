@@ -309,7 +309,7 @@ impl Game {
         // always return without further reference to this.
         let at = self.projectile_position;
         let glyph = self.glyph_at(at.x, at.y);
-        let warned = crate::pick_position::glyph_is_warning(glyph);
+        let warned = crate::interface::pick_position::glyph_is_warning(glyph);
         let marked = crate::display::glyph_is_invisible(glyph);
         let t = self.monster_type_of(monster);
         let m = self.monsters.get(monster);
@@ -486,7 +486,7 @@ impl Game {
             } else {
                 "Wait!  That's".to_owned()
             }
-        } else if crate::pick_position::glyph_is_object(glyph) {
+        } else if crate::interface::pick_position::glyph_is_object(glyph) {
             let (object, fake) = self.object_from_map(m.x, m.y, glyph);
             let name = if self.objects.get(object).kind == STRANGE_OBJECT {
                 "strange object".to_owned()

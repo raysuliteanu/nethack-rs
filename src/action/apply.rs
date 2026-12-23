@@ -25,6 +25,8 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::hero::attributes::TIMEOUT;
 use crate::hero::hurtling::walk_path;
+use crate::interface::window::WindowKind;
+use crate::interface::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_ONE};
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::level::{Coord, Terrain};
 use crate::monster_traits::Creature;
@@ -32,8 +34,6 @@ use crate::object_names::{FACE, FOOT, HAND, HEAD, LEG, NOSE, an, plural_suffix, 
 use crate::tables::ids::*;
 use crate::timer::{FIG_TRANSFORM, HATCH_EGG, REVIVE_MON, TimerArg};
 use crate::util::{integer_sqrt, s_suffix};
-use crate::window::WindowKind;
-use crate::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_ONE};
 
 /// The state of a door.
 /// C: D_ISOPEN

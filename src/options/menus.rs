@@ -13,8 +13,8 @@
 use super::{ChangedBy, OPTIONS, OptionId, OptionKind, OptionPhase, Section, Term};
 use crate::command::{ECMD_FAIL, ECMD_OK};
 use crate::game::Game;
-use crate::message::BUFSZ;
-use crate::window_helpers::{MENU_ITEMFLAGS_SKIPINVERT, MenuChoice, PICK_ANY, PICK_ONE};
+use crate::interface::message::BUFSZ;
+use crate::interface::window_helpers::{MENU_ITEMFLAGS_SKIPINVERT, MenuChoice, PICK_ANY, PICK_ONE};
 
 impl Game {
     /// The length of the longest name of the options that a menu lists, from

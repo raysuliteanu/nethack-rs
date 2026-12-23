@@ -20,14 +20,14 @@ use crate::command::{
 };
 use crate::display::NO_GLYPH;
 use crate::game::Game;
-use crate::key_bindings::{SpecialKey, command_info};
+use crate::interface::key_bindings::{SpecialKey, command_info};
+use crate::interface::window::{TextAttribute, WindowId, WindowKind};
+use crate::interface::window_helpers::{
+    MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE, key_text,
+};
 use crate::string_util::pattern_match_ignore_case;
 use crate::tables::{Command, EXTCMDLIST};
 use crate::util::find_substring_ignore_case;
-use crate::window::{TextAttribute, WindowId, WindowKind};
-use crate::window_helpers::{
-    MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE, key_text,
-};
 
 /// What a line of the help menu shows.
 #[derive(Clone, Copy)]
@@ -630,7 +630,9 @@ impl Game {
                 (b':', b's', text, Choice::StartSearch)
             } else {
                 let mut text = "Switch back from search".to_owned();
-                if text.len() + search.len() + " (\"\")".len() < crate::window_helpers::QBUFSZ {
+                if text.len() + search.len() + " (\"\")".len()
+                    < crate::interface::window_helpers::QBUFSZ
+                {
                     text.push_str(&format!(" (\"{search}\")"));
                 }
                 (b's', b':', text, Choice::EndSearch)

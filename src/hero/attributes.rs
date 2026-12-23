@@ -1204,7 +1204,7 @@ impl Game {
         self.hero.peak_energy = self.hero.peak_energy.max(self.hero.max_energy);
         self.hero.energy += energy_increase;
         if (self.hero.experience_level as usize) < MAXULEV {
-            let old_rank = crate::status_line::level_to_rank(self.hero.experience_level);
+            let old_rank = crate::interface::status_line::level_to_rank(self.hero.experience_level);
             if increase {
                 let tmp = experience_for_level(self.hero.experience_level + 1);
                 self.hero.experience = self.hero.experience.min(tmp - 1);
@@ -1223,7 +1223,7 @@ impl Game {
             self.adjust_abilities(hero_level - 1, hero_level);
             let count = |g: &Self| g.hero.achievements.iter().filter(|&&a| a != 0).count();
             let achievements = count(self);
-            let new_rank = crate::status_line::level_to_rank(hero_level);
+            let new_rank = crate::interface::status_line::level_to_rank(hero_level);
             if new_rank > old_rank {
                 const ACH_RNK1: i8 = 23;
                 let achievement = new_rank as i8 - 1 + ACH_RNK1;
@@ -1436,7 +1436,7 @@ impl Game {
             "fighting "
         };
         self.you_feel(&format!("more confident in your {kind}skills."));
-        self.handle_tip(crate::pick_position::TIP_ENHANCE);
+        self.handle_tip(crate::interface::pick_position::TIP_ENHANCE);
     }
 
     /// Gains a level if the experience is enough.

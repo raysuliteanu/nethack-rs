@@ -14,6 +14,7 @@
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::interface::window::{TextAttribute, WindowKind};
 use crate::level::{Coord, RoomKind};
 use crate::monster::{BILLSZ, BillState};
 use crate::monster_death::possessive;
@@ -22,7 +23,6 @@ use crate::object::{OBJ_CONTAINED, OBJ_INVENT, OBJ_ONBILL};
 use crate::object_names::{ARM, HEAD};
 use crate::shop::goods::UnpaidPrice;
 use crate::tables::ids::*;
-use crate::window::{TextAttribute, WindowKind};
 
 /// How the hero comes to part with something in a shop.
 /// C: gs.sell_how
@@ -350,8 +350,10 @@ impl Game {
     /// C: shk.c:menu_pick_pay_items()
     fn choose_bill_lines(&mut self, lines: &mut [BillLine]) -> bool {
         let window = self.window.create_window(WindowKind::Menu);
-        self.window
-            .start_menu(window, crate::window_helpers::MENU_BEHAVE_STANDARD);
+        self.window.start_menu(
+            window,
+            crate::interface::window_helpers::MENU_BEHAVE_STANDARD,
+        );
         let width = lines
             .iter()
             .map(|l| l.cost)
@@ -385,11 +387,16 @@ impl Game {
             let name = self.billed_object_name(line.object);
             self.objects.get_mut(line.object).quantity = quantity;
             let text = format!("{:>width$} Zm, {name}", line.cost);
-            self.add_choice(window, 0, &text, crate::window_helpers::MENU_ITEMFLAGS_NONE);
+            self.add_choice(
+                window,
+                0,
+                &text,
+                crate::interface::window_helpers::MENU_ITEMFLAGS_NONE,
+            );
             rows.push(Some(i));
         }
         self.window.end_menu(window, Some("Pay for which items?"));
-        let picks = self.select_menu(window, crate::window_helpers::PICK_ANY);
+        let picks = self.select_menu(window, crate::interface::window_helpers::PICK_ANY);
         self.destroy_window(window);
         let picks = picks.unwrap_or_default();
         for pick in &picks {

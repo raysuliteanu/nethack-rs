@@ -319,7 +319,7 @@ impl Game {
     /// heard.
     /// C: rumors.c:outoracle()
     fn speak_oracle(&mut self, special: bool) {
-        use crate::window::{TextAttribute, WindowKind};
+        use crate::interface::window::{TextAttribute, WindowKind};
         let file = self.data_file("oracles");
         if self.oracle_offsets.is_none() {
             self.load_oracles(&file);

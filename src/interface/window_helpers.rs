@@ -17,8 +17,8 @@
 use crate::display::symbols::SymbolHandling;
 use crate::display::{GlyphInfo, NO_GLYPH};
 use crate::game::Game;
-use crate::message::{OVERRIDE_MSGTYPE, SUPPRESS_HISTORY};
-use crate::window::{PortSettings, Redraw, TextAttribute, WindowId, WindowKind};
+use crate::interface::message::{OVERRIDE_MSGTYPE, SUPPRESS_HISTORY};
+use crate::interface::window::{PortSettings, Redraw, TextAttribute, WindowId, WindowKind};
 
 /// C: PICK_NONE, PICK_ONE
 pub const PICK_NONE: i32 = 0;
@@ -494,7 +494,9 @@ impl Game {
     /// gives more input.
     pub(crate) fn ask_window<T>(
         &mut self,
-        mut ask: impl FnMut(&mut dyn crate::window::WindowPort) -> Result<T, crate::window::InputEnded>,
+        mut ask: impl FnMut(
+            &mut dyn crate::interface::window::WindowPort,
+        ) -> Result<T, crate::interface::window::InputEnded>,
     ) -> T {
         // A hook that gives no input must not hang the game.
         const TRIES: usize = 10_000;
@@ -591,7 +593,7 @@ impl Game {
         &mut self,
         window: WindowId,
         how: i32,
-    ) -> Option<Vec<crate::window::MenuPick>> {
+    ) -> Option<Vec<crate::interface::window::MenuPick>> {
         let old = self.status_lines.disabled;
         self.status_lines.disabled = true;
         self.tell_port_settings();
@@ -639,7 +641,7 @@ impl Game {
         queue_answer: bool,
         may_use_menu: bool,
     ) -> u8 {
-        self.instance_flags.last_msg = crate::message::PLNMSG_UNKNOWN;
+        self.instance_flags.last_msg = crate::interface::message::PLNMSG_UNKNOWN;
         let index = self.message_state.saved_message_index;
         let query = if query.len() >= QBUFSZ {
             self.log_trouble("Query truncated: ", query);
@@ -818,7 +820,7 @@ mod tests {
     #[test]
     fn ask_yes_no_takes_the_ports_answer_and_logs_it() {
         let mut game = Game::new(1, 1);
-        game.window = Box::new(crate::window::HeadlessWindowPort::new());
+        game.window = Box::new(crate::interface::window::HeadlessWindowPort::new());
         game.instance_flags.window_initialized = true;
         assert_eq!(game.ask_yes_no("Really quit?", "yn", b'n', false), b'n');
         assert_eq!(

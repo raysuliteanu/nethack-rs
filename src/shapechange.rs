@@ -368,8 +368,8 @@ impl Game {
     /// option `monpolycontrol`; `NON_PM` for any.
     /// C: mon.c:wiz_force_cham_form()
     fn ask_new_form(&mut self, monster: MonsterId) -> i16 {
-        use crate::pick_position::{GPCOORDS_MAP, GPCOORDS_NONE};
-        use crate::window_helpers::QBUFSZ;
+        use crate::interface::pick_position::{GPCOORDS_MAP, GPCOORDS_NONE};
+        use crate::interface::window_helpers::QBUFSZ;
         const TRIES: usize = 5;
         let name = self.monster_name_never_it(monster);
         let m = self.monsters.get(monster);

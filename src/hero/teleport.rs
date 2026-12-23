@@ -241,8 +241,8 @@ impl Game {
     /// ('n'), the spell ('s') or neither ('t'), or against them ('w').
     /// C: teleport.c:dotelecmd()
     fn ask_how_to_teleport(&mut self) -> Option<u8> {
-        use crate::window::WindowKind;
-        use crate::window_helpers::{
+        use crate::interface::window::WindowKind;
+        use crate::interface::window_helpers::{
             MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, PICK_ONE,
         };
         const WAYS: [(u8, &str); 4] = [

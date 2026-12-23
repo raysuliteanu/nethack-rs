@@ -16,10 +16,10 @@
 use std::path::Path;
 
 use crate::game::Game;
+use crate::interface::message::BUFSZ;
+use crate::interface::window::{TextAttribute, WindowKind};
 use crate::lua::{LuaEngine, LuaError};
-use crate::message::BUFSZ;
 use crate::tables::GENDERS;
-use crate::window::{TextAttribute, WindowKind};
 
 /// C: QTEXT_FILE
 const QTEXT_FILE: &str = "quest.lua";

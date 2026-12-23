@@ -62,7 +62,10 @@ impl StartupOptions {
     /// C: rnd.c:init_random()
     /// C: options.c:set_playmode()
     pub fn game(&self) -> Game {
-        self.game_with_window(Box::<crate::window::HeadlessWindowPort>::default(), None)
+        self.game_with_window(
+            Box::<crate::interface::window::HeadlessWindowPort>::default(),
+            None,
+        )
     }
 
     /// As [`Self::game`], with the window port that also shows mistakes in the
@@ -71,7 +74,7 @@ impl StartupOptions {
     /// from when it is seeded.
     pub fn game_with_window(
         &self,
-        window: Box<dyn crate::window::WindowPort>,
+        window: Box<dyn crate::interface::window::WindowPort>,
         rng_observer: Option<Box<dyn RngObserver>>,
     ) -> Game {
         let mut game = Game::new(0, 0);

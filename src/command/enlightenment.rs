@@ -15,17 +15,17 @@ use crate::combat::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
 use crate::command::item_actions::plural;
 use crate::end_of_game::{ACHIEVEMENT_AMULET, ACHIEVEMENT_ASCENDED};
 use crate::game::Game;
+use crate::interface::window::{TextAttribute, WindowId, WindowKind};
+use crate::interface::window_helpers::{
+    MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, NO_COLOR, PICK_NONE,
+    PICK_ONE,
+};
 use crate::monster_names::{Article, SUPPRESS_HALLUCINATION, SUPPRESS_SADDLE};
 use crate::monster_traits::Creature;
 use crate::object_names::{an, capitalized, plural_suffix};
 use crate::quest_text::alignment_text;
 use crate::tables::ids::*;
 use crate::tables::{DEF_MONSYMS, GENDERS};
-use crate::window::{TextAttribute, WindowId, WindowKind};
-use crate::window_helpers::{
-    MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, NO_COLOR, PICK_NONE,
-    PICK_ONE,
-};
 
 /// When the player looks at the hero.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -1143,7 +1143,7 @@ impl Game {
             } else {
                 let m = self.monsters.get(monster);
                 let (dx, dy) = (m.x - hero.x, m.y - hero.y);
-                let where_ = crate::pick_position::distance_description(dx, dy, true);
+                let where_ = crate::interface::pick_position::distance_description(dx, dy, true);
                 let how = if self.hero_polymorphed() && self.creature_type(Creature::Hero).sticks()
                 {
                     "holding"
@@ -1208,7 +1208,7 @@ impl Game {
             );
         }
         // "Satiated" and so on.
-        let hunger = crate::status_line::hunger_text(self.hero.hunger_state)
+        let hunger = crate::interface::status_line::hunger_text(self.hero.hunger_state)
             .trim()
             .to_lowercase();
         let hunger = match hunger.as_str() {
@@ -1231,7 +1231,7 @@ impl Game {
         let weight = self.inventory_weight();
         let weight = exactly(self, weight);
         let load_text = if load > 0 {
-            let name = crate::status_line::encumbrance_text(load).to_lowercase();
+            let name = crate::interface::status_line::encumbrance_text(load).to_lowercase();
             let was = if over { "was" } else { "is" };
             let how = match load {
                 1 => "slightly slowed",
@@ -2450,7 +2450,7 @@ impl Game {
                 }
                 rank => {
                     // The first rank achievement is 23.
-                    let level = crate::status_line::rank_to_level(i32::from(rank) - 22);
+                    let level = crate::interface::status_line::rank_to_level(i32::from(rank) - 22);
                     let title = self.rank_of(level, achievement < 0);
                     self.you_did(report, &format!("attained the rank of {title}"));
                     continue;

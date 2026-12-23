@@ -15,15 +15,15 @@
 use crate::command::{ECMD_CANCEL, ECMD_OK};
 use crate::display::{glyph_is_invisible, glyph_is_map_symbol, glyph_is_monster, glyph_is_trap};
 use crate::game::Game;
-use crate::level::{COLNO, Coord, ROWNO, Terrain};
-use crate::object_names::{an, capitalized};
-use crate::pick_position::{
+use crate::interface::pick_position::{
     GPCOORDS_COMPASS, GPCOORDS_MAP, GPCOORDS_NONE, GPCOORDS_SCREEN, glyph_is_object,
     glyph_is_warning,
 };
+use crate::interface::window::{TextAttribute, WindowId, WindowKind};
+use crate::level::{COLNO, Coord, ROWNO, Terrain};
+use crate::object_names::{an, capitalized};
 use crate::tables::DEF_WARNSYMS;
 use crate::tables::ids::*;
-use crate::window::{TextAttribute, WindowId, WindowKind};
 
 /// How far from the hero is near.
 /// C: BOLT_LIM
@@ -84,7 +84,7 @@ impl Game {
         };
         let mut line = format!("{place}  {}{gap}", self.encode_glyph(glyph));
         // Guard against potential overflow.
-        let room = crate::message::BUFSZ - 1 - line.len();
+        let room = crate::interface::message::BUFSZ - 1 - line.len();
         line.push_str(&text[..text.len().min(room)]);
         self.put_mixed(window, TextAttribute::NONE, &line);
     }
@@ -317,7 +317,7 @@ impl Game {
     /// C: cmd.c:doterrain()
     pub fn terrain_command(&mut self) -> i32 {
         use crate::action::detection::{TER_FULL, TER_MAP, TER_OBJ, TER_TRP};
-        use crate::window_helpers::{
+        use crate::interface::window_helpers::{
             MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, NO_COLOR, PICK_ONE,
         };
         // This used to be done each time vision was recalculated.

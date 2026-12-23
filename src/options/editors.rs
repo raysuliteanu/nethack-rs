@@ -15,13 +15,13 @@ use super::values::{
     OBJECT_SYMBOL_CHOICES, PRECAUTIONS, PREVIOUS_MESSAGE_STYLES, RUN_MODES, SIDES, UNLOCK_WAYS,
 };
 use super::{MESSAGE_TYPES, OptionId, OptionResult};
-use crate::colors::{attribute_name, collapsed, color_name};
 use crate::display::symbols::GraphicsSet;
 use crate::flags::{ColorAttr, PARANOID_BONES};
 use crate::game::Game;
-use crate::message::BUFSZ;
-use crate::window::TextAttribute;
-use crate::window_helpers::{MenuChoice, NO_COLOR, PICK_ANY, PICK_NONE, PICK_ONE};
+use crate::interface::colors::{attribute_name, collapsed, color_name};
+use crate::interface::message::BUFSZ;
+use crate::interface::window::TextAttribute;
+use crate::interface::window_helpers::{MenuChoice, NO_COLOR, PICK_ANY, PICK_NONE, PICK_ONE};
 
 /// What to do with a list of patterns.
 enum ListAction {

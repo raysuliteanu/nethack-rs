@@ -14,15 +14,15 @@ use super::{
     RoleChoice, WINDOW_TYPE_SIZE, abbreviates, class_symbols, expand_escapes, has_prefix,
     key_from_text, matches_name, name_up_to_comma, strip_negation, value_of,
 };
-use crate::colors::{attribute_name, collapsed, style_name};
 use crate::display::symbols::{GraphicsSet, SYM_BOULDER, SYM_OFF_O, SYM_OFF_X, WARNCOUNT};
 use crate::flags::*;
 use crate::game::Game;
+use crate::interface::colors::{attribute_name, collapsed, style_name};
+use crate::interface::window::TextAttribute;
+use crate::interface::window_helpers::NO_COLOR;
 use crate::object_names::sanitized;
 use crate::tables::ids::*;
 use crate::util::{digit, fuzzy_match, leading_integer, letter, lower_char};
-use crate::window::TextAttribute;
-use crate::window_helpers::NO_COLOR;
 
 /// The value of an option that has none.
 const NONE: &str = "(none)";
@@ -1812,8 +1812,10 @@ impl Game {
                 continue;
             };
             let color = |text: &str| {
-                crate::colors::enhanced_color(text)
-                    .map_or_else(|| text.to_owned(), crate::colors::enhanced_color_name)
+                crate::interface::colors::enhanced_color(text).map_or_else(
+                    || text.to_owned(),
+                    crate::interface::colors::enhanced_color_name,
+                )
             };
             let colors = &mut self.instance_flags.window_colors[at];
             if !foreground.contains(' ') {

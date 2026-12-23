@@ -15,15 +15,15 @@
 use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
 use crate::hero::movement::{EXT_ENCUMBER, HVY_ENCUMBER, MOD_ENCUMBER, SLT_ENCUMBER};
-use crate::level::{Coord, Terrain};
-use crate::menu_styles::{ChosenClasses, ClassAnswer};
-use crate::tables::DEF_OC_SYMS;
-use crate::tables::ids::*;
-use crate::window::{MenuPick, TextAttribute, WindowKind};
-use crate::window_helpers::{
+use crate::interface::menu_styles::{ChosenClasses, ClassAnswer};
+use crate::interface::window::{MenuPick, TextAttribute, WindowKind};
+use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SKIPINVERT, NO_COLOR, PICK_ANY,
     PICK_ONE,
 };
+use crate::level::{Coord, Terrain};
+use crate::tables::DEF_OC_SYMS;
+use crate::tables::ids::*;
 
 /// How the hero lost an object.
 /// C: LOST_*
@@ -358,7 +358,7 @@ impl Game {
             && (previous.is_pool_type()
                 || matches!(previous, Terrain::LavaPool | Terrain::LavaWall)
                 || previous == Terrain::Ice)
-            && self.instance_flags.last_msg != crate::message::PLNMSG_BACK_ON_GROUND
+            && self.instance_flags.last_msg != crate::interface::message::PLNMSG_BACK_ON_GROUND
         {
             self.back_on_ground(false);
         }
@@ -803,7 +803,7 @@ impl Game {
                 if let Some(c) = class
                     && !printed_type_name
                 {
-                    let shows_symbol = how != crate::window_helpers::PICK_NONE
+                    let shows_symbol = how != crate::interface::window_helpers::PICK_NONE
                         && self.instance_flags.menu_heading_object_symbol;
                     let heading = self.class_heading_text(c, false, shows_symbol);
                     self.add_menu_heading(win, &heading);
@@ -1044,7 +1044,7 @@ impl Game {
             .flatten()
         {
             if list.iter().any(|&o| self.objects.get(o).class == class) {
-                let shows_symbol = how != crate::window_helpers::PICK_NONE
+                let shows_symbol = how != crate::interface::window_helpers::PICK_NONE
                     && self.instance_flags.menu_heading_object_symbol;
                 let name = self.class_heading_text(class, false, shows_symbol);
                 let symbol = DEF_OC_SYMS[class as usize].symbol as u8;

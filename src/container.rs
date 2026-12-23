@@ -18,18 +18,18 @@ use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::flags::{AUTOUNLOCK_APPLY_KEY, AUTOUNLOCK_FORCE, AUTOUNLOCK_UNTRAP};
 use crate::flags::{MENU_FULL, MENU_PARTIAL, MENU_TRADITIONAL};
 use crate::game::{Game, ObjectId};
-use crate::inventory::{Chosen, ObjectSuitability};
-use crate::level::Terrain;
-use crate::menu_styles::{ClassAnswer, Task};
-use crate::message::PLNMSG_OBJNAM_ONLY;
-use crate::object_names::{capitalized, verb_tense};
-use crate::pickup::{ALL_TYPES_SELECTED, CategoryFlags, LOST_DROPPED, ObjectListFlags};
-use crate::tables::ids::*;
-use crate::window::{TextAttribute, WindowId, WindowKind};
-use crate::window_helpers::{
+use crate::interface::menu_styles::{ClassAnswer, Task};
+use crate::interface::message::PLNMSG_OBJNAM_ONLY;
+use crate::interface::window::{TextAttribute, WindowId, WindowKind};
+use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, NO_COLOR, PICK_ANY,
     PICK_ONE, QBUFSZ,
 };
+use crate::inventory::{Chosen, ObjectSuitability};
+use crate::level::Terrain;
+use crate::object_names::{capitalized, verb_tense};
+use crate::pickup::{ALL_TYPES_SELECTED, CategoryFlags, LOST_DROPPED, ObjectListFlags};
+use crate::tables::ids::*;
 
 /// What came of checking a container before emptying it, whose other
 /// failures are alike.

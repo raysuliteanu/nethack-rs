@@ -1059,7 +1059,7 @@ impl Game {
             return Err(SaveError::Invalid("hero's position"));
         }
         // C indexes its names of hunger with this.
-        if self.hero.hunger_state as usize >= crate::status_line::HU_STAT.len() {
+        if self.hero.hunger_state as usize >= crate::interface::status_line::HU_STAT.len() {
             return Err(SaveError::Invalid("hunger"));
         }
         // C indexes the monster types with these.

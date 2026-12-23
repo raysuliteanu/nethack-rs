@@ -21,12 +21,12 @@ use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME, QueuedCommand};
 use crate::flags::{MENU_COMBINATION, MENU_FULL, MENU_PARTIAL, MENU_TRADITIONAL};
 use crate::game::{Game, ObjectId};
 use crate::game_loop::{AfterMove, OccupationAction};
+use crate::interface::menu_styles::{ClassChoice, Task};
+use crate::interface::window_helpers::PICK_ANY;
 use crate::inventory::{Chosen, ObjectSuitability};
-use crate::menu_styles::{ClassChoice, Task};
 use crate::object_names::{FINGER, HAND, an};
 use crate::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
 use crate::tables::ids::*;
-use crate::window_helpers::PICK_ANY;
 
 /// The bounds of `u.uluck`.
 /// C: LUCKMIN, LUCKMAX

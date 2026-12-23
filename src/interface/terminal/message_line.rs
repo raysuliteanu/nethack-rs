@@ -14,9 +14,9 @@
 //! C: getline.c
 
 use super::{BASE, CTRL_P, ESC, Kind, MORE, QUIT_KEYS, TerminalWindowPort, TopLine};
+use crate::interface::window::TextAttribute;
+use crate::interface::window_helpers::prompt_text;
 use crate::level::COLNO;
-use crate::window::TextAttribute;
-use crate::window_helpers::prompt_text;
 
 /// The longest message.
 /// C: TBUFSZ
@@ -538,7 +538,7 @@ impl TerminalWindowPort {
         let answer = if self.number != 0 {
             format!("#{}", self.number)
         } else {
-            crate::window_helpers::key_text(key)
+            crate::interface::window_helpers::key_text(key)
         };
         self.top_text = prompt;
         self.top_text.extend(answer.bytes());
@@ -590,7 +590,7 @@ impl TerminalWindowPort {
             }
             let is_digit = allows_number && key.is_ascii_digit();
             if !choices.contains(&key) && !is_digit {
-                crate::window::WindowPort::ring_bell(self);
+                crate::interface::window::WindowPort::ring_bell(self);
                 continue;
             }
             if key != b'#' && !is_digit {
@@ -650,7 +650,7 @@ impl TerminalWindowPort {
                 length -= 1;
             } else {
                 value = -1;
-                crate::window::WindowPort::ring_bell(self);
+                crate::interface::window::WindowPort::ring_bell(self);
                 break;
             }
         }
@@ -731,7 +731,7 @@ impl TerminalWindowPort {
                     self.write(&vec![0x08; length]);
                     guess.clear();
                 } else {
-                    crate::window::WindowPort::ring_bell(self);
+                    crate::interface::window::WindowPort::ring_bell(self);
                 }
             } else if key == b'\n' || key == b'\r' {
                 break;
@@ -765,7 +765,7 @@ impl TerminalWindowPort {
                 line.clear();
                 guess.clear();
             } else {
-                crate::window::WindowPort::ring_bell(self);
+                crate::interface::window::WindowPort::ring_bell(self);
             }
         }
         line.extend(guess);

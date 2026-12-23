@@ -567,7 +567,7 @@ impl Game {
             }
             if self.flags.terrainstatus {
                 // Changes while running did not update the status line.
-                self.instance_flags.terrain_type = crate::status_line::UNKNOWN_TERRAIN;
+                self.instance_flags.terrain_type = crate::interface::status_line::UNKNOWN_TERRAIN;
                 self.classify_terrain();
             }
         }
@@ -1565,7 +1565,7 @@ impl Game {
             || self.action_context.travel
             || !(self.can_spot_monster(monster)
                 || crate::display::glyph_is_invisible(glyph)
-                || crate::pick_position::glyph_is_warning(glyph))
+                || crate::interface::pick_position::glyph_is_warning(glyph))
         {
             return false;
         }
@@ -1827,7 +1827,7 @@ impl Game {
     fn monster_swaps_with_hero(&mut self, monster: MonsterId, glyph: i32) {
         let noticed = self.can_spot_monster(monster)
             || crate::display::glyph_is_invisible(glyph)
-            || crate::pick_position::glyph_is_warning(glyph);
+            || crate::interface::pick_position::glyph_is_warning(glyph);
         let hero = self.hero.position;
         let (old_x, old_y) = (self.hero.previous_x, self.hero.previous_y);
         self.take_monster_off_map(hero.x, hero.y);
@@ -1966,7 +1966,7 @@ impl Game {
             let name = self.monster_name_your_upper(monster);
             self.you(&format!("stop.  {name} {why}"));
             if trapped && peaceful && why.starts_with("can't move out") {
-                self.handle_tip(crate::pick_position::TIP_UNTRAP_MONSTER);
+                self.handle_tip(crate::interface::pick_position::TIP_UNTRAP_MONSTER);
             }
             return false;
         }
@@ -2206,7 +2206,7 @@ impl Game {
         {
             if self.action_context.no_pickup {
                 // Moving with the m prefix.
-                self.action_context.tips |= 1 << crate::pick_position::TIP_SWIM;
+                self.action_context.tips |= 1 << crate::interface::pick_position::TIP_SWIM;
                 return false;
             } else if self.is_careful(crate::flags::PARANOID_SWIM) || liquid_wall {
                 let step = self.hero_locomotion("step");
@@ -2214,7 +2214,7 @@ impl Game {
                 let step = String::from_utf8_lossy(&step).into_owned();
                 let what = self.water_body_name(x, y);
                 self.you(&format!("avoid {step} into the {what}."));
-                self.handle_tip(crate::pick_position::TIP_SWIM);
+                self.handle_tip(crate::interface::pick_position::TIP_SWIM);
                 return true;
             }
         }
@@ -3843,7 +3843,7 @@ impl Game {
     /// `y`, `n` or, with `can_quit`, `q`.
     /// C: cmd.c:paranoid_ynq()
     pub(crate) fn ask_or_quit(&mut self, careful: bool, question: &str, can_quit: bool) -> u8 {
-        use crate::window_helpers::QBUFSZ;
+        use crate::interface::window_helpers::QBUFSZ;
         if !careful {
             let choices = if can_quit { "ynq" } else { "yn" };
             let answer = self.ask_yes_no(question, choices, b'n', false);

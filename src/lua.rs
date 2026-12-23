@@ -1416,9 +1416,13 @@ unsafe extern "C" fn text_callback(state: *mut ffi::lua_State) -> i32 {
         unsafe {
             if ffi::lua_gettop(state) > 0 {
                 let game = &mut *game_from_upvalue(state);
-                let text_window = game.window.create_window(crate::window::WindowKind::Menu);
-                game.window
-                    .start_menu(text_window, crate::window_helpers::MENU_BEHAVE_STANDARD);
+                let text_window = game
+                    .window
+                    .create_window(crate::interface::window::WindowKind::Menu);
+                game.window.start_menu(
+                    text_window,
+                    crate::interface::window_helpers::MENU_BEHAVE_STANDARD,
+                );
                 while ffi::lua_gettop(state) > 0 {
                     let s = std::ffi::CStr::from_ptr(ffi::luaL_checklstring(
                         state,
@@ -1433,7 +1437,7 @@ unsafe extern "C" fn text_callback(state: *mut ffi::lua_State) -> i32 {
                     ffi::lua_settop(state, -2);
                 }
                 game.window.end_menu(text_window, None);
-                game.select_menu(text_window, crate::window_helpers::PICK_NONE);
+                game.select_menu(text_window, crate::interface::window_helpers::PICK_NONE);
                 game.destroy_window(text_window);
             }
         }

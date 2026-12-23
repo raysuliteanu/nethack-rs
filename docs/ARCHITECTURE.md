@@ -36,8 +36,8 @@ options file and `NETHACKOPTIONS` (`program/configuration.rs`, `options.rs`,
 then either restoring a saved game (`persistence/restore.rs`) or a new one
 (`hero/new_hero.rs`, `dungeon_init.rs`), and the move loop (`game_loop.rs`).
 Each turn the loop runs monsters and timers, then reads a command
-(`command.rs`, `key_bindings.rs`) and dispatches it to the module of that
-action (`hero/movement.rs`, `action/eat.rs`, `action/zap.rs`,
+(`command.rs`, `interface/key_bindings.rs`) and dispatches it to the module
+of that action (`hero/movement.rs`, `action/eat.rs`, `action/zap.rs`,
 `action/apply.rs`, ...). The game ends in `end_of_game.rs`, which writes bones
 (`persistence/bones.rs`) and scores (`persistence/score_file.rs`).
 
@@ -88,14 +88,16 @@ are kept too ([ADR 0008](adr/0008-kept-lua-states.md)).
 ## Windows and the terminal
 
 The game talks to the player only through the `WindowPort` trait
-(`window.rs`), as C does through `windowprocs`. Input calls block and return
-the key ([ADR 0011](adr/0011-blocking-input.md)). There are two ports:
+(`interface/window.rs`), as C does through `windowprocs`. Input calls block
+and return the key ([ADR 0011](adr/0011-blocking-input.md)). There are two
+ports:
 
-- `HeadlessWindowPort` (`window.rs`) records every call as a window event and
-  takes its keys from a queue. The drivers and tests use it; the comparisons
-  check its events against the C shim oracle's.
-- `TerminalWindowPort` (`terminal.rs`, `terminal/`) is C's tty port on the
-  terminal library C links, ncurses ([ADR 0010](adr/0010-terminal-library.md)):
+- `HeadlessWindowPort` (`interface/window.rs`) records every call as a window
+  event and takes its keys from a queue. The drivers and tests use it; the
+  comparisons check its events against the C shim oracle's.
+- `TerminalWindowPort` (`interface/terminal.rs`, `interface/terminal/`) is
+  C's tty port on the terminal library C links, ncurses
+  ([ADR 0010](adr/0010-terminal-library.md)):
   the message line and `--More--`, menus, the status lines and the map. It
   writes the same bytes as C's tty port (`just compare-tty --bytes`).
 
@@ -117,8 +119,8 @@ things:
   `$TERM` names: how it moves the cursor, clears the screen or sets a color.
 
 The tty port decides itself what goes where on the screen, in C as here, and
-needs only the codes. So `terminal/capabilities.rs`, the one module that calls
-ncurses, uses seven termcap-level functions and no window function:
+needs only the codes. So `interface/terminal/capabilities.rs`, the one module
+that calls ncurses, uses seven termcap-level functions and no window function:
 `tgetent()`, `tgetflag()`, `tgetnum()` and `tgetstr()` read what the terminal
 can do, `tgoto()` and `tparm()` fill in a code's parameters, and `tputs()`
 sends it. [ADR 0010](adr/0010-terminal-library.md) says why the port links the

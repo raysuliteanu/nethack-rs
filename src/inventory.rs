@@ -21,15 +21,15 @@
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK};
 use crate::flags::{MENU_FULL, MENU_PARTIAL};
 use crate::game::{Game, ObjectId};
+use crate::interface::window::{TextAttribute, WindowId};
+use crate::interface::window_helpers::{
+    MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SKIPINVERT, NO_COLOR, PICK_ANY,
+    PICK_NONE, PICK_ONE,
+};
 use crate::level::{Coord, Terrain};
 use crate::object_names::{an, verb_tense};
 use crate::tables::DEFSYMS;
 use crate::tables::ids::*;
-use crate::window::{TextAttribute, WindowId};
-use crate::window_helpers::{
-    MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SKIPINVERT, NO_COLOR, PICK_ANY,
-    PICK_NONE, PICK_ONE,
-};
 
 /// The inventory headings for each object class.
 /// C: names[]
@@ -620,8 +620,9 @@ impl Game {
         );
         let dumping = self.instance_flags.in_dumplog;
         if self.cached_pick_inventory_window == WindowId::ERROR && !dumping {
-            self.cached_pick_inventory_window =
-                self.window.create_window(crate::window::WindowKind::Menu);
+            self.cached_pick_inventory_window = self
+                .window
+                .create_window(crate::interface::window::WindowKind::Menu);
         }
         let win = self.cached_pick_inventory_window;
         let in_use = self.flags.sortloot == b'i' as i8 && !dumping;
@@ -1681,7 +1682,9 @@ impl Game {
     /// ESC if cancelled.
     /// C: invent.c:display_used_invlets()
     fn display_used_inventory_letters(&mut self, avoided_letter: u8) -> u8 {
-        let win = self.window.create_window(crate::window::WindowKind::Menu);
+        let win = self
+            .window
+            .create_window(crate::interface::window::WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         let mut lines = Vec::new();
         let invent = self.objects.object_chain(self.inventory);
@@ -2031,15 +2034,20 @@ impl Game {
         } else {
             let message_window = self.windows.message;
             self.window.display_window(message_window, false);
-            let text_window = self.window.create_window(crate::window::WindowKind::Menu);
+            let text_window = self
+                .window
+                .create_window(crate::interface::window::WindowKind::Menu);
             if dungeon_feature.is_some() && !skip_feature {
                 self.window.put_string(
                     text_window,
-                    crate::window::TextAttribute::NONE,
+                    crate::interface::window::TextAttribute::NONE,
                     &feature_message,
                 );
-                self.window
-                    .put_string(text_window, crate::window::TextAttribute::NONE, "");
+                self.window.put_string(
+                    text_window,
+                    crate::interface::window::TextAttribute::NONE,
+                    "",
+                );
             }
             let buf = format!(
                 "{} that {} here:",
@@ -2050,21 +2058,30 @@ impl Game {
                 },
                 if blind { "you feel" } else { "are" }
             );
-            self.window
-                .put_string(text_window, crate::window::TextAttribute::NONE, &buf);
+            self.window.put_string(
+                text_window,
+                crate::interface::window::TextAttribute::NONE,
+                &buf,
+            );
             let mut o = Some(object);
             let mut felt = None;
             while let Some(item) = o {
                 if self.will_feel_cockatrice(item) {
                     felt = Some(item);
                     let name = format!("{}...", self.full_object_name(item));
-                    self.window
-                        .put_string(text_window, crate::window::TextAttribute::NONE, &name);
+                    self.window.put_string(
+                        text_window,
+                        crate::interface::window::TextAttribute::NONE,
+                        &name,
+                    );
                     break;
                 }
                 let name = self.full_object_name_with_price(item);
-                self.window
-                    .put_string(text_window, crate::window::TextAttribute::NONE, &name);
+                self.window.put_string(
+                    text_window,
+                    crate::interface::window::TextAttribute::NONE,
+                    &name,
+                );
                 o = self.objects.get(item).next_here;
             }
             self.window.display_window(text_window, true);
@@ -2148,7 +2165,7 @@ impl Game {
     /// C: invent.c:dolook()
     pub fn look_here_command(&mut self) -> i32 {
         // The player asked, so show even what rules for messages hide.
-        use crate::message::{MSGTYP_NOREP, MSGTYP_NOSHOW};
+        use crate::interface::message::{MSGTYP_NOREP, MSGTYP_NOSHOW};
         const HIDING: u32 = 1 << MSGTYP_NOREP | 1 << MSGTYP_NOSHOW;
         self.suspend_message_rules(true, HIDING);
         let result = self.look_here(0, 0);

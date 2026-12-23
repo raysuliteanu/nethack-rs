@@ -18,8 +18,8 @@ use super::{
     CONDITIONS, ENC_STAT, NO_COLOR, STATUS_FIELDS, StatusValueKind,
 };
 use crate::game::Game;
-use crate::window::{TextAttribute, WindowKind};
-use crate::window_helpers::{MenuChoice, PICK_ANY, PICK_ONE};
+use crate::interface::window::{TextAttribute, WindowKind};
+use crate::interface::window_helpers::{MenuChoice, PICK_ANY, PICK_ONE};
 
 /// The kinds of rules that the menu offers.
 /// C: BL_TH_*

@@ -18,13 +18,13 @@ use crate::command::item_actions::plural;
 use crate::display::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
+use crate::interface::pick_position::{glyph_is_object, glyph_is_warning};
 use crate::level::{COLNO, Coord, ROWNO, Terrain, cell_index};
 use crate::monster_names::{Article, SUPPRESS_SADDLE};
 use crate::monster_positions::D_TRAPPED;
 use crate::monster_traits::Creature;
 use crate::object::Object;
 use crate::object_names::{FOOT, HEAD, NOSE, TOE};
-use crate::pick_position::{glyph_is_object, glyph_is_warning};
 use crate::tables::ids::*;
 
 /// C: TER_TRP and friends: what of the map to show or to describe.

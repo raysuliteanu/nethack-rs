@@ -19,13 +19,13 @@ mod values;
 
 use std::rc::Rc;
 
-use crate::colors::{MenuColorRule, collapsed};
 use crate::display::symbols::{GraphicsSet, SYM_BOULDER, SYM_OFF_X};
 use crate::game::Game;
-use crate::message::BUFSZ;
+use crate::interface::colors::{MenuColorRule, collapsed};
+use crate::interface::message::BUFSZ;
+use crate::interface::window_helpers::{MenuChoice, PICK_ANY, PICK_ONE};
 use crate::regular_expression::Pattern;
 use crate::util::{compare_ignore_case_n, digit, letter, lower_char, starts_with, upper_char};
-use crate::window_helpers::{MenuChoice, PICK_ANY, PICK_ONE};
 pub use table::{OPTION_COUNT, OPTIONS, OptionId};
 pub(crate) use values::DISCLOSURES;
 
@@ -390,20 +390,24 @@ const MAX_MENU_KEYS: usize = 32;
 const MESSAGE_TYPES: [(&str, i32, Option<&str>); 6] = [
     (
         "show",
-        crate::message::MSGTYP_NORMAL,
+        crate::interface::message::MSGTYP_NORMAL,
         Some("Show message normally"),
     ),
-    ("hide", crate::message::MSGTYP_NOSHOW, Some("Hide message")),
-    ("noshow", crate::message::MSGTYP_NOSHOW, None),
+    (
+        "hide",
+        crate::interface::message::MSGTYP_NOSHOW,
+        Some("Hide message"),
+    ),
+    ("noshow", crate::interface::message::MSGTYP_NOSHOW, None),
     (
         "stop",
-        crate::message::MSGTYP_STOP,
+        crate::interface::message::MSGTYP_STOP,
         Some("Prompt for more after the message"),
     ),
-    ("more", crate::message::MSGTYP_STOP, None),
+    ("more", crate::interface::message::MSGTYP_STOP, None),
     (
         "norep",
-        crate::message::MSGTYP_NOREP,
+        crate::interface::message::MSGTYP_NOREP,
         Some("Do not repeat the message"),
     ),
 ];
@@ -1183,8 +1187,8 @@ impl Game {
             .find(|rule| rule.pattern.matches(text));
         match rule {
             Some(rule) => rule.message_type,
-            None if no_repeat => crate::message::MSGTYP_NOREP,
-            None => crate::message::MSGTYP_NORMAL,
+            None if no_repeat => crate::interface::message::MSGTYP_NOREP,
+            None => crate::interface::message::MSGTYP_NORMAL,
         }
     }
 
@@ -1541,7 +1545,7 @@ impl Game {
         if all {
             choices.push(MenuChoice::text(""));
             choices.push(MenuChoice {
-                flags: crate::window_helpers::MENU_ITEMFLAGS_SKIPINVERT,
+                flags: crate::interface::window_helpers::MENU_ITEMFLAGS_SKIPINVERT,
                 ..MenuChoice::new(b'A', &all_text)
             });
             if prompt == "Autopickup what?" {
@@ -1590,7 +1594,7 @@ impl Game {
     /// option.
     /// C: options.c:ask_do_tutorial()
     pub(crate) fn ask_for_tutorial(&mut self) -> bool {
-        use crate::window_helpers::{MenuChoice, PICK_ONE};
+        use crate::interface::window_helpers::{MenuChoice, PICK_ONE};
         if self.options.status[OptionId::Tutorial as usize].set_by_player {
             return self.flags.tutorial;
         }

@@ -230,8 +230,8 @@ classDiagram
   windows (`win/curses`); not part of this project, and not the same as
   ncurses.
 - **ncurses** — The system library in which the TTY port looks up the
-  terminal's control codes (`terminal/capabilities.rs`); its window functions
-  are not used. See
+  terminal's control codes (`interface/terminal/capabilities.rs`); its window
+  functions are not used. See
   [ARCHITECTURE.md](ARCHITECTURE.md#ncurses-and-the-curses-interface).
 - **Window Event (`WindowEvent`)** — A captured UI operation used by the
   headless window port and replay comparisons.

@@ -12,9 +12,9 @@
 //! C: botl.c
 
 use crate::game::Game;
+use crate::interface::window_helpers::{MENU_ITEMFLAGS_SKIPINVERT, MenuChoice, PICK_ANY};
 use crate::options::{OptionId, OptionResult, matches_name};
 use crate::tables::ids::*;
-use crate::window_helpers::{MENU_ITEMFLAGS_SKIPINVERT, MenuChoice, PICK_ANY};
 
 /// What is fixed about a condition.
 /// C: struct conditions_t

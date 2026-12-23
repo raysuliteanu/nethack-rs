@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use crate::command::ECMD_OK;
 use crate::display::symbols::GraphicsSet;
 use crate::game::Game;
-use crate::message::BUFSZ;
+use crate::interface::message::BUFSZ;
 use crate::options::{
     ChangedBy, OptionPhase, PET_NAME_SIZE, PLAYER_NAME_SIZE, environment_variable, matches_name,
 };
@@ -637,7 +637,7 @@ impl Game {
     /// C: cfgfiles.c:cnf_line_QT_COMPACT()
     pub(crate) fn parse_config_line(&mut self, line: &str) -> bool {
         let line = line.trim_start_matches([' ', '\t']);
-        let collapsed = crate::colors::collapsed(line);
+        let collapsed = crate::interface::colors::collapsed(line);
         let Some((_, value)) = collapsed.split_once(['=', ':']) else {
             self.config_error("Not a config statement, missing '='");
             return false;

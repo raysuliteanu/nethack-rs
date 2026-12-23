@@ -20,14 +20,14 @@ use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::display::{DISP_BEAM, DISP_END};
 use crate::erosion::{EF_DESTROY, EF_PAY, ErosionOutcome, ErosionType};
 use crate::game::{Game, ObjectId};
+use crate::interface::menu_styles::ClassChoice;
+use crate::interface::window_helpers::PICK_ANY;
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::level::{Coord, Terrain};
-use crate::menu_styles::ClassChoice;
 use crate::object_names::{HAND, HEAD, an, verb_tense};
 use crate::pickup::ObjectListFlags;
 use crate::shop::goods::Alteration;
 use crate::tables::ids::*;
-use crate::window_helpers::PICK_ANY;
 
 /// What T-shirts say.
 /// C: shirt_msgs[]
@@ -2621,7 +2621,11 @@ impl Game {
             let mut left = id_limit;
             let mut wants_menu = self.flags.menu_style != crate::flags::MENU_TRADITIONAL;
             while !wants_menu && left > 0 {
-                match self.act_on_classes(crate::menu_styles::Task::Identify, left, false) {
+                match self.act_on_classes(
+                    crate::interface::menu_styles::Task::Identify,
+                    left,
+                    false,
+                ) {
                     ClassChoice::Menu { .. } => wants_menu = true,
                     ClassChoice::Done(count) | ClassChoice::Finished(count) if count < 0 => break,
                     ClassChoice::Done(count) | ClassChoice::Finished(count) => left -= count,

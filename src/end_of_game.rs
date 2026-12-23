@@ -23,13 +23,13 @@
 use crate::calendar::LocalTime;
 use crate::flags::PARANOID_QUIT;
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::interface::window::{TextAttribute, WindowId, WindowKind};
 use crate::monster_creation::APPEARANCE_MONSTER;
 use crate::monster_names::species_name;
 use crate::monster_traits::Creature;
 use crate::object_names::an;
 use crate::tables::ids::*;
 use crate::util::BUFSZ;
-use crate::window::{TextAttribute, WindowId, WindowKind};
 
 /// C: ACH_AMUL
 pub(crate) const ACHIEVEMENT_AMULET: i8 = 6;

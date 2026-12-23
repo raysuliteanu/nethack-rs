@@ -23,14 +23,16 @@ use crate::command::{ECMD_CANCEL, ECMD_OK};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId};
 use crate::hero::attributes::TIMEOUT;
+use crate::interface::window::{TextAttribute, WindowKind};
+use crate::interface::window_helpers::{
+    MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_ANY, PICK_ONE,
+};
 use crate::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::monster_items::{MIGR_EXACT_XY, MIGR_RANDOM};
 use crate::monster_names::{Article, SUPPRESS_HALLUCINATION, SUPPRESS_IT, SUPPRESS_SADDLE};
 use crate::object_names::{ARM, capitalized, plural_suffix};
 use crate::tables::DEFSYMS;
 use crate::tables::ids::*;
-use crate::window::{TextAttribute, WindowKind};
-use crate::window_helpers::{MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_ANY, PICK_ONE};
 
 /// What kills a hero whom the player makes ill.
 pub(crate) const INTRINSIC_COMMAND: &str = "#wizintrinsic";

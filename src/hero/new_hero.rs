@@ -1636,8 +1636,8 @@ impl Game {
     /// C: invent.c:reroll_menu()
     pub(crate) fn asks_for_reroll(&mut self) -> bool {
         use crate::display::NO_GLYPH;
-        use crate::window::{TextAttribute, WindowKind};
-        use crate::window_helpers::{
+        use crate::interface::window::{TextAttribute, WindowKind};
+        use crate::interface::window_helpers::{
             MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE,
         };
         let window = self.window.create_window(WindowKind::Menu);

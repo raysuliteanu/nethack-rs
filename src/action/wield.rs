@@ -95,7 +95,7 @@ impl Game {
     fn ready_weapon(&mut self, new_weapon: Option<ObjectId>) -> i32 {
         let had_weapon = self.worn.weapon.is_some();
         let result = self.ready_weapon_in_hand(new_weapon);
-        let bare_handed = crate::status_line::conditions::BARE_HANDED;
+        let bare_handed = crate::interface::status_line::conditions::BARE_HANDED;
         if had_weapon != self.worn.weapon.is_some()
             && self.status_lines.conditions.enabled[bare_handed]
         {

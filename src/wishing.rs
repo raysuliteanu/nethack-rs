@@ -11,10 +11,10 @@
 //! C: zap.c, potion.c
 
 use crate::game::{Game, MonsterId};
+use crate::interface::window::{TextAttribute, WindowKind};
 use crate::level::Terrain;
 use crate::object_names::Wish;
 use crate::tables::ids::*;
-use crate::window::{TextAttribute, WindowKind};
 
 /// How often the player may name something that does not exist.
 /// C: MAXWISHTRY
@@ -92,7 +92,7 @@ impl Game {
     /// Asks which earlier wish to repeat.
     /// C: zap.c:wish_history_menu()
     fn choose_earlier_wish(&mut self) -> Option<String> {
-        use crate::window_helpers::{
+        use crate::interface::window_helpers::{
             MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_ONE,
         };
         let window = self.window.create_window(WindowKind::Menu);

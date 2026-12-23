@@ -1342,7 +1342,7 @@ impl Game {
                 ) || (self.monsters.get(target).appearance_kind()
                     == crate::monster_creation::APPEARANCE_OBJECT
                     && !crate::display::glyph_is_monster(shown)
-                    && !crate::pick_position::glyph_is_warning(shown)
+                    && !crate::interface::pick_position::glyph_is_warning(shown)
                     && !crate::display::glyph_is_invisible(shown));
                 if passes {
                     monster = None;

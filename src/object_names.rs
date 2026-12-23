@@ -2657,7 +2657,7 @@ pub fn an(s: &str) -> String {
     }
     let mut buf = just_an(s).to_owned();
     buf.push_str(s);
-    buf.truncate(crate::message::BUFSZ - 1);
+    buf.truncate(crate::interface::message::BUFSZ - 1);
     buf
 }
 
@@ -2803,7 +2803,7 @@ impl Game {
         let with_description = |mut buf: String| {
             if let Some(un) = un {
                 let room = description.map_or(0, |description| description.len() + 3);
-                called_name(&mut buf, crate::message::BUFSZ - room, "", un);
+                called_name(&mut buf, crate::interface::message::BUFSZ - room, "", un);
             }
             if let Some(description) = description {
                 buf.push_str(&format!(" ({description})"));
@@ -2852,7 +2852,7 @@ impl Game {
                     });
                 }
                 if let Some(un) = un {
-                    called_name(&mut buf, crate::message::BUFSZ, "", un);
+                    called_name(&mut buf, crate::interface::message::BUFSZ, "", un);
                 }
                 return buf;
             }
@@ -2903,7 +2903,7 @@ impl Game {
         let un = self.object_types.called_names[object_type as usize].clone();
         let un = un.as_deref();
         let called = |buf: &mut String, prefix: &str, un: &str| {
-            called_name(buf, crate::message::BUFSZ - PREFIX, prefix, un);
+            called_name(buf, crate::interface::message::BUFSZ - PREFIX, prefix, un);
         };
         let mut pluralize = o.quantity != 1 && !singular;
 
@@ -3209,7 +3209,7 @@ impl Game {
             ),
         }
         assert!(
-            buf.len() < crate::message::BUFSZ - PREFIX,
+            buf.len() < crate::interface::message::BUFSZ - PREFIX,
             "xname: buffer overflow before appending name."
         );
         if pluralize {
@@ -3815,7 +3815,7 @@ impl Game {
             }
         }
         let mut out = prefix + &base;
-        out.truncate(crate::message::BUFSZ - 1);
+        out.truncate(crate::interface::message::BUFSZ - 1);
         out
     }
 
@@ -3933,7 +3933,7 @@ impl Game {
             String::new()
         };
         buf.push_str(s);
-        buf.truncate(crate::message::BUFSZ - 1);
+        buf.truncate(crate::interface::message::BUFSZ - 1);
         buf
     }
 
@@ -4323,7 +4323,7 @@ impl Game {
             || artifact >= ART_ORB_OF_DETECTION
         {
             let mut out = self.shopkeeper_your(object);
-            let room = crate::message::BUFSZ - 1 - out.len();
+            let room = crate::interface::message::BUFSZ - 1 - out.len();
             out.push_str(&s[..s.len().min(room)]);
             return out;
         }
@@ -4347,7 +4347,7 @@ impl Game {
             || artifact >= ART_ORB_OF_DETECTION
         {
             let mut out = self.shopkeeper_your(object);
-            let room = crate::message::BUFSZ - 1 - out.len();
+            let room = crate::interface::message::BUFSZ - 1 - out.len();
             out.push_str(&s[..s.len().min(room)]);
             return out;
         }
@@ -4369,7 +4369,7 @@ impl Game {
     pub fn your_simple_name(&mut self, object: ObjectId) -> String {
         let mut out = self.shopkeeper_your(object);
         let s = self.minimal_object_name(object);
-        let room = crate::message::BUFSZ - 1 - out.len();
+        let room = crate::interface::message::BUFSZ - 1 - out.len();
         out.push_str(&s[..s.len().min(room)]);
         out
     }

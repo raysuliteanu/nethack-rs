@@ -26,7 +26,7 @@ use std::path::{Path, PathBuf};
 use crate::display::symbols::GraphicsSet;
 use crate::game::Game;
 use crate::hero::role::{race_from_name, role_from_name};
-use crate::terminal::TerminalWindowPort;
+use crate::interface::terminal::TerminalWindowPort;
 
 /// Where the game's files are, unless `NETHACKDIR`, `HACKDIR` or `-d` say
 /// otherwise; `just install` sets it.

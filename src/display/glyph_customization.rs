@@ -16,7 +16,7 @@ use std::collections::HashMap;
 use crate::display::symbols::{GraphicsSet, SYM_MON, SYM_OC, SYM_PCHAR, SymbolHandling};
 use crate::display::{glyph_is_monster, glyph_map_symbol, glyph_species};
 use crate::game::Game;
-use crate::pick_position::glyph_is_object;
+use crate::interface::pick_position::glyph_is_object;
 use crate::tables::ids::*;
 use crate::tables::{LOADSYMS, OBJECTS};
 
@@ -361,10 +361,10 @@ impl Game {
         // Black is marked, to tell it from no color.
         let color = color_text
             .map(|text| text.strip_prefix(' ').unwrap_or(text))
-            .and_then(crate::colors::color_from_text)
+            .and_then(crate::interface::colors::color_from_text)
             .map_or(0, |color| {
                 if color == 0 {
-                    crate::colors::BASIC_COLOR
+                    crate::interface::colors::BASIC_COLOR
                 } else {
                     color
                 }
@@ -438,7 +438,7 @@ impl Game {
             for &(glyph, color) in &customizations.colors.1 {
                 let entry = &mut self.glyph_map[glyph as usize];
                 entry.custom_color = color;
-                entry.terminal_color = crate::colors::closest_terminal_color(color);
+                entry.terminal_color = crate::interface::colors::closest_terminal_color(color);
             }
         }
         self.instance_flags.pending_customizations =

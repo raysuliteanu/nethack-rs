@@ -16,13 +16,13 @@ use crate::erosion::{EF_GREASE, EF_VERBOSE, ErosionType};
 use crate::game::{Game, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::hero::new_hero::{KEEN, MAXSPELL, NO_SPELL, Spell};
+use crate::interface::window::WindowKind;
+use crate::interface::window_helpers::{
+    MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, PICK_NONE, PICK_ONE,
+};
 use crate::level::{Coord, Terrain};
 use crate::object_names::{FACE, HEAD, an};
 use crate::tables::ids::*;
-use crate::window::WindowKind;
-use crate::window_helpers::{
-    MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, PICK_NONE, PICK_ONE,
-};
 
 /// How often a book can be reread.
 /// C: MAX_SPELL_STUDY

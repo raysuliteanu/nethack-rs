@@ -19,8 +19,8 @@ use std::path::Path;
 
 use nethack_rs::dungeon::LevelAddress;
 use nethack_rs::game::Game;
+use nethack_rs::interface::window::HeadlessWindowPort;
 use nethack_rs::lua::LuaEngine;
-use nethack_rs::window::HeadlessWindowPort;
 use nethack_verification::oracle_startup::OracleOptions;
 
 /// Panics that end the game where C ends it too, with C's message, by its

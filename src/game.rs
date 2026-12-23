@@ -454,16 +454,16 @@ pub struct DisplayState {
 /// The ids of the game's windows; `WindowId::ERROR` until created.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct GameWindows {
-    pub message: crate::window::WindowId,
-    pub status: crate::window::WindowId,
-    pub map: crate::window::WindowId,
+    pub message: crate::interface::window::WindowId,
+    pub status: crate::interface::window::WindowId,
+    pub map: crate::interface::window::WindowId,
     /// C: WIN_INVEN
-    pub inventory: crate::window::WindowId,
+    pub inventory: crate::interface::window::WindowId,
 }
 
 impl Default for GameWindows {
     fn default() -> Self {
-        use crate::window::WindowId;
+        use crate::interface::window::WindowId;
         Self {
             message: WindowId::ERROR,
             status: WindowId::ERROR,
@@ -693,7 +693,7 @@ pub struct Game {
     pub hero_track_index: i32,
     /// The window port, and the ids of the game's windows.
     /// C: WIN_MESSAGE, WIN_STATUS, WIN_MAP, WIN_INVEN
-    pub window: Box<dyn crate::window::WindowPort>,
+    pub window: Box<dyn crate::interface::window::WindowPort>,
     pub windows: GameWindows,
     /// Called each time the game is about to read a key, and again while
     /// the window port's input has ended inside a prompt; the hook may give
@@ -715,11 +715,11 @@ pub struct Game {
     /// C: sysopt.dumplogfile
     pub dump_log_format: Option<String>,
     /// The dumplog being written, once the game has ended.
-    pub(crate) dump_log: Option<crate::dump_log::DumpLog>,
+    pub(crate) dump_log: Option<crate::interface::dump_log::DumpLog>,
     /// The message state (`pline.c`).
-    pub message_state: crate::message::MessageState,
+    pub message_state: crate::interface::message::MessageState,
     /// The status lines' state (`botl.c`).
-    pub status_lines: Box<crate::status_line::StatusLines>,
+    pub status_lines: Box<crate::interface::status_line::StatusLines>,
     /// What the map window shows. A window port can share it.
     /// C: gg.gbuf
     pub glyph_buffer: std::rc::Rc<std::cell::RefCell<crate::display::GlyphBuffer>>,
@@ -895,7 +895,7 @@ pub struct Game {
     pub naming_from_afar: i32,
     /// The menu window inventory picks use.
     /// C: gc.cached_pickinv_win
-    pub cached_pick_inventory_window: crate::window::WindowId,
+    pub cached_pick_inventory_window: crate::interface::window::WindowId,
     /// The map symbols in use (`symbols.c`).
     pub symbols: Box<crate::display::symbols::Symbols>,
     /// How each glyph is drawn on this level.
@@ -915,7 +915,7 @@ pub struct Game {
     /// C: CapMons
     pub capitalized_monsters: Option<Vec<String>>,
     /// `getpos.c`'s state.
-    pub position_picker: crate::pick_position::PositionPickerState,
+    pub position_picker: crate::interface::pick_position::PositionPickerState,
     /// The move loop's state outside `struct you` and the context.
     pub loop_state: crate::game_loop::LoopState,
     /// The files of the game and those it shares with others.
@@ -1074,7 +1074,7 @@ impl Game {
             hero_track: [crate::level::Coord { x: 0, y: 0 }; crate::game_loop::UTSZ],
             hero_track_count: 0,
             hero_track_index: 0,
-            window: Box::new(crate::window::HeadlessWindowPort::new()),
+            window: Box::new(crate::interface::window::HeadlessWindowPort::new()),
             windows: GameWindows::default(),
             input_hook: None,
             seen_levels: Default::default(),
@@ -1144,7 +1144,7 @@ impl Game {
             command_key: 0,
             move_attempt: 0,
             naming_from_afar: 0,
-            cached_pick_inventory_window: crate::window::WindowId::ERROR,
+            cached_pick_inventory_window: crate::interface::window::WindowId::ERROR,
             symbols: Box::default(),
             // C's zeroed table until the first reset_glyphmap().
             glyph_map: vec![
