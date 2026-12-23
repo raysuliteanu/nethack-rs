@@ -471,8 +471,8 @@ pub const MAX_BMASK: usize = 4;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Bubble {
     /// The upper left corner.
-    pub x: i16,
-    pub y: i16,
+    /// C: x, y
+    pub top_left: Coord,
     /// The general direction it moves in.
     pub dx: i8,
     pub dy: i8,

@@ -102,8 +102,8 @@ impl Game {
             for j in 0..i16::from(b.bitmap[1]) {
                 if b.bitmap[j as usize + 2] & (1 << i) != 0 {
                     places.push(Coord {
-                        x: b.x + i,
-                        y: b.y + j,
+                        x: b.top_left.x + i,
+                        y: b.top_left.y + j,
                     });
                 }
             }

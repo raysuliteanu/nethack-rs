@@ -664,18 +664,17 @@ impl Game {
         }
         for index in 0..count {
             let bubble = reader.structure(crate::dungeon::level::Bubble {
-                x: 0,
-                y: 0,
+                top_left: Coord { x: 0, y: 0 },
                 dx: 0,
                 dy: 0,
                 bitmap: [0; crate::dungeon::level::MAX_BMASK + 2],
             })?;
             let (right, bottom) = (
-                bubble.x + i16::from(bubble.bitmap[0]),
-                bubble.y + i16::from(bubble.bitmap[1]),
+                bubble.top_left.x + i16::from(bubble.bitmap[0]),
+                bubble.top_left.y + i16::from(bubble.bitmap[1]),
             );
-            if bubble.x < 0
-                || bubble.y < 0
+            if bubble.top_left.x < 0
+                || bubble.top_left.y < 0
                 || right > COLNO as i16
                 || bottom > ROWNO as i16
                 || usize::from(bubble.bitmap[1]) > crate::dungeon::level::MAX_BMASK

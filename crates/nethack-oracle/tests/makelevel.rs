@@ -239,8 +239,7 @@ fn assert_level_matches_c_as(
             let used = usize::from(x.bm[1]) + 2;
             bm[..used].copy_from_slice(&x.bm[..used]);
             list.push(nethack_rs::dungeon::level::Bubble {
-                x: x.x,
-                y: x.y,
+                top_left: nethack_rs::dungeon::level::Coord { x: x.x, y: x.y },
                 dx: x.dx,
                 dy: x.dy,
                 bitmap: bm,

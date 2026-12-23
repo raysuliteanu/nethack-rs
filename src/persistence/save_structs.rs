@@ -588,7 +588,7 @@ impl SavedLayout for SavedEngraving {
 impl SavedLayout for Bubble {
     const SIZE: usize = 40;
     fn fields(&mut self, f: &mut LayoutFields<'_>) {
-        list!(f, self; i16: x, y; i8: dx, dy; bytes: bitmap;);
+        list!(f, self; i16: top_left.x, top_left.y; i8: dx, dy; bytes: bitmap;);
         for _ in 0..3 {
             f.unused_pointer(); // prev, next, cons
         }

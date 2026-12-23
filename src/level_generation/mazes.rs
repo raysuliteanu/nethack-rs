@@ -715,8 +715,7 @@ impl Game {
         let mut padded_mask = [0; crate::dungeon::level::MAX_BMASK + 2];
         padded_mask[..mask.len()].copy_from_slice(mask);
         self.level.bubbles.push(crate::dungeon::level::Bubble {
-            x,
-            y,
+            top_left: crate::dungeon::level::Coord { x, y },
             dx,
             dy,
             bitmap: padded_mask,
@@ -750,42 +749,42 @@ impl Game {
             let b = &mut self.level.bubbles[index];
             let (w, h) = (i16::from(b.bitmap[0]), i16::from(b.bitmap[1]));
             // Colliding with the borders: 1 horizontal, 2 vertical.
-            if b.x <= bxmin {
+            if b.top_left.x <= bxmin {
                 collisions |= 2;
             }
-            if b.y <= bymin {
+            if b.top_left.y <= bymin {
                 collisions |= 1;
             }
-            if b.x + w > bxmax {
+            if b.top_left.x + w > bxmax {
                 collisions |= 2;
             }
-            if b.y + h > bymax {
+            if b.top_left.y + h > bymax {
                 collisions |= 1;
             }
             // C reports a bubble beyond the borders with pline().
-            b.x = b.x.max(bxmin);
-            b.y = b.y.max(bymin);
-            if b.x + w - 1 > bxmax {
-                b.x = bxmax - w + 1;
+            b.top_left.x = b.top_left.x.max(bxmin);
+            b.top_left.y = b.top_left.y.max(bymin);
+            if b.top_left.x + w - 1 > bxmax {
+                b.top_left.x = bxmax - w + 1;
             }
-            if b.y + h - 1 > bymax {
-                b.y = bymax - h + 1;
+            if b.top_left.y + h - 1 > bymax {
+                b.top_left.y = bymax - h + 1;
             }
             // Bounce rather than move off the border.
-            if b.x == bxmin && dx < 0 {
+            if b.top_left.x == bxmin && dx < 0 {
                 dx = -dx;
             }
-            if b.x + w - 1 == bxmax && dx > 0 {
+            if b.top_left.x + w - 1 == bxmax && dx > 0 {
                 dx = -dx;
             }
-            if b.y == bymin && dy < 0 {
+            if b.top_left.y == bymin && dy < 0 {
                 dy = -dy;
             }
-            if b.y + h - 1 == bymax && dy > 0 {
+            if b.top_left.y + h - 1 == bymax && dy > 0 {
                 dy = -dy;
             }
-            b.x += dx;
-            b.y += dy;
+            b.top_left.x += dx;
+            b.top_left.y += dy;
         }
         let b = self.level.bubbles[index];
         for i in 0..i16::from(b.bitmap[0]) {
@@ -794,8 +793,8 @@ impl Game {
                     let cell = self
                         .level
                         .cell_mut(Coord {
-                            x: b.x + i,
-                            y: b.y + j,
+                            x: b.top_left.x + i,
+                            y: b.top_left.y + j,
                         })
                         .expect("bubbles stay on the map");
                     cell.terrain = if water { Terrain::Air } else { Terrain::Cloud };
@@ -805,9 +804,9 @@ impl Game {
                         continue;
                     }
                     if water {
-                        self.unblock_point(b.x + i, b.y + j);
+                        self.unblock_point(b.top_left.x + i, b.top_left.y + j);
                     } else {
-                        self.block_point(b.x + i, b.y + j);
+                        self.block_point(b.top_left.x + i, b.top_left.y + j);
                     }
                 }
             }
