@@ -178,7 +178,7 @@ impl Game {
         let t = self.creature_type(creature);
         let object_type = &self.object_types.types[kind as usize];
         let mut bonus = i32::from(object_type.to_hit_bonus());
-        let is_spear = class == WEAPON_CLASS && object_type.subtype == P_SPEAR;
+        let is_spear = class == WEAPON_CLASS && object_type.subtype == P_SPEAR.0;
         if self.is_weapon_or_tool(object) {
             bonus += special;
             // Check specific weapon against specific monster: blessed weapons

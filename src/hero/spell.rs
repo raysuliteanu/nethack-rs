@@ -14,6 +14,7 @@ use crate::command::{ECMD_FAIL, ECMD_OK, ECMD_TIME, QueuedCommand};
 use crate::dungeon::level::{Coord, Terrain};
 use crate::game::{Game, ObjectId};
 use crate::game_loop::OccupationAction;
+use crate::hero::new_hero::SkillKind;
 use crate::hero::new_hero::{KEEN, KnownSpell, MAXSPELL, NO_SPELL};
 use crate::interface::window::WindowKind;
 use crate::interface::window_helpers::{
@@ -615,7 +616,7 @@ impl Game {
     /// The skill level the hero has in spells like `object_type`.
     fn spell_skill(&self, object_type: i16) -> i32 {
         let skill = self.spell_skill_type(object_type);
-        self.hero.weapon_skills[skill as usize].skill.into()
+        self.hero.weapon_skills[skill.index()].skill.into()
     }
 
     /// Whether the hero cannot cast anything now.
@@ -715,7 +716,7 @@ impl Game {
     }
 
     /// C: spell.c:spelltypemnemonic()
-    fn spell_type_mnemonic(&mut self, skill: i8) -> &'static str {
+    fn spell_type_mnemonic(&mut self, skill: SkillKind) -> &'static str {
         match skill {
             P_ATTACK_SPELL => "attack",
             P_HEALING_SPELL => "healing",
@@ -725,7 +726,7 @@ impl Game {
             P_ESCAPE_SPELL => "escape",
             P_MATTER_SPELL => "matter",
             _ => {
-                self.impossible(&format!("Unknown spell skill, {skill};"));
+                self.impossible(&format!("Unknown spell skill, {};", skill.0));
                 ""
             }
         }
@@ -1655,7 +1656,7 @@ impl Game {
     }
 
     /// C: spell.c:spell_skilltype()
-    pub(crate) fn spell_skill_type(&self, book_type: i16) -> i8 {
-        self.object_types.types[book_type as usize].subtype
+    pub(crate) fn spell_skill_type(&self, book_type: i16) -> SkillKind {
+        SkillKind(self.object_types.types[book_type as usize].subtype)
     }
 }

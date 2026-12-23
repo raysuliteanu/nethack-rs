@@ -77,7 +77,8 @@ impl Game {
     pub(crate) fn is_sword(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         o.class == WEAPON_CLASS
-            && (P_SHORT_SWORD..=P_SABER).contains(&self.object_types.types[o.kind as usize].subtype)
+            && (P_SHORT_SWORD.0..=P_SABER.0)
+                .contains(&self.object_types.types[o.kind as usize].subtype)
     }
 
     /// "sword", "axe" or "weapon".
@@ -774,7 +775,7 @@ impl Game {
                     self.is_launcher(o)
                         || self.is_ammo(o)
                         || self.is_missile(o)
-                        || ((skill == P_POLEARMS || skill == P_LANCE)
+                        || ((skill == P_POLEARMS.0 || skill == P_LANCE.0)
                             && self.hero.steed.is_none()
                             && self.hero.saved_steed.is_none()
                             && ArtifactNumber(i16::from(item.artifact)) != ART_SNICKERSNEE)

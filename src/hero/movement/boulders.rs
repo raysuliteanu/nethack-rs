@@ -519,7 +519,7 @@ impl Game {
                 && !self.action_context.no_pickup
                 && self.autopickup_test_object(object);
             if let Some(steed) = self.hero.steed
-                && self.hero.weapon_skills[crate::tables::ids::P_RIDING as usize].skill
+                && self.hero.weapon_skills[crate::tables::ids::P_RIDING.index()].skill
                     < crate::tables::ids::P_BASIC.into()
             {
                 let verb = if will_pick_up {

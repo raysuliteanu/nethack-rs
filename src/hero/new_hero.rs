@@ -97,6 +97,22 @@ pub struct KnownSpell {
     pub retention: i32,
 }
 
+/// A skill: the `P_*` constants in [`crate::tables::ids`], from `P_NONE`
+/// (0) to `P_RIDING`, ordered as C compares them with the last weapon and
+/// spell skills. Object types hold it in their `subtype` as an `i8`,
+/// negated for ammunition and missiles, and the record of advances as an
+/// `i16`.
+/// C: enum p_skills
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct SkillKind(pub i8);
+
+impl SkillKind {
+    /// The skill's entry in [`Skills`] and the tables indexed by skill.
+    pub(crate) const fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
 /// The hero's level in one skill.
 /// C: struct skills
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -358,7 +374,7 @@ static INI_WISHING: [StartingItem; 1] = [starting_item(WAN_WISHING, 3, WAND_CLAS
 static INI_MONEY: [StartingItem; 1] = [starting_item(GOLD_PIECE, 0, COIN_CLASS, 1, 1, 0)];
 
 /// C: Skill_A[]
-static SKILL_A: [(i8, i8); 19] = [
+static SKILL_A: [(SkillKind, i8); 19] = [
     (P_DAGGER, P_BASIC),
     (P_KNIFE, P_BASIC),
     (P_PICK_AXE, P_EXPERT),
@@ -381,7 +397,7 @@ static SKILL_A: [(i8, i8); 19] = [
 ];
 
 /// C: Skill_B[]
-static SKILL_B: [(i8, i8); 22] = [
+static SKILL_B: [(SkillKind, i8); 22] = [
     (P_DAGGER, P_BASIC),
     (P_AXE, P_EXPERT),
     (P_PICK_AXE, P_SKILLED),
@@ -407,7 +423,7 @@ static SKILL_B: [(i8, i8); 22] = [
 ];
 
 /// C: Skill_C[]
-static SKILL_C: [(i8, i8); 20] = [
+static SKILL_C: [(SkillKind, i8); 20] = [
     (P_DAGGER, P_BASIC),
     (P_KNIFE, P_SKILLED),
     (P_AXE, P_SKILLED),
@@ -431,7 +447,7 @@ static SKILL_C: [(i8, i8); 20] = [
 ];
 
 /// C: Skill_H[]
-static SKILL_H: [(i8, i8); 16] = [
+static SKILL_H: [(SkillKind, i8); 16] = [
     (P_DAGGER, P_SKILLED),
     (P_KNIFE, P_EXPERT),
     (P_SHORT_SWORD, P_SKILLED),
@@ -451,7 +467,7 @@ static SKILL_H: [(i8, i8); 16] = [
 ];
 
 /// C: Skill_K[]
-static SKILL_K: [(i8, i8); 26] = [
+static SKILL_K: [(SkillKind, i8); 26] = [
     (P_DAGGER, P_BASIC),
     (P_KNIFE, P_BASIC),
     (P_AXE, P_SKILLED),
@@ -481,7 +497,7 @@ static SKILL_K: [(i8, i8); 26] = [
 ];
 
 /// C: Skill_Mon[]
-static SKILL_MON: [(i8, i8); 12] = [
+static SKILL_MON: [(SkillKind, i8); 12] = [
     (P_QUARTERSTAFF, P_BASIC),
     (P_SPEAR, P_BASIC),
     (P_CROSSBOW, P_BASIC),
@@ -497,7 +513,7 @@ static SKILL_MON: [(i8, i8); 12] = [
 ];
 
 /// C: Skill_P[]
-static SKILL_P: [(i8, i8); 21] = [
+static SKILL_P: [(SkillKind, i8); 21] = [
     (P_CLUB, P_EXPERT),
     (P_MACE, P_EXPERT),
     (P_MORNING_STAR, P_EXPERT),
@@ -522,7 +538,7 @@ static SKILL_P: [(i8, i8); 21] = [
 ];
 
 /// C: Skill_R[]
-static SKILL_R: [(i8, i8); 23] = [
+static SKILL_R: [(SkillKind, i8); 23] = [
     (P_DAGGER, P_EXPERT),
     (P_KNIFE, P_EXPERT),
     (P_SHORT_SWORD, P_EXPERT),
@@ -549,7 +565,7 @@ static SKILL_R: [(i8, i8); 23] = [
 ];
 
 /// C: Skill_Ran[]
-static SKILL_RAN: [(i8, i8); 24] = [
+static SKILL_RAN: [(SkillKind, i8); 24] = [
     (P_DAGGER, P_EXPERT),
     (P_KNIFE, P_SKILLED),
     (P_AXE, P_SKILLED),
@@ -577,7 +593,7 @@ static SKILL_RAN: [(i8, i8); 24] = [
 ];
 
 /// C: Skill_S[]
-static SKILL_S: [(i8, i8); 20] = [
+static SKILL_S: [(SkillKind, i8); 20] = [
     (P_DAGGER, P_BASIC),
     (P_KNIFE, P_SKILLED),
     (P_SHORT_SWORD, P_EXPERT),
@@ -601,7 +617,7 @@ static SKILL_S: [(i8, i8); 20] = [
 ];
 
 /// C: Skill_T[]
-static SKILL_T: [(i8, i8); 32] = [
+static SKILL_T: [(SkillKind, i8); 32] = [
     (P_DAGGER, P_EXPERT),
     (P_KNIFE, P_SKILLED),
     (P_AXE, P_BASIC),
@@ -637,7 +653,7 @@ static SKILL_T: [(i8, i8); 32] = [
 ];
 
 /// C: Skill_V[]
-static SKILL_V: [(i8, i8); 20] = [
+static SKILL_V: [(SkillKind, i8); 20] = [
     (P_DAGGER, P_EXPERT),
     (P_AXE, P_EXPERT),
     (P_PICK_AXE, P_SKILLED),
@@ -661,7 +677,7 @@ static SKILL_V: [(i8, i8); 20] = [
 ];
 
 /// C: Skill_W[]
-static SKILL_W: [(i8, i8); 22] = [
+static SKILL_W: [(SkillKind, i8); 22] = [
     (P_DAGGER, P_EXPERT),
     (P_KNIFE, P_SKILLED),
     (P_AXE, P_SKILLED),
@@ -743,17 +759,17 @@ impl Game {
             let skill = self.object_types.types[kind as usize].subtype;
             if symbol == WEAPON_CLASS {
                 // odummy is a weapon of type ct and no artifact.
-                let is_pole = skill == P_POLEARMS || skill == P_LANCE;
+                let is_pole = skill == P_POLEARMS.0 || skill == P_LANCE.0;
                 if !self.role_if(PM_KNIGHT) && !self.role_if(PM_SAMURAI) && is_pole {
                     continue;
                 }
-                let is_launcher = (P_BOW..=P_CROSSBOW).contains(&skill);
-                let is_ammo = (-P_CROSSBOW..=-P_BOW).contains(&skill);
-                let is_spear = skill == P_SPEAR;
+                let is_launcher = (P_BOW.0..=P_CROSSBOW.0).contains(&skill);
+                let is_ammo = (-P_CROSSBOW.0..=-P_BOW.0).contains(&skill);
+                let is_spear = skill == P_SPEAR.0;
                 if self.role_if(PM_RANGER) && !is_launcher && !is_ammo && !is_spear {
                     continue;
                 }
-                if self.role_if(PM_ROGUE) && skill != P_DAGGER {
+                if self.role_if(PM_ROGUE) && skill != P_DAGGER.0 {
                     continue;
                 }
             }
@@ -1121,7 +1137,7 @@ impl Game {
 
     /// The skills the role can learn.
     /// C: u_init.c:skills_for_role()
-    fn skills_for_role(&self) -> &'static [(i8, i8)] {
+    fn skills_for_role(&self) -> &'static [(SkillKind, i8)] {
         match self.role.species {
             PM_ARCHEOLOGIST => &SKILL_A,
             PM_BARBARIAN => &SKILL_B,
@@ -1691,7 +1707,7 @@ impl Game {
     /// Sets the hero's skills from the role's table and the starting
     /// inventory.
     /// C: weapon.c:skill_init()
-    fn skill_init(&mut self, class_skill: &[(i8, i8)]) {
+    fn skill_init(&mut self, class_skill: &[(SkillKind, i8)]) {
         for s in self.hero.weapon_skills.iter_mut() {
             s.skill = P_ISRESTRICTED.into();
             s.max_skill = P_ISRESTRICTED.into();
@@ -1702,33 +1718,33 @@ impl Game {
             if !self.is_ammo(o) {
                 let skill = self.weapon_type(Some(o));
                 if skill != P_NONE {
-                    self.hero.weapon_skills[skill as usize].skill = P_BASIC.into();
+                    self.hero.weapon_skills[skill.index()].skill = P_BASIC.into();
                 }
             }
             object = self.objects.get(o).next;
         }
         let skills = &mut self.hero.weapon_skills;
         if self.role.species == PM_HEALER || self.role.species == PM_MONK {
-            skills[P_HEALING_SPELL as usize].skill = P_BASIC.into();
+            skills[P_HEALING_SPELL.index()].skill = P_BASIC.into();
         } else if self.role.species == PM_CLERIC {
-            skills[P_CLERIC_SPELL as usize].skill = P_BASIC.into();
+            skills[P_CLERIC_SPELL.index()].skill = P_BASIC.into();
         } else if self.role.species == PM_WIZARD {
-            skills[P_ATTACK_SPELL as usize].skill = P_BASIC.into();
-            skills[P_ENCHANTMENT_SPELL as usize].skill = P_BASIC.into();
+            skills[P_ATTACK_SPELL.index()].skill = P_BASIC.into();
+            skills[P_ENCHANTMENT_SPELL.index()].skill = P_BASIC.into();
         }
         for &(skill, max_skill) in class_skill {
-            let s = &mut skills[skill as usize];
+            let s = &mut skills[skill.index()];
             s.max_skill = max_skill.into();
             if s.skill == i16::from(P_ISRESTRICTED) {
                 s.skill = P_UNSKILLED.into();
             }
         }
-        let bare = &mut skills[P_BARE_HANDED_COMBAT as usize];
+        let bare = &mut skills[P_BARE_HANDED_COMBAT.index()];
         if bare.max_skill > i16::from(P_EXPERT) {
             bare.skill = P_BASIC.into();
         }
         if self.role.pet_species == PM_PONY {
-            skills[P_RIDING as usize].skill = P_BASIC.into();
+            skills[P_RIDING.index()].skill = P_BASIC.into();
         }
         for s in skills.iter_mut() {
             if s.skill != i16::from(P_ISRESTRICTED) {
@@ -1761,7 +1777,7 @@ impl Game {
             if skill == P_NONE {
                 continue;
             }
-            let known_up_to_level = match self.hero.weapon_skills[skill as usize].skill as i8 {
+            let known_up_to_level = match self.hero.weapon_skills[skill.index()].skill as i8 {
                 P_BASIC => 3,
                 P_SKILLED => 5,
                 P_EXPERT | P_MASTER | P_GRAND_MASTER => 7,

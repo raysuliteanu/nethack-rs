@@ -99,7 +99,7 @@ impl Game {
     fn is_slinging(&self) -> bool {
         self.worn
             .weapon
-            .is_some_and(|w| self.object_skill(w) == P_SLING)
+            .is_some_and(|w| self.object_skill(w) == P_SLING.0)
     }
 
     /// Whether `object`, thrown when worn as `worn_mask` says, comes back.
@@ -196,7 +196,7 @@ impl Game {
                 missile = Some(object);
             } else if o.class == WEAPON_CLASS && self.is_throwing_weapon(object) {
                 // Ordinary weapon.
-                if t.subtype == P_DAGGER && missile.is_none() {
+                if t.subtype == P_DAGGER.0 && missile.is_none() {
                     missile = Some(object);
                 } else if o.kind != AKLYS {
                     other = Some(object);
@@ -472,8 +472,8 @@ impl Game {
         // Some roles don't get a volley bonus until becoming expert.
         let role = self.role.species;
         let weak = matches!(role, PM_WIZARD | PM_CLERIC)
-            || (role == PM_HEALER && skill != P_KNIFE)
-            || (role == PM_TOURIST && skill != -P_DART)
+            || (role == PM_HEALER && skill != P_KNIFE.0)
+            || (role == PM_TOURIST && skill != -P_DART.0)
             // Poor dexterity also inhibits multishot.
             || self.fumbling()
             || self.current_attribute(A_DEX) <= 6;
@@ -493,7 +493,7 @@ impl Game {
                 PM_ELF => kind == ELVEN_ARROW && launcher_kind == Some(ELVEN_BOW),
                 PM_ORC => kind == ORCISH_ARROW && launcher_kind == Some(ORCISH_BOW),
                 // Arbitrary; there isn't any gnome-specific gear.
-                PM_GNOME => skill == -P_CROSSBOW,
+                PM_GNOME => skill == -P_CROSSBOW.0,
                 _ => false,
             };
             count += i32::from(racial);
@@ -511,7 +511,7 @@ impl Game {
             18
         };
         if count > 1
-            && skill == -P_CROSSBOW
+            && skill == -P_CROSSBOW.0
             && shoots
             && self.condensed_strength() < strength_needed
         {
@@ -1967,7 +1967,7 @@ impl Game {
         bonus += (3 - distance).max(-4);
         // Gloves are a hindrance to proper use of bows.
         if let (Some(gloves), Some(weapon)) = (self.worn.gloves, self.worn.weapon)
-            && self.object_skill(weapon) == P_BOW
+            && self.object_skill(weapon) == P_BOW.0
         {
             bonus -= match self.objects.get(gloves).kind {
                 GAUNTLETS_OF_POWER => 2, // Metal.
@@ -2022,7 +2022,7 @@ impl Game {
                         || self
                             .creature_type(Creature::Hero)
                             .your_race(self.race.self_mask);
-                    if (elf || samurai) && own_form && self.object_skill(launcher) == P_BOW {
+                    if (elf || samurai) && own_form && self.object_skill(launcher) == P_BOW.0 {
                         bonus += 1;
                         if (elf && launcher_kind == ELVEN_BOW) || (samurai && launcher_kind == YUMI)
                         {
@@ -2289,7 +2289,7 @@ impl Game {
         let o = self.objects.get(object);
         let t = &self.object_types.types[o.kind as usize];
         self.is_missile(object)
-            || (o.class == WEAPON_CLASS && t.subtype == P_SPEAR)
+            || (o.class == WEAPON_CLASS && t.subtype == P_SPEAR.0)
             // Daggers and knife (excludes scalpel).
             || (self.is_blade(object) && !self.is_sword(object) && t.direction & PIERCE != 0)
             || matches!(o.kind, WAR_HAMMER | AKLYS)

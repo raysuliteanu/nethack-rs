@@ -15,6 +15,7 @@ use crate::combat::monster_attacks_hero::{LEFT_SIDE, RIGHT_SIDE};
 use crate::end_of_game::{ACHIEVEMENT_AMULET, ACHIEVEMENT_ASCENDED};
 use crate::game::Game;
 use crate::game::SpeciesStatus;
+use crate::hero::new_hero::SkillKind;
 use crate::hero::role::alignment_text;
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
 use crate::interface::window_helpers::{
@@ -1456,9 +1457,9 @@ impl Game {
     /// The skill with two weapons, the first needing `first`, in which the
     /// hero is as `text` tells.
     /// C: insight.c:weapon_insight()
-    fn report_two_weapon_skill(&mut self, report: &Report, first: i8, text: &str) {
+    fn report_two_weapon_skill(&mut self, report: &Report, first: SkillKind, text: &str) {
         let second = self.weapon_type(self.worn.swap_weapon);
-        let level_name = |g: &Self, skill: i8| g.skill_level_name(skill).to_lowercase();
+        let level_name = |g: &Self, skill: SkillKind| g.skill_level_name(skill).to_lowercase();
         let both = self.skill_level(P_TWO_WEAPON_COMBAT);
         let (both, both_name) = if both == P_ISRESTRICTED {
             (P_UNSKILLED, "restricted".to_owned())

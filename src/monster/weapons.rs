@@ -13,6 +13,7 @@
 //! C: weapon.c
 
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::hero::new_hero::SkillKind;
 use crate::monster::body_parts::HAND;
 use crate::monster::movement::{
     NEED_AXE, NEED_HTH_WEAPON, NEED_PICK_AXE, NEED_PICK_OR_AXE, NEED_RANGED_WEAPON, NEED_WEAPON,
@@ -163,10 +164,10 @@ impl Game {
     }
 
     /// The skill that `object` uses, if it is a weapon or a tool used as one.
-    fn weapon_skill_of(&self, object: ObjectId) -> Option<i8> {
+    fn weapon_skill_of(&self, object: ObjectId) -> Option<SkillKind> {
         let o = self.objects.get(object);
         matches!(o.class, WEAPON_CLASS | TOOL_CLASS)
-            .then(|| self.object_types.types[o.kind as usize].subtype)
+            .then(|| SkillKind(self.object_types.types[o.kind as usize].subtype))
     }
 
     /// C macro: obj.h:is_pick()
@@ -312,7 +313,7 @@ impl Game {
             propellor = Propellor::Hands;
             let skill = i32::from(self.object_types.types[kind as usize].subtype);
             if skill < 0 {
-                let launchers: &[i16] = match (-skill) as i8 {
+                let launchers: &[i16] = match SkillKind((-skill) as i8) {
                     P_BOW => &[YUMI, ELVEN_BOW, BOW, ORCISH_BOW],
                     P_SLING => &[SLING],
                     P_CROSSBOW => &[CROSSBOW],

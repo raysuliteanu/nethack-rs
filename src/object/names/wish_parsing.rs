@@ -17,6 +17,7 @@ use super::grammar::{make_plural, make_singular};
 use super::{BUFSZ, JAPANESE_ITEMS};
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, ObjectId};
+use crate::hero::new_hero::SkillKind;
 use crate::monster::body_parts::HAND;
 use crate::monster::monster_type::{FEMALE, MALE, NEUTRAL};
 use crate::support::util::{
@@ -1427,10 +1428,10 @@ impl Game {
 
     /// A random type of weapon that `skill` applies to.
     /// C: objnam.c:rnd_otyp_by_wpnskill()
-    fn random_weapon_of_skill(&mut self, skill: i8) -> i16 {
+    fn random_weapon_of_skill(&mut self, skill: SkillKind) -> i16 {
         let kinds: Vec<i16> = (self.object_types.bases[WEAPON_CLASS as usize] as i16..NUM_OBJECTS)
             .take_while(|&k| self.object_types.types[k as usize].class == WEAPON_CLASS)
-            .filter(|&k| self.object_types.types[k as usize].subtype == skill)
+            .filter(|&k| self.object_types.types[k as usize].subtype == skill.0)
             .collect();
         if kinds.is_empty() {
             return STRANGE_OBJECT;
@@ -1565,9 +1566,9 @@ impl Game {
             // C's is_missile() and is_ammo(), by oc_skill.
             let skill = class.subtype;
             let is_missile = (o.class == WEAPON_CLASS || o.class == TOOL_CLASS)
-                && (-P_BOOMERANG..=-P_DART).contains(&skill);
+                && (-P_BOOMERANG.0..=-P_DART.0).contains(&skill);
             let is_ammo = (o.class == WEAPON_CLASS || o.class == GEM_CLASS)
-                && (-P_CROSSBOW..=-P_BOW).contains(&skill);
+                && (-P_CROSSBOW.0..=-P_BOW.0).contains(&skill);
             if class.merge
                 && (self.wizard_mode
                     || d.count < self.rng.roll(6)
@@ -1599,7 +1600,7 @@ impl Game {
         } else if self.wizard_mode {
         } else if d.class == ARMOR_CLASS
             || d.class == WEAPON_CLASS
-            || (o.class == TOOL_CLASS && class.subtype != P_NONE)
+            || (o.class == TOOL_CLASS && class.subtype != P_NONE.0)
             || (d.class == RING_CLASS && class.charged)
         {
             if d.enchantment > self.rng.roll(5) && d.enchantment > i32::from(o.special) {

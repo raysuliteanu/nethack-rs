@@ -509,7 +509,7 @@ impl Game {
     /// Casts `spell`, as an expert does.
     /// C: artifact.c:invoke_storm_spell()
     fn invoke_storm(&mut self, spell: i16) {
-        let skill = self.spell_skill_type(spell) as usize;
+        let skill = self.spell_skill_type(spell).index();
         let expertise = self.hero.weapon_skills[skill].skill;
         self.hero.weapon_skills[skill].skill = P_EXPERT.into();
         self.perform_spell(spell, false, 0);

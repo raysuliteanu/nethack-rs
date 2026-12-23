@@ -434,8 +434,9 @@ use IdType::*;
 
 /// The constants of typed families that stay integers, with their integer
 /// type: counts and C's `-1` wildcards, which are no value of the type.
-const UNTYPED_IDS: [(&str, &str); 4] = [
+const UNTYPED_IDS: [(&str, &str); 5] = [
     ("AFTER_LAST_ARTIFACT", "i16"),
+    ("P_NUM_SKILLS", "i8"),
     ("AT_ANY", "i32"),
     ("AD_ANY", "i32"),
     ("G_FREQ", "u16"),
@@ -473,7 +474,11 @@ const ID_FAMILIES: [(&str, IdType, bool); 46] = [
     ("misc_arti_nums_", Integer("i16"), false),
     ("objclass_classes_", Integer("i8"), false),
     ("obj_material_types_", Integer("u8"), false),
-    ("p_skills_", Integer("i8"), false),
+    (
+        "p_skills_",
+        Newtype("crate::hero::new_hero::SkillKind"),
+        false,
+    ),
     ("obj_armor_types_", Integer("i8"), false),
     ("prop_types_", Integer("u8"), false),
     ("cmap_symbols_", Integer("u32"), false),

@@ -23,6 +23,7 @@ use crate::dungeon::level::{Coord, Terrain};
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::dungeon::trap::{is_hole, is_pit};
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::hero::new_hero::SkillKind;
 use crate::monster::body_parts::HAND;
 use crate::monster::monster_type::NATTK;
 use crate::monster::traits::Creature;
@@ -2539,7 +2540,7 @@ impl Game {
                 o.kind == TIN_OPENER
                     || (o.class == WEAPON_CLASS
                         && matches!(
-                            self.object_types.types[o.kind as usize].subtype,
+                            SkillKind(self.object_types.types[o.kind as usize].subtype),
                             P_DAGGER | P_KNIFE
                         ))
             })

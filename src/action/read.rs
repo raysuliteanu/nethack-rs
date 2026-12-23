@@ -20,6 +20,7 @@ use crate::display::{DISP_BEAM, DISP_END};
 use crate::dungeon::level::{Coord, Terrain};
 use crate::game::SpeciesStatus;
 use crate::game::{Game, ObjectId};
+use crate::hero::new_hero::SkillKind;
 use crate::interface::menu_styles::ClassChoice;
 use crate::interface::window_helpers::PICK_ANY;
 use crate::monster::body_parts::{HAND, HEAD};
@@ -1009,7 +1010,7 @@ impl Game {
             );
             s.skill -= 1;
             let level = i32::from(s.skill);
-            self.hero.skill_slots += self.slots_required(skill as i8);
+            self.hero.skill_slots += self.slots_required(SkillKind(skill as i8));
             let current_advance = 20 * level * level;
             let previous_advance = 20 * (level - 1) * (level - 1);
             if i32::from(self.hero.weapon_skills[skill].advance) >= current_advance {
@@ -1023,7 +1024,7 @@ impl Game {
             } else {
                 ""
             };
-            let name = self.skill_name(skill as i8);
+            let name = self.skill_name(SkillKind(skill as i8));
             self.you(&format!("forget {some}your training in {name}."));
         }
     }

@@ -1084,7 +1084,7 @@ impl Game {
                 WEAPON_CLASS => {
                     if !self.is_ammo(object) {
                         3
-                    } else if self.object_types.types[o.kind as usize].subtype != -P_BOW {
+                    } else if self.object_types.types[o.kind as usize].subtype != -P_BOW.0 {
                         2
                     } else {
                         1

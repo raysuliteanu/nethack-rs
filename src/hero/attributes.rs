@@ -26,6 +26,7 @@
 
 use crate::dungeon::level::Coord;
 use crate::game::Game;
+use crate::hero::new_hero::SkillKind;
 use crate::object::names::grammar::plural;
 use crate::tables::ArtifactNumber;
 use crate::tables::ids::*;
@@ -1388,7 +1389,10 @@ impl Game {
 
     /// How many skills the hero can advance.
     fn skills_to_advance(&self) -> usize {
-        (0..P_NUM_SKILLS).filter(|&s| self.can_advance(s)).count()
+        (0..P_NUM_SKILLS)
+            .map(SkillKind)
+            .filter(|&s| self.can_advance(s))
+            .count()
     }
 
     /// The hero loses `n` skill slots, and skill if there is none unused.
@@ -1400,9 +1404,13 @@ impl Game {
                 h.skill_slots -= 1;
             } else if h.skills_advanced != 0 {
                 h.skills_advanced -= 1;
-                let skill = h.skill_record.0[h.skills_advanced as usize] as i8;
-                let s = &mut h.weapon_skills[skill as usize].skill;
-                assert!(*s > i16::from(P_UNSKILLED), "lose_weapon_skill ({skill})");
+                let skill = SkillKind(h.skill_record.0[h.skills_advanced as usize] as i8);
+                let s = &mut h.weapon_skills[skill.index()].skill;
+                assert!(
+                    *s > i16::from(P_UNSKILLED),
+                    "lose_weapon_skill ({})",
+                    skill.0
+                );
                 *s -= 1;
                 // What is left over of the slots it took.
                 self.hero.skill_slots = self.slots_required(skill) - 1;
@@ -1412,15 +1420,15 @@ impl Game {
 
     /// Whether the hero can advance skill `skill` now.
     /// C: weapon.c:can_advance()
-    pub(crate) fn can_advance(&self, skill: i8) -> bool {
+    pub(crate) fn can_advance(&self, skill: SkillKind) -> bool {
         self.can_advance_skill(skill, false)
     }
 
     /// Whether the hero can advance skill `skill` now, which takes practice
     /// and slots unless `without_practice` in wizard mode.
     /// C: weapon.c:can_advance()
-    pub(crate) fn can_advance_skill(&self, skill: i8, without_practice: bool) -> bool {
-        let s = &self.hero.weapon_skills[skill as usize];
+    pub(crate) fn can_advance_skill(&self, skill: SkillKind, without_practice: bool) -> bool {
+        let s = &self.hero.weapon_skills[skill.index()];
         s.skill != i16::from(P_ISRESTRICTED)
             && s.skill < s.max_skill
             && (self.hero.skills_advanced as usize) < self.hero.skill_record.0.len()
@@ -1431,8 +1439,8 @@ impl Game {
 
     /// The slots advancing skill `skill` takes.
     /// C: weapon.c:slots_required()
-    pub(crate) fn slots_required(&self, skill: i8) -> i32 {
-        let tmp = i32::from(self.hero.weapon_skills[skill as usize].skill);
+    pub(crate) fn slots_required(&self, skill: SkillKind) -> i32 {
+        let tmp = i32::from(self.hero.weapon_skills[skill.index()].skill);
         if skill <= P_UNICORN_HORN || skill == P_TWO_WEAPON_COMBAT {
             tmp
         } else {
@@ -1442,7 +1450,7 @@ impl Game {
 
     /// Says that the hero can advance skill `skill`.
     /// C: weapon.c:give_may_advance_msg()
-    pub(super) fn give_may_advance_message(&mut self, skill: i8) {
+    pub(super) fn give_may_advance_message(&mut self, skill: SkillKind) {
         let kind = if skill == P_NONE {
             ""
         } else if skill <= P_UNICORN_HORN {
@@ -1727,13 +1735,13 @@ impl Game {
 
     /// The hero's use of skill `skill` trains it by `degree`.
     /// C: weapon.c:use_skill()
-    pub(crate) fn use_skill(&mut self, skill: i8, degree: i32) {
-        let s = &self.hero.weapon_skills[skill as usize];
+    pub(crate) fn use_skill(&mut self, skill: SkillKind, degree: i32) {
+        let s = &self.hero.weapon_skills[skill.index()];
         if skill == P_NONE || s.skill == i16::from(P_ISRESTRICTED) {
             return;
         }
         let before = self.can_advance(skill);
-        self.hero.weapon_skills[skill as usize].advance += degree as u16;
+        self.hero.weapon_skills[skill.index()].advance += degree as u16;
         if !before && self.can_advance(skill) {
             self.give_may_advance_message(skill);
         }

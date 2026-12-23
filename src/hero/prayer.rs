@@ -1218,7 +1218,7 @@ impl Game {
                 matches!(
                     self.spell_knowledge(kind),
                     SpellKnowledge::Unknown | SpellKnowledge::Forgotten
-                ) && self.hero.weapon_skills[skill as usize].skill != i16::from(P_ISRESTRICTED)
+                ) && self.hero.weapon_skills[skill.index()].skill != i16::from(P_ISRESTRICTED)
             };
             if wanted {
                 break;

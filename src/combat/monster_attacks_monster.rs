@@ -1677,7 +1677,7 @@ impl Game {
         const PIERCE: u8 = 1;
         let o = self.objects.get(weapon);
         let t = &self.object_types.types[o.kind as usize];
-        let lash = t.subtype == P_WHIP || (o.kind == TOWEL && o.special > 0);
+        let lash = t.subtype == P_WHIP.0 || (o.kind == TOWEL && o.special > 0);
         // Some weapons can have more than one strike type; for those, give a
         // mix of thrust and swing.
         let direction = t.direction;

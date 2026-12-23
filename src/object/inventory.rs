@@ -234,14 +234,14 @@ impl Game {
             WEAPON_CLASS => {
                 let k = object_class.subtype;
                 if k < 0 {
-                    if (-P_CROSSBOW..=-P_BOW).contains(&k) {
+                    if (-P_CROSSBOW.0..=-P_BOW.0).contains(&k) {
                         1
                     } else {
                         3
                     }
-                } else if (P_BOW..=P_CROSSBOW).contains(&k) {
+                } else if (P_BOW.0..=P_CROSSBOW.0).contains(&k) {
                     2
-                } else if k == P_SPEAR || k == P_DAGGER || k == P_KNIFE {
+                } else if k == P_SPEAR.0 || k == P_DAGGER.0 || k == P_KNIFE.0 {
                     4
                 } else if !self.is_polearm(object) {
                     5

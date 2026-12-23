@@ -172,7 +172,7 @@ impl Game {
             return false;
         }
         if self.hero.steed.is_some()
-            && self.hero.weapon_skills.0[P_RIDING as usize].skill < i16::from(P_BASIC)
+            && self.hero.weapon_skills.0[P_RIDING.index()].skill < i16::from(P_BASIC)
         {
             return false;
         }
@@ -839,7 +839,7 @@ impl Game {
     pub(crate) fn is_blade(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         o.class == WEAPON_CLASS
-            && (P_DAGGER..=P_SABER).contains(&self.object_types.types[o.kind as usize].subtype)
+            && (P_DAGGER.0..=P_SABER.0).contains(&self.object_types.types[o.kind as usize].subtype)
     }
 
     /// Dries towel `object`: to wetness `amount`, or by `-amount`.

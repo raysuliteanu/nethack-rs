@@ -14,6 +14,7 @@ use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::display::{DISP_BEAM, DISP_END};
 use crate::dungeon::level::Coord;
 use crate::game::{Game, ObjectId};
+use crate::hero::new_hero::SkillKind;
 use crate::monster::body_parts::{HAND, HEAD};
 use crate::monster::traits::Creature;
 use crate::object::inventory::{Chosen, ObjectSuitability};
@@ -155,10 +156,10 @@ fn apply_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
         TOOL_CLASS | WAND_CLASS | SPBOOK_CLASS => return ObjectSuitability::Suggest,
         COIN_CLASS => return ObjectSuitability::Downplay,
         WEAPON_CLASS
-            if i32::from(class.subtype) == i32::from(P_PICK_AXE)
-                || i32::from(class.subtype) == i32::from(P_AXE)
-                || i32::from(class.subtype) == i32::from(P_POLEARMS)
-                || i32::from(class.subtype) == i32::from(P_LANCE)
+            if i32::from(class.subtype) == i32::from(P_PICK_AXE.0)
+                || i32::from(class.subtype) == i32::from(P_AXE.0)
+                || i32::from(class.subtype) == i32::from(P_POLEARMS.0)
+                || i32::from(class.subtype) == i32::from(P_LANCE.0)
                 || o.kind == BULLWHIP =>
         {
             return ObjectSuitability::Suggest;
@@ -357,7 +358,7 @@ impl Game {
             }
             _ => {
                 let skill = if self.objects.get(object).class == WEAPON_CLASS {
-                    self.object_types.types[object_type as usize].subtype
+                    SkillKind(self.object_types.types[object_type as usize].subtype)
                 } else {
                     P_NONE
                 };

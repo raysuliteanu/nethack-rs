@@ -355,7 +355,7 @@ impl Game {
             );
         } else if matches!(class, WEAPON_CLASS | WAND_CLASS | GEM_CLASS | RING_CLASS) {
             let blade =
-                class == WEAPON_CLASS && (P_DAGGER..=P_SABER).contains(&object_class.subtype);
+                class == WEAPON_CLASS && (P_DAGGER.0..=P_SABER.0).contains(&object_class.subtype);
             let hard = matches!(class, GEM_CLASS | RING_CLASS) && object_class.tough;
             let verb = if blade || class == WAND_CLASS || hard {
                 "Engrave"

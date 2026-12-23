@@ -17,6 +17,7 @@ use crate::combat::monster_attacks_monster::{ATTACK_DEFENDER_DIED, ATTACK_HIT};
 use crate::combat::monster_missiles::exclamation;
 use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::hero::new_hero::SkillKind;
 use crate::monster::body_parts::HAND;
 use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
@@ -602,7 +603,7 @@ impl Game {
     }
 
     /// The skill that counts for hitting with `weapon`, and the level of it.
-    fn fighting_skill(&self, weapon: Option<ObjectId>) -> (i8, i8) {
+    fn fighting_skill(&self, weapon: Option<ObjectId>) -> (SkillKind, i8) {
         let own = self.weapon_type(weapon);
         // Use two weapon skill only if attacking with one of the wielded
         // weapons.
@@ -1474,7 +1475,7 @@ impl Game {
         if role == PM_HEALER
             && hand_to_hand
             && class == WEAPON_CLASS
-            && self.object_skill(object) == P_KNIFE
+            && self.object_skill(object) == P_KNIFE.0
         {
             // Healer who has killed enough of this type knows its anatomy.
             let killed =
@@ -2178,7 +2179,7 @@ impl Game {
             });
             let lash = object.is_some_and(|o| {
                 let o2 = self.objects.get(o);
-                self.object_skill(o) == P_WHIP || (o2.kind == TOWEL && o2.special > 0)
+                self.object_skill(o) == P_WHIP.0 || (o2.kind == TOWEL && o2.special > 0)
             });
             let verb = if shield || kind == Some(HEAVY_IRON_BALL) {
                 "bash"

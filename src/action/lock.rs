@@ -22,6 +22,7 @@ use crate::dungeon::level::{
 use crate::flags::{AUTOUNLOCK_APPLY_KEY, AUTOUNLOCK_KICK, AUTOUNLOCK_UNTRAP};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::OccupationAction;
+use crate::hero::new_hero::SkillKind;
 use crate::monster::body_parts::FINGER;
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::object::OBJ_FLOOR;
@@ -821,7 +822,7 @@ impl Game {
         if o.class != WEAPON_CLASS && !self.is_weapon_tool(weapon) {
             return o.class == ROCK_CLASS;
         }
-        let skill = self.object_types.types[o.kind as usize].subtype;
+        let skill = SkillKind(self.object_types.types[o.kind as usize].subtype);
         (P_DAGGER..=P_LANCE).contains(&skill) && skill != P_FLAIL
     }
 

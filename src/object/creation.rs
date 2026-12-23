@@ -250,7 +250,7 @@ impl Game {
     fn is_multi_generated(&self, object: ObjectId) -> bool {
         let o = self.object(object);
         let skill = self.class_of_type(o.kind).subtype;
-        o.class == WEAPON_CLASS && (-P_SHURIKEN..=-P_BOW).contains(&skill)
+        o.class == WEAPON_CLASS && (-P_SHURIKEN.0..=-P_BOW.0).contains(&skill)
     }
 
     /// C macro: obj.h:is_poisonable()
@@ -334,7 +334,7 @@ impl Game {
     pub(crate) fn erosion_matters(&self, object: ObjectId) -> bool {
         let o = self.object(object);
         match o.class {
-            TOOL_CLASS => self.class_of_type(o.kind).subtype != P_NONE,
+            TOOL_CLASS => self.class_of_type(o.kind).subtype != P_NONE.0,
             WEAPON_CLASS | ARMOR_CLASS | BALL_CLASS | CHAIN_CLASS => true,
             _ => false,
         }

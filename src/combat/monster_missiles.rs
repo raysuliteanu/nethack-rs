@@ -411,11 +411,13 @@ impl Game {
         let skill = self.object_skill(object);
         let samurai = self.objects.get(object).kind == YA && launcher == Some(YUMI);
         match species {
-            PM_CAVE_DWELLER => i32::from(skill == -P_SLING || skill == P_SPEAR),
-            PM_MONK => i32::from(skill == -P_SHURIKEN),
-            PM_RANGER => i32::from(skill != P_DAGGER),
-            PM_ROGUE => i32::from(skill == P_DAGGER),
-            PM_NINJA => i32::from(skill == -P_SHURIKEN || skill == -P_DART) + i32::from(samurai),
+            PM_CAVE_DWELLER => i32::from(skill == -P_SLING.0 || skill == P_SPEAR.0),
+            PM_MONK => i32::from(skill == -P_SHURIKEN.0),
+            PM_RANGER => i32::from(skill != P_DAGGER.0),
+            PM_ROGUE => i32::from(skill == P_DAGGER.0),
+            PM_NINJA => {
+                i32::from(skill == -P_SHURIKEN.0 || skill == -P_DART.0) + i32::from(samurai)
+            }
             PM_SAMURAI => i32::from(samurai),
             _ => 0,
         }
@@ -841,12 +843,12 @@ impl Game {
             || match class {
                 WEAPON_CLASS => {
                     // But not dagger.
-                    skill != -P_BOW
-                        && skill != -P_CROSSBOW
-                        && skill != -P_DART
-                        && skill != -P_SHURIKEN
-                        && skill != P_SPEAR
-                        && skill != P_KNIFE
+                    skill != -P_BOW.0
+                        && skill != -P_CROSSBOW.0
+                        && skill != -P_DART.0
+                        && skill != -P_SHURIKEN.0
+                        && skill != P_SPEAR.0
+                        && skill != P_KNIFE.0
                 }
                 ARMOR_CLASS => skill != ARM_GLOVES,
                 TOOL_CLASS => !matches!(
@@ -1180,7 +1182,8 @@ impl Game {
                 let hero = self.hero.position;
                 let mut chance =
                     (3 - chebyshev_distance(hero.x, hero.y, monster_x, monster_y)).max(-4);
-                if self.monster_type_of(monster).is_elf() && self.object_skill(missile) == -P_BOW {
+                if self.monster_type_of(monster).is_elf() && self.object_skill(missile) == -P_BOW.0
+                {
                     chance += 1;
                     if weapon.is_some_and(|w| self.objects.get(w).kind == ELVEN_BOW) {
                         chance += 1;

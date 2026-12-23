@@ -355,7 +355,7 @@ impl Game {
                                 .rng
                                 .range(i32::from(BEC_DE_CORBIN - PARTISAN) + 1, i32::from(PARTISAN))
                                 as i16;
-                            if self.object_types.types[w1 as usize].subtype == P_POLEARMS {
+                            if self.object_types.types[w1 as usize].subtype == P_POLEARMS.0 {
                                 break;
                             }
                         }

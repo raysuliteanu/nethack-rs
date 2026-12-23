@@ -12,6 +12,7 @@
 use crate::command::ECMD_OK;
 use crate::game::Game;
 use crate::game::ObjectId;
+use crate::hero::new_hero::SkillKind;
 use crate::interface::window::{WindowId, WindowKind};
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, PICK_NONE, PICK_ONE,
@@ -65,23 +66,23 @@ const SKILL_NAMES: [&str; P_NUM_SKILLS as usize] = [
 impl Game {
     /// The hero's level of skill `skill`.
     /// C macro: skills.h:P_SKILL()
-    pub(crate) fn skill_level(&self, skill: i8) -> i8 {
-        self.hero.weapon_skills[skill as usize].skill as i8
+    pub(crate) fn skill_level(&self, skill: SkillKind) -> i8 {
+        self.hero.weapon_skills[skill.index()].skill as i8
     }
 
     /// C: weapon.c:skill_name()
     /// C macro: skills.h:martial_bonus()
-    pub(crate) fn skill_name(&self, skill: i8) -> &'static str {
+    pub(crate) fn skill_name(&self, skill: SkillKind) -> &'static str {
         if skill == P_BARE_HANDED_COMBAT && matches!(self.role.species, PM_SAMURAI | PM_MONK) {
             "martial arts"
         } else {
-            SKILL_NAMES[skill as usize]
+            SKILL_NAMES[skill.index()]
         }
     }
 
     /// The skill the hero fights with.
     /// C: weapon.c:uwep_skill_type()
-    pub(crate) fn wielded_weapon_skill_type(&self) -> i8 {
+    pub(crate) fn wielded_weapon_skill_type(&self) -> SkillKind {
         if self.hero.two_weapon {
             P_TWO_WEAPON_COMBAT
         } else {
@@ -90,7 +91,7 @@ impl Game {
     }
 
     /// C: weapon.c:skill_level_name()
-    pub(crate) fn skill_level_name(&self, skill: i8) -> &'static str {
+    pub(crate) fn skill_level_name(&self, skill: SkillKind) -> &'static str {
         match self.skill_level(skill) {
             P_UNSKILLED => "Unskilled",
             P_BASIC => "Basic",
@@ -103,15 +104,15 @@ impl Game {
     }
 
     /// Whether the hero has trained `skill` enough to advance it.
-    fn practiced(&self, skill: i8) -> bool {
-        let s = &self.hero.weapon_skills[skill as usize];
+    fn practiced(&self, skill: SkillKind) -> bool {
+        let s = &self.hero.weapon_skills[skill.index()];
         i32::from(s.advance) >= 20 * i32::from(s.skill) * i32::from(s.skill)
     }
 
     /// Whether the hero could advance `skill`, with the slots.
     /// C: weapon.c:could_advance()
-    fn could_advance(&self, skill: i8) -> bool {
-        let s = &self.hero.weapon_skills[skill as usize];
+    fn could_advance(&self, skill: SkillKind) -> bool {
+        let s = &self.hero.weapon_skills[skill.index()];
         s.skill != i16::from(P_ISRESTRICTED)
             && s.skill < s.max_skill
             && (self.hero.skills_advanced as usize) < self.hero.skill_record.0.len()
@@ -120,24 +121,24 @@ impl Game {
 
     /// Whether `skill` is trained, but cannot advance any further.
     /// C: weapon.c:peaked_skill()
-    fn peaked_skill(&self, skill: i8) -> bool {
-        let s = &self.hero.weapon_skills[skill as usize];
+    fn peaked_skill(&self, skill: SkillKind) -> bool {
+        let s = &self.hero.weapon_skills[skill.index()];
         s.skill != i16::from(P_ISRESTRICTED) && s.skill >= s.max_skill && self.practiced(skill)
     }
 
     /// Advances `skill`.
     /// C: weapon.c:skill_advance()
-    fn skill_advance(&mut self, skill: i8) {
+    fn skill_advance(&mut self, skill: SkillKind) {
         self.hero.skill_slots -= self.slots_required(skill);
         let h = &mut self.hero;
-        let s = &mut h.weapon_skills[skill as usize];
+        let s = &mut h.weapon_skills[skill.index()];
         s.skill += 1;
         let how = if s.skill >= s.max_skill {
             "most"
         } else {
             "more"
         };
-        h.skill_record.0[h.skills_advanced as usize] = skill as _;
+        h.skill_record.0[h.skills_advanced as usize] = skill.0 as _;
         h.skills_advanced += 1;
         let name = self.skill_name(skill);
         self.you(&format!("are now {how} skilled in {name}."));
@@ -154,14 +155,15 @@ impl Game {
         win: WindowId,
         selectable: bool,
         without_practice: bool,
-    ) -> Vec<i8> {
-        const SKILL_RANGES: [(i8, i8, &str); 3] = [
+    ) -> Vec<SkillKind> {
+        const SKILL_RANGES: [(SkillKind, SkillKind, &str); 3] = [
             (P_BARE_HANDED_COMBAT, P_RIDING, "Fighting Skills"),
             (P_DAGGER, P_UNICORN_HORN, "Weapon Skills"),
             (P_ATTACK_SPELL, P_MATTER_SPELL, "Spellcasting Skills"),
         ];
         let restricted = |g: &Game, s| g.skill_level(s) == P_ISRESTRICTED;
         let longest = (0..P_NUM_SKILLS)
+            .map(SkillKind)
             .filter(|&s| !restricted(self, s))
             .map(|s| self.skill_name(s).len())
             .max()
@@ -170,7 +172,7 @@ impl Game {
         for (first, last, heading) in SKILL_RANGES {
             self.add_menu_heading(win, heading);
             lines.push(P_NONE);
-            for skill in first..=last {
+            for skill in (first.0..=last.0).map(SkillKind) {
                 if restricted(self, skill) {
                     continue;
                 }
@@ -188,7 +190,7 @@ impl Game {
                 let level = self.skill_level_name(skill);
                 let tabs = self.instance_flags.menu_tab_sep;
                 let text = if self.wizard_mode {
-                    let s = &self.hero.weapon_skills[skill as usize];
+                    let s = &self.hero.weapon_skills[skill.index()];
                     let needed = 20 * i32::from(s.skill) * i32::from(s.skill);
                     if tabs {
                         format!(" {prefix}{name}\t{level}\t{:5}({needed:4})", s.advance)
@@ -240,7 +242,7 @@ impl Game {
     /// `without_practice`: whether to ask again.
     /// C: weapon.c:enhance_weapon_skill()
     fn enhance_one_skill(&mut self, without_practice: bool) -> bool {
-        let skills = 0..P_NUM_SKILLS;
+        let skills = (0..P_NUM_SKILLS).map(SkillKind);
         let can = |g: &Self, s| g.can_advance_skill(s, without_practice);
         let eventually = skills
             .clone()
@@ -300,7 +302,7 @@ impl Game {
         };
         self.skill_advance(lines[pick.line - legend]);
         // Check for more skills able to advance.
-        let more = (0..P_NUM_SKILLS).any(|s| can(self, s));
+        let more = (0..P_NUM_SKILLS).map(SkillKind).any(|s| can(self, s));
         if more && !without_practice {
             self.you_feel("you could be more dangerous!");
         }
@@ -396,7 +398,7 @@ impl Game {
             P_CROSSBOW if ammo => "bolt",
             P_FLAIL if o.kind == GRAPPLING_HOOK => "hook",
             P_PICK_AXE if o.kind == DWARVISH_MATTOCK => "mattock",
-            _ => SKILL_NAMES[skill as usize].map_or_else(|odd| odd, object_name),
+            _ => SKILL_NAMES[skill.index()].map_or_else(|odd| odd, object_name),
         };
         String::from_utf8_lossy(&crate::object::names::grammar::make_singular(
             description.as_bytes(),
@@ -415,25 +417,25 @@ impl Game {
     pub(crate) fn is_ammo(&self, object: ObjectId) -> bool {
         let c = self.objects.get(object).class;
         (c == WEAPON_CLASS || c == GEM_CLASS)
-            && (-P_CROSSBOW..=-P_BOW).contains(&self.object_skill(object))
+            && (-P_CROSSBOW.0..=-P_BOW.0).contains(&self.object_skill(object))
     }
 
     /// C macro: obj.h:is_launcher()
     pub(crate) fn is_launcher(&self, object: ObjectId) -> bool {
         self.objects.get(object).class == WEAPON_CLASS
-            && (P_BOW..=P_CROSSBOW).contains(&self.object_skill(object))
+            && (P_BOW.0..=P_CROSSBOW.0).contains(&self.object_skill(object))
     }
 
     /// C macro: obj.h:is_missile()
     pub(crate) fn is_missile(&self, object: ObjectId) -> bool {
         let c = self.objects.get(object).class;
         (c == WEAPON_CLASS || c == TOOL_CLASS)
-            && (-P_BOOMERANG..=-P_DART).contains(&self.object_skill(object))
+            && (-P_BOOMERANG.0..=-P_DART.0).contains(&self.object_skill(object))
     }
 
     /// C macro: obj.h:is_weptool()
     pub(crate) fn is_weapon_tool(&self, object: ObjectId) -> bool {
-        self.objects.get(object).class == TOOL_CLASS && self.object_skill(object) != P_NONE
+        self.objects.get(object).class == TOOL_CLASS && self.object_skill(object) != P_NONE.0
     }
 
     pub(crate) fn object_skill(&self, object: ObjectId) -> i8 {
@@ -441,9 +443,9 @@ impl Game {
     }
 
     /// C: weapon.c:unrestrict_weapon_skill()
-    pub(crate) fn unrestrict_weapon_skill(&mut self, skill: i8) {
-        if skill < P_NUM_SKILLS {
-            let s = &mut self.hero.weapon_skills[skill as usize];
+    pub(crate) fn unrestrict_weapon_skill(&mut self, skill: SkillKind) {
+        if skill.0 < P_NUM_SKILLS {
+            let s = &mut self.hero.weapon_skills[skill.index()];
             if s.skill == i16::from(P_ISRESTRICTED) {
                 s.skill = P_UNSKILLED.into();
                 s.max_skill = P_BASIC.into();
@@ -454,7 +456,7 @@ impl Game {
 
     /// The skill object `object` is used with.
     /// C: weapon.c:weapon_type()
-    pub(crate) fn weapon_type(&self, object: Option<ObjectId>) -> i8 {
+    pub(crate) fn weapon_type(&self, object: Option<ObjectId>) -> SkillKind {
         let Some(object) = object else {
             return P_BARE_HANDED_COMBAT;
         };
@@ -462,6 +464,6 @@ impl Game {
         if c != WEAPON_CLASS && c != TOOL_CLASS && c != GEM_CLASS {
             return P_NONE;
         }
-        self.object_skill(object).abs()
+        SkillKind(self.object_skill(object).abs())
     }
 }
