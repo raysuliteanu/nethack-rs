@@ -58,7 +58,7 @@ const COYOTE_NAMES: [&str; 22] = [
 ];
 
 /// C: what_is_a_location[]
-pub const WHAT_IS_A_LOCATION: &str = "a monster, object or location";
+pub(crate) const WHAT_IS_A_LOCATION: &str = "a monster, object or location";
 
 /// Adds " or " and `new_str` to `buf` unless `buf` has it already;
 /// whether it added anything.
@@ -372,7 +372,7 @@ impl Game {
 
     /// Describes the object that `glyph` shows at (`x`, `y`).
     /// C: pager.c:look_at_object()
-    pub(crate) fn look_at_object(&mut self, x: i16, y: i16, glyph: i32) -> String {
+    pub(super) fn look_at_object(&mut self, x: i16, y: i16, glyph: i32) -> String {
         let (object, fake) = self.object_from_map(x, y, glyph);
         let mut buf = if self.objects.get(object).kind != STRANGE_OBJECT {
             let function: fn(&mut Game, crate::game::ObjectId) -> String =
@@ -415,7 +415,7 @@ impl Game {
     /// C: pager.c:look_at_monster()
     /// C: pager.c:monhealthdescr()
     /// C: do_name.c:coyotename()
-    pub(crate) fn look_at_monster(&mut self, monster: MonsterId, x: i16, y: i16) -> String {
+    pub(super) fn look_at_monster(&mut self, monster: MonsterId, x: i16, y: i16) -> String {
         let accurate = !self.hallucination();
         let name = if accurate && self.monsters.get(monster).species == PM_COYOTE {
             let name = self.monster_name_with(
@@ -553,7 +553,7 @@ impl Game {
 
     /// Describes a trap of `kind` that the map shows at (`x`, `y`).
     /// C: pager.c:trap_description()
-    pub(crate) fn trap_description(&mut self, kind: i32, x: i16, y: i16) -> String {
+    pub(super) fn trap_description(&mut self, kind: i32, x: i16, y: i16) -> String {
         if self.trapped_chest_at(kind, x, y) {
             "trapped chest".to_owned() // Might actually be a large box.
         } else if self.trapped_door_at(kind, x, y) {
@@ -1180,7 +1180,7 @@ impl Game {
 
     /// The name of the water, lava or ice at (`x`, `y`).
     /// C: pager.c:waterbody_name()
-    pub fn water_body_name(&mut self, x: i16, y: i16) -> String {
+    pub(crate) fn water_body_name(&mut self, x: i16, y: i16) -> String {
         if !crate::dungeon::teleport::is_on_map(x, y) {
             return "drink".to_owned();
         }
@@ -1225,7 +1225,7 @@ impl Game {
     /// Ice described by how soon it melts, when the hero is near enough
     /// to tell; else as [`Game::water_body_name`] names it.
     /// C: pager.c:ice_descr()
-    pub fn ice_description(&mut self, x: i16, y: i16) -> String {
+    pub(crate) fn ice_description(&mut self, x: i16, y: i16) -> String {
         let r = if self.hero.xray_range > 2 {
             self.hero.xray_range
         } else {
@@ -1263,7 +1263,7 @@ impl Game {
     /// engraving itself (`buf` is " (engraving" or " (grave").
     /// Adds it to any `buf` if `always`, for the lists of engravings.
     /// C: pager.c:add_quoted_engraving()
-    pub(crate) fn add_quoted_engraving(
+    pub(super) fn add_quoted_engraving(
         &self,
         x: i16,
         y: i16,
@@ -1476,13 +1476,13 @@ impl Game {
 
     /// The `;` command.
     /// C: pager.c:doquickwhatis()
-    pub fn quick_what_is_command(&mut self) -> i32 {
+    pub(super) fn quick_what_is_command(&mut self) -> i32 {
         self.do_look(true)
     }
 
     /// The `/` command.
     /// C: pager.c:dowhatis()
-    pub fn what_is_command(&mut self) -> i32 {
+    pub(super) fn what_is_command(&mut self) -> i32 {
         self.do_look(false)
     }
 
@@ -1680,7 +1680,7 @@ impl Game {
 
     /// Whether the game's encyclopedia has an entry for `name`.
     /// C: pager.c:checkfile(), with chkfilIaCheck
-    pub fn check_file_has(&mut self, name: &str) -> bool {
+    pub(super) fn check_file_has(&mut self, name: &str) -> bool {
         let Some((names, other)) = self.look_up_names(name) else {
             return false;
         };
@@ -1692,7 +1692,7 @@ impl Game {
     /// unless the player `typed` it or `without_asking`. Sets `called` (if
     /// wanted) to what the thing is called.
     /// C: pager.c:checkfile()
-    pub(crate) fn look_up(
+    fn look_up(
         &mut self,
         name: &str,
         typed: bool,

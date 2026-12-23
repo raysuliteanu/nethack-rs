@@ -100,7 +100,7 @@ impl Game {
     /// The `#herecmdmenu` command. It takes no time itself.
     /// C: cmd.c:doherecmdmenu()
     /// C: cmd.c:here_cmd_menu()
-    pub fn here_menu_command(&mut self) -> i32 {
+    pub(super) fn here_menu_command(&mut self) -> i32 {
         let hero = self.hero.position;
         self.spot_menu(hero.x, hero.y, CLICK_1);
         ECMD_OK
@@ -108,7 +108,7 @@ impl Game {
 
     /// The `#therecmdmenu` command.
     /// C: cmd.c:dotherecmdmenu()
-    pub fn there_menu_command(&mut self) -> i32 {
+    pub(super) fn there_menu_command(&mut self) -> i32 {
         let hero = self.hero.position;
         let looked_at = self.loop_state.click_position;
         // Allow a "far" click.
@@ -486,7 +486,7 @@ impl Game {
 
     /// Describes the spot last clicked or looked at through a menu.
     /// C: cmd.c:doclicklook()
-    pub fn look_at_click_command(&mut self) -> i32 {
+    pub(super) fn look_at_click_command(&mut self) -> i32 {
         let Coord { x, y } = self.loop_state.click_position;
         if is_on_map(x, y) {
             self.action_context.hero_moved = false;
@@ -497,7 +497,7 @@ impl Game {
 
     /// The `#lookaround` command: describes the surroundings in words.
     /// C: cmd.c:dolookaround()
-    pub fn look_around_command(&mut self) -> i32 {
+    pub(crate) fn look_around_command(&mut self) -> i32 {
         use crate::display::{glyph_is_map_symbol, glyph_map_symbol};
         use crate::tables::ids::{S_corr as DARK_CORRIDOR, S_litcorr as LIT_CORRIDOR};
         let hero = self.hero.position;
@@ -612,7 +612,7 @@ impl Game {
 
     /// The `#exploremode` command.
     /// C: cmd.c:enter_explore_mode()
-    pub fn explore_mode_command(&mut self) -> i32 {
+    pub(crate) fn explore_mode_command(&mut self) -> i32 {
         if self.flags.explore {
             self.you("are already in explore mode.");
             return ECMD_OK;

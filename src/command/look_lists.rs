@@ -92,7 +92,7 @@ impl Game {
     /// Lists the monsters, or objects if not `monsters`, that the map shows, or
     /// only those `nearby`.
     /// C: pager.c:look_all()
-    pub(crate) fn list_shown_things(&mut self, nearby: bool, monsters: bool) {
+    pub(super) fn list_shown_things(&mut self, nearby: bool, monsters: bool) {
         let window = self.window.create_window(WindowKind::Text);
         let what = if monsters { "monsters" } else { "objects" };
         let mut any = false;
@@ -164,7 +164,7 @@ impl Game {
 
     /// Lists the traps that the hero knows of, or only those `nearby`.
     /// C: pager.c:look_traps()
-    pub(crate) fn list_shown_traps(&mut self, nearby: bool) {
+    pub(super) fn list_shown_traps(&mut self, nearby: bool) {
         let window = self.window.create_window(WindowKind::Text);
         let mut any = false;
         let level = self.hero.level;
@@ -205,7 +205,7 @@ impl Game {
     /// Lists the engravings and headstones that the hero knows of, or only
     /// those `nearby`.
     /// C: pager.c:look_engrs()
-    pub(crate) fn list_shown_engravings(&mut self, nearby: bool) {
+    pub(super) fn list_shown_engravings(&mut self, nearby: bool) {
         let window = self.window.create_window(WindowKind::Text);
         let mut any = false;
         for at in self.places_to_look_at(nearby) {
@@ -262,7 +262,7 @@ impl Game {
 
     /// The `^` command.
     /// C: pager.c:doidtrap()
-    pub fn identify_trap_command(&mut self) -> i32 {
+    pub(super) fn identify_trap_command(&mut self) -> i32 {
         if !self.get_direction(Some("^")) {
             return ECMD_CANCEL;
         }
@@ -315,7 +315,7 @@ impl Game {
 
     /// The `#terrain` command.
     /// C: cmd.c:doterrain()
-    pub fn terrain_command(&mut self) -> i32 {
+    pub(super) fn terrain_command(&mut self) -> i32 {
         use crate::action::detection::{TER_FULL, TER_MAP, TER_OBJ, TER_TRP};
         use crate::interface::window_helpers::{
             MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, NO_COLOR, PICK_ONE,

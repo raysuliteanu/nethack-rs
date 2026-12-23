@@ -37,12 +37,12 @@ pub(crate) const FULL_MOON: i32 = 4;
 
 /// Movement points per turn at speed 12.
 /// C: NORMAL_SPEED
-pub const NORMAL_SPEED: i32 = 12;
+pub(crate) const NORMAL_SPEED: i32 = 12;
 
 impl Game {
     /// How one greets in the hero's role, or is greeted by `monster`.
     /// C: role.c:Hello()
-    pub fn hello(&self, monster: Option<crate::game::MonsterId>) -> &'static str {
+    pub(crate) fn hello(&self, monster: Option<crate::game::MonsterId>) -> &'static str {
         match self.role.species {
             crate::tables::ids::PM_KNIGHT => "Salutations",
             crate::tables::ids::PM_SAMURAI => {
@@ -225,7 +225,7 @@ impl Game {
     /// hook for it. A returning hero is described by their innate form, with
     /// the alignment and sex only if they have changed.
     /// C: allmain.c:welcome()
-    pub fn welcome(&mut self, new_game: bool) {
+    pub(crate) fn welcome(&mut self, new_game: bool) {
         self.core_call(if new_game {
             NHCORE_START_NEW_GAME
         } else {
@@ -354,7 +354,7 @@ impl Game {
 
     /// Takes the hero of a new game to the tutorial, if the player wants that.
     /// C: allmain.c:maybe_do_tutorial()
-    pub fn offer_tutorial(&mut self) {
+    pub(crate) fn offer_tutorial(&mut self) {
         let tutorial = self
             .topology
             .special_levels
@@ -891,7 +891,7 @@ impl Game {
 
     /// Stops what the hero is busy doing, saying so.
     /// C: allmain.c:stop_occupation()
-    pub fn stop_occupation(&mut self) {
+    pub(crate) fn stop_occupation(&mut self) {
         if self.loop_state.occupation.is_some() {
             if !self.maybe_finished_meal(true) {
                 let text = self.loop_state.occupation_text.clone().unwrap_or_default();
@@ -935,7 +935,7 @@ impl Game {
 
     /// Remembers where the hero is, for monsters that follow.
     /// C: track.c:settrack()
-    pub fn record_hero_track(&mut self) {
+    pub(crate) fn record_hero_track(&mut self) {
         let stealthy = |o: Option<crate::game::ObjectId>| {
             o.is_some_and(|o| self.objects.get(o).kind == crate::tables::ids::RIN_STEALTH)
         };
@@ -954,7 +954,7 @@ impl Game {
 
     /// Forgets the hero's trail.
     /// C: track.c:initrack()
-    pub fn init_hero_track(&mut self) {
+    pub(crate) fn init_hero_track(&mut self) {
         self.hero_track_count = 0;
         self.hero_track_index = 0;
         self.hero_track = [crate::dungeon::level::Coord { x: 0, y: 0 }; UTSZ];
@@ -963,28 +963,29 @@ impl Game {
 
 /// How many of the hero's past positions are kept.
 /// C: UTSZ
-pub const UTSZ: usize = 100;
+pub(crate) const UTSZ: usize = 100;
 
 /// The `runmode` option's values.
 /// C: RUN_TPORT, RUN_LEAP, RUN_STEP, RUN_CRAWL
-pub const RUN_TPORT: i32 = 0;
-pub const RUN_LEAP: i32 = 1;
-pub const RUN_STEP: i32 = 2;
-pub const RUN_CRAWL: i32 = 3;
+pub(crate) const RUN_TPORT: i32 = 0;
+pub(crate) const RUN_LEAP: i32 = 1;
+#[expect(dead_code, reason = "a value of C's option that nothing uses yet")]
+const RUN_STEP: i32 = 2;
+pub(crate) const RUN_CRAWL: i32 = 3;
 
 /// What the hero is busy doing over several turns; C keeps a function
 /// pointer in `go.occupation`, which is `timed_occupation()` with the
 /// function in `timed_occ_fn` for one repeated by a count.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct Occupation {
+pub(crate) struct Occupation {
     /// C: func
-    pub action: OccupationAction,
-    pub timed: bool,
+    pub(crate) action: OccupationAction,
+    pub(crate) timed: bool,
 }
 
 /// An occupation's function.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum OccupationAction {
+pub(crate) enum OccupationAction {
     /// C: detect.c:dosearch()
     Search,
     /// C: do_wear.c:take_off()
@@ -1014,7 +1015,7 @@ pub enum OccupationAction {
 /// What the hero does when a helpless spell ends; C keeps a function
 /// pointer in `ga.afternmv`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum AfterMove {
+pub(crate) enum AfterMove {
     /// C: do_wear.c:Armor_on() and the like
     ArmorOn(crate::action::wear::ArmorSlot),
     /// C: eat.c:Hear_again()
@@ -1039,246 +1040,246 @@ pub enum AfterMove {
 /// The move loop's state that C keeps in globals and statics outside
 /// `struct you` and the context.
 #[derive(Clone, Debug, Default)]
-pub struct LoopState {
+pub(crate) struct LoopState {
     /// Where the player clicked, or looked through a menu; not on the map if
     /// nowhere.
     /// C: gc.clicklook_cc
-    pub click_position: crate::dungeon::level::Coord,
+    pub(crate) click_position: crate::dungeon::level::Coord,
     /// The parameter that the key typed last gives its command.
     /// C: gc.cmd_bind->param
-    pub command_parameter: Option<String>,
+    pub(crate) command_parameter: Option<String>,
     /// `#whatdoes` has said how to get more help.
     /// C: once, a static of dowhatdoes()
-    pub explained_key_help: bool,
+    pub(crate) explained_key_help: bool,
     /// The hero died falling off their steed.
     /// C: svk.killer.name
-    pub riding_accident: bool,
+    pub(crate) riding_accident: bool,
     /// The player chose to eat the iron bars where the hero is.
     /// C: &hands_obj, from floorfood()
-    pub eats_iron_bars: bool,
-    pub prayer: crate::hero::prayer::Prayer,
+    pub(crate) eats_iron_bars: bool,
+    pub(crate) prayer: crate::hero::prayer::Prayer,
     /// What the player wished for in wizard mode, oldest first.
     /// C: wish_history[]
-    pub wish_history: Vec<String>,
+    pub(crate) wish_history: Vec<String>,
     /// C: go.occupation, go.occtxt, go.occtime
-    pub occupation: Option<Occupation>,
+    pub(crate) occupation: Option<Occupation>,
     /// C: go.occtxt
-    pub occupation_text: Option<String>,
+    pub(crate) occupation_text: Option<String>,
     /// C: go.occtime
-    pub occupation_time: i32,
+    pub(crate) occupation_time: i32,
     /// Why the hero cannot move.
     /// C: gm.multi_reason
-    pub multi_reason: Option<String>,
+    pub(crate) multi_reason: Option<String>,
     /// The id of the monster that caused that, and what it was then.
     /// C: gm.multireasonbuf
-    pub helpless_cause: Option<(u32, String)>,
+    pub(crate) helpless_cause: Option<(u32, String)>,
     /// A teleportation trap is moving the hero, who may land on another.
     /// C: in_tele_trap
-    pub in_teleport_trap: bool,
+    pub(crate) in_teleport_trap: bool,
     /// The message when the hero can move again; `None`
     /// is C's null pointer, which gives the default message.
     /// C: gn.nomovemsg
-    pub can_move_message: Option<String>,
+    pub(crate) can_move_message: Option<String>,
     /// C: ga.afternmv
-    pub after_move: Option<AfterMove>,
+    pub(crate) after_move: Option<AfterMove>,
     /// Distinct each time the hero moves.
     /// C: gh.hero_seq
-    pub hero_sequence: i64,
+    pub(crate) hero_sequence: i64,
     /// The hero's load when the turn began.
     /// C: mvl_wtcap
-    pub encumbrance: i32,
-    pub change: i32,
+    pub(crate) encumbrance: i32,
+    pub(crate) change: i32,
     /// C: gw.were_changes
-    pub lycanthropy_changes: i64,
+    pub(crate) lycanthropy_changes: i64,
     /// C: gs.somebody_can_move
-    pub somebody_can_move: bool,
+    pub(crate) somebody_can_move: bool,
     /// C: gd.domove_succeeded
-    pub move_succeeded: i64,
+    pub(crate) move_succeeded: i64,
     /// C: gk.kickedloc
-    pub kicked_location: crate::dungeon::level::Coord,
+    pub(crate) kicked_location: crate::dungeon::level::Coord,
     /// C: gi.in_doagain
-    pub repeating_command: bool,
+    pub(crate) repeating_command: bool,
     /// Oldest first: what `^A` repeats (`CQ_REPEAT`), and commands to run
     /// next (`CQ_CANNED`).
     /// C: gc.command_queue[]
-    pub repeat_queue: std::collections::VecDeque<crate::command::QueuedCommand>,
-    pub canned_queue: std::collections::VecDeque<crate::command::QueuedCommand>,
+    pub(crate) repeat_queue: std::collections::VecDeque<crate::command::QueuedCommand>,
+    pub(crate) canned_queue: std::collections::VecDeque<crate::command::QueuedCommand>,
     /// The command `#` ran, by index in `EXTCMDLIST`.
     /// C: ge.ext_tlist
-    pub extended_command: Option<usize>,
+    pub(crate) extended_command: Option<usize>,
     /// `hero_entered_shop()`'s static `empty_shops`.
-    pub empty_shops: crate::hero::movement::RoomString,
+    pub(crate) empty_shops: crate::hero::movement::RoomString,
     /// The hunger state at the start of a meal.
     /// C: force_save_hs
-    pub force_save_hunger_state: bool,
+    pub(crate) force_save_hunger_state: bool,
     /// C: save_hs
-    pub saved_hunger_state: Option<u32>,
+    pub(crate) saved_hunger_state: Option<u32>,
     /// How often searching and waiting were refused next to a monster.
     /// C: already_found_flag
-    pub already_found_count: i32,
+    pub(crate) already_found_count: i32,
     /// When a shopkeeper last asked the hero to pay.
     /// C: gf.followmsg
-    pub dunning_time: i64,
+    pub(crate) dunning_time: i64,
     /// When a shopkeeper last saw the hero pick up a digging tool.
     /// C: shk.c:pick_pick(), `pickmovetime`
-    pub pick_notice_time: i64,
+    pub(crate) pick_notice_time: i64,
     /// How the hero answers offers in a shop.
-    pub selling: crate::shop::dealings::Selling,
+    pub(crate) selling: crate::shop::dealings::Selling,
     /// The id of the armor that the hero takes off for a thief.
     /// C: gs.stealoid
-    pub stolen_object_id: u32,
+    pub(crate) stolen_object_id: u32,
     /// Nothing has been put in the container yet.
     /// C: gs.sellobj_first
-    pub first_sale: bool,
+    pub(crate) first_sale: bool,
     /// Who takes the dead hero's things, and where they put them.
     /// C: gr.repo
-    pub repossessor: Option<(crate::game::MonsterId, crate::dungeon::level::Coord)>,
+    pub(crate) repossessor: Option<(crate::game::MonsterId, crate::dungeon::level::Coord)>,
     /// The lock that the hero works on.
     /// C: gx.xlock
-    pub lock_work: crate::action::lock::LockWork,
+    pub(crate) lock_work: crate::action::lock::LockWork,
     /// The boulder that is rolling, and where it started.
     /// C: gl.launchplace
-    pub rolling_boulder: Option<(crate::game::ObjectId, crate::dungeon::level::Coord)>,
+    pub(crate) rolling_boulder: Option<(crate::game::ObjectId, crate::dungeon::level::Coord)>,
     /// The hero has been told that they hit what they dig.
     /// C: gd.did_dig_msg
-    pub did_dig_message: bool,
+    pub(crate) did_dig_message: bool,
     /// C: gd.did_nothing_flag
-    pub did_nothing_count: i32,
+    pub(crate) did_nothing_count: i32,
     /// C: gm.mkot_trap_warn_count
-    pub master_key_trap_warn_count: i32,
+    pub(crate) master_key_trap_warn_count: i32,
     /// The boulder last pushed, and when.
     /// C: bldrpush_oid
-    pub pushed_boulder_id: u32,
+    pub(crate) pushed_boulder_id: u32,
     /// C: gb.bldrpushtime
-    pub boulder_push_time: i64,
+    pub(crate) boulder_push_time: i64,
     /// The load when pickup last told of it.
     /// C: gp.pickup_encumbrance
-    pub pickup_encumbrance: i32,
+    pub(crate) pickup_encumbrance: i32,
     /// What is told of was just added to the wielded stack.
     /// C: gm.mrg_to_wielded
-    pub merging_into_wielded: bool,
+    pub(crate) merging_into_wielded: bool,
     /// The classes that a menu of objects shows, and its filters.
     /// Lua has told its version.
     /// C: gl.lua_ver
-    pub knows_lua_version: bool,
+    pub(crate) knows_lua_version: bool,
     /// C: gv.valid_menu_classes
-    pub menu_classes: crate::object::pickup::MenuClasses,
+    pub(crate) menu_classes: crate::object::pickup::MenuClasses,
     /// The container being used.
     /// C: gc.current_container
-    pub current_container: Option<crate::game::ObjectId>,
+    pub(crate) current_container: Option<crate::game::ObjectId>,
     /// C: ga.abort_looting
-    pub abort_looting: bool,
+    pub(crate) abort_looting: bool,
     /// What accessories are called in a list of things in use, when that
     /// was changed.
     /// C: inuse_headers[4]
-    pub in_use_label: Option<&'static str>,
+    pub(crate) in_use_label: Option<&'static str>,
     /// The stylus of `context.engraving` is C's `&hands_obj`.
-    pub engraving_by_hand: bool,
+    pub(crate) engraving_by_hand: bool,
     /// C: gi.item_action_in_progress
-    pub item_action_in_progress: bool,
+    pub(crate) item_action_in_progress: bool,
     /// When the hero last heard they were dying.
     /// C: gw.wailmsg
-    pub wail_message_turn: i64,
+    pub(crate) wail_message_turn: i64,
     /// The trap the hero is setting.
     /// C: gt.trapinfo
-    pub trap_setting: crate::action::apply::TrapSetting,
+    pub(crate) trap_setting: crate::action::apply::TrapSetting,
     /// C: gj.jumping_is_magic
-    pub jumping_is_magic: i32,
+    pub(crate) jumping_is_magic: i32,
     /// C: gp.polearm_range_min, gp.polearm_range_max
-    pub polearm_range: (i32, i32),
+    pub(crate) polearm_range: (i32, i32),
     /// What the hero is zapping.
     /// The hero was under water when they put on boots.
     /// C: gw.wasinwater
-    pub was_in_water: bool,
+    pub(crate) was_in_water: bool,
     /// The bubble of the Plane of Water that the hero is in.
     /// C: hero_bubble
-    pub hero_bubble: Option<usize>,
+    pub(crate) hero_bubble: Option<usize>,
     /// Which way bubbles are gone through, which alternates.
     /// C: mkmaze.c: static up of movebubbles()
-    pub bubbles_go_up: bool,
+    pub(crate) bubbles_go_up: bool,
     /// When the hero last felt besieged.
     /// C: mon.c: static msgmv of elemental_clog()
-    pub besieged_at: i64,
+    pub(crate) besieged_at: i64,
     /// Describing what the hero is over is not put off until they trip.
     /// C: gd.decor_fumble_override
-    pub decor_fumble_override: bool,
+    pub(crate) decor_fumble_override: bool,
     /// The hero sees ice below them although they levitate.
     /// C: gd.decor_levitate_override
-    pub decor_levitate_override: bool,
+    pub(crate) decor_levitate_override: bool,
     /// C: gc.current_wand
-    pub current_wand: Option<crate::game::ObjectId>,
+    pub(crate) current_wand: Option<crate::game::ObjectId>,
     /// Polymorphing has destroyed something.
     /// C: go.obj_zapped
-    pub object_zapped: bool,
+    pub(crate) object_zapped: bool,
     /// The material of what polymorphing destroyed.
     /// C: gp.poly_zapped
-    pub polymorph_zapped: Option<u8>,
+    pub(crate) polymorph_zapped: Option<u8>,
     /// A scroll did something telling.
     /// C: gk.known
-    pub effect_known: bool,
+    pub(crate) effect_known: bool,
     /// A message has said water is water.
     /// C: gm.mentioned_water
-    pub mentioned_water: bool,
+    pub(crate) mentioned_water: bool,
     /// How many potions of acid, seen and unseen, have exploded, while
     /// things get wet.
     /// C: ga.acid_ctx
-    pub acid_booms: Option<(u32, u32)>,
+    pub(crate) acid_booms: Option<(u32, u32)>,
     /// Where `erode_object()` takes the object to be.
     /// C: gb.bhitpos
-    pub erode_spot: Option<crate::dungeon::level::Coord>,
+    pub(crate) erode_spot: Option<crate::dungeon::level::Coord>,
     /// Whether `eat_ok()` and `drink_ok()` let the hero choose something
     /// else.
     /// C: getobj_else
-    pub allow_other_choice: bool,
+    pub(crate) allow_other_choice: bool,
     /// The hero's equipment is being checked.
     /// C: nesting
-    pub retouching_equipment: bool,
+    pub(crate) retouching_equipment: bool,
     /// When the hero last ate brains.
     /// C: ate_brains
-    pub ate_brains: i64,
+    pub(crate) ate_brains: i64,
     /// What delayed deaths are from, by property.
     /// C: svk.killer.next
-    pub delayed_killers: Vec<crate::end_of_game::DelayedKiller>,
+    pub(crate) delayed_killers: Vec<crate::end_of_game::DelayedKiller>,
     /// C: ga.A_first_hint
-    pub a_command_first_hint: i32,
+    pub(crate) a_command_first_hint: i32,
     /// C: ga.A_second_hint
-    pub a_command_second_hint: i32,
+    pub(crate) a_command_second_hint: i32,
     /// The spots travel has passed this time.
     /// C: gt.travelmap
-    pub travel_map: Option<Vec<bool>>,
+    pub(crate) travel_map: Option<Vec<bool>>,
     /// The level change is by a ladder.
     /// C: ga.at_ladder
-    pub at_ladder: bool,
+    pub(crate) at_ladder: bool,
     /// Messages around a deferred level change.
     /// C: dfr_pre_msg
-    pub deferred_pre_message: Option<String>,
+    pub(crate) deferred_pre_message: Option<String>,
     /// C: gd.dfr_post_msg
-    pub deferred_post_message: Option<String>,
+    pub(crate) deferred_post_message: Option<String>,
     /// What the hero has thrown, while it flies.
     /// C: gt.thrownobj
-    pub thrown_object: Option<crate::game::ObjectId>,
+    pub(crate) thrown_object: Option<crate::game::ObjectId>,
     /// The object that the hero has kicked, while it moves.
     /// C: gk.kickedobj
-    pub kicked_object: Option<crate::game::ObjectId>,
+    pub(crate) kicked_object: Option<crate::game::ObjectId>,
     /// A thrown weapon that comes back to the hero.
     /// C: iflags.returning_missile
-    pub returning_missile: Option<crate::game::ObjectId>,
+    pub(crate) returning_missile: Option<crate::game::ObjectId>,
     /// The monster that is stealing what the hero takes off.
     /// C: gs.stealmid
-    pub thief_id: u32,
+    pub(crate) thief_id: u32,
     /// The monster that the hero last saw hide.
     /// C: gl.last_hider
-    pub last_hider_id: u32,
+    pub(crate) last_hider_id: u32,
     /// The number of who may put the lifted ball and chain down, or 0.
     /// C: bcrestriction
-    pub ball_restriction: i32,
+    pub(crate) ball_restriction: i32,
     /// A land mine is going off under the hero's steed.
     /// C: trap.c:trapeffect_landmine(), `recursive_mine`
-    pub mine_exploding: bool,
+    pub(crate) mine_exploding: bool,
     /// The hero is getting off a steed.
     /// C: gi.in_steed_dismounting
-    pub dismounting: bool,
+    pub(crate) dismounting: bool,
     /// Where arriving is having its effects.
     /// C: hack.c:spoteffects(), `inspoteffects` and the like
-    pub arriving: crate::hero::movement::arrival::ArrivalGuard,
+    pub(crate) arriving: crate::hero::movement::arrival::ArrivalGuard,
 }

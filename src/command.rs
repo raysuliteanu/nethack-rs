@@ -14,18 +14,18 @@
 //!
 //! C: cmd.c
 
-pub mod chronicle;
-pub mod context_menus;
-pub mod enlightenment;
-pub mod help;
-pub mod item_actions;
-pub mod look;
-pub mod look_lists;
-pub mod wizard_commands;
-pub mod wizard_reports;
+pub(crate) mod chronicle;
+mod context_menus;
+pub(crate) mod enlightenment;
+mod help;
+pub(crate) mod item_actions;
+pub(crate) mod look;
+mod look_lists;
+pub(crate) mod wizard_commands;
+mod wizard_reports;
 
 use crate::game::Game;
-pub use crate::interface::key_bindings::{KeyBinding, KeyBindings};
+pub(crate) use crate::interface::key_bindings::KeyBindings;
 use crate::interface::key_bindings::{SpecialKey, command_info};
 use crate::interface::window::{Input, Signal};
 use crate::tables::EXTCMDLIST;
@@ -61,7 +61,7 @@ pub(crate) fn command_function(name: &str) -> u16 {
 
 /// How key `c` is shown: `^X` for a control key, `M-x` for a meta key.
 /// C: hacklib.c:visctrl()
-pub fn visible_control(c: u8) -> String {
+pub(crate) fn visible_control(c: u8) -> String {
     let mut s = String::new();
     if c & 0o200 != 0 {
         s.push_str("M-");
@@ -82,7 +82,7 @@ pub fn visible_control(c: u8) -> String {
 /// One entry of a command queue.
 /// C: struct _cmd_queue
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum QueuedCommand {
+pub(crate) enum QueuedCommand {
     /// A command, by index in `EXTCMDLIST`.
     Command(usize),
     Key(u8),
@@ -94,17 +94,17 @@ pub enum QueuedCommand {
 
 /// What a command did.
 /// C: ECMD_*
-pub const ECMD_OK: i32 = 0x00;
-pub const ECMD_TIME: i32 = 0x01;
-pub const ECMD_CANCEL: i32 = 0x02;
-pub const ECMD_FAIL: i32 = 0x04;
+pub(crate) const ECMD_OK: i32 = 0x00;
+pub(crate) const ECMD_TIME: i32 = 0x01;
+pub(crate) const ECMD_CANCEL: i32 = 0x02;
+pub(crate) const ECMD_FAIL: i32 = 0x04;
 
 /// Command flags.
 /// C: WIZMODECMD, GENERALCMD and the other flags of `func_tab.h`
 pub(crate) const IFBURIED: u32 = 0x0001;
 pub(crate) const AUTOCOMPLETE: u32 = 0x0002;
-pub(crate) const WIZMODECMD: u32 = 0x0004;
-pub(crate) const GENERALCMD: u32 = 0x0008;
+const WIZMODECMD: u32 = 0x0004;
+const GENERALCMD: u32 = 0x0008;
 pub(crate) const CMD_NOT_AVAILABLE: u32 = 0x0010;
 pub(crate) const CMD_M_PREFIX: u32 = 0x0080;
 const PREFIXCMD: u32 = 0x0200;
@@ -143,12 +143,12 @@ pub(crate) const GC_ECHOFIRST: u32 = 0x04;
 
 /// The default escape key.
 /// C: NHKF_ESC
-pub(crate) const ESC: u8 = 0x1b;
+const ESC: u8 = 0x1b;
 
 impl Game {
     /// Clears the state of the command being run.
     /// C: cmd.c:reset_cmd_vars()
-    pub fn reset_command_state(&mut self, reset_queue: bool) {
+    fn reset_command_state(&mut self, reset_queue: bool) {
         self.action_context.run_mode = 0;
         self.action_context.no_pickup = false;
         self.action_context.force_fight = false;
@@ -188,7 +188,7 @@ impl Game {
     /// Reads and runs one command, after any prefixes; `key` 0 reads it,
     /// else `key` repeats the last command for a count.
     /// C: cmd.c:rhack()
-    pub fn run_command(&mut self, key: u8) {
+    pub(crate) fn run_command(&mut self, key: u8) {
         let first_time = key == 0;
         let mut key = key;
         let mut prefix_seen: Option<usize> = None;
@@ -423,7 +423,7 @@ impl Game {
 
     /// Starts occupation `c_function`, repeated `turns` times if nonzero.
     /// C: cmd.c:set_occupation()
-    pub fn set_occupation(
+    pub(crate) fn set_occupation(
         &mut self,
         c_function: crate::game_loop::OccupationAction,
         text: &str,
@@ -468,7 +468,7 @@ impl Game {
 
     /// Travels to `iflags.travelcc`.
     /// C: cmd.c:dotravel_target()
-    pub(crate) fn travel_target(&mut self) -> i32 {
+    fn travel_target(&mut self) -> i32 {
         let destination = self.instance_flags.travel_destination;
         if !crate::dungeon::teleport::is_on_map(destination.x, destination.y) {
             // <0,0>, set when travel reaches its destination.
@@ -514,7 +514,7 @@ impl Game {
     /// The next entry of the queue commands come from: what is being
     /// repeated, or canned commands.
     /// C: cmd.c:cmdq_pop()
-    pub fn pop_queued_command(&mut self) -> Option<QueuedCommand> {
+    pub(crate) fn pop_queued_command(&mut self) -> Option<QueuedCommand> {
         if self.loop_state.repeating_command {
             self.loop_state.repeat_queue.pop_front()
         } else {
@@ -632,7 +632,7 @@ impl Game {
     /// Sets the hero's `dx`, `dy` and `dz`.
     /// C: cmd.c:getdir()
     /// C: cmd.c:redraw_cmd()
-    pub fn get_direction(&mut self, prompt: Option<&str>) -> bool {
+    pub(crate) fn get_direction(&mut self, prompt: Option<&str>) -> bool {
         let mut queued = match self.pop_queued_command() {
             Some(QueuedCommand::Dir(dx, dy, dz)) => Some(if dz != 0 {
                 self.key_bindings.direction_keys[if dz > 0 { DIR_DOWN } else { DIR_UP }]
@@ -1061,7 +1061,7 @@ impl Game {
     /// most `max_count` if that is positive.
     /// C: cmd.c:get_count()
     /// C macro: integer.h:AppendLongDigit()
-    pub fn get_count(
+    pub(crate) fn get_count(
         &mut self,
         allowed_keys: Option<&[u8]>,
         first_key: u8,
@@ -1138,7 +1138,7 @@ impl Game {
     /// Reads a key, or 0 for a click, which puts the command that the mouse
     /// button runs in the queue.
     /// C: cmd.c:readchar()
-    pub fn read_command_char(&mut self) -> u8 {
+    pub(crate) fn read_command_char(&mut self) -> u8 {
         match self.read_input() {
             Input::Key(key) => key,
             Input::Click { x, y, button } => {
@@ -1476,43 +1476,44 @@ impl Game {
 /// What the next key is read for, which says if ESC can start a meta key.
 /// C: enum InputState
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum InputState {
+pub(crate) enum InputState {
     #[default]
     Other,
     Command,
     Position,
+    #[expect(dead_code, reason = "a value of C's enum that nothing sets yet")]
     Direction,
 }
 
 /// Each direction's step.
 /// C: xdir[], ydir[], zdir[]
-pub const XDIR: [i8; 10] = [-1, -1, 0, 1, 1, 1, 0, -1, 0, 0];
-pub const YDIR: [i8; 10] = [0, -1, -1, -1, 0, 1, 1, 1, 0, 0];
-pub const ZDIR: [i8; 10] = [0, 0, 0, 0, 0, 0, 0, 0, 1, -1];
+pub(crate) const XDIR: [i8; 10] = [-1, -1, 0, 1, 1, 1, 0, -1, 0, 0];
+pub(crate) const YDIR: [i8; 10] = [0, -1, -1, -1, 0, 1, 1, 1, 0, 0];
+const ZDIR: [i8; 10] = [0, 0, 0, 0, 0, 0, 0, 0, 1, -1];
 /// C: DIR_DOWN, DIR_UP
-pub const DIR_DOWN: usize = 8;
-pub const DIR_UP: usize = 9;
+pub(crate) const DIR_DOWN: usize = 8;
+pub(crate) const DIR_UP: usize = 9;
 /// The eight compass directions.
 /// C: N_DIRS
-pub const N_DIRS: usize = 8;
+pub(crate) const N_DIRS: usize = 8;
 
 /// Modes of `movement_command()`.
 /// C: MV_WALK, MV_RUN, MV_RUSH, MV_ANY
-pub const MV_WALK: usize = 0;
-pub const MV_RUN: usize = 1;
-pub const MV_RUSH: usize = 2;
-pub const MV_ANY: usize = 3;
+pub(crate) const MV_WALK: usize = 0;
+pub(crate) const MV_RUN: usize = 1;
+pub(crate) const MV_RUSH: usize = 2;
+const MV_ANY: usize = 3;
 
 /// The direction (C `DIR_*`) of step (`x`, `y`), if it is one.
 /// C: cmd.c:xytodir()
-pub fn direction_from_delta(x: i32, y: i32) -> Option<usize> {
+pub(crate) fn direction_from_delta(x: i32, y: i32) -> Option<usize> {
     (0..N_DIRS)
         .find(|&direction| x == i32::from(XDIR[direction]) && y == i32::from(YDIR[direction]))
 }
 
 /// The name of direction `direction`.
 /// C: cmd.c:directionname()
-pub fn direction_name(direction: Option<usize>) -> &'static str {
+pub(crate) fn direction_name(direction: Option<usize>) -> &'static str {
     const DIRNAMES: [&str; 10] = [
         "west",
         "northwest",
@@ -1536,7 +1537,7 @@ impl Game {
     /// for a move on the level, false for up or down or no move (with
     /// `dz` cleared).
     /// C: cmd.c:movecmd()
-    pub fn movement_command(&mut self, symbol: u8, mode: usize) -> bool {
+    pub(crate) fn movement_command(&mut self, symbol: u8, mode: usize) -> bool {
         let c_function = self
             .key_bindings
             .command_of(symbol)

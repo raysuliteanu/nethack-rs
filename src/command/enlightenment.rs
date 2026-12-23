@@ -29,7 +29,7 @@ use crate::tables::{DEF_MONSYMS, GENDERS};
 
 /// When the player looks at the hero.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum LookedAt {
+pub(crate) enum LookedAt {
     /// C: ENL_GAMEINPROGRESS
     Playing,
     /// The hero left the dungeon.
@@ -59,13 +59,13 @@ struct Report {
 /// C: enum vanq_order_modes
 mod sort_order {
     // 0, C's VANQ_MLVL_MNDX, sorts by level.
-    pub const DIFFICULTY: u8 = 1;
-    pub const UNIQUE_FIRST: u8 = 2;
-    pub const ALPHABETICAL: u8 = 3;
-    pub const CLASS_HIGH_FIRST: u8 = 4;
-    pub const CLASS_LOW_FIRST: u8 = 5;
-    pub const MOST_FIRST: u8 = 6;
-    pub const FEWEST_FIRST: u8 = 7;
+    pub(super) const DIFFICULTY: u8 = 1;
+    pub(super) const UNIQUE_FIRST: u8 = 2;
+    pub(super) const ALPHABETICAL: u8 = 3;
+    pub(super) const CLASS_HIGH_FIRST: u8 = 4;
+    pub(super) const CLASS_LOW_FIRST: u8 = 5;
+    pub(super) const MOST_FIRST: u8 = 6;
+    pub(super) const FEWEST_FIRST: u8 = 7;
 }
 
 /// The key and the description of each order.
@@ -249,7 +249,7 @@ impl Game {
 
     /// The `#attributes` command.
     /// C: insight.c:doattributes()
-    pub fn attributes_command(&mut self) -> i32 {
+    pub(super) fn attributes_command(&mut self) -> i32 {
         // Show more--as if final disclosure--for wizard and explore modes.
         let magic = self.wizard_mode || self.flags.explore;
         self.show_enlightenment(true, magic, LookedAt::Playing);
@@ -260,7 +260,7 @@ impl Game {
     /// `magic` also their powers.
     /// C: insight.c:enlightenment()
     /// C: insight.c:characteristics_enlightenment()
-    pub fn show_enlightenment(&mut self, basic: bool, magic: bool, when: LookedAt) {
+    pub(crate) fn show_enlightenment(&mut self, basic: bool, magic: bool, when: LookedAt) {
         let window = self.window.create_window(WindowKind::Menu);
         let report = Report {
             window,
@@ -379,7 +379,7 @@ impl Game {
     /// The line about the hero that a stethoscope and probing show.
     /// C: insight.c:ustatusline()
     /// C: insight.c:piousness()
-    pub fn report_hero_status(&mut self) {
+    pub(crate) fn report_hero_status(&mut self) {
         use crate::action::eat::{SICK_NONVOMITABLE, SICK_VOMITABLE};
         let mut info = String::new();
         if self.has_property(SICK) {
@@ -1331,7 +1331,7 @@ impl Game {
 
     /// What holds the hero.
     /// C: insight.c:trap_predicament()
-    pub(crate) fn trap_predicament(&mut self, over: bool) -> String {
+    pub(super) fn trap_predicament(&mut self, over: bool) -> String {
         match self.hero.trap_type {
             crate::dungeon::trap::TT_BURIEDBALL => {
                 return "tethered to something buried".to_owned();
@@ -2207,7 +2207,7 @@ impl Game {
 
     /// The `#conduct` command.
     /// C: insight.c:doconduct()
-    pub fn conduct_command(&mut self) -> i32 {
+    pub(super) fn conduct_command(&mut self) -> i32 {
         self.show_conduct(LookedAt::Playing);
         crate::command::ECMD_OK
     }
@@ -2215,7 +2215,7 @@ impl Game {
     /// Shows the challenges that the hero has kept to, and achievements.
     /// C: insight.c:show_conduct()
     /// C: insight.c:sokoban_in_play()
-    pub fn show_conduct(&mut self, when: LookedAt) {
+    pub(crate) fn show_conduct(&mut self, when: LookedAt) {
         let window = self.window.create_window(WindowKind::Menu);
         let report = &Report {
             window,
@@ -2601,7 +2601,7 @@ impl Game {
 
     /// The `#vanquished` command.
     /// C: insight.c:dovanquished()
-    pub fn vanquished_command(&mut self) -> i32 {
+    pub(super) fn vanquished_command(&mut self) -> i32 {
         let sorts = std::mem::take(&mut self.instance_flags.menu_requested);
         if sorts {
             self.choose_creature_order(true);
@@ -2613,7 +2613,7 @@ impl Game {
     /// Lists the creatures that died, if the player wants to, asking
     /// first if `ask`; the answer is `default` unless they give another: true if they want to see nothing more.
     /// C: insight.c:list_vanquished()
-    pub fn list_vanquished(&mut self, default: u8, ask: bool) -> bool {
+    pub(crate) fn list_vanquished(&mut self, default: u8, ask: bool) -> bool {
         use sort_order::*;
         // Get totals first.
         let mut species: Vec<usize> = (0..NUMMONS as usize)
@@ -2753,7 +2753,7 @@ impl Game {
 
     /// The `#genocided` command.
     /// C: insight.c:dogenocided()
-    pub fn genocided_command(&mut self) -> i32 {
+    pub(super) fn genocided_command(&mut self) -> i32 {
         let sorts = self.instance_flags.menu_requested;
         self.list_wiped_out(if sorts { b'a' } else { b'y' }, false);
         crate::command::ECMD_OK
@@ -2763,7 +2763,7 @@ impl Game {
     /// the default: true if the player wants to see nothing more.
     /// C: insight.c:list_genocided()
     /// C: insight.c:num_gone()
-    pub fn list_wiped_out(&mut self, answer: u8, ask: bool) -> bool {
+    pub(crate) fn list_wiped_out(&mut self, answer: u8, ask: bool) -> bool {
         use sort_order::*;
         let genociding = answer == b'g';
         let answer = if genociding { b'y' } else { answer };

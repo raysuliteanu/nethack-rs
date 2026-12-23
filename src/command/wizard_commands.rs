@@ -136,7 +136,7 @@ impl Game {
 
     /// Shows the kind of terrain everywhere on the level, as codes.
     /// C: wizcmds.c:wiz_map_levltyp()
-    pub(crate) fn show_terrain_codes(&mut self) {
+    pub(super) fn show_terrain_codes(&mut self) {
         let terrain = |g: &Game, x, y| g.level.cell(Coord { x, y }).expect("on the map").terrain;
         let mut lines: Vec<String> = (0..ROWNO as i16)
             .map(|y| {
@@ -245,7 +245,7 @@ impl Game {
 
     /// Shows what the codes for terrain mean, in two columns.
     /// C: wizcmds.c:wiz_levltyp_legend()
-    pub(crate) fn show_terrain_code_legend(&mut self) {
+    pub(super) fn show_terrain_code_legend(&mut self) {
         let entry = |kind: usize| {
             let name = TERRAIN_NAMES[kind];
             let code = if name.starts_with("unreachable") {
@@ -265,7 +265,7 @@ impl Game {
 impl Game {
     /// The `#wizwish` command.
     /// C: wizcmds.c:wiz_wish()
-    pub(crate) fn wish_command(&mut self) -> i32 {
+    pub(super) fn wish_command(&mut self) -> i32 {
         let verbose = std::mem::replace(&mut self.flags.verbose, false);
         self.make_wish();
         self.flags.verbose = verbose;
@@ -275,7 +275,7 @@ impl Game {
 
     /// The `#wizidentify` command: an inventory in which everything is known.
     /// C: wizcmds.c:wiz_identify()
-    pub(crate) fn identify_command(&mut self) -> i32 {
+    pub(super) fn identify_command(&mut self) -> i32 {
         const CONTROL_I: i32 = 0x09;
         let key = self
             .key_bindings
@@ -288,7 +288,7 @@ impl Game {
 
     /// The `#wizmap` command: the hero knows the level, with its traps.
     /// C: wizcmds.c:wiz_map()
-    pub(crate) fn map_command(&mut self) -> i32 {
+    pub(super) fn map_command(&mut self) -> i32 {
         let confusion = std::mem::take(&mut self.hero.properties[CONFUSION].intrinsic);
         let hallucination = std::mem::take(&mut self.hero.properties[HALLUC].intrinsic);
         for trap in 0..self.level.traps.len() {
@@ -308,7 +308,7 @@ impl Game {
 
     /// The `#wizgenesis` command.
     /// C: wizcmds.c:wiz_genesis()
-    pub(crate) fn genesis_command(&mut self) -> i32 {
+    pub(super) fn genesis_command(&mut self) -> i32 {
         let off = std::mem::replace(&mut self.instance_flags.debug_mongen, false);
         self.create_chosen_monster();
         self.instance_flags.debug_mongen = off;
@@ -317,21 +317,21 @@ impl Game {
 
     /// The `#wizdetect` command.
     /// C: wizcmds.c:wiz_detect()
-    pub(crate) fn detect_hidden_command(&mut self) -> i32 {
+    pub(super) fn detect_hidden_command(&mut self) -> i32 {
         self.find_hidden();
         ECMD_OK
     }
 
     /// The `#wizlevelport` command.
     /// C: wizcmds.c:wiz_level_tele()
-    pub(crate) fn level_teleport_command(&mut self) -> i32 {
+    pub(super) fn level_teleport_command(&mut self) -> i32 {
         self.level_teleport_hero();
         ECMD_OK
     }
 
     /// The `#polyself` command.
     /// C: wizcmds.c:wiz_polyself()
-    pub(crate) fn polymorph_command(&mut self) -> i32 {
+    pub(super) fn polymorph_command(&mut self) -> i32 {
         self.polymorph_hero(crate::hero::polymorph::PolymorphOptions {
             controlled: true,
             ..Default::default()
@@ -341,7 +341,7 @@ impl Game {
 
     /// The `#panic` command.
     /// C: wizcmds.c:wiz_panic()
-    pub(crate) fn panic_command(&mut self) -> i32 {
+    pub(super) fn panic_command(&mut self) -> i32 {
         if self.ask_carefully(true, "Do you want to call panic() and end your game?") {
             panic!("Crash test (#panic).");
         }
@@ -350,7 +350,7 @@ impl Game {
 
     /// The `#debugfuzzer` command.
     /// C: wizcmds.c:wiz_fuzzer()
-    pub(crate) fn fuzzer_command(&mut self) -> i32 {
+    pub(super) fn fuzzer_command(&mut self) -> i32 {
         self.print_message("The fuzz tester will make NetHack execute random keypresses.");
         self.there("is no conventional way out of this mode.");
         if self.ask_carefully(true, "Do you want to start fuzz testing?") {
@@ -361,7 +361,7 @@ impl Game {
 
     /// The `#levelchange` command: the hero's experience level.
     /// C: wizcmds.c:wiz_level_change()
-    pub(crate) fn change_experience_level_command(&mut self) -> i32 {
+    pub(super) fn change_experience_level_command(&mut self) -> i32 {
         let answer = self.ask_line("To what experience level do you want to be set?");
         let Ok(level) = answer.trim().parse::<i32>() else {
             self.print_message("Never mind.");
@@ -395,7 +395,7 @@ impl Game {
 
     /// The `#wizfliplevel` command.
     /// C: wizcmds.c:wiz_flip_level()
-    pub(crate) fn flip_level_command(&mut self) -> i32 {
+    pub(super) fn flip_level_command(&mut self) -> i32 {
         const PROMPT: &str = "Flip 0=randomly, 1=vertically, 2=horizontally, 3=both:";
         match self.ask_yes_no(PROMPT, "0123", 0, true) {
             b'0' => self.flip_level_randomly(3, true),
@@ -411,7 +411,7 @@ impl Game {
 
     /// The `#wizbury` command: buries what lies around the hero.
     /// C: dig.c:wiz_debug_cmd_bury()
-    pub(crate) fn bury_command(&mut self) -> i32 {
+    pub(super) fn bury_command(&mut self) -> i32 {
         let hero = self.hero.position;
         let pile = |g: &Self, x, y| {
             let top = g.level.objects_at[crate::dungeon::level::cell_index(x, y)];
@@ -441,7 +441,7 @@ impl Game {
 
     /// The `#wizcast` command: casts any spell.
     /// C: spell.c:dowizcast()
-    pub(crate) fn cast_any_command(&mut self) -> i32 {
+    pub(super) fn cast_any_command(&mut self) -> i32 {
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         for kind in SPE_DIG..SPE_BLANK_PAPER {
@@ -462,7 +462,7 @@ impl Game {
 
     /// The `#wiztelekinesis` command: hurls monsters, or the hero.
     /// C: wizcmds.c:wiz_telekinesis()
-    pub(crate) fn telekinesis_command(&mut self) -> i32 {
+    pub(super) fn telekinesis_command(&mut self) -> i32 {
         let mut at = self.hero.position;
         self.print_message("Pick a monster to hurtle.");
         loop {
@@ -495,7 +495,7 @@ impl Game {
 
     /// The `#wizsmell` command.
     /// C: wizcmds.c:wiz_smell()
-    pub(crate) fn smell_command(&mut self) -> i32 {
+    pub(super) fn smell_command(&mut self) -> i32 {
         let mut at = self.hero.position;
         if !self
             .creature_type(crate::monster::traits::Creature::Hero)
@@ -551,7 +551,7 @@ impl Game {
     /// The `#wizkill` command: slays monsters, as the hero's deed unless with
     /// the `m` prefix.
     /// C: wizcmds.c:wiz_kill()
-    pub(crate) fn kill_command(&mut self) -> i32 {
+    pub(super) fn kill_command(&mut self) -> i32 {
         let here = self.hero.level;
         let mut at = self.hero.position;
         let mut prompt = "Pick first monster to slay:";
@@ -658,7 +658,7 @@ impl Game {
     /// The `#wizintrinsic` command: gives the hero properties for a while.
     /// C: wizcmds.c:wiz_intrinsic()
     /// C: timeout.c:property_by_index()
-    pub(crate) fn intrinsic_command(&mut self) -> i32 {
+    pub(super) fn intrinsic_command(&mut self) -> i32 {
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         let mut lines = Vec::new();
@@ -1008,7 +1008,7 @@ impl Game {
 
     /// The `#migratemons` command: lists the monsters on their way elsewhere.
     /// C: wizcmds.c:wiz_migrate_mons()
-    pub(crate) fn list_migrating_command(&mut self) -> i32 {
+    pub(super) fn list_migrating_command(&mut self) -> i32 {
         use crate::dungeon::LevelAddress;
         let here = self.hero.level;
         let next = if self.topology.is_named(here, "castle") {
@@ -1134,7 +1134,7 @@ impl Game {
 
     /// The `#wizmakemap` command: makes the level anew.
     /// C: wizcmds.c:wiz_makemap()
-    pub(crate) fn remake_level_command(&mut self) -> i32 {
+    pub(super) fn remake_level_command(&mut self) -> i32 {
         let hero = self.hero.position;
         let in_tower = self.in_wizards_tower(hero.x, hero.y);
         self.discard_level();
@@ -1291,7 +1291,7 @@ impl Game {
     /// C: wizcmds.c:wiz_load_splua()
     /// C: sp_lev.c:lspo_reset_level()
     /// C: sp_lev.c:lspo_finalize_level()
-    pub(crate) fn load_level_script_command(&mut self) -> i32 {
+    pub(super) fn load_level_script_command(&mut self) -> i32 {
         let Some(name) = self.ask_for_script("Load which des lua file?") else {
             return ECMD_CANCEL;
         };
@@ -1319,7 +1319,7 @@ impl Game {
 
     /// The `#wizloadlua` command: runs a Lua script.
     /// C: wizcmds.c:wiz_load_lua()
-    pub(crate) fn load_script_command(&mut self) -> i32 {
+    pub(super) fn load_script_command(&mut self) -> i32 {
         let Some(name) = self.ask_for_script("Load which lua file?") else {
             return ECMD_CANCEL;
         };

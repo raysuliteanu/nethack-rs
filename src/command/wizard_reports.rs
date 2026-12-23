@@ -44,7 +44,7 @@ use crate::timer::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, Timer
 /// Properties with a timeout, by interest in how it counts down, and what they
 /// are called. The player can give the hero any of them with `#wizintrinsic`.
 /// C: propertynames[]
-pub(crate) const TIMED_PROPERTIES: [(u8, &str); 68] = [
+pub(super) const TIMED_PROPERTIES: [(u8, &str); 68] = [
     (INVULNERABLE, "invulnerable"),
     (STONED, "petrifying"),
     (SLIMED, "becoming slime"),
@@ -118,27 +118,27 @@ pub(crate) const TIMED_PROPERTIES: [(u8, &str); 68] = [
 
 /// How many bytes C's structures take, which `#stats` reports.
 mod c_size {
-    pub const OBJECT: i64 = 112;
-    pub const OBJECT_EXTENSIONS: i64 = 32;
-    pub const MONSTER: i64 = 192;
-    pub const MONSTER_EXTENSIONS: i64 = 64;
-    pub const GUARD: i64 = 640;
-    pub const PRIEST: i64 = 56;
-    pub const SHOPKEEPER: i64 = 4960;
-    pub const MINION: i64 = 8;
-    pub const REMNANT: i64 = 28;
-    pub const DEAD_HERO: i64 = 184;
-    pub const PET: i64 = 64;
-    pub const WORM_SEGMENT: i64 = 16;
-    pub const TRAP: i64 = 32;
-    pub const ENGRAVING: i64 = 64;
-    pub const LIGHT_SOURCE: i64 = 32;
-    pub const TIMER: i64 = 48;
-    pub const SHOP_DAMAGE: i64 = 32;
-    pub const REGION: i64 = 96;
-    pub const RECTANGLE: i64 = 8;
-    pub const DELAYED_KILLER: i64 = 272;
-    pub const SEEN_LEVEL: i64 = 384;
+    pub(super) const OBJECT: i64 = 112;
+    pub(super) const OBJECT_EXTENSIONS: i64 = 32;
+    pub(super) const MONSTER: i64 = 192;
+    pub(super) const MONSTER_EXTENSIONS: i64 = 64;
+    pub(super) const GUARD: i64 = 640;
+    pub(super) const PRIEST: i64 = 56;
+    pub(super) const SHOPKEEPER: i64 = 4960;
+    pub(super) const MINION: i64 = 8;
+    pub(super) const REMNANT: i64 = 28;
+    pub(super) const DEAD_HERO: i64 = 184;
+    pub(super) const PET: i64 = 64;
+    pub(super) const WORM_SEGMENT: i64 = 16;
+    pub(super) const TRAP: i64 = 32;
+    pub(super) const ENGRAVING: i64 = 64;
+    pub(super) const LIGHT_SOURCE: i64 = 32;
+    pub(super) const TIMER: i64 = 48;
+    pub(super) const SHOP_DAMAGE: i64 = 32;
+    pub(super) const REGION: i64 = 96;
+    pub(super) const RECTANGLE: i64 = 8;
+    pub(super) const DELAYED_KILLER: i64 = 272;
+    pub(super) const SEEN_LEVEL: i64 = 384;
 }
 
 /// Counts and bytes for `#stats`.
@@ -200,7 +200,7 @@ impl Game {
 
     /// The `#wizseenv` command: from which angles the hero has seen the map.
     /// C: wizcmds.c:wiz_show_seenv()
-    pub(crate) fn show_seen_angles_command(&mut self) -> i32 {
+    pub(super) fn show_seen_angles_command(&mut self) -> i32 {
         let hero = self.hero.position;
         let columns = COLNO as i16;
         let mut start = (hero.x - columns / 4).max(1);
@@ -228,7 +228,7 @@ impl Game {
     /// The `#vision` command: what the hero could see, sees, and what is lit
     /// for now.
     /// C: wizcmds.c:wiz_show_vision()
-    pub(crate) fn show_vision_command(&mut self) -> i32 {
+    pub(super) fn show_vision_command(&mut self) -> i32 {
         let mut lines = vec![
             format!(
                 "Flags: 0x{COULD_SEE:x} could see, 0x{IN_SIGHT:x} in sight, 0x{TEMP_LIT:x} temp lit"
@@ -251,7 +251,7 @@ impl Game {
 
     /// The `#wmode` command: how each wall is drawn.
     /// C: wizcmds.c:wiz_show_wmodes()
-    pub(crate) fn show_wall_modes_command(&mut self) -> i32 {
+    pub(super) fn show_wall_modes_command(&mut self) -> i32 {
         let lines: Vec<String> = (0..ROWNO as i16)
             .map(|y| {
                 (1..COLNO as i16)
@@ -278,7 +278,7 @@ impl Game {
 
     /// The `#wizborn` command: the kinds of monsters made, dead and gone.
     /// C: insight.c:doborn()
-    pub(crate) fn show_births_command(&mut self) -> i32 {
+    pub(super) fn show_births_command(&mut self) -> i32 {
         let mut lines = vec!["died born".to_owned()];
         for (species, vitals) in self.monster_vitals.iter().enumerate() {
             let gone = u16::from(vitals.flags) & (G_GENOD | G_EXTINCT);
@@ -305,7 +305,7 @@ impl Game {
 
     /// The `#wizobjprobs` command: how often each kind of object is made.
     /// C: wizcmds.c:wiz_objprobs()
-    pub(crate) fn show_object_odds_command(&mut self) -> i32 {
+    pub(super) fn show_object_odds_command(&mut self) -> i32 {
         let types = &self.object_types.types[FIRST_OBJECT as usize..];
         let mut sums = std::collections::HashMap::new();
         for t in types {
@@ -337,7 +337,7 @@ impl Game {
     /// The `#wizmondiff` command: monsters whose difficulty in the table is not
     /// what it would be by the formula.
     /// C: wizcmds.c:wiz_mon_diff()
-    pub(crate) fn show_monster_difficulties_command(&mut self) -> i32 {
+    pub(super) fn show_monster_difficulties_command(&mut self) -> i32 {
         let mut lines = Vec::new();
         for (species, t) in self.monster_types.iter().enumerate() {
             if t.symbol == 0 {
@@ -368,7 +368,7 @@ impl Game {
     /// The `#wizdispmacros` command, which looks for glyphs that the display
     /// takes for something they are not.
     /// C: wizcmds.c:wiz_display_macros()
-    pub(crate) fn check_glyphs_command(&mut self) -> i32 {
+    pub(super) fn check_glyphs_command(&mut self) -> i32 {
         use crate::display::{
             glyph_is_map_symbol, glyph_is_monster, glyph_map_symbol, glyph_species,
         };
@@ -404,7 +404,7 @@ impl Game {
     /// C: wizcmds.c:wizcustom_callback()
     /// C: glyphs.c:wizcustom_glyphids()
     /// C: glyphs.c:find_glyphid_in_cache_by_glyphnum()
-    pub(crate) fn show_custom_glyphs_command(&mut self) -> i32 {
+    pub(super) fn show_custom_glyphs_command(&mut self) -> i32 {
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         self.add_menu_heading(
@@ -456,7 +456,7 @@ impl Game {
     /// C: timeout.c:wiz_timeout_queue()
     /// C: timeout.c:print_queue()
     /// C: timeout.c:kind_name()
-    pub(crate) fn show_timers_command(&mut self) -> i32 {
+    pub(super) fn show_timers_command(&mut self) -> i32 {
         let mut lines = vec![
             format!("Current time = {}.", self.moves),
             String::new(),
@@ -572,7 +572,7 @@ impl Game {
 
     /// The `#lightsources` command.
     /// C: light.c:wiz_light_sources()
-    pub(crate) fn show_lights_command(&mut self) -> i32 {
+    pub(super) fn show_lights_command(&mut self) -> i32 {
         let hero = self.hero.position;
         let mut lines = vec![
             format!("Mobile light sources: hero @ ({:2},{:2})", hero.x, hero.y),
@@ -611,7 +611,7 @@ impl Game {
     /// The `#wizwhere` command: the special levels and branches.
     /// C: wizcmds.c:wiz_where()
     /// C: dungeon.c:print_dungeon()
-    pub(crate) fn show_dungeon_command(&mut self) -> i32 {
+    pub(super) fn show_dungeon_command(&mut self) -> i32 {
         let win = self.window.create_window(WindowKind::Menu);
         self.list_dungeon(win, None);
         let mut lines = Vec::new();
@@ -828,7 +828,7 @@ impl Game {
     /// random texts.
     /// C: wizcmds.c:wiz_rumor_check()
     /// C: rumors.c:rumor_check()
-    pub(crate) fn check_rumors_command(&mut self) -> i32 {
+    pub(super) fn check_rumors_command(&mut self) -> i32 {
         let mut lines = self.rumor_file_report();
         for (what, file) in [
             ("Engravings:", "engrave"),
@@ -846,7 +846,7 @@ impl Game {
     /// The `#stats` command: how much memory C would use for this game.
     /// C: wizcmds.c:wiz_show_stats()
     /// C: dungeon.c:overview_stats()
-    pub(crate) fn show_memory_command(&mut self) -> i32 {
+    pub(super) fn show_memory_command(&mut self) -> i32 {
         const HEADER: &str = "                             count  bytes";
         const SEPARATOR: &str = "---------------------------  ----- -------";
         let monsters = |g: &Self, head| g.monsters.monster_chain(head);

@@ -146,7 +146,7 @@ impl Game {
     /// C: pager.c:dispfile_license()
     /// C: pager.c:dispfile_debughelp()
     /// C: pager.c:dispfile_usagehelp()
-    pub fn help_command(&mut self) -> i32 {
+    pub(super) fn help_command(&mut self) -> i32 {
         let window = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(window, MENU_BEHAVE_STANDARD);
         let mut topics = Vec::new();
@@ -195,7 +195,7 @@ impl Game {
 
     /// The `#history` command.
     /// C: pager.c:dohistory()
-    pub fn history_command(&mut self) -> i32 {
+    pub(super) fn history_command(&mut self) -> i32 {
         self.show_file("history");
         ECMD_OK
     }
@@ -320,7 +320,7 @@ impl Game {
     /// Draws the direction keys around `center`; `straight` leaves out the
     /// diagonals.
     /// C: cmd.c:show_direction_keys()
-    pub(crate) fn put_direction_keys(&mut self, window: WindowId, center: char, straight: bool) {
+    pub(super) fn put_direction_keys(&mut self, window: WindowId, center: char, straight: bool) {
         let [h, y, k, u, l, n, j, b]: [String; 8] = std::array::from_fn(|direction| {
             let walk = command_function(MOVE_CMDS[direction][MV_WALK]);
             visible_control(self.key_bindings.command_by_function(walk))
@@ -349,7 +349,7 @@ impl Game {
 
     /// The `#whatdoes` command: what a key does.
     /// C: pager.c:dowhatdoes()
-    pub fn what_does_command(&mut self) -> i32 {
+    pub(super) fn what_does_command(&mut self) -> i32 {
         if !self.loop_state.explained_key_help {
             self.print_message("Ask about '&' or '?' to get more info.");
             self.loop_state.explained_key_help = true;
@@ -397,7 +397,7 @@ impl Game {
 
     /// Key `key` and what it does, if anything.
     /// C: pager.c:dowhatdoes_core()
-    pub(crate) fn key_help(&mut self, key: u8) -> Option<String> {
+    pub(super) fn key_help(&mut self, key: u8) -> Option<String> {
         let what = self.key_description(key)?;
         Some(format!("{:<8}{what}.", key_text(key)))
     }
@@ -595,7 +595,7 @@ impl Game {
     /// C: cmd.c:doextlist()
     /// C: cmd.c:doc_extcmd_flagstr()
     /// C: cmd.c:accept_menu_prefix()
-    pub fn extended_command_list(&mut self) -> i32 {
+    pub(super) fn extended_command_list(&mut self) -> i32 {
         /// What a line of the menu does.
         #[derive(Clone, Copy)]
         enum Choice {

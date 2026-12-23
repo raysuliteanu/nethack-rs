@@ -40,7 +40,7 @@ pub(crate) fn plural(s: &str) -> String {
 impl Game {
     /// Queues command `name` to run next.
     /// C: cmd.c:cmdq_add_ec()
-    pub fn queue_extended_command(&mut self, name: &str) {
+    pub(crate) fn queue_extended_command(&mut self, name: &str) {
         let command = EXTCMDLIST
             .iter()
             .position(|e| e.name == name)
@@ -61,7 +61,7 @@ impl Game {
 
     /// Queues `key` as the next answer.
     /// C: cmd.c:cmdq_add_key()
-    pub fn queue_key(&mut self, key: u8) {
+    pub(crate) fn queue_key(&mut self, key: u8) {
         self.loop_state
             .canned_queue
             .push_back(QueuedCommand::Key(key));
@@ -231,7 +231,7 @@ impl Game {
 
     /// Whether `a` is ammunition for launcher `l`.
     /// C macro: obj.h:ammo_and_launcher()
-    pub fn ammo_and_launcher(&self, a: ObjectId, l: Option<ObjectId>) -> bool {
+    pub(crate) fn ammo_and_launcher(&self, a: ObjectId, l: Option<ObjectId>) -> bool {
         let skill =
             |o: ObjectId| self.object_types.types[self.objects.get(o).kind as usize].subtype;
         self.is_ammo(a) && l.is_some_and(|l| skill(a) == -skill(l))
@@ -239,7 +239,7 @@ impl Game {
 
     /// Whether the hero could eat `object`.
     /// C: eat.c:is_edible()
-    pub fn is_edible(&self, object: ObjectId) -> bool {
+    pub(crate) fn is_edible(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         let class = &self.object_types.types[o.kind as usize];
         if class.unique {
@@ -276,7 +276,7 @@ impl Game {
     /// C: worn.c:armcat_to_wornmask()
     /// C: worn.c:wearmask_to_obj()
     /// C: pager.c:ia_checkfile()
-    pub fn item_actions(&mut self, object: ObjectId) -> i32 {
+    pub(crate) fn item_actions(&mut self, object: ObjectId) -> i32 {
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         let mut lines: Vec<Keys> = Vec::new();
