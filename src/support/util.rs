@@ -29,7 +29,7 @@ pub const BUFSZ: usize = 256;
 
 /// A byte as a C `char` value: `char` is unsigned on aarch64 Linux and
 /// signed on the other lanes, which changes how bytes above 0x7f compare.
-pub(crate) fn c_char_value(byte: u8) -> i32 {
+fn c_char_value(byte: u8) -> i32 {
     if cfg!(all(target_arch = "aarch64", not(target_vendor = "apple"))) {
         i32::from(byte)
     } else {
@@ -218,7 +218,7 @@ pub fn copy_case(buf: &mut Vec<u8>, at: usize, source: &[u8]) {
 
 /// `compare_ignore_case_n()` with no length limit.
 /// C macro: global.h:strcmpi()
-pub fn compare_ignore_case(s1: &[u8], s2: &[u8]) -> i32 {
+pub(crate) fn compare_ignore_case(s1: &[u8], s2: &[u8]) -> i32 {
     compare_ignore_case_n(s1, s2, -1)
 }
 

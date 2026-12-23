@@ -45,7 +45,7 @@ unsafe extern "C" fn compare_proxies(a: *const c_void, b: *const c_void) -> c_in
 /// C's comparator: negative, zero or positive like C's.
 ///
 /// Under Miri, which cannot call C, this is a stable sort.
-pub fn c_qsort<T>(items: &mut [T], c_size: usize, compare: impl Fn(&T, &T) -> i32) {
+pub(crate) fn c_qsort<T>(items: &mut [T], c_size: usize, compare: impl Fn(&T, &T) -> i32) {
     assert!(c_size >= size_of::<u32>(), "C elements hold an index");
     let count = items.len();
     if cfg!(miri) {

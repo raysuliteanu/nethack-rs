@@ -64,7 +64,7 @@ impl LocalTime {
     /// `time`, in seconds since the epoch, as the C library's local time,
     /// as C's `getlt()` converts the clock.
     /// C: calendar.c:getlt()
-    pub fn from_epoch(time: i64) -> Self {
+    pub(crate) fn from_epoch(time: i64) -> Self {
         // SAFETY: Tm is plain data; localtime_r() fills it or fails.
         let mut tm: Tm = unsafe { std::mem::zeroed() };
         // SAFETY: both pointers are valid for the call.
@@ -91,7 +91,7 @@ impl LocalTime {
 
 /// The time now, in seconds since the epoch.
 /// C: calendar.c:getnow()
-pub fn current_time() -> i64 {
+pub(crate) fn current_time() -> i64 {
     let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
     since.map_or(0, |time| time.as_secs() as i64)
 }
@@ -101,7 +101,7 @@ pub fn current_time() -> i64 {
 /// for the date's, so a time from the other half of the year is an hour off:
 /// UB-080 (docs/upstream-bugs.md), bug-compatible with C.
 /// C: calendar.c:time_from_yyyymmddhhmmss()
-pub fn time_from_digits(digits: &str, now: i64) -> Option<i64> {
+pub(crate) fn time_from_digits(digits: &str, now: i64) -> Option<i64> {
     if digits.len() != 14 || !digits.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
