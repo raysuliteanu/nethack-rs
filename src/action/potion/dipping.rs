@@ -71,7 +71,7 @@ impl Game {
         self.loop_state.allow_other_choice = false;
         let (name, short) = match chosen {
             Chosen::Hands => {
-                let hands = crate::command::item_actions::plural(
+                let hands = crate::object::names::grammar::plural(
                     self.body_part(crate::object::names::body_parts::HAND),
                 );
                 (format!("your {hands}"), "them")

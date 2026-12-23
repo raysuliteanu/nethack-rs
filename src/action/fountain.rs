@@ -13,7 +13,6 @@
 //! C: fountain.c
 
 use crate::command::enlightenment::LookedAt;
-use crate::command::item_actions::plural;
 use crate::dungeon::level::{Coord, Terrain};
 use crate::end_of_game::Killer;
 use crate::game::{Game, MonsterId, ObjectId};
@@ -23,6 +22,7 @@ use crate::monster::traits::Creature;
 use crate::object::erosion::ErosionOutcome;
 use crate::object::names::body_parts::{ARM, FACE, HAND, HEAD};
 use crate::object::names::grammar::make_plural;
+use crate::object::names::grammar::plural;
 use crate::tables::ids::*;
 
 /// In a fountain's flags: there is nothing more to find in it.

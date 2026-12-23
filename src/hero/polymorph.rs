@@ -29,7 +29,6 @@
 
 use crate::action::wear::ArmorSlot;
 use crate::combat::monster_fight::{ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_HIT};
-use crate::command::item_actions::plural;
 use crate::display::light::{LS_MONSTER, LightId};
 use crate::dungeon::trap::{TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB};
 use crate::end_of_game::{Death, Killer};
@@ -40,6 +39,7 @@ use crate::monster::traits::Creature;
 use crate::object::artifact_powers::DropUntouchable;
 use crate::object::names::body_parts::NECK;
 use crate::object::names::formatting::the_unique_monster;
+use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, make_plural, verb_tense};
 use crate::tables::ids::*;
 

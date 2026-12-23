@@ -16,7 +16,6 @@
 
 use crate::combat::monster_fight::{ATTACK_DEFENDER_DIED, ATTACK_HIT};
 use crate::combat::monster_missiles::exclamation;
-use crate::command::item_actions::plural;
 use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::creation::{
@@ -27,6 +26,7 @@ use crate::monster::movement::{MonsterMove, NO_TRAP_FLAGS};
 use crate::monster::traits::Creature;
 use crate::object::erosion::ErosionType;
 use crate::object::names::body_parts::HAND;
+use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, capitalized, verb_tense};
 use crate::support::util::sign_of;
 use crate::tables::ids::*;

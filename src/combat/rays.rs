@@ -25,7 +25,6 @@ use crate::action::zap::{
 use crate::combat::explosions::{BlastLook, BlastSource};
 use crate::combat::monster_fight::{ATTACK_HIT, ATTACK_MISSED};
 use crate::combat::monster_missiles::exclamation;
-use crate::command::item_actions::plural;
 use crate::display::{DISP_BEAM, DISP_CHANGE, DISP_END, zap_direction_glyph};
 use crate::dungeon::level::{Coord, Terrain};
 use crate::dungeon::teleport::RLOC_MSG;
@@ -38,6 +37,7 @@ use crate::object::erosion::ErosionType;
 use crate::object::names::body_parts::{ARM, EYE};
 use crate::object::names::formatting::the_unique_monster;
 use crate::object::names::grammar::an;
+use crate::object::names::grammar::plural;
 use crate::tables::Attack;
 use crate::tables::ids::*;
 

@@ -1123,7 +1123,7 @@ impl Game {
                     .body_part(crate::object::names::body_parts::HAND)
                     .to_owned();
                 if self.bimanual(object) {
-                    hand = crate::command::item_actions::plural(&hand);
+                    hand = crate::object::names::grammar::plural(&hand);
                 }
                 self.message_no_repeat(&format!(
                     "You cannot {word} something welded to your {hand}."

@@ -12,11 +12,11 @@
 //! C: read.c (genocide), mon.c
 
 use crate::command::chronicle::{LOG_CONDUCT, LOG_GENOCIDE};
-use crate::command::item_actions::plural;
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::polymorph::PolymorphOptions;
 use crate::monster::traits::Creature;
+use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, capitalized};
 use crate::support::util::sign_of;
 use crate::tables::ids::*;

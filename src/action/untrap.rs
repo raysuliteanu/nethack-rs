@@ -11,7 +11,6 @@
 //! C: trap.c
 
 use crate::action::zap::{D_BROKEN, D_NODOOR};
-use crate::command::item_actions::plural;
 use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::{Coord, Terrain};
 use crate::dungeon::trap::is_pit;
@@ -24,6 +23,7 @@ use crate::monster::trap::{FAILEDUNTRAP, NOWEBMSG};
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::body_parts::{ARM, FINGER, HAND};
 use crate::object::names::grammar::an;
+use crate::object::names::grammar::plural;
 use crate::tables::ids::*;
 
 /// C: MAXULEV

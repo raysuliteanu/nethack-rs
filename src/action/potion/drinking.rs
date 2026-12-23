@@ -562,7 +562,7 @@ impl Game {
                     let kind = self.monster_types[lycanthropy as usize].names
                         [crate::monster::monster_type::NEUTRAL as usize]
                         .expect("a werecreature's name");
-                    let kind = crate::command::item_actions::plural(kind);
+                    let kind = crate::object::names::grammar::plural(kind);
                     self.your(&format!("affinity to {kind} disappears!"));
                     if self.hero.current_species == lycanthropy {
                         self.hero_turns_back(false);
@@ -778,7 +778,7 @@ impl Game {
         } else if self.hero.steed.is_some() {
             self.you("are frozen in place!");
         } else {
-            let feet = crate::command::item_actions::plural(
+            let feet = crate::object::names::grammar::plural(
                 self.body_part(crate::object::names::body_parts::FOOT),
             );
             let floor = self.surface(self.hero.position.x, self.hero.position.y);
@@ -900,7 +900,7 @@ impl Game {
     /// C: potion.c:speed_up()
     pub(in crate::action) fn speed_up(&mut self, duration: i64) {
         if self.very_fast() {
-            let legs = crate::command::item_actions::plural(
+            let legs = crate::object::names::grammar::plural(
                 self.body_part(crate::object::names::body_parts::LEG),
             );
             self.your(&format!("{legs} get new energy."));
@@ -1139,7 +1139,7 @@ impl Game {
         let eyes = if one {
             eye.to_owned()
         } else {
-            crate::command::item_actions::plural(eye)
+            crate::object::names::grammar::plural(eye)
         };
         let verb = crate::object::names::grammar::verb_tense(Some(&eyes), verb);
         (eyes, verb)

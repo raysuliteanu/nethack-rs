@@ -189,7 +189,7 @@ impl Game {
             return;
         }
         let what = self.corpse_name(object, None, CXN_PFX_THE);
-        let hands = crate::command::item_actions::plural(self.body_part(HAND));
+        let hands = crate::object::names::grammar::plural(self.body_part(HAND));
         self.you(&format!("wield {what} in your bare {hands}."));
         let cause = self.killer_object_name(object);
         self.petrify_hero(&format!("wielding {cause} bare-handed"));
@@ -214,7 +214,7 @@ impl Game {
         });
         let verb = if gloves { "now wield" } else { "are wielding" };
         let what = self.corpse_name(object, None, CXN_ARTICLE);
-        let hands = crate::command::item_actions::plural(self.body_part(HAND));
+        let hands = crate::object::names::grammar::plural(self.body_part(HAND));
         self.you(&format!("{verb} {what} in your bare {hands}."));
         let loss = match how {
             Some(armor) => {
@@ -268,7 +268,7 @@ impl Game {
     fn petrified_by_touching(&mut self, object: ObjectId) {
         let what = self.corpse_name(object, None, CXN_PFX_THE);
         if self.becomes_golem_when_stoned(Creature::Hero) {
-            let hands = crate::command::item_actions::plural(self.body_part(HAND));
+            let hands = crate::object::names::grammar::plural(self.body_part(HAND));
             self.you(&format!("touched {what} with your bare {hands}."));
         } else {
             self.print_message(&format!("Touching {what} is a fatal mistake..."));

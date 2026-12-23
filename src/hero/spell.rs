@@ -421,7 +421,7 @@ impl Game {
                 dullness -= self.rng.roll(level);
             }
             if dullness > 0 {
-                let eyes = crate::command::item_actions::plural(
+                let eyes = crate::object::names::grammar::plural(
                     self.body_part(crate::object::names::body_parts::EYE),
                 );
                 self.print_message(&format!(

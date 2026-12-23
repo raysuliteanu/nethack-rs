@@ -23,7 +23,8 @@ use crate::interface::window_helpers::{
 };
 use crate::object::inventory::ObjectSuitability;
 use crate::object::names::body_parts::HAND;
-use crate::object::names::grammar::{an, make_plural};
+use crate::object::names::grammar::an;
+use crate::object::names::grammar::plural;
 use crate::object::naming::{call_ok, name_ok};
 use crate::tables::EXTCMDLIST;
 use crate::tables::ids::*;
@@ -32,10 +33,6 @@ use crate::tables::ids::*;
 /// that answer its prompts.
 /// C: enum item_action_actions
 type Keys = (Vec<&'static str>, Vec<u8>);
-
-pub(crate) fn plural(s: &str) -> String {
-    String::from_utf8_lossy(&make_plural(s.as_bytes())).into_owned()
-}
 
 impl Game {
     /// Queues command `name` to run next.

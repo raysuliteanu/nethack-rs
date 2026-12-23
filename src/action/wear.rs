@@ -16,7 +16,6 @@
 //!
 //! C: do_wear.c
 
-use crate::command::item_actions::plural;
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME, QueuedCommand};
 use crate::flags::{MENU_COMBINATION, MENU_FULL, MENU_PARTIAL, MENU_TRADITIONAL};
 use crate::game::{Game, ObjectId};
@@ -26,6 +25,7 @@ use crate::interface::window_helpers::PICK_ANY;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::body_parts::{FINGER, HAND};
 use crate::object::names::grammar::an;
+use crate::object::names::grammar::plural;
 use crate::object::pickup::{ALL_TYPES_SELECTED, CategoryFlags, ObjectListFlags};
 use crate::tables::ids::*;
 
@@ -124,7 +124,7 @@ impl Game {
     pub(crate) fn fingers_or_gloves(&mut self, check_gloves: bool) -> String {
         match self.worn.gloves {
             Some(gloves) if check_gloves => self.armor_simple_name(gloves),
-            _ => crate::command::item_actions::plural(self.body_part(FINGER)),
+            _ => crate::object::names::grammar::plural(self.body_part(FINGER)),
         }
     }
 
@@ -1688,7 +1688,7 @@ impl Game {
                 None
             }
             Err(WearProblem::StuckFeet) => {
-                let feet = crate::command::item_actions::plural(
+                let feet = crate::object::names::grammar::plural(
                     self.body_part(crate::object::names::body_parts::FOOT),
                 );
                 let hero = self.hero.position;

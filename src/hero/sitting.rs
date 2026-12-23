@@ -11,7 +11,6 @@
 //!
 //! C: sit.c
 
-use crate::command::item_actions::plural;
 use crate::dungeon::level::{Coord, Terrain, cell_index};
 use crate::dungeon::trap::{
     TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB, is_hole,
@@ -22,6 +21,7 @@ use crate::monster::genocide::Genocide;
 use crate::monster::traits::Creature;
 use crate::monster::trap::VIASITTING;
 use crate::object::names::body_parts::{EYE, FOOT, HEAD};
+use crate::object::names::grammar::plural;
 use crate::tables::ids::*;
 
 const ECMD_OK: i32 = crate::command::ECMD_OK;

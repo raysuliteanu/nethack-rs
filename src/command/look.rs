@@ -545,7 +545,7 @@ impl Game {
                     let female = self.monsters.get(monster).female;
                     crate::monster::names::species_name(&t, female)
                 };
-                format!("warned of {}", crate::command::item_actions::plural(whom))
+                format!("warned of {}", crate::object::names::grammar::plural(whom))
             });
         }
         ways.join(", ")

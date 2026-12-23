@@ -23,7 +23,6 @@
 //! C: region.c
 //! C: rumors.c
 
-use crate::command::item_actions::plural;
 use crate::display::light::{LS_MONSTER, LS_OBJECT, LightId};
 use crate::display::symbols::GraphicsSet;
 use crate::display::vision::{COULD_SEE, IN_SIGHT, TEMP_LIT};
@@ -37,6 +36,7 @@ use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_NONE, PICK_ONE,
 };
 use crate::monster::monster_type::NEUTRAL;
+use crate::object::names::grammar::plural;
 use crate::object::names::grammar::plural_suffix;
 use crate::tables::ids::*;
 use crate::timer::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, TimerArg};

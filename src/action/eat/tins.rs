@@ -11,11 +11,11 @@
 
 use super::tin_open_ok;
 use crate::command::chronicle::LOG_CONDUCT;
-use crate::command::item_actions::plural;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::object::inventory::Chosen;
+use crate::object::names::grammar::plural;
 use crate::tables::ids::*;
 
 /// The variety of tin that `text` starts with, or -1, and how long that is.

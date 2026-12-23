@@ -13,7 +13,6 @@
 
 use crate::combat::explosions::{BlastLook, BlastSource};
 use crate::combat::monster_fight::{ATTACK_DEFENDER_DIED, ATTACK_HIT, ATTACK_MISSED};
-use crate::command::item_actions::plural;
 use crate::display::{DISP_ALWAYS, DISP_END};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
@@ -24,6 +23,7 @@ use crate::monster::names::{Article, species_name};
 use crate::monster::traits::Creature;
 use crate::object::erosion::ErosionType;
 use crate::object::names::body_parts::{LEG, STOMACH};
+use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, capitalized, verb_tense};
 use crate::object::worn::MSLOW;
 use crate::tables::Attack;

@@ -792,7 +792,7 @@ impl Game {
             && !self.resists_stoning(Creature::Hero)
         {
             let corpse = self.corpse_name(object, None, CXN_PFX_THE);
-            let feet = crate::command::item_actions::plural(self.body_part(FOOT));
+            let feet = crate::object::names::grammar::plural(self.body_part(FOOT));
             self.you(&format!("kick {corpse} with your bare {feet}."));
             // If the hero turns into a golem, the kick continues.
             if !self.stone_makes_golem() {

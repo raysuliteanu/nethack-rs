@@ -507,7 +507,7 @@ impl Game {
         if spotted {
             let t = self.monster_type_of(guard);
             let name = crate::monster::names::species_name(&t, female);
-            let names = crate::command::item_actions::plural(name);
+            let names = crate::object::names::grammar::plural(name);
             self.print_message(&format!("Suddenly one of the Vault's {names} enters!"));
             self.update_location(x, y);
         } else {
@@ -582,7 +582,7 @@ impl Game {
         let what = if count == 1 {
             an(&name)
         } else {
-            crate::command::item_actions::plural(&name)
+            crate::object::names::grammar::plural(&name)
         };
         let line = format!("{what} shatter.");
         if self.blind() {

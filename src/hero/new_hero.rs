@@ -1787,7 +1787,7 @@ impl Game {
     pub(crate) fn hands(&mut self, both: bool) -> String {
         let hand = self.body_part(crate::object::names::body_parts::HAND);
         if both {
-            crate::command::item_actions::plural(hand)
+            crate::object::names::grammar::plural(hand)
         } else {
             hand.to_owned()
         }

@@ -717,3 +717,7 @@ pub(crate) fn verb_tense(subject: Option<&str>, verb: &str) -> String {
 pub(crate) fn plural_suffix(n: i64) -> &'static str {
     if n == 1 { "" } else { "s" }
 }
+
+pub(crate) fn plural(s: &str) -> String {
+    String::from_utf8_lossy(&make_plural(s.as_bytes())).into_owned()
+}

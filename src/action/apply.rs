@@ -10,7 +10,6 @@
 //! Using tools (`apply.c`): the `a` command, jumping and rubbing.
 //! C: apply.c
 
-use crate::command::item_actions::plural;
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::display::{DISP_BEAM, DISP_END};
 use crate::dungeon::level::Coord;
@@ -18,6 +17,7 @@ use crate::game::{Game, ObjectId};
 use crate::monster::traits::Creature;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::body_parts::{HAND, HEAD};
+use crate::object::names::grammar::plural;
 use crate::tables::ids::*;
 
 mod jumping;

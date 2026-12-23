@@ -13,7 +13,6 @@
 //!
 //! C: pray.c
 
-use crate::command::item_actions::plural;
 use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{Coord, Terrain, cell_index};
@@ -29,6 +28,7 @@ use crate::monster::revival::PLNMSG_OBJ_GLOWS;
 use crate::monster::traits::Creature;
 use crate::object::names::body_parts::{EYE, FOOT, STOMACH};
 use crate::object::names::formatting::CXN_ARTICLE;
+use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, an_upper, capitalized, verb_tense};
 use crate::tables::ids::*;
 

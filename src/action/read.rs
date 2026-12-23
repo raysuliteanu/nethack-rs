@@ -15,7 +15,6 @@
 //! Reading things (`read.c`): the `r` command, and what scrolls do.
 //! C: read.c
 
-use crate::command::item_actions::plural;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::display::{DISP_BEAM, DISP_END};
 use crate::dungeon::level::{Coord, Terrain};
@@ -25,6 +24,7 @@ use crate::interface::window_helpers::PICK_ANY;
 use crate::object::erosion::{EF_DESTROY, EF_PAY, ErosionOutcome, ErosionType};
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::body_parts::{HAND, HEAD};
+use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, verb_tense};
 use crate::object::pickup::ObjectListFlags;
 use crate::shop::goods::Alteration;

@@ -630,7 +630,7 @@ impl Game {
                 let eyes = if self.creature_type(Creature::Hero).eye_count() == 1 {
                     eye.to_owned()
                 } else {
-                    crate::command::item_actions::plural(eye)
+                    crate::object::names::grammar::plural(eye)
                 };
                 self.print_message(&format!("Scales cover your {eyes}!"));
                 let turns = if self.has_property(HALF_SPDAM) {
@@ -889,7 +889,7 @@ impl Game {
         }
         .to_owned();
         if self.hallucination() {
-            what = crate::command::item_actions::plural(&self.bogus_monster_name());
+            what = crate::object::names::grammar::plural(&self.bogus_monster_name());
         }
         if !sees_caster {
             // Unseen caster fails or summons unseen critters, or unconscious

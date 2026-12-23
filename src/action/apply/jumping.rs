@@ -12,13 +12,13 @@
 //! C: do.c
 
 use super::{D_ISOPEN, display_positions};
-use crate::command::item_actions::plural;
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::{Coord, Terrain};
 use crate::game::Game;
 use crate::hero::hurtling::walk_path;
 use crate::monster::traits::Creature;
 use crate::object::names::body_parts::LEG;
+use crate::object::names::grammar::plural;
 use crate::tables::ids::*;
 
 /// C: apply.c:get_valid_jump_position()

@@ -14,7 +14,6 @@
 //!
 //! C: detect.c
 
-use crate::command::item_actions::plural;
 use crate::display::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain, cell_index};
 use crate::game::{Game, MonsterId, ObjectId};
@@ -25,6 +24,7 @@ use crate::monster::positions::D_TRAPPED;
 use crate::monster::traits::Creature;
 use crate::object::Object;
 use crate::object::names::body_parts::{FOOT, HEAD, NOSE, TOE};
+use crate::object::names::grammar::plural;
 use crate::tables::ids::*;
 
 /// C: TER_TRP and friends: what of the map to show or to describe.

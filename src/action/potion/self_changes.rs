@@ -424,7 +424,7 @@ impl Game {
             }
             // Molten or solidified lava.
             TT_LAVA | TT_INFLOOR => {
-                let legs = crate::command::item_actions::plural(leg);
+                let legs = crate::object::names::grammar::plural(leg);
                 self.your(&format!(
                     "body pulls upward, but your {legs} are still stuck."
                 ));

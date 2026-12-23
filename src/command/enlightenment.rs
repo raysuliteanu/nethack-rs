@@ -12,7 +12,6 @@
 //! C: insight.c
 
 use crate::combat::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
-use crate::command::item_actions::plural;
 use crate::dungeon::quest_text::alignment_text;
 use crate::end_of_game::{ACHIEVEMENT_AMULET, ACHIEVEMENT_ASCENDED};
 use crate::game::Game;
@@ -23,6 +22,7 @@ use crate::interface::window_helpers::{
 };
 use crate::monster::names::{Article, SUPPRESS_HALLUCINATION, SUPPRESS_SADDLE};
 use crate::monster::traits::Creature;
+use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, capitalized, plural_suffix};
 use crate::tables::ids::*;
 use crate::tables::{DEF_MONSYMS, GENDERS};
@@ -428,7 +428,7 @@ impl Game {
             let leg = self.body_part(crate::object::names::body_parts::LEG);
             info.push_str(", injured ");
             if legs.extrinsic & BOTH_SIDES == BOTH_SIDES {
-                info.push_str(&crate::command::item_actions::plural(leg));
+                info.push_str(&crate::object::names::grammar::plural(leg));
             } else {
                 info.push_str(leg);
             }

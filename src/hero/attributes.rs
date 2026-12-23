@@ -24,9 +24,9 @@
 //! C: potion.c
 //! C: trap.c
 
-use crate::command::item_actions::plural;
 use crate::dungeon::level::Coord;
 use crate::game::Game;
+use crate::object::names::grammar::plural;
 use crate::tables::ids::*;
 
 /// The bounds of `u.uluck`.

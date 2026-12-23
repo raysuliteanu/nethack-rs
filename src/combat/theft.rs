@@ -81,7 +81,7 @@ impl Game {
                 }
                 None => (Creature::Hero, "your".to_owned(), self.body_part(FOOT)),
             };
-            let feet = crate::command::item_actions::plural(foot);
+            let feet = crate::object::names::grammar::plural(foot);
             let feet = if self.creature_type(who).slithy() {
                 "coils"
             } else {
@@ -759,7 +759,7 @@ impl Game {
                     .body_part(crate::object::names::body_parts::HAND)
                     .to_owned();
                 if self.bimanual(object) {
-                    hands = crate::command::item_actions::plural(&hands);
+                    hands = crate::object::names::grammar::plural(&hands);
                 }
                 let are = self.object_tense(object, "are");
                 let what = crate::object::names::grammar::capitalized(what);

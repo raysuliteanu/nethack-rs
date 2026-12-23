@@ -22,13 +22,13 @@
 
 use super::{D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, ZT_FIRE, zap_position};
 use crate::combat::explosions::{BlastLook, BlastSource};
-use crate::command::item_actions::plural;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::{Coord, Terrain};
 use crate::game::{Game, ObjectId};
 use crate::monster::traits::Creature;
 use crate::object::inventory::{Chosen, ObjectSuitability};
 use crate::object::names::body_parts::{FACE, FOOT, HEAD};
+use crate::object::names::grammar::plural;
 use crate::object::types::{IMMEDIATE, NODIR};
 use crate::tables::ids::*;
 use crate::timer::{REVIVE_MON, ROT_CORPSE, TIMER_OBJECT, TimerArg};
