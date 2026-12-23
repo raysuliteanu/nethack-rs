@@ -1287,12 +1287,27 @@ impl Game {
         }
     }
 
+    /// Whether the room that C's checks for a blocked door take for the shop
+    /// `room` is one: seldom, as it is another room.
+    fn blocked_door_room_is_shop(&self, room: u8) -> bool {
+        // Upstream bug UB-105 (docs/upstream-bugs.md): bug-compatible with C,
+        // which does not subtract `ROOM_OFFSET` here, so it looks at the room
+        // three further on, and shopkeepers rarely block a broken door.
+        self.level
+            .room_by_c_index(usize::from(room))
+            .is_some_and(|other| other.kind >= RoomKind::Shop)
+    }
+
     /// Whether the shopkeeper blocks the way out of the shop through the door
     /// at (`x`, `y`).
     /// C: shk.c:block_door()
     pub(crate) fn shopkeeper_blocks_door(&mut self, x: i16, y: i16) -> bool {
         let room = self.shop_room_at(x, y);
-        if room == 0 || self.terrain_at(x, y) != Terrain::Door || room != self.hero.shops[0] {
+        if room == 0
+            || !self.blocked_door_room_is_shop(room)
+            || self.terrain_at(x, y) != Terrain::Door
+            || room != self.hero.shops[0]
+        {
             return false;
         }
         let Some(shopkeeper) = self.shopkeeper_of(room) else {
@@ -1321,7 +1336,7 @@ impl Game {
     pub(crate) fn shopkeeper_blocks_entry(&mut self, x: i16, y: i16) -> bool {
         let hero = self.hero.position;
         let room = self.shop_room_at(x, y);
-        if room == 0 {
+        if room == 0 || !self.blocked_door_room_is_shop(room) {
             return false;
         }
         let Some(shopkeeper) = self.shopkeeper_of(room) else {

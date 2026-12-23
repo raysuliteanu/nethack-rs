@@ -259,7 +259,7 @@ monster-sweep count="46":
     ./scripts/play-sweep.sh --supplies oracle/scripts/supplies.txt 800 $(seq 1 {{count}})
 
 # Replay what Phase 9 ported: scripts that use wished-for tools, scripts that
-# teleport in wizard mode to Gehennom, the Quest and the Planes, then games
+# teleport in wizard mode to Gehennom, the Quest, the Planes and a shop, then games
 # of the bot that start with the lines of oracle/scripts/supplies.txt that
 # `monster-sweep` leaves out.
 feature-sweep count="151":
@@ -267,7 +267,7 @@ feature-sweep count="151":
         --require grappled,horn-of-plenty,unicorn-horn-cured,royal-jelly-rubbed,candelabrum-filled,candelabrum-lit,trap-set,corpse-tinned \
         oracle/scripts/wishes
     ./scripts/replay-scenarios.py --prompts --wizard \
-        --require gehennom,vlads-tower,quest,endgame oracle/scripts/wishes-wizard
+        --require gehennom,vlads-tower,quest,endgame,shop-robbed oracle/scripts/wishes-wizard
     ./scripts/play-sweep.sh --supplies oracle/scripts/supplies.txt 500 $(seq 47 {{count}})
 
 # Play the C tty game and the port side by side on a terminal under the same

@@ -785,6 +785,23 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
 
 Move an entry here with a link to its report once it is filed.
 
+### UB-105: shopkeepers rarely block a broken shop door
+
+- **Where:** `src/shk.c`, `block_door()` and `block_entry()`.
+- **Bug:** both test `IS_SHOP(roomno)`, which is `svr.rooms[roomno].rtype >=
+  SHOPBASE`, with a number from `in_rooms()`, which includes `ROOMOFFSET`. They
+  look at the room three further on, usually not a shop, and return `FALSE`.
+- **Reproduction:** `oracle/scripts/wishes-wizard/shop-door-leave-1.keys` and
+  `shop-door-enter-1.keys`: break a shop's door with a wand of striking, then
+  step diagonally past the shopkeeper, out with an unpaid thing or in with a
+  pick-axe.
+- **Symptom:** the hero walks past a shopkeeper who should say "blocks your
+  way!", and can rob the shop.
+- **Fix:** test `IS_SHOP(roomno - ROOMOFFSET)`.
+- **Reported:** 2026-12-22, by someone else,
+  [NetHack#1841](https://github.com/NetHack/NetHack/issues/1841).
+- **Port:** bug-compatible: `Game::blocked_door_room_is_shop()`.
+
 ### UB-013: mimics posing as eggs keep unhatchable monster types
 
 - **Where:** `src/makemon.c`, `set_mimic_sym()`.

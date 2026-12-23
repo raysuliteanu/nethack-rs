@@ -27,6 +27,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 # Features shown by a message the C oracle prints.
 MESSAGES = {
     "door-opens": r"The door opens",
+    "shop-robbed": r"You escaped the shop without paying",
     "door-resists": r"The door resists|This door is locked",
     "boulder-pushed": r"effort you move",
     "boulder-stuck": r"but in vain",
