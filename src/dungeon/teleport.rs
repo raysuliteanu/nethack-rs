@@ -1,6 +1,6 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
 // from 2026. This file is derived from teleport.c, monmove.c, mon.c,
-// engrave.c, priest.c and shk.c. The Git history records each change and its
+// engrave.c, shk.c and priest.c. The Git history records each change and its
 // date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
@@ -76,35 +76,6 @@ impl Game {
                     s.as_bytes(),
                 ) == 0
         })
-    }
-
-    /// Whether monster `monster` is a minion of a lawful god.
-    /// C macro: monst.h:is_lminion()
-    pub(crate) fn is_lawful_minion(&self, monster: MonsterId) -> bool {
-        self.minion_is_lawful(self.monsters.get(monster))
-    }
-
-    /// C macro: monst.h:is_lminion()
-    /// C: priest.c:mon_aligntyp()
-    fn minion_is_lawful(&self, monster: &Monster) -> bool {
-        let alignment = if monster.is_priest {
-            monster
-                .extensions
-                .as_ref()
-                .and_then(|x| x.priest.as_ref())
-                .map_or(0, |e| e.shrine_alignment)
-        } else if monster.is_minion {
-            monster
-                .extensions
-                .as_ref()
-                .and_then(|x| x.minion.as_ref())
-                .map_or(0, |e| e.alignment)
-        } else {
-            self.monster_types[monster.species as usize].alignment
-        };
-        self.monster_types[monster.species as usize].is_minion()
-            && alignment != crate::object::artifact::A_NONE
-            && alignment > 0
     }
 
     /// Whether monster `monster` is scared away from (`x`, `y`): by a scroll of

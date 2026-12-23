@@ -1,9 +1,10 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from minion.c and mondata.c. The Git history
-// records each change and its date.
+// from 2026. This file is derived from minion.c, priest.c and mondata.c. The
+// Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2008.
+// Copyright (c) Izchak Miller, Steve Linhart, 1989.
 // Copyright (c) Robert Patrick Rankin, 2011.
 // NetHack may be freely redistributed.  See license for details.
 
@@ -11,9 +12,11 @@
 //! guardian angel of the Astral Plane.
 //!
 //! C: minion.c
+//! C: priest.c
 
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::game::{Game, MonsterId};
+use crate::monster::Monster;
 use crate::monster::names::{Article, EXACT_NAME};
 use crate::monster::traits::Creature;
 use crate::object::artifact::A_NONE;
@@ -587,6 +590,35 @@ impl Game {
             self.give_monster_object(angel, AMULET_OF_REFLECTION);
             self.monster_wear(angel, true);
         }
+    }
+
+    /// Whether monster `monster` is a minion of a lawful god.
+    /// C macro: monst.h:is_lminion()
+    pub(crate) fn is_lawful_minion(&self, monster: MonsterId) -> bool {
+        self.minion_is_lawful(self.monsters.get(monster))
+    }
+
+    /// C macro: monst.h:is_lminion()
+    /// C: priest.c:mon_aligntyp()
+    pub(crate) fn minion_is_lawful(&self, monster: &Monster) -> bool {
+        let alignment = if monster.is_priest {
+            monster
+                .extensions
+                .as_ref()
+                .and_then(|x| x.priest.as_ref())
+                .map_or(0, |e| e.shrine_alignment)
+        } else if monster.is_minion {
+            monster
+                .extensions
+                .as_ref()
+                .and_then(|x| x.minion.as_ref())
+                .map_or(0, |e| e.alignment)
+        } else {
+            self.monster_types[monster.species as usize].alignment
+        };
+        self.monster_types[monster.species as usize].is_minion()
+            && alignment != crate::object::artifact::A_NONE
+            && alignment > 0
     }
 }
 
