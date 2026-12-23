@@ -16,40 +16,40 @@
 //! C: monst.h
 //! C: mextra.h
 
-pub mod creation;
-pub mod death;
-pub mod eating;
-pub mod genocide;
-pub mod growth;
-pub mod items;
-pub mod level_followers;
-pub mod lycanthropy;
-pub mod minions;
+pub(crate) mod creation;
+pub(crate) mod death;
+mod eating;
+pub(crate) mod genocide;
+mod growth;
+pub(crate) mod items;
+mod level_followers;
+pub(crate) mod lycanthropy;
+mod minions;
 pub mod monster_type;
-pub mod mood;
-pub mod movement;
-pub mod names;
+mod mood;
+pub(crate) mod movement;
+pub(crate) mod names;
 pub mod pet;
-pub mod pet_attitude;
-pub mod pet_movement;
-pub mod player_monster;
-pub mod positions;
-pub mod priest;
-pub mod revival;
-pub mod shapechange;
-pub mod slime_cures;
-pub mod sounds;
-pub mod speech;
-pub mod spells;
-pub mod steed;
-pub mod traits;
-pub mod trap;
-pub mod trap_effects;
-pub mod turn;
+mod pet_attitude;
+mod pet_movement;
+mod player_monster;
+pub(crate) mod positions;
+pub(crate) mod priest;
+pub(crate) mod revival;
+pub(crate) mod shapechange;
+mod slime_cures;
+mod sounds;
+mod speech;
+mod spells;
+mod steed;
+pub(crate) mod traits;
+pub(crate) mod trap;
+pub(crate) mod trap_effects;
+mod turn;
 pub mod vault;
-pub mod weapons;
-pub mod wizard_of_yendor;
-pub mod worm;
+mod weapons;
+mod wizard_of_yendor;
+pub(crate) mod worm;
 
 use std::collections::HashMap;
 
@@ -63,17 +63,17 @@ pub const MONST_C_SIZE: usize = 192;
 
 /// The length of a monster's track.
 /// C: MTSZ
-pub const MTSZ: usize = 4;
+const MTSZ: usize = 4;
 
 /// Where a monster is.
 /// C: MON_FLOOR and the other `MON_*`
-pub const MON_FLOOR: i64 = 0x00;
-pub const MON_OFFMAP: i64 = 0x01;
-pub const MON_DETACH: i64 = 0x02;
-pub const MON_MIGRATING: i64 = 0x04;
-pub const MON_LIMBO: i64 = 0x08;
-pub const MON_ENDGAME_FREE: i64 = 0x20;
-pub const MON_ENDGAME_MIGRATING: i64 = 0x40;
+const MON_FLOOR: i64 = 0x00;
+pub(crate) const MON_OFFMAP: i64 = 0x01;
+pub(crate) const MON_DETACH: i64 = 0x02;
+pub(crate) const MON_MIGRATING: i64 = 0x04;
+pub(crate) const MON_LIMBO: i64 = 0x08;
+const MON_ENDGAME_FREE: i64 = 0x20;
+pub(crate) const MON_ENDGAME_MIGRATING: i64 = 0x40;
 
 /// A minion's extension.
 /// C: struct emin
@@ -259,22 +259,22 @@ pub struct PetMemory {
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct RemnantInfo {
     /// C: parentmid
-    pub owner_id: u32,
+    pub(crate) owner_id: u32,
     /// An index into `ROLES`.
-    pub role: u8,
+    pub(crate) role: u8,
     /// An index into `RACES`.
-    pub race: u8,
+    pub(crate) race: u8,
     /// C: oldalign
-    pub alignment: crate::game::HeroAlignment,
+    pub(crate) alignment: crate::game::HeroAlignment,
     /// C: deathlevel
-    pub death_level: u8,
-    pub luck: i8,
+    pub(crate) death_level: u8,
+    pub(crate) luck: i8,
     /// The role's monster type.
     /// C: mnum
-    pub species: i16,
-    pub female: bool,
-    pub demigod: bool,
-    pub crowned: bool,
+    pub(crate) species: i16,
+    pub(crate) female: bool,
+    pub(crate) demigod: bool,
+    pub(crate) crowned: bool,
 }
 
 /// A monster's extensions.
@@ -472,7 +472,7 @@ pub struct Monster {
 
 impl Monster {
     /// The monster's id.
-    pub fn id(&self) -> MonsterId {
+    pub(crate) fn id(&self) -> MonsterId {
         MonsterId(self.id)
     }
 
@@ -491,7 +491,7 @@ pub struct MonsterStore {
 
 impl MonsterStore {
     /// Adds `monster`, which must have an id not in use.
-    pub fn insert(&mut self, monster: Monster) -> MonsterId {
+    pub(crate) fn insert(&mut self, monster: Monster) -> MonsterId {
         let id = monster.id();
         let previous = self.monsters.insert(id, monster);
         assert!(previous.is_none(), "monster id {} is already in use", id.0);
@@ -499,7 +499,7 @@ impl MonsterStore {
     }
 
     /// Removes and returns the monster `id`.
-    pub fn remove(&mut self, id: MonsterId) -> Monster {
+    pub(crate) fn remove(&mut self, id: MonsterId) -> Monster {
         self.monsters
             .remove(&id)
             .unwrap_or_else(|| panic!("no monster {}", id.0))
@@ -511,22 +511,19 @@ impl MonsterStore {
             .unwrap_or_else(|| panic!("no monster {}", id.0))
     }
 
-    pub fn get_mut(&mut self, id: MonsterId) -> &mut Monster {
+    pub(crate) fn get_mut(&mut self, id: MonsterId) -> &mut Monster {
         self.monsters
             .get_mut(&id)
             .unwrap_or_else(|| panic!("no monster {}", id.0))
     }
 
-    pub fn contains(&self, id: MonsterId) -> bool {
+    pub(crate) fn contains(&self, id: MonsterId) -> bool {
         self.monsters.contains_key(&id)
     }
 
-    pub fn len(&self) -> usize {
+    #[cfg(test)]
+    fn len(&self) -> usize {
         self.monsters.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.monsters.is_empty()
     }
 
     /// The ids of an `next` chain from `head`, in list order.
@@ -539,7 +536,7 @@ impl crate::game::Game {
     /// Removes a monster from the active level and frees it, with its
     /// inventory (but not the special objects that must stay in the game).
     /// C: mon.c:mongone()
-    pub fn remove_monster(&mut self, id: crate::game::MonsterId) {
+    pub(crate) fn remove_monster(&mut self, id: crate::game::MonsterId) {
         // Dead now, which skips some inventory bookkeeping.
         self.monsters.get_mut(id).hit_points = 0;
         if self.monsters.get(id).is_guard && !self.guard_dies(id) {
@@ -564,7 +561,7 @@ impl crate::game::Game {
     /// leaving the level; its position stays as it was. It no longer holds
     /// the hero.
     /// C: mon.c:mon_leaving_level()
-    pub(crate) fn monster_leaving_level(&mut self, id: crate::game::MonsterId) {
+    fn monster_leaving_level(&mut self, id: crate::game::MonsterId) {
         let monster = self.monsters.get(id);
         let (x, y) = (monster.x, monster.y);
         // To prevent an infinite relobj-flooreffects-hmon-killed loop.
@@ -607,7 +604,7 @@ impl crate::game::Game {
     /// Gets monster `id` ready to leave the level: its inventory is no
     /// longer anyone's free goods. Returns its tail's length, for a long worm.
     /// C: dog.c:mon_leave()
-    pub(crate) fn monster_leave(&mut self, id: crate::game::MonsterId) -> u8 {
+    fn monster_leave(&mut self, id: crate::game::MonsterId) -> u8 {
         let m = self.monsters.get(id);
         let (x, y, worm) = (m.x, m.y, m.worm_number != 0);
         for object in self.objects.object_chain(m.inventory) {
@@ -634,7 +631,7 @@ impl crate::game::Game {
 
     /// Takes monster `id` off the level and its monster list.
     /// C: mon.c:relmon()
-    pub(crate) fn release_monster(&mut self, id: crate::game::MonsterId) {
+    fn release_monster(&mut self, id: crate::game::MonsterId) {
         self.monster_leaving_level(id);
         let next = self.monsters.get(id).next;
         if self.level.monsters == Some(id) {
@@ -741,7 +738,7 @@ impl crate::game::Game {
     /// Removes the dead monsters (other than vault guards, which C keeps
     /// until they leave) from the level's monster list and frees them.
     /// C: mon.c:dmonsfree()
-    pub fn free_dead_monsters(&mut self) {
+    pub(crate) fn free_dead_monsters(&mut self) {
         let mut count = 0;
         let mut previous: Option<MonsterId> = None;
         let mut next = self.level.monsters;

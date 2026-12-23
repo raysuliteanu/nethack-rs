@@ -38,7 +38,7 @@ enum Speech {
 impl Game {
     /// Pet `monster` begs for food.
     /// C: sounds.c:beg()
-    pub fn pet_begs(&mut self, monster: MonsterId) {
+    pub(super) fn pet_begs(&mut self, monster: MonsterId) {
         let t = self.monster_type_of(monster);
         if self.monsters.get(monster).is_helpless() || !(t.carnivorous() || t.herbivorous()) {
             return;
@@ -97,7 +97,7 @@ impl Game {
 
     /// The hero doffs their hat at somebody; false if that took no time.
     /// C: sounds.c:tiphat()
-    pub fn hero_tips_hat(&mut self) -> bool {
+    pub(crate) fn hero_tips_hat(&mut self) -> bool {
         const BOLT_LIM: i16 = 8;
         let Some(helmet) = self.worn.helmet else {
             return false;
@@ -264,7 +264,7 @@ impl Game {
     /// The `#chat` command.
     /// C: sounds.c:dotalk()
     /// C: sounds.c:dochat()
-    pub fn chat_command(&mut self) -> i32 {
+    pub(crate) fn chat_command(&mut self) -> i32 {
         let t = self.creature_type(Creature::Hero);
         if t.is_silent() {
             let what = an(crate::monster::names::species_name(&t, self.flags.female));
@@ -426,7 +426,7 @@ impl Game {
 
     /// Monster `monster` makes its noise, or speaks.
     /// C: sounds.c:domonnoise()
-    pub fn monster_makes_noise(&mut self, monster: MonsterId) -> i32 {
+    pub(super) fn monster_makes_noise(&mut self, monster: MonsterId) -> i32 {
         // Presumably nearness and sleep checks have already been made.
         let t = self.monster_type_of(monster);
         let m = self.monsters.get(monster).clone();

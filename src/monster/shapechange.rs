@@ -73,7 +73,7 @@ const NASTIES: [i16; 44] = [
 
 /// The shapechanger type monster type `species` changes as, or `NON_PM`.
 /// C: mon.c:pm_to_cham()
-pub fn shapeshifter_of(species: i16) -> i16 {
+pub(crate) fn shapeshifter_of(species: i16) -> i16 {
     if (0..NUMMONS).contains(&species)
         && crate::tables::MONSTERS[species as usize].is_shapeshifter()
     {
@@ -86,7 +86,7 @@ pub fn shapeshifter_of(species: i16) -> i16 {
 /// The dragon whose scales or mail armor of type `kind` is, if any.
 /// C macro: obj.h:Dragon_scales_to_pm()
 /// C macro: obj.h:Dragon_mail_to_pm()
-pub(crate) fn dragon_of_armor(kind: i16) -> Option<i16> {
+pub(super) fn dragon_of_armor(kind: i16) -> Option<i16> {
     if (GRAY_DRAGON_SCALES..=YELLOW_DRAGON_SCALES).contains(&kind) {
         Some(PM_GRAY_DRAGON + kind - GRAY_DRAGON_SCALES)
     } else if (GRAY_DRAGON_SCALE_MAIL..=YELLOW_DRAGON_SCALE_MAIL).contains(&kind) {
@@ -111,7 +111,7 @@ impl Game {
 
     /// A random nasty monster type, below difficulty `difficulty_cap` if possible.
     /// C: wizard.c:pick_nasty()
-    pub fn pick_nasty(&mut self, difficulty_cap: i32) -> i16 {
+    pub(super) fn pick_nasty(&mut self, difficulty_cap: i32) -> i16 {
         let mut result = NASTIES[self.rng.below(NASTIES.len() as i32) as usize];
         if self.rogue_level() && !monster_symbol_upper(&self.monster_types[result as usize]) {
             result = NASTIES[self.rng.below(NASTIES.len() as i32) as usize];
@@ -145,7 +145,7 @@ impl Game {
     /// A random animal type.
     /// C: mon.c:pick_animal()
     /// C: mon.c:mon_animal_list()
-    pub fn pick_animal(&mut self) -> i16 {
+    fn pick_animal(&mut self) -> i16 {
         let animals: Vec<i16> = (LOW_PM..SPECIAL_PM)
             .filter(|&i| self.monster_types[i as usize].is_animal())
             .collect();
@@ -158,7 +158,7 @@ impl Game {
 
     /// Whether monster `monster` carries an item of the endgame quest.
     /// C: wizard.c:mon_has_special()
-    pub fn monster_has_special_item(&self, monster: MonsterId) -> bool {
+    pub(super) fn monster_has_special_item(&self, monster: MonsterId) -> bool {
         self.objects
             .object_chain(self.monsters.get(monster).inventory)
             .into_iter()
@@ -245,7 +245,7 @@ impl Game {
     ///
     /// C lets a wizard-mode player choose the form (`mon_polycontrol`).
     /// C: mon.c:select_newcham_form()
-    pub fn select_new_form(&mut self, monster: MonsterId) -> i16 {
+    fn select_new_form(&mut self, monster: MonsterId) -> i16 {
         let mut species = NON_PM;
         match self.monsters.get(monster).shapeshifter_species {
             PM_SANDESTIN => {
@@ -331,12 +331,7 @@ impl Game {
     /// The form closest to `species`, or else to `class`, that shapechanger
     /// `monster` can take: of a vampire, only a few.
     /// C: mon.c:validvamp()
-    pub(crate) fn allowed_form(
-        &self,
-        monster: MonsterId,
-        species: i16,
-        class: Option<i8>,
-    ) -> Option<i16> {
+    fn allowed_form(&self, monster: MonsterId, species: i16, class: Option<i8>) -> Option<i16> {
         let m = self.monsters.get(monster);
         let own = m.shapeshifter_species;
         if !m.is_vampire_shapeshifter() {
@@ -480,7 +475,7 @@ impl Game {
     /// true if it changed. Says so if `message`. `by_polymorph` is for a wand
     /// or spell, which must not then affect what the monster drops.
     /// C: mon.c:newcham()
-    pub fn change_shape(
+    pub(crate) fn change_shape(
         &mut self,
         monster: MonsterId,
         species: Option<i16>,
@@ -853,7 +848,7 @@ impl Game {
     /// Monster `monster`, in a new form, may flee a square that scares it now.
     /// C: mon.c:newcham()
     /// C: were.c:new_were()
-    pub fn flee_if_scared_after_change(&mut self, monster: MonsterId) {
+    pub(super) fn flee_if_scared_after_change(&mut self, monster: MonsterId) {
         if !self.action_context.monster_moving {
             return;
         }
@@ -868,7 +863,7 @@ impl Game {
 
     /// Shapechanger `monster` may take another form.
     /// C: mon.c:decide_to_shapeshift()
-    pub fn maybe_shift_shape(&mut self, monster: MonsterId) {
+    pub(super) fn maybe_shift_shape(&mut self, monster: MonsterId) {
         let m = self.monsters.get(monster).clone();
         let was_female = m.female;
         let vampire = m.is_vampire_shapeshifter();
@@ -956,7 +951,7 @@ impl Game {
 
     /// Monster `monster`, in a new form, loses the armor that no longer fits.
     /// C: worn.c:mon_break_armor()
-    pub fn monster_breaks_armor(&mut self, monster: MonsterId, by_polymorph: bool) {
+    pub(super) fn monster_breaks_armor(&mut self, monster: MonsterId, by_polymorph: bool) {
         let t = self.monster_type_of(monster);
         let m = self.monsters.get(monster);
         let (x, y) = (m.x, m.y);

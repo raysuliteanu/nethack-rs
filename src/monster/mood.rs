@@ -25,7 +25,7 @@ fn plural(word: &str) -> String {
 impl Game {
     /// Says that sleeping monster `monster` wakes, if the hero sees it.
     /// C: mon.c:wake_msg()
-    pub fn wake_message(&mut self, monster: MonsterId, interesting: bool) {
+    pub(crate) fn wake_message(&mut self, monster: MonsterId, interesting: bool) {
         if !self.monsters.get(monster).sleeping || !self.can_see_monster(monster) {
             return;
         }
@@ -42,7 +42,7 @@ impl Game {
     /// Wakes monster `monster`, which shows itself, and is angry if the hero
     /// attacked it.
     /// C: mon.c:wakeup()
-    pub fn wake_up(&mut self, monster: MonsterId, via_attack: bool) {
+    pub(crate) fn wake_up(&mut self, monster: MonsterId, via_attack: bool) {
         let was_sleeping = self.monsters.get(monster).sleeping;
         self.wake_message(monster, via_attack);
         let m = self.monsters.get_mut(monster);
@@ -83,7 +83,7 @@ impl Game {
 
     /// Wakes the monsters near the hero; with `pet_call`, pets come.
     /// C: mon.c:wake_nearby()
-    pub fn wake_nearby_monsters(&mut self, pet_call: bool) {
+    pub(crate) fn wake_nearby_monsters(&mut self, pet_call: bool) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let distance = self.hero.experience_level * 20;
         self.wake_monsters_within(x, y, distance, pet_call);
@@ -92,7 +92,7 @@ impl Game {
     /// Wakes the monsters within squared `distance` of (`x`, `y`), or all of
     /// them for 0.
     /// C: mon.c:wake_nearto()
-    pub fn wake_monsters_near(&mut self, x: i16, y: i16, distance: i32) {
+    pub(crate) fn wake_monsters_near(&mut self, x: i16, y: i16, distance: i32) {
         self.wake_monsters_within(x, y, distance, false);
     }
 
@@ -134,7 +134,7 @@ impl Game {
     /// Ends the disguise of mimic `monster`.
     /// C: mon.c:seemimic()
     /// C: makemon.c:freemcorpsenm()
-    pub fn reveal_mimic(&mut self, monster: MonsterId) {
+    pub(crate) fn reveal_mimic(&mut self, monster: MonsterId) {
         let blocked_light = self.appearance_blocks_light(monster);
         let m = self.monsters.get_mut(monster);
         if let Some(x) = m.extensions.as_mut() {
@@ -153,7 +153,7 @@ impl Game {
     /// The hero has done something to anger monster `monster`, by attacking it
     /// if `via_attack`.
     /// C: mon.c:setmangry()
-    pub fn make_monster_angry(&mut self, monster: MonsterId, via_attack: bool) {
+    pub(crate) fn make_monster_angry(&mut self, monster: MonsterId, via_attack: bool) {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         if via_attack
             && self.engraving_text_at_strict(hero_x, hero_y, "Elbereth")
@@ -210,7 +210,7 @@ impl Game {
 
     /// Makes the quest guardians angry about the death of their leader.
     /// C: mon.c:anger_quest_guardians()
-    pub fn anger_quest_guardians(&mut self) {
+    pub(super) fn anger_quest_guardians(&mut self) {
         for id in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(id);
             if !m.is_dead() && !m.is_off_map() && m.species == self.role.guard_species {
@@ -368,7 +368,7 @@ impl Game {
     /// The town watch turns on the hero, silently if `silent`; true if there
     /// was a peaceful watchman.
     /// C: mon.c:angry_guards()
-    pub fn anger_guards(&mut self, silent: bool) -> bool {
+    pub(crate) fn anger_guards(&mut self, silent: bool) -> bool {
         let (mut count, mut near, mut seen, mut slept) = (0, 0, 0, 0);
         for id in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(id);
@@ -426,7 +426,7 @@ impl Game {
     /// The town watch makes peace with the hero.
     /// C: mon.c:pacify_guards()
     /// C: mon.c:pacify_guard()
-    pub fn pacify_guards(&mut self) {
+    pub(crate) fn pacify_guards(&mut self) {
         for id in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(id);
             if !m.is_dead() && !m.is_off_map() && self.monster_type_of(id).is_watch() {
@@ -439,7 +439,7 @@ impl Game {
     /// C: mon.c:m_respond()
     /// C: mon.c:m_respond_shrieker()
     /// C: mon.c:m_respond_medusa()
-    pub fn monster_responds(&mut self, monster: MonsterId) {
+    pub(crate) fn monster_responds(&mut self, monster: MonsterId) {
         let m = self.monsters.get(monster);
         let (x, y, species) = (m.x, m.y, m.species);
         let hero = self.hero.position;

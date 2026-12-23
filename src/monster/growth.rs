@@ -23,7 +23,7 @@ impl Game {
     /// Gremlin or mold `creature` multiplies, perhaps from the heat of
     /// `attacker`; its hit points are cut in half.
     /// C: potion.c:split_mon()
-    pub fn split_monster(
+    pub(crate) fn split_monster(
         &mut self,
         creature: crate::monster::traits::Creature,
         attacker: Option<crate::monster::traits::Creature>,
@@ -70,7 +70,11 @@ impl Game {
     /// wraith corpse without one, and may grow into a bigger form; false if
     /// it died of it.
     /// C: makemon.c:grow_up()
-    pub fn grow_up_monster(&mut self, monster: MonsterId, victim: Option<MonsterId>) -> bool {
+    pub(crate) fn grow_up_monster(
+        &mut self,
+        monster: MonsterId,
+        victim: Option<MonsterId>,
+    ) -> bool {
         // Monster died after killing enemy but before calling this function;
         // currently possible if killing a gas spore.
         if self.monsters.get(monster).is_dead() {
@@ -222,7 +226,12 @@ impl Game {
     /// A copy of monster `monster` at (`x`, `y`), or next to it if `x` is 0,
     /// with half its hit points.
     /// C: makemon.c:clone_mon()
-    pub fn clone_monster(&mut self, monster: MonsterId, x: i16, y: i16) -> Option<MonsterId> {
+    pub(crate) fn clone_monster(
+        &mut self,
+        monster: MonsterId,
+        x: i16,
+        y: i16,
+    ) -> Option<MonsterId> {
         let original = self.monsters.get(monster).clone();
         // May be too weak or have been extinguished for population control.
         if original.hit_points <= 1

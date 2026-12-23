@@ -31,21 +31,21 @@ use crate::tables::ids::*;
 
 /// How a migrating monster arrives.
 /// C: MIGR_RANDOM
-pub const MIGR_RANDOM: i16 = 0;
+pub(crate) const MIGR_RANDOM: i16 = 0;
 /// C: MIGR_PORTAL
-pub const MIGR_PORTAL: i16 = 8;
-pub const MIGR_APPROX_XY: i16 = 1;
-pub const MIGR_EXACT_XY: i16 = 2;
-pub const MIGR_STAIRS_UP: i16 = 3;
-pub const MIGR_STAIRS_DOWN: i16 = 4;
-pub const MIGR_LADDER_UP: i16 = 5;
-pub const MIGR_LADDER_DOWN: i16 = 6;
-pub const MIGR_SSTAIRS: i16 = 7;
+pub(super) const MIGR_PORTAL: i16 = 8;
+pub(super) const MIGR_APPROX_XY: i16 = 1;
+pub(crate) const MIGR_EXACT_XY: i16 = 2;
+pub(super) const MIGR_STAIRS_UP: i16 = 3;
+pub(super) const MIGR_STAIRS_DOWN: i16 = 4;
+pub(super) const MIGR_LADDER_UP: i16 = 5;
+pub(super) const MIGR_LADDER_DOWN: i16 = 6;
+pub(super) const MIGR_SSTAIRS: i16 = 7;
 /// C: MIGR_WITH_HERO
-pub const MIGR_WITH_HERO: i16 = 9;
+pub(super) const MIGR_WITH_HERO: i16 = 9;
 /// Grab what else migrated for its kind.
 /// C: MIGR_LEFTOVERS
-pub const LEFTOVERS: i16 = 8192;
+pub(super) const LEFTOVERS: i16 = 8192;
 
 /// A value of `ObjectType::direction`.
 /// C: RAY
@@ -57,7 +57,7 @@ const WAND_BACKFIRE_CHANCE: i32 = 100;
 /// How a monster means to get out of trouble.
 /// C: MUSE_SCR_TELEPORTATION
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Defense {
+pub(super) enum Defense {
     TeleportScroll,
     TeleportSelf,
     Healing,
@@ -84,7 +84,7 @@ pub enum Defense {
 /// What a monster means to use against the hero.
 /// C: MUSE_WAN_DEATH
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Offense {
+pub(crate) enum Offense {
     /// A wand that shoots a ray.
     RayWand,
     Horn,
@@ -100,7 +100,7 @@ pub enum Offense {
 /// What else a monster means to do with its things.
 /// C: MUSE_POT_GAIN_LEVEL
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum MiscUse {
+pub(super) enum MiscUse {
     GainLevel,
     MakeInvisible,
     Invisibility,
@@ -280,7 +280,7 @@ impl Game {
 
     /// Monster `monster` can't move for `turns` turns.
     /// C: mhitm.c:paralyze_monst()
-    pub fn paralyze_monster(&mut self, monster: MonsterId, turns: i32) {
+    pub(crate) fn paralyze_monster(&mut self, monster: MonsterId, turns: i32) {
         let m = self.monsters.get_mut(monster);
         m.can_move = false;
         m.frozen_timeout = turns.min(127) as _;
@@ -466,7 +466,7 @@ impl Game {
     /// What monster `monster` could use to get away or heal, if it needs to,
     /// or, with `trying_to_flee`, because it has nowhere to go.
     /// C: muse.c:find_defensive()
-    pub fn find_defensive_item(
+    pub(super) fn find_defensive_item(
         &mut self,
         monster: MonsterId,
         trying_to_flee: bool,
@@ -789,7 +789,7 @@ impl Game {
     /// Monster `monster` uses what [`Game::find_defensive_item`] found; false
     /// if it still has its turn.
     /// C: muse.c:use_defensive()
-    pub fn use_defensive_item(
+    pub(super) fn use_defensive_item(
         &mut self,
         monster: MonsterId,
         (defense, object): (Defense, Option<ObjectId>),
@@ -1150,7 +1150,7 @@ impl Game {
 
     /// The hero finds trap `trap`, even unseen.
     /// C: trap.c:feeltrap()
-    pub fn feel_trap(&mut self, trap: usize) {
+    pub(crate) fn feel_trap(&mut self, trap: usize) {
         self.level.traps[trap].seen = true;
         self.map_trap(trap, true);
         // In case it's beneath something, redisplay the something.
@@ -1160,7 +1160,7 @@ impl Game {
 
     /// The hero sees trap `trap`.
     /// C: trap.c:seetrap()
-    pub fn see_trap(&mut self, trap: usize) {
+    pub(crate) fn see_trap(&mut self, trap: usize) {
         if !self.level.traps[trap].seen {
             self.level.traps[trap].seen = true;
             let Coord { x, y } = self.level.traps[trap].position;
@@ -1232,7 +1232,7 @@ impl Game {
 
     /// Whether (`x`, `y`) is the wall or portcullis end of a drawbridge.
     /// C: dbridge.c:is_drawbridge_wall()
-    pub fn is_drawbridge_wall(&self, x: i16, y: i16) -> bool {
+    pub(crate) fn is_drawbridge_wall(&self, x: i16, y: i16) -> bool {
         const DB_DIR: u8 = 3;
         // Where the span is, and the direction it is then raised in.
         const SPANS: [(i16, i16, u8); 4] = [(1, 0, 3), (-1, 0, 2), (0, -1, 1), (0, 1, 0)];
@@ -1393,7 +1393,7 @@ impl Game {
 
     /// Monster `monster` sees again, with a message if `message`.
     /// C: muse.c:mcureblindness()
-    pub fn cure_monster_blindness(&mut self, monster: MonsterId, message: bool) {
+    pub(crate) fn cure_monster_blindness(&mut self, monster: MonsterId, message: bool) {
         let m = self.monsters.get_mut(monster);
         if m.can_see {
             return;
@@ -1453,7 +1453,10 @@ impl Game {
     /// What monster `monster` could use against the hero.
     /// C: muse.c:find_offensive()
     /// C: muse.c:m_use_undead_turning()
-    pub fn find_offensive_item(&mut self, monster: MonsterId) -> Option<(Offense, ObjectId)> {
+    pub(crate) fn find_offensive_item(
+        &mut self,
+        monster: MonsterId,
+    ) -> Option<(Offense, ObjectId)> {
         let m = self.monsters.get(monster).clone();
         let t = self.monster_types[m.species as usize];
         if m.peaceful || t.is_animal() || t.mindless() || t.has_no_hands() {
@@ -1634,7 +1637,7 @@ impl Game {
 
     /// Whether (`x`, `y`) stops what is thrown or shot.
     /// C: mthrowu.c:blocking_terrain()
-    pub fn blocks_missiles(&self, x: i16, y: i16) -> bool {
+    fn blocks_missiles(&self, x: i16, y: i16) -> bool {
         if !is_on_map(x, y) {
             return true;
         }
@@ -1649,7 +1652,7 @@ impl Game {
     /// near enough for a missile. `boulders` says what boulders do: 0 block,
     /// 1 are ignored, 2 may block.
     /// C: mthrowu.c:linedup()
-    pub fn line_to(
+    pub(crate) fn line_to(
         &mut self,
         target_x: i16,
         target_y: i16,
@@ -1705,14 +1708,14 @@ impl Game {
     /// Whether monster `monster` is lined up with where it thinks the hero is.
     /// C: mthrowu.c:lined_up()
     /// C: mthrowu.c:m_lined_up()
-    pub fn monster_lined_up(&mut self, monster: MonsterId) -> bool {
+    pub(crate) fn monster_lined_up(&mut self, monster: MonsterId) -> bool {
         self.line_to_hero(monster).is_some()
     }
 
     /// The offset from monster `monster` to where it thinks the hero is, if
     /// they are in line.
     /// C: mthrowu.c:m_lined_up()
-    pub fn line_to_hero(&mut self, monster: MonsterId) -> Option<(i16, i16)> {
+    pub(crate) fn line_to_hero(&mut self, monster: MonsterId) -> Option<(i16, i16)> {
         // Hero concealment usually trumps monst awareness of being lined up.
         if self.hero_polymorphed()
             && self.rng.below(25) != 0
@@ -1740,7 +1743,7 @@ impl Game {
 
     /// Whether monster `monster` wields a launcher and has what it shoots.
     /// C: mthrowu.c:m_has_launcher_and_ammo()
-    pub fn has_launcher_and_ammunition(&self, monster: MonsterId) -> bool {
+    pub(super) fn has_launcher_and_ammunition(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
         m.weapon.is_some_and(|launcher| {
             self.is_launcher(launcher)
@@ -1757,7 +1760,7 @@ impl Game {
     /// C: mhitu.c:ranged_attk_available()
     /// C: mondata.c:get_atkdam_type()
     /// C: mhitu.c:mon_avoiding_this_attack()
-    pub fn ranged_attack_available(&mut self, monster: MonsterId) -> bool {
+    pub(super) fn ranged_attack_available(&mut self, monster: MonsterId) -> bool {
         const RANDOM_BREATHS: [i32; 8] = [
             AD_MAGM, AD_FIRE, AD_COLD, AD_SLEE, AD_DISN, AD_ELEC, AD_DRST, AD_ACID,
         ];
@@ -1788,7 +1791,10 @@ impl Game {
 
     /// What monster `monster` could do with its things for its own good.
     /// C: muse.c:find_misc()
-    pub fn find_misc_item(&mut self, monster: MonsterId) -> Option<(MiscUse, Option<ObjectId>)> {
+    pub(super) fn find_misc_item(
+        &mut self,
+        monster: MonsterId,
+    ) -> Option<(MiscUse, Option<ObjectId>)> {
         let m = self.monsters.get(monster).clone();
         let t = self.monster_types[m.species as usize];
         if t.is_animal() || t.mindless() {
@@ -2136,7 +2142,7 @@ impl Game {
     /// The bugle of monster `bugler`, or the hero's, wakes soldiers and scares
     /// others.
     /// C: music.c:awaken_soldiers()
-    pub fn awaken_soldiers(&mut self, bugler: Creature) {
+    pub(crate) fn awaken_soldiers(&mut self, bugler: Creature) {
         let level = match bugler {
             Creature::Hero => self.hero.experience_level,
             Creature::Monster(m) => i32::from(self.monster_type_of(m).level),
@@ -2177,7 +2183,7 @@ impl Game {
     /// Monster `monster` uses what [`Game::find_misc_item`] found; false if it
     /// still has its turn.
     /// C: muse.c:use_misc()
-    pub fn use_misc_item(
+    pub(super) fn use_misc_item(
         &mut self,
         monster: MonsterId,
         (use_, object): (MiscUse, Option<ObjectId>),
@@ -2446,7 +2452,7 @@ impl Game {
 
     /// Whether monster `monster` would go for `object`, as something to use.
     /// C: muse.c:searches_for_item()
-    pub fn seeks_item(&self, monster: MonsterId, object: ObjectId) -> bool {
+    pub(super) fn seeks_item(&self, monster: MonsterId, object: ObjectId) -> bool {
         let creature = Creature::Monster(monster);
         let m = self.monsters.get(monster);
         let t = &self.monster_types[m.species as usize];
@@ -2539,7 +2545,10 @@ impl Game {
     /// Whether monster `monster` reflects rays, and by what.
     /// C: muse.c:mon_reflects()
     /// C: artifact.c:arti_reflects()
-    pub fn monster_reflection(&self, monster: MonsterId) -> Option<(&'static str, Option<i16>)> {
+    pub(crate) fn monster_reflection(
+        &self,
+        monster: MonsterId,
+    ) -> Option<(&'static str, Option<i16>)> {
         let worn_kind = |mask| {
             self.which_armor(monster, mask)
                 .map(|a| self.objects.get(a).kind)
@@ -2570,7 +2579,7 @@ impl Game {
 
     /// Whether monster `monster` reflects rays.
     /// C: muse.c:mon_reflects()
-    pub fn monster_reflects(&self, monster: MonsterId) -> bool {
+    pub(crate) fn monster_reflects(&self, monster: MonsterId) -> bool {
         self.monster_reflection(monster).is_some()
     }
 
@@ -2596,7 +2605,7 @@ impl Game {
     /// What monster `monster` carries that would keep it from turning to
     /// stone.
     /// C: muse.c:munstone()
-    pub fn find_stoning_cure(&self, monster: MonsterId) -> Option<ObjectId> {
+    pub(crate) fn find_stoning_cure(&self, monster: MonsterId) -> Option<ObjectId> {
         let can_open_tins = self.could_open_tin(monster);
         self.objects
             .object_chain(self.monsters.get(monster).inventory)
@@ -2635,7 +2644,7 @@ impl Game {
     /// Monster `monster` eats or drinks `object` as a cure, for `stoning` or
     /// for confusion.
     /// C: muse.c:mon_consume_unstone()
-    pub fn monster_eats_cure(
+    pub(crate) fn monster_eats_cure(
         &mut self,
         monster: MonsterId,
         object: ObjectId,

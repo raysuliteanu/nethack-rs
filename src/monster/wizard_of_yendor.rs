@@ -149,7 +149,7 @@ impl Game {
     /// Each turn that the hero has the Amulet: it hints at portals when worn or
     /// wielded, and the Wizard might wake.
     /// C: wizard.c:amulet()
-    pub fn amulet_turn(&mut self) {
+    pub(crate) fn amulet_turn(&mut self) {
         let amulet = [self.worn.amulet, self.worn.weapon]
             .into_iter()
             .flatten()
@@ -330,7 +330,7 @@ impl Game {
 
     /// Covetous `monster` teleports to heal, to its prize, or to the hero.
     /// C: wizard.c:tactics()
-    pub fn covetous_tactics(&mut self, monster: MonsterId) {
+    pub(super) fn covetous_tactics(&mut self, monster: MonsterId) {
         let strategy = self.choose_strategy(monster);
         let m = self.monsters.get_mut(monster);
         m.strategy = (m.strategy & (STRAT_WAITMASK | STRAT_APPEARMSG)) | strategy.bits();
@@ -453,7 +453,7 @@ impl Game {
 
     /// The Wizard makes a double of himself.
     /// C: wizard.c:clonewiz()
-    pub fn clone_wizard(&mut self) {
+    pub(super) fn clone_wizard(&mut self) {
         let hero = self.hero.position;
         let Some(double) = self.make_monster(Some(PM_WIZARD_OF_YENDOR), hero.x, hero.y, MM_NOWAIT)
         else {
@@ -480,7 +480,7 @@ impl Game {
 
     /// The Wizard returns, for some unexpected fun.
     /// C: wizard.c:resurrect()
-    pub fn resurrect_wizard(&mut self) {
+    pub(crate) fn resurrect_wizard(&mut self) {
         let (verb, wizard) = if self.action_context.wizard_count == 0 {
             // Make a new Wizard.
             let hero = self.hero.position;
@@ -544,7 +544,7 @@ impl Game {
 
     /// Makes trouble for the hero who managed to kill the Wizard.
     /// C: wizard.c:intervene()
-    pub fn wizard_intervenes(&mut self) {
+    pub(crate) fn wizard_intervenes(&mut self) {
         let here = self.hero.level;
         // Cases 0 and 5 don't apply on the Astral level.
         let which = if self.topology.is_named(here, "astral") {
@@ -572,7 +572,7 @@ impl Game {
     /// The Wizard of Yendor is removed from play, dead or escaped from the
     /// dungeon.
     /// C: wizard.c:wizdeadorgone()
-    pub fn wizard_dead_or_gone(&mut self) {
+    pub(super) fn wizard_dead_or_gone(&mut self) {
         self.action_context.wizard_count -= 1;
         if !self.hero.events.demigod {
             self.hero.events.demigod = true;
@@ -586,7 +586,7 @@ impl Game {
 
     /// `monster` insults or intimidates the hero.
     /// C: wizard.c:cuss()
-    pub fn monster_cusses(&mut self, monster: MonsterId) {
+    pub(super) fn monster_cusses(&mut self, monster: MonsterId) {
         if self.deaf() {
             return;
         }

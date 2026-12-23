@@ -23,7 +23,7 @@ use crate::tables::ids::*;
 /// How a single species is wiped out.
 /// C: REALLY, PLAYER, ONTHRONE
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Genocide {
+pub(crate) enum Genocide {
     /// A cursed scroll makes some of them instead.
     Reversed,
     Chosen,
@@ -77,7 +77,7 @@ impl Game {
 
     /// Wipes out a class of monsters that the player names.
     /// C: read.c:do_class_genocide()
-    pub fn genocide_class(&mut self) {
+    fn genocide_class(&mut self) {
         let mut attempt = 0;
         loop {
             if attempt >= 5 {
@@ -352,7 +352,7 @@ impl Game {
     /// Wipes out a species that the player names, or the hero's own, or makes
     /// some of it.
     /// C: read.c:do_genocide()
-    pub fn genocide_species(&mut self, how: Genocide) {
+    pub(crate) fn genocide_species(&mut self, how: Genocide) {
         let own = matches!(how, Genocide::Own { .. });
         let (species, kills_hero) = if own {
             (self.hero.original_species, true)
@@ -458,7 +458,7 @@ impl Game {
     /// Monsters of wiped out species die, and shapechangers that look like one
     /// take another form.
     /// C: mon.c:kill_genocided_monsters()
-    pub fn kill_genocided_monsters(&mut self) {
+    pub(crate) fn kill_genocided_monsters(&mut self) {
         for monster in self.monsters.monster_chain(self.level.monsters) {
             if !self.monsters.contains(monster) || self.monsters.get(monster).is_dead() {
                 continue;

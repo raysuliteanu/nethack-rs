@@ -65,7 +65,7 @@ impl Game {
     /// `summoner`, or the Wizard of Yendor if `None`, summons a monster or two:
     /// how many there are more.
     /// C: minion.c:msummon()
-    pub fn summon_kin(&mut self, summoner: Option<MonsterId>) -> i32 {
+    pub(crate) fn summon_kin(&mut self, summoner: Option<MonsterId>) -> i32 {
         let (t, alignment, lawful_minion) = match summoner {
             Some(monster) => {
                 let t = self.monster_type_of(monster);
@@ -242,7 +242,7 @@ impl Game {
     /// The god of `alignment` sends a minion against the hero, with a speech
     /// if `talks`.
     /// C: minion.c:summon_minion()
-    pub fn god_summons_minion(&mut self, alignment: i8, talks: bool) {
+    pub(crate) fn god_summons_minion(&mut self, alignment: i8, talks: bool) {
         let species = match alignment {
             1 => self.random_lawful_minion(),
             0 => Some(self.random_elemental()),
@@ -283,7 +283,7 @@ impl Game {
     /// Peaceful `demon` speaks to the hero, and may want a bribe; true if it
     /// won't attack.
     /// C: minion.c:demon_talk()
-    pub fn demon_talks(&mut self, demon: MonsterId) -> bool {
+    pub(super) fn demon_talks(&mut self, demon: MonsterId) -> bool {
         if self.hero_wields_artifact(ART_EXCALIBUR as _)
             || self.hero_wields_artifact(ART_DEMONBANE as _)
         {
@@ -404,7 +404,7 @@ impl Game {
 
     /// The hero offers `monster` gold: how much they give.
     /// C: minion.c:bribe()
-    pub fn bribe_monster(&mut self, monster: MonsterId, prompt: &str) -> i64 {
+    pub(super) fn bribe_monster(&mut self, monster: MonsterId, prompt: &str) -> i64 {
         let money = self.money_count();
         let answer = self.ask_line(prompt);
         let mut offer = leading_number(&answer);
@@ -449,13 +449,13 @@ impl Game {
     }
 
     /// C: minion.c:dprince()
-    pub fn random_demon_prince(&mut self, alignment: i8) -> Option<i16> {
+    fn random_demon_prince(&mut self, alignment: i8) -> Option<i16> {
         self.random_named_demon(PM_ORCUS, PM_DEMOGORGON, alignment)
             .or_else(|| self.random_demon_lord(alignment))
     }
 
     /// C: minion.c:dlord()
-    pub fn random_demon_lord(&mut self, alignment: i8) -> Option<i16> {
+    pub(crate) fn random_demon_lord(&mut self, alignment: i8) -> Option<i16> {
         self.random_named_demon(PM_JUIBLEX, PM_YEENOGHU, alignment)
             .or_else(|| self.random_ordinary_demon(alignment))
     }
@@ -483,7 +483,7 @@ impl Game {
 
     /// A demon that is no lord or prince, of `alignment`; `A_NONE` is for any.
     /// C: minion.c:ndemon()
-    pub fn random_ordinary_demon(&mut self, alignment: i8) -> Option<i16> {
+    pub(crate) fn random_ordinary_demon(&mut self, alignment: i8) -> Option<i16> {
         self.random_aligned_species_of_class(S_DEMON, 0, alignment)
             .filter(|&species| self.monster_types[species as usize].is_ordinary_demon())
     }
@@ -491,7 +491,7 @@ impl Game {
     /// The hero's guardian `angel` has been affected by conflict, so abandons
     /// them; `None` if it hasn't been created yet.
     /// C: minion.c:lose_guardian_angel()
-    pub fn lose_guardian_angel(&mut self, angel: Option<MonsterId>) {
+    pub(super) fn lose_guardian_angel(&mut self, angel: Option<MonsterId>) {
         if let Some(angel) = angel {
             if self.can_spot_monster(angel) {
                 let name = self.monster_name_upper(angel);
@@ -517,7 +517,7 @@ impl Game {
     /// The hero has just entered the Astral Plane, and gets a tame guardian
     /// angel if worthy.
     /// C: minion.c:gain_guardian_angel()
-    pub fn gain_guardian_angel(&mut self) {
+    pub(crate) fn gain_guardian_angel(&mut self) {
         self.hear_again(); // Attempt to cure any deafness now.
         let deaf = self.deaf();
         if self.conflict() {

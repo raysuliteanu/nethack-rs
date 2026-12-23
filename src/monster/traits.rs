@@ -27,18 +27,18 @@ use crate::tables::ids::*;
 /// A participant in a fight or other effect: the hero, for whom C passes
 /// `&youmonst`, or a monster.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Creature {
+pub(crate) enum Creature {
     Hero,
     Monster(MonsterId),
 }
 
 impl Creature {
-    pub fn is_hero(self) -> bool {
+    pub(crate) fn is_hero(self) -> bool {
         self == Creature::Hero
     }
 
     /// The monster, when it is not the hero.
-    pub fn monster(self) -> Option<MonsterId> {
+    pub(crate) fn monster(self) -> Option<MonsterId> {
         match self {
             Creature::Hero => None,
             Creature::Monster(id) => Some(id),
@@ -53,25 +53,25 @@ const APPEARANCE_KIND_MASK: u8 = 0x7;
 impl Monster {
     /// What kind of thing the monster poses as (`APPEARANCE_*`).
     /// C macro: monst.h:M_AP_TYPE()
-    pub fn appearance_kind(&self) -> u8 {
+    pub(crate) fn appearance_kind(&self) -> u8 {
         self.appearance_type & APPEARANCE_KIND_MASK
     }
 
     /// Asleep or unable to move.
     /// C macro: monst.h:helpless()
-    pub fn is_helpless(&self) -> bool {
+    pub(crate) fn is_helpless(&self) -> bool {
         self.sleeping || !self.can_move
     }
 
     /// Not on the map: dead, or on its way to another level.
     /// C macro: monst.h:mon_offmap()
-    pub fn is_off_map(&self) -> bool {
+    pub(crate) fn is_off_map(&self) -> bool {
         self.state != crate::monster::MON_FLOOR
     }
 
     /// Blind for good.
     /// C macro: monst.h:mon_perma_blind()
-    pub fn is_permanently_blind(&self) -> bool {
+    fn is_permanently_blind(&self) -> bool {
         !self.can_see && self.blinded_timeout == 0
     }
 }
@@ -79,7 +79,7 @@ impl Monster {
 impl Game {
     /// Whether `monster` could see the hero from where it is.
     /// C macro: vision.h:m_canseeu()
-    pub fn monster_can_see_hero(&self, monster: MonsterId) -> bool {
+    pub(crate) fn monster_can_see_hero(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
         (!self.invisible() || self.monster_type_of(monster).perceives())
             && !self.underwater()
@@ -88,7 +88,7 @@ impl Game {
 
     /// Creature `creature`'s current form.
     /// C: the `data` of a `struct monst`, `youmonst` included
-    pub fn creature_type(&self, creature: Creature) -> MonsterType {
+    pub(crate) fn creature_type(&self, creature: Creature) -> MonsterType {
         match creature {
             Creature::Hero => self.monster_types[self.hero.current_species as usize],
             Creature::Monster(id) => self.monster_type_of(id),
@@ -96,7 +96,7 @@ impl Game {
     }
 
     /// Where creature `creature` is.
-    pub fn creature_position(&self, creature: Creature) -> (i16, i16) {
+    pub(crate) fn creature_position(&self, creature: Creature) -> (i16, i16) {
         match creature {
             Creature::Hero => (self.hero.position.x, self.hero.position.y),
             Creature::Monster(id) => {
@@ -107,7 +107,7 @@ impl Game {
     }
 
     /// The weapon creature `creature` wields.
-    pub fn creature_weapon(&self, creature: Creature) -> Option<ObjectId> {
+    fn creature_weapon(&self, creature: Creature) -> Option<ObjectId> {
         match creature {
             Creature::Hero => self.worn.weapon,
             Creature::Monster(id) => self.monsters.get(id).weapon,
@@ -115,7 +115,7 @@ impl Game {
     }
 
     /// The first object creature `creature` carries.
-    pub fn creature_inventory(&self, creature: Creature) -> Option<ObjectId> {
+    pub(crate) fn creature_inventory(&self, creature: Creature) -> Option<ObjectId> {
         match creature {
             Creature::Hero => self.inventory,
             Creature::Monster(id) => self.monsters.get(id).inventory,
@@ -124,7 +124,7 @@ impl Game {
 
     /// What creature `creature` wears in slot `mask` (`W_*`).
     /// C: worn.c:which_armor(), for the hero too
-    pub fn creature_armor(&self, creature: Creature, mask: i64) -> Option<ObjectId> {
+    pub(crate) fn creature_armor(&self, creature: Creature, mask: i64) -> Option<ObjectId> {
         match creature {
             Creature::Monster(id) => self.which_armor(id, mask),
             Creature::Hero => match mask {
@@ -142,26 +142,26 @@ impl Game {
 
     /// Whether the hero is inside monster `monster`.
     /// C macro: monst.h:engulfing_u()
-    pub fn is_engulfing_hero(&self, monster: MonsterId) -> bool {
+    pub(crate) fn is_engulfing_hero(&self, monster: MonsterId) -> bool {
         self.hero.swallowed && self.hero.stuck_to == Some(monster)
     }
 
     /// Whether monster `monster` is next to the hero.
     /// C macro: you.h:m_next2u()
-    pub fn monster_next_to_hero(&self, monster: MonsterId) -> bool {
+    pub(crate) fn monster_next_to_hero(&self, monster: MonsterId) -> bool {
         self.monster_distance_to_hero(monster) <= 2
     }
 
     /// The squared distance from monster `monster` to the hero.
     /// C macro: hack.h:mdistu()
-    pub fn monster_distance_to_hero(&self, monster: MonsterId) -> i32 {
+    pub(crate) fn monster_distance_to_hero(&self, monster: MonsterId) -> i32 {
         let m = self.monsters.get(monster);
         self.distance_to_hero(m.x, m.y)
     }
 
     /// Whether monster `monster` has a clear line of sight to (`x`, `y`).
     /// C macro: vision.h:m_cansee()
-    pub fn monster_sees_location(&self, monster: MonsterId, x: i16, y: i16) -> bool {
+    pub(super) fn monster_sees_location(&self, monster: MonsterId, x: i16, y: i16) -> bool {
         let m = self.monsters.get(monster);
         self.vision
             .clear_path(i32::from(m.x), i32::from(m.y), i32::from(x), i32::from(y))
@@ -169,7 +169,7 @@ impl Game {
 
     /// Whether monster `monster` sees the hero.
     /// C macro: vision.h:m_canseeu()
-    pub fn monster_sees_hero(&self, monster: MonsterId) -> bool {
+    pub(super) fn monster_sees_hero(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
         (!self.hero_invisible() || self.monster_types[m.species as usize].perceives())
             && !self.underwater()
@@ -178,39 +178,39 @@ impl Game {
 
     /// The hero is invisible.
     /// C macro: youprop.h:Invis
-    pub fn hero_invisible(&self) -> bool {
+    pub(crate) fn hero_invisible(&self) -> bool {
         self.has_property(INVIS) && self.hero.properties[INVIS].blocked == 0
     }
 
     /// C macro: youprop.h:Displaced
-    pub fn hero_displaced(&self) -> bool {
+    pub(crate) fn hero_displaced(&self) -> bool {
         self.has_property(DISPLACED)
     }
 
     /// C macro: youprop.h:Conflict
-    pub fn conflict(&self) -> bool {
+    pub(crate) fn conflict(&self) -> bool {
         self.has_property(CONFLICT)
     }
 
     /// C macro: youprop.h:Aggravate_monster
-    pub fn aggravates_monsters(&self) -> bool {
+    pub(super) fn aggravates_monsters(&self) -> bool {
         self.has_property(AGGRAVATE_MONSTER)
     }
 
     /// C macro: youprop.h:Protection_from_shape_changers
-    pub fn protected_from_shape_changers(&self) -> bool {
+    pub(crate) fn protected_from_shape_changers(&self) -> bool {
         self.has_property(PROT_FROM_SHAPE_CHANGERS)
     }
 
     /// The level has Sokoban's rules.
     /// C macro: rm.h:Sokoban
-    pub fn sokoban_rules(&self) -> bool {
+    pub(crate) fn sokoban_rules(&self) -> bool {
         self.level.sokoban_rules
     }
 
     /// The first object of type `object_type` that monster `monster` carries.
     /// C: mthrowu.c:m_carrying()
-    pub fn monster_carries(&self, monster: MonsterId, object_type: i16) -> Option<ObjectId> {
+    pub(crate) fn monster_carries(&self, monster: MonsterId, object_type: i16) -> Option<ObjectId> {
         let mut next = self.monsters.get(monster).inventory;
         while let Some(id) = next {
             let o = self.objects.get(id);
@@ -225,7 +225,7 @@ impl Game {
     /// Whether the weapon or dragon scales of creature `creature` protect it
     /// from damage type `damage_type`.
     /// C: mondata.c:defended()
-    pub fn is_defended(&self, creature: Creature, damage_type: i32) -> bool {
+    pub(crate) fn is_defended(&self, creature: Creature, damage_type: i32) -> bool {
         let weapon = self.creature_weapon(creature);
         if weapon.is_some_and(|w| {
             self.objects.get(w).artifact != 0 && self.defends(damage_type as u8, w)
@@ -245,13 +245,13 @@ impl Game {
 
     /// Whether disease does not harm the hero.
     /// C macro: youprop.h:Sick_resistance()
-    pub fn resists_sickness(&self) -> bool {
+    pub(crate) fn resists_sickness(&self) -> bool {
         self.has_property(SICK_RES) || self.is_defended(Creature::Hero, AD_DISE)
     }
 
     /// For the hero or a monster.
     /// C: mondata.c:Resists_Elem()
-    pub fn creature_resists_element(&self, creature: Creature, property: u8) -> bool {
+    fn creature_resists_element(&self, creature: Creature, property: u8) -> bool {
         match creature {
             Creature::Monster(id) => self.resists_element(id, property),
             Creature::Hero => {
@@ -274,48 +274,48 @@ impl Game {
     }
 
     /// C macro: monst.h:resists_fire()
-    pub fn resists_fire(&self, creature: Creature) -> bool {
+    pub(crate) fn resists_fire(&self, creature: Creature) -> bool {
         self.creature_resists_element(creature, FIRE_RES)
     }
 
     /// C macro: monst.h:resists_cold()
-    pub fn resists_cold(&self, creature: Creature) -> bool {
+    pub(crate) fn resists_cold(&self, creature: Creature) -> bool {
         self.creature_resists_element(creature, COLD_RES)
     }
 
     /// C macro: monst.h:resists_sleep()
-    pub fn resists_sleep(&self, creature: Creature) -> bool {
+    pub(crate) fn resists_sleep(&self, creature: Creature) -> bool {
         self.creature_resists_element(creature, SLEEP_RES)
     }
 
     /// C macro: monst.h:resists_disint()
-    pub fn resists_disintegration(&self, creature: Creature) -> bool {
+    pub(crate) fn resists_disintegration(&self, creature: Creature) -> bool {
         self.creature_resists_element(creature, DISINT_RES)
     }
 
     /// C macro: monst.h:resists_elec()
-    pub fn resists_shock(&self, creature: Creature) -> bool {
+    pub(crate) fn resists_shock(&self, creature: Creature) -> bool {
         self.creature_resists_element(creature, SHOCK_RES)
     }
 
     /// C macro: monst.h:resists_poison()
-    pub fn resists_poison(&self, creature: Creature) -> bool {
+    pub(crate) fn resists_poison(&self, creature: Creature) -> bool {
         self.creature_resists_element(creature, POISON_RES)
     }
 
     /// C macro: monst.h:resists_acid()
-    pub fn resists_acid(&self, creature: Creature) -> bool {
+    pub(crate) fn resists_acid(&self, creature: Creature) -> bool {
         self.creature_resists_element(creature, ACID_RES)
     }
 
     /// C macro: monst.h:resists_ston()
-    pub fn resists_stoning(&self, creature: Creature) -> bool {
+    pub(crate) fn resists_stoning(&self, creature: Creature) -> bool {
         self.creature_resists_element(creature, STONE_RES)
     }
 
     /// Whether creature `creature` cannot lose levels to draining.
     /// C: mondata.c:resists_drli()
-    pub fn resists_level_drain(&self, creature: Creature) -> bool {
+    pub(crate) fn resists_level_drain(&self, creature: Creature) -> bool {
         let monster_type = self.creature_type(creature);
         monster_type.is_undead()
             || monster_type.is_demon()
@@ -332,7 +332,7 @@ impl Game {
     /// Whether creature `creature` resists magic: by its form, its weapon, or
     /// what it wears or carries.
     /// C: mondata.c:resists_magm()
-    pub fn resists_magic(&self, creature: Creature) -> bool {
+    pub(crate) fn resists_magic(&self, creature: Creature) -> bool {
         let monster_type = self.creature_type(creature);
         if monster_type.has_damage_type(AD_MAGM)
             || monster_type.index == i32::from(PM_BABY_GRAY_DRAGON)
@@ -369,7 +369,7 @@ impl Game {
     /// Whether light cannot blind creature `creature`, perhaps because it
     /// cannot see already.
     /// C: mondata.c:resists_blnd()
-    pub fn resists_blinding(&mut self, creature: Creature) -> bool {
+    pub(crate) fn resists_blinding(&mut self, creature: Creature) -> bool {
         let monster_type = self.creature_type(creature);
         let blind_already = match creature {
             Creature::Hero => self.blind() || self.unaware(),
@@ -397,7 +397,7 @@ impl Game {
 
     /// Whether an artifact keeps light from blinding creature `creature`.
     /// C: mondata.c:resists_blnd_by_arti()
-    pub fn resists_blinding_by_artifact(&self, creature: Creature) -> bool {
+    pub(crate) fn resists_blinding_by_artifact(&self, creature: Creature) -> bool {
         self.creature_weapon(creature)
             .is_some_and(|w| self.objects.get(w).artifact != 0 && self.defends(AD_BLND as u8, w))
             || self
@@ -410,7 +410,7 @@ impl Game {
     /// Whether `attacker` (or nobody in particular) can blind `defender` with
     /// an attack of type `attack_type`, perhaps with `object`.
     /// C: mondata.c:can_blnd()
-    pub fn can_blind(
+    pub(crate) fn can_blind(
         &mut self,
         attacker: Option<Creature>,
         defender: Creature,
@@ -511,7 +511,7 @@ impl Game {
 
     /// The hero wears something that covers the eyes.
     /// C macro: youprop.h:Blindfolded
-    pub fn hero_blindfolded(&self) -> bool {
+    pub(crate) fn hero_blindfolded(&self) -> bool {
         self.worn
             .blindfold
             .is_some_and(|b| self.objects.get(b).kind != LENSES)
@@ -519,7 +519,7 @@ impl Game {
 
     /// Whether creature `creature` can blow a horn or whistle.
     /// C: mondata.c:can_blow()
-    pub fn can_blow(&self, creature: Creature) -> bool {
+    pub(crate) fn can_blow(&self, creature: Creature) -> bool {
         let t = self.creature_type(creature);
         if (t.is_silent() || t.sound == MS_BUZZ)
             && (t.breathless() || t.is_very_small() || !t.has_head() || t.symbol == S_EEL)
@@ -531,7 +531,7 @@ impl Game {
 
     /// Whether creature `creature` can recite spells and prayers.
     /// C: mondata.c:can_chant()
-    pub fn can_chant(&self, creature: Creature) -> bool {
+    pub(crate) fn can_chant(&self, creature: Creature) -> bool {
         let t = self.creature_type(creature);
         !((creature.is_hero() && self.has_property(STRANGLED))
             || t.is_silent()
@@ -542,7 +542,7 @@ impl Game {
 
     /// Whether creature `creature` can be strangled.
     /// C: mondata.c:can_be_strangled()
-    pub fn can_be_strangled(&self, creature: Creature) -> bool {
+    pub(crate) fn can_be_strangled(&self, creature: Creature) -> bool {
         let t = self.creature_type(creature);
         if !t.has_head() {
             return false;
@@ -561,18 +561,18 @@ impl Game {
 
     /// Whether monsters of type `monster_type` can follow the hero's trail.
     /// C: mondata.c:can_track()
-    pub fn can_track(&self, monster_type: &MonsterType) -> bool {
+    pub(super) fn can_track(&self, monster_type: &MonsterType) -> bool {
         self.hero_wields_artifact(ART_EXCALIBUR) || monster_type.has_eyes()
     }
 
     /// Whether `object` is made to fight with: a weapon or a weapon-tool.
-    pub fn is_weapon_or_tool(&self, object: ObjectId) -> bool {
+    pub(crate) fn is_weapon_or_tool(&self, object: ObjectId) -> bool {
         self.objects.get(object).class == WEAPON_CLASS || self.is_weapon_tool(object)
     }
 
     /// Whether the hero wields artifact `artifact`.
     /// C macro: obj.h:u_wield_art()
-    pub fn hero_wields_artifact(&self, artifact: i16) -> bool {
+    pub(super) fn hero_wields_artifact(&self, artifact: i16) -> bool {
         self.worn
             .weapon
             .is_some_and(|w| i16::from(self.objects.get(w).artifact) == artifact)
@@ -580,7 +580,7 @@ impl Game {
 
     /// The most damage `attacker` could take back from attacking `defender`.
     /// C: mondata.c:max_passive_dmg()
-    pub fn max_passive_damage(&self, defender: MonsterId, attacker: MonsterId) -> i32 {
+    pub(super) fn max_passive_damage(&self, defender: MonsterId, attacker: MonsterId) -> i32 {
         let attacker_type = self.monster_type_of(attacker);
         let defender_type = self.monster_type_of(defender);
         let attacks = attacker_type
@@ -634,7 +634,7 @@ impl Game {
     /// Whether monster `monster`, next to the hero, follows to another level.
     /// C: mondata.c:levl_follower()
     /// C: shk.c:is_fshk()
-    pub fn is_level_follower(&self, monster: MonsterId) -> bool {
+    pub(super) fn is_level_follower(&self, monster: MonsterId) -> bool {
         if self.hero.steed == Some(monster) {
             return true;
         }
@@ -658,21 +658,21 @@ impl Game {
 
     /// Whether monster `monster` carries the Amulet of Yendor.
     /// C: wizard.c:mon_has_amulet()
-    pub fn monster_has_amulet(&self, monster: MonsterId) -> bool {
+    pub(crate) fn monster_has_amulet(&self, monster: MonsterId) -> bool {
         self.monster_carries(monster, AMULET_OF_YENDOR).is_some()
     }
 
     /// Monsters that see the hero learn that the hero resists `resistances`
     /// (`M_SEEN_*`).
     /// C: mondata.c:monstseesu()
-    pub fn monsters_notice_resistance(&mut self, resistances: u64) {
+    pub(crate) fn monsters_notice_resistance(&mut self, resistances: u64) {
         self.update_seen_resistances(resistances, true);
     }
 
     /// Monsters that see the hero learn that the hero does not resist
     /// `resistances` (`M_SEEN_*`).
     /// C: mondata.c:monstunseesu()
-    pub fn monsters_forget_resistance(&mut self, resistances: u64) {
+    pub(crate) fn monsters_forget_resistance(&mut self, resistances: u64) {
         self.update_seen_resistances(resistances, false);
     }
 
@@ -694,7 +694,7 @@ impl Game {
 
     /// Gives monster `monster` the hero's intrinsic resistances.
     /// C: mondata.c:give_u_to_m_resistances()
-    pub fn give_hero_resistances(&mut self, monster: MonsterId) {
+    pub(crate) fn give_hero_resistances(&mut self, monster: MonsterId) {
         for property in FIRE_RES..=STONE_RES {
             if self.hero.properties[property].intrinsic & INTRINSIC != 0 {
                 self.monsters.get_mut(monster).intrinsics |=
@@ -705,7 +705,7 @@ impl Game {
 
     /// Whether monster `monster` resists the hero's conflict this time.
     /// C: mondata.c:resist_conflict()
-    pub fn resists_conflict(&mut self, monster: MonsterId) -> bool {
+    pub(crate) fn resists_conflict(&mut self, monster: MonsterId) -> bool {
         let charisma = i32::from(self.current_attribute(A_CHA));
         let level = i32::from(self.monsters.get(monster).level);
         let resist_chance = (charisma - level + self.hero.experience_level).min(19);
@@ -714,7 +714,7 @@ impl Game {
 
     /// Monsters that can see trap `trap` learn of its kind.
     /// C: mondata.c:mons_see_trap()
-    pub fn monsters_see_trap(&mut self, trap: usize) {
+    pub(crate) fn monsters_see_trap(&mut self, trap: usize) {
         let (position, kind) = {
             let t = &self.level.traps[trap];
             (t.position, i32::from(t.kind))
@@ -740,7 +740,7 @@ impl Game {
     /// Whether monster `monster` cannot teleport here, which the hero may see
     /// fail.
     /// C: teleport.c:tele_restrict()
-    pub fn teleport_restricted(&mut self, monster: MonsterId) -> bool {
+    pub(crate) fn teleport_restricted(&mut self, monster: MonsterId) -> bool {
         if !self.no_teleport_level(monster) {
             return false;
         }
@@ -755,7 +755,7 @@ impl Game {
 
     /// Whether monster `monster`'s disguise blocks light.
     /// C macro: monst.h:is_lightblocker_mappear()
-    pub fn appearance_blocks_light(&self, monster: MonsterId) -> bool {
+    pub(super) fn appearance_blocks_light(&self, monster: MonsterId) -> bool {
         use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
         let m = self.monsters.get(monster);
         match m.appearance_kind() {
@@ -774,7 +774,12 @@ impl Game {
     /// maximum by `over_maximum` if that is more than it can take. Returns
     /// the points gained.
     /// C: mon.c:healmon()
-    pub fn heal_monster(&mut self, monster: MonsterId, amount: i32, over_maximum: i32) -> i32 {
+    pub(crate) fn heal_monster(
+        &mut self,
+        monster: MonsterId,
+        amount: i32,
+        over_maximum: i32,
+    ) -> i32 {
         let m = self.monsters.get_mut(monster);
         let old = m.hit_points;
         if m.hit_points + amount > m.max_hit_points + over_maximum {
@@ -789,12 +794,12 @@ impl Game {
 
     /// Monster `monster`'s armor class, with what it wears.
     /// C: worn.c:find_mac()
-    pub fn monster_armor_class(&self, monster: MonsterId) -> i32 {
+    pub(crate) fn monster_armor_class(&self, monster: MonsterId) -> i32 {
         self.armor_class_of(self.monsters.get(monster))
     }
 
     /// See [`Game::monster_armor_class`]; for a copy of a monster.
-    pub fn armor_class_of(&self, m: &Monster) -> i32 {
+    pub(super) fn armor_class_of(&self, m: &Monster) -> i32 {
         let mut base = i32::from(self.monster_types[m.species as usize].armor_class);
         for id in self.objects.object_chain(m.inventory) {
             let o = self.objects.get(id);
@@ -813,7 +818,7 @@ impl Game {
     /// Makes monster `monster` invisible for good (or, from a cursed potion,
     /// only until it is not).
     /// C: worn.c:mon_set_minvis()
-    pub fn make_monster_invisible(&mut self, monster: MonsterId, cursed_potion: bool) {
+    pub(crate) fn make_monster_invisible(&mut self, monster: MonsterId, cursed_potion: bool) {
         let m = self.monsters.get_mut(monster);
         m.permanently_invisible = !cursed_potion;
         if !m.invisibility_blocked {

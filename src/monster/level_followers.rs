@@ -33,7 +33,7 @@ impl Game {
     /// follow; those with ties elsewhere stay within reach. With `pets_only`,
     /// for a final escape, only pets come, whatever kept them.
     /// C: dog.c:keepdogs()
-    pub fn gather_followers(&mut self, pets_only: bool) {
+    pub(crate) fn gather_followers(&mut self, pets_only: bool) {
         let hero = self.hero.position;
         for monster in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(monster);
@@ -136,7 +136,7 @@ impl Game {
 
     /// Places the monsters arriving with the hero or migrating here.
     /// C: dog.c:losedogs()
-    pub fn place_arriving_monsters(&mut self) {
+    pub(crate) fn place_arriving_monsters(&mut self) {
         let mut failed = Vec::new();
         // Monsters kept accessible from other levels go back to their places
         // first, so that those accompanying the hero can't steal them.
@@ -348,7 +348,7 @@ impl Game {
     /// A `monster` taken from the migrating ones arrives near the hero: false
     /// if there is no room, which sends it into limbo.
     /// C: dog.c:mon_arrive()
-    pub(crate) fn monster_joins_hero(&mut self, monster: MonsterId) -> bool {
+    pub(super) fn monster_joins_hero(&mut self, monster: MonsterId) -> bool {
         let mut failed = Vec::new();
         self.monster_arrives(monster, false, &mut failed);
         self.failed_arrivals_wait(failed)
@@ -357,7 +357,13 @@ impl Game {
     /// Moves `monster` to (`x`, `y`), or near it if that is no good place,
     /// after moving any monster there away; false if there is no room.
     /// C: mon.c:mnearto()
-    pub fn move_monster_to(&mut self, monster: MonsterId, x: i16, y: i16, flags: u32) -> bool {
+    pub(crate) fn move_monster_to(
+        &mut self,
+        monster: MonsterId,
+        x: i16,
+        y: i16,
+        flags: u32,
+    ) -> bool {
         let other = self.monster_at_position(x, y);
         if other == Some(monster) {
             return true;
@@ -380,7 +386,13 @@ impl Game {
 
     /// Moves `monster` to (`x`, `y`) or near it; false if there is no room.
     /// C: mon.c:mnearto(), leaving any monster there alone
-    pub fn move_monster_near(&mut self, monster: MonsterId, x: i16, y: i16, flags: u32) -> bool {
+    pub(super) fn move_monster_near(
+        &mut self,
+        monster: MonsterId,
+        x: i16,
+        y: i16,
+        flags: u32,
+    ) -> bool {
         let m = self.monsters.get(monster).clone();
         if (m.x, m.y) == (x, y) && self.monster_at_position(x, y) == Some(monster) {
             return true;
@@ -399,7 +411,7 @@ impl Game {
     /// There is no room for `monster`, which will come back to this level.
     /// C: mon.c:m_into_limbo()
     /// C: mon.c:migrate_mon()
-    pub fn monster_into_limbo(&mut self, monster: MonsterId) {
+    pub(crate) fn monster_into_limbo(&mut self, monster: MonsterId) {
         self.monsters.get_mut(monster).state |= MON_LIMBO;
         if self.monsters.get(monster).x != 0 {
             self.unstick_monster(monster);
@@ -411,7 +423,7 @@ impl Game {
 
     /// There is no room for `monster` on the level.
     /// C: mon.c:deal_with_overcrowding()
-    pub fn deal_with_overcrowding(&mut self, monster: MonsterId) {
+    pub(super) fn deal_with_overcrowding(&mut self, monster: MonsterId) {
         if self.topology.in_endgame(self.hero.level) {
             self.monster_crowds_out_another(monster);
         } else {
@@ -421,7 +433,7 @@ impl Game {
 
     /// `monster` has spent `turns` away from the hero.
     /// C: dog.c:mon_catchup_elapsed_time()
-    pub fn monster_catches_up(&mut self, monster: MonsterId, turns: i64) {
+    pub(super) fn monster_catches_up(&mut self, monster: MonsterId, turns: i64) {
         let turns = turns.min(i64::from(i16::MAX) - 1) as i32;
         let pass = |left: i32| match left {
             0 => 0,
@@ -494,7 +506,7 @@ impl Game {
     /// Protection from shape changers may be different now from when `monster`
     /// was last on the level.
     /// C: mon.c:restore_cham()
-    pub(crate) fn restore_shapeshifter(&mut self, monster: MonsterId) {
+    pub(super) fn restore_shapeshifter(&mut self, monster: MonsterId) {
         let m = self.monsters.get(monster);
         if !self.protected_from_shape_changers() && !m.cancelled {
             if m.shapeshifter_species == NON_PM {
@@ -653,7 +665,7 @@ impl Game {
 
     /// The hero arrives where `monster` is; one of them moves.
     /// C: do.c:u_collide_m()
-    pub fn hero_collides_with_monster(&mut self, monster: MonsterId) {
+    pub(crate) fn hero_collides_with_monster(&mut self, monster: MonsterId) {
         // Randomly move you to an adjacent spot or else the monster to any
         // nearby location.
         let hero = self.hero.position;
@@ -685,7 +697,7 @@ impl Game {
 
     /// Moves `monster` next to the hero.
     /// C: mon.c:mnexto()
-    pub fn move_monster_next_to_with(&mut self, monster: MonsterId, flags: u32) {
+    pub(crate) fn move_monster_next_to_with(&mut self, monster: MonsterId, flags: u32) {
         let hero = self.hero.position;
         if self.hero.steed == Some(monster) {
             // Keep your steed in sync with you instead.

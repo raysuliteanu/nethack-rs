@@ -138,7 +138,7 @@ impl Game {
     /// Makes mimic `monster` look like an object or furniture suiting its
     /// place.
     /// C: makemon.c:set_mimic_sym()
-    pub fn set_mimic_appearance(&mut self, monster: MonsterId) {
+    pub(crate) fn set_mimic_appearance(&mut self, monster: MonsterId) {
         if self.has_property(crate::tables::ids::PROT_FROM_SHAPE_CHANGERS) {
             return;
         }
@@ -368,7 +368,7 @@ impl Game {
 
     /// Frees everything in container `object`.
     /// C: shk.c:delete_contents()
-    pub fn delete_contents(&mut self, object: crate::game::ObjectId) {
+    pub(crate) fn delete_contents(&mut self, object: crate::game::ObjectId) {
         while let Some(content) = self.objects.get(object).contents {
             self.extract_object(content);
             self.free_object_tree(content);
@@ -385,7 +385,7 @@ impl Game {
     /// Hides monster `monster` under an object or in water where it is, if it
     /// can; true if hidden.
     /// C: mon.c:hideunder(), for a monster
-    pub fn hide_under(&mut self, monster: MonsterId) -> bool {
+    pub(in crate::monster) fn hide_under(&mut self, monster: MonsterId) -> bool {
         let m = self.monster(monster).clone();
         let monster_type = self.monster_types[m.species as usize];
         let (x, y) = (m.x, m.y);
@@ -491,7 +491,7 @@ impl Game {
     }
 
     /// C: dogmove.c:cursed_object_at()
-    pub(crate) fn cursed_object_at(&self, x: i16, y: i16) -> bool {
+    pub(in crate::monster) fn cursed_object_at(&self, x: i16, y: i16) -> bool {
         let head = self.level.objects_at[x as usize * crate::dungeon::level::ROWNO + y as usize];
         self.objects
             .next_here_chain(head)
@@ -502,7 +502,7 @@ impl Game {
     /// Names monster `monster` `name` (cut to `PL_PSIZ - 1` bytes).
     /// C: do_name.c:christen_monst()
     /// C: do_name.c:new_mgivenname()
-    pub fn name_monster(&mut self, monster: MonsterId, name: &str) {
+    pub(crate) fn name_monster(&mut self, monster: MonsterId, name: &str) {
         let name = if name.len() + 1 > crate::object::artifact::PL_PSIZ {
             &name[..crate::object::artifact::PL_PSIZ - 1]
         } else {
@@ -517,7 +517,7 @@ impl Game {
 
     /// A random ghost name, or the player's.
     /// C: do_name.c:rndghostname()
-    pub fn random_ghost_name(&mut self) -> String {
+    fn random_ghost_name(&mut self) -> String {
         if self.rng.below(7) != 0 {
             GHOSTNAMES[self.rng.below(GHOSTNAMES.len() as i32) as usize].to_owned()
         } else {
@@ -1072,7 +1072,7 @@ impl Game {
     /// kind, or `all` of them, as an orc gang's loot waits for the gang's orcs.
     /// C: dokick.c:deliver_obj_to_mon(), with DF_NONE or DF_ALL.
     /// C: do_name.c:free_oname()
-    pub(crate) fn deliver_object_to_monster(&mut self, monster: MonsterId, all: bool) {
+    pub(in crate::monster) fn deliver_object_to_monster(&mut self, monster: MonsterId, all: bool) {
         const MIGR_TO_SPECIES: i64 = 4096;
         const DELIVER_PM: u64 = M2_UNDEAD
             | M2_WERE

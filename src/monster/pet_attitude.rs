@@ -28,14 +28,14 @@ use crate::tables::ids::*;
 impl Game {
     /// Whether egg `object` is too old to hatch.
     /// C macro: obj.h:stale_egg()
-    pub fn is_stale_egg(&self, object: ObjectId) -> bool {
+    pub(crate) fn is_stale_egg(&self, object: ObjectId) -> bool {
         const MAX_EGG_HATCH_TIME: i64 = 200;
         self.moves - self.objects.get(object).age > 2 * MAX_EGG_HATCH_TIME
     }
 
     /// Whether `object` is any role's quest artifact.
     /// C: questpgr.c:is_quest_artifact()
-    pub fn is_quest_artifact(&self, object: ObjectId) -> bool {
+    pub(crate) fn is_quest_artifact(&self, object: ObjectId) -> bool {
         let artifact = self.objects.get(object).artifact as i16;
         artifact != 0 && artifact == self.role.quest_artifact
     }
@@ -43,7 +43,7 @@ impl Game {
     /// How good `object` is for pet `monster`: `DOGFOOD`, `CADAVER` and so
     /// on.
     /// C: dog.c:dogfood()
-    pub fn pet_food_quality(&mut self, monster: MonsterId, object: ObjectId) -> i32 {
+    pub(crate) fn pet_food_quality(&mut self, monster: MonsterId, object: ObjectId) -> i32 {
         let creature = Creature::Monster(monster);
         let m = self.monsters.get(monster).clone();
         let t = self.monster_types[m.species as usize];
@@ -410,7 +410,7 @@ impl Game {
     /// Pet `monster`, back from the dead or abandoned for long, may be less
     /// tame; `was_dead` says which, and to be quiet.
     /// C: dog.c:wary_dog()
-    pub fn make_pet_wary(&mut self, monster: MonsterId, was_dead: bool) {
+    pub(crate) fn make_pet_wary(&mut self, monster: MonsterId, was_dead: bool) {
         let quietly = was_dead;
         self.finish_monster_meal(monster);
         if self.monsters.get(monster).tameness == 0 {
@@ -506,7 +506,7 @@ impl Game {
 
     /// The hero has mistreated pet `monster`.
     /// C: dog.c:abuse_dog()
-    pub fn abuse_pet(&mut self, monster: MonsterId) {
+    pub(crate) fn abuse_pet(&mut self, monster: MonsterId) {
         if self.monsters.get(monster).tameness == 0 {
             return;
         }
@@ -547,7 +547,7 @@ impl Game {
     /// Takes the leash off monster `monster`, saying so if `feedback`.
     /// C: apply.c:m_unleash()
     /// C: apply.c:get_mleash()
-    pub fn unleash_monster(&mut self, monster: MonsterId, feedback: bool) {
+    pub(crate) fn unleash_monster(&mut self, monster: MonsterId, feedback: bool) {
         if feedback {
             if self.can_see_monster(monster) {
                 let name = self.monster_name_upper(monster);

@@ -27,20 +27,20 @@ impl Game {
     /// monsters leave alone.
     /// C macro: obj.h:is_mines_prize()
     /// C macro: obj.h:is_soko_prize()
-    pub fn is_branch_prize(&self, object: ObjectId) -> bool {
+    pub(super) fn is_branch_prize(&self, object: ObjectId) -> bool {
         let id = self.objects.get(object).id;
         let prizes = &self.action_context.achievements;
         id == prizes.mines_prize_id || id == prizes.sokoban_prize_id
     }
 
     /// C macro: objclass.h:is_organic()
-    pub fn is_organic(&self, object: ObjectId) -> bool {
+    pub(crate) fn is_organic(&self, object: ObjectId) -> bool {
         self.material(object) <= WOOD
     }
 
     /// Whether eating `object` would change the eater's shape.
     /// C macro: obj.h:polyfood()
-    pub fn is_polymorphing_food(&self, object: ObjectId) -> bool {
+    pub(crate) fn is_polymorphing_food(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         let species = o.corpse_species;
         matches!(o.kind, CORPSE | EGG | TIN)
@@ -50,7 +50,7 @@ impl Game {
     }
 
     /// C macro: objclass.h:is_metallic()
-    pub fn is_metallic(&self, object: ObjectId) -> bool {
+    pub(crate) fn is_metallic(&self, object: ObjectId) -> bool {
         (IRON..=MITHRIL).contains(&self.material(object))
     }
 
@@ -70,7 +70,7 @@ impl Game {
     /// What was in container `container`, which monster `monster` has eaten,
     /// spills out, or into a gelatinous cube.
     /// C: mon.c:meatbox()
-    pub fn monster_empties_container(&mut self, monster: MonsterId, container: ObjectId) {
+    fn monster_empties_container(&mut self, monster: MonsterId, container: ObjectId) {
         let m = self.monsters.get(monster);
         let (x, y) = (m.x, m.y);
         let engulfs = m.species == PM_GELATINOUS_CUBE;
@@ -104,7 +104,7 @@ impl Game {
     /// C macro: obj.h:polyfood()
     /// C macro: obj.h:mlevelgain()
     /// C macro: obj.h:mhealup()
-    pub fn monster_consumes(&mut self, monster: MonsterId, object: ObjectId) {
+    pub(super) fn monster_consumes(&mut self, monster: MonsterId, object: ObjectId) {
         let creature = Creature::Monster(monster);
         let m = self.monsters.get(monster);
         let is_pet = m.tameness != 0;
@@ -186,7 +186,7 @@ impl Game {
 
     /// Monster `monster` gains what eating a corpse of type `species` gives.
     /// C: mon.c:mon_givit()
-    pub fn monster_gains_from_corpse(&mut self, monster: MonsterId, species: i16) {
+    pub(crate) fn monster_gains_from_corpse(&mut self, monster: MonsterId, species: i16) {
         let property = self.corpse_intrinsic(species);
         let seen = self.can_see_monster(monster);
         if self.monsters.get(monster).is_dead() {
@@ -226,7 +226,7 @@ impl Game {
 
     /// Gives monster `monster` resistance `property`, with a message.
     /// C: mon.c:mon_give_prop()
-    pub fn give_monster_property(&mut self, monster: MonsterId, property: u8) {
+    pub(crate) fn give_monster_property(&mut self, monster: MonsterId, property: u8) {
         // Pets don't have all the fields that the hero does, so they can't
         // get all the same intrinsics.
         let message = match property {
@@ -261,7 +261,7 @@ impl Game {
 
     /// Monster `monster` may eat metal where it is.
     /// C: mon.c:meatmetal()
-    pub fn monster_eats_metal(&mut self, monster: MonsterId) -> MonsterMeal {
+    pub(super) fn monster_eats_metal(&mut self, monster: MonsterId) -> MonsterMeal {
         let creature = Creature::Monster(monster);
         let m = self.monsters.get(monster);
         // If a pet, eating is handled separately, in dog.c.
@@ -332,7 +332,7 @@ impl Game {
 
     /// Gelatinous cube `monster` eats and engulfs what lies where it is.
     /// C: mon.c:meatobj()
-    pub fn monster_eats_objects(&mut self, monster: MonsterId) -> MonsterMeal {
+    pub(super) fn monster_eats_objects(&mut self, monster: MonsterId) -> MonsterMeal {
         let creature = Creature::Monster(monster);
         let m = self.monsters.get(monster);
         if m.tameness != 0 {
@@ -444,7 +444,7 @@ impl Game {
 
     /// Corpse eater `monster` may eat a corpse where it is.
     /// C: mon.c:meatcorpse()
-    pub fn monster_eats_corpse(&mut self, monster: MonsterId) -> MonsterMeal {
+    pub(super) fn monster_eats_corpse(&mut self, monster: MonsterId) -> MonsterMeal {
         let m = self.monsters.get(monster);
         if m.tameness != 0 {
             return MonsterMeal::Nothing;
@@ -495,7 +495,7 @@ impl Game {
 
     /// Monster `monster` picks up the gold where it is.
     /// C: mon.c:mpickgold()
-    pub fn monster_picks_up_gold(&mut self, monster: MonsterId) {
+    pub(super) fn monster_picks_up_gold(&mut self, monster: MonsterId) {
         let m = self.monsters.get(monster);
         let (x, y, is_guard) = (m.x, m.y, m.is_guard);
         let Some(gold) = self.gold_at(x, y) else {
@@ -517,7 +517,7 @@ impl Game {
     /// Monster `monster` picks up something it wants where it is; true if it
     /// did.
     /// C: mon.c:mpickstuff()
-    pub fn monster_picks_up(&mut self, monster: MonsterId) -> bool {
+    pub(super) fn monster_picks_up(&mut self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
         let (x, y) = (m.x, m.y);
         // Prevent shopkeepers from leaving the door of their shop.
@@ -586,7 +586,7 @@ impl Game {
 
     /// The weight monster `monster` carries.
     /// C: mon.c:curr_mon_load()
-    pub fn monster_load(&self, monster: MonsterId) -> i32 {
+    pub(crate) fn monster_load(&self, monster: MonsterId) -> i32 {
         let m = self.monsters.get(monster);
         let throws_rocks = self.monster_types[m.species as usize].throws_rocks();
         self.objects
@@ -600,7 +600,7 @@ impl Game {
 
     /// The most that monster `monster` can carry.
     /// C: mon.c:max_mon_load()
-    pub fn monster_max_load(&self, monster: MonsterId) -> i32 {
+    pub(super) fn monster_max_load(&self, monster: MonsterId) -> i32 {
         let t = self.monster_type_of(monster);
         // Base monster carrying capacity is equal to human maximum carrying
         // capacity, or half human maximum if not strong. (For a polymorphed
@@ -621,7 +621,7 @@ impl Game {
 
     /// Whether touching `object` does not harm monster `monster`.
     /// C: mon.c:can_touch_safely()
-    pub fn can_touch_safely(&mut self, monster: MonsterId, object: ObjectId) -> bool {
+    pub(super) fn can_touch_safely(&mut self, monster: MonsterId, object: ObjectId) -> bool {
         let m = self.monsters.get(monster);
         let o = self.objects.get(object);
         if o.kind == CORPSE {
@@ -645,7 +645,7 @@ impl Game {
 
     /// How many of `object` monster `monster` can carry, 0 for none.
     /// C: mon.c:can_carry()
-    pub fn monster_can_carry(&mut self, monster: MonsterId, object: ObjectId) -> i32 {
+    pub(crate) fn monster_can_carry(&mut self, monster: MonsterId, object: ObjectId) -> i32 {
         const LARGEST_INT: i32 = 32767;
         let t = self.monster_type_of(monster);
         if t.cant_pick_up() || !self.can_touch_safely(monster, object) {
@@ -699,7 +699,7 @@ impl Game {
     /// Why monster `monster` cannot fit through a tight diagonal gap, if it
     /// cannot.
     /// C: hack.c:cant_squeeze_thru(), for a monster
-    pub fn monster_cant_squeeze_through(&self, monster: MonsterId) -> bool {
+    pub(super) fn monster_cant_squeeze_through(&self, monster: MonsterId) -> bool {
         const TOO_MUCH_FOR_DIAGONAL: i32 = 600;
         let t = self.monster_type_of(monster);
         if t.passes_walls() {
@@ -716,7 +716,7 @@ impl Game {
 
     /// The gold pieces in the list from `head`.
     /// C: steal.c:findgold()
-    pub fn gold_in(&self, head: Option<ObjectId>) -> Option<ObjectId> {
+    pub(crate) fn gold_in(&self, head: Option<ObjectId>) -> Option<ObjectId> {
         self.objects
             .object_chain(head)
             .into_iter()
@@ -725,7 +725,7 @@ impl Game {
 
     /// Monster `monster` drops `object`, with a message if `verbosely`.
     /// C: steal.c:mdrop_obj()
-    pub fn monster_drops(&mut self, monster: MonsterId, object: ObjectId, verbosely: bool) {
+    pub(crate) fn monster_drops(&mut self, monster: MonsterId, object: ObjectId, verbosely: bool) {
         let m = self.monsters.get(monster);
         let (x, y, tame) = (m.x, m.y, m.tameness != 0);
         let worn = self.objects.get(object).worn_mask;
@@ -773,7 +773,7 @@ impl Game {
     /// Monster `monster` drops everything it carries, or, as a pet, what it
     /// has no use for; with `show`, the hero sees the spot change.
     /// C: steal.c:relobj()
-    pub fn monster_drops_all(&mut self, monster: MonsterId, show: bool, is_pet: bool) {
+    pub(super) fn monster_drops_all(&mut self, monster: MonsterId, show: bool, is_pet: bool) {
         let m = self.monsters.get(monster);
         let (x, y, is_guard) = (m.x, m.y, m.is_guard);
         // Vault guard's gold goes away rather than be dropped...
@@ -806,7 +806,7 @@ impl Game {
     }
 
     /// The name of monster `monster`'s body part `part`, in the plural.
-    pub fn monster_body_parts(&self, monster: MonsterId, part: usize) -> String {
+    pub(super) fn monster_body_parts(&self, monster: MonsterId, part: usize) -> String {
         let part = self.monster_body_part(monster, part);
         String::from_utf8_lossy(&make_plural(part.as_bytes())).into_owned()
     }

@@ -54,7 +54,7 @@ impl Game {
     /// The starting pet's type: the role's, the player's choice, or a
     /// kitten or little dog at random.
     /// C: dog.c:pet_type()
-    pub fn pet_type(&mut self) -> i16 {
+    fn pet_type(&mut self) -> i16 {
         if self.role.pet_species != NON_PM {
             self.role.pet_species
         } else if self.preferred_pet == b'c' {
@@ -157,7 +157,7 @@ impl Game {
     /// Figurine `object`, or a spell, makes a monster at (`x`, `y`) that is
     /// probably a pet.
     /// C: dog.c:make_familiar()
-    pub fn make_familiar(
+    pub(crate) fn make_familiar(
         &mut self,
         object: Option<ObjectId>,
         x: i16,
@@ -241,7 +241,7 @@ impl Game {
     /// Makes `monster` a tame pet; with `everything`, also resets what it
     /// has learned.
     /// C: dog.c:initedog()
-    pub fn init_pet_memory(&mut self, monster: MonsterId, everything: bool) {
+    pub(crate) fn init_pet_memory(&mut self, monster: MonsterId, everything: bool) {
         let min_hungry_time = self.moves + 1000;
         let domestic = self.monster_type_of(monster).is_domestic();
         let min_tameness = if domestic { 10 } else { 5 };
@@ -291,7 +291,7 @@ impl Game {
     /// Records that the hero has seen monster `monster` up close, and with
     /// `photo` that it was photographed.
     /// C: mon.c:see_monster_closeup()
-    pub fn see_monster_close_up(&mut self, monster: MonsterId, photo: bool) {
+    pub(crate) fn see_monster_close_up(&mut self, monster: MonsterId, photo: bool) {
         // Hallucinatory monsters are not recorded.
         if self.hallucination() || (self.blind() && !self.has_property(TELEPAT)) {
             return;
@@ -344,7 +344,7 @@ impl Game {
 
     /// The first object of type `object_type` in the hero's inventory.
     /// C: invent.c:carrying()
-    pub fn carrying(&self, object_type: i16) -> Option<ObjectId> {
+    pub(crate) fn carrying(&self, object_type: i16) -> Option<ObjectId> {
         let mut object = self.inventory;
         while let Some(o) = object {
             if self.objects.get(o).kind == object_type {

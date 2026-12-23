@@ -18,7 +18,7 @@ use crate::tables::ids::*;
 
 /// The other form of werecreature `species`, or `NON_PM`.
 /// C: were.c:counter_were()
-pub fn other_were_form(species: i16) -> i16 {
+pub(crate) fn other_were_form(species: i16) -> i16 {
     match species {
         PM_WEREWOLF => PM_HUMAN_WEREWOLF,
         PM_HUMAN_WEREWOLF => PM_WEREWOLF,
@@ -32,7 +32,7 @@ pub fn other_were_form(species: i16) -> i16 {
 
 /// The werecreature whose animal form is like `species`, or `NON_PM`.
 /// C: were.c:were_beastie()
-pub fn were_form_like(species: i16) -> i16 {
+pub(crate) fn were_form_like(species: i16) -> i16 {
     match species {
         PM_WERERAT | PM_SEWER_RAT | PM_GIANT_RAT | PM_RABID_RAT => PM_WERERAT,
         PM_WEREJACKAL | PM_JACKAL | PM_FOX | PM_COYOTE => PM_WEREJACKAL,
@@ -53,7 +53,7 @@ impl Game {
 
     /// Once a turn, werecreature `monster` may change form.
     /// C: were.c:were_change()
-    pub fn maybe_change_were(&mut self, monster: MonsterId) {
+    pub(super) fn maybe_change_were(&mut self, monster: MonsterId) {
         let t = self.monster_type_of(monster);
         if !t.is_were() {
             return;
@@ -95,7 +95,7 @@ impl Game {
 
     /// Changes werecreature `monster` into its other form.
     /// C: were.c:new_were()
-    pub fn change_were(&mut self, monster: MonsterId) {
+    pub(crate) fn change_were(&mut self, monster: MonsterId) {
         let t = self.monster_type_of(monster);
         // Don't change to the animal form when that is prevented.
         if self.protected_from_shape_changers() && t.is_human() {
@@ -141,7 +141,11 @@ impl Game {
     /// tame if it is the hero who calls. Returns how many came, how many the
     /// hero sees, and what they are.
     /// C: were.c:were_summon()
-    pub fn summon_for_were(&mut self, species: i16, by_hero: bool) -> (i32, i32, &'static str) {
+    pub(crate) fn summon_for_were(
+        &mut self,
+        species: i16,
+        by_hero: bool,
+    ) -> (i32, i32, &'static str) {
         let (mut total, mut visible, mut kind) = (0, 0, "");
         if self.protected_from_shape_changers() && !by_hero {
             return (0, 0, kind);

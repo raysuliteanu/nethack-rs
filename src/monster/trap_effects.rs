@@ -41,7 +41,7 @@ pub(crate) fn squeak(trap: &crate::dungeon::trap::Trap) -> String {
 impl Game {
     /// Trap `trap` goes off under monster `monster`.
     /// C: trap.c:trapeffect_selector()
-    pub(crate) fn trap_affects_monster(
+    pub(super) fn trap_affects_monster(
         &mut self,
         monster: MonsterId,
         trap: usize,
@@ -213,7 +213,7 @@ impl Game {
     /// `missile`, if any, comes at monster `monster`, or it takes `damage`
     /// for certain; true if it dies. `burnt_up` leaves no corpse.
     /// C: trap.c:thitm()
-    pub fn missile_hits_monster(
+    pub(crate) fn missile_hits_monster(
         &mut self,
         level: i32,
         monster: MonsterId,
@@ -775,7 +775,7 @@ impl Game {
 
     /// The depth that a level teleporter leads to.
     /// C: teleport.c:random_teleport_level()
-    pub fn random_teleport_level(&mut self) -> i32 {
+    pub(crate) fn random_teleport_level(&mut self) -> i32 {
         let here = self.hero.level;
         let current = self.topology.depth(here);
         if self.rng.below(5) == 0

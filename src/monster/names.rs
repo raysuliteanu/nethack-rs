@@ -21,7 +21,7 @@ use crate::tables::{GENDERS, Gender, MonsterType};
 /// Which article [`Game::monster_name_with`] puts before a name.
 /// C: ARTICLE_NONE
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Article {
+pub(crate) enum Article {
     None,
     The,
     /// "a" or "an".
@@ -32,28 +32,29 @@ pub enum Article {
 
 /// What to leave out of a monster's name, as C's `SUPPRESS_*` bits.
 /// C: SUPPRESS_IT
-pub const SUPPRESS_IT: u32 = 0x01;
-pub const SUPPRESS_INVISIBLE: u32 = 0x02;
-pub const SUPPRESS_HALLUCINATION: u32 = 0x04;
-pub const SUPPRESS_SADDLE: u32 = 0x08;
-pub const SUPPRESS_MAPPEARANCE: u32 = 0x10;
+pub(crate) const SUPPRESS_IT: u32 = 0x01;
+pub(crate) const SUPPRESS_INVISIBLE: u32 = 0x02;
+pub(crate) const SUPPRESS_HALLUCINATION: u32 = 0x04;
+pub(crate) const SUPPRESS_SADDLE: u32 = 0x08;
+const SUPPRESS_MAPPEARANCE: u32 = 0x10;
 /// Everything above: the monster's exact name.
-pub const EXACT_NAME: u32 = 0x1F;
-pub const SUPPRESS_NAME: u32 = 0x20;
+pub(crate) const EXACT_NAME: u32 = 0x1F;
+pub(crate) const SUPPRESS_NAME: u32 = 0x20;
 /// Use "someone" or "something" instead of "it".
-pub const AUGMENT_IT: u32 = 0x40;
+pub(crate) const AUGMENT_IT: u32 = 0x40;
 
 /// How [`Game::pronoun_gender`] treats a monster that is not seen.
 /// C: PRONOUN_NORMAL
-pub const PRONOUN_NORMAL: u32 = 0;
+#[expect(dead_code, reason = "a value of C's set that nothing uses yet")]
+const PRONOUN_NORMAL: u32 = 0;
 /// Never "it" for want of seeing the monster.
-pub const PRONOUN_NO_IT: u32 = 1;
+const PRONOUN_NO_IT: u32 = 1;
 /// Random when hallucinating.
-pub const PRONOUN_HALLU: u32 = 2;
+const PRONOUN_HALLU: u32 = 2;
 
 /// The name of monster type `monster_type` for a female or male one.
 /// C: do_name.c:pmname()
-pub fn species_name(monster_type: &MonsterType, female: bool) -> &'static str {
+pub(crate) fn species_name(monster_type: &MonsterType, female: bool) -> &'static str {
     monster_type.names[usize::from(female)]
         .or(monster_type.names[2])
         .expect("every monster type has a neutral name")
@@ -63,20 +64,20 @@ impl Game {
     /// Monster `monster`'s type's name, for its gender.
     /// C: do_name.c:mon_pmname()
     /// C: do_name.c:Mgender()
-    pub fn monster_species_name(&self, monster: MonsterId) -> &'static str {
+    pub(crate) fn monster_species_name(&self, monster: MonsterId) -> &'static str {
         let m = self.monsters.get(monster);
         species_name(&self.monster_types[m.species as usize], m.female)
     }
 
     /// Whether monster `monster` has a given name.
     /// C macro: mextra.h:has_mgivenname()
-    pub fn monster_has_given_name(&self, monster: MonsterId) -> bool {
+    pub(crate) fn monster_has_given_name(&self, monster: MonsterId) -> bool {
         self.monster_given_name(monster).is_some()
     }
 
     /// Monster `monster`'s given name, if any.
     /// C macro: mextra.h:MGIVENNAME()
-    pub fn monster_given_name(&self, monster: MonsterId) -> Option<&str> {
+    pub(crate) fn monster_given_name(&self, monster: MonsterId) -> Option<&str> {
         self.monsters
             .get(monster)
             .extensions
@@ -86,7 +87,7 @@ impl Game {
 
     /// Takes away monster `monster`'s given name.
     /// C: do_name.c:free_mgivenname()
-    pub fn remove_monster_given_name(&mut self, monster: MonsterId) {
+    pub(super) fn remove_monster_given_name(&mut self, monster: MonsterId) {
         if let Some(x) = self.monsters.get_mut(monster).extensions.as_mut() {
             x.given_name = None;
         }
@@ -97,7 +98,7 @@ impl Game {
     /// says to leave out. With `called`, a given name follows the type.
     /// C: do_name.c:x_monnam()
     /// C: do_name.c:bogon_is_pname()
-    pub fn monster_name_with(
+    pub(crate) fn monster_name_with(
         &mut self,
         monster: MonsterId,
         article: Article,
@@ -261,62 +262,66 @@ impl Game {
 
     /// "<type> called <name>", without an article.
     /// C: do_name.c:l_monnam()
-    pub fn monster_name_called(&mut self, monster: MonsterId) -> String {
+    pub(crate) fn monster_name_called(&mut self, monster: MonsterId) -> String {
         let suppress = self.suppress_saddle_if_named(monster);
         self.monster_name_with(monster, Article::None, None, suppress, true)
     }
 
     /// "the <monster>", its given name, or "it".
     /// C: do_name.c:mon_nam()
-    pub fn monster_name(&mut self, monster: MonsterId) -> String {
+    pub(crate) fn monster_name(&mut self, monster: MonsterId) -> String {
         let suppress = self.suppress_saddle_if_named(monster);
         self.monster_name_with(monster, Article::The, None, suppress, false)
     }
 
     /// Like [`Game::monster_name`], but never "it", and "your" for a pet.
     /// C: do_name.c:noit_mon_nam()
-    pub fn monster_name_never_it(&mut self, monster: MonsterId) -> String {
+    pub(crate) fn monster_name_never_it(&mut self, monster: MonsterId) -> String {
         let suppress = self.suppress_saddle_if_named(monster) | SUPPRESS_IT;
         self.monster_name_with(monster, Article::Your, None, suppress, false)
     }
 
     /// Like [`Game::monster_name`], but "someone" or "something" for "it".
     /// C: do_name.c:some_mon_nam()
-    pub fn monster_name_or_someone(&mut self, monster: MonsterId) -> String {
+    pub(crate) fn monster_name_or_someone(&mut self, monster: MonsterId) -> String {
         let suppress = self.suppress_saddle_if_named(monster) | AUGMENT_IT;
         self.monster_name_with(monster, Article::The, None, suppress, false)
     }
 
     /// C: do_name.c:Monnam()
-    pub fn monster_name_upper(&mut self, monster: MonsterId) -> String {
+    pub(crate) fn monster_name_upper(&mut self, monster: MonsterId) -> String {
         capitalized(self.monster_name(monster))
     }
 
     /// C: do_name.c:noit_Monnam()
-    pub fn monster_name_never_it_upper(&mut self, monster: MonsterId) -> String {
+    pub(crate) fn monster_name_never_it_upper(&mut self, monster: MonsterId) -> String {
         capitalized(self.monster_name_never_it(monster))
     }
 
     /// C: do_name.c:Some_Monnam()
-    pub fn monster_name_or_someone_upper(&mut self, monster: MonsterId) -> String {
+    pub(crate) fn monster_name_or_someone_upper(&mut self, monster: MonsterId) -> String {
         capitalized(self.monster_name_or_someone(monster))
     }
 
     /// The monster's type, without its given name.
     /// C: do_name.c:noname_monnam()
-    pub fn monster_name_without_given(&mut self, monster: MonsterId, article: Article) -> String {
+    pub(super) fn monster_name_without_given(
+        &mut self,
+        monster: MonsterId,
+        article: Article,
+    ) -> String {
         self.monster_name_with(monster, article, None, SUPPRESS_NAME, false)
     }
 
     /// The monster's own name, even if the hero does not know it.
     /// C: do_name.c:m_monnam()
-    pub fn monster_exact_name(&mut self, monster: MonsterId) -> String {
+    pub(crate) fn monster_exact_name(&mut self, monster: MonsterId) -> String {
         self.monster_name_with(monster, Article::None, None, EXACT_NAME, false)
     }
 
     /// "your <monster>" for a pet, otherwise "the <monster>".
     /// C: do_name.c:y_monnam()
-    pub fn monster_name_your(&mut self, monster: MonsterId) -> String {
+    pub(crate) fn monster_name_your(&mut self, monster: MonsterId) -> String {
         let article = if self.monsters.get(monster).tameness != 0 {
             Article::Your
         } else {
@@ -331,13 +336,17 @@ impl Game {
     }
 
     /// C: do_name.c:YMonnam()
-    pub fn monster_name_your_upper(&mut self, monster: MonsterId) -> String {
+    pub(crate) fn monster_name_your_upper(&mut self, monster: MonsterId) -> String {
         capitalized(self.monster_name_your(monster))
     }
 
     /// "The <adjective> <monster>".
     /// C: do_name.c:Adjmonnam()
-    pub fn monster_name_with_adjective(&mut self, monster: MonsterId, adjective: &str) -> String {
+    pub(crate) fn monster_name_with_adjective(
+        &mut self,
+        monster: MonsterId,
+        adjective: &str,
+    ) -> String {
         let suppress = self.suppress_saddle_if_named(monster);
         capitalized(self.monster_name_with(monster, Article::The, Some(adjective), suppress, false))
     }
@@ -365,20 +374,20 @@ impl Game {
 
     /// "a <monster>".
     /// C: do_name.c:a_monnam()
-    pub fn a_monster_name(&mut self, monster: MonsterId) -> String {
+    pub(crate) fn a_monster_name(&mut self, monster: MonsterId) -> String {
         let suppress = self.suppress_saddle_if_named(monster);
         self.monster_name_with(monster, Article::A, None, suppress, false)
     }
 
     /// C: do_name.c:Amonnam()
-    pub fn a_monster_name_upper(&mut self, monster: MonsterId) -> String {
+    pub(crate) fn a_monster_name_upper(&mut self, monster: MonsterId) -> String {
         capitalized(self.a_monster_name(monster))
     }
 
     /// A monster's name from afar, which on the Astral Plane does not give
     /// a high priest's alignment away.
     /// C: do_name.c:distant_monnam()
-    pub fn distant_monster_name(&mut self, monster: MonsterId, article: Article) -> String {
+    pub(crate) fn distant_monster_name(&mut self, monster: MonsterId, article: Article) -> String {
         let m = self.monsters.get(monster);
         if m.species == PM_HIGH_CLERIC
             && !self.hallucination()
@@ -399,7 +408,11 @@ impl Game {
     /// The name of `monster` as the object of `other`'s action: "itself"
     /// and the like when they are the same.
     /// C: do_name.c:mon_nam_too()
-    pub fn monster_name_or_itself(&mut self, monster: MonsterId, other: MonsterId) -> String {
+    pub(crate) fn monster_name_or_itself(
+        &mut self,
+        monster: MonsterId,
+        other: MonsterId,
+    ) -> String {
         if monster != other {
             return self.monster_name(monster);
         }
@@ -415,7 +428,7 @@ impl Game {
     /// "<name> <verb>s <other text> itself", where `name` already names
     /// `monster`.
     /// C: do_name.c:monverbself()
-    pub fn monster_verb_itself(
+    pub(crate) fn monster_verb_itself(
         &mut self,
         monster: MonsterId,
         name: &str,
@@ -442,7 +455,7 @@ impl Game {
 
     /// The index in `GENDERS` of the pronouns for monster `monster`.
     /// C: mondata.c:pronoun_gender()
-    pub fn pronoun_gender(&mut self, monster: MonsterId, flags: u32) -> usize {
+    fn pronoun_gender(&mut self, monster: MonsterId, flags: u32) -> usize {
         let override_vis = flags & PRONOUN_NO_IT != 0;
         let random_if_hallucinating = flags & PRONOUN_HALLU != 0;
         if random_if_hallucinating && self.hallucination() {
@@ -473,36 +486,37 @@ impl Game {
 
     /// "he", "she", "it" or "they" for monster `monster`.
     /// C macro: you.h:mhe()
-    pub fn monster_he(&mut self, monster: MonsterId) -> &'static str {
+    pub(crate) fn monster_he(&mut self, monster: MonsterId) -> &'static str {
         self.pronouns(monster, PRONOUN_HALLU).he.unwrap_or("it")
     }
 
     /// C macro: you.h:mhim()
-    pub fn monster_him(&mut self, monster: MonsterId) -> &'static str {
+    pub(crate) fn monster_him(&mut self, monster: MonsterId) -> &'static str {
         self.pronouns(monster, PRONOUN_HALLU).him.unwrap_or("it")
     }
 
     /// C macro: you.h:mhis()
-    pub fn monster_his(&mut self, monster: MonsterId) -> &'static str {
+    pub(crate) fn monster_his(&mut self, monster: MonsterId) -> &'static str {
         self.pronouns(monster, PRONOUN_HALLU).his.unwrap_or("its")
     }
 
     /// C macro: you.h:noit_mhe()
-    pub fn monster_he_never_it(&mut self, monster: MonsterId) -> &'static str {
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn monster_he_never_it(&mut self, monster: MonsterId) -> &'static str {
         self.pronouns(monster, PRONOUN_NO_IT | PRONOUN_HALLU)
             .he
             .unwrap_or("it")
     }
 
     /// C macro: you.h:noit_mhim()
-    pub fn monster_him_never_it(&mut self, monster: MonsterId) -> &'static str {
+    pub(crate) fn monster_him_never_it(&mut self, monster: MonsterId) -> &'static str {
         self.pronouns(monster, PRONOUN_NO_IT | PRONOUN_HALLU)
             .him
             .unwrap_or("it")
     }
 
     /// C macro: you.h:noit_mhis()
-    pub fn monster_his_never_it(&mut self, monster: MonsterId) -> &'static str {
+    pub(super) fn monster_his_never_it(&mut self, monster: MonsterId) -> &'static str {
         self.pronouns(monster, PRONOUN_NO_IT | PRONOUN_HALLU)
             .his
             .unwrap_or("its")

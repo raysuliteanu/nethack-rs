@@ -121,12 +121,12 @@ const MELEE_WEAPONS: [i16; 45] = [
 /// A weapon that comes back when thrown.
 /// C: struct throw_and_return_weapon
 #[derive(Clone, Copy, Debug)]
-pub struct ReturningWeapon {
+pub(crate) struct ReturningWeapon {
     /// C: otyp
-    pub kind: i16,
+    pub(crate) kind: i16,
     /// How far it goes, squared.
-    pub range: i32,
-    pub tethered: bool,
+    pub(crate) range: i32,
+    pub(crate) tethered: bool,
 }
 
 /// C: arwep[]
@@ -139,7 +139,7 @@ const RETURNING_WEAPONS: [ReturningWeapon; 1] = [ReturningWeapon {
 /// What a monster shoots or throws with.
 /// C: gp.propellor
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Propellor {
+enum Propellor {
     /// It needs a launcher that it lacks.
     Missing,
     /// C: &hands_obj
@@ -150,14 +150,14 @@ pub enum Propellor {
 impl Game {
     /// The returning weapon that `object` is, if it is one.
     /// C: weapon.c:autoreturn_weapon()
-    pub fn returning_weapon(&self, object: ObjectId) -> Option<ReturningWeapon> {
+    pub(crate) fn returning_weapon(&self, object: ObjectId) -> Option<ReturningWeapon> {
         let kind = self.objects.get(object).kind;
         RETURNING_WEAPONS.into_iter().find(|w| w.kind == kind)
     }
 
     /// Whether `object` is welded to the monster that wields it.
     /// C: wield.c:mwelded()
-    pub fn is_welded_to_monster(&self, object: ObjectId) -> bool {
+    pub(crate) fn is_welded_to_monster(&self, object: ObjectId) -> bool {
         self.objects.get(object).worn_mask & W_WEP != 0 && self.will_weld(object)
     }
 
@@ -169,17 +169,17 @@ impl Game {
     }
 
     /// C macro: obj.h:is_pick()
-    pub fn is_pick(&self, object: ObjectId) -> bool {
+    pub(crate) fn is_pick(&self, object: ObjectId) -> bool {
         self.weapon_skill_of(object) == Some(P_PICK_AXE)
     }
 
     /// C macro: obj.h:is_axe()
-    pub fn is_axe(&self, object: ObjectId) -> bool {
+    pub(crate) fn is_axe(&self, object: ObjectId) -> bool {
         self.weapon_skill_of(object) == Some(P_AXE)
     }
 
     /// C macro: obj.h:is_pole()
-    pub fn is_polearm(&self, object: ObjectId) -> bool {
+    pub(crate) fn is_polearm(&self, object: ObjectId) -> bool {
         match self.weapon_skill_of(object) {
             Some(P_POLEARMS | P_LANCE) => true,
             Some(_) => self.objects.get(object).artifact as i16 == ART_SNICKERSNEE,
@@ -218,13 +218,13 @@ impl Game {
     }
 
     /// C: mondata.c:mon_hates_silver(), for monster `monster`
-    pub fn monster_hates_silver_of(&self, monster: MonsterId) -> bool {
+    pub(super) fn monster_hates_silver_of(&self, monster: MonsterId) -> bool {
         self.monsters.get(monster).monster_hates_silver()
     }
 
     /// What monster `monster` would throw or shoot, and what with.
     /// C: weapon.c:select_rwep()
-    pub fn select_ranged_weapon_and_launcher(
+    fn select_ranged_weapon_and_launcher(
         &mut self,
         monster: MonsterId,
     ) -> (Option<ObjectId>, Propellor) {
@@ -360,19 +360,20 @@ impl Game {
 
     /// What monster `monster` would throw or shoot.
     /// C: weapon.c:select_rwep()
-    pub fn select_ranged_weapon(&mut self, monster: MonsterId) -> Option<ObjectId> {
+    pub(crate) fn select_ranged_weapon(&mut self, monster: MonsterId) -> Option<ObjectId> {
         self.select_ranged_weapon_and_launcher(monster).0
     }
 
     /// Whether monsters throw things like `object`.
     /// C: weapon.c:monmightthrowwep()
-    pub fn is_thrown_by_monsters(&self, object: ObjectId) -> bool {
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn is_thrown_by_monsters(&self, object: ObjectId) -> bool {
         RANGED_WEAPONS.contains(&self.objects.get(object).kind)
     }
 
     /// What monster `monster` would wield to fight hand to hand.
     /// C: weapon.c:select_hwep()
-    pub fn select_melee_weapon(&mut self, monster: MonsterId) -> Option<ObjectId> {
+    pub(super) fn select_melee_weapon(&mut self, monster: MonsterId) -> Option<ObjectId> {
         let t = self.monster_type_of(monster);
         let m = self.monsters.get(monster);
         let two_hands = t.is_strong() && m.worn_mask & W_ARMS == 0;
@@ -416,7 +417,7 @@ impl Game {
     /// wield any more. Call after polymorphing (`by_polymorph`) or taking a
     /// monster's things.
     /// C: weapon.c:possibly_unwield()
-    pub fn monster_may_unwield(&mut self, monster: MonsterId, by_polymorph: bool) {
+    pub(crate) fn monster_may_unwield(&mut self, monster: MonsterId, by_polymorph: bool) {
         let m = self.monsters.get(monster);
         let Some(wielded) = m.weapon else {
             return;
@@ -462,7 +463,7 @@ impl Game {
 
     /// Monster `monster` wields the weapon it wants; true if it took its turn.
     /// C: weapon.c:mon_wield_item()
-    pub fn monster_wields_item(&mut self, monster: MonsterId) -> bool {
+    pub(crate) fn monster_wields_item(&mut self, monster: MonsterId) -> bool {
         let shield = self.which_armor(monster, W_ARMS).is_some();
         let check = self.monsters.get(monster).weapon_check;
         let carried = |g: &Game, kind| g.monster_carries(monster, kind);
@@ -588,14 +589,14 @@ impl Game {
 
     /// How brightly lit artifact `object` shines.
     /// C: light.c:arti_light_description()
-    pub fn artifact_light_description(&self, object: ObjectId) -> &'static str {
+    pub(crate) fn artifact_light_description(&self, object: ObjectId) -> &'static str {
         let radius = self.artifact_light_radius(object) as usize;
         ["strangely", "dimly", "brightly", "brilliantly", "radiantly"][radius]
     }
 
     /// How far lit artifact `object` shines.
     /// C: light.c:arti_light_radius()
-    pub fn artifact_light_radius(&self, object: ObjectId) -> i16 {
+    pub(crate) fn artifact_light_radius(&self, object: ObjectId) -> i16 {
         let o = self.objects.get(object);
         if !o.lit || !self.artifact_light(object) {
             return 0;
@@ -658,7 +659,7 @@ impl Game {
 
     /// Monster `monster` stops wielding whatever it wields.
     /// C: weapon.c:mwepgone()
-    pub fn monster_stops_wielding(&mut self, monster: MonsterId) {
+    pub(crate) fn monster_stops_wielding(&mut self, monster: MonsterId) {
         if let Some(weapon) = self.monsters.get(monster).weapon {
             self.set_not_wielded(monster, Some(weapon));
             self.monsters.get_mut(monster).weapon_check = NEED_WEAPON;

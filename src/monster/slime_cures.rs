@@ -34,7 +34,7 @@ impl Game {
     /// `by_hero` the hero gets credit and blame if it kills itself. False if it
     /// is not cured.
     /// C: muse.c:munslime()
-    pub fn monster_cures_slime(&mut self, monster: MonsterId, by_hero: bool) -> bool {
+    pub(crate) fn monster_cures_slime(&mut self, monster: MonsterId, by_hero: bool) -> bool {
         let t = self.monster_type_of(monster);
         let m = self.monsters.get(monster);
         if t.slimeproof() || m.eating_timeout != 0 || m.is_helpless() {

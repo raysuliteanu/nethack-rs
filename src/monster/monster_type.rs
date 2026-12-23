@@ -25,7 +25,7 @@ use crate::tables::{Attack, MONSTERS, MonsterType};
 
 /// The number of attacks of a monster type.
 /// C: NATTK
-pub const NATTK: usize = 6;
+pub(crate) const NATTK: usize = 6;
 
 /// An attack that reaches beyond melee range.
 /// C macro: monattk.h:DISTANCE_ATTK_TYPE()
@@ -50,7 +50,7 @@ impl MonsterType {
     }
 
     /// C macro: mondata.h:monsndx()
-    pub fn species_index_of(&self) -> i16 {
+    pub(crate) fn species_index_of(&self) -> i16 {
         self.index as i16
     }
     /// C macro: mondata.h:verysmall()
@@ -62,7 +62,7 @@ impl MonsterType {
         self.size >= MZ_LARGE
     }
     /// C macro: mondata.h:pm_resistance()
-    pub fn species_resistance(&self, resistance: u8) -> bool {
+    pub(super) fn species_resistance(&self, resistance: u8) -> bool {
         self.resists & resistance != 0
     }
     /// C macro: mondata.h:immune_poisongas()
@@ -85,7 +85,7 @@ impl MonsterType {
     /// has a ceiling.
     /// C macro: mondata.h:grounded()
     /// C: dungeon.c:has_ceiling()
-    pub fn grounded(&self, has_ceiling: bool) -> bool {
+    pub(crate) fn grounded(&self, has_ceiling: bool) -> bool {
         !self.is_flyer() && !self.is_floater() && (!self.is_clinger() || !has_ceiling)
     }
     /// C macro: mondata.h:is_swimmer()
@@ -319,7 +319,7 @@ impl MonsterType {
     }
     /// Whether the type is of the hero's race, given its `self_mask`.
     /// C macro: mondata.h:your_race()
-    pub fn your_race(&self, race_self_mask: i16) -> bool {
+    pub(crate) fn your_race(&self, race_self_mask: i16) -> bool {
         self.flags2 & race_mask(race_self_mask) != 0
     }
     /// C macro: mondata.h:is_bat()
@@ -376,12 +376,12 @@ impl MonsterType {
     }
     /// Whether the hero's race (with `hate_mask`) hates this type.
     /// C macro: mondata.h:race_hostile()
-    pub fn race_hostile(&self, race_hate_mask: i16) -> bool {
+    pub(crate) fn race_hostile(&self, race_hate_mask: i16) -> bool {
         self.flags2 & race_mask(race_hate_mask) != 0
     }
     /// Whether the hero's race (with `love_mask`) likes this type.
     /// C macro: mondata.h:race_peaceful()
-    pub fn race_peaceful(&self, race_love_mask: i16) -> bool {
+    pub(super) fn race_peaceful(&self, race_love_mask: i16) -> bool {
         self.flags2 & race_mask(race_love_mask) != 0
     }
     /// C macro: mondata.h:extra_nasty()
@@ -462,7 +462,7 @@ impl MonsterType {
     }
     /// Whether a mummy wrapping fits: it adapts to small and very big sizes.
     /// C macro: obj.h:WrappingAllowed()
-    pub fn wrapping_allowed(&self) -> bool {
+    pub(crate) fn wrapping_allowed(&self) -> bool {
         self.humanoid()
             && (MZ_SMALL..=MZ_HUGE).contains(&self.size)
             && !self.noncorporeal()
@@ -618,7 +618,11 @@ impl MonsterType {
     /// The first attack of type `attack_type` with damage type `damage_type` (any with
     /// `AD_ANY`).
     /// C: mondata.c:attacktype_fordmg()
-    pub fn attack_for_damage_type(&self, attack_type: i32, damage_type: i32) -> Option<&Attack> {
+    pub(crate) fn attack_for_damage_type(
+        &self,
+        attack_type: i32,
+        damage_type: i32,
+    ) -> Option<&Attack> {
         self.attacks.iter().find(|a| {
             i32::from(a.kind) == attack_type
                 && (damage_type == AD_ANY || i32::from(a.damage_type) == damage_type)
@@ -722,7 +726,11 @@ impl MonsterType {
     /// The first attack of type `attack_type` (any with `AT_ANY`) with damage type
     /// `damage_type`.
     /// C: mondata.c:dmgtype_fromattack()
-    pub fn damage_type_from_attack(&self, damage_type: i32, attack_type: i32) -> Option<&Attack> {
+    pub(crate) fn damage_type_from_attack(
+        &self,
+        damage_type: i32,
+        attack_type: i32,
+    ) -> Option<&Attack> {
         self.attacks.iter().find(|a| {
             i32::from(a.damage_type) == damage_type
                 && (attack_type == AT_ANY || i32::from(a.kind) == attack_type)
@@ -860,7 +868,7 @@ pub fn big_little_match(first_species: i32, second_species: i32) -> bool {
 /// The role or race that monster type `species` belongs to: quest guardians
 /// count as their role, or as human without `as_role`.
 /// C: mon.c:genus()
-pub fn genus(species: i16, as_role: bool) -> i16 {
+pub(crate) fn genus(species: i16, as_role: bool) -> i16 {
     let role = match species {
         PM_STUDENT => PM_ARCHEOLOGIST,
         PM_CHIEFTAIN => PM_BARBARIAN,
@@ -1035,7 +1043,7 @@ pub fn damage_type_seen_resistance(damage_type: u8) -> u64 {
 
 /// A random breath type for `AD_RBRE`, else `damage_type`.
 /// C: mondata.c:get_atkdam_type()
-pub fn attack_damage_type(damage_type: i32, rng: &mut crate::rng::GameRng) -> i32 {
+pub(crate) fn attack_damage_type(damage_type: i32, rng: &mut crate::rng::GameRng) -> i32 {
     const RND_BREATH_TYP: [i32; 8] = [
         AD_MAGM, AD_FIRE, AD_COLD, AD_SLEE, AD_DISN, AD_ELEC, AD_DRST, AD_ACID,
     ];
@@ -1050,7 +1058,7 @@ impl crate::monster::Monster {
     /// Changes the monster's form to `monster_type` (an index into `monster_types`),
     /// prorating its unused movement if the new form is slower.
     /// C: mondata.c:set_mon_data()
-    pub fn set_monster_species(&mut self, monsters: &[MonsterType], monster_type: i16) {
+    pub(crate) fn set_monster_species(&mut self, monsters: &[MonsterType], monster_type: i16) {
         let old_speed = if self.species >= 0 {
             i32::from(monsters[self.species as usize].speed)
         } else {
@@ -1072,7 +1080,7 @@ impl crate::monster::Monster {
 
     /// 0 male, 1 female, 2 neuter.
     /// C: mondata.c:gender()
-    pub fn gender(&self, monsters: &[MonsterType]) -> i32 {
+    pub(crate) fn gender(&self, monsters: &[MonsterType]) -> i32 {
         if monsters[self.species as usize].is_neuter() {
             2
         } else {
@@ -1083,7 +1091,7 @@ impl crate::monster::Monster {
     /// Whether the monster knows traps of type `kind` (or, for
     /// `ALL_TRAPS`, any; for `NO_TRAP`, none).
     /// C: mondata.c:mon_knows_traps()
-    pub fn monster_knows_traps(&self, trap_type: i32) -> bool {
+    pub(super) fn monster_knows_traps(&self, trap_type: i32) -> bool {
         match trap_type {
             ALL_TRAPS => self.traps_seen != 0,
             NO_TRAP => self.traps_seen == 0,
@@ -1094,7 +1102,7 @@ impl crate::monster::Monster {
     /// The monster learns traps of type `kind` (all for `ALL_TRAPS`, none
     /// for `NO_TRAP`).
     /// C: mondata.c:mon_learns_traps()
-    pub fn monster_learns_traps(&mut self, trap_type: i32) {
+    pub(crate) fn monster_learns_traps(&mut self, trap_type: i32) {
         match trap_type {
             ALL_TRAPS => self.traps_seen = !0,
             NO_TRAP => self.traps_seen = 0,
@@ -1106,7 +1114,7 @@ impl crate::monster::Monster {
 impl crate::monster::Monster {
     /// A vampire in another shape.
     /// C macro: monst.h:is_vampshifter()
-    pub fn is_vampire_shapeshifter(&self) -> bool {
+    pub(crate) fn is_vampire_shapeshifter(&self) -> bool {
         matches!(
             self.shapeshifter_species,
             PM_VAMPIRE | PM_VAMPIRE_LEADER | PM_VLAD_THE_IMPALER
@@ -1114,26 +1122,26 @@ impl crate::monster::Monster {
     }
 
     /// C: mondata.c:mon_hates_silver()
-    pub fn monster_hates_silver(&self) -> bool {
+    pub(crate) fn monster_hates_silver(&self) -> bool {
         self.is_vampire_shapeshifter() || MONSTERS[self.species as usize].hates_silver()
     }
 
     /// C: mondata.c:mon_hates_blessings()
-    pub fn monster_hates_blessings(&self) -> bool {
+    pub(crate) fn monster_hates_blessings(&self) -> bool {
         self.is_vampire_shapeshifter() || MONSTERS[self.species as usize].hates_blessings()
     }
 
     /// C: mondata.c:mon_hates_light()
-    pub fn monster_hates_light(&self) -> bool {
+    pub(crate) fn monster_hates_light(&self) -> bool {
         MONSTERS[self.species as usize].hates_light()
     }
 }
 
 /// Indices into a monster type's names.
 /// C: enum mgender
-pub const MALE: i32 = 0;
-pub const FEMALE: i32 = 1;
-pub const NEUTRAL: i32 = 2;
+pub(crate) const MALE: i32 = 0;
+pub(crate) const FEMALE: i32 = 1;
+pub(crate) const NEUTRAL: i32 = 2;
 const NUM_MGENDERS: i32 = 3;
 
 /// The verbs for how a monster type moves: normal and capitalized, then
@@ -1209,7 +1217,7 @@ impl MonsterType {
 
     /// Whether this type has an attack that reaches beyond melee.
     /// C: mondata.c:mstrength_ranged_attk()
-    pub fn strength_ranged_attack(&self) -> bool {
+    fn strength_ranged_attack(&self) -> bool {
         let attack_mask = (1 << AT_BREA) | (1 << AT_SPIT) | (1 << AT_GAZE);
         self.attacks.iter().any(|a| {
             let j = i32::from(a.kind);
@@ -1376,7 +1384,7 @@ const ALT_SPELLINGS: [(&str, i16, i32); 55] = [
 /// The monster type whose rank title `s` starts with, and the title's
 /// length.
 /// C: botl.c:title_to_mon()
-pub fn title_to_monster(s: &[u8]) -> (i16, usize) {
+fn title_to_monster(s: &[u8]) -> (i16, usize) {
     for role in crate::tables::ROLES
         .iter()
         .take_while(|r| r.name.male.is_some())

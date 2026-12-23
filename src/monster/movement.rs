@@ -31,17 +31,17 @@ use crate::tables::ids::*;
 
 /// What weapon a monster wants (`Monster::weapon_check`).
 /// C: enum wpn_chk_flags
-pub const NO_WEAPON_WANTED: i16 = 0;
-pub const NEED_WEAPON: i16 = 1;
-pub const NEED_RANGED_WEAPON: i16 = 2;
-pub const NEED_HTH_WEAPON: i16 = 3;
-pub const NEED_PICK_AXE: i16 = 4;
-pub const NEED_AXE: i16 = 5;
-pub const NEED_PICK_OR_AXE: i16 = 6;
+pub(super) const NO_WEAPON_WANTED: i16 = 0;
+pub(crate) const NEED_WEAPON: i16 = 1;
+pub(crate) const NEED_RANGED_WEAPON: i16 = 2;
+pub(crate) const NEED_HTH_WEAPON: i16 = 3;
+pub(super) const NEED_PICK_AXE: i16 = 4;
+pub(super) const NEED_AXE: i16 = 5;
+pub(super) const NEED_PICK_OR_AXE: i16 = 6;
 
 /// How far (squared) monsters can use polearms.
 /// C: MON_POLE_DIST
-pub const MONSTER_POLE_DISTANCE: i32 = 5;
+const MONSTER_POLE_DISTANCE: i32 = 5;
 
 /// In a door's looted bits: the watch has warned the hero.
 /// C: D_WARNED
@@ -50,7 +50,7 @@ const DOOR_WARNED: u8 = 16;
 /// What a monster's move came to.
 /// C: MMOVE_NOTHING
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum MonsterMove {
+pub(crate) enum MonsterMove {
     Nothing,
     Moved,
     Died,
@@ -82,7 +82,7 @@ const APPROACH_KEEP_RANGE: i32 = -2;
 impl Game {
     /// A trapped door explodes in monster `monster`'s face; true if it dies.
     /// C: monmove.c:mb_trapped()
-    pub fn door_explodes_on(&mut self, monster: MonsterId, seen: bool) -> bool {
+    pub(crate) fn door_explodes_on(&mut self, monster: MonsterId, seen: bool) -> bool {
         if self.flags.verbose {
             if seen && !self.unaware() {
                 self.print_monster_message(Some(monster), "KABOOM!!  You see a door explode.");
@@ -116,20 +116,20 @@ impl Game {
 
     /// Remembers (`x`, `y`) as where monster `monster` has just been.
     /// C: monmove.c:mon_track_add()
-    pub fn add_monster_track(&mut self, monster: MonsterId, x: i16, y: i16) {
+    pub(super) fn add_monster_track(&mut self, monster: MonsterId, x: i16, y: i16) {
         let m = self.monsters.get_mut(monster);
         m.track.copy_within(..MTSZ - 1, 1);
         m.track[0] = Coord { x, y };
     }
 
     /// C: monmove.c:mon_track_clear()
-    pub fn clear_monster_track(&mut self, monster: MonsterId) {
+    pub(super) fn clear_monster_track(&mut self, monster: MonsterId) {
         self.monsters.get_mut(monster).track = Default::default();
     }
 
     /// Whether monster `monster` carries something that opens locks.
     /// C: monmove.c:monhaskey()
-    pub fn monster_has_key(&self, monster: MonsterId, for_unlocking: bool) -> bool {
+    pub(super) fn monster_has_key(&self, monster: MonsterId, for_unlocking: bool) -> bool {
         (for_unlocking && self.monster_carries(monster, CREDIT_CARD).is_some())
             || self.monster_carries(monster, SKELETON_KEY).is_some()
             || self.monster_carries(monster, LOCK_PICK).is_some()
@@ -137,7 +137,7 @@ impl Game {
 
     /// Monster `monster` yells `shout`, or waves its arms at a deaf hero.
     /// C: monmove.c:mon_yells()
-    pub fn monster_yells(&mut self, monster: MonsterId, shout: &str) {
+    pub(crate) fn monster_yells(&mut self, monster: MonsterId, shout: &str) {
         if self.deaf() {
             if self.can_spot_monster(monster) {
                 // "waves" rather than "gestures": sounds unfriendly.
@@ -169,7 +169,7 @@ impl Game {
 
     /// Whether monster `monster` can break a boulder in its way.
     /// C: monmove.c:m_can_break_boulder()
-    pub fn can_break_boulder(&self, monster: MonsterId) -> bool {
+    pub(super) fn can_break_boulder(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
         let t = self.monster_type_of(monster);
         t.is_rider()
@@ -179,7 +179,7 @@ impl Game {
 
     /// Monster `monster` breaks the boulder at (`x`, `y`), if it can.
     /// C: monmove.c:m_break_boulder()
-    pub fn monster_breaks_boulder(&mut self, monster: MonsterId, x: i16, y: i16) {
+    pub(super) fn monster_breaks_boulder(&mut self, monster: MonsterId, x: i16, y: i16) {
         if !self.can_break_boulder(monster) {
             return;
         }
@@ -230,7 +230,7 @@ impl Game {
 
     /// Takes the monster at (`x`, `y`) off the map, but not off the level.
     /// C macro: rm.h:remove_monster()
-    pub fn take_monster_off_map(&mut self, x: i16, y: i16) {
+    pub(crate) fn take_monster_off_map(&mut self, x: i16, y: i16) {
         self.level.monster_at[x as usize * ROWNO + y as usize] = None;
     }
 
@@ -303,7 +303,7 @@ impl Game {
     /// Gives monster `monster` its move (with `act`), and stops what the hero
     /// is busy with if a threat comes into view; true if it died.
     /// C: monmove.c:dochugw()
-    pub fn monster_acts_watched(&mut self, monster: MonsterId, act: bool) -> bool {
+    pub(crate) fn monster_acts_watched(&mut self, monster: MonsterId, act: bool) -> bool {
         const NOTICE_LIMIT: i32 = (BOLT_LIM + 1) * (BOLT_LIM + 1);
         let m = self.monsters.get(monster);
         let (x, y) = (m.x, m.y);
@@ -338,7 +338,7 @@ impl Game {
     /// Whether monster `monster` is afraid of (`x`, `y`); (0, 0) asks about
     /// being scared by sound.
     /// C: monmove.c:onscary()
-    pub fn is_scary_square(&self, x: i16, y: i16, monster: MonsterId) -> bool {
+    pub(super) fn is_scary_square(&self, x: i16, y: i16, monster: MonsterId) -> bool {
         self.on_scary_square(x, y, self.monsters.get(monster))
     }
 
@@ -386,7 +386,7 @@ impl Game {
 
     /// The first living monster of type `species` on the level.
     /// C: monmove.c:find_pmmonst()
-    pub fn find_monster_of_species(&self, species: i16) -> Option<MonsterId> {
+    pub(super) fn find_monster_of_species(&self, species: i16) -> Option<MonsterId> {
         if u16::from(self.monster_vitals[species as usize].flags) & G_GENOD != 0 {
             return None;
         }
@@ -402,7 +402,7 @@ impl Game {
     /// Killer bee `monster` eats royal jelly `jelly` to become a queen, unless
     /// there is one: `Some(true)` if that killed it.
     /// C: monmove.c:bee_eat_jelly()
-    pub fn bee_eats_jelly(&mut self, monster: MonsterId, jelly: ObjectId) -> Option<bool> {
+    pub(super) fn bee_eats_jelly(&mut self, monster: MonsterId, jelly: ObjectId) -> Option<bool> {
         if self.find_monster_of_species(PM_QUEEN_BEE).is_some() {
             return None;
         }
@@ -484,7 +484,13 @@ impl Game {
     /// afraid any more for 0. With `first`, a monster already fleeing is left
     /// alone; with `message`, the hero may see it turn.
     /// C: monmove.c:monflee()
-    pub fn monster_flees(&mut self, monster: MonsterId, time: i32, first: bool, message: bool) {
+    pub(crate) fn monster_flees(
+        &mut self,
+        monster: MonsterId,
+        time: i32,
+        first: bool,
+        message: bool,
+    ) {
         if self.monsters.get(monster).is_dead() {
             return;
         }
@@ -671,7 +677,7 @@ impl Game {
     /// What creature `creature` does every turn without moving: a fog cloud
     /// leaves vapor.
     /// C: monmove.c:m_everyturn_effect()
-    pub fn monster_every_turn_effect(&mut self, creature: Creature) {
+    pub(crate) fn monster_every_turn_effect(&mut self, creature: Creature) {
         if self.creature_type(creature).index == i32::from(PM_FOG_CLOUD) {
             let (x, y) = self.creature_position(creature);
             if !self.closed_door(x, y) && self.visible_region_at(x, y).is_none() {
@@ -682,7 +688,7 @@ impl Game {
 
     /// What creature `creature` leaves behind when it moves.
     /// C: monmove.c:m_postmove_effect()
-    pub fn creature_leaves_trail(&mut self, creature: Creature) {
+    fn creature_leaves_trail(&mut self, creature: Creature) {
         let (x, y, cancelled) = match creature {
             Creature::Hero => (self.hero.previous_x, self.hero.previous_y, false),
             Creature::Monster(id) => {
@@ -1042,7 +1048,7 @@ impl Game {
 
     /// Whether monster `monster` wants to pick up `object`.
     /// C: monmove.c:mon_would_take_item()
-    pub fn monster_wants_item(&self, monster: MonsterId, object: ObjectId) -> bool {
+    pub(super) fn monster_wants_item(&self, monster: MonsterId, object: ObjectId) -> bool {
         const PRACTICAL: [i8; 4] = [WEAPON_CLASS, ARMOR_CLASS, GEM_CLASS, FOOD_CLASS];
         const MAGICAL: [i8; 6] = [
             AMULET_CLASS,
@@ -1101,7 +1107,7 @@ impl Game {
     /// Whether the hero, polymorphed into something sticky, holds monster
     /// `monster`.
     /// C: monmove.c:itsstuck()
-    pub fn is_stuck_to_hero(&mut self, monster: MonsterId) -> bool {
+    pub(crate) fn is_stuck_to_hero(&mut self, monster: MonsterId) -> bool {
         if self.creature_type(Creature::Hero).sticks()
             && self.hero.stuck_to == Some(monster)
             && !self.hero.swallowed
@@ -1116,7 +1122,7 @@ impl Game {
     /// Whether monster `monster` gets closer to (`goal_x`, `goal_y`) by pushing
     /// another monster aside than by any other of `positions`.
     /// C: monmove.c:should_displace()
-    pub fn should_displace(
+    pub(super) fn should_displace(
         &mut self,
         monster: MonsterId,
         positions: &[MonsterPosition],
@@ -1147,7 +1153,7 @@ impl Game {
     /// Whether monster `monster` takes the turn to wield a tool to dig into
     /// (`x`, `y`).
     /// C: monmove.c:m_digweapon_check()
-    pub fn wields_digging_tool(&mut self, monster: MonsterId, x: i16, y: i16) -> bool {
+    pub(super) fn wields_digging_tool(&mut self, monster: MonsterId, x: i16, y: i16) -> bool {
         let t = self.monster_type_of(monster);
         let weapon = self.monsters.get(monster).weapon;
         let rogue_level = self.topology.is_named(self.hero.level, "rogue");
@@ -1334,7 +1340,7 @@ impl Game {
     /// Whether peaceful monster `monster` keeps out of the way of the hero's
     /// kick.
     /// C: monmove.c:m_avoid_kicked_loc()
-    pub fn avoids_kicked_location(&self, monster: MonsterId, x: i16, y: i16) -> bool {
+    pub(super) fn avoids_kicked_location(&self, monster: MonsterId, x: i16, y: i16) -> bool {
         let m = self.monsters.get(monster);
         let kicked = self.loop_state.kicked_location;
         (m.peaceful || m.tameness != 0)
@@ -1350,7 +1356,7 @@ impl Game {
     /// Whether peaceful monster `monster` keeps from behind a boulder the hero
     /// may push in Sokoban.
     /// C: monmove.c:m_avoid_soko_push_loc()
-    pub fn avoids_sokoban_push(&self, monster: MonsterId, x: i16, y: i16) -> bool {
+    pub(super) fn avoids_sokoban_push(&self, monster: MonsterId, x: i16, y: i16) -> bool {
         let m = self.monsters.get(monster);
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         self.sokoban_rules()
@@ -1733,12 +1739,12 @@ impl Game {
     }
 
     /// The door flags (or wall information) of (`x`, `y`).
-    pub fn door_flags_at(&self, x: i16, y: i16) -> u8 {
+    pub(crate) fn door_flags_at(&self, x: i16, y: i16) -> u8 {
         self.level.cell(Coord { x, y }).map_or(0, |c| c.door_flags)
     }
 
     /// Changes the door flags of (`x`, `y`).
-    pub fn set_door_flags(&mut self, x: i16, y: i16, change: impl FnOnce(u8) -> u8) {
+    pub(crate) fn set_door_flags(&mut self, x: i16, y: i16, change: impl FnOnce(u8) -> u8) {
         let cell = self
             .level
             .cell_mut(Coord { x, y })
@@ -1751,7 +1757,7 @@ impl Game {
     /// attack.
     /// C: monmove.c:m_move()
     /// C macro: monst.h:is_obj_mappear()
-    pub fn move_monster(&mut self, monster: MonsterId, after: bool) -> MonsterMove {
+    pub(crate) fn move_monster(&mut self, monster: MonsterId, after: bool) -> MonsterMove {
         let m = self.monsters.get(monster);
         let (old_x, old_y) = (m.x, m.y);
         if m.trapped {
@@ -2176,7 +2182,12 @@ impl Game {
     /// Monster `monster` attacks what it finds at (`x`, `y`), where it thought
     /// the hero or an enemy was.
     /// C: monmove.c:m_move_aggress()
-    pub fn move_monster_aggressively(&mut self, monster: MonsterId, x: i16, y: i16) -> MonsterMove {
+    pub(super) fn move_monster_aggressively(
+        &mut self,
+        monster: MonsterId,
+        x: i16,
+        y: i16,
+    ) -> MonsterMove {
         let mut result = 0;
         let other = self.monster_at_position(x, y);
         if let Some(other) = other {
@@ -2217,7 +2228,7 @@ impl Game {
 
     /// Iron bars at (`x`, `y`) are eaten away.
     /// C: monmove.c:dissolve_bars()
-    pub fn dissolve_iron_bars(&mut self, x: i16, y: i16) {
+    pub(crate) fn dissolve_iron_bars(&mut self, x: i16, y: i16) {
         let special = self.topology.is_special(self.hero.level).is_some()
             || !self.level.in_rooms(x, y, None).is_empty();
         let cell = self
@@ -2241,7 +2252,12 @@ impl Game {
     /// Whether monster `monster` should not push what is at (`x`, `y`) aside to
     /// go there.
     /// C: monmove.c:undesirable_disp()
-    pub fn is_undesirable_displacement(&mut self, monster: MonsterId, x: i16, y: i16) -> bool {
+    pub(super) fn is_undesirable_displacement(
+        &mut self,
+        monster: MonsterId,
+        x: i16,
+        y: i16,
+    ) -> bool {
         let m = self.monsters.get(monster);
         let is_pet = m.tameness != 0 && !m.is_minion;
         let (monster_x, monster_y) = (m.x, m.y);
@@ -2346,7 +2362,7 @@ impl Game {
     /// Whether monster `monster` is a vampire that can turn to fog to flow
     /// under a door.
     /// C: monmove.c:can_fog()
-    pub fn can_turn_to_fog(&self, monster: MonsterId) -> bool {
+    pub(crate) fn can_turn_to_fog(&self, monster: MonsterId) -> bool {
         u16::from(self.monster_vitals[PM_FOG_CLOUD as usize].flags) & G_GENOD == 0
             && self.monsters.get(monster).is_vampire_shapeshifter()
             && !self.protected_from_shape_changers()
@@ -2356,7 +2372,7 @@ impl Game {
     /// Vampire `monster` takes form `species`, with a message if `message`;
     /// true if it has that form.
     /// C: monmove.c:vamp_shift()
-    pub fn shift_vampire(&mut self, monster: MonsterId, species: i16, message: bool) -> bool {
+    fn shift_vampire(&mut self, monster: MonsterId, species: i16, message: bool) -> bool {
         let m = self.monsters.get(monster);
         if m.species == species {
             return true;
@@ -2373,19 +2389,19 @@ impl Game {
 
 /// How good food is to a pet, best first.
 /// C: enum dogfood_types
-pub const DOGFOOD: i32 = 0;
-pub const CADAVER: i32 = 1;
-pub const ACCFOOD: i32 = 2;
-pub const MANFOOD: i32 = 3;
-pub const APPORT: i32 = 4;
-pub const POISON: i32 = 5;
-pub const UNDEF: i32 = 6;
-pub const TABU: i32 = 7;
+pub(super) const DOGFOOD: i32 = 0;
+pub(super) const CADAVER: i32 = 1;
+pub(crate) const ACCFOOD: i32 = 2;
+pub(super) const MANFOOD: i32 = 3;
+pub(super) const APPORT: i32 = 4;
+pub(super) const POISON: i32 = 5;
+pub(super) const UNDEF: i32 = 6;
+pub(super) const TABU: i32 = 7;
 
 /// What came of a monster's finding something to eat.
 /// C: the result of meatmetal(), meatobj() and meatcorpse()
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum MonsterMeal {
+pub(super) enum MonsterMeal {
     /// C: 0
     Nothing,
     /// C: 1
@@ -2397,7 +2413,7 @@ pub enum MonsterMeal {
 /// What a trap did to the monster that set it off.
 /// C: enum trap_result
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum TrapResult {
+pub(crate) enum TrapResult {
     Finished,
     Caught,
     Killed,
@@ -2406,4 +2422,4 @@ pub enum TrapResult {
 }
 
 /// C: NO_TRAP_FLAGS
-pub const NO_TRAP_FLAGS: u32 = 0;
+pub(crate) const NO_TRAP_FLAGS: u32 = 0;

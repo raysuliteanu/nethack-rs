@@ -21,45 +21,45 @@ use crate::tables::ids::*;
 /// What a monster may do to reach a position, and what it would have to do:
 /// bits for [`Game::find_monster_positions`].
 /// C: ALLOW_MDISP
-pub const ALLOW_MDISP: i64 = 0x0000_1000;
-pub const ALLOW_TRAPS: i64 = 0x0002_0000;
-pub const ALLOW_U: i64 = 0x0004_0000;
-pub const ALLOW_M: i64 = 0x0008_0000;
-pub const ALLOW_TM: i64 = 0x0010_0000;
-pub const ALLOW_ALL: i64 = ALLOW_U | ALLOW_M | ALLOW_TM | ALLOW_TRAPS;
-pub const NOTONL: i64 = 0x0020_0000;
-pub const OPENDOOR: i64 = 0x0040_0000;
-pub const UNLOCKDOOR: i64 = 0x0080_0000;
-pub const BUSTDOOR: i64 = 0x0100_0000;
-pub const ALLOW_ROCK: i64 = 0x0200_0000;
-pub const ALLOW_WALL: i64 = 0x0400_0000;
-pub const ALLOW_DIG: i64 = 0x0800_0000;
-pub const ALLOW_BARS: i64 = 0x1000_0000;
-pub const ALLOW_SANCT: i64 = 0x2000_0000;
-pub const ALLOW_SSM: i64 = 0x4000_0000;
-pub const NOGARLIC: i64 = 0x8000_0000;
+pub(super) const ALLOW_MDISP: i64 = 0x0000_1000;
+pub(super) const ALLOW_TRAPS: i64 = 0x0002_0000;
+pub(super) const ALLOW_U: i64 = 0x0004_0000;
+pub(super) const ALLOW_M: i64 = 0x0008_0000;
+const ALLOW_TM: i64 = 0x0010_0000;
+const ALLOW_ALL: i64 = ALLOW_U | ALLOW_M | ALLOW_TM | ALLOW_TRAPS;
+pub(super) const NOTONL: i64 = 0x0020_0000;
+const OPENDOOR: i64 = 0x0040_0000;
+const UNLOCKDOOR: i64 = 0x0080_0000;
+const BUSTDOOR: i64 = 0x0100_0000;
+pub(super) const ALLOW_ROCK: i64 = 0x0200_0000;
+const ALLOW_WALL: i64 = 0x0400_0000;
+const ALLOW_DIG: i64 = 0x0800_0000;
+const ALLOW_BARS: i64 = 0x1000_0000;
+const ALLOW_SANCT: i64 = 0x2000_0000;
+const ALLOW_SSM: i64 = 0x4000_0000;
+const NOGARLIC: i64 = 0x8000_0000;
 
 /// C door states (`D_*`).
-pub const D_NODOOR: u8 = 0x00;
-pub const D_BROKEN: u8 = 0x01;
-pub const D_ISOPEN: u8 = 0x02;
-pub const D_CLOSED: u8 = 0x04;
-pub const D_LOCKED: u8 = 0x08;
-pub const D_TRAPPED: u8 = 0x10;
+pub(crate) const D_NODOOR: u8 = 0x00;
+pub(crate) const D_BROKEN: u8 = 0x01;
+pub(crate) const D_ISOPEN: u8 = 0x02;
+pub(crate) const D_CLOSED: u8 = 0x04;
+pub(crate) const D_LOCKED: u8 = 0x08;
+pub(crate) const D_TRAPPED: u8 = 0x10;
 
 /// A position a monster can step to, and what that takes (`ALLOW_*`).
 /// C: struct mfndposdata, one entry of `poss` and `info`
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct MonsterPosition {
-    pub x: i16,
-    pub y: i16,
-    pub info: i64,
+pub(super) struct MonsterPosition {
+    pub(crate) x: i16,
+    pub(crate) y: i16,
+    pub(crate) info: i64,
 }
 
 /// How poison gas affects a creature.
 /// C: M_POISONGAS_BAD
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum PoisonGasEffect {
+pub(crate) enum PoisonGasEffect {
     Bad,
     Minor,
     None,
@@ -68,7 +68,7 @@ pub enum PoisonGasEffect {
 impl Game {
     /// Whether the hero's level is one that the Wizard's Tower is on.
     /// C: dungeon.c:On_W_tower_level()
-    pub fn is_wizards_tower_level(&self) -> bool {
+    pub(crate) fn is_wizards_tower_level(&self) -> bool {
         ["wizard1", "wizard2", "wizard3"]
             .iter()
             .any(|name| self.topology.is_named(self.hero.level, name))
@@ -76,7 +76,7 @@ impl Game {
 
     /// Whether (`x`, `y`) is inside the Wizard's Tower.
     /// C: dungeon.c:In_W_tower()
-    pub fn in_wizards_tower(&self, x: i16, y: i16) -> bool {
+    pub(crate) fn in_wizards_tower(&self, x: i16, y: i16) -> bool {
         let d = &self.down_destination;
         self.is_wizards_tower_level()
             && d.excluded_low_x != 0
@@ -85,13 +85,13 @@ impl Game {
     }
 
     /// C `NODIAG()`: a grid bug cannot move diagonally.
-    pub fn cannot_move_diagonally(species: i16) -> bool {
+    fn cannot_move_diagonally(species: i16) -> bool {
         species == PM_GRID_BUG
     }
 
     /// How poison gas affects creature `creature`.
     /// C: mon.c:m_poisongas_ok()
-    pub fn poison_gas_effect(&self, creature: Creature) -> PoisonGasEffect {
+    pub(crate) fn poison_gas_effect(&self, creature: Creature) -> PoisonGasEffect {
         let t = self.creature_type(creature);
         let vampire = match creature {
             Creature::Hero => self.hero_is_shifted_vampire(),
@@ -129,7 +129,7 @@ impl Game {
     /// What monster `monster` is able and willing to do to reach a position
     /// (`ALLOW_*` and the like).
     /// C: mon.c:mon_allowflags()
-    pub fn monster_allow_flags(&mut self, monster: MonsterId) -> i64 {
+    pub(super) fn monster_allow_flags(&mut self, monster: MonsterId) -> i64 {
         let m = self.monsters.get(monster).clone();
         let t = self.monster_types[m.species as usize];
         let can_open = !(t.has_no_hands() || t.is_very_small());
@@ -218,7 +218,7 @@ impl Game {
     /// The positions next to monster `monster` that it can move to, given
     /// what `flags` allow, in C's order (by column, then row).
     /// C: mon.c:mfndpos()
-    pub fn find_monster_positions(
+    pub(super) fn find_monster_positions(
         &mut self,
         monster: MonsterId,
         flags: i64,
@@ -513,14 +513,14 @@ impl Game {
 
     /// Whether the hero's trail crosses (`x`, `y`).
     /// C: track.c:hastrack()
-    pub fn hero_passed(&self, x: i16, y: i16) -> bool {
+    fn hero_passed(&self, x: i16, y: i16) -> bool {
         self.hero_track[..self.hero_track_count as usize].contains(&Coord { x, y })
     }
 
     /// The spot on the hero's trail, newest first, next to (`x`, `y`), unless
     /// the trail's newest spot near there is (`x`, `y`) itself.
     /// C: track.c:gettrack()
-    pub fn hero_trail_near(&self, x: i16, y: i16) -> Option<Coord> {
+    pub(super) fn hero_trail_near(&self, x: i16, y: i16) -> Option<Coord> {
         use crate::game_loop::UTSZ;
         let mut index = self.hero_track_index as usize;
         for _ in 0..self.hero_track_count {
@@ -605,7 +605,7 @@ impl Game {
 
     /// Whether monster `monster` is close enough to (`x`, `y`) to attack it.
     /// C: mon.c:monnear()
-    pub fn is_near_monster(&self, monster: MonsterId, x: i16, y: i16) -> bool {
+    pub(crate) fn is_near_monster(&self, monster: MonsterId, x: i16, y: i16) -> bool {
         let m = self.monsters.get(monster);
         let distance = crate::support::util::distance_squared(m.x, m.y, x, y);
         if distance == 2 && Self::cannot_move_diagonally(m.species) {
@@ -616,7 +616,7 @@ impl Game {
 
     /// Whether what creature `creature` kills may rise as a zombie.
     /// C: mon.c:zombie_maker()
-    pub fn makes_zombies(&self, creature: Creature) -> bool {
+    pub(crate) fn makes_zombies(&self, creature: Creature) -> bool {
         if creature
             .monster()
             .is_some_and(|m| self.monsters.get(m).cancelled)

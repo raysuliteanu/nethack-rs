@@ -29,7 +29,7 @@ const ALIGNMENT_DEVOUT: i32 = 14;
 /// What a special monster's move came to.
 /// C: the result of shk_move(), gd_move() and pri_move()
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum SpecialMove {
+pub(crate) enum SpecialMove {
     /// C: -2
     Died,
     /// It should move as any monster.
@@ -45,7 +45,7 @@ impl Game {
     /// The alignment of `monster`: lawful (1), neutral (0), chaotic (-1) or
     /// `A_NONE`.
     /// C: priest.c:mon_aligntyp()
-    pub fn alignment_type_of(&self, monster: &crate::monster::Monster) -> i8 {
+    pub(crate) fn alignment_type_of(&self, monster: &crate::monster::Monster) -> i8 {
         let extensions = monster.extensions.as_ref();
         let alignment = if monster.is_priest {
             extensions
@@ -72,7 +72,7 @@ impl Game {
     /// priest on the Astral Plane serves. C's caller turns hallucination and
     /// invisibility off in the globals when the name should not show them.
     /// C: priest.c:priestname()
-    pub fn priest_name(
+    pub(super) fn priest_name(
         &mut self,
         monster: MonsterId,
         article: Article,
@@ -157,13 +157,13 @@ impl Game {
 
     /// Whether priest or minion `monster` serves the hero's alignment.
     /// C: priest.c:p_coaligned()
-    pub fn is_coaligned(&self, monster: MonsterId) -> bool {
+    pub(crate) fn is_coaligned(&self, monster: MonsterId) -> bool {
         self.hero.alignment.kind == self.monster_alignment_type(monster)
     }
 
     /// The first room number in `rooms` that is a temple, or 0.
     /// C: priest.c:temple_occupied()
-    pub fn temple_occupied(&self, rooms: &crate::hero::movement::RoomString) -> u8 {
+    pub(crate) fn temple_occupied(&self, rooms: &crate::hero::movement::RoomString) -> u8 {
         crate::hero::movement::room_chars(rooms)
             .iter()
             .copied()
@@ -198,7 +198,7 @@ impl Game {
 
     /// The first room of `kind` that covers (`x`, `y`), as a C `roomno`, or
     /// 0: C's `*in_rooms(x, y, kind)`.
-    pub fn first_room_at(&self, x: i16, y: i16, kind: RoomKind) -> u8 {
+    pub(super) fn first_room_at(&self, x: i16, y: i16, kind: RoomKind) -> u8 {
         self.level
             .in_rooms(x, y, Some(kind))
             .first()
@@ -208,7 +208,7 @@ impl Game {
 
     /// Whether priest `priest`'s altar is still a shrine of its god.
     /// C: priest.c:has_shrine()
-    pub fn priest_has_shrine(&self, priest: MonsterId) -> bool {
+    fn priest_has_shrine(&self, priest: MonsterId) -> bool {
         const AM_SHRINE: u8 = 0x08;
         if !self.monsters.get(priest).is_priest {
             return false;
@@ -224,7 +224,7 @@ impl Game {
 
     /// The priest of the temple with room number `room_no`.
     /// C: priest.c:findpriest()
-    pub fn find_priest(&self, room_no: u8) -> Option<MonsterId> {
+    pub(crate) fn find_priest(&self, room_no: u8) -> Option<MonsterId> {
         self.monsters
             .monster_chain(self.level.monsters)
             .into_iter()
@@ -240,7 +240,7 @@ impl Game {
     /// Whether (`x`, `y`) is in a temple whose peaceful priest shelters the
     /// hero there.
     /// C: priest.c:in_your_sanctuary()
-    pub fn in_hero_sanctuary(&self, x: i16, y: i16) -> bool {
+    pub(super) fn in_hero_sanctuary(&self, x: i16, y: i16) -> bool {
         if self.hero.alignment.record <= ALIGNMENT_SINNED {
             return false;
         }
@@ -257,7 +257,7 @@ impl Game {
 
     /// Whether the hero's sanctuary keeps monster `monster` away.
     /// C: priest.c:in_your_sanctuary(), given a monster
-    pub fn monster_in_hero_sanctuary(&self, monster: MonsterId) -> bool {
+    pub(super) fn monster_in_hero_sanctuary(&self, monster: MonsterId) -> bool {
         let t = self.monster_type_of(monster);
         if t.is_minion() || t.is_rider() {
             return false;
@@ -271,7 +271,7 @@ impl Game {
     /// `avoid`.
     /// C: priest.c:move_special()
     #[allow(clippy::too_many_arguments)] // C's own parameters
-    pub fn move_special_monster(
+    pub(crate) fn move_special_monster(
         &mut self,
         monster: MonsterId,
         in_his_shop: bool,
@@ -361,7 +361,7 @@ impl Game {
 
     /// Moves priest `priest`: around its altar, or at the hero if angry.
     /// C: priest.c:pri_move()
-    pub fn move_priest(&mut self, priest: MonsterId) -> SpecialMove {
+    pub(super) fn move_priest(&mut self, priest: MonsterId) -> SpecialMove {
         if !self.priest_at_temple(priest) {
             return SpecialMove::Ordinary;
         }
@@ -398,7 +398,7 @@ impl Game {
     /// The hero enters a temple, which its priest, or the lack of one, lets
     /// the hero feel.
     /// C: priest.c:intemple()
-    pub fn enter_temple(&mut self, room_no: u8) {
+    pub(crate) fn enter_temple(&mut self, room_no: u8) {
         if self.temple_occupied(&self.hero.previous_rooms) != 0 {
             return;
         }
@@ -547,7 +547,7 @@ impl Game {
 
     /// The hero talks to priest `priest`.
     /// C: priest.c:priest_talk()
-    pub fn priest_talks(&mut self, priest: MonsterId) {
+    pub(super) fn priest_talks(&mut self, priest: MonsterId) {
         const CRANKY: [&str; 3] = [
             "Thou wouldst have words, eh?  I'll give thee a word or two!",
             "Talk?  Here is what I have to say!",
@@ -757,7 +757,7 @@ impl Game {
 
     /// The god of an attacked priest strikes at the hero with lightning.
     /// C: priest.c:ghod_hitsu()
-    pub fn god_strikes_for_priest(&mut self, priest: MonsterId) {
+    pub(crate) fn god_strikes_for_priest(&mut self, priest: MonsterId) {
         let room_no = self.temple_occupied(&self.hero.rooms);
         if room_no == 0 || !self.priest_has_shrine(priest) {
             return;
@@ -842,7 +842,7 @@ impl Game {
 
     /// The hero has desecrated the altar of the temple the hero is in.
     /// C: priest.c:angry_priest()
-    pub fn anger_priest(&mut self) {
+    pub(crate) fn anger_priest(&mut self) {
         let room_no = self.temple_occupied(&self.hero.rooms);
         let Some(priest) = self.find_priest(room_no) else {
             return;
@@ -874,7 +874,7 @@ impl Game {
     /// A hostile minion of the hero's own alignment turns on the hero, after
     /// the hero's alignment changes.
     /// C: priest.c:reset_hostility()
-    pub fn reset_minion_hostility(&mut self, monster: MonsterId) {
+    pub(crate) fn reset_minion_hostility(&mut self, monster: MonsterId) {
         let m = self.monsters.get(monster);
         if !m.is_minion || !matches!(m.species, PM_ALIGNED_CLERIC | PM_ANGEL) {
             return;
@@ -898,7 +898,7 @@ impl Game {
 
 /// The alignment an altar's mask gives.
 /// C macro: align.h:Amask2align()
-pub fn altar_alignment(mask: u8) -> i8 {
+pub(crate) fn altar_alignment(mask: u8) -> i8 {
     match mask & 7 {
         0 => crate::object::artifact::A_NONE,
         4 => 1,

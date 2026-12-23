@@ -35,7 +35,7 @@ impl Game {
     /// C: mon.c:movemon()
     /// C: mon.c:iter_mons_safe()
     /// C: light.c:any_light_source()
-    pub fn move_monsters(&mut self) -> bool {
+    pub(crate) fn move_monsters(&mut self) -> bool {
         self.loop_state.somebody_can_move = false;
         // A copy of the list: monsters may join or leave it meanwhile.
         for monster in self.monsters.monster_chain(self.level.monsters) {
@@ -159,7 +159,7 @@ impl Game {
     /// Updates each monster's timed troubles for the new turn.
     /// C: mon.c:mcalcdistress()
     /// C: mon.c:iter_mons()
-    pub fn monster_distress(&mut self) {
+    pub(crate) fn monster_distress(&mut self) {
         let mut next = self.level.monsters;
         while let Some(monster) = next {
             let m = self.monsters.get(monster);
@@ -214,7 +214,7 @@ impl Game {
     /// Heals monster `monster` as a turn passes, and with `digest_meal` goes
     /// on with its meal.
     /// C: monmove.c:mon_regen()
-    pub fn regenerate_monster(&mut self, monster: MonsterId, digest_meal: bool) {
+    fn regenerate_monster(&mut self, monster: MonsterId, digest_meal: bool) {
         if self.moves % 20 == 0 || self.monster_type_of(monster).regenerates() {
             self.heal_monster(monster, 1, 0);
         }
@@ -233,7 +233,7 @@ impl Game {
     /// What water or lava where monster `monster` is does to it; true if it
     /// died.
     /// C: mon.c:minliquid()
-    pub fn monster_in_liquid(&mut self, monster: MonsterId) -> bool {
+    pub(crate) fn monster_in_liquid(&mut self, monster: MonsterId) -> bool {
         // The hero's pet may drown out of sight.
         self.instance_flags.sad_feeling =
             self.monsters.get(monster).tameness != 0 && !self.can_see_monster(monster);
@@ -457,7 +457,7 @@ impl Game {
     /// Hides newly arrived monster `monster` if it can hide, as if the hero
     /// could not see it.
     /// C: mon.c:hide_monst()
-    pub fn hide_monster(&mut self, monster: MonsterId) {
+    pub(super) fn hide_monster(&mut self, monster: MonsterId) {
         let t = self.monster_type_of(monster);
         let hides_under = t.hides_under() || t.symbol == S_EEL;
         let m = self.monsters.get(monster);
@@ -485,7 +485,7 @@ impl Game {
     /// The monster at (`x`, `y`), or the hero, may have lost its hiding
     /// place.
     /// C: mon.c:maybe_unhide_at()
-    pub fn maybe_unhide_at(&mut self, x: i16, y: i16) {
+    pub(crate) fn maybe_unhide_at(&mut self, x: i16, y: i16) {
         let monster = self.monster_at_position(x, y);
         let (creature, undetected, trapped) = match monster {
             Some(id) => {
@@ -522,7 +522,7 @@ impl Game {
     /// slowed or hasted, and with `m_moving` randomly rounded to a
     /// multiple of `NORMAL_SPEED`.
     /// C: mon.c:mcalcmove()
-    pub fn monster_movement(&mut self, monster: MonsterId, m_moving: bool) -> i16 {
+    pub(crate) fn monster_movement(&mut self, monster: MonsterId, m_moving: bool) -> i16 {
         let m = self.monsters.get(monster);
         let mut movement = i32::from(self.monster_types[m.species as usize].speed);
         if m.speed == crate::object::worn::MSLOW {
@@ -556,7 +556,7 @@ impl Game {
 
     /// Notes the monsters the hero sees up close for the first time.
     /// C: mon.c:see_nearby_monsters()
-    pub fn see_nearby_monsters(&mut self) {
+    pub(crate) fn see_nearby_monsters(&mut self) {
         if self.hallucination() || (self.blind() && !self.blind_telepathy()) {
             return;
         }
@@ -592,7 +592,7 @@ impl Game {
 
     /// Whether a hostile monster the hero can see is next to the hero.
     /// C: hack.c:monster_nearby()
-    pub fn monster_nearby(&mut self) -> bool {
+    pub(crate) fn monster_nearby(&mut self) -> bool {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         for x in hero_x - 1..=hero_x + 1 {
             for y in hero_y - 1..=hero_y + 1 {
@@ -623,19 +623,19 @@ impl Game {
     }
 
     /// C macro: youprop.h:Blind_telepat
-    pub fn blind_telepathy(&self) -> bool {
+    pub(crate) fn blind_telepathy(&self) -> bool {
         let p = self.hero.properties[crate::tables::ids::TELEPAT];
         p.intrinsic != 0 || p.extrinsic != 0
     }
 
     /// Frees objects whose deletion was deferred; the port defers none.
     /// C: mkobj.c:dobjsfree()
-    pub fn free_dead_objects(&mut self) {}
+    pub(crate) fn free_dead_objects(&mut self) {}
 
     /// Clears the objects' bypass bits.
     /// C: worn.c:clear_bypasses()
     /// C: worn.c:clear_bypass()
-    pub fn clear_bypasses(&mut self) {
+    pub(crate) fn clear_bypasses(&mut self) {
         let mut heads = vec![
             self.level.floor_objects,
             self.inventory,
@@ -679,7 +679,7 @@ impl Game {
 
     /// Whether it is night by the clock.
     /// C: calendar.c:night()
-    pub fn night(&self) -> bool {
+    pub(crate) fn night(&self) -> bool {
         crate::support::calendar::night(&crate::support::calendar::LocalTime::from_epoch(self.now))
     }
 }

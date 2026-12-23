@@ -18,21 +18,21 @@ use crate::monster::movement::TrapResult;
 use crate::tables::ids::*;
 
 /// C: FORCETRAP, in the flags of [`Game::trigger_monster_trap`].
-pub const FORCETRAP: u32 = 0x01;
+pub(crate) const FORCETRAP: u32 = 0x01;
 /// C: FORCEBUNGLE
-pub const FORCEBUNGLE: u32 = 0x04;
+pub(crate) const FORCEBUNGLE: u32 = 0x04;
 /// C: RECURSIVETRAP
-pub const RECURSIVETRAP: u32 = 0x08;
+pub(crate) const RECURSIVETRAP: u32 = 0x08;
 /// A web says nothing.
-pub const NOWEBMSG: u32 = 0x02;
+pub(crate) const NOWEBMSG: u32 = 0x02;
 /// C: TOOKPLUNGE
-pub const TOOKPLUNGE: u32 = 0x10;
+pub(crate) const TOOKPLUNGE: u32 = 0x10;
 /// C: VIASITTING
-pub const VIASITTING: u32 = 0x20;
+pub(crate) const VIASITTING: u32 = 0x20;
 /// C: FAILEDUNTRAP
-pub const FAILEDUNTRAP: u32 = 0x40;
+pub(crate) const FAILEDUNTRAP: u32 = 0x40;
 /// C: HURTLING
-pub const HURTLING: u32 = 0x80;
+pub(crate) const HURTLING: u32 = 0x80;
 
 impl Game {
     /// Whether monster `monster` is in the air over a trap.
@@ -53,7 +53,7 @@ impl Game {
     /// Monster `monster` has come to a position, or tries to leave the trap
     /// that holds it there.
     /// C: trap.c:mintrap()
-    pub fn trigger_monster_trap(&mut self, monster: MonsterId, flags: u32) -> TrapResult {
+    pub(crate) fn trigger_monster_trap(&mut self, monster: MonsterId, flags: u32) -> TrapResult {
         let m = self.monsters.get(monster);
         let (x, y, trapped) = (m.x, m.y, m.trapped);
         let Some(trap) = self.trap_at(Coord { x, y }) else {
@@ -208,7 +208,7 @@ impl Game {
 
     /// Removes trap `trap` from the level.
     /// C: trap.c:deltrap()
-    pub fn delete_trap(&mut self, trap: usize) {
+    pub(crate) fn delete_trap(&mut self, trap: usize) {
         let kind = i32::from(self.level.traps[trap].kind);
         if is_pit(kind) {
             self.separate_joined_pits(trap);

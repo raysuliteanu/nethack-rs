@@ -38,7 +38,7 @@ pub(crate) const PLNMSG_OBJ_GLOWS: i32 = 5;
 /// angels become zombies, and the unique are played by doppelgangers unless
 /// the corpse remembers its monster (`has_traits`).
 /// C: read.c:cant_revive()
-pub fn revives_as_other(
+pub(crate) fn revives_as_other(
     types: &[crate::tables::MonsterType],
     species: i16,
     revival: bool,
@@ -128,7 +128,7 @@ impl Game {
     /// C: zap.c:montraits()
     /// C: mkobj.c:get_mtraits()
     /// C: mon.c:replmon()
-    pub fn revive_remembered_monster(
+    pub(crate) fn revive_remembered_monster(
         &mut self,
         corpse: ObjectId,
         position: Coord,
@@ -224,7 +224,7 @@ impl Game {
     /// Brings `corpse` back to life, if it can be: the monster, with the
     /// corpse used up. `by_hero` says whether the hero did it.
     /// C: zap.c:revive()
-    pub fn revive(&mut self, corpse: ObjectId, by_hero: bool) -> Option<MonsterId> {
+    pub(crate) fn revive(&mut self, corpse: ObjectId, by_hero: bool) -> Option<MonsterId> {
         let mut corpse = corpse;
         let o = self.objects.get(corpse);
         assert!(o.kind == CORPSE, "attempting to revive a non-corpse");
@@ -485,7 +485,7 @@ impl Game {
 
     /// `corpse` comes back to life by itself, if it can: whether it did.
     /// C: do.c:revive_corpse()
-    pub fn revive_corpse(&mut self, corpse: ObjectId) -> bool {
+    pub(crate) fn revive_corpse(&mut self, corpse: ObjectId) -> bool {
         let o = self.objects.get(corpse);
         let location = o.location;
         let chewed = o.nutrition_left != 0;
@@ -635,7 +635,7 @@ impl Game {
     /// The timer of `corpse`, a troll's or a Rider's, goes off.
     /// C: do.c:revive_mon()
     /// C: timeout.c:obj_has_timer()
-    pub fn corpse_timer_revives(&mut self, corpse: ObjectId) {
+    pub(crate) fn corpse_timer_revives(&mut self, corpse: ObjectId) {
         let o = self.objects.get(corpse);
         let t = self.monster_types[o.corpse_species as usize];
         // Corpse will revive somewhere else if there is a monster in the way;
@@ -687,7 +687,7 @@ impl Game {
 
     /// `corpse`'s timer makes it rise as a zombie.
     /// C: do.c:zombify_mon()
-    pub fn corpse_timer_zombifies(&mut self, corpse: ObjectId) {
+    pub(crate) fn corpse_timer_zombifies(&mut self, corpse: ObjectId) {
         let species = self.objects.get(corpse).corpse_species as usize;
         let zombie = crate::object::creation::zombie_form(&self.monster_types[species]);
         if zombie != i32::from(NON_PM)
@@ -720,7 +720,7 @@ impl Game {
 
     /// Egg `egg` hatches, its timer having been set for `timeout`.
     /// C: timeout.c:hatch_egg()
-    pub fn hatch_egg(&mut self, egg: ObjectId, timeout: i64) {
+    pub(crate) fn hatch_egg(&mut self, egg: ObjectId, timeout: i64) {
         let o = self.objects.get(egg);
         // Sterilized while waiting.
         if o.corpse_species == i32::from(NON_PM) {
@@ -891,7 +891,7 @@ impl Game {
     /// Undead turning acts on what the hero carries, or monster `monster`:
     /// corpses come alive, and eggs get ready to hatch. How many revived.
     /// C: zap.c:unturn_dead()
-    pub fn unturn_dead(&mut self, monster: Option<MonsterId>) -> i32 {
+    pub(crate) fn unturn_dead(&mut self, monster: Option<MonsterId>) -> i32 {
         let seen = monster.is_none_or(|m| self.can_see_monster(m));
         let head = match monster {
             Some(m) => self.monsters.get(m).inventory,
@@ -961,7 +961,7 @@ impl Game {
     /// wand is, or `None` if the corpse stays.
     /// C: zap.c:bhito()
     /// C: mkobj.c:corpse_revive_type()
-    pub fn zap_revives_corpse(&mut self, corpse: ObjectId) -> Option<bool> {
+    pub(crate) fn zap_revives_corpse(&mut self, corpse: ObjectId) -> Option<bool> {
         let o = self.objects.get(corpse);
         let (x, y) = self.object_location(corpse).unwrap_or((o.x, o.y));
         let by_hero = !self.action_context.monster_moving;
@@ -1015,7 +1015,7 @@ impl Game {
 
     /// Stops egg `egg` from hatching.
     /// C: timeout.c:kill_egg()
-    pub fn kill_egg(&mut self, egg: ObjectId) {
+    pub(crate) fn kill_egg(&mut self, egg: ObjectId) {
         self.stop_timer(HATCH_EGG, TimerArg::Object(egg));
     }
 }

@@ -28,25 +28,25 @@ use crate::tables::ids::*;
 const GUARD_TIME: i32 = 30;
 /// The longest corridor.
 /// C: FCSIZ
-pub const MAX_CORRIDOR: usize = 21 + 80;
+pub(crate) const MAX_CORRIDOR: usize = 21 + 80;
 /// C: D_NODOOR
 const D_NODOOR: u8 = 0;
 
 /// One spot of the temporary corridor, and what was there before.
 /// C: struct fakecorridor
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct CorridorSpot {
+pub(crate) struct CorridorSpot {
     /// C: fx
-    pub position: Coord,
+    pub(crate) position: Coord,
     /// C: ftyp
-    pub terrain: Terrain,
-    pub flags: u8,
+    pub(crate) terrain: Terrain,
+    pub(crate) flags: u8,
 }
 
 /// What the hero did to a vault's gold in view of the guard.
 /// C: vault_gd_watching()
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum GoldCrime {
+pub(crate) enum GoldCrime {
     /// C: GD_EATGOLD
     Eaten,
     /// C: GD_DESTROYGOLD
@@ -58,33 +58,33 @@ pub enum GoldCrime {
 #[derive(Clone, Debug, PartialEq)]
 pub struct GuardInfo {
     /// C: parentmid
-    pub owner_id: u32,
+    pub(crate) owner_id: u32,
     /// The first spot of `corridor` that is still there.
     /// C: fcbeg
-    pub corridor_start: usize,
+    pub(crate) corridor_start: usize,
     /// C: fakecorr
-    pub corridor: Vec<CorridorSpot>,
+    pub(crate) corridor: Vec<CorridorSpot>,
     /// The index of the vault among the level's rooms.
     /// C: vroom
-    pub vault_room: usize,
+    pub(crate) vault_room: usize,
     /// Where the guard leads the hero.
     /// C: gdx
-    pub goal: Coord,
+    pub(crate) goal: Coord,
     /// The guard's last position.
     /// C: ogx
-    pub last_position: Coord,
+    pub(crate) last_position: Coord,
     /// The level the guard was created on.
     /// C: gdlevel
-    pub level: LevelAddress,
+    pub(crate) level: LevelAddress,
     /// C: warncnt
-    pub warnings: i32,
+    pub(crate) warnings: i32,
     /// How often the guard asked for the gold.
     /// C: dropgoldcnt
-    pub gold_demands: i32,
+    pub(crate) gold_demands: i32,
     /// The guard has released the hero.
     /// C: gddone
-    pub done: bool,
-    pub witness: Option<GoldCrime>,
+    pub(crate) done: bool,
+    pub(crate) witness: Option<GoldCrime>,
 }
 
 impl crate::monster::Monster {
@@ -294,7 +294,7 @@ impl Game {
     /// Dead `guard` can be removed, with the corridor; else it is kept off the
     /// map until that is possible.
     /// C: vault.c:grddead()
-    pub fn guard_dies(&mut self, guard: MonsterId) -> bool {
+    pub(super) fn guard_dies(&mut self, guard: MonsterId) -> bool {
         let mut dispose = self.clear_guard_corridor(guard, true);
         if !dispose {
             // Destroy the guard's gold; drop any other inventory.
@@ -367,7 +367,7 @@ impl Game {
 
     /// The room, if a vault, among those that the hero is in; 0 if none is.
     /// C: vault.c:vault_occupied()
-    pub fn vault_occupied(&self, rooms: &RoomString) -> u8 {
+    pub(crate) fn vault_occupied(&self, rooms: &RoomString) -> u8 {
         rooms
             .iter()
             .take_while(|&&c| c != 0)
@@ -454,7 +454,7 @@ impl Game {
 
     /// Counts the hero's turns in a vault, and sends a guard after a while.
     /// C: vault.c:invault()
-    pub fn in_vault(&mut self) {
+    pub(crate) fn in_vault(&mut self) {
         let rooms = self.hero.rooms;
         let vault = self.vault_occupied(&rooms);
         if vault == 0 {
@@ -1040,7 +1040,7 @@ impl Game {
 
     /// `guard`'s move.
     /// C: vault.c:gd_move()
-    pub fn move_guard(&mut self, guard: MonsterId) -> SpecialMove {
+    pub(super) fn move_guard(&mut self, guard: MonsterId) -> SpecialMove {
         if self.guard_info(guard).level != self.hero.level {
             return SpecialMove::Ordinary;
         }

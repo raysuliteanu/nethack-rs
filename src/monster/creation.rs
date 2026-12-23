@@ -29,7 +29,7 @@ use crate::tables::MonsterType;
 use crate::tables::ids::*;
 
 mod making;
-pub mod species_choice;
+pub(crate) mod species_choice;
 mod starting_inventory;
 
 /// C: A_NEUTRAL
@@ -47,25 +47,25 @@ fn sign(n: i32) -> i32 {
 
 /// How many of a monster type can be born, by default.
 /// C: MAXMONNO
-pub const MAXMONNO: i32 = 120;
+pub(super) const MAXMONNO: i32 = 120;
 /// C: A_LAWFUL
 const A_LAWFUL: i32 = 1;
 /// What a mimic looks like.
 /// C: M_AP_NOTHING
-pub const APPEARANCE_NOTHING: u8 = 0;
+pub(crate) const APPEARANCE_NOTHING: u8 = 0;
 /// C: M_AP_FURNITURE
-pub const APPEARANCE_FURNITURE: u8 = 1;
+pub(crate) const APPEARANCE_FURNITURE: u8 = 1;
 /// C: M_AP_OBJECT
-pub const APPEARANCE_OBJECT: u8 = 2;
+pub(crate) const APPEARANCE_OBJECT: u8 = 2;
 /// C: M_AP_MONSTER
-pub const APPEARANCE_MONSTER: u8 = 3;
+pub(crate) const APPEARANCE_MONSTER: u8 = 3;
 /// Added to a kind when the hero has seen the mimicked object up close.
 /// C: M_AP_F_DKNOWN
-pub const APPEARANCE_SEEN_CLOSE: u8 = 8;
+pub(crate) const APPEARANCE_SEEN_CLOSE: u8 = 8;
 
 /// A golem type's fixed hit points.
 /// C: makemon.c:golemhp()
-pub fn golem_hit_points(type_: i16) -> i32 {
+pub(crate) fn golem_hit_points(type_: i16) -> i32 {
     match type_ {
         PM_STRAW_GOLEM | PM_PAPER_GOLEM => 20,
         PM_ROPE_GOLEM => 30,
@@ -82,7 +82,7 @@ pub fn golem_hit_points(type_: i16) -> i32 {
 
 /// How many of monster type `species` can be born.
 /// C: makemon.c:mbirth_limit()
-pub fn birth_limit(species: i16) -> i32 {
+pub(super) fn birth_limit(species: i16) -> i32 {
     match species {
         PM_NAZGUL => 9,
         PM_ERINYS => 3,
@@ -107,7 +107,7 @@ impl Game {
     /// extinct when it reaches its limit or is unique; true if one may be
     /// made.
     /// C: makemon.c:propagate()
-    pub fn propagate(&mut self, species: i16, tally: bool, ghostly: bool) -> bool {
+    pub(crate) fn propagate(&mut self, species: i16, tally: bool, ghostly: bool) -> bool {
         let limit = birth_limit(species);
         let i = species as usize;
         let gone = u16::from(self.monster_vitals[i].flags) & G_GONE != 0;
@@ -130,7 +130,7 @@ impl Game {
 
     /// Sets a new monster's level and hit points for type `species`.
     /// C: makemon.c:newmonhp()
-    pub fn new_monster_hit_points(&mut self, monster: crate::game::MonsterId, species: i16) {
+    pub(super) fn new_monster_hit_points(&mut self, monster: crate::game::MonsterId, species: i16) {
         let monster_type = self.monster_types[species as usize];
         let level = self.adjusted_level(&monster_type);
         let mut base_hit_points = 0;
@@ -181,7 +181,7 @@ impl Game {
     /// The quest artifact (0) or the role's leader, nemesis or guardian
     /// monster type (`MS_*`).
     /// C: questpgr.c:quest_info()
-    pub fn quest_info(&self, kind: u8) -> i16 {
+    pub(crate) fn quest_info(&self, kind: u8) -> i16 {
         match kind {
             0 => self.role.quest_artifact,
             MS_LEADER => self.role.leader_species,
@@ -193,7 +193,7 @@ impl Game {
 
     /// Whether monster type `monster_type` would be peaceful toward the hero.
     /// C: makemon.c:peace_minded()
-    pub fn peace_minded(&mut self, monster_type: &MonsterType) -> bool {
+    pub(super) fn peace_minded(&mut self, monster_type: &MonsterType) -> bool {
         let alignment = i32::from(monster_type.alignment);
         let hero_alignment = i32::from(self.hero.alignment.kind);
         if monster_type.always_peaceful() {
@@ -232,7 +232,7 @@ impl Game {
 
     /// Sets how killing monster `monster` changes the hero's alignment record.
     /// C: makemon.c:set_malign()
-    pub fn set_malign(&mut self, monster: crate::game::MonsterId) {
+    pub(crate) fn set_malign(&mut self, monster: crate::game::MonsterId) {
         let m = self.monster(monster);
         let monster_type = self.monster_types[m.species as usize];
         let mut alignment = i32::from(monster_type.alignment);
@@ -288,7 +288,7 @@ impl Game {
     ///
     /// C reports a bad position or an occupied one with impossible().
     /// C: steed.c:place_monster()
-    pub fn place_monster(&mut self, monster: crate::game::MonsterId, x: i16, y: i16) {
+    pub(crate) fn place_monster(&mut self, monster: crate::game::MonsterId, x: i16, y: i16) {
         let m = self.monster_mut(monster);
         m.x = x;
         m.y = y;
@@ -300,7 +300,7 @@ impl Game {
     /// Gives free object `object` to monster `monster`; true if it merged into a
     /// stack (and `object` is gone).
     /// C: steal.c:mpickobj()
-    pub fn monster_pick_up(
+    pub(crate) fn monster_pick_up(
         &mut self,
         monster: crate::game::MonsterId,
         object: crate::game::ObjectId,
@@ -359,7 +359,7 @@ impl Game {
     /// Gives monster `monster` a new object of type `object_type`, suited to it; the
     /// object, unless it merged into one it had.
     /// C: makemon.c:mongets()
-    pub fn give_monster_object(
+    pub(crate) fn give_monster_object(
         &mut self,
         monster: crate::game::MonsterId,
         object_type: i16,
@@ -423,7 +423,7 @@ impl Game {
 
     /// A monster's alignment, its minion alignment if it is one.
     /// C: priest.c:mon_aligntyp()
-    pub fn monster_alignment_type(&self, monster: crate::game::MonsterId) -> i8 {
+    pub(crate) fn monster_alignment_type(&self, monster: crate::game::MonsterId) -> i8 {
         let m = self.monster(monster);
         let extra = m.extensions.as_ref();
         let alignment = if m.is_priest {
@@ -466,7 +466,7 @@ impl Game {
 
     /// Gives monster `monster` `amount` gold.
     /// C: makemon.c:mkmonmoney()
-    pub fn give_monster_gold(&mut self, monster: crate::game::MonsterId, amount: i64) {
+    pub(crate) fn give_monster_gold(&mut self, monster: crate::game::MonsterId, amount: i64) {
         if amount > 0 {
             let gold = self.make_object(GOLD_PIECE, false, false);
             self.objects.get_mut(gold).quantity = amount;
@@ -594,7 +594,7 @@ impl Game {
 
     /// A random defensive item for monster `monster`, or 0.
     /// C: muse.c:rnd_defensive_item()
-    pub fn random_defensive_item(&mut self, monster: crate::game::MonsterId) -> i16 {
+    pub(super) fn random_defensive_item(&mut self, monster: crate::game::MonsterId) -> i16 {
         let monster_type = self.monster_type_of(monster);
         let difficulty = i32::from(self.monster_types[monster_type.index as usize].difficulty);
         if !self.monster_uses_items(&monster_type) {
@@ -654,7 +654,7 @@ impl Game {
 
     /// A random offensive item for monster `monster`, or 0.
     /// C: muse.c:rnd_offensive_item()
-    pub fn random_offensive_item(&mut self, monster: crate::game::MonsterId) -> i16 {
+    pub(super) fn random_offensive_item(&mut self, monster: crate::game::MonsterId) -> i16 {
         let monster_type = self.monster_type_of(monster);
         let difficulty = i32::from(self.monster_types[monster_type.index as usize].difficulty);
         if !self.monster_uses_items(&monster_type) {
@@ -697,7 +697,7 @@ impl Game {
 
     /// A random miscellaneous item for monster `monster`, or 0.
     /// C: muse.c:rnd_misc_item()
-    pub fn random_misc_item(&mut self, monster: crate::game::MonsterId) -> i16 {
+    pub(super) fn random_misc_item(&mut self, monster: crate::game::MonsterId) -> i16 {
         let monster_type = self.monster_type_of(monster);
         let difficulty = i32::from(self.monster_types[monster_type.index as usize].difficulty);
         if !self.monster_uses_items(&monster_type) {
@@ -803,7 +803,7 @@ impl Game {
 
     /// The hero knows all about `object` itself.
     /// C: invent.c:set_cknown_lknown()
-    pub fn mark_as_identified(&mut self, object: crate::game::ObjectId) {
+    pub(crate) fn mark_as_identified(&mut self, object: crate::game::ObjectId) {
         let o = self.objects.get_mut(object);
         o.description_known = true;
         o.known = true;
@@ -819,7 +819,7 @@ impl Game {
 
     /// The hero learns everything about object `object`.
     /// C: invent.c:fully_identify_obj()
-    pub fn fully_identify_object(&mut self, object: crate::game::ObjectId) {
+    pub(crate) fn fully_identify_object(&mut self, object: crate::game::ObjectId) {
         let object_type = self.objects.get(object).kind;
         self.make_known(object_type);
         let o = self.objects.get(object);

@@ -44,7 +44,7 @@ impl Game {
     /// Asks before the hero, whose skill does not let them, does something at
     /// the floor.
     /// C: steed.c:rider_cant_reach()
-    pub fn rider_cant_reach(&mut self) {
+    pub(crate) fn rider_cant_reach(&mut self) {
         if let Some(steed) = self.hero.steed {
             let name = self.monster_name_your(steed);
             self.you(&format!("aren't skilled enough to reach from {name}."));
@@ -210,7 +210,7 @@ impl Game {
     }
 
     /// The place next to the hero in the direction of the current command.
-    pub(crate) fn spot_ahead(&self) -> (i16, i16) {
+    fn spot_ahead(&self) -> (i16, i16) {
         let hero = self.hero.position;
         (hero.x + self.hero.dx as i16, hero.y + self.hero.dy as i16)
     }
@@ -266,7 +266,7 @@ impl Game {
     /// The hero starts to ride `monster`, if they can, or quietly with
     /// `force`.
     /// C: steed.c:mount_steed()
-    pub(crate) fn mount_steed(&mut self, monster: Option<MonsterId>, force: bool) -> bool {
+    fn mount_steed(&mut self, monster: Option<MonsterId>, force: bool) -> bool {
         if !self.hero_is_fit_to_ride(force) {
             return false;
         }
@@ -483,7 +483,7 @@ impl Game {
 
     /// The hero has ridden for a turn.
     /// C: steed.c:exercise_steed()
-    pub fn exercise_riding(&mut self) {
+    pub(crate) fn exercise_riding(&mut self) {
         if self.hero.steed.is_none() {
             return;
         }
@@ -497,7 +497,7 @@ impl Game {
 
     /// The hero kicks or whips their steed.
     /// C: steed.c:kick_steed()
-    pub fn kick_steed(&mut self) {
+    pub(crate) fn kick_steed(&mut self) {
         let Some(steed) = self.hero.steed else {
             return;
         };
@@ -641,7 +641,7 @@ impl Game {
 
     /// The hero gets off, or is thrown off, their steed.
     /// C: steed.c:dismount_steed()
-    pub fn dismount(&mut self, reason: DismountReason) {
+    pub(crate) fn dismount(&mut self, reason: DismountReason) {
         let was_trapped = self.hero.trap_turns != 0;
         let mut heals_legs = self.has_property(WOUNDED_LEGS);
         let mut spot = self.landing_spot(reason, false);
@@ -895,7 +895,7 @@ impl Game {
     /// The hero's steed `steed` has changed from type `old`: the hero may no
     /// longer fit on it.
     /// C: steed.c:poly_steed()
-    pub fn steed_changed_shape(&mut self, steed: MonsterId, old: i16) {
+    pub(super) fn steed_changed_shape(&mut self, steed: MonsterId, old: i16) {
         if !self.can_saddle(steed) || !self.can_ride(steed) {
             self.dismount(DismountReason::Fell);
             return;
@@ -1070,7 +1070,7 @@ impl Game {
     /// Whether the hero's steed cannot go on; with `check_eating`, also
     /// because it is eating.
     /// C: steed.c:stucksteed()
-    pub fn steed_is_stuck(&mut self, check_eating: bool) -> bool {
+    pub(crate) fn steed_is_stuck(&mut self, check_eating: bool) -> bool {
         let Some(steed) = self.hero.steed else {
             return false;
         };

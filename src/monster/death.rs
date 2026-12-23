@@ -29,10 +29,10 @@ use crate::tables::ids::*;
 
 /// How the hero kills a monster: bits for [`Game::hero_kills_monster`].
 /// C: XKILL_GIVEMSG
-pub const XKILL_GIVEMSG: u32 = 0;
-pub const XKILL_NOMSG: u32 = 1;
-pub const XKILL_NOCORPSE: u32 = 2;
-pub const XKILL_NOCONDUCT: u32 = 4;
+pub(crate) const XKILL_GIVEMSG: u32 = 0;
+pub(crate) const XKILL_NOMSG: u32 = 1;
+pub(crate) const XKILL_NOCORPSE: u32 = 2;
+pub(crate) const XKILL_NOCONDUCT: u32 = 4;
 
 /// The age when corpses go bad.
 /// C: TAINT_AGE
@@ -40,19 +40,19 @@ const TAINT_AGE: i64 = 50;
 
 /// What killing monsters keeps in C globals for the length of a call.
 #[derive(Clone, Debug, Default)]
-pub struct DeathState {
+pub(crate) struct DeathState {
     /// The victim leaves no body: digested, disintegrated or burnt up.
     /// C: gd.disintegested
-    pub body_destroyed: bool,
+    pub(crate) body_destroyed: bool,
     /// The victim is being turned to stone.
     /// C: gs.stoned
-    pub stoned: bool,
+    pub(crate) stoned: bool,
     /// The hero was told that a vampire rose again.
     /// C: gv.vamp_rise_msg
-    pub vampire_rise_message: bool,
+    pub(crate) vampire_rise_message: bool,
     /// The monster that swallowed an exploding one.
     /// C: gm.mswallower
-    pub swallower: Option<Creature>,
+    pub(crate) swallower: Option<Creature>,
 }
 
 /// `name` in the possessive.
@@ -108,7 +108,7 @@ impl Game {
     /// Makes the corpse of dead monster `monster`, or what it leaves in its
     /// place, with `CORPSTAT_*` flags.
     /// C: mon.c:make_corpse()
-    pub fn make_monster_corpse(&mut self, monster: MonsterId, flags: i8) -> Option<ObjectId> {
+    fn make_monster_corpse(&mut self, monster: MonsterId, flags: i8) -> Option<ObjectId> {
         let m = self.monsters.get(monster).clone();
         let t = self.monster_types[m.species as usize];
         let (x, y, species) = (m.x, m.y, m.species);
@@ -310,7 +310,7 @@ impl Game {
 
     /// The worn amulet that would save monster `monster`'s life.
     /// C: mon.c:mlifesaver()
-    pub fn monster_life_saver(&self, monster: MonsterId) -> Option<ObjectId> {
+    pub(crate) fn monster_life_saver(&self, monster: MonsterId) -> Option<ObjectId> {
         let m = self.monsters.get(monster);
         if self.monster_types[m.species as usize].nonliving() && !m.is_vampire_shapeshifter() {
             return None;
@@ -490,7 +490,7 @@ impl Game {
     /// Monster `monster` dies, dropping what it carries, unless its life is
     /// saved: callers check [`crate::monster::Monster::is_dead`] afterwards.
     /// C: mon.c:mondead()
-    pub fn kill_monster(&mut self, monster: MonsterId) {
+    pub(crate) fn kill_monster(&mut self, monster: MonsterId) {
         // Potential pet message; always clear global flag.
         let be_sad = std::mem::replace(&mut self.instance_flags.sad_feeling, false);
         self.monsters.get_mut(monster).hit_points = 0;
@@ -577,7 +577,7 @@ impl Game {
     /// Whether dead monster `monster` leaves a corpse: it may crumble, or
     /// explode, perhaps inside its `killer` if `was_swallowed`.
     /// C: mon.c:corpse_chance()
-    pub fn leaves_corpse(
+    pub(crate) fn leaves_corpse(
         &mut self,
         monster: MonsterId,
         killer: Option<Creature>,
@@ -668,7 +668,7 @@ impl Game {
 
     /// Monster `monster` dies and may leave a corpse.
     /// C: mon.c:mondied()
-    pub fn monster_dies(&mut self, monster: MonsterId) {
+    pub(crate) fn monster_dies(&mut self, monster: MonsterId) {
         self.kill_monster(monster);
         if !self.monsters.get(monster).is_dead() {
             return; // Lifesaved.
@@ -684,7 +684,7 @@ impl Game {
 
     /// Monster `monster` turns into a statue that holds what it carried.
     /// C: mon.c:monstone()
-    pub fn monster_turns_to_stone(&mut self, monster: MonsterId) {
+    pub(crate) fn monster_turns_to_stone(&mut self, monster: MonsterId) {
         // Vampshifter reverts to vampire; chameleons and the like may too.
         if !self.stoning_kills_monster(monster) {
             return;
@@ -779,7 +779,7 @@ impl Game {
     /// `how`, and with `weapon` naming what did it unless it is not worth a
     /// message.
     /// C: mon.c:monkilled()
-    pub fn monster_killed(&mut self, monster: MonsterId, weapon: Option<&str>, how: i32) {
+    pub(crate) fn monster_killed(&mut self, monster: MonsterId, weapon: Option<&str>, how: i32) {
         let t = self.monster_type_of(monster);
         let m = self.monsters.get(monster);
         let seen = if m.worm_number != 0 {
@@ -832,7 +832,7 @@ impl Game {
     /// now, off the level; it stays in the monster list until the turn ends.
     /// C: mon.c:m_detach()
     /// C: quest.c:leaddead()
-    pub fn detach_monster(
+    pub(super) fn detach_monster(
         &mut self,
         monster: MonsterId,
         old_type: &crate::tables::MonsterType,
@@ -895,7 +895,7 @@ impl Game {
 
     /// The hero is stuck to `monster`, or to nothing.
     /// C: mon.c:set_ustuck()
-    pub fn set_hero_stuck_to(&mut self, monster: Option<MonsterId>) {
+    pub(crate) fn set_hero_stuck_to(&mut self, monster: Option<MonsterId>) {
         self.display_state.update_status = true;
         self.hero.stuck_to = monster;
         if monster.is_none() {
@@ -923,7 +923,7 @@ impl Game {
 
     /// Monster `monster` and the hero come apart, if they were together.
     /// C: mon.c:unstuck()
-    pub fn unstick_monster(&mut self, monster: MonsterId) {
+    pub(crate) fn unstick_monster(&mut self, monster: MonsterId) {
         if self.hero.stuck_to != Some(monster) {
             return;
         }
@@ -957,7 +957,7 @@ impl Game {
 
     /// The hero has killed monster `monster`.
     /// C: mon.c:killed()
-    pub fn hero_killed(&mut self, monster: MonsterId) {
+    pub(crate) fn hero_killed(&mut self, monster: MonsterId) {
         self.hero_kills_monster(monster, XKILL_GIVEMSG);
     }
 
@@ -965,7 +965,7 @@ impl Game {
     /// leaves, and what it means for the hero's experience, luck and
     /// alignment.
     /// C: mon.c:xkilled()
-    pub fn hero_kills_monster(&mut self, monster: MonsterId, flags: u32) {
+    pub(crate) fn hero_kills_monster(&mut self, monster: MonsterId, flags: u32) {
         let m = self.monsters.get(monster);
         let (x, y) = (m.x, m.y);
         let was_inside = self.is_engulfing_hero(monster);
@@ -1256,7 +1256,7 @@ impl Game {
 
     /// The experience for killing `dead`, the `killed`th of its kind.
     /// C: exper.c:experience()
-    pub fn experience_for_kill(&self, dead: &crate::monster::Monster, killed: i32) -> i32 {
+    pub(crate) fn experience_for_kill(&self, dead: &crate::monster::Monster, killed: i32) -> i32 {
         const NORMAL_SPEED: i32 = crate::game_loop::NORMAL_SPEED;
         let t = &self.monster_types[dead.species as usize];
         let level = i32::from(dead.level);
@@ -1328,13 +1328,13 @@ impl Game {
 
     /// How good the hero's alignment record can be.
     /// C macro: align.h:ALIGNLIM
-    pub fn alignment_limit(&self) -> i32 {
+    fn alignment_limit(&self) -> i32 {
         (10 + self.moves / 200) as i32
     }
 
     /// Golem `monster` hardens into a stone golem instead of a statue.
     /// C: mon.c:mon_to_stone()
-    pub fn golem_turns_to_stone(&mut self, monster: MonsterId) {
+    pub(crate) fn golem_turns_to_stone(&mut self, monster: MonsterId) {
         if self.monster_type_of(monster).symbol != S_GOLEM {
             let name = self.a_monster_name(monster);
             self.impossible(&format!("Can't polystone {name}!"));
@@ -1359,7 +1359,7 @@ impl Game {
     /// Whether being stoned kills monster `monster`: a vampire or other
     /// shapechanger may take its own form instead.
     /// C: mon.c:vamp_stone()
-    pub fn stoning_kills_monster(&mut self, monster: MonsterId) -> bool {
+    fn stoning_kills_monster(&mut self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
         let own_species = m.shapeshifter_species;
         let (x, y, species) = (m.x, m.y, m.species);
@@ -1439,7 +1439,7 @@ impl Game {
 
     /// Monster `monster` turns to stone, at the hero's hands if `by_hero`.
     /// C: trap.c:minstapetrify()
-    pub fn petrify_monster(&mut self, monster: MonsterId, by_hero: bool) {
+    pub(crate) fn petrify_monster(&mut self, monster: MonsterId, by_hero: bool) {
         if self.resists_stoning(Creature::Monster(monster)) {
             return;
         }
@@ -1471,7 +1471,12 @@ impl Game {
     /// Monster `monster` touches the petrifying corpse it wields, after losing
     /// its gloves, say.
     /// C: trap.c:mselftouch()
-    pub fn monster_self_touch(&mut self, monster: MonsterId, prefix: Option<&str>, by_hero: bool) {
+    pub(crate) fn monster_self_touch(
+        &mut self,
+        monster: MonsterId,
+        prefix: Option<&str>,
+        by_hero: bool,
+    ) {
         let creature = Creature::Monster(monster);
         let Some(corpse) = self.monsters.get(monster).weapon.filter(|&w| {
             let o = self.objects.get(w);
@@ -1506,13 +1511,13 @@ impl Game {
 
     /// Monster `monster` should look at its gear on its next turn.
     /// C: mon.c:check_gear_next_turn()
-    pub fn check_gear_next_turn(&mut self, monster: MonsterId) {
+    pub(crate) fn check_gear_next_turn(&mut self, monster: MonsterId) {
         self.monsters.get_mut(monster).worn_mask |= I_SPECIAL;
     }
 
     /// A boulder in monster `monster`'s pit, or over a hole, falls in.
     /// C: trap.c:fill_pit()
-    pub fn fill_pit(&mut self, x: i16, y: i16) {
+    pub(crate) fn fill_pit(&mut self, x: i16, y: i16) {
         let pit = self.trap_at(Coord { x, y }).is_some_and(|t| {
             let kind = i32::from(self.level.traps[t].kind);
             crate::dungeon::trap::is_pit(kind) || crate::dungeon::trap::is_hole(kind)
@@ -1525,7 +1530,8 @@ impl Game {
 
     /// Whether any object lies at (`x`, `y`).
     /// C macro: rm.h:OBJ_AT()
-    pub fn objects_lie_at(&self, x: i16, y: i16) -> bool {
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn objects_lie_at(&self, x: i16, y: i16) -> bool {
         self.level.objects_at[x as usize * ROWNO + y as usize].is_some()
     }
 }
@@ -1533,7 +1539,7 @@ impl Game {
 /// Why the hero gets off a steed.
 /// C: enum dismount_types
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum DismountReason {
+pub(crate) enum DismountReason {
     Generic,
     Fell,
     Thrown,

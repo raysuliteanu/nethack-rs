@@ -16,7 +16,7 @@ use crate::tables::ids::*;
 
 /// C `PLNMSG_GROWL`, in `InstanceFlags::last_msg`: a growl was the last
 /// message.
-pub const PLNMSG_GROWL: i32 = 9;
+pub(super) const PLNMSG_GROWL: i32 = 9;
 
 /// What a hallucinating hero hears.
 /// C: h_sounds[]
@@ -30,7 +30,7 @@ const HALLUCINATED_SOUNDS: [&str; 35] = [
 impl Game {
     /// The verb for monster `monster`'s angry noise.
     /// C: sounds.c:growl_sound()
-    pub fn growl_verb(&self, monster: MonsterId) -> &'static str {
+    pub(crate) fn growl_verb(&self, monster: MonsterId) -> &'static str {
         match self.monster_type_of(monster).sound {
             MS_MEW | MS_HISS => "hiss",
             MS_BARK | MS_GROWL => "growl",
@@ -77,7 +77,7 @@ impl Game {
 
     /// Monster `monster` growls, or whatever it does when angry.
     /// C: sounds.c:growl()
-    pub fn monster_growls(&mut self, monster: MonsterId) {
+    pub(crate) fn monster_growls(&mut self, monster: MonsterId) {
         if self.monsters.get(monster).is_helpless()
             || self.monster_type_of(monster).sound == MS_SILENT
         {
@@ -103,7 +103,7 @@ impl Game {
 
     /// Pet `monster` cries out, having been hurt.
     /// C: sounds.c:yelp()
-    pub fn pet_yelps(&mut self, monster: MonsterId) {
+    pub(crate) fn pet_yelps(&mut self, monster: MonsterId) {
         let sound = self.monster_type_of(monster).sound;
         if self.monsters.get(monster).is_helpless() || sound == MS_SILENT {
             return;
@@ -127,7 +127,7 @@ impl Game {
 
     /// Pet `monster` whimpers, in distress.
     /// C: sounds.c:whimper()
-    pub fn pet_whimpers(&mut self, monster: MonsterId) {
+    pub(crate) fn pet_whimpers(&mut self, monster: MonsterId) {
         let sound = self.monster_type_of(monster).sound;
         if self.monsters.get(monster).is_helpless() || sound == MS_SILENT {
             return;
@@ -147,7 +147,7 @@ impl Game {
 
     /// What monster `monster` says in surprise at an attack, if it can speak.
     /// C: sounds.c:maybe_gasp()
-    pub fn maybe_gasp(&mut self, monster: MonsterId) -> Option<&'static str> {
+    pub(super) fn maybe_gasp(&mut self, monster: MonsterId) -> Option<&'static str> {
         const EXCLAMATIONS: [&str; 5] = ["Gasp!", "Uh-oh.", "Oh my!", "What?", "Why?"];
         let m = self.monsters.get(monster);
         let t = self.monster_types[m.species as usize];

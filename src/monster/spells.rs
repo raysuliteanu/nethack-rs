@@ -248,7 +248,7 @@ impl Game {
     /// Monster `monster` casts a spell at the hero, or thinks so. It knows
     /// where the hero is if `found_hero`.
     /// C: mcastu.c:castmu()
-    pub fn monster_casts_spell(
+    pub(crate) fn monster_casts_spell(
         &mut self,
         monster: MonsterId,
         attack: &Attack,
@@ -452,7 +452,7 @@ impl Game {
     /// The hero is touched by death: damage that also lowers what they can
     /// have.
     /// C: mcastu.c:touch_of_death()
-    pub fn hero_touched_by_death(&mut self, monster: MonsterId) {
+    pub(crate) fn hero_touched_by_death(&mut self, monster: MonsterId) {
         let mut damage = 50 + self.rng.dice(8, 6);
         let drain = damage / 2;
         self.you_feel("drained...");
@@ -829,7 +829,7 @@ impl Game {
 
     /// How many monsters there are, or that the hero can spot.
     /// C: minion.c:monster_census()
-    pub fn monster_census(&self, spotted: bool) -> i32 {
+    pub(crate) fn monster_census(&self, spotted: bool) -> i32 {
         self.monsters
             .monster_chain(self.level.monsters)
             .into_iter()
@@ -966,7 +966,7 @@ impl Game {
     /// Creates nasty creatures around the hero, or where `summoner` thinks the
     /// hero is: how many there are more.
     /// C: wizard.c:nasty()
-    pub fn summon_nasties(&mut self, summoner: Option<MonsterId>) -> i32 {
+    pub(super) fn summon_nasties(&mut self, summoner: Option<MonsterId>) -> i32 {
         let flags = if summoner.is_some() { MM_NOMSG } else { 0 };
         // Some candidates may be created in groups, so simple count of
         // creations is inadequate.

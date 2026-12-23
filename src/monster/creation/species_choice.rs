@@ -42,7 +42,7 @@ fn min_monster_difficulty(level_difficulty: i32) -> i32 {
 /// abuse.
 /// C: init_mongen_order()
 #[derive(Debug)]
-pub struct MonsterGenerationOrder {
+pub(crate) struct MonsterGenerationOrder {
     order: Vec<i32>,
     /// C: mclass_maxf
     class_max_frequency: [i8; MAXMCLASSES],
@@ -81,7 +81,7 @@ impl MonsterGenerationOrder {
 
 /// The order that monsters are made in, as C code for developers.
 /// C: makemon.c:dump_mongen()
-pub fn monster_order_text(monsters: &[MonsterType]) -> String {
+pub(crate) fn monster_order_text(monsters: &[MonsterType]) -> String {
     let order = MonsterGenerationOrder::new(monsters);
     let mut text = String::from("int mongen_order[] = {\n");
     let mut previous = None;
@@ -125,7 +125,7 @@ impl MonsterType {
     }
 
     /// C macro: monst.h:montoostrong()
-    pub(crate) fn monster_too_strong(&self, level: i32) -> bool {
+    pub(in crate::monster) fn monster_too_strong(&self, level: i32) -> bool {
         i32::from(self.difficulty) > level
     }
 }
@@ -133,14 +133,14 @@ impl MonsterType {
 impl Game {
     /// Whether the hero is in Gehennom.
     /// C macro: dungeon.h:Inhell
-    pub fn hero_in_gehennom(&self) -> bool {
+    pub(crate) fn hero_in_gehennom(&self) -> bool {
         self.topology.in_hell(self.hero.level)
     }
 
     /// Whether monster type `monster_type` is the elemental native to the hero's
     /// elemental plane.
     /// C: makemon.c:is_home_elemental()
-    pub fn is_home_elemental(&self, monster_type: &MonsterType) -> bool {
+    pub(crate) fn is_home_elemental(&self, monster_type: &MonsterType) -> bool {
         if monster_type.symbol != S_ELEMENTAL {
             return false;
         }
@@ -244,7 +244,7 @@ impl Game {
     }
 
     /// C: makemon.c:rndmonst()
-    pub fn random_species(&mut self) -> Option<i16> {
+    pub(crate) fn random_species(&mut self) -> Option<i16> {
         self.random_species_adjusted(0, 0)
     }
 
@@ -252,7 +252,7 @@ impl Game {
     /// difficulty range shifted by `min_adjustment` and `max_adjustment`, or `None` if no
     /// common type fits.
     /// C: makemon.c:rndmonst_adj()
-    pub fn random_species_adjusted(
+    pub(crate) fn random_species_adjusted(
         &mut self,
         min_adjustment: i32,
         max_adjustment: i32,
@@ -319,7 +319,7 @@ impl Game {
     /// A monster type of class `class` for the level; see
     /// [`Game::random_aligned_species_of_class`].
     /// C: makemon.c:mkclass()
-    pub fn random_species_of_class(&mut self, class: i8, class_flags: u16) -> Option<i16> {
+    pub(crate) fn random_species_of_class(&mut self, class: i8, class_flags: u16) -> Option<i16> {
         self.random_aligned_species_of_class(class, class_flags, crate::object::artifact::A_NONE)
     }
 
@@ -329,7 +329,7 @@ impl Game {
     ///
     /// C reports a bad class or an empty one with impossible().
     /// C: makemon.c:mkclass_aligned()
-    pub fn random_aligned_species_of_class(
+    pub(in crate::monster) fn random_aligned_species_of_class(
         &mut self,
         class: i8,
         class_flags: u16,
@@ -434,7 +434,7 @@ impl Game {
     /// Monster type `monster_type`'s level, adjusted for the level's difficulty and
     /// the hero's experience level.
     /// C: makemon.c:adj_lev()
-    pub fn adjusted_level(&self, monster_type: &MonsterType) -> i32 {
+    pub(crate) fn adjusted_level(&self, monster_type: &MonsterType) -> i32 {
         let monster_level = i32::from(monster_type.level);
         if monster_type.index == i32::from(PM_WIZARD_OF_YENDOR) {
             let died = i32::from(self.monster_vitals[PM_WIZARD_OF_YENDOR as usize].died);
@@ -460,7 +460,7 @@ impl Game {
 
     /// A random quest enemy type for the hero's role.
     /// C: questpgr.c:qt_montype()
-    pub fn quest_monster_type(&mut self) -> Option<i16> {
+    fn quest_monster_type(&mut self) -> Option<i16> {
         let (count, symbol) = if self.rng.below(5) != 0 {
             (self.role.enemy1_species, self.role.enemy1_class)
         } else {

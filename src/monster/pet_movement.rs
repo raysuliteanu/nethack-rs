@@ -30,7 +30,7 @@ use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::ids::*;
 
 /// C: FULL_MOON
-pub const FULL_MOON: i32 = 4;
+pub(super) const FULL_MOON: i32 = 4;
 
 /// Turns past its hungry time.
 /// C: DOG_HUNGRY, DOG_WEAK, DOG_STARVE
@@ -63,7 +63,7 @@ const COMPASS: [(i16, i16); 8] = [
 impl Game {
     /// What pet `monster` remembers, if it is a tame pet and not a minion.
     /// C macro: mextra.h:EDOG(), for a tame monster with one
-    pub fn tame_pet_memory(&self, monster: MonsterId) -> Option<&PetMemory> {
+    pub(crate) fn tame_pet_memory(&self, monster: MonsterId) -> Option<&PetMemory> {
         let m = self.monsters.get(monster);
         if m.tameness == 0 || m.is_minion {
             return None;
@@ -72,7 +72,7 @@ impl Game {
     }
 
     /// See [`Game::tame_pet_memory`].
-    pub fn tame_pet_memory_mut(&mut self, monster: MonsterId) -> Option<&mut PetMemory> {
+    pub(crate) fn tame_pet_memory_mut(&mut self, monster: MonsterId) -> Option<&mut PetMemory> {
         let m = self.monsters.get_mut(monster);
         if m.tameness == 0 || m.is_minion {
             return None;
@@ -83,7 +83,7 @@ impl Game {
     /// The next thing monster `monster` would drop: anything but what it
     /// wears or wields, one digging tool, one unicorn horn and one key.
     /// C: dogmove.c:droppables()
-    pub fn pet_droppable(&self, monster: MonsterId) -> Option<ObjectId> {
+    pub(super) fn pet_droppable(&self, monster: MonsterId) -> Option<ObjectId> {
         /// What it keeps of one kind: nothing yet, something, or C's `dummy`,
         /// which says that it has no use for one.
         #[derive(Clone, Copy, PartialEq)]
@@ -201,7 +201,7 @@ impl Game {
     /// How much eating `object` nourishes pet `monster`, and sets how long it
     /// takes.
     /// C: dogmove.c:dog_nutrition()
-    pub fn pet_nutrition(&mut self, monster: MonsterId, object: ObjectId) -> i32 {
+    pub(crate) fn pet_nutrition(&mut self, monster: MonsterId, object: ObjectId) -> i32 {
         // It is arbitrary that the pet takes the same length of time to eat
         // as a human, but gets more nutritional value.
         let o = self.objects.get(object);
@@ -246,7 +246,7 @@ impl Game {
     /// Pet `monster` eats `object`, found at (`x`, `y`) before it moved, fast
     /// if `devour`; true if it died.
     /// C: dogmove.c:dog_eat()
-    pub fn pet_eats(
+    pub(super) fn pet_eats(
         &mut self,
         monster: MonsterId,
         object: ObjectId,
@@ -928,7 +928,11 @@ impl Game {
     /// Pet `monster` may attack from afar; [`MonsterMove::Nothing`] if it does
     /// not.
     /// C: dogmove.c:pet_ranged_attk()
-    pub fn pet_attacks_from_afar(&mut self, monster: MonsterId, forced: bool) -> MonsterMove {
+    pub(crate) fn pet_attacks_from_afar(
+        &mut self,
+        monster: MonsterId,
+        forced: bool,
+    ) -> MonsterMove {
         // How hungry is the pet?
         let hungry = self
             .tame_pet_memory(monster)
@@ -1036,7 +1040,7 @@ impl Game {
     /// Moves pet `monster`; with `after`, it has just followed the hero and
     /// does not attack.
     /// C: dogmove.c:dog_move()
-    pub fn move_pet(&mut self, monster: MonsterId, after: bool) -> MonsterMove {
+    pub(super) fn move_pet(&mut self, monster: MonsterId, after: bool) -> MonsterMove {
         let m = self.monsters.get(monster);
         let (old_x, old_y, is_minion) = (m.x, m.y, m.is_minion);
         let has_memory = self.tame_pet_memory(monster).is_some();
@@ -1408,7 +1412,7 @@ impl Game {
 
     /// Whether monster `monster` can reach things at (`x`, `y`).
     /// C: dogmove.c:could_reach_item()
-    pub fn could_reach_item(&self, monster: MonsterId, x: i16, y: i16) -> bool {
+    pub(super) fn could_reach_item(&self, monster: MonsterId, x: i16, y: i16) -> bool {
         let t = self.monster_type_of(monster);
         (!self.is_pool(x, y) || t.is_swimmer())
             && (!self.is_lava(x, y) || t.likes_lava())
@@ -1462,7 +1466,7 @@ impl Game {
     /// Monster `monster` stops eating, and posing as something because of
     /// what it ate.
     /// C: dogmove.c:finish_meating()
-    pub fn finish_monster_meal(&mut self, monster: MonsterId) {
+    pub(crate) fn finish_monster_meal(&mut self, monster: MonsterId) {
         let mimic = self.monster_type_of(monster).symbol == S_MIMIC;
         let m = self.monsters.get_mut(monster);
         m.eating_timeout = 0;
@@ -1477,7 +1481,7 @@ impl Game {
 
     /// Whether monsters of type `species` can be leashed.
     /// C: dogmove.c:mnum_leashable()
-    pub(crate) fn is_leashable_species(&self, species: i16) -> bool {
+    pub(super) fn is_leashable_species(&self, species: i16) -> bool {
         (LOW_PM..NUMMONS).contains(&species)
             && species != PM_LONG_WORM
             && !self.monster_types[species as usize].unsolid()
@@ -1487,7 +1491,7 @@ impl Game {
 
     /// Pet `monster` has eaten a mimic, and poses as something.
     /// C: dogmove.c:quickmimic()
-    pub fn pet_mimics(&mut self, monster: MonsterId) {
+    pub(super) fn pet_mimics(&mut self, monster: MonsterId) {
         /// What a pet poses as: its type or class (0 for any), then what.
         const POSES: [(i16, i8, u32, u8); 9] = [
             // Things that some pets might be thinking about at the time.
