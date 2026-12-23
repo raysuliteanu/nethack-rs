@@ -18,6 +18,7 @@ use crate::combat::monster_fight::{
     ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_DEFENDER_DIED, ATTACK_HIT, ATTACK_MISSED,
     ChosenAttack,
 };
+use crate::command::item_actions::plural;
 use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::death::{XKILL_NOMSG, possessive};
@@ -1367,9 +1368,4 @@ impl Game {
             ATTACK_HIT
         }
     }
-}
-
-fn plural(word: &str) -> String {
-    String::from_utf8_lossy(&crate::object::names::grammar::make_plural(word.as_bytes()))
-        .into_owned()
 }

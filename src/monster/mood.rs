@@ -12,15 +12,12 @@
 //!
 //! C: mon.c
 
+use crate::command::item_actions::plural;
 use crate::dungeon::level::RoomKind;
 use crate::game::{Game, MonsterId};
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
-use crate::object::names::grammar::{make_plural, verb_tense};
+use crate::object::names::grammar::verb_tense;
 use crate::tables::ids::*;
-
-fn plural(word: &str) -> String {
-    String::from_utf8_lossy(&make_plural(word.as_bytes())).into_owned()
-}
 
 impl Game {
     /// Says that sleeping monster `monster` wakes, if the hero sees it.

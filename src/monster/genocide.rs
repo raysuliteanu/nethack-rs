@@ -12,11 +12,12 @@
 //! C: read.c (genocide), mon.c
 
 use crate::command::chronicle::{LOG_CONDUCT, LOG_GENOCIDE};
+use crate::command::item_actions::plural;
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::polymorph::PolymorphOptions;
 use crate::monster::traits::Creature;
-use crate::object::names::grammar::{an, capitalized, make_plural};
+use crate::object::names::grammar::{an, capitalized};
 use crate::support::util::sign_of;
 use crate::tables::ids::*;
 
@@ -42,10 +43,6 @@ const REVERT: PolymorphOptions = PolymorphOptions {
     revert: true,
     low_control: false,
 };
-
-fn plural(word: &str) -> String {
-    String::from_utf8_lossy(&make_plural(word.as_bytes())).into_owned()
-}
 
 /// Whether the player would rather not.
 fn declines(answer: &str) -> bool {

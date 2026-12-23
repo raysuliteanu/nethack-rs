@@ -15,6 +15,7 @@
 //! C: mhitm.c
 
 use crate::combat::attack_effects::AttackResult;
+use crate::command::item_actions::plural;
 use crate::dungeon::level::{Coord, Terrain};
 use crate::dungeon::trap::is_pit;
 use crate::game::{Game, MonsterId, ObjectId};
@@ -1969,9 +1970,4 @@ enum MonsterAttack {
         attacked: bool,
         weapon: Option<ObjectId>,
     },
-}
-
-fn plural(word: &str) -> String {
-    String::from_utf8_lossy(&crate::object::names::grammar::make_plural(word.as_bytes()))
-        .into_owned()
 }

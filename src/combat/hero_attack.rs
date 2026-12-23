@@ -16,6 +16,7 @@
 
 use crate::combat::monster_fight::{ATTACK_DEFENDER_DIED, ATTACK_HIT};
 use crate::combat::monster_missiles::exclamation;
+use crate::command::item_actions::plural;
 use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::creation::{
@@ -26,7 +27,7 @@ use crate::monster::movement::{MonsterMove, NO_TRAP_FLAGS};
 use crate::monster::traits::Creature;
 use crate::object::erosion::ErosionType;
 use crate::object::names::body_parts::HAND;
-use crate::object::names::grammar::{an, capitalized, make_plural, verb_tense};
+use crate::object::names::grammar::{an, capitalized, verb_tense};
 use crate::support::util::sign_of;
 use crate::tables::ids::*;
 use crate::tables::{Attack, MonsterType};
@@ -90,10 +91,6 @@ struct Blow {
     /// The attack is over, and the monster is alive or not.
     /// C: doreturn, retval
     outcome: Option<bool>,
-}
-
-fn plural(word: &str) -> String {
-    String::from_utf8_lossy(&make_plural(word.as_bytes())).into_owned()
 }
 
 impl Game {
