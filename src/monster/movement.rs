@@ -1738,11 +1738,6 @@ impl Game {
         true
     }
 
-    /// The door flags (or wall information) of (`x`, `y`).
-    pub(crate) fn door_flags_at(&self, x: i16, y: i16) -> u8 {
-        self.level.cell(Coord { x, y }).map_or(0, |c| c.door_flags)
-    }
-
     /// Changes the door flags of (`x`, `y`).
     pub(crate) fn set_door_flags(&mut self, x: i16, y: i16, change: impl FnOnce(u8) -> u8) {
         let cell = self

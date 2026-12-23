@@ -23,7 +23,7 @@
 use super::drink_ok;
 use crate::action::eat::SICK_ALL;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
-use crate::dungeon::level::{RoomKind, Terrain};
+use crate::dungeon::level::Terrain;
 use crate::game::{Game, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::monster::traits::Creature;
@@ -974,38 +974,6 @@ impl Game {
             || (self.topology.dungeon(hero_level).entry_level == 1
                 && self.topology.ledger_no(hero_level) != 1
                 && way_out())
-    }
-
-    /// What is above (`x`, `y`).
-    /// C: dungeon.c:ceiling()
-    pub(crate) fn ceiling(&self, x: i16, y: i16) -> &'static str {
-        let terrain = self.terrain_at(x, y);
-        let hero_level = self.hero.level;
-        if !self.level.in_rooms(x, y, Some(RoomKind::Vault)).is_empty() {
-            "vault's ceiling"
-        } else if !self.level.in_rooms(x, y, Some(RoomKind::Temple)).is_empty() {
-            "temple's ceiling"
-        } else if !self.level.in_rooms(x, y, Some(RoomKind::Shop)).is_empty() {
-            "shop's ceiling"
-        } else if self.topology.is_named(hero_level, "water") {
-            "water above"
-        } else if terrain == Terrain::Air || terrain == Terrain::Cloud {
-            "sky"
-        } else if self.topology.is_named(hero_level, "fire") {
-            "flames above"
-        } else if self.topology.in_quest(hero_level) {
-            "expanse above"
-        } else if self.underwater() {
-            "water's surface"
-        } else if (terrain >= Terrain::Room && !self.topology.is_named(hero_level, "earth"))
-            || terrain.is_wall()
-            || terrain == Terrain::Door
-            || terrain == Terrain::SecretDoor
-        {
-            "ceiling"
-        } else {
-            "rock cavern"
-        }
     }
 
     /// C: potion.c:peffect_levitation()

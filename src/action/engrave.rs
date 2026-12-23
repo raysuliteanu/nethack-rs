@@ -1,6 +1,6 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from engrave.c, trap.c, dungeon.c and
-// weapon.c. The Git history records each change and its date.
+// from 2026. This file is derived from engrave.c, trap.c and weapon.c. The Git
+// history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2012.
@@ -455,67 +455,6 @@ impl Game {
         text.revealed = true;
         if self.action_context.run_mode > 0 {
             self.set_multi_turn(0);
-        }
-    }
-
-    /// What the hero would call the ground at (`x`, `y`).
-    /// C: dungeon.c:surface()
-    pub(crate) fn surface(&mut self, x: i16, y: i16) -> &'static str {
-        use crate::dungeon::level::Terrain;
-        let terrain = self.surface_at(x, y);
-        if let Some(engulfer) = self.hero.stuck_to
-            && self.hero.swallowed
-            && self.hero_at(x, y)
-        {
-            let t = self.monster_type_of(engulfer);
-            if t.is_animal() {
-                return if t.digests() { "maw" } else { "husk" };
-            }
-        }
-        let hero_level = self.hero.level;
-        if matches!(terrain, Terrain::Air | Terrain::Cloud) {
-            if self.topology.is_named(hero_level, "water") {
-                "air bubble"
-            } else if terrain == Terrain::Cloud {
-                "cloud"
-            } else {
-                "air"
-            }
-        } else if self.is_pool(x, y) {
-            if self.underwater() && !self.topology.is_named(hero_level, "water") {
-                "bottom"
-            } else {
-                self.hallucination_liquid("water")
-            }
-        } else if self.is_ice(x, y) {
-            "ice"
-        } else if self.is_lava(x, y) {
-            self.hallucination_liquid("lava")
-        } else if self.terrain_at(x, y) == Terrain::DrawbridgeDown {
-            "bridge"
-        } else if terrain == Terrain::Altar {
-            "altar"
-        } else if terrain == Terrain::Grave {
-            "headstone"
-        } else if terrain == Terrain::Fountain {
-            "fountain"
-        } else if self
-            .level
-            .stairs
-            .iter()
-            .any(|s| s.position == crate::dungeon::level::Coord { x, y })
-        {
-            "stairs"
-        } else if terrain.is_wall() || terrain == Terrain::SecretDoor {
-            // The surface while passing through walls.
-            "wall"
-        } else if terrain == Terrain::Door {
-            // Even a closed door.
-            "doorway"
-        } else if terrain.is_room() && !self.topology.is_named(hero_level, "earth") {
-            "floor"
-        } else {
-            "ground"
         }
     }
 }

@@ -66,17 +66,6 @@ const ACH_SOKO: i8 = 21;
 const ACH_BGRM: i8 = 22;
 
 impl Game {
-    /// The stairway at (`x`, `y`), by index in `level.stairs`.
-    /// C: stairs.c:stairway_at()
-    /// C: stairs.c:On_stairs()
-    /// C: stairs.c:On_ladder()
-    pub(crate) fn stairway_at(&self, x: i16, y: i16) -> Option<usize> {
-        self.level
-            .stairs
-            .iter()
-            .position(|s| s.position == crate::dungeon::level::Coord { x, y })
-    }
-
     /// The stairway (or ladder, with `is_ladder`) leading to `from_level`.
     /// C: stairs.c:stairway_find_from()
     fn stairway_find_from(&self, from_level: LevelAddress, is_ladder: bool) -> Option<usize> {

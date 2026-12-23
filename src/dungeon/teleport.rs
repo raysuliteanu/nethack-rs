@@ -1,11 +1,10 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from teleport.c, dbridge.c, monmove.c,
-// cmd.c, hack.c, dungeon.c, mon.c, invent.c, engrave.c, priest.c and shk.c.
-// The Git history records each change and its date.
+// from 2026. This file is derived from teleport.c, monmove.c, cmd.c, mon.c,
+// invent.c, engrave.c, priest.c, shk.c and hack.c. The Git history records
+// each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2011.
-// Copyright (c) 1989 by Jean-Christophe Collet
 // Copyright (c) Michael Allison, 2006.
 // Copyright (c) Robert Patrick Rankin, 2013.
 // Copyright (c) Derek S. Ray, 2015.
@@ -17,27 +16,12 @@
 //! `monmove.c` and `hack.c`, and `good_position()`, `collect_coordinates()` and
 //! `nearby_position()` from `teleport.c`.
 //! C: teleport.c
-//! C: dbridge.c
 //! C: monmove.c
 
 use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::game::{Game, ObjectId};
 use crate::monster::Monster;
 use crate::tables::ids::*;
-
-/// What is under a raised drawbridge.
-/// C: DB_MOAT, DB_LAVA, DB_ICE, DB_UNDER
-const DB_MOAT: u8 = 0;
-const DB_LAVA: u8 = 4;
-const DB_ICE: u8 = 8;
-const DB_UNDER: u8 = 28;
-/// Door states.
-/// C: D_CLOSED, D_LOCKED
-const D_CLOSED: u8 = 0x04;
-const D_LOCKED: u8 = 0x08;
-/// A wall that cannot be phased through.
-/// C: W_NONPASSWALL
-const W_NONPASSWALL: u8 = 0x10;
 
 /// Inside the map (column 0 is not used).
 /// C: cmd.c:isok()
@@ -172,93 +156,9 @@ impl Game {
         self.notice_all_monsters(true);
     }
 
-    /// The monster at (`x`, `y`).
-    /// C macro: rm.h:m_at()
-    pub fn monster_at_position(&self, x: i16, y: i16) -> Option<crate::game::MonsterId> {
-        if x < 0 || y < 0 || x as usize >= COLNO || y as usize >= ROWNO {
-            return None;
-        }
-        self.level.monster_at[x as usize * ROWNO + y as usize]
-    }
-
     /// C macro: you.h:u_at()
     pub(crate) fn hero_at(&self, x: i16, y: i16) -> bool {
         self.hero.position == Coord { x, y }
-    }
-
-    /// C: dbridge.c:is_moat()
-    pub(crate) fn is_moat(&self, x: i16, y: i16) -> bool {
-        if !is_on_map(x, y) {
-            return false;
-        }
-        let terrain = self.terrain_at(x, y);
-        !self.topology.is_named(self.hero.level, "juiblex")
-            && (terrain == Terrain::Moat
-                || (terrain == Terrain::DrawbridgeUp
-                    && self.door_flags_at(x, y) & DB_UNDER == DB_MOAT))
-    }
-
-    /// C: dbridge.c:is_pool()
-    pub fn is_pool(&self, x: i16, y: i16) -> bool {
-        if !is_on_map(x, y) {
-            return false;
-        }
-        let terrain = self.terrain_at(x, y);
-        matches!(terrain, Terrain::Pool | Terrain::Moat | Terrain::Water) || self.is_moat(x, y)
-    }
-
-    /// C: dbridge.c:is_lava()
-    pub fn is_lava(&self, x: i16, y: i16) -> bool {
-        if !is_on_map(x, y) {
-            return false;
-        }
-        let terrain = self.terrain_at(x, y);
-        matches!(terrain, Terrain::LavaPool | Terrain::LavaWall)
-            || (terrain == Terrain::DrawbridgeUp && self.door_flags_at(x, y) & DB_UNDER == DB_LAVA)
-    }
-
-    /// C: dbridge.c:is_waterwall()
-    pub(crate) fn is_water_wall(&self, x: i16, y: i16) -> bool {
-        is_on_map(x, y) && self.terrain_at(x, y) == Terrain::Water
-    }
-
-    /// C: monmove.c:closed_door()
-    pub(crate) fn closed_door(&self, x: i16, y: i16) -> bool {
-        self.terrain_at(x, y) == Terrain::Door
-            && self.door_flags_at(x, y) & (D_LOCKED | D_CLOSED) != 0
-    }
-
-    /// The terrain, or what is under a raised drawbridge.
-    /// C macro: rm.h:SURFACE_AT()
-    /// C: dbridge.c:db_under_typ()
-    pub(crate) fn surface_at(&self, x: i16, y: i16) -> Terrain {
-        let terrain = self.terrain_at(x, y);
-        if terrain != Terrain::DrawbridgeUp {
-            return terrain;
-        }
-        match self.door_flags_at(x, y) & DB_UNDER {
-            DB_ICE => Terrain::Ice,
-            DB_LAVA => Terrain::LavaPool,
-            DB_MOAT => Terrain::Moat,
-            _ => Terrain::Stone,
-        }
-    }
-
-    /// Whether a creature can stand at (`x`, `y`).
-    /// C: monmove.c:accessible()
-    pub fn accessible(&self, x: i16, y: i16) -> bool {
-        self.surface_at(x, y) >= Terrain::Door && !self.closed_door(x, y)
-    }
-
-    /// C: hack.c:may_passwall()
-    pub(crate) fn may_pass_wall(&self, x: i16, y: i16) -> bool {
-        !(self.terrain_at(x, y) <= Terrain::DrawbridgeWall
-            && self.door_flags_at(x, y) & W_NONPASSWALL != 0)
-    }
-
-    /// C: dungeon.c:has_ceiling()
-    pub(crate) fn has_ceiling(&self, level: crate::dungeon::LevelAddress) -> bool {
-        !(self.topology.in_endgame(level) && !self.topology.is_named(level, "earth"))
     }
 
     /// C: mon.c:m_in_air()

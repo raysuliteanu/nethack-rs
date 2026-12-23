@@ -1,11 +1,10 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from trap.c, hack.c and dbridge.c. The Git
-// history records each change and its date.
+// from 2026. This file is derived from trap.c and hack.c. The Git history
+// records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2013.
 // Copyright (c) Derek S. Ray, 2015.
-// Copyright (c) 1989 by Jean-Christophe Collet
 // NetHack may be freely redistributed.  See license for details.
 
 //! The hero in water and lava: entering and leaving them, drowning, and
@@ -42,11 +41,6 @@ impl Game {
     /// C macro: dungeon.h:Is_airlevel()
     pub(crate) fn is_air_plane(&self, level: LevelAddress) -> bool {
         self.topology.is_named(level, "air")
-    }
-
-    /// C: dbridge.c:is_pool_or_lava()
-    pub(crate) fn is_pool_or_lava(&self, x: i16, y: i16) -> bool {
-        self.is_pool(x, y) || self.is_lava(x, y)
     }
 
     /// The hero need not breathe, or swims.

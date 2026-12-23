@@ -1,7 +1,7 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
 // from 2026. This file is derived from mklev.c, mkroom.c, mkmaze.c, stairs.c,
-// sp_lev.c, hack.c, mkmap.c and display.c. The Git history records each change
-// and its date.
+// dbridge.c, dungeon.c, hack.c, monmove.c, sp_lev.c, mkmap.c and display.c.
+// The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Alex Smith, 2017.
@@ -9,7 +9,9 @@
 // Copyright (c) Pasi Kallinen, 2018.
 // Copyright (c) 2024 by Pasi Kallinen
 // Copyright (c) 1989 by Jean-Christophe Collet
+// Copyright (c) Robert Patrick Rankin, 2012.
 // Copyright (c) Derek S. Ray, 2015.
+// Copyright (c) Michael Allison, 2006.
 // Copyright (c) J. C. Collet, M. Stephenson and D. Cohrs, 1992
 // Copyright (c) Dean Luick, with acknowledgements to Kevin Darcy and Dave
 //     Cohrs, 1990.
@@ -20,9 +22,15 @@
 //! C: mkroom.c
 //! C: mkmaze.c
 //! C: stairs.c
+//! C: dbridge.c
+//! C: dungeon.c
+//! C: hack.c
+//! C: monmove.c
 
 use crate::Coordxy;
 use crate::dungeon::LevelAddress;
+use crate::dungeon::drawbridge::{DB_ICE, DB_LAVA, DB_MOAT, DB_UNDER};
+use crate::dungeon::teleport::is_on_map;
 use crate::game::{MonsterId, ObjectId};
 use crate::rng::GameRng;
 
@@ -1599,6 +1607,7 @@ const SET_LIT_RANDOM: i8 = -1;
 pub(crate) const SET_LIT_NOCHANGE: i8 = -2;
 
 const D_CLOSED: u8 = 4;
+const D_LOCKED: u8 = 0x08;
 
 impl crate::game::Game {
     /// C: mklev.c:count_level_features()
@@ -1711,6 +1720,247 @@ impl crate::game::Game {
                 self.delete_engraving_at(x, y);
             }
             _ => {}
+        }
+    }
+
+    /// What is above (`x`, `y`).
+    /// C: dungeon.c:ceiling()
+    pub(crate) fn ceiling(&self, x: i16, y: i16) -> &'static str {
+        let terrain = self.terrain_at(x, y);
+        let hero_level = self.hero.level;
+        if !self.level.in_rooms(x, y, Some(RoomKind::Vault)).is_empty() {
+            "vault's ceiling"
+        } else if !self.level.in_rooms(x, y, Some(RoomKind::Temple)).is_empty() {
+            "temple's ceiling"
+        } else if !self.level.in_rooms(x, y, Some(RoomKind::Shop)).is_empty() {
+            "shop's ceiling"
+        } else if self.topology.is_named(hero_level, "water") {
+            "water above"
+        } else if terrain == Terrain::Air || terrain == Terrain::Cloud {
+            "sky"
+        } else if self.topology.is_named(hero_level, "fire") {
+            "flames above"
+        } else if self.topology.in_quest(hero_level) {
+            "expanse above"
+        } else if self.underwater() {
+            "water's surface"
+        } else if (terrain >= Terrain::Room && !self.topology.is_named(hero_level, "earth"))
+            || terrain.is_wall()
+            || terrain == Terrain::Door
+            || terrain == Terrain::SecretDoor
+        {
+            "ceiling"
+        } else {
+            "rock cavern"
+        }
+    }
+
+    /// The door flags (or wall information) of (`x`, `y`).
+    pub(crate) fn door_flags_at(&self, x: i16, y: i16) -> u8 {
+        self.level.cell(Coord { x, y }).map_or(0, |c| c.door_flags)
+    }
+
+    /// Whether (`x`, `y`) is ice, or a raised drawbridge over ice.
+    /// C: dbridge.c:is_ice()
+    pub(crate) fn is_ice(&self, x: i16, y: i16) -> bool {
+        let Ok(cell) = self.level.cell(crate::dungeon::level::Coord { x, y }) else {
+            return false;
+        };
+        cell.terrain == crate::dungeon::level::Terrain::Ice
+            || (cell.terrain == crate::dungeon::level::Terrain::DrawbridgeUp
+                && cell.door_flags & DB_UNDER == DB_ICE)
+    }
+
+    /// C: dbridge.c:is_lava()
+    pub fn is_lava(&self, x: i16, y: i16) -> bool {
+        if !is_on_map(x, y) {
+            return false;
+        }
+        let terrain = self.terrain_at(x, y);
+        matches!(terrain, Terrain::LavaPool | Terrain::LavaWall)
+            || (terrain == Terrain::DrawbridgeUp && self.door_flags_at(x, y) & DB_UNDER == DB_LAVA)
+    }
+
+    /// C: dbridge.c:is_pool()
+    pub fn is_pool(&self, x: i16, y: i16) -> bool {
+        if !is_on_map(x, y) {
+            return false;
+        }
+        let terrain = self.terrain_at(x, y);
+        matches!(terrain, Terrain::Pool | Terrain::Moat | Terrain::Water) || self.is_moat(x, y)
+    }
+
+    /// The monster at (`x`, `y`).
+    /// C macro: rm.h:m_at()
+    pub fn monster_at_position(&self, x: i16, y: i16) -> Option<crate::game::MonsterId> {
+        if x < 0 || y < 0 || x as usize >= COLNO || y as usize >= ROWNO {
+            return None;
+        }
+        self.level.monster_at[x as usize * ROWNO + y as usize]
+    }
+
+    /// What the hero would call the ground at (`x`, `y`).
+    /// C: dungeon.c:surface()
+    pub(crate) fn surface(&mut self, x: i16, y: i16) -> &'static str {
+        use crate::dungeon::level::Terrain;
+        let terrain = self.surface_at(x, y);
+        if let Some(engulfer) = self.hero.stuck_to
+            && self.hero.swallowed
+            && self.hero_at(x, y)
+        {
+            let t = self.monster_type_of(engulfer);
+            if t.is_animal() {
+                return if t.digests() { "maw" } else { "husk" };
+            }
+        }
+        let hero_level = self.hero.level;
+        if matches!(terrain, Terrain::Air | Terrain::Cloud) {
+            if self.topology.is_named(hero_level, "water") {
+                "air bubble"
+            } else if terrain == Terrain::Cloud {
+                "cloud"
+            } else {
+                "air"
+            }
+        } else if self.is_pool(x, y) {
+            if self.underwater() && !self.topology.is_named(hero_level, "water") {
+                "bottom"
+            } else {
+                self.hallucination_liquid("water")
+            }
+        } else if self.is_ice(x, y) {
+            "ice"
+        } else if self.is_lava(x, y) {
+            self.hallucination_liquid("lava")
+        } else if self.terrain_at(x, y) == Terrain::DrawbridgeDown {
+            "bridge"
+        } else if terrain == Terrain::Altar {
+            "altar"
+        } else if terrain == Terrain::Grave {
+            "headstone"
+        } else if terrain == Terrain::Fountain {
+            "fountain"
+        } else if self
+            .level
+            .stairs
+            .iter()
+            .any(|s| s.position == crate::dungeon::level::Coord { x, y })
+        {
+            "stairs"
+        } else if terrain.is_wall() || terrain == Terrain::SecretDoor {
+            // The surface while passing through walls.
+            "wall"
+        } else if terrain == Terrain::Door {
+            // Even a closed door.
+            "doorway"
+        } else if terrain.is_room() && !self.topology.is_named(hero_level, "earth") {
+            "floor"
+        } else {
+            "ground"
+        }
+    }
+
+    /// The terrain at (`x`, `y`).
+    pub fn terrain_at(&self, x: i16, y: i16) -> Terrain {
+        self.level
+            .cell(crate::dungeon::level::Coord { x, y })
+            .map_or(Terrain::Stone, |c| c.terrain)
+    }
+
+    /// Whether a creature can stand at (`x`, `y`).
+    /// C: monmove.c:accessible()
+    pub fn accessible(&self, x: i16, y: i16) -> bool {
+        self.surface_at(x, y) >= Terrain::Door && !self.closed_door(x, y)
+    }
+
+    /// C: monmove.c:closed_door()
+    pub(crate) fn closed_door(&self, x: i16, y: i16) -> bool {
+        self.terrain_at(x, y) == Terrain::Door
+            && self.door_flags_at(x, y) & (D_LOCKED | D_CLOSED) != 0
+    }
+
+    /// C: dungeon.c:has_ceiling()
+    pub(crate) fn has_ceiling(&self, level: crate::dungeon::LevelAddress) -> bool {
+        !(self.topology.in_endgame(level) && !self.topology.is_named(level, "earth"))
+    }
+
+    /// C: dbridge.c:is_moat()
+    pub(crate) fn is_moat(&self, x: i16, y: i16) -> bool {
+        if !is_on_map(x, y) {
+            return false;
+        }
+        let terrain = self.terrain_at(x, y);
+        !self.topology.is_named(self.hero.level, "juiblex")
+            && (terrain == Terrain::Moat
+                || (terrain == Terrain::DrawbridgeUp
+                    && self.door_flags_at(x, y) & DB_UNDER == DB_MOAT))
+    }
+
+    /// C: dbridge.c:is_pool_or_lava()
+    pub(crate) fn is_pool_or_lava(&self, x: i16, y: i16) -> bool {
+        self.is_pool(x, y) || self.is_lava(x, y)
+    }
+
+    /// C: dbridge.c:is_waterwall()
+    pub(crate) fn is_water_wall(&self, x: i16, y: i16) -> bool {
+        is_on_map(x, y) && self.terrain_at(x, y) == Terrain::Water
+    }
+
+    /// C: hack.c:may_passwall()
+    pub(crate) fn may_pass_wall(&self, x: i16, y: i16) -> bool {
+        !(self.terrain_at(x, y) <= Terrain::DrawbridgeWall
+            && self.door_flags_at(x, y) & W_NONPASSWALL != 0)
+    }
+
+    /// The C index of the first room of kind `kind`, or of any shop with
+    /// `None`.
+    /// C: mkroom.c:search_special()
+    /// C macro: mkroom.h:ANY_SHOP
+    pub(crate) fn search_special(&self, kind: Option<RoomKind>) -> Option<usize> {
+        let matches = |k: RoomKind| match kind {
+            Some(kind) => k == kind,
+            None => k >= RoomKind::Shop,
+        };
+        let rooms = self.level.rooms.len();
+        (0..rooms)
+            .find(|&i| {
+                self.level
+                    .room_by_c_index(i)
+                    .is_some_and(|r| matches(r.kind))
+            })
+            .or_else(|| {
+                self.level
+                    .subrooms
+                    .iter()
+                    .position(|r| matches(r.kind))
+                    .map(|i| crate::dungeon::level::SUBROOM_BASE + i)
+            })
+    }
+
+    /// The stairway at (`x`, `y`), by index in `level.stairs`.
+    /// C: stairs.c:stairway_at()
+    /// C: stairs.c:On_stairs()
+    /// C: stairs.c:On_ladder()
+    pub(crate) fn stairway_at(&self, x: i16, y: i16) -> Option<usize> {
+        self.level
+            .stairs
+            .iter()
+            .position(|s| s.position == crate::dungeon::level::Coord { x, y })
+    }
+
+    /// The terrain, or what is under a raised drawbridge.
+    /// C macro: rm.h:SURFACE_AT()
+    /// C: dbridge.c:db_under_typ()
+    pub(crate) fn surface_at(&self, x: i16, y: i16) -> Terrain {
+        let terrain = self.terrain_at(x, y);
+        if terrain != Terrain::DrawbridgeUp {
+            return terrain;
+        }
+        match self.door_flags_at(x, y) & DB_UNDER {
+            DB_ICE => Terrain::Ice,
+            DB_LAVA => Terrain::LavaPool,
+            DB_MOAT => Terrain::Moat,
+            _ => Terrain::Stone,
         }
     }
 }
@@ -1942,6 +2192,68 @@ impl Level {
         }
         let max_y = max_y + margin(non_wall);
         (min_x, min_y, max_x, max_y)
+    }
+
+    /// The C room numbers of the rooms (of kind `kind_wanted`, or any; any
+    /// shop for `Shop`) that (`x`, `y`) is in or on the wall of, in C's
+    /// order.
+    /// C: hack.c:in_rooms()
+    pub(crate) fn in_rooms(&self, x: i16, y: i16, kind_wanted: Option<RoomKind>) -> Vec<u8> {
+        const SHARED: u8 = 1;
+        const SHARED_PLUS: u8 = 2;
+        let wanted_type = |room_number: u8| match kind_wanted {
+            None => true,
+            Some(wanted) => self
+                .room_by_c_index(usize::from(room_number - ROOM_OFFSET))
+                .is_some_and(|room| {
+                    room.kind == wanted || (wanted == RoomKind::Shop && room.kind > RoomKind::Shop)
+                }),
+        };
+        let room_letter = |x: i16, y: i16| self.cell(Coord { x, y }).map_or(0, |cell| cell.room_no);
+        let mut found = Vec::new();
+        let step = match room_letter(x, y) {
+            0 => return found,
+            SHARED => 2,
+            SHARED_PLUS => 1,
+            room_number => {
+                if wanted_type(room_number) {
+                    found.push(room_number);
+                }
+                return found;
+            }
+        };
+        let (mut min_x, mut max_x) = (x - 1, x + 1);
+        if x < 1 {
+            min_x += step;
+        } else if x >= crate::dungeon::level::COLNO as i16 {
+            max_x -= step;
+        }
+        let mut min_y = y - 1;
+        let mut max_y_offset = 2;
+        if min_y < 0 {
+            min_y += step;
+            max_y_offset -= step;
+        } else if min_y + max_y_offset >= crate::dungeon::level::ROWNO as i16 {
+            max_y_offset -= step;
+        }
+        let mut x = min_x;
+        while x <= max_x {
+            let mut y = 0;
+            while y <= max_y_offset {
+                let room_number = room_letter(x, min_y + y);
+                // C builds its list backwards in a buffer and returns its
+                // start, so the last room found comes first.
+                if room_number >= ROOM_OFFSET
+                    && !found.contains(&room_number)
+                    && wanted_type(room_number)
+                {
+                    found.insert(0, room_number);
+                }
+                y += step;
+            }
+            x += step;
+        }
+        found
     }
 }
 

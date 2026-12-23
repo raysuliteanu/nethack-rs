@@ -1,7 +1,7 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
 // from 2026. This file is derived from mkobj.c, mon.c, artifact.c, objnam.c,
-// rnd.c, eat.c, read.c, do_name.c, dbridge.c, do.c, invent.c, shk.c and
-// light.c. The Git history records each change and its date.
+// rnd.c, eat.c, read.c, do_name.c, do.c, invent.c, shk.c and light.c. The Git
+// history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Derek S. Ray, 2015.
@@ -10,7 +10,6 @@
 // Copyright (c) 2004 by Robert Patrick Rankin
 // Copyright (c) Robert Patrick Rankin, 2012.
 // Copyright (c) Pasi Kallinen, 2018.
-// Copyright (c) 1989 by Jean-Christophe Collet
 // Copyright (c) Dean Luick, 1994
 // NetHack may be freely redistributed.  See license for details.
 
@@ -36,10 +35,6 @@ const LARGEST_INT: i64 = 32767;
 /// Corpses rot this many times slower on ice.
 /// C: ROT_ICE_ADJUSTMENT
 const ROT_ICE_ADJUSTMENT: i64 = 2;
-/// What is under a raised drawbridge.
-/// C: DB_UNDER, DB_ICE
-const DB_UNDER: u8 = 28;
-const DB_ICE: u8 = 8;
 /// C: MAX_OIL_IN_FLASK
 const MAX_OIL_IN_FLASK: i64 = 400;
 /// C: LOST_NONE, LOST_EXPLODING
@@ -1628,17 +1623,6 @@ impl Game {
             kind: crate::dungeon::level::ObjectKind::Boulder,
             position: crate::dungeon::level::Coord { x, y },
         });
-    }
-
-    /// Whether (`x`, `y`) is ice, or a raised drawbridge over ice.
-    /// C: dbridge.c:is_ice()
-    pub(crate) fn is_ice(&self, x: i16, y: i16) -> bool {
-        let Ok(cell) = self.level.cell(crate::dungeon::level::Coord { x, y }) else {
-            return false;
-        };
-        cell.terrain == crate::dungeon::level::Terrain::Ice
-            || (cell.terrain == crate::dungeon::level::Terrain::DrawbridgeUp
-                && cell.door_flags & DB_UNDER == DB_ICE)
     }
 
     /// Adjusts the rot timers of the objects at (`x`, `y`), and of those

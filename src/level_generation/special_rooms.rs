@@ -1,7 +1,7 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
 // from 2026. This file is derived from mkroom.c, shknam.c, priest.c, sp_lev.c,
-// mkobj.c, engrave.c, shk.c, detect.c and hack.c. The Git history records each
-// change and its date.
+// mkobj.c, engrave.c, shk.c and detect.c. The Git history records each change
+// and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2011.
@@ -1356,69 +1356,5 @@ impl Game {
         if self.objects.get(object).kind == TIN {
             self.set_tin_variety(object, crate::object::creation::HEALTHY_TIN);
         }
-    }
-}
-
-impl crate::dungeon::level::Level {
-    /// The C room numbers of the rooms (of kind `kind_wanted`, or any; any
-    /// shop for `Shop`) that (`x`, `y`) is in or on the wall of, in C's
-    /// order.
-    /// C: hack.c:in_rooms()
-    pub(crate) fn in_rooms(&self, x: i16, y: i16, kind_wanted: Option<RoomKind>) -> Vec<u8> {
-        const SHARED: u8 = 1;
-        const SHARED_PLUS: u8 = 2;
-        let wanted_type = |room_number: u8| match kind_wanted {
-            None => true,
-            Some(wanted) => self
-                .room_by_c_index(usize::from(room_number - ROOM_OFFSET))
-                .is_some_and(|room| {
-                    room.kind == wanted || (wanted == RoomKind::Shop && room.kind > RoomKind::Shop)
-                }),
-        };
-        let room_letter = |x: i16, y: i16| self.cell(Coord { x, y }).map_or(0, |cell| cell.room_no);
-        let mut found = Vec::new();
-        let step = match room_letter(x, y) {
-            0 => return found,
-            SHARED => 2,
-            SHARED_PLUS => 1,
-            room_number => {
-                if wanted_type(room_number) {
-                    found.push(room_number);
-                }
-                return found;
-            }
-        };
-        let (mut min_x, mut max_x) = (x - 1, x + 1);
-        if x < 1 {
-            min_x += step;
-        } else if x >= crate::dungeon::level::COLNO as i16 {
-            max_x -= step;
-        }
-        let mut min_y = y - 1;
-        let mut max_y_offset = 2;
-        if min_y < 0 {
-            min_y += step;
-            max_y_offset -= step;
-        } else if min_y + max_y_offset >= crate::dungeon::level::ROWNO as i16 {
-            max_y_offset -= step;
-        }
-        let mut x = min_x;
-        while x <= max_x {
-            let mut y = 0;
-            while y <= max_y_offset {
-                let room_number = room_letter(x, min_y + y);
-                // C builds its list backwards in a buffer and returns its
-                // start, so the last room found comes first.
-                if room_number >= ROOM_OFFSET
-                    && !found.contains(&room_number)
-                    && wanted_type(room_number)
-                {
-                    found.insert(0, room_number);
-                }
-                y += step;
-            }
-            x += step;
-        }
-        found
     }
 }

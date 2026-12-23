@@ -146,13 +146,6 @@ impl Game {
         }
     }
 
-    /// The terrain at (`x`, `y`).
-    pub fn terrain_at(&self, x: i16, y: i16) -> Terrain {
-        self.level
-            .cell(crate::dungeon::level::Coord { x, y })
-            .map_or(Terrain::Stone, |c| c.terrain)
-    }
-
     /// A doorway with no door or a broken one.
     /// C: hack.c:doorless_door()
     pub(crate) fn doorless_door(&self, x: i16, y: i16) -> bool {

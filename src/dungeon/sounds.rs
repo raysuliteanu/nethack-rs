@@ -1,11 +1,10 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from sounds.c, mon.c, mkroom.c, shk.c,
-// timeout.c and spell.c. The Git history records each change and its date.
+// from 2026. This file is derived from sounds.c, mon.c, shk.c, timeout.c and
+// spell.c. The Git history records each change and its date.
 //
 // Copyright (c) 1989 Janet Walz, Mike Threepoint
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Derek S. Ray, 2015.
-// Copyright (c) Robert Patrick Rankin, 2011.
 // Copyright (c) Robert Patrick Rankin, 2012.
 // Copyright (c) Robert Patrick Rankin, 2018.
 // Copyright (c) M. Stephenson 1988
@@ -361,31 +360,6 @@ impl Game {
         if self.topology.is_named(hero_level, "oracle") && self.rng.below(400) == 0 {
             self.monster_sounds(Self::oracle_sounds);
         }
-    }
-
-    /// The C index of the first room of kind `kind`, or of any shop with
-    /// `None`.
-    /// C: mkroom.c:search_special()
-    /// C macro: mkroom.h:ANY_SHOP
-    pub(crate) fn search_special(&self, kind: Option<RoomKind>) -> Option<usize> {
-        let matches = |k: RoomKind| match kind {
-            Some(kind) => k == kind,
-            None => k >= RoomKind::Shop,
-        };
-        let rooms = self.level.rooms.len();
-        (0..rooms)
-            .find(|&i| {
-                self.level
-                    .room_by_c_index(i)
-                    .is_some_and(|r| matches(r.kind))
-            })
-            .or_else(|| {
-                self.level
-                    .subrooms
-                    .iter()
-                    .position(|r| matches(r.kind))
-                    .map(|i| crate::dungeon::level::SUBROOM_BASE + i)
-            })
     }
 }
 
