@@ -579,7 +579,7 @@ impl Game {
             return; // That was easy.
         }
         let in_shop = m.is_shopkeeper && self.in_own_shop(monster);
-        let mut appears = m.strategy & STRAT_APPEARMSG != 0;
+        let mut appears = m.strategy.intersects(STRAT_APPEARMSG);
         let tells =
             !self.making_level && (flags & RLOC_MSG != 0 || appears) && flags & RLOC_NOMSG == 0;
         let mut reappears = false;

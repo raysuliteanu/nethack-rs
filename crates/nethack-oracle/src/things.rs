@@ -7,7 +7,7 @@ use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals as g;
 use nethack_rs::dungeon::level::Coord;
 use nethack_rs::game::{MonsterId, ObjectId};
-use nethack_rs::monster::{MinionInfo, Monster, MonsterExtensions};
+use nethack_rs::monster::{MinionInfo, Monster, MonsterExtensions, MonsterStrategy};
 use nethack_rs::object::{OBJ_CONTAINED, OBJ_FLOOR, OBJ_MINVENT, Object, ObjectExtensions};
 
 use crate::tables::c_char_value;
@@ -282,7 +282,7 @@ pub fn c_monst(m: &c::monst) -> Monster {
         spotted: m.mspotted() != 0,
         wand_experienced: m.mwandexp() != 0,
         made_by_level_generation: m.mgenmklev() != 0,
-        strategy: m.mstrategy,
+        strategy: MonsterStrategy::from_bits_retain(m.mstrategy),
         goal: coord(m.mgoal),
         traps_seen: m.mtrapseen,
         last_move: m.mlstmv,

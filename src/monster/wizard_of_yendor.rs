@@ -15,6 +15,7 @@ use crate::dungeon::level::Coord;
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::monster::MonsterStrategy;
 use crate::monster::creation::APPEARANCE_MONSTER;
 use crate::monster::items::MIGR_WITH_HERO;
 use crate::tables::ArtifactNumber;
@@ -137,13 +138,19 @@ enum Strategy {
 
 impl Strategy {
     /// As the monster's C strategy field has it.
-    fn bits(self) -> u64 {
+    fn bits(self) -> MonsterStrategy {
         match self {
             Self::None => STRAT_NONE,
             Self::Heal => STRAT_HEAL,
-            Self::Hero(prize) => STRAT_PLAYER | u64::from(prize.flag().bits()),
-            Self::Floor(prize) => STRAT_GROUND | u64::from(prize.flag().bits()),
-            Self::Monster(prize) => STRAT_MONSTR | u64::from(prize.flag().bits()),
+            Self::Hero(prize) => {
+                STRAT_PLAYER | MonsterStrategy::from_bits_retain(u64::from(prize.flag().bits()))
+            }
+            Self::Floor(prize) => {
+                STRAT_GROUND | MonsterStrategy::from_bits_retain(u64::from(prize.flag().bits()))
+            }
+            Self::Monster(prize) => {
+                STRAT_MONSTR | MonsterStrategy::from_bits_retain(u64::from(prize.flag().bits()))
+            }
         }
     }
 }

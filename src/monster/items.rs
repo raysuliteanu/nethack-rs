@@ -2031,7 +2031,7 @@ impl Game {
         m.can_move = true;
         m.frozen_timeout = 0;
         // May scare some monsters; waiting monsters excluded.
-        if !t.unique_corpse_statue() && m.strategy & STRAT_WAITMASK != 0 {
+        if !t.unique_corpse_statue() && m.strategy.intersects(STRAT_WAITMASK) {
             m.strategy &= !STRAT_WAITMASK;
         } else if scary
             && !t.mindless()

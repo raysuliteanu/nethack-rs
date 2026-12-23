@@ -25,6 +25,7 @@ use crate::tables::DamageType;
 use crate::tables::GenerationFlags;
 use crate::tables::ArtifactEffects;
 use crate::monster::MonsterCreationFlags;
+use crate::monster::MonsterStrategy;
 use crate::game::SpeciesStatus;
 
 // monnums_*
@@ -1737,18 +1738,18 @@ pub const W_NONDIGGABLE: i64 = 8;
 pub const W_NONPASSWALL: i64 = 16;
 
 // STRAT_*
-pub const STRAT_APPEARMSG: u64 = 2147483648;
-pub const STRAT_ARRIVE: u64 = 1073741824;
-pub const STRAT_WAITFORU: u64 = 536870912;
-pub const STRAT_CLOSE: u64 = 268435456;
-pub const STRAT_WAITMASK: u64 = 805306368;
-pub const STRAT_HEAL: u64 = 134217728;
-pub const STRAT_GROUND: u64 = 67108864;
-pub const STRAT_MONSTR: u64 = 33554432;
-pub const STRAT_PLAYER: u64 = 16777216;
-pub const STRAT_NONE: u64 = 0;
-pub const STRAT_STRATMASK: u64 = 251658240;
-pub const STRAT_GOAL: u64 = 255;
+pub const STRAT_APPEARMSG: MonsterStrategy = MonsterStrategy::from_bits_retain(2147483648);
+pub const STRAT_ARRIVE: MonsterStrategy = MonsterStrategy::from_bits_retain(1073741824);
+pub const STRAT_WAITFORU: MonsterStrategy = MonsterStrategy::from_bits_retain(536870912);
+pub const STRAT_CLOSE: MonsterStrategy = MonsterStrategy::from_bits_retain(268435456);
+pub const STRAT_WAITMASK: MonsterStrategy = MonsterStrategy::from_bits_retain(805306368);
+pub const STRAT_HEAL: MonsterStrategy = MonsterStrategy::from_bits_retain(134217728);
+pub const STRAT_GROUND: MonsterStrategy = MonsterStrategy::from_bits_retain(67108864);
+pub const STRAT_MONSTR: MonsterStrategy = MonsterStrategy::from_bits_retain(33554432);
+pub const STRAT_PLAYER: MonsterStrategy = MonsterStrategy::from_bits_retain(16777216);
+pub const STRAT_NONE: MonsterStrategy = MonsterStrategy::from_bits_retain(0);
+pub const STRAT_STRATMASK: MonsterStrategy = MonsterStrategy::from_bits_retain(251658240);
+pub const STRAT_GOAL: MonsterStrategy = MonsterStrategy::from_bits_retain(255);
 
 // attrib_types_*
 pub const A_STR: usize = 0;

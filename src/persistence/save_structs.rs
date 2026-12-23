@@ -33,6 +33,7 @@ use crate::hero::new_hero::{KnownSpell, RoleplayOptions, Skill};
 use crate::hero::role::QuestStatus;
 use crate::level_generation::rooms::Rect;
 use crate::level_generation::special_level::DestinationArea;
+use crate::monster::MonsterStrategy;
 use crate::monster::pet::Conduct;
 use crate::monster::vault::{CorridorSpot, GoldCrime, GuardInfo, MAX_CORRIDOR};
 use crate::monster::{
@@ -162,7 +163,12 @@ impl SavedLayout for Monster {
         list!(f, self;
             bit: temporarily_lit, ever_seen, spotted, wand_experienced,
                 made_by_level_generation;
-            u64: strategy; coord: goal;
+        );
+        let mut strategy = self.strategy.bits();
+        f.u64(&mut strategy);
+        self.strategy = MonsterStrategy::from_bits_retain(strategy);
+        list!(f, self;
+            coord: goal;
             i64: traps_seen, last_move, state, migration_flags, spare1;
         );
         link(f, &mut self.inventory, ObjectId(FOLLOWS));

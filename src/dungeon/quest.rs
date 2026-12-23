@@ -330,7 +330,7 @@ impl Game {
     /// C: quest.c:prisoner_speaks()
     fn prisoner_speaks(&mut self, prisoner: MonsterId) {
         let m = self.monsters.get(prisoner);
-        if m.species != PM_PRISONER || m.strategy & STRAT_WAITMASK == 0 {
+        if m.species != PM_PRISONER || !m.strategy.intersects(STRAT_WAITMASK) {
             return;
         }
         // Awaken the prisoner.

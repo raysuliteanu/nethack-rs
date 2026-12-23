@@ -724,7 +724,7 @@ impl Game {
         let m = self.monsters.get_mut(monster);
         m.strategy &= !STRAT_ARRIVE;
         // Check for waiting for the hero to come into view.
-        if m.strategy & STRAT_WAITFORU != 0 {
+        if m.strategy.intersects(STRAT_WAITFORU) {
             let hurt = m.hit_points < m.max_hit_points;
             if self.monster_sees_hero(monster) || hurt {
                 self.monsters.get_mut(monster).strategy &= !STRAT_WAITFORU;
@@ -734,9 +734,9 @@ impl Game {
         self.check_quest_status(monster);
 
         let m = self.monsters.get(monster);
-        if !m.can_move || m.strategy & STRAT_WAITMASK != 0 {
+        if !m.can_move || m.strategy.intersects(STRAT_WAITMASK) {
             let (x, y) = (m.x, m.y);
-            let talks = m.can_move && m.strategy & STRAT_CLOSE != 0 && !m.sleeping;
+            let talks = m.can_move && m.strategy.intersects(STRAT_CLOSE) && !m.sleeping;
             if self.hallucination() {
                 self.update_location(x, y);
             }

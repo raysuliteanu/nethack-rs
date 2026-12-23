@@ -54,7 +54,7 @@ impl Game {
             }
             let m = self.monsters.get(monster);
             let steed = self.hero.steed == Some(monster);
-            let (leashed, waiting) = (m.leashed, m.strategy & STRAT_WAITFORU != 0);
+            let (leashed, waiting) = (m.leashed, m.strategy.intersects(STRAT_WAITFORU));
             let able = !m.is_helpless();
             let follows = ((self.is_near_monster(monster, hero.x, hero.y)
                 && self.is_level_follower(monster))

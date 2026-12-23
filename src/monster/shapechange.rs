@@ -881,7 +881,7 @@ impl Game {
                 change = true;
                 self.monsters.get_mut(monster).special_attack_timeout = 3 + self.rng.below(10);
             }
-        } else if m.strategy & STRAT_WAITFORU == 0 {
+        } else if !m.strategy.intersects(STRAT_WAITFORU) {
             // The vampire has to be in good health to maintain its shifted
             // form. If we're shifted and getting low on hp, maybe shift back,
             // or if we're a fog cloud at full hp, maybe pick a different

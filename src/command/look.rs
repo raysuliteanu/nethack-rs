@@ -472,7 +472,7 @@ impl Game {
         } else if m.sleeping {
             // Sleeping for an indeterminate duration.
             text += ", asleep";
-        } else if m.strategy & STRAT_WAITMASK != 0 {
+        } else if m.strategy.intersects(STRAT_WAITMASK) {
             // Arbitrary reason why it isn't moving.
             text += ", meditating";
         }

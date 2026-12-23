@@ -504,7 +504,7 @@ const ID_FAMILIES: [(&str, IdType, bool); 46] = [
     ),
     ("CC_", Integer("u32"), true),
     ("W_", Integer("i64"), true),
-    ("STRAT_", Integer("u64"), true),
+    ("STRAT_", FlagSet("crate::monster::MonsterStrategy"), true),
     ("attrib_types_", Integer("usize"), false),
     ("hunger_state_types_", Integer("u32"), false),
     ("FROM", Integer("i64"), true),

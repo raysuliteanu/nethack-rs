@@ -712,7 +712,7 @@ impl Game {
             add(true, "can't move");
         } else {
             // Arbitrary reason why it isn't moving.
-            add(m.strategy & STRAT_WAITMASK != 0, "meditating");
+            add(m.strategy.intersects(STRAT_WAITMASK), "meditating");
         }
         add(m.fleeing, "scared");
         add(m.trapped, "trapped");

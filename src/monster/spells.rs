@@ -243,7 +243,7 @@ impl Game {
                 let m = self.monsters.get(id);
                 !m.is_dead()
                     && in_tower == self.in_wizards_tower(m.x, m.y)
-                    && (m.strategy & STRAT_WAITFORU != 0 || m.is_helpless())
+                    && (m.strategy.intersects(STRAT_WAITFORU) || m.is_helpless())
             })
     }
 
