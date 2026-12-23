@@ -20,6 +20,7 @@ use crate::tables::ids::*;
 mod dipping;
 mod drinking;
 mod self_changes;
+pub(crate) mod thrown;
 
 impl Game {
     /// Confuses the hero for `turns` turns, or 0 to stop it.

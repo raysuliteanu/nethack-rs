@@ -12,7 +12,7 @@
 //! C: dothrow.c
 
 use crate::action::drop::Breaker;
-use crate::action::thrown_potion::PotionSource;
+use crate::action::potion::thrown::PotionSource;
 use crate::combat::hero_attack::BlowKind;
 use crate::combat::monster_missiles::Volley;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME, XDIR, YDIR};

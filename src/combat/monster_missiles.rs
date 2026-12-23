@@ -16,7 +16,7 @@
 //!
 //! C: mthrowu.c
 
-use crate::action::thrown_potion::PotionSource;
+use crate::action::potion::thrown::PotionSource;
 use crate::display::{BACKTRACK, DISP_END, DISP_FLASH, DISP_TETHER};
 use crate::dungeon::level::{Coord, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
