@@ -935,7 +935,7 @@ impl Game {
         // Wishing for "fruit" gives the player's fruit, and for "slime mold"
         // only one that someone named.
         self.object_types.types[crate::tables::ids::SLIME_MOLD as usize].name = Some("fruit");
-        let set = if self.is_rogue_level_now() {
+        let set = if self.hero_on_rogue_level() {
             GraphicsSet::Rogue
         } else {
             GraphicsSet::Primary
@@ -973,7 +973,7 @@ impl Game {
     }
 
     /// The hero is on the Rogue level, if there is a dungeon yet.
-    pub(crate) fn is_rogue_level_now(&self) -> bool {
+    pub(crate) fn hero_on_rogue_level(&self) -> bool {
         self.topology.is_named(self.hero.level, "rogue")
     }
 

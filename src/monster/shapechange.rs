@@ -109,7 +109,7 @@ impl Game {
     /// C: wizard.c:pick_nasty()
     pub(super) fn pick_nasty(&mut self, difficulty_cap: i32) -> i16 {
         let mut result = NASTIES[self.rng.below(NASTIES.len() as i32) as usize];
-        if self.is_rogue_level_now() && !monster_symbol_upper(&self.monster_types[result as usize])
+        if self.hero_on_rogue_level() && !monster_symbol_upper(&self.monster_types[result as usize])
         {
             result = NASTIES[self.rng.below(NASTIES.len() as i32) as usize];
         }
@@ -147,7 +147,7 @@ impl Game {
             .filter(|&i| self.monster_types[i as usize].is_animal())
             .collect();
         let mut result = animals[self.rng.below(animals.len() as i32) as usize];
-        if self.is_rogue_level_now() && !monster_symbol_upper(&self.monster_types[result as usize])
+        if self.hero_on_rogue_level() && !monster_symbol_upper(&self.monster_types[result as usize])
         {
             result = animals[self.rng.below(animals.len() as i32) as usize];
         }
@@ -180,7 +180,7 @@ impl Game {
         let shifter_species = m.shapeshifter_species;
         let in_own_form = m.species == shifter_species;
         let (monster_x, monster_y) = (m.x, m.y);
-        let uppercase_only = self.is_rogue_level_now();
+        let uppercase_only = self.hero_on_rogue_level();
         let mut wolf_chance = 10;
         let mut species = shifter_species;
         let mut stage = shifter_species;
@@ -316,7 +316,7 @@ impl Game {
                 let retry = tries > 0
                     && !self.valid_special_monster(monster, species)
                     && (tries > 40
-                        && self.is_rogue_level_now()
+                        && self.hero_on_rogue_level()
                         && !monster_symbol_upper(&self.monster_types[species as usize]));
                 if !retry {
                     break;
@@ -653,7 +653,7 @@ impl Game {
         }
         // select_new_form() loops when resorting to random but it doesn't
         // always pick that so we still retry here too.
-        let rogue = self.is_rogue_level_now();
+        let rogue = self.hero_on_rogue_level();
         for tries_left in (1..=20).rev() {
             let candidate = self.select_new_form(monster);
             let form = self.accept_new_form(monster, candidate);

@@ -799,7 +799,7 @@ impl Game {
             }
             self.switch_symbols(true);
         }
-        if self.is_rogue_level_now() == is_rogue {
+        if self.hero_on_rogue_level() == is_rogue {
             self.assign_graphics(set);
         }
         self.apply_customizations(set, true, true);
