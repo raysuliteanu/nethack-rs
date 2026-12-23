@@ -360,7 +360,7 @@ impl Game {
             if room_no != shop_room as u8 {
                 return false;
             }
-        } else if m.is_priest && self.in_his_temple(monster) {
+        } else if m.is_priest && self.in_own_temple(monster) {
             let shrine_room = m
                 .extensions
                 .as_ref()

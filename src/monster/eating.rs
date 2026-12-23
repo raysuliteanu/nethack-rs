@@ -155,7 +155,10 @@ impl Game {
         if petrifies {
             let genocided =
                 u16::from(self.monster_vitals[PM_STONE_GOLEM as usize].flags) & G_GENOD != 0;
-            if self.monster_type_of(monster).poly_when_stoned(genocided) {
+            if self
+                .monster_type_of(monster)
+                .polymorphs_when_stoned(genocided)
+            {
                 self.golem_turns_to_stone(monster);
             } else if !self.resists_stoning(creature) {
                 if seen {
@@ -634,7 +637,7 @@ impl Game {
             }
         }
         if self.material(object) == SILVER
-            && self.monsters.get(monster).monster_hates_silver()
+            && self.monsters.get(monster).hates_silver()
             && (o.kind != BELL_OF_OPENING || !self.monster_type_of(monster).is_covetous())
         {
             return false;

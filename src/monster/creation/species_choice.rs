@@ -121,12 +121,12 @@ pub(crate) fn monster_order_text(monsters: &[MonsterType]) -> String {
 
 impl MonsterType {
     /// C macro: monst.h:montooweak()
-    fn monster_too_weak(&self, level: i32) -> bool {
+    fn too_weak(&self, level: i32) -> bool {
         i32::from(self.difficulty) < level
     }
 
     /// C macro: monst.h:montoostrong()
-    pub(in crate::monster) fn monster_too_strong(&self, level: i32) -> bool {
+    pub(in crate::monster) fn too_strong(&self, level: i32) -> bool {
         i32::from(self.difficulty) > level
     }
 }
@@ -278,9 +278,7 @@ impl Game {
         let mut selected = None;
         for species in LOW_PM as usize..SPECIAL_PM as usize {
             let monster_type = self.monster_types[species];
-            if monster_type.monster_too_weak(min_level)
-                || monster_type.monster_too_strong(max_level)
-            {
+            if monster_type.too_weak(min_level) || monster_type.too_strong(max_level) {
                 continue;
             }
             let monster_symbol =
@@ -382,7 +380,7 @@ impl Game {
             excluded_generation &= !class_flags;
             if self.can_generate(m, excluded_vitals, excluded_generation) {
                 if count != 0
-                    && self.monster_types[m].monster_too_strong(max_level)
+                    && self.monster_types[m].too_strong(max_level)
                     && self.monster_types[m].difficulty
                         > self.monster_types[species_at(last - 1)].difficulty
                     && self.rng.below(2) != 0

@@ -453,7 +453,7 @@ impl Game {
                 } else {
                     let limit = self.hero_difficulty_limit();
                     let worm = &self.monster_types[PM_PURPLE_WORM as usize];
-                    Some(if worm.monster_too_strong(limit) {
+                    Some(if worm.too_strong(limit) {
                         PM_BABY_PURPLE_WORM
                     } else {
                         PM_PURPLE_WORM

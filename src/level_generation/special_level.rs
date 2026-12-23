@@ -1030,7 +1030,7 @@ impl Game {
         use crate::tables::ids::{G_GENOD, PM_STONE_GOLEM};
         let genocided =
             u16::from(self.monster_vitals[PM_STONE_GOLEM as usize].flags) & G_GENOD != 0;
-        self.monster_types[species as usize].poly_when_stoned(genocided)
+        self.monster_types[species as usize].polymorphs_when_stoned(genocided)
     }
 
     /// Makes statue `otmp` on Medusa's level a petrified monster: of a type

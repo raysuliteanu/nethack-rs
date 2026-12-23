@@ -257,7 +257,7 @@ impl Game {
                 // priests (to protect Moloch's high priest).
                 .filter(|&m| {
                     prize != Prize::Amulet
-                        || (!self.monsters.get(m).is_wizard && !self.in_his_temple(m))
+                        || (!self.monsters.get(m).is_wizard && !self.in_own_temple(m))
                 })
             {
                 let m = self.monsters.get(other);
@@ -279,7 +279,7 @@ impl Game {
         // teleport to the stairs to heal.
         if !self.monster_type_of(monster).is_covetous()
             || (m.is_shopkeeper && self.in_own_shop(monster))
-            || (m.is_priest && self.in_his_temple(monster))
+            || (m.is_priest && self.in_own_temple(monster))
         {
             return Strategy::None;
         }

@@ -206,7 +206,7 @@ impl Game {
                 (false, false) => S_vcdoor,
             };
         } else if self.level.is_maze
-            && !(self.topology.in_mines(self.hero.level) && self.in_town_hero())
+            && !(self.topology.in_mines(self.hero.level) && self.hero_in_town())
             && !self.topology.in_sokoban(self.hero.level)
             && self.rng.below(2) != 0
         {
@@ -351,7 +351,7 @@ impl Game {
 
     /// Whether the hero is in a town.
     /// C: hack.c:in_town()
-    fn in_town_hero(&self) -> bool {
+    fn hero_in_town(&self) -> bool {
         self.level.in_town(self.hero.position)
     }
 
@@ -879,7 +879,7 @@ impl Game {
             m.deserves_retaliation = false;
         }
         if species_index == PM_LONG_WORM {
-            let worm_number = self.get_worm_number();
+            let worm_number = self.free_worm_number();
             self.monster_mut(monster).worm_number = worm_number;
             if worm_number != 0 {
                 let segs = if creation_flags & MM_NOTAIL == 0 {

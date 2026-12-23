@@ -48,7 +48,7 @@ impl Default for Worms {
 impl Game {
     /// A free worm number, or 0 if the level has the most it can hold.
     /// C: worm.c:get_wormno()
-    pub(super) fn get_worm_number(&self) -> u8 {
+    pub(super) fn free_worm_number(&self) -> u8 {
         (1..MAX_NUM_WORMS)
             .find(|&n| self.level.worms.segments[n].is_none())
             .map_or(0, |n| n as u8)
@@ -301,7 +301,7 @@ impl Game {
         // the segment hit becomes the dummy segment under the new head.
         let tail: Vec<Coord> = segments.drain(..=at).collect();
         let new_number = if level >= 3 && self.rng.below(3) == 0 {
-            self.get_worm_number()
+            self.free_worm_number()
         } else {
             0
         };

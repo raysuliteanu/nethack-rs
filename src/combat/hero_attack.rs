@@ -1333,9 +1333,7 @@ impl Game {
         let mut bonus = 0;
         let hates_silver = self.creature_hates_silver(Creature::Monster(monster));
         if let Some(gloves) = self.worn.gloves {
-            if self.objects.get(gloves).blessed
-                && self.monsters.get(monster).monster_hates_blessings()
-            {
+            if self.objects.get(gloves).blessed && self.monsters.get(monster).hates_blessings() {
                 bonus += self.rng.roll(4);
             }
             if self.material(gloves) == SILVER && hates_silver {
@@ -1525,7 +1523,7 @@ impl Game {
         }
         if self.artifact_light(object)
             && self.objects.get(object).lit
-            && self.monsters.get(monster).monster_hates_light()
+            && self.monsters.get(monster).hates_light()
         {
             blow.light = true;
         }
@@ -1713,7 +1711,7 @@ impl Game {
                     blow.silver = true;
                     blow.silver_object = true;
                 }
-                if blessed && self.monsters.get(monster).monster_hates_blessings() {
+                if blessed && self.monsters.get(monster).hates_blessings() {
                     blow.damage += self.rng.roll(4);
                 }
             }

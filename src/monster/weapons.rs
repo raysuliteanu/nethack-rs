@@ -219,7 +219,7 @@ impl Game {
 
     /// C: mondata.c:mon_hates_silver(), for monster `monster`
     pub(super) fn monster_hates_silver_of(&self, monster: MonsterId) -> bool {
-        self.monsters.get(monster).monster_hates_silver()
+        self.monsters.get(monster).hates_silver()
     }
 
     /// What monster `monster` would throw or shoot, and what with.

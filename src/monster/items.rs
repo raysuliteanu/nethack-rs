@@ -551,7 +551,7 @@ impl Game {
         if !m.peaceful
             && has_hands
             && hero_wields_cockatrice
-            && !t.poly_when_stoned(golem_genocided)
+            && !t.polymorphs_when_stoned(golem_genocided)
             && !self.resists_stoning(creature)
             && self.monster_lined_up(monster)
         {
@@ -1949,7 +1949,7 @@ impl Game {
             return;
         }
         if where_to == 3
-            && self.monsters.get(monster).monster_hates_silver()
+            && self.monsters.get(monster).hates_silver()
             && self.material(target) == SILVER
         {
             // This monster won't want to catch a silver weapon; drop it at

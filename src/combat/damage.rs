@@ -43,7 +43,7 @@ impl Game {
             Creature::Hero => {
                 self.creature_type(creature).hates_blessings() || self.hero_is_shifted_vampire()
             }
-            Creature::Monster(m) => self.monsters.get(m).monster_hates_blessings(),
+            Creature::Monster(m) => self.monsters.get(m).hates_blessings(),
         }
     }
 
@@ -54,7 +54,7 @@ impl Game {
             Creature::Hero => {
                 self.creature_type(creature).hates_silver() || self.hero_is_shifted_vampire()
             }
-            Creature::Monster(m) => self.monsters.get(m).monster_hates_silver(),
+            Creature::Monster(m) => self.monsters.get(m).hates_silver(),
         }
     }
 

@@ -415,7 +415,8 @@ impl Game {
     pub(super) fn golem_when_stoned(&self, monster: MonsterId) -> bool {
         let genocided =
             u16::from(self.monster_vitals[PM_STONE_GOLEM as usize].flags) & G_GENOD != 0;
-        self.monster_type_of(monster).poly_when_stoned(genocided)
+        self.monster_type_of(monster)
+            .polymorphs_when_stoned(genocided)
     }
 
     /// Attack number `index` of `aggressor` on `defender`, as it is in this
@@ -1052,7 +1053,7 @@ impl Game {
                 self.print_message(&format!("{action} {other}."));
             }
             if let Some(weapon) = silver
-                && self.monsters.get(defender).monster_hates_silver()
+                && self.monsters.get(defender).hates_silver()
             {
                 self.report_searing(aggressor, defender, weapon, &name);
             }

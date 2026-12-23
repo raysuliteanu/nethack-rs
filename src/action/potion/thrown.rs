@@ -405,7 +405,7 @@ impl Game {
         let (cursed, blessed) = (o.cursed, o.blessed);
         let m = self.monsters.get(monster);
         let t = self.monster_type_of(monster);
-        if m.monster_hates_blessings() || t.is_were() || m.is_vampire_shapeshifter() {
+        if m.hates_blessings() || t.is_were() || m.is_vampire_shapeshifter() {
             if blessed {
                 self.potion_pains_monster(monster);
                 let damage = self.rng.dice(2, 6);

@@ -137,7 +137,7 @@ impl Game {
     /// C: sounds.c:temple_priest_sound()
     fn temple_sounds(&mut self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
-        if !m.is_priest || m.is_helpless() || !self.in_his_temple(monster) {
+        if !m.is_priest || m.is_helpless() || !self.in_own_temple(monster) {
             return false;
         }
         let memory = m

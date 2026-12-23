@@ -219,7 +219,7 @@ impl Game {
                 kind == RoomKind::Temple
                     && !self
                         .find_priest(room)
-                        .is_some_and(|priest| self.in_his_temple(priest))
+                        .is_some_and(|priest| self.in_own_temple(priest))
             };
             match seen.rooms.iter_mut().find(|r| r.index == index) {
                 Some(known) => known.untended = untended,

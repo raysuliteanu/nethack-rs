@@ -407,7 +407,7 @@ impl Game {
     fn form_armor_bonus(&mut self, monster: MonsterId, armor: Option<ObjectId>) -> i32 {
         let Some(armor) = armor else { return 0 };
         let mut bonus = 0;
-        if self.objects.get(armor).blessed && self.monsters.get(monster).monster_hates_blessings() {
+        if self.objects.get(armor).blessed && self.monsters.get(monster).hates_blessings() {
             bonus += self.rng.roll(4);
         }
         if self.material(armor) == SILVER && self.creature_hates_silver(Creature::Monster(monster))

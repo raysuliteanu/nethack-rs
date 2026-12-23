@@ -935,7 +935,7 @@ impl Game {
         let verb = if same { "feel like" } else { "turn into" };
         self.you(&format!("{verb} {}!", an(&form)));
         if self.hero.properties[STONED].intrinsic != 0
-            && t.poly_when_stoned(self.genocided(PM_STONE_GOLEM))
+            && t.polymorphs_when_stoned(self.genocided(PM_STONE_GOLEM))
         {
             species = PM_STONE_GOLEM;
             t = self.monster_types[species as usize];
@@ -1890,7 +1890,8 @@ impl Game {
     pub(crate) fn becomes_golem_when_stoned(&self, creature: Creature) -> bool {
         let genocided =
             u16::from(self.monster_vitals[PM_STONE_GOLEM as usize].flags) & G_GENOD != 0;
-        self.creature_type(creature).poly_when_stoned(genocided)
+        self.creature_type(creature)
+            .polymorphs_when_stoned(genocided)
     }
 
     /// C macro: you.h:Upolyd

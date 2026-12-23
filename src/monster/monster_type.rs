@@ -645,7 +645,7 @@ impl MonsterType {
     /// Whether the type turns into a stone golem when petrified, given
     /// whether stone golems have been genocided.
     /// C: mondata.c:poly_when_stoned()
-    pub fn poly_when_stoned(&self, stone_golems_genocided: bool) -> bool {
+    pub fn polymorphs_when_stoned(&self, stone_golems_genocided: bool) -> bool {
         self.is_golem() && !self.is(PM_STONE_GOLEM) && !stone_golems_genocided
     }
 
@@ -1122,17 +1122,17 @@ impl crate::monster::Monster {
     }
 
     /// C: mondata.c:mon_hates_silver()
-    pub(crate) fn monster_hates_silver(&self) -> bool {
+    pub(crate) fn hates_silver(&self) -> bool {
         self.is_vampire_shapeshifter() || MONSTERS[self.species as usize].hates_silver()
     }
 
     /// C: mondata.c:mon_hates_blessings()
-    pub(crate) fn monster_hates_blessings(&self) -> bool {
+    pub(crate) fn hates_blessings(&self) -> bool {
         self.is_vampire_shapeshifter() || MONSTERS[self.species as usize].hates_blessings()
     }
 
     /// C: mondata.c:mon_hates_light()
-    pub(crate) fn monster_hates_light(&self) -> bool {
+    pub(crate) fn hates_light(&self) -> bool {
         MONSTERS[self.species as usize].hates_light()
     }
 }

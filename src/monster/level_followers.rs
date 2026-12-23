@@ -211,7 +211,7 @@ impl Game {
         // Baby long worms have no tail.
         let segments = i32::from(self.monsters.get(monster).worm_number);
         let number = if self.monsters.get(monster).species == PM_LONG_WORM {
-            self.get_worm_number()
+            self.free_worm_number()
         } else {
             0
         };

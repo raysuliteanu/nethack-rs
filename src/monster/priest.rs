@@ -570,7 +570,7 @@ impl Game {
         }
         // Priests don't chat unless peaceful and in their own temple.
         let (peaceful, helpless) = (m.peaceful, m.is_helpless());
-        if !self.in_his_temple(priest) || !peaceful || helpless {
+        if !self.in_own_temple(priest) || !peaceful || helpless {
             if helpless {
                 let name = self.monster_name_upper(priest);
                 let his = self.monster_his(priest);
@@ -930,13 +930,13 @@ impl Game {
     /// C: priest.c:inhistemple()
     /// C: priest.c:histemple_at()
     /// C: priest.c:has_shrine()
-    pub(crate) fn in_his_temple(&self, priest: MonsterId) -> bool {
-        self.monster_in_his_temple(self.monsters.get(priest))
+    pub(crate) fn in_own_temple(&self, priest: MonsterId) -> bool {
+        self.monster_in_own_temple(self.monsters.get(priest))
     }
 
     /// C: priest.c:inhistemple(), for a monster by value.
     /// C macro: align.h:Amask2align()
-    pub(crate) fn monster_in_his_temple(&self, m: &Monster) -> bool {
+    pub(crate) fn monster_in_own_temple(&self, m: &Monster) -> bool {
         const AM_SHRINE: u8 = 0x08;
         if !m.is_priest {
             return false;

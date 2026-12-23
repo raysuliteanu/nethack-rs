@@ -329,7 +329,7 @@ fn mondata_functions_match_c() {
             );
             assert_eq!(
                 c::poly_when_stoned(ptr) != 0,
-                rust.poly_when_stoned(false),
+                rust.polymorphs_when_stoned(false),
                 "{context}"
             );
             assert_eq!(

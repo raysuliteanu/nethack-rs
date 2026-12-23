@@ -595,7 +595,7 @@ impl Game {
             message = false; // Message has been given.
         }
         if new_species == PM_LONG_WORM {
-            let worm_number = self.get_worm_number();
+            let worm_number = self.free_worm_number();
             self.monsters.get_mut(monster).worm_number = worm_number;
             if worm_number != 0 {
                 let segments = self.rng.below(5);
