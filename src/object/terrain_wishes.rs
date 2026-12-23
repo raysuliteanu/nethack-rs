@@ -288,7 +288,7 @@ impl Game {
             }
         }
         let pile = self.level.objects_at[crate::dungeon::level::cell_index(hero.x, hero.y)];
-        self.fire_damage_chain(pile, true, true, hero.x, hero.y);
+        self.fire_damage_chain(pile, true, true, hero);
     }
 
     /// C: objnam.c:wizterrainwish()

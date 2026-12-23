@@ -346,7 +346,7 @@ impl Game {
             // Life-saved, or changed into something that survives.
             let m = self.monsters.get(monster).clone();
             if !self.monster_in_air(&m) && !self.monster_type_of(monster).likes_lava() {
-                self.fire_damage_chain(m.inventory, false, false, m.position.x, m.position.y);
+                self.fire_damage_chain(m.inventory, false, false, m.position);
                 if !self.relocate_monster_with(monster, RLOC_MSG) {
                     self.deal_with_overcrowding(monster);
                 }

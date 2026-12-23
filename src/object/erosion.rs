@@ -668,9 +668,9 @@ impl Game {
         head: Option<ObjectId>,
         force: bool,
         here: bool,
-        x: i16,
-        y: i16,
+        at: Coord,
     ) -> i32 {
+        let Coord { x, y } = at;
         // Eroding relies on this if the objects aren't carried.
         self.projectile_position = Coord { x, y };
         let save_spot = self.loop_state.erode_spot.replace(Coord { x, y });

@@ -1607,9 +1607,9 @@ impl Game {
         &mut self,
         level: &mut crate::dungeon::level::Level,
         object: ObjectId,
-        x: i16,
-        y: i16,
+        at: Coord,
     ) {
+        let Coord { x, y } = at;
         assert_eq!(
             self.object(object).location,
             OBJ_FREE,

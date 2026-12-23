@@ -1644,7 +1644,7 @@ impl Game {
         let objects = self.level.objects_at[cell_index(x, y)];
         if objects.is_some() {
             if lava {
-                self.fire_damage_chain(objects, true, true, x, y);
+                self.fire_damage_chain(objects, true, true, Coord { x, y });
             } else {
                 self.water_damage_chain(objects, true);
             }

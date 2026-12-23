@@ -1439,7 +1439,7 @@ impl crate::level_generation::corridor::CorridorHooks for Game {
         std::mem::swap(&mut self.rng, rng);
         let boulder = self.make_object(crate::tables::ids::BOULDER, true, false);
         std::mem::swap(&mut self.rng, rng);
-        self.place_corridor_boulder(level, boulder, position.x, position.y);
+        self.place_corridor_boulder(level, boulder, position);
     }
 
     fn door_context(&self) -> crate::level_generation::corridor::DoorContext {
