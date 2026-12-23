@@ -18,7 +18,7 @@ use crate::rng::GameRng;
 use crate::support::util::compare_ignore_case_n;
 use crate::tables::ids::{
     M2_FEMALE, M2_HOSTILE, M2_MALE, M2_NASTY, M2_NEUTER, M2_PEACEFUL, M2_STALK, M3_CLOSE,
-    M3_WAITFORU, M3_WANTSARTI, MS_LEADER, MS_NEMESIS, PM_CLERIC, SPE_LIGHT,
+    M3_WAITFORU, M3_WANTSARTI, MS_LEADER, MS_NEMESIS, P_CLERIC_SPELL, PM_CLERIC, SPE_LIGHT,
 };
 use crate::tables::{ALIGNS, GENDERS, RACES, ROLES, Role};
 
@@ -37,10 +37,6 @@ pub const ROLE_GENDERS: i32 = 2;
 pub const ROLE_ALIGNS: i32 = 3;
 /// The number of roles, without C's terminating entry.
 pub const NUM_ROLES: usize = 13;
-
-/// The clerical spell skill.
-/// C: P_CLERIC_SPELL
-pub const P_CLERIC_SPELL: i8 = 32;
 
 /// The roles, races, genders and alignments the player excluded from random
 /// choices.

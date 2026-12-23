@@ -25,7 +25,7 @@ fn role_constants_match_c() {
     assert_eq!(NUM_ROLES as u32, g::NUM_ROLES);
     // C enum types are signed or unsigned depending on the lane.
     assert_eq!(
-        i64::from(r::P_CLERIC_SPELL),
+        i64::from(nethack_rs::tables::ids::P_CLERIC_SPELL),
         i64::from(c::p_skills_P_CLERIC_SPELL)
     );
 }
