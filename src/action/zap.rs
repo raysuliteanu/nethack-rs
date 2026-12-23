@@ -13,7 +13,7 @@ use crate::dungeon::level::Terrain;
 
 pub(crate) mod item_destruction;
 mod object_effects;
-pub(crate) mod rays;
+pub(crate) mod terrain_effects;
 pub(super) mod wands;
 
 /// The state of a door.

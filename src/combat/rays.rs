@@ -18,7 +18,7 @@
 //! C: mthrowu.c
 //! C: mcastu.c
 
-use crate::action::zap::rays::FLASH_TYPES;
+use crate::action::zap::terrain_effects::FLASH_TYPES;
 use crate::action::zap::{
     ZT_ACID, ZT_COLD, ZT_DEATH, ZT_FIRE, ZT_LIGHTNING, ZT_MAGIC_MISSILE, ZT_POISON_GAS, ZT_SLEEP,
     zap_position,
@@ -864,7 +864,7 @@ impl Game {
         let Coord { x, y } = self.hero.position;
         let dice_count = ray.dice;
         // For the story of the hero's death, never hallucinated.
-        let what = crate::action::zap::rays::FLASH_TYPES[flash as usize];
+        let what = crate::action::zap::terrain_effects::FLASH_TYPES[flash as usize];
         let mut damage = 0;
         match flash % 10 {
             ZT_MAGIC_MISSILE => {

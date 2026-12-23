@@ -6,8 +6,8 @@
 // Copyright (c) Robert Patrick Rankin, 2013.
 // NetHack may be freely redistributed.  See license for details.
 
-//! Rays and bolts: digging beams, flashes, bounces, reflection and what a
-//! ray does to the floor it crosses.
+//! What a ray does to the floor it crosses (`zap_over_floor()`): fire boils
+//! water and burns doors, cold freezes liquids, and the like.
 //! C: zap.c
 
 use super::{
