@@ -1436,7 +1436,7 @@ impl Game {
                 self.player_name,
                 crate::monster::names::species_name(&t, self.flags.female)
             );
-            self.make_grave(to.x, to.y, Some(&text));
+            self.make_grave_at(to.x, to.y, Some(&text));
             to
         };
         for coins in self.objects.object_chain(self.inventory) {

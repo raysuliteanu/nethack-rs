@@ -271,7 +271,7 @@ fn supply_terrain(game: &mut Game, name: &str) {
         _ => return,
     };
     if terrain == Terrain::Grave {
-        game.make_grave(at.x, at.y, Some("Supplied"));
+        game.make_grave_at(at.x, at.y, Some("Supplied"));
     } else {
         game.set_terrain_if_allowed(at.x, at.y, terrain as i8);
         if terrain == Terrain::Altar {

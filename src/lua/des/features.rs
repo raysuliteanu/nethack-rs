@@ -879,7 +879,7 @@ pub(super) unsafe extern "C" fn des_grave(state: *mut ffi::lua_State) -> c_int {
                 .cell_mut(crate::dungeon::level::Coord { x, y })
                 .expect("isok")
                 .terrain = Terrain::Grave;
-            game.make_grave(x, y, text.as_deref());
+            game.make_grave_at(x, y, text.as_deref());
         }
         0
     })

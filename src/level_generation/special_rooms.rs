@@ -610,7 +610,7 @@ impl Game {
 
     /// A grave at (`x`, `y`) with a random epitaph, if the spot allows.
     /// C: engrave.c:make_grave()
-    pub fn make_grave(&mut self, x: i16, y: i16, text: Option<&str>) {
+    pub fn make_grave_at(&mut self, x: i16, y: i16, text: Option<&str>) {
         let terrain = self.level.cell(Coord { x, y }).expect("on the map").terrain;
         if !matches!(terrain, Terrain::Room | Terrain::Grave)
             || self.trap_at(Coord { x, y }).is_some()
@@ -783,7 +783,7 @@ impl Game {
                             self.make_object_at(box_, spot_x, spot_y, true, false);
                         }
                         if self.rng.below(5) == 0 {
-                            self.make_grave(spot_x, spot_y, None);
+                            self.make_grave_at(spot_x, spot_y, None);
                         }
                     }
                     K::Beehive if self.rng.below(3) == 0 => {

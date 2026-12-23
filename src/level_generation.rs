@@ -810,7 +810,7 @@ impl Game {
         let Some(m) = self.find_ok_room_position(room) else {
             return;
         };
-        self.make_grave(m.x, m.y, make_bell.then_some("Saved by the bell!"));
+        self.make_grave_at(m.x, m.y, make_bell.then_some("Saved by the bell!"));
         // Possibly fill it with objects.
         if self.rng.below(3) == 0 {
             // A loose stack, easily buried, not mkgold()'s amount.

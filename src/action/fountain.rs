@@ -991,7 +991,7 @@ impl Game {
             }
             _ => {
                 self.set_terrain_if_allowed(x, y, Terrain::Room as i8);
-                self.make_grave(x, y, None);
+                self.make_grave_at(x, y, None);
                 if self.terrain_at(x, y) == Terrain::Grave {
                     S_grave
                 } else {
