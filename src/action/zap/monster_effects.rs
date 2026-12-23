@@ -639,7 +639,7 @@ impl Game {
 
     /// The line about `monster` that a stethoscope and probing show.
     /// C: insight.c:mstatusline()
-    pub(super) fn report_monster_status(&mut self, monster: MonsterId) {
+    pub(in crate::action) fn report_monster_status(&mut self, monster: MonsterId) {
         let at = self.projectile_position;
         let m = self.monsters.get(monster).clone();
         let t = self.monster_type_of(monster);
@@ -852,7 +852,7 @@ impl Game {
     /// The hero is freed from the monster that holds or has swallowed them, or
     /// releases the one they hold.
     /// C: zap.c:release_hold()
-    pub(super) fn release_hold(&mut self) {
+    pub(in crate::action) fn release_hold(&mut self) {
         let Some(monster) = self.hero.stuck_to else {
             self.impossible("release_hold when not held?");
             return;
@@ -891,7 +891,11 @@ impl Game {
     /// A bear trap or web opens for `monster`, if it is in one; sets `noticed`
     /// if the hero notices.
     /// C: trap.c:openholdingtrap(), for a monster
-    pub(super) fn holding_trap_opens(&mut self, monster: MonsterId, noticed: &mut bool) -> bool {
+    pub(in crate::action) fn holding_trap_opens(
+        &mut self,
+        monster: MonsterId,
+        noticed: &mut bool,
+    ) -> bool {
         if self.hero.steed == Some(monster) {
             let opens = self.holding_trap_frees_hero();
             *noticed |= opens;
@@ -939,7 +943,7 @@ impl Game {
 
     /// `monster`, freed from `trap` by the hero, may be grateful.
     /// C: trap.c:reward_untrap()
-    pub(super) fn reward_untrapping(&mut self, trap: usize, monster: MonsterId) {
+    pub(in crate::action) fn reward_untrapping(&mut self, trap: usize, monster: MonsterId) {
         if self.level.traps[trap].made_by_hero {
             return;
         }
@@ -975,7 +979,11 @@ impl Game {
     /// The hole, trap door or pit where `monster` is takes it, which makes it
     /// angry; here only a trap door, or the one a falling rock comes from.
     /// C: trap.c:openfallingtrap(), for a monster
-    pub(super) fn falling_trap_opens(&mut self, monster: MonsterId, noticed: &mut bool) -> bool {
+    pub(in crate::action) fn falling_trap_opens(
+        &mut self,
+        monster: MonsterId,
+        noticed: &mut bool,
+    ) -> bool {
         if self.hero.steed == Some(monster) {
             return self.falling_trap_opens_under_hero(true, noticed);
         }
@@ -1065,7 +1073,11 @@ impl Game {
     /// The flash of `source`, a camera or wand of light, hits `monster`; true
     /// if the hero notices.
     /// C: uhitm.c:flash_hits_mon()
-    pub(super) fn flash_hits_monster(&mut self, monster: MonsterId, source: ObjectId) -> bool {
+    pub(in crate::action) fn flash_hits_monster(
+        &mut self,
+        monster: MonsterId,
+        source: ObjectId,
+    ) -> bool {
         if self.not_on_head {
             return false;
         }
@@ -1175,7 +1187,7 @@ impl Game {
 
     /// Light does `damage` to gremlin `monster`.
     /// C: uhitm.c:light_hits_gremlin()
-    pub(super) fn light_burns_gremlin(&mut self, monster: MonsterId, damage: i32) {
+    pub(in crate::action) fn light_burns_gremlin(&mut self, monster: MonsterId, damage: i32) {
         let m = self.monsters.get(monster);
         let (x, y, hit_points) = (m.x, m.y, m.hit_points);
         if !self.deaf() && self.distance_to_hero(x, y) <= 90 {

@@ -18,7 +18,6 @@ pub(crate) mod read;
 mod search;
 pub(crate) mod stairs;
 mod untrap;
-pub(crate) mod wand_effects;
 pub(crate) mod wear;
 mod wield;
 mod write;

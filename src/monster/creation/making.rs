@@ -1004,7 +1004,7 @@ impl Game {
                 return;
             }
             // A mimic masquerading as furniture or an object.
-            let how = crate::action::wand_effects::HiddenDescription {
+            let how = crate::action::zap::monster_effects::HiddenDescription {
                 prefix: false,
                 article: true,
                 other_monsters: true,

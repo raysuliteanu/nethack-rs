@@ -491,7 +491,7 @@ impl Game {
             }
         }
         if m.undetected || m.appearance_kind() != 0 || self.visible_region_at(x, y).is_some() {
-            let how = crate::action::wand_effects::HiddenDescription {
+            let how = crate::action::zap::monster_effects::HiddenDescription {
                 prefix: true,
                 article: true,
                 region: true,
