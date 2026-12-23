@@ -1086,9 +1086,6 @@ impl Level {
     /// vibrating square's level, a special level.
     /// C: mklev.c:occupied()
     pub(crate) fn occupied(&self, position: Coord) -> bool {
-        const DB_UNDER: u8 = 28;
-        const DB_MOAT: u8 = 0;
-        const DB_LAVA: u8 = 4;
         let Ok(cell) = self.cell(position) else {
             return false;
         };

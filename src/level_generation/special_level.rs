@@ -771,11 +771,7 @@ impl Game {
         }
         // The map, with what is on each spot.
         let flip_drawbridge = |cell: &mut crate::dungeon::level::Cell, vertical: bool| {
-            const DB_DIR: u8 = 3;
-            const DB_NORTH: u8 = 0;
-            const DB_SOUTH: u8 = 1;
-            const DB_EAST: u8 = 2;
-            const DB_WEST: u8 = 3;
+            use crate::dungeon::drawbridge::{DB_DIR, DB_EAST, DB_NORTH, DB_SOUTH, DB_WEST};
             if !matches!(
                 cell.terrain,
                 Terrain::DrawbridgeUp | Terrain::DrawbridgeDown

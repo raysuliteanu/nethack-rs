@@ -339,10 +339,8 @@ impl Game {
     /// ray's range.
     /// C: zap.c:zap_over_floor()
     fn cold_freezes_liquid(&mut self, at: Coord) -> i32 {
+        use crate::dungeon::drawbridge::{DB_FLOOR, DB_ICE, DB_UNDER};
         use crate::level_generation::caves::{ICED_MOAT, ICED_POOL};
-        const DB_UNDER: u8 = 28;
-        const DB_ICE: u8 = 8;
-        const DB_FLOOR: u8 = 16;
         let Coord { x, y } = at;
         let see_it = self.vision.can_see_location(x, y);
         let terrain = self.terrain_at(x, y);

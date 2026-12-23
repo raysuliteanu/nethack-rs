@@ -26,11 +26,11 @@ use crate::tables::ids::*;
 
 /// Which way the portcullis is from the span, in the span's flags.
 /// C: DB_NORTH, DB_SOUTH, DB_EAST, DB_WEST, DB_DIR
-const DB_NORTH: u8 = 0;
-const DB_SOUTH: u8 = 1;
-const DB_EAST: u8 = 2;
-const DB_WEST: u8 = 3;
-const DB_DIR: u8 = 3;
+pub(crate) const DB_NORTH: u8 = 0;
+pub(crate) const DB_SOUTH: u8 = 1;
+pub(crate) const DB_EAST: u8 = 2;
+pub(crate) const DB_WEST: u8 = 3;
+pub(crate) const DB_DIR: u8 = 3;
 /// What is under the span.
 /// C: DB_MOAT, DB_LAVA, DB_ICE, DB_FLOOR, DB_UNDER
 pub(crate) const DB_MOAT: u8 = 0;
@@ -819,7 +819,6 @@ impl Game {
     /// Whether (`x`, `y`) is the wall or portcullis end of a drawbridge.
     /// C: dbridge.c:is_drawbridge_wall()
     pub(crate) fn is_drawbridge_wall(&self, x: i16, y: i16) -> bool {
-        const DB_DIR: u8 = 3;
         // Where the span is, and the direction it is then raised in.
         const SPANS: [(i16, i16, u8); 4] = [(1, 0, 3), (-1, 0, 2), (0, -1, 1), (0, 1, 0)];
         if !is_on_map(x, y)
