@@ -657,18 +657,18 @@ impl Game {
             if in_play && m.is_guard {
                 m.flip_guard_memory(&flip_coord);
             }
-            if m.is_guard && m.x == 0 {
+            if m.is_guard && m.position.x == 0 {
                 continue;
             }
             // The occasional earth elemental outside the area stays.
-            if !in_area(m.x, m.y) {
+            if !in_area(m.position.x, m.position.y) {
                 continue;
             }
             if flips_y {
-                m.y = flip_y(m.y);
+                m.position.y = flip_y(m.position.y);
             }
             if flips_x {
-                m.x = flip_x(m.x);
+                m.position.x = flip_x(m.position.x);
             }
             flip_coord(&mut m.goal);
             let worm_number = m.worm_number as usize;

@@ -323,7 +323,7 @@ impl Game {
         let mut looked = 0;
         for monster in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(monster);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             if m.is_dead() || !self.can_see_monster(monster) || !self.vision.could_see(x, y) {
                 continue;
             }
@@ -602,7 +602,7 @@ impl Game {
             let m = self.monsters.get(monster);
             let t = self.monster_type_of(monster);
             if m.is_dead()
-                || self.distance_to_hero(m.x, m.y) > BOLT_LIM * BOLT_LIM
+                || self.distance_to_hero(m.position.x, m.position.y) > BOLT_LIM * BOLT_LIM
                 || m.peaceful
                 || t.mindless()
             {

@@ -88,7 +88,7 @@ impl Game {
             Creature::Hero => false,
             Creature::Monster(m) => {
                 let m = g.monsters.get(m);
-                g.vision.can_see_location(m.x, m.y)
+                g.vision.can_see_location(m.position.x, m.position.y)
             }
         };
         let hero_attacks = attacker == Some(Creature::Hero);

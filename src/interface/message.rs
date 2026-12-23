@@ -256,7 +256,7 @@ impl Game {
             None => self.set_message_location(0, 0),
             Some(m) => {
                 let monster_record = self.monsters.get(m);
-                let (x, y) = (monster_record.x, monster_record.y);
+                let (x, y) = (monster_record.position.x, monster_record.position.y);
                 self.set_message_location(x, y);
             }
         }

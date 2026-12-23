@@ -100,7 +100,7 @@ impl Game {
     fn watchman_warns_of_fountain(&mut self, monster: MonsterId) -> bool {
         let t = self.monster_type_of(monster);
         let m = self.monsters.get(monster);
-        if !t.is_watch() || !self.vision.could_see(m.x, m.y) || !m.peaceful {
+        if !t.is_watch() || !self.vision.could_see(m.position.x, m.position.y) || !m.peaceful {
             return false;
         }
         let name = self.a_monster_name_upper(monster);
@@ -156,7 +156,7 @@ impl Game {
     /// Where a new `monster` is, a trap may go off.
     fn newcomer_meets_trap(&mut self, monster: MonsterId) {
         let m = self.monsters.get(monster);
-        if self.trap_at(Coord { x: m.x, y: m.y }).is_some() {
+        if self.trap_at(m.position).is_some() {
             self.trigger_monster_trap(monster, NO_TRAP_FLAGS);
         }
     }

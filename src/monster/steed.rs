@@ -301,7 +301,7 @@ impl Game {
             return false;
         };
         let m = self.monsters.get(monster);
-        let at = Coord { x: m.x, y: m.y };
+        let at = m.position;
         if m.species == PM_LONG_WORM && self.spot_ahead() != (at.x, at.y) {
             // As of 3.6.2: test_move(below) is used to check for trying to
             // mount diagonally into or out of a doorway or through a tight
@@ -553,7 +553,7 @@ impl Game {
             || self.hero.experience_level + tameness < self.rng.roll(MAXULEV as i32 / 2 + 5)
         {
             let m = self.monsters.get(steed);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             self.update_location(x, y);
             self.dismount(DismountReason::Thrown);
             return;
@@ -1035,7 +1035,7 @@ impl Game {
             return false;
         };
         let m = self.monsters.get(steed);
-        self.projectile_position = Coord { x: m.x, y: m.y };
+        self.projectile_position = m.position;
         self.not_on_head = false;
         match self.objects.get(object).kind {
             // Default processing is as for other monsters.
@@ -1077,8 +1077,8 @@ impl Game {
         if let Some(steed) = self.hero.steed {
             let hero = self.hero.position;
             let m = self.monsters.get_mut(steed);
-            m.x = hero.x;
-            m.y = hero.y;
+            m.position.x = hero.x;
+            m.position.y = hero.y;
         }
     }
 

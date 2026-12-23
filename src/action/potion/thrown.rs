@@ -38,7 +38,7 @@ impl Game {
         use crate::monster::names::{Article, SUPPRESS_IT, SUPPRESS_SADDLE};
         let m = self.monsters.get(monster);
         let sees = !self.blind()
-            && self.vision.can_see_location(m.x, m.y)
+            && self.vision.can_see_location(m.position.x, m.position.y)
             && self.can_see_monster(monster);
         let name = self.monster_name_with(
             monster,
@@ -238,7 +238,7 @@ impl Game {
         let pestilence = t.index == i32::from(PM_PESTILENCE.0);
         let mut angers = by_hero;
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         match kind {
             POT_FULL_HEALING | POT_EXTRA_HEALING | POT_HEALING if pestilence => {
                 self.potion_sickens_monster(monster);
@@ -393,7 +393,7 @@ impl Game {
         self.print_message(&format!("{name} {how} in pain!"));
         if !t.is_silent() {
             let m = self.monsters.get(monster);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             self.wake_monsters_near(x, y, i32::from(t.level) * 10);
         }
     }

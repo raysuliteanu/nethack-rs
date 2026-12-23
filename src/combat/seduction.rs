@@ -48,7 +48,7 @@ impl Game {
     /// The hero is somewhere else than `monster` now, or will be.
     fn seduction_interrupted(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
-        self.hero.level_change_flags != 0 || self.distance_to_hero(m.x, m.y) > 2
+        self.hero.level_change_flags != 0 || self.distance_to_hero(m.position.x, m.position.y) > 2
     }
 
     /// Whether the hero's charisma makes a seducer ask first.

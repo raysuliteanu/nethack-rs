@@ -68,7 +68,7 @@ impl Game {
     /// C: trap.c:mintrap()
     pub(crate) fn trigger_monster_trap(&mut self, monster: MonsterId, flags: u32) -> TrapResult {
         let m = self.monsters.get(monster);
-        let (x, y, trapped) = (m.x, m.y, m.trapped);
+        let (x, y, trapped) = (m.position.x, m.position.y, m.trapped);
         let Some(trap) = self.trap_at(Coord { x, y }) else {
             // Perhaps teleported?
             self.monsters.get_mut(monster).trapped = false;
@@ -115,7 +115,7 @@ impl Game {
         let result = self.trap_affects_monster(monster, trap, flags);
         let m = self.monsters.get(monster);
         if !m.is_dead() && m.trapped {
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             let spotted = self.can_spot_monster(monster);
             self.maybe_unhide_at(x, y);
             if !spotted && self.can_see_monster(monster) {
@@ -131,7 +131,7 @@ impl Game {
     fn monster_struggles(&mut self, monster: MonsterId, trap: usize) -> TrapResult {
         let kind = i32::from(self.level.traps[trap].kind);
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         if !self.level.traps[trap].seen
             && self.vision.can_see_location(x, y)
             && self.can_see_monster(monster)
@@ -361,7 +361,7 @@ impl Game {
     ) -> TrapResult {
         let in_sight = self.sees_monster_in_trap(monster);
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let t = &self.level.traps[trap];
         if t.once && t.seen && self.rng.below(15) == 0 {
             if in_sight && self.vision.can_see_location(x, y) {
@@ -427,7 +427,7 @@ impl Game {
             self.monster_armor_class(monster) + level + enchantment <= self.rng.roll(20)
         };
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let seen = self.vision.can_see_location(x, y);
         let mut killed = false;
         if !strike {
@@ -493,7 +493,7 @@ impl Game {
             return TrapResult::Finished;
         }
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let note = squeak(&self.level.traps[trap]);
         if self.sees_monster_in_trap(monster) {
             if !self.deaf() {
@@ -1072,7 +1072,7 @@ impl Game {
             }
             self.delete_trap(trap);
             let m = self.monsters.get(monster);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             self.update_location(x, y);
         } else if flags & FORCETRAP != 0 && !self.monsters.get(monster).trapped && in_sight {
             let name = self.monster_name_upper(monster);
@@ -1138,7 +1138,7 @@ impl Game {
         }
         let in_sight = self.sees_monster_in_trap(monster);
         let m = self.monsters.get(monster);
-        let (x, y, weapon, inventory) = (m.x, m.y, m.weapon, m.inventory);
+        let (x, y, weapon, inventory) = (m.position.x, m.position.y, m.weapon, m.inventory);
         let see_it = self.vision.can_see_location(x, y);
         let t = self.monster_type_of(monster);
         if !self.resists_magic(Creature::Monster(monster)) {
@@ -1193,7 +1193,7 @@ impl Game {
     fn square_vibrates_under_monster(&mut self, monster: MonsterId, trap: usize) {
         let in_sight = self.sees_monster_in_trap(monster);
         let m = self.monsters.get(monster);
-        if !self.vision.can_see_location(m.x, m.y) || self.blind() {
+        if !self.vision.can_see_location(m.position.x, m.position.y) || self.blind() {
             return;
         }
         self.see_trap(trap); // Before messages.
@@ -1244,7 +1244,7 @@ impl Game {
             return TrapResult::Finished;
         }
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         if self.monster_in_air(self.monsters.get(monster)) {
             if in_sight && !seen {
                 let name = self.monster_name(monster);
@@ -1303,7 +1303,7 @@ impl Game {
             return TrapResult::Finished;
         }
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let in_sight = self.vision.can_see_location(x, y) && self.can_spot_monster(monster);
         self.update_location(x, y);
         if in_sight {
@@ -1345,7 +1345,7 @@ impl Game {
         let sees = self.vision.can_see_location(at.x, at.y);
         let first = self.rng.dice(2, 4);
         let m = self.monsters.get(monster);
-        let (x, y, species, most) = (m.x, m.y, m.species, m.max_hit_points);
+        let (x, y, species, most) = (m.position.x, m.position.y, m.species, m.max_hit_points);
         let mut killed = false;
         let surface = self.surface(x, y);
         if in_sight {

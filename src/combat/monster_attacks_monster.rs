@@ -188,7 +188,7 @@ impl Game {
         }
         for monster in [aggressor, defender] {
             let m = self.monsters.get(monster);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             if !self.can_spot_monster(monster) {
                 self.map_invisible(x, y);
             } else if show {
@@ -249,7 +249,7 @@ impl Game {
                 next = self.monsters.get(monster).next;
             }
             let o = self.monsters.get(other);
-            let (x, y) = (o.x, o.y);
+            let (x, y) = (o.position.x, o.position.y);
             if other == monster || o.is_dead() || !self.is_near_monster(monster, x, y) {
                 continue;
             }
@@ -286,7 +286,7 @@ impl Game {
                     0
                 };
                 let m = self.monsters.get(monster);
-                self.projectile_position = Coord { x: m.x, y: m.y };
+                self.projectile_position = m.position;
                 self.not_on_head = false;
                 self.monster_attacks_monster(other, monster); // Return attack.
             }
@@ -308,7 +308,7 @@ impl Game {
             return ATTACK_MISSED;
         }
         let (a, d) = (self.monsters.get(aggressor), self.monsters.get(defender));
-        let (from_x, from_y, to_x, to_y) = (a.x, a.y, d.x, d.y);
+        let (from_x, from_y, to_x, to_y) = (a.position.x, a.position.y, d.position.x, d.position.y);
         let a_type = self.monster_type_of(aggressor);
         if self.monster_at_position(from_x, from_y) != Some(aggressor)
             || self.monster_at_position(to_x, to_y) != Some(defender)
@@ -582,7 +582,10 @@ impl Game {
         let a_type = self.monster_type_of(aggressor);
         let d_type = self.monster_type_of(defender);
         // Grid bugs cannot attack at an angle.
-        if a_type.index == i32::from(PM_GRID_BUG.0) && a.x != d.x && a.y != d.y {
+        if a_type.index == i32::from(PM_GRID_BUG.0)
+            && a.position.x != d.position.x
+            && a.position.y != d.position.y
+        {
             return ATTACK_MISSED;
         }
         // Calculate the armor class differential.
@@ -595,7 +598,7 @@ impl Game {
         // Undetect monsters become un-hidden if they are attacked.
         if d.undetected {
             d.undetected = false;
-            let (x, y) = (d.x, d.y);
+            let (x, y) = (d.position.x, d.position.y);
             self.update_location(x, y);
             if self.can_see_monster(defender) && !self.senses_monster(defender) {
                 self.notice_hidden_monster(defender);
@@ -608,7 +611,9 @@ impl Game {
         // Set up the visibility of action.
         self.fight_state.visible = [aggressor, defender].into_iter().any(|m| {
             let monster = self.monsters.get(m);
-            self.vision.can_see_location(monster.x, monster.y) && self.can_spot_monster(m)
+            self.vision
+                .can_see_location(monster.position.x, monster.position.y)
+                && self.can_spot_monster(m)
         });
         // Set flag indicating monster has moved this turn. Necessary since a
         // monster might get an attack out of sequence (i.e. before its move)
@@ -694,7 +699,7 @@ impl Game {
 
     fn monsters_adjacent(&self, one: MonsterId, other: MonsterId) -> bool {
         let (a, d) = (self.monsters.get(one), self.monsters.get(other));
-        chebyshev_distance(a.x, a.y, d.x, d.y) <= 1
+        chebyshev_distance(a.position.x, a.position.y, d.position.x, d.position.y) <= 1
     }
 
     /// The hero sees monster `monster` come out of hiding in a fight.
@@ -885,7 +890,7 @@ impl Game {
             }
             AT_BREA | AT_SPIT => {
                 let d = self.monsters.get(defender);
-                if self.is_near_monster(aggressor, d.x, d.y) {
+                if self.is_near_monster(aggressor, d.position.x, d.position.y) {
                     return made(ATTACK_MISSED, false, false, None);
                 }
                 // 'range' is true, so this is a ranged attack.
@@ -1307,7 +1312,7 @@ impl Game {
         // All of the following has been adjusted to move the engulfer and the
         // engulfed to the defender's spot.
         let (a, d) = (self.monsters.get(aggressor), self.monsters.get(defender));
-        let (a_x, a_y, mut x, mut y) = (a.x, a.y, d.x, d.y);
+        let (a_x, a_y, mut x, mut y) = (a.position.x, a.position.y, d.position.x, d.position.y);
         // Leave defender in its monster chain at current location but take it
         // off the map.
         self.take_monster_off_map(x, y);
@@ -1383,7 +1388,7 @@ impl Game {
         if a.cancelled {
             return ATTACK_MISSED;
         }
-        if self.vision.can_see_location(a.x, a.y) {
+        if self.vision.can_see_location(a.position.x, a.position.y) {
             let name = self.monster_name_upper(aggressor);
             self.print_monster_message(Some(aggressor), &format!("{name} explodes!"));
         } else {
@@ -1505,7 +1510,7 @@ impl Game {
                 ATTACK_HIT
             };
         }
-        let (d_x, d_y) = (d.x, d.y);
+        let (d_x, d_y) = (d.position.x, d.position.y);
         if self.monster_at_position(d_x, d_y) == Some(aggressor) {
             // See gulpmm().
             self.take_monster_off_map(d_x, d_y);
@@ -1590,7 +1595,7 @@ impl Game {
             || class.is_some_and(|c| self.monster_resists(monster, c, 0, false))
         {
             let m = self.monsters.get(monster);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             self.shield_effect(x, y);
         } else if self.monsters.get(monster).can_move {
             self.finish_monster_meal(monster); // Terminate any meal-in-progress.
@@ -1655,7 +1660,12 @@ impl Game {
         let (a, d) = (self.monsters.get(aggressor), self.monsters.get(defender));
         let bash = self.is_polearm(weapon)
             && ArtifactNumber(self.objects.get(weapon).artifact as i16) != ART_SNICKERSNEE
-            && crate::support::util::distance_squared(a.x, a.y, d.x, d.y) <= 2;
+            && crate::support::util::distance_squared(
+                a.position.x,
+                a.position.y,
+                d.position.x,
+                d.position.y,
+            ) <= 2;
         let ((name, verb), (his, other)) = self.in_call_order(
             |g| {
                 g.in_call_order(

@@ -18,7 +18,6 @@ use crate::combat::monster_attacks_monster::{
     ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_DEFENDER_DIED, ATTACK_HIT, ATTACK_MISSED,
     ChosenAttack,
 };
-use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::death::XKILL_NOMSG;
 use crate::monster::monster_type::NATTK;
@@ -144,7 +143,7 @@ impl Game {
     fn mark_unseen_attacker(&mut self, monster: MonsterId) {
         if !self.can_spot_monster(monster) {
             let m = self.monsters.get(monster);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             self.map_invisible(x, y);
         }
     }
@@ -187,7 +186,7 @@ impl Game {
             return;
         }
         // No map_invisible() -- no way to tell where _this_ is coming from.
-        if !self.flags.verbose || !self.vision.can_see_location(m.x, m.y) {
+        if !self.flags.verbose || !self.vision.can_see_location(m.position.x, m.position.y) {
             return;
         }
         // Maybe it's attacking an image around the corner?
@@ -197,7 +196,7 @@ impl Game {
             0
         };
         let name = self.monster_name_upper(monster);
-        self.set_message_location(m.x, m.y);
+        self.set_message_location(m.position.x, m.position.y);
         let image = if invisible { "invisible " } else { "" };
         let line = if unseen {
             let swings = match attack.kind {
@@ -370,7 +369,7 @@ impl Game {
         // Take monster off map now so that its location is eligible for placing
         // hero.
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         self.take_monster_off_map(x, y);
         let form = self.hero.current_species;
         let spot = self.nearby_position(hero.x, hero.y, form).filter(|_| {
@@ -497,9 +496,12 @@ impl Game {
         to_hit = to_hit.max(1);
 
         // Make eels visible the moment they try to attack.
-        if t.symbol == S_EEL && m.invisible && self.vision.can_see_location(m.x, m.y) {
+        if t.symbol == S_EEL
+            && m.invisible
+            && self.vision.can_see_location(m.position.x, m.position.y)
+        {
             self.monsters.get_mut(monster).invisible = false;
-            self.update_location(m.x, m.y);
+            self.update_location(m.position.x, m.position.y);
         }
 
         // Special demon handling code, and special lycanthrope handling code.
@@ -616,7 +618,7 @@ impl Game {
         }
         // Let your steed retaliate.
         let m = self.monsters.get(monster);
-        self.projectile_position = Coord { x: m.x, y: m.y };
+        self.projectile_position = m.position;
         self.not_on_head = false;
         self.monster_attacks_monster(steed, monster) & ATTACK_DEFENDER_DIED != 0
     }
@@ -992,7 +994,7 @@ impl Game {
             return;
         }
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         if let Some(object) = self.level.objects_at[crate::dungeon::level::cell_index(x, y)] {
             let what = if self.blind() && !self.objects.get(object).description_known {
                 "something".to_owned()

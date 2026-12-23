@@ -239,7 +239,7 @@ impl Game {
     /// C: potion.c:mongrantswish()
     pub(crate) fn monster_grants_wish(&mut self, monster: MonsterId) {
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let glyph = self.glyph_at(x, y);
         // Remove the monster first in case wish proves to be fatal (blasted by
         // artifact), to keep it out of resulting bones file.

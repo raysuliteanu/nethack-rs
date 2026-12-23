@@ -491,7 +491,7 @@ impl Game {
             ObjectTypeId(0)
         };
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         self.not_on_head = Coord { x, y } != self.projectile_position;
         let hits = !ray.misses && {
             let armor_class = self.monster_armor_class(monster);
@@ -764,7 +764,7 @@ impl Game {
         }
         if shielded {
             let m = self.monsters.get(monster);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             self.shield_effect(x, y);
         }
         // A Knight's spells are stronger with the Magic Mirror.
@@ -1079,8 +1079,8 @@ impl Game {
     fn toward_believed_hero(&self, monster: MonsterId) -> (i32, i32) {
         let m = self.monsters.get(monster);
         (
-            i32::from((m.believed_hero_x - m.x).signum()),
-            i32::from((m.believed_hero_y - m.y).signum()),
+            i32::from((m.believed_hero_x - m.position.x).signum()),
+            i32::from((m.believed_hero_y - m.position.y).signum()),
         )
     }
 
@@ -1090,7 +1090,7 @@ impl Game {
         Ray {
             kind,
             dice,
-            from: Coord { x: m.x, y: m.y },
+            from: m.position,
             direction,
             report_hits: true,
             report_misses: false,
@@ -1376,7 +1376,7 @@ impl Game {
             }
             Offense::Potion => {
                 let m = self.monsters.get(monster);
-                let (x, y) = (m.x, m.y);
+                let (x, y) = (m.position.x, m.position.y);
                 let range = crate::support::util::chebyshev_distance(
                     x,
                     y,
@@ -1403,7 +1403,7 @@ impl Game {
     pub(crate) fn monster_beam(&mut self, monster: MonsterId, range: i32, wand: ObjectId) {
         let kind = self.objects.get(wand).kind;
         let m = self.monsters.get(monster);
-        self.projectile_position = Coord { x: m.x, y: m.y };
+        self.projectile_position = m.position;
         let (dx, dy) = self.toward_believed_hero(monster);
         let (dx, dy) = (dx as i16, dy as i16);
         let mut range = range;
@@ -1524,7 +1524,7 @@ impl Game {
             (WAN_STRIKING, Some(target)) => {
                 reveals = true;
                 let m = self.monsters.get(target);
-                let (x, y) = (m.x, m.y);
+                let (x, y) = (m.position.x, m.position.y);
                 let mut learn = true;
                 if self.resists_magic(Creature::Monster(target)) {
                     self.shield_effect(x, y);
@@ -1555,7 +1555,7 @@ impl Game {
             (WAN_TELEPORTATION, Some(target)) => {
                 // For consistency with zap.c, don't identify.
                 let m = self.monsters.get(target);
-                let (x, y, priest) = (m.x, m.y, m.is_priest);
+                let (x, y, priest) = (m.position.x, m.position.y, m.is_priest);
                 let temple = crate::dungeon::level::RoomKind::Temple;
                 if priest && !self.level.in_rooms(x, y, Some(temple)).is_empty() {
                     if self.vision.can_see_location(x, y) {
@@ -1627,7 +1627,8 @@ impl Game {
     fn monster_reads_earth(&mut self, monster: MonsterId, scroll: ObjectId, seen: bool) {
         // Don't use monster fields after killing it.
         let m = self.monsters.get(monster);
-        let (at_x, at_y, confused, invisible) = (m.x, m.y, m.confused, m.invisible);
+        let (at_x, at_y, confused, invisible) =
+            (m.position.x, m.position.y, m.confused, m.invisible);
         let o = self.objects.get(scroll);
         let (cursed, blessed) = (o.cursed, o.blessed);
         self.report_reading(monster, scroll);

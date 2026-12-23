@@ -193,7 +193,7 @@ impl Game {
             return false;
         }
         let info = self.priest_info(priest);
-        let here = self.first_room_at(m.x, m.y, RoomKind::Temple);
+        let here = self.first_room_at(m.position.x, m.position.y, RoomKind::Temple);
         info.shrine_room as u8 == here && info.shrine_level == self.hero.level
     }
 
@@ -264,7 +264,7 @@ impl Game {
             return false;
         }
         let m = self.monsters.get(monster);
-        self.in_hero_sanctuary(m.x, m.y)
+        self.in_hero_sanctuary(m.position.x, m.position.y)
     }
 
     /// Moves a shopkeeper, guard or priest from (`old_x`, `old_y`) towards
@@ -283,7 +283,7 @@ impl Game {
         goal_y: i16,
     ) -> SpecialMove {
         let m = self.monsters.get(monster);
-        let (old_x, old_y) = (m.x, m.y);
+        let (old_x, old_y) = (m.position.x, m.position.y);
         let (is_shopkeeper, is_priest) = (m.is_shopkeeper, m.is_priest);
         let (mut approach, mut avoid) = (approach, avoid);
         if (old_x, old_y) == (goal_x, goal_y) {
@@ -889,7 +889,7 @@ impl Game {
             .and_then(|x| x.minion.as_ref())
             .expect("a minion has its extension")
             .alignment;
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         if alignment != self.hero.alignment.kind {
             let m = self.monsters.get_mut(monster);
             m.peaceful = false;
@@ -949,7 +949,11 @@ impl Game {
         };
         let temple = self
             .level
-            .in_rooms(m.x, m.y, Some(crate::dungeon::level::RoomKind::Temple))
+            .in_rooms(
+                m.position.x,
+                m.position.y,
+                Some(crate::dungeon::level::RoomKind::Temple),
+            )
             .first()
             .copied()
             .unwrap_or(0);

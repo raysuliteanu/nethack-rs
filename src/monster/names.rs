@@ -12,6 +12,7 @@
 //!
 //! C: do_name.c
 
+use crate::dungeon::level::Coord;
 use crate::game::{Game, MonsterId};
 use crate::monster::creation::APPEARANCE_MONSTER;
 use crate::object::names::grammar::{an, capitalized};
@@ -376,8 +377,8 @@ impl Game {
             (false, false) => "",
         };
         let mut text = format!("{manner}{}", name(m.species));
-        if (m.x, m.y) != (0, 0) {
-            text.push_str(&format!(" <{},{}>", m.x, m.y));
+        if m.position != (Coord { x: 0, y: 0 }) {
+            text.push_str(&format!(" <{},{}>", m.position.x, m.position.y));
         }
         if m.shapeshifter_species != NON_PM {
             text.push_str(&format!("{{{}}}", name(m.shapeshifter_species)));
@@ -405,7 +406,7 @@ impl Game {
         if m.species == PM_HIGH_CLERIC
             && !self.hallucination()
             && self.topology.is_named(self.hero.level, "astral")
-            && self.distance_to_hero(m.x, m.y) > 2
+            && self.distance_to_hero(m.position.x, m.position.y) > 2
         {
             let the = if article == Article::The { "the " } else { "" };
             let title = if m.female {

@@ -565,13 +565,17 @@ impl Player {
             let near = monsters
                 .into_iter()
                 .map(|m| game.monsters.get(m))
-                .filter(|m| m.x != 0 && !m.is_dead())
-                .min_by_key(|m| (m.x - hero.x).abs().max((m.y - hero.y).abs()));
+                .filter(|m| m.position.x != 0 && !m.is_dead())
+                .min_by_key(|m| {
+                    (m.position.x - hero.x)
+                        .abs()
+                        .max((m.position.y - hero.y).abs())
+                });
             let mut keys = Vec::new();
             if let Some(m) = near
                 && player.below(6) != 0
             {
-                let (dx, dy) = (m.x - hero.x, m.y - hero.y);
+                let (dx, dy) = (m.position.x - hero.x, m.position.y - hero.y);
                 let mut step = |count: i16, less: u8, more: u8| {
                     let key = if count < 0 { less } else { more };
                     let far = usize::from(count.unsigned_abs());

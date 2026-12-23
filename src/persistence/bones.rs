@@ -228,7 +228,7 @@ impl Game {
         self.monsters.get_mut(oracle).peaceful = true;
         let room_of = |g: &Game| {
             let m = g.monsters.get(oracle);
-            let room = g.level.cell(Coord { x: m.x, y: m.y }).expect("on the map");
+            let room = g.level.cell(m.position).expect("on the map");
             usize::from(room.room_no).checked_sub(usize::from(ROOM_OFFSET))
         };
         let delphi = RoomKind::Delphi;

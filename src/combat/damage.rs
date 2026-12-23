@@ -436,7 +436,7 @@ impl Game {
         damage: i32,
     ) {
         let m = self.monsters.get(monster);
-        let (x, y, speed) = (m.x, m.y, m.speed);
+        let (x, y, speed) = (m.position.x, m.position.y, m.speed);
         let (heal, slow) = match (m.species, damage_type) {
             (PM_FLESH_GOLEM, AD_ELEC) => ((damage + 5) / 6, false),
             (PM_FLESH_GOLEM, AD_FIRE | AD_COLD) | (PM_IRON_GOLEM, AD_ELEC) => (0, true),

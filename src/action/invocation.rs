@@ -273,7 +273,7 @@ impl Game {
         let t = self.monster_type_of(monster);
         let (x, y) = {
             let m = self.monsters.get(monster);
-            (m.x, m.y)
+            (m.position.x, m.position.y)
         };
         if !(t.is_undead() || self.monsters.get(monster).is_vampire_shapeshifter())
             || !self.vision.can_see_location(x, y)

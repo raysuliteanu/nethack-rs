@@ -73,7 +73,7 @@ impl Game {
     /// C: mon.c:meatbox()
     fn monster_empties_container(&mut self, monster: MonsterId, container: ObjectId) {
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let engulfs = m.species == PM_GELATINOUS_CUBE;
         if self.objects.get(container).contents.is_none() || !crate::dungeon::level::is_on_map(x, y)
         {
@@ -272,7 +272,7 @@ impl Game {
         if m.tameness != 0 {
             return MonsterMeal::Nothing;
         }
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let rust_monster = m.species == PM_RUST_MONSTER;
         let seen = self.can_see_monster(monster);
         let here = self.level.objects_at[x as usize * ROWNO + y as usize];
@@ -324,7 +324,7 @@ impl Game {
                 return MonsterMeal::Died;
             }
             // Left behind a pile?
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             if self.rng.roll(25) < 3 {
                 self.make_object_at(ROCK, x, y, true, false);
             }
@@ -342,7 +342,7 @@ impl Game {
         if m.tameness != 0 {
             return MonsterMeal::Nothing;
         }
-        let (x, y, old_species) = (m.x, m.y, m.species);
+        let (x, y, old_species) = (m.position.x, m.position.y, m.species);
         let (mut eaten, mut engulfed) = (0, 0);
         let mut message = String::new();
         // Eat organic objects, including cloth and wood, if there is one.
@@ -453,7 +453,7 @@ impl Game {
         if m.tameness != 0 {
             return MonsterMeal::Nothing;
         }
-        let (x, y, old_species) = (m.x, m.y, m.species);
+        let (x, y, old_species) = (m.position.x, m.position.y, m.species);
         let here = self.level.objects_at[x as usize * ROWNO + y as usize];
         for object in self.objects.next_here_chain(here) {
             if self.objects.get(object).kind != CORPSE {
@@ -501,7 +501,7 @@ impl Game {
     /// C: mon.c:mpickgold()
     pub(super) fn monster_picks_up_gold(&mut self, monster: MonsterId) {
         let m = self.monsters.get(monster);
-        let (x, y, is_guard) = (m.x, m.y, m.is_guard);
+        let (x, y, is_guard) = (m.position.x, m.position.y, m.is_guard);
         let Some(gold) = self.gold_at(x, y) else {
             return;
         };
@@ -523,7 +523,7 @@ impl Game {
     /// C: mon.c:mpickstuff()
     pub(super) fn monster_picks_up(&mut self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         // Prevent shopkeepers from leaving the door of their shop.
         if m.is_shopkeeper && self.in_own_shop(monster) {
             return false;
@@ -731,7 +731,7 @@ impl Game {
     /// C: steal.c:mdrop_obj()
     pub(crate) fn monster_drops(&mut self, monster: MonsterId, object: ObjectId, verbosely: bool) {
         let m = self.monsters.get(monster);
-        let (x, y, tame) = (m.x, m.y, m.tameness != 0);
+        let (x, y, tame) = (m.position.x, m.position.y, m.tameness != 0);
         let worn = self.objects.get(object).worn_mask;
         // Call distant_name() for its possible side-effects even if the
         // result might not be printed, and do it before extracting object
@@ -782,7 +782,7 @@ impl Game {
     /// C: steal.c:relobj()
     pub(super) fn monster_drops_all(&mut self, monster: MonsterId, show: bool, is_pet: bool) {
         let m = self.monsters.get(monster);
-        let (x, y, is_guard) = (m.x, m.y, m.is_guard);
+        let (x, y, is_guard) = (m.position.x, m.position.y, m.is_guard);
         // Vault guard's gold goes away rather than be dropped...
         if is_guard && let Some(gold) = self.gold_in(m.inventory) {
             if self.can_spot_monster(monster) {

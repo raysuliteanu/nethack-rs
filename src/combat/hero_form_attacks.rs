@@ -679,7 +679,7 @@ impl Game {
         if !m.is_dead() {
             return ATTACK_HIT;
         }
-        let (x, y, tame) = (m.x, m.y, m.tameness != 0);
+        let (x, y, tame) = (m.position.x, m.position.y, m.tameness != 0);
         // Troll killed by Trollsbane won't auto-revive.
         if matches!(attack.kind, AT_WEAP | AT_CLAW) {
             self.corpses_never_revive = self.monster_type_of(monster).symbol == S_TROLL
@@ -986,7 +986,7 @@ impl Game {
         };
         if resists || self.is_defended(creature, damage_type) {
             let m = self.monsters.get(monster);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             let cold = damage_type == AD_COLD;
             if cold {
                 self.shield_effect(x, y);
@@ -1525,7 +1525,7 @@ impl Game {
                     self.print_message(&format!("It turns into {name}."));
                 } else {
                     let m = self.monsters.get(monster);
-                    let (x, y) = (m.x, m.y);
+                    let (x, y) = (m.position.x, m.position.y);
                     self.map_invisible(x, y);
                 }
                 return ATTACK_HIT;
@@ -1758,7 +1758,7 @@ impl Game {
             let glyph = self.hero_as_monster_glyph();
             self.temporary_glyph_at(DISP_ALWAYS, glyph as i16);
             let m = self.monsters.get(monster);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             self.temporary_glyph_at(x, y);
         }
         let name = self.monster_name(monster);

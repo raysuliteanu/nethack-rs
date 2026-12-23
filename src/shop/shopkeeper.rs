@@ -202,7 +202,7 @@ impl Game {
         }
         let m = self.monsters.get(shopkeeper);
         m.is_shopkeeper
-            && self.level.in_town(Coord { x: m.x, y: m.y })
+            && self.level.in_town(m.position)
             && self
                 .shop_of(shopkeeper)
                 .name
@@ -428,9 +428,9 @@ impl Game {
         if m.is_helpless()
             || (self.hero.shops[0] == self.shop_of(shopkeeper).shop_room as u8
                 && self.inside_shop(hero.x, hero.y))
-            || crate::support::util::distance_squared(m.x, m.y, x, y) >= 3
+            || crate::support::util::distance_squared(m.position.x, m.position.y, x, y) >= 3
             // If it is the shopkeeper's position, you hit and anger them.
-            || (m.x, m.y) == (x, y)
+            || m.position == (Coord { x, y })
         {
             return None;
         }
@@ -445,7 +445,7 @@ impl Game {
         if self.vision.can_see_location(x, y) {
             let name = self.shopkeeper_name_upper(shopkeeper);
             let m = self.monsters.get(shopkeeper);
-            let reaches = if (m.x, m.y) == (x, y) {
+            let reaches = if m.position == (Coord { x, y }) {
                 ""
             } else {
                 " reaches over and"
@@ -571,7 +571,7 @@ impl Game {
         }
         // Create swarm near shopkeeper (hinders return to shop).
         let m = self.monsters.get(shopkeeper);
-        self.make_kops(Coord { x: m.x, y: m.y });
+        self.make_kops(m.position);
     }
 
     /// The place of the stairs or ladder forward, or with `!forward` back, or
@@ -636,7 +636,7 @@ impl Game {
     /// C: shk.c:shk_move()
     pub(crate) fn move_shopkeeper(&mut self, shopkeeper: MonsterId) -> SpecialMove {
         let m = self.monsters.get(shopkeeper);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         if self.in_own_shop(shopkeeper) {
             self.repair_shop(shopkeeper);
         }
@@ -832,7 +832,7 @@ impl Game {
             return;
         }
         let m = self.monsters.get(shopkeeper);
-        let far = !self.is_within_hero_distance(m.x, m.y, 5);
+        let far = !self.is_within_hero_distance(m.position.x, m.position.y, 5);
         let shop = self.shop_of(shopkeeper);
         if far || helpless || (shop.bill_count == 0 && shop.debit == 0) {
             return;
@@ -1320,7 +1320,7 @@ impl Game {
         let m = self.monsters.get(shopkeeper);
         let shop = self.shop_of(shopkeeper);
         if !self.in_own_shop(shopkeeper)
-            || (Coord { x: m.x, y: m.y }) != shop.usual_position
+            || (m.position) != shop.usual_position
             // Actually, the shopkeeper should be made to block _any_ door,
             // including a door the player digs, if they're within a 'jumping'
             // distance.
@@ -1352,7 +1352,7 @@ impl Game {
             return false;
         }
         let m = self.monsters.get(shopkeeper);
-        if (Coord { x: m.x, y: m.y }) != post
+        if (m.position) != post
             || m.is_helpless()
             || !(x == post.x - 1 || x == post.x + 1 || y == post.y - 1 || y == post.y + 1)
             || !(self.invisible()
@@ -1397,7 +1397,7 @@ impl Game {
             // The spot mustn't be occupied.
             let m = self.monsters.get(shopkeeper);
             if (here && !self.has_property(PASSES_WALLS))
-                || (m.x, m.y) == (x, y)
+                || m.position == (Coord { x, y })
                 || monster.is_some_and(|m| !self.monster_type_of(m).passes_walls())
             {
                 return false;
@@ -1561,7 +1561,12 @@ impl Game {
                 self.objects.get_mut(item).weight = weight;
                 if !catch_up {
                     let m = self.monsters.get(shopkeeper);
-                    let near = crate::support::util::distance_squared(at.x, at.y, m.x, m.y) <= 2;
+                    let near = crate::support::util::distance_squared(
+                        at.x,
+                        at.y,
+                        m.position.x,
+                        m.position.y,
+                    ) <= 2;
                     if self.can_see_monster(shopkeeper) && near {
                         let name = self.shopkeeper_name_upper(shopkeeper);
                         let what = self.a_simple_object_name(item);
@@ -1643,7 +1648,7 @@ impl Game {
             } else {
                 // We know shopkeeper's position is accessible.
                 let m = self.monsters.get(shopkeeper);
-                (m.x, m.y)
+                (m.position.x, m.position.y)
             };
             if self.objects.get(object).unpaid && self.is_costly_spot(to_x, to_y) {
                 let owner = if self.bill_index(object, shopkeeper).is_some() {
@@ -1784,7 +1789,7 @@ impl Game {
             return;
         }
         let m = self.monsters.get(shopkeeper);
-        let (keeper_x, keeper_y) = (m.x, m.y);
+        let (keeper_x, keeper_y) = (m.position.x, m.position.y);
         if self.shop_room_at(keeper_x, keeper_y) == 0 {
             // The shopkeeper is not in a shop: they chase if in sight.
             if self.vision.can_see_location(keeper_x, keeper_y) {
@@ -1801,7 +1806,7 @@ impl Game {
                 self.move_monster_next_to_with(shopkeeper, RLOC_NOMSG);
             }
             let m = self.monsters.get(shopkeeper);
-            if !self.is_within_hero_distance(m.x, m.y, 1) {
+            if !self.is_within_hero_distance(m.position.x, m.position.y, 1) {
                 self.shopkeeper_scolds(shopkeeper, how, at, in_shop, true);
                 return;
             }
@@ -1852,7 +1857,7 @@ impl Game {
             let was_seen = self.can_see_monster(shopkeeper);
             let was_outside = !self.in_own_shop(shopkeeper);
             let m = self.monsters.get(shopkeeper);
-            let before = (m.x, m.y);
+            let before = (m.position.x, m.position.y);
             let due = self.use_credit(cost, shopkeeper);
             if due > 0 {
                 self.pay_monster(shopkeeper, due);
@@ -1863,7 +1868,7 @@ impl Game {
             self.send_shopkeeper_home(shopkeeper, false);
             self.calm_shopkeeper(shopkeeper, false);
             let m = self.monsters.get(shopkeeper);
-            if (m.x, m.y) != before {
+            if (m.position.x, m.position.y) != before {
                 if was_outside && self.can_spot_monster(shopkeeper) {
                     let (name, his) = self.in_call_order(
                         |g| g.shopkeeper_name_upper(shopkeeper),
@@ -1949,7 +1954,11 @@ impl Game {
         shopkeeper_info.shop_level == self.hero.level
             && self
                 .level
-                .in_rooms(m.x, m.y, Some(crate::dungeon::level::RoomKind::Shop))
+                .in_rooms(
+                    m.position.x,
+                    m.position.y,
+                    Some(crate::dungeon::level::RoomKind::Shop),
+                )
                 .contains(&(shopkeeper_info.shop_room as u8))
     }
 

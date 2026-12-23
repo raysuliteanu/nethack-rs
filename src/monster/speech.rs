@@ -13,6 +13,7 @@
 //! C: sounds.c
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::dungeon::level::Coord;
 use crate::dungeon::level::Terrain;
 use crate::game::{Game, MonsterId};
 use crate::monster::body_parts::BLOOD;
@@ -50,7 +51,7 @@ impl Game {
         } else if t.sound >= MS_HUMANOID {
             if !self.can_spot_monster(monster) {
                 let m = self.monsters.get(monster);
-                let (x, y) = (m.x, m.y);
+                let (x, y) = (m.position.x, m.position.y);
                 self.map_invisible(x, y);
             }
             self.verbalize("I'm hungry.");
@@ -79,7 +80,7 @@ impl Game {
         }
         // Result depends upon whether map spot shows a gecko, which will be
         // due to hallucination or to mimickery since it isn't one.
-        self.species_shown_at(m.x, m.y) == Some(PM_GECKO)
+        self.species_shown_at(m.position.x, m.position.y) == Some(PM_GECKO)
     }
 
     /// The monster at (`x`, `y`) if it could notice the hero there.
@@ -92,7 +93,7 @@ impl Game {
                 && m.can_see
                 && t.has_eyes()
                 && (!self.has_property(INVIS) || t.perceives())
-                && (m.x, m.y) == (x, y) // Not a worm's tail.
+                && m.position == (Coord { x, y }) // Not a worm's tail.
         })
     }
 
@@ -465,7 +466,7 @@ impl Game {
         }
         // Be sure to do this before talking; the monster might teleport away.
         if !self.can_spot_monster(monster) {
-            self.map_invisible(m.x, m.y);
+            self.map_invisible(m.position.x, m.position.y);
         }
         let speech = match sound {
             MS_HISS if m.peaceful => return ECMD_OK, // No sound.
@@ -542,7 +543,7 @@ impl Game {
             MS_GURGLE => "gurgles.",
             MS_BURBLE => "burbles.",
             MS_TRUMPET => {
-                self.wake_monsters_near(m.x, m.y, 11 * 11);
+                self.wake_monsters_near(m.position.x, m.position.y, 11 * 11);
                 "trumpets!"
             }
             MS_SHRIEK => {
@@ -575,7 +576,7 @@ impl Game {
                     self.print_message(&format!(
                         "{name} throws back {his} head and lets out a blood curdling {what}!"
                     ));
-                    self.wake_monsters_near(m.x, m.y, 11 * 11);
+                    self.wake_monsters_near(m.position.x, m.position.y, 11 * 11);
                     Speech::Nothing
                 } else {
                     Speech::Does("whispers inaudibly.  All you can make out is \"moon\".")
@@ -622,7 +623,7 @@ impl Game {
                 }
                 1 => Speech::Does("complains about a diet of mutton."),
                 _ => {
-                    self.wake_monsters_near(m.x, m.y, 7 * 7);
+                    self.wake_monsters_near(m.position.x, m.position.y, 7 * 7);
                     Speech::Does("shouts \"Fee Fie Foe Foo!\" and guffaws.")
                 }
             },
@@ -895,7 +896,7 @@ impl Game {
         } else if !m.can_see {
             says("I can't see!")
         } else if m.trapped {
-            if let Some(trap) = self.trap_at(crate::dungeon::level::Coord { x: m.x, y: m.y }) {
+            if let Some(trap) = self.trap_at(m.position) {
                 self.level.traps[trap].seen = true;
             }
             says("I'm trapped!")

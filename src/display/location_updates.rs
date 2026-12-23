@@ -255,7 +255,7 @@ impl Game {
     /// C macro: display.h:mon_to_glyph()
     pub(crate) fn show_monster_as_is(&mut self, monster: MonsterId) {
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let glyph = self.monster_glyph_at(monster, GLYPH_MON_MALE_OFF, GLYPH_MON_FEM_OFF);
         self.show_glyph(x, y, glyph);
     }
@@ -366,7 +366,7 @@ impl Game {
     fn display_warning(&mut self, monster: MonsterId) {
         let (x, y) = {
             let m = self.monsters.get(monster);
-            (m.x, m.y)
+            (m.position.x, m.position.y)
         };
         let glyph = if self.monster_warning(monster) {
             let warning_level = if self.hallucination() {
@@ -410,8 +410,8 @@ impl Game {
         }
         if let Some(m) = monster {
             let monster_info = self.monsters.get(m);
-            if monster_x == monster_info.x
-                && monster_y == monster_info.y
+            if monster_x == monster_info.position.x
+                && monster_y == monster_info.position.y
                 && (self.senses_monster(m) || self.monster_warning(m))
             {
                 return true;
@@ -599,7 +599,7 @@ impl Game {
     /// C macro: display.c:is_worm_tail()
     fn is_worm_tail(&self, monster: MonsterId, x: i16, y: i16) -> bool {
         let m = self.monsters.get(monster);
-        x != m.x || y != m.y
+        x != m.position.x || y != m.position.y
     }
 
     /// The first object of type `object_type` at (`x`, `y`).

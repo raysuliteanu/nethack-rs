@@ -564,7 +564,7 @@ impl Game {
         self.monsters.get_mut(monster).trapped = false;
         self.reward_untrapping(trap, monster);
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         self.fill_pit(x, y);
         true
     }

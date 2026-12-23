@@ -2067,7 +2067,7 @@ impl Game {
             let m = self.monsters.get_mut(light);
             m.sleeping = false;
             m.cancelled = true;
-            let (light_x, light_y) = (m.x, m.y);
+            let (light_x, light_y) = (m.position.x, m.position.y);
             any_seen |= self.can_spot_monster(light);
             self.update_location(light_x, light_y);
         }
@@ -2464,7 +2464,7 @@ impl Game {
         if let Some(monster) = victim {
             let helmet = self.which_armor(monster, W_ARMH);
             let m = self.monsters.get(monster);
-            let (at_x, at_y, invisible) = (m.x, m.y, m.invisible);
+            let (at_x, at_y, invisible) = (m.position.x, m.position.y, m.invisible);
             if self.vision.can_see_location(at_x, at_y) {
                 let name = self.monster_name_upper(monster);
                 let what = self.full_object_name(rock);

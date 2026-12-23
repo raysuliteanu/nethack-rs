@@ -68,7 +68,7 @@ impl Game {
             1
         };
         let mut segs = vec![Coord::default(); len];
-        segs[len - 1] = Coord { x: m.x, y: m.y };
+        segs[len - 1] = m.position;
         self.level.worms.segments[worm_number] = Some(segs);
         self.level.worms.grow_time[worm_number] = 0;
     }
@@ -119,7 +119,7 @@ impl Game {
         let w = self.monsters.get(worm);
         let number = w.worm_number as usize;
         let level = i32::from(w.level);
-        let head = Coord { x: w.x, y: w.y };
+        let head = w.position;
         let segments = self.level.worms.segments[number]
             .as_mut()
             .expect("a long worm has segments");
@@ -275,7 +275,7 @@ impl Game {
     pub(crate) fn cut_worm(&mut self, worm: MonsterId, x: i16, y: i16, cuts: bool) {
         let w = self.monsters.get(worm);
         let number = w.worm_number as usize;
-        if number == 0 || (w.x, w.y) == (x, y) {
+        if number == 0 || w.position == (Coord { x, y }) {
             return; // Hit on head.
         }
         let level = i32::from(w.level);
@@ -358,7 +358,7 @@ impl Game {
                 Some(clone);
         }
         let n = self.monsters.get(clone);
-        tail.push(Coord { x: n.x, y: n.y });
+        tail.push(n.position);
         debug_assert_eq!((head.x, head.y), (x, y));
         self.level.worms.segments[new_number as usize] = Some(tail);
         self.level.worms.grow_time[new_number as usize] = 0;
@@ -375,7 +375,7 @@ impl Game {
     /// C: worm.c:place_wsegs()
     pub(super) fn place_worm_segments(&mut self, worm: MonsterId) {
         let w = self.monsters.get(worm);
-        let (number, head) = (w.worm_number as usize, Coord { x: w.x, y: w.y });
+        let (number, head) = (w.worm_number as usize, w.position);
         let Some(segments) = self.level.worms.segments[number].as_mut() else {
             return;
         };
@@ -472,7 +472,7 @@ impl Game {
     pub(crate) fn place_worm_tail_randomly(&mut self, worm: MonsterId, x: i16, y: i16) {
         let m = self.monsters.get(worm);
         let worm_number = m.worm_number as usize;
-        let (monster_x, monster_y) = (m.x, m.y);
+        let (monster_x, monster_y) = (m.position.x, m.position.y);
         let Some(old) = self.level.worms.segments[worm_number].clone() else {
             return;
         };

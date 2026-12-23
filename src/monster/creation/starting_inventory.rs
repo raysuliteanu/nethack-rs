@@ -840,10 +840,7 @@ impl Game {
                     self.objects.get_mut(object).quantity = 1;
                     self.objects.get_mut(object).weight = self.weight(object) as u32;
                     let m = self.monster(monster);
-                    let lit = self
-                        .level
-                        .cell(crate::dungeon::level::Coord { x: m.x, y: m.y })
-                        .is_ok_and(|c| c.lit);
+                    let lit = self.level.cell(m.position).is_ok_and(|c| c.lit);
                     if !self.monster_pick_up(monster, object) && !lit {
                         self.begin_burn(object, false);
                     }

@@ -107,7 +107,7 @@ impl Game {
     pub(crate) fn zap_hits_monster(&mut self, monster: MonsterId, zapped: ObjectId) -> bool {
         let at = self.projectile_position;
         let m = self.monsters.get(monster);
-        self.not_on_head = (m.x, m.y) != (at.x, at.y);
+        self.not_on_head = m.position != (Coord { x: at.x, y: at.y });
         let z = self.objects.get(zapped);
         let (kind, class, blessed) = (z.kind, z.class, z.blessed);
         let creature = Creature::Monster(monster);
@@ -134,7 +134,7 @@ impl Game {
                 if self.resists_magic(creature) {
                     // Match effect on player.
                     let m = self.monsters.get(monster);
-                    let (x, y, kind) = (m.x, m.y, m.appearance_kind());
+                    let (x, y, kind) = (m.position.x, m.position.y, m.appearance_kind());
                     if disguised_mimic && kind != APPEARANCE_MONSTER {
                         self.reveal_mimic(monster);
                     }
@@ -288,7 +288,7 @@ impl Game {
             }
             SPE_STONE_TO_FLESH => {
                 let m = self.monsters.get(monster);
-                let (x, y, species) = (m.x, m.y, m.species);
+                let (x, y, species) = (m.position.x, m.position.y, m.species);
                 let stone = match m.appearance_kind() {
                     APPEARANCE_FURNITURE => is_stone_furniture(m.appearance),
                     APPEARANCE_OBJECT => is_stone_object(m.appearance),
@@ -471,7 +471,10 @@ impl Game {
                 }
                 let m = self.monsters.get(monster);
                 let hero = self.hero.position;
-                let (dx, dy) = (i32::from(m.x - hero.x), i32::from(m.y - hero.y));
+                let (dx, dy) = (
+                    i32::from(m.position.x - hero.x),
+                    i32::from(m.position.y - hero.y),
+                );
                 let range = self.rng.roll(2);
                 self.monster_hurtles(monster, dx, dy, range);
             } else if seen {
@@ -488,7 +491,7 @@ impl Game {
             let whose = crate::object::names::grammar::possessive(&name);
             let what = self.distant_name(saddle, Game::object_name);
             let m = self.monsters.get(monster);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             if self.vision.can_see_location(x, y) {
                 let what = if self.can_spot_monster(monster) {
                     format!("{whose} {what}")
@@ -535,7 +538,12 @@ impl Game {
         }
         if seen {
             let m = self.monsters.get(monster);
-            let (x, y, pose, appearance) = (m.x, m.y, m.appearance_kind(), m.appearance);
+            let (x, y, pose, appearance) = (
+                m.position.x,
+                m.position.y,
+                m.appearance_kind(),
+                m.appearance,
+            );
             if !disguised_mimic {
                 let name = self.monster_name_upper(monster);
                 let much = if extra { " much" } else { "" };
@@ -787,7 +795,7 @@ impl Game {
     ) -> String {
         let m = self.monsters.get(monster).clone();
         let t = self.monster_type_of(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         // The remembered glyph, not what is shown, which is the monster.
         let glyph = if self.level.hero_memory {
             self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph
@@ -909,7 +917,7 @@ impl Game {
             return opens;
         }
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let Some(trap) = self.trap_at(Coord { x, y }) else {
             return false;
         };
@@ -1015,7 +1023,7 @@ impl Game {
         noticed: &mut bool,
     ) -> bool {
         let m = self.monsters.get(monster);
-        let at = Coord { x: m.x, y: m.y };
+        let at = m.position;
         let trapped = m.trapped;
         let Some(trap) = self.trap_at(at) else {
             return false;
@@ -1037,7 +1045,7 @@ impl Game {
     /// C: teleport.c:u_teleport_mon()
     pub(crate) fn hero_teleports_monster(&mut self, monster: MonsterId, verbosely: bool) -> bool {
         let m = self.monsters.get(monster);
-        let (x, y, is_priest) = (m.x, m.y, m.is_priest);
+        let (x, y, is_priest) = (m.position.x, m.position.y, m.is_priest);
         let temple = Some(crate::dungeon::level::RoomKind::Temple);
         if self.level.stasis_until >= self.moves {
             if verbosely {
@@ -1089,7 +1097,7 @@ impl Game {
             return false;
         }
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let seen = self.can_see_monster(monster);
         let mut noticed = false;
         let mut told = false;
@@ -1203,7 +1211,7 @@ impl Game {
     /// C: uhitm.c:light_hits_gremlin()
     pub(in crate::action) fn light_burns_gremlin(&mut self, monster: MonsterId, damage: i32) {
         let m = self.monsters.get(monster);
-        let (x, y, hit_points) = (m.x, m.y, m.hit_points);
+        let (x, y, hit_points) = (m.position.x, m.position.y, m.hit_points);
         if !self.deaf() && self.distance_to_hero(x, y) <= 90 {
             // Its cry can be heard somewhat farther than the waking radius.
             let how = if damage > hit_points / 2 {

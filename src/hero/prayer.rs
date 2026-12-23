@@ -2628,7 +2628,9 @@ impl Game {
         // 3.6.3: used to use cansee() here but the purpose is to prevent #turn
         // operating through walls, not to require that the hero be able to see
         // the target location.
-        if !self.vision.could_see(m.x, m.y) || self.distance_to_hero(m.x, m.y) > range {
+        if !self.vision.could_see(m.position.x, m.position.y)
+            || self.distance_to_hero(m.position.x, m.position.y) > range
+        {
             return;
         }
         let t = self.monster_type_of(monster);

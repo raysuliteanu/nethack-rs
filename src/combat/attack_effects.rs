@@ -459,7 +459,7 @@ impl Game {
                 self.print_message_the(&format!("fire doesn't seem to burn {name}!"));
             }
             let m = self.monsters.get(d);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             self.shield_effect(x, y);
             self.golem_absorbs(d, AD_FIRE, result.damage);
             result.damage = 0;
@@ -489,7 +489,7 @@ impl Game {
     /// C: mon.c:shieldeff_mon()
     pub(crate) fn shield_monster(&mut self, monster: MonsterId) {
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         self.shield_effect(x, y);
         // Does not depend on seeing the monster; the shield effect is visible.
         if self.vision.can_see_location(x, y) {
@@ -535,7 +535,7 @@ impl Game {
                 self.print_message_the(&format!("frost doesn't seem to chill {name}!"));
             }
             let m = self.monsters.get(d);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             self.shield_effect(x, y);
             self.golem_absorbs(d, AD_COLD, result.damage);
             result.damage = 0;
@@ -580,7 +580,7 @@ impl Game {
                 self.print_message_the(&format!("zap doesn't shock {name}!"));
             }
             let m = self.monsters.get(d);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             self.shield_effect(x, y);
             self.golem_absorbs(d, AD_ELEC, result.damage);
             result.damage = 0;
@@ -1228,7 +1228,7 @@ impl Game {
     ) {
         let t = self.monster_type_of(aggressor);
         let a = self.monsters.get(aggressor);
-        let (cancelled, x, y) = (a.cancelled, a.x, a.y);
+        let (cancelled, x, y) = (a.cancelled, a.position.x, a.position.y);
         if let Creature::Monster(d) = defender {
             if cancelled {
                 result.damage = 0;
@@ -2299,7 +2299,7 @@ impl Game {
             self.verbalize("Burrrrp!");
         }
         let a = self.monsters.get(aggressor);
-        let (x, y) = (a.x, a.y);
+        let (x, y) = (a.position.x, a.position.y);
         self.wake_monsters_near(x, y, 2 * 2);
         result.damage = self.monsters.get(d).hit_points;
         // Use up amulet of life saving.
@@ -2520,7 +2520,7 @@ impl Game {
             Creature::Hero => true,
             Creature::Monster(d) => {
                 let m = self.monsters.get(d);
-                self.vision.can_see_location(m.x, m.y)
+                self.vision.can_see_location(m.position.x, m.position.y)
                     || self.senses_monster(d)
                     || (aggressor.is_hero() && self.monster_next_to_hero(d))
             }
@@ -2555,7 +2555,7 @@ impl Game {
                 && !self.can_spot_monster(d)
             {
                 let m = self.monsters.get(d);
-                let (x, y) = (m.x, m.y);
+                let (x, y) = (m.position.x, m.position.y);
                 self.map_invisible(x, y);
             }
         }

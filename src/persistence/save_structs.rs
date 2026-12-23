@@ -151,7 +151,7 @@ impl SavedLayout for Monster {
         f.i16(&mut self.shapeshifter_species.0);
         list!(f, self;
             i16: movement; u8: level;
-            i8: alignment; i16: x, y, believed_hero_x, believed_hero_y;
+            i8: alignment; i16: position.x, position.y, believed_hero_x, believed_hero_y;
         );
         for place in &mut self.track {
             f.coord(place);

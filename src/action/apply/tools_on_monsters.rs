@@ -97,12 +97,12 @@ impl Game {
             if m.is_dead() || !m.leashed {
                 continue;
             }
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             if self.distance_to_hero(x, y) > 2 {
                 self.move_monster_next_to_with(monster, RLOC_NOMSG);
             }
             let m = self.monsters.get(monster);
-            let (x, y, id) = (m.x, m.y, m.id);
+            let (x, y, id) = (m.position.x, m.position.y, m.id);
             if self.distance_to_hero(x, y) > 2 {
                 let leash = self
                     .leashes_in_use()
@@ -145,7 +145,7 @@ impl Game {
                 continue;
             };
             let m = self.monsters.get(pet);
-            let at = Coord { x: m.x, y: m.y };
+            let at = m.position;
             let before = crate::support::util::distance_squared(x, y, at.x, at.y);
             if self.distance_to_hero(at.x, at.y) <= before
                 || !self.hero_is_farther_than(at.x, at.y, 3)
@@ -257,7 +257,7 @@ impl Game {
         let on = self.objects.get(leash).corpse_species;
         let shown = self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph;
         let m = self.monsters.get(monster);
-        let (id, at, species) = (m.id, (m.x, m.y), m.species);
+        let (id, at, species) = (m.id, (m.position.x, m.position.y), m.species);
         if !spotted && !crate::display::glyph_is_invisible(shown) {
             // For the unleash case, we don't verify whether this unseen monster
             // is the creature attached to the current leash.
@@ -333,7 +333,7 @@ impl Game {
             if m.is_dead() || m.tameness == 0 || self.hero.steed == Some(monster) {
                 continue;
             }
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             if m.trapped {
                 self.monsters.get_mut(monster).trapped = false;
                 self.fill_pit(x, y);
@@ -353,7 +353,7 @@ impl Game {
             let flags = if discovered { RLOC_NONE } else { RLOC_MSG };
             self.move_monster_next_to_with(monster, flags);
             let m = self.monsters.get(monster);
-            let to = (m.x, m.y);
+            let to = (m.position.x, m.position.y);
             if to == (x, y) {
                 continue;
             }
@@ -453,7 +453,7 @@ impl Game {
         let name = self.monster_name_with(monster, Article::A, None, suppress, false);
         self.projectile_position = Coord { x, y };
         let m = self.monsters.get(monster);
-        let at = (m.x, m.y);
+        let at = (m.position.x, m.position.y);
         let (pose, appearance, female) = (m.appearance_kind(), m.appearance, m.female);
         let undetected = m.undetected;
         self.not_on_head = at != (x, y);
@@ -539,7 +539,7 @@ impl Game {
             self.projectile_position = Coord { x, y };
             if let Some(monster) = self.monster_at_position(x, y) {
                 let m = self.monsters.get(monster);
-                self.not_on_head = (m.x, m.y) != (x, y);
+                self.not_on_head = m.position != (Coord { x, y });
                 if !m.invisible || self.monster_type_of(monster).perceives() {
                     return Some(monster);
                 }
@@ -700,7 +700,7 @@ impl Game {
                 .filter(|&m| self.monsters.get(m).appearance_kind() != APPEARANCE_OBJECT);
             if let Some(monster) = monster {
                 let m = self.monsters.get(monster);
-                self.not_on_head = (m.x, m.y) != (x, y);
+                self.not_on_head = m.position != (Coord { x, y });
                 if !m.invisible {
                     target = Some(monster);
                     break;

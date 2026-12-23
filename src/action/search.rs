@@ -141,7 +141,7 @@ impl Game {
             return HiddenMonster::StillUnseen;
         }
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let found = if m.appearance_kind() != crate::monster::creation::APPEARANCE_NOTHING {
             self.reveal_mimic(monster);
             true

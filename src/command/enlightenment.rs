@@ -1149,7 +1149,7 @@ impl Game {
                 self.you_were(report, &format!("{how} by {name}{digestion}{left}"));
             } else {
                 let m = self.monsters.get(monster);
-                let (dx, dy) = (m.x - hero.x, m.y - hero.y);
+                let (dx, dy) = (m.position.x - hero.x, m.position.y - hero.y);
                 let where_ = crate::interface::pick_position::distance_description(dx, dy, true);
                 let how = if self.hero_polymorphed() && self.creature_type(Creature::Hero).sticks()
                 {

@@ -127,8 +127,9 @@ impl Game {
         for monster in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(monster);
             if !m.is_dead()
-                && !(m.is_guard && m.x == 0)
-                && crate::support::util::distance_squared(m.x, m.y, x, y) <= range * range
+                && !(m.is_guard && m.position.x == 0)
+                && crate::support::util::distance_squared(m.position.x, m.position.y, x, y)
+                    <= range * range
                 && self.can_see_monster(monster)
             {
                 self.monsters.get_mut(monster).temporarily_lit = true;
@@ -174,7 +175,7 @@ impl Game {
             if m.is_dead() || !m.temporarily_lit {
                 continue;
             }
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             self.monsters.get_mut(monster).temporarily_lit = false;
             any = true;
             if !self.can_spot_monster(monster) {

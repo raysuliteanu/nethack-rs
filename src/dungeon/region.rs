@@ -211,7 +211,7 @@ impl Game {
     /// C: region.c:remove_mon_from_reg()
     pub(crate) fn update_monster_regions(&mut self, monster: crate::game::MonsterId) {
         let m = self.monsters.get(monster);
-        let (id, x, y) = (m.id, m.x, m.y);
+        let (id, x, y) = (m.id, m.position.x, m.position.y);
         for region in &mut self.level.regions {
             if region.contains(x, y) {
                 if !region.monsters.contains(&id) {
@@ -571,7 +571,7 @@ impl Game {
         use crate::tables::ids::{AD_DRST, PM_FOG_CLOUD};
         let t = self.monster_type_of(monster);
         let m = self.monsters.get(monster);
-        let (x, y, species) = (m.x, m.y, m.species);
+        let (x, y, species) = (m.position.x, m.position.y, m.species);
         let region = &mut self.level.regions[cloud_region];
         // Fog clouds maintain gas clouds, even poisonous ones.
         if region.time_to_live < 20 && species == PM_FOG_CLOUD {

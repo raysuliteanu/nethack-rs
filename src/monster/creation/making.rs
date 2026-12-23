@@ -157,7 +157,7 @@ impl Game {
             return;
         }
         let m = self.monster(monster);
-        let (monster_x, monster_y) = (m.x, m.y);
+        let (monster_x, monster_y) = (m.position.x, m.position.y);
         let cell = self
             .level
             .cell(crate::dungeon::level::Coord {
@@ -363,7 +363,7 @@ impl Game {
             x.corpse_species = i32::from(NON_PM.0);
         }
         let m = self.monster(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         if self.does_block(x, y) != 0 {
             self.block_point(x, y);
         }
@@ -392,7 +392,7 @@ impl Game {
     pub(in crate::monster) fn hide_under(&mut self, monster: MonsterId) -> bool {
         let m = self.monster(monster).clone();
         let monster_type = self.monster_types[m.species.index()];
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let seen = !self.making_level && self.can_see_monster(monster);
         let mut undetected = false;
         let mut place = None;
@@ -844,7 +844,7 @@ impl Game {
         let light_range = self.monster_types[self.monster(monster).species.index()].emits_light();
         if light_range > 0 {
             let m = self.monster(monster);
-            let (monster_x, monster_y) = (m.x, m.y);
+            let (monster_x, monster_y) = (m.position.x, m.position.y);
             self.new_light_source(
                 monster_x,
                 monster_y,
@@ -900,7 +900,10 @@ impl Game {
                 self.monster_mut(monster).sleeping = true;
             }
         } else if at_hero {
-            let (monster_x, monster_y) = (self.monster(monster).x, self.monster(monster).y);
+            let (monster_x, monster_y) = (
+                self.monster(monster).position.x,
+                self.monster(monster).position.y,
+            );
             self.update_location(monster_x, monster_y);
             self.set_believed_hero_position(monster);
         }
@@ -963,7 +966,10 @@ impl Game {
         }
         self.set_malign(monster);
         if any_monster && !creation_flags.contains(MM_NOGRP) {
-            let (monster_x, monster_y) = (self.monster(monster).x, self.monster(monster).y);
+            let (monster_x, monster_y) = (
+                self.monster(monster).position.x,
+                self.monster(monster).position.y,
+            );
             if chosen_species.generation_flags.intersects(G_SGROUP) && self.rng.below(2) != 0 {
                 self.make_group(monster, monster_x, monster_y, 3, creation_flags);
             } else if chosen_species.generation_flags.intersects(G_LGROUP) {
@@ -1009,7 +1015,10 @@ impl Game {
             self.deliver_object_to_monster(monster, false);
         }
         if !self.making_level {
-            let (monster_x, monster_y) = (self.monster(monster).x, self.monster(monster).y);
+            let (monster_x, monster_y) = (
+                self.monster(monster).position.x,
+                self.monster(monster).position.y,
+            );
             self.update_location(monster_x, monster_y);
             // A new game makes its pet before the hero's vision is first
             // computed, so C says nothing then.
@@ -1029,7 +1038,7 @@ impl Game {
     /// C: makemon.c:makemon()
     fn report_new_monster(&mut self, monster: MonsterId, exclaim: bool) {
         let m = self.monster(monster);
-        let (x, y, appearance) = (m.x, m.y, m.appearance_kind());
+        let (x, y, appearance) = (m.position.x, m.position.y, m.appearance_kind());
         let seen = self.can_see_monster(monster);
         let poses_as_monster = appearance == APPEARANCE_MONSTER;
         let undisguised = appearance == APPEARANCE_NOTHING || poses_as_monster;

@@ -134,8 +134,8 @@ impl Game {
             && t.needs_pick()
             && (!m.peaceful || self.conflict())
             && crate::support::util::distance_squared(
-                m.x,
-                m.y,
+                m.position.x,
+                m.position.y,
                 m.believed_hero_x,
                 m.believed_hero_y,
             ) <= 8
@@ -219,7 +219,7 @@ impl Game {
         let mut flags = flags;
         let m = self.monsters.get(monster).clone();
         let t = self.monster_types[m.species.index()];
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let terrain_here = self.terrain_at(x, y);
         let flags_here = self.level.cell(Coord { x, y }).map_or(0, |c| c.door_flags);
         let rogue_level = self.topology.is_named(self.hero.level, "rogue");
@@ -391,7 +391,7 @@ impl Game {
         sees_hero: bool,
     ) -> Option<StepPermissions> {
         let m = self.monsters.get(monster).clone();
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let objects_here =
             self.level.objects_at[next_x as usize * ROWNO + next_y as usize].is_some();
@@ -537,7 +537,9 @@ impl Game {
         // Don't fight across the Wizard's Tower's walls.
         if self.is_wizards_tower_level() {
             let hero = self.in_wizards_tower(self.hero.position.x, self.hero.position.y);
-            if self.in_wizards_tower(a.x, a.y) != hero || self.in_wizards_tower(d.x, d.y) != hero {
+            if self.in_wizards_tower(a.position.x, a.position.y) != hero
+                || self.in_wizards_tower(d.position.x, d.position.y) != hero
+            {
                 return StepPermissions::empty();
             }
         }
@@ -589,7 +591,7 @@ impl Game {
         let displaces = at.is_displacer()
             && (!terrain.is_displacer() || a.level > d.level)
             // No displacing a grid bug diagonally.
-            && !(a.x != d.x && a.y != d.y && Self::cannot_move_diagonally(d.species))
+            && !(a.position.x != d.position.x && a.position.y != d.position.y && Self::cannot_move_diagonally(d.species))
             // No displacing trapped monsters or multi-location longworms.
             && !d.trapped
             && (d.worm_number == 0 || self.count_worm_segments(defender) == 0)
@@ -606,7 +608,7 @@ impl Game {
     /// C: mon.c:monnear()
     pub(crate) fn is_near_monster(&self, monster: MonsterId, x: i16, y: i16) -> bool {
         let m = self.monsters.get(monster);
-        let distance = crate::support::util::distance_squared(m.x, m.y, x, y);
+        let distance = crate::support::util::distance_squared(m.position.x, m.position.y, x, y);
         if distance == 2 && Self::cannot_move_diagonally(m.species) {
             return false;
         }
@@ -638,8 +640,8 @@ impl Game {
     /// C: steed.c:place_monster()
     pub(crate) fn place_monster(&mut self, monster: crate::game::MonsterId, x: i16, y: i16) {
         let m = self.monster_mut(monster);
-        m.x = x;
-        m.y = y;
+        m.position.x = x;
+        m.position.y = y;
         m.state = crate::monster::MON_FLOOR;
         self.level.monster_at[x as usize * crate::dungeon::level::ROWNO + y as usize] =
             Some(monster);

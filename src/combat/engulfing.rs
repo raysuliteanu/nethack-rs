@@ -54,7 +54,8 @@ impl Game {
         self.update_location(hero.x, hero.y);
         // To cover for a case where it is not in a next square.
         let m = self.monsters.get(monster);
-        if crate::support::util::chebyshev_distance(hero.x, hero.y, m.x, m.y) > 1 {
+        if crate::support::util::chebyshev_distance(hero.x, hero.y, m.position.x, m.position.y) > 1
+        {
             self.print_message("Brrooaa...  You land hard at some distance.");
         }
         self.spot_effects(true);
@@ -313,7 +314,7 @@ impl Game {
             self.lift_ball_and_chain(); // Ball&chain go away.
         }
         let m = self.monsters.get(monster);
-        let (from_x, from_y) = (m.x, m.y);
+        let (from_x, from_y) = (m.position.x, m.position.y);
         self.take_monster_off_map(from_x, from_y);
         self.monsters.get_mut(monster).trapped = false; // No longer on old trap.
         self.place_monster(monster, hero.x, hero.y);
@@ -598,7 +599,7 @@ impl Game {
             self.kill_monster(monster);
         }
         let m = self.monsters.get(monster);
-        let (x, y, dead) = (m.x, m.y, m.is_dead());
+        let (x, y, dead) = (m.position.x, m.position.y, m.is_dead());
         self.wake_monsters_near(x, y, 7 * 7);
         if dead {
             ATTACK_AGGRESSOR_DIED
@@ -612,7 +613,9 @@ impl Game {
     pub(crate) fn monster_gazes_at_hero(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
         let m = self.monsters.get(monster).clone();
         let level = i32::from(m.level);
-        let meets = self.can_see_monster(monster) && self.vision.could_see(m.x, m.y) && m.can_see;
+        let meets = self.can_see_monster(monster)
+            && self.vision.could_see(m.position.x, m.position.y)
+            && m.can_see;
         if m.seen_resistances
             & crate::monster::monster_type::damage_type_seen_resistance(attack.damage_type)
             != 0
@@ -620,7 +623,9 @@ impl Game {
             return ATTACK_MISSED;
         }
         let medusa = m.species == PM_MEDUSA;
-        let reflects = self.has_property(REFLECTING) && self.vision.could_see(m.x, m.y) && medusa;
+        let reflects = self.has_property(REFLECTING)
+            && self.vision.could_see(m.position.x, m.position.y)
+            && medusa;
         // Assumes that hero has to see monster's gaze in order to be affected.
         // When hallucinating, hero's brain doesn't register what it's seeing
         // correctly so the gaze is usually ineffective.
@@ -652,7 +657,7 @@ impl Game {
                 } else if reflects {
                     return self.medusa_meets_reflection(monster);
                 } else if self.can_see_monster(monster)
-                    && self.vision.could_see(m.x, m.y)
+                    && self.vision.could_see(m.position.x, m.position.y)
                     && !self.has_property(STONE_RES)
                     && !self.unaware()
                 {
@@ -712,7 +717,7 @@ impl Game {
             AD_BLND => {
                 if self.can_see_monster(monster)
                     && !self.resists_blinding(Creature::Hero)
-                    && self.distance_to_hero(m.x, m.y) <= BOLT_LIM * BOLT_LIM
+                    && self.distance_to_hero(m.position.x, m.position.y) <= BOLT_LIM * BOLT_LIM
                 {
                     if fails {
                         let look = self.rng.range(2, 2) as usize;

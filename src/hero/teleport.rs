@@ -54,7 +54,7 @@ impl Game {
         for monster in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(monster);
             if !m.is_dead() && m.tameness != 0 && !m.is_off_map() {
-                let at = (m.x, m.y);
+                let at = (m.position.x, m.position.y);
                 count += 1;
                 if self.rng.below(count) == 0 {
                     pet = Some(at);

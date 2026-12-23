@@ -195,7 +195,7 @@ impl Game {
             if !m.is_dead() && m.is_wizard && m.sleeping && self.rng.below(40) == 0 {
                 let m = self.monsters.get_mut(monster);
                 m.sleeping = false;
-                let (x, y) = (m.x, m.y);
+                let (x, y) = (m.position.x, m.position.y);
                 if self.distance_to_hero(x, y) > 2 {
                     self.you(
                         "get the creepy feeling that somebody noticed your taking the Amulet.",
@@ -276,7 +276,7 @@ impl Game {
                 })
             {
                 let m = self.monsters.get(other);
-                found = Some((Coord { x: m.x, y: m.y }, Strategy::Monster(prize)));
+                found = Some((m.position, Strategy::Monster(prize)));
             }
         }
         let (goal, strategy) = found.map_or((Coord { x: 0, y: 0 }, None), |(goal, strategy)| {
@@ -337,7 +337,7 @@ impl Game {
     /// Puts `monster` back at `at` if it can't get near `to`.
     fn go_near_or_stay(&mut self, monster: MonsterId, to: Coord) {
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         if self.no_teleport_level(monster) || !self.move_monster_near(monster, to.x, to.y, RLOC_MSG)
         {
             self.relocate_monster_to(monster, x, y); // No room? Stay put.
@@ -375,7 +375,7 @@ impl Game {
                     // A monster has it: no room to 'port beside it.
                     if !no_teleport {
                         let m = self.monsters.get(monster);
-                        let (x, y) = (m.x, m.y);
+                        let (x, y) = (m.position.x, m.position.y);
                         self.relocate_monster_to(monster, x, y);
                     }
                 }
@@ -388,7 +388,7 @@ impl Game {
     /// C: wizard.c:tactics()
     fn covetous_hides(&mut self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
-        let (x, y, id) = (m.x, m.y, m.id);
+        let (x, y, id) = (m.position.x, m.position.y, m.id);
         let (is_wizard, hit_points) = (m.is_wizard, m.hit_points);
         if self.hero.swallowed && self.hero.stuck_to == Some(monster) {
             self.expel_hero(monster, true);
@@ -416,7 +416,7 @@ impl Game {
         let (x, y) = if self.in_wizards_tower(x, y) || stairs.is_none() {
             (x, y)
         } else {
-            (m.x, m.y)
+            (m.position.x, m.position.y)
         };
         // If the hero is not around, cast healing spells.
         if self.distance_to_hero(x, y) > BOLT_LIM * BOLT_LIM && m.hit_points <= m.max_hit_points - 8
@@ -457,7 +457,7 @@ impl Game {
         self.relocate_monster_to(monster, at.x, at.y);
         if let Some(object) = self.prize_on_floor(prize) {
             let m = self.monsters.get(monster);
-            if self.vision.can_see_location(m.x, m.y) {
+            if self.vision.can_see_location(m.position.x, m.position.y) {
                 let name = self.monster_name_upper(monster);
                 let what = self.distant_name(object, Game::full_object_name);
                 self.print_message(&format!("{name} picks up {what}."));
@@ -490,7 +490,7 @@ impl Game {
             m.appearance = disguise.0 as u32;
         }
         let m = self.monsters.get(double);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         self.update_location(x, y);
     }
 
@@ -607,7 +607,7 @@ impl Game {
             return;
         }
         let m = self.monsters.get(monster);
-        let (x, y, hit_points) = (m.x, m.y, m.hit_points);
+        let (x, y, hit_points) = (m.position.x, m.position.y, m.hit_points);
         let renegade = m.is_minion
             && m.extensions
                 .as_ref()

@@ -415,7 +415,7 @@ impl Game {
         // If couldn't see it but now can, or vice versa, update display.
         if !silently && seen != self.can_see_monster(monster) {
             let m = self.monsters.get(monster);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             self.update_location(x, y);
         }
     }
@@ -517,7 +517,7 @@ impl Game {
             return; // Probably putting previous item on.
         }
         let saw_monster = self.can_see_monster(monster);
-        let saw_place = self.vision.can_see_location(m.x, m.y);
+        let saw_place = self.vision.can_see_location(m.position.x, m.position.y);
         let sees_invisible = self.has_property(SEE_INVIS);
         // Get a copy of monster's name before altering its visibility.
         let name = if sees_invisible {
@@ -679,7 +679,10 @@ impl Game {
         if self.artifact_light(best) && !self.objects.get(best).lit {
             self.begin_burn(best, false);
             self.recalculate_vision(1);
-            if !creation && self.objects.get(best).lit && self.vision.can_see_location(m.x, m.y) {
+            if !creation
+                && self.objects.get(best).lit
+                && self.vision.can_see_location(m.position.x, m.position.y)
+            {
                 let how = self.artifact_light_description(best);
                 let line = if saw_monster {
                     // Could already see monster.

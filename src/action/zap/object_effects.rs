@@ -581,7 +581,7 @@ impl Game {
         let hero = self.hero.position;
         let hero_shop = self.shop_room_at(hero.x, hero.y);
         let m = self.monsters.get(shopkeeper);
-        let (keeper_x, keeper_y) = (m.x, m.y);
+        let (keeper_x, keeper_y) = (m.position.x, m.position.y);
         let hero_in_shop = hero_shop != 0
             && self
                 .level
@@ -742,7 +742,7 @@ impl Game {
         }
         if let Some(golem) = golem {
             let m = self.monsters.get(golem);
-            if self.vision.can_see_location(m.x, m.y) {
+            if self.vision.can_see_location(m.position.x, m.position.y) {
                 let what = match species {
                     PM_IRON_GOLEM => "metal ",
                     PM_STONE_GOLEM | PM_CLAY_GOLEM => "lithic ",
@@ -1011,7 +1011,7 @@ impl Game {
         let hero = self.hero.position;
         let rooms = |g: &Self, x: i16, y: i16| g.level.in_rooms(x, y, None).first().copied();
         if self.hero.shops[0] != 0
-            && rooms(self, hero.x, hero.y) == rooms(self, m.x, m.y)
+            && rooms(self, hero.x, hero.y) == rooms(self, m.position.x, m.position.y)
             && !self.is_costly_spot(hero.x, hero.y)
         {
             self.anger_shopkeeper(shopkeeper);
@@ -1171,7 +1171,7 @@ impl Game {
                     self.destroy_object(object);
                 }
                 let m = self.monsters.get(born);
-                if self.vision.can_see_location(m.x, m.y) {
+                if self.vision.can_see_location(m.position.x, m.position.y) {
                     let how = if turns_to_flesh {
                         "turns to flesh and "
                     } else {

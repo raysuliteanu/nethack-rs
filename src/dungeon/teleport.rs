@@ -351,7 +351,7 @@ impl Game {
             return false;
         }
         let m = self.monsters.get(monster);
-        let (xx, yy) = (m.x, m.y);
+        let (xx, yy) = (m.position.x, m.position.y);
         if xx == 0 {
             return self.arrival_position_ok(x, y, yy & 1 != 0, yy & 2 != 0);
         }
@@ -443,7 +443,7 @@ impl Game {
         position_flags: Option<u32>,
     ) -> Option<Coord> {
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let mut spot = start;
         if !is_on_map(spot.x, spot.y) {
             spot = Coord { x, y };
@@ -490,7 +490,7 @@ impl Game {
         use crate::tables::ids::{
             CC_INCL_CENTER, CC_SKIP_INACCS, CC_SKIP_MONS, CC_UNSHUFFLED, NO_MM_FLAGS,
         };
-        if self.monsters.get(monster).is_wizard && self.monsters.get(monster).x != 0 {
+        if self.monsters.get(monster).is_wizard && self.monsters.get(monster).position.x != 0 {
             // The Wizard, not just arriving. If he teleports away to heal, try
             // the up staircase, to block the hero's escaping before he's healed.
             let here = self.hero.position;
@@ -510,7 +510,7 @@ impl Game {
             }
         }
         let m = self.monsters.get(monster);
-        let here = Coord { x: m.x, y: m.y };
+        let here = m.position;
         if self.instance_flags.monster_teleport_control
             && here.x != 0
             && let Some(to) = self.ask_monster_destination(monster, here, None)
@@ -580,7 +580,7 @@ impl Game {
     ) {
         use crate::tables::ids::STRAT_APPEARMSG;
         let m = self.monsters.get(monster);
-        let (old_x, old_y) = (m.x, m.y);
+        let (old_x, old_y) = (m.position.x, m.position.y);
         if (x, y) == (old_x, old_y) && self.monster_at_position(x, y) == Some(monster) {
             return; // That was easy.
         }
@@ -677,7 +677,7 @@ impl Game {
         /// C: BOLT_LIM * BOLT_LIM
         const CLOSE: i32 = 8 * 8;
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let hero = self.hero.position;
         let distance = crate::support::util::distance_squared(x, y, hero.x, hero.y);
         let near = if distance <= 2 {

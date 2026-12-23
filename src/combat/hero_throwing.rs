@@ -691,7 +691,7 @@ impl Game {
             }
             let engulfer = self.hero.stuck_to.expect("the hero is swallowed");
             let m = self.monsters.get(engulfer);
-            self.projectile_position = Coord { x: m.x, y: m.y };
+            self.projectile_position = m.position;
             if tether.is_some() {
                 let glyph = self.object_to_glyph(object);
                 self.temporary_glyph_at(DISP_TETHER, glyph as i16);
@@ -1078,7 +1078,7 @@ impl Game {
         self.snuff_candle(object);
         let at = self.projectile_position;
         let m = self.monsters.get(monster);
-        self.not_on_head = (m.x, m.y) != (at.x, at.y);
+        self.not_on_head = m.position != (Coord { x: at.x, y: at.y });
         let gone = self.missile_meets_monster(monster, object);
         // Perhaps the hero, throwing from outside, has hit a shopkeeper.
         if let Some(monster) = self.monster_at_position(at.x, at.y)
@@ -1087,9 +1087,11 @@ impl Game {
             let m = self.monsters.get(monster);
             let hero = self.hero.position;
             let shop = self.hero.shops[0];
-            let rooms = self
-                .level
-                .in_rooms(m.x, m.y, Some(crate::dungeon::level::RoomKind::Shop));
+            let rooms = self.level.in_rooms(
+                m.position.x,
+                m.position.y,
+                Some(crate::dungeon::level::RoomKind::Shop),
+            );
             if !self.inside_shop(hero.x, hero.y) || !rooms.contains(&shop) {
                 self.shopkeeper_pursues(monster);
             }
@@ -1362,7 +1364,7 @@ impl Game {
             }
             if let Some(monster) = monster {
                 let m = self.monsters.get(monster);
-                self.not_on_head = (m.x, m.y) != (x, y);
+                self.not_on_head = m.position != (Coord { x, y });
                 if !tethered {
                     self.temporary_glyph_at(DISP_END, 0);
                 }
@@ -1977,7 +1979,7 @@ impl Game {
         // distance is: polearms get a distance penalty even when wielded; it's
         // hard to hit at a distance.
         let m = self.monsters.get(monster);
-        let (at, x, y) = (self.hero.position, m.x, m.y);
+        let (at, x, y) = (self.hero.position, m.position.x, m.position.y);
         let distance = crate::support::util::chebyshev_distance(at.x, at.y, x, y);
         bonus += (3 - distance).max(-4);
         // Gloves are a hindrance to proper use of bows.
@@ -2216,7 +2218,7 @@ impl Game {
             // Not very likely...
             if self.hero.shops[0] != 0 || self.objects.get(object).unpaid {
                 let m = self.monsters.get(monster);
-                let (x, y) = (m.x, m.y);
+                let (x, y) = (m.position.x, m.position.y);
                 self.check_shop_object(object, x, y, false);
             }
             self.monster_pick_up(monster, object);
@@ -2283,7 +2285,7 @@ impl Game {
             text += " accepts your gift.";
             if self.hero.shops[0] != 0 || self.objects.get(object).unpaid {
                 let m = self.monsters.get(monster);
-                let (x, y) = (m.x, m.y);
+                let (x, y) = (m.position.x, m.position.y);
                 self.check_shop_object(object, x, y, true);
             }
             self.monster_pick_up(monster, object); // May merge and free it.

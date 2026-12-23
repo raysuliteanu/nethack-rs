@@ -1415,7 +1415,8 @@ impl Game {
         let mimic = t.symbol == crate::tables::ids::S_MIMIC;
         let mut hidden = (m.invisible && !self.see_invisible())
             || (mimic && m.appearance_kind() != crate::monster::creation::APPEARANCE_NOTHING);
-        let shelter = self.level.objects_at[crate::dungeon::level::cell_index(m.x, m.y)];
+        let shelter =
+            self.level.objects_at[crate::dungeon::level::cell_index(m.position.x, m.position.y)];
         let mut vanishes = String::new();
         if m.undetected {
             if t.hides_under()
@@ -1451,7 +1452,7 @@ impl Game {
             crate::object::OBJ_MINVENT if visible && !hidden => {
                 let carrier = self.objects.get(object).carrier.expect("a carrier");
                 let c = self.monsters.get(carrier);
-                let (c_x, c_y) = (c.x, c.y);
+                let (c_x, c_y) = (c.position.x, c.position.y);
                 // The monster carrying the figurine might be invisible.
                 let place = if self.can_see_monster(carrier)
                     && (c.worm_number == 0 || self.vision.can_see_location(c_x, c_y))

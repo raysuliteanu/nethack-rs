@@ -235,7 +235,7 @@ impl Game {
         if m.frozen_timeout != 0 {
             m.frozen_timeout = m.frozen_timeout.div_ceil(2);
         }
-        let (x, y, species) = (m.x, m.y, m.species);
+        let (x, y, species) = (m.position.x, m.position.y, m.species);
         // End indefinite sleep; using distance==1 limits the waking to mtmp.
         if m.sleeping {
             self.wake_monsters_near(x, y, 1);
@@ -388,7 +388,7 @@ impl Game {
             self.print_monster_message(Some(monster), &format!("{name} seems quite {how}."));
         }
         let m = self.monsters.get(monster);
-        let (x, y, is_worm) = (m.x, m.y, m.worm_number != 0);
+        let (x, y, is_worm) = (m.position.x, m.position.y, m.worm_number != 0);
         self.update_location(x, y);
         if is_worm {
             self.see_worm_segments(monster);
@@ -420,7 +420,7 @@ impl Game {
             m.hit_points += penalty; // Heal it.
         }
         let m = self.monsters.get(monster);
-        let (x, y, old_tameness) = (m.x, m.y, m.tameness);
+        let (x, y, old_tameness) = (m.position.x, m.position.y, m.tameness);
         if let Some((_, killed_by_hero, abuse)) = memory
             && (killed_by_hero || abuse > 2)
         {
@@ -514,7 +514,8 @@ impl Game {
             p.abuse += 1;
         }
         let m = self.monsters.get(monster);
-        let (x, y, tameness, leashed) = (m.x, m.y, i32::from(m.tameness), m.leashed);
+        let (x, y, tameness, leashed) =
+            (m.position.x, m.position.y, i32::from(m.tameness), m.leashed);
         if tameness == 0 && leashed {
             self.unleash_monster(monster, true);
         }

@@ -16,7 +16,7 @@
 /// C: soundprocs
 pub(crate) const SOUND_LIBRARY: &str = "nosound";
 
-use crate::dungeon::level::{Coord, ROOM_OFFSET, RoomKind};
+use crate::dungeon::level::{ROOM_OFFSET, RoomKind};
 use crate::game::{Game, MonsterId};
 use crate::monster::body_parts::{HAIR, HEAD, NECK};
 use crate::object::names::grammar::verb_tense;
@@ -27,10 +27,7 @@ impl Game {
     /// C: sounds.c:mon_in_room()
     fn monster_in_room(&self, monster: MonsterId, kind: RoomKind) -> bool {
         let m = self.monsters.get(monster);
-        let room = self
-            .level
-            .cell(Coord { x: m.x, y: m.y })
-            .map_or(0, |c| c.room_no);
+        let room = self.level.cell(m.position).map_or(0, |c| c.room_no);
         room >= ROOM_OFFSET
             && self
                 .level
@@ -388,7 +385,7 @@ impl Game {
         let noise = self.rng.below(2) as usize + usize::from(self.hallucination());
         self.you_hear(NOISES[noise]);
         let m = self.monsters.get(shopkeeper);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         self.wake_monsters_near(x, y, 11 * 11);
     }
 }

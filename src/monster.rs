@@ -367,10 +367,8 @@ pub struct Monster {
     pub level: u8,
     /// C: malign
     pub alignment: i8,
-    /// C: mx
-    pub x: i16,
-    /// C: my
-    pub y: i16,
+    /// C: mx, my
+    pub position: Coord,
     /// C: mux
     pub believed_hero_x: i16,
     /// C: muy
@@ -592,7 +590,7 @@ impl crate::game::Game {
     /// C: mon.c:mon_leaving_level()
     fn monster_leaving_level(&mut self, id: crate::game::MonsterId) {
         let monster = self.monsters.get(id);
-        let (x, y) = (monster.x, monster.y);
+        let (x, y) = (monster.position.x, monster.position.y);
         // To prevent an infinite relobj-flooreffects-hmon-killed loop.
         self.monsters.get_mut(id).trapped = false;
         self.unstick_monster(id);
@@ -635,7 +633,7 @@ impl crate::game::Game {
     /// C: dog.c:mon_leave()
     fn monster_leave(&mut self, id: crate::game::MonsterId) -> u8 {
         let m = self.monsters.get(id);
-        let (x, y, worm) = (m.x, m.y, m.worm_number != 0);
+        let (x, y, worm) = (m.position.x, m.position.y, m.worm_number != 0);
         for object in self.objects.object_chain(m.inventory) {
             if self.objects.get(object).contents.is_some() {
                 self.picked_container(object);
@@ -725,7 +723,10 @@ impl crate::game::Game {
         const MON_MIGRATING: i64 = 0x04;
         let hero_level = self.hero.level;
         let to_level = self.topology.existing_level(to_level);
-        let (monster_x, monster_y) = (self.monsters.get(id).x, self.monsters.get(id).y);
+        let (monster_x, monster_y) = (
+            self.monsters.get(id).position.x,
+            self.monsters.get(id).position.y,
+        );
         if self.monsters.get(id).leashed {
             self.monsters.get_mut(id).tameness -= 1;
             self.unleash_monster(id, true);
@@ -758,7 +759,7 @@ impl crate::game::Game {
         m.believed_hero_x = to_level.dungeon;
         m.believed_hero_y = to_level.level;
         // mx == 0 means migrating.
-        (m.x, m.y) = (0, 0);
+        m.position = Coord { x: 0, y: 0 };
         if self.monster_type_of(id).emits_light() != 0 {
             self.recalculate_vision(0);
         }

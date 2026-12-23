@@ -176,7 +176,7 @@ impl Game {
         if self.quest_status.leader_is_dead && old.id == self.quest_status.leader_id {
             self.quest_status.leader_is_dead = false;
         }
-        (old.x, old.y) = (new.x, new.y);
+        old.position = new.position;
         old.believed_hero_x = new.believed_hero_x;
         old.believed_hero_y = new.believed_hero_y;
         old.weapon = new.weapon;
@@ -210,7 +210,7 @@ impl Game {
         old.blinded_timeout = 0;
         old.stunned = false;
         old.confused = false;
-        let (x, y) = (old.x, old.y);
+        let (x, y) = (old.position.x, old.position.y);
         self.release_monster(id);
         old.next = self.level.monsters;
         *self.monsters.get_mut(id) = old;
@@ -327,7 +327,7 @@ impl Game {
         // Hiders shouldn't already be re-hidden when they revive.
         if std::mem::take(&mut self.monsters.get_mut(monster).undetected) {
             let m = self.monsters.get(monster);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             self.update_location(x, y);
         }
         if self.monsters.get(monster).appearance_kind() != 0 {
@@ -515,7 +515,7 @@ impl Game {
             return false;
         };
         let m = self.monsters.get(monster);
-        let (x, y, species) = (m.x, m.y, m.species);
+        let (x, y, species) = (m.position.x, m.position.y, m.species);
         let sees = |g: &Game, p: Option<(i16, i16)>| {
             p.is_some_and(|(x, y)| g.vision.can_see_location(x, y))
         };
@@ -653,7 +653,8 @@ impl Game {
             if self.relocate_monster_with(other, RLOC_NOMSG) {
                 let seen = self.can_see_monster(other);
                 let m = self.monsters.get(other);
-                let distance = (i32::from(m.x - x)).pow(2) + i32::from(m.y - y).pow(2);
+                let distance =
+                    (i32::from(m.position.x - x)).pow(2) + i32::from(m.position.y - y).pow(2);
                 if noticed && !seen {
                     self.print_message(&format!("{name} vanishes."));
                 } else if !noticed && seen {
@@ -879,9 +880,9 @@ impl Game {
                 // Egg carrying monster might be invisible.
                 let carrier = self.objects.get(egg).carrier.expect("carried");
                 let c = self.monsters.get(carrier);
-                let (corpse_x, corpse_y, worm) = (c.x, c.y, c.worm_number != 0);
+                let (corpse_x, corpse_y, worm) = (c.position.x, c.position.y, c.worm_number != 0);
                 let m = self.monsters.get(monster);
-                let (x, y) = (m.x, m.y);
+                let (x, y) = (m.position.x, m.position.y);
                 let mut knows = false;
                 let from = if self.can_see_monster(carrier)
                     && (!worm || self.vision.can_see_location(corpse_x, corpse_y))

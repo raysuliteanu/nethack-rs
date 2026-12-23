@@ -108,7 +108,7 @@ impl Game {
     fn make_monster_corpse(&mut self, monster: MonsterId, flags: i8) -> Option<ObjectId> {
         let m = self.monsters.get(monster).clone();
         let t = self.monster_types[m.species.index()];
-        let (x, y, species) = (m.x, m.y, m.species);
+        let (x, y, species) = (m.position.x, m.position.y, m.species);
         let buried = flags & CORPSTAT_BURIED != 0;
         let mut flags = flags;
         if m.female {
@@ -344,7 +344,7 @@ impl Game {
             return;
         };
         let m = self.monsters.get(monster);
-        let (x, y, species) = (m.x, m.y, m.species);
+        let (x, y, species) = (m.position.x, m.position.y, m.species);
         // Not canseemon; amulets are on the head, so you don't want to show
         // this for a long worm with only a tail visible.
         if self.vision.can_see_location(x, y) {
@@ -393,7 +393,7 @@ impl Game {
     fn vampire_rises(&mut self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
         let own_species = m.shapeshifter_species;
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         if own_species < LOW_PM
             || own_species == m.species
             || self.monster_vitals[own_species.index()]
@@ -516,7 +516,7 @@ impl Game {
             self.you("have a sad feeling for a moment, then it passes.");
         }
         let m = self.monsters.get(monster);
-        let (x, y, is_guard) = (m.x, m.y, m.is_guard);
+        let (x, y, is_guard) = (m.position.x, m.position.y, m.is_guard);
         if m.species == PM_STEAM_VORTEX {
             let size = self.rng.below(10) + 5;
             self.create_gas_cloud(x, y, size, 0);
@@ -606,7 +606,7 @@ impl Game {
             was_swallowed = true;
         }
         if m.species == PM_VLAD_THE_IMPALER || t.symbol == S_LICH {
-            if self.vision.can_see_location(m.x, m.y) && !was_swallowed {
+            if self.vision.can_see_location(m.position.x, m.position.y) && !was_swallowed {
                 let name = possessive(&self.monster_name_upper(monster));
                 self.print_monster_message(
                     Some(monster),
@@ -686,7 +686,7 @@ impl Game {
         }
         if self.leaves_corpse(monster, None, false) {
             let m = self.monsters.get(monster);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             if self.accessible(x, y) || self.is_pool(x, y) {
                 self.make_monster_corpse(monster, CORPSTAT_NONE);
             }
@@ -712,7 +712,7 @@ impl Game {
         self.monsters.get_mut(monster).trapped = false;
         let m = self.monsters.get(monster).clone();
         let t = self.monster_types[m.species.index()];
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         // Tiny monsters may leave only a rock.
         let makes_statue = t.size > MZ_TINY
             || self
@@ -797,7 +797,7 @@ impl Game {
         let seen = if m.worm_number != 0 {
             self.worm_known(monster)
         } else {
-            self.vision.can_see_location(m.x, m.y)
+            self.vision.can_see_location(m.position.x, m.position.y)
         };
         if let Some(weapon) = weapon.filter(|_| seen) {
             let verb = if t.nonliving() { "destroyed" } else { "killed" };
@@ -853,7 +853,7 @@ impl Game {
     ) {
         use crate::monster::{MON_DETACH, MON_ENDGAME_FREE};
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         if m.leashed {
             self.unleash_monster(monster, false);
         }
@@ -946,7 +946,7 @@ impl Game {
         if was_swallowed {
             self.death_state.swallower = None;
             let m = self.monsters.get(monster);
-            self.hero.position = Coord { x: m.x, y: m.y };
+            self.hero.position = m.position;
             if self
                 .worn
                 .chain
@@ -980,7 +980,7 @@ impl Game {
     /// C: mon.c:xkilled()
     pub(crate) fn hero_kills_monster(&mut self, monster: MonsterId, flags: u32) {
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let was_inside = self.is_engulfing_hero(monster);
         let mut bury_corpse = false;
         let no_message = flags & XKILL_NOMSG != 0;
@@ -1375,7 +1375,7 @@ impl Game {
     fn stoning_kills_monster(&mut self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
         let own_species = m.shapeshifter_species;
-        let (x, y, species) = (m.x, m.y, m.species);
+        let (x, y, species) = (m.position.x, m.position.y, m.species);
         if m.is_vampire_shapeshifter() {
             if own_species == species
                 || self.monster_vitals[own_species.index()]
@@ -1425,7 +1425,7 @@ impl Game {
             } else {
                 own_species
             };
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             if self.can_spot_monster(monster) {
                 let name = self.a_monster_name_upper(monster);
                 let floor = self.surface(x, y);
@@ -1445,7 +1445,7 @@ impl Game {
             self.restore_monster_hit_points(monster, 10);
             self.change_shape(monster, Some(own_species), true, false);
             let m = self.monsters.get(monster);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             self.update_location(x, y);
             return false;
         }
@@ -1475,7 +1475,7 @@ impl Game {
         // speed (comparable to similar effect on the hero).
         self.monster_adjust_speed(monster, -3);
         let m = self.monsters.get(monster);
-        if self.vision.can_see_location(m.x, m.y) {
+        if self.vision.can_see_location(m.position.x, m.position.y) {
             let name = self.monster_name_upper(monster);
             self.print_monster_message(Some(monster), &format!("{name} turns to stone."));
         }
@@ -1507,7 +1507,7 @@ impl Game {
             return;
         }
         let m = self.monsters.get(monster);
-        if self.vision.can_see_location(m.x, m.y) {
+        if self.vision.can_see_location(m.position.x, m.position.y) {
             const CXN_PFX_THE: u32 = 4;
             let name = if prefix.is_some() {
                 self.monster_name(monster)

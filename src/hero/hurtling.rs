@@ -228,7 +228,7 @@ impl Game {
         self.wake_up(monster, false);
         if !self.can_spot_monster(monster) {
             let m = self.monsters.get(monster);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             self.map_invisible(x, y);
         }
         self.make_monster_angry(monster, false);
@@ -290,14 +290,14 @@ impl Game {
         // Undetected monster can be moved by your strike.
         if m.undetected {
             self.monsters.get_mut(monster).undetected = false;
-            self.update_location(m.x, m.y);
+            self.update_location(m.position.x, m.position.y);
         }
         if self.monsters.get(monster).appearance_kind() != 0 {
             self.reveal_mimic(monster);
         }
         // Send the monster along the path.
         let m = self.monsters.get(monster);
-        let source = Coord { x: m.x, y: m.y };
+        let source = m.position;
         let destination = Coord {
             x: source.x + (dx * range) as i16,
             y: source.y + (dy * range) as i16,
@@ -307,7 +307,7 @@ impl Game {
         });
         let m = self.monsters.get(monster);
         if !m.is_dead() {
-            let at = Coord { x: m.x, y: m.y };
+            let at = m.position;
             if self.trap_at(at).is_some() {
                 self.trigger_monster_trap(monster, crate::monster::trap_effects::FORCEBUNGLE);
             } else {
@@ -335,7 +335,7 @@ impl Game {
                 self.recalculate_vision(0); // New location => different lines of sight.
             } else {
                 let m = self.monsters.get(monster);
-                let (from_x, from_y) = (m.x, m.y);
+                let (from_x, from_y) = (m.position.x, m.position.y);
                 self.take_monster_off_map(from_x, from_y);
                 self.update_location(from_x, from_y);
                 self.place_monster(monster, x, y);
@@ -371,7 +371,7 @@ impl Game {
                 if self.monster_type_of(touched).touch_petrifies() && bare(self, toucher) {
                     self.petrify_monster(toucher, by_hero);
                     let m = self.monsters.get(toucher);
-                    let (x, y) = (m.x, m.y);
+                    let (x, y) = (m.position.x, m.position.y);
                     self.update_location(x, y);
                 }
             }
@@ -388,7 +388,7 @@ impl Game {
             {
                 self.petrify_monster(monster, true);
                 let m = self.monsters.get(monster);
-                let (x, y) = (m.x, m.y);
+                let (x, y) = (m.position.x, m.position.y);
                 self.update_location(x, y);
             }
             if self.monster_type_of(monster).touch_petrifies()

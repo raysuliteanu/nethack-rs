@@ -200,7 +200,7 @@ impl Game {
                 }
                 let t = self.monster_type_of(made);
                 let m = self.monsters.get(made);
-                let (x, y) = (m.x, m.y);
+                let (x, y) = (m.position.x, m.position.y);
                 if t.symbol == S_ANGEL && !self.blind() {
                     self.show_transient_light(x, y);
                     flashed = true;
@@ -308,7 +308,7 @@ impl Game {
             let m = self.monsters.get_mut(demon);
             m.peaceful = false;
             m.tameness = 0;
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             self.set_malign(demon);
             self.update_location(x, y);
             return false;
@@ -329,7 +329,7 @@ impl Game {
             let m = self.monsters.get_mut(demon);
             m.invisible = false;
             m.permanently_invisible = false;
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             if unseen && self.can_spot_monster(demon) {
                 let name = self.a_monster_name_upper(demon);
                 self.print_message(&format!("{name} appears before you."));
@@ -569,7 +569,7 @@ impl Game {
         };
         let m = self.monsters.get_mut(angel);
         m.strategy &= !STRAT_APPEARMSG;
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         // The one case where a tame monster has no pet memory. It is not tamed
         // for a hero who never had a pet, whose conduct it would break.
         if self.hero.conduct.pets != 0 {

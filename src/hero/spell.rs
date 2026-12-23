@@ -1290,7 +1290,7 @@ impl Game {
     fn lightning_hits_monster(&mut self, monster: crate::game::MonsterId, x: i16, y: i16) {
         let at = self.projectile_position;
         let m = self.monsters.get(monster);
-        self.not_on_head = (m.x, m.y) != (at.x, at.y);
+        self.not_on_head = m.position != (Coord { x: at.x, y: at.y });
         let damage = self.ray_burns_monster(monster, 15, 2);
         if damage != 0 {
             // Assume the hero can sense their spell hitting monsters, because

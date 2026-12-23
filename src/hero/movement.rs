@@ -105,7 +105,7 @@ impl Game {
         if m.spotted || m.is_dead() {
             return;
         }
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let has_name = self.monster_has_given_name(monster);
         let is_tame = m.tameness != 0;
         let is_peaceful = m.peaceful && !is_tame;
@@ -155,7 +155,7 @@ impl Game {
         crate::support::c_qsort::c_qsort(&mut spotted, size_of::<usize>(), |&one, &other| {
             let distance = |monster| {
                 let m = self.monsters.get(monster);
-                self.distance_to_hero(m.x, m.y)
+                self.distance_to_hero(m.position.x, m.position.y)
             };
             distance(one) - distance(other)
         });
@@ -176,7 +176,7 @@ impl Game {
             return;
         }
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let distance = self.distance_to_hero(x, y);
         let is_closer = distance <= self.distance_to_hero(old_x, old_y);
         let how = if distance < 3 {
@@ -383,7 +383,7 @@ impl Game {
                     if m.is_dead()
                         || self
                             .level
-                            .cell(crate::dungeon::level::Coord { x: m.x, y: m.y })
+                            .cell(m.position)
                             .map_or(true, |cell| usize::from(cell.room_no) != room_number)
                     {
                         continue;
@@ -408,7 +408,10 @@ impl Game {
                 let m = self.monsters.get(monster);
                 !m.is_dead()
                     && m.species == species
-                    && self.level.in_rooms(m.x, m.y, None).contains(&wanted)
+                    && self
+                        .level
+                        .in_rooms(m.position.x, m.position.y, None)
+                        .contains(&wanted)
             })
     }
 

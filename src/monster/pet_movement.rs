@@ -284,7 +284,7 @@ impl Game {
         if m.tameness < 20 {
             m.tameness += 1;
         }
-        let (monster_x, monster_y, species) = (m.x, m.y, m.species);
+        let (monster_x, monster_y, species) = (m.position.x, m.position.y, m.species);
         if (x, y) != (monster_x, monster_y) {
             // Moved & ate on same turn.
             self.update_location(x, y);
@@ -383,7 +383,7 @@ impl Game {
         let m = self.monsters.get(monster);
         if m.leashed && self.hero.steed != Some(monster) {
             self.your("leash goes slack.");
-        } else if self.vision.can_see_location(m.x, m.y) {
+        } else if self.vision.can_see_location(m.position.x, m.position.y) {
             let name = self.monster_name_upper(monster);
             self.print_monster_message(Some(monster), &format!("{name} starves."));
         } else {
@@ -421,7 +421,7 @@ impl Game {
             m.confused = true;
             m.max_hit_points = new_maximum;
             m.hit_points = m.hit_points.min(new_maximum);
-            let (x, y, dead) = (m.x, m.y, m.is_dead());
+            let (x, y, dead) = (m.position.x, m.position.y, m.is_dead());
             self.tame_pet_memory_mut(monster)
                 .expect("checked above")
                 .max_hit_points_penalty = penalty;
@@ -457,7 +457,7 @@ impl Game {
         if m.is_helpless() || m.eating_timeout != 0 {
             return None;
         }
-        let (x, y, invisible) = (m.x, m.y, m.invisible);
+        let (x, y, invisible) = (m.position.x, m.position.y, m.invisible);
         let memory = *self.tame_pet_memory(monster).expect("a pet");
         // If we are carrying something then we drop it (perhaps near you).
         // Note: if apport == 1 then our behavior is independent of udist.
@@ -545,7 +545,7 @@ impl Game {
             return None;
         }
         let m = self.monsters.get(monster).clone();
-        let (old_x, old_y) = (m.x, m.y);
+        let (old_x, old_y) = (m.position.x, m.position.y);
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let in_sight = self.vision.could_see(old_x, old_y);
         let has_belongings = self.pet_droppable(monster).is_some();
@@ -730,7 +730,7 @@ impl Game {
         max_distance: i32,
     ) -> Option<Creature> {
         let m = self.monsters.get(monster);
-        let (mut x, mut y) = (m.x, m.y);
+        let (mut x, mut y) = (m.position.x, m.position.y);
         let perceives = self.monster_type_of(monster).perceives();
         for _ in 0..max_distance {
             x += dx;
@@ -744,7 +744,7 @@ impl Game {
             if let Some(target) = self.monster_at_position(x, y) {
                 let t = self.monsters.get(target);
                 // If the pet can't see it, it assumes it aint there.
-                if (!t.invisible || perceives) && !t.undetected && (t.x, t.y) == (x, y) {
+                if (!t.invisible || perceives) && !t.undetected && t.position == (Coord { x, y }) {
                     return Some(Creature::Monster(target));
                 }
             }
@@ -763,11 +763,13 @@ impl Game {
     ) -> bool {
         let m = self.monsters.get(monster);
         let t = self.monsters.get(target);
-        let dx = sign_of(i32::from(t.x - m.x)) as i16;
-        let dy = sign_of(i32::from(t.y - m.y)) as i16;
-        let (mut x, mut y) = (t.x, t.y);
+        let dx = sign_of(i32::from(t.position.x - m.position.x)) as i16;
+        let dy = sign_of(i32::from(t.position.y - m.position.y)) as i16;
+        let (mut x, mut y) = (t.position.x, t.position.y);
         let perceives = self.monster_type_of(monster).perceives();
-        for _ in chebyshev_distance(t.x, t.y, m.x, m.y)..=max_distance {
+        for _ in chebyshev_distance(t.position.x, t.position.y, m.position.x, m.position.y)
+            ..=max_distance
+        {
             x += dx;
             y += dy;
             // Off the map, or vision is blocked beyond.
@@ -831,7 +833,7 @@ impl Game {
                 return -5000;
             }
             // Is monster adjacent?
-            if chebyshev_distance(m.x, m.y, t.x, t.y) <= 1 {
+            if chebyshev_distance(m.position.x, m.position.y, t.position.x, t.position.y) <= 1 {
                 return -3000;
             }
             // Is the monster peaceful or tame?
@@ -962,7 +964,7 @@ impl Game {
             }
             Creature::Monster(target) => {
                 let m = self.monsters.get(monster);
-                self.projectile_position = Coord { x: m.x, y: m.y };
+                self.projectile_position = m.position;
                 self.not_on_head = false;
                 let result = self.monster_attacks_monster(monster, target);
                 // Shouldn't happen, really.
@@ -981,7 +983,7 @@ impl Game {
                     if self.monsters.get(target).can_see && self.monster_type_of(target).has_eyes()
                     {
                         let m = self.monsters.get(monster);
-                        self.projectile_position = Coord { x: m.x, y: m.y };
+                        self.projectile_position = m.position;
                         self.not_on_head = false;
                         let response = self.monster_attacks_monster(target, monster);
                         if response & ATTACK_DEFENDER_DIED != 0 {
@@ -1033,7 +1035,7 @@ impl Game {
         {
             // C works out here whether a ranged attack would do, with random
             // draws, but then skips the enemy all the same.
-            if distance_squared(m.x, m.y, o.x, o.y) > 2 {
+            if distance_squared(m.position.x, m.position.y, o.position.x, o.position.y) > 2 {
                 self.best_pet_target(monster, false);
             }
             return true;
@@ -1046,7 +1048,7 @@ impl Game {
     /// C: dogmove.c:dog_move()
     pub(super) fn move_pet(&mut self, monster: MonsterId, after: bool) -> MonsterMove {
         let m = self.monsters.get(monster);
-        let (old_x, old_y, is_minion) = (m.x, m.y, m.is_minion);
+        let (old_x, old_y, is_minion) = (m.position.x, m.position.y, m.is_minion);
         let has_memory = self.tame_pet_memory(monster).is_some();
         // Tame Angels have isminion set and an ispriest structure instead of
         // an edog structure. Fortunately, guardian Angels need not worry
@@ -1209,7 +1211,7 @@ impl Game {
             // Thus, only run it if not leashed and >5 tiles away.
             let hero = self.hero.position;
             let m = self.monsters.get(monster);
-            if !leashed && chebyshev_distance(m.x, m.y, hero.x, hero.y) > 5 {
+            if !leashed && chebyshev_distance(m.position.x, m.position.y, hero.x, hero.y) > 5 {
                 let track = m.track;
                 let k = if has_memory {
                     uncursed
@@ -1260,7 +1262,7 @@ impl Game {
     /// C: dogmove.c:dog_move()
     fn pet_fights(&mut self, monster: MonsterId, other: MonsterId, x: i16, y: i16) -> MonsterMove {
         let o = self.monsters.get(other);
-        let on_head = (o.x, o.y) == (x, y);
+        let on_head = o.position == (Coord { x, y });
         self.projectile_position = Coord { x, y };
         self.not_on_head = !on_head;
         let result = self.monster_attacks_monster(monster, other);
@@ -1273,7 +1275,7 @@ impl Game {
             && self.monsters.get(other).last_move != self.moves
         {
             let m = self.monsters.get(monster);
-            let (monster_x, monster_y) = (m.x, m.y);
+            let (monster_x, monster_y) = (m.position.x, m.position.y);
             if !self.is_scary_square(monster_x, monster_y, other)
                 // Monnear check needed: long worms hit on tail.
                 && self.is_near_monster(other, monster_x, monster_y)
@@ -1302,7 +1304,7 @@ impl Game {
         meal: Option<ObjectId>,
     ) -> MonsterMove {
         let m = self.monsters.get(monster);
-        let (old_x, old_y, leashed) = (m.x, m.y, m.leashed);
+        let (old_x, old_y, leashed) = (m.position.x, m.position.y, m.leashed);
         let Some((p, cursed)) = chosen else {
             if leashed && self.distance_to_hero(old_x, old_y) > 4 {
                 // An incredible kluge, but the only way to keep pooch near
@@ -1383,8 +1385,8 @@ impl Game {
     fn drag_leashed_pet(&mut self, monster: MonsterId) -> MonsterMove {
         let m = self.monsters.get(monster).clone();
         let hero = self.hero.position;
-        let dx = sign_of(i32::from(m.x - hero.x)) as i16;
-        let dy = sign_of(i32::from(m.y - hero.y)) as i16;
+        let dx = sign_of(i32::from(m.position.x - hero.x)) as i16;
+        let dy = sign_of(i32::from(m.position.y - hero.y)) as i16;
         let direction = COMPASS
             .iter()
             .position(|&d| d == (dx, dy))
@@ -1398,17 +1400,17 @@ impl Game {
             let (first, end) = ((direction + 8 - turn) % 8, (direction + turn) % 8);
             candidates.extend((first..end).map(|d| COMPASS[d]));
         }
-        let mut spot = Coord { x: m.x, y: m.y };
+        let mut spot = m.position;
         for (x, y) in candidates {
             if self.good_position(x, y, Some(&m), NO_MM_FLAGS) {
                 spot = Coord { x, y };
                 break;
             }
         }
-        if !self.monster_crosses_regions(monster, m.x, m.y) {
+        if !self.monster_crosses_regions(monster, m.position.x, m.position.y) {
             return MonsterMove::Moved;
         }
-        self.take_monster_off_map(m.x, m.y);
+        self.take_monster_off_map(m.position.x, m.position.y);
         self.place_monster(monster, spot.x, spot.y);
         self.update_location(spot.x, spot.y);
         self.set_believed_hero_position(monster);
@@ -1479,7 +1481,7 @@ impl Game {
             // Was eating a mimic and now appearance needs resetting.
             m.appearance_type = APPEARANCE_NOTHING;
             m.appearance = 0;
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             self.update_location(x, y);
         }
     }
@@ -1512,7 +1514,7 @@ impl Game {
             (Species(0), 0, TRIPE_RATION.0 as u32, APPEARANCE_OBJECT), // Leave this at end.
         ];
         let m = self.monsters.get(monster);
-        let (x, y, species, was_leashed) = (m.x, m.y, m.species, m.leashed);
+        let (x, y, species, was_leashed) = (m.position.x, m.position.y, m.species, m.leashed);
         if self.protected_from_shape_changers() || m.eating_timeout == 0 {
             return;
         }

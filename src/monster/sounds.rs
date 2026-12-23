@@ -71,7 +71,7 @@ impl Game {
     fn wake_monsters_around(&mut self, monster: MonsterId, reach: i32) {
         let level = i32::from(self.monster_type_of(monster).level);
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         self.wake_monsters_near(x, y, level * reach);
     }
 

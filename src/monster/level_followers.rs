@@ -94,7 +94,7 @@ impl Game {
                 let next = self.following_pets;
                 let m = self.monsters.get_mut(monster);
                 m.next = next;
-                (m.x, m.y) = (0, 0); // mx == 0 implies migrating.
+                m.position = Coord { x: 0, y: 0 }; // mx == 0 implies migrating.
                 m.worm_number = segments;
                 m.last_move = moves;
                 self.following_pets = Some(monster);
@@ -312,7 +312,7 @@ impl Game {
             at = self.wander_from(at, wander);
         }
         let m = self.monsters.get_mut(monster);
-        (m.x, m.y) = (0, how.y);
+        m.position = Coord { x: 0, y: how.y };
         let placed = if at.x != 0 {
             self.move_monster_near(monster, at.x, at.y, RLOC_NOMSG)
         } else {
@@ -374,7 +374,7 @@ impl Game {
             // Take the other off the map; it might end up returning at once.
             self.monster_leaving_level(other);
             let m = self.monsters.get_mut(other);
-            (m.x, m.y) = (0, 0);
+            m.position = Coord { x: 0, y: 0 };
             m.state |= crate::monster::MON_OFFMAP;
         }
         let moved = self.move_monster_near(monster, x, y, flags);
@@ -396,7 +396,7 @@ impl Game {
         flags: u32,
     ) -> bool {
         let m = self.monsters.get(monster).clone();
-        if (m.x, m.y) == (x, y) && self.monster_at_position(x, y) == Some(monster) {
+        if m.position == (Coord { x, y }) && self.monster_at_position(x, y) == Some(monster) {
             return true;
         }
         let mut to = Coord { x, y };
@@ -415,7 +415,7 @@ impl Game {
     /// C: mon.c:migrate_mon()
     pub(crate) fn monster_into_limbo(&mut self, monster: MonsterId) {
         self.monsters.get_mut(monster).state |= MON_LIMBO;
-        if self.monsters.get(monster).x != 0 {
+        if self.monsters.get(monster).position.x != 0 {
             self.unstick_monster(monster);
             self.monster_drop_special_objects(monster);
         }
@@ -547,7 +547,7 @@ impl Game {
                 m.shapeshifter_species =
                     crate::monster::shapechange::shapeshifter_of(m.species).unwrap_or(NON_PM);
             }
-            let (x, y, sleeping) = (m.x, m.y, m.sleeping);
+            let (x, y, sleeping) = (m.position.x, m.position.y, m.sleeping);
             if sleeping && self.monster_type_of(monster).symbol == S_MIMIC {
                 self.set_mimic_appearance(monster);
                 self.update_location(x, y);
@@ -567,7 +567,7 @@ impl Game {
             let m = self.monsters.get_mut(monster);
             m.shapeshifter_species = NON_PM;
             m.cancelled |= cancelled; // Newcham() may uncancel it.
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             self.update_location(x, y);
         }
         let t = self.monster_type_of(monster);
@@ -618,7 +618,7 @@ impl Game {
                 self.set_hero_stuck_to(stuck_to);
             }
             let m = self.monsters.get(monster);
-            let (x, y, undetected) = (m.x, m.y, m.undetected);
+            let (x, y, undetected) = (m.position.x, m.position.y, m.undetected);
             // A guard who is away waits in the map's unused corner.
             if x < 0
                 || x >= crate::dungeon::level::COLNO as i16
@@ -706,7 +706,10 @@ impl Game {
         if self.hero.steed == Some(monster) {
             // Keep your steed in sync with you instead.
             let m = self.monsters.get_mut(monster);
-            (m.x, m.y) = (hero.x, hero.y);
+            m.position = Coord {
+                x: hero.x,
+                y: hero.y,
+            };
             return;
         }
         let species = self.monsters.get(monster).species;

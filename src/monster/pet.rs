@@ -104,7 +104,7 @@ impl Game {
                 self.put_saddle_on_monster(None, monster);
             }
             let m = self.monsters.get(monster);
-            self.projectile_position = crate::dungeon::level::Coord { x: m.x, y: m.y };
+            self.projectile_position = m.position;
             self.not_on_head = false;
             let photo = self.carrying(EXPENSIVE_CAMERA).is_some();
             self.see_monster_close_up(monster, photo);
@@ -195,7 +195,7 @@ impl Game {
         }
         let monster = made?;
         let m = self.monsters.get(monster);
-        if self.is_pool(m.x, m.y) && self.monster_in_liquid(monster) {
+        if self.is_pool(m.position.x, m.position.y) && self.monster_in_liquid(monster) {
             return None;
         }
         let mut tame = true;
@@ -231,7 +231,7 @@ impl Game {
         self.monsters.get_mut(monster).sleeping = false;
         self.set_malign(monster); // More alignment changes.
         let m = self.monsters.get(monster);
-        let (x, y, is_pet) = (m.x, m.y, m.tameness != 0);
+        let (x, y, is_pet) = (m.position.x, m.position.y, m.tameness != 0);
         self.update_location(x, y);
         // Must wield weapon immediately since pets will otherwise drop it.
         if is_pet && self.monster_type_of(monster).has_attack_type(AT_WEAP) {

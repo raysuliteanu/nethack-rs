@@ -108,7 +108,7 @@ impl Game {
         // peaceful (like '@') and tame (like 'd') monsters.
         let t = self.monster_type_of(monster);
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         if self.is_safe_monster(monster)
             && !self.action_context.force_fight
             && !self.wields_artifact(ART_STORMBRINGER)
@@ -207,8 +207,10 @@ impl Game {
                 && m.can_see
                 && self.rng.below(7) == 0
                 && (self.move_monster(monster, false) == MonsterMove::Died
-                    || (self.monsters.get(monster).x, self.monsters.get(monster).y)
-                        != (target_x, target_y))
+                    || (
+                        self.monsters.get(monster).position.x,
+                        self.monsters.get(monster).position.y,
+                    ) != (target_x, target_y))
             {
                 self.you("miss wildly and stumble forwards.");
                 return false;
@@ -309,7 +311,7 @@ impl Game {
         let marked = crate::display::glyph_is_invisible(glyph);
         let t = self.monster_type_of(monster);
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let (undetected, fleeing) = (m.undetected, m.fleeing);
         let mimicking = m.appearance_kind() != APPEARANCE_NOTHING;
         let sticky = t.has_damage_type(AD_STCK);
@@ -404,7 +406,7 @@ impl Game {
     /// C: uhitm.c:attack_checks()
     fn report_hidden_monster(&mut self, monster: MonsterId) {
         let m = self.monsters.get(monster);
-        let (x, y, tame) = (m.x, m.y, m.tameness != 0);
+        let (x, y, tame) = (m.position.x, m.position.y, m.tameness != 0);
         let name = self.monster_name_called(monster);
         let unseen = name == "it";
         let top = self.level.objects_at[crate::dungeon::level::cell_index(x, y)];
@@ -435,7 +437,7 @@ impl Game {
         self.report_mimic(monster, true);
         self.reveal_mimic(monster);
         let m = self.monsters.get(monster);
-        let (x, y, fleeing) = (m.x, m.y, m.fleeing);
+        let (x, y, fleeing) = (m.position.x, m.position.y, m.fleeing);
         if self.hero.stuck_to.is_none()
             && !fleeing
             && self.monster_type_of(monster).has_damage_type(AD_STCK)
@@ -473,7 +475,7 @@ impl Game {
             self.print_message(&format!("{wait}That's {what}!"));
             return;
         }
-        let glyph = self.glyph_at(m.x, m.y);
+        let glyph = self.glyph_at(m.position.x, m.position.y);
         let start = if crate::display::glyph_is_map_symbol(glyph) {
             if shape == APPEARANCE_FURNITURE {
                 let symbol = crate::display::glyph_map_symbol(glyph);
@@ -485,7 +487,7 @@ impl Game {
                 "Wait!  That's".to_owned()
             }
         } else if crate::interface::pick_position::glyph_is_object(glyph) {
-            let (object, fake) = self.object_from_map(m.x, m.y, glyph);
+            let (object, fake) = self.object_from_map(m.position.x, m.position.y, glyph);
             let name = if self.objects.get(object).kind == STRANGE_OBJECT {
                 "strange object".to_owned()
             } else {
@@ -898,7 +900,7 @@ impl Game {
             let mut hit = needed > roll;
             self.projectile_position = crate::dungeon::level::Coord { x, y };
             let m = self.monsters.get(monster);
-            self.not_on_head = (m.x, m.y) != (x, y);
+            self.not_on_head = m.position != (Coord { x, y });
             self.hero_lands_blow(monster, weapon, &mut hit, needed + penalty, attack, roll);
             let alive = !self.monsters.get(monster).is_dead();
             let weapon = self.worn.weapon;
@@ -960,7 +962,7 @@ impl Game {
         // different location.
         let at = self.projectile_position;
         let m = self.monsters.get(monster);
-        self.not_on_head = (m.x, m.y) != (at.x, at.y);
+        self.not_on_head = m.position != (Coord { x: at.x, y: at.y });
         let alive = self.hero_hits_monster(monster, weapon, BlowKind::Melee, roll);
         if alive {
             // Monster still alive.
@@ -1817,7 +1819,7 @@ impl Game {
         };
         self.you(&format!("hit {name} with {what} egg{s}."));
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         if blow.target.touch_petrifies() && !self.is_stale_egg(object) {
             let are = if count == 1 { "isn't" } else { "aren't" };
             self.print_message_the(&format!("egg{s} {are} alive any more..."));

@@ -1694,7 +1694,7 @@ impl Game {
             let zorkmids = self.currency(price);
             self.you(&format!("removed {price} {zorkmids} worth of goods!"));
             let m = self.monsters.get(shopkeeper);
-            if self.vision.can_see_location(m.x, m.y) {
+            if self.vision.can_see_location(m.position.x, m.position.y) {
                 let player = self.player_name.clone();
                 if self.shop_of(shopkeeper).customer.is_empty() {
                     self.shop_of_mut(shopkeeper).customer.clone_from(&player);
@@ -1827,7 +1827,7 @@ impl Game {
             }
         } else {
             let m = self.monsters.get(shopkeeper);
-            if (m.x, m.y) != (x, y) {
+            if m.position != (Coord { x, y }) {
                 self.sell_object(object, x, y);
             }
         }

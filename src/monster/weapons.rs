@@ -256,8 +256,13 @@ impl Game {
         let wielded = m.weapon;
         let welded = wielded.is_some_and(|w| self.is_welded_to_monster(w));
         let only_wielded = welded && m.weapon_check == NO_WEAPON_WANTED;
-        let distance = distance_squared(m.x, m.y, m.believed_hero_x, m.believed_hero_y);
-        let in_view = self.vision.could_see(m.x, m.y);
+        let distance = distance_squared(
+            m.position.x,
+            m.position.y,
+            m.believed_hero_x,
+            m.believed_hero_y,
+        );
+        let in_view = self.vision.could_see(m.position.x, m.position.y);
         let free_hands = !m.worn_mask.contains(W_ARMS);
         // Select polearms first; they do more damage and aren't expendable.
         // But don't pick one if monster's weapon is welded, because then
@@ -429,7 +434,7 @@ impl Game {
         let Some(wielded) = m.weapon else {
             return;
         };
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         if !self.objects.object_chain(m.inventory).contains(&wielded) {
             // The weapon was stolen or destroyed.
             let m = self.monsters.get_mut(monster);
@@ -574,7 +579,7 @@ impl Game {
         if self.artifact_light(object) && !self.objects.get(object).lit {
             self.begin_burn(object, false);
             let m = self.monsters.get(monster);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             if self.can_see_monster(monster) {
                 let what = self.the_object_with_verb(object, Some("shine"));
                 let how = self.artifact_light_description(object);

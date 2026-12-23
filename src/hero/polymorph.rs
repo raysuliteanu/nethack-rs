@@ -1758,7 +1758,7 @@ impl Game {
                 };
                 if resists {
                     let m = self.monsters.get(monster);
-                    let (x, y) = (m.x, m.y);
+                    let (x, y) = (m.position.x, m.position.y);
                     self.shield_effect(x, y);
                     self.report_form(monster, unhurt);
                     self.golem_absorbs(monster, damage_type, damage);

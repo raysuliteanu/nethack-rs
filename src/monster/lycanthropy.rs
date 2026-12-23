@@ -92,7 +92,7 @@ impl Game {
             };
             self.you_hear(&format!("a {howler} howling at the moon."));
             let m = self.monsters.get(monster);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             self.wake_monsters_near(x, y, 4 * 4);
         }
     }
@@ -133,7 +133,7 @@ impl Game {
             m.can_move = true;
         }
         let quarter = (m.max_hit_points - m.hit_points) / 4;
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         self.heal_monster(monster, quarter, 0);
         self.update_location(x, y);
         self.monster_breaks_armor(monster, false);

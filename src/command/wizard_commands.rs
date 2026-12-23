@@ -485,7 +485,7 @@ impl Game {
                     self.monster_hurtles(monster, dx, dy, 6);
                     if self.is_alive(monster) && self.can_spot_monster(monster) {
                         let m = self.monsters.get(monster);
-                        at = Coord { x: m.x, y: m.y };
+                        at = m.position;
                     }
                 } else {
                     self.hurtle(dx, dy, 6, false);
@@ -978,7 +978,7 @@ impl Game {
     /// C: read.c:create_particular_creation()
     fn adjust_requested_monster(&mut self, monster: MonsterId, request: &MonsterRequest) {
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         if request.tame {
             self.tame_monster(monster, None, false);
         } else if let Some(peaceful) = request.peaceful {

@@ -185,7 +185,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let shifter_species = m.shapeshifter_species;
         let in_own_form = m.species == shifter_species;
-        let (monster_x, monster_y) = (m.x, m.y);
+        let (monster_x, monster_y) = (m.position.x, m.position.y);
         let uppercase_only = self.hero_on_rogue_level();
         let mut wolf_chance = 10;
         let mut species = shifter_species;
@@ -379,7 +379,7 @@ impl Game {
         const TRIES: usize = 5;
         let name = self.monster_name_never_it(monster);
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let mode = match self.instance_flags.position_coordinates as u8 {
             GPCOORDS_NONE => GPCOORDS_MAP,
             mode => mode,
@@ -560,7 +560,7 @@ impl Game {
         if self.monsters.get(monster).worm_number != 0 {
             // Throw tail away.
             let m = self.monsters.get(monster);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             self.worm_gone(monster); // Takes head off the map, too.
             // Put the head back; it will morph into the new form.
             self.place_monster(monster, x, y);
@@ -614,14 +614,14 @@ impl Game {
                 let segments = self.rng.below(5);
                 self.init_worm(monster, segments);
                 let m = self.monsters.get(monster);
-                let (x, y) = (m.x, m.y);
+                let (x, y) = (m.position.x, m.position.y);
                 self.place_worm_tail_randomly(monster, x, y);
             }
         }
         // Never seen in present shape; newsym() may change it right back.
         let m = self.monsters.get_mut(monster);
         m.ever_seen = false;
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         self.update_location(x, y);
         if message {
             self.report_new_shape(monster, could_spot, &old_name);
@@ -696,7 +696,7 @@ impl Game {
         }
         if new_light != 0 {
             let m = self.monsters.get(monster);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             self.new_light_source(
                 x,
                 y,
@@ -848,7 +848,7 @@ impl Game {
             }
             self.extract_object(object);
             let m = self.monsters.get(monster);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             if !self.floor_effects_with(object, x, y, "") {
                 self.place_object(object, x, y);
             }
@@ -880,7 +880,8 @@ impl Game {
         let mut form = None;
         let mut change = false;
         let hidden = |g: &Self| {
-            !g.can_see_monster(monster) || g.distance_to_hero(m.x, m.y) > BOLT_LIM * BOLT_LIM
+            !g.can_see_monster(monster)
+                || g.distance_to_hero(m.position.x, m.position.y) > BOLT_LIM * BOLT_LIM
         };
         if !vampire {
             // Regular shapeshifter.
@@ -915,9 +916,12 @@ impl Game {
                 }
                 if change
                     && self.monster_type_of(monster).amorphous()
-                    && self.closed_door(m.x, m.y)
-                    && let Some(at) =
-                        self.nearby_position(m.x, m.y, form.expect("a form was chosen"))
+                    && self.closed_door(m.position.x, m.position.y)
+                    && let Some(at) = self.nearby_position(
+                        m.position.x,
+                        m.position.y,
+                        form.expect("a form was chosen"),
+                    )
                 {
                     self.relocate_monster_to(monster, at.x, at.y);
                 }
@@ -943,7 +947,7 @@ impl Game {
     fn monster_loses_armor(&mut self, monster: MonsterId, armor: ObjectId, by_polymorph: bool) {
         self.extract_from_monster_inventory(monster, armor, true);
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         self.place_object(armor, x, y);
         if by_polymorph {
             self.bypass_object(armor);
@@ -964,7 +968,7 @@ impl Game {
     pub(super) fn monster_breaks_armor(&mut self, monster: MonsterId, by_polymorph: bool) {
         let t = self.monster_type_of(monster);
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let seen = self.vision.can_see_location(x, y);
         let no_hands = t.has_no_hands() || t.is_very_small();
         let him = self.monster_him(monster);

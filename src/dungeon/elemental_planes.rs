@@ -144,7 +144,7 @@ impl Game {
                 }
                 self.update_location(x, y); // Clean up old position.
                 let m = self.monsters.get_mut(monster);
-                (m.x, m.y) = (0, 0);
+                m.position = Coord { x: 0, y: 0 };
                 m.state |= MOVES_WITH_BUBBLE;
             }
             if !self.hero.swallowed && self.hero_at(x, y) {
@@ -391,7 +391,7 @@ impl Game {
             let m = self.monsters.get(other);
             if m.is_dead()
                 || other == monster
-                || (m.x, m.y) == (0, 0)
+                || m.position == (Coord { x: 0, y: 0 })
                 || self.monster_has_amulet(other)
                 || !self.can_be_crowded_out(other)
             {
@@ -416,7 +416,7 @@ impl Game {
             const CROWDED_OUT: i64 = 0x80;
             let m = self.monsters.get_mut(other);
             m.state |= CROWDED_OUT;
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             self.remove_monster(other);
             self.relocate_monster_to(monster, x, y);
         } else if !self.topology.is_named(self.hero.level, "astral") {
@@ -426,7 +426,7 @@ impl Game {
             let mut next = self.hero.level;
             next.level -= 1;
             self.monsters.get_mut(monster).state |= GOES_TO_NEXT_PLANE;
-            if self.monsters.get(monster).x != 0 {
+            if self.monsters.get(monster).position.x != 0 {
                 self.unstick_monster(monster);
                 self.monster_drop_special_objects(monster);
             }

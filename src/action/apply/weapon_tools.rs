@@ -384,7 +384,7 @@ impl Game {
                 self.you(&format!("yank {what} from {from} {hand}!"));
                 self.object_no_longer_held(weapon);
                 let m = self.monsters.get(monster);
-                let (x, y) = (m.x, m.y);
+                let (x, y) = (m.position.x, m.position.y);
                 self.place_object(weapon, x, y);
                 self.stack_object(weapon);
             }
@@ -526,7 +526,7 @@ impl Game {
     fn grapple_monster(&mut self, monster: MonsterId, hook: ObjectId, at: Coord) -> bool {
         self.projectile_position = at;
         let m = self.monsters.get(monster);
-        self.not_on_head = (m.x, m.y) != (at.x, at.y);
+        self.not_on_head = m.position != (Coord { x: at.x, y: at.y });
         let t = self.monster_type_of(monster);
         let pulled_to = if t.is_very_small() && self.rng.below(4) == 0 {
             let hero = self.hero.position;
@@ -567,7 +567,8 @@ impl Game {
                 && self.senses_monster(m)
                 && {
                     let m = self.monsters.get(m);
-                    (min_range..=max_range).contains(&self.distance_to_hero(m.x, m.y))
+                    (min_range..=max_range)
+                        .contains(&self.distance_to_hero(m.position.x, m.position.y))
                 }
         })
     }
@@ -635,7 +636,7 @@ impl Game {
         let mut spot = self.find_polearm_target().unwrap_or_else(|| {
             last.map_or(self.hero.position, |m| {
                 let m = self.monsters.get(m);
-                Coord { x: m.x, y: m.y }
+                m.position
             })
         });
         if !at_once {
@@ -688,7 +689,7 @@ impl Game {
             }
             self.check_dishonor(monster);
             let m = self.monsters.get(monster);
-            self.not_on_head = (m.x, m.y) != (x, y);
+            self.not_on_head = m.position != (Coord { x, y });
             // Snickersnee allows one free hit from a distance per turn.
             if snickersnee {
                 free_hit = true;

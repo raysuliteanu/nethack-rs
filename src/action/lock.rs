@@ -1128,7 +1128,7 @@ impl Game {
             if !quietly {
                 let mut name = self.monster_name_or_someone_upper(monster);
                 let m = self.monsters.get(monster);
-                if (m.x, m.y) != (x, y) && self.can_spot_monster(monster) {
+                if m.position != (Coord { x, y }) && self.can_spot_monster(monster) {
                     // Monster's tail.
                     name = format!("{} tail", crate::object::names::grammar::possessive(&name));
                 }

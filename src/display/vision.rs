@@ -1396,7 +1396,8 @@ impl Game {
         let normally = if m.worm_number != 0 {
             self.worm_known(monster)
         } else {
-            self.vision.can_see_location(m.x, m.y) && self.vision.could_see(m.x, m.y)
+            self.vision.can_see_location(m.position.x, m.position.y)
+                && self.vision.could_see(m.position.x, m.position.y)
         };
         if normally && self.monster_visible(monster) && !m.invisible {
             how_seen |= MONSEEN_NORMAL;
@@ -1412,7 +1413,7 @@ impl Game {
         }
         if hero_sees_monster
             && xray_distance > 0
-            && self.distance_to_hero(m.x, m.y) <= xray_distance
+            && self.distance_to_hero(m.position.x, m.position.y) <= xray_distance
         {
             how_seen |= MONSEEN_XRAYVIS;
         }
@@ -1465,8 +1466,8 @@ impl Game {
                 }
                 crate::display::light::LightId::Monster(monster) => {
                     let m = self.monsters.get(monster);
-                    if m.x > 0 && !m.buried {
-                        light_source.position = Coord { x: m.x, y: m.y };
+                    if m.position.x > 0 && !m.buried {
+                        light_source.position = m.position;
                         light_source.flags |= LSF_SHOW;
                     } else {
                         light_source.position = Coord { x: 0, y: 0 };
@@ -1525,7 +1526,7 @@ impl Game {
             OBJ_FLOOR => Some((o.position.x, o.position.y)),
             OBJ_MINVENT => {
                 let m = self.monsters.get(o.carrier.expect("carried"));
-                (m.x != 0).then_some((m.x, m.y))
+                (m.position.x != 0).then_some((m.position.x, m.position.y))
             }
             _ => None,
         }

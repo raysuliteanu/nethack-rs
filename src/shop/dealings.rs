@@ -1207,7 +1207,7 @@ impl Game {
         m.invisible = false;
         m.permanently_invisible = false;
         let helpless = m.is_helpless();
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let angry = self.is_angry(shopkeeper);
         let in_his_shop = self.in_own_shop(shopkeeper);
         let mut taken = false;

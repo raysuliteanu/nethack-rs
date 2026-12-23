@@ -104,7 +104,7 @@ impl Game {
             let was_seen = self.can_see_monster(monster);
             let m = self.monsters.get_mut(monster);
             m.undetected = false;
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             self.update_location(x, y);
             if !self.can_see_monster(monster) {
                 continue;

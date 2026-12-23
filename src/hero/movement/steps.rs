@@ -23,6 +23,7 @@ use super::{
     DIRS_ORD, DO_MOVE, DOMOVE_RUSH, DOMOVE_WALK, MOD_ENCUMBER, OVERLOADED, SLT_ENCUMBER, TEST_MOVE,
     TRAVP_GUESS, TRAVP_TRAVEL,
 };
+use crate::dungeon::level::Coord;
 use crate::dungeon::level::Terrain;
 use crate::game::{Game, MonsterId};
 use crate::tables::ObjectTypeId;
@@ -257,7 +258,7 @@ impl Game {
             self.hero.dx = 0;
             self.hero.dy = 0;
             let m = self.monsters.get(engulfer);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             self.hero_on_new_position(x, y);
             return self.move_hero_to(x, y, Some(engulfer));
         }
@@ -454,7 +455,7 @@ impl Game {
             return false;
         };
         let m = self.monsters.get(holder);
-        if (m.x, m.y) == (x, y) {
+        if m.position == (Coord { x, y }) {
             return false;
         }
         if !self.monster_next_to_hero(holder) {

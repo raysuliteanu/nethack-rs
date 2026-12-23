@@ -343,7 +343,7 @@ impl Game {
             LightId::Hero => false,
             LightId::Object(object) => self.object_is_local(object),
             // Those who are on their way to another level are at (0, 0).
-            LightId::Monster(monster) => self.monsters.get(monster).x > 0,
+            LightId::Monster(monster) => self.monsters.get(monster).position.x > 0,
         }
     }
 

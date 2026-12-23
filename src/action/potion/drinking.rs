@@ -691,7 +691,7 @@ impl Game {
         let in_tower = self.in_wizards_tower(hero.x, hero.y);
         for id in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(id);
-            if m.is_dead() || in_tower != self.in_wizards_tower(m.x, m.y) {
+            if m.is_dead() || in_tower != self.in_wizards_tower(m.position.x, m.position.y) {
                 continue;
             }
             let m = self.monsters.get_mut(id);

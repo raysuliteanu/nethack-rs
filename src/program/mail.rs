@@ -16,6 +16,7 @@
 //! `SIMPLE_MAIL`, `SERVER_ADMIN_MSG`) are not ported.
 //! C: mail.c
 
+use crate::dungeon::level::Coord;
 use std::path::PathBuf;
 use std::time::SystemTime;
 
@@ -193,7 +194,7 @@ impl Game {
     /// tail goes back as a segment.
     fn put_back(&mut self, monster: MonsterId, x: i16, y: i16) {
         let m = self.monsters.get(monster);
-        if m.x != x || m.y != y {
+        if m.position.x != x || m.position.y != y {
             self.level.monster_at[x as usize * crate::dungeon::level::ROWNO + y as usize] =
                 Some(monster);
         } else {
@@ -206,7 +207,7 @@ impl Game {
     /// C: mail.c:md_rush()
     fn rush_mail_daemon(&mut self, daemon: MonsterId, to: (i16, i16)) -> bool {
         let m = self.monsters.get(daemon);
-        let (mut x, mut y) = (m.x, m.y);
+        let (mut x, mut y) = (m.position.x, m.position.y);
         if self.monster_at_position(x, y) == Some(daemon) {
             self.take_monster_off_map(x, y);
             self.update_location(x, y);
@@ -303,7 +304,7 @@ impl Game {
         }
         if !self.rush_mail_daemon(daemon, start) {
             let m = self.monsters.get_mut(daemon);
-            (m.x, m.y) = (0, 0);
+            m.position = Coord { x: 0, y: 0 };
         }
         self.remove_monster(daemon);
     }

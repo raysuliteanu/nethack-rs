@@ -89,7 +89,7 @@ impl Game {
         let m = self.monsters.get(monster);
         (!self.invisible() || self.monster_type_of(monster).perceives())
             && !self.underwater()
-            && self.vision.could_see(m.x, m.y)
+            && self.vision.could_see(m.position.x, m.position.y)
     }
 
     /// Creature `creature`'s current form.
@@ -107,7 +107,7 @@ impl Game {
             Creature::Hero => (self.hero.position.x, self.hero.position.y),
             Creature::Monster(id) => {
                 let m = self.monsters.get(id);
-                (m.x, m.y)
+                (m.position.x, m.position.y)
             }
         }
     }
@@ -162,15 +162,19 @@ impl Game {
     /// C macro: hack.h:mdistu()
     pub(crate) fn monster_distance_to_hero(&self, monster: MonsterId) -> i32 {
         let m = self.monsters.get(monster);
-        self.distance_to_hero(m.x, m.y)
+        self.distance_to_hero(m.position.x, m.position.y)
     }
 
     /// Whether monster `monster` has a clear line of sight to (`x`, `y`).
     /// C macro: vision.h:m_cansee()
     pub(super) fn monster_sees_location(&self, monster: MonsterId, x: i16, y: i16) -> bool {
         let m = self.monsters.get(monster);
-        self.vision
-            .clear_path(i32::from(m.x), i32::from(m.y), i32::from(x), i32::from(y))
+        self.vision.clear_path(
+            i32::from(m.position.x),
+            i32::from(m.position.y),
+            i32::from(x),
+            i32::from(y),
+        )
     }
 
     /// Whether monster `monster` sees the hero.
@@ -179,7 +183,7 @@ impl Game {
         let m = self.monsters.get(monster);
         (!self.hero_invisible() || self.monster_types[m.species.index()].perceives())
             && !self.underwater()
-            && self.vision.could_see(m.x, m.y)
+            && self.vision.could_see(m.position.x, m.position.y)
     }
 
     /// The hero is invisible.
@@ -739,8 +743,12 @@ impl Game {
             if t.is_animal() || t.mindless() || !t.has_eyes() || !m.can_see {
                 continue;
             }
-            if crate::support::util::distance_squared(m.x, m.y, position.x, position.y)
-                > max_distance
+            if crate::support::util::distance_squared(
+                m.position.x,
+                m.position.y,
+                position.x,
+                position.y,
+            ) > max_distance
                 || !self.monster_sees_location(id, position.x, position.y)
             {
                 continue;
@@ -835,7 +843,7 @@ impl Game {
         m.permanently_invisible = !cursed_potion;
         if !m.invisibility_blocked {
             m.invisible = m.permanently_invisible;
-            let (x, y, worm) = (m.x, m.y, m.worm_number != 0);
+            let (x, y, worm) = (m.position.x, m.position.y, m.worm_number != 0);
             self.update_location(x, y);
             if worm {
                 self.see_worm_segments(monster);

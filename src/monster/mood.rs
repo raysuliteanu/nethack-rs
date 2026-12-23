@@ -55,7 +55,7 @@ impl Game {
             && m.undetected
         {
             m.undetected = false;
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             self.update_location(x, y);
         }
         self.finish_monster_meal(monster);
@@ -69,7 +69,8 @@ impl Game {
         self.make_monster_angry(monster, true);
         if was_peaceful {
             let m = self.monsters.get(monster);
-            let (x, y, is_priest, is_shopkeeper) = (m.x, m.y, m.is_priest, m.is_shopkeeper);
+            let (x, y, is_priest, is_shopkeeper) =
+                (m.position.x, m.position.y, m.is_priest, m.is_shopkeeper);
             if is_priest && self.first_room_at(x, y, RoomKind::Temple) != 0 {
                 self.god_strikes_for_priest(monster);
             }
@@ -100,7 +101,8 @@ impl Game {
             let m = self.monsters.get(id);
             if m.is_dead()
                 || (distance != 0
-                    && crate::support::util::distance_squared(m.x, m.y, x, y) >= distance)
+                    && crate::support::util::distance_squared(m.position.x, m.position.y, x, y)
+                        >= distance)
             {
                 continue;
             }
@@ -140,7 +142,7 @@ impl Game {
         }
         m.appearance_type = APPEARANCE_NOTHING;
         m.appearance = 0;
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         // Discovered mimics don't block light.
         if blocked_light && self.does_block(x, y) == 0 {
             self.unblock_point(x, y);
@@ -188,7 +190,7 @@ impl Game {
         }
         let m = self.monsters.get(monster);
         if self.monster_type_of(monster).humanoid() || m.is_shopkeeper || m.is_guard {
-            if self.vision.could_see(m.x, m.y) {
+            if self.vision.could_see(m.position.x, m.position.y) {
                 let name = self.monster_name_upper(monster);
                 self.print_monster_message(Some(monster), &format!("{name} gets angry!"));
             }
@@ -256,7 +258,7 @@ impl Game {
             let t = self.monster_types[m.species.index()];
             if t.mindless()
                 || !m.peaceful
-                || !self.vision.could_see(m.x, m.y)
+                || !self.vision.could_see(m.position.x, m.position.y)
                 || m.sleeping
                 || !m.can_see
                 || !self.monster_sees_hero(id)
@@ -439,7 +441,7 @@ impl Game {
     /// C: mon.c:m_respond_medusa()
     pub(crate) fn monster_responds(&mut self, monster: MonsterId) {
         let m = self.monsters.get(monster);
-        let (x, y, species) = (m.x, m.y, m.species);
+        let (x, y, species) = (m.position.x, m.position.y, m.species);
         let hero = self.hero.position;
         let adjacent = (x - hero.x).abs() <= 1 && (y - hero.y).abs() <= 1;
         if self.monster_type_of(monster).sound == MS_SHRIEK && adjacent {

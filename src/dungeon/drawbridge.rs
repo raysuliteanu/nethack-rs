@@ -123,7 +123,7 @@ impl Game {
         }
         let monster = self.monster_at_position(at.x, at.y)?;
         let m = self.monsters.get(monster);
-        let tail = m.worm_number != 0 && (m.x, m.y) != (at.x, at.y);
+        let tail = m.worm_number != 0 && m.position != (Coord { x: at.x, y: at.y });
         Some(Occupant {
             who: Creature::Monster(monster),
             species: if tail {

@@ -437,11 +437,11 @@ impl Game {
         target: Option<MonsterId>,
     ) {
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let (target_x, target_y) = match target {
             Some(target) => {
                 let t = self.monsters.get(target);
-                (t.x, t.y)
+                (t.position.x, t.position.y)
             }
             None => (m.believed_hero_x, m.believed_hero_y),
         };
@@ -501,7 +501,7 @@ impl Game {
         let aimed = self.fight_state.missile_target;
         let at = self.projectile_position;
         let m = self.monsters.get(monster);
-        self.not_on_head = (at.x, at.y) != (m.x, m.y);
+        self.not_on_head = (at.x, at.y) != (m.position.x, m.position.y);
         let mimic = !matches!(m.appearance_kind(), APPEARANCE_NOTHING | APPEARANCE_MONSTER);
         let visible = self.vision.can_see_location(at.x, at.y);
         let heard = verbose && aimed.is_none();
@@ -534,7 +534,7 @@ impl Game {
             if range == 0 {
                 // Last position; object drops.
                 let m = self.monsters.get(monster);
-                let (x, y) = (m.x, m.y);
+                let (x, y) = (m.position.x, m.position.y);
                 self.missile_lands(object, false, x, y);
                 return true;
             }
@@ -619,7 +619,7 @@ impl Game {
             }
         }
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         if kind == ACID_VENOM && self.vision.can_see_location(x, y) {
             if self.resists_acid(creature) {
                 if visible || heard {
@@ -1181,7 +1181,7 @@ impl Game {
             _ => {
                 let mut damage = self.weapon_damage(missile, Creature::Hero);
                 let m = self.monsters.get(monster);
-                let (monster_x, monster_y, weapon) = (m.x, m.y, m.weapon);
+                let (monster_x, monster_y, weapon) = (m.position.x, m.position.y, m.weapon);
                 let hero = self.hero.position;
                 let mut chance =
                     (3 - chebyshev_distance(hero.x, hero.y, monster_x, monster_y)).max(-4);
@@ -1270,7 +1270,7 @@ impl Game {
             // It made it back.
             self.temporary_glyph_at(DISP_END, BACKTRACK);
             let m = self.monsters.get(monster);
-            (x, y) = (m.x, m.y);
+            (x, y) = (m.position.x, m.position.y);
             if !impaired && self.rng.below(100) != 0 {
                 // Monster's weapon returning is mentioned now and then.
                 let last = self.fight_state.return_reported;
@@ -1375,7 +1375,13 @@ impl Game {
             return false;
         }
         let (m, t) = (self.monsters.get(thrower), self.monsters.get(target));
-        let (x, y, target_x, target_y, weapon) = (m.x, m.y, t.x, t.y, m.weapon);
+        let (x, y, target_x, target_y, weapon) = (
+            m.position.x,
+            m.position.y,
+            t.position.x,
+            t.position.y,
+            m.weapon,
+        );
         let chance = (BOLT_RANGE - chebyshev_distance(x, y, target_x, target_y)).max(1);
         if t.fleeing && self.rng.below(chance) != 0 {
             return false;
@@ -1415,7 +1421,7 @@ impl Game {
         target: MonsterId,
     ) -> Option<(i16, i16)> {
         let (m, t) = (self.monsters.get(monster), self.monsters.get(target));
-        let (x, y, target_x, target_y) = (m.x, m.y, t.x, t.y);
+        let (x, y, target_x, target_y) = (m.position.x, m.position.y, t.position.x, t.position.y);
         self.line_to(target_x, target_y, x, y, 0)
     }
 
@@ -1429,7 +1435,12 @@ impl Game {
             return;
         };
         let m = self.monsters.get(monster);
-        let (x, y, believed_x, believed_y) = (m.x, m.y, m.believed_hero_x, m.believed_hero_y);
+        let (x, y, believed_x, believed_y) = (
+            m.position.x,
+            m.position.y,
+            m.believed_hero_x,
+            m.believed_hero_y,
+        );
         let weapon = m.weapon;
         let range = distance_squared(x, y, believed_x, believed_y);
         let mut always = false;
@@ -1482,7 +1493,8 @@ impl Game {
         let damage = self.weapon_damage(weapon, Creature::Hero).max(1);
         let m = self.monsters.get(monster);
         let hero = self.hero.position;
-        let mut chance = (3 - chebyshev_distance(hero.x, hero.y, m.x, m.y)).max(-4);
+        let mut chance =
+            (3 - chebyshev_distance(hero.x, hero.y, m.position.x, m.position.y)).max(-4);
         if self.creature_type(Creature::Hero).is_big() {
             chance += 1;
         }
@@ -1524,11 +1536,11 @@ impl Game {
         };
         let venom = self.make_object(venom, true, false);
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let (target_x, target_y) = match target {
             Some(target) => {
                 let t = self.monsters.get(target);
-                (t.x, t.y)
+                (t.position.x, t.position.y)
             }
             None => (m.believed_hero_x, m.believed_hero_y),
         };

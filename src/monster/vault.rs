@@ -279,7 +279,7 @@ impl Game {
     fn park_guard(&mut self, guard: MonsterId) {
         // C also forgets a guard hit by a polearm, which the port looks up.
         let m = self.monsters.get(guard);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         if x != 0 {
             self.take_monster_off_map(x, y);
             self.update_location(x, y);
@@ -325,7 +325,7 @@ impl Game {
             if self.monsters.get(monster).is_guard && self.guard_info(monster).level == here {
                 let done = self.guard_info(monster).done;
                 let m = self.monsters.get_mut(monster);
-                if m.x == 0 && !done {
+                if m.position.x == 0 && !done {
                     m.hit_points = m.max_hit_points;
                 }
                 return Some(monster);
@@ -346,7 +346,7 @@ impl Game {
                 let m = self.monsters.get_mut(monster);
                 m.next = first;
                 (m.believed_hero_x, m.believed_hero_y) = (hero.x, hero.y);
-                (m.x, m.y) = (0, 0); // Not on map.
+                m.position = Coord { x: 0, y: 0 }; // Not on map.
                 self.park_guard(monster);
                 return Some(monster);
             }
@@ -386,7 +386,7 @@ impl Game {
         if !m.is_guard || m.is_dead() {
             return; // Should not happen.
         }
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         // Arriving with gold anywhere but next to the guard sets it loose.
         if (self.money_count() != 0 || self.hidden_gold(true) != 0)
             && self.hero_is_farther_than(x, y, 1)
@@ -429,7 +429,7 @@ impl Game {
                     }
                     if let Some(guard) = guard {
                         let m = self.monsters.get(guard);
-                        if (x, y) == (m.x, m.y)
+                        if (x, y) == (m.position.x, m.position.y)
                             || (m.is_guard && self.in_guard_corridor(guard, x, y))
                         {
                             continue;
@@ -501,7 +501,7 @@ impl Game {
         self.guard_shatters_boulders(guard);
         let spotted = self.can_spot_monster(guard);
         let m = self.monsters.get(guard);
-        let (x, y, female) = (m.x, m.y, m.female);
+        let (x, y, female) = (m.position.x, m.position.y, m.female);
         if spotted {
             let t = self.monster_type_of(guard);
             let name = crate::monster::names::species_name(&t, female);
@@ -567,7 +567,7 @@ impl Game {
     /// C: vault.c:invault()
     fn guard_shatters_boulders(&mut self, guard: MonsterId) {
         let m = self.monsters.get(guard);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let Some(first) = self.object_kind_id_at(BOULDER, x, y) else {
             return;
         };
@@ -871,7 +871,7 @@ impl Game {
         }
         if moved_gold || fixed {
             let m = self.monsters.get(guard);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             if self.in_guard_corridor(guard, x, y) || self.vision.can_see_location(x, y) {
                 let name = self.monster_name_never_it_upper(guard);
                 self.print_message(&format!("{name} whispers an incantation."));
@@ -905,7 +905,7 @@ impl Game {
     /// Puts `guard` at `to`, showing it.
     fn shift_guard(&mut self, guard: MonsterId, to: Coord) {
         let m = self.monsters.get(guard);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         self.take_monster_off_map(x, y);
         self.update_location(x, y);
         self.place_monster(guard, to.x, to.y);
@@ -916,7 +916,7 @@ impl Game {
     /// C: vault.c:gd_pick_corridor_gold()
     fn guard_picks_corridor_gold(&mut self, guard: MonsterId, at: Coord) {
         let m = self.monsters.get(guard);
-        let from = Coord { x: m.x, y: m.y };
+        let from = m.position;
         let species = m.species;
         let under_hero = self.hero_at(at.x, at.y);
         let seen = self.vision.can_see_location(at.x, at.y);
@@ -971,7 +971,12 @@ impl Game {
         }
         // If the guard was moved to get the gold, move him back.
         let m = self.monsters.get(guard);
-        if (m.x, m.y) != (from.x, from.y) {
+        if m.position
+            != (Coord {
+                x: from.x,
+                y: from.y,
+            })
+        {
             self.shift_guard(guard, from);
             self.update_location(from.x, from.y);
         }
@@ -982,7 +987,7 @@ impl Game {
     /// C: vault.c:gd_move_cleanup()
     fn guard_leaves(&mut self, guard: MonsterId, dead: bool, told: bool) -> SpecialMove {
         let m = self.monsters.get(guard);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let sees_guard = self.can_spot_monster(guard);
         self.park_guard(guard);
         self.restore_vault_walls(guard);
@@ -1004,7 +1009,7 @@ impl Game {
     /// C: vault.c:gd_letknow()
     fn announce_angry_guard(&mut self, guard: MonsterId) {
         let m = self.monsters.get(guard);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         if !self.vision.can_see_location(x, y) || !self.monster_visible(guard) {
             let what = if self.monster_carries(guard, TIN_WHISTLE).is_some() {
                 "the shrill sound of a guard's whistle"
@@ -1044,7 +1049,7 @@ impl Game {
             return SpecialMove::Ordinary;
         }
         let m = self.monsters.get(guard);
-        let (x, y, dead, peaceful) = (m.x, m.y, m.is_dead(), m.peaceful);
+        let (x, y, dead, peaceful) = (m.position.x, m.position.y, m.is_dead(), m.peaceful);
         if dead || x == 0 || self.guard_info(guard).done {
             self.guard_info_mut(guard).done = true;
             return self.guard_leaves(guard, dead, false);
@@ -1065,7 +1070,7 @@ impl Game {
                 self.relocate_monster_with(guard, RLOC_MSG);
                 self.restore_vault_walls(guard);
                 let m = self.monsters.get(guard);
-                if !self.in_guard_corridor(guard, m.x, m.y) {
+                if !self.in_guard_corridor(guard, m.position.x, m.position.y) {
                     self.clear_guard_corridor(guard, true);
                 }
                 self.announce_angry_guard(guard);
@@ -1142,7 +1147,7 @@ impl Game {
         carries_gold: bool,
     ) -> Option<SpecialMove> {
         let m = self.monsters.get(guard);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         if hero_in_vault && (carries_gold || self.hero_is_farther_than(x, y, 1)) {
             let warnings = self.guard_info(guard).warnings;
             if warnings == 3 && !self.deaf() {
@@ -1201,7 +1206,7 @@ impl Game {
         carries_gold: bool,
     ) -> Option<SpecialMove> {
         let m = self.monsters.get(guard);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let hero = self.hero.position;
         let hero_in_corridor = self.in_guard_corridor(guard, hero.x, hero.y);
         let info = self.guard_info(guard);
@@ -1249,7 +1254,7 @@ impl Game {
     /// C: vault.c:gd_move()
     fn guard_digs_on(&mut self, guard: MonsterId, hero_in_vault: bool) -> SpecialMove {
         let m = self.monsters.get(guard);
-        let from = Coord { x: m.x, y: m.y };
+        let from = m.position;
         let Coord { x, y } = from;
         if !hero_in_vault {
             // Look around (horizontally and vertically only) for accessible
@@ -1385,7 +1390,7 @@ impl Game {
         }
         let flags = self.level.cell(to).expect("on the map").door_flags;
         let m = self.monsters.get(guard);
-        let at = Coord { x: m.x, y: m.y };
+        let at = m.position;
         let info = self.guard_info_mut(guard);
         if to != info.goal || at != info.goal {
             assert!(info.corridor.len() < MAX_CORRIDOR, "fakecorr overflow");
@@ -1460,7 +1465,7 @@ impl Game {
     /// C: vault.c:vault_gd_watching()
     pub(crate) fn guard_sees_crime(&mut self, crime: GoldCrime) {
         if let Some(guard) = self.find_vault_guard()
-            && self.monsters.get(guard).x != 0
+            && self.monsters.get(guard).position.x != 0
             && self.monsters.get(guard).can_see
             && self.monster_can_see_hero(guard)
         {

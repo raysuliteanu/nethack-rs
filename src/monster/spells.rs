@@ -152,7 +152,7 @@ impl Game {
     /// C: mcastu.c:cursetxt()
     pub(crate) fn report_curse(&mut self, monster: MonsterId, undirected: bool) {
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         if self.can_see_monster(monster) && self.vision.could_see(x, y) {
             let how = if undirected {
                 "all around, then curses"
@@ -197,7 +197,9 @@ impl Game {
     /// C: mcastu.c:spell_would_be_useless()
     fn monster_spell_is_useless(&mut self, monster: MonsterId, spell: Spell) -> bool {
         let m = self.monsters.get(monster);
-        if spell.needs_victim() && (m.peaceful || !self.vision.could_see(m.x, m.y)) {
+        if spell.needs_victim()
+            && (m.peaceful || !self.vision.could_see(m.position.x, m.position.y))
+        {
             return true;
         }
         match spell {
@@ -232,7 +234,7 @@ impl Game {
     /// C: wizard.c:has_aggravatables()
     fn has_sleepers_to_rouse(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
-        let in_tower = self.in_wizards_tower(m.x, m.y);
+        let in_tower = self.in_wizards_tower(m.position.x, m.position.y);
         let hero = self.hero.position;
         if in_tower != self.in_wizards_tower(hero.x, hero.y) {
             return false;
@@ -243,7 +245,7 @@ impl Game {
             .any(|id| {
                 let m = self.monsters.get(id);
                 !m.is_dead()
-                    && in_tower == self.in_wizards_tower(m.x, m.y)
+                    && in_tower == self.in_wizards_tower(m.position.x, m.position.y)
                     && (m.strategy.intersects(STRAT_WAITFORU) || m.is_helpless())
             })
     }
@@ -330,7 +332,7 @@ impl Game {
             // Fumbled attack.
             if self.can_see_monster(monster) && !self.deaf() {
                 let m = self.monsters.get(monster);
-                let (x, y) = (m.x, m.y);
+                let (x, y) = (m.position.x, m.position.y);
                 self.set_message_location(x, y);
                 let name = self.monster_name(monster);
                 self.print_message_the(&format!("air crackles around {name}."));
@@ -559,7 +561,7 @@ impl Game {
             Spell::Disappear => {
                 // Makes self invisible.
                 let m = self.monsters.get(monster);
-                let (x, y) = (m.x, m.y);
+                let (x, y) = (m.position.x, m.position.y);
                 if self.can_see_monster(monster) {
                     let name = self.monster_name_upper(monster);
                     let how = if self.has_property(SEE_INVIS) {
@@ -845,7 +847,9 @@ impl Game {
             .into_iter()
             .filter(|&id| {
                 let m = self.monsters.get(id);
-                !m.is_dead() && !(m.is_guard && m.x == 0) && (!spotted || self.can_spot_monster(id))
+                !m.is_dead()
+                    && !(m.is_guard && m.position.x == 0)
+                    && (!spotted || self.can_spot_monster(id))
             })
             .count() as i32
     }

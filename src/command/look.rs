@@ -440,7 +440,7 @@ impl Game {
             self.distant_monster_name(monster, crate::monster::names::Article::None)
         };
         let m = self.monsters.get(monster).clone();
-        let tail = match ((m.x, m.y) == (x, y), m.is_shopkeeper && accurate) {
+        let tail = match (m.position == (Coord { x, y }), m.is_shopkeeper && accurate) {
             (true, _) => "",
             (false, true) => "tail of ",
             (false, false) => "tail of a ",
@@ -485,8 +485,8 @@ impl Game {
         }
         // Describe trap if it's not visible.
         if m.trapped
-            && self.vision.can_see_location(m.x, m.y)
-            && let Some(trap) = self.trap_at(Coord { x: m.x, y: m.y })
+            && self.vision.can_see_location(m.position.x, m.position.y)
+            && let Some(trap) = self.trap_at(m.position)
         {
             let kind = self.level.traps[trap].kind;
             if matches!(i32::from(kind), BEAR_TRAP | WEB | PIT | SPIKED_PIT) {

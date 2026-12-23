@@ -44,8 +44,8 @@ impl Game {
                 continue;
             }
             let (x, y, worm, data) = (
-                monster_info.x,
-                monster_info.y,
+                monster_info.position.x,
+                monster_info.position.y,
                 monster_info.worm_number,
                 monster_info.species,
             );
@@ -88,7 +88,7 @@ impl Game {
                     || m.appearance < S_ndoor
                     || m.appearance == S_tree));
         if m.invisible && blocker {
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             if self.see_invisible() {
                 self.block_point(x, y);
             } else {

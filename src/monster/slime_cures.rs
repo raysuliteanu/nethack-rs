@@ -52,7 +52,7 @@ impl Game {
         if t.is_animal() || t.mindless() {
             return false;
         }
-        let (x, y, trapped) = (m.x, m.y, m.trapped);
+        let (x, y, trapped) = (m.position.x, m.position.y, m.trapped);
         let cure = self
             .objects
             .object_chain(m.inventory)
@@ -156,7 +156,7 @@ impl Game {
                     SCR_FIRE => {
                         self.report_reading(monster, object);
                         let m = self.monsters.get(monster);
-                        let (x, y, confused) = (m.x, m.y, m.confused);
+                        let (x, y, confused) = (m.position.x, m.position.y, m.confused);
                         if confused {
                             if self.vision.can_see_location(x, y) {
                                 self.print_message("Oh, what a pretty fire!");
@@ -236,7 +236,7 @@ impl Game {
         let (to_x, to_y) = (t.position.x, t.position.y);
         let article = if t.seen { "the" } else { "a" };
         let m = self.monsters.get(monster);
-        let (x, y, worm) = (m.x, m.y, m.worm_number != 0);
+        let (x, y, worm) = (m.position.x, m.position.y, m.worm_number != 0);
         if (x, y) == (to_x, to_y) {
             if seen {
                 self.print_message(&format!("{name} triggers {article} fire trap!"));

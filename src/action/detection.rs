@@ -133,7 +133,7 @@ impl Game {
             .into_iter()
             .filter(|&monster| {
                 let m = self.monsters.get(monster);
-                !m.is_dead() && !(m.is_guard && m.x == 0)
+                !m.is_dead() && !(m.is_guard && m.position.x == 0)
             })
             .collect()
     }
@@ -361,7 +361,7 @@ impl Game {
         }
         for monster in self.detectable_monsters() {
             let m = self.monsters.get(monster);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             let loose = self.gold_in(m.inventory).is_some();
             if loose || self.monsters.get(monster).species == PM_GOLD_GOLEM {
                 self.rng.roll(10); // Usually more than 1.
@@ -440,7 +440,12 @@ impl Game {
                 .is_some()
             {
                 let m = self.monsters.get(monster);
-                if (m.x, m.y) == (hero.x, hero.y) {
+                if m.position
+                    == (Coord {
+                        x: hero.x,
+                        y: hero.y,
+                    })
+                {
                     here = true; // Steed or an engulfer with inventory.
                 } else {
                     away = true;
@@ -494,7 +499,7 @@ impl Game {
         for monster in self.detectable_monsters() {
             if let Some(food) = self.monster_carries_sought(monster, Sought::Class(class)) {
                 let m = self.monsters.get(monster);
-                let (x, y) = (m.x, m.y);
+                let (x, y) = (m.position.x, m.position.y);
                 self.map_found_object(food, x, y);
             }
         }
@@ -644,7 +649,7 @@ impl Game {
         // Objects in the monster's inventory override floor objects.
         for monster in self.detectable_monsters() {
             let m = self.monsters.get(monster);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             let found = self
                 .objects
                 .object_chain(m.inventory)
@@ -703,7 +708,7 @@ impl Game {
             self.true_monster_glyph(monster)
         };
         let m = self.monsters.get(monster);
-        self.show_glyph(m.x, m.y, glyph);
+        self.show_glyph(m.position.x, m.position.y, glyph);
         if with_tail && self.monsters.get(monster).species == PM_LONG_WORM {
             self.show_worm_tail(monster);
         }
@@ -1306,7 +1311,7 @@ impl Game {
                 // "remembered, unseen monster"; skip worm tails.
                 let monster = self.monster_at_position(x, y).filter(|&monster| {
                     let m = self.monsters.get(monster);
-                    (m.x, m.y) == (x, y)
+                    m.position == (Coord { x, y })
                 });
                 if let Some(monster) = monster {
                     if (unconstrained || !self.level.hero_memory)

@@ -190,7 +190,7 @@ impl Game {
             return;
         };
         let m = self.monsters.get(monster);
-        let near = self.distance_to_hero(m.x, m.y) <= 2;
+        let near = self.distance_to_hero(m.position.x, m.position.y) <= 2;
         // Maybe the thief polymorphed into something without a steal attack,
         // or perhaps while stealing hero's suit the thief took away amulet of
         // life saving.
@@ -747,7 +747,7 @@ impl Game {
             }
             self.take_stolen_off_bill(object);
             let m = self.monsters.get(monster);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             let what = self.your_object_name(object);
             if self.vision.can_see_location(x, y) {
                 let name = self.monster_name_or_someone_upper(monster);

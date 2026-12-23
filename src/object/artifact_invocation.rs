@@ -420,7 +420,7 @@ impl Game {
         let here = self.hero.level;
         for monster in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(monster);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             let t = self.monster_type_of(monster);
             if m.is_dead()
                 || !crate::dungeon::level::is_on_map(x, y)
@@ -462,7 +462,7 @@ impl Game {
                         level,
                     }
                 };
-                if self.monsters.get(monster).x != 0 {
+                if self.monsters.get(monster).position.x != 0 {
                     self.unstick_monster(monster);
                     self.monster_drop_special_objects(monster);
                 }

@@ -739,7 +739,7 @@ impl Game {
             && self.monster_types[m.species.index()]
                 .flags3
                 .intersects(M3_INFRAVISIBLE)
-            && self.vision.could_see(m.x, m.y)
+            && self.vision.could_see(m.position.x, m.position.y)
     }
 
     /// Telepathy senses the monster.
@@ -748,7 +748,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let p = self.hero.properties[TELEPAT];
         let mindless = self.monster_types[m.species.index()].mindless();
-        let d = self.distance_to_hero(m.x, m.y);
+        let d = self.distance_to_hero(m.position.x, m.position.y);
         !mindless
             && ((self.blind() && (p.intrinsic != 0 || !p.extrinsic.is_empty()))
                 || (!p.extrinsic.is_empty() && d <= self.hero.unblind_telepathy_range))
@@ -775,7 +775,8 @@ impl Game {
         let seen = if m.worm_number != 0 {
             self.worm_known(monster)
         } else {
-            self.vision.can_see_location(m.x, m.y) || self.see_with_infrared(monster)
+            self.vision.can_see_location(m.position.x, m.position.y)
+                || self.see_with_infrared(monster)
         };
         seen && self.monster_visible(monster)
     }
@@ -786,7 +787,8 @@ impl Game {
         let m = self.monsters.get(monster);
         (!self.hero.swallowed || self.hero.stuck_to == Some(monster))
             && (!self.underwater()
-                || (self.distance_to_hero(m.x, m.y) <= 2 && self.is_pool(m.x, m.y)))
+                || (self.distance_to_hero(m.position.x, m.position.y) <= 2
+                    && self.is_pool(m.position.x, m.position.y)))
             && (self.detect_monsters()
                 || self.telepathy_senses_monster(monster)
                 || self.match_warn_of_monster(monster))
@@ -807,11 +809,11 @@ impl Game {
         let m = self.monsters.get(monster);
         let p = self.hero.properties[TELEPAT];
         m.invisible
-            && ((self.vision.can_see_location(m.x, m.y)
+            && ((self.vision.can_see_location(m.position.x, m.position.y)
                 && (self.see_invisible() || self.detect_monsters()))
                 || (!self.blind()
                     && (p.intrinsic & !INTRINSIC) != 0
-                    && self.distance_to_hero(m.x, m.y) <= BOLT_LIM * BOLT_LIM))
+                    && self.distance_to_hero(m.position.x, m.position.y) <= BOLT_LIM * BOLT_LIM))
     }
 
     /// Whether moving into peaceful monster `monster` should not attack it.
@@ -835,7 +837,7 @@ impl Game {
         let m = self.monsters.get(monster);
         (p.intrinsic != 0 || !p.extrinsic.is_empty())
             && !m.peaceful
-            && self.distance_to_hero(m.x, m.y) < 100
+            && self.distance_to_hero(m.position.x, m.position.y) < 100
             && i32::from(m.level) / 4 >= self.action_context.warning_level
     }
 
@@ -1057,7 +1059,7 @@ impl Game {
     /// C: mon.c:flash_mon()
     pub(crate) fn flash_monster(&mut self, monster: MonsterId) {
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let mut count = if self.vision.could_see(x, y) { 8 } else { 4 };
         if !self.flags.sparkle {
             count /= 2;

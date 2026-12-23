@@ -2088,7 +2088,7 @@ impl Game {
     pub(crate) fn monster_digs_tunnel(&mut self, monster: MonsterId) -> bool {
         let pile = self.rng.roll(12);
         let m = self.monsters.get(monster);
-        let at = Coord { x: m.x, y: m.y };
+        let at = m.position;
         let Coord { x, y } = at;
         if self.terrain_at(x, y) == Terrain::SecretDoor {
             self.secret_door_to_door(at);

@@ -284,7 +284,11 @@ impl Game {
         } else {
             let m = self.monsters.get(monster);
             let engulfs = self.hero.swallowed && self.hero.stuck_to == Some(monster);
-            if (m.x, m.y) == (x, y) && !self.can_spot_monster(monster) && !invisible && !engulfs {
+            if m.position == (Coord { x, y })
+                && !self.can_spot_monster(monster)
+                && !invisible
+                && !engulfs
+            {
                 self.map_invisible(x, y);
             }
         }
@@ -484,7 +488,7 @@ impl Game {
         }
         self.monster_evades(monster);
         let m = self.monsters.get(monster);
-        if (m.x, m.y) == (x, y) {
+        if m.position == (Coord { x, y }) {
             return false;
         }
         self.unmap_invisible(x, y);
@@ -511,7 +515,7 @@ impl Game {
     /// C: mon.c:maybe_mnexto()
     fn monster_evades(&mut self, monster: MonsterId) {
         let m = self.monsters.get(monster);
-        let (species, from_x, from_y) = (m.species, m.x, m.y);
+        let (species, from_x, from_y) = (m.species, m.position.x, m.position.y);
         for _ in 0..20 {
             let hero = self.hero.position;
             let Some(to) = self.nearby_position(hero.x, hero.y, species) else {
@@ -617,7 +621,10 @@ impl Game {
             return false;
         }
         // See if the monster has a place to move into.
-        let (x, y) = (m.x + self.hero.dx as i16, m.y + self.hero.dy as i16);
+        let (x, y) = (
+            m.position.x + self.hero.dx as i16,
+            m.position.y + self.hero.dy as i16,
+        );
         if !self.good_position(x, y, Some(&m), NO_MM_FLAGS) {
             return false;
         }
@@ -626,8 +633,8 @@ impl Game {
         if !self.monster_crosses_regions(monster, x, y) {
             return false;
         }
-        self.take_monster_off_map(m.x, m.y);
-        self.update_location(m.x, m.y);
+        self.take_monster_off_map(m.position.x, m.position.y);
+        self.update_location(m.position.x, m.position.y);
         self.place_monster(monster, x, y);
         self.update_location(x, y);
         self.set_believed_hero_position(monster);
@@ -640,7 +647,7 @@ impl Game {
     pub(crate) fn gold_hits_monster(&mut self, monster: MonsterId, gold: ObjectId) -> bool {
         let t = self.monster_type_of(monster);
         let m = self.monsters.get(monster);
-        let (x, y, is_guard) = (m.x, m.y, m.is_guard);
+        let (x, y, is_guard) = (m.position.x, m.position.y, m.is_guard);
         let was_asleep = m.sleeping;
         if !t.likes_gold() && !m.is_shopkeeper && !m.is_priest && !is_guard && !t.is_mercenary() {
             self.wake_up(monster, true);
@@ -1057,7 +1064,7 @@ impl Game {
             if m.is_shopkeeper && self.objects.get(object).location == crate::object::OBJ_MINVENT {
                 return; // Alert shopkeeper caught it.
             }
-            self.not_on_head = (m.x, m.y) != (x, y);
+            self.not_on_head = m.position != (Coord { x, y });
             // Caught, or hit and used up?
             if if is_gold {
                 self.gold_hits_monster(monster, object)
@@ -1227,7 +1234,9 @@ impl Game {
 
     fn is_watching_hero(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
-        self.monster_type_of(monster).is_watch() && m.peaceful && self.vision.could_see(m.x, m.y)
+        self.monster_type_of(monster).is_watch()
+            && m.peaceful
+            && self.vision.could_see(m.position.x, m.position.y)
     }
 
     /// The hero kicks the door at (`x`, `y`).

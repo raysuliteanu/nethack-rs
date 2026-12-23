@@ -228,7 +228,7 @@ impl Game {
         // Where what the hero holds is.
         let grabbed_at = held.filter(|_| grabbing).map(|m| {
             let m = self.monsters.get(m);
-            (m.x, m.y)
+            (m.position.x, m.position.y)
         });
         let hallucinated = matches!(source, BlastSource::Monster(_)) && self.hallucination();
         let (mut name, mut damage_type) = if kind == FORCE_BLAST {
@@ -715,7 +715,7 @@ impl Game {
         }
         // This might end up killing you, too; you never know...
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         // Death gives a shapechanger back its own shape.
         let name = possessive(species_name(&self.monster_type_of(monster), m.female));
         let name = format!("{name} explosion");

@@ -11,6 +11,7 @@
 //!
 //! C: makemon.c
 
+use crate::dungeon::level::Coord;
 use crate::dungeon::level::is_on_map;
 use crate::game::{Game, MonsterId};
 use crate::monster::MonsterExtensions;
@@ -204,7 +205,7 @@ impl Game {
                 // Vampire growing into vampire lord.
                 m.shapeshifter_species = new;
             }
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             self.update_location(x, y); // Color may change.
             let m = self.monsters.get_mut(monster);
             level_limit = i32::from(m.level); // Never undo increment.
@@ -243,7 +244,7 @@ impl Game {
             return None;
         }
         let (mut x, mut y) = if x == 0 {
-            (original.x, original.y)
+            (original.position.x, original.position.y)
         } else {
             (x, y)
         };
@@ -264,7 +265,7 @@ impl Game {
         copy.extensions = None;
         copy.next = self.level.monsters;
         copy.id = self.next_id();
-        (copy.x, copy.y) = (x, y);
+        copy.position = Coord { x, y };
         copy.undetected = false;
         copy.trapped = false;
         copy.cloned = true;

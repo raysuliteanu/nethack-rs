@@ -151,7 +151,7 @@ impl Game {
     /// Whether monster `monster` sounds near, for what the hero hears.
     pub(crate) fn sounds_near(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
-        let range = if self.vision.could_see(m.x, m.y) {
+        let range = if self.vision.could_see(m.position.x, m.position.y) {
             BOLT_LIM + 1
         } else {
             BOLT_LIM - 3
@@ -167,7 +167,7 @@ impl Game {
             return Mishap::None;
         };
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let seen = self.vision.can_see_location(x, y);
         let class = self.objects.get(object).class;
         if class == POTION_CLASS {
@@ -364,7 +364,7 @@ impl Game {
             let hero = self.creature_type(Creature::Hero);
             let similar = crate::monster::monster_type::same_race(&hero, &t);
             let m = self.monsters.get(monster);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             let unique = t.generation_flags.intersects(G_UNIQ) || m.is_shopkeeper;
             let recognize = !self.hallucination() && (m.ever_seen || (similar && !unique));
             let confused = m.confused;
@@ -437,10 +437,10 @@ impl Game {
         let m = self.monsters.get(monster);
         // Distance is arbitrary. What we really want to do is have the soldier
         // play the bugle when it sees or remembers soldiers nearby...
-        (m.x - 3..=m.x + 3).any(|x| {
-            (m.y - 3..=m.y + 3).any(|y| {
+        (m.position.x - 3..=m.position.x + 3).any(|x| {
+            (m.position.y - 3..=m.position.y + 3).any(|y| {
                 is_on_map(x, y)
-                    && (x, y) != (m.x, m.y)
+                    && (x, y) != (m.position.x, m.position.y)
                     && self.monster_at_position(x, y).is_some_and(|other| {
                         let t = self.monster_type_of(other);
                         t.is_mercenary()
@@ -458,8 +458,8 @@ impl Game {
         if m.is_dead() || m.is_off_map() {
             return false;
         }
-        (m.x - 1..=m.x + 1).any(|x| {
-            (m.y - 1..=m.y + 1).any(|y| {
+        (m.position.x - 1..=m.position.x + 1).any(|x| {
+            (m.position.y - 1..=m.position.y + 1).any(|y| {
                 is_on_map(x, y)
                     && self
                         .monster_at_position(x, y)
@@ -489,7 +489,12 @@ impl Game {
         if t.is_animal() || t.mindless() {
             return None;
         }
-        let distance = distance_squared(m.x, m.y, m.believed_hero_x, m.believed_hero_y);
+        let distance = distance_squared(
+            m.position.x,
+            m.position.y,
+            m.believed_hero_x,
+            m.believed_hero_y,
+        );
         if !trying_to_flee && distance > 25 {
             return None;
         }
@@ -609,11 +614,11 @@ impl Game {
         }
 
         // Kludge to cut down on trap destruction (particularly portals).
-        let trap = self.trap_at(Coord { x: m.x, y: m.y }).is_some_and(|t| {
+        let trap = self.trap_at(m.position).is_some_and(|t| {
             let kind = i32::from(self.level.traps[t].kind);
             !(is_pit(kind) || kind == WEB || kind == BEAR_TRAP)
         });
-        let terrain = self.terrain_at(m.x, m.y);
+        let terrain = self.terrain_at(m.position.x, m.position.y);
         let may_dig_hole = !stuck
             && !trap
             && !m.is_shopkeeper
@@ -623,10 +628,10 @@ impl Game {
             // Monsters digging in Sokoban can ruin things.
             && !self.sokoban_rules()
             // Digging wouldn't be effective; assume they know that.
-            && self.door_flags_at(m.x, m.y) & crate::dungeon::level::W_NONDIGGABLE == 0
+            && self.door_flags_at(m.position.x, m.position.y) & crate::dungeon::level::W_NONDIGGABLE == 0
             && !(self.topology.is_bottom_level(self.hero.level)
                 || self.topology.in_endgame(self.hero.level))
-            && !(terrain == Terrain::Ice || self.is_pool(m.x, m.y) || self.is_lava(m.x, m.y))
+            && !(terrain == Terrain::Ice || self.is_pool(m.position.x, m.position.y) || self.is_lava(m.position.x, m.position.y))
             && !((m.species == PM_VLAD_THE_IMPALER
                 || m.shapeshifter_species == PM_VLAD_THE_IMPALER)
                 && self.topology.in_v_tower(self.hero.level));
@@ -728,7 +733,7 @@ impl Game {
     ) -> Option<(Defense, Option<ObjectId>)> {
         let m = self.monsters.get(monster).clone();
         let t = self.monster_types[m.species.index()];
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         if stuck || t.speed == 0 || m.trapped {
             return None; // Fleeing by stairs or traps is not possible.
         }
@@ -812,7 +817,7 @@ impl Game {
             Mishap::Died | Mishap::TookTurn => return true,
         }
         let m = self.monsters.get(monster).clone();
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let seen_place = self.vision.can_see_location(x, y);
         let seen = self.can_see_monster(monster);
         let object_seen = object.is_some() && seen;
@@ -982,7 +987,7 @@ impl Game {
     /// C: muse.c:use_defensive(), for a scroll of create monster
     fn monster_reads_create_monster(&mut self, monster: MonsterId, scroll: ObjectId) {
         let m = self.monsters.get(monster);
-        let (x, y, confused) = (m.x, m.y, m.confused);
+        let (x, y, confused) = (m.position.x, m.position.y, m.confused);
         let cursed = self.objects.get(scroll).cursed;
         let mut count = 1;
         if self.rng.below(73) == 0 {
@@ -1147,7 +1152,7 @@ impl Game {
             self.see_trap(trap);
         }
         let m = self.monsters.get(monster);
-        let (x, y, worm) = (m.x, m.y, m.worm_number != 0);
+        let (x, y, worm) = (m.position.x, m.position.y, m.worm_number != 0);
         self.take_monster_off_map(x, y);
         self.update_location(x, y);
         self.place_monster(monster, spot.x, spot.y);
@@ -1166,7 +1171,7 @@ impl Game {
     fn monster_leaves_by(&mut self, monster: MonsterId, way: Defense, seen: bool) -> bool {
         let m = self.monsters.get(monster).clone();
         let Some(stairs) = self
-            .stairway_at(m.x, m.y)
+            .stairway_at(m.position.x, m.position.y)
             .map(|s| self.level.stairs[s].clone())
         else {
             return false;
@@ -1235,7 +1240,7 @@ impl Game {
             self.make_known(WAN_DIGGING);
         }
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let seen_place = self.vision.can_see_location(x, y);
         let terrain = self.terrain_at(x, y);
         if terrain.is_furniture()
@@ -1378,8 +1383,8 @@ impl Game {
     /// C: muse.c:hero_behind_chokepoint()
     fn hero_behind_chokepoint(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
-        let dx = sign_of(i32::from(m.x - m.believed_hero_x)) as i16;
-        let dy = sign_of(i32::from(m.y - m.believed_hero_y)) as i16;
+        let dx = sign_of(i32::from(m.position.x - m.believed_hero_x)) as i16;
+        let dy = sign_of(i32::from(m.position.y - m.believed_hero_y)) as i16;
         let (x, y) = (m.believed_hero_x + dx, m.believed_hero_y + dy);
         // To the left and right, a quarter turn from the direction.
         [(dy, -dx), (-dy, dx)].into_iter().all(|(step_x, step_y)| {
@@ -1394,8 +1399,8 @@ impl Game {
         if m.tameness != 0 || m.peaceful {
             return false;
         }
-        (m.x - 1..=m.x + 1).any(|x| {
-            (m.y - 1..=m.y + 1).any(|y| {
+        (m.position.x - 1..=m.position.x + 1).any(|x| {
+            (m.position.y - 1..=m.position.y + 1).any(|y| {
                 is_on_map(x, y)
                     && self.monster_at_position(x, y).is_some_and(|other| {
                         let o = self.monsters.get(other);
@@ -1458,7 +1463,7 @@ impl Game {
         let no_rays = saw(M_SEEN_REFL) || self.is_near_monster(monster, from_x, from_y);
         let helmet = self.which_armor(monster, W_ARMH);
         let hero = self.hero.position;
-        let adjacent = distance_squared(m.x, m.y, from_x, from_y) <= 2;
+        let adjacent = distance_squared(m.position.x, m.position.y, from_x, from_y) <= 2;
         let mut found: Option<(ObjectTypeId, Offense, ObjectId)> = None;
         'items: for id in self.objects.object_chain(m.inventory) {
             let o = self.objects.get(id);
@@ -1574,11 +1579,14 @@ impl Game {
     /// C: muse.c:linedup_chk_corpse()
     fn corpse_in_line(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
-        let (dx, dy) = (m.believed_hero_x - m.x, m.believed_hero_y - m.y);
+        let (dx, dy) = (
+            m.believed_hero_x - m.position.x,
+            m.believed_hero_y - m.position.y,
+        );
         let hero = self.hero.position;
         let target_x = hero.x + sign_of(i32::from(dx)) as i16 * 3;
         let target_y = hero.y + sign_of(i32::from(dy)) as i16 * 3;
-        let (dx, dy) = (target_x - m.x, target_y - m.y);
+        let (dx, dy) = (target_x - m.position.x, target_y - m.position.y);
         if (dx, dy) == (0, 0)
             || !(dx == 0 || dy == 0 || dx.abs() == dy.abs())
             || chebyshev_distance(dx, dy, 0, 0) >= BOLT_LIM
@@ -1586,7 +1594,7 @@ impl Game {
             return false;
         }
         let (step_x, step_y) = (dx.signum(), dy.signum());
-        let (mut x, mut y) = (m.x, m.y);
+        let (mut x, mut y) = (m.position.x, m.position.y);
         loop {
             x += step_x;
             y += step_y;
@@ -1639,7 +1647,12 @@ impl Game {
             return None;
         }
         let m = self.monsters.get(monster);
-        let (target_x, target_y, x, y) = (m.believed_hero_x, m.believed_hero_y, m.x, m.y);
+        let (target_x, target_y, x, y) = (
+            m.believed_hero_x,
+            m.believed_hero_y,
+            m.position.x,
+            m.position.y,
+        );
         let ignore_boulders = self.monster_type_of(monster).throws_rocks()
             || self.monster_carries(monster, WAN_STRIKING).is_some();
         self.line_to(
@@ -1714,7 +1727,13 @@ impl Game {
         // We arbitrarily limit to times when a player is nearby for the same
         // reason as Junior Pac-Man doesn't have energizers eaten until you
         // can see them...
-        if distance_squared(m.x, m.y, m.believed_hero_x, m.believed_hero_y) > 36 {
+        if distance_squared(
+            m.position.x,
+            m.position.y,
+            m.believed_hero_x,
+            m.believed_hero_y,
+        ) > 36
+        {
             return None;
         }
         let is_shifter = m.shapeshifter_species != NON_PM;
@@ -1824,7 +1843,7 @@ impl Game {
     /// C: trap.c:wearing_iron_shoes()
     fn find_polymorph_trap(&self, monster: MonsterId) -> Option<Coord> {
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let ignore_boulders = self.ignores_boulders(monster);
         let diagonals = !cannot_go_diagonally(m.species);
         let iron_shoes = self
@@ -1864,7 +1883,7 @@ impl Game {
     /// C: muse.c:use_misc()
     fn monster_enters_polymorph_trap(&mut self, monster: MonsterId, at: Coord) {
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let trap = self.trap_at(at).expect("the trap it found");
         let trap_visible = self.vision.can_see_location(at.x, at.y);
         let seen = self.can_see_monster(monster);
@@ -1974,7 +1993,7 @@ impl Game {
                     &format!("{name} yanks {weapon} from your {hand}!"),
                 );
                 let m = self.monsters.get(monster);
-                let (x, y) = (m.x, m.y);
+                let (x, y) = (m.position.x, m.position.y);
                 self.place_object(target, x, y);
             }
             2 => {
@@ -2001,11 +2020,11 @@ impl Game {
             .topology
             .get_level(hero_level, self.topology.depth(hero_level) - 1);
         let m = self.monsters.get(monster);
-        if self.can_rise_up(m.x, m.y) && above != hero_level {
+        if self.can_rise_up(m.position.x, m.position.y) && above != hero_level {
             if seen {
                 let name = self.monster_name_upper(monster);
                 let m = self.monsters.get(monster);
-                let (x, y) = (m.x, m.y);
+                let (x, y) = (m.position.x, m.position.y);
                 let ceiling = self.ceiling(x, y);
                 self.print_monster_message(
                     Some(monster),
@@ -2080,7 +2099,8 @@ impl Game {
                 continue;
             }
             let m = self.monsters.get(id);
-            let distance = crate::support::util::distance_squared(at_x, at_y, m.x, m.y);
+            let distance =
+                crate::support::util::distance_squared(at_x, at_y, m.position.x, m.position.y);
             if distance < reach {
                 self.noise_wakes_monster(id, distance < reach / 3);
             }
@@ -2101,7 +2121,7 @@ impl Game {
             Mishap::Died | Mishap::TookTurn => return true,
         }
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let seen_place = self.vision.can_see_location(x, y);
         let seen = self.can_see_monster(monster);
         let object_seen = object.is_some() && seen;
@@ -2188,7 +2208,7 @@ impl Game {
         let name = self.monster_name(monster);
         self.make_monster_invisible(monster, cursed);
         let m = self.monsters.get(monster);
-        let (x, y, invisible) = (m.x, m.y, m.invisible);
+        let (x, y, invisible) = (m.position.x, m.position.y, m.invisible);
         if seen && invisible {
             // Was seen, now invisible.
             if self.can_spot_monster(monster) {
@@ -2235,7 +2255,7 @@ impl Game {
         ));
         self.clear_screen();
         let m = self.monsters.get(monster);
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         self.clip_around(x, y);
         self.show_monster_as_is(monster);
         self.display_self();
@@ -2367,7 +2387,7 @@ impl Game {
         let kind = o.kind;
         // Don't let monsters interact with protected items on the floor.
         if o.location == crate::object::OBJ_FLOOR
-            && o.position == (Coord { x: m.x, y: m.y })
+            && o.position == (m.position)
             && self.is_scary_square(o.position.x, o.position.y, monster)
         {
             return false;
@@ -2708,7 +2728,7 @@ impl Game {
         // This waits until the object is in the monster's inventory.
         if snuffs {
             let m = self.monster(monster);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             self.snuff_light_source(x, y);
         }
         merged
@@ -2885,7 +2905,7 @@ impl Game {
                 a != 0 && ArtifactNumber(i16::from(a)) == self.role.quest_artifact
             };
             if self.object_resists(object, 0, 0) || quest_artifact {
-                if self.monsters.get(monster).x != 0 {
+                if self.monsters.get(monster).position.x != 0 {
                     self.monster_drops(monster, object, false);
                 } else {
                     // A migrating monster is not on the map.

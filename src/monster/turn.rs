@@ -71,7 +71,7 @@ impl Game {
         }
         let m = self.monsters.get(monster);
         // A vault guard that has left the map still extends its corridor.
-        if m.is_guard && m.x == 0 && m.state & MON_MIGRATING == 0 {
+        if m.is_guard && m.position.x == 0 && m.state & MON_MIGRATING == 0 {
             if self.moves > m.last_move {
                 self.move_guard(monster);
                 self.monsters.get_mut(monster).last_move = self.moves;
@@ -104,7 +104,12 @@ impl Game {
         // Put on or take off gear, unless the hero is close.
         let m = self.monsters.get(monster);
         if m.worn_mask.contains(WornSlots::SPECIAL) {
-            let far = distance_squared(m.x, m.y, m.believed_hero_x, m.believed_hero_y) > 3 * 3;
+            let far = distance_squared(
+                m.position.x,
+                m.position.y,
+                m.believed_hero_x,
+                m.believed_hero_y,
+            ) > 3 * 3;
             if m.peaceful || m.tameness != 0 || far {
                 let m = self.monsters.get_mut(monster);
                 m.worn_mask &= !WornSlots::SPECIAL;
@@ -144,7 +149,7 @@ impl Game {
             && self.monster_sees_hero(monster)
         {
             let m = self.monsters.get(monster);
-            let (x, y) = (m.x, m.y);
+            let (x, y) = (m.position.x, m.position.y);
             if self.vision.can_see_location(x, y)
                 && self.monster_distance_to_hero(monster) <= BOLT_LIM * BOLT_LIM
                 && self.fight_any_monster(monster)
@@ -245,7 +250,7 @@ impl Game {
     /// C: mon.c:minliquid_core()
     fn monster_in_liquid_core(&mut self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
-        let (x, y, species) = (m.x, m.y, m.species);
+        let (x, y, species) = (m.position.x, m.position.y, m.species);
         let t = self.monster_type_of(monster);
         let creature = Creature::Monster(monster);
         let water_wall = self.is_water_wall(x, y);
@@ -346,7 +351,7 @@ impl Game {
             // Life-saved, or changed into something that survives.
             let m = self.monsters.get(monster).clone();
             if !self.monster_in_air(&m) && !self.monster_type_of(monster).likes_lava() {
-                self.fire_damage_chain(m.inventory, false, false, m.x, m.y);
+                self.fire_damage_chain(m.inventory, false, false, m.position.x, m.position.y);
                 if !self.relocate_monster_with(monster, RLOC_MSG) {
                     self.deal_with_overcrowding(monster);
                 }
@@ -422,7 +427,7 @@ impl Game {
         let t = self.monster_types[m.species.index()];
         if m.cancelled
             || m.appearance_kind() != APPEARANCE_NOTHING
-            || self.vision.can_see_location(m.x, m.y)
+            || self.vision.can_see_location(m.position.x, m.position.y)
             || self.rng.below(3) != 0
             || self.hero.stuck_to == Some(monster)
         {
@@ -430,7 +435,7 @@ impl Game {
         }
         // Can't hide while trapped, except in pits.
         let held = m.trapped
-            && self.trap_at(Coord { x: m.x, y: m.y }).is_some_and(|t| {
+            && self.trap_at(m.position).is_some_and(|t| {
                 !crate::dungeon::trap::is_pit(i32::from(self.level.traps[t].kind))
             });
         if held
@@ -446,7 +451,7 @@ impl Game {
             }
             self.set_mimic_appearance(monster);
             true
-        } else if self.terrain_at(m.x, m.y) == Terrain::Room {
+        } else if self.terrain_at(m.position.x, m.position.y) == Terrain::Room {
             self.monsters.get_mut(monster).undetected = true;
             true
         } else {
@@ -464,7 +469,7 @@ impl Game {
         if !(t.is_hider() || hides_under) || m.undetected || m.appearance_kind() != 0 {
             return;
         }
-        let (x, y) = (m.x, m.y);
+        let (x, y) = (m.position.x, m.position.y);
         let seen = self.vision.could_see_bits_at(x, y);
         // Override vision, forcing hero to be unable to see monster's spot.
         let hidden = seen & !(crate::display::vision::IN_SIGHT | crate::display::vision::COULD_SEE);
@@ -578,7 +583,7 @@ impl Game {
                 if self.monster_vitals[species].seen_up_close {
                     continue;
                 }
-                let on_head = (x, y) == (m.x, m.y);
+                let on_head = (x, y) == (m.position.x, m.position.y);
                 if self.can_see_monster(monster)
                     || (self.monsters.get(monster).undetected && self.senses_monster(monster))
                 {
