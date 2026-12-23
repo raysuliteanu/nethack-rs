@@ -20,6 +20,7 @@ use crate::dungeon::level::{COLNO, Coord, ROWNO, RoomKind, Terrain};
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::MTSZ;
+use crate::monster::Monster;
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::monster::monster_type::NATTK;
 use crate::monster::positions::*;
@@ -2380,6 +2381,138 @@ impl Game {
         let messages = self.windows.message;
         self.window.display_window(messages, false);
         changed
+    }
+
+    /// Whether monster `monster` is scared away from (`x`, `y`): by a scroll of
+    /// scare monster, an altar (vampires) or an engraved Elbereth.
+    /// C: monmove.c:onscary()
+    pub(crate) fn on_scary_square(&self, x: i16, y: i16, monster: &Monster) -> bool {
+        use crate::tables::ids::{PM_ANGEL, PM_MINOTAUR};
+        let monster_type = &self.monster_types[monster.species as usize];
+        // Resistant to any scaring: Rodney, lawful minions, Angels, Riders.
+        if monster.is_wizard
+            || self.minion_is_lawful(monster)
+            || monster.species == PM_ANGEL
+            || monster_type.is_rider()
+        {
+            return false;
+        }
+        // Resistant to magical scaring: humans and uniques; (0, 0) asks about
+        // musical scaring.
+        let by_sound = (x, y) == (0, 0);
+        if !by_sound && (monster_type.symbol == S_HUMAN || monster_type.unique_corpse_statue()) {
+            return false;
+        }
+        // Shopkeepers in their shops, priests in their temples.
+        if (monster.is_shopkeeper && self.monster_in_his_shop(monster))
+            || (monster.is_priest && self.monster_in_his_temple(monster))
+        {
+            return false;
+        }
+        if by_sound {
+            return true;
+        }
+        if self.terrain_at(x, y) == Terrain::Altar
+            && (monster_type.symbol == S_VAMPIRE || monster.is_vampire_shapeshifter())
+        {
+            return true;
+        }
+        if self.object_kind_at(SCR_SCARE_MONSTER, x, y) {
+            return true;
+        }
+        // An engraved Elbereth, where the hero is or guarding objects; not
+        // in Gehennom or the endgame.
+        let Some(engraving) = self.engraving_at(x, y).map(|i| &self.level.engravings[i]) else {
+            return false;
+        };
+        let elbereth = self.engraving_text_at_strict(x, y, "Elbereth");
+        let hero_level = self.hero.level;
+        // C vobj_at(): any object here.
+        let objects_here = self.level.objects_at[x as usize * ROWNO + y as usize].is_some();
+        elbereth
+            && (self.hero_at(x, y) || (engraving.guards_objects && objects_here))
+            && !(monster.is_shopkeeper
+                || monster.is_guard
+                || !monster.can_see
+                || monster.peaceful
+                || monster.species == PM_MINOTAUR
+                || self.topology.in_hell(hero_level)
+                || self.topology.in_endgame(hero_level))
+    }
+
+    /// Sets where monster `monster` believes the hero is: exactly, unless the
+    /// hero is invisible to it, displaced or underwater, when it guesses.
+    /// C: monmove.c:set_apparxy()
+    pub(crate) fn set_believed_hero_position(&mut self, monster: MonsterId) {
+        let hero = self.hero.position;
+        let m = self.monsters.get(monster);
+        let (old_x, old_y) = (m.believed_hero_x, m.believed_hero_y);
+        // Pet knows your smell; grabber still has hold of you; monsters which
+        // know where you are don't suddenly forget, if you haven't moved away.
+        if m.tameness != 0
+            || self.hero.stuck_to == Some(monster)
+            || (old_x, old_y) == (hero.x, hero.y)
+        {
+            let m = self.monsters.get_mut(monster);
+            (m.believed_hero_x, m.believed_hero_y) = (hero.x, hero.y);
+            return;
+        }
+        let t = self.monster_type_of(monster);
+        let unseen = !m.can_see || (self.hero_invisible() && !t.perceives());
+        let displaced =
+            self.hero_displaced() && t.index != i32::from(crate::tables::ids::PM_DISPLACER_BEAST);
+        let spread: i32 = if self.underwater() {
+            1
+        } else if unseen {
+            // Xorns can smell quantities of valuable metal like that in solid
+            // gold coins, treat as seen.
+            let smells = t.index == i32::from(PM_XORN) && self.money_count() != 0;
+            i32::from(!smells)
+        } else if displaced {
+            if self.vision.could_see(old_x, old_y) {
+                2
+            } else {
+                1
+            }
+        } else {
+            0
+        };
+        let mut guess = hero;
+        // Without something like the following, invisibility and displacement
+        // are too powerful.
+        let finds = spread == 0
+            || if unseen {
+                self.rng.below(3) == 0
+            } else {
+                displaced && self.rng.below(4) == 0
+            };
+        if !finds {
+            let m = self.monsters.get(monster);
+            let (x, y) = (m.x, m.y);
+            for _ in 0..200 {
+                let target_x = hero.x - spread as i16 + self.rng.below(2 * spread + 1) as i16;
+                let target_y = hero.y - spread as i16 + self.rng.below(2 * spread + 1) as i16;
+                let fits = is_on_map(target_x, target_y)
+                    && (spread == 2 || (target_x, target_y) != (x, y))
+                    && ((target_x, target_y) == (hero.x, hero.y)
+                        || t.passes_walls()
+                        || self.accessible(target_x, target_y)
+                        || (self.closed_door(target_x, target_y)
+                            && (self
+                                .can_ooze(crate::monster::traits::Creature::Monster(monster))
+                                || self.can_turn_to_fog(monster))))
+                    && self.vision.could_see(target_x, target_y);
+                if fits {
+                    guess = Coord {
+                        x: target_x,
+                        y: target_y,
+                    };
+                    break;
+                } // Else, after 200 tries, it knows.
+            }
+        }
+        let m = self.monsters.get_mut(monster);
+        (m.believed_hero_x, m.believed_hero_y) = (guess.x, guess.y);
     }
 }
 
