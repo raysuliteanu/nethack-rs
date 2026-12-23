@@ -90,8 +90,7 @@ impl Game {
             if hero {
                 self.hero.alignment.kind != artifact.alignment
             } else {
-                t.alignment == crate::object::artifact::A_NONE
-                    || t.alignment.signum() != artifact.alignment
+                t.alignment == crate::game::A_NONE || t.alignment.signum() != artifact.alignment
             }
         } else if effects & SPFX_ATTK != 0 {
             if self.is_defended(creature, damage_type) {

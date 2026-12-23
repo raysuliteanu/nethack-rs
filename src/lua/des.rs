@@ -509,7 +509,7 @@ unsafe fn table_align(state: *mut ffi::lua_State) -> i32 {
 /// C macro: align.h:Align2amask()
 pub fn alignment_to_mask(x: i8) -> i32 {
     match x {
-        crate::object::artifact::A_NONE => 0,
+        crate::game::A_NONE => 0,
         1 => 4,
         x => i32::from(x) + 2,
     }
@@ -524,15 +524,13 @@ fn script_alignment_mask(game: &mut Game, script_mask: i32) -> Result<i32, &'sta
             // with C, whose Align2amask() macro calls noncoalignment()
             // once for each test and once more for its result.
             let base = game.hero.base_alignments[1];
-            Ok(
-                if game.non_coaligned(base) == crate::object::artifact::A_NONE {
-                    0
-                } else if game.non_coaligned(base) == 1 {
-                    4
-                } else {
-                    i32::from(game.non_coaligned(base)) + 2
-                },
-            )
+            Ok(if game.non_coaligned(base) == crate::game::A_NONE {
+                0
+            } else if game.non_coaligned(base) == 1 {
+                4
+            } else {
+                i32::from(game.non_coaligned(base)) + 2
+            })
         }
         AM_SPLEV_RANDOM => Ok(game.induced_align(80)),
         _ => Ok(script_mask & AM_MASK),

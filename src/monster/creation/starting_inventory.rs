@@ -10,8 +10,7 @@
 //! (`m_initweap()`, `m_initinv()`).
 //! C: makemon.c
 
-use super::A_LAWFUL;
-use crate::game::{Game, MonsterId};
+use crate::game::{A_LAWFUL, Game, MonsterId};
 use crate::support::util::sign_of;
 use crate::tables::MonsterType;
 use crate::tables::ids::*;
@@ -67,7 +66,7 @@ impl Game {
                         monster_type.alignment
                     };
                     if (self.rng.below(20) == 0 || monster_type.is_lord())
-                        && sign_of(i32::from(alignment)) == A_LAWFUL
+                        && sign_of(i32::from(alignment)) == i32::from(A_LAWFUL)
                     {
                         object = self.name_object(object, name, ONAME_RANDOM);
                     }

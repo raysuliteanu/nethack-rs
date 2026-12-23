@@ -15,11 +15,11 @@
 //! C: priest.c
 
 use crate::dungeon::teleport::RLOC_MSG;
+use crate::game::A_NONE;
 use crate::game::{Game, MonsterId};
 use crate::monster::Monster;
 use crate::monster::names::{Article, EXACT_NAME};
 use crate::monster::traits::Creature;
-use crate::object::artifact::A_NONE;
 use crate::object::names::grammar::plural_suffix;
 use crate::tables::MonsterType;
 use crate::tables::ids::*;
@@ -617,7 +617,7 @@ impl Game {
             self.monster_types[monster.species as usize].alignment
         };
         self.monster_types[monster.species as usize].is_minion()
-            && alignment != crate::object::artifact::A_NONE
+            && alignment != crate::game::A_NONE
             && alignment > 0
     }
 }

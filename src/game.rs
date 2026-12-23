@@ -406,6 +406,16 @@ pub struct HeroAlignment {
     pub abuse: u32,
 }
 
+/// No alignment, as of an altar to Moloch or an artifact (an `aligntyp`).
+/// C: A_NONE
+pub(crate) const A_NONE: i8 = -128;
+/// C: A_CHAOTIC
+pub(crate) const A_CHAOTIC: i8 = -1;
+/// C: A_NEUTRAL
+pub(crate) const A_NEUTRAL: i8 = 0;
+/// C: A_LAWFUL
+pub(crate) const A_LAWFUL: i8 = 1;
+
 /// The special items the hero carries.
 /// C: struct u_have
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]

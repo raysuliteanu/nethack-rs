@@ -18,7 +18,7 @@ use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{Coord, Terrain, cell_index};
 use crate::dungeon::trap::{TT_BURIEDBALL, TT_LAVA};
 use crate::end_of_game::{Death, Killer};
-use crate::game::{Game, MonsterId, ObjectId};
+use crate::game::{A_CHAOTIC, A_LAWFUL, A_NEUTRAL, A_NONE, Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::hero::movement::{EXT_ENCUMBER, HVY_ENCUMBER};
 use crate::hero::role::alignment_text;
@@ -32,11 +32,6 @@ use crate::object::names::grammar::plural;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, an_upper, capitalized, verb_tense};
 use crate::tables::ids::*;
-
-const A_NONE: i8 = -128;
-const A_CHAOTIC: i8 = -1;
-const A_NEUTRAL: i8 = 0;
-const A_LAWFUL: i8 = 1;
 
 /// In an altar's flags: it is in a temple.
 /// C: AM_SHRINE

@@ -24,7 +24,7 @@
 //!
 //! C: u_init.c
 
-use crate::game::{Game, ObjectId};
+use crate::game::{A_CHAOTIC, Game, ObjectId};
 use crate::object::{OBJ_FREE, OBJ_INVENT};
 use crate::tables::ids::*;
 
@@ -73,9 +73,6 @@ const UNDEF_BLESS: i8 = 2;
 /// C: RIGHT_HANDED, LEFT_HANDED
 pub(crate) const RIGHT_HANDED: u8 = 0;
 const LEFT_HANDED: u8 = 1;
-
-/// C: A_CHAOTIC
-const A_CHAOTIC: i8 = -1;
 
 /// C: NO_SPELL
 pub(crate) const NO_SPELL: i16 = 0;

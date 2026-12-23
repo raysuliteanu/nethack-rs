@@ -1215,7 +1215,7 @@ impl Game {
             if coaligned {
                 self.hero.divine_protection = 0;
             }
-            if t.alignment == crate::object::artifact::A_NONE {
+            if t.alignment == crate::game::A_NONE {
                 self.adjust_alignment(limit / 4); // BIG bonus.
             }
         } else if dead.tameness != 0 {

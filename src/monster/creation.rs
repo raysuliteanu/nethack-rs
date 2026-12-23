@@ -14,7 +14,7 @@
 //!
 //! C: makemon.c
 
-use crate::game::Game;
+use crate::game::{A_LAWFUL, A_NEUTRAL, A_NONE, Game};
 use crate::support::util::sign_of;
 use crate::tables::MonsterType;
 use crate::tables::ids::*;
@@ -23,8 +23,6 @@ mod making;
 pub(crate) mod species_choice;
 mod starting_inventory;
 
-/// C: A_NEUTRAL
-const A_NEUTRAL: i8 = 0;
 /// Alignment masks.
 /// C: AM_LAWFUL, AM_NEUTRAL, AM_CHAOTIC
 const AM_LAWFUL: i32 = 4;
@@ -34,8 +32,6 @@ const AM_CHAOTIC: i32 = 1;
 /// How many of a monster type can be born, by default.
 /// C: MAXMONNO
 pub(super) const MAXMONNO: i32 = 120;
-/// C: A_LAWFUL
-const A_LAWFUL: i32 = 1;
 /// What a mimic looks like.
 /// C: M_AP_NOTHING
 pub(crate) const APPEARANCE_NOTHING: u8 = 0;
@@ -223,7 +219,7 @@ impl Game {
                 alignment = i32::from(minion_info.alignment);
             }
             // Unless the alignment is none, -5, 0 or 5.
-            if alignment != i32::from(crate::object::artifact::A_NONE) {
+            if alignment != i32::from(A_NONE) {
                 alignment *= 5;
             }
         }
@@ -232,7 +228,7 @@ impl Game {
         let alignment_strength = alignment.abs();
         let malign = if monster_type.sound == MS_LEADER {
             -20
-        } else if alignment == i32::from(crate::object::artifact::A_NONE) {
+        } else if alignment == i32::from(A_NONE) {
             if peaceful { 0 } else { 20 }
         } else if monster_type.always_peaceful() {
             if peaceful {
@@ -272,7 +268,7 @@ impl Game {
         let object = self.make_object(object_type, true, false);
         let monster_type = self.monster_type_of(monster);
         let lawful_minion =
-            monster_type.is_minion() && self.monster_alignment_type(monster) == A_LAWFUL as i8;
+            monster_type.is_minion() && self.monster_alignment_type(monster) == A_LAWFUL;
         if monster_type.symbol == S_DEMON {
             if self.objects.get(object).blessed {
                 self.curse(object);

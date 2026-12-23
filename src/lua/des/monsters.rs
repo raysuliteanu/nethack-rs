@@ -377,7 +377,7 @@ fn create_monster(
     }
     let made = if m.alignment_mask != AM_SPLEV_RANDOM {
         let alignment = match altar_mask & AM_MASK {
-            0 => crate::object::artifact::A_NONE,
+            0 => crate::game::A_NONE,
             4 => 1,
             mask => mask as i8 - 2,
         };

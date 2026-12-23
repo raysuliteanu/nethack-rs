@@ -61,7 +61,7 @@ impl Game {
         } else {
             self.monster_types[monster.species as usize].alignment
         };
-        if alignment == crate::object::artifact::A_NONE {
+        if alignment == crate::game::A_NONE {
             alignment
         } else {
             alignment.signum()
@@ -904,7 +904,7 @@ impl Game {
 /// C macro: align.h:Amask2align()
 pub(crate) fn altar_alignment(mask: u8) -> i8 {
     match mask & 7 {
-        0 => crate::object::artifact::A_NONE,
+        0 => crate::game::A_NONE,
         4 => 1,
         mask => mask as i8 - 2,
     }
@@ -965,7 +965,7 @@ impl Game {
             return false;
         }
         let align = match level.door_flags & !AM_SHRINE & 7 {
-            0 => crate::object::artifact::A_NONE,
+            0 => crate::game::A_NONE,
             4 => 1,
             mask => mask as i8 - 2,
         };
@@ -990,8 +990,8 @@ impl Game {
         } else {
             self.monster_types[m.species as usize].alignment
         };
-        if alignment == crate::object::artifact::A_NONE {
-            crate::object::artifact::A_NONE
+        if alignment == crate::game::A_NONE {
+            crate::game::A_NONE
         } else {
             alignment.signum()
         }
@@ -1004,7 +1004,7 @@ mod tests {
 
     #[test]
     fn altar_masks_give_c_alignments() {
-        assert_eq!(altar_alignment(0), crate::object::artifact::A_NONE);
+        assert_eq!(altar_alignment(0), crate::game::A_NONE);
         assert_eq!(altar_alignment(1), -1);
         assert_eq!(altar_alignment(2), 0);
         assert_eq!(altar_alignment(4), 1);

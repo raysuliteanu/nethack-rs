@@ -414,7 +414,7 @@ impl Game {
         };
         let altar_mask = self.level.cell(shrine).expect("in the room").door_flags;
         let shrine_alignment = match altar_mask & 7 {
-            0 => crate::object::artifact::A_NONE,
+            0 => crate::game::A_NONE,
             4 => 1,
             mask => mask as i8 - 2,
         };
@@ -437,7 +437,7 @@ impl Game {
         self.set_malign(priest);
         // Now his or her goodies.
         if sanctum
-            && shrine_alignment == crate::object::artifact::A_NONE
+            && shrine_alignment == crate::game::A_NONE
             && self.topology.is_named(hero_level, "sanctum")
         {
             self.give_monster_object(priest, AMULET_OF_YENDOR);
@@ -517,7 +517,7 @@ impl Game {
             if self.topology.in_hell(hero_level) || self.topology.in_endgame(hero_level) {
                 return self.random_species_of_class(S_DEMON, 0);
             }
-            if let Some(demon) = self.random_ordinary_demon(crate::object::artifact::A_NONE) {
+            if let Some(demon) = self.random_ordinary_demon(crate::game::A_NONE) {
                 return Some(demon);
             }
             // Otherwise fall through to ghost, wraith or zombie.

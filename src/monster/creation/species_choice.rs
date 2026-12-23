@@ -12,8 +12,8 @@
 //! C: makemon.c
 //! C: questpgr.c
 
-use super::{A_NEUTRAL, AM_CHAOTIC, AM_LAWFUL, AM_NEUTRAL};
-use crate::game::Game;
+use super::{AM_CHAOTIC, AM_LAWFUL, AM_NEUTRAL};
+use crate::game::{A_NEUTRAL, A_NONE, Game};
 use crate::support::util::sign_of;
 use crate::tables::MonsterType;
 use crate::tables::ids::*;
@@ -319,7 +319,7 @@ impl Game {
     /// [`Game::random_aligned_species_of_class`].
     /// C: makemon.c:mkclass()
     pub(crate) fn random_species_of_class(&mut self, class: i8, class_flags: u16) -> Option<i16> {
-        self.random_aligned_species_of_class(class, class_flags, crate::object::artifact::A_NONE)
+        self.random_aligned_species_of_class(class, class_flags, A_NONE)
     }
 
     /// A random monster type of class `class` (of alignment `attack_type` unless
@@ -366,7 +366,7 @@ impl Game {
         let mut last = first;
         while last < special && self.monster_types[species_at(last)].symbol == class {
             let m = species_at(last);
-            if attack_type != crate::object::artifact::A_NONE
+            if attack_type != A_NONE
                 && sign_of(i32::from(self.monster_types[m].alignment))
                     != sign_of(i32::from(attack_type))
             {

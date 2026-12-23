@@ -15,7 +15,7 @@
 //! C: questpgr.c
 
 use crate::command::chronicle::{LOG_ARTIFACT, LOG_CONDUCT};
-use crate::game::{Game, ObjectId};
+use crate::game::{A_NONE, Game, ObjectId};
 use crate::tables::ids::AFTER_LAST_ARTIFACT;
 use crate::tables::ids::ART_GRIMTOOTH;
 use crate::tables::ids::{
@@ -25,9 +25,6 @@ use crate::tables::ids::{
 };
 use crate::tables::{ALIGNS, ARTIFACTS, Artifact};
 
-/// No alignment (an `aligntyp`).
-/// C: A_NONE
-pub(crate) const A_NONE: i8 = -128;
 /// The longest object or monster name, with its NUL.
 /// C: PL_PSIZ
 pub(crate) const PL_PSIZ: usize = 63;
