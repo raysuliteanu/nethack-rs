@@ -1,8 +1,7 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
 // from 2026. This file is derived from do.c, stairs.c, fountain.c, dungeon.c,
-// insight.c, mon.c, hack.c, botl.c, questpgr.c, invent.c, dothrow.c, dokick.c,
-// mkobj.c, pickup.c and worn.c. The Git history records each change and its
-// date.
+// mon.c, hack.c, botl.c, questpgr.c, invent.c, dothrow.c, dokick.c, mkobj.c,
+// pickup.c and worn.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Derek S. Ray, 2015.
@@ -419,38 +418,6 @@ impl Game {
             _ => return,
         };
         self.print_message(&text);
-    }
-
-    /// Records achievement `achievement` (C `ACH_*`), once.
-    /// C: insight.c:record_achievement()
-    pub(crate) fn record_achievement(&mut self, achievement: i8) {
-        let mut i = 0;
-        while self.hero.achievements[i] != 0 {
-            if self.hero.achievements[i].abs() == achievement.abs() {
-                // Already recorded.
-                return;
-            }
-            i += 1;
-        }
-        self.hero.achievements[i] = achievement;
-        // What is recorded during the final disclosure is not logged.
-        if !self.program_state.game_over {
-            self.log_achievement(achievement);
-        }
-    }
-
-    /// Takes achievement `achievement` back, if the hero has it.
-    /// C: insight.c:remove_achievement()
-    pub(crate) fn remove_achievement(&mut self, achievement: i8) -> bool {
-        let achievements = &mut self.hero.achievements;
-        let Some(at) = achievements
-            .iter()
-            .position(|a| a.abs() == achievement.abs())
-        else {
-            return false;
-        };
-        achievements.copy_within(at + 1.., at);
-        true
     }
 
     /// Takes the hero to level `new_level`: leaves and keeps the current
