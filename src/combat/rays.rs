@@ -759,7 +759,7 @@ impl Game {
         let Coord { x, y } = self.hero.position;
         let dice_count = ray.dice;
         // For the story of the hero's death, never hallucinated.
-        let what = crate::action::zap::FLASH_TYPES[flash as usize];
+        let what = crate::action::zap::rays::FLASH_TYPES[flash as usize];
         let mut damage = 0;
         match flash % 10 {
             ZT_MAGIC_MISSILE => {

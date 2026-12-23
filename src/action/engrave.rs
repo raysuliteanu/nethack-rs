@@ -806,7 +806,12 @@ impl Game {
             WAND_CLASS => {
                 if self.zappable(object) {
                     self.charge_for_use(object, false);
-                    if cursed && self.rng.below(crate::action::zap::WAND_BACKFIRE_CHANCE) == 0 {
+                    if cursed
+                        && self
+                            .rng
+                            .below(crate::action::zap::wands::WAND_BACKFIRE_CHANCE)
+                            == 0
+                    {
                         self.wand_explode(object, 0);
                         attempt.result = ECMD_TIME;
                         return false;
