@@ -29,16 +29,6 @@ pub(crate) const RLOC_MSG: u32 = 2;
 pub(crate) const RLOC_NOMSG: u32 = 4;
 
 impl Game {
-    /// C: mon.c:m_in_air()
-    pub(crate) fn monster_in_air(&self, monster: &Monster) -> bool {
-        let monster_type = &self.monster_types[monster.species as usize];
-        monster_type.is_flyer()
-            || monster_type.is_floater()
-            || (monster_type.is_clinger()
-                && self.has_ceiling(self.hero.level)
-                && monster.undetected)
-    }
-
     /// `on_scary_square()` for a monster not made yet, from its species alone.
     /// C: teleport.c:goodpos_onscary()
     fn good_position_on_scary(&self, x: i16, y: i16, species: i16) -> bool {

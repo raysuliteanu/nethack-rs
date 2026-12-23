@@ -1,15 +1,15 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from mondata.c, worn.c, mthrowu.c, shk.c,
-// wizard.c, teleport.c and mon.c. The Git history records each change and its
+// from 2026. This file is derived from mondata.c, mon.c, worn.c, mthrowu.c,
+// shk.c, wizard.c and teleport.c. The Git history records each change and its
 // date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2011.
+// Copyright (c) Derek S. Ray, 2015.
 // Copyright (c) Robert Patrick Rankin, 2013.
 // Copyright (c) Pasi Kallinen, 2016.
 // Copyright (c) Robert Patrick Rankin, 2012.
 // Copyright (c) Robert Patrick Rankin, 2016.
-// Copyright (c) Derek S. Ray, 2015.
 // NetHack may be freely redistributed.  See license for details.
 
 //! What a particular monster (or the hero, as C's `youmonst`) can do, sense
@@ -17,6 +17,7 @@
 //! the `monst.h` and `vision.h` macros.
 //!
 //! C: mondata.c
+//! C: mon.c
 
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::Monster;
@@ -829,5 +830,15 @@ impl Game {
                 self.see_worm_segments(monster);
             }
         }
+    }
+
+    /// C: mon.c:m_in_air()
+    pub(crate) fn monster_in_air(&self, monster: &Monster) -> bool {
+        let monster_type = &self.monster_types[monster.species as usize];
+        monster_type.is_flyer()
+            || monster_type.is_floater()
+            || (monster_type.is_clinger()
+                && self.has_ceiling(self.hero.level)
+                && monster.undetected)
     }
 }
