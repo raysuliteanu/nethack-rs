@@ -1,10 +1,9 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from potion.c, do_name.c and end.c. The Git
-// history records each change and its date.
+// from 2026. This file is derived from potion.c and end.c. The Git history
+// records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2013.
-// Copyright (c) Pasi Kallinen, 2018.
 // Copyright (c) Robert Patrick Rankin, 2012.
 // NetHack may be freely redistributed.  See license for details.
 
@@ -246,27 +245,6 @@ impl Game {
         }
     }
 
-    /// The name of a monster there is not.
-    /// C: do_name.c:bogusmon()
-    pub(crate) fn bogus_monster_name(&mut self) -> String {
-        self.bogus_monster_name_and_code().0
-    }
-
-    /// The name of a monster there is not, and the code in front of it for
-    /// what kind of name it is, if any.
-    /// C: do_name.c:bogusmon()
-    fn bogus_monster_name_and_code(&mut self) -> (String, Option<u8>) {
-        const MD_PAD_BOGONS: usize = 20;
-        let name = self.random_text_line("bogusmon", MD_PAD_BOGONS, true);
-        if name.is_empty() {
-            return ("bogon".to_owned(), None);
-        }
-        match name.strip_prefix(['-', '_', '+', '|', '=']) {
-            Some(rest) => (rest.to_owned(), Some(name.as_bytes()[0])),
-            None => (name, None),
-        }
-    }
-
     /// Remembers that delayed death `prop` would be from `killer`.
     /// C: end.c:delayed_killer()
     pub(crate) fn delayed_killer(&mut self, prop: u8, killer: Killer) {
@@ -401,38 +379,6 @@ impl Game {
         {
             self.delayed_killer(STONED, killer);
         }
-    }
-
-    /// A random monster's name, for a hallucinating hero.
-    /// C: do_name.c:rndmonnam()
-    pub(crate) fn random_monster_name(&mut self) -> String {
-        self.random_monster_name_and_code().0
-    }
-
-    /// [`Game::random_monster_name`], with a made-up monster's name code.
-    /// C: do_name.c:rndmonnam()
-    pub(crate) fn random_monster_name_and_code(&mut self) -> (String, Option<u8>) {
-        const BOGUSMONSIZE: i32 = 100;
-        let name = loop {
-            let name = self
-                .rng
-                .below_on_display_rng(i32::from(SPECIAL_PM) + BOGUSMONSIZE - i32::from(LOW_PM))
-                + i32::from(LOW_PM);
-            if name >= i32::from(SPECIAL_PM) {
-                break name;
-            }
-            let monster_type = &self.monster_types[name as usize];
-            if !monster_type.type_is_proper_name() && monster_type.generation_flags & G_NOGEN == 0 {
-                break name;
-            }
-        };
-        if name >= i32::from(SPECIAL_PM) {
-            return self.bogus_monster_name_and_code();
-        }
-        let gender = self.rng.below_on_display_rng(2) as usize;
-        let names = &self.monster_types[name as usize].names;
-        let name = names[gender].or(names[2]).expect("a name");
-        (name.to_owned(), None)
     }
 
     /// C: potion.c:self_invis_message()

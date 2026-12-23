@@ -521,4 +521,73 @@ impl Game {
             .his
             .unwrap_or("its")
     }
+
+    /// A random monster's name, for a hallucinating hero.
+    /// C: do_name.c:rndmonnam()
+    pub(crate) fn random_monster_name(&mut self) -> String {
+        self.random_monster_name_and_code().0
+    }
+
+    /// The name of a monster there is not.
+    /// C: do_name.c:bogusmon()
+    pub(crate) fn bogus_monster_name(&mut self) -> String {
+        self.bogus_monster_name_and_code().0
+    }
+
+    /// The name of a monster there is not, and the code in front of it for
+    /// what kind of name it is, if any.
+    /// C: do_name.c:bogusmon()
+    fn bogus_monster_name_and_code(&mut self) -> (String, Option<u8>) {
+        const MD_PAD_BOGONS: usize = 20;
+        let name = self.random_text_line("bogusmon", MD_PAD_BOGONS, true);
+        if name.is_empty() {
+            return ("bogon".to_owned(), None);
+        }
+        match name.strip_prefix(['-', '_', '+', '|', '=']) {
+            Some(rest) => (rest.to_owned(), Some(name.as_bytes()[0])),
+            None => (name, None),
+        }
+    }
+
+    /// [`Game::random_monster_name`], with a made-up monster's name code.
+    /// C: do_name.c:rndmonnam()
+    pub(crate) fn random_monster_name_and_code(&mut self) -> (String, Option<u8>) {
+        const BOGUSMONSIZE: i32 = 100;
+        let name = loop {
+            let name = self
+                .rng
+                .below_on_display_rng(i32::from(SPECIAL_PM) + BOGUSMONSIZE - i32::from(LOW_PM))
+                + i32::from(LOW_PM);
+            if name >= i32::from(SPECIAL_PM) {
+                break name;
+            }
+            let monster_type = &self.monster_types[name as usize];
+            if !monster_type.type_is_proper_name() && monster_type.generation_flags & G_NOGEN == 0 {
+                break name;
+            }
+        };
+        if name >= i32::from(SPECIAL_PM) {
+            return self.bogus_monster_name_and_code();
+        }
+        let gender = self.rng.below_on_display_rng(2) as usize;
+        let names = &self.monster_types[name as usize].names;
+        let name = names[gender].or(names[2]).expect("a name");
+        (name.to_owned(), None)
+    }
+
+    /// Names monster `monster` `name` (cut to `PL_PSIZ - 1` bytes).
+    /// C: do_name.c:christen_monst()
+    /// C: do_name.c:new_mgivenname()
+    pub(crate) fn name_monster(&mut self, monster: MonsterId, name: &str) {
+        let name = if name.len() + 1 > crate::object::artifact::PL_PSIZ {
+            &name[..crate::object::artifact::PL_PSIZ - 1]
+        } else {
+            name
+        };
+        let x = self
+            .monster_mut(monster)
+            .extensions
+            .get_or_insert_with(Default::default);
+        x.given_name = (!name.is_empty()).then(|| name.to_owned());
+    }
 }

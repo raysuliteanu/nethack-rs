@@ -500,22 +500,6 @@ impl Game {
             .any(|o| self.objects.get(o).cursed)
     }
 
-    /// Names monster `monster` `name` (cut to `PL_PSIZ - 1` bytes).
-    /// C: do_name.c:christen_monst()
-    /// C: do_name.c:new_mgivenname()
-    pub(crate) fn name_monster(&mut self, monster: MonsterId, name: &str) {
-        let name = if name.len() + 1 > crate::object::artifact::PL_PSIZ {
-            &name[..crate::object::artifact::PL_PSIZ - 1]
-        } else {
-            name
-        };
-        let x = self
-            .monster_mut(monster)
-            .extensions
-            .get_or_insert_with(Default::default);
-        x.given_name = (!name.is_empty()).then(|| name.to_owned());
-    }
-
     /// A random ghost name, or the player's.
     /// C: do_name.c:rndghostname()
     fn random_ghost_name(&mut self) -> String {
