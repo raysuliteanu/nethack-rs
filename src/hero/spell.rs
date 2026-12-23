@@ -989,7 +989,7 @@ impl Game {
             return false;
         }
         // Stop at what blocks it on the way.
-        const D_ISOPEN: u8 = 2;
+        use crate::dungeon::level::D_ISOPEN;
         let reached = crate::hero::hurtling::walk_path(hero, center, |x, y| {
             crate::dungeon::level::is_on_map(x, y)
                 && (crate::action::zap::zap_position(self.terrain_at(x, y))

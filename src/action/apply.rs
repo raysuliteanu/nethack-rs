@@ -26,10 +26,6 @@ mod tools;
 mod tools_on_monsters;
 mod weapon_tools;
 
-/// The state of a door.
-/// C: D_ISOPEN
-const D_ISOPEN: u8 = 2;
-
 /// C: c_obj_colors[]
 pub(super) const OBJ_COLORS: [&str; 16] = [
     "black",

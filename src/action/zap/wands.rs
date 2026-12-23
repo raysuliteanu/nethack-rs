@@ -20,10 +20,11 @@
 //! C: mhitu.c
 //! C: invent.c
 
-use super::{D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, ZT_FIRE, zap_position};
+use super::{ZT_FIRE, zap_position};
 use crate::combat::explosions::{BlastLook, BlastSource};
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::level::{D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED};
 use crate::game::{Game, ObjectId};
 use crate::monster::body_parts::{FACE, FOOT, HEAD};
 use crate::monster::traits::Creature;

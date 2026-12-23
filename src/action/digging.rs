@@ -19,6 +19,7 @@ use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME, MV_WALK, direction_from_de
 use crate::display::DISP_BEAM;
 use crate::display::DISP_END;
 use crate::dungeon::level::{Coord, RoomKind, Terrain, W_NONDIGGABLE, cell_index};
+use crate::dungeon::level::{D_BROKEN, D_NODOOR, D_TRAPPED};
 use crate::dungeon::trap::{TT_BURIEDBALL, TT_INFLOOR, TT_PIT, is_hole, is_pit};
 use crate::end_of_game::Killer;
 use crate::game::{Game, MonsterId, ObjectId};
@@ -27,7 +28,6 @@ use crate::hero::trap_effects::TT_WEB;
 use crate::monster::body_parts::FOOT;
 use crate::monster::body_parts::HEAD;
 use crate::monster::items::MIGR_RANDOM;
-use crate::monster::positions::{D_BROKEN, D_NODOOR, D_TRAPPED};
 use crate::monster::traits::Creature;
 use crate::monster::trap_effects::{FORCEBUNGLE, FORCETRAP};
 use crate::object::names::grammar::an;

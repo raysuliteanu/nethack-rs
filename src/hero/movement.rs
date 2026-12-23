@@ -510,11 +510,6 @@ pub(crate) const TEST_MOVE: i32 = 1;
 const TEST_TRAV: i32 = 2;
 const TEST_TRAP: i32 = 3;
 
-/// Door states.
-/// C: D_NODOOR, D_BROKEN, D_ISOPEN, D_CLOSED
-const D_NODOOR: u8 = 0;
-const D_BROKEN: u8 = 1;
-
 impl Game {
     /// Whether the hero could step onto the boulders at (`boulder_x`, `boulder_y`).
     /// C: hack.c:could_move_onto_boulder()

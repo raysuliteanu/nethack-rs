@@ -12,7 +12,7 @@
 //!
 //! C: extralev.c
 
-use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::level::{Coord, D_NODOOR, Terrain};
 use crate::game::Game;
 use crate::tables::ids::{
     ARROW, BOW, FAKE_AMULET_OF_YENDOR, FOOD_RATION, MACE, NO_MM_FLAGS, PLATE_MAIL, PM_GHOST,
@@ -23,9 +23,6 @@ const XL_UP: u8 = 1;
 const XL_DOWN: u8 = 2;
 const XL_LEFT: u8 = 4;
 const XL_RIGHT: u8 = 8;
-
-/// C `D_NODOOR`.
-const D_NODOOR: u8 = 0;
 
 /// One section of the grid: a room, or a crossing of corridors where
 /// there is none; the original C type is the anonymous struct of

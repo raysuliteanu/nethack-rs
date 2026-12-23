@@ -10,8 +10,8 @@
 //!
 //! C: music.c
 
-use crate::action::zap::D_NODOOR;
 use crate::command::{ECMD_OK, ECMD_TIME};
+use crate::dungeon::level::D_NODOOR;
 use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::dungeon::trap::{TT_BURIEDBALL, TT_PIT, is_pit};
 use crate::end_of_game::Killer;

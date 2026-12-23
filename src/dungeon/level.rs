@@ -223,6 +223,23 @@ impl Default for Cell {
     }
 }
 
+/// Door states, in `Cell::door_flags`. They stay plain `u8`: by terrain the
+/// same five bits of C's `rm.flags` hold wall modes, altar masks, drawbridge
+/// and ladder bits, and door states are compared by order.
+/// C: D_NODOOR
+pub(crate) const D_NODOOR: u8 = 0x00;
+/// C: D_BROKEN
+pub(crate) const D_BROKEN: u8 = 0x01;
+/// C: D_ISOPEN
+pub(crate) const D_ISOPEN: u8 = 0x02;
+/// C: D_CLOSED
+pub(crate) const D_CLOSED: u8 = 0x04;
+/// C: D_LOCKED
+pub(crate) const D_LOCKED: u8 = 0x08;
+/// Set together with `D_CLOSED` or `D_LOCKED`.
+/// C: D_TRAPPED
+pub(crate) const D_TRAPPED: u8 = 0x10;
+
 /// A room's special type, in C value order. Every type from `Shop` on is a
 /// shop.
 /// C: SHOPBASE
@@ -1612,9 +1629,6 @@ pub(crate) fn cell_index(x: i16, y: i16) -> usize {
 /// C: SET_LIT_RANDOM, SET_LIT_NOCHANGE
 const SET_LIT_RANDOM: i8 = -1;
 pub(crate) const SET_LIT_NOCHANGE: i8 = -2;
-
-const D_CLOSED: u8 = 4;
-const D_LOCKED: u8 = 0x08;
 
 impl crate::game::Game {
     /// C: mklev.c:count_level_features()

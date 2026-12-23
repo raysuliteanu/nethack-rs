@@ -9,17 +9,15 @@
 
 //! Corridor and door generation.
 
-use crate::dungeon::level::{COLNO, Coord, Level, ObjectKind, ROOM_OFFSET, ROWNO, Room, Terrain};
+use crate::dungeon::level::{
+    COLNO, Coord, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, Level, ObjectKind,
+    ROOM_OFFSET, ROWNO, Room, Terrain,
+};
 use crate::rng::GameRng;
 
 /// How much C's room for doors grows at a time.
 /// C: DOORINC
 const DOOR_ROOM_INCREMENT: usize = 20;
-const D_NODOOR: u8 = 0;
-const D_ISOPEN: u8 = 2;
-const D_LOCKED: u8 = 8;
-const D_CLOSED: u8 = 4;
-const D_TRAPPED: u8 = 16;
 
 /// What C `dosdoor()` reads from outside the level.
 pub(crate) struct DoorContext {

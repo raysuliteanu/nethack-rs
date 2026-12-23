@@ -887,9 +887,7 @@ impl Game {
             .level
             .cell(crate::dungeon::level::Coord { x, y })
             .expect("a map position");
-        const D_CLOSED: u8 = 0x04;
-        const D_LOCKED: u8 = 0x08;
-        const D_TRAPPED: u8 = 0x10;
+        use crate::dungeon::level::{D_CLOSED, D_LOCKED, D_TRAPPED};
         let terrain = cell.terrain;
         if terrain.is_obstructed()
             || terrain == Terrain::Tree

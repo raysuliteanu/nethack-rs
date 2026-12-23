@@ -13,8 +13,9 @@
 //! C: eat.c
 //! C: shk.c
 
-use super::{D_BROKEN, D_NODOOR, DO_MOVE, TEST_TRAP, TEST_TRAV};
+use super::{DO_MOVE, TEST_TRAP, TEST_TRAV};
 use crate::dungeon::level::Terrain;
+use crate::dungeon::level::{D_BROKEN, D_NODOOR};
 use crate::game::Game;
 use crate::game_loop::AfterMove;
 

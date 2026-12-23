@@ -10,9 +10,8 @@
 //!
 //! C: trap.c
 
-use crate::action::zap::{D_BROKEN, D_NODOOR};
 use crate::command::{ECMD_OK, ECMD_TIME};
-use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::level::{Coord, D_BROKEN, D_ISOPEN, D_NODOOR, D_TRAPPED, Terrain};
 use crate::dungeon::trap::is_pit;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::movement::{HVY_ENCUMBER, TEST_MOVE};
@@ -28,10 +27,6 @@ use crate::tables::ids::*;
 
 /// C: MAXULEV
 const MAX_EXPERIENCE_LEVEL: i32 = 30;
-/// C: D_ISOPEN
-const D_ISOPEN: u8 = 2;
-/// C: D_TRAPPED
-const D_TRAPPED: u8 = 16;
 /// More than this does not fit through a tight squeeze.
 /// C: WT_TOOMUCH_DIAGONAL
 const MAX_WEIGHT_DIAGONALLY: i32 = 600;

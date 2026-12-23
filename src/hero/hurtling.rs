@@ -10,13 +10,11 @@
 //!
 //! C: dothrow.c
 
-use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::level::{Coord, D_ISOPEN, Terrain};
 use crate::game::{Game, MonsterId};
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::an;
 use crate::tables::ids::*;
-
-const D_ISOPEN: u8 = 2;
 
 /// Steps along the line from `source` to `destination` until `check` says to stop:
 /// if it did, the spot before that.

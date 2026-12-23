@@ -22,7 +22,9 @@
 //! C: shknam.c
 //! C: priest.c
 
-use crate::dungeon::level::{Coord, ROOM_OFFSET, RoomKind, Terrain};
+use crate::dungeon::level::{
+    Coord, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, ROOM_OFFSET, RoomKind, Terrain,
+};
 use crate::game::{Game, MonsterId};
 use crate::level_generation::FILL_NORMAL;
 use crate::tables::SHTYPES;
@@ -38,13 +40,6 @@ use crate::tables::ids::{
     SPBOOK_CLASS, SPE_NOVEL, STATUE, TIN, TOUCHSTONE, VEGGY, W_ARMC, WAND_CLASS,
 };
 
-/// Door states.
-/// C: D_NODOOR, D_ISOPEN, D_CLOSED
-const D_NODOOR: u8 = 0x00;
-const D_ISOPEN: u8 = 0x02;
-const D_CLOSED: u8 = 0x04;
-const D_LOCKED: u8 = 0x08;
-const D_TRAPPED: u8 = 0x10;
 /// The size of a shopkeeper's name buffer.
 /// C: PL_NSIZ
 const PL_NSIZ: usize = 32;

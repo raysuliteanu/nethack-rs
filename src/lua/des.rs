@@ -467,12 +467,8 @@ pub(super) unsafe fn table_coord_at(
     }
 }
 
-const D_NODOOR: i32 = 0x00;
-const D_BROKEN: i32 = 0x01;
-const D_ISOPEN: i32 = 0x02;
-const D_CLOSED: i32 = 0x04;
-const D_LOCKED: i32 = 0x08;
-const D_TRAPPED: i32 = 0x10;
+/// A door state of `des.door()` only, not stored in a map location.
+/// C: D_SECRET
 const D_SECRET: i32 = 0x20;
 const W_NORTH: i32 = 1;
 const W_SOUTH: i32 = 2;

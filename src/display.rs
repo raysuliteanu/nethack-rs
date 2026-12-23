@@ -36,7 +36,7 @@ pub(crate) mod vision;
 mod wall_angles;
 
 use crate::dungeon::drawbridge::{DB_ICE, DB_LAVA, DB_MOAT, DB_UNDER};
-use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
+use crate::dungeon::level::{COLNO, Coord, D_BROKEN, D_ISOPEN, ROWNO, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::object::OBJ_FLOOR;
 use crate::tables::ids::*;
@@ -76,11 +76,6 @@ const WM_X_BL: u8 = 3;
 const WM_X_BR: u8 = 4;
 const WM_X_TLBR: u8 = 5;
 const WM_X_BLTR: u8 = 6;
-
-/// Door states, and which way a ladder goes.
-/// C: D_BROKEN, D_ISOPEN, LA_DOWN
-const D_BROKEN: u8 = 0x01;
-const D_ISOPEN: u8 = 0x02;
 
 /// Altar alignments.
 /// C: AM_MASK, enum altar_types

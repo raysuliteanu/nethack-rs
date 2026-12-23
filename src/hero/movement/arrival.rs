@@ -418,10 +418,10 @@ impl Game {
                 Terrain::Corridor | Terrain::Room => FLOOR,
                 Terrain::Door => {
                     let door = self.door_flags_at(x, y);
-                    const SHUT: u8 = crate::action::lock::D_CLOSED
-                        | crate::action::lock::D_LOCKED
-                        | crate::action::lock::D_TRAPPED;
-                    if door & crate::action::lock::D_ISOPEN != 0 {
+                    const SHUT: u8 = crate::dungeon::level::D_CLOSED
+                        | crate::dungeon::level::D_LOCKED
+                        | crate::dungeon::level::D_TRAPPED;
+                    if door & crate::dungeon::level::D_ISOPEN != 0 {
                         OPEN_DOOR
                     } else if door & SHUT != 0 {
                         SHUT_DOOR

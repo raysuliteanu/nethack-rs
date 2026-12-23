@@ -9,22 +9,13 @@
 //! Wands, rays and spells that work like them (`zap.c`).
 //! C: zap.c
 
-use crate::dungeon::level::Terrain;
+use crate::dungeon::level::{D_BROKEN, D_NODOOR, Terrain};
 
 pub(crate) mod item_destruction;
 pub(crate) mod monster_effects;
 mod object_effects;
 pub(crate) mod terrain_effects;
 pub(super) mod wands;
-
-/// The state of a door.
-/// C: D_*
-pub(super) const D_NODOOR: u8 = 0;
-pub(crate) const D_BROKEN: u8 = 1;
-const D_ISOPEN: u8 = 2;
-const D_CLOSED: u8 = 4;
-const D_LOCKED: u8 = 8;
-const D_TRAPPED: u8 = 16;
 
 /// Kinds of ray, as remainders of a type by 10. Types 0 to 9 are wands', 10
 /// to 19 spells' and 20 to 29 breath.

@@ -1740,9 +1740,7 @@ impl Game {
     /// C: invent.c:dfeature_at()
     /// C: dbridge.c:is_drawbridge_wall()
     pub(super) fn feature_at(&mut self, x: i16, y: i16) -> Option<String> {
-        const D_NODOOR: u8 = 0;
-        const D_ISOPEN: u8 = 2;
-        const D_BROKEN: u8 = 1;
+        use crate::dungeon::level::{D_BROKEN, D_ISOPEN, D_NODOOR};
         let level = *self.level.cell(Coord { x, y }).expect("a map position");
         let terrain = level.terrain;
         let mut map_symbol: Option<u32> = None;

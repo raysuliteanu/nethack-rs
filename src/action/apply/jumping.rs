@@ -11,8 +11,9 @@
 //! C: apply.c
 //! C: do.c
 
-use super::{D_ISOPEN, display_positions};
+use super::display_positions;
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
+use crate::dungeon::level::D_ISOPEN;
 use crate::dungeon::level::{Coord, Terrain};
 use crate::game::Game;
 use crate::hero::hurtling::walk_path;

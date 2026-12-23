@@ -14,13 +14,15 @@
 
 use super::rooms_and_maps::{INVALID_TYPE, check_map_char, check_param_table};
 use super::{
-    ANY_LOC, D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_SECRET, D_TRAPPED, DRY, HOT,
-    NO_LOC_WARN, ScriptCoord, W_ANY, W_EAST, W_NORTH, W_RANDOM, W_SOUTH, W_WEST, WET, game,
-    get_location, location_coord, optional_table_string, script_alignment_mask,
-    script_current_room, table_align, table_boolean, table_boolean_or, table_coord_at, table_int,
-    table_map_char, table_map_char_or, table_option, table_position, table_region,
+    ANY_LOC, D_SECRET, DRY, HOT, NO_LOC_WARN, ScriptCoord, W_ANY, W_EAST, W_NORTH, W_RANDOM,
+    W_SOUTH, W_WEST, WET, game, get_location, location_coord, optional_table_string,
+    script_alignment_mask, script_current_room, table_align, table_boolean, table_boolean_or,
+    table_coord_at, table_int, table_map_char, table_map_char_or, table_option, table_position,
+    table_region,
 };
-use crate::dungeon::level::{RoomKind, Terrain};
+use crate::dungeon::level::{
+    D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, RoomKind, Terrain,
+};
 use crate::game::Game;
 use crate::level_generation::special_level::LevelRegionKind;
 use crate::lua::ffi;
@@ -44,7 +46,13 @@ pub(super) unsafe extern "C" fn des_door(state: *mut ffi::lua_State) -> c_int {
             std::ptr::null(),
         ];
         const DOORSTATES2I: [i32; 7] = [
-            -1, D_ISOPEN, D_CLOSED, D_LOCKED, D_NODOOR, D_BROKEN, D_SECRET,
+            -1,
+            D_ISOPEN as i32,
+            D_CLOSED as i32,
+            D_LOCKED as i32,
+            D_NODOOR as i32,
+            D_BROKEN as i32,
+            D_SECRET,
         ];
         const WALLDIRS: [*const std::ffi::c_char; 7] = [
             c"all".as_ptr(),
@@ -76,7 +84,13 @@ pub(super) unsafe extern "C" fn des_door(state: *mut ffi::lua_State) -> c_int {
                     DOORSTATES2I[table_option(state, c"state", c"random", &DOORSTATES) as usize];
             }
             let game = game(state);
-            const RNDDOOR: [i32; 5] = [D_NODOOR, D_BROKEN, D_ISOPEN, D_CLOSED, D_LOCKED];
+            const RNDDOOR: [i32; 5] = [
+                D_NODOOR as i32,
+                D_BROKEN as i32,
+                D_ISOPEN as i32,
+                D_CLOSED as i32,
+                D_LOCKED as i32,
+            ];
             let door_flags = if door_state == -1 {
                 RNDDOOR[game.rng.below(RNDDOOR.len() as i32) as usize]
             } else {
@@ -117,26 +131,26 @@ fn create_door(
         if !secret {
             if game.rng.below(3) == 0 {
                 mask = if game.rng.below(5) == 0 {
-                    D_ISOPEN
+                    i32::from(D_ISOPEN)
                 } else if game.rng.below(6) == 0 {
-                    D_LOCKED
+                    i32::from(D_LOCKED)
                 } else {
-                    D_CLOSED
+                    i32::from(D_CLOSED)
                 };
-                if mask != D_ISOPEN && game.rng.below(25) == 0 {
-                    mask |= D_TRAPPED;
+                if mask != i32::from(D_ISOPEN) && game.rng.below(25) == 0 {
+                    mask |= i32::from(D_TRAPPED);
                 }
             } else {
-                mask = D_NODOOR;
+                mask = i32::from(D_NODOOR);
             }
         } else {
             mask = if game.rng.below(5) == 0 {
-                D_LOCKED
+                i32::from(D_LOCKED)
             } else {
-                D_CLOSED
+                i32::from(D_CLOSED)
             };
             if game.rng.below(20) == 0 {
-                mask |= D_TRAPPED;
+                mask |= i32::from(D_TRAPPED);
             }
         }
     }
@@ -241,8 +255,8 @@ fn selection_set_door(game: &mut Game, x: i16, y: i16, mut door_flags: i32) {
     }
     if door_flags & D_SECRET != 0 {
         door_flags &= !D_SECRET;
-        if door_flags < D_CLOSED {
-            door_flags = D_CLOSED;
+        if door_flags < i32::from(D_CLOSED) {
+            door_flags = i32::from(D_CLOSED);
         }
     }
     set_door_orientation(game, x, y);
@@ -519,7 +533,7 @@ pub(super) unsafe extern "C" fn des_drawbridge(state: *mut ffi::lua_State) -> c_
                 game.level.cell_mut(a).expect("isok").terrain = Terrain::DrawbridgeDown;
                 let c = game.level.cell_mut(b).expect("on the map");
                 c.terrain = Terrain::Door;
-                c.door_flags = D_NODOOR as u8;
+                c.door_flags = D_NODOOR;
             } else {
                 game.level.cell_mut(a).expect("isok").terrain = Terrain::DrawbridgeUp;
                 let c = game.level.cell_mut(b).expect("on the map");

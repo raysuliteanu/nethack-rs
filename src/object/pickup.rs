@@ -249,7 +249,7 @@ impl Game {
                     y: hero_y,
                 })
                 .expect("on the map");
-            const D_ISOPEN: u8 = 2;
+            use crate::dungeon::level::D_ISOPEN;
             match cell.terrain {
                 Terrain::Throne => {
                     // C `looted`, which is in the same flag bits.

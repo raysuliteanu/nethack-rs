@@ -15,7 +15,7 @@
 //! C: trap.c
 
 use crate::dungeon::LevelAddress;
-use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::level::{Coord, D_BROKEN, Terrain};
 use crate::game::Game;
 use crate::game::ObjectId;
 use crate::monster::traits::Creature;
@@ -38,8 +38,6 @@ use crate::tables::ids::{
 
 /// C: tower_of_flame
 pub(crate) const TOWER_OF_FLAME: &str = "tower of flame";
-/// C: D_BROKEN
-const D_BROKEN: u8 = 1;
 
 /// A boulder that a trap sends rolling, and how the hero takes it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

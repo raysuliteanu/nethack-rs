@@ -15,13 +15,13 @@
 //! C: detect.c
 
 use crate::display::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
+use crate::dungeon::level::D_TRAPPED;
 use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain, cell_index};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::interface::pick_position::{glyph_is_object, glyph_is_warning};
 use crate::monster::body_parts::{FOOT, HEAD, NOSE, TOE};
 use crate::monster::names::{Article, SUPPRESS_SADDLE};
-use crate::monster::positions::D_TRAPPED;
 use crate::monster::traits::Creature;
 use crate::object::Object;
 use crate::object::names::grammar::plural;
@@ -1376,7 +1376,7 @@ impl Game {
 
     /// C: detect.c:openone()
     fn open_everything_at(&mut self, x: i16, y: i16, count: &mut i32) {
-        use crate::monster::positions::{D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR};
+        use crate::dungeon::level::{D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR};
         let at = Coord { x, y };
         let pile = self.level.objects_at[cell_index(x, y)];
         for object in self.objects.next_here_chain(pile) {
@@ -1476,7 +1476,7 @@ impl Game {
     /// Whether the map shows a trapped door of `kind` at (`x`, `y`).
     /// C: detect.c:trapped_door_at()
     pub(crate) fn trapped_door_at(&mut self, kind: i32, x: i16, y: i16) -> bool {
-        use crate::monster::positions::{D_BROKEN, D_ISOPEN, D_NODOOR};
+        use crate::dungeon::level::{D_BROKEN, D_ISOPEN, D_NODOOR};
         if !crate::display::glyph_is_trap(self.glyph_at(x, y))
             || kind != TRAPPED_DOOR
             || (self.hallucination() && self.rng.below(20) != 0)

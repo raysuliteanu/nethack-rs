@@ -10,9 +10,9 @@
 //!
 //! C: objnam.c
 
-use crate::action::lock::{D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED};
 use crate::dungeon::drawbridge::{DB_FLOOR, DB_ICE, DB_LAVA, DB_MOAT, DB_UNDER};
 use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain, W_NONDIGGABLE, W_NONPASSWALL};
+use crate::dungeon::level::{D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED};
 use crate::game::Game;
 use crate::object::names::grammar::{an, an_upper, capitalized};
 use crate::object::names::wish_parsing::starts_with_ignore_case;

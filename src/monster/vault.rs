@@ -15,7 +15,7 @@
 
 use crate::dungeon::LevelAddress;
 use crate::dungeon::level::is_on_map;
-use crate::dungeon::level::{Coord, ROOM_OFFSET, RoomKind, Terrain};
+use crate::dungeon::level::{Coord, D_NODOOR, ROOM_OFFSET, RoomKind, Terrain};
 use crate::dungeon::teleport::{RLOC_ERR, RLOC_MSG, RLOC_NOMSG};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::movement::RoomString;
@@ -30,8 +30,6 @@ const GUARD_TIME: i32 = 30;
 /// The longest corridor.
 /// C: FCSIZ
 pub(crate) const MAX_CORRIDOR: usize = 21 + 80;
-/// C: D_NODOOR
-const D_NODOOR: u8 = 0;
 
 /// One spot of the temporary corridor, and what was there before.
 /// C: struct fakecorridor

@@ -14,7 +14,7 @@
 //! C: mon.c
 //! C: steed.c
 
-use crate::dungeon::level::{COLNO, Coord, ROWNO, RoomKind, Terrain};
+use crate::dungeon::level::{COLNO, Coord, D_BROKEN, D_CLOSED, D_LOCKED, ROWNO, RoomKind, Terrain};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::traits::Creature;
 use crate::tables::ids::*;
@@ -56,14 +56,6 @@ const ALLOW_BARS: StepPermissions = StepPermissions::from_bits_retain(0x1000_000
 const ALLOW_SANCT: StepPermissions = StepPermissions::from_bits_retain(0x2000_0000);
 const ALLOW_SSM: StepPermissions = StepPermissions::from_bits_retain(0x4000_0000);
 const NOGARLIC: StepPermissions = StepPermissions::from_bits_retain(0x8000_0000);
-
-/// C door states (`D_*`).
-pub(crate) const D_NODOOR: u8 = 0x00;
-pub(crate) const D_BROKEN: u8 = 0x01;
-pub(crate) const D_ISOPEN: u8 = 0x02;
-pub(crate) const D_CLOSED: u8 = 0x04;
-pub(crate) const D_LOCKED: u8 = 0x08;
-pub(crate) const D_TRAPPED: u8 = 0x10;
 
 /// A position a monster can step to, and what that takes (`ALLOW_*`).
 /// C: struct mfndposdata, one entry of `poss` and `info`

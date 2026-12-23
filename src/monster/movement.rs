@@ -18,7 +18,10 @@ use crate::combat::monster_attacks_monster::{
     ATTACK_AGGRESSOR_DIED, ATTACK_DEFENDER_DIED, ATTACK_HIT,
 };
 use crate::dungeon::level::is_on_map;
-use crate::dungeon::level::{COLNO, Coord, ROWNO, RoomKind, Terrain};
+use crate::dungeon::level::{
+    COLNO, Coord, D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, ROWNO, RoomKind,
+    Terrain,
+};
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::MTSZ;

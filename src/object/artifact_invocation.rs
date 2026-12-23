@@ -627,7 +627,7 @@ impl Game {
     /// map does not show.
     /// C: artifact.c:count_surround_traps()
     fn hidden_trap_at(&self, x: i16, y: i16) -> bool {
-        const D_TRAPPED: u8 = 0x10;
+        use crate::dungeon::level::D_TRAPPED;
         let at = crate::dungeon::level::Coord { x, y };
         if crate::display::glyph_is_trap(self.glyph_at(x, y)) {
             return false;

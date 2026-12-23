@@ -679,8 +679,7 @@ impl Game {
                 }
                 S_ndoor if self.is_drawbridge_wall(x, y) => "open drawbridge portcullis".to_owned(),
                 S_ndoor => {
-                    const D_BROKEN: u8 = 0x01;
-                    const D_TRAPPED: u8 = 0x10;
+                    use crate::dungeon::level::{D_BROKEN, D_TRAPPED};
                     if cell.door_flags & !D_TRAPPED == D_BROKEN {
                         "broken door".to_owned()
                     } else {

@@ -16,7 +16,9 @@
 //! C: trap.c
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
-use crate::dungeon::level::{Coord, Terrain};
+use crate::dungeon::level::{
+    Coord, D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, Terrain,
+};
 use crate::flags::{AUTOUNLOCK_APPLY_KEY, AUTOUNLOCK_KICK, AUTOUNLOCK_UNTRAP};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::OccupationAction;
@@ -26,15 +28,6 @@ use crate::object::OBJ_FLOOR;
 use crate::object::names::grammar::{an, capitalized};
 use crate::shop::goods::Alteration;
 use crate::tables::ids::*;
-
-/// Door states.
-/// C: D_NODOOR, D_BROKEN, D_ISOPEN, D_CLOSED
-pub(crate) const D_NODOOR: u8 = 0;
-pub(crate) const D_BROKEN: u8 = 1;
-pub(crate) const D_ISOPEN: u8 = 2;
-pub(crate) const D_CLOSED: u8 = 4;
-pub(crate) const D_LOCKED: u8 = 8;
-pub(crate) const D_TRAPPED: u8 = 16;
 
 /// The lock that the hero is picking or forcing.
 /// C: struct xlock_s

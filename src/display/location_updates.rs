@@ -473,8 +473,7 @@ impl Game {
         if !self.can_reach_floor(false) {
             // Levitating: walls, closed doors and boulders can be felt,
             // and whether the hero is in a room, doorway or corridor.
-            const D_CLOSED: u8 = 0x04;
-            const D_LOCKED: u8 = 0x08;
+            use crate::dungeon::level::{D_CLOSED, D_LOCKED};
             if cell.terrain.is_obstructed()
                 || (cell.terrain == Terrain::Door && cell.door_flags & (D_LOCKED | D_CLOSED) != 0)
             {

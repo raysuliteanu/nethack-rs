@@ -15,12 +15,12 @@
 //! C: mon.c
 
 use crate::dungeon::level::{Coord, ROWNO};
+use crate::dungeon::level::{D_NODOOR, D_TRAPPED};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::names::{
     AUGMENT_IT, Article, NameSuppression, SUPPRESS_HALLUCINATION, SUPPRESS_INVISIBLE, SUPPRESS_IT,
     SUPPRESS_NAME, SUPPRESS_SADDLE, species_name,
 };
-use crate::monster::positions::{D_NODOOR, D_TRAPPED};
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::possessive;
 use crate::object::names::grammar::{an, capitalized};

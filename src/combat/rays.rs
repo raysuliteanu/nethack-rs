@@ -1457,7 +1457,7 @@ impl Game {
                     // If a shop door gets broken, add it to the shk's fix list
                     // (no cost to player).
                     let door = self.level.cell(Coord { x, y }).expect("on the map");
-                    if door.door_flags == crate::action::zap::D_BROKEN
+                    if door.door_flags == crate::dungeon::level::D_BROKEN
                         && self.shop_room_at(x, y) != 0
                     {
                         self.add_damage(x, y, 0);
