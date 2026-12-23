@@ -410,7 +410,8 @@ pub(in crate::object) fn starts_with_ignore_case(s: &[u8], word: &[u8]) -> bool 
 impl Game {
     /// The object type named `name` in class `class` (any class if 0),
     /// chosen by probability among the matches; `extra_probability` is added to
-    /// each one's chance. `STRANGE_OBJECT` if none.
+    /// each one's chance. `STRANGE_OBJECT` if none: not an `Option`, as
+    /// most callers store it where `STRANGE_OBJECT` means unknown.
     /// C: objnam.c:rnd_otyp_by_namedesc()
     pub(crate) fn random_type_by_name_or_description(
         &mut self,

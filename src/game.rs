@@ -45,6 +45,12 @@ use crate::tables::{MONSTERS, MonsterType, RACES, ROLES, Race, Role};
 pub struct ObjectId(pub u32);
 
 /// A monster's identity: C `m_id` (ADR 0004).
+///
+/// The `u32` fields that refer to a monster or an object by id, with 0 for
+/// none (`leader_id`, `thief_id`, the `ActionContext` ids, ...), stay
+/// integers rather than `Option<MonsterId>` or `Option<ObjectId>`: C
+/// compares them with ids directly, and a save may hold a monster or an
+/// object with id 0, which then matches.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct MonsterId(pub u32);
 
@@ -137,7 +143,8 @@ pub struct Hero {
     /// against `LOW_PM`.
     /// C: u.ugrave_arise
     pub rises_as: i16,
-    /// The lycanthropy the hero has, or `NON_PM`.
+    /// The lycanthropy the hero has, or `NON_PM`: not an `Option`, as
+    /// callers order it against `LOW_PM`.
     /// C: u.ulycn
     pub lycanthropy: Species,
     /// The highest experience level reached.
@@ -179,9 +186,12 @@ pub struct Hero {
     /// Protection from the protection spell.
     /// C: u.uspellprot
     pub spell_protection: u8,
-    /// The vampire the hero is when shapeshifted, or `NON_PM`.
+    /// The vampire the hero is when shapeshifted, or `NON_PM`: not an
+    /// `Option`, as callers order it against `LOW_PM`.
     /// C: gy.youmonst.cham
     pub shapeshifter_species: Species,
+    /// The saved copy of `shapeshifter_species`, so `NON_PM` if none as
+    /// that field is.
     /// C: u.mcham
     pub vampire_species: Species,
     /// How long and in what the hero is stuck.

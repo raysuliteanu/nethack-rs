@@ -32,6 +32,8 @@ pub struct ActionContext {
     pub mysterious_force: i32,
     /// C: svc.context.rndencode
     pub random_encoding: i32,
+    /// `NON_PM` if none: an `int` in the save, wider than a `Species`, so
+    /// not an `Option` of one.
     /// C: svc.context.startingpet_typ
     pub starting_pet_species: i32,
     /// C: svc.context.warnlevel
@@ -186,6 +188,8 @@ pub struct WarningTypeInfo {
     /// C: svc.context.warntype.polyd
     pub polymorphed: MonsterFlags2,
     pub species: Option<usize>,
+    /// `NON_PM` if none: not an `Option`, as it is ordered against 0 and
+    /// keeps any value a save holds (`species` is `None` for those).
     /// C: svc.context.warntype.speciesidx
     pub species_index: Species,
 }

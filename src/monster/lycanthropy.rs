@@ -17,7 +17,8 @@ use crate::monster::pet_movement::FULL_MOON;
 use crate::tables::Species;
 use crate::tables::ids::*;
 
-/// The other form of werecreature `species`, or `NON_PM`.
+/// The other form of werecreature `species`, or `NON_PM`: not an `Option`,
+/// as a caller orders it against `LOW_PM`.
 /// C: were.c:counter_were()
 pub(crate) fn other_were_form(species: Species) -> Species {
     match species {
@@ -31,7 +32,9 @@ pub(crate) fn other_were_form(species: Species) -> Species {
     }
 }
 
-/// The werecreature whose animal form is like `species`, or `NON_PM`.
+/// The werecreature whose animal form is like `species`, or `NON_PM`: not
+/// an `Option`, as callers compare it with `Hero::lycanthropy`, which may
+/// be `NON_PM` too.
 /// C: were.c:were_beastie()
 pub(crate) fn were_form_like(species: Species) -> Species {
     match species {

@@ -322,8 +322,8 @@ pub struct MonsterExtensions {
     /// C: ebones
     pub remnant: Option<RemnantInfo>,
     /// What a mimic poses as (`NON_PM` when unset). An `int` in C, kept at
-    /// that width as the save holds it, so not a [`crate::tables::Species`];
-    /// wrapped as one where it is read.
+    /// that width as the save holds it, so not a [`crate::tables::Species`]
+    /// nor an `Option` of one; wrapped as one where it is read.
     /// C: mcorpsenm
     pub corpse_species: i32,
 }
@@ -359,6 +359,7 @@ pub struct Monster {
     /// The monster index C saves for `data`.
     /// C: mnum
     pub species_index: Species,
+    /// `NON_PM` if none: not an `Option`, as callers order it against `LOW_PM`.
     /// C: cham
     pub shapeshifter_species: Species,
     pub movement: i16,

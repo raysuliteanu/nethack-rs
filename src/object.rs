@@ -110,6 +110,8 @@ pub struct Object {
     pub class: i8,
     /// C: invlet
     pub inventory_letter: i8,
+    /// The artifact number, 0 if none: not an `Option<ArtifactNumber>`, as
+    /// callers order it and index with it, and it is narrower than one.
     /// C: oartifact
     pub artifact: i8,
     /// Where the object is (`OBJ_*`).
