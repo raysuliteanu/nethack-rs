@@ -84,18 +84,6 @@ pub(super) fn birth_limit(species: i16) -> i32 {
 }
 
 impl Game {
-    fn monster(&self, id: crate::game::MonsterId) -> &crate::monster::Monster {
-        self.monsters.get(id)
-    }
-
-    fn monster_mut(&mut self, id: crate::game::MonsterId) -> &mut crate::monster::Monster {
-        self.monsters.get_mut(id)
-    }
-
-    pub(crate) fn monster_type_of(&self, id: crate::game::MonsterId) -> MonsterType {
-        self.monster_types[self.monster(id).species as usize]
-    }
-
     /// Counts a birth of monster type `species` (with `tally`) and makes it
     /// extinct when it reaches its limit or is unique; true if one may be
     /// made.

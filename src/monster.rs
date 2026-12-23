@@ -56,6 +56,7 @@ use std::collections::HashMap;
 use crate::Coordxy;
 use crate::dungeon::level::Coord;
 use crate::game::{MonsterId, ObjectId};
+use crate::tables::MonsterType;
 
 /// The size of `struct monst` on the 64-bit lanes; the oracle tests record
 /// every field's offset for the save codec.
@@ -772,6 +773,18 @@ impl crate::game::Game {
             ));
         }
         self.instance_flags.monsters_to_purge = 0;
+    }
+
+    pub(crate) fn monster_type_of(&self, id: crate::game::MonsterId) -> MonsterType {
+        self.monster_types[self.monster(id).species as usize]
+    }
+
+    fn monster(&self, id: crate::game::MonsterId) -> &crate::monster::Monster {
+        self.monsters.get(id)
+    }
+
+    fn monster_mut(&mut self, id: crate::game::MonsterId) -> &mut crate::monster::Monster {
+        self.monsters.get_mut(id)
     }
 }
 
