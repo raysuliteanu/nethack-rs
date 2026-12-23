@@ -762,7 +762,7 @@ impl Game {
             }
         }
         let typed = self.ask_line("What tune are you playing? [5 notes, A-G]");
-        let typed = crate::util::collapse_spaces(typed.as_ref());
+        let typed = crate::support::util::collapse_spaces(typed.as_ref());
         if typed.first() == Some(&0x1b) {
             return None;
         }

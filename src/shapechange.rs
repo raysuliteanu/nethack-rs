@@ -391,7 +391,7 @@ impl Game {
             }
             class = None;
             let answer = self.ask_line(&query);
-            let answer = crate::util::collapse_spaces(answer.as_bytes());
+            let answer = crate::support::util::collapse_spaces(answer.as_bytes());
             let answer = String::from_utf8_lossy(&answer).into_owned();
             if answer.starts_with('\x1b') {
                 break;

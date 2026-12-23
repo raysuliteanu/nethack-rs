@@ -12,12 +12,12 @@
 //! the game write them too, also at the same time.
 //! C: topten.c
 
-use crate::calendar::{LocalTime, yyyymmdd};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::role::{race_from_name, role_from_name};
 use crate::level::COLNO;
 use crate::program::playground::{Playground, user_id};
+use crate::support::calendar::{LocalTime, yyyymmdd};
 use crate::tables::ids::*;
 use crate::tables::{ALIGNS, GENDERS, ROLES};
 
@@ -270,7 +270,7 @@ impl Game {
                 } else {
                     format!(
                         "You reached the {rank}{} place on the top {} list.",
-                        crate::util::ordinal_suffix(rank as i32),
+                        crate::support::util::ordinal_suffix(rank as i32),
                         self.system_options.most_entries
                     )
                 };

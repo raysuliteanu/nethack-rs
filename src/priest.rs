@@ -300,7 +300,8 @@ impl Game {
             avoid = false;
         }
         let following = is_shopkeeper && self.shop_of(monster).following;
-        let distance = |x: i16, y: i16| crate::util::distance_squared(x, y, goal_x, goal_y);
+        let distance =
+            |x: i16, y: i16| crate::support::util::distance_squared(x, y, goal_x, goal_y);
         let (mut x, mut y, mut info) = (old_x, old_y, 0);
         loop {
             let mut choices = 0;
@@ -324,7 +325,7 @@ impl Game {
                 }
             }
             let hero = self.hero.position;
-            let in_line = crate::util::shares_line(old_x, old_y, hero.x, hero.y);
+            let in_line = crate::support::util::shares_line(old_x, old_y, hero.x, hero.y);
             if is_priest && avoid && (x, y) == (old_x, old_y) && in_line {
                 // Might as well move closer, as long as it stays lined up.
                 avoid = false;
@@ -810,7 +811,7 @@ impl Game {
             }
             1 => {
                 let god = self.alignment_god_name(alignment);
-                let gods = crate::util::s_suffix(god.as_bytes());
+                let gods = crate::support::util::s_suffix(god.as_bytes());
                 let gods = String::from_utf8_lossy(&gods);
                 self.print_message(&format!(
                     "{gods} voice booms:  \"How darest thou harm my servant!\""

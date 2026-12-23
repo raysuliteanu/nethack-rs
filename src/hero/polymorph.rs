@@ -513,9 +513,10 @@ impl Game {
             let mut tries = 5;
             while tries > 0 {
                 let answer = self.ask_line("Become what kind of monster? [type the name]");
-                let answer =
-                    String::from_utf8_lossy(&crate::util::collapse_spaces(answer.as_bytes()))
-                        .into_owned();
+                let answer = String::from_utf8_lossy(&crate::support::util::collapse_spaces(
+                    answer.as_bytes(),
+                ))
+                .into_owned();
                 species = NON_PM;
                 if answer.starts_with('\x1b') && controlled {
                     self.print_message("Never mind.");

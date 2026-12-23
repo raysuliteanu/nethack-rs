@@ -204,9 +204,9 @@ impl Game {
             buf.push_str(&name);
             name_at_start = matches!(code, Some(b'-' | b'+' | b'='));
         } else if let Some(name) = given_name.filter(|_| do_name) {
-            let title = crate::util::find_substring_ignore_case(name.as_bytes(), b" the ");
+            let title = crate::support::util::find_substring_ignore_case(name.as_bytes(), b" the ");
             if monster_type.index == i32::from(PM_GHOST) {
-                let possessive = crate::util::s_suffix(name.as_bytes());
+                let possessive = crate::support::util::s_suffix(name.as_bytes());
                 buf.push_str(&String::from_utf8_lossy(&possessive));
                 buf.push_str(" ghost");
                 name_at_start = true;

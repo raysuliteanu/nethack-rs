@@ -26,9 +26,9 @@ use crate::monster_creation::{
 };
 use crate::monster_death::XKILL_NOMSG;
 use crate::monster_traits::Creature;
+use crate::support::util::distance_squared;
 use crate::tables::ids::*;
 use crate::teleport::{RLOC_MSG, RLOC_NOMSG, is_on_map};
-use crate::util::distance_squared;
 
 impl Game {
     /// Lets each monster with enough movement act; true if any could.
@@ -680,6 +680,6 @@ impl Game {
     /// Whether it is night by the clock.
     /// C: calendar.c:night()
     pub fn night(&self) -> bool {
-        crate::calendar::night(&crate::calendar::LocalTime::from_epoch(self.now))
+        crate::support::calendar::night(&crate::support::calendar::LocalTime::from_epoch(self.now))
     }
 }

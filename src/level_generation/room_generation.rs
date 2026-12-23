@@ -914,7 +914,7 @@ impl Level {
         // Upstream bug UB-002 (docs/upstream-bugs.md): bug-compatible with
         // C, which qsort()s by lx alone, so rooms with equal lx come out in
         // the platform's qsort() order (ADR 0007).
-        crate::c_qsort::c_qsort(&mut self.rooms, MKROOM_C_SIZE, room_order);
+        crate::support::c_qsort::c_qsort(&mut self.rooms, MKROOM_C_SIZE, room_order);
         // ri[old index] = new index, as C builds it.
         let mut new_index = [0_usize; MAX_ROOMS + 1];
         for (index, room) in self.rooms.iter().enumerate() {

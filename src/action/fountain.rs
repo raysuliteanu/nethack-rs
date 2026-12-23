@@ -264,7 +264,7 @@ impl Game {
             || self.hero_at(x, y)
             || self
                 .rng
-                .below(1 + crate::util::chebyshev_distance(hero.x, hero.y, x, y))
+                .below(1 + crate::support::util::chebyshev_distance(hero.x, hero.y, x, y))
                 != 0
             || self.terrain_at(x, y) != Terrain::Room
             || self.object_kind_at(BOULDER, x, y)

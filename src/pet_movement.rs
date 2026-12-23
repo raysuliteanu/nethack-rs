@@ -25,9 +25,9 @@ use crate::monster_names::species_name;
 use crate::monster_positions::*;
 use crate::monster_traits::Creature;
 use crate::object_names::{an, verb_tense};
+use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::ids::*;
 use crate::teleport::is_on_map;
-use crate::util::{chebyshev_distance, distance_squared, sign_of};
 
 /// C: FULL_MOON
 pub const FULL_MOON: i32 = 4;

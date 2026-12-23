@@ -2589,7 +2589,7 @@ impl Game {
             let mut name = self
                 .corpse_name(object, None, crate::object_names::CXN_PFX_THE)
                 .into_bytes();
-            crate::util::capitalize_first(&mut name);
+            crate::support::util::capitalize_first(&mut name);
             String::from_utf8_lossy(&name).into_owned()
         } else {
             self.the_object_with_verb(object, None)

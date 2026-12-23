@@ -23,7 +23,6 @@
 //! that `recover` can make a save file from.
 //! C: save.c
 
-use crate::calendar::{LocalTime, yyyymmddhhmmss};
 use crate::display::light::{LightId, LightSource};
 use crate::game::{Game, MonsterId, ObjectId, Restoring};
 use crate::level::{COLNO, Coord, ROWNO, Room, cell_index};
@@ -35,6 +34,7 @@ use crate::persistence::save_structs::{
     SavedObjectType, SavedPlace,
 };
 use crate::program::playground::VISITED;
+use crate::support::calendar::{LocalTime, yyyymmddhhmmss};
 use crate::tables::ids::{W_BALL, W_CHAIN};
 use crate::timer::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, TimerArg};
 
@@ -832,7 +832,7 @@ impl Game {
         let mut init = true;
         while let Some(message) = self.window.get_message_history(init) {
             init = false;
-            let message = &message.as_bytes()[..message.len().min(crate::util::BUFSZ - 1)];
+            let message = &message.as_bytes()[..message.len().min(crate::support::util::BUFSZ - 1)];
             if !message.is_empty() {
                 writer.i32(message.len() as i32);
                 writer.bytes(message);

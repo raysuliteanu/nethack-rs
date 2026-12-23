@@ -697,10 +697,10 @@ impl Game {
             );
         }
         // For gameover, these have been obtained in really_done().
-        let now = crate::calendar::LocalTime::from_epoch(self.now);
-        if crate::calendar::midnight(&now) {
+        let now = crate::support::calendar::LocalTime::from_epoch(self.now);
+        if crate::support::calendar::midnight(&now) {
             self.report_fact(report, "It ", "is ", "was ", "the midnight hour");
-        } else if crate::calendar::night(&now) {
+        } else if crate::support::calendar::night(&now) {
             self.report_fact(report, "It ", "is ", "was ", "nighttime");
         }
         // Other environmental factors.
@@ -2187,7 +2187,7 @@ impl Game {
         let text = match report.when {
             LookedAt::Dead => {
                 if deaths > 1 {
-                    let ordinal = crate::util::ordinal_suffix(deaths);
+                    let ordinal = crate::support::util::ordinal_suffix(deaths);
                     format!("are dead ({deaths}{ordinal} time!)")
                 } else {
                     "are dead".to_owned()

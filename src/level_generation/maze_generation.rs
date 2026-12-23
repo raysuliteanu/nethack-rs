@@ -308,7 +308,7 @@ impl Game {
             let bad = x == st.x
                 || y == st.y
                 || (x - st.x).abs() == (y - st.y).abs()
-                || crate::util::chebyshev_distance(x, y, st.x, st.y) <= INVPOS_DISTANCE
+                || crate::support::util::chebyshev_distance(x, y, st.x, st.y) <= INVPOS_DISTANCE
                 || terrain <= Terrain::Door
                 || self.level.occupied(Coord { x, y });
             if !bad {
@@ -436,14 +436,14 @@ impl Game {
     /// C: do_name.c:christen_orc()
     pub(crate) fn christen_orc(&mut self, monster: MonsterId, gang: Option<&[u8]>, other: &str) {
         let mut orc_name = self.random_orc_name();
-        crate::util::capitalize_first(&mut orc_name);
+        crate::support::util::capitalize_first(&mut orc_name);
         let orc_name = String::from_utf8_lossy(&orc_name).into_owned();
         // C also gives up on a name too long for its buffer, which these
         // never are.
         let name = match gang {
             Some(gang) => {
                 let mut gang = gang.to_vec();
-                crate::util::capitalize_first(&mut gang);
+                crate::support::util::capitalize_first(&mut gang);
                 format!("{orc_name} of {}", String::from_utf8_lossy(&gang))
             }
             None => format!("{orc_name}{other}"),
@@ -590,7 +590,7 @@ impl Game {
         };
         self.migrate_booty_item(object_type, &gang);
         // C's upstart() capitalizes the gang's name in place from here on.
-        crate::util::capitalize_first(&mut gang);
+        crate::support::util::capitalize_first(&mut gang);
         // The gang's leader.
         if let Some(monster) = self.make_monster(Some(PM_ORC_CAPTAIN), 0, 0, MM_NONAME) {
             self.name_monster(monster, &String::from_utf8_lossy(&gang));

@@ -24,8 +24,10 @@ use crate::game::Game;
 use crate::interface::colors::{MenuColorRule, collapsed};
 use crate::interface::message::BUFSZ;
 use crate::interface::window_helpers::{MenuChoice, PICK_ANY, PICK_ONE};
-use crate::regular_expression::Pattern;
-use crate::util::{compare_ignore_case_n, digit, letter, lower_char, starts_with, upper_char};
+use crate::support::regular_expression::Pattern;
+use crate::support::util::{
+    compare_ignore_case_n, digit, letter, lower_char, starts_with, upper_char,
+};
 pub use table::{OPTION_COUNT, OPTIONS, OptionId};
 pub(crate) use values::DISCLOSURES;
 
@@ -555,7 +557,7 @@ pub(crate) fn expand_escapes(text: &[u8]) -> Vec<u8> {
 /// C: options.c:txt2key()
 pub(crate) fn key_from_text(text: &str) -> u8 {
     const META: u8 = 0x80;
-    let text = crate::util::trim_spaces(text.as_bytes());
+    let text = crate::support::util::trim_spaces(text.as_bytes());
     match text {
         [] => return 0,
         [c] => return *c,

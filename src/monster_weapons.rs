@@ -19,8 +19,8 @@ use crate::monster_movement::{
 };
 use crate::monster_traits::Creature;
 use crate::object_names::HAND;
+use crate::support::util::distance_squared;
 use crate::tables::ids::*;
-use crate::util::distance_squared;
 
 /// What monsters throw or shoot, best first.
 /// C: rwep[]

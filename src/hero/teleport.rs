@@ -570,7 +570,7 @@ impl Game {
             }
             let mut depth = self.level_by_name(&answer);
             if depth == 0 {
-                depth = crate::util::leading_integer(&answer);
+                depth = crate::support::util::leading_integer(&answer);
             }
             let digits = answer.strip_prefix('-').unwrap_or(&answer);
             if depth != 0 || digits.starts_with(|c: char| c.is_ascii_digit()) || tries >= 10 {

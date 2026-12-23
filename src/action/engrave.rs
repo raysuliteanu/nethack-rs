@@ -1215,7 +1215,7 @@ impl Game {
         self.you(&format!("{engrave_verb} the {surface_name} with {with}."));
         let query = format!("What do you want to {engrave_verb} the {surface_name} here?");
         let answer = self.ask_line(&query);
-        let mut text = crate::util::collapse_spaces(answer.as_bytes());
+        let mut text = crate::support::util::collapse_spaces(answer.as_bytes());
         let len = text.iter().filter(|&&c| c != b' ').count();
         if len == 0 || text.contains(&0x1b) {
             match object {

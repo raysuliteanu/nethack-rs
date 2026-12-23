@@ -657,8 +657,8 @@ pub(super) struct MapFragment {
 impl MapFragment {
     /// C: sp_lev.c:mapfrag_fromstr()
     pub(super) fn from_str(text: &[u8]) -> Option<Self> {
-        let data = crate::util::strip_digits(text);
-        let map_width = crate::util::longest_line_length(&data) as i16;
+        let data = crate::support::util::strip_digits(text);
+        let map_width = crate::support::util::longest_line_length(&data) as i16;
         let mut map_height = 0;
         let mut rest: &[u8] = &data;
         while !rest.is_empty() {
@@ -1380,7 +1380,10 @@ unsafe fn table_int_or_random(state: *mut ffi::lua_State, name: &CStr, random_va
             LUA_TNUMBER => ffi::luaL_checkinteger(state, -1) as i32,
             _ => {
                 let text = ffi::luaL_checklstring(state, -1, std::ptr::null_mut());
-                if crate::util::compare_ignore_case(CStr::from_ptr(text).to_bytes(), b"random") != 0
+                if crate::support::util::compare_ignore_case(
+                    CStr::from_ptr(text).to_bytes(),
+                    b"random",
+                ) != 0
                 {
                     let message = format!(
                         "Expected integer or \"random\" for \"{}\", got \"{}\"",
@@ -1522,8 +1525,9 @@ unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int {
                 let mut species = None;
                 let mut not_species_object = false;
                 if let Some(wanted_species) = table_string_opt(state, c"montype") {
-                    let is =
-                        |name: &[u8]| crate::util::compare_ignore_case(&wanted_species, name) == 0;
+                    let is = |name: &[u8]| {
+                        crate::support::util::compare_ignore_case(&wanted_species, name) == 0
+                    };
                     if (o.id == TIN && (is(b"spinach") || is(b"empty")))
                         || (o.id == EGG && is(b"empty"))
                     {
@@ -3462,7 +3466,7 @@ unsafe extern "C" fn des_level_flags(state: *mut ffi::lua_State) -> c_int {
             for i in 1..=argument_count {
                 let s = CStr::from_ptr(ffi::luaL_checklstring(state, i, std::ptr::null_mut()));
                 let s = s.to_bytes();
-                let is = |w: &[u8]| crate::util::compare_ignore_case(s, w) == 0;
+                let is = |w: &[u8]| crate::support::util::compare_ignore_case(s, w) == 0;
                 let game = self::game(state);
                 let level = &mut game.level;
                 let coder = game.level_script.as_mut().expect("made above");
@@ -3939,7 +3943,7 @@ const TRAP_TYPES: [(&[u8], i32); 24] = [
 fn trap_type_by_name(name: &[u8]) -> Option<i32> {
     TRAP_TYPES
         .iter()
-        .find(|(candidate, _)| crate::util::compare_ignore_case(candidate, name) == 0)
+        .find(|(candidate, _)| crate::support::util::compare_ignore_case(candidate, name) == 0)
         .map(|&(_, trap_type)| trap_type)
 }
 

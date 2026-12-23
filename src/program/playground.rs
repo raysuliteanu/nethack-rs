@@ -699,12 +699,12 @@ impl Game {
     /// C: files.c:paniclog()
     /// C: version.c:version_string()
     pub(crate) fn log_trouble(&mut self, kind: &str, reason: &str) {
-        let now = crate::calendar::LocalTime::from_epoch(self.now);
+        let now = crate::support::calendar::LocalTime::from_epoch(self.now);
         let mode = self.play_mode_letter();
         let line = format!(
             "{VERSION} {:08} {:06} {} {mode}: {kind} {reason}\n",
-            crate::calendar::yyyymmdd(&now),
-            crate::calendar::hhmmss(&now),
+            crate::support::calendar::yyyymmdd(&now),
+            crate::support::calendar::hhmmss(&now),
             user_id(),
         );
         // Only C's own files need to be there already; like C, trouble with

@@ -19,7 +19,6 @@ use std::fs::File;
 use std::io::Write as _;
 use std::rc::Rc;
 
-use crate::calendar::{LocalTime, yyyymmddhhmmss};
 use crate::command::enlightenment::LookedAt;
 use crate::display::{GlyphInfo, NO_GLYPH};
 use crate::end_of_game::Death;
@@ -30,8 +29,9 @@ use crate::interface::window::{
     HeadlessWindowPort, Input, InputEnded, MenuPick, PortSettings, Redraw, Signal, TextAttribute,
     WindowId, WindowKind, WindowPort,
 };
+use crate::support::calendar::{LocalTime, yyyymmddhhmmss};
+use crate::support::util::BUFSZ;
 use crate::tables::{ALIGNS, GENDERS};
-use crate::util::BUFSZ;
 
 /// The dumplog being written.
 /// C: dumplog_file

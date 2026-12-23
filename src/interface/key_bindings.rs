@@ -863,7 +863,7 @@ fn movement_key(key: u8, mode: usize, num_pad: bool) -> u8 {
     match mode {
         MV_WALK => key,
         _ if num_pad => meta(key),
-        MV_RUN => crate::util::upper_char(key),
+        MV_RUN => crate::support::util::upper_char(key),
         _ => ctrl(key),
     }
 }

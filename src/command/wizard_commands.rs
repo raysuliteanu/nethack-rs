@@ -786,7 +786,7 @@ impl Game {
         let mut hinted = false;
         for attempt in 0..TRIES {
             let answer = self.ask_line(&prompt);
-            let answer = crate::util::collapse_spaces(answer.as_bytes());
+            let answer = crate::support::util::collapse_spaces(answer.as_bytes());
             let answer = String::from_utf8_lossy(&answer).into_owned();
             if answer.starts_with('\x1b') {
                 return false;
@@ -820,7 +820,7 @@ impl Game {
         };
         let mut text = text;
         if text.starts_with(|c: char| c.is_ascii_digit()) {
-            request.count = crate::util::leading_integer(text);
+            request.count = crate::support::util::leading_integer(text);
             text = text
                 .trim_start_matches(|c: char| c.is_ascii_digit())
                 .trim_start_matches(' ');
@@ -848,7 +848,7 @@ impl Game {
         if take("male ") {
             request.female = Some(false);
         }
-        let text = crate::util::collapse_spaces(text.as_bytes());
+        let text = crate::support::util::collapse_spaces(text.as_bytes());
         let text = String::from_utf8_lossy(&text).into_owned();
         let mut name = text.as_str();
         for (word, tame, peaceful) in [
@@ -1028,7 +1028,7 @@ impl Game {
             return ECMD_OK;
         }
         // Less than none stands for those that are here already.
-        let wanted = crate::util::leading_integer(&answer);
+        let wanted = crate::support::util::leading_integer(&answer);
         let most = ((COLNO - 1) * ROWNO) as u32;
         let off = std::mem::replace(&mut self.instance_flags.debug_mongen, false);
         for _ in 0..wanted.unsigned_abs().min(most) {

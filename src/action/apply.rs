@@ -31,9 +31,9 @@ use crate::inventory::{Chosen, ObjectSuitability};
 use crate::level::{Coord, Terrain};
 use crate::monster_traits::Creature;
 use crate::object_names::{FACE, FOOT, HAND, HEAD, LEG, NOSE, an, plural_suffix, verb_tense};
+use crate::support::util::{integer_sqrt, s_suffix};
 use crate::tables::ids::*;
 use crate::timer::{FIG_TRANSFORM, HATCH_EGG, REVIVE_MON, TimerArg};
-use crate::util::{integer_sqrt, s_suffix};
 
 /// The state of a door.
 /// C: D_ISOPEN

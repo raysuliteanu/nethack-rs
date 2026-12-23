@@ -26,9 +26,9 @@ use crate::monster_death::{XKILL_NOMSG, possessive};
 use crate::monster_movement::{MonsterMove, NO_TRAP_FLAGS};
 use crate::monster_traits::Creature;
 use crate::object_names::{HAND, an, capitalized, make_plural, verb_tense};
+use crate::support::util::sign_of;
 use crate::tables::ids::*;
 use crate::tables::{Attack, MonsterType};
-use crate::util::sign_of;
 
 /// C: A_LAWFUL
 const LAWFUL: i8 = 1;

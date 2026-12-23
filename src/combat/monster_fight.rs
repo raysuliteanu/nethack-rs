@@ -25,10 +25,10 @@ use crate::monster_movement::{NEED_HTH_WEAPON, NEED_WEAPON, NO_TRAP_FLAGS, TrapR
 use crate::monster_names::{Article, SUPPRESS_INVISIBLE, SUPPRESS_IT, SUPPRESS_NAME};
 use crate::monster_traits::Creature;
 use crate::monster_type::NATTK;
+use crate::support::util::chebyshev_distance;
 use crate::tables::Attack;
 use crate::tables::ids::*;
 use crate::trap::is_pit;
-use crate::util::chebyshev_distance;
 
 /// What came of an attack, as bits.
 /// C: M_ATTK_MISS
@@ -1628,7 +1628,7 @@ impl Game {
         let (a, d) = (self.monsters.get(aggressor), self.monsters.get(defender));
         let bash = self.is_polearm(weapon)
             && self.objects.get(weapon).artifact as i16 != ART_SNICKERSNEE
-            && crate::util::distance_squared(a.x, a.y, d.x, d.y) <= 2;
+            && crate::support::util::distance_squared(a.x, a.y, d.x, d.y) <= 2;
         let ((name, verb), (his, other)) = self.in_call_order(
             |g| {
                 g.in_call_order(

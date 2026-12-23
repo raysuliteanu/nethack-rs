@@ -664,7 +664,7 @@ impl Game {
             at += 1;
         }
         if let Some(rest) = arguments.get(at) {
-            let players = crate::util::leading_integer(rest);
+            let players = crate::support::util::leading_integer(rest);
             if players > 0 {
                 self.config_error("MAXPLAYERS are set in sysconf file");
             } else {
@@ -828,9 +828,9 @@ pub fn run(mut arguments: Vec<String>) -> ! {
         std::process::exit(game.exit_status);
     }));
     game.input_hook = Some(Box::new(|game: &mut Game| {
-        game.now = crate::calendar::current_time();
+        game.now = crate::support::calendar::current_time();
     }));
-    game.now = crate::calendar::current_time();
+    game.now = crate::support::calendar::current_time();
     game.birthday = game.now;
     let directory = ["NETHACKDIR", "HACKDIR"]
         .into_iter()

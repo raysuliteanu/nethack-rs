@@ -26,9 +26,9 @@ use crate::monster_creation::{
 };
 use crate::monster_type::{FEMALE, NEUTRAL};
 use crate::object_names::an;
+use crate::support::util::{chebyshev_distance, find_substring_ignore_case};
 use crate::tables::ids::*;
 use crate::tables::{DEF_MONSYMS, DEF_OC_SYMS, DEF_WARNSYMS, DEFSYMS};
-use crate::util::{chebyshev_distance, find_substring_ignore_case};
 
 /// What coyotes are called.
 /// C: coynames[]
@@ -284,7 +284,8 @@ impl Game {
             None => (self.make_shown_object(x, y, glyph, mimic), true),
         };
         // An object next to the hero is seen up close.
-        if crate::util::distance_squared(x, y, self.hero.position.x, self.hero.position.y) <= 2
+        if crate::support::util::distance_squared(x, y, self.hero.position.x, self.hero.position.y)
+            <= 2
             && !self.blind()
             && !self.hallucination()
             && self.objects.get(object).location == crate::object::OBJ_FLOOR
@@ -1134,7 +1135,7 @@ impl Game {
                 .iter()
                 .any(|w| name.starts_with(w))
                     || p.is_some_and(|p| {
-                        crate::util::compare_ignore_case(p.as_bytes(), b" ice") == 0
+                        crate::support::util::compare_ignore_case(p.as_bytes(), b" ice") == 0
                     })),
             );
             x_str = name;
@@ -1369,7 +1370,7 @@ impl Game {
                 let mut text = self.ask_line("Specify what? (type the word)");
                 if text != " " {
                     // Keep single space as-is.
-                    let spaced = crate::util::collapse_spaces(text.as_bytes());
+                    let spaced = crate::support::util::collapse_spaces(text.as_bytes());
                     text = String::from_utf8_lossy(&spaced).into_owned();
                 }
                 match text.as_bytes() {
@@ -1731,7 +1732,7 @@ impl Game {
                         &line[spaces..]
                     }
                 };
-                let text = crate::util::expand_tabs(line);
+                let text = crate::support::util::expand_tabs(line);
                 let text = String::from_utf8_lossy(&text).into_owned();
                 self.window.put_string(window, TextAttribute::NONE, &text);
             }
@@ -1745,7 +1746,7 @@ impl Game {
     /// C: pager.c:checkfile()
     fn encyclopedia_entry(&mut self, name: &str) -> Option<std::ops::Range<usize>> {
         let file = self.data_file("data.base");
-        let matches = |key: &[u8]| crate::string_util::pattern_match(key, name.as_bytes());
+        let matches = |key: &[u8]| crate::support::string_util::pattern_match(key, name.as_bytes());
         let mut found = false;
         let mut skipping = false;
         let mut text: Option<std::ops::Range<usize>> = None;

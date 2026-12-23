@@ -17,8 +17,8 @@ use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::polymorph::PolymorphOptions;
 use crate::monster_traits::Creature;
 use crate::object_names::{an, capitalized, make_plural};
+use crate::support::util::sign_of;
 use crate::tables::ids::*;
-use crate::util::sign_of;
 
 /// How a single species is wiped out.
 /// C: REALLY, PLAYER, ONTHRONE
@@ -67,7 +67,8 @@ impl Game {
             " [enter '?' to see previous genocides]".to_owned()
         };
         let line = self.ask_line(&format!("{question}{hint}"));
-        String::from_utf8_lossy(&crate::util::collapse_spaces(line.as_bytes())).into_owned()
+        String::from_utf8_lossy(&crate::support::util::collapse_spaces(line.as_bytes()))
+            .into_owned()
     }
 
     fn is_own_kind(&self, species: i16) -> bool {

@@ -21,11 +21,11 @@
 
 use crate::game::{Game, ObjectId};
 use crate::monster_type::{FEMALE, MALE, NEUTRAL};
-use crate::tables::ids::*;
-use crate::util::{
+use crate::support::util::{
     compare_ignore_case, compare_ignore_case_n, copy_case, digit, find_substring_ignore_case,
     fuzzy_match, lower_char,
 };
+use crate::tables::ids::*;
 
 /// True unless `s[at..]` exists and equals `word`, ignoring case.
 /// C macro: objnam.c:BSTRCMPI()
@@ -286,8 +286,8 @@ pub fn make_singular(text: &[u8]) -> Vec<u8> {
         };
     if let Some(pronoun) = pronoun {
         let mut s = pronoun.to_vec();
-        if text[0] == crate::util::upper_char(text[0]) {
-            s[0] = crate::util::upper_char(s[0]);
+        if text[0] == crate::support::util::upper_char(text[0]) {
+            s[0] = crate::support::util::upper_char(s[0]);
         }
         return s;
     }
@@ -454,8 +454,8 @@ pub fn make_plural(text: &[u8]) -> Vec<u8> {
         };
         if let Some(plural) = plural {
             let mut s = plural.to_vec();
-            if text[0] == crate::util::upper_char(text[0]) {
-                s[0] = crate::util::upper_char(s[0]);
+            if text[0] == crate::support::util::upper_char(text[0]) {
+                s[0] = crate::support::util::upper_char(s[0]);
             }
             return s;
         }
@@ -481,7 +481,7 @@ pub fn make_plural(text: &[u8]) -> Vec<u8> {
             spot - back >= 0 && compare_ignore_case(&s[(spot - back) as usize..], word) == 0
         };
         // Single letters.
-        if len == 1 || !crate::util::letter(s[spot as usize]) {
+        if len == 1 || !crate::support::util::letter(s[spot as usize]) {
             s.extend_from_slice(b"'s");
             break 'bottom;
         }
@@ -633,12 +633,12 @@ pub fn wish_match(u_str: &[u8], o_str: &[u8], retry_inverted: bool) -> bool {
     } else if find_substring_ignore_case(o_str, b"helm").is_some()
         && find_substring_ignore_case(u_str, b"helmet").is_some()
     {
-        let buf = crate::util::substitute(u_str, b"helmet", b"helm");
+        let buf = crate::support::util::substitute(u_str, b"helmet", b"helm");
         return wish_match(&buf, o_str, true);
     } else if find_substring_ignore_case(o_str, b"gauntlets").is_some()
         && find_substring_ignore_case(u_str, b"gloves").is_some()
     {
-        let buf = crate::util::substitute(u_str, b"gloves", b"gauntlets");
+        let buf = crate::support::util::substitute(u_str, b"gloves", b"gauntlets");
         return wish_match(&buf, o_str, true);
     } else if o_str.starts_with(DETECT_SP) {
         // "<foo> detection" against "detect <foo>"
@@ -1115,7 +1115,7 @@ impl Game {
         let mut next = match text {
             None => Next::Any,
             Some(text) => {
-                let text = crate::util::collapse_spaces(text);
+                let text = crate::support::util::collapse_spaces(text);
                 let text = &text[..text.len().min(BUFSZ - 1)];
                 if [&b"nothing"[..], b"nil", b"none"]
                     .iter()
@@ -1348,7 +1348,7 @@ impl Game {
                 if saved_base.is_some() {
                     // Remove it from after "corpse/statue/figurine of".
                     let word = &base[..l.get()];
-                    let rest = crate::util::substitute(&base, word, b"");
+                    let rest = crate::support::util::substitute(&base, word, b"");
                     d.write_string_at(d.cursor, &rest);
                     l.set(0);
                 }
@@ -1735,8 +1735,10 @@ impl Game {
                         if l > 0 && base[(l - 1) as usize] == b' ' {
                             l -= 1;
                         }
-                        let amulet_text =
-                            crate::util::copy_n_chars(base, l.min(BUFSZ as isize - 1) as i32);
+                        let amulet_text = crate::support::util::copy_n_chars(
+                            base,
+                            l.min(BUFSZ as isize - 1) as i32,
+                        );
                         let k =
                             self.random_type_by_name_or_description(&amulet_text, AMULET_CLASS, 0);
                         if k != STRANGE_OBJECT {
@@ -2681,7 +2683,7 @@ pub fn an_upper(s: &str) -> String {
 pub(crate) fn capitalized(s: String) -> String {
     let mut b = s.into_bytes();
     if let Some(c) = b.first_mut() {
-        *c = crate::util::upper_char(*c);
+        *c = crate::support::util::upper_char(*c);
     }
     String::from_utf8(b).expect("ASCII stays UTF-8")
 }
@@ -3973,9 +3975,10 @@ impl Game {
             let mut monster_name = self.object_monster_name(object).to_owned();
             let monster_type = &self.monster_types[species as usize];
             if the_unique_monster(monster_type) || monster_type.type_is_proper_name() {
-                monster_name =
-                    String::from_utf8_lossy(&crate::util::s_suffix(monster_name.as_bytes()))
-                        .into_owned();
+                monster_name = String::from_utf8_lossy(&crate::support::util::s_suffix(
+                    monster_name.as_bytes(),
+                ))
+                .into_owned();
                 possessive = true;
                 if monster_type.type_is_proper_name() {
                     no_prefix = true;
@@ -4003,9 +4006,10 @@ impl Game {
                 } else {
                     name_text.push_str(&format!("{adj} {monster_name}"));
                 }
-                name_text =
-                    String::from_utf8_lossy(&crate::util::collapse_spaces(name_text.as_bytes()))
-                        .into_owned();
+                name_text = String::from_utf8_lossy(&crate::support::util::collapse_spaces(
+                    name_text.as_bytes(),
+                ))
+                .into_owned();
                 if adj.as_bytes()[0].is_ascii_digit() {
                     any_prefix = false;
                 }

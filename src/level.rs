@@ -295,7 +295,7 @@ impl RoomKind {
         ROOM_TYPE_NAMES
             .iter()
             .find(|(candidate, _)| {
-                crate::util::compare_ignore_case(candidate.to_bytes(), name) == 0
+                crate::support::util::compare_ignore_case(candidate.to_bytes(), name) == 0
             })
             .map(|&(_, kind)| kind)
     }

@@ -130,7 +130,7 @@ impl Game {
                 self.monsters.get_mut(monster).spotted = false;
             }
         }
-        crate::c_qsort::c_qsort(&mut spotted, size_of::<usize>(), |&one, &other| {
+        crate::support::c_qsort::c_qsort(&mut spotted, size_of::<usize>(), |&one, &other| {
             let distance = |monster| {
                 let m = self.monsters.get(monster);
                 self.distance_to_hero(m.x, m.y)
@@ -283,8 +283,8 @@ impl Game {
                 }
                 RoomKind::Leprehall => self.you("enter a leprechaun hall!"),
                 RoomKind::Morgue => {
-                    let now = crate::calendar::LocalTime::from_epoch(self.now);
-                    if crate::calendar::midnight(&now) {
+                    let now = crate::support::calendar::LocalTime::from_epoch(self.now);
+                    if crate::support::calendar::midnight(&now) {
                         let run = self.hero_locomotion("Run");
                         self.print_message(&format!("{run} away!  {run} away!"));
                     } else {
@@ -2210,7 +2210,7 @@ impl Game {
                 return false;
             } else if self.is_careful(crate::flags::PARANOID_SWIM) || liquid_wall {
                 let step = self.hero_locomotion("step");
-                let step = crate::util::ing_suffix(step.as_bytes());
+                let step = crate::support::util::ing_suffix(step.as_bytes());
                 let step = String::from_utf8_lossy(&step).into_owned();
                 let what = self.water_body_name(x, y);
                 self.you(&format!("avoid {step} into the {what}."));
@@ -2791,12 +2791,17 @@ impl Game {
                     if self.terrain_at(hero_x, hero_y) != Terrain::Room {
                         if run == 1 || run == 3 || run == 8 {
                             // Distance to the spot being moved to.
-                            let i = crate::util::distance_squared(x, y, hero_x + dx, hero_y + dy);
+                            let i = crate::support::util::distance_squared(
+                                x,
+                                y,
+                                hero_x + dx,
+                                hero_y + dy,
+                            );
                             if i > 2 {
                                 continue;
                             }
                             if boulder_corridors == 1
-                                && crate::util::distance_squared(x, y, x0, y0) != 1
+                                && crate::support::util::distance_squared(x, y, x0, y0) != 1
                             {
                                 no_turn = 1;
                             }
@@ -3588,7 +3593,7 @@ impl Game {
         // Travel to a reachable spot next to the hero uses normal moves.
         if (mode == TRAVP_TRAVEL || mode == TRAVP_VALID)
             && self.action_context.travel_first_step
-            && crate::util::distance_squared(here_x, here_y, travel_x, travel_y) <= 2
+            && crate::support::util::distance_squared(here_x, here_y, travel_x, travel_y) <= 2
             && self.crawl_destination(travel_x, travel_y)
         {
             self.end_running(false);
@@ -3724,22 +3729,22 @@ impl Game {
             if mode == TRAVP_GUESS {
                 let (mut path_x, mut path_y) = (target_x, target_y);
                 let mut distance =
-                    crate::util::chebyshev_distance(hero_x, hero_y, target_x, target_y);
+                    crate::support::util::chebyshev_distance(hero_x, hero_y, target_x, target_y);
                 let mut best_distance =
-                    crate::util::distance_squared(hero_x, hero_y, target_x, target_y);
+                    crate::support::util::distance_squared(hero_x, hero_y, target_x, target_y);
                 let mut previous_travel = (COLNO * ROWNO) as i32;
                 for candidate_x in 1..COLNO as i16 {
                     for candidate_y in 0..ROWNO as i16 {
                         let travel_distance = travel[index(candidate_x, candidate_y)];
                         if self.vision.could_see(candidate_x, candidate_y) && travel_distance > 0 {
-                            let next_distance = crate::util::chebyshev_distance(
+                            let next_distance = crate::support::util::chebyshev_distance(
                                 hero_x,
                                 hero_y,
                                 candidate_x,
                                 candidate_y,
                             );
                             if next_distance == distance && travel_distance < previous_travel {
-                                let new_distance = crate::util::distance_squared(
+                                let new_distance = crate::support::util::distance_squared(
                                     hero_x,
                                     hero_y,
                                     candidate_x,
@@ -3756,7 +3761,7 @@ impl Game {
                                 path_x = candidate_x;
                                 path_y = candidate_y;
                                 distance = next_distance;
-                                best_distance = crate::util::distance_squared(
+                                best_distance = crate::support::util::distance_squared(
                                     hero_x,
                                     hero_y,
                                     candidate_x,
@@ -3871,7 +3876,7 @@ impl Game {
                 question.push_str("...?");
             }
             let answer = self.ask_line(&format!("{start}{question} {answers}"));
-            let answer = crate::util::collapse_spaces(answer.as_ref());
+            let answer = crate::support::util::collapse_spaces(answer.as_ref());
             if answer.eq_ignore_ascii_case(b"yes") {
                 return b'y';
             }

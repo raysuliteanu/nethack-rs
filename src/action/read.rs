@@ -574,7 +574,7 @@ impl Game {
                 let species = RED_MONS[o_id as usize % RED_MONS.len()];
                 let name = self.monster_types[species as usize].names[2].expect("a name");
                 let mut name = name.as_bytes().to_vec();
-                crate::util::capitalize_words(&mut name);
+                crate::support::util::capitalize_words(&mut name);
                 let name = String::from_utf8_lossy(&name);
                 self.print_message(&format!(
                     "\"Magic Marker(TM) {name} Red Ink Marker Pen.  Water Soluble.\""
@@ -1286,7 +1286,7 @@ impl Game {
                 self.forget(!blessed);
                 if self.hallucination() {
                     self.your("mind releases itself from mundane concerns.");
-                } else if crate::util::compare_ignore_case_n(
+                } else if crate::support::util::compare_ignore_case_n(
                     self.player_name.as_bytes(),
                     b"Maud",
                     4,

@@ -19,8 +19,8 @@ use crate::flags::ColorAttr;
 use crate::game::Game;
 use crate::interface::window::TextAttribute;
 use crate::interface::window_helpers::{MenuChoice, NO_COLOR, PICK_ANY, PICK_ONE};
-use crate::regular_expression::Pattern;
-use crate::util::{digit, fuzzy_match, leading_integer};
+use crate::support::regular_expression::Pattern;
+use crate::support::util::{digit, fuzzy_match, leading_integer};
 
 /// One more than the last of the sixteen colors.
 /// C: CLR_MAX
@@ -344,7 +344,7 @@ pub fn enhanced_color(text: &str) -> Option<u32> {
             return rest.is_empty().then_some((r << 16) | (g << 8) | b);
         }
     }
-    let other_spelling = crate::util::find_substring_ignore_case(text.as_bytes(), b"grey")
+    let other_spelling = crate::support::util::find_substring_ignore_case(text.as_bytes(), b"grey")
         .map(|at| format!("{}gray{}", &text[..at], &text[at + 4..]));
     let is = |name: &str| {
         let same = |text: &str| fuzzy_match(text.as_bytes(), name.as_bytes(), b" -_", true);
@@ -651,7 +651,7 @@ impl Game {
 /// `text` with runs of spaces as one, and none at either end.
 /// C: hacklib.c:mungspaces()
 pub(crate) fn collapsed(text: &str) -> String {
-    let bytes = crate::util::collapse_spaces(text.as_bytes());
+    let bytes = crate::support::util::collapse_spaces(text.as_bytes());
     String::from_utf8(bytes).expect("only spaces were removed")
 }
 

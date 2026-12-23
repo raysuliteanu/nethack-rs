@@ -28,10 +28,10 @@ use crate::level::{Coord, Terrain};
 use crate::monster_death::possessive;
 use crate::monster_traits::Creature;
 use crate::object_names::LEG;
+use crate::support::util::sign_of;
 use crate::tables::Attack;
 use crate::tables::ids::*;
 use crate::teleport::{RLOC_MSG, RLOC_NOMSG, is_on_map};
-use crate::util::sign_of;
 use crate::worn::MSLOW;
 
 /// What an attack that hit does.

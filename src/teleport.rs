@@ -74,7 +74,7 @@ impl Game {
             .ball
             .is_some_and(|ball| self.objects.get(ball).location != crate::object::OBJ_FREE);
         let here = self.hero.position;
-        let step = crate::util::chebyshev_distance(here.x, here.y, new_x, new_y);
+        let step = crate::support::util::chebyshev_distance(here.x, here.y, new_x, new_y);
         let mut may_drag = how & MOVE_ALLOW_DRAG != 0
             && ball_active
             && self.near_capacity() <= crate::hero::movement::SLT_ENCUMBER
@@ -83,7 +83,9 @@ impl Game {
         if let Some(ball) = self.worn.ball.filter(|_| ball_active) {
             let o = self.objects.get(ball);
             let (x, y) = (o.x, o.y);
-            if !self.carried(ball) && crate::util::chebyshev_distance(new_x, new_y, x, y) <= 2 {
+            if !self.carried(ball)
+                && crate::support::util::chebyshev_distance(new_x, new_y, x, y) <= 2
+            {
                 ball_in_range = true; // Don't have to move the ball.
             } else if !may_drag {
                 self.lift_ball_and_chain(); // Have to move the ball.
@@ -324,7 +326,10 @@ impl Game {
             let engraving = &self.level.engravings[i];
             engraving.kind != crate::action::engrave::HEADSTONE
                 && engraving.time <= self.moves
-                && crate::util::compare_ignore_case(engraving.actual.as_bytes(), s.as_bytes()) == 0
+                && crate::support::util::compare_ignore_case(
+                    engraving.actual.as_bytes(),
+                    s.as_bytes(),
+                ) == 0
         })
     }
 
@@ -1068,7 +1073,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let (x, y) = (m.x, m.y);
         let hero = self.hero.position;
-        let distance = crate::util::distance_squared(x, y, hero.x, hero.y);
+        let distance = crate::support::util::distance_squared(x, y, hero.x, hero.y);
         let near = if distance <= 2 {
             Some(" next to you")
         } else if distance <= CLOSE {
@@ -1085,7 +1090,7 @@ impl Game {
             let name = self.monster_name(monster);
             format!("You and {name} teleport together.")
         } else if reappears && (self.vision.could_see(x, y) || self.senses_monster(monster)) {
-            let before = crate::util::distance_squared(old.0, old.1, hero.x, hero.y);
+            let before = crate::support::util::distance_squared(old.0, old.1, hero.x, hero.y);
             let place = near.unwrap_or(match distance.cmp(&before) {
                 std::cmp::Ordering::Equal => "",
                 std::cmp::Ordering::Less => " closer to you",

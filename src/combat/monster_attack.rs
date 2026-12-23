@@ -920,7 +920,9 @@ impl Game {
         let mut damage = self.rng.dice(count, sides);
         let m = self.monsters.get(monster);
         if (t.is_undead() || m.is_vampire_shapeshifter())
-            && crate::calendar::midnight(&crate::calendar::LocalTime::from_epoch(self.now))
+            && crate::support::calendar::midnight(&crate::support::calendar::LocalTime::from_epoch(
+                self.now,
+            ))
         {
             damage += self.rng.dice(count, sides); // Extra damage.
         }

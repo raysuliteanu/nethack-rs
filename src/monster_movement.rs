@@ -24,9 +24,9 @@ use crate::monster_traits::Creature;
 use crate::monster_type::NATTK;
 use crate::object_names::{ARM, HEAD, an, capitalized, make_plural};
 use crate::priest::SpecialMove;
+use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::ids::*;
 use crate::teleport::{RLOC_MSG, is_on_map};
-use crate::util::{chebyshev_distance, distance_squared, sign_of};
 
 /// What weapon a monster wants (`Monster::weapon_check`).
 /// C: enum wpn_chk_flags

@@ -430,8 +430,12 @@ impl Game {
         let name = self.symbols.sets[set as usize].name.clone();
         if !reader.started && !reader.ended {
             if let Some(name) = &name
-                && (crate::util::fuzzy_match(name.as_bytes(), b"Default symbols", b" -_", true)
-                    || name.eq_ignore_ascii_case("default"))
+                && (crate::support::util::fuzzy_match(
+                    name.as_bytes(),
+                    b"Default symbols",
+                    b" -_",
+                    true,
+                ) || name.eq_ignore_ascii_case("default"))
             {
                 self.clear_symbol_set(set, true);
             }

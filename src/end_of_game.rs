@@ -20,7 +20,6 @@
 //! C: end.c
 //! C: rip.c
 
-use crate::calendar::LocalTime;
 use crate::flags::PARANOID_QUIT;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
@@ -28,8 +27,9 @@ use crate::monster_creation::APPEARANCE_MONSTER;
 use crate::monster_names::species_name;
 use crate::monster_traits::Creature;
 use crate::object_names::an;
+use crate::support::calendar::LocalTime;
+use crate::support::util::BUFSZ;
 use crate::tables::ids::*;
-use crate::util::BUFSZ;
 
 /// C: ACH_AMUL
 pub(crate) const ACHIEVEMENT_AMULET: i8 = 6;
@@ -1065,7 +1065,7 @@ impl Game {
         for (i, line) in story_lines(&story).iter().enumerate() {
             engrave_stone(&mut stone, DEATH_LINE + i, line);
         }
-        let year = crate::calendar::yyyymmdd(&now) / 10_000 % 10_000;
+        let year = crate::support::calendar::yyyymmdd(&now) / 10_000 % 10_000;
         engrave_stone(&mut stone, YEAR_LINE, &format!("{year:4}"));
         let heading = if dumping { "Game over:" } else { "" };
         self.window.put_string(window, TextAttribute::NONE, heading);

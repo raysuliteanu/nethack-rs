@@ -22,10 +22,10 @@ use crate::level::{Coord, RoomKind, Terrain};
 use crate::monster_traits::Creature;
 use crate::monster_type::NATTK;
 use crate::object_names::{HAND, an};
+use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::ids::*;
 use crate::teleport::{RLOC_MSG, is_on_map};
 use crate::trap::{is_hole, is_pit};
-use crate::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::worn::MFAST;
 
 /// How a migrating monster arrives.
@@ -366,7 +366,7 @@ impl Game {
             {
                 self.map_invisible(x, y);
             }
-            let action = crate::util::substitute(
+            let action = crate::support::util::substitute(
                 format!("reading {what}").as_bytes(),
                 b"reading a scroll labeled",
                 if confused {
@@ -2164,7 +2164,7 @@ impl Game {
                 continue;
             }
             let m = self.monsters.get(id);
-            let distance = crate::util::distance_squared(at_x, at_y, m.x, m.y);
+            let distance = crate::support::util::distance_squared(at_x, at_y, m.x, m.y);
             if distance < reach {
                 self.noise_wakes_monster(id, distance < reach / 3);
             }

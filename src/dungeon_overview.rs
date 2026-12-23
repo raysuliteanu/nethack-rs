@@ -468,7 +468,7 @@ impl Game {
             return;
         }
         // Strip leading and trailing spaces, compress out consecutive spaces.
-        let name = crate::util::collapse_spaces(answer.as_ref());
+        let name = crate::support::util::collapse_spaces(answer.as_ref());
         let name = String::from_utf8_lossy(&name).into_owned();
         self.seen_levels
             .get_mut(&key)

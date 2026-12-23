@@ -418,12 +418,13 @@ pub(super) unsafe fn find_object_type(
     if class == MAXOCLASSES {
         class = 0;
     }
-    let is_equal =
-        |a: &str, b: &str| crate::util::compare_ignore_case_n(a.as_bytes(), b.as_bytes(), -1) == 0;
+    let is_equal = |a: &str, b: &str| {
+        crate::support::util::compare_ignore_case_n(a.as_bytes(), b.as_bytes(), -1) == 0
+    };
     let mut s = s;
-    if crate::util::find_substring_ignore_case(s.as_bytes(), b" of ").is_some() {
+    if crate::support::util::find_substring_ignore_case(s.as_bytes(), b" of ").is_some() {
         for (prefix, pclass) in PREFIXES {
-            if crate::util::compare_ignore_case_n(
+            if crate::support::util::compare_ignore_case_n(
                 s.as_bytes(),
                 prefix.as_bytes(),
                 prefix.len() as i32,

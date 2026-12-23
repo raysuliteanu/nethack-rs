@@ -869,7 +869,7 @@ impl Game {
         } else if let Some(tether) = tether {
             // Primary weapon is aklys: if an aklys is going to return, range is
             // limited by the length of the attached cord.
-            range = range.min(crate::util::integer_sqrt(tether));
+            range = range.min(crate::support::util::integer_sqrt(tether));
         } else if is_ball
             && self.hero.trap_turns != 0
             && self.hero.trap_type == crate::trap::TT_INFLOOR
@@ -1956,7 +1956,7 @@ impl Game {
         // hard to hit at a distance.
         let m = self.monsters.get(monster);
         let (at, x, y) = (self.hero.position, m.x, m.y);
-        let distance = crate::util::chebyshev_distance(at.x, at.y, x, y);
+        let distance = crate::support::util::chebyshev_distance(at.x, at.y, x, y);
         bonus += (3 - distance).max(-4);
         // Gloves are a hindrance to proper use of bows.
         if let (Some(gloves), Some(weapon)) = (self.worn.gloves, self.worn.weapon)

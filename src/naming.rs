@@ -95,7 +95,7 @@ impl Game {
         if buf.is_empty() || buf.starts_with('\x1b') {
             return None;
         }
-        let mut name = crate::util::collapse_spaces(buf.as_bytes());
+        let mut name = crate::support::util::collapse_spaces(buf.as_bytes());
         name.truncate(PL_PSIZ - 1);
         Some(String::from_utf8_lossy(&name).into_owned())
     }
@@ -215,8 +215,9 @@ impl Game {
             self.print_message(&format!("{title} would rather keep {his} existing {what}."));
             return true;
         }
-        let same =
-            |name: &str| crate::util::fuzzy_match(given.as_bytes(), name.as_bytes(), b" -_", true);
+        let same = |name: &str| {
+            crate::support::util::fuzzy_match(given.as_bytes(), name.as_bytes(), b" -_", true)
+        };
         let lower = name.to_ascii_lowercase();
         let after = |word: &str| lower.find(word).map(|at| &name[at + word.len()..]);
         if same(name)
@@ -305,7 +306,7 @@ impl Game {
                 || self.exist_artifact(object_type, artifact_name)
             {
                 // The hero's hand slips on an artifact's name.
-                let skip = if crate::util::compare_ignore_case_n(
+                let skip = if crate::support::util::compare_ignore_case_n(
                     artifact_name.as_bytes(),
                     b"the ",
                     4,

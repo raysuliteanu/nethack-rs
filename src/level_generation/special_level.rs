@@ -500,7 +500,7 @@ impl Game {
     /// C: worm.c:flip_worm_segs_vertical()
     /// C: worm.c:flip_worm_segs_horizontal()
     pub(crate) fn flip_level(&mut self, flips: i32, in_play: bool) {
-        use crate::util::swap_bits;
+        use crate::support::util::swap_bits;
         if flips & 3 == 0 {
             return;
         }
@@ -865,7 +865,7 @@ impl Game {
     /// a wall as it looks now.
     /// C: sp_lev.c:flip_visuals()
     fn flip_remembered_look(&mut self, x: i16, y: i16, flips: i32) {
-        use crate::util::swap_bits;
+        use crate::support::util::swap_bits;
         let at = Coord { x, y };
         let mut seen = i32::from(self.level.seen_angles_at(at));
         if seen == 0 {

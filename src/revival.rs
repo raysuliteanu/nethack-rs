@@ -834,7 +834,7 @@ impl Game {
                 }
                 if yours {
                     let whose = if siblings { "Their" } else { "Its" };
-                    let cry = String::from_utf8_lossy(&crate::util::ing_suffix(
+                    let cry = String::from_utf8_lossy(&crate::support::util::ing_suffix(
                         self.cry_verb(monster).as_bytes(),
                     ))
                     .into_owned();

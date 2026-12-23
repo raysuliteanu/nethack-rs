@@ -84,7 +84,7 @@ impl Game {
                     self.print_message("Never mind.");
                     return; // Caller will still cause a move to elapse.
                 }
-                let which = crate::util::leading_integer(&answer);
+                let which = crate::support::util::leading_integer(&answer);
                 if (1..=13).contains(&which) {
                     effect = which;
                 }

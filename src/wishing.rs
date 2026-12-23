@@ -142,7 +142,7 @@ impl Game {
             } else {
                 self.ask_line(&format!("For what do you wish{hint}?"))
             };
-            let answer = crate::util::collapse_spaces(answer.as_bytes());
+            let answer = crate::support::util::collapse_spaces(answer.as_bytes());
             let mut answer = String::from_utf8_lossy(&answer).into_owned();
             if answer.starts_with('\x1b') {
                 answer.clear();

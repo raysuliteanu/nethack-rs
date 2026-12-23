@@ -1568,5 +1568,5 @@ impl Game {
 /// C: calendar.c:time_from_yyyymmddhhmmss()
 fn read_time(reader: &mut SaveReader, now: i64) -> Result<i64, SaveError> {
     let digits = reader.text(14)?;
-    crate::calendar::time_from_digits(&digits, now).ok_or(SaveError::Invalid("date"))
+    crate::support::calendar::time_from_digits(&digits, now).ok_or(SaveError::Invalid("date"))
 }

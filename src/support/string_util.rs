@@ -6,11 +6,11 @@
 // NetHack may be freely redistributed.  See license for details.
 
 //! Wildcard matching from `strutil.c`. The `strbuf_*()` and `Strlen_()`
-//! functions manage C memory and have no port (see [`crate::util`]).
+//! functions manage C memory and have no port (see [`crate::support::util`]).
 //!
 //! C: strutil.c
 
-use crate::util::lower_char;
+use crate::support::util::lower_char;
 
 /// The byte at `i`, or C's terminator past the end.
 fn at(s: &[u8], i: usize) -> u8 {

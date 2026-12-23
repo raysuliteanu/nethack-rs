@@ -6,9 +6,9 @@ use std::ffi::{CStr, CString, c_char, c_int};
 use std::sync::Once;
 
 use nethack_oracle_sys as c;
-use nethack_rs::calendar::{self as cal, LocalTime};
-use nethack_rs::string_util;
-use nethack_rs::util::{self as h, BUFSZ};
+use nethack_rs::support::calendar::{self as cal, LocalTime};
+use nethack_rs::support::string_util;
+use nethack_rs::support::util::{self as h, BUFSZ};
 use proptest::prelude::*;
 
 /// Claims the C engine once for all the cases of a test.

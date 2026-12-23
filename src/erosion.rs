@@ -116,7 +116,7 @@ impl Game {
         };
         let mut object_text = object_text.as_str();
         if object_visible
-            && crate::util::compare_ignore_case_n(object_text.as_bytes(), b"the ", 4) == 0
+            && crate::support::util::compare_ignore_case_n(object_text.as_bytes(), b"the ", 4) == 0
         {
             object_text = &object_text[4..];
         }

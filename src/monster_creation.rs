@@ -96,7 +96,7 @@ impl MonsterGenerationOrder {
             let m = &monsters[*i as usize];
             i32::from(m.difficulty) | (i32::from(m.symbol) << 8)
         };
-        crate::c_qsort::c_qsort(&mut order[..SPECIAL_PM as usize], C_INT_SIZE, |a, b| {
+        crate::support::c_qsort::c_qsort(&mut order[..SPECIAL_PM as usize], C_INT_SIZE, |a, b| {
             key(a) - key(b)
         });
         MonsterGenerationOrder {

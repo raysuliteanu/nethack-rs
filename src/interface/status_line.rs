@@ -1096,7 +1096,7 @@ fn second_status_layout(parts: [&str; 6]) -> String {
     } else {
         format!("{health} {conditions} {place} {experience} {time}{version}")
     };
-    let line = crate::util::collapse_spaces(line.as_bytes());
+    let line = crate::support::util::collapse_spaces(line.as_bytes());
     String::from_utf8_lossy(&line).into_owned()
 }
 

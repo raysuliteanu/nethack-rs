@@ -1242,7 +1242,7 @@ impl MonsterType {
     /// C: mondata.c:locomotion()
     pub fn locomotion(&self, default: &'static str) -> &'static str {
         let first = default.bytes().next().unwrap_or(0);
-        let index = usize::from(first == crate::util::upper_char(first));
+        let index = usize::from(first == crate::support::util::upper_char(first));
         self.locomotion_verb(index, default)
     }
 
@@ -1251,7 +1251,7 @@ impl MonsterType {
     /// C: mondata.c:stagger()
     pub fn stagger(&self, default: &'static str) -> &'static str {
         let first = default.bytes().next().unwrap_or(0);
-        let index = 2 + usize::from(first == crate::util::upper_char(first));
+        let index = 2 + usize::from(first == crate::support::util::upper_char(first));
         self.locomotion_verb(index, default)
     }
 
@@ -1383,7 +1383,7 @@ pub fn title_to_monster(s: &[u8]) -> (i16, usize) {
     {
         for rank in &role.rank {
             for title in [rank.male, rank.female].into_iter().flatten() {
-                if crate::util::starts_with(s, title.as_bytes(), true) {
+                if crate::support::util::starts_with(s, title.as_bytes(), true) {
                     return (role.species, title.len());
                 }
             }
@@ -1401,7 +1401,9 @@ pub fn name_to_monster_plus(
     in_str: &str,
     gender_name_var: Option<&mut i32>,
 ) -> (i16, Option<usize>) {
-    use crate::util::{compare_ignore_case, compare_ignore_case_n, find_substring_ignore_case};
+    use crate::support::util::{
+        compare_ignore_case, compare_ignore_case_n, find_substring_ignore_case,
+    };
     let mut buf: Vec<u8> = in_str.as_bytes().to_vec();
     let start = if buf.starts_with(b"a ") {
         2

@@ -712,7 +712,8 @@ impl Game {
                     if cell.room_no != room_number
                         || cell.edge
                         || (shop_room.door_count != 0
-                            && crate::util::chebyshev_distance(spot_x, spot_y, d.x, d.y) <= 1)
+                            && crate::support::util::chebyshev_distance(spot_x, spot_y, d.x, d.y)
+                                <= 1)
                     {
                         continue;
                     }
@@ -756,7 +757,7 @@ impl Game {
                     K::Zoo | K::Leprehall => {
                         let mut i = if shop_room.door_count != 0 {
                             let door_distance =
-                                crate::util::distance_squared(spot_x, spot_y, d.x, d.y);
+                                crate::support::util::distance_squared(spot_x, spot_y, d.x, d.y);
                             door_distance * door_distance
                         } else {
                             gold_limit
@@ -991,7 +992,7 @@ impl Game {
         if shop_room.irregular {
             if cell.edge
                 || cell.room_no != room_number
-                || crate::util::chebyshev_distance(spot_x, spot_y, d.x, d.y) <= 1
+                || crate::support::util::chebyshev_distance(spot_x, spot_y, d.x, d.y) <= 1
             {
                 return false;
             }

@@ -1,5 +1,5 @@
 //! Sorting in the order of the platform's C `qsort()`
-//! ([ADR 0007](../docs/adr/0007-libc-qsort-order.md)).
+//! ([ADR 0007](../../docs/adr/0007-libc-qsort-order.md)).
 
 use std::cell::Cell;
 use std::ffi::{c_int, c_void};

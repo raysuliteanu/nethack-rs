@@ -654,13 +654,13 @@ impl Game {
             } else {
                 "\"Hello stranger, who are you?\" -"
             });
-            answer = crate::util::collapse_spaces(line.as_bytes());
+            answer = crate::support::util::collapse_spaces(line.as_bytes());
             if !answer.is_empty() {
                 break;
             }
         }
         let is = |name: &[u8], length: i32| {
-            crate::util::compare_ignore_case_n(&answer, name, length) == 0
+            crate::support::util::compare_ignore_case_n(&answer, name, length) == 0
         };
         let name = self.player_name.clone().into_bytes();
         // Ignore trailing text, in case the player includes a rank.
@@ -937,7 +937,8 @@ impl Game {
                         continue;
                     };
                     let distance = self.distance_to_hero(spot.x, spot.y);
-                    let walk = |c: Coord| crate::util::distance_squared(c.x, c.y, from.x, from.y);
+                    let walk =
+                        |c: Coord| crate::support::util::distance_squared(c.x, c.y, from.x, from.y);
                     if distance < best_distance
                         || (distance == best_distance && walk(spot) < walk(best))
                     {

@@ -314,7 +314,7 @@ impl Game {
     /// C: o_init.c:discovered_cmp()
     fn put_sorted_discoveries(&mut self, window: WindowId, lines: &mut Vec<(String, String)>) {
         lines.sort_by(|a, b| {
-            crate::util::compare_ignore_case(a.0.as_bytes(), b.0.as_bytes()).cmp(&0)
+            crate::support::util::compare_ignore_case(a.0.as_bytes(), b.0.as_bytes()).cmp(&0)
         });
         for (_, line) in lines.drain(..) {
             self.put_discovery(window, &line);

@@ -21,8 +21,8 @@ use crate::interface::colors::{attribute_name, collapsed, style_name};
 use crate::interface::window::TextAttribute;
 use crate::interface::window_helpers::NO_COLOR;
 use crate::object_names::sanitized;
+use crate::support::util::{digit, fuzzy_match, leading_integer, letter, lower_char};
 use crate::tables::ids::*;
-use crate::util::{digit, fuzzy_match, leading_integer, letter, lower_char};
 
 /// The value of an option that has none.
 const NONE: &str = "(none)";
@@ -1928,7 +1928,11 @@ impl Game {
     /// C: options.c:optfn_boolean()
     fn set_female(&mut self, on: bool, text: &str, length: usize) -> OptionResult {
         let is = |name: &str| {
-            crate::util::compare_ignore_case_n(text.as_bytes(), name.as_bytes(), length as i32) == 0
+            crate::support::util::compare_ignore_case_n(
+                text.as_bytes(),
+                name.as_bytes(),
+                length as i32,
+            ) == 0
         };
         let female = if is("female") { on } else { !on };
         if !is("female") && !is("male") {

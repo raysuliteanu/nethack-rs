@@ -21,11 +21,11 @@ use crate::hero::movement::SLT_ENCUMBER;
 use crate::level::{Coord, Terrain, cell_index};
 use crate::object::{OBJ_FLOOR, OBJ_FREE};
 use crate::object_names::{HEAD, LEG};
+use crate::support::util::{chebyshev_distance, distance_squared};
 use crate::tables::ids::*;
 use crate::trap::{
     TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB, is_hole, is_pit,
 };
-use crate::util::{chebyshev_distance, distance_squared};
 
 /// Bits of `Hero::ball_and_chain_felt` and [`ChainDrag::moved`].
 /// C: BC_BALL

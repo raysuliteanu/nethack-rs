@@ -170,7 +170,7 @@ impl Game {
                         }
                         Some(b'C') => {
                             if let Some(first) = buf.first_mut() {
-                                *first = crate::util::upper_char(*first);
+                                *first = crate::support::util::upper_char(*first);
                             }
                             i += 1;
                         }
@@ -185,7 +185,7 @@ impl Game {
                             if m == b'P'
                                 && let Some(first) = buf.first_mut()
                             {
-                                *first = crate::util::upper_char(*first);
+                                *first = crate::support::util::upper_char(*first);
                             }
                             buf = crate::object_names::make_plural(&buf);
                             i += 1;
@@ -194,13 +194,13 @@ impl Game {
                             if m == b'S'
                                 && let Some(first) = buf.first_mut()
                             {
-                                *first = crate::util::upper_char(*first);
+                                *first = crate::support::util::upper_char(*first);
                             }
-                            buf = crate::util::s_suffix(&buf);
+                            buf = crate::support::util::s_suffix(&buf);
                             i += 1;
                         }
                         Some(b't') => {
-                            if crate::util::compare_ignore_case_n(&buf, b"the ", 4) == 0 {
+                            if crate::support::util::compare_ignore_case_n(&buf, b"the ", 4) == 0 {
                                 buf.drain(..4);
                             }
                             i += 1;
@@ -310,7 +310,7 @@ impl Game {
         if lower_which != which
             && let Some(first) = buf.first_mut()
         {
-            *first = crate::util::upper_char(*first);
+            *first = crate::support::util::upper_char(*first);
         }
         String::from_utf8_lossy(&buf).into_owned()
     }

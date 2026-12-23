@@ -919,8 +919,8 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
 - **Symptom:** the game uses all the memory it can get before it starts.
 - **Fix:** refuse patterns with stacked quantifiers, or use a regular
   expression library with bounded memory.
-- **Port:** bug-compatible (`regular_expression.rs` calls `regcomp()` too).
-  The `options` fuzz target skips files with stacked quantifiers
+- **Port:** bug-compatible (`support/regular_expression.rs` calls `regcomp()`
+  too). The `options` fuzz target skips files with stacked quantifiers
   (`nethack_fuzzing::options()`), which find only this.
 
 ## Reported

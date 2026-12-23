@@ -568,7 +568,10 @@ impl TerminalWindowPort {
         for at in 0..self.window(id).items.len() {
             let item = &self.window(id).items[at];
             if item.selectable
-                && crate::string_util::pattern_match_ignore_case(pattern.as_bytes(), &item.text)
+                && crate::support::string_util::pattern_match_ignore_case(
+                    pattern.as_bytes(),
+                    &item.text,
+                )
             {
                 let row = page.contains(&at).then(|| (at - page.start) as i32);
                 self.toggle(id, at, row, count);

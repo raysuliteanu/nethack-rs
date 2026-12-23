@@ -51,7 +51,7 @@ impl Game {
         self.update_location(hero.x, hero.y);
         // To cover for a case where it is not in a next square.
         let m = self.monsters.get(monster);
-        if crate::util::chebyshev_distance(hero.x, hero.y, m.x, m.y) > 1 {
+        if crate::support::util::chebyshev_distance(hero.x, hero.y, m.x, m.y) > 1 {
             self.print_message("Brrooaa...  You land hard at some distance.");
         }
         self.spot_effects(true);

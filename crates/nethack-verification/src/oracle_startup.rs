@@ -339,7 +339,7 @@ fn supply_number(game: &mut Game, text: &str) {
     let Some((name, value)) = text.split_once('=') else {
         return;
     };
-    let value = nethack_rs::util::leading_integer(value);
+    let value = nethack_rs::support::util::leading_integer(value);
     let hero = &mut game.hero;
     match name {
         "luck" => hero.luck = value as i8,

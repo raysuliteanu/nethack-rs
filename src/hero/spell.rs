@@ -914,7 +914,7 @@ impl Game {
     /// C: spell.c:can_center_spell_location()
     fn can_center_spell(&self, x: i16, y: i16) -> bool {
         let hero = self.hero.position;
-        crate::util::chebyshev_distance(hero.x, hero.y, x, y) <= 10
+        crate::support::util::chebyshev_distance(hero.x, hero.y, x, y) <= 10
             && crate::teleport::is_on_map(x, y)
             && self.vision.can_see_location(x, y)
             && self.terrain_at(x, y) > crate::level::Terrain::DrawbridgeWall
@@ -968,7 +968,7 @@ impl Game {
         self.clear_window(messages);
         // The number of moves from hero to where the spell drops.
         let (x, y) = (center.x, center.y);
-        if crate::util::chebyshev_distance(hero.x, hero.y, x, y) > 10 {
+        if crate::support::util::chebyshev_distance(hero.x, hero.y, x, y) > 10 {
             self.print_message_the("spell dissipates over the distance!");
             return false;
         }
@@ -1597,7 +1597,7 @@ impl Game {
         let skill = self.spell_skill(sp_id).max(i32::from(P_UNSKILLED)) - 1;
         let difficulty = (spell_level - 1) * 4 - (skill * 6 + self.hero.experience_level / 3 + 1);
         if difficulty > 0 {
-            chance -= crate::util::integer_sqrt(900 * difficulty + 2000);
+            chance -= crate::support::util::integer_sqrt(900 * difficulty + 2000);
         } else {
             // Upstream bug UB-077 (docs/upstream-bugs.md): C divides by zero
             // for a book without a level, which gives 0 on arm64.

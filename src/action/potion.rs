@@ -1938,7 +1938,7 @@ impl Game {
             .iter()
             .find(|f| f.id == self.action_context.current_fruit)
             .map_or(&b"slime mold"[..], |f| &f.name);
-        let of = crate::util::find_substring_ignore_case(name, b" of ");
+        let of = crate::support::util::find_substring_ignore_case(name, b" of ");
         let name = of.map_or(name, |i| &name[i + 4..]);
         let name = crate::object_names::make_singular(name);
         let juice = if juice { " juice" } else { "" };

@@ -667,7 +667,7 @@ impl Game {
                 add(true, "single segment");
             } else {
                 let which = self.worm_segment_at(monster, at.x, at.y);
-                let ordinal = crate::util::ordinal_suffix(which);
+                let ordinal = crate::support::util::ordinal_suffix(which);
                 add(true, &format!("{which}{ordinal} of {} segments", count + 1));
             }
         }
@@ -1099,7 +1099,7 @@ impl Game {
             if !self.resists_blinding(creature) {
                 let s = self.objects.get(source);
                 let (kind, special) = (s.kind, i32::from(s.special));
-                let distance = crate::util::distance_squared(s.x, s.y, x, y);
+                let distance = crate::support::util::distance_squared(s.x, s.y, x, y);
                 if seen {
                     let name = self.monster_name_upper(monster);
                     self.print_message(&format!("{name} is blinded by the flash!"));

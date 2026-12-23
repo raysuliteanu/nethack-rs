@@ -20,8 +20,8 @@ use std::path::PathBuf;
 use std::time::SystemTime;
 
 use crate::game::{Game, MonsterId};
+use crate::support::util::distance_squared;
 use crate::tables::ids::{PM_MAIL_DAEMON, SCR_MAIL};
-use crate::util::distance_squared;
 
 /// How often, in moves, the mailbox is looked at.
 /// C: MAILCKFREQ

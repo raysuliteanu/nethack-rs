@@ -306,7 +306,10 @@ impl Game {
             flags |= LOG_ACHIEVEMENT;
         }
         let times = if count > 1 {
-            format!(" ({count}{} time)", crate::util::ordinal_suffix(count))
+            format!(
+                " ({count}{} time)",
+                crate::support::util::ordinal_suffix(count)
+            )
         } else {
             String::new()
         };

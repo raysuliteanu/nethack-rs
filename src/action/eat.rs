@@ -1849,7 +1849,8 @@ impl Game {
             (_, _, true) => taste,
             _ => "terrible",
         };
-        let name = if crate::util::compare_ignore_case_n(name.as_bytes(), b"the ", 4) == 0 {
+        let name = if crate::support::util::compare_ignore_case_n(name.as_bytes(), b"the ", 4) == 0
+        {
             &name[4..]
         } else {
             &name

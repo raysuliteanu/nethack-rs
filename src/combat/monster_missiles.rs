@@ -28,9 +28,9 @@ use crate::monster_death::{XKILL_NOMSG, possessive};
 use crate::monster_movement::{NEED_RANGED_WEAPON, NEED_WEAPON};
 use crate::monster_traits::Creature;
 use crate::object_names::{ARM, EYE, FACE, FOOT, HAND, an, capitalized, make_plural, verb_tense};
+use crate::support::util::{chebyshev_distance, distance_squared, sign_of};
 use crate::tables::Attack;
 use crate::tables::ids::*;
-use crate::util::{chebyshev_distance, distance_squared, sign_of};
 
 /// From this distance ranged attacks will be made.
 /// C: BOLT_LIM

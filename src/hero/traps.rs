@@ -1243,7 +1243,7 @@ impl Game {
                 .buried_ball_near(self.hero.position)
                 .is_some_and(|ball| {
                     let o = self.objects.get(ball);
-                    crate::util::distance_squared(x, y, o.x, o.y) <= 2
+                    crate::support::util::distance_squared(x, y, o.x, o.y) <= 2
                 });
             if near {
                 // We need to issue some message here in case "you are chained

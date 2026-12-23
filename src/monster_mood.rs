@@ -101,7 +101,8 @@ impl Game {
         for id in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(id);
             if m.is_dead()
-                || (distance != 0 && crate::util::distance_squared(m.x, m.y, x, y) >= distance)
+                || (distance != 0
+                    && crate::support::util::distance_squared(m.x, m.y, x, y) >= distance)
             {
                 continue;
             }

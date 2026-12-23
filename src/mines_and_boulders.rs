@@ -338,7 +338,7 @@ impl Game {
         if self.action_context.digging.position == from {
             self.action_context.digging = crate::option_defaults::context().digging;
         }
-        let mut distance = crate::util::chebyshev_distance(from.x, from.y, to.x, to.y);
+        let mut distance = crate::support::util::chebyshev_distance(from.x, from.y, to.x, to.y);
         let (dx, dy) = ((to.x - from.x).signum(), (to.y - from.y).signum());
         self.projectile_position = from;
         let mut at = from;

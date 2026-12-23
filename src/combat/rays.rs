@@ -1263,8 +1263,12 @@ impl Game {
             Offense::Potion => {
                 let m = self.monsters.get(monster);
                 let (x, y) = (m.x, m.y);
-                let range =
-                    crate::util::chebyshev_distance(x, y, m.believed_hero_x, m.believed_hero_y);
+                let range = crate::support::util::chebyshev_distance(
+                    x,
+                    y,
+                    m.believed_hero_x,
+                    m.believed_hero_y,
+                );
                 if self.vision.can_see_location(x, y) {
                     self.observe_object(object);
                     let name = self.monster_name_upper(monster);
@@ -1550,7 +1554,7 @@ impl Game {
         }
         // Attack the player.
         let hero = self.hero.position;
-        if crate::util::chebyshev_distance(at_x, at_y, hero.x, hero.y) == 1 && !cursed {
+        if crate::support::util::chebyshev_distance(at_x, at_y, hero.x, hero.y) == 1 && !cursed {
             self.drop_boulder_on_player(confused, true, true);
         }
     }

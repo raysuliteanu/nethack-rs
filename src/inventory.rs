@@ -440,7 +440,7 @@ impl Game {
                     it
                 })
             };
-            crate::c_qsort::c_qsort(&mut items, SORTLOOT_ITEM_C_SIZE, |a, b| {
+            crate::support::c_qsort::c_qsort(&mut items, SORTLOOT_ITEM_C_SIZE, |a, b| {
                 if mode & (SORTLOOT_PACK | SORTLOOT_INVLET) != SORTLOOT_INVLET {
                     let (a, b) = (classify(a), classify(b));
                     if a.order_class != b.order_class {
@@ -477,7 +477,7 @@ impl Game {
                             .expect("just made")
                             .as_bytes()
                     };
-                    let d = crate::util::compare_ignore_case(name(a), name(b));
+                    let d = crate::support::util::compare_ignore_case(name(a), name(b));
                     if d != 0 {
                         return d;
                     }
@@ -1954,7 +1954,9 @@ impl Game {
                 || feature == "iron bars"
                 || feature == "ice"
                 || feature.starts_with("frozen ")
-                || p.is_some_and(|p| crate::util::compare_ignore_case(p.as_bytes(), b" ice") == 0));
+                || p.is_some_and(|p| {
+                    crate::support::util::compare_ignore_case(p.as_bytes(), b" ice") == 0
+                }));
             let feature = if article {
                 an(feature)
             } else {
@@ -2598,7 +2600,7 @@ impl Game {
             }
             None => word,
         };
-        let ing = crate::util::ing_suffix(verb.as_bytes());
+        let ing = crate::support::util::ing_suffix(verb.as_bytes());
         self.you(&format!(
             "mime {}{prefix} something{suffix}.",
             String::from_utf8_lossy(&ing)

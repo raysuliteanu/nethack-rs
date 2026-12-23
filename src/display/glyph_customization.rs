@@ -390,7 +390,8 @@ impl Game {
                 })
                 .collect(),
         };
-        let is_character = code != 0 && crate::util::unicode_to_utf8(code as i32).is_some();
+        let is_character =
+            code != 0 && crate::support::util::unicode_to_utf8(code as i32).is_some();
         let set_name = self.symbols.sets[set as usize].name.clone();
         for glyph in glyphs {
             if !is_character && color == 0 {
