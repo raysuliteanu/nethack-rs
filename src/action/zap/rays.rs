@@ -532,7 +532,7 @@ impl Game {
                         let how = if acid { "corrode away" } else { "melt" };
                         self.message_no_repeat(&format!("The iron bars {how}."));
                     }
-                    self.dissolve_bars(x, y);
+                    self.dissolve_iron_bars(x, y);
                     if self.shop_room_at(x, y) != 0 {
                         self.add_damage(x, y, if hero_s { SHOP_BARS_COST } else { 0 });
                         *shop_damage |= hero_s;

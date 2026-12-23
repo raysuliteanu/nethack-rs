@@ -1,7 +1,6 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
 // from 2026. This file is derived from mthrowu.c, zap.c, hacklib.c, objnam.c,
-// dothrow.c, uhitm.c and monmove.c. The Git history records each change and
-// its date.
+// dothrow.c and uhitm.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Pasi Kallinen, 2016.
@@ -10,7 +9,6 @@
 // Copyright (c) Robert Patrick Rankin, 1991
 // Copyright (c) Robert Patrick Rankin, 2011.
 // Copyright (c) Robert Patrick Rankin, 2012.
-// Copyright (c) Michael Allison, 2006.
 // NetHack may be freely redistributed.  See license for details.
 
 //! What monsters throw, shoot and spit, and missiles that hit the hero or
@@ -932,28 +930,7 @@ impl Game {
             });
         }
         if dissolves {
-            self.dissolve_bars(x, y);
-        }
-    }
-
-    /// The iron bars at (`x`, `y`) are gone.
-    /// C: monmove.c:dissolve_bars()
-    pub(crate) fn dissolve_bars(&mut self, x: i16, y: i16) {
-        let at = Coord { x, y };
-        let special = self.topology.is_special(self.hero.level).is_some();
-        let in_room = !self.level.in_rooms(x, y, None).is_empty();
-        let cell = self.level.cell_mut(at).expect("on the map");
-        cell.terrain = if cell.edge {
-            Terrain::Door
-        } else if special || in_room {
-            Terrain::Room
-        } else {
-            Terrain::Corridor
-        };
-        cell.door_flags = 0;
-        self.update_location(x, y);
-        if self.hero_at(x, y) {
-            self.switch_terrain();
+            self.dissolve_iron_bars(x, y);
         }
     }
 

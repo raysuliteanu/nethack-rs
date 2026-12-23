@@ -637,7 +637,7 @@ impl Game {
             let chance = odds - i32::from(self.condensed_strength()) - bonus;
             if self.rng.below(chance.max(2)) == 0 {
                 self.you("break the bars apart!");
-                self.dissolve_bars(x, y);
+                self.dissolve_iron_bars(x, y);
                 noise *= 2;
             }
         }
