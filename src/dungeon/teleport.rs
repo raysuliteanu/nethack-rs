@@ -1,14 +1,12 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from teleport.c, monmove.c, mon.c,
-// engrave.c, shk.c and priest.c. The Git history records each change and its
-// date.
+// from 2026. This file is derived from teleport.c, monmove.c, mon.c, engrave.c
+// and shk.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2011.
 // Copyright (c) Michael Allison, 2006.
 // Copyright (c) Derek S. Ray, 2015.
 // Copyright (c) Robert Patrick Rankin, 2012.
-// Copyright (c) Izchak Miller, Steve Linhart, 1989.
 // NetHack may be freely redistributed.  See license for details.
 
 //! Where a monster may be placed: the terrain tests from `dbridge.c`,
@@ -329,48 +327,6 @@ impl Game {
                 .level
                 .in_rooms(m.x, m.y, Some(crate::dungeon::level::RoomKind::Shop))
                 .contains(&(shopkeeper_info.shop_room as u8))
-    }
-
-    /// C: priest.c:inhistemple()
-    /// C: priest.c:histemple_at()
-    /// C: priest.c:has_shrine()
-    pub(crate) fn in_his_temple(&self, priest: MonsterId) -> bool {
-        self.monster_in_his_temple(self.monsters.get(priest))
-    }
-
-    /// C: priest.c:inhistemple(), for a monster by value.
-    /// C macro: align.h:Amask2align()
-    pub(crate) fn monster_in_his_temple(&self, m: &Monster) -> bool {
-        const AM_SHRINE: u8 = 0x08;
-        if !m.is_priest {
-            return false;
-        }
-        let Some(priest_info) = m.extensions.as_ref().and_then(|x| x.priest.as_ref()) else {
-            return false;
-        };
-        let temple = self
-            .level
-            .in_rooms(m.x, m.y, Some(crate::dungeon::level::RoomKind::Temple))
-            .first()
-            .copied()
-            .unwrap_or(0);
-        if priest_info.shrine_room as u8 != temple || priest_info.shrine_level != self.hero.level {
-            return false;
-        }
-        let Ok(level) = self.level.cell(priest_info.shrine_position) else {
-            return false;
-        };
-        if level.terrain != crate::dungeon::level::Terrain::Altar
-            || level.door_flags & AM_SHRINE == 0
-        {
-            return false;
-        }
-        let align = match level.door_flags & !AM_SHRINE & 7 {
-            0 => crate::object::artifact::A_NONE,
-            4 => 1,
-            mask => mask as i8 - 2,
-        };
-        priest_info.shrine_alignment == align
     }
 
     /// Whether a monster may teleport between `(x1, y1)` and `(x2, y2)`

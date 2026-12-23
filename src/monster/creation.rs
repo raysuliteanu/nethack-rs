@@ -324,31 +324,6 @@ impl Game {
         }
     }
 
-    /// A monster's alignment, its minion alignment if it is one.
-    /// C: priest.c:mon_aligntyp()
-    pub(crate) fn monster_alignment_type(&self, monster: crate::game::MonsterId) -> i8 {
-        let m = self.monster(monster);
-        let extra = m.extensions.as_ref();
-        let alignment = if m.is_priest {
-            extra
-                .and_then(|x| x.priest)
-                .expect("a priest has EPRI")
-                .shrine_alignment
-        } else if m.is_minion {
-            extra
-                .and_then(|x| x.minion)
-                .expect("a minion has EMIN")
-                .alignment
-        } else {
-            self.monster_types[m.species as usize].alignment
-        };
-        if alignment == crate::object::artifact::A_NONE {
-            crate::object::artifact::A_NONE
-        } else {
-            alignment.signum()
-        }
-    }
-
     /// Gives monster `monster` a stack of `object_type` to throw, 3 to `old_quantity` + 2.
     /// C: makemon.c:m_initthrow()
     fn give_monster_missiles(

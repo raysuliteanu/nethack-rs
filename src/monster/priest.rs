@@ -14,6 +14,7 @@
 use crate::dungeon::level::{ROOM_OFFSET, RoomKind, Terrain};
 use crate::game::{Game, MonsterId};
 use crate::monster::MinionInfo;
+use crate::monster::Monster;
 use crate::monster::movement::MonsterMove;
 use crate::monster::names::Article;
 use crate::monster::positions::{ALLOW_M, ALLOW_ROCK, NOTONL};
@@ -923,6 +924,73 @@ impl Game {
         match self.level.cell(crate::dungeon::level::Coord { x, y }) {
             Ok(cell) if cell.terrain == Terrain::Altar => cell.door_flags,
             _ => 0,
+        }
+    }
+
+    /// C: priest.c:inhistemple()
+    /// C: priest.c:histemple_at()
+    /// C: priest.c:has_shrine()
+    pub(crate) fn in_his_temple(&self, priest: MonsterId) -> bool {
+        self.monster_in_his_temple(self.monsters.get(priest))
+    }
+
+    /// C: priest.c:inhistemple(), for a monster by value.
+    /// C macro: align.h:Amask2align()
+    pub(crate) fn monster_in_his_temple(&self, m: &Monster) -> bool {
+        const AM_SHRINE: u8 = 0x08;
+        if !m.is_priest {
+            return false;
+        }
+        let Some(priest_info) = m.extensions.as_ref().and_then(|x| x.priest.as_ref()) else {
+            return false;
+        };
+        let temple = self
+            .level
+            .in_rooms(m.x, m.y, Some(crate::dungeon::level::RoomKind::Temple))
+            .first()
+            .copied()
+            .unwrap_or(0);
+        if priest_info.shrine_room as u8 != temple || priest_info.shrine_level != self.hero.level {
+            return false;
+        }
+        let Ok(level) = self.level.cell(priest_info.shrine_position) else {
+            return false;
+        };
+        if level.terrain != crate::dungeon::level::Terrain::Altar
+            || level.door_flags & AM_SHRINE == 0
+        {
+            return false;
+        }
+        let align = match level.door_flags & !AM_SHRINE & 7 {
+            0 => crate::object::artifact::A_NONE,
+            4 => 1,
+            mask => mask as i8 - 2,
+        };
+        priest_info.shrine_alignment == align
+    }
+
+    /// A monster's alignment, its minion alignment if it is one.
+    /// C: priest.c:mon_aligntyp()
+    pub(crate) fn monster_alignment_type(&self, monster: crate::game::MonsterId) -> i8 {
+        let m = self.monster(monster);
+        let extra = m.extensions.as_ref();
+        let alignment = if m.is_priest {
+            extra
+                .and_then(|x| x.priest)
+                .expect("a priest has EPRI")
+                .shrine_alignment
+        } else if m.is_minion {
+            extra
+                .and_then(|x| x.minion)
+                .expect("a minion has EMIN")
+                .alignment
+        } else {
+            self.monster_types[m.species as usize].alignment
+        };
+        if alignment == crate::object::artifact::A_NONE {
+            crate::object::artifact::A_NONE
+        } else {
+            alignment.signum()
         }
     }
 }
