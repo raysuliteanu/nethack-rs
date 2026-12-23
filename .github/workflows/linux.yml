@@ -13,7 +13,8 @@ on:
     paths-ignore: ["**/*.md"]
   workflow_dispatch:
   schedule:
-    - cron: "0 7 * * *"
+    # Early, because GitHub starts scheduled runs hours late: see macos.yml.
+    - cron: "37 2 * * *"
 
 permissions:
   contents: read

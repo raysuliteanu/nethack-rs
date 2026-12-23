@@ -9,10 +9,11 @@ name: macos
 on:
   workflow_dispatch:
   schedule:
-    # GitHub starts scheduled runs late: those due at 07:00 UTC started between
-    # 12:52 and 16:29, into the US working day, when macOS runners are scarce.
-    # 01:23 is quiet both on time and that many hours late.
-    - cron: "23 1 * * *"
+    # Meant to run overnight in the US, when macOS runners are less scarce, and
+    # to be done by 06:00 Pacific. GitHub starts scheduled runs late: those due
+    # at 07:00 UTC started 6 to 9.5 hours later. That late, this one starts
+    # between midnight and 04:00 Pacific (an hour later in summer).
+    - cron: "23 2 * * *"
 
 permissions:
   contents: read
