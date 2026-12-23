@@ -13,6 +13,7 @@
 //! C: shk.c
 
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::dungeon::level::Terrain;
 use crate::dungeon::level::{Coord, RoomKind};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::interface::window::{TextAttribute, WindowKind};
@@ -2267,6 +2268,50 @@ impl Game {
     fn shopkeeper_replaced(&mut self, old: MonsterId, new: MonsterId) {
         if self.in_his_shop(old) && self.hero.shops[0] == self.shop_of(old).shop_room as u8 {
             self.shop_of_mut(new).bill_state = BillState::Active;
+        }
+    }
+
+    /// Schedules the shopkeeper's repair of (`x`, `y`), at `cost`.
+    /// C: shk.c:add_damage()
+    pub(crate) fn add_damage(&mut self, x: i16, y: i16, cost: i64) {
+        let here = *self.level.cell(Coord { x, y }).expect("on the map");
+        if here.terrain == Terrain::Door {
+            // Only a real shop entrance is repaired.
+            let entrance = self
+                .level
+                .in_rooms(x, y, Some(crate::dungeon::level::RoomKind::Shop))
+                .into_iter()
+                .filter_map(|room| self.shop_resident(room))
+                .any(|shopkeeper| self.shop_of(shopkeeper).door == Coord { x, y });
+            if !entrance {
+                return;
+            }
+        }
+        let moves = self.moves;
+        if let Some(d) = self
+            .level
+            .damage
+            .iter_mut()
+            .find(|d| d.place == Coord { x, y })
+        {
+            d.cost += cost;
+            d.when = moves;
+            return;
+        }
+        self.level.damage.insert(
+            0,
+            crate::dungeon::level::Damage {
+                when: moves,
+                cost,
+                place: Coord { x, y },
+                terrain: here.terrain as i8,
+                flags: here.door_flags,
+            },
+        );
+        // If player saw damage, display as a wall forever.
+        if !self.making_level && self.vision.can_see_location(x, y) {
+            self.level
+                .set_seen_angles(Coord { x, y }, crate::display::vision::SVALL);
         }
     }
 }

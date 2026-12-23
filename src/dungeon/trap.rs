@@ -1,7 +1,7 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
 // from 2026. This file is derived from trap.c, mklev.c, dungeon.c, zap.c,
-// dig.c, sp_lev.c, dothrow.c and shk.c. The Git history records each change
-// and its date.
+// dig.c, sp_lev.c and dothrow.c. The Git history records each change and its
+// date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2013.
@@ -1040,50 +1040,6 @@ impl Game {
 const SHOP_HOLE_COST: i64 = 200;
 
 impl Game {
-    /// Schedules the shopkeeper's repair of (`x`, `y`), at `cost`.
-    /// C: shk.c:add_damage()
-    pub(crate) fn add_damage(&mut self, x: i16, y: i16, cost: i64) {
-        let here = *self.level.cell(Coord { x, y }).expect("on the map");
-        if here.terrain == Terrain::Door {
-            // Only a real shop entrance is repaired.
-            let entrance = self
-                .level
-                .in_rooms(x, y, Some(crate::dungeon::level::RoomKind::Shop))
-                .into_iter()
-                .filter_map(|room| self.shop_resident(room))
-                .any(|shopkeeper| self.shop_of(shopkeeper).door == Coord { x, y });
-            if !entrance {
-                return;
-            }
-        }
-        let moves = self.moves;
-        if let Some(d) = self
-            .level
-            .damage
-            .iter_mut()
-            .find(|d| d.place == Coord { x, y })
-        {
-            d.cost += cost;
-            d.when = moves;
-            return;
-        }
-        self.level.damage.insert(
-            0,
-            crate::dungeon::level::Damage {
-                when: moves,
-                cost,
-                place: Coord { x, y },
-                terrain: here.terrain as i8,
-                flags: here.door_flags,
-            },
-        );
-        // If player saw damage, display as a wall forever.
-        if !self.making_level && self.vision.can_see_location(x, y) {
-            self.level
-                .set_seen_angles(Coord { x, y }, crate::display::vision::SVALL);
-        }
-    }
-
     /// The name of trap type `kind`; `override_` ignores hallucination.
     /// C: trap.c:trapname()
     /// C macro: rm.h:trap_to_defsym()
