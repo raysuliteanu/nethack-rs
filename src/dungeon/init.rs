@@ -851,4 +851,22 @@ impl crate::game::Game {
         // C keeps it in an xint16.
         i32::from(result as i16)
     }
+
+    /// Whether (`x`, `y`) is inside the Wizard's Tower.
+    /// C: dungeon.c:In_W_tower()
+    pub(crate) fn in_wizards_tower(&self, x: i16, y: i16) -> bool {
+        let d = &self.down_destination;
+        self.is_wizards_tower_level()
+            && d.excluded_low_x != 0
+            && (d.excluded_low_x..=d.excluded_high_x).contains(&x)
+            && (d.excluded_low_y..=d.excluded_high_y).contains(&y)
+    }
+
+    /// Whether the hero's level is one that the Wizard's Tower is on.
+    /// C: dungeon.c:On_W_tower_level()
+    pub(crate) fn is_wizards_tower_level(&self) -> bool {
+        ["wizard1", "wizard2", "wizard3"]
+            .iter()
+            .any(|name| self.topology.is_named(self.hero.level, name))
+    }
 }

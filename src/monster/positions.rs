@@ -1,11 +1,10 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from mon.c, steed.c, dungeon.c and track.c.
-// The Git history records each change and its date.
+// from 2026. This file is derived from mon.c, steed.c and track.c. The Git
+// history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Derek S. Ray, 2015.
 // Copyright (c) Kevin Hugo, 1998-1999.
-// Copyright (c) Robert Patrick Rankin, 2012.
 // Copyright (c) Kenneth Lorber, Kensington, Maryland, 2015.
 // NetHack may be freely redistributed.  See license for details.
 
@@ -68,24 +67,6 @@ pub(crate) enum PoisonGasEffect {
 }
 
 impl Game {
-    /// Whether the hero's level is one that the Wizard's Tower is on.
-    /// C: dungeon.c:On_W_tower_level()
-    pub(crate) fn is_wizards_tower_level(&self) -> bool {
-        ["wizard1", "wizard2", "wizard3"]
-            .iter()
-            .any(|name| self.topology.is_named(self.hero.level, name))
-    }
-
-    /// Whether (`x`, `y`) is inside the Wizard's Tower.
-    /// C: dungeon.c:In_W_tower()
-    pub(crate) fn in_wizards_tower(&self, x: i16, y: i16) -> bool {
-        let d = &self.down_destination;
-        self.is_wizards_tower_level()
-            && d.excluded_low_x != 0
-            && (d.excluded_low_x..=d.excluded_high_x).contains(&x)
-            && (d.excluded_low_y..=d.excluded_high_y).contains(&y)
-    }
-
     /// C `NODIAG()`: a grid bug cannot move diagonally.
     fn cannot_move_diagonally(species: i16) -> bool {
         species == PM_GRID_BUG
