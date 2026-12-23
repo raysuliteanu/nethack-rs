@@ -1144,7 +1144,7 @@ impl Game {
         match self.read_input() {
             Input::Key(key) => key,
             Input::Click { x, y, button } => {
-                self.click_to_command(x, y, button);
+                self.click_to_command(Coord { x, y }, button);
                 0
             }
         }
@@ -1157,7 +1157,7 @@ impl Game {
         self.program_state.input_state = InputState::Position;
         let input = self.read_input();
         if let Input::Click { x, y, button } = input {
-            self.click_to_command(x, y, button);
+            self.click_to_command(Coord { x, y }, button);
         }
         input
     }
@@ -1359,8 +1359,8 @@ impl Game {
 
     /// Puts the command that mouse button `button` runs in the queue.
     /// C: cmd.c:click_to_cmd()
-    fn click_to_command(&mut self, x: i16, y: i16, button: usize) {
-        self.loop_state.click_position = crate::dungeon::level::Coord { x, y };
+    fn click_to_command(&mut self, at: Coord, button: usize) {
+        self.loop_state.click_position = at;
         if let Some(command) = self.key_bindings.mouse_buttons[button - 1] {
             self.queue_command(command_info(command).name);
         }

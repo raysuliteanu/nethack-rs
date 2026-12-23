@@ -102,7 +102,7 @@ impl Game {
     /// C: cmd.c:here_cmd_menu()
     pub(super) fn here_menu_command(&mut self) -> i32 {
         let hero = self.hero.position;
-        self.spot_menu(hero.x, hero.y, CLICK_1);
+        self.spot_menu(hero, CLICK_1);
         ECMD_OK
     }
 
@@ -117,7 +117,7 @@ impl Game {
             let result = if looked_at == hero {
                 self.here_menu_command()
             } else {
-                self.spot_menu(looked_at.x, looked_at.y, CLICK_1 | CLICK_2);
+                self.spot_menu(looked_at, CLICK_1 | CLICK_2);
                 ECMD_OK
             };
             self.loop_state.click_position = Coord { x: -1, y: -1 };
@@ -133,17 +133,18 @@ impl Game {
         if (x, y) == (hero.x, hero.y) {
             return self.here_menu_command();
         }
-        self.spot_menu(x, y, click);
+        self.spot_menu(Coord { x, y }, click);
         ECMD_OK
     }
 
-    /// Asks what to do at (`x`, `y`), clicked with mouse button `click`, and
+    /// Asks what to do at `at`, clicked with mouse button `click`, and
     /// queues the commands for it.
     /// C: cmd.c:there_cmd_menu()
     /// C: cmd.c:there_cmd_menu_common()
     /// C: cmd.c:mcmd_addmenu()
     /// C: cmd.c:there_cmd_menu_far()
-    fn spot_menu(&mut self, x: i16, y: i16, click: i32) {
+    fn spot_menu(&mut self, at: Coord, click: i32) {
+        let Coord { x, y } = at;
         let hero = self.hero.position;
         let (dx, dy) = (x - hero.x, y - hero.y);
         let adjacent = dx.abs() <= 1 && dy.abs() <= 1;
@@ -513,11 +514,11 @@ impl Game {
                 let x = hero.x + i16::from(XDIR[direction]);
                 let y = hero.y + i16::from(YDIR[direction]);
                 if is_on_map(x, y) && self.terrain_at(x, y).is_room() {
-                    self.describe_known_room(x, y);
+                    self.describe_known_room(Coord { x, y });
                 }
             }
         } else if terrain != Terrain::Corridor {
-            self.describe_known_room(hero.x, hero.y);
+            self.describe_known_room(hero);
         }
         self.instance_flags.location_filter = GFILTER_VIEW;
         for y in 0..ROWNO as i16 {
@@ -540,14 +541,15 @@ impl Game {
         ECMD_OK
     }
 
-    /// Says how big the area around (`x`, `y`) is, as far as it is known.
+    /// Says how big the area around `at` is, as far as it is known.
     /// C: cmd.c:lookaround_known_room()
     /// C: cmd.c:dolookaround_floodfill_findroom()
     /// C: cmd.c:u_can_see_whole_selection()
     /// C: cmd.c:u_have_seen_whole_selection()
     /// C: cmd.c:u_have_seen_bounds_selection()
     /// C: selvar.c:set_selection_floodfillchk()
-    fn describe_known_room(&mut self, x: i16, y: i16) {
+    fn describe_known_room(&mut self, at: Coord) {
+        let Coord { x, y } = at;
         let mut area = Selection::default();
         area.flood_fill(self, x, y, true, |game, x, y| {
             let terrain = game.terrain_at(x, y);

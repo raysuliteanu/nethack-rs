@@ -818,7 +818,7 @@ impl Game {
                         text.push_str(what);
                     }
                 } else {
-                    text.push_str(&self.shown_object_name(x, y, glyph, how.article));
+                    text.push_str(&self.shown_object_name(Coord { x, y }, glyph, how.article));
                 }
             }
             APPEARANCE_MONSTER => {
@@ -837,7 +837,7 @@ impl Game {
                 text.push_str(", hiding");
                 if t.hides_under() {
                     text.push_str(" under ");
-                    text.push_str(&self.shown_object_name(x, y, glyph, how.article));
+                    text.push_str(&self.shown_object_name(Coord { x, y }, glyph, how.article));
                 } else if t.is_hider() {
                     let place = if t.ceiling_hider() {
                         "ceiling"

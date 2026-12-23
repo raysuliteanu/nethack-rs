@@ -183,16 +183,13 @@ impl Game {
                 .unwrap_or_default();
             format!(", mimicking {}", an(what))
         } else if pose == APPEARANCE_OBJECT {
-            format!(
-                ", mimicking {}",
-                self.shown_object_name(hero.x, hero.y, glyph, true)
-            )
+            format!(", mimicking {}", self.shown_object_name(hero, glyph, true))
         } else if pose == APPEARANCE_MONSTER || !self.hero.undetected {
             String::new()
         } else if monster_type.hides_under() {
             format!(
                 ", hiding under {}",
-                self.shown_object_name(hero.x, hero.y, glyph, true)
+                self.shown_object_name(hero, glyph, true)
             )
         } else if monster_type.is_hider() {
             let place = if monster_type.ceiling_hider() {
@@ -228,20 +225,14 @@ impl Game {
         )
     }
 
-    /// The object that `glyph` shows at (`x`, `y`), perhaps with an `article`.
+    /// The object that `glyph` shows at `at`, perhaps with an `article`.
     /// C: pager.c:mhidden_description()
     /// C: pager.c:look_at_object()
-    pub(crate) fn shown_object_name(
-        &mut self,
-        x: i16,
-        y: i16,
-        glyph: i32,
-        article: bool,
-    ) -> String {
+    pub(crate) fn shown_object_name(&mut self, at: Coord, glyph: i32, article: bool) -> String {
         if !glyph_is_object(glyph) {
             return "something".to_owned();
         }
-        let (object, fake) = self.object_from_map(x, y, glyph);
+        let (object, fake) = self.object_from_map(at, glyph);
         let name = if self.objects.get(object).kind == STRANGE_OBJECT {
             "strange object".to_owned()
         } else {
@@ -254,10 +245,11 @@ impl Game {
         if one && article { an(&name) } else { name }
     }
 
-    /// The object that `glyph` shows at (`x`, `y`), and whether it was made up
+    /// The object that `glyph` shows at `at`, and whether it was made up
     /// for the purpose (as there is none, or a mimic) and must be deleted.
     /// C: pager.c:object_from_map()
-    pub(crate) fn object_from_map(&mut self, x: i16, y: i16, glyph: i32) -> (ObjectId, bool) {
+    pub(crate) fn object_from_map(&mut self, at: Coord, glyph: i32) -> (ObjectId, bool) {
+        let Coord { x, y } = at;
         let glyph_object_type = glyph_object(glyph);
         let at = |g: &Self, head: Option<crate::game::ObjectId>| {
             g.objects
@@ -376,7 +368,7 @@ impl Game {
     /// Describes the object that `glyph` shows at (`x`, `y`).
     /// C: pager.c:look_at_object()
     pub(super) fn look_at_object(&mut self, x: i16, y: i16, glyph: i32) -> String {
-        let (object, fake) = self.object_from_map(x, y, glyph);
+        let (object, fake) = self.object_from_map(Coord { x, y }, glyph);
         let mut buf = if self.objects.get(object).kind != STRANGE_OBJECT {
             let function: fn(&mut Game, crate::game::ObjectId) -> String =
                 if self.objects.get(object).description_known {
@@ -414,11 +406,12 @@ impl Game {
         buf
     }
 
-    /// Describes monster `monster`, shown at (`x`, `y`).
+    /// Describes monster `monster`, shown at `at`.
     /// C: pager.c:look_at_monster()
     /// C: pager.c:monhealthdescr()
     /// C: do_name.c:coyotename()
-    pub(super) fn look_at_monster(&mut self, monster: MonsterId, x: i16, y: i16) -> String {
+    pub(super) fn look_at_monster(&mut self, monster: MonsterId, at: Coord) -> String {
+        let Coord { x, y } = at;
         let accurate = !self.hallucination();
         let name = if accurate && self.monsters.get(monster).species == PM_COYOTE {
             let name = self.monster_name_with(
@@ -554,9 +547,10 @@ impl Game {
         ways.join(", ")
     }
 
-    /// Describes a trap of `kind` that the map shows at (`x`, `y`).
+    /// Describes a trap of `kind` that the map shows at `at`.
     /// C: pager.c:trap_description()
-    pub(super) fn trap_description(&mut self, kind: i32, x: i16, y: i16) -> String {
+    pub(super) fn trap_description(&mut self, kind: i32, at: Coord) -> String {
+        let Coord { x, y } = at;
         if self.trapped_chest_at(kind, x, y) {
             "trapped chest".to_owned() // Might actually be a large box.
         } else if self.trapped_door_at(kind, Coord { x, y }) {
@@ -571,11 +565,12 @@ impl Game {
         self.underwater() && !self.is_water_plane(self.hero.level)
     }
 
-    /// Describes the glyph at (`x`, `y`) into a name, and a note on how a
+    /// Describes the glyph at `at` into a name, and a note on how a
     /// monster is seen; returns the monster type too.
     /// C: pager.c:lookat()
     #[allow(non_upper_case_globals)] // C's S_* names in the patterns
-    fn look_at(&mut self, x: i16, y: i16) -> (String, String, Option<Species>) {
+    fn look_at(&mut self, at: Coord) -> (String, String, Option<Species>) {
+        let Coord { x, y } = at;
         use crate::action::detection::TER_MON;
         let glyph = self.glyph_at(x, y);
         let mut species = None;
@@ -627,7 +622,7 @@ impl Game {
         } else if crate::display::glyph_is_monster(glyph) {
             if let Some(monster) = self.monster_at_position(x, y) {
                 species = Some(self.monsters.get(monster).species);
-                let text = self.look_at_monster(monster, x, y);
+                let text = self.look_at_monster(monster, Coord { x, y });
                 seen_how = self.how_monster_shows(monster);
                 text
             } else if self.hallucination() {
@@ -640,7 +635,7 @@ impl Game {
             self.look_at_object(x, y, glyph)
         } else if crate::display::glyph_is_trap(glyph) {
             let kind = crate::display::glyph_map_symbol(glyph) - S_arrow_trap + 1;
-            self.trap_description(kind as i32, x, y)
+            self.trap_description(kind as i32, Coord { x, y })
         } else if (GLYPH_WARNING_OFF..GLYPH_STATUE_OFF).contains(&glyph) {
             DEF_WARNSYMS[(glyph - GLYPH_WARNING_OFF) as usize]
                 .explanation
@@ -1029,10 +1024,10 @@ impl Game {
         }
         let mut there = None;
         if looked && (found > 1 || need_to_look) {
-            let (mut look_buf, monster_text, species) = self.look_at(at.x, at.y);
+            let (mut look_buf, monster_text, species) = self.look_at(at);
             there = species;
             if look_text_is_ice(&look_buf) {
-                look_buf = self.ice_description(at.x, at.y);
+                look_buf = self.ice_description(at);
             }
             if look_buf == "staircase down"
                 && self.topology.is_named(self.hero.level, "x-strt")
@@ -1045,7 +1040,7 @@ impl Game {
             }
             if !first_match.is_empty() {
                 let mut extra_text = format!(" ({first_match}");
-                self.add_quoted_engraving(at.x, at.y, &mut extra_text, false);
+                self.add_quoted_engraving(at, &mut extra_text, false);
                 extra_text.push(')');
                 let room = crate::interface::message::BUFSZ
                     - 1
@@ -1228,7 +1223,8 @@ impl Game {
     /// Ice described by how soon it melts, when the hero is near enough
     /// to tell; else as [`Game::water_body_name`] names it.
     /// C: pager.c:ice_descr()
-    pub(crate) fn ice_description(&mut self, x: i16, y: i16) -> String {
+    pub(crate) fn ice_description(&mut self, at: Coord) -> String {
+        let Coord { x, y } = at;
         let r = if self.hero.xray_range > 2 {
             self.hero.xray_range
         } else {
@@ -1266,13 +1262,8 @@ impl Game {
     /// engraving itself (`buf` is " (engraving" or " (grave").
     /// Adds it to any `buf` if `always`, for the lists of engravings.
     /// C: pager.c:add_quoted_engraving()
-    pub(super) fn add_quoted_engraving(
-        &self,
-        x: i16,
-        y: i16,
-        buf: &mut String,
-        always: bool,
-    ) -> bool {
+    pub(super) fn add_quoted_engraving(&self, at: Coord, buf: &mut String, always: bool) -> bool {
+        let Coord { x, y } = at;
         let Some(engraving) = self.engraving_at(x, y) else {
             return false;
         };

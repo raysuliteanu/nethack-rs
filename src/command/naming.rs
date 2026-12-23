@@ -14,6 +14,7 @@
 //! C: do_name.c
 
 use crate::command::{ECMD_OK, QueuedCommand};
+use crate::dungeon::level::Coord;
 use crate::game::{Game, ObjectId};
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::interface::window_helpers::{
@@ -124,7 +125,7 @@ impl Game {
             self.print_message(&line);
             return;
         }
-        let Some(monster) = steed.or_else(|| self.nameable_monster_at(spot.x, spot.y)) else {
+        let Some(monster) = steed.or_else(|| self.nameable_monster_at(spot)) else {
             self.print_message("I see no monster there.");
             return;
         };
@@ -162,10 +163,11 @@ impl Game {
         }
     }
 
-    /// The monster that the player can name at (`x`, `y`): one the hero knows
+    /// The monster that the player can name at `at`: one the hero knows
     /// is there, or the engulfer.
     /// C: do_name.c:do_mgivenname()
-    fn nameable_monster_at(&mut self, x: i16, y: i16) -> Option<crate::game::MonsterId> {
+    fn nameable_monster_at(&mut self, at: Coord) -> Option<crate::game::MonsterId> {
+        let Coord { x, y } = at;
         let Some(monster) = self.monster_at_position(x, y) else {
             return self.hero.stuck_to.filter(|_| {
                 self.hero.swallowed && crate::display::glyph_is_swallow(self.glyph_at(x, y))
@@ -546,7 +548,7 @@ impl Game {
         let object = if here {
             self.visible_object_at(spot.x, spot.y)
         } else if crate::interface::pick_position::glyph_is_object(glyph) {
-            let (object, fake) = self.object_from_map(spot.x, spot.y, glyph);
+            let (object, fake) = self.object_from_map(spot, glyph);
             made_up = fake.then_some(object);
             Some(object)
         } else {

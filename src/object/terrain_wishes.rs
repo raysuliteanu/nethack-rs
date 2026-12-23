@@ -313,7 +313,7 @@ impl Game {
         if bridge {
             self.tell_of_drawbridge("Ice");
         } else {
-            let ice = capitalized(self.ice_description(hero.x, hero.y));
+            let ice = capitalized(self.ice_description(hero));
             self.print_message(&format!("{ice}."));
         }
     }

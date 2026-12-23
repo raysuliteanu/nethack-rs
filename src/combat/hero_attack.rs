@@ -487,7 +487,7 @@ impl Game {
                 "Wait!  That's".to_owned()
             }
         } else if crate::interface::pick_position::glyph_is_object(glyph) {
-            let (object, fake) = self.object_from_map(m.position.x, m.position.y, glyph);
+            let (object, fake) = self.object_from_map(m.position, glyph);
             let name = if self.objects.get(object).kind == STRANGE_OBJECT {
                 "strange object".to_owned()
             } else {

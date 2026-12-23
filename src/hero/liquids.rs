@@ -162,7 +162,7 @@ impl Game {
         let surface = self.surface(hero.x, hero.y);
         let on_ice = self.is_ice(hero.x, hero.y);
         let what = match surface {
-            _ if on_ice => self.ice_description(hero.x, hero.y),
+            _ if on_ice => self.ice_description(hero),
             "floor" | "ground" => "solid ground".to_owned(),
             "bridge" | "altar" | "headstone" => an(surface),
             "stairs" | "lava" | "bottom" => self.the(surface),

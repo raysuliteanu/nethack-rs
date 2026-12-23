@@ -106,7 +106,7 @@ impl Game {
                     Some(self.look_at_self())
                 } else {
                     self.monster_at_position(x, y)
-                        .map(|monster| self.look_at_monster(monster, x, y))
+                        .map(|monster| self.look_at_monster(monster, Coord { x, y }))
                 }
             } else if glyph_is_invisible(glyph) {
                 Some("remembered, unseen, creature".to_owned())
@@ -179,7 +179,7 @@ impl Game {
                 .map(|trap| trap.kind);
             let text = if glyph_is_trap(glyph) {
                 let kind = crate::display::glyph_map_symbol(glyph) - S_arrow_trap + 1;
-                self.trap_description(kind as i32, x, y)
+                self.trap_description(kind as i32, Coord { x, y })
             } else if let Some(kind) = known.filter(|_| !shifting || self.vision.could_see(x, y)) {
                 let cover = self.encode_glyph(glyph);
                 glyph = self.map_symbol_glyph(S_arrow_trap + u32::from(kind) - 1);
@@ -223,7 +223,7 @@ impl Game {
             let headstone = remembered.last_seen_terrain == Terrain::Grave;
             let start = if headstone { " (grave" } else { " (engraving" };
             let mut text = start.to_owned();
-            self.add_quoted_engraving(x, y, &mut text, true);
+            self.add_quoted_engraving(Coord { x, y }, &mut text, true);
             for (from, to) in if headstone {
                 [("(grave with ", ""), ("(grave whose ", "")]
             } else {

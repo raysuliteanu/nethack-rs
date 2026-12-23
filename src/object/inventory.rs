@@ -1770,7 +1770,7 @@ impl Game {
         } else if self.is_lava(x, y) {
             map_symbol = Some(S_lava);
         } else if self.is_ice(x, y) {
-            dungeon_feature = Some(self.ice_description(x, y));
+            dungeon_feature = Some(self.ice_description(Coord { x, y }));
         } else if self.is_pool(x, y) {
             dungeon_feature = Some("pool of water".to_owned());
         } else if terrain == Terrain::Sink {
