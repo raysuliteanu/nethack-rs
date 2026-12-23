@@ -585,14 +585,6 @@ impl Game {
         }
     }
 
-    /// What a piece of armor adds to armor class.
-    /// C macro: hack.h:ARM_BONUS()
-    pub(crate) fn arm_bonus(&self, object: crate::game::ObjectId) -> i32 {
-        let o = self.objects.get(object);
-        let armor_bonus = i32::from(self.object_types.types[o.kind as usize].armor_class());
-        armor_bonus + i32::from(o.special) - i32::from(o.erosion.max(o.corrosion)).min(armor_bonus)
-    }
-
     /// A box with a cat that may be alive.
     /// C: makemon.c:m_initinv()
     pub fn make_schroedingers_box(&mut self) -> crate::game::ObjectId {
@@ -655,7 +647,7 @@ impl Game {
                         self.give_monster_object(monster, LEATHER_ARMOR)
                     };
                     if let Some(object) = object {
-                        armor_class += self.arm_bonus(object);
+                        armor_class += self.arm_bonus_of(object);
                     }
                     for (first, second) in [
                         (HELMET, DENTED_POT),
@@ -671,7 +663,7 @@ impl Game {
                             None
                         };
                         if let Some(object) = object {
-                            armor_class += self.arm_bonus(object);
+                            armor_class += self.arm_bonus_of(object);
                         }
                     }
                     if species == PM_WATCH_CAPTAIN {
