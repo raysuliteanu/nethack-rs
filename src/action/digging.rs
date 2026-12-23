@@ -14,7 +14,7 @@
 //!
 //! C: dig.c
 
-use crate::combat::monster_attack::RIGHT_SIDE;
+use crate::combat::monster_attacks_hero::RIGHT_SIDE;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME, MV_WALK, direction_from_delta};
 use crate::display::DISP_BEAM;
 use crate::display::DISP_END;

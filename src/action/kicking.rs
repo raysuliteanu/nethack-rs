@@ -14,7 +14,7 @@
 
 use crate::action::lock::{D_BROKEN, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED};
 use crate::combat::hero_throwing::Flight;
-use crate::combat::monster_attack::RIGHT_SIDE;
+use crate::combat::monster_attacks_hero::RIGHT_SIDE;
 use crate::combat::monster_fight::{ATTACK_DEFENDER_DIED, ATTACK_MISSED};
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::{Coord, LA_DOWN, Terrain};

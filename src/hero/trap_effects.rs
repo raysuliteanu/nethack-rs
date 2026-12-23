@@ -12,7 +12,7 @@
 //!
 //! C: trap.c
 
-use crate::combat::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
+use crate::combat::monster_attacks_hero::{LEFT_SIDE, RIGHT_SIDE};
 use crate::dungeon::level::Coord;
 use crate::dungeon::trap::Launch;
 use crate::dungeon::trap::TOWER_OF_FLAME;

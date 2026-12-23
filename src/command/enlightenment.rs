@@ -11,7 +11,7 @@
 //!
 //! C: insight.c
 
-use crate::combat::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
+use crate::combat::monster_attacks_hero::{LEFT_SIDE, RIGHT_SIDE};
 use crate::end_of_game::{ACHIEVEMENT_AMULET, ACHIEVEMENT_ASCENDED};
 use crate::game::Game;
 use crate::hero::role::alignment_text;

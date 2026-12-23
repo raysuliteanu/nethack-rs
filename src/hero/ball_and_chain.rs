@@ -14,7 +14,7 @@
 //! C: ball.c
 
 use crate::combat::hero_attack::BlowKind;
-use crate::combat::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
+use crate::combat::monster_attacks_hero::{LEFT_SIDE, RIGHT_SIDE};
 use crate::dungeon::level::{Coord, Terrain, cell_index};
 use crate::dungeon::trap::{
     TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB, is_hole, is_pit,
