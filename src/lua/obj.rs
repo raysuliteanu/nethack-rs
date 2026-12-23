@@ -21,6 +21,7 @@
 
 use std::ffi::{CStr, c_char, c_int};
 
+use super::des::rooms_and_maps::set_int;
 use super::ffi;
 use super::{LUA_TSTRING, LUA_TTABLE, raise_error};
 use crate::game::{Game, ObjectId};
@@ -172,14 +173,6 @@ unsafe extern "C" fn obj_add_to_container(state: *mut ffi::lua_State) -> c_int {
         }
         0
     })
-}
-
-unsafe fn set_int(state: *mut ffi::lua_State, name: &CStr, value: i64) {
-    unsafe {
-        ffi::lua_pushstring(state, name.as_ptr());
-        ffi::lua_pushinteger(state, value);
-        ffi::lua_rawset(state, -3);
-    }
 }
 
 unsafe fn set_string_field(state: *mut ffi::lua_State, name: &CStr, value: &str) {
