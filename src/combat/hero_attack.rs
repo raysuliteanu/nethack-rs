@@ -14,6 +14,8 @@
 //!
 //! C: uhitm.c
 
+use crate::combat::monster_fight::{ATTACK_DEFENDER_DIED, ATTACK_HIT};
+use crate::combat::monster_missiles::exclamation;
 use crate::erosion::ErosionType;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::Coord;
@@ -21,8 +23,6 @@ use crate::monster_creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
 use crate::monster_death::{XKILL_NOMSG, possessive};
-use crate::monster_fight::{ATTACK_DEFENDER_DIED, ATTACK_HIT};
-use crate::monster_missiles::exclamation;
 use crate::monster_movement::{MonsterMove, NO_TRAP_FLAGS};
 use crate::monster_traits::Creature;
 use crate::object_names::{HAND, an, capitalized, make_plural, verb_tense};
@@ -1842,8 +1842,8 @@ impl Game {
                 y,
                 -11,
                 damage,
-                crate::explosions::BlastSource::Magic,
-                crate::explosions::BlastLook::Fiery,
+                crate::combat::explosions::BlastSource::Magic,
+                crate::combat::explosions::BlastLook::Fiery,
                 false,
             );
             blow.outcome = Some(!self.monsters.get(monster).is_dead());
@@ -2051,7 +2051,7 @@ impl Game {
         blow.damage += self.rng.dice(2, if wielded { 10 } else { 2 });
         let name = self.monster_name(monster);
         let end = if self.can_see_monster(monster) {
-            crate::monster_missiles::exclamation(blow.damage)
+            crate::combat::monster_missiles::exclamation(blow.damage)
         } else {
             "."
         };

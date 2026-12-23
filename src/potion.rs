@@ -3069,8 +3069,8 @@ impl Game {
                 hero.y,
                 11,
                 damage,
-                crate::explosions::BlastSource::Magic,
-                crate::explosions::BlastLook::Fiery,
+                crate::combat::explosions::BlastSource::Magic,
+                crate::combat::explosions::BlastLook::Fiery,
                 false,
             );
             self.exercise(A_WIS, false);

@@ -19,10 +19,10 @@
 //! Wands, rays and spells that work like them (`zap.c`).
 //! C: zap.c
 
+use crate::combat::explosions::{BlastLook, BlastSource};
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::display::{DISP_BEAM, DISP_END};
 use crate::erosion::{EF_GREASE, ErosionOutcome, ErosionType};
-use crate::explosions::{BlastLook, BlastSource};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::item_actions::plural;
@@ -1209,8 +1209,8 @@ impl Game {
                     y,
                     -i32::from(WAN_CANCELLATION),
                     damage,
-                    crate::explosions::BlastSource::Trap,
-                    crate::explosions::BlastLook::Magical,
+                    crate::combat::explosions::BlastSource::Trap,
+                    crate::combat::explosions::BlastLook::Magical,
                     false,
                 );
                 if let Some(trap) = self.trap_at(Coord { x, y }) {
@@ -3303,7 +3303,7 @@ impl Game {
         ignore_monster: bool,
         exploding: Option<i16>,
     ) -> i32 {
-        if kind == crate::explosions::FORCE_BLAST {
+        if kind == crate::combat::explosions::FORCE_BLAST {
             // This won't have any effect on the floor.
             return -1000;
         }

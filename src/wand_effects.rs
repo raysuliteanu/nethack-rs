@@ -16,13 +16,13 @@
 //!
 //! C: zap.c
 
+use crate::combat::monster_missiles::exclamation;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::Coord;
 use crate::monster_creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
 use crate::monster_death::{XKILL_GIVEMSG, XKILL_NOCORPSE};
-use crate::monster_missiles::exclamation;
 use crate::monster_movement::TrapResult;
 use crate::monster_traits::Creature;
 use crate::monster_trap::FORCETRAP;

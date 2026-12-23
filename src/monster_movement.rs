@@ -14,11 +14,11 @@
 //!
 //! C: monmove.c
 
+use crate::combat::monster_fight::{ATTACK_AGGRESSOR_DIED, ATTACK_DEFENDER_DIED, ATTACK_HIT};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{COLNO, Coord, ROWNO, RoomKind, Terrain};
 use crate::monster::MTSZ;
 use crate::monster_creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
-use crate::monster_fight::{ATTACK_AGGRESSOR_DIED, ATTACK_DEFENDER_DIED, ATTACK_HIT};
 use crate::monster_positions::*;
 use crate::monster_traits::Creature;
 use crate::monster_type::NATTK;

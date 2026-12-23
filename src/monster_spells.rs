@@ -15,10 +15,10 @@
 //! C: mcastu.c
 //! C: wizard.c
 
+use crate::combat::monster_fight::{ATTACK_HIT, ATTACK_MISSED};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId};
 use crate::level::Coord;
-use crate::monster_fight::{ATTACK_HIT, ATTACK_MISSED};
 use crate::monster_traits::Creature;
 use crate::object_names::{EYE, HEAD, an, capitalized};
 use crate::tables::Attack;

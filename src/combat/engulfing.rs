@@ -13,11 +13,11 @@
 //! C: mhitu.c
 
 use crate::attributes::TIMEOUT;
+use crate::combat::monster_fight::{ATTACK_AGGRESSOR_DIED, ATTACK_HIT, ATTACK_MISSED};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::Coord;
 use crate::monster_death::possessive;
-use crate::monster_fight::{ATTACK_AGGRESSOR_DIED, ATTACK_HIT, ATTACK_MISSED};
 use crate::monster_names::species_name;
 use crate::monster_traits::Creature;
 use crate::tables::Attack;

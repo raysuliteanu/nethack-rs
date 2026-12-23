@@ -26,12 +26,12 @@
 //! C: were.c
 
 use crate::artifact_powers::DropUntouchable;
+use crate::combat::monster_fight::{ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_HIT};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::item_actions::plural;
 use crate::light::{LS_MONSTER, LightId};
 use crate::monster_death::XKILL_NOMSG;
-use crate::monster_fight::{ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_HIT};
 use crate::monster_names::species_name;
 use crate::monster_traits::Creature;
 use crate::object_names::{NECK, an, make_plural, the_unique_monster, verb_tense};

@@ -791,7 +791,7 @@ pub struct Game {
     /// What dying monsters keep for the length of a call.
     pub death_state: crate::monster_death::DeathState,
     /// What C keeps in globals while monsters fight.
-    pub fight_state: crate::monster_fight::FightState,
+    pub fight_state: crate::combat::monster_fight::FightState,
     /// Corpses made now never revive.
     /// C: gm.mkcorpstat_norevive
     pub corpses_never_revive: bool,

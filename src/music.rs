@@ -686,8 +686,11 @@ impl Game {
                 self.lose_hit_points(damage, Killer::By(&how));
             }
         } else {
-            let ray =
-                crate::rays::ray_of_damage(if kind == FROST_HORN { AD_COLD } else { AD_FIRE });
+            let ray = crate::combat::rays::ray_of_damage(if kind == FROST_HORN {
+                AD_COLD
+            } else {
+                AD_FIRE
+            });
             if !self.blind() {
                 let what = self.flash_text(ray);
                 self.print_message(&format!("A {what} blasts out of the horn!"));

@@ -1550,10 +1550,10 @@ impl Game {
             self.explode(
                 x,
                 y,
-                crate::explosions::MONSTER_FIREBALL,
+                crate::combat::explosions::MONSTER_FIREBALL,
                 damage,
-                crate::explosions::BlastSource::Magic,
-                crate::explosions::BlastLook::Fiery,
+                crate::combat::explosions::BlastSource::Magic,
+                crate::combat::explosions::BlastLook::Fiery,
                 false,
             );
         }
@@ -1812,7 +1812,7 @@ impl Game {
             self.hero_hits_monster(
                 monster,
                 Some(boulder),
-                crate::hero_attack::BlowKind::Thrown,
+                crate::combat::hero_attack::BlowKind::Thrown,
                 1,
             );
             return;

@@ -824,7 +824,7 @@ impl Game {
         // A bolt of lightning cast by unspecified monster.
         let wand = self.loop_state.current_wand.take();
         let (dx, dy) = (line.0.signum(), line.1.signum());
-        self.ray_flies(crate::rays::Ray {
+        self.ray_flies(crate::combat::rays::Ray {
             kind: -15, // A monster's lightning bolt.
             dice: 6,
             from: crate::level::Coord { x, y },

@@ -1960,10 +1960,10 @@ impl Game {
                 self.explode(
                     hero.x,
                     hero.y,
-                    crate::explosions::MONSTER_FIREBALL,
+                    crate::combat::explosions::MONSTER_FIREBALL,
                     damage,
-                    crate::explosions::BlastSource::Magic,
-                    crate::explosions::BlastLook::Fiery,
+                    crate::combat::explosions::BlastSource::Magic,
+                    crate::combat::explosions::BlastLook::Fiery,
                     false,
                 );
                 return false;

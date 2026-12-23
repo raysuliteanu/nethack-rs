@@ -443,7 +443,7 @@ impl Game {
                 let dx = self.rng.below(3) - 1;
                 let dy = self.rng.below(3) - 1;
                 if dx != 0 || dy != 0 {
-                    self.ray_flies(crate::rays::Ray {
+                    self.ray_flies(crate::combat::rays::Ray {
                         kind: -15, // A monster's lightning bolt.
                         dice: 8,
                         from,

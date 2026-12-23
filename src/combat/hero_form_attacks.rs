@@ -11,14 +11,14 @@
 //!
 //! C: uhitm.c
 
+use crate::combat::explosions::{BlastLook, BlastSource};
+use crate::combat::monster_fight::{ATTACK_DEFENDER_DIED, ATTACK_HIT, ATTACK_MISSED};
 use crate::display::{DISP_ALWAYS, DISP_END};
 use crate::end_of_game::{Death, Killer};
 use crate::erosion::ErosionType;
-use crate::explosions::{BlastLook, BlastSource};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::AfterMove;
 use crate::monster_death::{XKILL_GIVEMSG, XKILL_NOCORPSE, XKILL_NOMSG, possessive};
-use crate::monster_fight::{ATTACK_DEFENDER_DIED, ATTACK_HIT, ATTACK_MISSED};
 use crate::monster_names::{Article, species_name};
 use crate::monster_traits::Creature;
 use crate::monster_type::NATTK;
@@ -509,7 +509,7 @@ impl Game {
             let verb = if by_hand { "grasp" } else { "hug" };
             let name = self.monster_name(monster);
             if special != 0 {
-                let mark = crate::monster_missiles::exclamation(special);
+                let mark = crate::combat::monster_missiles::exclamation(special);
                 self.you(&format!("{verb} {name}{mark}"));
                 self.silver_rings_sear(monster, silver);
                 result = self.form_attack_hits(monster, &attack, special);

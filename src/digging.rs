@@ -14,13 +14,13 @@
 //!
 //! C: dig.c
 
+use crate::combat::monster_attack::RIGHT_SIDE;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME, MV_WALK, direction_from_delta};
 use crate::end_of_game::Killer;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::hero_traps::TT_WEB;
 use crate::level::{Coord, RoomKind, Terrain, W_NONDIGGABLE, cell_index};
-use crate::monster_attack::RIGHT_SIDE;
 use crate::monster_items::MIGR_RANDOM;
 use crate::monster_positions::{D_BROKEN, D_NODOOR, D_TRAPPED};
 use crate::monster_traits::Creature;
@@ -1408,8 +1408,8 @@ impl Game {
                 y,
                 0,
                 damage,
-                crate::explosions::BlastSource::Trap,
-                crate::explosions::BlastLook::Magical,
+                crate::combat::explosions::BlastSource::Trap,
+                crate::combat::explosions::BlastLook::Magical,
                 false,
             );
             if let Some(trap) = self.trap_at(at) {

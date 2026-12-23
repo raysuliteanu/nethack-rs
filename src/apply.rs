@@ -619,7 +619,7 @@ impl Game {
     /// C: apply.c:do_break_wand()
     /// C: apply.c:broken_wand_explode()
     fn broken_wand_explodes(&mut self, wand: ObjectId) -> bool {
-        use crate::explosions::{BlastLook, BlastSource};
+        use crate::combat::explosions::{BlastLook, BlastSource};
         let hero = self.hero.position;
         // Destroying items might reset this.
         self.loop_state.current_wand = Some(wand);

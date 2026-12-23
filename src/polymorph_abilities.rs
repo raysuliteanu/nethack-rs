@@ -120,7 +120,7 @@ impl Game {
         if self.hero.dx == 0 && self.hero.dy == 0 && self.hero.dz == 0 {
             self.hero_breathes_on_self(&breath);
         } else {
-            let ray = crate::rays::ray_of_damage(breath.damage_type.into());
+            let ray = crate::combat::rays::ray_of_damage(breath.damage_type.into());
             self.hero_buzz(20 + ray, breath.dice_count.into());
         }
         ECMD_TIME

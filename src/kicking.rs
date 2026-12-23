@@ -12,15 +12,15 @@
 //!
 //! C: dokick.c
 
+use crate::combat::hero_throwing::Flight;
+use crate::combat::monster_attack::RIGHT_SIDE;
+use crate::combat::monster_fight::{ATTACK_DEFENDER_DIED, ATTACK_MISSED};
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::end_of_game::Killer;
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::hero_throwing::Flight;
 use crate::level::{Coord, LA_DOWN, Terrain};
 use crate::lock::{D_BROKEN, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED};
-use crate::monster_attack::RIGHT_SIDE;
 use crate::monster_creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
-use crate::monster_fight::{ATTACK_DEFENDER_DIED, ATTACK_MISSED};
 use crate::monster_traits::Creature;
 use crate::object_names::{CXN_PFX_THE, FOOT, LEG, an_upper};
 use crate::tables::ids::*;

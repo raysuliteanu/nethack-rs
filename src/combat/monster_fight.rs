@@ -14,7 +14,7 @@
 //!
 //! C: mhitm.c
 
-use crate::attack_effects::AttackResult;
+use crate::combat::attack_effects::AttackResult;
 use crate::erosion::{EF_GREASE, EF_VERBOSE, ErosionType};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::NORMAL_SPEED;
@@ -82,7 +82,7 @@ pub struct FightState {
     pub hand: u8,
     /// The missiles in flight.
     /// C: gm.m_shot
-    pub volley: crate::monster_missiles::Volley,
+    pub volley: crate::combat::monster_missiles::Volley,
     /// The monster shooting at another, and the one it aims at.
     /// C: gm.marcher, gm.mtarget
     pub archer: Option<MonsterId>,

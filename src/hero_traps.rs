@@ -12,10 +12,10 @@
 //!
 //! C: trap.c
 
+use crate::combat::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
 use crate::end_of_game::Killer;
 use crate::game::{Game, ObjectId};
 use crate::level::Coord;
-use crate::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
 use crate::monster_traits::Creature;
 use crate::monster_trap::{
     FAILEDUNTRAP, FORCEBUNGLE, FORCETRAP, HURTLING, NOWEBMSG, TOOKPLUNGE, VIASITTING,

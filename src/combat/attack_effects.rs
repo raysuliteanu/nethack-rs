@@ -18,14 +18,14 @@
 //!
 //! C: uhitm.c
 
+use crate::combat::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
+use crate::combat::monster_fight::{
+    ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_DEFENDER_DIED, ATTACK_HIT, ATTACK_MISSED,
+};
 use crate::erosion::ErosionType;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{Coord, Terrain};
-use crate::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
 use crate::monster_death::possessive;
-use crate::monster_fight::{
-    ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_DEFENDER_DIED, ATTACK_HIT, ATTACK_MISSED,
-};
 use crate::monster_traits::Creature;
 use crate::object_names::LEG;
 use crate::tables::Attack;
@@ -2441,9 +2441,9 @@ impl Game {
                 return;
             }
             match self.monster_steals(aggressor) {
-                crate::theft::Theft::Stays => {}
-                crate::theft::Theft::ThiefDied => result.finish(ATTACK_AGGRESSOR_DIED),
-                crate::theft::Theft::Leaves(what) => {
+                crate::combat::theft::Theft::Stays => {}
+                crate::combat::theft::Theft::ThiefDied => result.finish(ATTACK_AGGRESSOR_DIED),
+                crate::combat::theft::Theft::Leaves(what) => {
                     self.thief_runs_off(aggressor, what);
                     result.finish(ATTACK_AGGRESSOR_DONE);
                 }

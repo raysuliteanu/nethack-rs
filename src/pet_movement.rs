@@ -11,13 +11,13 @@
 //!
 //! C: dogmove.c
 
+use crate::combat::monster_fight::{ATTACK_AGGRESSOR_DIED, ATTACK_DEFENDER_DIED, ATTACK_HIT};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::monster::{MTSZ, PetMemory};
 use crate::monster_creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
-use crate::monster_fight::{ATTACK_AGGRESSOR_DIED, ATTACK_DEFENDER_DIED, ATTACK_HIT};
 use crate::monster_movement::{
     ACCFOOD, APPORT, CADAVER, DOGFOOD, MANFOOD, MonsterMove, NEED_HTH_WEAPON, NEED_WEAPON, UNDEF,
 };

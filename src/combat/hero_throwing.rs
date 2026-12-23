@@ -11,14 +11,14 @@
 //!
 //! C: dothrow.c
 
+use crate::combat::hero_attack::BlowKind;
+use crate::combat::monster_missiles::Volley;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME, XDIR, YDIR};
 use crate::display::{BACKTRACK, DISP_CHANGE, DISP_END, DISP_FLASH, DISP_TETHER};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
-use crate::hero_attack::BlowKind;
 use crate::inventory::{Chosen, ObjectSuitability};
 use crate::level::{Coord, Terrain};
-use crate::monster_missiles::Volley;
 use crate::monster_traits::Creature;
 use crate::object_names::{ARM, CXN_PFX_THE, FACE, FOOT, HAND, HEAD, an};
 use crate::stairs_and_dropping::Breaker;
@@ -1600,7 +1600,7 @@ impl Game {
                 ("throwing", "toss")
             };
             let n = volley.index;
-            let suffix = crate::monster_missiles::ordinal_suffix(n);
+            let suffix = crate::combat::monster_missiles::ordinal_suffix(n);
             self.you(&format!("stop {doing} after the {n}{suffix} {what}."));
         }
         self.fight_state.volley.count = volley.index; // Make current shot be the last.

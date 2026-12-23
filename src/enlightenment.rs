@@ -11,10 +11,10 @@
 //!
 //! C: insight.c
 
+use crate::combat::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
 use crate::end_of_game::{ACHIEVEMENT_AMULET, ACHIEVEMENT_ASCENDED};
 use crate::game::Game;
 use crate::item_actions::plural;
-use crate::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
 use crate::monster_names::{Article, SUPPRESS_HALLUCINATION, SUPPRESS_SADDLE};
 use crate::monster_traits::Creature;
 use crate::object_names::{an, capitalized, plural_suffix};

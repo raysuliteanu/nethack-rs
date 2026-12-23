@@ -2304,7 +2304,7 @@ impl Game {
                 }
                 if self.hero_at(center.x, center.y) {
                     self.print_message_the("scroll erupts in a tower of flame!");
-                    self.instance_flags.last_msg = crate::explosions::PLNMSG_TOWER_OF_FLAME;
+                    self.instance_flags.last_msg = crate::combat::explosions::PLNMSG_TOWER_OF_FLAME;
                     self.burn_away_slime();
                 }
             }
@@ -2315,8 +2315,8 @@ impl Game {
                 center.y,
                 FIRE_SPELL_RAY,
                 damage,
-                crate::explosions::BlastSource::Scroll,
-                crate::explosions::BlastLook::Fiery,
+                crate::combat::explosions::BlastSource::Scroll,
+                crate::combat::explosions::BlastLook::Fiery,
                 false,
             );
             return true;

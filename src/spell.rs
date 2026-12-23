@@ -1003,7 +1003,7 @@ impl Game {
     /// a few times around the place in the hero's direction.
     /// C: spell.c:spelleffects(), for SPE_FIREBALL and SPE_CONE_OF_COLD
     fn spell_explodes_around(&mut self, pseudo: ObjectId) {
-        use crate::explosions::{BlastLook, BlastSource};
+        use crate::combat::explosions::{BlastLook, BlastSource};
         let kind = self.objects.get(pseudo).kind;
         let (center_x, center_y) = (self.hero.dx, self.hero.dy);
         let look = if kind == SPE_CONE_OF_COLD {
@@ -1288,7 +1288,7 @@ impl Game {
                 self.hero_kills_monster(monster, crate::monster_death::XKILL_GIVEMSG);
             } else {
                 let name = self.monster_name(monster);
-                let end = crate::monster_missiles::exclamation(damage);
+                let end = crate::combat::monster_missiles::exclamation(damage);
                 self.print_message(&format!("You shock {name}{end}"));
                 if !self.can_see_monster(monster) && !self.not_on_head {
                     self.map_invisible(x, y);

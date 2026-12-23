@@ -13,15 +13,15 @@
 //!
 //! C: mhitu.c
 
-use crate::attack_effects::AttackResult;
+use crate::combat::attack_effects::AttackResult;
+use crate::combat::monster_fight::{
+    ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_DEFENDER_DIED, ATTACK_HIT, ATTACK_MISSED,
+    ChosenAttack,
+};
 use crate::erosion::{EF_GREASE, EF_VERBOSE, ErosionOutcome, ErosionType};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::Coord;
 use crate::monster_death::{XKILL_NOMSG, possessive};
-use crate::monster_fight::{
-    ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_DEFENDER_DIED, ATTACK_HIT, ATTACK_MISSED,
-    ChosenAttack,
-};
 use crate::monster_movement::{NEED_HTH_WEAPON, NEED_WEAPON};
 use crate::monster_names::species_name;
 use crate::monster_traits::Creature;

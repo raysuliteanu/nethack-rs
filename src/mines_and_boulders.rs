@@ -11,9 +11,9 @@
 //!
 //! C: trap.c
 
+use crate::combat::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level::{Coord, Terrain};
-use crate::monster_attack::{LEFT_SIDE, RIGHT_SIDE};
 use crate::monster_movement::TrapResult;
 use crate::monster_traits::Creature;
 use crate::monster_trap::{FAILEDUNTRAP, FORCEBUNGLE, FORCETRAP};
