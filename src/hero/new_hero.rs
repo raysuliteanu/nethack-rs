@@ -1,8 +1,8 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
 // from 2026. This file is derived from u_init.c, botl.c, eat.c, polyself.c,
 // mondata.c, mon.c, spell.c, invent.c, shk.c, attrib.c, vault.c, hack.c,
-// worn.c, wield.c, weapon.c and do_wear.c. The Git history records each change
-// and its date.
+// worn.c, weapon.c and do_wear.c. The Git history records each change and its
+// date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2017.
@@ -14,7 +14,6 @@
 // Copyright (c) M. Stephenson 1988
 // Copyright 1988, 1989, 1990, 1992, M. Stephenson
 // Copyright (c) Robert Patrick Rankin, 2013.
-// Copyright (c) Robert Patrick Rankin, 2009.
 // NetHack may be freely redistributed.  See license for details.
 
 //! A new hero (`u_init.c`): the hero's starting state, inventory, skills,
@@ -2086,30 +2085,6 @@ impl Game {
         self.recalculate_telepathy_range();
     }
 
-    /// Whether `object` is welded to the hero's hand, which the hero learns
-    /// is a curse.
-    /// C: wield.c:welded()
-    pub(crate) fn welded(&mut self, object: ObjectId) -> bool {
-        if Some(object) != self.worn.weapon {
-            return false;
-        }
-        let welded = self.will_weld(object);
-        if welded {
-            self.set_buc_known(object, true);
-        }
-        welded
-    }
-
-    /// Whether `object` welds itself to a hand that wields it.
-    /// C macro: wield.c:will_weld()
-    pub(crate) fn will_weld(&self, object: ObjectId) -> bool {
-        let o = self.objects.get(object);
-        o.cursed
-            && (o.class == WEAPON_CLASS
-                || self.is_weapon_tool(object)
-                || matches!(o.kind, HEAVY_IRON_BALL | IRON_CHAIN | TIN_OPENER))
-    }
-
     /// Says that welded `object` cannot be let go.
     /// What the hero's hand is called in their present form, or `both`.
     pub(crate) fn hands(&mut self, both: bool) -> String {
@@ -2119,15 +2094,6 @@ impl Game {
         } else {
             hand.to_owned()
         }
-    }
-
-    /// C: wield.c:weldmsg()
-    pub(crate) fn weld_message(&mut self, object: ObjectId) {
-        let hand = self.hands(self.bimanual(object));
-        let saved_worn_mask = std::mem::take(&mut self.objects.get_mut(object).worn_mask);
-        let name = self.your_object_with_verb_capitalized(object, Some("are"));
-        self.print_message(&format!("{name} welded to your {hand}!"));
-        self.objects.get_mut(object).worn_mask = saved_worn_mask;
     }
 
     /// C: worn.c:recalc_telepat_range()
@@ -2148,68 +2114,6 @@ impl Game {
         } else {
             -1
         };
-    }
-
-    /// C: wield.c:setuwep()
-    pub(crate) fn set_weapon(&mut self, object: Option<ObjectId>) {
-        if object == self.worn.weapon {
-            return;
-        }
-        let old_weapon = self.worn.weapon;
-        self.set_worn(object, W_WEP);
-        let is_ogre = |g: &Game, o: Option<ObjectId>| {
-            o.is_some_and(|o| i16::from(g.objects.get(o).artifact) == ART_OGRESMASHER)
-        };
-        if self.worn.weapon == object
-            && (is_ogre(self, self.worn.weapon) || is_ogre(self, old_weapon))
-        {
-            self.display_state.update_status = true;
-        }
-        // Not said by the caller because it happens whenever Sunsword is
-        // unwielded, from whatever cause.
-        if self.worn.weapon == object
-            && let Some(old) = old_weapon
-        {
-            self.artifact_stops_shining(old);
-        }
-        self.wielding_non_weapon = match object {
-            Some(o) => {
-                let item = self.objects.get(o);
-                if item.class == WEAPON_CLASS {
-                    let skill = self.object_types.types[item.kind as usize].subtype;
-                    self.is_launcher(o)
-                        || self.is_ammo(o)
-                        || self.is_missile(o)
-                        || ((skill == P_POLEARMS || skill == P_LANCE)
-                            && self.hero.steed.is_none()
-                            && self.hero.saved_steed.is_none()
-                            && i16::from(item.artifact) != ART_SNICKERSNEE)
-                } else {
-                    !self.is_weapon_tool(o) && !(item.kind == TOWEL && item.special > 0)
-                }
-            }
-            None => true,
-        };
-    }
-
-    /// C: wield.c:setuqwep()
-    pub(crate) fn set_quiver(&mut self, object: Option<ObjectId>) {
-        self.set_worn(object, W_QUIVER);
-    }
-
-    /// C: wield.c:setuswapwep()
-    pub(crate) fn set_swap_weapon(&mut self, object: Option<ObjectId>) {
-        self.set_worn(object, W_SWAPWEP);
-    }
-
-    /// C: wield.c:set_twoweap()
-    pub(crate) fn set_two_weapon(&mut self, on_off: bool) {
-        if on_off != self.hero.two_weapon {
-            self.hero.two_weapon = on_off;
-            if self.flags.weaponstatus {
-                self.display_state.update_status = true;
-            }
-        }
     }
 
     // obj.h predicates
