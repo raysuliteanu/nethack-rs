@@ -1397,7 +1397,7 @@ impl Game {
         }
         let mut spot = Coord { x: m.x, y: m.y };
         for (x, y) in candidates {
-            if self.good_position(x, y, Some(&m), 0) {
+            if self.good_position(x, y, Some(&m), NO_MM_FLAGS) {
                 spot = Coord { x, y };
                 break;
             }

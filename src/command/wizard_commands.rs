@@ -938,10 +938,10 @@ impl Game {
                 t.is_male() || t.is_female()
             });
             let mut flags = match request.female {
-                Some(_) if one_gender && !request.gender_conflict => 0,
+                Some(_) if one_gender && !request.gender_conflict => NO_MM_FLAGS,
                 Some(true) => MM_FEMALE,
                 Some(false) => MM_MALE,
-                None => 0,
+                None => NO_MM_FLAGS,
             };
             if !request.gender_conflict {
                 flags |= MM_NOEXCLAM; // No surprise.

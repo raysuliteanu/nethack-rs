@@ -542,7 +542,7 @@ impl Game {
                 // The hero's position creates it near them; the place itself
                 // might be in rock.
                 let hero = self.hero.position;
-                self.make_monster(None, hero.x, hero.y, 0);
+                self.make_monster(None, hero.x, hero.y, NO_MM_FLAGS);
                 continue;
             }
             let at_hero = self.hero_at(x, y);

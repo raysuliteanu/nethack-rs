@@ -19,6 +19,7 @@
 use crate::dungeon::level::{COLNO, Coord, ROWNO, Terrain};
 use crate::game::Game;
 use crate::monster::Monster;
+use crate::monster::MonsterCreationFlags;
 use crate::tables::ids::*;
 
 /// What [`Game::relocate_monster_with`] says.
@@ -74,13 +75,13 @@ impl Game {
         x: i16,
         y: i16,
         monster: Option<&Monster>,
-        flags: u32,
+        flags: MonsterCreationFlags,
     ) -> bool {
-        let ignore_water = flags & MM_IGNOREWATER != 0;
-        let ignore_lava = flags & MM_IGNORELAVA != 0;
-        let check_scary = flags & GP_CHECKSCARY != 0;
-        let allow_u = flags & GP_ALLOW_U != 0;
-        let avoid_monsters = flags & GP_AVOID_MONPOS != 0;
+        let ignore_water = flags.contains(MM_IGNOREWATER);
+        let ignore_lava = flags.contains(MM_IGNORELAVA);
+        let check_scary = flags.contains(GP_CHECKSCARY);
+        let allow_u = flags.contains(GP_ALLOW_U);
+        let avoid_monsters = flags.contains(GP_AVOID_MONPOS);
         if !is_on_map(x, y) {
             return false;
         }
@@ -245,9 +246,9 @@ impl Game {
         xx: i16,
         yy: i16,
         monster_kind: i16,
-        flags: u32,
+        flags: MonsterCreationFlags,
     ) -> Option<Coord> {
-        let allow_center = flags & GP_ALLOW_XY != 0;
+        let allow_center = flags.contains(GP_ALLOW_XY);
         let mut candidate_monster = Monster {
             species: -1,
             ..Monster::default()
@@ -289,7 +290,7 @@ impl Game {
         xx: i16,
         yy: i16,
         monster_kind: i16,
-        flags: u32,
+        flags: MonsterCreationFlags,
     ) -> Option<Coord> {
         self.nearby_position_core(xx, yy, monster_kind, GP_CHECKSCARY | flags)
             .or_else(|| self.nearby_position_core(xx, yy, monster_kind, flags))
@@ -455,6 +456,8 @@ impl Game {
                 None => self.relocate_position_ok(spot.x, spot.y, monster),
                 Some(flags) => {
                     let it = self.monsters.get(monster).clone();
+                    // C passes its `RLOC_*` flags to goodpos() as they are.
+                    let flags = MonsterCreationFlags::from_bits_retain(flags);
                     self.good_position(spot.x, spot.y, Some(&it), flags)
                 }
             };

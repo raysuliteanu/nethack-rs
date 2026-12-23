@@ -1245,7 +1245,7 @@ impl Game {
             let spot_x = self.rng.below(crate::dungeon::level::COLNO as i32 - 3) as i16 + 2;
             let spot_y = self.rng.below(crate::dungeon::level::ROWNO as i32) as i16;
             if self.engraving_at(spot_x, spot_y).is_none()
-                && self.good_position(spot_x, spot_y, None, 0)
+                && self.good_position(spot_x, spot_y, None, NO_MM_FLAGS)
             {
                 break (spot_x, spot_y);
             }

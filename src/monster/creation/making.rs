@@ -26,6 +26,7 @@ use super::{
     APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
 use crate::game::{Game, MonsterId};
+use crate::monster::MonsterCreationFlags;
 use crate::support::util::sign_of;
 use crate::tables::ids::*;
 
@@ -99,7 +100,14 @@ impl Game {
     /// Makes a group of up to `n` more monsters like `monster` around
     /// (`x`, `y`).
     /// C: makemon.c:m_initgrp()
-    fn make_group(&mut self, monster: MonsterId, x: i16, y: i16, n: i32, flags: u32) {
+    fn make_group(
+        &mut self,
+        monster: MonsterId,
+        x: i16,
+        y: i16,
+        n: i32,
+        flags: MonsterCreationFlags,
+    ) {
         let mut count = self.rng.roll(n);
         let hero_level = self.hero.experience_level;
         count /= if hero_level < 3 {
@@ -502,7 +510,7 @@ impl Game {
     fn random_good_position_for_monster(
         &mut self,
         monster: Option<&crate::monster::Monster>,
-        flags: u32,
+        flags: MonsterCreationFlags,
     ) -> Option<crate::dungeon::level::Coord> {
         let mut flags = flags | GP_AVOID_MONPOS;
         let (mut near_x, mut near_y);
@@ -580,12 +588,12 @@ impl Game {
         monster_type: Option<i16>,
         x: i16,
         y: i16,
-        creation_flags: u32,
+        creation_flags: MonsterCreationFlags,
     ) -> Option<MonsterId> {
         let any_monster = monster_type.is_none();
         let at_hero = self.hero_at(x, y);
-        let mut allow_inventory = creation_flags & NO_MINVENT == 0;
-        let count_birth = creation_flags & MM_NOCOUNTBIRTH == 0;
+        let mut allow_inventory = !creation_flags.contains(NO_MINVENT);
+        let count_birth = !creation_flags.contains(MM_NOCOUNTBIRTH);
         let flags = (creation_flags & MM_IGNOREWATER) | GP_CHECKSCARY | GP_AVOID_MONPOS;
         if self.instance_flags.debug_mongen
             || (!self.level.random_monster_generation && monster_type.is_none())
@@ -628,7 +636,7 @@ impl Game {
             return None;
         }
         if self.monster_at_position(x, y).is_some() {
-            if creation_flags & MM_ADJACENTOK == 0 {
+            if !creation_flags.contains(MM_ADJACENTOK) {
                 return None;
             }
             let spot = self.nearby_position_core(x, y, monster_type.unwrap_or(NON_PM), flags)?;
@@ -679,19 +687,27 @@ impl Game {
         // C calls newepri(), neweshk(), newemin() and newedog() before the
         // monster has its id, so parentmid stays 0: upstream bug UB-009,
         // kept bug-compatible.
-        if creation_flags & (MM_EGD | MM_EPRI | MM_ESHK | MM_EMIN | MM_EDOG) != 0 {
+        if creation_flags.intersects(MM_EGD | MM_EPRI | MM_ESHK | MM_EMIN | MM_EDOG) {
             monster_record.extensions = Some(Box::new(crate::monster::MonsterExtensions {
-                guard: (creation_flags & MM_EGD != 0)
+                guard: creation_flags
+                    .contains(MM_EGD)
                     .then(crate::monster::vault::GuardInfo::default),
-                priest: (creation_flags & MM_EPRI != 0).then(crate::monster::PriestInfo::default),
-                shopkeeper: (creation_flags & MM_ESHK != 0)
+                priest: creation_flags
+                    .contains(MM_EPRI)
+                    .then(crate::monster::PriestInfo::default),
+                shopkeeper: creation_flags
+                    .contains(MM_ESHK)
                     .then(crate::monster::ShopkeeperInfo::default),
-                minion: (creation_flags & MM_EMIN != 0).then(crate::monster::MinionInfo::default),
-                pet: (creation_flags & MM_EDOG != 0).then(crate::monster::PetMemory::default),
+                minion: creation_flags
+                    .contains(MM_EMIN)
+                    .then(crate::monster::MinionInfo::default),
+                pet: creation_flags
+                    .contains(MM_EDOG)
+                    .then(crate::monster::PetMemory::default),
                 ..Default::default()
             }));
         }
-        if creation_flags & MM_ASLEEP != 0 {
+        if creation_flags.contains(MM_ASLEEP) {
             monster_record.sleeping = true;
         }
         monster_record.set_monster_species(&self.monster_types, monster_type);
@@ -706,10 +722,10 @@ impl Game {
         let female_allowed = !chosen_species.is_male() && !chosen_species.is_neuter();
         let male_allowed = !chosen_species.is_female() && !chosen_species.is_neuter();
         let female = if chosen_species.is_female()
-            || (creation_flags & MM_FEMALE != 0 && female_allowed)
+            || (creation_flags.contains(MM_FEMALE) && female_allowed)
         {
             true
-        } else if chosen_species.is_male() || (creation_flags & MM_MALE != 0 && male_allowed) {
+        } else if chosen_species.is_male() || (creation_flags.contains(MM_MALE) && male_allowed) {
             false
         } else if chosen_species.sound == MS_LEADER && self.quest_info(MS_LEADER) == species_index {
             self.quest_status.leader_gender != 0
@@ -749,13 +765,13 @@ impl Game {
         m.can_move = true;
         m.made_by_level_generation = making_level;
         m.seen_resistances = M_SEEN_NOTHING;
-        let peaceful = if creation_flags & MM_ANGRY != 0 {
+        let peaceful = if creation_flags.contains(MM_ANGRY) {
             false
         } else {
             self.peace_minded(&chosen_species)
         };
         self.monster_mut(monster).peaceful = peaceful;
-        if creation_flags & MM_MINVIS != 0 {
+        if creation_flags.contains(MM_MINVIS) {
             self.make_monster_invisible(monster, false);
         }
 
@@ -842,7 +858,7 @@ impl Game {
             {
                 item_type = SPE_DIG;
             }
-        } else if species_index == PM_GHOST && creation_flags & MM_NONAME == 0 {
+        } else if species_index == PM_GHOST && !creation_flags.contains(MM_NONAME) {
             let name = self.random_ghost_name();
             self.name_monster(monster, &name);
         } else if species_index == PM_CROESUS {
@@ -882,7 +898,7 @@ impl Game {
             let worm_number = self.free_worm_number();
             self.monster_mut(monster).worm_number = worm_number;
             if worm_number != 0 {
-                let segs = if creation_flags & MM_NOTAIL == 0 {
+                let segs = if !creation_flags.contains(MM_NOTAIL) {
                     self.rng.below(5)
                 } else {
                     0
@@ -893,15 +909,16 @@ impl Game {
                 }
             }
         }
-        let add_minion_info =
-            if species_index == PM_ALIGNED_CLERIC || species_index == PM_HIGH_CLERIC {
-                creation_flags & (MM_EPRI | MM_EMIN) == 0
-            } else {
-                species_index == PM_ANGEL && creation_flags & MM_EMIN == 0 && self.rng.below(3) == 0
-            };
+        let add_minion_info = if species_index == PM_ALIGNED_CLERIC
+            || species_index == PM_HIGH_CLERIC
+        {
+            !creation_flags.intersects(MM_EPRI | MM_EMIN)
+        } else {
+            species_index == PM_ANGEL && !creation_flags.contains(MM_EMIN) && self.rng.below(3) == 0
+        };
         if add_minion_info {
             let min_align = (self.rng.below(3) - 1) as i8;
-            let renegade = if creation_flags & MM_ANGRY != 0 {
+            let renegade = if creation_flags.contains(MM_ANGRY) {
                 true
             } else {
                 self.rng.below(3) == 0
@@ -928,7 +945,7 @@ impl Game {
             };
         }
         self.set_malign(monster);
-        if any_monster && creation_flags & MM_NOGRP == 0 {
+        if any_monster && !creation_flags.contains(MM_NOGRP) {
             let (monster_x, monster_y) = (self.monster(monster).x, self.monster(monster).y);
             if chosen_species.generation_flags & G_SGROUP != 0 && self.rng.below(2) != 0 {
                 self.make_group(monster, monster_x, monster_y, 3, creation_flags);
@@ -958,7 +975,7 @@ impl Game {
             self.discard_monster_inventory(monster, true);
             allow_inventory = false;
         }
-        if chosen_species.flags3 != 0 && creation_flags & MM_NOWAIT == 0 {
+        if chosen_species.flags3 != 0 && !creation_flags.contains(MM_NOWAIT) {
             let m = self.monster_mut(monster);
             if chosen_species.flags3 & M3_WAITFORU != 0 {
                 m.strategy |= STRAT_WAITFORU;
@@ -979,8 +996,8 @@ impl Game {
             self.update_location(monster_x, monster_y);
             // A new game makes its pet before the hero's vision is first
             // computed, so C says nothing then.
-            if creation_flags & MM_NOMSG == 0 {
-                self.report_new_monster(monster, creation_flags & MM_NOEXCLAM == 0);
+            if !creation_flags.contains(MM_NOMSG) {
+                self.report_new_monster(monster, !creation_flags.contains(MM_NOEXCLAM));
             }
             // If discernable and a threat, stop fiddling while Rome burns.
             if self.loop_state.occupation.is_some() {

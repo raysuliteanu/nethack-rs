@@ -75,6 +75,18 @@ pub(crate) const MON_LIMBO: i64 = 0x08;
 const MON_ENDGAME_FREE: i64 = 0x20;
 pub(crate) const MON_ENDGAME_MIGRATING: i64 = 0x40;
 
+bitflags::bitflags! {
+    /// How to make a monster and where it may stand: the flags of
+    /// [`Game::make_monster`](crate::game::Game::make_monster) (`MM_*`,
+    /// `NO_MINVENT`) and of `good_position()` (`GP_*`), which share one word.
+    /// The flags are the constants in [`crate::tables::ids`].
+    /// C: mmflags_nht
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+    pub struct MonsterCreationFlags: u32 {
+        const _ = !0;
+    }
+}
+
 /// A minion's extension.
 /// C: struct emin
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]

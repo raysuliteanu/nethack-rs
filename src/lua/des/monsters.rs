@@ -21,6 +21,7 @@ use crate::game::Game;
 use crate::lua::LUA_TFUNCTION;
 use crate::lua::ffi;
 use crate::lua::{LUA_TSTRING, LUA_TTABLE, raise_error};
+use crate::monster::MonsterCreationFlags;
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_OBJECT};
 use crate::tables::ids::{LOW_PM, NO_MM_FLAGS, NUMMONS, STRAT_WAITFORU};
 use std::ffi::{CStr, c_int};
@@ -63,7 +64,7 @@ struct ScriptMonster {
     /// C: has_invent
     inventory_flags: u8,
     /// C: mm_flags
-    creation_flags: u32,
+    creation_flags: MonsterCreationFlags,
 }
 
 /// The monster type a script names, with its gender: the species' own, or

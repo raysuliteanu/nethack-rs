@@ -25,6 +25,7 @@ use super::{
 };
 use crate::dungeon::level::Terrain;
 use crate::game::{Game, MonsterId};
+use crate::tables::ids::NO_MM_FLAGS;
 
 impl Game {
     /// Under water, the hero is pushed aside, or is too heavy to get out:
@@ -886,7 +887,7 @@ impl Game {
                 || species == crate::tables::ids::PM_ORACLE
                 || m.id == self.quest_status.leader_id; // These stay where they are.
             let m = m.clone();
-            !self.good_position(old_x, old_y, Some(&m), 0)
+            !self.good_position(old_x, old_y, Some(&m), NO_MM_FLAGS)
                 || self
                     .trap_at(crate::dungeon::level::Coord { x: old_x, y: old_y })
                     .is_some()

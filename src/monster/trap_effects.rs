@@ -831,7 +831,7 @@ impl Game {
             });
             let good = spot.filter(|at| {
                 let m = self.monsters.get(monster).clone();
-                self.good_position(at.x, at.y, Some(&m), 0)
+                self.good_position(at.x, at.y, Some(&m), NO_MM_FLAGS)
             });
             if let Some(at) = good {
                 self.relocate_monster_to(monster, at.x, at.y);

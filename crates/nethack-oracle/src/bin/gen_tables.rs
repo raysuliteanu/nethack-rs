@@ -13,6 +13,7 @@ use nethack_oracle::tables::{
     c_defsyms, c_extcmdlist, c_genders, c_loadsyms, c_monsters, c_objects, c_races, c_roles,
     c_shtypes, ids_source, load_compiled_tables,
 };
+use nethack_rs::tables::{Artifact, MonsterType};
 
 /// A `pub static` array of `entries`, which print as Rust expressions with
 /// `{:?}`: one entry per line, kept out of rustfmt so that a table diff
@@ -27,6 +28,67 @@ fn table<T: std::fmt::Debug>(name: &str, type_name: &str, entries: &[T]) -> Stri
     }
     source.push_str("];\n");
     source
+}
+
+/// A [`MonsterType`] that prints as the Rust expression for it, as its
+/// derived `Debug` does for the fields whose `Debug` is Rust.
+struct MonsterTypeSource<'a>(&'a MonsterType);
+
+impl std::fmt::Debug for MonsterTypeSource<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let m = self.0;
+        f.debug_struct("MonsterType")
+            .field("names", &m.names)
+            .field("index", &m.index)
+            .field("symbol", &m.symbol)
+            .field("level", &m.level)
+            .field("speed", &m.speed)
+            .field("armor_class", &m.armor_class)
+            .field("magic_resistance", &m.magic_resistance)
+            .field("alignment", &m.alignment)
+            .field("generation_flags", &m.generation_flags)
+            .field("attacks", &m.attacks)
+            .field("corpse_weight", &m.corpse_weight)
+            .field("corpse_nutrition", &m.corpse_nutrition)
+            .field("sound", &m.sound)
+            .field("size", &m.size)
+            .field("resists", &m.resists)
+            .field("conveys", &m.conveys)
+            .field("flags1", &m.flags1)
+            .field("flags2", &m.flags2)
+            .field("flags3", &m.flags3)
+            .field("difficulty", &m.difficulty)
+            .field("color", &m.color)
+            .finish()
+    }
+}
+
+/// An [`Artifact`] that prints as the Rust expression for it, as its derived
+/// `Debug` does for the fields whose `Debug` is Rust.
+struct ArtifactSource<'a>(&'a Artifact);
+
+impl std::fmt::Debug for ArtifactSource<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let a = self.0;
+        f.debug_struct("Artifact")
+            .field("object_type", &a.object_type)
+            .field("name", &a.name)
+            .field("special_effects", &a.special_effects)
+            .field("carried_special_effects", &a.carried_special_effects)
+            .field("target", &a.target)
+            .field("attack", &a.attack)
+            .field("defense", &a.defense)
+            .field("carried_defense", &a.carried_defense)
+            .field("invoke_property", &a.invoke_property)
+            .field("alignment", &a.alignment)
+            .field("role", &a.role)
+            .field("race", &a.race)
+            .field("generation_bonus", &a.generation_bonus)
+            .field("gift_value", &a.gift_value)
+            .field("cost", &a.cost)
+            .field("color", &a.color)
+            .finish()
+    }
 }
 
 /// Writes a table module holding `tables`.
@@ -50,12 +112,23 @@ fn main() -> std::io::Result<()> {
     module(
         &out,
         "monsters.rs",
-        &[table("MONSTERS", "MonsterType", &c_monsters())],
+        &[table(
+            "MONSTERS",
+            "MonsterType",
+            &c_monsters()
+                .iter()
+                .map(MonsterTypeSource)
+                .collect::<Vec<_>>(),
+        )],
     )?;
     module(
         &out,
         "artifacts.rs",
-        &[table("ARTIFACTS", "Artifact", &c_artifacts())],
+        &[table(
+            "ARTIFACTS",
+            "Artifact",
+            &c_artifacts().iter().map(ArtifactSource).collect::<Vec<_>>(),
+        )],
     )?;
     module(
         &out,

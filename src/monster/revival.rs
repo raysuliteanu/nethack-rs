@@ -146,7 +146,7 @@ impl Game {
             | MM_NOCOUNTBIRTH
             | MM_NOTAIL
             | MM_NOMSG
-            | if near { MM_ADJACENTOK } else { 0 };
+            | if near { MM_ADJACENTOK } else { NO_MM_FLAGS };
         let id = self.make_monster(Some(old.species), position.x, position.y, flags)?;
         // Heal the monster; lower than normal level might come from its being
         // level drained before finally killed; give a chance to restore some

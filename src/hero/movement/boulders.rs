@@ -14,6 +14,7 @@
 use super::BoulderInTrap;
 use crate::dungeon::level::{RoomKind, Terrain};
 use crate::game::{Game, MonsterId};
+use crate::tables::ids::NO_MM_FLAGS;
 
 impl Game {
     /// Pushes the boulders in the hero's way; negative if the hero cannot
@@ -596,7 +597,7 @@ impl Game {
             && let Some(monster) = self.monster_at_position(x, y)
             && {
                 let m = self.monsters.get(monster).clone();
-                !self.good_position(x, y, Some(&m), 0)
+                !self.good_position(x, y, Some(&m), NO_MM_FLAGS)
             }
         {
             self.move_monster_aside(monster, x, y);

@@ -466,7 +466,7 @@ impl Game {
             let (x, y) = loop {
                 let x = self.rng.range(COLNO as i32 - 4, 2) as i16;
                 let y = self.rng.roll(ROWNO as i32 - 2) as i16;
-                let good = self.good_position(x, y, Some(&model), 0);
+                let good = self.good_position(x, y, Some(&model), NO_MM_FLAGS);
                 // C counts a try only for a bad place.
                 if good {
                     break (x, y);

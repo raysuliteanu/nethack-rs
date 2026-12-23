@@ -614,7 +614,7 @@ impl Game {
         }
         // See if the monster has a place to move into.
         let (x, y) = (m.x + self.hero.dx as i16, m.y + self.hero.dy as i16);
-        if !self.good_position(x, y, Some(&m), 0) {
+        if !self.good_position(x, y, Some(&m), NO_MM_FLAGS) {
             return false;
         }
         let name = self.monster_name_upper(monster);

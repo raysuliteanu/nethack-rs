@@ -400,7 +400,7 @@ impl Game {
             return true;
         }
         let mut to = Coord { x, y };
-        if !self.good_position(x, y, Some(&m), 0) {
+        if !self.good_position(x, y, Some(&m), NO_MM_FLAGS) {
             match self.nearby_position(x, y, m.species) {
                 Some(c) if is_on_map(c.x, c.y) => to = c,
                 _ => return false,

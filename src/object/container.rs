@@ -267,7 +267,7 @@ impl Game {
         let looted = |g: &Self| g.level.cell(at).expect("a throne").door_flags == THRONE_LOOTED;
         if !looted(self) {
             let species = self.court_monster();
-            if let Some(monster) = self.make_monster(species, at.x, at.y, 0) {
+            if let Some(monster) = self.make_monster(species, at.x, at.y, NO_MM_FLAGS) {
                 self.remove_from_inventory(gold);
                 self.add_to_monster_inventory(monster, gold);
                 self.print_message("The exchequer accepts your contribution.");

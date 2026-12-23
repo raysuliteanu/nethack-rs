@@ -542,7 +542,9 @@ impl Game {
             let x = self.rng.range(crate::dungeon::level::COLNO as i32 - 3, 2) as i16;
             let y = self.rng.below(crate::dungeon::level::ROWNO as i32) as i16;
             try_limit -= 1;
-            if try_limit == 0 || (self.good_position(x, y, None, 0) && allowed(self, x, y)) {
+            if try_limit == 0
+                || (self.good_position(x, y, None, NO_MM_FLAGS) && allowed(self, x, y))
+            {
                 break (x, y);
             }
         };

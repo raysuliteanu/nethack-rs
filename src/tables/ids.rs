@@ -15,6 +15,7 @@
 // NetHack may be freely redistributed.  See license for details.
 
 #![allow(non_upper_case_globals)] // C names, such as S_invisible
+use crate::monster::MonsterCreationFlags;
 
 // monnums_*
 pub const PM_GIANT_ANT: i16 = 0;
@@ -1657,38 +1658,38 @@ pub const CORPSTAT_MALE: i8 = 2;
 pub const CORPSTAT_NEUTER: i8 = 3;
 
 // MM_*
-pub const MM_NOWAIT: u32 = 2;
-pub const MM_NOCOUNTBIRTH: u32 = 4;
-pub const MM_IGNOREWATER: u32 = 8;
-pub const MM_ADJACENTOK: u32 = 16;
-pub const MM_ANGRY: u32 = 32;
-pub const MM_NONAME: u32 = 64;
-pub const MM_EGD: u32 = 128;
-pub const MM_EPRI: u32 = 256;
-pub const MM_ESHK: u32 = 512;
-pub const MM_EMIN: u32 = 1024;
-pub const MM_EDOG: u32 = 2048;
-pub const MM_ASLEEP: u32 = 4096;
-pub const MM_NOGRP: u32 = 8192;
-pub const MM_NOTAIL: u32 = 16384;
-pub const MM_MALE: u32 = 32768;
-pub const MM_FEMALE: u32 = 65536;
-pub const MM_NOMSG: u32 = 131072;
-pub const MM_NOEXCLAM: u32 = 262144;
-pub const MM_IGNORELAVA: u32 = 524288;
-pub const MM_MINVIS: u32 = 1048576;
+pub const MM_NOWAIT: MonsterCreationFlags = MonsterCreationFlags::from_bits_retain(2);
+pub const MM_NOCOUNTBIRTH: MonsterCreationFlags = MonsterCreationFlags::from_bits_retain(4);
+pub const MM_IGNOREWATER: MonsterCreationFlags = MonsterCreationFlags::from_bits_retain(8);
+pub const MM_ADJACENTOK: MonsterCreationFlags = MonsterCreationFlags::from_bits_retain(16);
+pub const MM_ANGRY: MonsterCreationFlags = MonsterCreationFlags::from_bits_retain(32);
+pub const MM_NONAME: MonsterCreationFlags = MonsterCreationFlags::from_bits_retain(64);
+pub const MM_EGD: MonsterCreationFlags = MonsterCreationFlags::from_bits_retain(128);
+pub const MM_EPRI: MonsterCreationFlags = MonsterCreationFlags::from_bits_retain(256);
+pub const MM_ESHK: MonsterCreationFlags = MonsterCreationFlags::from_bits_retain(512);
+pub const MM_EMIN: MonsterCreationFlags = MonsterCreationFlags::from_bits_retain(1024);
+pub const MM_EDOG: MonsterCreationFlags = MonsterCreationFlags::from_bits_retain(2048);
+pub const MM_ASLEEP: MonsterCreationFlags = MonsterCreationFlags::from_bits_retain(4096);
+pub const MM_NOGRP: MonsterCreationFlags = MonsterCreationFlags::from_bits_retain(8192);
+pub const MM_NOTAIL: MonsterCreationFlags = MonsterCreationFlags::from_bits_retain(16384);
+pub const MM_MALE: MonsterCreationFlags = MonsterCreationFlags::from_bits_retain(32768);
+pub const MM_FEMALE: MonsterCreationFlags = MonsterCreationFlags::from_bits_retain(65536);
+pub const MM_NOMSG: MonsterCreationFlags = MonsterCreationFlags::from_bits_retain(131072);
+pub const MM_NOEXCLAM: MonsterCreationFlags = MonsterCreationFlags::from_bits_retain(262144);
+pub const MM_IGNORELAVA: MonsterCreationFlags = MonsterCreationFlags::from_bits_retain(524288);
+pub const MM_MINVIS: MonsterCreationFlags = MonsterCreationFlags::from_bits_retain(1048576);
 
 // GP_*
-pub const GP_ALLOW_XY: u32 = 2097152;
-pub const GP_ALLOW_U: u32 = 4194304;
-pub const GP_CHECKSCARY: u32 = 8388608;
-pub const GP_AVOID_MONPOS: u32 = 16777216;
+pub const GP_ALLOW_XY: MonsterCreationFlags = MonsterCreationFlags::from_bits_retain(2097152);
+pub const GP_ALLOW_U: MonsterCreationFlags = MonsterCreationFlags::from_bits_retain(4194304);
+pub const GP_CHECKSCARY: MonsterCreationFlags = MonsterCreationFlags::from_bits_retain(8388608);
+pub const GP_AVOID_MONPOS: MonsterCreationFlags = MonsterCreationFlags::from_bits_retain(16777216);
 
 // NO_MM_FLAGS*
-pub const NO_MM_FLAGS: u32 = 0;
+pub const NO_MM_FLAGS: MonsterCreationFlags = MonsterCreationFlags::from_bits_retain(0);
 
 // NO_MINVENT*
-pub const NO_MINVENT: u32 = 1;
+pub const NO_MINVENT: MonsterCreationFlags = MonsterCreationFlags::from_bits_retain(1);
 
 // CC_*
 pub const CC_NO_FLAGS: u32 = 0;

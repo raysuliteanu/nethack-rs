@@ -298,7 +298,7 @@ impl Game {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let (mut made, mut seen) = (0, 0);
         for _ in 0..created_count {
-            let Some(monster) = self.make_monster(None, x, y, 0) else {
+            let Some(monster) = self.make_monster(None, x, y, NO_MM_FLAGS) else {
                 continue;
             };
             made += 1;

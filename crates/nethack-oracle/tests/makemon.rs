@@ -170,8 +170,9 @@ fn makemon_types(role: &str, types: &[i16]) -> usize {
                 MONSTERS[species as usize].names[2]
             );
             // SAFETY: the level and hero are loaded as for level creation.
-            let (_, c_draws) = oracle
-                .call(|| unsafe { c::makemon(mons.add(species as usize), 0, 0, NO_MM_FLAGS) });
+            let (_, c_draws) = oracle.call(|| unsafe {
+                c::makemon(mons.add(species as usize), 0, 0, NO_MM_FLAGS.bits())
+            });
             rng_trace::start(&mut game.rng);
             game.make_monster(Some(species), 0, 0, NO_MM_FLAGS);
             assert_same_draws(&c_draws, &rng_trace::take(&mut game.rng), &context);
@@ -250,7 +251,7 @@ fn makemon_matches_c_for_random_monsters_every_role() {
             let context = format!("{role} round {round}, makemon(random, flags {flags:#x})");
             // SAFETY: as above.
             let (_, c_draws) =
-                oracle.call(|| unsafe { c::makemon(std::ptr::null_mut(), 0, 0, flags) });
+                oracle.call(|| unsafe { c::makemon(std::ptr::null_mut(), 0, 0, flags.bits()) });
             rng_trace::start(&mut game.rng);
             game.make_monster(None, 0, 0, flags);
             assert_same_draws(&c_draws, &rng_trace::take(&mut game.rng), &context);
@@ -301,8 +302,9 @@ fn makemon_matches_c_for_candles() {
                     .any(|t| t.function_index == nethack_rs::timer::BURN_OBJECT),
             );
             // SAFETY: as above.
-            let (_, c_draws) = oracle
-                .call(|| unsafe { c::makemon(mons.add(PM_GNOME as usize), 0, 0, NO_MM_FLAGS) });
+            let (_, c_draws) = oracle.call(|| unsafe {
+                c::makemon(mons.add(PM_GNOME as usize), 0, 0, NO_MM_FLAGS.bits())
+            });
             rng_trace::start(&mut game.rng);
             game.make_monster(Some(PM_GNOME), 0, 0, NO_MM_FLAGS);
             assert_same_draws(&c_draws, &rng_trace::take(&mut game.rng), &context);

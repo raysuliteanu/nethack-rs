@@ -167,7 +167,7 @@ impl Game {
             let gender = match object.map(|o| self.objects.get(o).special & 0x03) {
                 Some(1) => MM_FEMALE,
                 Some(2) => MM_MALE,
-                _ => 0,
+                _ => NO_MM_FLAGS,
             };
             let flags = MM_EDOG | MM_IGNOREWATER | NO_MINVENT | MM_NOMSG | gender;
             made = self.make_monster(Some(species), x, y, flags);

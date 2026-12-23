@@ -13,6 +13,7 @@
 
 use crate::dungeon::level::{COLNO, Coord, ROWNO};
 use crate::game::{Game, MonsterId};
+use crate::tables::ids::NO_MM_FLAGS;
 
 /// The most long worms a level can hold, plus one.
 /// C: MAX_NUM_WORMS
@@ -452,7 +453,7 @@ impl Game {
         let m = self.monsters.get(monster).clone();
         for direction in dirs {
             let (next_x, next_y) = (x + XDIR[direction], y + YDIR[direction]);
-            if self.good_position(next_x, next_y, Some(&m), 0) {
+            if self.good_position(next_x, next_y, Some(&m), NO_MM_FLAGS) {
                 return Some(Coord {
                     x: next_x,
                     y: next_y,

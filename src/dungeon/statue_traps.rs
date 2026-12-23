@@ -129,7 +129,7 @@ impl Game {
                 | match gender {
                     CORPSTAT_MALE => MM_MALE,
                     CORPSTAT_FEMALE => MM_FEMALE,
-                    _ => 0,
+                    _ => NO_MM_FLAGS,
                 };
             let guardian = self.monster_types[form as usize].sound == MS_GUARDIAN
                 && self.quest_info(MS_GUARDIAN) != born;

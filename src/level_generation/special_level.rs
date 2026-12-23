@@ -24,7 +24,7 @@ use crate::game::Game;
 use crate::level_generation::LevelGenerationError;
 use crate::lua::LuaEngine;
 use crate::lua::selection::Selection;
-use crate::tables::ids::{HOLE, MAGIC_PORTAL, TRAPDOOR, VIBRATING_SQUARE};
+use crate::tables::ids::{HOLE, MAGIC_PORTAL, NO_MM_FLAGS, TRAPDOOR, VIBRATING_SQUARE};
 
 /// What `sp_lev.c` keeps while a level script runs.
 /// C: struct sp_coder
@@ -1098,7 +1098,7 @@ impl Game {
             let r = crate::dungeon::level::RoomRef::Room(0);
             let x = self.level.random_x(r, &mut self.rng);
             let y = self.level.random_y(r, &mut self.rng);
-            if self.good_position(x, y, None, 0) {
+            if self.good_position(x, y, None, NO_MM_FLAGS) {
                 let object = self.make_topten_object(STATUE, x, y);
                 let mut more_tries = 0;
                 loop {

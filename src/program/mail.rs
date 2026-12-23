@@ -21,7 +21,7 @@ use std::time::SystemTime;
 
 use crate::game::{Game, MonsterId};
 use crate::support::util::distance_squared;
-use crate::tables::ids::{PM_MAIL_DAEMON, SCR_MAIL};
+use crate::tables::ids::{NO_MM_FLAGS, PM_MAIL_DAEMON, SCR_MAIL};
 
 /// How often, in moves, the mailbox is looked at.
 /// C: MAILCKFREQ
@@ -282,7 +282,8 @@ impl Game {
         let Some(stop) = self.mail_daemon_stop(start) else {
             return;
         };
-        let Some(daemon) = self.make_monster(Some(PM_MAIL_DAEMON), start.0, start.1, 0) else {
+        let Some(daemon) = self.make_monster(Some(PM_MAIL_DAEMON), start.0, start.1, NO_MM_FLAGS)
+        else {
             return;
         };
         if self.rush_mail_daemon(daemon, stop) {

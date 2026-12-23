@@ -967,7 +967,11 @@ impl Game {
     /// hero is: how many there are more.
     /// C: wizard.c:nasty()
     pub(super) fn summon_nasties(&mut self, summoner: Option<MonsterId>) -> i32 {
-        let flags = if summoner.is_some() { MM_NOMSG } else { 0 };
+        let flags = if summoner.is_some() {
+            MM_NOMSG
+        } else {
+            NO_MM_FLAGS
+        };
         // Some candidates may be created in groups, so simple count of
         // creations is inadequate.
         let census = self.monster_census(false);
