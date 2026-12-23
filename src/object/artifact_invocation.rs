@@ -85,7 +85,7 @@ impl Game {
     /// Uses the power of `object`, if it has one.
     /// C: artifact.c:arti_invoke()
     /// C: artifact.c:invoke_untrap()
-    pub(crate) fn invoke_artifact(&mut self, object: ObjectId) -> i32 {
+    pub(super) fn invoke_artifact(&mut self, object: ObjectId) -> i32 {
         let power = if self.is_artifact(object) {
             self.get_artifact(object).invoke_property
         } else {
@@ -593,7 +593,7 @@ impl Game {
     /// The Master Key of Thievery, wielded bare-handed, warns of traps.
     /// C: artifact.c:mkot_trap_warn()
     /// C: artifact.c:count_surround_traps()
-    pub fn master_key_trap_warning(&mut self) {
+    pub(crate) fn master_key_trap_warning(&mut self) {
         const HEAT: [&str; 7] = [
             "cool",
             "slightly warm",

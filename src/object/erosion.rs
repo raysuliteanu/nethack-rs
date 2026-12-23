@@ -22,18 +22,18 @@ use crate::tables::ids::*;
 /// How `erode_object()` behaves. With `EF_PAY`, the hero pays for damage to
 /// a shop's goods.
 /// C: EF_*
-pub const EF_NONE: u32 = 0;
-pub const EF_GREASE: u32 = 0x1;
-pub const EF_DESTROY: u32 = 0x2;
-pub const EF_VERBOSE: u32 = 0x4;
-pub const EF_PAY: u32 = 0x8;
+const EF_NONE: u32 = 0;
+pub(crate) const EF_GREASE: u32 = 0x1;
+pub(crate) const EF_DESTROY: u32 = 0x2;
+pub(crate) const EF_VERBOSE: u32 = 0x4;
+pub(crate) const EF_PAY: u32 = 0x8;
 
 /// C: MAX_ERODE
 const MAX_ERODE: u8 = 3;
 
 /// C: ERODE_*
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ErosionType {
+pub(crate) enum ErosionType {
     Burn,
     Rust,
     Rot,
@@ -43,7 +43,7 @@ pub enum ErosionType {
 
 /// What became of an object; C `ER_*`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ErosionOutcome {
+pub(crate) enum ErosionOutcome {
     Nothing,
     Greased,
     Damaged,
@@ -54,7 +54,7 @@ impl Game {
     /// Erodes `object`, called `object_text` in messages. One that nothing carries
     /// is at C's `gb.bhitpos`, here `spot`.
     /// C: trap.c:erode_obj()
-    pub fn erode_object(
+    pub(crate) fn erode_object(
         &mut self,
         object: ObjectId,
         object_text: Option<&str>,
@@ -251,7 +251,7 @@ impl Game {
     /// The grease on someone's `object`, called `object_text`, protects it, and
     /// may come off: whether it did.
     /// C: trap.c:grease_protect()
-    pub fn grease_protect(&mut self, object: ObjectId, object_text: Option<&str>) -> bool {
+    pub(crate) fn grease_protect(&mut self, object: ObjectId, object_text: Option<&str>) -> bool {
         const PROTECTED: &str = "protected by the layer of grease!";
         let o = self.objects.get(object);
         let carrier = o
@@ -283,7 +283,7 @@ impl Game {
     /// Whether what the hero wears keeps their things from damage of kind
     /// `damage_type` (C `AD_*`) this time.
     /// C: zap.c:inventory_resistance_check()
-    pub fn inventory_resistance_check(&mut self, damage_type: i32) -> bool {
+    pub(crate) fn inventory_resistance_check(&mut self, damage_type: i32) -> bool {
         self.item_protection(damage_type)
             .is_some_and(|chance| self.rng.below(100) < chance)
     }
@@ -292,7 +292,7 @@ impl Game {
     /// from damage of kind `damage_type`, if it can.
     /// C: zap.c:u_adtyp_resistance_obj()
     /// C: zap.c:adtyp_to_prop()
-    pub fn item_protection(&self, damage_type: i32) -> Option<i32> {
+    pub(crate) fn item_protection(&self, damage_type: i32) -> Option<i32> {
         let prop = match damage_type {
             AD_COLD => COLD_RES,
             AD_FIRE => FIRE_RES,
@@ -365,12 +365,12 @@ impl Game {
 
     /// `object` gets wet; `force` if luck does not help.
     /// C: trap.c:water_damage()
-    pub fn water_damage(&mut self, object: ObjectId, force: bool) -> ErosionOutcome {
+    pub(crate) fn water_damage(&mut self, object: ObjectId, force: bool) -> ErosionOutcome {
         self.water_damage_called(object, None, force)
     }
 
     /// Like [`Game::water_damage`], with messages that call `object` `name`.
-    pub fn water_damage_called(
+    pub(crate) fn water_damage_called(
         &mut self,
         object: ObjectId,
         name: Option<&str>,
@@ -512,7 +512,7 @@ impl Game {
     /// Objects from `head` on get wet: those lying together, if `here`,
     /// or else a list of contents.
     /// C: trap.c:water_damage_chain()
-    pub fn water_damage_chain(&mut self, head: Option<ObjectId>, here: bool) {
+    pub(crate) fn water_damage_chain(&mut self, head: Option<ObjectId>, here: bool) {
         let Some(first) = head else { return };
         self.loop_state.acid_booms = Some((0, 0));
         let mut holder = first;
@@ -538,7 +538,7 @@ impl Game {
     /// Fire burns up `object`, or erodes it, at (`x`, `y`); `force` skips the
     /// protection that luck gives. True if it is gone.
     /// C: trap.c:fire_damage()
-    pub fn fire_damage(&mut self, object: ObjectId, force: bool, x: i16, y: i16) -> bool {
+    pub(crate) fn fire_damage(&mut self, object: ObjectId, force: bool, x: i16, y: i16) -> bool {
         // Don't care if it's lit.
         let in_sight = !self.blind() && self.vision.could_see(x, y);
         // Object might light in a controlled manner.
@@ -659,7 +659,7 @@ impl Game {
     /// Fire burns the objects from `head` on: those lying together, if `here`,
     /// or else a list. How many are gone.
     /// C: trap.c:fire_damage_chain()
-    pub fn fire_damage_chain(
+    pub(crate) fn fire_damage_chain(
         &mut self,
         head: Option<ObjectId>,
         force: bool,
@@ -760,7 +760,7 @@ impl Game {
 
     /// Wets towel `object`: to wetness `amount`, or by `-amount`.
     /// C: weapon.c:wet_a_towel()
-    pub fn wet_a_towel(&mut self, object: ObjectId, amount: i8, verbose: bool) {
+    fn wet_a_towel(&mut self, object: ObjectId, amount: i8, verbose: bool) {
         let special = self.objects.get(object).special;
         let new_special = if amount <= 0 {
             special - amount
@@ -784,7 +784,7 @@ impl Game {
 
     /// Novel `object` has become a blank spellbook.
     /// C: zap.c:blank_novel()
-    pub fn blank_novel(&mut self, object: ObjectId) {
+    pub(crate) fn blank_novel(&mut self, object: ObjectId) {
         let o = self.objects.get_mut(object);
         // C `novelidx`
         o.corpse_species = 0;

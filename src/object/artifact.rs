@@ -23,10 +23,10 @@ use crate::tables::{ALIGNS, ARTIFACTS, Artifact};
 
 /// No alignment (an `aligntyp`).
 /// C: A_NONE
-pub const A_NONE: i8 = -128;
+pub(crate) const A_NONE: i8 = -128;
 /// The longest object or monster name, with its NUL.
 /// C: PL_PSIZ
-pub const PL_PSIZ: usize = 63;
+pub(crate) const PL_PSIZ: usize = 63;
 const ART_EXCALIBUR: usize = crate::tables::ids::ART_EXCALIBUR as usize;
 
 /// What the game knows of one artifact.
@@ -75,7 +75,7 @@ impl Default for Artifacts {
 
 /// How an object takes the hero's touch.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ArtifactTouch {
+pub(crate) enum ArtifactTouch {
     Accepted,
     /// It hurts the hero, but can be held.
     /// C: touch_blasted
@@ -118,7 +118,7 @@ impl Game {
 
     /// How many artifacts exist.
     /// C: artifact.c:nartifact_exist()
-    pub fn artifact_count(&self) -> i32 {
+    pub(crate) fn artifact_count(&self) -> i32 {
         self.artifacts.states[1..]
             .iter()
             .filter(|info| info.exists)
@@ -127,7 +127,7 @@ impl Game {
 
     /// Whether the artifact of type `object_type` named `name` exists.
     /// C: artifact.c:exist_artifact()
-    pub fn exist_artifact(&self, object_type: i16, name: &str) -> bool {
+    pub(crate) fn exist_artifact(&self, object_type: i16, name: &str) -> bool {
         if object_type == 0 || name.is_empty() {
             return false;
         }
@@ -144,7 +144,7 @@ impl Game {
     /// Records that object `object` named `name` became (`made`) or stopped
     /// being an artifact, with the origin in `flags` (C `ONAME_*`).
     /// C: artifact.c:artifact_exists()
-    pub fn artifact_exists(&mut self, object: ObjectId, name: &str, made: bool, flags: u32) {
+    pub(crate) fn artifact_exists(&mut self, object: ObjectId, name: &str, made: bool, flags: u32) {
         if name.is_empty() {
             return;
         }
@@ -192,7 +192,7 @@ impl Game {
     ///
     /// C reports an origin other than exactly one with impossible().
     /// C: artifact.c:artifact_origin()
-    pub fn artifact_origin(&mut self, object: ObjectId, origin_flags: u32) {
+    pub(crate) fn artifact_origin(&mut self, object: ObjectId, origin_flags: u32) {
         let a = self.objects.get(object).artifact;
         if a == 0 {
             return;
@@ -407,7 +407,12 @@ impl Game {
     /// exist yet. An artifact keeps its name.
     ///
     /// C: do_name.c:oname()
-    pub fn name_object(&mut self, object: ObjectId, name: &str, origin_flags: u32) -> ObjectId {
+    pub(crate) fn name_object(
+        &mut self,
+        object: ObjectId,
+        name: &str,
+        origin_flags: u32,
+    ) -> ObjectId {
         let name = if name.len() + 1 > PL_PSIZ {
             &name[..PL_PSIZ - 1]
         } else {
@@ -508,7 +513,7 @@ pub fn find_artifact_by_name(
 impl Game {
     /// Marks artifact `a` as found.
     /// C: artifact.c:found_artifact()
-    pub fn found_artifact(&mut self, a: i32) {
+    fn found_artifact(&mut self, a: i32) {
         if a < 1 || a > i32::from(NROFARTIFACTS) {
             panic!("found_artifact: invalid artifact index! ({a})");
         } else if !self.artifacts.states[a as usize].exists {
@@ -726,7 +731,7 @@ impl Game {
     /// C: artifact.c:touch_artifact()
     /// C: artifact.c:bane_applies()
     /// C: artifact.c:spec_applies()
-    pub fn hero_touches_artifact(&mut self, object: ObjectId) -> ArtifactTouch {
+    pub(crate) fn hero_touches_artifact(&mut self, object: ObjectId) -> ArtifactTouch {
         use crate::tables::ids::*;
         let number = self.objects.get(object).artifact as i16;
         if number <= 0 || number >= AFTER_LAST_ARTIFACT {
@@ -791,7 +796,7 @@ impl Game {
     /// Whether artifact `artifact` is made to harm those like the hero.
     /// C: artifact.c:bane_applies()
     /// C: artifact.c:spec_applies()
-    pub(crate) fn bane_applies_to_hero(&self, artifact: &Artifact) -> bool {
+    pub(super) fn bane_applies_to_hero(&self, artifact: &Artifact) -> bool {
         use crate::tables::ids::*;
         let effects = artifact.special_effects;
         let t = self.creature_type(crate::monster::traits::Creature::Hero);
@@ -818,7 +823,7 @@ impl Game {
     /// Whether monster `monster` can hold `object`: always, unless it is an
     /// artifact that rejects the monster.
     /// C: artifact.c:touch_artifact(), for a monster
-    pub fn monster_can_touch_artifact(
+    pub(crate) fn monster_can_touch_artifact(
         &self,
         monster: crate::game::MonsterId,
         object: ObjectId,
@@ -871,7 +876,7 @@ impl Game {
     /// How Sting, Orcrist or Grimtooth, artifact `number`, glows now.
     /// C: artifact.c:glow_verb()
     /// C: artifact.c:glow_color()
-    pub(crate) fn warning_glow(&mut self, number: i16) -> String {
+    pub(super) fn warning_glow(&mut self, number: i16) -> String {
         let verb = glow_verb(self.warned_monster_count);
         format!("{verb}ing {}", self.glow_color(number))
     }

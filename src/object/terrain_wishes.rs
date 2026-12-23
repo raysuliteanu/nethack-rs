@@ -24,15 +24,15 @@ const A_NONE: i8 = -128;
 
 /// What the player said about a door or piece of furniture before its name.
 #[derive(Clone, Copy, Debug, Default)]
-pub(crate) struct TerrainWish {
-    pub blessed: bool,
-    pub looted: bool,
-    pub locked: bool,
-    pub open: bool,
-    pub broken: bool,
-    pub doorless: bool,
+pub(super) struct TerrainWish {
+    pub(crate) blessed: bool,
+    pub(crate) looted: bool,
+    pub(crate) locked: bool,
+    pub(crate) open: bool,
+    pub(crate) broken: bool,
+    pub(crate) doorless: bool,
     /// Trapped with 1, and said not to be with 2.
-    pub trapped: i32,
+    pub(crate) trapped: i32,
 }
 
 /// Whether `text` ends in `end`, in any case.
@@ -45,7 +45,7 @@ impl Game {
     /// Makes the trap or terrain that `text` names where the hero is. False if
     /// it names none.
     /// C: objnam.c:wizterrainwish()
-    pub(crate) fn wish_for_terrain(&mut self, text: &[u8], wish: TerrainWish) -> bool {
+    pub(super) fn wish_for_terrain(&mut self, text: &[u8], wish: TerrainWish) -> bool {
         let hero = self.hero.position;
         let (x, y) = (hero.x, hero.y);
         for kind in 1..TRAPNUM {

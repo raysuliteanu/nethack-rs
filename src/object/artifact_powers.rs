@@ -23,7 +23,7 @@ use crate::tables::ids::*;
 
 /// What `retouch_equipment()` makes the hero drop.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum DropUntouchable {
+pub(crate) enum DropUntouchable {
     Nothing,
     Everything,
     Weapons,
@@ -40,7 +40,7 @@ impl Game {
     /// being used in slot `mask`, or carried (`W_ART`).
     /// C: artifact.c:set_artifact_intrinsic()
     /// C: artifact.c:spec_m2()
-    pub fn set_artifact_powers(&mut self, object: ObjectId, on: bool, mask: i64) {
+    pub(crate) fn set_artifact_powers(&mut self, object: ObjectId, on: bool, mask: i64) {
         if !self.is_artifact(object) {
             return;
         }
@@ -171,7 +171,7 @@ impl Game {
     /// artifact, or silver. If not it is taken off, and dropped with
     /// `lose_it`.
     /// C: artifact.c:retouch_object()
-    pub fn retouch_object(&mut self, object: ObjectId, lose_it: bool) -> bool {
+    pub(crate) fn retouch_object(&mut self, object: ObjectId, lose_it: bool) -> bool {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         // Allow hero in silver-hating form to try to perform invocation ritual.
         if self.objects.get(object).kind == BELL_OF_OPENING
@@ -289,7 +289,7 @@ impl Game {
     /// The hero, changed, finds out what of their equipment they can no longer
     /// touch.
     /// C: artifact.c:retouch_equipment()
-    pub fn retouch_equipment(&mut self, dropping: DropUntouchable) {
+    pub(crate) fn retouch_equipment(&mut self, dropping: DropUntouchable) {
         let had_gloves = self.worn.gloves.is_some();
         let rings = |g: &Self| (g.worn.left_ring.is_some(), g.worn.right_ring.is_some());
         let had_rings = rings(self);
@@ -341,7 +341,7 @@ impl Game {
     /// Wielded `object` speaks, if it is an artifact that does: whether that
     /// took time.
     /// C: artifact.c:arti_speak()
-    pub fn artifact_speaks(&mut self, object: ObjectId) -> i32 {
+    pub(crate) fn artifact_speaks(&mut self, object: ObjectId) -> i32 {
         if !self.is_artifact(object) || self.get_artifact(object).special_effects & SPFX_SPEAK == 0
         {
             return ECMD_OK;

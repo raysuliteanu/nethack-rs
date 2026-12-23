@@ -26,7 +26,7 @@ use crate::tables::ids::*;
 
 /// Whether `object` can be named.
 /// C: do_name.c:name_ok()
-pub fn name_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
+pub(crate) fn name_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     let Some(object) = object else {
         return ObjectSuitability::Exclude;
     };
@@ -42,7 +42,7 @@ pub fn name_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
 
 /// Whether `object`'s type can be named.
 /// C: do_name.c:call_ok()
-pub fn call_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
+pub(crate) fn call_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
     let Some(object) = object else {
         return ObjectSuitability::Exclude;
     };
@@ -62,7 +62,7 @@ pub fn call_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
 impl Game {
     /// Whether the hero can name object type `object_type`.
     /// C: do_name.c:objtyp_is_callable()
-    pub fn object_type_is_callable(&self, object_type: i16) -> bool {
+    pub(super) fn object_type_is_callable(&self, object_type: i16) -> bool {
         if self.object_types.called_names[object_type as usize].is_some() {
             return true;
         }
@@ -342,7 +342,7 @@ impl Game {
 
     /// The `C` command: names a monster, an object or a type of object.
     /// C: do_name.c:docallcmd()
-    pub fn call_command(&mut self) -> i32 {
+    pub(crate) fn call_command(&mut self) -> i32 {
         let ch = match self.pop_queued_command() {
             Some(QueuedCommand::Key(key)) => key,
             Some(_) => {
@@ -466,7 +466,7 @@ impl Game {
 
     /// Asks for a name for `object`'s type.
     /// C: do_name.c:docall()
-    pub fn call_object_type(&mut self, object: ObjectId) {
+    pub(super) fn call_object_type(&mut self, object: ObjectId) {
         if !self.objects.get(object).description_known {
             return;
         }
@@ -508,7 +508,7 @@ impl Game {
     /// Asks for a name for object type `object_type`, of which the hero has none
     /// at hand.
     /// C: do_name.c:docall()
-    pub fn call_object_type_by_kind(&mut self, object_type: i16) {
+    pub(crate) fn call_object_type_by_kind(&mut self, object_type: i16) {
         let tmp = self.objects.insert(crate::object::Object {
             kind: object_type,
             class: self.object_types.types[object_type as usize].class,
@@ -521,7 +521,7 @@ impl Game {
 
     /// Asks for a name for `object`'s type if it has none.
     /// C: do.c:trycall()
-    pub fn try_call(&mut self, object: ObjectId) {
+    pub(crate) fn try_call(&mut self, object: ObjectId) {
         let object_type = self.objects.get(object).kind as usize;
         if !self.object_types.types[object_type].name_known
             && self.object_types.called_names[object_type].is_none()

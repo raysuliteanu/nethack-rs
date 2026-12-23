@@ -29,7 +29,7 @@ const WAND_CLASS: usize = ids::WAND_CLASS as usize;
 const GEM_CLASS: usize = ids::GEM_CLASS as usize;
 const VENOM_CLASS: usize = ids::VENOM_CLASS as usize;
 /// The number of object classes.
-pub const MAXOCLASSES: usize = ids::MAXOCLASSES as usize;
+const MAXOCLASSES: usize = ids::MAXOCLASSES as usize;
 
 /// The object types this file names, as indexes into `objects[]`.
 const NUM_OBJECTS: usize = ids::NUM_OBJECTS as usize;
@@ -85,18 +85,18 @@ pub struct ObjectTypes {
     pub discoveries: Vec<i16>,
     /// For each entry, what the player calls it.
     /// C: uname
-    pub called_names: Vec<Option<String>>,
+    pub(crate) called_names: Vec<Option<String>>,
     /// The prices shopkeepers have quoted for each entry.
-    pub quoted_prices: Vec<QuotedPrices>,
+    pub(crate) quoted_prices: Vec<QuotedPrices>,
 }
 
 /// The lowest and highest prices the hero was quoted for a kind of object.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct QuotedPrices {
+pub(crate) struct QuotedPrices {
     /// C: oc_buy_minseen, oc_buy_maxseen
-    pub to_buy: Option<(i64, i64)>,
+    pub(crate) to_buy: Option<(i64, i64)>,
     /// C: oc_sell_minseen, oc_sell_maxseen
-    pub to_sell: Option<(i64, i64)>,
+    pub(crate) to_sell: Option<(i64, i64)>,
 }
 
 impl Default for ObjectTypes {
@@ -118,7 +118,7 @@ impl Default for ObjectTypes {
 impl ObjectTypes {
     /// The description `object_type` shows while its name is unknown.
     /// C macro: objclass.h:OBJ_DESCR()
-    pub fn description(&self, object_type: usize) -> Option<&'static str> {
+    pub(crate) fn description(&self, object_type: usize) -> Option<&'static str> {
         OBJECTS[self.description_index[object_type] as usize].description
     }
 
@@ -236,7 +236,7 @@ impl ObjectTypes {
     /// Sums each class's probabilities, giving each member of a class
     /// whose total is not positive probability 1.
     /// C: o_init.c:init_oclass_probs()
-    pub fn init_class_probabilities(&mut self) {
+    pub(crate) fn init_class_probabilities(&mut self) {
         for class in 0..MAXOCLASSES {
             let members = self.bases[class] as usize..self.bases[class + 1] as usize;
             // C sums into a short.
@@ -258,7 +258,7 @@ impl ObjectTypes {
     /// The range of object types whose descriptions are shuffled with
     /// `object_type`'s, as `(low, high)`; just `object_type` if it is not shuffled.
     /// C: o_init.c:obj_shuffle_range()
-    pub fn object_shuffle_range(&self, object_type: usize) -> (usize, usize) {
+    pub(super) fn object_shuffle_range(&self, object_type: usize) -> (usize, usize) {
         let class = self.types[object_type].class as usize;
         let (low, high) = match class {
             ARMOR_CLASS => [
@@ -379,7 +379,7 @@ impl crate::game::Game {
     ///
     /// With `credit_hero`, that exercises wisdom.
     /// C: o_init.c:discover_object()
-    pub fn discover_object(
+    pub(crate) fn discover_object(
         &mut self,
         object_type: i16,
         mark_as_known: bool,
@@ -427,7 +427,7 @@ impl crate::game::Game {
     /// Forgets object type `object_type`, which the player no longer calls
     /// anything, unless the hero has met one.
     /// C: o_init.c:undiscover_object()
-    pub fn undiscover_object(&mut self, object_type: i16) {
+    pub(super) fn undiscover_object(&mut self, object_type: i16) {
         let types = &mut self.object_types;
         let i = object_type as usize;
         if types.types[i].name_known || types.encountered[i] {
@@ -455,13 +455,13 @@ impl crate::game::Game {
     }
 
     /// C macro: hack.h:makeknown()
-    pub fn make_known(&mut self, object_type: i16) {
+    pub(crate) fn make_known(&mut self, object_type: i16) {
         self.discover_object(object_type, true, true, true);
     }
 
     /// The hero sees object `object` up close.
     /// C: o_init.c:observe_object()
-    pub fn observe_object(&mut self, object: crate::game::ObjectId) {
+    pub(crate) fn observe_object(&mut self, object: crate::game::ObjectId) {
         let object_type = self.objects.get(object).kind;
         if object_type >= ids::FIRST_OBJECT && !self.hallucination() {
             self.objects.get_mut(object).description_known = true;

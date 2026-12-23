@@ -19,8 +19,8 @@ use crate::support::util::compare_ignore_case;
 use crate::tables::ids::*;
 use grammar::make_singular;
 
-pub mod body_parts;
-pub mod formatting;
+pub(crate) mod body_parts;
+pub(crate) mod formatting;
 pub mod grammar;
 pub mod wish_parsing;
 

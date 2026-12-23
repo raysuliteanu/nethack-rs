@@ -563,7 +563,7 @@ impl Game {
 
     /// Asks for a discovered type of object to name.
     /// C: o_init.c:rename_disco()
-    pub(crate) fn name_discovery(&mut self) {
+    pub(super) fn name_discovery(&mut self) {
         let window = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(window, MENU_BEHAVE_STANDARD);
         let mut lines = Vec::new();

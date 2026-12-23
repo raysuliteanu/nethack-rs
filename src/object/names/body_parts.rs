@@ -15,7 +15,7 @@ impl Game {
     /// The hero's name for body part `part` (C `HAND` and the like) in the
     /// hero's form.
     /// C: polyself.c:body_part()
-    pub fn body_part(&self, part: usize) -> &'static str {
+    pub(crate) fn body_part(&self, part: usize) -> &'static str {
         body_part_of(
             &self.monster_types[self.hero.current_species as usize],
             part,
@@ -24,44 +24,48 @@ impl Game {
 
     /// The name of monster `monster`'s body part `part`.
     /// C: polyself.c:mbodypart()
-    pub fn monster_body_part(&self, monster: crate::game::MonsterId, part: usize) -> &'static str {
+    pub(crate) fn monster_body_part(
+        &self,
+        monster: crate::game::MonsterId,
+        part: usize,
+    ) -> &'static str {
         body_part_of(&self.monster_type_of(monster), part)
     }
 
     /// The hero is right-handed.
     /// C macro: you.h:URIGHTY
-    pub fn hero_right_handed(&self) -> bool {
+    pub(crate) fn hero_right_handed(&self) -> bool {
         self.hero.handedness == crate::hero::new_hero::RIGHT_HANDED
     }
 
     /// The hero's fingers are slippery.
     /// C macro: youprop.h:Glib
-    pub fn glib(&self) -> bool {
+    pub(crate) fn glib(&self) -> bool {
         self.hero.properties[GLIB].intrinsic != 0
     }
 }
 
 /// C: HAND
-pub const ARM: usize = 0;
-pub const EYE: usize = 1;
-pub const FACE: usize = 2;
-pub const HANDED: usize = 7;
-pub const HAIR: usize = 14;
-pub const FINGER: usize = 3;
-pub const FINGERTIP: usize = 4;
-pub const HEAD: usize = 8;
-pub const LEG: usize = 9;
-pub const FOOT: usize = 5;
-pub const HAND: usize = 6;
-pub const LIGHT_HEADED: usize = 10;
-pub const NECK: usize = 11;
-pub const SPINE: usize = 12;
-pub const BLOOD: usize = 15;
-pub const LUNG: usize = 16;
+pub(crate) const ARM: usize = 0;
+pub(crate) const EYE: usize = 1;
+pub(crate) const FACE: usize = 2;
+pub(crate) const HANDED: usize = 7;
+pub(crate) const HAIR: usize = 14;
+pub(crate) const FINGER: usize = 3;
+pub(crate) const FINGERTIP: usize = 4;
+pub(crate) const HEAD: usize = 8;
+pub(crate) const LEG: usize = 9;
+pub(crate) const FOOT: usize = 5;
+pub(crate) const HAND: usize = 6;
+pub(crate) const LIGHT_HEADED: usize = 10;
+pub(crate) const NECK: usize = 11;
+pub(crate) const SPINE: usize = 12;
+pub(crate) const BLOOD: usize = 15;
+pub(crate) const LUNG: usize = 16;
 /// C: TOE
-pub const TOE: usize = 13;
-pub const NOSE: usize = 17;
-pub const STOMACH: usize = 18;
+pub(crate) const TOE: usize = 13;
+pub(crate) const NOSE: usize = 17;
+pub(crate) const STOMACH: usize = 18;
 
 /// The name of body part `part` of a monster of type `t`.
 /// C: polyself.c:mbodypart()

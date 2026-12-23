@@ -161,7 +161,7 @@ const HELL_PROBS: [ClassProbability; 10] = [
 /// C: SPBOOK_no_NOVEL
 pub const SPBOOK_NO_NOVEL: i8 = -SPBOOK_CLASS;
 /// C: RANDOM_CLASS
-pub const RANDOM_CLASS: i8 = 0;
+pub(crate) const RANDOM_CLASS: i8 = 0;
 
 /// Classes whose description is unknown at first.
 /// C: dknowns[]
@@ -192,7 +192,7 @@ fn pick_class(rng: &mut crate::rng::GameRng, probs: &[ClassProbability]) -> i8 {
 
 /// The living counterpart of an undead monster type.
 /// C: mon.c:undead_to_corpse()
-pub fn undead_to_corpse(species: i32) -> i32 {
+pub(crate) fn undead_to_corpse(species: i32) -> i32 {
     let living = match species as i16 {
         PM_KOBOLD_ZOMBIE | PM_KOBOLD_MUMMY => PM_KOBOLD,
         PM_DWARF_ZOMBIE | PM_DWARF_MUMMY => PM_DWARF,
@@ -209,7 +209,7 @@ pub fn undead_to_corpse(species: i32) -> i32 {
 
 /// The zombie a corpse of monster type `monster_type` rises as, or `NON_PM`.
 /// C: mon.c:zombie_form()
-pub fn zombie_form(monster_type: &crate::tables::MonsterType) -> i32 {
+pub(crate) fn zombie_form(monster_type: &crate::tables::MonsterType) -> i32 {
     let zombie = match monster_type.symbol {
         S_KOBOLD => PM_KOBOLD_ZOMBIE,
         S_ORC => PM_ORC_ZOMBIE,
@@ -257,19 +257,19 @@ impl Game {
 
     /// Whether `object` is Grimtooth, which is always poisoned.
     /// C: artifact.c:permapoisoned()
-    pub fn permanently_poisoned(&self, object: ObjectId) -> bool {
+    pub(crate) fn permanently_poisoned(&self, object: ObjectId) -> bool {
         i16::from(self.object(object).artifact) == ART_GRIMTOOTH
     }
 
     /// C macro: obj.h:is_multigen()
-    pub fn is_multi_generated(&self, object: ObjectId) -> bool {
+    fn is_multi_generated(&self, object: ObjectId) -> bool {
         let o = self.object(object);
         let skill = self.class_of_type(o.kind).subtype;
         o.class == WEAPON_CLASS && (-P_SHURIKEN..=-P_BOW).contains(&skill)
     }
 
     /// C macro: obj.h:is_poisonable()
-    pub fn is_poisonable(&self, object: ObjectId) -> bool {
+    pub(crate) fn is_poisonable(&self, object: ObjectId) -> bool {
         self.is_multi_generated(object) || self.permanently_poisoned(object)
     }
 
@@ -301,7 +301,7 @@ impl Game {
     }
 
     /// C: mkobj.c:is_flammable()
-    pub fn is_flammable(&self, object: ObjectId) -> bool {
+    pub(crate) fn is_flammable(&self, object: ObjectId) -> bool {
         let object_type = self.object(object).kind;
         if Self::is_candle(object_type) {
             return false;
@@ -314,29 +314,29 @@ impl Game {
     }
 
     /// C: mkobj.c:is_rottable()
-    pub fn is_rottable(&self, object: ObjectId) -> bool {
+    pub(crate) fn is_rottable(&self, object: ObjectId) -> bool {
         let old_material = self.material(object);
         (old_material <= WOOD && old_material != LIQUID) || old_material == DRAGON_HIDE
     }
 
     /// C macro: objclass.h:is_rustprone()
-    pub fn is_rust_prone(&self, object: ObjectId) -> bool {
+    pub(crate) fn is_rust_prone(&self, object: ObjectId) -> bool {
         self.material(object) == IRON
     }
 
     /// C macro: objclass.h:is_crackable()
-    pub fn is_crackable(&self, object: ObjectId) -> bool {
+    pub(crate) fn is_crackable(&self, object: ObjectId) -> bool {
         self.material(object) == GLASS && self.object(object).class == ARMOR_CLASS
     }
 
     /// C macro: objclass.h:is_corrodeable()
-    pub fn is_corrodeable(&self, object: ObjectId) -> bool {
+    pub(crate) fn is_corrodeable(&self, object: ObjectId) -> bool {
         let old_material = self.material(object);
         old_material == COPPER || old_material == IRON
     }
 
     /// C macro: objclass.h:is_damageable()
-    pub fn is_damageable(&self, object: ObjectId) -> bool {
+    pub(crate) fn is_damageable(&self, object: ObjectId) -> bool {
         self.is_rust_prone(object)
             || self.is_flammable(object)
             || self.is_rottable(object)
@@ -346,7 +346,7 @@ impl Game {
 
     /// Whether erosion shows in the object's name.
     /// C: objnam.c:erosion_matters()
-    pub fn erosion_matters(&self, object: ObjectId) -> bool {
+    pub(crate) fn erosion_matters(&self, object: ObjectId) -> bool {
         let o = self.object(object);
         match o.class {
             TOOL_CLASS => self.class_of_type(o.kind).subtype != P_NONE,
@@ -407,7 +407,7 @@ impl Game {
     /// A random object type between `first` and `last` by probability, or
     /// any of them with equal chance if none has a probability.
     /// C: objnam.c:rnd_class()
-    pub fn random_type_in_range(&mut self, first: i16, last: i16) -> i16 {
+    pub(crate) fn random_type_in_range(&mut self, first: i16, last: i16) -> i16 {
         if last > first {
             let sum: i32 = (first..=last)
                 .map(|i| i32::from(self.class_of_type(i).probability))
@@ -476,7 +476,13 @@ impl Game {
     }
 
     /// C: mkobj.c:mkobj_at()
-    pub fn make_random_object_at(&mut self, class: i8, x: i16, y: i16, artifact: bool) -> ObjectId {
+    pub(crate) fn make_random_object_at(
+        &mut self,
+        class: i8,
+        x: i16,
+        y: i16,
+        artifact: bool,
+    ) -> ObjectId {
         let object = self.make_random_object(class, artifact);
         self.place_object(object, x, y);
         object
@@ -574,13 +580,13 @@ impl Game {
 
     /// A random common monster type, preferably one that suits the level.
     /// C: mkobj.c:rndmonnum()
-    pub fn random_monster_species(&mut self) -> i32 {
+    pub(crate) fn random_monster_species(&mut self) -> i32 {
         self.random_monster_species_adjusted(0, 0)
     }
 
     /// [`Game::random_monster_species`] with the difficulty range shifted.
     /// C: mkobj.c:rndmonnum_adj()
-    pub fn random_monster_species_adjusted(
+    pub(crate) fn random_monster_species_adjusted(
         &mut self,
         min_adjustment: i32,
         max_adjustment: i32,
@@ -625,7 +631,7 @@ impl Game {
 
     /// Forgets what the hero knows about object `object`.
     /// C: mkobj.c:unknow_object()
-    pub fn unknow_object(&mut self, object: ObjectId) {
+    pub(crate) fn unknow_object(&mut self, object: ObjectId) {
         self.clear_description_known(object);
         let uses_known = self.class_of_type(self.object(object).kind).uses_known;
         let o = self.object_mut(object);
@@ -1084,7 +1090,7 @@ impl Game {
     /// Sets the monster type of corpse, figurine, egg or tin `object`, and
     /// restarts its timers.
     /// C: mkobj.c:set_corpsenm()
-    pub fn set_corpse_species(&mut self, object: ObjectId, id: i32) {
+    pub(crate) fn set_corpse_species(&mut self, object: ObjectId, id: i32) {
         let o = self.object(object);
         let old_id = o.corpse_species;
         let mut when = 0;
@@ -1130,7 +1136,7 @@ impl Game {
 
     /// The turns after which a Rider's corpse revives.
     /// C: mkobj.c:rider_revival_time()
-    pub fn rider_revival_time(&mut self, object: ObjectId, retry: bool) -> i64 {
+    pub(crate) fn rider_revival_time(&mut self, object: ObjectId, retry: bool) -> i64 {
         let min_turn = if retry {
             3
         } else if self.object(object).corpse_species == i32::from(PM_DEATH) {
@@ -1151,7 +1157,7 @@ impl Game {
     /// Starts the timer that makes corpse `body` rot away, revive or rise
     /// as a zombie.
     /// C: mkobj.c:start_corpse_timeout()
-    pub fn start_corpse_timeout(&mut self, body: ObjectId) {
+    pub(crate) fn start_corpse_timeout(&mut self, body: ObjectId) {
         let corpse_species = self.object(body).corpse_species;
         if corpse_species == i32::from(PM_LIZARD) || corpse_species == i32::from(PM_LICHEN) {
             return;
@@ -1194,7 +1200,7 @@ impl Game {
     ///
     /// C reports a non-glob with impossible() and makes no timer.
     /// C: mkobj.c:start_glob_timeout()
-    pub fn start_glob_timeout(&mut self, object: ObjectId, when: i64) {
+    pub(crate) fn start_glob_timeout(&mut self, object: ObjectId, when: i64) {
         if !self.object(object).globby {
             return;
         }
@@ -1210,7 +1216,7 @@ impl Game {
 
     /// The egg type monster type `species` hatches from, or `NON_PM`.
     /// C: mon.c:can_be_hatched()
-    pub fn can_be_hatched(&mut self, species: i32) -> i32 {
+    pub(crate) fn can_be_hatched(&mut self, species: i32) -> i32 {
         let mut species = species;
         if species == i32::from(PM_SCORPIUS) {
             species = i32::from(PM_SCORPION);
@@ -1232,7 +1238,7 @@ impl Game {
     /// Whether monster type `species` (or, for an `egg`, its young form) has
     /// been genocided.
     /// C: mon.c:dead_species()
-    pub fn dead_species(&self, species: i32, egg: bool) -> bool {
+    pub(crate) fn dead_species(&self, species: i32, egg: bool) -> bool {
         if species < i32::from(LOW_PM) {
             return true;
         }
@@ -1247,7 +1253,7 @@ impl Game {
 
     /// Sets how tin `object` was prepared (C `spe`), or makes it spinach.
     /// C: eat.c:set_tin_variety()
-    pub fn set_tin_variety(&mut self, object: ObjectId, forced_type: i32) {
+    pub(crate) fn set_tin_variety(&mut self, object: ObjectId, forced_type: i32) {
         let species = self.object(object).corpse_species;
         let is_species = (0..i32::from(NUMMONS)).contains(&species);
         let r = if forced_type == SPINACH_TIN
@@ -1283,7 +1289,7 @@ impl Game {
 
     /// How tin `object` was prepared, perhaps rolling one; `display` only looks.
     /// C: eat.c:tin_variety()
-    pub fn tin_variety(&mut self, object: ObjectId, display: bool) -> i32 {
+    pub(crate) fn tin_variety(&mut self, object: ObjectId, display: bool) -> i32 {
         let o = self.object(object);
         let (species, special, cursed, blessed) =
             (o.corpse_species, o.special, o.cursed, o.blessed);
@@ -1310,7 +1316,7 @@ impl Game {
 
     /// Picks candy bar `object`'s wrapper.
     /// C: read.c:assign_candy_wrapper()
-    pub fn assign_candy_wrapper(&mut self, object: ObjectId) {
+    fn assign_candy_wrapper(&mut self, object: ObjectId) {
         if self.object(object).kind == CANDY_BAR {
             let special = 1 + self.rng.below(CANDY_WRAPPERS - 1);
             self.object_mut(object).special = special as i8;
@@ -1349,7 +1355,7 @@ impl Game {
     /// A random novel's title; `novel_index` -1 receives the choice, and a
     /// valid index chooses the title instead.
     /// C: do_name.c:noveltitle()
-    pub fn novel_title(&mut self, novel_index: &mut i32) -> &'static str {
+    pub(crate) fn novel_title(&mut self, novel_index: &mut i32) -> &'static str {
         let k = NOVELS.len() as i32;
         let mut j = self.rng.below(k);
         if *novel_index == -1 {
@@ -1361,7 +1367,7 @@ impl Game {
     }
 
     /// C: mkobj.c:bcsign()
-    pub fn blessing_sign(&self, object: ObjectId) -> i32 {
+    pub(crate) fn blessing_sign(&self, object: ObjectId) -> i32 {
         let o = self.object(object);
         i32::from(o.blessed) - i32::from(o.cursed)
     }
@@ -1392,7 +1398,7 @@ impl Game {
     }
 
     /// C: mkobj.c:bless()
-    pub fn bless(&mut self, object: ObjectId) {
+    pub(crate) fn bless(&mut self, object: ObjectId) {
         if self.object(object).class == COIN_CLASS {
             return;
         }
@@ -1407,7 +1413,7 @@ impl Game {
     }
 
     /// C: mkobj.c:curse()
-    pub fn curse(&mut self, object: ObjectId) {
+    pub(crate) fn curse(&mut self, object: ObjectId) {
         if self.object(object).class == COIN_CLASS {
             return;
         }
@@ -1437,14 +1443,14 @@ impl Game {
     }
 
     /// C: mkobj.c:unbless()
-    pub fn unbless(&mut self, object: ObjectId) {
+    pub(crate) fn unbless(&mut self, object: ObjectId) {
         let old_light = self.light_before_blessing(object);
         self.object_mut(object).blessed = false;
         self.blessing_changed(object, old_light);
     }
 
     /// C: mkobj.c:uncurse()
-    pub fn uncurse(&mut self, object: ObjectId) {
+    pub(crate) fn uncurse(&mut self, object: ObjectId) {
         let old_light = self.light_before_blessing(object);
         self.object_mut(object).cursed = false;
         self.blessing_changed(object, old_light);
@@ -1457,7 +1463,7 @@ impl Game {
     /// Randomly blesses or curses an uncursed object, with chance
     /// 1/`chance`.
     /// C: mkobj.c:blessorcurse()
-    pub fn bless_or_curse(&mut self, object: ObjectId, chance: i32) {
+    pub(crate) fn bless_or_curse(&mut self, object: ObjectId, chance: i32) {
         let o = self.object(object);
         if o.blessed || o.cursed {
             return;
@@ -1539,7 +1545,7 @@ impl Game {
     /// Puts free object `object` on the floor at (`x`, `y`): on top of the
     /// pile, or under any boulders there.
     /// C: mkobj.c:place_object()
-    pub fn place_object(&mut self, object: ObjectId, x: i16, y: i16) {
+    pub(crate) fn place_object(&mut self, object: ObjectId, x: i16, y: i16) {
         assert_eq!(
             self.object(object).location,
             OBJ_FREE,
@@ -1626,7 +1632,7 @@ impl Game {
 
     /// Whether (`x`, `y`) is ice, or a raised drawbridge over ice.
     /// C: dbridge.c:is_ice()
-    pub fn is_ice(&self, x: i16, y: i16) -> bool {
+    pub(crate) fn is_ice(&self, x: i16, y: i16) -> bool {
         let Ok(cell) = self.level.cell(crate::dungeon::level::Coord { x, y }) else {
             return false;
         };
@@ -1638,7 +1644,7 @@ impl Game {
     /// Adjusts the rot timers of the objects at (`x`, `y`), and of those
     /// buried there with `do_buried`, for the ice there coming or going.
     /// C: mkobj.c:obj_ice_effects()
-    pub fn object_ice_effects(&mut self, x: i16, y: i16, do_buried: bool) {
+    pub(crate) fn object_ice_effects(&mut self, x: i16, y: i16, do_buried: bool) {
         let here = self.level.objects_at[x as usize * crate::dungeon::level::ROWNO + y as usize];
         for object in self.objects.next_here_chain(here) {
             if self.objects.get(object).timer_count != 0 {
@@ -1658,7 +1664,7 @@ impl Game {
     /// Slows a corpse's rot or revival while it lies on ice, and undoes
     /// that when it leaves (or when `force` is negative).
     /// C: mkobj.c:obj_timer_checks()
-    pub fn object_timer_checks(&mut self, object: ObjectId, x: i16, y: i16, force: i32) {
+    fn object_timer_checks(&mut self, object: ObjectId, x: i16, y: i16, force: i32) {
         let o = self.object(object);
         let on_floor = o.location == OBJ_FLOOR;
         let buried = o.location == OBJ_BURIED;
@@ -1705,7 +1711,7 @@ impl Game {
 
     /// Reverts a crysknife that nobody holds to a worm tooth, usually.
     /// C: do.c:obj_no_longer_held()
-    pub fn object_no_longer_held(&mut self, object: ObjectId) {
+    pub(crate) fn object_no_longer_held(&mut self, object: ObjectId) {
         for content in self.objects.object_chain(self.object(object).contents) {
             self.object_no_longer_held(content);
         }
@@ -1724,7 +1730,7 @@ impl Game {
 
     /// Takes floor object `object` off the floor.
     /// C: mkobj.c:remove_object()
-    pub fn remove_object(&mut self, object: ObjectId) {
+    pub(crate) fn remove_object(&mut self, object: ObjectId) {
         let o = self.object(object);
         assert_eq!(o.location, OBJ_FLOOR, "remove_object: not on floor");
         let index = o.x as usize * crate::dungeon::level::ROWNO + o.y as usize;
@@ -1746,7 +1752,7 @@ impl Game {
 
     /// Takes `object` off whatever list it is on.
     /// C: mkobj.c:obj_extract_self()
-    pub fn extract_object(&mut self, object: ObjectId) {
+    pub(crate) fn extract_object(&mut self, object: ObjectId) {
         let o = self.object(object);
         match o.location {
             OBJ_FREE | OBJ_LUAFREE | OBJ_DELETED => {}
@@ -1788,7 +1794,7 @@ impl Game {
 
     /// Unlinks `object` from the `next` list at `head`, freeing it.
     /// C: mkobj.c:extract_nobj()
-    pub fn extract_from_chain(&mut self, object: ObjectId, head: &mut Option<ObjectId>) {
+    pub(crate) fn extract_from_chain(&mut self, object: ObjectId, head: &mut Option<ObjectId>) {
         let mut previous: Option<ObjectId> = None;
         let mut current = *head;
         while let Some(c) = current {
@@ -1811,7 +1817,7 @@ impl Game {
 
     /// Unlinks `object` from the `next_here` list at `head`.
     /// C: mkobj.c:extract_nexthere()
-    pub fn extract_next_here(&mut self, object: ObjectId, head: &mut Option<ObjectId>) {
+    pub(crate) fn extract_next_here(&mut self, object: ObjectId, head: &mut Option<ObjectId>) {
         let mut previous: Option<ObjectId> = None;
         let mut current = *head;
         while let Some(c) = current {
@@ -1833,7 +1839,7 @@ impl Game {
     /// Gives free object `object` to monster `monster`, merging it into a stack
     /// it has if possible; true if it merged (and `object` is gone).
     /// C: mkobj.c:add_to_minv()
-    pub fn add_to_monster_inventory(&mut self, monster: MonsterId, item: ObjectId) -> bool {
+    pub(crate) fn add_to_monster_inventory(&mut self, monster: MonsterId, item: ObjectId) -> bool {
         assert_eq!(
             self.object(item).location,
             OBJ_FREE,
@@ -1860,7 +1866,7 @@ impl Game {
     /// there if possible, and returns the object it ended up as. The
     /// container's weight is not updated.
     /// C: mkobj.c:add_to_container()
-    pub fn add_to_container(&mut self, container: ObjectId, item: ObjectId) -> ObjectId {
+    pub(crate) fn add_to_container(&mut self, container: ObjectId, item: ObjectId) -> ObjectId {
         assert_eq!(
             self.object(item).location,
             OBJ_FREE,
@@ -1906,7 +1912,7 @@ impl Game {
 
     /// Sends free object `object` to the migrating list, from the hero's level.
     /// C: mkobj.c:add_to_migration()
-    pub fn add_to_migration(&mut self, object: ObjectId) {
+    pub(crate) fn add_to_migration(&mut self, object: ObjectId) {
         let o = self.object(object);
         assert_eq!(o.location, OBJ_FREE, "add_to_migration: obj not free");
         // C also stops the hero unlocking a container that leaves (Phase
@@ -1923,7 +1929,7 @@ impl Game {
 
     /// Buries free object `object`.
     /// C: mkobj.c:add_to_buried()
-    pub fn add_to_buried(&mut self, object: ObjectId) {
+    pub(crate) fn add_to_buried(&mut self, object: ObjectId) {
         assert_eq!(
             self.object(object).location,
             OBJ_FREE,
@@ -1938,7 +1944,7 @@ impl Game {
 
     /// Recomputes `object`'s weight and that of the containers it is in.
     /// C: mkobj.c:container_weight()
-    pub fn container_weight(&mut self, object: ObjectId) {
+    pub(crate) fn container_weight(&mut self, object: ObjectId) {
         let total_weight = self.weight(object) as u32;
         self.object_mut(object).weight = total_weight;
         if self.object(object).location == OBJ_CONTAINED {
@@ -1949,7 +1955,7 @@ impl Game {
 
     /// Whether free object `object` can join stack `otmp`.
     /// C: invent.c:mergable()
-    pub fn mergeable(&self, object: ObjectId, item: ObjectId) -> bool {
+    pub(crate) fn mergeable(&self, object: ObjectId, item: ObjectId) -> bool {
         let (a, b) = (self.object(object), self.object(item));
         if object == item
             || b.kind != a.kind
@@ -2063,7 +2069,7 @@ impl Game {
     /// Merges stack `item` into object `object` if they are mergeable,
     /// freeing `item`, and returns the stack it became.
     /// C: invent.c:merged()
-    pub fn merged(&mut self, object: ObjectId, item: ObjectId) -> Option<ObjectId> {
+    pub(crate) fn merged(&mut self, object: ObjectId, item: ObjectId) -> Option<ObjectId> {
         if !self.mergeable(object, item) {
             return None;
         }
@@ -2159,7 +2165,7 @@ impl Game {
 
     /// Merges a floor object into a compatible stack at the same location.
     /// C: invent.c:stackobj()
-    pub fn stack_object(&mut self, object: ObjectId) {
+    pub(crate) fn stack_object(&mut self, object: ObjectId) {
         let position = self.object(object);
         let index = position.x as usize * crate::dungeon::level::ROWNO + position.y as usize;
         for other in self.objects.next_here_chain(self.level.objects_at[index]) {
@@ -2175,7 +2181,11 @@ impl Game {
     ///
     /// What the hero still owes for stays on the bill.
     /// C: shk.c:obfree()
-    pub fn delete_object(&mut self, object: ObjectId, merge: Option<ObjectId>) -> Option<ObjectId> {
+    pub(crate) fn delete_object(
+        &mut self,
+        object: ObjectId,
+        merge: Option<ObjectId>,
+    ) -> Option<ObjectId> {
         let o = self.object(object);
         let (kind, class, species) = (o.kind, o.class, o.corpse_species);
         if kind == LEASH && species != 0 {
@@ -2220,7 +2230,7 @@ impl Game {
     /// C stages the memory on a deletion list, which has no visible effect.
     /// C: mkobj.c:dealloc_obj()
     /// C: light.c:obj_sheds_light()
-    pub fn free_object(&mut self, object: ObjectId) -> Object {
+    pub(crate) fn free_object(&mut self, object: ObjectId) -> Object {
         let o = self.object(object);
         assert!(
             (o.location == OBJ_FREE || o.location == OBJ_LUAFREE)
@@ -2271,7 +2281,7 @@ impl Game {
 
     /// 1 if a shop charges more for unidentified `object` given id `object_id`.
     /// C: shk.c:oid_price_adjustment()
-    pub fn object_id_price_adjustment(&self, object: &Object, object_id: u32) -> i32 {
+    pub(crate) fn object_id_price_adjustment(&self, object: &Object, object_id: u32) -> i32 {
         let class = self.class_of_type(object.kind);
         if !(object.description_known && class.name_known)
             && (object.class != GEM_CLASS || class.material != GLASS)
@@ -2285,7 +2295,7 @@ impl Game {
     /// Gives object `old` the id `new`, as C does by assigning `o_id`,
     /// and repoints every link to it: its list, its contents' back-links,
     /// its carrier's weapon and its timers.
-    pub fn change_object_id(&mut self, old: ObjectId, new: ObjectId) {
+    fn change_object_id(&mut self, old: ObjectId, new: ObjectId) {
         let repoint = |link: &mut Option<ObjectId>| {
             if *link == Some(old) {
                 *link = Some(new);
@@ -2360,7 +2370,7 @@ impl Game {
     /// Copies `first`'s name, monster, mail command and monster id to
     /// `second`.
     /// C: mkobj.c:copy_oextra()
-    pub fn copy_extensions(&mut self, second: ObjectId, first: ObjectId) {
+    fn copy_extensions(&mut self, second: ObjectId, first: ObjectId) {
         let Some(x1) = self.object(first).extensions.as_deref().cloned() else {
             return;
         };
@@ -2392,7 +2402,7 @@ impl Game {
     /// A free copy of `object`, to keep on a bill: without its own monster,
     /// timers or place, and with an id that gives the same price.
     /// C: mkobj.c:bill_dummy_object()
-    pub fn copy_object(&mut self, object: ObjectId) -> ObjectId {
+    pub(crate) fn copy_object(&mut self, object: ObjectId) -> ObjectId {
         let mut new = self.object(object).clone();
         new.extensions = None;
         new.contents = None;
@@ -2466,7 +2476,7 @@ impl Game {
     /// Merges carried or contained `object` with the stack it was last split
     /// from, or that was split from it: the whole stack, if so.
     /// C: mkobj.c:unsplitobj()
-    pub fn unsplit_object(&mut self, object: ObjectId) -> Option<ObjectId> {
+    pub(crate) fn unsplit_object(&mut self, object: ObjectId) -> Option<ObjectId> {
         let o = self.object(object);
         let list = match o.location {
             OBJ_INVENT => self.inventory,
@@ -2591,7 +2601,7 @@ impl Game {
     /// Makes a corpse of `species` at (`x`, `y`) for dead `monster`, which it
     /// remembers if `keeps_traits`.
     /// C: mkobj.c:mkcorpstat(), for a corpse
-    pub fn make_corpse_of(
+    pub(crate) fn make_corpse_of(
         &mut self,
         monster: crate::game::MonsterId,
         keeps_traits: bool,
@@ -2609,7 +2619,7 @@ impl Game {
 
     /// Makes a statue of `species` at (`x`, `y`) for petrified `monster`.
     /// C: mkobj.c:mkcorpstat(), for a statue
-    pub fn make_statue_of(
+    pub(crate) fn make_statue_of(
         &mut self,
         monster: crate::game::MonsterId,
         species: i16,
@@ -2646,7 +2656,7 @@ impl Game {
     /// Gold at (`x`, `y`): `amount` pieces, or a random amount for the
     /// level, added to any gold already there.
     /// C: mkobj.c:mkgold()
-    pub fn make_gold(&mut self, amount: i64, x: i16, y: i16) -> ObjectId {
+    pub(crate) fn make_gold(&mut self, amount: i64, x: i16, y: i16) -> ObjectId {
         let gold = self.gold_at(x, y);
         let mut amount = amount;
         if amount <= 0 {
@@ -2672,7 +2682,7 @@ impl Game {
 
     /// The gold on the floor at (`x`, `y`), if any.
     /// C: invent.c:g_at()
-    pub fn gold_at(&self, x: i16, y: i16) -> Option<ObjectId> {
+    pub(crate) fn gold_at(&self, x: i16, y: i16) -> Option<ObjectId> {
         let index = x as usize * crate::dungeon::level::ROWNO + y as usize;
         self.objects
             .next_here_chain(self.level.objects_at[index])

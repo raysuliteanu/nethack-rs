@@ -176,7 +176,7 @@ impl Game {
 
     /// The `#loot` command.
     /// C: pickup.c:doloot()
-    pub fn loot_command(&mut self) -> i32 {
+    pub(crate) fn loot_command(&mut self) -> i32 {
         self.loot_reset_just_picked = true;
         let result = self.loot_core();
         self.loot_reset_just_picked = false;
@@ -975,7 +975,12 @@ impl Game {
 
     /// Uses container `object`, `held` or on the floor.
     /// C: pickup.c:use_container()
-    pub fn use_container(&mut self, item: ObjectId, held: bool, more_containers: bool) -> i32 {
+    pub(crate) fn use_container(
+        &mut self,
+        item: ObjectId,
+        held: bool,
+        more_containers: bool,
+    ) -> i32 {
         let mut used = ECMD_OK;
         self.loop_state.abort_looting = false;
         self.loop_state.first_sale = true;
@@ -1650,7 +1655,7 @@ impl Game {
 
     /// The `#tip` command.
     /// C: pickup.c:dotip()
-    pub fn tip_command(&mut self) -> i32 {
+    pub(crate) fn tip_command(&mut self) -> i32 {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let boxes = self.containers_at(x, y);
         let one_by_one = self.flags.menu_style == MENU_TRADITIONAL;
@@ -2088,7 +2093,7 @@ impl Game {
 
     /// Puts out lit `object`.
     /// C: apply.c:snuff_lit()
-    pub fn snuff_lit(&mut self, object: ObjectId) -> bool {
+    pub(crate) fn snuff_lit(&mut self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         let object_type = o.kind;
         if !o.lit {

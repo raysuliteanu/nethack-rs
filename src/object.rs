@@ -15,19 +15,19 @@
 //! every list is walked and changed in C's order.
 
 pub mod artifact;
-pub mod artifact_invocation;
-pub mod artifact_powers;
-pub mod container;
+mod artifact_invocation;
+pub(crate) mod artifact_powers;
+mod container;
 pub mod creation;
-pub mod discoveries;
-pub mod erosion;
-pub mod inventory;
+mod discoveries;
+pub(crate) mod erosion;
+pub(crate) mod inventory;
 pub mod names;
-pub mod naming;
-pub mod pickup;
-pub mod terrain_wishes;
+pub(crate) mod naming;
+pub(crate) mod pickup;
+mod terrain_wishes;
 pub mod types;
-pub mod wishing;
+mod wishing;
 pub mod worn;
 
 use std::collections::HashMap;
@@ -41,16 +41,16 @@ use crate::monster::Monster;
 pub const OBJ_C_SIZE: usize = 112;
 
 /// C `obj->where`: which list the object is on.
-pub const OBJ_FREE: i8 = 0;
+pub(crate) const OBJ_FREE: i8 = 0;
 pub const OBJ_FLOOR: i8 = 1;
 pub const OBJ_CONTAINED: i8 = 2;
-pub const OBJ_INVENT: i8 = 3;
+pub(crate) const OBJ_INVENT: i8 = 3;
 pub const OBJ_MINVENT: i8 = 4;
-pub const OBJ_MIGRATING: i8 = 5;
-pub const OBJ_BURIED: i8 = 6;
-pub const OBJ_ONBILL: i8 = 7;
-pub const OBJ_LUAFREE: i8 = 8;
-pub const OBJ_DELETED: i8 = 9;
+pub(crate) const OBJ_MIGRATING: i8 = 5;
+pub(crate) const OBJ_BURIED: i8 = 6;
+pub(crate) const OBJ_ONBILL: i8 = 7;
+const OBJ_LUAFREE: i8 = 8;
+const OBJ_DELETED: i8 = 9;
 
 /// An object's extensions; the original C type is `struct oextra`.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -192,22 +192,22 @@ pub struct Object {
 
 impl Object {
     /// C `ONAME(obj)`, when the object has a name (C `has_oname()`).
-    pub fn given_name(&self) -> Option<&str> {
+    pub(crate) fn given_name(&self) -> Option<&str> {
         self.extensions.as_ref().and_then(|e| e.name.as_deref())
     }
 
     /// C `obj->opoisoned`, which shares `trapped`.
-    pub fn poisoned(&self) -> bool {
+    pub(crate) fn poisoned(&self) -> bool {
         self.trapped
     }
 
     /// Sets C `obj->opoisoned`.
-    pub fn set_poisoned(&mut self, on: bool) {
+    pub(crate) fn set_poisoned(&mut self, on: bool) {
         self.trapped = on;
     }
 
     /// The object's id.
-    pub fn id(&self) -> ObjectId {
+    pub(crate) fn id(&self) -> ObjectId {
         ObjectId(self.id)
     }
 }
@@ -222,7 +222,7 @@ pub struct ObjectStore {
 
 impl ObjectStore {
     /// Adds `object`, which must have an id not in use.
-    pub fn insert(&mut self, object: Object) -> ObjectId {
+    pub(crate) fn insert(&mut self, object: Object) -> ObjectId {
         let id = object.id();
         let previous = self.objects.insert(id, object);
         assert!(previous.is_none(), "object id {} is already in use", id.0);
@@ -230,7 +230,7 @@ impl ObjectStore {
     }
 
     /// Removes and returns the object `id` (C `dealloc_obj()` frees it).
-    pub fn remove(&mut self, id: ObjectId) -> Object {
+    pub(crate) fn remove(&mut self, id: ObjectId) -> Object {
         self.objects
             .remove(&id)
             .unwrap_or_else(|| panic!("no object {}", id.0))
@@ -238,7 +238,7 @@ impl ObjectStore {
 
     /// Moves object `old` to id `new` (which must be free), as C does when
     /// it changes an object's id (C `o_id`); links to it are the caller's to fix.
-    pub fn rekey(&mut self, old: ObjectId, new: ObjectId) {
+    fn rekey(&mut self, old: ObjectId, new: ObjectId) {
         let mut object = self.remove(old);
         object.id = new.0;
         self.insert(object);
@@ -256,7 +256,7 @@ impl ObjectStore {
             .unwrap_or_else(|| panic!("no object {}", id.0))
     }
 
-    pub fn contains(&self, id: ObjectId) -> bool {
+    pub(crate) fn contains(&self, id: ObjectId) -> bool {
         self.objects.contains_key(&id)
     }
 
@@ -274,7 +274,7 @@ impl ObjectStore {
     }
 
     /// The ids of a `next_here` chain from `head`, in list order.
-    pub fn next_here_chain(&self, head: Option<ObjectId>) -> Vec<ObjectId> {
+    pub(crate) fn next_here_chain(&self, head: Option<ObjectId>) -> Vec<ObjectId> {
         std::iter::successors(head, |&id| self.get(id).next_here).collect()
     }
 }

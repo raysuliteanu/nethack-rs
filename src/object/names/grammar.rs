@@ -570,7 +570,7 @@ const VOWELS: &[u8] = b"aeiouAEIOU";
 
 /// The article for `s`: "a ", "an " or none.
 /// C: objnam.c:just_an()
-pub fn just_an(s: &str) -> &'static str {
+pub(super) fn just_an(s: &str) -> &'static str {
     let b = s.as_bytes();
     let c0 = lower_char(b.first().copied().unwrap_or(0));
     if b.len() < 2 || b[1] == b' ' {
@@ -609,7 +609,7 @@ pub fn just_an(s: &str) -> &'static str {
 
 /// `s` with "a" or "an" in front, as needed.
 /// C: objnam.c:an()
-pub fn an(s: &str) -> String {
+pub(crate) fn an(s: &str) -> String {
     if s.is_empty() {
         return "an []".to_owned();
     }
@@ -621,7 +621,7 @@ pub fn an(s: &str) -> String {
 
 /// [`an`] with its first letter capitalized.
 /// C: objnam.c:An()
-pub fn an_upper(s: &str) -> String {
+pub(crate) fn an_upper(s: &str) -> String {
     capitalized(an(s))
 }
 
@@ -638,7 +638,7 @@ pub(crate) fn capitalized(s: String) -> String {
 /// The present tense of `verb` (given in the plural) for subject `subject`,
 /// or for a singular subject when there is none.
 /// C: objnam.c:vtense()
-pub fn verb_tense(subject: Option<&str>, verb: &str) -> String {
+pub(crate) fn verb_tense(subject: Option<&str>, verb: &str) -> String {
     if let Some(subject) = subject {
         let s = subject.as_bytes();
         let singular =
@@ -714,6 +714,6 @@ pub fn verb_tense(subject: Option<&str>, verb: &str) -> String {
 
 /// "s" unless `n` is 1.
 /// C macro: hack.h:plur()
-pub fn plural_suffix(n: i64) -> &'static str {
+pub(crate) fn plural_suffix(n: i64) -> &'static str {
     if n == 1 { "" } else { "s" }
 }

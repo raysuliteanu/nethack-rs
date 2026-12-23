@@ -19,8 +19,8 @@ use crate::tables::ids::*;
 
 /// A monster's speed state.
 /// C: MSLOW, MFAST
-pub const MSLOW: u8 = 1;
-pub const MFAST: u8 = 2;
+pub(crate) const MSLOW: u8 = 1;
+pub(crate) const MFAST: u8 = 2;
 
 /// The hero's worn and wielded objects: the C globals `body_armor`, `cloak`,
 /// `helmet`, `shield`, `gloves`, `boots`, `shirt`, `amulet`, `left_ring`, `right_ring`,
@@ -97,14 +97,14 @@ impl Game {
 
     /// Sets monster `monster`'s speed after a change of `adjust` (-4 to 2),
     /// counting worn speed boots.
-    pub fn monster_adjust_speed(&mut self, monster: MonsterId, adjust: i32) {
+    pub(crate) fn monster_adjust_speed(&mut self, monster: MonsterId, adjust: i32) {
         self.monster_changes_speed(monster, adjust, None, false);
     }
 
     /// Changes monster `monster`'s speed by `adjust` (-4 to 2), which the hero
     /// learns about `object` from if it shows, unless `silently`.
     /// C: worn.c:mon_adjust_speed()
-    pub fn monster_changes_speed(
+    pub(crate) fn monster_changes_speed(
         &mut self,
         monster: MonsterId,
         adjust: i32,
@@ -170,7 +170,7 @@ impl Game {
     /// `STONE_RES`): by nature, intrinsically, or by what it wields,
     /// wears or carries.
     /// C: mondata.c:Resists_Elem()
-    pub fn resists_element(&self, monster: MonsterId, property: u8) -> bool {
+    pub(crate) fn resists_element(&self, monster: MonsterId, property: u8) -> bool {
         use crate::tables::ids::{
             ACID_RES, ALCHEMY_SMOCK, POISON_RES, W_ACCESSORY, W_ARMC, W_ARMOR, W_WEP,
         };
@@ -214,7 +214,7 @@ impl Game {
     /// C: weapon.c:mwepgone()
     /// C: weapon.c:setmnotwielded()
     /// C: mon.c:check_gear_next_turn()
-    pub fn extract_from_monster_inventory(
+    pub(crate) fn extract_from_monster_inventory(
         &mut self,
         monster: MonsterId,
         object: ObjectId,
@@ -248,7 +248,7 @@ impl Game {
 
     /// Monster `monster` stops wielding `object`, if any.
     /// C: weapon.c:setmnotwielded()
-    pub fn set_not_wielded(&mut self, monster: MonsterId, object: Option<ObjectId>) {
+    pub(crate) fn set_not_wielded(&mut self, monster: MonsterId, object: Option<ObjectId>) {
         let Some(object) = object else {
             return;
         };
@@ -273,7 +273,11 @@ impl Game {
     /// Frees everything monster `monster` carries, uncreating its artifacts if
     /// `uncreate_artifacts`.
     /// C: mkobj.c:discard_minvent()
-    pub fn discard_monster_inventory(&mut self, monster: MonsterId, uncreate_artifacts: bool) {
+    pub(crate) fn discard_monster_inventory(
+        &mut self,
+        monster: MonsterId,
+        uncreate_artifacts: bool,
+    ) {
         while let Some(object) = self.monsters.get(monster).inventory {
             self.extract_from_monster_inventory(monster, object, true);
             if uncreate_artifacts && self.objects.get(object).artifact != 0 {
@@ -293,7 +297,7 @@ impl Game {
     /// Drops what monster `monster` carries that must not be lost: the Amulet,
     /// the invocation items, Rider corpses and the hero's quest artifact.
     /// C: steal.c:mdrop_special_objs()
-    pub fn monster_drop_special_objects(&mut self, monster: MonsterId) {
+    pub(crate) fn monster_drop_special_objects(&mut self, monster: MonsterId) {
         let inventory = self.monsters.get(monster).inventory;
         for object in self.objects.object_chain(inventory) {
             let quest_artifact = {
@@ -315,7 +319,7 @@ impl Game {
     /// Updates monster `monster`'s properties for armor `object` put on (`on`) or
     /// taken off.
     /// C: worn.c:update_mon_extrinsics()
-    pub fn update_monster_extrinsics(
+    pub(crate) fn update_monster_extrinsics(
         &mut self,
         monster: MonsterId,
         object: ObjectId,
@@ -402,7 +406,7 @@ impl Game {
 
     /// Extra preference for armor beyond its armor class (speed boots).
     /// C: worn.c:extra_pref()
-    pub fn extra_preference(&self, monster: MonsterId, object: ObjectId) -> i32 {
+    fn extra_preference(&self, monster: MonsterId, object: ObjectId) -> i32 {
         if self.objects.get(object).kind == SPEED_BOOTS
             && self.monsters.get(monster).permanent_speed != MFAST
         {
@@ -416,7 +420,7 @@ impl Game {
     /// (hobbits in elven armor), else 0.
     /// C: worn.c:racial_exception()
     /// C: mondata.c:raceptr()
-    pub fn racial_exception(
+    pub(crate) fn racial_exception(
         &self,
         creature: crate::monster::traits::Creature,
         object: ObjectId,
@@ -432,7 +436,7 @@ impl Game {
     /// Whether `object` gives light without burning: worn gold dragon scales
     /// or Sunsword.
     /// C: artifact.c:artifact_light()
-    pub fn artifact_light(&self, object: ObjectId) -> bool {
+    pub(crate) fn artifact_light(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         ((o.kind == GOLD_DRAGON_SCALE_MAIL || o.kind == GOLD_DRAGON_SCALES)
             && o.worn_mask & W_ARM != 0)
@@ -441,7 +445,7 @@ impl Game {
 
     /// Has monster `monster` put on the best armor it carries, slot by slot.
     /// C: worn.c:m_dowear()
-    pub fn monster_wear(&mut self, monster: MonsterId, creation: bool) {
+    pub(crate) fn monster_wear(&mut self, monster: MonsterId, creation: bool) {
         let monster_type = self.monster_types[self.monsters.get(monster).species as usize];
         if monster_type.is_very_small() || monster_type.has_no_hands() || monster_type.is_animal() {
             return;

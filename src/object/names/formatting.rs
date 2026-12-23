@@ -74,7 +74,7 @@ impl Game {
     /// The name of object type `object_type` the hero would see, with its
     /// description, and what the player calls it.
     /// C: objnam.c:obj_typename()
-    pub fn object_type_name(&self, object_type: i16) -> String {
+    pub(crate) fn object_type_name(&self, object_type: i16) -> String {
         self.type_name(
             object_type,
             self.object_types.called_names[object_type as usize].as_deref(),
@@ -172,7 +172,7 @@ impl Game {
     /// Whether `object`'s name is a proper name: an artifact's, once it is
     /// identified.
     /// C: objnam.c:obj_is_pname()
-    pub fn object_is_proper_name(&self, object: ObjectId) -> bool {
+    pub(crate) fn object_is_proper_name(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         if o.artifact == 0 || o.given_name().is_none() {
             return false;
@@ -624,7 +624,7 @@ impl Game {
 
     /// Whether `object` is a unique object that "the" goes with.
     /// C: objnam.c:the_unique_obj()
-    pub fn the_unique_object(&self, object: ObjectId) -> bool {
+    pub(crate) fn the_unique_object(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         let known = o.known || self.instance_flags.override_id != 0;
         if !o.description_known && self.instance_flags.override_id == 0 {
@@ -700,13 +700,13 @@ impl Game {
 
     /// [`Game::full_object_name`] with a shop price for an object for sale.
     /// C: objnam.c:doname_with_price()
-    pub fn full_object_name_with_price(&mut self, object: ObjectId) -> String {
+    pub(crate) fn full_object_name_with_price(&mut self, object: ObjectId) -> String {
         self.full_object_name_base(object, DONAME_WITH_PRICE)
     }
 
     /// [`Game::full_object_name`] with "some" for a count the hero has not seen.
     /// C: objnam.c:doname_vague_quan()
-    pub fn full_object_name_vague_quantity(&mut self, object: ObjectId) -> String {
+    pub(crate) fn full_object_name_vague_quantity(&mut self, object: ObjectId) -> String {
         self.full_object_name_base(object, DONAME_VAGUE_QUAN)
     }
 
@@ -1126,7 +1126,7 @@ impl Game {
 
     /// Whether the hero lacks some knowledge of `object`.
     /// C: objnam.c:not_fully_identified()
-    pub fn not_fully_identified(&self, object: ObjectId) -> bool {
+    pub(crate) fn not_fully_identified(&self, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         if o.class == COIN_CLASS {
             return false;
@@ -1161,7 +1161,7 @@ impl Game {
     /// `function`'s name for `object` as if there were only one; a corpse's
     /// `object_name()` becomes its `object_name_with_corpse()`.
     /// C: objnam.c:singular()
-    pub fn singular(
+    pub(crate) fn singular(
         &mut self,
         object: ObjectId,
         function: fn(&mut Game, ObjectId) -> String,
@@ -1244,7 +1244,7 @@ impl Game {
 
     /// [`Game::the`] capitalized.
     /// C: objnam.c:The()
-    pub fn the_upper(&mut self, s: &str) -> String {
+    pub(crate) fn the_upper(&mut self, s: &str) -> String {
         capitalized(self.the(s))
     }
 
@@ -1252,7 +1252,7 @@ impl Game {
     /// `adjective` (C's curse state, "partly eaten" and the like) placed
     /// to suit the name, and the article `name_flags` asks for.
     /// C: objnam.c:corpse_xname()
-    pub fn corpse_name(
+    pub(crate) fn corpse_name(
         &self,
         object: ObjectId,
         adjective: Option<&str>,
@@ -1342,7 +1342,10 @@ impl Game {
 
     /// [`Game::object_name_with_corpse`] as if there were only one.
     /// C: objnam.c:cxname_singular()
-    pub fn object_name_with_corpse_singular(&mut self, object: ObjectId) -> String {
+    pub(in crate::object) fn object_name_with_corpse_singular(
+        &mut self,
+        object: ObjectId,
+    ) -> String {
         if self.objects.get(object).kind == CORPSE {
             return self.corpse_name(object, None, CXN_SINGULAR);
         }
@@ -1436,7 +1439,7 @@ impl Game {
 
     /// `verb` (given in the plural) in the tense `object` takes.
     /// C: objnam.c:otense()
-    pub fn object_tense(&self, object: ObjectId, verb: &str) -> String {
+    pub(crate) fn object_tense(&self, object: ObjectId, verb: &str) -> String {
         if !self.is_plural(object) {
             return verb_tense(None, verb);
         }
@@ -1446,7 +1449,7 @@ impl Game {
     /// The most basic name of `object`: its type's description or, if
     /// discovered, its name, without the hero's own name for it.
     /// C: objnam.c:minimal_xname()
-    pub fn minimal_object_name(&mut self, object: ObjectId) -> String {
+    fn minimal_object_name(&mut self, object: ObjectId) -> String {
         let o = self.objects.get(object).clone();
         let object_type = o.kind;
         let saved_name_known = self.object_types.types[object_type as usize].name_known;
@@ -1493,7 +1496,7 @@ impl Game {
     /// only near enough (or an artifact) does seeing it count as seeing it
     /// up close.
     /// C: objnam.c:distant_name()
-    pub fn distant_name(
+    pub(crate) fn distant_name(
         &mut self,
         object: ObjectId,
         function: fn(&mut Game, ObjectId) -> String,
@@ -1529,7 +1532,7 @@ impl Game {
 
     /// [`Game::minimal_object_name`], plural if there are several.
     /// C: objnam.c:simpleonames()
-    pub fn simple_object_names(&mut self, object: ObjectId) -> String {
+    pub(crate) fn simple_object_names(&mut self, object: ObjectId) -> String {
         let s = self.minimal_object_name(object);
         if self.objects.get(object).quantity != 1 {
             return String::from_utf8_lossy(&make_plural(s.as_bytes())).into_owned();
@@ -1565,7 +1568,7 @@ impl Game {
 
     /// The actual name of `object`'s type, discovered or not.
     /// C: objnam.c:actualoname()
-    pub fn actual_object_name(&mut self, object: ObjectId) -> String {
+    pub(crate) fn actual_object_name(&mut self, object: ObjectId) -> String {
         self.instance_flags.override_id = 1;
         let result = self.minimal_object_name(object);
         self.instance_flags.override_id = 0;
@@ -1592,7 +1595,7 @@ impl Game {
     /// "your", "the" (or a shopkeeper's or monster's name) and a space,
     /// for `object`; nothing for a named unique monster's corpse.
     /// C: shk.c:shk_your()
-    pub fn shopkeeper_your(&mut self, object: ObjectId) -> String {
+    pub(crate) fn shopkeeper_your(&mut self, object: ObjectId) -> String {
         let o = self.objects.get(object).clone();
         let check_species = o.kind == CORPSE && (0..i32::from(NUMMONS)).contains(&o.corpse_species);
         if check_species && self.monster_types[o.corpse_species as usize].type_is_proper_name() {
@@ -1664,7 +1667,7 @@ impl Game {
 
     /// [`Game::your_object_with_verb`] capitalized.
     /// C: objnam.c:Yobjnam2()
-    pub fn your_object_with_verb_capitalized(
+    pub(crate) fn your_object_with_verb_capitalized(
         &mut self,
         object: ObjectId,
         verb: Option<&str>,
@@ -1674,7 +1677,7 @@ impl Game {
 
     /// "your simple name" for `object`.
     /// C: objnam.c:ysimple_name()
-    pub fn your_simple_name(&mut self, object: ObjectId) -> String {
+    pub(crate) fn your_simple_name(&mut self, object: ObjectId) -> String {
         let mut out = self.shopkeeper_your(object);
         let s = self.minimal_object_name(object);
         let room = crate::interface::message::BUFSZ - 1 - out.len();
@@ -1697,7 +1700,7 @@ impl Game {
     /// The name of the type of `object_type` without the hero's name for it or
     /// its description.
     /// C: objnam.c:simple_typename()
-    pub fn simple_type_name(&self, object_type: i16) -> String {
+    pub(crate) fn simple_type_name(&self, object_type: i16) -> String {
         let s = self.type_name(object_type, None);
         match s.find(" (") {
             Some(i) => s[..i].to_owned(),
@@ -1708,7 +1711,8 @@ impl Game {
     /// [`Game::simple_type_name`] as if the type were discovered, for
     /// debugging feedback.
     /// C: objnam.c:safe_typename()
-    pub fn safe_type_name(&mut self, object_type: i16) -> String {
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn safe_type_name(&mut self, object_type: i16) -> String {
         if !(0..NUM_OBJECTS).contains(&object_type)
             || self.object_types.types[object_type as usize].name.is_none()
         {
@@ -1724,7 +1728,7 @@ impl Game {
     /// The monster type named by corpse, statue or figurine `object`, in its
     /// recorded gender.
     /// C: do_name.c:obj_pmname()
-    pub fn object_monster_name(&self, object: ObjectId) -> &'static str {
+    pub(crate) fn object_monster_name(&self, object: ObjectId) -> &'static str {
         const CORPSTAT_GENDER: i8 = 0x03;
         const CORPSTAT_FEMALE: i8 = 0x01;
         const CORPSTAT_MALE: i8 = 0x02;
@@ -1763,7 +1767,7 @@ impl Game {
     /// C: objnam.c:boots_simple_name()
     /// C: objnam.c:shield_simple_name()
     /// C: objnam.c:shirt_simple_name()
-    pub fn armor_simple_name(&mut self, armor: ObjectId) -> String {
+    pub(crate) fn armor_simple_name(&mut self, armor: ObjectId) -> String {
         let o = self.objects.get(armor);
         let object_type = o.kind;
         let description_known = o.description_known;
@@ -1849,7 +1853,8 @@ impl Game {
 
     /// What a mimic posing as an object is called.
     /// C: objnam.c:mimic_obj_name()
-    pub fn mimic_object_name(&self, monster: crate::game::MonsterId) -> String {
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn mimic_object_name(&self, monster: crate::game::MonsterId) -> String {
         let m = self.monsters.get(monster);
         self.posing_object_name(m.appearance_kind(), m.appearance)
     }
@@ -1871,7 +1876,7 @@ impl Game {
     /// Whether `word` starts with a capitalized monster name (real or
     /// hallucinatory) that takes "the".
     /// C: rumors.c:CapitalMon()
-    pub fn capitalized_monster_name(&mut self, word: &str) -> bool {
+    pub(crate) fn capitalized_monster_name(&mut self, word: &str) -> bool {
         let w = word.as_bytes();
         if w.is_empty() || w[0] == lower_char(w[0]) {
             return false;
@@ -1938,16 +1943,16 @@ impl Game {
 
 /// `corpse_name()` and `object_name_with_flags()` options.
 /// C: CXN_*
-pub const CXN_NORMAL: u32 = 0;
-pub const CXN_SINGULAR: u32 = 1;
-pub const CXN_NO_PFX: u32 = 2;
-pub const CXN_PFX_THE: u32 = 4;
-pub const CXN_ARTICLE: u32 = 8;
-pub const CXN_NOCORPSE: u32 = 16;
+pub(crate) const CXN_NORMAL: u32 = 0;
+pub(crate) const CXN_SINGULAR: u32 = 1;
+pub(crate) const CXN_NO_PFX: u32 = 2;
+pub(crate) const CXN_PFX_THE: u32 = 4;
+pub(crate) const CXN_ARTICLE: u32 = 8;
+const CXN_NOCORPSE: u32 = 16;
 
 /// Whether monster type `monster_type` is unique and takes "the" ("the Oracle").
 /// C: objnam.c:the_unique_pm()
-pub fn the_unique_monster(monster_type: &crate::tables::MonsterType) -> bool {
+pub(crate) fn the_unique_monster(monster_type: &crate::tables::MonsterType) -> bool {
     if monster_type.type_is_proper_name() {
         return false;
     }
@@ -1969,4 +1974,4 @@ const DONAME_VAGUE_QUAN: u32 = 2;
 
 /// The hero recognizes this monster's eggs.
 /// C: MV_KNOWS_EGG
-pub const MV_KNOWS_EGG: u8 = 0x08;
+pub(crate) const MV_KNOWS_EGG: u8 = 0x08;

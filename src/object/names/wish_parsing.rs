@@ -27,7 +27,7 @@ use crate::tables::ids::*;
 /// ignoring case, spaces and hyphens, with some variant spellings and,
 /// with `retry_inverted`, "foo of bar" against "bar foo".
 /// C: objnam.c:wishymatch()
-pub fn wish_match(u_str: &[u8], o_str: &[u8], retry_inverted: bool) -> bool {
+fn wish_match(u_str: &[u8], o_str: &[u8], retry_inverted: bool) -> bool {
     const DETECT_SP: &[u8] = b"detect ";
     const SP_DETECTION: &[u8] = b" detection";
     let fuzzy = |a: &[u8], b: &[u8]| fuzzy_match(a, b, b" -", true);
@@ -399,7 +399,7 @@ impl ObjectNameParse {
 /// Whether `s` starts with `word`, whatever its case: C's `!strncmpi(s,
 /// word, strlen(word))`.
 /// C: hacklib.c:strncmpi()
-pub(crate) fn starts_with_ignore_case(s: &[u8], word: &[u8]) -> bool {
+pub(in crate::object) fn starts_with_ignore_case(s: &[u8], word: &[u8]) -> bool {
     compare_ignore_case_n(s, word, word.len() as i32) == 0
 }
 
@@ -408,7 +408,7 @@ impl Game {
     /// chosen by probability among the matches; `extra_probability` is added to
     /// each one's chance. `STRANGE_OBJECT` if none.
     /// C: objnam.c:rnd_otyp_by_namedesc()
-    pub fn random_type_by_name_or_description(
+    pub(crate) fn random_type_by_name_or_description(
         &mut self,
         name: &[u8],
         class: i8,

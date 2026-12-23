@@ -27,67 +27,68 @@ use crate::tables::ids::*;
 
 /// How the hero lost an object.
 /// C: LOST_*
-pub const LOST_THROWN: u8 = 1;
-pub const LOST_DROPPED: u8 = 2;
-pub const LOST_STOLEN: u8 = 3;
-pub const LOST_EXPLODING: u8 = 4;
+pub(crate) const LOST_THROWN: u8 = 1;
+pub(crate) const LOST_DROPPED: u8 = 2;
+const LOST_STOLEN: u8 = 3;
+const LOST_EXPLODING: u8 = 4;
 
 /// What an object menu lists, from C's `query_objlist()` flags.
 #[derive(Clone, Copy, Debug, Default)]
-pub struct ObjectListFlags {
+pub(crate) struct ObjectListFlags {
     /// `BY_NEXTHERE`: a pile on the floor, not a `next` list.
-    pub by_next_here: bool,
+    #[expect(dead_code, reason = "C's flag, set but not read yet")]
+    pub(crate) by_next_here: bool,
     /// `AUTOSELECT_SINGLE`: take the only choice without asking.
-    pub autoselect_single: bool,
+    pub(crate) autoselect_single: bool,
     /// `USE_INVLET`: items keep their inventory letters.
-    pub use_inventory_letters: bool,
+    pub(crate) use_inventory_letters: bool,
     /// `INVORDER_SORT`: group by class.
-    pub in_inventory_order: bool,
+    pub(crate) in_inventory_order: bool,
     /// `INCLUDE_VENOM`.
-    pub include_venom: bool,
+    pub(crate) include_venom: bool,
     /// `INCLUDE_HERO`: also the hero, inside an engulfer, as the species they
     /// are.
-    pub include_hero: Option<i16>,
+    pub(crate) include_hero: Option<i16>,
     /// A blind hero who feels a cockatrice corpse stops looking.
     /// C: FEEL_COCKATRICE
-    pub feels_corpses: bool,
+    pub(crate) feels_corpses: bool,
     /// Leave out what is fully identified by now; naming a thing for the menu
     /// may show the hero the last that was unknown about it.
-    pub unidentified_only: bool,
+    pub(crate) unidentified_only: bool,
     /// A first line.
     /// C: gt.this_title
-    pub title: Option<&'static str>,
+    pub(crate) title: Option<&'static str>,
 }
 
 /// What `query_category()` offers besides the classes, from its flags.
 #[derive(Clone, Copy, Debug, Default)]
-pub struct CategoryFlags {
-    pub by_next_here: bool,
+pub(crate) struct CategoryFlags {
+    pub(crate) by_next_here: bool,
     /// `ALL_TYPES`.
-    pub all_types: bool,
+    pub(crate) all_types: bool,
     /// `CHOOSE_ALL`.
-    pub choose_all: bool,
+    pub(crate) choose_all: bool,
     /// `BUCX_TYPES`: by blessed, cursed, uncursed and unknown.
     /// C: bucx
-    pub buc_types: bool,
+    pub(crate) buc_types: bool,
     /// `WORN_TYPES`: only what is worn or wielded.
-    pub worn: bool,
+    pub(crate) worn: bool,
     /// Only what was just picked up.
     /// C: JUSTPICKED
-    pub just_picked: bool,
+    pub(crate) just_picked: bool,
     /// Things used up that the hero still owes for.
     /// C: BILLED_TYPES
-    pub billed: bool,
-    pub include_venom: bool,
+    pub(crate) billed: bool,
+    pub(crate) include_venom: bool,
 }
 
 /// C: ALL_TYPES_SELECTED
-pub const ALL_TYPES_SELECTED: i32 = -2;
+pub(crate) const ALL_TYPES_SELECTED: i32 = -2;
 
 /// The classes and kinds a menu is limited to.
 /// C: valid_menu_classes[]
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub struct MenuClasses(Vec<i32>);
+pub(crate) struct MenuClasses(Vec<i32>);
 
 /// What came of picking things up without a menu.
 enum ByClass {
@@ -102,7 +103,7 @@ enum ByClass {
 
 impl MenuClasses {
     /// C: pickup.c:add_valid_menu_class()
-    pub fn add(&mut self, c: i32) {
+    pub(crate) fn add(&mut self, c: i32) {
         if c == 0 {
             self.0.clear();
         } else if !self.0.contains(&c) {
@@ -139,7 +140,7 @@ fn load_prefix(load: i32) -> Option<&'static str> {
 
 impl Game {
     /// The objects of the list from `head`, by pile or by `next`.
-    pub(crate) fn object_list(&self, head: Option<ObjectId>, by_next_here: bool) -> Vec<ObjectId> {
+    pub(super) fn object_list(&self, head: Option<ObjectId>, by_next_here: bool) -> Vec<ObjectId> {
         if by_next_here {
             self.objects.next_here_chain(head)
         } else {
@@ -149,7 +150,7 @@ impl Game {
 
     /// The `,` command.
     /// C: hack.c:dopickup()
-    pub fn pickup_command(&mut self) -> i32 {
+    pub(crate) fn pickup_command(&mut self) -> i32 {
         let count = self.command_count;
         self.multi_turn = 0;
         if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
@@ -170,7 +171,7 @@ impl Game {
     /// C: options.c:dotogglepickup()
     /// C: options.c:oc_to_str()
     /// C: options.c:count_apes()
-    pub fn toggle_autopickup_command(&mut self) -> i32 {
+    pub(crate) fn toggle_autopickup_command(&mut self) -> i32 {
         self.flags.autopickup = !self.flags.autopickup;
         if self.flags.autopickup {
             let types: String = self
@@ -311,7 +312,7 @@ impl Game {
     /// Says what the hero is over, when out of reach of it or, with option
     /// `mention_decor`, when that changed. False if it did not.
     /// C: pickup.c:describe_decor()
-    pub(crate) fn describe_decor(&mut self) -> bool {
+    fn describe_decor(&mut self) -> bool {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         if self.hero.properties[FUMBLING].intrinsic & crate::hero::attributes::TIMEOUT == 1
             && !self.instance_flags.defer_decor
@@ -390,7 +391,7 @@ impl Game {
     /// arrives (`what` > 0), or by choice, limited to `-what` of one
     /// thing if `what` is negative.
     /// C: pickup.c:pickup()
-    pub fn pickup(&mut self, what: i32) -> i32 {
+    pub(crate) fn pickup(&mut self, what: i32) -> i32 {
         let autopickup = what > 0;
         if autopickup && self.multi_turn < 0 && self.unaware() {
             self.instance_flags.previous_decor = 0;
@@ -694,7 +695,7 @@ impl Game {
 
     /// Nothing carried counts as just picked up any more.
     /// C: pickup.c:reset_justpicked()
-    pub fn reset_just_picked(&mut self) {
+    pub(crate) fn reset_just_picked(&mut self) {
         for o in self.objects.object_chain(self.inventory) {
             self.objects.get_mut(o).previously_picked_up = false;
         }
@@ -755,7 +756,7 @@ impl Game {
     /// Asks with a menu which of `objects` (those a callback allows) to act
     /// on: the choices with their counts, or `None` if it was cancelled.
     /// C: pickup.c:query_objlist()
-    pub fn query_object_list(
+    pub(crate) fn query_object_list(
         &mut self,
         prompt: &str,
         objects: &[ObjectId],
@@ -914,7 +915,7 @@ impl Game {
     /// C: pickup.c:query_category()
     /// C: pickup.c:count_categories()
     /// C: invent.c:count_buc()
-    pub fn query_category(
+    pub(crate) fn query_category(
         &mut self,
         prompt: &str,
         head: Option<ObjectId>,
@@ -1175,7 +1176,7 @@ impl Game {
 
     /// Whether `object` is of a kind the menu is limited to.
     /// C: pickup.c:allow_category()
-    pub fn allow_category(&mut self, object: ObjectId) -> bool {
+    pub(crate) fn allow_category(&mut self, object: ObjectId) -> bool {
         let classes = self.loop_state.menu_classes.clone();
         let buc_unknown = b"BUCX".iter().any(|&c| classes.has(c));
         let picked = classes.has(b'P');
@@ -1201,7 +1202,7 @@ impl Game {
 
     /// Notes whether the hero knows `object`'s curse state.
     /// C: mkobj.c:set_bknown()
-    pub fn set_buc_known(&mut self, object: ObjectId, known: bool) {
+    pub(crate) fn set_buc_known(&mut self, object: ObjectId, known: bool) {
         if self.objects.get(object).buc_known != known {
             self.objects.get_mut(object).buc_known = known;
             if self.objects.get(object).location == crate::object::OBJ_INVENT && self.moves > 1 {
@@ -1213,7 +1214,7 @@ impl Game {
     /// Picks up `count` of `object`: 1 if picked (or used up trying), 0 if
     /// not, -1 to stop picking up.
     /// C: pickup.c:pickup_object()
-    pub fn pickup_object(&mut self, object: ObjectId, count: i64, telekinesis: bool) -> i32 {
+    pub(crate) fn pickup_object(&mut self, object: ObjectId, count: i64, telekinesis: bool) -> i32 {
         let mut object = object;
         let mut count = count;
         if !self.blind() {
@@ -1283,7 +1284,7 @@ impl Game {
 
     /// Moves floor object `object` to the inventory; returns what it became.
     /// C: pickup.c:pick_obj()
-    pub fn pick_object(&mut self, object: ObjectId) -> ObjectId {
+    fn pick_object(&mut self, object: ObjectId) -> ObjectId {
         let o = self.objects.get(object);
         let from_floor = o.location == crate::object::OBJ_FLOOR;
         let (object_x, object_y) = (o.x, o.y);
@@ -1315,7 +1316,7 @@ impl Game {
 
     /// Says what was just picked up, with any trouble lifting it.
     /// C: pickup.c:pickup_prinv()
-    pub(crate) fn pickup_print_inventory(&mut self, object: ObjectId, count: i64, verb: &str) {
+    pub(super) fn pickup_print_inventory(&mut self, object: ObjectId, count: i64, verb: &str) {
         let near_load = self.near_capacity();
         let prefix = if near_load == self.loop_state.pickup_encumbrance {
             None
@@ -1332,7 +1333,7 @@ impl Game {
     /// -1 to stop.
     /// C: pickup.c:lift_object()
     /// C: invent.c:nxtobj()
-    pub(crate) fn lift_object(
+    pub(super) fn lift_object(
         &mut self,
         object: ObjectId,
         container: Option<ObjectId>,
@@ -1600,7 +1601,7 @@ impl Game {
 
     /// How many things the hero carries.
     /// C: hack.c:inv_cnt()
-    pub fn inventory_count(&self, include_gold: bool) -> usize {
+    pub(crate) fn inventory_count(&self, include_gold: bool) -> usize {
         self.objects
             .object_chain(self.inventory)
             .into_iter()
