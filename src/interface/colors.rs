@@ -81,7 +81,9 @@ const ATTRIBUTE_ALIASES: [(&str, TextAttribute); 3] = [
     ("reverse", TextAttribute::INVERSE),
 ];
 
-/// Text attributes as a set, which status highlights use.
+/// Text attributes as a set, which status highlights use. Plain `i32`: they
+/// are packed into one integer with a color, so a type would only add a
+/// conversion at each pack and unpack.
 /// C: HL_*
 pub(super) const HL_UNDEF: i32 = 0x00;
 pub(super) const HL_NONE: i32 = 0x01;

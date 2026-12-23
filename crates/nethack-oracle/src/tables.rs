@@ -469,11 +469,28 @@ const ID_FAMILIES: [(&str, &str, bool); 46] = [
 
 /// Why a family of `ID_FAMILIES` stays plain integers rather than a type,
 /// written as a comment above its constants.
-const ID_FAMILY_NOTES: [(&str, &str); 1] = [(
-    "CORPSTAT_",
-    "Plain integers: they end up in an object's `special` (C `spe`), which\n\
-     holds other meanings for other classes and must stay i8.",
-)];
+const ID_FAMILY_NOTES: [(&str, &str); 4] = [
+    (
+        "MR_",
+        "Plain integers: monsters hold them as u16 and the table as u8, and\n\
+         the bits are also made by shifting a property index.",
+    ),
+    (
+        "CORPSTAT_",
+        "Plain integers: they end up in an object's `special` (C `spe`), which\n\
+         holds other meanings for other classes and must stay i8.",
+    ),
+    (
+        "skill_levels_",
+        "Plain integers: skill records hold them as i16 and add to, square and\n\
+         compare them.",
+    ),
+    (
+        "glyph_offsets_",
+        "Plain integers: glyphs are made and tested by offset arithmetic and\n\
+         ranges throughout.",
+    ),
+];
 
 /// The source of `src/tables/ids.rs`: the C enum and `#define` values the
 /// port names, read from the bindings in declaration order.

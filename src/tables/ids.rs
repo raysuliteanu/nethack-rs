@@ -1481,6 +1481,8 @@ pub const M3_INFRAVISIBLE: u16 = 512;
 pub const M3_DISPLACES: u16 = 1024;
 
 // MR_*
+// Plain integers: monsters hold them as u16 and the table as u8, and
+// the bits are also made by shifting a property index.
 pub const MR_FIRE: u8 = 1;
 pub const MR_COLD: u8 = 2;
 pub const MR_SLEEP: u8 = 4;
@@ -1768,6 +1770,8 @@ pub const INTRINSIC: i64 = 117440512;
 pub const MAXULEV: usize = 30;
 
 // skill_levels_*
+// Plain integers: skill records hold them as i16 and add to, square and
+// compare them.
 pub const P_ISRESTRICTED: i8 = 0;
 pub const P_UNSKILLED: i8 = 1;
 pub const P_BASIC: i8 = 2;
@@ -1796,6 +1800,8 @@ pub const LOST_STOLEN: u8 = 3;
 pub const LOST_EXPLODING: u8 = 4;
 
 // glyph_offsets_*
+// Plain integers: glyphs are made and tested by offset arithmetic and
+// ranges throughout.
 pub const GLYPH_MON_OFF: i32 = 0;
 pub const GLYPH_MON_MALE_OFF: i32 = 0;
 pub const GLYPH_MON_FEM_OFF: i32 = 383;
