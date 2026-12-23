@@ -1,7 +1,7 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
 // from 2026. This file is derived from u_init.c, botl.c, eat.c, polyself.c,
-// spell.c, invent.c, shk.c, attrib.c, vault.c, hack.c, weapon.c and do_wear.c.
-// The Git history records each change and its date.
+// spell.c, invent.c, shk.c, attrib.c, vault.c, hack.c and weapon.c. The Git
+// history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2017.
@@ -1981,48 +1981,4 @@ impl Game {
     }
 
     // do_wear.c
-
-    /// Recomputes the hero's armor class.
-    /// C: do_wear.c:find_ac()
-    pub(crate) fn find_armor_class(&mut self) {
-        let mut armor_class =
-            i32::from(self.monster_types[self.hero.current_species as usize].armor_class);
-        let w = self.worn;
-        for o in [
-            w.body_armor,
-            w.cloak,
-            w.helmet,
-            w.boots,
-            w.shield,
-            w.gloves,
-            w.shirt,
-        ]
-        .into_iter()
-        .flatten()
-        {
-            armor_class -= self.arm_bonus_of(o);
-        }
-        for ring in [w.left_ring, w.right_ring].into_iter().flatten() {
-            let r = self.objects.get(ring);
-            if r.kind == RIN_PROTECTION {
-                armor_class -= i32::from(r.special);
-            }
-        }
-        if w.amulet
-            .is_some_and(|a| self.objects.get(a).kind == AMULET_OF_GUARDING)
-        {
-            armor_class -= 2;
-        }
-        if self.hero.properties[PROTECTION].intrinsic & INTRINSIC != 0 {
-            armor_class -= self.hero.divine_protection;
-        }
-        armor_class -= i32::from(self.hero.spell_protection);
-        if armor_class.abs() > AC_MAX {
-            armor_class = armor_class.signum() * AC_MAX;
-        }
-        if armor_class != i32::from(self.hero.armor_class) {
-            self.hero.armor_class = armor_class as i8;
-            self.display_state.update_status = true;
-        }
-    }
 }

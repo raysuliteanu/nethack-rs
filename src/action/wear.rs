@@ -2579,6 +2579,59 @@ impl Game {
         }
         ObjectSuitability::Suggest
     }
+
+    /// Recomputes the hero's armor class.
+    /// C: do_wear.c:find_ac()
+    pub(crate) fn find_armor_class(&mut self) {
+        let mut armor_class =
+            i32::from(self.monster_types[self.hero.current_species as usize].armor_class);
+        let w = self.worn;
+        for o in [
+            w.body_armor,
+            w.cloak,
+            w.helmet,
+            w.boots,
+            w.shield,
+            w.gloves,
+            w.shirt,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            armor_class -= self.arm_bonus_of(o);
+        }
+        for ring in [w.left_ring, w.right_ring].into_iter().flatten() {
+            let r = self.objects.get(ring);
+            if r.kind == RIN_PROTECTION {
+                armor_class -= i32::from(r.special);
+            }
+        }
+        if w.amulet
+            .is_some_and(|a| self.objects.get(a).kind == AMULET_OF_GUARDING)
+        {
+            armor_class -= 2;
+        }
+        if self.hero.properties[PROTECTION].intrinsic & INTRINSIC != 0 {
+            armor_class -= self.hero.divine_protection;
+        }
+        armor_class -= i32::from(self.hero.spell_protection);
+        if armor_class.abs() > AC_MAX {
+            armor_class = armor_class.signum() * AC_MAX;
+        }
+        if armor_class != i32::from(self.hero.armor_class) {
+            self.hero.armor_class = armor_class as i8;
+            self.display_state.update_status = true;
+        }
+    }
+
+    /// C: do_wear.c:hard_helmet()
+    pub(crate) fn hard_helmet(&self, object: Option<crate::game::ObjectId>) -> bool {
+        let Some(object) = object else { return false };
+        let o = self.objects.get(object);
+        let class = &self.object_types.types[o.kind as usize];
+        let is_helmet = o.class == ARMOR_CLASS && class.subtype == ARM_HELM;
+        is_helmet && ((IRON..=MITHRIL).contains(&class.material) || self.is_crackable(object))
+    }
 }
 
 /// Why the hero cannot wear a piece of armor.

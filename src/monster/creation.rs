@@ -1,7 +1,7 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
 // from 2026. This file is derived from makemon.c, questpgr.c, priest.c,
-// do_wear.c, sp_lev.c, teleport.c, mon.c, steed.c and light.c. The Git history
-// records each change and its date.
+// sp_lev.c, teleport.c, mon.c, steed.c and light.c. The Git history records
+// each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2012.
@@ -380,15 +380,6 @@ impl Game {
             self.objects.get_mut(gold).weight = self.weight(gold) as u32;
             self.add_to_monster_inventory(monster, gold);
         }
-    }
-
-    /// C: do_wear.c:hard_helmet()
-    pub(crate) fn hard_helmet(&self, object: Option<crate::game::ObjectId>) -> bool {
-        let Some(object) = object else { return false };
-        let o = self.objects.get(object);
-        let class = &self.object_types.types[o.kind as usize];
-        let is_helmet = o.class == ARMOR_CLASS && class.subtype == ARM_HELM;
-        is_helmet && ((IRON..=MITHRIL).contains(&class.material) || self.is_crackable(object))
     }
 
     /// A minion of `alignment` roaming the level, as the Astral Plane's and
