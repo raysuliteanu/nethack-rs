@@ -1383,7 +1383,7 @@ impl Game {
                     to = at; // Object stops here.
                     let always = self.rng.below(20) == 0;
                     let boulder = rolling.expect("still rolling");
-                    if self.missile_hits_bars(boulder, at.x, at.y, always) {
+                    if self.missile_hits_bars(boulder, at, always) {
                         break;
                     }
                 } else if terrain == Terrain::Stone || terrain.is_wall() || terrain == Terrain::Tree

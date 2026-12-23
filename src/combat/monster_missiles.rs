@@ -229,10 +229,11 @@ impl Game {
         broken
     }
 
-    /// Missile `object` ends at (`x`, `y`), where it hit something if `hit`;
+    /// Missile `object` ends at `at`, where it hit something if `hit`;
     /// true if it is gone.
     /// C: mthrowu.c:drop_throw()
-    fn missile_lands(&mut self, object: ObjectId, hit: bool, x: i16, y: i16) -> bool {
+    fn missile_lands(&mut self, object: ObjectId, hit: bool, at: Coord) -> bool {
+        let Coord { x, y } = at;
         let o = self.objects.get(object);
         let (kind, class) = (o.kind, o.class);
         let mut gone = kind == CREAM_PIE
@@ -541,7 +542,7 @@ impl Game {
                 // Last position; object drops.
                 let m = self.monsters.get(monster);
                 let (x, y) = (m.position.x, m.position.y);
-                self.missile_lands(object, false, x, y);
+                self.missile_lands(object, false, Coord { x, y });
                 return true;
             }
             return false;
@@ -666,7 +667,7 @@ impl Game {
             self.make_monster_angry(monster, true);
         }
         let at = self.projectile_position;
-        let gone = self.missile_lands(object, true, at.x, at.y);
+        let gone = self.missile_lands(object, true, at);
         if !gone && range == -1 {
             // Special case: an object rolling on the ground, which isn't
             // stopped; it continues.
@@ -815,23 +816,18 @@ impl Game {
             return true;
         }
         if self.terrain_at(x, y) == Terrain::IronBars
-            && self.missile_hits_bars(object, x, y, !start && force)
+            && self.missile_hits_bars(object, Coord { x, y }, !start && force)
         {
             return true;
         }
         !start && self.terrain_at(at.x, at.y) == Terrain::Sink
     }
 
-    /// Whether `object` hits the iron bars at (`x`, `y`) instead of going
+    /// Whether `object` hits the iron bars at `at` instead of going
     /// through, for certain if `always`.
     /// C: mthrowu.c:hits_bars(), for a monster's missile
-    pub(crate) fn missile_hits_bars(
-        &mut self,
-        object: ObjectId,
-        x: i16,
-        y: i16,
-        always: bool,
-    ) -> bool {
+    pub(crate) fn missile_hits_bars(&mut self, object: ObjectId, at: Coord, always: bool) -> bool {
+        let Coord { x, y } = at;
         let hits = self.hits_bars(object, always);
         if hits {
             self.missile_strikes_bars(object, x, y);
@@ -1020,12 +1016,12 @@ impl Game {
             dx = self.rng.below(3) as i16 - 1;
             dy = self.rng.below(3) as i16 - 1;
             if dx == 0 && dy == 0 {
-                self.missile_lands(missile, false, x, y);
+                self.missile_lands(missile, false, Coord { x, y });
                 return;
             }
         }
         if self.flight_ends(missile, dx, dy, true, false) {
-            self.missile_lands(missile, false, x, y);
+            self.missile_lands(missile, false, Coord { x, y });
             return;
         }
         self.fight_state.missile_reported = false; // A 'missile misses' message has not yet been shown.
@@ -1076,7 +1072,7 @@ impl Game {
                         returns = true;
                     } else {
                         let hero = self.hero.position;
-                        self.missile_lands(missile, true, hero.x, hero.y);
+                        self.missile_lands(missile, true, hero);
                     }
                     break;
                 }
@@ -1090,7 +1086,7 @@ impl Game {
                 if tethered {
                     returns = true;
                 } else {
-                    self.missile_lands(missile, false, at.x, at.y);
+                    self.missile_lands(missile, false, at);
                 }
                 break;
             }
