@@ -1,11 +1,11 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.0, rewritten in Rust
-// from 2026. This file is derived from windows.c, utf8map.c, cmd.c and topl.c.
+// from 2026. This file is derived from windows.c, cmd.c, utf8map.c and topl.c.
 // The Git history records each change and its date.
 //
 // Copyright (c) D. Cohrs, 1993.
-// Copyright (c) Michael Allison, 2021.
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright (c) Michael Allison, 2021.
 // Copyright (c) Michael Allison, 2009.
 // NetHack may be freely redistributed.  See license for details.
 
@@ -13,6 +13,7 @@
 //! encoded glyphs. The window port interface itself is in `window.rs`.
 //!
 //! C: windows.c
+//! C: cmd.c
 
 use crate::display::symbols::SymbolHandling;
 use crate::display::{GlyphInfo, NO_GLYPH};
@@ -756,6 +757,24 @@ impl Game {
             1 => is_selected,
             _ => true,
         }
+    }
+
+    /// C macro: hack.h:y_n()
+    pub(crate) fn y_n(&mut self, query: &str) -> u8 {
+        self.ask_yes_no(query, "yn", b'n', true)
+    }
+
+    /// Asks a question, which the player has to answer in full if `careful`.
+    /// C: cmd.c:paranoid_query()
+    pub(crate) fn ask_carefully(&mut self, careful: bool, question: &str) -> bool {
+        self.ask_or_quit(careful, question, false) == b'y'
+    }
+
+    /// Asks a question, which the player has to answer in full if option
+    /// `paranoid_confirmation` has `bit`.
+    /// C: cmd.c:paranoid_query()
+    pub(crate) fn ask_if(&mut self, bit: u32, question: &str) -> bool {
+        self.ask_carefully(self.is_careful(bit), question)
     }
 }
 

@@ -254,11 +254,6 @@ impl Game {
         }
     }
 
-    /// C macro: hack.h:y_n()
-    pub(crate) fn y_n(&mut self, query: &str) -> u8 {
-        self.ask_yes_no(query, "yn", b'n', true)
-    }
-
     /// Goes on opening a tin, as an occupation: 1 if it is not open yet.
     /// C: eat.c:opentin()
     pub(crate) fn open_tin(&mut self) -> i32 {

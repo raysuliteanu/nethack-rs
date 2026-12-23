@@ -599,19 +599,6 @@ impl Game {
         self.flags.paranoia_bits & bit != 0
     }
 
-    /// Asks a question, which the player has to answer in full if option
-    /// `paranoid_confirmation` has `bit`.
-    /// C: cmd.c:paranoid_query()
-    pub(crate) fn ask_if(&mut self, bit: u32, question: &str) -> bool {
-        self.ask_carefully(self.is_careful(bit), question)
-    }
-
-    /// Asks a question, which the player has to answer in full if `careful`.
-    /// C: cmd.c:paranoid_query()
-    pub(crate) fn ask_carefully(&mut self, careful: bool, question: &str) -> bool {
-        self.ask_or_quit(careful, question, false) == b'y'
-    }
-
     /// Asks a question, which the player has to answer in full if `careful`:
     /// `y`, `n` or, with `can_quit`, `q`.
     /// C: cmd.c:paranoid_ynq()
