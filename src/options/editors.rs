@@ -16,7 +16,7 @@ use super::values::{
 };
 use super::{MESSAGE_TYPES, OptionId, OptionResult};
 use crate::display::symbols::GraphicsSet;
-use crate::flags::{ColorAttr, PARANOID_BONES};
+use crate::flags::{ColorAttr, MenuStyle, PARANOID_BONES};
 use crate::game::Game;
 use crate::interface::colors::{attribute_name, collapsed, color_name};
 use crate::interface::message::BUFSZ;
@@ -165,12 +165,12 @@ impl Game {
     /// C: options.c:handler_menustyle()
     fn edit_menu_style(&mut self) {
         let old = self.flags.menu_style;
-        if let Some(style) = self.choose_style(&MENU_STYLES, old as usize, "Select menustyle:") {
-            self.flags.menu_style = style as i8;
+        if let Some(style) = self.choose_style(&MENU_STYLES, old.0 as usize, "Select menustyle:") {
+            self.flags.menu_style = MenuStyle(style as i8);
         }
         let changed = self.flags.menu_style != old;
         if changed || self.flags.verbose {
-            let name = MENU_STYLES[self.flags.menu_style as usize][0];
+            let name = MENU_STYLES[self.flags.menu_style.0 as usize][0];
             let state = changed_or_still(changed);
             self.print_message(&format!("'menustyle' {state} \"{name}\"."));
         }

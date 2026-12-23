@@ -186,7 +186,7 @@ fn flags(c: &cc::flag) -> Flags {
         inventory_order: c.inv_order.map(c_char_value),
         pickup_types: c.pickup_types.map(c_char_value),
         end_disclose: c.end_disclose.map(c_char_value),
-        menu_style: c_char_value(c.menu_style),
+        menu_style: MenuStyle(c_char_value(c.menu_style)),
         made_fruit: c.made_fruit != 0,
         initial_role: c.initrole,
         initial_race: c.initrace,

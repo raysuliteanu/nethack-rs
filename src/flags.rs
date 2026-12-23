@@ -92,7 +92,7 @@ pub struct Flags {
     pub inventory_order: [i8; 18],
     pub pickup_types: [i8; 18],
     pub end_disclose: [i8; 7],
-    pub menu_style: i8,
+    pub menu_style: MenuStyle,
     pub made_fruit: bool,
     /// C: flags.initrole
     pub initial_role: i32,
@@ -360,12 +360,18 @@ pub(crate) const AUTOUNLOCK_APPLY_KEY: u32 = 2;
 pub(crate) const AUTOUNLOCK_KICK: u32 = 4;
 pub(crate) const AUTOUNLOCK_FORCE: u32 = 8;
 
+/// A value of option `menustyle`. A newtype, not an enum: it is saved, and a
+/// save can hold any value.
+/// C: flags.menu_style
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub struct MenuStyle(pub i8);
+
 /// The values of option `menustyle`.
 /// C: MENU_TRADITIONAL, MENU_COMBINATION, MENU_FULL, MENU_PARTIAL
-pub(crate) const MENU_TRADITIONAL: i8 = 0;
-pub(crate) const MENU_COMBINATION: i8 = 1;
-pub(crate) const MENU_FULL: i8 = 2;
-pub(crate) const MENU_PARTIAL: i8 = 3;
+pub(crate) const MENU_TRADITIONAL: MenuStyle = MenuStyle(0);
+pub(crate) const MENU_COMBINATION: MenuStyle = MenuStyle(1);
+pub(crate) const MENU_FULL: MenuStyle = MenuStyle(2);
+pub(crate) const MENU_PARTIAL: MenuStyle = MenuStyle(3);
 
 /// The answers that `paranoid_confirmation` wants in full, or asks for at all.
 /// C: PARANOID_*

@@ -1190,7 +1190,10 @@ impl SavedLayout for Flags {
             u32: paranoia_bits, versinfo; i32: pickup_burden, pile_limit;
             i8: discoveries_sort, sortloot; u8: vanquished_sort_mode;
             chars: inventory_order, pickup_types, end_disclose;
-            i8: menu_style; bool: made_fruit;
+        );
+        f.i8(&mut self.menu_style.0);
+        list!(f, self;
+            bool: made_fruit;
             i32: initial_role, initial_race, initial_gender, initial_alignment, random_all,
                 pantheon;
             bool: lootabc, showrace, travel_command;

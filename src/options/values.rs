@@ -1243,10 +1243,10 @@ impl Game {
             None => b'f',
         };
         self.flags.menu_style = match first {
-            b'n' | b't' => 0,
-            b'c' => 1,
-            b'f' => 2,
-            b'p' => 3,
+            b'n' | b't' => MENU_TRADITIONAL,
+            b'c' => MENU_COMBINATION,
+            b'f' => MENU_FULL,
+            b'p' => MENU_PARTIAL,
             _ => {
                 return self.unknown_value(OptionId::Menustyle.name(), value.unwrap_or_default());
             }
@@ -1561,7 +1561,7 @@ impl Game {
     /// C: options.c:optfn_pickup_types()
     fn ask_pickup_types(&mut self, before: String) -> String {
         let mut classes = class_symbols(&self.flags.inventory_order);
-        if self.flags.menu_style <= 1 {
+        if self.flags.menu_style.0 <= 1 {
             let types = if before.is_empty() { "all" } else { &before };
             let name = OptionId::PickupTypes.name();
             let answer = self.ask_line(&format!("New {name}: [{classes} am] ({types})"));
@@ -2125,7 +2125,7 @@ impl Game {
             O::MenuHeadings => return style_name(&session.menu_headings).replace(' ', "-"),
             O::MenuObjsyms => OBJECT_SYMBOL_CHOICES[session.menu_object_symbols as usize].0,
             O::Menuinvertmode => return session.menuinvertmode.to_string(),
-            O::Menustyle => MENU_STYLES[flags.menu_style as usize][0],
+            O::Menustyle => MENU_STYLES[flags.menu_style.0 as usize][0],
             O::MouseSupport if for_file => return session.wc_mouse_support.to_string(),
             O::MouseSupport => match session.wc_mouse_support {
                 0 => "0=off",
